@@ -609,3 +609,41 @@ describe("Operations teams", () => {
     });
   });
 });
+
+describe("the Legal Entities' Operations team", () => {
+  const addOperationsTeam =
+    migrations["2026121203_add_legal_entity_operations_team"]!;
+
+  it("is null on every existing Legal Entity, which keeps its other fields", async () => {
+    await rolledBack(async (trx) => {
+      await addOperationsTeam.down!(trx);
+      const before = await trx
+        .selectFrom("legalEntities")
+        .selectAll()
+        .orderBy("id")
+        .execute();
+      expect(before.length).toBeGreaterThan(0);
+
+      await addOperationsTeam.up(trx);
+
+      expect(
+        await trx
+          .selectFrom("legalEntities")
+          .selectAll()
+          .orderBy("id")
+          .execute(),
+      ).toEqual(before.map((each) => ({ ...each, operationsTeamId: null })));
+    });
+  });
+
+  it("refuses a team there's none of", async () => {
+    await rolledBack(async (trx) => {
+      await expect(
+        trx
+          .updateTable("legalEntities")
+          .set({ operationsTeamId: newId() })
+          .execute(),
+      ).rejects.toThrow(/legal_entities_operations_team_id_fkey/);
+    });
+  });
+});

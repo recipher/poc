@@ -6,6 +6,10 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
+import {
+  netherlandsPayrollTeam,
+  ukPayrollTeam,
+} from "../test/operations-teams.ts";
 
 // The cases edit and Archive Legal Entities, so editing gets its own
 // database. Each case edits a different seeded one.
@@ -36,6 +40,7 @@ describe("editLegalEntity", () => {
       region: null,
       registrationNumber: "09876543",
       payrollProviderId: recipherPayroll,
+      operationsTeamId: ukPayrollTeam,
     });
 
     expect(edited).toEqual({
@@ -53,6 +58,7 @@ describe("editLegalEntity", () => {
           name: "Recipher Payroll",
           archived: false,
         },
+        operationsTeam: { id: ukPayrollTeam, name: "UK Payroll Team" },
       },
     });
     expect(await data.findLegalEntity(recipherLtd)).toEqual(
@@ -95,6 +101,7 @@ describe("editLegalEntity's Changes", () => {
       region: null,
       registrationNumber: "81234567",
       payrollProviderId: recipherPayrollNl,
+      operationsTeamId: netherlandsPayrollTeam,
     });
 
     expect(edited).toMatchObject({ ok: true, value: { id: recipherBv } });
@@ -109,6 +116,7 @@ describe("editLegalEntity's Changes", () => {
       region: null,
       registrationNumber: null,
       payrollProviderId: northgate,
+      operationsTeamId: ukPayrollTeam,
     });
 
     expect(await data.findLegalEntity(acmeLtd)).toMatchObject({
@@ -130,6 +138,7 @@ describe("editLegalEntity's Changes", () => {
       region: null,
       registrationNumber: "84-1234567",
       payrollProviderId: recipherPayroll,
+      operationsTeamId: ukPayrollTeam,
     } as const;
     await data.editLegalEntity(brightside, first);
     await data.editLegalEntity(brightside, {
@@ -158,6 +167,7 @@ describe("editLegalEntity's refusals", () => {
         region: null,
         registrationNumber: null,
         payrollProviderId: recipherPayroll,
+        operationsTeamId: ukPayrollTeam,
       }),
     ).toEqual({ ok: false, failure: "notFound" });
   });
@@ -172,6 +182,7 @@ describe("editLegalEntity's refusals", () => {
         region: null,
         registrationNumber: "2015/123456/07",
         payrollProviderId: recipherPayroll,
+        operationsTeamId: ukPayrollTeam,
       }),
     ).toEqual({ ok: false, failure: "archived" });
     expect(await data.findLegalEntity(dunmore)).toMatchObject({
@@ -189,6 +200,7 @@ describe("editLegalEntity's refusals", () => {
         region: null,
         registrationNumber: "sc 123456",
         payrollProviderId: liffey,
+        operationsTeamId: ukPayrollTeam,
       }),
     ).toEqual({
       ok: false,
@@ -214,6 +226,7 @@ describe("editLegalEntity's refusals", () => {
         region: null,
         registrationNumber: "U70100MH2015PTC123456",
         payrollProviderId: recipherPayroll,
+        operationsTeamId: ukPayrollTeam,
       }),
     ).toEqual({
       ok: false,
@@ -229,6 +242,7 @@ describe("editLegalEntity's refusals", () => {
       region: null,
       registrationNumber: "SC123456",
       payrollProviderId: northgate,
+      operationsTeamId: "01KJ4M8Z2B3W5Q6R7T8V9TM002",
     });
 
     expect(edited).toMatchObject({

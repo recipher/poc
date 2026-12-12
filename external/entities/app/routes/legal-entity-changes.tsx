@@ -14,6 +14,7 @@ import {
   entitiesDataContext,
   type AccountListing,
 } from "../data/legal-entities.server";
+import type { OperationsTeam } from "../lib/operations-teams";
 import type { PayrollProvider } from "../lib/payroll-providers";
 import {
   followsLegalEntity,
@@ -44,12 +45,15 @@ const isPayDateRule = (value: unknown): value is PayDateRule =>
  * Copy hasn't heard of it). The Payroll provider, recorded by id, shows by
  * its current name among `payrollProviders` (its id if there's none), or,
  * for a Pay group that follows its Legal Entity's, "Same as legal entity".
+ * The Operations team, recorded by id, shows by its current name among
+ * `operationsTeams` (its id if there's none), or None.
  * A Pay group's Milestone set shows as recorded: "Default", or the name of
  * the set it named. Archived is both's.
  */
 function fieldsOf(
   accounts: readonly AccountListing[],
   payrollProviders: readonly PayrollProvider[],
+  operationsTeams: readonly OperationsTeam[],
 ) {
   return {
     belongsTo: {
@@ -71,6 +75,15 @@ function fieldsOf(
           ? "Same as legal entity"
           : typeof value === "string"
             ? (payrollProviders.find(({ id }) => id === value)?.name ?? value)
+            : rawValue(value),
+    },
+    operationsTeamId: {
+      label: "Operations team",
+      format: (value) =>
+        value === null
+          ? "None"
+          : typeof value === "string"
+            ? (operationsTeams.find(({ id }) => id === value)?.name ?? value)
             : rawValue(value),
     },
     registrationNumber: {
@@ -108,19 +121,25 @@ function fieldsOf(
 /**
  * A page of the Legal Entity's History and its Pay groups', `changes-page`,
  * each Pay group Change named by the Pay group's current name, and
- * Entities' Copy of Accounts, to name whom it belongs to, and its Payroll
- * providers, to name each it's had. Its page 404s for an unknown id first.
+ * Entities' Copy of Accounts, to name whom it belongs to, its Payroll
+ * providers and Operations teams, to name each it's had. Its page 404s for an unknown id first.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const page = tabPageOf(url.search, "changes-page");
-  const [{ changes, ...pages }, payGroups, accounts, payrollProviders] =
-    await Promise.all([
-      entities.listChanges(params.id, { page }),
-      entities.listPayGroups(params.id),
-      entities.listAccounts(),
-      entities.listPayrollProviders(),
-    ]);
+  const [
+    { changes, ...pages },
+    payGroups,
+    accounts,
+    payrollProviders,
+    operationsTeams,
+  ] = await Promise.all([
+    entities.listChanges(params.id, { page }),
+    entities.listPayGroups(params.id),
+    entities.listAccounts(),
+    entities.listPayrollProviders(),
+    entities.listOperationsTeams(),
+  ]);
   const names = new Map(payGroups.map(({ id, name }) => [id, name]));
   return {
     ...pages,
@@ -137,6 +156,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     ),
     accounts,
     payrollProviders,
+    operationsTeams,
   };
 }
 
@@ -155,7 +175,8 @@ function withoutLegalEntity(fields: Record<string, unknown>) {
 export default function LegalEntityChanges({
   loaderData,
 }: Route.ComponentProps) {
-  const { changes, page, pages, accounts, payrollProviders } = loaderData;
+  const { changes, page, pages, accounts, payrollProviders, operationsTeams } =
+    loaderData;
   const { pathname, search } = useLocation();
 
   return (
@@ -163,7 +184,7 @@ export default function LegalEntityChanges({
       changes={changes}
       page={page}
       pages={pages}
-      fields={fieldsOf(accounts, payrollProviders)}
+      fields={fieldsOf(accounts, payrollProviders, operationsTeams)}
       // Archive and Restore show Archived Yes or No, as Edit shows its fields.
       showArchiveFields
       // Previous and Next keep the list's search, so it doesn't reset.

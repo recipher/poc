@@ -28,6 +28,7 @@ import {
   milestoneSetKindOf,
   type MilestoneSetOption,
 } from "../lib/pay-group-milestone-sets";
+import type { OperationsTeam } from "../lib/operations-teams";
 import type { PayrollProvider } from "../lib/payroll-providers";
 import { noSuggestions } from "./no-suggestions";
 import { PayGroupFields } from "./pay-group-fields";
@@ -55,6 +56,11 @@ type LegalEntityFormProps = {
    * edit one, its own, if that's Archived.
    */
   payrollProviders: readonly PayrollProvider[];
+  /**
+   * The Operations teams it may choose: the open ones, by name. A Legal
+   * Entity's own is never Archived, so it's always among them.
+   */
+  operationsTeams: readonly OperationsTeam[];
   /**
    * The Milestone sets its first Pay group may name, to add one: the open
    * ones, of both kinds, as whom it belongs to decides which it offers.
@@ -93,7 +99,9 @@ function checkAdd(values: Record<string, string>) {
  * A Legal Entity's fields, to add or edit one: whom it belongs to, chosen
  * from Internal and the open Accounts to add one, and read-only to edit
  * one, as it never moves; its legal name, Country, Payroll provider, any
- * of `payrollProviders`, its Country's first, and registration number.
+ * of `payrollProviders`, its Country's first, its Operations team, any of
+ * `operationsTeams`, which an existing one without a team must now choose,
+ * and registration number.
  * Adding one asks for its first Pay group too, in a section of its own.
  * The browser checks each field as the Administrator leaves it; the server
  * is the authority, and its errors show the same way.
@@ -104,6 +112,7 @@ export function LegalEntityForm({
   accounts = [],
   belongsTo,
   payrollProviders,
+  operationsTeams,
   milestoneSets = [],
   invalid,
   cancelTo,
@@ -122,7 +131,9 @@ export function LegalEntityForm({
         ? undefined
         : field === "payrollProviderId"
           ? legalEntity?.payrollProvider.id
-          : (legalEntity?.[field] ?? undefined);
+          : field === "operationsTeamId"
+            ? legalEntity?.operationsTeam?.id
+            : (legalEntity?.[field] ?? undefined);
   const country = value("country");
   /** The Country chosen so far, whose Regions the Region field offers. */
   const [chosenCountry, setChosenCountry] = useState(() =>
@@ -243,6 +254,20 @@ export function LegalEntityForm({
             countryField="country"
             country={country && isCountry(country) ? country : undefined}
             defaultValue={value("payrollProviderId")}
+            className="w-full"
+          />
+        ))}
+        {row("operationsTeamId", "Operations team", (control) => (
+          <Combobox
+            {...control}
+            name="operationsTeamId"
+            none="Choose an operations team"
+            searchPlaceholder="Search operations teams"
+            options={operationsTeams.map(({ id, name }) => ({
+              value: id,
+              label: name,
+            }))}
+            defaultValue={value("operationsTeamId")}
             className="w-full"
           />
         ))}

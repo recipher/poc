@@ -13,6 +13,7 @@ import {
   payDateStructureColumnsOf,
 } from "./pay-groups.server.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The cases add Legal Entities, Pay groups and their Changes, so they get
 // their own database.
@@ -31,6 +32,7 @@ async function addLegalEntity(legalName: string) {
     region: null,
     registrationNumber: null,
     payrollProviderId: recipherPayroll,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup: monthlyPayGroup,
   });
   if (!added.ok) throw new Error(added.failure);
@@ -96,6 +98,7 @@ describe("listChanges", () => {
       region: null,
       registrationNumber: null,
       payrollProviderId: recipherPayroll,
+      operationsTeamId: ukPayrollTeam,
     });
     const weekly = await addPayGroup(id, "Weekly");
 

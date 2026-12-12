@@ -122,8 +122,15 @@ async function fillIn(legalName: string, registrationNumber = "") {
   type("Legal name", legalName);
   await choose("Country", "Germany");
   await choosePayrollProvider("Lohnwerk GmbH");
+  await chooseOperationsTeam();
   type("Registration number (optional)", registrationNumber);
   await fillInPayGroup();
+}
+
+/** Picks the Operations team called `name`, the UK Payroll Team by default. */
+async function chooseOperationsTeam(name = "UK Payroll Team") {
+  await act(() => new Promise((resolve) => setTimeout(resolve)));
+  await choose("Operations team", name);
 }
 
 /** Picks the Payroll provider called `name`. */
@@ -266,6 +273,7 @@ describe("/entities/new", () => {
     type("Legal name", "Recipher Payroll GmbH");
     await choose("Country", "Germany");
     await choosePayrollProvider("Lohnwerk GmbH");
+    await chooseOperationsTeam();
     await choose("Pay frequency", "Fortnightly");
     await pickDate(field("Period start"), "2026-01-05");
     await choose("Pay date rule", "On a weekday");
@@ -469,11 +477,12 @@ describe("/entities/new", () => {
     save();
 
     expect(
-      form().getByRole("button", { name: "Save (8 to fix)" }),
+      form().getByRole("button", { name: "Save (9 to fix)" }),
     ).toBeVisible();
     expect(errorFor("Belongs to")).toBe("Choose who it belongs to");
     expect(errorFor("Country")).toBe("Choose a country");
     expect(errorFor("Payroll provider")).toBe("Choose a payroll provider");
+    expect(errorFor("Operations team")).toBe("Choose an operations team");
     expect(errorFor("Name")).toBe("Enter a name");
     expect(errorFor("Pay frequency")).toBe("Choose a pay frequency");
     expect(errorFor("Pay date rule")).toBe("Choose a pay date rule");
@@ -493,6 +502,7 @@ describe("/entities/new", () => {
     expect(errorFor("Belongs to")).toBe("Choose who it belongs to");
     expect(errorFor("Country")).toBe("Choose a country");
     expect(errorFor("Payroll provider")).toBe("Choose a payroll provider");
+    expect(errorFor("Operations team")).toBe("Choose an operations team");
     expect(errorFor("Pay frequency")).toBe("Choose a pay frequency");
     expect(errorFor("Pay date rule")).toBe("Choose a pay date rule");
     expect(location()).toBe("/entities/new");
@@ -556,6 +566,7 @@ describe("/entities/new", () => {
     type("Legal name", "Recipher Scotland Ltd");
     await choose("Country", "United Kingdom");
     await choosePayrollProvider("Northgate Payroll Services");
+    await chooseOperationsTeam();
     type("Registration number (optional)", "sc123456");
     await fillInPayGroup();
 
@@ -578,6 +589,7 @@ describe("/entities/new", () => {
     type("Legal name", "Recipher Holland B.V.");
     await choose("Country", "Netherlands");
     await choosePayrollProvider("Recipher Payroll NL");
+    await chooseOperationsTeam();
     type("Registration number (optional)", "81234567");
     await fillInPayGroup();
 
@@ -690,6 +702,7 @@ describe("/entities/new's Payroll provider", () => {
     type("Legal name", "Recipher Lohn GmbH");
     await choose("Country", "Germany");
     await choosePayrollProvider("Recipher Payroll NL");
+    await chooseOperationsTeam();
     await fillInPayGroup();
     save();
 
@@ -741,6 +754,78 @@ describe("/entities/new's Payroll provider", () => {
     );
     expect(
       (await data.searchLegalEntities("Verschwunden")).legalEntities,
+    ).toEqual([]);
+  });
+});
+
+describe("/entities/new's Operations team", () => {
+  /** Adds an Operations team, Archived if `archived`, returning its id. */
+  async function addTeam(name: string, archived = false) {
+    const added = await data.addOperationsTeam({
+      name,
+      country: "DE",
+      region: null,
+    });
+    if (!added.ok) throw new Error(added.failure);
+    if (archived) await data.archiveOperationsTeam(added.value.id);
+    return added.value.id;
+  }
+
+  it("asks for one, offering only the teams that aren't Archived, by name", async () => {
+    await addTeam("Archived Add Team", true);
+    await openAdd();
+
+    expect(field("Operations team")).toHaveTextContent(
+      "Choose an operations team",
+    );
+    const options = await optionsOf("Operations team");
+    expect(options).toEqual(
+      expect.arrayContaining([
+        "Choose an operations team",
+        "Netherlands Payroll Team",
+        "UK Payroll Team",
+      ]),
+    );
+    expect(options).not.toContain("Archived Add Team");
+  });
+
+  it("adds a Legal Entity operated by it, showing it in its header, linked to its page", async () => {
+    await openAdd("/entities/new?belongs-to=internal");
+    type("Legal name", "Betrieben GmbH");
+    await choose("Country", "Germany");
+    await choosePayrollProvider("Lohnwerk GmbH");
+    await chooseOperationsTeam("Netherlands Payroll Team");
+    await fillInPayGroup();
+    save();
+
+    await screen.findByRole("heading", { level: 2, name: "Betrieben GmbH" });
+    const detail = within(header()).getByText("Operations team", {
+      selector: "dt",
+    }).nextElementSibling as HTMLElement;
+    expect(
+      within(detail).getByRole("link", { name: "Netherlands Payroll Team" }),
+    ).toHaveAttribute(
+      "href",
+      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM003",
+    );
+  });
+
+  it("returns the form when the chosen one was Archived while adding", async () => {
+    const team = await addTeam("Soon Archived Add Team");
+    await openAdd("/entities/new?belongs-to=internal");
+    await fillIn("Teamlos GmbH");
+    await chooseOperationsTeam("Soon Archived Add Team");
+    await data.archiveOperationsTeam(team);
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Operations team")).toBe(
+        "That operations team is archived now",
+      ),
+    );
+    expect(
+      (await data.searchLegalEntities("Teamlos GmbH")).legalEntities,
     ).toEqual([]);
   });
 });

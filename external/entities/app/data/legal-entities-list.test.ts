@@ -57,6 +57,10 @@ describe("searchLegalEntities", () => {
         name: "Northgate Payroll Services",
         archived: false,
       },
+      operationsTeam: {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9TM002",
+        name: "Scotland Payroll Team",
+      },
     });
     expect(page.legalEntities.at(-1)).toMatchObject({
       legalName: "Recipher Ltd",
@@ -212,7 +216,7 @@ describe("listAccounts", () => {
 });
 
 describe("findLegalEntity", () => {
-  it("finds one by its id, with whom it belongs to and its Payroll provider", async () => {
+  it("finds one by its id, with whom it belongs to, its Payroll provider and its Operations team", async () => {
     expect(await data.findLegalEntity("01KJBT5WD57154QHX5BWPE3TJB")).toEqual({
       id: "01KJBT5WD57154QHX5BWPE3TJB",
       legalName: "Harbour Property Group Portugal, Lda.",
@@ -229,6 +233,10 @@ describe("findLegalEntity", () => {
         id: "01KJ4M8Z2B3W5Q6R7T8V9PP001",
         name: "Recipher Payroll",
         archived: false,
+      },
+      operationsTeam: {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9TM004",
+        name: "Portugal Payroll Team",
       },
     });
     expect(await data.findLegalEntity(recipherLtd)).toMatchObject({

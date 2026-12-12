@@ -35,7 +35,7 @@ beforeAll(async () => {
 describe("Entities' migrator", () => {
   it("migrates Entities' database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121202_add_milestone_operations_team",
+      migration: "2026121203_add_legal_entity_operations_team",
     });
   });
 

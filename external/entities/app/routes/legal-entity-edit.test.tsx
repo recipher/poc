@@ -15,6 +15,7 @@ import { expectNoSuggestions } from "../test/no-suggestions";
 import { monthlyPayGroup } from "../test/pay-groups";
 import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The tests edit and Archive Legal Entities, so they get their own database.
 // Each case edits a different seeded one.
@@ -358,6 +359,7 @@ describe("Edit's Payroll provider", () => {
       region: null,
       registrationNumber: null,
       payrollProviderId,
+      operationsTeamId: ukPayrollTeam,
       firstPayGroup: monthlyPayGroup,
     });
     if (!result.ok) throw new Error(result.failure);
@@ -470,6 +472,140 @@ describe("Edit's Payroll provider", () => {
     await waitFor(() =>
       expect(errorFor("Payroll provider")).toBe(
         "That payroll provider is no longer available",
+      ),
+    );
+  });
+});
+
+describe("Edit's Operations team", () => {
+  /** Adds an Internal Legal Entity in DE, operated by `operationsTeamId`. */
+  async function added(legalName: string, operationsTeamId = ukPayrollTeam) {
+    const result = await data.addLegalEntity({
+      belongsTo: "internal",
+      legalName,
+      country: "DE",
+      region: null,
+      registrationNumber: null,
+      payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP005",
+      operationsTeamId,
+      firstPayGroup: monthlyPayGroup,
+    });
+    if (!result.ok) throw new Error(result.failure);
+    return result.value.id;
+  }
+
+  /** Adds an Operations team, Archived if `archived`, returning its id. */
+  async function addTeam(name: string, archived = false) {
+    const added = await data.addOperationsTeam({
+      name,
+      country: "DE",
+      region: null,
+    });
+    if (!added.ok) throw new Error(added.failure);
+    if (archived) await data.archiveOperationsTeam(added.value.id);
+    return added.value.id;
+  }
+
+  /** The names the Operations team picker offers, once it's opened. */
+  async function teamOptions() {
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
+    fireEvent.click(field("Operations team"));
+    return (await screen.findAllByRole("option")).map(
+      (option) => option.textContent,
+    );
+  }
+
+  /** The Legal Entity's header's Operations team detail. */
+  const detail = () =>
+    within(
+      within(
+        screen.getByRole("heading", { level: 2 }).closest("header")!,
+      ).getByText("Operations team", { selector: "dt" })
+        .nextElementSibling as HTMLElement,
+    );
+
+  it("fills in its Operations team", async () => {
+    await openEdit(`/entities/${recipherBv}/edit`, "Edit Recipher B.V.");
+
+    expect(field("Operations team")).toHaveTextContent(
+      "Netherlands Payroll Team",
+    );
+  });
+
+  it("offers only the teams that aren't Archived", async () => {
+    await addTeam("Kassel Payroll Team", true);
+    const open = await addTeam("Bremen Payroll Team");
+    const id = await added("Angebot GmbH", open);
+    await openEdit(`/entities/${id}/edit`, "Edit Angebot GmbH");
+
+    const options = await teamOptions();
+
+    expect(options).toContain("Bremen Payroll Team");
+    expect(options).toContain("UK Payroll Team");
+    expect(options).not.toContain("Kassel Payroll Team");
+  });
+
+  it("changes it, showing it in the header, linked, and in one Change by name", async () => {
+    const id = await added("Teamwechsel GmbH");
+    await openEdit(`/entities/${id}/edit`, "Edit Teamwechsel GmbH");
+
+    await teamOptions();
+    fireEvent.click(
+      screen.getByRole("option", { name: "Netherlands Payroll Team" }),
+    );
+    save();
+
+    await screen.findByRole("heading", { level: 2, name: "Teamwechsel GmbH" });
+    expect(
+      detail().getByRole("link", { name: "Netherlands Payroll Team" }),
+    ).toHaveAttribute(
+      "href",
+      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM003",
+    );
+    fireEvent.click(screen.getByRole("link", { name: "Changes" }));
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(fieldsOf(edited!)).toEqual({
+      "Operations team": "UK Payroll Team → Netherlands Payroll Team",
+    });
+  });
+
+  it("makes one from before Operations teams choose one before it saves", async () => {
+    const id = await added("Ohne Team GmbH");
+    await owner
+      .updateTable("legalEntities")
+      .set({ operationsTeamId: null })
+      .where("id", "=", id)
+      .execute();
+    await openEdit(`/entities/${id}/edit`, "Edit Ohne Team GmbH");
+
+    expect(field("Operations team")).toHaveTextContent(
+      "Choose an operations team",
+    );
+    save();
+
+    expect(
+      form().getByRole("button", { name: "Save (1 to fix)" }),
+    ).toBeVisible();
+    expect(errorFor("Operations team")).toBe("Choose an operations team");
+  });
+
+  it("refuses a newly chosen one that was Archived meanwhile", async () => {
+    const team = await addTeam("Bald Archiviert Team");
+    const id = await added("Bald GmbH");
+    await openEdit(`/entities/${id}/edit`, "Edit Bald GmbH");
+    await teamOptions();
+    fireEvent.click(
+      screen.getByRole("option", { name: "Bald Archiviert Team" }),
+    );
+    await data.archiveOperationsTeam(team);
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Operations team")).toBe(
+        "That operations team is archived now",
       ),
     );
   });

@@ -14,6 +14,7 @@ import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import type { PayGroupInput } from "./pay-group-input.server.ts";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The cases add Legal Entities, Pay groups and Milestone sets, and change
 // which sets are the defaults, so they get their own database.
@@ -55,6 +56,7 @@ async function addLegalEntity(
     region: null,
     registrationNumber: null,
     payrollProviderId: recipherPayroll,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup,
   });
   if (!result.ok) throw new Error(result.failure);

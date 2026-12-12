@@ -11,6 +11,7 @@ import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
+import { operationsTeamRefusals } from "../lib/operations-teams";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { legalEntityPageOf, useListSearch } from "../lib/search";
 import {
@@ -23,17 +24,19 @@ import {
 import type { Route } from "./+types/legal-entity-edit";
 
 /**
- * The Legal Entity to edit, and the Payroll providers it may choose: the
+ * The Legal Entity to edit, the Payroll providers it may choose: the
  * open ones, by name, and its own, if that's Archived, so a save that
- * doesn't change it keeps it. An Archived Legal Entity is read-only, so
+ * doesn't change it keeps it, and the open Operations teams. An Archived Legal Entity is read-only, so
  * its edit URL shows its page. Not found for an unknown or malformed id.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [legalEntity, allPayrollProviders] = await Promise.all([
-    entities.findLegalEntity(params.id),
-    entities.listPayrollProviders(),
-  ]);
+  const [legalEntity, allPayrollProviders, allOperationsTeams] =
+    await Promise.all([
+      entities.findLegalEntity(params.id),
+      entities.listPayrollProviders(),
+      entities.listOperationsTeams(),
+    ]);
   if (!legalEntity) throw data(null, { status: 404 });
   if (legalEntity.archived)
     throw redirect(legalEntityPageOf(url, legalEntity.id));
@@ -44,6 +47,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
         !payrollProvider.archived ||
         payrollProvider.id === legalEntity.payrollProvider.id,
     ),
+    operationsTeams: allOperationsTeams.filter(({ archived }) => !archived),
   };
 }
 
@@ -51,8 +55,8 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
  * Saves the Legal Entity the form submitted, then goes to its page, keeping
  * the list's search. A form that doesn't validate, or whose registration
  * number the save refuses, comes back with each wrong field's error and
- * what was typed, as does one whose newly chosen Payroll provider has been
- * Archived or is gone. Whom it belongs to isn't submitted: it never
+ * what was typed, as does one whose newly chosen Payroll provider or
+ * Operations team has been Archived or is gone. Whom it belongs to isn't submitted: it never
  * changes.
  */
 export async function action({
@@ -83,6 +87,11 @@ export async function action({
         return invalid(
           payrollProviderRefused("payrollProviderId", edited.failure),
         );
+      case "operationsTeamArchived":
+      case "operationsTeamUnavailable":
+        return invalid({
+          operationsTeamId: operationsTeamRefusals[edited.failure],
+        });
       case "registrationNumberTaken":
         return invalid({
           registrationNumber: registrationNumberTaken(
@@ -134,7 +143,7 @@ export default function LegalEntityEdit({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { legalEntity, payrollProviders } = loaderData;
+  const { legalEntity, payrollProviders, operationsTeams } = loaderData;
   const search = useListSearch();
   useLeaveUnsaved();
 
@@ -143,6 +152,7 @@ export default function LegalEntityEdit({
       title={`Edit ${legalEntity.legalName}`}
       legalEntity={legalEntity}
       payrollProviders={payrollProviders}
+      operationsTeams={operationsTeams}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: `/entities/${legalEntity.id}`, search }}
     />

@@ -20,6 +20,7 @@ export const legalEntityMessages = {
   country: "Choose a country",
   region: regionMessage,
   payrollProvider: "Choose a payroll provider",
+  operationsTeam: "Choose an operations team",
   shorterRegistrationNumber: `Keep the registration number to ${mostRegistrationNumberCharacters} characters or fewer`,
 } as const;
 
@@ -41,6 +42,7 @@ export const legalEntityFields = [
   "country",
   "region",
   "payrollProviderId",
+  "operationsTeamId",
   "registrationNumber",
 ] as const;
 export type LegalEntityField = (typeof legalEntityFields)[number];
@@ -67,6 +69,9 @@ export function checkLegalEntity(
   if (wrongRegion(values)) errors.region = messages.region;
   if (!values.payrollProviderId?.trim()) {
     errors.payrollProviderId = messages.payrollProvider;
+  }
+  if (!values.operationsTeamId?.trim()) {
+    errors.operationsTeamId = messages.operationsTeam;
   }
   const registrationNumber = values.registrationNumber?.trim() ?? "";
   if (registrationNumber.length > mostRegistrationNumberCharacters) {

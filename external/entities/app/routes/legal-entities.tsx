@@ -161,6 +161,14 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
                     <span className="text-sm text-muted-foreground">
                       {legalEntity.belongsTo?.name ?? "Internal"}
                     </span>
+                    {legalEntity.operationsTeam && (
+                      <span
+                        data-operations-team
+                        className="truncate text-sm text-muted-foreground"
+                      >
+                        {legalEntity.operationsTeam.name}
+                      </span>
+                    )}
                   </span>
                 </NavLink>
               </li>

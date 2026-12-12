@@ -16,6 +16,7 @@ import type { PayDateStructure } from "../lib/pay-groups";
 import { location, renderAt } from "../test/render";
 import { monthlyPayGroup } from "../test/pay-groups";
 import { recipherPayroll } from "../test/payroll-providers.ts";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The tests add Legal Entities and rename an Account, so they get their own
 // database.
@@ -39,6 +40,7 @@ async function add(
     region: null,
     registrationNumber,
     payrollProviderId: recipherPayroll,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup: monthlyPayGroup,
   });
   if (!added.ok) throw new Error(added.failure);
@@ -157,6 +159,7 @@ describe("/entities/:id/changes, its Changes", () => {
       Country: "France",
       Region: "—",
       "Payroll provider": "Recipher Payroll",
+      "Operations team": "UK Payroll Team",
       "Registration number": "RCS 123",
       Archived: "No",
     });

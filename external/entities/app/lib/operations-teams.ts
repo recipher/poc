@@ -72,3 +72,25 @@ export function checkOperationsTeam(
   if (wrongRegion(values)) errors.region = messages.region;
   return errors;
 }
+
+/**
+ * Why a Legal Entity can't newly choose the Operations team it names: it's
+ * Archived (`operationsTeamArchived`), or there's no such team
+ * (`operationsTeamUnavailable`).
+ */
+export type OperationsTeamRefusal =
+  "operationsTeamArchived" | "operationsTeamUnavailable";
+
+/**
+ * Why a Legal Entity's newly chosen Operations team is refused, as its
+ * form says it, on its `operationsTeamId` field.
+ */
+export const operationsTeamRefusals = {
+  operationsTeamArchived: "That operations team is archived now",
+  operationsTeamUnavailable: "That operations team is no longer available",
+} as const satisfies Record<OperationsTeamRefusal, string>;
+
+/** "1 legal entity", "3 legal entities": how many a team operates. */
+export function legalEntityCount(count: number) {
+  return count === 1 ? "1 legal entity" : `${count} legal entities`;
+}
