@@ -1,6 +1,6 @@
-// `TimeSubscriber`: Time hears Worker's and Account's Events by a rule on
-// the platform's Bus, in Time's own SST app (ADR 0043), and applies them to
-// its Copies of Workers and Accounts. Copied from Time'
+// `TimeSubscriber`: Time hears Worker's, Account's, Entities' and Holidays'
+// Events by a rule on the platform's Bus, in Time's own SST app (ADR 0043),
+// and applies them to its Copies. Copied from Entities'
 // `infra/subscriber.ts`, and so from the platform's `declareBusSubscriber`
 // (`infra/subscriber.ts`) and `declareSubscriber` (`infra/database.ts`),
 // which are the reference: when the platform changes how it declares a
@@ -14,7 +14,12 @@ import {
   platformBusArn,
   type platformMaintenance,
 } from "@poc/auth/platform-links";
-import { accountSource, workerSource } from "@poc/events";
+import {
+  accountSource,
+  entitiesSource,
+  holidaysSource,
+  workerSource,
+} from "@poc/events";
 
 import { type TimeNetwork, rdsCertificates } from "./database";
 
@@ -46,10 +51,11 @@ const visibilityTimeout = "3 minutes";
 const maximumConcurrency = 2;
 
 /**
- * `TimeSubscriber`: a Lambda for Worker's Events (`poc.worker`) and
- * Account's (`poc.account`) on the platform's Bus, applying them to Time's
- * Copies of Workers and Accounts as `time_app` (`db/subscriber.handler`),
- * and clearing the cached lists of whoever they move. In the platform's
+ * `TimeSubscriber`: a Lambda for Worker's Events (`poc.worker`), Account's
+ * (`poc.account`), Entities' (`poc.entities`) and Holidays' (`poc.holidays`)
+ * on the platform's Bus, applying them to Time's Copies as `time_app`
+ * (`db/subscriber.handler`), and clearing the cached lists of whoever
+ * Worker's and Account's move. In the platform's
  * private subnets on deployed stages, with a 30 s timeout. It takes
  * `migration` as `TIME_DATABASE_MIGRATION`, so it updates only after Time's
  * migrations have run. It nudges nobody: Time's pages refetch on
@@ -110,7 +116,9 @@ export function declareSubscriber({
     platformBusArn({ stage: $app.stage }),
     events,
     {
-      pattern: { source: [workerSource, accountSource] },
+      pattern: {
+        source: [workerSource, accountSource, entitiesSource, holidaysSource],
+      },
       transform: {
         target: (args) => {
           args.deadLetterConfig = { arn: failedEvents.arn };

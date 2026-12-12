@@ -162,6 +162,71 @@ describe("TimeSubscriber", () => {
     });
   });
 
+  it("applies an Entities Event from its queue to Time's Copy of Pay groups", async () => {
+    const id = "01KH0000000000000000000PG9";
+
+    await expect(
+      handler(
+        batch(
+          "Pay group archived",
+          {
+            id: "01KH0000000000000000000EA4",
+            by,
+            payGroup: {
+              id,
+              name: "Monthly",
+              legalEntityId: "01KH0000000000000000000EN9",
+              archived: true,
+              version: 2,
+              updatedAt: "2026-12-05T10:00:00.000Z",
+              updatedBy: by,
+            },
+          },
+          "poc.entities",
+        ),
+      ),
+    ).resolves.toEqual({ batchItemFailures: [] });
+
+    expect(
+      await db
+        .selectFrom("payGroupCopies")
+        .selectAll()
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    ).toMatchObject({ id, archived: true, version: 2 });
+  });
+
+  it("applies a Holidays snapshot from its queue to Time's Copy of Country-years", async () => {
+    const holidays = [
+      { name: "Christmas Day", date: "2041-12-25", regions: [] },
+    ];
+
+    await expect(
+      handler(
+        batch(
+          "Holidays changed",
+          {
+            id: "01KH0000000000000000000EA5",
+            country: "GB",
+            year: 2041,
+            version: 1,
+            holidays,
+          },
+          "poc.holidays",
+        ),
+      ),
+    ).resolves.toEqual({ batchItemFailures: [] });
+
+    expect(
+      await db
+        .selectFrom("holidayCountryYears")
+        .selectAll()
+        .where("country", "=", "GB")
+        .where("year", "=", 2041)
+        .executeTakeFirst(),
+    ).toEqual({ country: "GB", year: 2041, version: 1, holidays });
+  });
+
   it.each([
     [
       "Worker note added",

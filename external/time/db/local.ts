@@ -16,7 +16,7 @@ export const time: LocalApp = {
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     // Worker and Account decide a Copy's values, and their Events carry
-    // only Countries they know.
+    // only Countries they know. A Country-year holds Holidays' snapshot list.
     columns: {
       "worker_copies.country": "Country",
       "account_copies.country": "Country",
@@ -24,10 +24,13 @@ export const time: LocalApp = {
         "ColumnType<Closure[], string | undefined, string>",
       "account_copies.worked_holidays":
         "ColumnType<string[], string | undefined, string>",
+      "holiday_country_years.holidays":
+        "ColumnType<SnapshotHoliday[], string, string>",
     },
     imports: {
       Closure: "@poc/events#Closure",
       Country: "@poc/ui/lib/countries#Country",
+      SnapshotHoliday: "@poc/events#SnapshotHoliday",
     },
   },
 };
