@@ -4,6 +4,7 @@ import {
   payGroupDetailTypes,
   type EventKind,
   type PayGroupEvent,
+  type PayGroupRecord,
 } from "@poc/events";
 import type { ChangeFields } from "@poc/history";
 import type { Insertable, Selectable } from "kysely";
@@ -199,8 +200,6 @@ export function payGroupEventOf(
   row: WrittenPayGroup,
   before: ChangeFields | null = null,
 ): PayGroupEvent {
-  const { id, name, legalEntityId, archived, version, updatedAt, updatedBy } =
-    row;
   const announced = Object.fromEntries(
     Object.entries(before ?? {}).filter(([field]) =>
       announcedFields.includes(field),
@@ -212,16 +211,29 @@ export function payGroupEventOf(
     detail: {
       id: newId(),
       by,
-      payGroup: {
-        id,
-        name,
-        legalEntityId,
-        archived,
-        version,
-        updatedAt: updatedAt.toISOString(),
-        updatedBy,
-      },
+      payGroup: payGroupRecordOf(row),
       ...(Object.keys(announced).length > 0 && { before: announced }),
     },
+  };
+}
+
+/** A Pay group as its Events carry it, from the row a write left. */
+export function payGroupRecordOf({
+  id,
+  name,
+  legalEntityId,
+  archived,
+  version,
+  updatedAt,
+  updatedBy,
+}: WrittenPayGroup): PayGroupRecord {
+  return {
+    id,
+    name,
+    legalEntityId,
+    archived,
+    version,
+    updatedAt: updatedAt.toISOString(),
+    updatedBy,
   };
 }

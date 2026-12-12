@@ -632,6 +632,79 @@ describe("listing Misassigned Workers", () => {
     );
   });
 
+  it("lists exactly the Workers whose misassigned reasons aren't empty, whatever the cause", async () => {
+    const brightside = accounts.find(
+      ({ name }) => name === "Brightside Homes",
+    )!;
+    const orphanPayGroup = "01KH00000000000000000000YY";
+    await owner
+      .insertInto("payGroupCopies")
+      .values({
+        id: orphanPayGroup,
+        name: "Orphan",
+        legalEntityId: unknownId,
+        archived: false,
+        version: 1,
+      })
+      .execute();
+    onTestFinished(() =>
+      owner
+        .deleteFrom("payGroupCopies")
+        .where("id", "=", orphanPayGroup)
+        .execute()
+        .then(() => {}),
+    );
+    // Put in place directly, as no form could for the Pay groups the Copies
+    // don't know.
+    const among: string[] = [];
+    for (const [fields, payGroupId] of [
+      [{}, recipherMonthly.id],
+      [{}, recipherWeekly.id],
+      [{ country: "NL" }, recipherBv.id],
+      [{ accountId: acme.id }, recipherMonthly.id],
+      [{ accountId: acme.id }, acmeMonthly.id],
+      [{ accountId: acme.id }, acmeScotland.id],
+      [{ accountId: brightside.id }, recipherWeekly.id],
+      [{}, orphanPayGroup],
+      [{}, unknownId],
+      [{}, null],
+    ] as const) {
+      const id = await addedByAdministrator(newWorker(fields));
+      await owner
+        .updateTable("workers")
+        .set({ payGroupId })
+        .where("id", "=", id)
+        .execute();
+      among.push(id);
+    }
+    // Each cause, some together: a Pay group Archived, a Legal Entity
+    // Archived, in another Country, and another Account's; and Workers
+    // moved where their Pay group no longer fits, as no form would.
+    await archivePayGroup(recipherWeekly.id);
+    await archiveLegalEntity(recipherBv.legalEntityId);
+    await changeLegalEntity(acmeMonthly.legalEntityId, { country: "IE" });
+    await changeLegalEntity(acmeScotland.legalEntityId, {
+      accountId: brightside.id,
+    });
+    await owner
+      .updateTable("workers")
+      .set({ country: "NL" })
+      .where("id", "=", among[0]!)
+      .execute();
+    await owner
+      .updateTable("workers")
+      .set({ accountId: null })
+      .where("id", "=", among[4]!)
+      .execute();
+
+    const flagged: string[] = [];
+    for (const id of among) {
+      if ((await data.findWorker(id))!.misassigned.length > 0) flagged.push(id);
+    }
+    expect(flagged).toHaveLength(6);
+    expect((await misassignedIds(among)).sort()).toEqual(flagged.sort());
+  });
+
   it("lists only those visible, and only the Archived with archived", async () => {
     const shown = await addedByAdministrator(
       newWorker({ payGroupId: recipherWeekly.id }),
@@ -667,12 +740,12 @@ describe("a Country or Account edit that would break a Worker's Pay group", () =
   const mismatch = (
     payGroup: { id: string; name: string },
     legalName: string,
-    fields: ("country" | "accountId")[],
+    misfits: ("country" | "account")[],
   ) => ({
     ok: false,
     failure: "payGroupMismatch",
     payGroup: { id: payGroup.id, name: payGroup.name, legalName },
-    fields,
+    misfits,
   });
 
   it("refuses a new Country the Pay group's Legal Entity isn't registered in, naming the Pay group", async () => {
@@ -689,9 +762,7 @@ describe("a Country or Account edit that would break a Worker's Pay group", () =
       ({ name }) => name === "Brightside Homes",
     )!;
     const { id, input } = await workerIn(acmeMonthly.id);
-    const refused = mismatch(acmeMonthly, "Acme Construction Ltd", [
-      "accountId",
-    ]);
+    const refused = mismatch(acmeMonthly, "Acme Construction Ltd", ["account"]);
 
     expect(
       await data.editWorker(
@@ -720,7 +791,7 @@ describe("a Country or Account edit that would break a Worker's Pay group", () =
         { administrator: true },
       ),
     ).toEqual(
-      mismatch(acmeMonthly, "Acme Construction Ltd", ["country", "accountId"]),
+      mismatch(acmeMonthly, "Acme Construction Ltd", ["country", "account"]),
     );
   });
 

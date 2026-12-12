@@ -21,7 +21,11 @@ import { Form, Link, useNavigation, type To } from "react-router";
 
 import { workerStatuses } from "../../db/values.ts";
 import type { FoundWorker } from "../data/workers.server";
-import { payGroupsFor, type PayGroupChoice } from "../lib/pay-groups";
+import {
+  mismatches,
+  payGroupsFor,
+  type PayGroupChoice,
+} from "../lib/pay-groups";
 import {
   checkWorker,
   workerFields,
@@ -96,23 +100,27 @@ function payGroupLabel({ payGroupId, payGroup }: FoundWorker) {
  * `worker`'s current Pay group as a choice, for when it isn't among those
  * offered, as for a Misassigned Worker or one the Copy doesn't know yet, so
  * an Administrator's save keeps it (the server allows an unchanged one):
- * marked if it or its Legal Entity is Archived. None if they have none, or
- * once the form's Country or Account is no longer the Worker's, since the
- * Pay group must fit a new one.
+ * marked if it or its Legal Entity is Archived, and if it doesn't fit the
+ * form's new Country or Account (`mismatches`), which the server refuses
+ * until it's changed or cleared. None if they have none.
  */
 function currentPayGroup(
   worker: FoundWorker | undefined,
-  { country, accountId }: { country?: string; accountId: string | null },
+  edited: { country?: string; accountId: string | null },
 ): ComboboxOption[] {
   if (!worker?.payGroupId) return [];
-  if (country !== worker.country || accountId !== worker.accountId) return [];
-  const { payGroup } = worker;
+  const legalEntity = worker.payGroup?.legalEntity;
+  const misfit =
+    legalEntity &&
+    edited.country &&
+    mismatches(legalEntity, worker, { ...edited, country: edited.country })
+      .length > 0;
   return [
     {
       value: worker.payGroupId,
-      label: payGroupLabel(worker),
-      archived: payGroup
-        ? payGroup.archived || payGroup.legalEntity?.archived === true
+      label: `${payGroupLabel(worker)}${misfit ? " (doesn’t fit)" : ""}`,
+      archived: worker.payGroup
+        ? worker.payGroup.archived || legalEntity?.archived === true
         : undefined,
     },
   ];
@@ -335,7 +343,8 @@ export function WorkerForm({
                   <Combobox
                     {...control}
                     // A new Country or Account offers other choices, keeping
-                    // the one chosen only if it's still among them.
+                    // the one chosen only if it's still among them, as the
+                    // Worker's current one always is.
                     key={`${country}:${accountId}`}
                     name="payGroupId"
                     options={payGroupChoices}

@@ -469,7 +469,7 @@ describe("the Pay group picker", () => {
     expect(await shownPayGroup()).toHaveTextContent(/^Unknown pay group$/);
   });
 
-  it("stops offering a Misassigned Worker's Pay group once their Country changes", async () => {
+  it("keeps a Worker's Pay group chosen once their Country changes, marked as not fitting", async () => {
     await putIn(catalina.id, acmeMonthly.id);
     await archivePayGroup(acmeMonthly.id);
     await editCatalina();
@@ -477,9 +477,12 @@ describe("the Pay group picker", () => {
     fireEvent.click(within(pane()).getByRole("combobox", { name: "Country" }));
     fireEvent.click(await screen.findByRole("option", { name: "Ireland" }));
 
-    expect(picker()).toHaveTextContent("None");
+    expect(picker()).toHaveTextContent(
+      "Monthly, Acme Construction Ltd (doesn’t fit)Archived",
+    );
     expect(await offered()).toEqual([
       "None",
+      "Monthly, Acme Construction Ltd (doesn’t fit)Archived",
       "Weekly, Acme Construction Ireland Ltd",
     ]);
   });
@@ -634,6 +637,55 @@ describe("the new and edit actions", () => {
 const mismatchIn = "Change or clear their pay group first:";
 
 describe("a Country or Account edit that would break the Pay group", () => {
+  it("is refused beside the Country when an Administrator leaves the Pay group as it is", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+    await editCatalina();
+
+    fireEvent.click(within(pane()).getByRole("combobox", { name: "Country" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Ireland" }));
+    save();
+
+    const country = () =>
+      within(pane()).getByRole("combobox", { name: "Country" });
+    await waitFor(() =>
+      expect(country()).toHaveAccessibleDescription(
+        `${mismatchIn} Monthly, Acme Construction Ltd is registered in another country`,
+      ),
+    );
+    await expectNoToast();
+    expect(
+      await owner
+        .selectFrom("workers")
+        .select(["country", "payGroupId"])
+        .where("id", "=", catalina.id)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ country: "GB", payGroupId: acmeMonthly.id });
+  });
+
+  it("is saved when an Administrator picks a Pay group that fits in the same save", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+    onTestFinished(() =>
+      owner
+        .updateTable("workers")
+        .set({ country: "GB", region: null })
+        .where("id", "=", catalina.id)
+        .execute()
+        .then(() => {}),
+    );
+    await editCatalina();
+
+    fireEvent.click(within(pane()).getByRole("combobox", { name: "Country" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Ireland" }));
+    await pick("Weekly, Acme Construction Ireland Ltd");
+    save();
+
+    await waitFor(async () =>
+      expect(await shownPayGroup()).toHaveTextContent(
+        "Weekly, Acme Construction Ireland Ltd",
+      ),
+    );
+  });
+
   it("is refused beside the Country, naming the Pay group, for anyone editing", async () => {
     await putIn(catalina.id, acmeMonthly.id);
     await editCatalina(ownerOf([acme.id]));
