@@ -56,6 +56,15 @@ export interface History {
   version: number;
 }
 
+export interface LegalEntityCopies {
+  accountId: string | null;
+  archived: boolean;
+  country: string;
+  id: string;
+  legalName: string;
+  version: number;
+}
+
 export interface ListCache {
   email: string;
   fetchedAt: Timestamp;
@@ -78,6 +87,14 @@ export interface Outbox {
   detailType: string;
   id: string;
   source: string;
+}
+
+export interface PayGroupCopies {
+  archived: boolean;
+  id: string;
+  legalEntityId: string;
+  name: string;
+  version: number;
 }
 
 export interface TupleOutbox {
@@ -110,9 +127,11 @@ export interface Workers {
 export interface DB {
   accountCopies: AccountCopies;
   history: History;
+  legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
   notes: Notes;
   outbox: Outbox;
+  payGroupCopies: PayGroupCopies;
   tupleOutbox: TupleOutbox;
   workers: Workers;
 }
