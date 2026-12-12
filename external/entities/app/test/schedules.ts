@@ -122,17 +122,23 @@ export async function addOperationsTeamIn(
 
 /**
  * Saves, through `data`, the Milestone set `milestoneSetId` of a Pay group
- * `addSchedulablePayGroup` added with Funding kept by the Operations team
- * alone.
+ * `addSchedulablePayGroup` added with Funding kept by the Operations team,
+ * alone unless the Legal Entity keeps it too.
  */
 export async function fundingByOperationsTeam(
   data: EntitiesData,
   milestoneSetId: string,
+  { withLegalEntity = false } = {},
 ) {
   const saved = await data.saveMilestoneSet(milestoneSetId, {
     name: (await data.findMilestoneSet(milestoneSetId))!.name,
     milestones: [
-      { ...funding, payrollProvider: false, operationsTeam: true },
+      {
+        ...funding,
+        legalEntity: withLegalEntity,
+        payrollProvider: false,
+        operationsTeam: true,
+      },
       payDateMilestone,
     ],
   });

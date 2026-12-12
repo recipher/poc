@@ -370,6 +370,34 @@ describe("generateSchedules", () => {
     expect(await landed(payGroupId)).toEqual({});
   });
 
+  it("skips a period whose Milestone has the Operations team with another Party when the Legal Entity has none", async () => {
+    const { payGroupId, legalEntityId, milestoneSetId } =
+      await addSchedulablePayGroup(owner, data, "LI");
+    await owner
+      .updateTable("legalEntities")
+      .set({ operationsTeamId: null })
+      .where("id", "=", legalEntityId)
+      .execute();
+    await holdCountryYears(owner, "LI", { 2026: {}, 2027: {} });
+    await fundingByOperationsTeam(data, milestoneSetId, {
+      withLegalEntity: true,
+    });
+
+    const generated = await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+
+    expect(outcomesOf(generated)).toEqual([
+      {
+        first: "2026-12-01",
+        kind: "skipped",
+        reasons: [{ kind: "missing-party", party: "operationsTeam" }],
+      },
+    ]);
+    expect(await landed(payGroupId)).toEqual({});
+  });
+
   it("makes no Draft for a period that matches its Live Schedule, discarding the one it had", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "DK");
     await holdCountryYears(owner, "DK", { 2026: {}, 2027: {} });

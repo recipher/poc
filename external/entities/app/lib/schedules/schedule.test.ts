@@ -769,6 +769,17 @@ describe("calculateSchedule's Operations team", () => {
       reasons: [{ kind: "missing-party", party: "operationsTeam" }],
     });
   });
+
+  it("can't make one when a Milestone names the team with another Party and the Legal Entity has none", () => {
+    const outcome = calculateSchedule(
+      teamInput({ operationsTeam: null, approvalBy: ["le", "team"] }),
+      { first: "2027-03-01", last: "2027-03-31" },
+    );
+    expect(outcome).toEqual({
+      kind: "unmade",
+      reasons: [{ kind: "missing-party", party: "operationsTeam" }],
+    });
+  });
 });
 
 describe("calculateSchedule's reasons it can't make one", () => {
