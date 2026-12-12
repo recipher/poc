@@ -313,11 +313,11 @@ export interface EntitiesData
    * the Operations team `input.operationsTeamId`, which must be open too.
    * It, its Pay group, their Added Changes, the Legal Entity's first, which
    * records whom it belongs to as the Account's id or `internal` and its
-   * Payroll provider and Operations team by id, and its `Legal Entity added` Event commit
-   * together, or, if any fails, none does. Refused if another Legal Entity, Archived or not,
-   * has its registration number in its Country, ignoring case and spaces:
-   * the unique index decides, so of two added at once, the second is
-   * refused.
+   * Payroll provider and Operations team by id, and its `Legal Entity
+   * added` Event commit together, or, if any fails, none does. Refused if
+   * another Legal Entity, Archived or not, has its registration number in
+   * its Country, ignoring case and spaces: the unique index decides, so of
+   * two added at once, the second is refused.
    */
   addLegalEntity(input: NewLegalEntity): Promise<AddLegalEntityResult>;
   /**
@@ -326,11 +326,12 @@ export interface EntitiesData
    * them, by the User, unless it's Archived. Whom it belongs to never
    * changes. A Payroll provider or Operations team it newly chooses must be
    * open, checked as it's written; the Payroll provider it has stays,
-   * Archived or not. Its Operations team's own History records nothing. It, its Edited Change, of only the fields
-   * that changed, and its `Legal Entity changed` Event commit together; a
-   * save that changes nothing writes and announces nothing. The last save wins: there's no version check. Refused, as
-   * adding is, if another Legal Entity, Archived or not, has its
-   * registration number in its Country.
+   * Archived or not. Its Operations team's own History records nothing.
+   * It, its Edited Change, of only the fields that changed, and its `Legal
+   * Entity changed` Event commit together; a save that changes nothing
+   * writes and announces nothing. The last save wins: there's no version
+   * check. Refused, as adding is, if another Legal Entity, Archived or
+   * not, has its registration number in its Country.
    */
   editLegalEntity(
     id: string,
