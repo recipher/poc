@@ -370,13 +370,7 @@ describe("the controls", () => {
     ).rejects.toMatchObject({ init: { status: 403 } });
     for (const intent of ["approve", "discard"]) {
       await expect(
-        submit(
-          approve,
-          { payGroupId },
-          payrollManager,
-          {},
-          { intent },
-        ),
+        submit(approve, { payGroupId }, payrollManager, {}, { intent }),
       ).rejects.toMatchObject({ init: { status: 403 } });
     }
     expect(await data.listGenerations(payGroupId)).toEqual(before);

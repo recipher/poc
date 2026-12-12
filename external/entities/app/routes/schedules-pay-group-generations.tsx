@@ -4,10 +4,7 @@ import { data, Link } from "react-router";
 
 import { ApproveSchedules } from "../components/approve-schedules";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import {
-  isAdministrator,
-  requireAdministrator,
-} from "../lib/fga.server";
+import { isAdministrator, requireAdministrator } from "../lib/fga.server";
 import type { DraftNow } from "../data/schedule-generations.server";
 import { useScheduleSearch } from "../lib/schedule-search";
 import {
