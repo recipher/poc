@@ -2,13 +2,17 @@
 
 The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday** and of a **Legal Entity** is kept the same way, and **Legal Entities** are shared the same way.
 
-Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Settings** and **Email change** from [Identity](identity.md), **Holiday** and **Sync** from [Holidays](holidays.md), and **Legal Entity** from [Entities](entities.md).
+Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), and **Legal Entity**, **Internal Legal Entity** and **Pay group** from [Entities](entities.md).
 
 ## Language
 
 **Worker**:
-A person who does the work, kept by the Worker **App**. Each has at most one **Account**.
+A person who does the work, kept by the Worker **App**. Each has at most one **Account**, and is paid in at most one **Pay group**, which an **Administrator** assigns. That **Pay group**'s **Legal Entity** is registered in the Worker's **Country**, and is either an **Internal Legal Entity** or belongs to the Worker's **Account**.
 _Avoid_: Employee, staff, technician
+
+**Misassigned**:
+A **Worker** in a **Pay group** they could no longer be assigned to, because it or its **Legal Entity** is **Archived**, or that **Legal Entity**'s **Country** or **Account** no longer matches the **Worker**'s. They stay in it until an **Administrator** moves them.
+_Avoid_: Invalid, broken, orphaned, stale
 
 **Account**:
 A business the **Workers** work for, kept by the Account **App**. Not a **User**'s sign-in.

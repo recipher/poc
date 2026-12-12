@@ -15,4 +15,4 @@ Saving a Pay group, generating and approving each lock the Pay group's row first
 
 ## Consequences
 
-- Adding a new Pay group is cheap only while Workers aren't on Pay groups. When they are, this needs revisiting.
+- Adding a new Pay group is cheap only while Workers aren't on Pay groups. Once they are, Archiving the old one makes its Workers **Misassigned** until each is moved ([0061](./0061-a-workers-pay-group-is-kept-by-worker-and-entities-changes-that-break-it-make-them-misassigned.md)).
