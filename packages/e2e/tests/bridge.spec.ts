@@ -70,7 +70,7 @@ test.describe("an app at its own URL", () => {
     const { core, app } = bridged(page);
 
     await expect(apps(core)).toBeVisible();
-    await expect(app.getByRole("heading", { name: "404" })).toBeVisible();
+    await expect(app.getByText("Not found", { exact: true })).toBeVisible();
     await expect(page).toHaveURL(`${urls.worker}/nope`);
   });
 
