@@ -23,7 +23,6 @@ import {
   type CalendarPeriod,
   type DayHoliday,
   type DayMilestone,
-  type Tone,
 } from "../lib/schedules/calendar";
 import {
   addDays,
@@ -34,7 +33,7 @@ import {
 } from "../lib/schedules/days";
 import { dayLabel } from "../lib/schedules/pay-periods";
 import type { Calendar } from "../lib/schedules/schedule";
-import { statusInWords } from "../lib/schedules/status";
+import { statusColour, statusInWords } from "../lib/schedules/status";
 
 import { CalendarKey, PartyDots, PartyToggles } from "./schedules-calendar";
 
@@ -53,26 +52,13 @@ const fullDayFormat = new Intl.DateTimeFormat("en-GB", {
   timeZone: "UTC",
 });
 
-/** A Pay date's fill, by its Schedule's tone. */
-const fills: Record<Tone, string> = {
-  live: "bg-emerald-600 text-white",
-  draft: "bg-amber-400 text-amber-950",
-  "out-of-date": "bg-red-500 text-white",
-};
-
-/** Another Milestone's ring, by its Schedule's tone. */
-const rings: Record<Tone, string> = {
-  live: "ring-2 ring-inset ring-emerald-500",
-  draft: "ring-2 ring-inset ring-amber-500",
-  "out-of-date": "ring-2 ring-inset ring-red-500",
-};
-
 /**
  * A year at a time as twelve small months, with a button per year of
  * `span` (the 1sts of its first and last months), opening on `today`'s.
- * A day with a Pay date is filled, one with another Milestone ringed,
- * coloured by its Schedule's status (an unchosen Draft's faded); one with
- * only the Live date a replacing Draft moves is ringed dashed. A Holiday
+ * A day with a Milestone is drawn as the Month calendar's chips are,
+ * coloured by its Schedule's status (an unchosen Draft's faded), bold for a
+ * Pay date, and its tooltip coloured to match; one with only the Live date
+ * a replacing Draft moves is ringed dashed. A Holiday
  * underlines its day in the colours of the Parties keeping it, and the
  * "Holidays of" toggles leave a Party's out. Each day with something on
  * it says what in a tooltip. Under each month are the Pay periods
@@ -277,8 +263,8 @@ function Month({
 }
 
 /**
- * A day of a small month: filled for a Pay date, else ringed for another
- * Milestone (dashed for only a Live date a Draft moves), underlined for
+ * A day of a small month: a chip in its Schedule's colours for a Milestone,
+ * bold for a Pay date (dashed for only a Live date a Draft moves), underlined for
  * its Holidays, with a tooltip saying what's on it should anything be.
  */
 function Day({
@@ -301,9 +287,9 @@ function Day({
   const lead = payDate ?? on[0];
   const tone = lead && toneOf(lead.period.status);
   const mark = payDate
-    ? "filled"
+    ? "pay-date"
     : lead
-      ? "ringed"
+      ? "milestone"
       : milestones.length > 0
         ? "ghost"
         : undefined;
@@ -323,7 +309,8 @@ function Day({
       className={cn(
         "relative flex h-6 cursor-pointer items-center justify-center rounded-sm",
         nonWorking && "bg-muted/60 text-muted-foreground",
-        tone && (payDate ? cn("font-semibold", fills[tone]) : rings[tone]),
+        tone && cn("border", tones[tone].chip),
+        payDate && "font-semibold",
         mark === "ghost" &&
           "outline-1 outline-offset-[-2px] outline-muted-foreground/60 outline-dashed",
         lead?.period.unchosen && "opacity-50",
@@ -359,7 +346,7 @@ function Day({
   return (
     <Tooltip>
       <TooltipTrigger asChild>{button}</TooltipTrigger>
-      <TooltipContent>
+      <TooltipContent colour={lead && statusColour(lead.period.status)}>
         <DayInWords
           day={day}
           holidays={holidays}

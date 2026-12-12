@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from "vitest";
 
 import type { Calendar } from "../lib/schedules/schedule";
 
-import type { CalendarParty, CalendarPeriod } from "../lib/schedules/calendar";
+import {
+  tones,
+  type CalendarParty,
+  type CalendarPeriod,
+} from "../lib/schedules/calendar";
 import { SchedulesYear } from "./schedules-year";
 
 // An invented calendar: Fri 25 Dec 2026 is Christmas in GB and Ireland;
@@ -125,14 +129,26 @@ const underlines = (label: string) =>
 
 /** The tooltip `trigger` shows once focused; closed again after. */
 async function tooltipOf(trigger: Element) {
+  return (await openTooltip(trigger)).text;
+}
+
+/** The colour of the tooltip `trigger` shows, as `TooltipContent` marks it. */
+async function tooltipColourOf(trigger: Element) {
+  return (await openTooltip(trigger)).colour;
+}
+
+async function openTooltip(trigger: Element) {
   fireEvent.focus(trigger);
   const tooltip = await screen.findByRole("tooltip");
   const text = tooltip.textContent;
+  const colour = document
+    .querySelector("[data-slot=tooltip-content]")!
+    .getAttribute("data-colour");
   await act(async () => {
     fireEvent.blur(trigger);
     fireEvent.keyDown(document.body, { key: "Escape" });
   });
-  return text;
+  return { text, colour };
 }
 
 describe("the Year calendar", () => {
@@ -162,19 +178,29 @@ describe("the Year calendar", () => {
     expect(screen.queryByRole("group", { name: "January 2026" })).toBeNull();
   });
 
-  it("fills a Pay date and rings other Milestones, coloured by status", () => {
+  it("marks a Pay date, bold, and other Milestones, in the Month calendar's chip colours by status", () => {
     renderYear();
-    expect(day("Thu 31 Dec 2026")).toHaveAttribute("data-mark", "filled");
+    expect(day("Thu 31 Dec 2026")).toHaveAttribute("data-mark", "pay-date");
     expect(day("Thu 31 Dec 2026")).toHaveAttribute("data-tone", "live");
-    expect(day("Tue 29 Dec 2026")).toHaveAttribute("data-mark", "ringed");
+    expect(day("Thu 31 Dec 2026")).toHaveClass(
+      "font-semibold",
+      ...tones.live.chip.split(" "),
+    );
+    expect(day("Tue 29 Dec 2026")).toHaveAttribute("data-mark", "milestone");
     expect(day("Tue 29 Dec 2026")).toHaveAttribute("data-tone", "live");
-    expect(day("Thu 26 Nov 2026")).toHaveAttribute("data-mark", "ringed");
+    expect(day("Tue 29 Dec 2026")).toHaveClass(...tones.live.chip.split(" "));
+    expect(day("Tue 29 Dec 2026")).not.toHaveClass("font-semibold");
+    expect(day("Thu 26 Nov 2026")).toHaveAttribute("data-mark", "milestone");
     expect(day("Thu 26 Nov 2026")).toHaveAttribute("data-tone", "out-of-date");
+    expect(day("Thu 26 Nov 2026")).toHaveClass(
+      ...tones["out-of-date"].chip.split(" "),
+    );
     expect(day("Wed 30 Dec 2026")).not.toHaveAttribute("data-mark");
 
     fireEvent.click(screen.getByRole("button", { name: "2027" }));
-    expect(day("Fri 29 Jan 2027")).toHaveAttribute("data-mark", "filled");
+    expect(day("Fri 29 Jan 2027")).toHaveAttribute("data-mark", "pay-date");
     expect(day("Fri 29 Jan 2027")).toHaveAttribute("data-tone", "draft");
+    expect(day("Fri 29 Jan 2027")).toHaveClass(...tones.draft.chip.split(" "));
   });
 
   it("fades the Drafts not chosen", () => {
@@ -199,7 +225,7 @@ describe("the Year calendar", () => {
         },
       ],
     });
-    expect(day("Thu 24 Dec 2026")).toHaveAttribute("data-mark", "ringed");
+    expect(day("Thu 24 Dec 2026")).toHaveAttribute("data-mark", "milestone");
     expect(day("Tue 29 Dec 2026")).toHaveAttribute("data-mark", "ghost");
   });
 
@@ -234,6 +260,14 @@ describe("the Year calendar", () => {
     const text = await tooltipOf(day("Mon 30 Nov 2026"));
     expect(text).toContain("St Andrew’s Day: Legal entity");
     expect(text).toContain("Pay date · Nov 2026");
+  });
+
+  it("colours a day's tooltip by its Schedule's status, as the Month calendar's are", async () => {
+    renderYear();
+    expect(await tooltipColourOf(day("Mon 30 Nov 2026"))).toBe("red");
+    expect(await tooltipColourOf(day("Thu 31 Dec 2026"))).toBe("green");
+    fireEvent.click(screen.getByRole("button", { name: "2027" }));
+    expect(await tooltipColourOf(day("Fri 29 Jan 2027"))).toBe("amber");
   });
 
   it("lists under each month the Pay periods starting in it, with their status", () => {
