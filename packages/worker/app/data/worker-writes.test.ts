@@ -48,10 +48,14 @@ const sanne = seeded.find((worker) => worker.name === "Sanne Visser")!;
 const { id: sanneId, ...sanneInput } = sanne;
 const luka = seeded.find((worker) => worker.name === "Luka Kovačević")!;
 
-/** A seeded Worker as `findWorker` shows it: with its Pay group, none. */
+/**
+ * A seeded Worker as `findWorker` shows it: with its Pay group, none, so
+ * not Misassigned.
+ */
 const shown = (worker: (typeof seeded)[number], archived: boolean) => ({
   ...inList(worker, archived),
   payGroup: null,
+  misassigned: [],
 });
 
 /** A seeded Worker as the list shows it, with its seeded Account. */
@@ -98,6 +102,7 @@ describe("adding a Worker", () => {
       archived: false,
       account: null,
       payGroup: null,
+      misassigned: [],
     });
     expect(await listed("mia novak")).toEqual([
       { id, ...mia, archived: false, account: null },
@@ -138,6 +143,7 @@ describe("editing a Worker", () => {
       archived: false,
       account: null,
       payGroup: null,
+      misassigned: [],
     });
     const after = await audit(sanneId);
     expect(after).toMatchObject({ createdBy: SYSTEM, updatedBy: alice });

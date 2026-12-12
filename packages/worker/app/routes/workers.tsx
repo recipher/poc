@@ -37,10 +37,13 @@ import type { Route } from "./+types/workers";
  * whose Accounts have no Workers, it's an empty state, offering Add with
  * `can_create` on `app:worker`, or Not permitted without it. The list, too,
  * offers Add only with `can_create`. When FGA doesn't answer and nothing is
- * cached, it lists nothing and offers a retry: it fails closed.
+ * cached, it lists nothing and offers a retry: it fails closed. Only an
+ * Administrator, whose list is unfiltered, may list only the Misassigned
+ * Workers: anyone else's `misassigned` is ignored.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { query, archived, page, size } = listSearchOfRequest(request);
+  const search = listSearchOfRequest(request);
+  const { query, archived, page, size } = search;
   const workers = context.get(workerDataContext);
   let visible;
   try {
@@ -51,6 +54,8 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       view: "list" as const,
       query,
       archived,
+      misassigned: false,
+      administrator: false,
       size,
       unavailable: true,
       canCreate: false,
@@ -74,20 +79,36 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     }
     return { view: "one" as const };
   }
+  const administrator = visible === "all";
+  const misassigned = administrator && search.misassigned;
   return {
     view: "list" as const,
     query,
     archived,
+    misassigned,
+    administrator,
     size,
     unavailable: false,
     canCreate: await mayCreate(context, "worker"),
-    ...(await workers.searchWorkers(query, { visible, archived, page, size })),
+    ...(await workers.searchWorkers(query, {
+      visible,
+      archived,
+      misassigned,
+      page,
+      size,
+    })),
   };
 }
 
 /** What the list says when it lists nothing. */
-function emptyMessage(query: string, archived: boolean) {
-  const workers = archived ? "archived workers" : "workers";
+function emptyMessage(query: string, archived: boolean, misassigned: boolean) {
+  const workers = [
+    archived && "archived",
+    misassigned && "misassigned",
+    "workers",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return query.trim() ? (
     <>
       No {workers} match{" "}
@@ -132,8 +153,14 @@ function Unavailable() {
  */
 export default function Workers({ loaderData }: Route.ComponentProps) {
   // Added, changed, Archived and restored Workers show without a reload, and
-  // so do changes to the Accounts they work for, once Worker's Copy has them.
-  useNudges({ kinds: ["worker", "account"] });
+  // so do changes to the Accounts they work for, once Worker's Copy has them,
+  // and, listing the Misassigned, to Pay groups and Legal Entities.
+  const misassigned = loaderData.view === "list" && loaderData.misassigned;
+  useNudges({
+    kinds: misassigned
+      ? ["worker", "account", "pay-group", "legal-entity"]
+      : ["worker", "account"],
+  });
   if (loaderData.view === "one") {
     return <Outlet context={oneRecordOutlet} />;
   }
@@ -179,10 +206,16 @@ function NoWorkers({ canCreate }: { canCreate: boolean }) {
   );
 }
 
+/** How a link under the list that filters it looks. */
+const filterLink =
+  "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
+
 /** The list, beside the Worker selected or the form open, if any. */
 function WorkersList({
   query,
   archived,
+  misassigned,
+  administrator,
   size,
   unavailable,
   canCreate,
@@ -262,7 +295,7 @@ function WorkersList({
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {emptyMessage(query, archived)}
+            {emptyMessage(query, archived, misassigned)}
           </p>
         )}
         {/* Previous and Next keep the path, so the selection stays open. */}
@@ -270,21 +303,47 @@ function WorkersList({
           page={page}
           pages={pages}
           href={(to) =>
-            pathname + searchFor({ query, archived, page: to, size })
+            pathname +
+            searchFor({ query, archived, misassigned, page: to, size })
           }
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />
           )}
         />
-        <Link
-          to={{
-            pathname: "/",
-            search: searchFor({ query, archived: !archived, page: 1, size }),
-          }}
-          className="self-start text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
-        >
-          {archived ? "Hide archived" : "Show archived"}
-        </Link>
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <Link
+            to={{
+              pathname: "/",
+              search: searchFor({
+                query,
+                archived: !archived,
+                misassigned,
+                page: 1,
+                size,
+              }),
+            }}
+            className={filterLink}
+          >
+            {archived ? "Hide archived" : "Show archived"}
+          </Link>
+          {administrator && (
+            <Link
+              to={{
+                pathname: "/",
+                search: searchFor({
+                  query,
+                  archived,
+                  misassigned: !misassigned,
+                  page: 1,
+                  size,
+                }),
+              }}
+              className={filterLink}
+            >
+              {misassigned ? "Show all" : "Show misassigned"}
+            </Link>
+          )}
+        </div>
       </section>
       <section
         aria-label="Selected worker"

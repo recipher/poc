@@ -40,16 +40,44 @@ const unknownId = "01KH00000000000000000000ZZ";
 
 /**
  * Archives a row of one of Worker's Copies, as Entities' Event would, for
- * the test: it's restored once the test finishes.
+ * the test: it's restored once the test finishes, or when the function it
+ * returns is called.
  */
 const archiveIn =
   (copy: "payGroupCopies" | "legalEntityCopies") => async (id: string) => {
     const archived = (archived: boolean) =>
       owner.updateTable(copy).set({ archived }).where("id", "=", id).execute();
     await archived(true);
-    onTestFinished(() => archived(false).then(() => {}));
+    const restore = () => archived(false).then(() => {});
+    onTestFinished(restore);
+    return restore;
   };
 const archivePayGroup = archiveIn("payGroupCopies");
+
+/**
+ * Changes a Legal Entity in Worker's Copy, as Entities' Event would, for the
+ * test: it's changed back once the test finishes, or when the function it
+ * returns is called.
+ */
+const changeLegalEntity = async (
+  id: string,
+  change: { country?: string; accountId?: string | null },
+) => {
+  const was = await owner
+    .selectFrom("legalEntityCopies")
+    .select(["country", "accountId"])
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+  const set = (values: typeof change) =>
+    owner.updateTable("legalEntityCopies").set(values).where("id", "=", id);
+  await set(change).execute();
+  const undo = () =>
+    set(was)
+      .execute()
+      .then(() => {});
+  onTestFinished(undo);
+  return undo;
+};
 const archiveLegalEntity = archiveIn("legalEntityCopies");
 
 let emails = 0;
@@ -420,5 +448,212 @@ describe("the Pay groups an Administrator may choose", () => {
       [recipherMonthly.id, "Monthly salaried, Recipher Ltd"],
     ]);
     expect(await choicesFor("NL", null)).toEqual([]);
+  });
+});
+
+describe("a Misassigned Worker", () => {
+  /** A new Worker of Acme in GB, in Acme's Monthly Pay group. */
+  const acmeWorker = () =>
+    addedByAdministrator(
+      newWorker({ accountId: acme.id, payGroupId: acmeMonthly.id }),
+    );
+
+  it("is one whose Pay group is Archived, until it's restored", async () => {
+    const id = await acmeWorker();
+    const restore = await archivePayGroup(acmeMonthly.id);
+
+    expect(await data.findWorker(id)).toMatchObject({
+      payGroupId: acmeMonthly.id,
+      misassigned: ["payGroupArchived"],
+    });
+
+    await restore();
+    expect(await data.findWorker(id)).toMatchObject({ misassigned: [] });
+  });
+
+  it("is one whose Pay group's Legal Entity is Archived, until it's restored", async () => {
+    const id = await acmeWorker();
+    const restore = await archiveLegalEntity(acmeMonthly.legalEntityId);
+
+    expect(await data.findWorker(id)).toMatchObject({
+      misassigned: ["legalEntityArchived"],
+    });
+
+    await restore();
+    expect(await data.findWorker(id)).toMatchObject({ misassigned: [] });
+  });
+
+  it("is one whose Pay group's Legal Entity is now registered in another Country, until it's back", async () => {
+    const id = await acmeWorker();
+    const undo = await changeLegalEntity(acmeMonthly.legalEntityId, {
+      country: "IE",
+    });
+
+    expect(await data.findWorker(id)).toMatchObject({
+      misassigned: ["country"],
+      payGroup: { legalEntity: { country: "IE" } },
+    });
+
+    await undo();
+    expect(await data.findWorker(id)).toMatchObject({ misassigned: [] });
+  });
+
+  it("is one whose Pay group's Legal Entity now belongs to another Account, until it's back", async () => {
+    const id = await acmeWorker();
+    const brightside = accounts.find(
+      ({ name }) => name === "Brightside Homes",
+    )!;
+    const undo = await changeLegalEntity(acmeMonthly.legalEntityId, {
+      accountId: brightside.id,
+    });
+
+    expect(await data.findWorker(id)).toMatchObject({
+      misassigned: ["account"],
+    });
+
+    await undo();
+    expect(await data.findWorker(id)).toMatchObject({ misassigned: [] });
+  });
+
+  it("gives every reason that applies", async () => {
+    const id = await acmeWorker();
+    await archivePayGroup(acmeMonthly.id);
+    await archiveLegalEntity(acmeMonthly.legalEntityId);
+    await changeLegalEntity(acmeMonthly.legalEntityId, { country: "IE" });
+
+    expect(await data.findWorker(id)).toMatchObject({
+      misassigned: ["payGroupArchived", "legalEntityArchived", "country"],
+    });
+  });
+
+  it("keeps their Pay group when an Administrator edits their other fields", async () => {
+    const input = newWorker({ accountId: acme.id, payGroupId: acmeMonthly.id });
+    const id = await addedByAdministrator(input);
+    await archivePayGroup(acmeMonthly.id);
+
+    const edited = await data.editWorker(
+      id,
+      { ...input, role: "Site manager" },
+      { administrator: true },
+    );
+
+    expect(edited).toMatchObject({
+      ok: true,
+      value: { role: "Site manager", payGroupId: acmeMonthly.id },
+    });
+    expect(await data.findWorker(id)).toMatchObject({
+      misassigned: ["payGroupArchived"],
+    });
+  });
+
+  it("isn't one whose Pay group the Copy doesn't know yet", async () => {
+    const id = await acmeWorker();
+    await owner
+      .updateTable("workers")
+      .set({ payGroupId: unknownId })
+      .where("id", "=", id)
+      .execute();
+
+    expect(await data.findWorker(id)).toMatchObject({
+      payGroupId: unknownId,
+      payGroup: null,
+      misassigned: [],
+    });
+  });
+});
+
+describe("listing Misassigned Workers", () => {
+  /** The ids of the Misassigned Workers `options` list, among `among`. */
+  const misassignedIds = async (
+    among: string[],
+    options: { visible?: string[] | "all"; archived?: boolean } = {},
+  ) => {
+    const { workers } = await data.searchWorkers("Mia Novak", {
+      visible: "all",
+      ...options,
+      misassigned: true,
+      size: 1000,
+    });
+    return workers.map(({ id }) => id).filter((id) => among.includes(id));
+  };
+
+  it("lists exactly the Misassigned Workers, for each cause", async () => {
+    const recipherLtdWorker = await addedByAdministrator(
+      newWorker({ payGroupId: recipherMonthly.id }),
+    );
+    const acmeLtdWorker = await addedByAdministrator(
+      newWorker({ accountId: acme.id, payGroupId: acmeMonthly.id }),
+    );
+    const scotlandWorker = await addedByAdministrator(
+      newWorker({ accountId: acme.id, payGroupId: acmeScotland.id }),
+    );
+    const weeklyWorker = await addedByAdministrator(
+      newWorker({ payGroupId: recipherWeekly.id }),
+    );
+    const fine = await addedByAdministrator(
+      newWorker({ accountId: acme.id, payGroupId: recipherMonthly.id }),
+    );
+    const none = await addedByAdministrator(newWorker());
+    const unknown = await addedByAdministrator(newWorker());
+    await owner
+      .updateTable("workers")
+      .set({ payGroupId: unknownId })
+      .where("id", "=", unknown)
+      .execute();
+    const among = [
+      recipherLtdWorker,
+      acmeLtdWorker,
+      scotlandWorker,
+      weeklyWorker,
+      fine,
+      none,
+      unknown,
+    ];
+    expect(await misassignedIds(among)).toEqual([]);
+
+    await archivePayGroup(recipherWeekly.id);
+    await changeLegalEntity(acmeMonthly.legalEntityId, { country: "IE" });
+    await changeLegalEntity(acmeScotland.legalEntityId, {
+      accountId: accounts.find(({ name }) => name === "Brightside Homes")!.id,
+    });
+    expect((await misassignedIds(among)).sort()).toEqual(
+      [weeklyWorker, acmeLtdWorker, scotlandWorker].sort(),
+    );
+
+    await archiveLegalEntity(recipherLtd.id);
+    expect((await misassignedIds(among)).sort()).toEqual(
+      [
+        weeklyWorker,
+        acmeLtdWorker,
+        scotlandWorker,
+        recipherLtdWorker,
+        fine,
+      ].sort(),
+    );
+  });
+
+  it("lists only those visible, and only the Archived with archived", async () => {
+    const shown = await addedByAdministrator(
+      newWorker({ payGroupId: recipherWeekly.id }),
+    );
+    const hidden = await addedByAdministrator(
+      newWorker({ payGroupId: recipherWeekly.id }),
+    );
+    const archived = await addedByAdministrator(
+      newWorker({ payGroupId: recipherWeekly.id }),
+    );
+    await data.archiveWorker(archived);
+    await archivePayGroup(recipherWeekly.id);
+    const among = [shown, hidden, archived];
+
+    expect(await misassignedIds(among, { visible: [shown, archived] })).toEqual(
+      [shown],
+    );
+    expect(
+      await misassignedIds(among, {
+        visible: [shown, archived],
+        archived: true,
+      }),
+    ).toEqual([archived]);
   });
 });

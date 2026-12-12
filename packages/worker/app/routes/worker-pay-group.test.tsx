@@ -11,7 +11,7 @@ import {
   within,
 } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, onTestFinished } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import { legalEntities, payGroups } from "../../db/seeded-entities.ts";
@@ -74,6 +74,41 @@ const putIn = (id: string, payGroupId: string | null) =>
     .set({ payGroupId })
     .where("id", "=", id)
     .execute();
+
+/** Archives a Pay group in Worker's Copy until the test finishes. */
+async function archivePayGroup(id: string) {
+  const archived = (archived: boolean) =>
+    owner
+      .updateTable("payGroupCopies")
+      .set({ archived })
+      .where("id", "=", id)
+      .execute();
+  await archived(true);
+  onTestFinished(() => archived(false).then(() => {}));
+}
+
+/**
+ * Changes a Legal Entity in Worker's Copy, as Entities' Event would, until
+ * the test finishes.
+ */
+async function changeLegalEntity(
+  id: string,
+  change: { archived?: boolean; country?: string; accountId?: string },
+) {
+  const was = await owner
+    .selectFrom("legalEntityCopies")
+    .select(["archived", "country", "accountId"])
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+  const set = (values: typeof change | typeof was) =>
+    owner
+      .updateTable("legalEntityCopies")
+      .set(values)
+      .where("id", "=", id)
+      .execute();
+  await set(change);
+  onTestFinished(() => set(was).then(() => {}));
+}
 
 /** A request's context, as the root middleware leaves it, for `grants`. */
 function requestContext(grants?: Grants) {
@@ -190,6 +225,113 @@ describe("a Worker's page", () => {
 
     expect(await shownPayGroup()).toHaveTextContent(/^Unknown pay group$/);
   });
+
+  it("warns an Administrator that a Worker whose Pay group is Archived is Misassigned", async () => {
+    await putIn(sanne.id, recipherBv.id);
+    await archivePayGroup(recipherBv.id);
+    renderAt(`/workers/${sanne.id}`);
+
+    expect(await shownPayGroup()).toHaveTextContent(
+      "Misassigned: Pay group Archived",
+    );
+  });
+
+  it("warns an Administrator of every reason a Worker is Misassigned", async () => {
+    await putIn(sanne.id, recipherBv.id);
+    await changeLegalEntity(recipherBv.legalEntityId, {
+      archived: true,
+      country: "IE",
+    });
+    renderAt(`/workers/${sanne.id}`);
+
+    expect(await shownPayGroup()).toHaveTextContent(
+      "Misassigned: Legal Entity Archived, Legal Entity registered in IE",
+    );
+  });
+
+  it("warns an Administrator when the Legal Entity belongs to another Account", async () => {
+    const brightside = accounts.find((a) => a.name === "Brightside Homes")!;
+    await putIn(catalina.id, acmeMonthly.id);
+    await changeLegalEntity(acmeMonthly.legalEntityId, {
+      accountId: brightside.id,
+    });
+    renderAt(`/workers/${catalina.id}`);
+
+    expect(await shownPayGroup()).toHaveTextContent(
+      "Misassigned: Legal Entity belongs to another Account",
+    );
+  });
+
+  it("doesn't warn of a Pay group that still fits", async () => {
+    await putIn(sanne.id, recipherBv.id);
+    renderAt(`/workers/${sanne.id}`);
+
+    expect(await shownPayGroup()).not.toHaveTextContent("Misassigned");
+  });
+
+  it("doesn't warn anyone but an Administrator", async () => {
+    await putIn(sanne.id, recipherBv.id);
+    await archivePayGroup(recipherBv.id);
+    renderAt(`/workers/${sanne.id}`, ownerOf([acme.id]));
+
+    expect(await shownPayGroup()).not.toHaveTextContent("Misassigned");
+  });
+});
+
+const list = () => screen.getByRole("region", { name: "Workers" });
+/** The list's rows, as text. */
+const listed = () =>
+  within(list())
+    .queryAllByRole("listitem")
+    .map((item) => item.textContent);
+
+describe("the Misassigned filter", () => {
+  it("lists an Administrator only the Misassigned Workers", async () => {
+    await putIn(sanne.id, recipherBv.id);
+    await putIn(catalina.id, acmeMonthly.id);
+    await archivePayGroup(recipherBv.id);
+    renderAt("/");
+    await screen.findByRole("heading", { name: "Workers" });
+
+    const show = within(list()).getByRole("link", { name: "Show misassigned" });
+    expect(show).toHaveAttribute("href", "/?misassigned");
+    fireEvent.click(show);
+
+    await within(list()).findByRole("link", { name: "Show all" });
+    expect(listed()).toHaveLength(1);
+    expect(listed()[0]).toContain("Sanne Visser");
+    expect(
+      within(list()).getByRole("link", { name: /Sanne Visser/ }),
+    ).toHaveAttribute("href", `/workers/${sanne.id}?misassigned`);
+    expect(
+      within(list()).getByRole("link", { name: "Show all" }),
+    ).toHaveAttribute("href", "/");
+  });
+
+  it("combines with Show archived", async () => {
+    renderAt("/?misassigned");
+    await within(
+      await screen.findByRole("region", { name: "Workers" }),
+    ).findByRole("link", { name: "Show all" });
+
+    expect(
+      within(list()).getByRole("link", { name: "Show archived" }),
+    ).toHaveAttribute("href", "/?archived&misassigned");
+    expect(listed()).toEqual([]);
+    expect(within(list()).getByText("No misassigned workers.")).toBeVisible();
+  });
+
+  it("isn't offered to anyone else, nor followed from the URL", async () => {
+    await putIn(sanne.id, recipherBv.id);
+    await archivePayGroup(recipherBv.id);
+    renderAt("/?misassigned", ownerOf([acme.id]));
+    await screen.findByRole("heading", { name: "Workers" });
+
+    expect(
+      within(list()).queryByRole("link", { name: "Show misassigned" }),
+    ).toBeNull();
+    expect(listed().join()).toContain("Catalina Muñoz");
+  });
 });
 
 const picker = () =>
@@ -291,6 +433,55 @@ describe("the Pay group picker", () => {
     fireEvent.click(within(pane()).getByRole("combobox", { name: "Account" }));
     fireEvent.click(await screen.findByRole("option", { name: "No account" }));
     expect(await offered()).toEqual(["None"]);
+  });
+
+  it("keeps a Misassigned Worker's Pay group chosen, so an Administrator saves other fields without moving them", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+    await archivePayGroup(acmeMonthly.id);
+    await editCatalina();
+
+    expect(picker()).toHaveTextContent("Monthly, Acme Construction Ltd");
+    expect(await offered()).toContain("Monthly, Acme Construction LtdArchived");
+    fireEvent.change(within(pane()).getByLabelText("Role"), {
+      target: { value: "Site manager" },
+    });
+    save();
+
+    await waitFor(async () =>
+      expect(await shownPayGroup()).toHaveTextContent(
+        "Monthly, Acme Construction Ltd",
+      ),
+    );
+    expect(pane()).toHaveTextContent("Site manager");
+  });
+
+  it("keeps a Pay group the Copy doesn't know yet chosen, as Unknown pay group", async () => {
+    const unknown = "01KH00000000000000000000ZZ";
+    await putIn(catalina.id, unknown);
+    await editCatalina();
+
+    expect(picker()).toHaveTextContent("Unknown pay group");
+    save();
+
+    await waitFor(() =>
+      expect(screen.queryByRole("heading", { name: /^Edit/ })).toBeNull(),
+    );
+    expect(await shownPayGroup()).toHaveTextContent(/^Unknown pay group$/);
+  });
+
+  it("stops offering a Misassigned Worker's Pay group once their Country changes", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+    await archivePayGroup(acmeMonthly.id);
+    await editCatalina();
+
+    fireEvent.click(within(pane()).getByRole("combobox", { name: "Country" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Ireland" }));
+
+    expect(picker()).toHaveTextContent("None");
+    expect(await offered()).toEqual([
+      "None",
+      "Weekly, Acme Construction Ireland Ltd",
+    ]);
   });
 
   it("is offered on a new Worker's form to an Administrator, starting at None", async () => {

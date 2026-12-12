@@ -59,6 +59,8 @@ import type {
 import type { NoteInput, WorkerInput } from "./worker-input.server.ts";
 import {
   fitsWorker,
+  whyMisassigned,
+  type MisassignedReason,
   type PayGroupChoice,
   type WorkerPlace,
 } from "../lib/pay-groups.ts";
@@ -119,6 +121,11 @@ export type WorkerPayGroup = Pick<
  */
 export type FoundWorker = WorkerWithAccount & {
   payGroup: WorkerPayGroup | null;
+  /**
+   * Why the Worker is Misassigned (`whyMisassigned`), worked out from the
+   * Copies as it's read: none if they aren't.
+   */
+  misassigned: MisassignedReason[];
 };
 
 /**
@@ -188,13 +195,15 @@ export interface WorkerData {
    * the ids) whose name or role contains `query`, ignoring case, by name and
    * then id, `size` (`pageSize` by default) to a page. Everyone visible for
    * a blank query. Leaves Archived Workers out, or, with `archived`, lists
-   * only them. A page past the end is the last.
+   * only them. With `misassigned`, lists only the Misassigned ones
+   * (`whyMisassigned`). A page past the end is the last.
    */
   searchWorkers(
     query: string,
     options: {
       visible: Viewable;
       archived?: boolean;
+      misassigned?: boolean;
       page?: number;
       size?: number;
     },
@@ -416,7 +425,13 @@ export function createWorkerData(
 
     async searchWorkers(
       query,
-      { visible, archived = false, page = 1, size = pageSize },
+      {
+        visible,
+        archived = false,
+        misassigned = false,
+        page = 1,
+        size = pageSize,
+      },
     ) {
       const pattern = contains(query);
       const matching = db
@@ -425,6 +440,7 @@ export function createWorkerData(
           qb.where("id", "=", sql<string>`any(${visible}::text[])`),
         )
         .where("archived", "=", archived)
+        .$if(misassigned, (qb) => qb.where(isMisassigned))
         .$if(pattern !== undefined, (qb) =>
           qb.where((eb) =>
             eb.or([
@@ -452,10 +468,16 @@ export function createWorkerData(
 
     async findWorker(id) {
       if (id === undefined) return undefined;
-      return withAccount()
+      const worker = await withAccount()
         .select(payGroup)
         .where("id", "=", id)
         .executeTakeFirst();
+      return (
+        worker && {
+          ...worker,
+          misassigned: whyMisassigned(worker.payGroup, worker),
+        }
+      );
     },
 
     async listAccounts(asker) {
@@ -929,6 +951,40 @@ function payGroup(eb: ExpressionBuilder<DB, "workers">) {
       )
       .whereRef("payGroupCopies.id", "=", "workers.payGroupId"),
   ).as("payGroup");
+}
+
+/**
+ * Whether a Worker is Misassigned, as `whyMisassigned` works it out: in a
+ * Pay group the Copy knows, whose Legal Entity the Copy knows, with either
+ * Archived, or the Legal Entity in another Country, or another Account's.
+ */
+function isMisassigned(eb: ExpressionBuilder<DB, "workers">) {
+  return eb.exists(
+    eb
+      .selectFrom("payGroupCopies")
+      .innerJoin(
+        "legalEntityCopies",
+        "legalEntityCopies.id",
+        "payGroupCopies.legalEntityId",
+      )
+      .select(sql.lit(1).as("one"))
+      .whereRef("payGroupCopies.id", "=", "workers.payGroupId")
+      .where((eb) =>
+        eb.or([
+          eb("payGroupCopies.archived", "=", true),
+          eb("legalEntityCopies.archived", "=", true),
+          eb("legalEntityCopies.country", "<>", eb.ref("workers.country")),
+          eb.and([
+            eb("legalEntityCopies.accountId", "is not", null),
+            eb(
+              "legalEntityCopies.accountId",
+              "is distinct from",
+              eb.ref("workers.accountId"),
+            ),
+          ]),
+        ]),
+      ),
+  );
 }
 
 /** A Worker as a page shows it, from the row a write returned. */
