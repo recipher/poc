@@ -37,9 +37,10 @@ export interface LoadedScheduleInputs {
 /**
  * The Closures and Worked Holidays of the Legal Entity `legalEntityId` and
  * the Payroll provider `payrollProviderId`, if given, from `from` to `to`,
- * each by date.
+ * each by date: what the Schedule calculation and the calendars read of
+ * the Parties' own days (ADR 0063). An Account's are its Copy's, not here.
  */
-async function daysOf(
+export async function partyDaysOf(
   db: Kysely<DB>,
   {
     legalEntityId,
@@ -198,7 +199,7 @@ export async function loadScheduleInputs(
     from: `${partsOf(from).year - 1}-01-01`,
     to: `${partsOf(to).year + 1}-12-31`,
   };
-  const days = await daysOf(db, {
+  const days = await partyDaysOf(db, {
     legalEntityId: payGroup.legalEntityId,
     payrollProviderId: payrollProvider?.id,
     ...span,

@@ -637,6 +637,9 @@ describe("calculateSchedule's Closures", () => {
     expect(datesOf(schedule)).toEqual({
       "Pay date": ["2027-03-31", "2027-03-30"],
     });
+    expect(schedule.dates[0]!.movedBecause).toEqual([
+      { kind: "closure", name: "Year end", party: "legalEntity" },
+    ]);
   });
 
   const closed = (...dates: string[]) => ({
