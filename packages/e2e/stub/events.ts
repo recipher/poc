@@ -51,7 +51,8 @@ export function isReceiver(app: unknown): app is Receiver {
 /**
  * Who receives each `source`, as `infra/` subscribes them: Worker takes
  * Account's Events, Account takes Worker's, Home and the Inbox take both,
- * the Inbox alone takes Holidays' `Sync finished`, Worker, Account and
+ * the Inbox alone takes Holidays' `Sync finished` and Account its
+ * Country-year snapshots (ADR 0063), Worker, Account and
  * the Inbox take Settings' (`Email changed`), Service alone takes the
  * Shell's (ADR 0037), and Account alone takes Entities' (ADR 0044). Access
  * takes Settings' too, to move an Administrator (ADR 0034), but not Worker's and Account's here: on a stage it makes their
@@ -62,7 +63,7 @@ export function isReceiver(app: unknown): app is Receiver {
 const subscriptions: Record<string, Receiver[]> = {
   [accountSource]: ["worker", "home", "inbox", "settings"],
   [workerSource]: ["account", "home", "inbox", "settings"],
-  [holidaysSource]: ["inbox"],
+  [holidaysSource]: ["account", "inbox"],
   [settingsSource]: ["worker", "account", "inbox", "access"],
   [shellSource]: ["service"],
   [entitiesSource]: ["account"],
@@ -70,7 +71,8 @@ const subscriptions: Record<string, Receiver[]> = {
 
 /**
  * The only `detail-type`s a receiver's rule takes from a `source`, for one
- * whose rule names some, as `infra/settings.ts`' and `infra/inbox.ts`' do.
+ * whose rule names some, as `infra/settings.ts`', `infra/inbox.ts`' and
+ * `infra/account.ts`' do.
  */
 const detailTypesOf: Partial<
   Record<Receiver, Partial<Record<string, string[]>>>
@@ -80,6 +82,12 @@ const detailTypesOf: Partial<
     [accountSource]: [owningAppDetailTypes.emailChangeRequested],
   },
   inbox: { [holidaysSource]: [holidaysDetailTypes.syncFinished] },
+  account: {
+    [holidaysSource]: [
+      holidaysDetailTypes.holidaysChanged,
+      holidaysDetailTypes.holidaysAnnounced,
+    ],
+  },
 };
 
 /**
