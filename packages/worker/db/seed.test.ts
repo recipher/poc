@@ -29,6 +29,7 @@ const sanne: Selectable<Workers> = {
   startDate: "2021-03-15",
   // Acme Construction.
   accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+  payGroupId: null,
   archived: false,
   version: 1,
   createdAt: seededAt,
@@ -39,7 +40,7 @@ const sanne: Selectable<Workers> = {
 
 /** Where each country the seed may use lies. */
 const regions = {
-  Europe: ["BE", "ES", "FR", "HR", "IS", "NL"],
+  Europe: ["BE", "ES", "FR", "GB", "HR", "IE", "IS", "NL", "PT"],
   Africa: ["CM", "EG", "SN", "TZ", "UG", "ZA", "ZW"],
   Asia: ["JP", "KZ", "LK", "MY", "NP", "PH", "VN"],
   "North America": ["DO", "GT", "HN"],
@@ -96,6 +97,7 @@ const sanneAdded = {
     email: "sannevisser@recipher.co.uk",
     startDate: "2021-03-15",
     accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+    payGroupId: null,
     archived: false,
   },
 };
@@ -123,12 +125,12 @@ describe("Worker's seed", () => {
   it("holds today's Workers, authored by System at 2026-01-01", async () => {
     const workers = await everyone();
 
-    expect(workers).toHaveLength(48);
+    expect(workers).toHaveLength(54);
     expect(workers[0]).toEqual(sanne);
     expect(workers.at(-1)).toMatchObject({
-      id: "01KSGS9H00GVR18RF6K59JWMV2",
-      name: "Serah Naupa",
-      country: "VU",
+      id: "01KXCCC100M0WHTE0CCCND68MC",
+      name: "João Ferreira",
+      country: "PT",
     });
     for (const worker of workers) {
       expect(worker).toMatchObject({
@@ -195,15 +197,22 @@ describe("Worker's seed", () => {
     expect(emailOf("Nguyễn Thị Lan")).toBe("nguyenthilan@recipher.co.uk");
   });
 
-  it("assigns 40 Workers to Account's seeded Accounts, 5 to each", async () => {
+  it("assigns 45 Workers to Account's seeded Accounts, at least 5 to each", async () => {
     const workers = await everyone();
     const assigned = workers.flatMap((worker) =>
       worker.accountId ? [worker.accountId] : [],
     );
+    // Acme's, Brightside's and Harbour's Workers in GB, IE and PT, where
+    // Entities seeds Legal Entities.
+    const extra = new Map([
+      ["Acme Construction", 2],
+      ["Brightside Homes", 1],
+      ["Harbour Property Group", 2],
+    ]);
 
-    expect(assigned).toHaveLength(40);
+    expect(assigned).toHaveLength(45);
     expect([...count(assigned)].sort()).toEqual(
-      accounts.map(({ id }) => [id, 5]).sort(),
+      accounts.map(({ id, name }) => [id, 5 + (extra.get(name) ?? 0)]).sort(),
     );
   });
 
@@ -262,6 +271,7 @@ describe("Worker's seed", () => {
             email: "sannevisser@recipher.co.uk",
             startDate: "2021-03-15",
             accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+            payGroupId: null,
             archived: false,
             version: 4,
             updatedAt: reseeded.updatedAt.toISOString(),
@@ -528,6 +538,92 @@ describe("Worker's seeded Copy of Accounts", () => {
       archived: false,
       version: 1,
     });
+  });
+});
+
+describe("Worker's seeded Copies of Entities' Legal Entities and Pay groups", () => {
+  const legalEntities = () =>
+    owner.selectFrom("legalEntityCopies").selectAll().orderBy("id").execute();
+  const payGroups = () =>
+    owner.selectFrom("payGroupCopies").selectAll().orderBy("id").execute();
+  const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
+
+  it("holds Entities' 12 seeded Legal Entities, 2 of them Internal, at version 1 and none Archived", async () => {
+    const held = await legalEntities();
+
+    expect(held).toHaveLength(12);
+    expect(held.filter(({ accountId }) => accountId === null)).toEqual([
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9XYZA1",
+        legalName: "Recipher Ltd",
+        country: "GB",
+        accountId: null,
+        archived: false,
+        version: 1,
+      },
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9XYZA2",
+        legalName: "Recipher B.V.",
+        country: "NL",
+        accountId: null,
+        archived: false,
+        version: 1,
+      },
+    ]);
+    expect(held).toContainEqual({
+      id: "01KJ8S8JD20R3NM8C9GS2AZFK5",
+      legalName: "Acme Construction Ireland Ltd",
+      country: "IE",
+      accountId: acme,
+      archived: false,
+      version: 1,
+    });
+    expect(held.filter(({ accountId }) => accountId === acme)).toHaveLength(3);
+  });
+
+  it("holds Entities' 15 seeded Pay groups, each of a seeded Legal Entity, at version 1 and none Archived", async () => {
+    const held = await payGroups();
+    const legalEntityIds = (await legalEntities()).map(({ id }) => id);
+
+    expect(held).toHaveLength(15);
+    expect(held[1]).toEqual({
+      id: "01KJ4M8Z2B3W5Q6R7T8V9PG002",
+      name: "Weekly hourly",
+      legalEntityId: "01KJ4M8Z2B3W5Q6R7T8V9XYZA1",
+      archived: false,
+      version: 1,
+    });
+    for (const payGroup of held) {
+      expect(legalEntityIds).toContain(payGroup.legalEntityId);
+      expect(payGroup).toMatchObject({ archived: false, version: 1 });
+    }
+  });
+
+  it("never rolls back a Pay group or Legal Entity that Events have moved on", async () => {
+    const [legalEntity] = await legalEntities();
+    const [payGroup] = await payGroups();
+    const movedLegalEntity = {
+      ...legalEntity,
+      country: "IE",
+      archived: true,
+      version: 3,
+    };
+    const movedPayGroup = { ...payGroup, name: "Renamed", version: 2 };
+    await owner
+      .updateTable("legalEntityCopies")
+      .set(movedLegalEntity)
+      .where("id", "=", legalEntity.id)
+      .execute();
+    await owner
+      .updateTable("payGroupCopies")
+      .set(movedPayGroup)
+      .where("id", "=", payGroup.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await legalEntities()).toContainEqual(movedLegalEntity);
+    expect(await payGroups()).toContainEqual(movedPayGroup);
   });
 });
 

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
-import type { LegalEntityEvent } from "@poc/events";
+import type { EntitiesEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
@@ -20,8 +20,7 @@ const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const publisher = memoryPublisher<LegalEntityEvent>();
-const data = createEntitiesData(db, alice, publisher);
+const data = createEntitiesData(db, alice, memoryPublisher<EntitiesEvent>());
 
 /** Adds an Internal Legal Entity with no Pay group, returning its id. */
 async function addLegalEntity(archived = false) {
@@ -217,18 +216,6 @@ describe("archivePayGroup", () => {
       Theirs: false,
       "Theirs too": false,
     });
-  });
-
-  it("announces nothing", async () => {
-    const id = await addLegalEntity();
-    const monthly = await addPayGroup(id, "Monthly");
-    await addPayGroup(id, "Weekly");
-    const before = publisher.published.length;
-
-    await data.archivePayGroup(id, monthly);
-    await data.restorePayGroup(id, monthly);
-
-    expect(publisher.published).toHaveLength(before);
   });
 });
 

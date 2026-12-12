@@ -10,7 +10,11 @@ import {
   workerInput,
   type WorkerErrors,
 } from "../data/worker-input.server";
-import type { WorkerData, WorkerWithAccount } from "../data/workers.server";
+import type {
+  PayGroupMismatch,
+  WorkerData,
+  WorkerWithAccount,
+} from "../data/workers.server";
 import { isAdministrator, mayAddWorkerTo } from "./worker-actions.server";
 import {
   noteFields,
@@ -30,9 +34,38 @@ export const accountUnavailable: WorkerErrors = {
   accountId: "That account is no longer available",
 };
 
+/**
+ * What the form shows when the Worker may not be paid in its Pay group,
+ * as when the form's choices went stale.
+ */
+export const payGroupUnavailable: WorkerErrors = {
+  payGroupId: "That pay group isn't available for them",
+};
+
+/**
+ * What the form shows beside each field, the Country or the Account, whose
+ * change the Worker's Pay group no longer fits, naming it.
+ */
+export function payGroupMismatch({
+  payGroup,
+  misfits,
+}: PayGroupMismatch): WorkerErrors {
+  const named = `Change or clear their pay group first: ${payGroup.name}, ${payGroup.legalName}`;
+  const errors: WorkerErrors = {};
+  if (misfits.includes("country")) {
+    errors.country = `${named} is registered in another country`;
+  }
+  if (misfits.includes("account")) {
+    errors.accountId = `${named} belongs to another account`;
+  }
+  return errors;
+}
+
 /** What the form shows for a write's expected failure. */
-export function failed(failure: "emailTaken" | "accountUnavailable") {
-  return failure === "emailTaken" ? emailTaken : accountUnavailable;
+export function failed(
+  failure: "emailTaken" | "accountUnavailable" | "payGroupUnavailable",
+) {
+  return { emailTaken, accountUnavailable, payGroupUnavailable }[failure];
 }
 
 /**

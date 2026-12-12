@@ -43,7 +43,7 @@ afterEach(() => {
 describe("Worker's migrator", () => {
   it("migrates Worker's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026122000_add_worker_region",
+      migration: "2026122200_add_worker_pay_group",
     });
   });
 
@@ -57,7 +57,7 @@ describe("Worker's migrator", () => {
     await handler();
 
     const workers = await owner.selectFrom("workers").select("id").execute();
-    expect(workers).toHaveLength(48);
+    expect(workers).toHaveLength(54);
   });
 
   it("keeps the reseed's Events in the outbox, and succeeds, when it can't publish them", async () => {
@@ -95,7 +95,7 @@ describe("Worker's migrator", () => {
 
     // FGA doesn't answer here, so the drain fails.
     expect(await handler()).toEqual({
-      migration: "2026122000_add_worker_region",
+      migration: "2026122200_add_worker_pay_group",
     });
 
     expect(logged).toHaveBeenCalledWith(

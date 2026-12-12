@@ -4,7 +4,7 @@ Events: what Worker and Account announce over EventBridge when one of their reco
 
 ## Exports
 
-- **`@poc/events`** (`src/index.ts`): shapes only, safe anywhere. Each Event's `source`, `detail-type`s and zod `detail` schema; `BusEvent`, every Event on the Bus; `detailSchemas`, what a receiver validates against; `isRecordEvent`, whether a `BusEvent` is about an Account, a Worker or a Legal Entity, and `isOwningAppRecordEvent`, whether it's about an Account or a Worker; and `workerFields` / `accountFields` (see [Field labels](#field-labels)).
+- **`@poc/events`** (`src/index.ts`): shapes only, safe anywhere. Each Event's `source`, `detail-type`s and zod `detail` schema; `BusEvent`, every Event on the Bus; `detailSchemas`, what a receiver validates against; `isRecordEvent`, whether a `BusEvent` is about an Account, a Worker, a Legal Entity or a Pay group, `isOwningAppRecordEvent`, whether it's about an Account or a Worker, and `isLegalEntityEvent` / `isPayGroupEvent`, which of Entities' it is, announced ones included; and `workerFields` / `accountFields` (see [Field labels](#field-labels)).
 - **`@poc/events/server`** (`src/server/index.ts`): the outbox (`addToOutbox`, `drainOutbox`, `drainAfterWrite`, `sweepHandler`, `unlessPaused`), `writeAndAnnounce`, the `Publisher` port with `eventBridgePublisher` and `memoryPublisher`, `reseed` and `seedCopy` for seeds, `applyToCopy`, the subscriber handlers `eventHandler`, `bufferedHandler` and `subscriberHandler`, and `announceSessionEnded`. Each is documented where it's defined.
 
 ## What an Event carries
@@ -40,7 +40,15 @@ Not a record Event, nor a per-Holiday one: a receiver replaces what it holds of 
 
 Entities, an External App, announces `Legal Entity added`, `changed`, `archived` and `restored` (`poc.entities`) from its own outbox, in the transaction of the write and its Change ([ADR 0044](../../docs/adr/0044-an-external-app-whose-records-others-copy-announces-them-through-an-outbox.md)). Each `detail` is `{ id, by, legalEntity, before? }`, carrying the whole Legal Entity as a record Event carries its record: `accountId` is null for an Internal Legal Entity, and `registrationNumber` null when it has none.
 
-They're part of the Shell–App contract (`@poc/frame`'s README): Entities vendors `@poc/events` for them, so they change only by adding fields. They're record Events (`RecordEvent`) but not an owning App's (`Event`): `isRecordEvent` says yes, so `subscriberHandler` hands them to `receive`, where Account applies them to its Copy of Legal Entities, and `isOwningAppRecordEvent` says no, so Home ignores them and the Inbox tells nobody about them.
+They're part of the Shell–App contract (`@poc/frame`'s README): Entities vendors `@poc/events` for them, so they change only by adding fields. They're record Events (`RecordEvent`) but not an owning App's (`Event`): `isRecordEvent` says yes, so `subscriberHandler` hands them to `receive`, where Account and Worker apply them to their Copies of Legal Entities, and `isOwningAppRecordEvent` says no, so Home ignores them and the Inbox tells nobody about them.
+
+## Pay group Events
+
+Entities announces `Pay group added`, `changed`, `archived` and `restored` (`poc.entities`) as it does a Legal Entity's. Each `detail` is `{ id, by, payGroup, before? }`, where `payGroup` carries only what a Copy keeps: `id`, `name`, `legalEntityId`, and the `audited` fields. A Pay group's other columns (its Pay frequency, Pay date rule and so on) stay in Entities. They're record Events, as a Legal Entity's are: Worker applies them to its Copy of Pay groups ([ADR 0061](../../docs/adr/0061-a-workers-pay-group-is-kept-by-worker-and-entities-changes-that-break-it-make-them-misassigned.md)), and Account, which hears Entities' `source` too, ignores them.
+
+## Legal Entity announced and Pay group announced
+
+`Legal Entity announced` and `Pay group announced` (`poc.entities`) carry the whole record at its current `version`, in the same `detail` as its record Events, for Entities' `npm run announce` to fill a Copy made after the record last changed ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)), as `Account announced` does. They aren't record Events: `subscriberHandler` hands them to `receive` (they're `ReceivedEvent`s), where Worker applies both, and Account `Legal Entity announced`, with `applyToCopy`.
 
 ## Account announced
 

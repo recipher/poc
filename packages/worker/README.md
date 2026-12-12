@@ -1,10 +1,10 @@
 # @poc/worker
 
-The Worker App: a React Router App, framed by the Shell at `/worker/*`, that owns Workers and their database, and keeps a Copy of Accounts. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
+The Worker App: a React Router App, framed by the Shell at `/worker/*`, that owns Workers and their database, and keeps Copies of Accounts, and of Entities' Legal Entities and Pay groups ([ADR 0061](../../docs/adr/0061-a-workers-pay-group-is-kept-by-worker-and-entities-changes-that-break-it-make-them-misassigned.md)). Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
 
 ## When a User's email changes
 
-A Worker's `email` is its Owner, the User it belongs to ([ADR 0017](../../docs/adr/0017-access-makes-owners-users-from-events.md)), so when a User confirms an Email change, Worker moves their Workers to the new email ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). `WorkerSubscriber` hears Settings' `poc.settings` as well as Account's `poc.account`; `moveWorkerEmail` (`app/data/workers.server.ts`) does the move.
+A Worker's `email` is its Owner, the User it belongs to ([ADR 0017](../../docs/adr/0017-access-makes-owners-users-from-events.md)), so when a User confirms an Email change, Worker moves their Workers to the new email ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). `WorkerSubscriber` hears Settings' `poc.settings` as well as Account's `poc.account` and Entities' `poc.entities`, and `receive` (`app/data/receive.server.ts`) hands each on by `source`; `moveWorkerEmail` (`app/data/workers.server.ts`) does the move.
 
 - **Which Workers**: every one whose `email`, trimmed and lowercased, is the Event's `from`, Archived ones too, which stay Archived.
 - **How**: each move is Worker's normal write, by System, with the reason `Email change`, so its History reads "Edited · System · Email change" and it announces `Worker changed`. The Inbox tells nobody, since the Author is System.
@@ -36,6 +36,19 @@ Worker writes each Worker's tuples to FGA, and its Owners' membership of the Wor
 
 - **A trigger on `workers` enqueues**: every insert, and every update that changes `email` or `account_id`. So the App's writes, an Email change's moves, the seed and hand-written SQL all enqueue. Archive and restore write no tuples: membership counts Archived Workers.
 - **Who drains**: each write that may change a Worker's Owner or Account, after its commit and before publishing its Event (a failure is logged and the save still succeeds); `WorkerOutboxSweep`, with the Event outbox; the migrator, after the migrations and seed; and locally `db:migrate`, `db:seed` and e2e's rebuild (`db/local.ts`: `worker_e2e` to the `e2e` store, else `dev`).
+
+## Pay groups
+
+A Worker is paid in at most one Pay group, kept on the Worker with no foreign key, since the Copies may lag ([ADR 0061](../../docs/adr/0061-a-workers-pay-group-is-kept-by-worker-and-entities-changes-that-break-it-make-them-misassigned.md), which has the rule). Existing Workers, and the seed's, have none.
+
+- **Only an Administrator changes it**, on the add and edit forms. Anyone else's save keeps it as it is, whatever the form posted, and their form shows it read-only, or, on Add, not at all. An Archived Worker's is read-only, as the rest of it is.
+- **The choices** are the Copies' open Pay groups of open Legal Entities that fit the Country and Account chosen on the form, so changing either offers others; "None" clears it. The form and the server share the rule (`app/lib/pay-groups.ts`), so they agree.
+- **A new or changed Pay group** that the Copies don't know, that's Archived or of an Archived Legal Entity, or that doesn't fit, is refused on the field.
+- **A kept Pay group** is checked only against what changed, whoever is editing: a new Country against its Legal Entity's Country, a new Account against its Account. One that no longer fits is refused beside the field that changed, naming it, until an Administrator changes or clears it, in the same save or earlier. One the Copies don't know yet never refuses. On an Administrator's form it stays chosen whatever the Country and Account, marked where it no longer fits the change, so a save never clears it unasked.
+- **The page** shows the Pay group and its Legal Entity, each linked to its page in Entities for an Administrator, the only User Entities lets in. It hears the Nudges for its own Pay group and Legal Entity.
+- **Misassigned** is worked out as a Worker is read, from the Worker and the Copies, never stored, so it clears as soon as its cause is undone. Reading a Worker gives the reasons, and the list's filter finds the same Workers in SQL, which a test keeps in step. A Pay group or Legal Entity the Copies don't know yet isn't Misassigned. The page warns an Administrator with every reason. The list's filter, combined with Show archived and the search, is offered only to an Administrator, and anyone else's is ignored.
+- **A Misassigned Worker's edit form** keeps their Pay group chosen, marked Archived where it is, so an Administrator saves other fields without moving them: the server allows a kept Pay group while the Country and Account stay as they are. A Pay group the Copies don't know yet is kept the same way, as "Unknown pay group".
+- **Each change** is a Change in the History, shown by the Copies' current names, and goes out on `Worker changed`, so the Inbox tells the Owners.
 
 ## Notes
 

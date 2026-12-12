@@ -1,6 +1,6 @@
 # @poc/nudge
 
-Nudges: what an App tells its open pages when a Worker, Account or Legal Entity changes, so a page showing that kind of record fetches its data again without a reload ([ADR 0016](../../docs/adr/0016-pages-hear-nudges-over-realtime-each-app-nudging-its-own.md)). A Nudge is `{ kind, id }` and carries no record data: loaders stay the only way data reaches a page. Each App has one topic, `poc/<stage>/<app>`, on the stage's `Realtime` (AWS IoT Core over WebSockets). Servers publish, and browsers only subscribe.
+Nudges: what an App tells its open pages when a Worker, Account, Legal Entity or Pay group changes, so a page showing that kind of record fetches its data again without a reload ([ADR 0016](../../docs/adr/0016-pages-hear-nudges-over-realtime-each-app-nudging-its-own.md)). A Nudge is `{ kind, id }` and carries no record data: loaders stay the only way data reaches a page. Each App has one topic, `poc/<stage>/<app>`, on the stage's `Realtime` (AWS IoT Core over WebSockets). Servers publish, and browsers only subscribe.
 
 ## Exports
 

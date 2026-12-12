@@ -5,7 +5,8 @@
 // changed` (ADR 0031). `AccountSubscriber`'s handler (`db/subscriber.ts`)
 // calls it, as `account_app`.
 import {
-  entitiesSource,
+  isLegalEntityEvent,
+  type LegalEntityAnnouncedEvent,
   type LegalEntityEvent,
   settingsSource,
   workerSource,
@@ -27,7 +28,8 @@ import { moveOwnerEmail } from "./accounts.server.ts";
  * `version` wins, so duplicate and out-of-order Events change nothing. All
  * four kinds apply alike, Archived Workers stay as rows, a Worker who moves
  * takes their new `accountId` with them, and it never deletes. Entities'
- * Events go to the Copy of Legal Entities (`receiveLegalEntity`). Account's
+ * Legal Entity Events go to the Copy of Legal Entities
+ * (`receiveLegalEntity`); its Pay group Events are ignored. Account's
  * own Events are ignored.
  *
  * Only when the Copy changed does it send a `worker` Nudge on Account's
@@ -49,8 +51,7 @@ export async function receive(
   if (event.source === settingsSource) {
     return moveOwnerEmail(db, publisher, writer, event.detail);
   }
-  if (event.source === entitiesSource)
-    return receiveLegalEntity(db, event, nudger);
+  if (isLegalEntityEvent(event)) return receiveLegalEntity(db, event, nudger);
   if (event.source !== workerSource) return;
   const { id, name, role, status, country, accountId, archived, version } =
     event.detail.worker;
@@ -71,7 +72,7 @@ export async function receive(
 /**
  * Applies a Legal Entity Event to `legal_entity_copies` with `applyToCopy`,
  * as a Worker's to `worker_copies`: a higher `version` wins, all four kinds
- * apply alike, and Archived Legal Entities stay as rows. An Internal Legal
+ * and `Legal Entity announced` (ADR 0045) apply alike, and Archived Legal Entities stay as rows. An Internal Legal
  * Entity, with no `accountId`, is ignored. A write to the Copy is no
  * Change: nothing goes on the Account's History.
  *
@@ -80,7 +81,7 @@ export async function receive(
  */
 async function receiveLegalEntity(
   db: Kysely<DB>,
-  event: LegalEntityEvent,
+  event: LegalEntityEvent | LegalEntityAnnouncedEvent,
   nudger: Nudger,
 ): Promise<void> {
   const {
