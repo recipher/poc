@@ -10,6 +10,7 @@ import {
   SchedulePayGroupNotFound,
 } from "../components/schedule-pay-group-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { isAdministrator } from "../lib/administrator.server";
 import { payDateStructureInWords, payGroupAnchor } from "../lib/pay-groups";
 import { useScheduleSearch } from "../lib/schedule-search";
 
@@ -40,8 +41,11 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     payGroup: { id: payGroup.id, name: payGroup.name },
     legalEntity,
     // Nothing new is made for an Archived Pay group or Legal Entity: its
-    // page is read-only, saying why.
-    generates: !payGroup.archived && !legalEntity.archived,
+    // page is read-only, saying why. Only an Administrator generates.
+    generates:
+      !payGroup.archived &&
+      !legalEntity.archived &&
+      (await isAdministrator(context)),
     readOnly: payGroup.archived
       ? "Archived: its live schedules stay readable. Restore it to generate."
       : legalEntity.archived

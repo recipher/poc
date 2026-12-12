@@ -1,5 +1,9 @@
 import { data, redirect } from "react-router";
 
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { MilestoneSetForm } from "../components/milestone-set-form";
 import { MilestoneSetNotFound } from "../components/milestone-set-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
@@ -27,6 +31,7 @@ import type { Route } from "./+types/milestone-set-edit";
  * malformed id.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const milestoneSet = await context
     .get(entitiesDataContext)
     .findMilestoneSet(params.id);
@@ -51,6 +56,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const entities = context.get(entitiesDataContext);
   const milestoneSet = await entities.findMilestoneSet(params.id);
   if (!milestoneSet) throw data(null, { status: 404 });

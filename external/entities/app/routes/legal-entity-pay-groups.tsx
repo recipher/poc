@@ -4,6 +4,10 @@ import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { data, Link, redirect } from "react-router";
 
+import {
+  isAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { PayGroupActions } from "../components/pay-group-actions";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { payGroupAnchor, payDateStructureInWords } from "../lib/pay-groups";
@@ -20,17 +24,20 @@ import type { Route } from "./+types/legal-entity-pay-groups";
  * The Legal Entity's Pay groups, Archived ones too, each with the name of
  * the Payroll provider it names as its own, if it does, and of the
  * Milestone set it names, if it does, or the default it follows, and
- * whether the Legal Entity is Archived, which leaves them as they were.
+ * whether they can be changed: only by an Administrator, and not while the
+ * Legal Entity is Archived, which leaves them as they were.
  * Its page 404s for an unknown id first.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [legalEntity, payGroups, payrollProviders, drafts] = await Promise.all([
-    entities.findLegalEntity(params.id),
-    entities.listPayGroups(params.id),
-    entities.listPayrollProviders(),
-    entities.countDrafts(params.id),
-  ]);
+  const [legalEntity, payGroups, payrollProviders, drafts, administrator] =
+    await Promise.all([
+      entities.findLegalEntity(params.id),
+      entities.listPayGroups(params.id),
+      entities.listPayrollProviders(),
+      entities.countDrafts(params.id),
+      isAdministrator(context),
+    ]);
   const named = payGroups.map(({ milestoneSetId }) => milestoneSetId);
   const milestoneSetsById = new Map(
     (named.some((id) => id !== null)
@@ -61,7 +68,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     ]),
   );
   return {
-    legalEntityArchived: legalEntity?.archived ?? false,
+    // Its Pay groups can be changed: by an Administrator alone, and not
+    // while the Legal Entity is Archived.
+    editable: administrator && !(legalEntity?.archived ?? false),
     payGroups: payGroups.map((payGroup) => {
       const own =
         payGroup.payrollProviderId === null
@@ -107,6 +116,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const form = await request.formData();
   const intent = form.get("intent");
   const payGroupId = form.get("payGroupId");
@@ -162,17 +172,17 @@ export async function clientAction({
  * follows its Legal Entity's (ADR 0050), its Milestone set, "Default" or
  * the name of the one it names, linking to the page of the set it uses,
  * open ones first, then Archived ones with their badge, each with an
- * actions menu, Edit, then Archive, or Restore once Archived, unless the
- * Legal Entity is Archived, with one Add pay group below them. Archive is
+ * actions menu, Edit, then Archive, or Restore once Archived, with one Add
+ * pay group below them, unless they can't be changed. Archive is
  * disabled on the last open one. Each row's id is what the header's links
  * to it go to. A Legal Entity with none, which a server a deploy behind
- * can still add, says so, linking to Add pay group.
+ * can still add, says so, linking to Add pay group if they can be.
  */
 export default function LegalEntityPayGroups({
   loaderData,
   params,
 }: Route.ComponentProps) {
-  const { legalEntityArchived, payGroups } = loaderData;
+  const { editable, payGroups } = loaderData;
   const search = useListSearch();
   const base = `/entities/${params.id}/pay-groups`;
   const addTo = { pathname: `${base}/new`, search };
@@ -184,7 +194,7 @@ export default function LegalEntityPayGroups({
         <InformationCircleIcon aria-hidden className="size-4" />
         <AlertTitle>
           No pay group yet
-          {!legalEntityArchived && (
+          {editable && (
             <>
               :{" "}
               <Link to={addTo} className="underline">
@@ -256,7 +266,7 @@ export default function LegalEntityPayGroups({
             </span>
             <span className="flex shrink-0 items-center gap-1">
               {payGroup.archived && <ArchivedBadge />}
-              {!legalEntityArchived && (
+              {editable && (
                 <PayGroupActions
                   payGroup={payGroup}
                   editTo={{ pathname: `${base}/${payGroup.id}/edit`, search }}
@@ -268,7 +278,7 @@ export default function LegalEntityPayGroups({
           </li>
         ))}
       </ul>
-      {!legalEntityArchived && (
+      {editable && (
         <Button variant="outline" size="sm" className="self-start" asChild>
           <Link to={addTo}>
             <PlusIcon aria-hidden className="size-4" />

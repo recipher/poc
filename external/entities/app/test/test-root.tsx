@@ -1,4 +1,8 @@
-import { Outlet, useLocation } from "react-router";
+import {
+  isNotPermitted,
+  NotPermitted,
+} from "@poc/chrome/components/not-permitted";
+import { Outlet, useLocation, useRouteError } from "react-router";
 
 import { Toasts } from "../components/toasts";
 
@@ -15,4 +19,14 @@ export function TestRoot() {
       <p data-testid="location">{pathname + search}</p>
     </>
   );
+}
+
+/**
+ * The root's error boundary as route tests stub it: Not permitted, as the
+ * root shows it, or else a plain error page.
+ */
+export function TestRootError() {
+  const error = useRouteError();
+  if (isNotPermitted(error)) return <NotPermitted app="Entities" />;
+  return <h1>Error page</h1>;
 }

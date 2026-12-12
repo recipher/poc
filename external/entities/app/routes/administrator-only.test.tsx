@@ -1,0 +1,349 @@
+import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import { withFga } from "@poc/fga/react-router.testing";
+import type { Grants } from "@poc/fga/testing";
+import { screen, within } from "@testing-library/react";
+import { RouterContextProvider } from "react-router";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import {
+  createEntitiesData,
+  entitiesDataContext,
+} from "../data/legal-entities.server";
+import { action as archiveLegalEntity } from "./legal-entity";
+import { action as editLegalEntity } from "./legal-entity-edit";
+import { action as addLegalEntity } from "./legal-entity-new";
+import { action as archivePayGroup } from "./legal-entity-pay-groups";
+import { action as archiveMilestoneSet } from "./milestone-set";
+import { action as editMilestoneSet } from "./milestone-set-edit";
+import { action as addMilestoneSet } from "./milestone-set-new";
+import { action as revertMilestoneSet } from "./milestone-set-version";
+import { action as archiveOperationsTeam } from "./operations-team";
+import { action as editOperationsTeam } from "./operations-team-details";
+import { action as addOperationsTeam } from "./operations-team-new";
+import { action as editPayGroup } from "./pay-group-edit";
+import { action as addPayGroup } from "./pay-group-new";
+import { action as archivePayrollProvider } from "./payroll-provider";
+import { action as editPayrollProvider } from "./payroll-provider-edit";
+import { action as addPayrollProvider } from "./payroll-provider-new";
+import { action as generate } from "./schedules-generate";
+import { action as approve } from "./schedules-pay-group-schedules";
+import { action as changeWorkingWeek } from "./settings-working-weeks";
+import { renderAt } from "../test/render";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
+import { recipherPayroll } from "../test/payroll-providers.ts";
+import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+
+// Entities checks Administrator itself (ADR 0062): its App gate lets in
+// more than Administrators, so a User past it who isn't one may change
+// nothing and sees none of our internal records.
+
+const db = await testDb<DB>();
+const data = createEntitiesData(
+  db,
+  { id: "auth0|bob", name: "Bob", email: "bob@example.com" },
+  memoryPublisher(),
+);
+
+const owner = await testDb<DB>({ owner: true });
+
+/** Recipher Ltd, an Internal Legal Entity. */
+const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
+
+/** A seeded Milestone set's id. */
+const { id: milestoneSet } = await owner
+  .selectFrom("milestoneSets")
+  .select("id")
+  .orderBy("id")
+  .limit(1)
+  .executeTakeFirstOrThrow();
+
+/** A seeded Pay group and its Legal Entity. */
+const payGroup = await owner
+  .selectFrom("payGroups")
+  .select(["id", "legalEntityId"])
+  .orderBy("id")
+  .limit(1)
+  .executeTakeFirstOrThrow();
+
+/** A User past the App gate who isn't an Administrator. */
+const notAdministrator: Grants = { "app:entities": ["can_view"] };
+
+/**
+ * Posts `form` to a route's server `action` at `params`, as a User with
+ * `grants` (and `stale` ones, FGA's lagging reads), as a request by its
+ * address would, with no page's controls in the way.
+ */
+function submit(
+  action: (args: never) => unknown,
+  params: Record<string, string>,
+  grants: Grants,
+  { stale }: { stale?: Grants } = {},
+  form: Record<string, string> = {},
+) {
+  const context = new RouterContextProvider();
+  context.set(entitiesDataContext, data);
+  withFga(context, grants, { stale });
+  const url = new URL("http://entities.poc.localhost/");
+  const request = new Request(url, {
+    method: "POST",
+    body: new URLSearchParams(form),
+  });
+  return (action as (args: unknown) => Promise<unknown>)({
+    request,
+    url,
+    params,
+    context,
+  });
+}
+
+describe("a User who isn't an Administrator", () => {
+  it.each([
+    ["the Payroll providers list", "/providers"],
+    ["a Payroll provider", `/providers/${recipherPayroll}`],
+    ["a Payroll provider's Changes", `/providers/${recipherPayroll}/changes`],
+    ["Add payroll provider", "/providers/new"],
+    ["a Payroll provider's Edit", `/providers/${recipherPayroll}/edit`],
+    ["the Milestone sets list", "/milestones"],
+    ["a Milestone set", `/milestones/${milestoneSet}`],
+    ["a Milestone set's Versions", `/milestones/${milestoneSet}/versions`],
+    ["a Milestone set's version", `/milestones/${milestoneSet}/versions/1`],
+    ["a Milestone set's Changes", `/milestones/${milestoneSet}/changes`],
+    ["Add milestone set", "/milestones/new"],
+    ["a Milestone set's Edit", `/milestones/${milestoneSet}/edit`],
+    ["the Operations teams", "/settings"],
+    ["Add operations team", "/settings/operations-teams/new"],
+    ["an Operations team", `/settings/operations-teams/${ukPayrollTeam}`],
+    [
+      "an Operations team's Used by",
+      `/settings/operations-teams/${ukPayrollTeam}/used-by`,
+    ],
+    [
+      "an Operations team's Changes",
+      `/settings/operations-teams/${ukPayrollTeam}/changes`,
+    ],
+    ["the Working weeks", "/settings/working-weeks"],
+    ["Settings' Changes", "/settings/changes"],
+    ["a Legal Entity's History", `/entities/${recipherLtd}/changes`],
+    ["Add legal entity", "/entities/new"],
+    ["a Legal Entity's Edit", `/entities/${recipherLtd}/edit`],
+    ["Add pay group", `/entities/${recipherLtd}/pay-groups/new`],
+    [
+      "a Pay group's Edit",
+      `/entities/${payGroup.legalEntityId}/pay-groups/${payGroup.id}/edit`,
+    ],
+    ["a Pay group's Generate", `/schedules/${payGroup.id}/generate`],
+  ])("is Not permitted %s, by its address", async (_, url) => {
+    renderAt(url, data, { grants: notAdministrator });
+
+    expect(
+      await screen.findByRole("heading", { name: "Not permitted" }),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    ["adding a Legal Entity", addLegalEntity, {}],
+    ["editing a Legal Entity", editLegalEntity, { id: recipherLtd }],
+    ["archiving a Legal Entity", archiveLegalEntity, { id: recipherLtd }],
+    ["archiving a Pay group", archivePayGroup, { id: recipherLtd }],
+    ["adding a Pay group", addPayGroup, { id: recipherLtd }],
+    [
+      "editing a Pay group",
+      editPayGroup,
+      { id: payGroup.legalEntityId, payGroupId: payGroup.id },
+    ],
+    ["generating Schedules", generate, { payGroupId: payGroup.id }],
+    ["approving Schedules", approve, { payGroupId: payGroup.id }],
+    ["adding a Payroll provider", addPayrollProvider, {}],
+    [
+      "editing a Payroll provider",
+      editPayrollProvider,
+      { id: recipherPayroll },
+    ],
+    [
+      "archiving a Payroll provider",
+      archivePayrollProvider,
+      { id: recipherPayroll },
+    ],
+    ["adding a Milestone set", addMilestoneSet, {}],
+    ["editing a Milestone set", editMilestoneSet, { id: milestoneSet }],
+    ["archiving a Milestone set", archiveMilestoneSet, { id: milestoneSet }],
+    [
+      "reverting a Milestone set",
+      revertMilestoneSet,
+      { id: milestoneSet, version: "1" },
+    ],
+    ["adding an Operations team", addOperationsTeam, {}],
+    ["editing an Operations team", editOperationsTeam, { id: ukPayrollTeam }],
+    [
+      "archiving an Operations team",
+      archiveOperationsTeam,
+      { id: ukPayrollTeam },
+    ],
+    ["changing a Working week", changeWorkingWeek, {}],
+  ] as const)("is refused %s", async (_, action, params) => {
+    await expect(
+      submit(action, params, notAdministrator),
+    ).rejects.toMatchObject({
+      init: { status: 403, statusText: "Not permitted" },
+    });
+  });
+
+  it("is refused a write as a former Administrator, while FGA's reads lag", async () => {
+    await expect(
+      submit(
+        archiveLegalEntity,
+        { id: recipherLtd },
+        notAdministrator,
+        { stale: { "platform:poc": ["administrator"] } },
+        { intent: "archive", legalName: "Recipher Ltd" },
+      ),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    expect(await data.findLegalEntity(recipherLtd)).toMatchObject({
+      archived: false,
+    });
+  });
+});
+
+describe("the controls", () => {
+  /** Today: Friday 11 December 2026, so Drafts can be approved. */
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** A Pay group with Drafts for Dec 2026 and Jan 2027, and their Generation. */
+  async function drafted() {
+    const added = await addSchedulablePayGroup(owner, data, "CY");
+    await holdCountryYears(owner, "CY", { 2026: {}, 2027: {} });
+    const generated = await data.generateSchedules(added.payGroupId, {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+    if (!generated.ok) throw new Error(generated.failure);
+    return { ...added, generationId: generated.value.id };
+  }
+
+  /** The sections strip's links, by name. */
+  async function sections() {
+    const strip = await screen.findByRole("navigation", { name: "Sections" });
+    return within(strip)
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+  }
+
+  it("leave an Administrator every section", async () => {
+    renderAt("/entities", data);
+
+    expect(await sections()).toEqual([
+      "Legal Entities",
+      "Payroll Providers",
+      "Milestones",
+      "Schedules",
+      "Settings",
+    ]);
+  });
+
+  it("show a User who isn't an Administrator only Legal Entities and Schedules", async () => {
+    renderAt("/entities", data, { grants: notAdministrator });
+
+    expect(await sections()).toEqual(["Legal Entities", "Schedules"]);
+  });
+
+  it("hide Add from the Legal Entities list from a User who isn't an Administrator", async () => {
+    renderAt("/entities", data, { grants: notAdministrator });
+
+    await screen.findByRole("list", { name: "Legal Entities" });
+    expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
+  });
+
+  it("hide Edit, Archive, the Pay groups' actions, Add pay group and History on a Legal Entity from a User who isn't an Administrator", async () => {
+    const { legalEntityId } = await drafted();
+    renderAt(`/entities/${legalEntityId}`, data, { grants: notAdministrator });
+
+    const payGroups = await screen.findByRole("list", { name: "Pay groups" });
+    expect(within(payGroups).getAllByRole("listitem")).toHaveLength(1);
+    expect(
+      screen.queryByRole("link", { name: "Edit" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Archive/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Actions for/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Add pay group" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Changes" }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Pay groups" })).toBeVisible();
+  });
+
+  it("leave an Administrator Edit, Archive, the Pay groups' actions, Add pay group and History on a Legal Entity", async () => {
+    const { legalEntityId } = await drafted();
+    renderAt(`/entities/${legalEntityId}`, data);
+
+    await screen.findByRole("list", { name: "Pay groups" });
+    expect(screen.getByRole("link", { name: "Edit" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Archive/ })).toBeVisible();
+    expect(
+      screen.getByRole("button", { name: /^Actions for/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Add pay group" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Changes" })).toBeVisible();
+  });
+
+  it("hide Generate, Approve and Discard on a Pay group's Schedules from a User who isn't an Administrator", async () => {
+    const { payGroupId } = await drafted();
+    renderAt(`/schedules/${payGroupId}`, data, { grants: notAdministrator });
+
+    await screen.findByRole("table", { name: "Schedules" });
+    expect(
+      screen.queryByRole("link", { name: "Generate" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Approve/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^Discard/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("leave an Administrator Generate, Approve and Discard on a Pay group's Schedules", async () => {
+    const { payGroupId } = await drafted();
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    await screen.findByRole("table", { name: "Schedules" });
+    expect(screen.getByRole("link", { name: "Generate" })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Approve 2/ })).toBeVisible();
+    expect(screen.getByRole("button", { name: /^Discard 2/ })).toBeVisible();
+  });
+
+  it("hide Approve on a Pay group's Generations from a User who isn't an Administrator", async () => {
+    const { payGroupId, generationId } = await drafted();
+    renderAt(`/schedules/${payGroupId}/generations/${generationId}`, data, {
+      grants: notAdministrator,
+    });
+
+    await screen.findByRole("region", { name: "Result" });
+    expect(
+      screen.queryByRole("button", { name: /^Approve/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("leave an Administrator Approve on a Pay group's Generations", async () => {
+    const { payGroupId, generationId } = await drafted();
+    renderAt(`/schedules/${payGroupId}/generations/${generationId}`, data);
+
+    await screen.findByRole("region", { name: "Result" });
+    expect(
+      screen.getByRole("button", { name: "Approve its 2 drafts…" }),
+    ).toBeVisible();
+  });
+});

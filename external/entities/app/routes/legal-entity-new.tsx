@@ -1,5 +1,9 @@
 import { data, redirect } from "react-router";
 
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { LegalEntityForm } from "../components/legal-entity-form";
 import {
   entitiesDataContext,
@@ -32,6 +36,7 @@ import type { Route } from "./+types/legal-entity-new";
  * both kinds, for its first Pay group's.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
   const [allAccounts, allPayrollProviders, allOperationsTeams, milestoneSets] =
     await Promise.all([
@@ -96,6 +101,7 @@ function refusal(
  * error and what was typed.
  */
 export async function action({ request, url, context }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const values: Record<string, string> = {};
   for (const [field, value] of await request.formData()) {
     if (typeof value === "string") values[field] = value;

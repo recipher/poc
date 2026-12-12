@@ -10,6 +10,7 @@ import { regionValue } from "@poc/ui/components/country-and-region";
 import { isDate } from "@poc/ui/lib/date";
 import { Link, useLocation } from "react-router";
 
+import { requireAdministrator } from "../lib/administrator.server";
 import {
   entitiesDataContext,
   type AccountListing,
@@ -125,6 +126,7 @@ function fieldsOf(
  * providers and Operations teams, to name each it's had. Its page 404s for an unknown id first.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
   const page = tabPageOf(url.search, "changes-page");
   const [

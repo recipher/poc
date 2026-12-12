@@ -8,6 +8,7 @@ import { regionValue } from "@poc/ui/components/country-and-region";
 import { searchOf } from "@poc/ui/lib/search-string";
 import { Link, useLocation } from "react-router";
 
+import { requireAdministrator } from "../lib/administrator.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { tabPageOf } from "../lib/list-search";
 
@@ -23,6 +24,7 @@ const fields = {
 
 /** A page of the Operations team's History, `changes-page`. */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   return context.get(entitiesDataContext).listOperationsTeamChanges(params.id, {
     page: tabPageOf(url.search, "changes-page"),
   });

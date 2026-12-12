@@ -1,3 +1,5 @@
+import { withFga } from "@poc/fga/react-router.testing";
+import type { Grants } from "@poc/fga/testing";
 import { render, screen } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 
@@ -135,7 +137,7 @@ import SchedulesPayGroupSchedules, {
   clientAction as schedulesPayGroupSchedulesClientAction,
   loader as schedulesPayGroupSchedulesLoader,
 } from "../routes/schedules-pay-group-schedules";
-import Sections from "../routes/sections";
+import Sections, { loader as sectionsLoader } from "../routes/sections";
 import Settings, { meta as settingsMeta } from "../routes/settings";
 import SettingsChanges, {
   loader as settingsChangesLoader,
@@ -163,6 +165,7 @@ import OperationsTeamDetails, {
 import OperationsTeamNew, {
   action as operationsTeamNewAction,
   clientAction as operationsTeamNewClientAction,
+  loader as operationsTeamNewLoader,
 } from "../routes/operations-team-new";
 import SettingsWorkingWeeks, {
   action as settingsWorkingWeeksAction,
@@ -170,33 +173,41 @@ import SettingsWorkingWeeks, {
   loader as settingsWorkingWeeksLoader,
 } from "../routes/settings-working-weeks";
 import { overTheNetwork, withServer } from "./server-action";
-import { TestRoot } from "./test-root";
+import { TestRoot, TestRootError } from "./test-root";
 
 /**
  * Renders Entities' pages at `url`, as `app/routes.ts` lays them out, with
  * `data` in the router context as the root middleware leaves it. `server`,
  * if given, answers the forms' server actions in place of the real ones.
  * `shellOrigin`, if given, is the Shell's origin, as the root loader gives
- * it when framed; without it, the page is as in Isolation.
+ * it when framed; without it, the page is as in Isolation. `grants` are
+ * what FGA grants the User, who is past the App gate: an Administrator's
+ * unless given.
  */
 export function renderAt(
   url: string,
   data: EntitiesData,
-  { server, shellOrigin }: { server?: () => never; shellOrigin?: string } = {},
+  {
+    server,
+    shellOrigin,
+    grants,
+  }: { server?: () => never; shellOrigin?: string; grants?: Grants } = {},
 ) {
   const context = new RouterContextProvider();
   context.set(entitiesDataContext, data);
+  withFga(context, grants);
   const Stub = createRoutesStub(
     [
       {
         id: "root",
         loader: () => ({ shellOrigin }),
         Component: TestRoot,
-        ErrorBoundary: () => <h1>Error page</h1>,
+        ErrorBoundary: TestRootError,
         children: [
           { index: true, loader: homeLoader },
           {
             Component: Sections,
+            loader: sectionsLoader,
             children: [
               {
                 path: "/entities",
@@ -440,6 +451,7 @@ export function renderAt(
                   {
                     path: "operations-teams/new",
                     Component: OperationsTeamNew,
+                    loader: operationsTeamNewLoader,
                     action: withServer(
                       operationsTeamNewClientAction,
                       server ?? operationsTeamNewAction,

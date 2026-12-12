@@ -11,6 +11,10 @@ import { useState } from "react";
 import { data, Form, Link, redirect, useNavigation } from "react-router";
 
 import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
+import {
   BackToSchedules,
   SchedulePayGroupNotFound,
 } from "../components/schedule-pay-group-not-found";
@@ -46,6 +50,7 @@ import type { Route } from "./+types/schedules-generate";
  * them, the periods generating would skip now, each with why.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
@@ -107,6 +112,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const form = await request.formData();
   const entities = context.get(entitiesDataContext);
   const generated = await entities.generateSchedules(params.payGroupId, {
