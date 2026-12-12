@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { accountTuples } from "./account-tuples.server.ts";
 import type { AccountInput } from "./account-input.server.ts";
-import { createAccountData, moveOwnerEmail } from "./accounts.server.ts";
+import { createAccountData, moveEmail } from "./accounts.server.ts";
 
 // Its own database, so the tuple outbox here is this file's alone.
 const db = await testDb<DB>();
@@ -155,7 +155,7 @@ describe("Account's writes write its tuples", () => {
     const { id, input: novak } = await added();
     writer.clear();
 
-    await moveOwnerEmail(db, memoryPublisher(), writer, {
+    await moveEmail(db, memoryPublisher(), writer, {
       from: novak.ownerEmail,
       to: "mia@new.test",
     });
@@ -170,6 +170,36 @@ describe("Account's writes write its tuples", () => {
       expect.arrayContaining([
         ownerOf(id, novak.ownerEmail),
         member(novak.ownerEmail),
+      ]),
+    );
+  });
+
+  it("moves a member's roles and Account App membership on an Email change to another domain", async () => {
+    const { id } = await added();
+    await data.addMember(id, {
+      email: `pam${n}@novak.test`,
+      roles: ["payroll_manager", "workforce_manager"],
+    });
+    const pam = `pam${n}@novak.test`;
+    writer.clear();
+
+    await moveEmail(db, memoryPublisher(), writer, {
+      from: pam,
+      to: "pam@elsewhere.test",
+    });
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([
+        role(id, "payroll_manager", "pam@elsewhere.test"),
+        role(id, "workforce_manager", "pam@elsewhere.test"),
+        accountMember("pam@elsewhere.test"),
+      ]),
+    );
+    expect(writer.deleted).toEqual(
+      expect.arrayContaining([
+        role(id, "payroll_manager", pam),
+        role(id, "workforce_manager", pam),
+        accountMember(pam),
       ]),
     );
   });
@@ -191,7 +221,7 @@ describe("Account's writes write its tuples", () => {
     const { publisher, seen } = watchingWriter();
     writer.clear();
 
-    await moveOwnerEmail(db, publisher, writer, {
+    await moveEmail(db, publisher, writer, {
       from: novak.ownerEmail,
       to: "mia@first.test",
     });
