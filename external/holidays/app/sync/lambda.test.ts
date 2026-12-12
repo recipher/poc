@@ -49,7 +49,9 @@ beforeEach(async () => {
   bus.entries = [];
   bus.status = 200;
   bus.onPut = undefined;
-  await sql`truncate holidays, history, regions, syncs`.execute(owner);
+  await sql`truncate holidays, history, regions, syncs, country_years, outbox`.execute(
+    owner,
+  );
 });
 
 afterEach(() => {
@@ -92,12 +94,14 @@ async function runLambda(year = 2027) {
   return id;
 }
 
-/** The Bus's entries, with each one's `Detail` parsed. */
-const announced = () =>
-  bus.entries.map(({ Detail, ...entry }) => ({
-    ...entry,
-    detail: JSON.parse(Detail) as Record<string, unknown>,
-  }));
+/** The Bus's entries of `detailType`, with each one's `Detail` parsed. */
+const announced = (detailType = "Sync finished") =>
+  bus.entries
+    .filter(({ DetailType }) => DetailType === detailType)
+    .map(({ Detail, ...entry }) => ({
+      ...entry,
+      detail: JSON.parse(Detail) as Record<string, unknown>,
+    }));
 
 describe("Sync's Lambda", () => {
   it("announces Sync finished on the Bus once, from poc.holidays, with the run's id and who started it", async () => {
@@ -167,10 +171,33 @@ describe("Sync's Lambda", () => {
 
     await runLambda();
 
-    expect(outcomes).toEqual(["finished"]);
+    expect(outcomes.length).toBeGreaterThan(0);
+    expect(new Set(outcomes)).toEqual(new Set(["finished"]));
   });
 
-  it("logs a Sync finished the Bus refuses, and still finishes the run", async () => {
+  it("publishes each Country-year the run announced", async () => {
+    stubHolidayApi();
+
+    await runLambda(2027);
+
+    // Every Country, none of them listed: each is empty.
+    expect(announced("Holidays changed")).toHaveLength(249);
+    expect(announced("Holidays changed")).toContainEqual({
+      EventBusName: "poc-test-Bus",
+      Source: "poc.holidays",
+      DetailType: "Holidays changed",
+      detail: {
+        id: expect.any(String),
+        country: "GB",
+        year: 2027,
+        version: 1,
+        holidays: [],
+      },
+    });
+    expect(await db.selectFrom("outbox").selectAll().execute()).toEqual([]);
+  });
+
+  it("logs Events the Bus refuses, leaving them in the outbox, and still finishes the run", async () => {
     stubHolidayApi();
     bus.status = 500;
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
@@ -178,8 +205,11 @@ describe("Sync's Lambda", () => {
     const id = await runLambda();
 
     expect(error).toHaveBeenCalledWith(
-      `Sync ${id}'s Sync finished wasn't announced`,
+      `Sync ${id}'s Events weren't all published; the sweep will publish the rest.`,
       expect.anything(),
+    );
+    expect(await db.selectFrom("outbox").selectAll().execute()).toHaveLength(
+      250,
     );
     const run = await db
       .selectFrom("syncs")

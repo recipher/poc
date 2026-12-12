@@ -1,0 +1,913 @@
+// @vitest-environment node
+import type { Country } from "@poc/ui/lib/countries";
+import { describe, expect, it } from "vitest";
+
+import {
+  payDateMilestone,
+  type Milestone,
+  type MilestoneSide,
+  type Parties,
+} from "../milestone-sets";
+import type { PayDateStructure } from "../pay-groups";
+import { mondayToFriday, type IsoWeekday } from "../working-weeks";
+import { payPeriodContaining } from "./pay-periods";
+import {
+  calculateSchedule,
+  sameSchedule,
+  type Calendar,
+  type Holiday,
+  type Schedule,
+  type ScheduleInput,
+  type ScheduleParties,
+} from "./schedule";
+
+/**
+ * A small calendar: the Country-years held (`"GB 2027"`), any Working weeks
+ * set, and the Holidays, each filed under its date's Country-year, which
+ * must be held.
+ */
+function calendar({
+  held,
+  weeks = {},
+  holidays = [],
+}: {
+  held: `${Country} ${number}`[];
+  weeks?: Partial<Record<Country, IsoWeekday[]>>;
+  holidays?: (Holiday & { country: Country })[];
+}): Calendar {
+  const countryYears = held.map((each) => {
+    const [country, year] = each.split(" ") as [Country, string];
+    return { country, year: Number(year), holidays: [] as Holiday[] };
+  });
+  for (const { country, ...holiday } of holidays) {
+    const year = Number(holiday.date.slice(0, 4));
+    const countryYear = countryYears.find(
+      (each) => each.country === country && each.year === year,
+    );
+    if (!countryYear) throw new Error(`${country} ${year} isn't held`);
+    countryYear.holidays.push(holiday);
+  }
+  return {
+    workingWeeks: Object.entries(weeks).map(([country, days]) => ({
+      country: country as Country,
+      days,
+    })),
+    countryYears,
+  };
+}
+
+type PartyName = "le" | "account" | "provider";
+
+/** A Milestone `days` from its neighbour on `side`, kept by `parties`. */
+function milestone(
+  name: string,
+  side: Exclude<MilestoneSide, "pay-date">,
+  days: number,
+  parties: PartyName[] = ["le"],
+): Milestone {
+  return {
+    name,
+    side,
+    days,
+    role: null,
+    legalEntity: parties.includes("le"),
+    account: parties.includes("account"),
+    payrollProvider: parties.includes("provider"),
+  };
+}
+
+const gb = { id: "le-gb", country: "GB", region: null } as const;
+const gbProvider = { id: "pp-gb", country: "GB", region: null } as const;
+
+/** An input paid by `rule`, its Milestones only the Pay date unless given. */
+function input({
+  structure,
+  milestones = [payDateMilestone],
+  parties = { legalEntity: gb, account: null, payrollProvider: gbProvider },
+  held = ["GB 2025", "GB 2026", "GB 2027", "GB 2028"],
+  weeks,
+  holidays,
+}: {
+  structure: PayDateStructure;
+  milestones?: Milestone[];
+  parties?: ScheduleParties;
+  held?: `${Country} ${number}`[];
+  weeks?: Partial<Record<Country, IsoWeekday[]>>;
+  holidays?: (Holiday & { country: Country })[];
+}): ScheduleInput {
+  return {
+    structure,
+    milestoneSetVersion: { id: "msv-1", milestones },
+    parties,
+    calendar: calendar({ held, weeks, holidays }),
+  };
+}
+
+const monthly = (rule: PayDateStructure["rule"]): PayDateStructure => ({
+  frequency: "monthly",
+  periodStart: null,
+  rule,
+});
+const semiMonthly = (rule: PayDateStructure["rule"]): PayDateStructure => ({
+  frequency: "semi-monthly",
+  periodStart: null,
+  rule,
+});
+const counted = (
+  frequency: "weekly" | "fortnightly" | "four-weekly",
+  rule: PayDateStructure["rule"],
+): PayDateStructure => ({ frequency, periodStart: "2026-01-05", rule });
+
+/** Whether `date` is a working day for `party` in `calendar`, worked out by hand. */
+function isWorkingFor(
+  { calendar }: ScheduleInput,
+  party: { country: Country; region: string | null },
+  date: string,
+) {
+  const week =
+    calendar.workingWeeks.find(({ country }) => country === party.country)
+      ?.days ?? mondayToFriday;
+  const weekday = (((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) +
+    1) as IsoWeekday;
+  if (!week.includes(weekday)) return false;
+  return !calendar.countryYears
+    .filter(({ country }) => country === party.country)
+    .flatMap(({ holidays }) => holidays)
+    .some(
+      (holiday) =>
+        (holiday.observed ?? holiday.date) === date &&
+        (holiday.regions.length === 0 ||
+          (party.region !== null && holiday.regions.includes(party.region))),
+    );
+}
+
+/**
+ * The three invariants every Schedule keeps: its dates in order, each landed
+ * on a working day for its Milestone's Parties, and none nearer the Pay
+ * date than its gap alone put it.
+ */
+function expectInvariants(made: ScheduleInput, schedule: Schedule) {
+  const { milestones } = made.milestoneSetVersion;
+  const landed = schedule.dates.map(({ landed }) => landed);
+  expect(landed).toEqual([...landed].sort());
+  schedule.dates.forEach(({ gapAlone, landed }, index) => {
+    const each = milestones[index]!;
+    const keptBy = (Object.keys(made.parties) as (keyof Parties)[])
+      .filter((party) => each[party])
+      .map((party) => made.parties[party])
+      .filter((party) => party !== null);
+    for (const party of keptBy) {
+      expect(
+        isWorkingFor(made, party, landed),
+        `${each.name} on ${landed}`,
+      ).toBe(true);
+    }
+    const later =
+      each.side === "after" ||
+      (each.side === "pay-date" && gapAlone > schedule.period.last);
+    if (later) expect(landed >= gapAlone).toBe(true);
+    else expect(landed <= gapAlone).toBe(true);
+  });
+}
+
+/** The Schedule `made` gives for the period containing `date`, its invariants checked. */
+function scheduleOf(made: ScheduleInput, date: string) {
+  const outcome = calculateSchedule(
+    made,
+    payPeriodContaining(made.structure, date),
+  );
+  if (outcome.kind !== "made") {
+    throw new Error(`No Schedule: ${JSON.stringify(outcome.reasons)}`);
+  }
+  expectInvariants(made, outcome.schedule);
+  return outcome.schedule;
+}
+
+/** Each Milestone's name with its gap-alone and landed dates. */
+const datesOf = (schedule: Schedule) =>
+  Object.fromEntries(
+    schedule.dates.map(({ milestone, gapAlone, landed }) => [
+      milestone,
+      [gapAlone, landed],
+    ]),
+  );
+
+describe("calculateSchedule's Pay date", () => {
+  it.each([
+    [
+      "Monthly, the last day",
+      monthly({ kind: "last-day" }),
+      "2027-03-01",
+      "2027-03-31",
+      "2027-03-31",
+    ],
+    [
+      "Monthly, days before the end, off a Sunday",
+      monthly({ kind: "days-before-end", days: 3 }),
+      "2027-03-01",
+      "2027-03-28",
+      "2027-03-26",
+    ],
+    [
+      "Monthly, days after the end",
+      monthly({ kind: "days-after-end", days: 5 }),
+      "2027-03-01",
+      "2027-04-05",
+      "2027-04-05",
+    ],
+    [
+      "Monthly, the last Friday",
+      monthly({
+        kind: "weekday",
+        weekday: "friday",
+        placement: "last-of-period",
+      }),
+      "2027-03-01",
+      "2027-03-26",
+      "2027-03-26",
+    ],
+    [
+      "Monthly, the first Monday after",
+      monthly({
+        kind: "weekday",
+        weekday: "monday",
+        placement: "first-after-end",
+      }),
+      "2027-03-01",
+      "2027-04-05",
+      "2027-04-05",
+    ],
+    [
+      "Monthly, day 31 in February",
+      monthly({ kind: "day-of-month", day: 31, month: "period-month" }),
+      "2027-02-01",
+      "2027-02-28",
+      "2027-02-26",
+    ],
+    [
+      "Monthly, the 15th of the next month",
+      monthly({ kind: "day-of-month", day: 15, month: "following-month" }),
+      "2027-03-01",
+      "2027-04-15",
+      "2027-04-15",
+    ],
+    [
+      "Monthly, day 31 of a short next month",
+      monthly({ kind: "day-of-month", day: 31, month: "following-month" }),
+      "2027-03-01",
+      "2027-04-30",
+      "2027-04-30",
+    ],
+    [
+      "Semi-monthly, the last day of a second half",
+      semiMonthly({ kind: "last-day" }),
+      "2027-03-20",
+      "2027-03-31",
+      "2027-03-31",
+    ],
+    [
+      "Semi-monthly, days before the end, off a Saturday",
+      semiMonthly({ kind: "days-before-end", days: 2 }),
+      "2027-03-01",
+      "2027-03-13",
+      "2027-03-12",
+    ],
+    [
+      "Semi-monthly, the last Friday of a first half",
+      semiMonthly({
+        kind: "weekday",
+        weekday: "friday",
+        placement: "last-of-period",
+      }),
+      "2027-03-01",
+      "2027-03-12",
+      "2027-03-12",
+    ],
+    [
+      "Semi-monthly, days after a short half's end",
+      semiMonthly({ kind: "days-after-end", days: 1 }),
+      "2027-02-20",
+      "2027-03-01",
+      "2027-03-01",
+    ],
+    [
+      "Weekly, the last day, off a Sunday",
+      counted("weekly", { kind: "last-day" }),
+      "2026-01-07",
+      "2026-01-11",
+      "2026-01-09",
+    ],
+    [
+      "Weekly, the last Friday",
+      counted("weekly", {
+        kind: "weekday",
+        weekday: "friday",
+        placement: "last-of-period",
+      }),
+      "2026-01-07",
+      "2026-01-09",
+      "2026-01-09",
+    ],
+    [
+      "Weekly, the first Friday after",
+      counted("weekly", {
+        kind: "weekday",
+        weekday: "friday",
+        placement: "first-after-end",
+      }),
+      "2026-01-07",
+      "2026-01-16",
+      "2026-01-16",
+    ],
+    [
+      "Weekly, days after the end",
+      counted("weekly", { kind: "days-after-end", days: 3 }),
+      "2026-01-07",
+      "2026-01-14",
+      "2026-01-14",
+    ],
+    [
+      "Fortnightly, days before the end",
+      counted("fortnightly", { kind: "days-before-end", days: 4 }),
+      "2026-01-10",
+      "2026-01-14",
+      "2026-01-14",
+    ],
+    [
+      "Fortnightly, the last day",
+      counted("fortnightly", { kind: "last-day" }),
+      "2026-01-20",
+      "2026-02-01",
+      "2026-01-30",
+    ],
+    [
+      "Four-weekly, counted back from its anchor",
+      counted("four-weekly", {
+        kind: "weekday",
+        weekday: "thursday",
+        placement: "last-of-period",
+      }),
+      "2025-12-01",
+      "2025-12-04",
+      "2025-12-04",
+    ],
+    [
+      "Four-weekly, days after the end",
+      counted("four-weekly", { kind: "days-after-end", days: 1 }),
+      "2026-01-05",
+      "2026-02-02",
+      "2026-02-02",
+    ],
+  ])("%s", (_, structure, date, gapAlone, landed) => {
+    const schedule = scheduleOf(input({ structure }), date);
+    expect(datesOf(schedule)).toEqual({ "Pay date": [gapAlone, landed] });
+  });
+});
+
+const lastDay = monthly({ kind: "last-day" });
+
+describe("calculateSchedule's moves", () => {
+  it("moves a Pay date earlier off a Holiday, saying whose", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: monthly({
+          kind: "weekday",
+          weekday: "friday",
+          placement: "last-of-period",
+        }),
+        holidays: [
+          {
+            country: "GB",
+            name: "Good Friday",
+            date: "2027-03-26",
+            regions: [],
+          },
+        ],
+      }),
+      "2027-03-01",
+    );
+    expect(schedule.dates).toEqual([
+      {
+        milestone: "Pay date",
+        gapAlone: "2027-03-26",
+        landed: "2027-03-25",
+        movedBecause: [
+          {
+            kind: "holiday",
+            name: "Good Friday",
+            party: "legalEntity",
+            place: "GB",
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("pushes a Pay date past its period's end later", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: monthly({ kind: "days-after-end", days: 2 }),
+        holidays: [
+          {
+            country: "GB",
+            name: "Founders' Day",
+            date: "2027-04-02",
+            regions: [],
+          },
+        ],
+      }),
+      "2027-03-01",
+    );
+    expect(datesOf(schedule)).toEqual({
+      "Pay date": ["2027-04-02", "2027-04-05"],
+    });
+  });
+
+  it("says a day outside the Working week moved a date", () => {
+    const schedule = scheduleOf(
+      input({ structure: monthly({ kind: "days-before-end", days: 3 }) }),
+      "2027-03-01",
+    );
+    expect(schedule.dates[0]!.movedBecause).toEqual([
+      { kind: "outside-working-week", party: "legalEntity", country: "GB" },
+    ]);
+  });
+
+  it("cascades a chain off a run of Holidays, a gap of 0 landing with its neighbour", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: lastDay,
+        milestones: [
+          milestone("Input cutoff", "before", 1),
+          milestone("Funding", "before", 0, ["le", "provider"]),
+          milestone("Approval", "before", 2, ["provider"]),
+          payDateMilestone,
+          milestone("Payslips", "after", 0, ["provider"]),
+        ],
+        holidays: [
+          {
+            country: "GB",
+            name: "Spring Day",
+            date: "2027-03-25",
+            regions: [],
+          },
+          {
+            country: "GB",
+            name: "Good Friday",
+            date: "2027-03-26",
+            regions: [],
+          },
+          {
+            country: "GB",
+            name: "Easter Monday",
+            date: "2027-03-29",
+            regions: [],
+          },
+        ],
+      }),
+      "2027-03-01",
+    );
+    expect(datesOf(schedule)).toEqual({
+      "Input cutoff": ["2027-03-23", "2027-03-23"],
+      Funding: ["2027-03-24", "2027-03-24"],
+      Approval: ["2027-03-29", "2027-03-24"],
+      "Pay date": ["2027-03-31", "2027-03-31"],
+      Payslips: ["2027-03-31", "2027-03-31"],
+    });
+  });
+
+  it("lands a Milestone only on a day every Party's Country works", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: lastDay,
+        milestones: [
+          milestone("Approval", "before", 5, ["le", "provider"]),
+          payDateMilestone,
+          milestone("Payslips", "after", 3, ["provider"]),
+        ],
+        parties: {
+          legalEntity: gb,
+          account: null,
+          payrollProvider: { id: "pp-ae", country: "AE", region: null },
+        },
+        held: ["GB 2027", "AE 2027"],
+        weeks: { AE: [7, 1, 2, 3, 4] },
+      }),
+      "2027-03-01",
+    );
+    expect(datesOf(schedule)).toEqual({
+      Approval: ["2027-03-26", "2027-03-25"],
+      "Pay date": ["2027-03-31", "2027-03-31"],
+      Payslips: ["2027-04-03", "2027-04-04"],
+    });
+    expect(schedule.dates[0]!.movedBecause).toEqual([
+      { kind: "outside-working-week", party: "payrollProvider", country: "AE" },
+    ]);
+  });
+
+  it("moves off a Holiday kept only by the Party's Region", () => {
+    const stAndrews = {
+      country: "GB",
+      name: "St Andrew's Day",
+      date: "2027-11-30",
+      regions: ["GB-SCT"],
+    } as const;
+    const inScotland = scheduleOf(
+      input({
+        structure: lastDay,
+        parties: {
+          legalEntity: { id: "le-sct", country: "GB", region: "GB-SCT" },
+          account: null,
+          payrollProvider: null,
+        },
+        holidays: [stAndrews],
+      }),
+      "2027-11-01",
+    );
+    expect(inScotland.dates[0]).toMatchObject({
+      gapAlone: "2027-11-30",
+      landed: "2027-11-29",
+      movedBecause: [
+        {
+          kind: "holiday",
+          name: "St Andrew's Day",
+          party: "legalEntity",
+          place: "GB-SCT",
+        },
+      ],
+    });
+    const inEngland = scheduleOf(
+      input({
+        structure: lastDay,
+        parties: {
+          legalEntity: { id: "le-eng", country: "GB", region: "GB-ENG" },
+          account: null,
+          payrollProvider: null,
+        },
+        holidays: [stAndrews],
+      }),
+      "2027-11-01",
+    );
+    expect(datesOf(inEngland)).toEqual({
+      "Pay date": ["2027-11-30", "2027-11-30"],
+    });
+  });
+
+  it("moves off a Holiday's Observed date, and works its date", () => {
+    const made = input({
+      structure: monthly({ kind: "days-before-end", days: 26 }),
+      milestones: [
+        milestone("Approval", "before", 1),
+        payDateMilestone,
+        milestone("Payslips", "after", 1),
+      ],
+      holidays: [
+        {
+          country: "GB",
+          name: "Summer Day",
+          date: "2027-07-01",
+          observed: "2027-07-05",
+          regions: [],
+        },
+      ],
+    });
+    expect(datesOf(scheduleOf(made, "2027-07-01"))).toEqual({
+      Approval: ["2027-07-01", "2027-07-01"],
+      "Pay date": ["2027-07-05", "2027-07-02"],
+      Payslips: ["2027-07-03", "2027-07-06"],
+    });
+  });
+
+  it("reaches back into the previous Country-year for a December Milestone", () => {
+    const made = input({
+      structure: monthly({
+        kind: "day-of-month",
+        day: 5,
+        month: "period-month",
+      }),
+      milestones: [milestone("Funding", "before", 10), payDateMilestone],
+      holidays: [
+        {
+          country: "GB",
+          name: "Christmas Day",
+          date: "2026-12-25",
+          regions: [],
+        },
+      ],
+    });
+    expect(datesOf(scheduleOf(made, "2027-01-01"))).toEqual({
+      Funding: ["2026-12-26", "2026-12-24"],
+      "Pay date": ["2027-01-05", "2027-01-05"],
+    });
+  });
+});
+
+describe("calculateSchedule's reasons it can't make one", () => {
+  const reasonsOf = (made: ScheduleInput, date: string) => {
+    const outcome = calculateSchedule(
+      made,
+      payPeriodContaining(made.structure, date),
+    );
+    return outcome.kind === "unmade" ? outcome.reasons : [];
+  };
+
+  it("names the previous Country-year a December Milestone needs", () => {
+    expect(
+      reasonsOf(
+        input({
+          structure: monthly({
+            kind: "day-of-month",
+            day: 5,
+            month: "period-month",
+          }),
+          milestones: [milestone("Funding", "before", 10), payDateMilestone],
+          held: ["GB 2027"],
+        }),
+        "2027-01-01",
+      ),
+    ).toEqual([{ kind: "missing-country-year", country: "GB", year: 2026 }]);
+  });
+
+  it("finds a missing Country-year by walking the days a move steps across", () => {
+    expect(
+      reasonsOf(
+        input({
+          structure: monthly({
+            kind: "day-of-month",
+            day: 5,
+            month: "period-month",
+          }),
+          milestones: [milestone("Funding", "before", 2), payDateMilestone],
+          held: ["GB 2027"],
+          holidays: [
+            {
+              country: "GB",
+              name: "New Year's Day",
+              date: "2027-01-01",
+              regions: [],
+            },
+          ],
+        }),
+        "2027-01-01",
+      ),
+    ).toEqual([{ kind: "missing-country-year", country: "GB", year: 2026 }]);
+  });
+
+  it("names each Country's missing year, Parties in two Countries", () => {
+    expect(
+      reasonsOf(
+        input({
+          structure: lastDay,
+          milestones: [
+            milestone("Approval", "before", 1, ["le", "provider"]),
+            payDateMilestone,
+          ],
+          parties: {
+            legalEntity: gb,
+            account: null,
+            payrollProvider: { id: "pp-ie", country: "IE", region: null },
+          },
+          held: [],
+        }),
+        "2027-03-01",
+      ),
+    ).toEqual([
+      { kind: "missing-country-year", country: "GB", year: 2027 },
+      { kind: "missing-country-year", country: "IE", year: 2027 },
+    ]);
+  });
+
+  it("names the Parties of a Milestone whose Working weeks share no day", () => {
+    expect(
+      reasonsOf(
+        input({
+          structure: lastDay,
+          milestones: [
+            milestone("Approval", "before", 1, ["le", "provider"]),
+            payDateMilestone,
+          ],
+          parties: {
+            legalEntity: gb,
+            account: null,
+            payrollProvider: { id: "pp-ae", country: "AE", region: null },
+          },
+          held: ["GB 2027", "AE 2027"],
+          weeks: { AE: [6, 7] },
+        }),
+        "2027-03-01",
+      ),
+    ).toEqual([
+      {
+        kind: "no-shared-working-day",
+        parties: ["legalEntity", "payrollProvider"],
+      },
+    ]);
+  });
+
+  it("gives up on a date with no working day within a month of it", () => {
+    const everyDay = Array.from({ length: 365 }, (_, index) => ({
+      country: "GB" as const,
+      name: "Holiday",
+      date: new Date(Date.UTC(2027, 0, 1 + index)).toISOString().slice(0, 10),
+      regions: [],
+    }));
+    expect(
+      reasonsOf(
+        input({
+          structure: lastDay,
+          held: ["GB 2026", "GB 2027"],
+          holidays: everyDay,
+        }),
+        "2027-12-01",
+      ),
+    ).toEqual([{ kind: "no-shared-working-day", parties: ["legalEntity"] }]);
+  });
+
+  it("names a Party a Milestone needs and the Pay group hasn't", () => {
+    expect(
+      reasonsOf(
+        input({
+          structure: lastDay,
+          milestones: [
+            milestone("Approval", "before", 1, ["provider"]),
+            milestone("Funding", "before", 1, ["le", "account"]),
+            payDateMilestone,
+          ],
+          parties: { legalEntity: gb, account: null, payrollProvider: null },
+        }),
+        "2027-03-01",
+      ),
+    ).toEqual([{ kind: "missing-party", party: "payrollProvider" }]);
+  });
+
+  it("makes one when a Milestone keeps another of its Parties", () => {
+    expect(
+      reasonsOf(
+        input({
+          structure: lastDay,
+          milestones: [
+            milestone("Approval", "before", 1, ["le", "provider"]),
+            payDateMilestone,
+          ],
+          parties: { legalEntity: gb, account: null, payrollProvider: null },
+        }),
+        "2027-03-01",
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe("calculateSchedule's inputs", () => {
+  it("keeps what it was built from: the Parties its Milestones keep and their Countries' Working weeks", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: lastDay,
+        milestones: [
+          milestone("Approval", "before", 1, ["le", "provider"]),
+          payDateMilestone,
+        ],
+        parties: {
+          legalEntity: { id: "le-sct", country: "GB", region: "GB-SCT" },
+          account: { id: "acc-fr", country: "FR", region: null },
+          payrollProvider: { id: "pp-ae", country: "AE", region: null },
+        },
+        held: ["GB 2027", "AE 2027"],
+        weeks: { AE: [7, 1, 2, 3, 4], FR: [1, 2, 3, 4] },
+      }),
+      "2027-03-01",
+    );
+    expect(schedule.period).toEqual({
+      first: "2027-03-01",
+      last: "2027-03-31",
+    });
+    expect(schedule.inputs).toEqual({
+      milestoneSetVersionId: "msv-1",
+      frequency: "monthly",
+      periodStart: null,
+      rule: { kind: "last-day" },
+      parties: {
+        legalEntity: { id: "le-sct", country: "GB", region: "GB-SCT" },
+        payrollProvider: { id: "pp-ae", country: "AE", region: null },
+      },
+      workingWeeks: [
+        { country: "AE", days: [7, 1, 2, 3, 4] },
+        { country: "GB", days: [1, 2, 3, 4, 5] },
+      ],
+    });
+  });
+});
+
+describe("sameSchedule", () => {
+  const goodFriday = {
+    country: "GB",
+    name: "Good Friday",
+    date: "2027-03-26",
+    regions: [],
+  } as const;
+  const base = {
+    structure: monthly({
+      kind: "weekday",
+      weekday: "friday",
+      placement: "last-of-period",
+    }),
+    milestones: [
+      milestone("Approval", "before", 2, ["le", "provider"]),
+      payDateMilestone,
+    ],
+    holidays: [goodFriday],
+  };
+  const march = (made: ScheduleInput) => scheduleOf(made, "2027-03-01");
+  const before = march(input(base));
+
+  it("matches the same calculation", () => {
+    expect(sameSchedule(before, march(input(base)))).toBe(true);
+  });
+
+  it("ignores why a date moved", () => {
+    const renamed = { ...goodFriday, name: "Holy Friday" };
+    expect(
+      sameSchedule(before, march(input({ ...base, holidays: [renamed] }))),
+    ).toBe(true);
+  });
+
+  it("matches a Schedule read back with its keys in another order", () => {
+    const readBack = JSON.parse(
+      JSON.stringify(before, (_, value: unknown) =>
+        value && typeof value === "object" && !Array.isArray(value)
+          ? Object.fromEntries(Object.entries(value).reverse())
+          : value,
+      ),
+    ) as Schedule;
+    expect(sameSchedule(before, readBack)).toBe(true);
+  });
+
+  it("notices a date that moved", () => {
+    const easter = { ...goodFriday, name: "Holy Thursday", date: "2027-03-25" };
+    expect(
+      sameSchedule(
+        before,
+        march(input({ ...base, holidays: [goodFriday, easter] })),
+      ),
+    ).toBe(false);
+  });
+
+  it("notices a gap-alone date that changed when the landed one didn't", () => {
+    expect(
+      sameSchedule(
+        before,
+        march(
+          input({
+            ...base,
+            milestones: [
+              milestone("Approval", "before", 3, ["le", "provider"]),
+              payDateMilestone,
+            ],
+          }),
+        ),
+      ),
+    ).toBe(false);
+  });
+
+  it.each<[string, Partial<ScheduleInput>]>([
+    [
+      "the Milestone set version",
+      { milestoneSetVersion: { id: "msv-2", milestones: base.milestones } },
+    ],
+    [
+      "the Pay date rule",
+      { structure: monthly({ kind: "days-before-end", days: 5 }) },
+    ],
+    [
+      "a Party's Region",
+      {
+        parties: {
+          legalEntity: { ...gb, region: "GB-ENG" },
+          account: null,
+          payrollProvider: gbProvider,
+        },
+      },
+    ],
+    [
+      "a Party",
+      {
+        parties: {
+          legalEntity: gb,
+          account: null,
+          payrollProvider: { ...gbProvider, id: "pp-other" },
+        },
+      },
+    ],
+  ])("notices a changed input: %s", (_, change) => {
+    const after = march({ ...input(base), ...change });
+    expect(after.dates.map(({ landed }) => landed)).toEqual(
+      before.dates.map(({ landed }) => landed),
+    );
+    expect(sameSchedule(before, after)).toBe(false);
+  });
+
+  it("notices a changed Working week that moved no date", () => {
+    const after = march(input({ ...base, weeks: { GB: [1, 2, 3, 4, 5, 6] } }));
+    expect(datesOf(after)).toEqual(datesOf(before));
+    expect(sameSchedule(before, after)).toBe(false);
+  });
+});

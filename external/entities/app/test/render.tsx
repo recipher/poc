@@ -112,6 +112,29 @@ import PayrollProviders, {
   loader as payrollProvidersLoader,
 } from "../routes/payroll-providers";
 import PayrollProvidersIndex from "../routes/payroll-providers-index";
+import Schedules, { loader as schedulesLoader } from "../routes/schedules";
+import SchedulesGenerate, {
+  action as schedulesGenerateAction,
+  clientAction as schedulesGenerateClientAction,
+  ErrorBoundary as SchedulesGenerateError,
+  loader as schedulesGenerateLoader,
+} from "../routes/schedules-generate";
+import SchedulesIndex from "../routes/schedules-index";
+import SchedulesPayGroup, {
+  ErrorBoundary as SchedulesPayGroupError,
+  loader as schedulesPayGroupLoader,
+} from "../routes/schedules-pay-group";
+import SchedulesPayGroupChanges, {
+  loader as schedulesPayGroupChangesLoader,
+} from "../routes/schedules-pay-group-changes";
+import SchedulesPayGroupGenerations, {
+  loader as schedulesPayGroupGenerationsLoader,
+} from "../routes/schedules-pay-group-generations";
+import SchedulesPayGroupSchedules, {
+  action as schedulesPayGroupSchedulesAction,
+  clientAction as schedulesPayGroupSchedulesClientAction,
+  loader as schedulesPayGroupSchedulesLoader,
+} from "../routes/schedules-pay-group-schedules";
 import Sections from "../routes/sections";
 import Settings, { meta as settingsMeta } from "../routes/settings";
 import SettingsChanges, {
@@ -331,6 +354,51 @@ export function renderAt(
                     action: withServer(
                       milestoneSetEditClientAction,
                       server ?? milestoneSetEditAction,
+                    ),
+                  },
+                ],
+              },
+              {
+                path: "/schedules",
+                Component: Schedules,
+                loader: schedulesLoader,
+                children: [
+                  { index: true, Component: SchedulesIndex },
+                  {
+                    path: ":payGroupId",
+                    Component: SchedulesPayGroup,
+                    ErrorBoundary: SchedulesPayGroupError,
+                    loader: schedulesPayGroupLoader,
+                    children: [
+                      {
+                        index: true,
+                        Component: SchedulesPayGroupSchedules,
+                        loader: schedulesPayGroupSchedulesLoader,
+                        action: withServer(
+                          schedulesPayGroupSchedulesClientAction,
+                          server ?? schedulesPayGroupSchedulesAction,
+                        ),
+                      },
+                      {
+                        path: "generations/:generationId?",
+                        Component: SchedulesPayGroupGenerations,
+                        loader: schedulesPayGroupGenerationsLoader,
+                      },
+                      {
+                        path: "changes",
+                        Component: SchedulesPayGroupChanges,
+                        loader: schedulesPayGroupChangesLoader,
+                      },
+                    ],
+                  },
+                  {
+                    path: ":payGroupId/generate",
+                    Component: SchedulesGenerate,
+                    ErrorBoundary: SchedulesGenerateError,
+                    loader: schedulesGenerateLoader,
+                    action: withServer(
+                      schedulesGenerateClientAction,
+                      server ?? schedulesGenerateAction,
                     ),
                   },
                 ],

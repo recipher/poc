@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
 import { loadAsNavigation } from "../test/loader";
+import { snapshotsOf } from "../test/outbox";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
@@ -220,6 +221,52 @@ describe("editing a Holiday", () => {
       expect(location()).toBe(`/countries/gb/2026/holidays/${holiday.id}/edit`);
     },
   );
+});
+
+describe("announcing an Edit", () => {
+  it("bumps its Country-year and announces it as edited", async () => {
+    // The Netherlands' 2026, which no other test here writes to.
+    const kingsDay = await data.addHoliday("NL", 2026, {
+      name: "Koningsdag",
+      date: "2026-04-27",
+      observed: null,
+    });
+    renderAt(`/countries/nl/2026/holidays/${kingsDay.id}/edit`, data);
+    await screen.findByRole("region", { name: "Edit Koningsdag" });
+
+    type("Koningsdag", "Name", "King's Day");
+    save("Koningsdag");
+    await screen.findByRole("article", { name: "King's Day" });
+
+    expect(await snapshotsOf(db, "NL", 2026)).toEqual([
+      expect.objectContaining({ version: 1 }),
+      {
+        id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+        country: "NL",
+        year: 2026,
+        version: 2,
+        holidays: [{ name: "King's Day", date: "2026-04-27", regions: [] }],
+      },
+    ]);
+  });
+
+  it("announces nothing for a save that changes nothing", async () => {
+    // Belgium's 2026, which no other test here writes to.
+    const holiday = await data.addHoliday("BE", 2026, {
+      name: "Labour Day",
+      date: "2026-05-01",
+      observed: null,
+    });
+    renderAt(`/countries/be/2026/holidays/${holiday.id}/edit`, data);
+    await screen.findByRole("region", { name: "Edit Labour Day" });
+
+    save("Labour Day");
+    await screen.findByRole("article", { name: "Labour Day" });
+
+    expect(await snapshotsOf(db, "BE", 2026)).toEqual([
+      expect.objectContaining({ version: 1 }),
+    ]);
+  });
 });
 
 describe("an Edit and a Remove at once", () => {

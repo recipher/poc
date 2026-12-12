@@ -120,7 +120,7 @@ describe("/milestones/:id/versions", () => {
     expect(newest).toHaveTextContent("Reverted from version 1");
   });
 
-  it("lists a seeded default's version 1, by System", async () => {
+  it("lists a seeded default's two versions, by System", async () => {
     const { id } = await owner
       .selectFrom("milestoneSets")
       .select("id")
@@ -131,8 +131,9 @@ describe("/milestones/:id/versions", () => {
     const versions = within(
       await within(await pane()).findByRole("list", { name: "Versions" }),
     ).getAllByRole("listitem");
-    expect(versions).toHaveLength(1);
-    expect(versions[0]).toHaveTextContent(/Version 1.*System/);
+    expect(versions).toHaveLength(2);
+    expect(versions[0]).toHaveTextContent(/Version 2.*System/);
+    expect(versions[1]).toHaveTextContent(/Version 1.*System/);
   });
 
   it("is not found for a malformed id", async () => {

@@ -2,10 +2,10 @@ import { newId, SYSTEM, type Author } from "@poc/db";
 import {
   holidaysDetailTypes,
   holidaysSource,
-  type HolidaysEvent,
   type SyncFailureReason,
   type SyncFinishedDetail,
 } from "@poc/events";
+import { addToOutbox, drainOutbox, type Publisher } from "@poc/events/server";
 import { addChange } from "@poc/history";
 import { countries, type Country } from "@poc/ui/lib/countries";
 import {
@@ -18,6 +18,10 @@ import {
 
 import type { DB, Holidays } from "../../db/types.ts";
 import { changeFields, record } from "../data/changes.server.ts";
+import {
+  announceCountryYear,
+  type HolidaysOutboxEvent,
+} from "../data/country-years.server.ts";
 import { observedDate } from "../lib/dates.ts";
 import {
   SourceError,
@@ -55,10 +59,12 @@ export interface RunOptions {
   /** Where the Holidays come from. */
   source: Source;
   /**
-   * Announces the run's `Sync finished` Event, once its outcome is
-   * committed. A failure is logged, and that Notification is lost.
+   * Where the outbox is published once the run's outcome is committed: its
+   * `Sync finished` and the Country-years it announced. A failure is
+   * logged, and the Events wait in the outbox for the sweep. None leaves
+   * them there.
    */
-  announce: (event: HolidaysEvent) => Promise<void>;
+  publisher?: Publisher<HolidaysOutboxEvent>;
   /** Waits `ms` milliseconds, between retries. */
   sleep?: (ms: number) => Promise<void>;
 }
@@ -120,13 +126,14 @@ function isRunningRefusal(error: unknown) {
 /**
  * Runs the started Sync with `id`: takes its year's Holidays for every
  * Country from `source`, merges them in one transaction per Country,
- * commits the run's outcome, then announces it. Resolves to the Event's
+ * commits the run's outcome with its `Sync finished` in the outbox, then
+ * publishes the outbox to `publisher`. Resolves to the Event's
  * `detail`.
  */
 export async function runSync(
   db: Kysely<DB>,
   id: string,
-  { source, announce, sleep = wait }: RunOptions,
+  { source, publisher, sleep = wait }: RunOptions,
 ): Promise<SyncFinishedDetail> {
   const run = await db
     .selectFrom("syncs")
@@ -145,45 +152,56 @@ export async function runSync(
     }
   }
 
-  const finished = await db
-    .updateTable("syncs")
-    .set({
-      outcome: reason
-        ? "failed"
-        : sql<SyncOutcome>`case when countries_failed > 0 then 'finished-with-failures' else 'finished' end`,
-      reason: reason ?? null,
-      finishedAt: sql<Date>`now()`,
-    })
-    .where("id", "=", id)
-    .returningAll()
-    .executeTakeFirstOrThrow();
+  // The outcome and its `Sync finished` commit together (ADR 0044).
+  const detail = await db.transaction().execute(async (trx) => {
+    const finished = await trx
+      .updateTable("syncs")
+      .set({
+        outcome: reason
+          ? "failed"
+          : sql<SyncOutcome>`case when countries_failed > 0 then 'finished-with-failures' else 'finished' end`,
+        reason: reason ?? null,
+        finishedAt: sql<Date>`now()`,
+      })
+      .where("id", "=", id)
+      .returningAll()
+      .executeTakeFirstOrThrow();
 
-  const detail: SyncFinishedDetail = {
-    id,
-    by: run.startedBy,
-    year: run.year,
-    outcome: finished.outcome!,
-    counts: {
-      added: finished.added,
-      updated: finished.updated,
-      dropped: finished.dropped,
-      kept: finished.kept,
-    },
-    countries: {
-      done: finished.countriesDone,
-      failed: finished.countriesFailed,
-      total: finished.countriesTotal,
-    },
-    ...(reason && { reason: eventReason(reason) }),
-  };
-  try {
-    await announce({
+    const detail: SyncFinishedDetail = {
+      id,
+      by: run.startedBy,
+      year: run.year,
+      outcome: finished.outcome!,
+      counts: {
+        added: finished.added,
+        updated: finished.updated,
+        dropped: finished.dropped,
+        kept: finished.kept,
+      },
+      countries: {
+        done: finished.countriesDone,
+        failed: finished.countriesFailed,
+        total: finished.countriesTotal,
+      },
+      ...(reason && { reason: eventReason(reason) }),
+    };
+    await addToOutbox(trx, {
       source: holidaysSource,
       detailType: holidaysDetailTypes.syncFinished,
       detail,
     });
-  } catch (error) {
-    console.error(`Sync ${id}'s Sync finished wasn't announced`, error);
+    return detail;
+  });
+
+  if (publisher) {
+    try {
+      await drainOutbox(db, publisher);
+    } catch (error) {
+      console.error(
+        `Sync ${id}'s Events weren't all published; the sweep will publish the rest.`,
+        error,
+      );
+    }
   }
   return detail;
 }
@@ -301,6 +319,10 @@ async function syncCountries(
             answer,
           );
           await progress(trx, id, counts);
+          // Its first merge, or one that changed a Holiday.
+          await announceCountryYear(trx, country, year, {
+            unlessHeld: counts.added + counts.updated + counts.dropped === 0,
+          });
         });
       } catch (error) {
         if (error instanceof UnknownRegion) {

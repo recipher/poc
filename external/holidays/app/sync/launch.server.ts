@@ -46,11 +46,12 @@ export const launchSync: LaunchSync = async (id) => {
 };
 
 /**
- * Runs Sync's core on `source`, announcing nothing: the server can't put
- * Events on the Bus (ADR 0028).
+ * Runs Sync's core on `source`, leaving its Events in the outbox, which in
+ * Isolation are never published (`publisher`), and otherwise wait for the
+ * next drain or the sweep.
  */
 function run(id: string, source: Source) {
-  return runSync(holidaysDb(), id, { source, announce: async () => {} }).then(
+  return runSync(holidaysDb(), id, { source }).then(
     () => {},
     (error: unknown) => console.error(`Sync ${id} failed`, error),
   );

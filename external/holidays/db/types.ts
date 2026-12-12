@@ -31,6 +31,12 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface CountryYears {
+  country: Country;
+  version: number;
+  year: number;
+}
+
 export interface History {
   after: Json;
   at: Generated<Timestamp>;
@@ -67,6 +73,14 @@ export interface Holidays {
   year: number;
 }
 
+export interface Outbox {
+  createdAt: Generated<Timestamp>;
+  detail: Json;
+  detailType: string;
+  id: string;
+  source: string;
+}
+
 export interface Regions {
   code: string;
   country: Country;
@@ -92,8 +106,10 @@ export interface Syncs {
 }
 
 export interface DB {
+  countryYears: CountryYears;
   history: History;
   holidays: Holidays;
+  outbox: Outbox;
   regions: Regions;
   syncs: Syncs;
 }

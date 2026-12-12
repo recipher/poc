@@ -193,7 +193,6 @@ describe("the default Milestone sets", () => {
         expect.objectContaining({
           id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
           archived: false,
-          version: 1,
           createdBy: SYSTEM,
           updatedBy: SYSTEM,
         }),
@@ -203,10 +202,12 @@ describe("the default Milestone sets", () => {
 
   it("each have version 1, made by System, holding the Pay date alone", async () => {
     for (const set of await defaults(owner)) {
+      // The seed adds each a version 2 of its Milestones.
       const versions = await owner
         .selectFrom("milestoneSetVersions")
         .selectAll()
         .where("milestoneSetId", "=", set.id)
+        .where("number", "=", 1)
         .execute();
       expect(versions).toEqual([
         expect.objectContaining({
@@ -240,7 +241,8 @@ describe("the default Milestone sets", () => {
       record: "milestone-set",
       id: set!.id,
     });
-    expect(changes).toEqual([
+    // Its first, before the seed's Edited one.
+    expect(changes.filter(({ kind }) => kind === "added")).toEqual([
       expect.objectContaining({
         kind: "added",
         version: 1,
@@ -500,6 +502,9 @@ describe("the Legal Entities' Payroll providers backfill", () => {
 
   it("creates nothing on an empty database, as production's starts", async () => {
     await beforeRequired(async (trx) => {
+      // The seed's Schedules, and their Generations, first.
+      await trx.deleteFrom("schedules").execute();
+      await trx.deleteFrom("generations").execute();
       await trx.deleteFrom("payGroups").execute();
       await trx.deleteFrom("legalEntities").execute();
 

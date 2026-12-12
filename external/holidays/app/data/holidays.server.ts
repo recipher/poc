@@ -13,6 +13,7 @@ import {
   type ChangeKind,
   type ChangesPage,
 } from "@poc/history";
+import { drainAfterWrite, type Publisher } from "@poc/events/server";
 import { countries, countryName, type Country } from "@poc/ui/lib/countries";
 import {
   sql,
@@ -27,6 +28,10 @@ import { createContext } from "react-router";
 import type { DB, Holidays } from "../../db/types.ts";
 import { sameRegions } from "../lib/regions.ts";
 import { changeFields, record, regionNames } from "./changes.server.ts";
+import {
+  announceCountryYear,
+  type HolidaysOutboxEvent,
+} from "./country-years.server.ts";
 import type { HolidayInput } from "./holiday-input.server.ts";
 import {
   createSyncsData,
@@ -277,15 +282,37 @@ const added = (eb: ExpressionBuilder<DB, "holidays">) =>
  * Countries aren't a table: they're `@poc/ui`'s 249, named by `countryName`.
  * `launch` runs each Sync started; by default none runs, for tests.
  *
- * Each write adds exactly one Change to the Holiday's History, in its own
- * transaction (ADR 0018).
+ * Each write adds exactly one Change to the Holiday's History, and its
+ * Country-year's snapshot to the outbox, in its own transaction (ADR 0018,
+ * ADR 0055). Once it commits, the outbox is drained to `publisher`; with
+ * none, for tests, its Events stay there.
  */
 export function createHolidaysData(
   db: Kysely<DB>,
   user: Author,
-  { launch = () => {} }: { launch?: LaunchSync } = {},
+  {
+    launch = () => {},
+    publisher,
+  }: { launch?: LaunchSync; publisher?: Publisher<HolidaysOutboxEvent> } = {},
 ): HolidaysData {
   const author = authorOf(user);
+
+  /**
+   * Runs `run` in one transaction, then, if it wrote (calling `wrote`),
+   * drains the outbox, which never throws.
+   */
+  async function writing<R>(
+    run: (trx: Transaction<DB>, wrote: () => void) => Promise<R>,
+  ): Promise<R> {
+    let written = false;
+    const result = await db.transaction().execute((trx) =>
+      run(trx, () => {
+        written = true;
+      }),
+    );
+    if (written && publisher) await drainAfterWrite(db, publisher);
+    return result;
+  }
 
   return {
     ...createSyncsData(db, author, launch),
@@ -369,7 +396,7 @@ export function createHolidaysData(
     },
 
     async addHoliday(country, year, input) {
-      return db.transaction().execute(async (trx) => {
+      return writing(async (trx, wrote) => {
         const holiday = await trx
           .insertInto("holidays")
           .values({
@@ -393,12 +420,14 @@ export function createHolidaysData(
             await regionNames(trx, shown.regions),
           ),
         });
+        await announceCountryYear(trx, country, year);
+        wrote();
         return { ...shown, added: true };
       });
     },
 
     async editHoliday(id, fields) {
-      return db.transaction().execute(async (trx) => {
+      return writing(async (trx, wrote) => {
         const current = await forUpdate(trx, id);
         if (!current) return { ok: false, failure: "notFound" } as const;
         if (current.removed || current.dropped) {
@@ -415,23 +444,28 @@ export function createHolidaysData(
           return { ok: true, holiday: shownOf(current) } as const;
         }
         // Sync leaves an edited Synced Holiday alone from now on.
-        return write(trx, current, { ...input, corrected: !current.added });
+        return write(
+          trx,
+          current,
+          { ...input, corrected: !current.added },
+          wrote,
+        );
       });
     },
 
     async removeHoliday(id) {
-      return db.transaction().execute(async (trx) => {
+      return writing(async (trx, wrote) => {
         const current = await forUpdate(trx, id);
         if (!current) return { ok: false, failure: "notFound" } as const;
         if (current.removed) {
           return { ok: true, holiday: shownOf(current) } as const;
         }
-        return write(trx, current, { removed: true });
+        return write(trx, current, { removed: true }, wrote);
       });
     },
 
     async restoreHoliday(id) {
-      return db.transaction().execute(async (trx) => {
+      return writing(async (trx, wrote) => {
         const current = await forUpdate(trx, id);
         if (!current) return { ok: false, failure: "notFound" } as const;
         if (current.dropped) {
@@ -444,22 +478,29 @@ export function createHolidaysData(
         if (!current.removed && !current.corrected) {
           return { ok: true, holiday: shownOf(current) } as const;
         }
-        if (current.added) return write(trx, current, { removed: false });
+        if (current.added) {
+          return write(trx, current, { removed: false }, wrote);
+        }
         // Handed back to Sync: what it last said, Dropped if it's gone.
         const said = await trx
           .selectFrom("holidays")
           .select(syncedColumns)
           .where("id", "=", id)
           .executeTakeFirstOrThrow();
-        return write(trx, current, {
-          removed: false,
-          corrected: false,
-          name: said.syncedName ?? current.name,
-          date: said.syncedDate ?? current.date,
-          observed: said.syncedObserved,
-          regions: said.syncedRegions ?? [],
-          dropped: said.syncedListed === false,
-        });
+        return write(
+          trx,
+          current,
+          {
+            removed: false,
+            corrected: false,
+            name: said.syncedName ?? current.name,
+            date: said.syncedDate ?? current.date,
+            observed: said.syncedObserved,
+            regions: said.syncedRegions ?? [],
+            dropped: said.syncedListed === false,
+          },
+          wrote,
+        );
       });
     },
 
@@ -470,13 +511,15 @@ export function createHolidaysData(
 
   /**
    * Writes `changes` to `current`, by the User, with the one Change it
-   * makes, in `trx`. Remove and restore are Changes of kind `edited` too,
-   * so the Changes tab shows the fields they change.
+   * makes, in `trx`, and announces its Country-year, telling `wrote`.
+   * Remove and restore are Changes of kind `edited` too, so the Changes tab
+   * shows the fields they change.
    */
   async function write(
     trx: Transaction<DB>,
     current: Stored,
     changes: Updateable<Holidays>,
+    wrote: () => void,
   ): Promise<Written> {
     const holiday = await trx
       .updateTable("holidays")
@@ -501,6 +544,8 @@ export function createHolidaysData(
       before: changeFields(current, names),
       after: changeFields(holiday, names),
     });
+    await announceCountryYear(trx, current.country, current.year);
+    wrote();
     return { ok: true, holiday: shownOf(holiday) };
   }
 }

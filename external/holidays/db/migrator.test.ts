@@ -34,7 +34,7 @@ beforeAll(async () => {
 describe("Holidays' migrator", () => {
   it("migrates Holidays' database, returning its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026120803_create_syncs",
+      migration: "2026121102_create_outbox",
     });
   });
 });

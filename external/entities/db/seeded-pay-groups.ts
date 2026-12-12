@@ -35,9 +35,9 @@ export type SeededPayGroup = Omit<
 };
 
 /**
- * Entities' 14 seeded Pay groups, with fixed ULIDs, none Archived: one for
- * every seeded Legal Entity, and a second for Recipher Ltd and Acme
- * Construction Ltd. Between them they use every Pay frequency and every
+ * Entities' 15 seeded Pay groups, with fixed ULIDs, none Archived: one for
+ * every seeded Legal Entity, and a second for Recipher Ltd, Acme
+ * Construction Ltd and Harbour Property Group Portugal, Lda. Between them they use every Pay frequency and every
  * kind of Pay date rule. The counted ones start on Monday 5 January 2026.
  * Those two seconds name their own Payroll provider, another than their
  * Legal Entity's (ADR 0050); the rest follow their Legal Entity's.
@@ -158,5 +158,13 @@ export const seededPayGroups: SeededPayGroup[] = [
     frequency: "four-weekly",
     periodStart: "2026-01-05",
     rule: { kind: "days-before-end", days: 1 },
+  },
+  {
+    id: "01KJ4M8Z2B3W5Q6R7T8V9PG015",
+    legalEntityId: legalEntityId("Harbour Property Group Portugal, Lda."),
+    name: "Monthly",
+    frequency: "monthly",
+    periodStart: null,
+    rule: { kind: "day-of-month", day: 25, month: "period-month" },
   },
 ];

@@ -1,0 +1,400 @@
+import {
+  contains,
+  offsetOf,
+  pageSize,
+  pagesOf,
+  shownPage,
+  type Author,
+} from "@poc/db";
+import { readHistory, type RecordChangesPage } from "@poc/history";
+import type { Country } from "@poc/ui/lib/countries";
+import { sql, type Kysely } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import type { MilestoneSetWithVersion } from "../lib/milestone-sets.ts";
+import type { PayGroup } from "../lib/pay-groups.ts";
+import type { MoveReason } from "../lib/schedules/schedule.ts";
+import { ulid } from "../lib/ulid.ts";
+
+import type { MilestoneSetsData } from "./milestone-sets.server.ts";
+import type { PayGroupMilestoneSetData } from "./pay-group-milestone-sets.server.ts";
+import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
+import {
+  generateSchedules,
+  unmadePeriods,
+  type GenerateSchedulesResult,
+  type UnmadePeriod,
+} from "./schedule-generation.server.ts";
+import {
+  approveSchedules,
+  discardSchedules,
+  type ApproveSchedulesResult,
+  type DiscardSchedulesResult,
+} from "./schedule-approval.server.ts";
+import { draftCountsOf } from "./schedule-archive.server.ts";
+import {
+  scheduleCalendarOf,
+  type ScheduleCalendar,
+} from "./schedule-calendar.server.ts";
+import { movesIn } from "./schedule-moves.server.ts";
+import {
+  listGenerationsIn,
+  type GenerationListing,
+} from "./schedule-generations.server.ts";
+import {
+  recalculateDrafts,
+  type ReviewedPeriod,
+} from "./schedule-recalculation.server.ts";
+import {
+  listDraftsIn,
+  listSchedulesIn,
+  type DraftListing,
+  type ListedSchedule,
+} from "./schedule-records.server.ts";
+
+/** A Legal Entity, as the Schedules section names it. */
+export interface ScheduleLegalEntity {
+  id: string;
+  legalName: string;
+  /** For its flag. */
+  country: Country;
+}
+
+/** A Legal Entity in the Schedules list, with its Pay groups beneath it. */
+export interface ScheduleListing extends ScheduleLegalEntity {
+  /**
+   * Its Pay groups, open ones first, then Archived ones, each by name,
+   * ignoring case, then id, each with whether it's Archived, the last day
+   * of its last Live Schedule's period: how far its Live Schedules run,
+   * `null` for none, its Drafts and how many of them are Out of date.
+   */
+  payGroups: {
+    id: string;
+    name: string;
+    archived: boolean;
+    liveTo: string | null;
+    drafts: number;
+    outOfDate: number;
+  }[];
+}
+
+/** A page of the Schedules list. */
+export interface SchedulesPage {
+  /** At most a page's size of Legal Entities, by legal name, then id. */
+  legalEntities: ScheduleListing[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages the list fills: at least 1, even when it's empty. */
+  pages: number;
+}
+
+/**
+ * A Pay group, as its Schedules page shows it, with its Legal Entity and
+ * the Milestone set it uses now, at its latest version: `undefined` only
+ * should it follow a default there's none of.
+ */
+export interface SchedulePayGroup {
+  payGroup: PayGroup;
+  legalEntity: ScheduleLegalEntity & { archived: boolean };
+  milestoneSet: MilestoneSetWithVersion | undefined;
+}
+
+/** What the Schedules section reads. */
+export interface SchedulesData {
+  /**
+   * Page `page` (1 by default) of the open Legal Entities, or with
+   * `archived` the Archived ones, whose legal name contains `query`,
+   * ignoring case, by legal name, then id, `size` (`pageSize` by default)
+   * to a page, each with its Pay groups. Every one for a blank query. A
+   * page past the end is the last.
+   */
+  searchSchedules(
+    query: string,
+    options?: { archived?: boolean; page?: number; size?: number },
+  ): Promise<SchedulesPage>;
+  /**
+   * The Pay group with `id`, Archived or not, with its Legal Entity and
+   * its effective Milestone set's latest version: `undefined` for an
+   * unknown or malformed id.
+   */
+  findSchedulePayGroup(
+    id: string | undefined,
+  ): Promise<SchedulePayGroup | undefined>;
+  /**
+   * Generates the Pay group `payGroupId`'s Schedules for the Pay periods
+   * whose first days are `from` to `to`, by the User, as
+   * `generateSchedules` says.
+   */
+  generateSchedules(
+    payGroupId: string,
+    range: { from: string; to: string },
+  ): Promise<GenerateSchedulesResult>;
+  /**
+   * The Pay periods a Generation of the Pay group `payGroupId` would skip
+   * now, with why, as `unmadePeriods` says: the Generate form's pre-check.
+   */
+  unmadePeriods(payGroupId: string): Promise<UnmadePeriod[]>;
+  /**
+   * The Pay group `payGroupId`'s Generations, newest first, as
+   * `listGenerationsIn` says: none for an unknown id.
+   */
+  listGenerations(payGroupId: string): Promise<GenerationListing[]>;
+  /** The Pay group `payGroupId`'s Drafts, by period: none for an unknown id. */
+  listDrafts(payGroupId: string): Promise<DraftListing[]>;
+  /**
+   * The Pay group `payGroupId`'s Schedules, by period, each period's Draft
+   * and its versions, newest first: only the periods that have any, none
+   * for an unknown id. Each Draft is recalculated, saying whether it's
+   * Out of date.
+   */
+  listSchedules(payGroupId: string): Promise<ReviewedPeriod[]>;
+  /**
+   * Why each of `schedules`' dates moved, by Schedule id, worked out
+   * again from the Copy as it is now, as `movesIn` says.
+   */
+  explainMoves(
+    schedules: readonly ListedSchedule[],
+  ): Promise<Map<string, MoveReason[][]>>;
+  /**
+   * The Pay group `payGroupId`'s Parties and their calendar for the
+   * years `from` to `to`, as `scheduleCalendarOf` says: `undefined`
+   * for an unknown or malformed id.
+   */
+  findScheduleCalendar(
+    payGroupId: string,
+    years: { from: number; to: number },
+  ): Promise<ScheduleCalendar | undefined>;
+  /**
+   * Approves the Pay group `payGroupId`'s Drafts `draftIds` together, by
+   * the User, as `approveSchedules` says.
+   */
+  approveSchedules(
+    payGroupId: string,
+    draftIds: readonly string[],
+  ): Promise<ApproveSchedulesResult>;
+  /**
+   * Discards the Pay group `payGroupId`'s Drafts `draftIds` together, by
+   * the User, as `discardSchedules` says.
+   */
+  discardSchedules(
+    payGroupId: string,
+    draftIds: readonly string[],
+  ): Promise<DiscardSchedulesResult>;
+  /**
+   * How many Drafts each of the Legal Entity `legalEntityId`'s Pay groups
+   * has, by the Pay group's id, only those with any: what Archiving it, or
+   * them, would discard. None for an unknown id.
+   */
+  countDrafts(legalEntityId: string): Promise<Record<string, number>>;
+  /**
+   * Page `page` (1 by default) of the History of the Pay group
+   * `payGroupId`'s Schedules, every period's as one, newest first, `size`
+   * (`pageSize` by default) to a page: each Change's `recordId` is
+   * `<payGroupId>/<its period's first day>`. None for an unknown id. A
+   * page past the end is the last.
+   */
+  listScheduleChanges(
+    payGroupId: string,
+    options?: { page?: number; size?: number },
+  ): Promise<RecordChangesPage>;
+}
+
+/** How many Drafts the Pay group `payGroupId` has, and how many are Out of date. */
+async function draftCounts(db: Kysely<DB>, payGroupId: string) {
+  const drafts = (
+    await recalculateDrafts(
+      db,
+      payGroupId,
+      await listSchedulesIn(db, payGroupId),
+    )
+  ).flatMap(({ draft }) => (draft ? [draft] : []));
+  return {
+    drafts: drafts.length,
+    outOfDate: drafts.filter(({ outOfDate }) => outOfDate).length,
+  };
+}
+
+/**
+ * The Schedules section's reads and writes, in `db`, by `author`, finding
+ * a Pay group's Milestone set with `milestoneSets`.
+ */
+export function createSchedulesData(
+  db: Kysely<DB>,
+  author: Author,
+  milestoneSets: Pick<MilestoneSetsData, "findMilestoneSet"> &
+    Pick<PayGroupMilestoneSetData, "findEffectiveMilestoneSet">,
+): SchedulesData {
+  return {
+    generateSchedules: (payGroupId, range) =>
+      generateSchedules(db, author, payGroupId, range),
+
+    unmadePeriods: (payGroupId) => unmadePeriods(db, payGroupId),
+
+    async listGenerations(payGroupId) {
+      if (!ulid.test(payGroupId)) return [];
+      return listGenerationsIn(db, payGroupId);
+    },
+
+    async listDrafts(payGroupId) {
+      if (!ulid.test(payGroupId)) return [];
+      return listDraftsIn(db, payGroupId);
+    },
+
+    async listSchedules(payGroupId) {
+      if (!ulid.test(payGroupId)) return [];
+      return recalculateDrafts(
+        db,
+        payGroupId,
+        await listSchedulesIn(db, payGroupId),
+      );
+    },
+
+    explainMoves: (schedules) => movesIn(db, schedules),
+
+    async findScheduleCalendar(payGroupId, years) {
+      if (!ulid.test(payGroupId)) return undefined;
+      return scheduleCalendarOf(db, payGroupId, years);
+    },
+
+    approveSchedules: (payGroupId, draftIds) =>
+      approveSchedules(db, author, payGroupId, draftIds),
+
+    discardSchedules: (payGroupId, draftIds) =>
+      discardSchedules(db, author, payGroupId, draftIds),
+
+    async countDrafts(legalEntityId) {
+      if (!ulid.test(legalEntityId)) return {};
+      return draftCountsOf(db, legalEntityId);
+    },
+
+    async listScheduleChanges(payGroupId, { page, size } = {}) {
+      // A period's History outlives its Schedules, so the History itself
+      // says which periods have one. A ULID holds no `%` or `_`.
+      const periods = ulid.test(payGroupId)
+        ? await db
+            .selectFrom("history")
+            .select("recordId")
+            .distinct()
+            .where("recordKind", "=", "schedule")
+            .where("recordId", "like", `${payGroupId}/%`)
+            .execute()
+        : [];
+      return readHistory(db, {
+        records: periods.map(({ recordId }) => ({
+          record: "schedule",
+          id: recordId,
+        })),
+        page,
+        size,
+      });
+    },
+
+    async searchSchedules(
+      query,
+      { archived = false, page = 1, size = pageSize } = {},
+    ) {
+      const pattern = contains(query);
+      const matching = db
+        .selectFrom("legalEntities")
+        .where("archived", "=", archived)
+        .$if(pattern !== undefined, (qb) =>
+          qb.where("legalName", "ilike", pattern!),
+        );
+      // Counted first, so a page past the end can show the last instead.
+      const { count } = await matching
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(count), size);
+      const shownAt = shownPage(page, pages);
+      const legalEntities = await matching
+        .select(["id", "legalName", "country"])
+        .orderBy("legalName")
+        .orderBy("id")
+        .limit(size)
+        .offset(offsetOf(shownAt, size))
+        .execute();
+      const payGroups =
+        legalEntities.length === 0
+          ? []
+          : await db
+              .selectFrom("payGroups")
+              .select(["id", "name", "archived", "legalEntityId"])
+              .select((eb) =>
+                eb
+                  .selectFrom("schedules")
+                  .select((sb) =>
+                    sb.fn.max("schedules.periodLastDay").as("liveTo"),
+                  )
+                  .whereRef("schedules.payGroupId", "=", "payGroups.id")
+                  .where("schedules.state", "=", "live")
+                  .as("liveTo"),
+              )
+              .where(
+                "legalEntityId",
+                "in",
+                legalEntities.map(({ id }) => id),
+              )
+              .orderBy("archived")
+              .orderBy(sql`lower(name)`)
+              .orderBy("id")
+              .execute();
+      const counts = await Promise.all(
+        payGroups.map(({ id }) => draftCounts(db, id)),
+      );
+      return {
+        legalEntities: legalEntities.map((legalEntity) => ({
+          ...legalEntity,
+          payGroups: payGroups.flatMap(
+            ({ legalEntityId, liveTo, ...payGroup }, index) =>
+              legalEntityId === legalEntity.id
+                ? [{ ...payGroup, liveTo: liveTo ?? null, ...counts[index]! }]
+                : [],
+          ),
+        })),
+        page: shownAt,
+        pages,
+      };
+    },
+
+    async findSchedulePayGroup(id) {
+      if (id === undefined || !ulid.test(id)) return undefined;
+      const row = await db
+        .selectFrom("payGroups")
+        .innerJoin(
+          "legalEntities",
+          "legalEntities.id",
+          "payGroups.legalEntityId",
+        )
+        .select(payGroupColumns.map((column) => `payGroups.${column}` as const))
+        .select([
+          "legalEntities.legalName",
+          "legalEntities.country as legalEntityCountry",
+          "legalEntities.archived as legalEntityArchived",
+        ])
+        .where("payGroups.id", "=", id)
+        .executeTakeFirst();
+      if (!row) return undefined;
+      const {
+        legalName,
+        legalEntityCountry,
+        legalEntityArchived,
+        ...payGroup
+      } = row;
+      const effective = await milestoneSets.findEffectiveMilestoneSet(
+        payGroup.legalEntityId,
+        payGroup.id,
+      );
+      return {
+        payGroup: payGroupOf(payGroup),
+        milestoneSet:
+          effective && (await milestoneSets.findMilestoneSet(effective.id)),
+        legalEntity: {
+          id: payGroup.legalEntityId,
+          legalName,
+          country: legalEntityCountry,
+          archived: legalEntityArchived,
+        },
+      };
+    },
+  };
+}

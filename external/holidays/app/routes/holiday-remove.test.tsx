@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createHolidaysData } from "../data/holidays.server";
+import { snapshotsOf } from "../test/outbox";
 import { location, renderAt } from "../test/render";
 import { networkFailure, serverError } from "../test/server-action";
 
@@ -38,7 +39,7 @@ function added(name: string, date: string, year = 2026) {
 }
 
 /** Adds a Holiday to `country`'s 2026 as Sync would, untouched since. */
-async function synced(name: string, date: string, country = "GB" as const) {
+async function synced(name: string, date: string, country: "GB" | "FR" = "GB") {
   const id = `01KC${String(Math.random()).slice(2, 24).padEnd(22, "0")}`;
   await owner
     .insertInto("holidays")
@@ -232,6 +233,70 @@ describe("restoring a Holiday", () => {
       "edited by Alice",
       "added by Alice",
     ]);
+  });
+});
+
+describe("announcing a Remove and a restore", () => {
+  it("bumps the Country-year and announces it without the Removed Holiday, then with it again", async () => {
+    // Germany's 2026, which no other test here writes to.
+    const unity = await data.addHoliday("DE", 2026, {
+      name: "German Unity Day",
+      date: "2026-10-03",
+      observed: null,
+    });
+    renderAt(`/countries/de/2026/holidays/${unity.id}`, data);
+    await screen.findByRole("article", { name: "German Unity Day" });
+
+    await remove("German Unity Day");
+    await waitFor(() =>
+      expect(
+        holiday("German Unity Day").getByText("Removed"),
+      ).toBeInTheDocument(),
+    );
+    fireEvent.click(
+      holiday("German Unity Day").getByRole("button", { name: "Restore" }),
+    );
+    await waitFor(() =>
+      expect(
+        holiday("German Unity Day").queryByText("Removed"),
+      ).not.toBeInTheDocument(),
+    );
+
+    const unityDay = {
+      name: "German Unity Day",
+      date: "2026-10-03",
+      regions: [],
+    };
+    expect(await snapshotsOf(db, "DE", 2026)).toEqual([
+      expect.objectContaining({ version: 1, holidays: [unityDay] }),
+      {
+        id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+        country: "DE",
+        year: 2026,
+        version: 2,
+        holidays: [],
+      },
+      expect.objectContaining({ version: 3, holidays: [unityDay] }),
+    ]);
+  });
+
+  it("announces a Synced Holiday handed back to Sync with what Sync last said", async () => {
+    // France's 2026, which no other test here writes to.
+    const id = await synced("Fête nationale", "2026-07-14", "FR");
+    await data.editHoliday(id, {
+      name: "Bastille Day",
+      date: "2026-07-14",
+      observed: null,
+    });
+
+    await data.restoreHoliday(id);
+
+    expect((await snapshotsOf(db, "FR", 2026)).at(-1)).toEqual(
+      expect.objectContaining({
+        version: 2,
+        holidays: [{ name: "Fête nationale", date: "2026-07-14", regions: [] }],
+      }),
+    );
   });
 });
 

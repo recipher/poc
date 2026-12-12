@@ -7,8 +7,7 @@ import {
 
 export default [
   index("routes/home.tsx"),
-  // The sections strip across the top of every section's pages. All but
-  // Schedules are live: Schedules has no routes.
+  // The sections strip across the top of every section's pages.
   layout("routes/sections.tsx", [
     // The list, beside a Legal Entity or Add.
     route("entities", "routes/legal-entities.tsx", [
@@ -54,6 +53,25 @@ export default [
       // does one of its versions, read-only.
       route(":id/edit", "routes/milestone-set-edit.tsx"),
       route(":id/versions/:version", "routes/milestone-set-version.tsx"),
+    ]),
+    // The Schedules list, Legal Entities with their Pay groups, beside a
+    // Pay group's page.
+    route("schedules", "routes/schedules.tsx", [
+      index("routes/schedules-index.tsx"),
+      // The Pay group's page and its tabs: Schedules at the page's own
+      // address, then Generations, one of them opened out as its result,
+      // and Changes.
+      route(":payGroupId", "routes/schedules-pay-group.tsx", [
+        index("routes/schedules-pay-group-schedules.tsx"),
+        route(
+          "generations/:generationId?",
+          "routes/schedules-pay-group-generations.tsx",
+        ),
+        route("changes", "routes/schedules-pay-group-changes.tsx"),
+      ]),
+      // Generate replaces the Pay group's page, its header and tabs, as
+      // Edit does elsewhere.
+      route(":payGroupId/generate", "routes/schedules-generate.tsx"),
     ]),
     // Settings and its tabs: Working weeks at its own address, then
     // Changes.

@@ -2,10 +2,17 @@
 import { runSeed, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { readHistory } from "@poc/history";
+import type { LegalEntityEvent } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createEntitiesData } from "../app/data/legal-entities.server.ts";
+import { milestoneErrors } from "../app/lib/milestone-set-checks.ts";
+import { payDateMilestone } from "../app/lib/milestone-sets.ts";
+import { removeAddedMilestoneSets } from "../app/test/milestone-sets.ts";
 import { seed } from "./seed.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
+import { seededCountryYears } from "./seeded-holiday-country-years.ts";
 import { seededLegalEntities } from "./seeded-legal-entities.ts";
 import { seededPayrollProviders } from "./seeded-payroll-providers.ts";
 import type { DB } from "./types.ts";
@@ -165,7 +172,7 @@ describe("Entities' seed", () => {
     expect(await owner.selectFrom("outbox").selectAll().execute()).toEqual([]);
   });
 
-  it("gives every seeded Legal Entity an open Pay group, and a couple of them two", async () => {
+  it("gives every seeded Legal Entity an open Pay group, and three of them two", async () => {
     const rows = await payGroups();
     const counts = seededLegalEntities.map(
       ({ id }) =>
@@ -173,7 +180,7 @@ describe("Entities' seed", () => {
     );
 
     expect(Math.min(...counts)).toBe(1);
-    expect(counts.filter((count) => count === 2)).toHaveLength(2);
+    expect(counts.filter((count) => count === 2)).toHaveLength(3);
     expect(Math.max(...counts)).toBe(2);
   });
 
@@ -201,10 +208,11 @@ describe("Entities' seed", () => {
   });
 
   it("gives each Pay group an Added Change by System, with its fields", async () => {
+    // Not Recipher Ltd's, whose Schedules' seed changes its Pay date rule.
     const [payGroup] = await owner
       .selectFrom("payGroups")
       .selectAll()
-      .where("legalEntityId", "=", recipherLtd)
+      .where("legalEntityId", "=", acmeConstructionLtd)
       .where("frequency", "=", "monthly")
       .execute();
     const { changes } = await readHistory(owner, {
@@ -224,7 +232,7 @@ describe("Entities' seed", () => {
         kind: "added",
         by: SYSTEM,
         after: {
-          legalEntityId: recipherLtd,
+          legalEntityId: acmeConstructionLtd,
           name: payGroup!.name,
           frequency: "monthly",
           periodStart: null,
@@ -245,6 +253,15 @@ describe("Entities' seed", () => {
       (row) => row.legalEntityId === recipherLtd,
     );
     const ids = recipherLtds.map(({ id }) => id);
+    // Their seeded Schedules, and Generations, first.
+    await owner
+      .deleteFrom("schedules")
+      .where("payGroupId", "in", ids)
+      .execute();
+    await owner
+      .deleteFrom("generations")
+      .where("payGroupId", "in", ids)
+      .execute();
     await owner.deleteFrom("payGroups").where("id", "in", ids).execute();
     await owner.deleteFrom("history").where("recordId", "in", ids).execute();
     const [clashing, missing] = recipherLtds;
@@ -731,5 +748,260 @@ describe("Entities' seeded Pay groups' Payroll providers", () => {
         after: expect.objectContaining({ payrollProviderId: northgate }),
       }),
     ]);
+  });
+});
+
+describe("Entities' seeded Copy of Holidays", () => {
+  const nextYear = new Date().getUTCFullYear() + 1;
+
+  const held = () =>
+    owner
+      .selectFrom("holidayCountryYears")
+      .selectAll()
+      .orderBy("country")
+      .orderBy("year")
+      .execute();
+
+  const heldOf = (country: string, year: number) =>
+    owner
+      .selectFrom("holidayCountryYears")
+      .selectAll()
+      .where("country", "=", country)
+      .where("year", "=", year)
+      .executeTakeFirst();
+
+  afterEach(async () => {
+    await owner
+      .deleteFrom("holidayCountryYears")
+      .where("version", ">", 0)
+      .execute();
+    await owner
+      .deleteFrom("holidayCountryYears")
+      .where("country", "=", "PT")
+      .where("year", "=", nextYear)
+      .execute();
+    await runSeed(owner, seed);
+  });
+
+  it("holds the fixture's Country-years at version 0, but PT for next year", async () => {
+    expect(await held()).toEqual(
+      seededCountryYears
+        .filter(({ country, year }) => !(country === "PT" && year === nextYear))
+        .map((countryYear) => ({ ...countryYear, version: 0 })),
+    );
+  });
+
+  it("takes out PT for next year that an earlier seed held, a year ago", async () => {
+    await owner
+      .insertInto("holidayCountryYears")
+      .values({
+        country: "PT",
+        year: nextYear,
+        version: 0,
+        holidays: JSON.stringify([]),
+      })
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await heldOf("PT", nextYear)).toBeUndefined();
+  });
+
+  it("never rolls back a Country-year an Event moved past version 0", async () => {
+    const real = [
+      { name: "Christmas Day", date: `${nextYear}-12-25`, regions: [] },
+    ];
+    await owner
+      .updateTable("holidayCountryYears")
+      .set({ version: 1, holidays: JSON.stringify(real) })
+      .where("country", "=", "GB")
+      .where("year", "=", nextYear)
+      .execute();
+    await owner
+      .insertInto("holidayCountryYears")
+      .values({
+        country: "PT",
+        year: nextYear,
+        version: 2,
+        holidays: JSON.stringify(real),
+      })
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await heldOf("GB", nextYear)).toEqual({
+      country: "GB",
+      year: nextYear,
+      version: 1,
+      holidays: real,
+    });
+    expect(await heldOf("PT", nextYear)).toMatchObject({
+      version: 2,
+      holidays: real,
+    });
+  });
+});
+
+describe("Entities' seeded Regions", () => {
+  it("gives Acme Construction (Scotland) Ltd the Region GB-SCT, and no other Legal Entity one", async () => {
+    const withRegions = (await legalEntities())
+      .filter((row) => row.region !== null)
+      .map(({ legalName, region }) => ({ legalName, region }));
+
+    expect(withRegions).toEqual([
+      { legalName: "Acme Construction (Scotland) Ltd", region: "GB-SCT" },
+    ]);
+  });
+});
+
+describe("Entities' seeded Milestones", () => {
+  const data = createEntitiesData(
+    owner,
+    { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+    memoryPublisher<LegalEntityEvent>(),
+  );
+
+  afterEach(() => removeAddedMilestoneSets(owner));
+
+  /** The ten defaults, as the list gives them. */
+  const defaults = async () =>
+    (await data.searchMilestoneSets("")).milestoneSets.filter(
+      ({ isDefault }) => isDefault,
+    );
+
+  /** How many versions the Milestone sets have between them. */
+  const versionCount = async () =>
+    Number(
+      (
+        await owner
+          .selectFrom("milestoneSetVersions")
+          .select((eb) => eb.fn.countAll<string>().as("n"))
+          .executeTakeFirstOrThrow()
+      ).n,
+    );
+
+  it("gives each of the ten defaults a version 2 by System, over the migration's version 1 of the Pay date alone", async () => {
+    const sets = await defaults();
+
+    expect(sets).toHaveLength(10);
+    for (const set of sets) {
+      expect(set.latestVersion).toBe(2);
+      const versions = await data.listMilestoneSetVersions(set.id);
+      expect(
+        versions.map(({ number, madeBy }) => ({ number, madeBy })),
+      ).toEqual([
+        { number: 2, madeBy: SYSTEM },
+        { number: 1, madeBy: SYSTEM },
+      ]);
+      const first = await data.findMilestoneSetVersion(set.id, "1");
+      expect(first!.version.milestones).toEqual([payDateMilestone]);
+    }
+  });
+
+  it("gives Monthly (internal) a month's work around the Pay date", async () => {
+    const monthly = (await defaults()).find(
+      ({ name }) => name === "Monthly (internal)",
+    )!;
+    const { version } = (await data.findMilestoneSet(monthly.id))!;
+
+    expect(
+      version.milestones.map(({ name, side, role }) => ({ name, side, role })),
+    ).toEqual([
+      { name: "Variable pay cutoff", side: "before", role: "input-cutoff" },
+      { name: "Payroll input deadline", side: "before", role: null },
+      { name: "Payroll run", side: "before", role: null },
+      { name: "Approval", side: "before", role: "payroll-approval" },
+      { name: "Funding", side: "before", role: "funding-due" },
+      { name: "Pay date", side: "pay-date", role: null },
+      { name: "Payslips issued", side: "after", role: "payslips-issued" },
+      { name: "Pension submission", side: "after", role: "pension-submission" },
+      { name: "Tax filing", side: "after", role: "tax-filing" },
+      { name: "Journal posted", side: "after", role: "journal-posted" },
+      { name: "Reconciliation", side: "after", role: null },
+    ]);
+  });
+
+  it("gives every default Milestones on both sides of the Pay date that pass the editor's own checks", async () => {
+    for (const set of await defaults()) {
+      const { version, frequency, kind } = (await data.findMilestoneSet(
+        set.id,
+      ))!;
+      const sides = version.milestones.map(({ side }) => side);
+
+      expect(sides).toContain("before");
+      expect(sides).toContain("after");
+      expect(
+        milestoneErrors(
+          version.milestones.map((milestone, index) => ({
+            ...milestone,
+            key: String(index),
+            days: String(milestone.days),
+            role: milestone.role ?? "none",
+          })),
+          frequency,
+          kind,
+        ),
+      ).toEqual({});
+    }
+  });
+
+  it("has the Payroll provider run the External ones' payroll, with the Account among their Parties, and the Legal Entity the Internal ones'", async () => {
+    for (const set of await defaults()) {
+      const { version } = (await data.findMilestoneSet(set.id))!;
+      const run = version.milestones.find(({ name }) => name === "Payroll run");
+      const has = (party: "legalEntity" | "account" | "payrollProvider") =>
+        version.milestones.some((milestone) => milestone[party]);
+
+      if (set.kind === "external") {
+        expect(run).toMatchObject({
+          payrollProvider: true,
+          legalEntity: false,
+        });
+        expect(has("account")).toBe(true);
+      } else {
+        expect(run).toMatchObject({ legalEntity: true });
+      }
+      expect(has("payrollProvider")).toBe(true);
+    }
+  });
+
+  it("records each new version in an Edited Change by System, as an edit would", async () => {
+    for (const set of await defaults()) {
+      const { changes } = await data.listMilestoneSetChanges(set.id);
+
+      expect(changes.map(({ kind }) => kind)).toEqual(["edited", "added"]);
+      expect(changes[0]).toMatchObject({
+        by: SYSTEM,
+        before: { milestoneSetVersion: 1 },
+        after: { milestoneSetVersion: 2 },
+      });
+    }
+  });
+
+  it("adds no version when run again", async () => {
+    const before = await versionCount();
+
+    await runSeed(owner, seed);
+
+    expect(await versionCount()).toBe(before);
+  });
+
+  it("leaves a default an Administrator made alone, though it holds the Pay date alone", async () => {
+    const added = await data.addMilestoneSet({
+      name: "Weekly by hand",
+      frequency: "weekly",
+      kind: "internal",
+      milestones: [payDateMilestone],
+    });
+    if (!added.ok) throw new Error("Couldn't add one");
+    const { id } = added.value;
+    expect((await data.makeMilestoneSetDefault(id)).ok).toBe(true);
+
+    await runSeed(owner, seed);
+
+    expect((await data.findMilestoneSet(id))!.version).toEqual({
+      number: 1,
+      milestones: [payDateMilestone],
+    });
   });
 });

@@ -684,3 +684,127 @@ describe("working_weeks", () => {
     ).resolves.toBeDefined();
   });
 });
+
+describe("schedules and their dates", () => {
+  /** Recipher Ltd's seeded Monthly Pay group. */
+  const payGroupId = "01KJ4M8Z2B3W5Q6R7T8V9PG001";
+  const approval = { number: 1, approvedAt: new Date(), approvedBy: SYSTEM };
+
+  /** Adds a Generation of the Pay group's. Its id. */
+  async function insertGeneration() {
+    const id = newId();
+    await owner
+      .insertInto("generations")
+      .values({
+        id,
+        payGroupId,
+        fromFirstDay: "2030-01-01",
+        toFirstDay: "2030-01-01",
+        madeBy: SYSTEM,
+        outcomes: JSON.stringify([]),
+      })
+      .execute();
+    return id;
+  }
+
+  /**
+   * Inserts a Schedule of the Pay group's for the period from `first`, a
+   * Draft unless `columns` say otherwise. Its id.
+   */
+  async function insertSchedule(
+    first: string,
+    columns: Record<string, unknown> = {},
+  ) {
+    const id = newId();
+    const version = await owner
+      .selectFrom("milestoneSetVersions")
+      .select("id")
+      .limit(1)
+      .executeTakeFirstOrThrow();
+    await owner
+      .insertInto("schedules")
+      .values({
+        id,
+        payGroupId,
+        periodFirstDay: first,
+        periodLastDay: first,
+        state: "draft",
+        generationId: await insertGeneration(),
+        milestoneSetVersionId: version.id,
+        structure: {
+          frequency: "monthly",
+          periodStart: null,
+          rule: { kind: "last-day" },
+        },
+        parties: {},
+        workingWeeks: JSON.stringify([]),
+        ...columns,
+      } as never)
+      .execute();
+    return id;
+  }
+
+  /** Inserts a date of `scheduleId`'s, on `side`. */
+  const insertDate = (
+    scheduleId: string,
+    side: "before" | "pay-date" | "after",
+    gapAlone: string,
+    landed: string,
+  ) =>
+    owner
+      .insertInto("scheduleDates")
+      .values({ scheduleId, position: 0, side, gapAlone, landed })
+      .execute();
+
+  it("allow one Draft and one Live for each period, numbered uniquely", async () => {
+    await insertSchedule("2030-01-01");
+    await insertSchedule("2030-01-01", { state: "live", ...approval });
+    await insertSchedule("2030-01-01", {
+      state: "superseded",
+      ...approval,
+      number: 2,
+    });
+
+    await expect(insertSchedule("2030-01-01")).rejects.toThrow(
+      /schedules_draft_key/,
+    );
+    await expect(
+      insertSchedule("2030-01-01", { state: "live", ...approval, number: 3 }),
+    ).rejects.toThrow(/schedules_live_key/);
+    await expect(
+      insertSchedule("2030-01-01", { state: "superseded", ...approval }),
+    ).rejects.toThrow(/schedules_number_key/);
+  });
+
+  it("are numbered and approved exactly when they aren't Drafts", async () => {
+    await expect(insertSchedule("2030-02-01", { ...approval })).rejects.toThrow(
+      /schedules_approval_check/,
+    );
+    await expect(
+      insertSchedule("2030-02-01", { state: "live", number: 1 }),
+    ).rejects.toThrow(/schedules_approval_check/);
+    await expect(
+      insertSchedule("2030-02-01", { state: "withdrawn", ...approval }),
+    ).rejects.toThrow(/schedules_state_check/);
+  });
+
+  it("never end before they start", async () => {
+    await expect(
+      insertSchedule("2030-03-01", { periodLastDay: "2030-02-28" }),
+    ).rejects.toThrow(/schedules_period_check/);
+  });
+
+  it("land no nearer the Pay date than their gap alone put them", async () => {
+    const id = await insertSchedule("2030-04-01");
+
+    await expect(
+      insertDate(id, "before", "2030-04-10", "2030-04-11"),
+    ).rejects.toThrow(/schedule_dates_landed_check/);
+    await expect(
+      insertDate(id, "after", "2030-04-10", "2030-04-09"),
+    ).rejects.toThrow(/schedule_dates_landed_check/);
+    await expect(
+      insertDate(id, "pay-date", "2030-04-10", "2030-04-11"),
+    ).resolves.toBeDefined();
+  });
+});

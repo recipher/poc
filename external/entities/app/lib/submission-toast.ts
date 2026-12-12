@@ -49,6 +49,26 @@ const verbs = {
         : `${day} is no longer a Working day in ${name}`;
     },
   },
+  // Approving submits each chosen Draft as `draft`.
+  approve: {
+    failed: "approve schedules for",
+    done: (name, submitted) => {
+      const count = submitted.getAll("draft").length;
+      return `Approved ${count} ${count === 1 ? "schedule" : "schedules"} for ${name}`;
+    },
+  },
+  // Discarding submits each chosen Draft as `draft`.
+  discard: {
+    failed: "discard drafts of",
+    done: (name, submitted) => {
+      const count = submitted.getAll("draft").length;
+      return `Discarded ${count} ${count === 1 ? "draft" : "drafts"} of ${name}`;
+    },
+  },
+  generate: {
+    failed: "generate schedules for",
+    done: (name) => `Generated schedules for ${name}`,
+  },
   // Revert submits the `version` it reverts to.
   revert: {
     failed: "revert",
@@ -151,19 +171,22 @@ function isArchivedMeanwhile(value: unknown): value is ArchivedMeanwhile {
 /**
  * `toastSubmission` for a form that edits a Legal Entity or its Pay group,
  * which its Legal Entity's Archive can overtake, or a Payroll provider,
- * which its own Archive can: if the server action says
- * it was Archived since the form opened (`ArchivedMeanwhile`), shows its
- * page, with an error toast (`leaveUnsaved`); what was typed is lost.
+ * which its own Archive can, or that generates a Pay group's Schedules: if
+ * the server action says it was Archived since the form opened
+ * (`ArchivedMeanwhile`), shows its page, with an error toast
+ * (`leaveUnsaved`) naming what the form did ("Couldn’t save …",
+ * "Couldn’t generate schedules for …"); what was typed is lost.
  */
 export async function toastSaveUnlessArchived<T>(
   serverAction: () => Promise<T>,
   request: Request,
   nameField: string,
 ) {
+  const { failed } = verbsFor(await request.clone().formData());
   const saved = await toastSubmission(serverAction, request, nameField);
   if (isArchivedMeanwhile(saved)) {
     return leaveUnsaved(
-      `Couldn’t save ${saved.archivedName}: it was archived by someone else`,
+      `Couldn’t ${failed} ${saved.archivedName}: it was archived by someone else`,
       saved.page,
     );
   }

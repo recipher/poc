@@ -52,6 +52,7 @@ import {
 } from "./data/holidays.server";
 import { auth } from "./lib/auth.server";
 import { holidaysDb } from "./lib/db.server";
+import { publisher } from "./lib/publisher.server";
 import { fgaContext, holidaysAsker } from "./lib/fga.server";
 import { launchSync } from "./sync/launch.server";
 
@@ -77,11 +78,12 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs but these: at
   // the top level before the bridge is served, silently when framed.
   auth.middleware,
-  // Holidays' data for the request, read and written as its User.
+  // Holidays' data for the request, read and written as its User, its
+  // writes publishing their Country-years to the platform's Bus.
   withUser((user, context) =>
     context.set(
       holidaysDataContext,
-      createHolidaysData(holidaysDb(), user, { launch: launchSync }),
+      createHolidaysData(holidaysDb(), user, { launch: launchSync, publisher }),
     ),
   ),
   // Asks FGA as the request's User: the Impersonated one, while an

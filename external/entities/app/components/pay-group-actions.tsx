@@ -1,6 +1,8 @@
 import {
   ArchiveBoxIcon,
   ArrowUturnLeftIcon,
+  CalendarDaysIcon,
+  DocumentPlusIcon,
   EllipsisHorizontalIcon,
   PencilIcon,
 } from "@heroicons/react/16/solid";
@@ -28,21 +30,25 @@ import type { PayGroup } from "../lib/pay-groups";
 
 /**
  * A Pay group row's actions, in one "Actions for <name>" menu: Edit, going
- * to `editTo`, then Archive on an open one, or Restore once Archived.
+ * to `editTo`; View schedules, its page in the Schedules section, and on
+ * an open one Generate schedules, that page's Generate; then Archive on an
+ * open one, or Restore once Archived.
  * Archive asks to confirm in a dialog; Restore, quick to undo, doesn't.
  * Each posts `intent`, the `payGroupId` and the `payGroupName` to the Pay
  * groups tab's action, so a failure's toast shows on the tab. On the Legal
  * Entity's `last` open Pay group, Archive is disabled, saying why beneath
- * it.
+ * it. Its dialog says it discards the Pay group's `drafts`, if any.
  */
 export function PayGroupActions({
   payGroup,
   editTo,
   last,
+  drafts = 0,
 }: {
   payGroup: PayGroup;
   editTo: To;
   last: boolean;
+  drafts?: number;
 }) {
   const [archiving, setArchiving] = useState(false);
   const why = useId();
@@ -77,6 +83,20 @@ export function PayGroupActions({
               Edit
             </Link>
           </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to={`/schedules/${payGroup.id}`}>
+              <CalendarDaysIcon aria-hidden className="size-4" />
+              View schedules
+            </Link>
+          </DropdownMenuItem>
+          {!payGroup.archived && (
+            <DropdownMenuItem asChild>
+              <Link to={`/schedules/${payGroup.id}/generate`}>
+                <DocumentPlusIcon aria-hidden className="size-4" />
+                Generate schedules
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           {payGroup.archived ? (
             <DropdownMenuItem onSelect={restore}>
@@ -113,6 +133,8 @@ export function PayGroupActions({
             <DialogDescription>
               It stays on the Pay groups tab, marked Archived. You can restore
               it there.
+              {drafts > 0 &&
+                ` It discards its ${drafts} draft ${drafts === 1 ? "schedule" : "schedules"}, which restoring won’t bring back.`}
             </DialogDescription>
           </DialogHeader>
           <Form method="post" onSubmit={() => setArchiving(false)}>

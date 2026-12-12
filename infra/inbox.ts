@@ -1,6 +1,7 @@
 import { impersonationEnvironment } from "@poc/auth/infra";
 import {
   accountSource,
+  holidaysDetailTypes,
   holidaysSource,
   settingsSource,
   workerSource,
@@ -21,7 +22,9 @@ const shell = shellUrl();
  * `InboxSubscriber` (ADRs 0019 to 0021): tells each Worker's and Account's
  * Owners about Changes to it, as Notifications in Novu, from Worker's and
  * Account's Events, and the Administrator who started a Holidays Sync that
- * it finished, from Holidays' `Sync finished` (ADR 0028); and, from
+ * it finished, from Holidays' `Sync finished` (ADR 0028), the one Holidays
+ * Event its rule takes, so a Sync's burst of Country-year snapshots, which
+ * are Entities' to copy, never reaches it (ADR 0055); and, from
  * Settings' `Email changed` (ADR 0031), moves a User's Novu subscriber to
  * their new email and tells the old one, and from Settings' `Email change
  * refused`, tells whoever asked for it why (ADR 0042). Failures are kept in
@@ -33,6 +36,7 @@ if (novu.length > 0) {
   declareBusSubscriber("Inbox", {
     bus,
     sources: [workerSource, accountSource, holidaysSource, settingsSource],
+    detailTypesOf: { [holidaysSource]: [holidaysDetailTypes.syncFinished] },
     handler: "packages/inbox/subscriber/handler.handler",
     link: novu,
     // Each email links to the record's Shell URL there. A stage with Novu

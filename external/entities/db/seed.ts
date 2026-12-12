@@ -14,7 +14,11 @@ import {
   payrollProviderColumns,
 } from "../app/data/payroll-providers.server.ts";
 import { defaultMilestoneSet } from "../app/data/pay-group-milestone-sets.server.ts";
+import { applyCountryYears } from "../app/data/holiday-country-years.server.ts";
+import { seedMilestoneSets } from "./seed-milestone-sets.ts";
+import { seedSchedules } from "./seed-schedules.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
+import { seededCountryYears } from "./seeded-holiday-country-years.ts";
 import { seededLegalEntities } from "./seeded-legal-entities.ts";
 import { seededPayGroups } from "./seeded-pay-groups.ts";
 import { seededPayrollProviders } from "./seeded-payroll-providers.ts";
@@ -30,7 +34,10 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
  * Payroll provider differs, which its Events don't carry), and leaves the
  * others exactly as they are. The seeded Payroll providers come first, so
  * a Legal Entity can use one, then the Legal Entities, then the seeded Pay
- * groups, and Entities' Copy of the platform's seeded Accounts.
+ * groups, Entities' Copy of the platform's seeded Accounts, its Copy of
+ * Holidays (`seedHolidays`), the default Milestone sets' Milestones
+ * (`seedMilestoneSets`), and, last, as they use all of those, some of the
+ * Pay groups' Schedules (`seedSchedules`).
  */
 export const seed: Seed<DB> = async (db) => {
   const held = await seedPayrollProviders(db);
@@ -46,7 +53,38 @@ export const seed: Seed<DB> = async (db) => {
   });
   await seedPayGroups(db, held);
   await seedCopy(db, "accountCopies", seededAccounts);
+  await seedHolidays(db);
+  await seedMilestoneSets(db);
+  await seedSchedules(db);
 };
+
+/**
+ * Fills Entities' Copy of Holidays from the exported fixture, at version 0,
+ * as `receive` applies a snapshot, so a Country-year a real one has reached
+ * (version 1 or more) is never rolled back, and the first real one on a
+ * stage replaces the seed's. It always leaves out PT for next year, counted
+ * from today, so a Pay group in Portugal has a period to skip, and takes
+ * out the one an earlier seed held, when next year was this one, unless an
+ * Event has moved it on. Holidays in the Copy are the seed's until Holidays
+ * announces (ADR 0055).
+ */
+async function seedHolidays(db: Kysely<DB>) {
+  const nextYear = new Date().getUTCFullYear() + 1;
+  const left = ({ country, year }: { country: string; year: number }) =>
+    !(country === "PT" && year === nextYear);
+  await applyCountryYears(
+    db,
+    seededCountryYears
+      .filter(left)
+      .map((countryYear) => ({ ...countryYear, version: 0 })),
+  );
+  await db
+    .deleteFrom("holidayCountryYears")
+    .where("country", "=", "PT")
+    .where("year", "=", nextYear)
+    .where("version", "=", 0)
+    .execute();
+}
 
 /**
  * Inserts each seeded Payroll provider that's missing, at version 1, by

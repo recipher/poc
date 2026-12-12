@@ -1,8 +1,5 @@
 // Sync's Lambda, `HolidaysSync`: the only thing that calls HolidayAPI with
-// our licence key, and the only thing that announces on the platform's Bus
-// (ADR 0028).
-
-import { platformBus } from "@poc/auth/platform-links";
+// our licence key (ADR 0028).
 
 import { rdsCertificates, type HolidaysNetwork } from "./database";
 
@@ -14,17 +11,20 @@ import { rdsCertificates, type HolidaysNetwork } from "./database";
  *
  * It links `HolidaysDatabase`, `HolidayApiKey` (an `sst.Secret` linked to it
  * alone: `--stage qa` for `qa`, `--fallback` for every personal stage) and
- * the platform's `Bus`, with `events:PutEvents` on it alone. On deployed
+ * `bus`, the platform's, with `events:PutEvents` on it alone, to publish
+ * the outbox once a run is done (ADR 0044). On deployed
  * stages it's in Holidays' network, reaching HolidayAPI and the Bus through
  * the platform's NAT, with the RDS certificates. Under `sst dev` (no
  * `network`), it runs on your machine.
  */
 export function declareSync({
   database,
+  bus,
   migration,
   network,
 }: {
   database: sst.Linkable<Record<string, unknown>>;
+  bus: sst.Linkable<object>;
   /** The latest migration's name, so it updates after the migrator. */
   migration?: $util.Output<string>;
   network?: HolidaysNetwork;
@@ -34,11 +34,7 @@ export function declareSync({
     timeout: "15 minutes",
     retries: 0,
     vpc: network,
-    link: [
-      database,
-      new sst.Secret("HolidayApiKey"),
-      platformBus({ stage: $app.stage }),
-    ],
+    link: [database, new sst.Secret("HolidayApiKey"), bus],
     environment: {
       ...(network ? rdsCertificates : {}),
       // Waits for the migrator, as the site does.

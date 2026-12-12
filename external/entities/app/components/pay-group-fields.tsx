@@ -1,6 +1,7 @@
 import { FormField, type FieldControl } from "@poc/ui/components/form-field";
 import { DatePicker } from "@poc/ui/components/date-picker";
 import { Input } from "@poc/ui/components/input";
+import { formatDate } from "@poc/ui/lib/date";
 import type { Country } from "@poc/ui/lib/countries";
 import {
   Select,
@@ -29,7 +30,9 @@ import {
   type PayDateRuleKind,
   type PayFrequency,
   type PayGroup,
+  type PayGroupStructure,
   type Weekday,
+  fixedHint,
   type WeekdayPlacement,
 } from "../lib/pay-groups";
 import type { MilestoneSetKind } from "../lib/milestone-sets";
@@ -78,6 +81,12 @@ type PayGroupFieldsProps = {
    * legal entity's Belongs to is chosen.
    */
   milestoneSetKind: MilestoneSetKind | undefined;
+  /**
+   * To edit one, what its Schedules make of the form: its Pay frequency
+   * and Period start read-only once it has Live Schedules, and otherwise
+   * a warning of the Drafts changing them discards (ADR 0060).
+   */
+  structure?: PayGroupStructure;
 };
 
 /** Each kind of Pay date rule, as the form offers it. */
@@ -115,6 +124,37 @@ const hints: Partial<Record<Field, string>> = {
   periodStart: "The first day of any of its pay periods",
   ruleDay: "Past a short month’s end, its last day",
 };
+
+/** Beneath the fields that feed a Pay group's Live Schedules' dates. */
+const keepTheirDates =
+  "Live schedules keep their dates: generate again to apply a change";
+
+/** Beneath a Pay frequency and Period start whose change discards Drafts. */
+const discardsDrafts = (drafts: number) =>
+  `Changing this discards ${drafts} draft schedule${drafts === 1 ? "" : "s"}`;
+
+/**
+ * A field Live Schedules fix, read-only, showing `shown`, submitting
+ * `value` as `name`.
+ */
+function Fixed({
+  control,
+  name,
+  value,
+  shown,
+}: {
+  control: FieldControl;
+  name: string;
+  value: string;
+  shown: string;
+}) {
+  return (
+    <>
+      <Input {...control} readOnly value={shown} />
+      <input type="hidden" name={name} value={value} />
+    </>
+  );
+}
 
 /** A Pay group's fields as its form holds them. */
 function valuesOf(payGroup: PayGroup): Partial<Record<Field, string>> {
@@ -204,6 +244,11 @@ function Choice<V extends string>({
  * kind resets a set of the other kind to Default too. The form, with its
  * `useInlineChecks`, checks the fields with `checkPayGroup`; the server's
  * `payGroupInput` is the authority.
+ *
+ * Once its `structure` is fixed, the Pay frequency and Period start are
+ * read-only, saying why, the fields that feed its dates hint that Live
+ * Schedules keep them, and it submits `structure` `fixed`, so a refusal
+ * can tell a form shown fixed from one an approval overtook.
  */
 export function PayGroupFields({
   field,
@@ -215,7 +260,15 @@ export function PayGroupFields({
   country,
   milestoneSets,
   milestoneSetKind,
+  structure,
 }: PayGroupFieldsProps) {
+  const fixed = structure?.fixed ?? false;
+  const structureHint = fixed
+    ? fixedHint
+    : structure?.drafts
+      ? discardsDrafts(structure.drafts)
+      : undefined;
+  const feedsDates = fixed ? keepTheirDates : undefined;
   const initial = values ?? (payGroup ? valuesOf(payGroup) : {});
   const [frequency, setFrequency] = useState(
     oneOf(payFrequencies, initial.frequency),
@@ -310,43 +363,75 @@ export function PayGroupFields({
           {...noSuggestions}
         />
       ))}
-      {row("frequency", "Pay frequency", (control) => (
-        <Choice
-          control={control}
-          name="frequency"
-          placeholder="Choose a pay frequency"
-          labels={payFrequencyNames}
-          options={payFrequencies}
-          value={frequency ?? ""}
-          onValueChange={changeFrequency}
-        />
-      ))}
+      {fixed && <input type="hidden" name="structure" value="fixed" />}
+      {row(
+        "frequency",
+        "Pay frequency",
+        (control) =>
+          fixed && frequency ? (
+            <Fixed
+              control={control}
+              name="frequency"
+              value={frequency}
+              shown={payFrequencyNames[frequency]}
+            />
+          ) : (
+            <Choice
+              control={control}
+              name="frequency"
+              placeholder="Choose a pay frequency"
+              labels={payFrequencyNames}
+              options={payFrequencies}
+              value={frequency ?? ""}
+              onValueChange={changeFrequency}
+            />
+          ),
+        structureHint,
+      )}
       {frequency &&
         isCounted(frequency) &&
-        row("periodStart", "Period start", (control) => (
-          <DatePicker
-            {...control}
-            name="periodStart"
-            value={periodStart}
-            onValueChange={setPeriodStart}
-            required
-            className="w-full"
+        row(
+          "periodStart",
+          "Period start",
+          (control) =>
+            fixed && periodStart ? (
+              <Fixed
+                control={control}
+                name="periodStart"
+                value={periodStart}
+                shown={formatDate(periodStart)}
+              />
+            ) : (
+              <DatePicker
+                {...control}
+                name="periodStart"
+                value={periodStart}
+                onValueChange={setPeriodStart}
+                required
+                className="w-full"
+              />
+            ),
+          structureHint ?? hints.periodStart,
+        )}
+      {row(
+        "ruleKind",
+        "Pay date rule",
+        (control) => (
+          <Choice
+            control={control}
+            name="ruleKind"
+            placeholder="Choose a pay date rule"
+            labels={ruleKindLabels}
+            // A day of the month only for Monthly.
+            options={payDateRuleKinds.filter(
+              (kind) => kind !== "day-of-month" || frequency === "monthly",
+            )}
+            value={ruleKind}
+            onValueChange={setRuleKind}
           />
-        ))}
-      {row("ruleKind", "Pay date rule", (control) => (
-        <Choice
-          control={control}
-          name="ruleKind"
-          placeholder="Choose a pay date rule"
-          labels={ruleKindLabels}
-          // A day of the month only for Monthly.
-          options={payDateRuleKinds.filter(
-            (kind) => kind !== "day-of-month" || frequency === "monthly",
-          )}
-          value={ruleKind}
-          onValueChange={setRuleKind}
-        />
-      ))}
+        ),
+        feedsDates,
+      )}
       {takesDays(ruleKind) &&
         row(
           "ruleDays",
@@ -402,30 +487,40 @@ export function PayGroupFields({
           ))}
         </>
       )}
-      {row("milestoneSetId", "Milestone set", (control) => (
-        <MilestoneSetSelect
-          control={control}
-          name="milestoneSetId"
-          milestoneSets={milestoneSets}
-          frequency={frequency}
-          kind={milestoneSetKind}
-          own={ownMilestoneSet}
-          value={milestoneSetId}
-          onValueChange={setMilestoneSetId}
-        />
-      ))}
-      {row("payGroupPayrollProviderId", "Payroll provider", (control) => (
-        <PayrollProviderPicker
-          {...control}
-          name="payGroupPayrollProviderId"
-          none="Same as legal entity"
-          payrollProviders={payrollProviders}
-          countryField={countryField}
-          country={country}
-          defaultValue={initial.payGroupPayrollProviderId}
-          className="w-full"
-        />
-      ))}
+      {row(
+        "milestoneSetId",
+        "Milestone set",
+        (control) => (
+          <MilestoneSetSelect
+            control={control}
+            name="milestoneSetId"
+            milestoneSets={milestoneSets}
+            frequency={frequency}
+            kind={milestoneSetKind}
+            own={ownMilestoneSet}
+            value={milestoneSetId}
+            onValueChange={setMilestoneSetId}
+          />
+        ),
+        feedsDates,
+      )}
+      {row(
+        "payGroupPayrollProviderId",
+        "Payroll provider",
+        (control) => (
+          <PayrollProviderPicker
+            {...control}
+            name="payGroupPayrollProviderId"
+            none="Same as legal entity"
+            payrollProviders={payrollProviders}
+            countryField={countryField}
+            country={country}
+            defaultValue={initial.payGroupPayrollProviderId}
+            className="w-full"
+          />
+        ),
+        feedsDates,
+      )}
     </>
   );
 }

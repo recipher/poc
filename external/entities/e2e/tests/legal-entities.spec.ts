@@ -68,14 +68,14 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
     "href",
     `/entities/01KJBT5WD57154QHX5BWPE3TJB/changes?q=509+123456&belongs-to=${harbour}`,
   );
-  // It opens on its Pay groups, its one in words in its header too.
+  // It opens on its Pay groups, its two named in its header.
   await expect(
     legalEntity.getByRole("list", { name: "Pay groups" }),
   ).toContainText(
     "Four-weekly from Mon 5 Jan 2026 · paid 1 day before the period ends",
   );
   await expect(legalEntity.locator("header")).toContainText(
-    "Pay groupFour-weekly from Mon 5 Jan 2026 · paid 1 day before the period ends",
+    "Pay groups2: Four-weekly, Monthly",
   );
 
   // The sections strip keeps it too.

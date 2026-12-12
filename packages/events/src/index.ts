@@ -1,7 +1,8 @@
 // The shapes of Events: what Worker and Account announce over EventBridge
 // when one of their records changes or gets a Note, or Account announces
 // again to refill a Copy (ADR 0045), what Holidays, an External App,
-// announces when a Sync finishes (ADR 0028), what Entities, another,
+// announces when a Sync finishes (ADR 0028) and of each Country-year it
+// holds, as a snapshot (ADR 0055), what Entities, another,
 // announces when a Legal Entity changes (ADR 0044), what Worker and Account
 // announce to ask Settings for an Email change (ADR 0042), what Settings
 // announces when a User's Email change is confirmed (ADR 0031) or when it
@@ -211,6 +212,39 @@ export const syncFinishedDetail = z.object({
 });
 
 /**
+ * A Holiday as a Country-year snapshot carries it (ADR 0055): its name, its
+ * date, its Observed date, left out when it's taken on its date, and its
+ * Regions, by `@poc/ui`'s codes (`GB-SCT`). No Regions means the whole
+ * Country.
+ */
+export const snapshotHoliday = z.object({
+  name: z.string(),
+  date: z.iso.date(),
+  observed: z.iso.date().optional(),
+  regions: z.array(z.string()),
+});
+
+/**
+ * A Country-year snapshot's `detail` (ADR 0055), as `Holidays changed` and
+ * `Holidays announced` carry it: its own ULID, the Country, the year, the
+ * Country-year's version, and every Holiday that counts in it, which may be
+ * none. A receiver replaces what it holds of the Country-year with it when
+ * its version is higher.
+ */
+export const countryYearSnapshotDetail = z.object({
+  id: ulid,
+  country: z.string(),
+  year: z.int(),
+  /**
+   * Bumped by every write to the Country-year, from 1; receivers apply only
+   * a higher one. 0 is a seeded Copy's, as Entities' seed writes, which any
+   * real snapshot replaces.
+   */
+  version: z.int().nonnegative(),
+  holidays: z.array(snapshotHoliday),
+});
+
+/**
  * An email as a key, as `Email changed` carries it: trimmed and lowercased,
  * as Novu's subscriber id is (ADR 0021).
  */
@@ -344,6 +378,10 @@ export type AccountNoteAddedDetail = z.infer<typeof accountNoteAddedDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
 export type SyncFailureReason = (typeof syncFailureReasons)[number];
 export type SyncFinishedDetail = z.infer<typeof syncFinishedDetail>;
+export type SnapshotHoliday = z.infer<typeof snapshotHoliday>;
+export type CountryYearSnapshotDetail = z.infer<
+  typeof countryYearSnapshotDetail
+>;
 export type EmailChangedDetail = z.infer<typeof emailChangedDetail>;
 export type EmailChangeRequestedDetail = z.infer<
   typeof emailChangeRequestedDetail
@@ -454,9 +492,16 @@ export const noteDetailTypes = {
   accountNoteAdded: "Account note added",
 } as const;
 
-/** Holidays' Events' `detail-type`s. */
+/**
+ * Holidays' Events' `detail-type`s: a Sync finished (ADR 0028), and a
+ * Country-year's snapshot (ADR 0055), after a write to it (`Holidays
+ * changed`) or announced again by `npm run announce` to fill a Copy
+ * (`Holidays announced`, ADR 0045).
+ */
 export const holidaysDetailTypes = {
   syncFinished: "Sync finished",
+  holidaysChanged: "Holidays changed",
+  holidaysAnnounced: "Holidays announced",
 } as const;
 
 /**
@@ -549,6 +594,20 @@ export type HolidaysEvent = {
 };
 
 /**
+ * A Country-year's snapshot, which Holidays announces from its outbox after
+ * every write to the Country-year, or again by `npm run announce`, for
+ * Entities to replace its Copy of the Country-year with (ADR 0055). Not a
+ * record Event: its grain is the Country-year, not a Holiday.
+ */
+export type CountryYearSnapshotEvent = {
+  source: typeof holidaysSource;
+  detailType:
+    | typeof holidaysDetailTypes.holidaysChanged
+    | typeof holidaysDetailTypes.holidaysAnnounced;
+  detail: CountryYearSnapshotDetail;
+};
+
+/**
  * The Event Settings announces once a User confirms an Email change, for
  * each App to move what it keys by the old email to the new (ADR 0031).
  */
@@ -636,6 +695,7 @@ export type BusEvent =
   | LegalEntityEvent
   | NoteAddedEvent
   | HolidaysEvent
+  | CountryYearSnapshotEvent
   | EmailChangedEvent
   | EmailChangeRequestedEvent
   | EmailChangeRefusedEvent
@@ -728,6 +788,14 @@ export const detailSchemas = {
     source: holidaysSource,
     schema: syncFinishedDetail,
   },
+  [holidaysDetailTypes.holidaysChanged]: {
+    source: holidaysSource,
+    schema: countryYearSnapshotDetail,
+  },
+  [holidaysDetailTypes.holidaysAnnounced]: {
+    source: holidaysSource,
+    schema: countryYearSnapshotDetail,
+  },
   [settingsDetailTypes.emailChanged]: {
     source: settingsSource,
     schema: emailChangedDetail,
@@ -797,6 +865,11 @@ export const detailSchemas = {
   [T in typeof holidaysDetailTypes.syncFinished]: {
     source: typeof holidaysSource;
     schema: typeof syncFinishedDetail;
+  };
+} & {
+  [T in CountryYearSnapshotEvent["detailType"]]: {
+    source: typeof holidaysSource;
+    schema: typeof countryYearSnapshotDetail;
   };
 } & {
   [T in AccountDetailType]: {

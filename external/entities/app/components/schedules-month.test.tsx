@@ -1,0 +1,329 @@
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+
+import type { Calendar } from "../lib/schedules/schedule";
+
+import type { CalendarParty, CalendarPeriod } from "../lib/schedules/calendar";
+import { SchedulesMonth } from "./schedules-month";
+
+// An invented calendar: Fri 25 Dec 2026 is Christmas in GB and Ireland;
+// Mon 30 Nov St Andrew's Day in Scotland alone; Mon 28 Dec Boxing Day
+// (observed) in GB alone.
+const calendar: Calendar = {
+  workingWeeks: [],
+  countryYears: [
+    {
+      country: "GB",
+      year: 2026,
+      holidays: [
+        { name: "St Andrew’s Day", date: "2026-11-30", regions: ["GB-SCT"] },
+        { name: "Christmas Day", date: "2026-12-25", regions: [] },
+        {
+          name: "Boxing Day",
+          date: "2026-12-26",
+          observed: "2026-12-28",
+          regions: [],
+        },
+      ],
+    },
+    {
+      country: "IE",
+      year: 2026,
+      holidays: [{ name: "Christmas Day", date: "2026-12-25", regions: [] }],
+    },
+  ],
+};
+
+const parties: CalendarParty[] = [
+  {
+    party: "legalEntity",
+    id: "le",
+    name: "Acme Construction (Scotland) Ltd",
+    country: "GB",
+    region: "GB-SCT",
+  },
+  {
+    party: "account",
+    id: "ac",
+    name: "Acme Construction",
+    country: "GB",
+    region: null,
+  },
+  {
+    party: "payrollProvider",
+    id: "pp",
+    name: "Liffey Payroll Ltd",
+    country: "IE",
+    region: null,
+  },
+];
+
+/** Dec 2026 Live, Jan 2027 a Draft replacing nothing. */
+const periods: CalendarPeriod[] = [
+  {
+    first: "2026-12-01",
+    label: "Dec 2026",
+    status: { kind: "live", number: 1 },
+    dates: [
+      { milestone: "Funding", on: "2026-12-29" },
+      { milestone: "Pay date", on: "2026-12-31", payDate: true },
+    ],
+  },
+  {
+    first: "2027-01-01",
+    label: "Jan 2027",
+    status: { kind: "draft" },
+    dates: [
+      { milestone: "Funding", on: "2027-01-27" },
+      { milestone: "Pay date", on: "2027-01-29", payDate: true },
+    ],
+  },
+];
+
+function renderMonth(
+  props: Partial<Parameters<typeof SchedulesMonth>[0]> = {},
+) {
+  const onPeriod = vi.fn();
+  render(
+    <SchedulesMonth
+      parties={parties}
+      calendar={calendar}
+      periods={periods}
+      span={{ from: "2026-11-01", to: "2027-12-01" }}
+      today="2026-12-11"
+      onPeriod={onPeriod}
+      {...props}
+    />,
+  );
+  return { onPeriod };
+}
+
+/** The day `label` of the month shown, e.g. `Fri 25 Dec 2026`. */
+const day = (label: string) => screen.getByRole("group", { name: label });
+
+/** The Milestone chips of the day `label`. */
+const chipsOn = (label: string) =>
+  within(day(label))
+    .queryAllByRole("button")
+    .filter((button) => button.hasAttribute("data-tone"));
+
+/** The tooltip `trigger` shows once focused; closed again after. */
+async function tooltipOf(trigger: Element) {
+  fireEvent.focus(trigger);
+  const tooltip = await screen.findByRole("tooltip");
+  const shown = {
+    text: tooltip.textContent,
+    colour: document
+      .querySelector("[data-slot=tooltip-content]")
+      ?.getAttribute("data-colour"),
+  };
+  await act(async () => {
+    fireEvent.blur(trigger);
+    fireEvent.keyDown(document.body, { key: "Escape" });
+  });
+  return shown;
+}
+
+describe("the Month calendar", () => {
+  it("opens on today's month, Monday first, moving a month at a time", () => {
+    renderMonth();
+    expect(
+      screen.getByRole("heading", { name: "December 2026" }),
+    ).toBeInTheDocument();
+    const days = screen.getAllByRole("group", {
+      name: /^\w{3} \d+ \w{3} \d{4}$/,
+    });
+    expect(days[0]).toHaveAccessibleName("Mon 30 Nov 2026");
+    expect(days.at(-1)).toHaveAccessibleName("Sun 3 Jan 2027");
+
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(
+      screen.getByRole("heading", { name: "January 2027" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Today" }));
+    expect(
+      screen.getByRole("heading", { name: "December 2026" }),
+    ).toBeInTheDocument();
+  });
+
+  it("moves no further than its span", () => {
+    renderMonth({ span: { from: "2026-12-01", to: "2027-01-01" } });
+    expect(
+      screen.getByRole("button", { name: "Previous month" }),
+    ).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(screen.getByRole("button", { name: "Next month" })).toBeDisabled();
+  });
+
+  it("lists each day's Milestones as chips, the Pay date bold", () => {
+    renderMonth();
+    const [funding] = chipsOn("Tue 29 Dec 2026");
+    expect(funding).toHaveTextContent("Funding Dec ’26");
+    const [payDate] = chipsOn("Thu 31 Dec 2026");
+    expect(payDate).toHaveTextContent("Pay date Dec ’26");
+    expect(payDate).toHaveAttribute("data-pay-date");
+    expect(funding).not.toHaveAttribute("data-pay-date");
+  });
+
+  it("draws Live chips solid, Drafts dashed and Out of date ones red", () => {
+    renderMonth({
+      periods: [
+        ...periods,
+        {
+          first: "2026-11-01",
+          label: "Nov 2026",
+          status: { kind: "draft", replaces: 1, outOfDate: true },
+          dates: [{ milestone: "Pay date", on: "2026-12-01", payDate: true }],
+        },
+      ],
+    });
+    expect(chipsOn("Thu 31 Dec 2026")[0]).toHaveAttribute("data-tone", "live");
+    expect(chipsOn("Tue 1 Dec 2026")[0]).toHaveAttribute(
+      "data-tone",
+      "out-of-date",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(chipsOn("Fri 29 Jan 2027")[0]).toHaveAttribute("data-tone", "draft");
+  });
+
+  it("fades the Drafts not chosen", () => {
+    renderMonth({
+      periods: [periods[0]!, { ...periods[1]!, unchosen: true }],
+    });
+    expect(chipsOn("Thu 31 Dec 2026")[0]).not.toHaveAttribute("data-faded");
+    fireEvent.click(screen.getByRole("button", { name: "Next month" }));
+    expect(chipsOn("Fri 29 Jan 2027")[0]).toHaveAttribute("data-faded");
+  });
+
+  it("leaves a struck-through ghost on the Live date a replacing Draft moves", async () => {
+    renderMonth({
+      periods: [
+        {
+          first: "2026-12-01",
+          label: "Dec 2026",
+          status: { kind: "draft", replaces: 1 },
+          dates: [
+            { milestone: "Funding", on: "2026-12-24", live: "2026-12-29" },
+            { milestone: "Pay date", on: "2026-12-31", payDate: true },
+          ],
+        },
+      ],
+    });
+    const [draft] = chipsOn("Thu 24 Dec 2026");
+    expect(draft).toHaveAttribute("data-tone", "draft");
+    expect(draft).not.toHaveAttribute("data-ghost");
+    const [ghost] = chipsOn("Tue 29 Dec 2026");
+    expect(ghost).toHaveTextContent("Funding Dec ’26");
+    expect(ghost).toHaveAttribute("data-ghost");
+    expect(ghost!.querySelector("s")).not.toBeNull();
+    expect((await tooltipOf(ghost!)).text).toContain(
+      "Live, moving to Thu 24 Dec if approved",
+    );
+    expect((await tooltipOf(draft!)).text).toContain("Live: Tue 29 Dec");
+    // The unchanged Pay date leaves no ghost.
+    expect(chipsOn("Thu 31 Dec 2026")).toHaveLength(1);
+  });
+
+  it("marks a moved Milestone with a dot and says why", async () => {
+    renderMonth({
+      periods: [
+        {
+          ...periods[0]!,
+          dates: [
+            {
+              milestone: "Funding",
+              on: "2026-12-24",
+              moved: "Moved from Fri 25 Dec (Christmas Day: Legal entity, GB)",
+            },
+          ],
+        },
+      ],
+    });
+    const [chip] = chipsOn("Thu 24 Dec 2026");
+    expect(chip!.querySelector("[data-moved]")).not.toBeNull();
+    expect((await tooltipOf(chip!)).text).toContain(
+      "Moved from Fri 25 Dec (Christmas Day: Legal entity, GB)",
+    );
+  });
+
+  it("opens the period of a chip chosen", () => {
+    const { onPeriod } = renderMonth();
+    fireEvent.click(chipsOn("Thu 31 Dec 2026")[0]!);
+    expect(onPeriod).toHaveBeenCalledWith("2026-12-01");
+  });
+
+  it("flags each period's first day with its status", async () => {
+    const { onPeriod } = renderMonth();
+    const flag = within(day("Tue 1 Dec 2026")).getByRole("button", {
+      name: "Dec ’26 starts",
+    });
+    expect(await tooltipOf(flag)).toEqual({
+      text: expect.stringContaining("Live v1"),
+      colour: "green",
+    });
+    expect(
+      within(day("Wed 2 Dec 2026")).queryByRole("button", { name: /starts/ }),
+    ).toBeNull();
+    fireEvent.click(flag);
+    expect(onPeriod).toHaveBeenCalledWith("2026-12-01");
+  });
+
+  it("shows a Holiday once, with whose it is", () => {
+    renderMonth();
+    const christmas = within(day("Fri 25 Dec 2026")).getAllByText(
+      "Christmas Day",
+    );
+    expect(christmas).toHaveLength(1);
+    expect(christmas[0]!.closest("[data-holiday]")).toHaveAccessibleDescription(
+      "Legal entity, Account and Payroll provider",
+    );
+  });
+
+  it("hides a Party's Holidays when it's toggled off", () => {
+    renderMonth();
+    const toggles = screen.getByRole("group", { name: "Holidays of" });
+    const provider = within(toggles).getByRole("button", {
+      name: /Payroll provider/,
+    });
+    expect(provider).toHaveAttribute("aria-pressed", "true");
+    expect(provider).toHaveTextContent("Liffey Payroll Ltd");
+    expect(provider).toHaveTextContent("Ireland");
+    expect(
+      within(toggles).getByRole("button", { name: /Legal entity/ }),
+    ).toHaveTextContent("Scotland, United Kingdom");
+
+    fireEvent.click(within(toggles).getByRole("button", { name: /Legal/ }));
+    fireEvent.click(within(toggles).getByRole("button", { name: /Account/ }));
+    expect(
+      within(toggles).getByRole("button", { name: /Legal entity/ }),
+    ).toHaveAttribute("aria-pressed", "false");
+    // Boxing Day is GB's alone; Christmas still the Payroll provider's.
+    expect(within(day("Mon 28 Dec 2026")).queryByText("Boxing Day")).toBeNull();
+    expect(
+      within(day("Fri 25 Dec 2026"))
+        .getByText("Christmas Day")
+        .closest("[data-holiday]"),
+    ).toHaveAccessibleDescription("Payroll provider");
+    // St Andrew's Day is the Scottish Legal entity's alone.
+    expect(
+      within(day("Mon 30 Nov 2026")).queryByText("St Andrew’s Day"),
+    ).toBeNull();
+  });
+
+  it("greys a day only when it's non-working for every Party shown", () => {
+    renderMonth();
+    // Weekends: nobody works.
+    expect(day("Sat 26 Dec 2026")).toHaveAttribute("data-non-working");
+    // Christmas: a Holiday for all three.
+    expect(day("Fri 25 Dec 2026")).toHaveAttribute("data-non-working");
+    // Boxing Day (observed): GB's alone, so the Irish Payroll provider works.
+    expect(day("Mon 28 Dec 2026")).not.toHaveAttribute("data-non-working");
+    expect(day("Tue 29 Dec 2026")).not.toHaveAttribute("data-non-working");
+
+    const toggles = screen.getByRole("group", { name: "Holidays of" });
+    fireEvent.click(
+      within(toggles).getByRole("button", { name: /Payroll provider/ }),
+    );
+    expect(day("Mon 28 Dec 2026")).toHaveAttribute("data-non-working");
+  });
+});
