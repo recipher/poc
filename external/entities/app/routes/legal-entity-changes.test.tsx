@@ -210,10 +210,10 @@ describe("/entities/:id/changes, its Changes", () => {
 
     const [removed, added] = await changes();
     expect(fieldsOf(added!)).toEqual({
-      "Worked holiday": "None → Fri 25 Dec 2026",
+      "Worked Holiday": "None → Fri 25 Dec 2026",
     });
     expect(fieldsOf(removed!)).toEqual({
-      "Worked holiday": "Fri 25 Dec 2026 → None",
+      "Worked Holiday": "Fri 25 Dec 2026 → None",
     });
   });
 

@@ -31,19 +31,19 @@ export function yearsToOffer(years: readonly number[], year: number) {
 
 /** The kind of Party, as a refusal names it. */
 const partyNames = {
-  legalEntity: "legal entity",
-  payrollProvider: "payroll provider",
+  legalEntity: "Legal Entity",
+  payrollProvider: "Payroll provider",
 } satisfies Record<PartyRef["party"], string>;
 
 /** Why each refusal can't be done, as its toast says, of `party`. */
 const refusalsOf = (party: PartyRef["party"]) =>
   ({
-    alreadyClosed: "it’s already a closure",
-    notClosed: "it’s no longer a closure",
-    worked: "it’s a worked holiday",
+    alreadyClosed: "it’s already a Closure",
+    notClosed: "it’s no longer a Closure",
+    worked: "it’s a Worked Holiday",
     alreadyWorked: "it’s already worked",
     notWorked: "it’s no longer worked",
-    closed: "it’s a closure",
+    closed: "it’s a Closure",
     archived: `its ${partyNames[party]} was archived`,
     noDate: "choose a date",
   }) as const;
@@ -95,12 +95,12 @@ export async function writePartyDay(
 }
 
 /**
- * "closure on 24 Dec 2026", or "holiday on 25 Dec 2026", the Closure or
+ * "Closure on 24 Dec 2026", or "Holiday on 25 Dec 2026", the Closure or
  * Holiday a form names, for its toasts.
  */
 const dayIn = (form: FormData) => {
   const date = form.get("date");
-  const day = form.get("day") === "holiday" ? "holiday" : "closure";
+  const day = form.get("day") === "holiday" ? "Holiday" : "Closure";
   return typeof date === "string" && isDate(date)
     ? `${day} on ${formatDate(date)}`
     : day;
@@ -110,7 +110,7 @@ const dayIn = (form: FormData) => {
 const failedVerbs = { add: "add", remove: "remove", restore: "restore" };
 
 /**
- * A tab's `clientAction`: says what it did once it's done, "Added closure
+ * A tab's `clientAction`: says what it did once it's done, "Added Closure
  * on 24 Dec 2026", or keeps the tab as it was, with an error toast, if it
  * fails. A refusal says why.
  */

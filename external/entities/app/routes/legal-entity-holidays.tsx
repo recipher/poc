@@ -72,7 +72,7 @@ export async function action({
 }
 
 /**
- * Says what it did once it's done, "Added closure on 24 Dec 2026", or keeps
+ * Says what it did once it's done, "Added Closure on 24 Dec 2026", or keeps
  * the tab as it was, with an error toast, if it fails. A refusal says why.
  */
 export async function clientAction({

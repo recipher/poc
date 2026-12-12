@@ -49,13 +49,13 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 
 /** Why each refusal can't be done, as its toast says. */
 const refusals = {
-  alreadyClosed: "it’s already a closure",
-  worked: "it’s a worked holiday",
-  notClosed: "it’s no longer a closure",
+  alreadyClosed: "it’s already a Closure",
+  worked: "it’s a Worked Holiday",
+  notClosed: "it’s no longer a Closure",
   alreadyWorked: "it’s already worked",
-  closed: "it’s a closure",
+  closed: "it’s a Closure",
   notWorked: "it’s no longer worked",
-  archived: "its account was archived",
+  archived: "its Account was archived",
   noDate: "choose a date",
 } as const;
 
@@ -117,7 +117,7 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
 /**
  * What a form's submission says in its toasts: what it does, and what to,
- * as "closure on 24 Dec 2026", or a Holiday by its name.
+ * as "Closure on 24 Dec 2026", or a Holiday by its name.
  */
 function saying(form: FormData) {
   const intent = form.get("intent");
@@ -128,7 +128,7 @@ function saying(form: FormData) {
   const what =
     typeof holiday === "string"
       ? holiday
-      : `${intent === "add" || intent === "remove" ? "closure" : "holiday"}${on}`;
+      : `${intent === "add" || intent === "remove" ? "Closure" : "Holiday"}${on}`;
   const [verb, done] =
     intent === "add"
       ? ["add", "Added"]
@@ -139,7 +139,7 @@ function saying(form: FormData) {
 }
 
 /**
- * Says what it did once it's done, "Added closure on 24 Dec 2026", or keeps
+ * Says what it did once it's done, "Added Closure on 24 Dec 2026", or keeps
  * the tab as it was, with an error toast, if it fails. A refusal says why.
  */
 export async function clientAction({

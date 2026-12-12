@@ -35,7 +35,7 @@ const dayAndMonth = (iso: string) =>
 
 /**
  * An Account's Holidays tab (ADR 0063), modelled on the Holidays App's page,
- * as Entities' Legal Entity's is: Add a closure, if `editable`, then the
+ * as Entities' Legal Entity's is: Add a Closure, if `editable`, then the
  * year chooser, of `years`, which goes to `yearTo` the year chosen, then the
  * year's Holidays, Worked Holidays and Closures in date order, or, for a
  * Country-year the Copy doesn't hold yet, that there are none yet, above any
@@ -180,7 +180,7 @@ function DayButton({
   const restores = intent === "restore";
   const what =
     holiday ??
-    `${intent === "remove" ? "closure" : "holiday"} on ${formatDate(date)}`;
+    `${intent === "remove" ? "Closure" : "Holiday"} on ${formatDate(date)}`;
   return (
     <Form method="post" className="self-center">
       <input type="hidden" name="date" value={date} />
@@ -204,12 +204,12 @@ function DayButton({
   );
 }
 
-/** Add a closure: a date, past ones included, and an optional name. */
+/** Add a Closure: a date, past ones included, and an optional name. */
 function AddClosure() {
   return (
     <Form
       method="post"
-      aria-label="Add a closure"
+      aria-label="Add a Closure"
       className="flex flex-wrap items-center gap-2"
     >
       <input type="hidden" name="intent" value="add" />
