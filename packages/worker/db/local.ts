@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 
 import { workerTuples } from "../app/data/worker-tuples.server.ts";
 import { migrations } from "./migrations/index.ts";
-import { seed } from "./seed.ts";
+import { localSeed } from "./seed.ts";
 
 /**
  * Worker's database, for the `db:*` scripts and the test harness.
@@ -16,7 +16,7 @@ import { seed } from "./seed.ts";
 export const worker: LocalApp = {
   app: "worker",
   migrations,
-  seed,
+  seed: localSeed,
   drain: (db, database) =>
     drainTupleOutbox(
       db,

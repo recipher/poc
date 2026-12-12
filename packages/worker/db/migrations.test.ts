@@ -12,6 +12,7 @@ import { workerTuples } from "../app/data/worker-tuples.server.ts";
 import { createWorkerData } from "../app/data/workers.server.ts";
 import { migrations } from "./migrations/index.ts";
 import { workers as seeded } from "./seed.ts";
+import { legalEntities, payGroups } from "./seeded-entities.ts";
 import type { DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
@@ -130,5 +131,97 @@ describe("the tuple backfill", () => {
     expect(await app.selectFrom("tupleOutbox").select("id").execute()).toEqual(
       [],
     );
+  });
+});
+
+describe("removing seeded Pay group Copies Entities lacks", () => {
+  const legalEntityId = (legalName: string) =>
+    legalEntities.find((each) => each.legalName === legalName)!.id;
+  const acmeLtd = legalEntityId("Acme Construction Ltd");
+  const acmeScotland = legalEntityId("Acme Construction (Scotland) Ltd");
+  const seededAcmeMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG004";
+  const seededScotlandMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG006";
+  /** Back to before it, with every seeded Pay group's Copy, as seeded. */
+  const beforeIt = async () => {
+    await downTo("2026122500_add_account_copy_member_emails");
+    await owner
+      .insertInto("payGroupCopies")
+      .values(
+        payGroups.map((payGroup) => ({
+          ...payGroup,
+          archived: false,
+          version: 1,
+        })),
+      )
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  };
+  const payGroupIds = async () =>
+    (
+      await owner
+        .selectFrom("payGroupCopies")
+        .select("id")
+        .orderBy("id")
+        .execute()
+    ).map(({ id }) => id);
+
+  it("removes a seeded one another Pay group of its Legal Entity is named as, unless a Worker is paid in it", async () => {
+    const sanne = seeded.find((worker) => worker.name === "Sanne Visser")!;
+    // Entities' own Monthly for each, under ids of its own, as its Pay
+    // groups migration gave them, and a Worker paid in a seeded one.
+    await beforeIt();
+    await owner
+      .insertInto("payGroupCopies")
+      .values([
+        {
+          id: "01KZZZZZZZZZZZZZZZZZZZZZA1",
+          name: "monthly",
+          legalEntityId: acmeLtd,
+          archived: false,
+          version: 1,
+        },
+        {
+          id: "01KZZZZZZZZZZZZZZZZZZZZZA2",
+          name: "Monthly",
+          legalEntityId: acmeScotland,
+          archived: false,
+          version: 1,
+        },
+      ])
+      .execute();
+    await owner
+      .updateTable("workers")
+      .set({ payGroupId: seededScotlandMonthly })
+      .where("id", "=", sanne.id)
+      .execute();
+    const before = await payGroupIds();
+
+    try {
+      await migrate(owner, options);
+
+      expect(await payGroupIds()).toEqual(
+        before.filter((id) => id !== seededAcmeMonthly),
+      );
+    } finally {
+      await owner
+        .deleteFrom("payGroupCopies")
+        .where("id", "like", "01KZZZZZZZZZZZZZZZZZZZZZA%")
+        .execute();
+      await owner
+        .updateTable("workers")
+        .set({ payGroupId: null })
+        .where("id", "=", sanne.id)
+        .execute();
+    }
+  });
+
+  it("leaves every seeded one alone where Entities has it", async () => {
+    await beforeIt();
+    const before = await payGroupIds();
+
+    await migrate(owner, options);
+
+    expect(before).toHaveLength(15);
+    expect(await payGroupIds()).toEqual(before);
   });
 });
