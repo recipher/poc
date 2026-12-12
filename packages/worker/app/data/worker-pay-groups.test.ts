@@ -422,3 +422,138 @@ describe("the Pay groups an Administrator may choose", () => {
     expect(await choicesFor("NL", null)).toEqual([]);
   });
 });
+
+describe("a Country or Account edit that would break a Worker's Pay group", () => {
+  /** A new Worker in GB of `accountId`, in `payGroupId`, and its input. */
+  const workerIn = async (payGroupId: string, accountId = acme.id) => {
+    const input = newWorker({ accountId, payGroupId });
+    return { id: await addedByAdministrator(input), input };
+  };
+  const mismatch = (
+    payGroup: { id: string; name: string },
+    legalName: string,
+    fields: ("country" | "accountId")[],
+  ) => ({
+    ok: false,
+    failure: "payGroupMismatch",
+    payGroup: { id: payGroup.id, name: payGroup.name, legalName },
+    fields,
+  });
+
+  it("refuses a new Country the Pay group's Legal Entity isn't registered in, naming the Pay group", async () => {
+    const { id, input } = await workerIn(acmeMonthly.id);
+
+    expect(await data.editWorker(id, { ...input, country: "IE" })).toEqual(
+      mismatch(acmeMonthly, "Acme Construction Ltd", ["country"]),
+    );
+    expect(await data.findWorker(id)).toMatchObject({ country: "GB" });
+  });
+
+  it("refuses another Account, or none, when the Pay group's Legal Entity is the Account's", async () => {
+    const brightside = accounts.find(
+      ({ name }) => name === "Brightside Homes",
+    )!;
+    const { id, input } = await workerIn(acmeMonthly.id);
+    const refused = mismatch(acmeMonthly, "Acme Construction Ltd", [
+      "accountId",
+    ]);
+
+    expect(
+      await data.editWorker(
+        id,
+        { ...input, accountId: brightside.id },
+        { administrator: true },
+      ),
+    ).toEqual(refused);
+    expect(
+      await data.editWorker(
+        id,
+        { ...input, accountId: null },
+        { administrator: true },
+      ),
+    ).toEqual(refused);
+    expect(await data.findWorker(id)).toMatchObject({ accountId: acme.id });
+  });
+
+  it("refuses a change of both beside both", async () => {
+    const { id, input } = await workerIn(acmeMonthly.id);
+
+    expect(
+      await data.editWorker(
+        id,
+        { ...input, country: "NL", accountId: null },
+        { administrator: true },
+      ),
+    ).toEqual(
+      mismatch(acmeMonthly, "Acme Construction Ltd", ["country", "accountId"]),
+    );
+  });
+
+  it("never refuses an Account change for an Internal Legal Entity's Pay group", async () => {
+    const { id, input } = await workerIn(recipherMonthly.id);
+
+    expect(
+      await data.editWorker(
+        id,
+        { ...input, accountId: null },
+        { administrator: true },
+      ),
+    ).toMatchObject({ ok: true, value: { accountId: null } });
+  });
+
+  it("lets an Administrator change or clear the Pay group in the same save", async () => {
+    const ireland = payGroupOf("Acme Construction Ireland Ltd", "Weekly");
+    const moved = await workerIn(acmeMonthly.id);
+    const cleared = await workerIn(acmeMonthly.id);
+
+    expect(
+      await data.editWorker(
+        moved.id,
+        { ...moved.input, country: "IE", payGroupId: ireland.id },
+        { administrator: true },
+      ),
+    ).toMatchObject({ ok: true, value: { payGroupId: ireland.id } });
+    expect(
+      await data.editWorker(
+        cleared.id,
+        { ...cleared.input, country: "IE", payGroupId: null },
+        { administrator: true },
+      ),
+    ).toMatchObject({ ok: true, value: { payGroupId: null } });
+  });
+
+  it("lets a Misassigned Worker be saved with their Country and Account as they are", async () => {
+    const { id, input } = await workerIn(acmeMonthly.id);
+    await owner
+      .updateTable("workers")
+      .set({ country: "IE" })
+      .where("id", "=", id)
+      .execute();
+
+    expect(
+      await data.editWorker(id, { ...input, country: "IE", role: "Foreman" }),
+    ).toMatchObject({ ok: true, value: { role: "Foreman" } });
+  });
+
+  it("refuses a Country change though the Pay group is Archived", async () => {
+    const { id, input } = await workerIn(acmeScotland.id);
+    await archivePayGroup(acmeScotland.id);
+
+    expect(
+      await data.editWorker(id, { ...input, country: "IE" }),
+    ).toMatchObject({ ok: false, failure: "payGroupMismatch" });
+  });
+
+  it("doesn't refuse while the Copy doesn't know the Pay group", async () => {
+    const { id, input } = await workerIn(acmeMonthly.id);
+    await owner
+      .updateTable("workers")
+      .set({ payGroupId: unknownId })
+      .where("id", "=", id)
+      .execute();
+
+    expect(
+      await data.editWorker(id, { ...input, country: "IE" }),
+    ).toMatchObject({ ok: true, value: { country: "IE" } });
+  });
+});

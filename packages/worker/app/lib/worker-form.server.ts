@@ -10,7 +10,11 @@ import {
   workerInput,
   type WorkerErrors,
 } from "../data/worker-input.server";
-import type { WorkerData, WorkerWithAccount } from "../data/workers.server";
+import type {
+  PayGroupMismatch,
+  WorkerData,
+  WorkerWithAccount,
+} from "../data/workers.server";
 import { isAdministrator, mayAddWorkerTo } from "./worker-actions.server";
 import {
   noteFields,
@@ -37,6 +41,25 @@ export const accountUnavailable: WorkerErrors = {
 export const payGroupUnavailable: WorkerErrors = {
   payGroupId: "That pay group isn't available for them",
 };
+
+/**
+ * What the form shows beside each field, the Country or the Account, whose
+ * change the Worker's Pay group no longer fits, naming it.
+ */
+export function payGroupMismatch({
+  payGroup,
+  fields,
+}: PayGroupMismatch): WorkerErrors {
+  const named = `Change or clear their pay group first: ${payGroup.name}, ${payGroup.legalName}`;
+  const errors: WorkerErrors = {};
+  if (fields.includes("country")) {
+    errors.country = `${named} is registered in another country`;
+  }
+  if (fields.includes("accountId")) {
+    errors.accountId = `${named} belongs to another account`;
+  }
+  return errors;
+}
 
 /** What the form shows for a write's expected failure. */
 export function failed(

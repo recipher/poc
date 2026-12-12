@@ -243,7 +243,9 @@ export interface WorkerData {
    * Only an `administrator` changes the Pay group, and only when `input`
    * has a `payGroupId` (`null` clears it): anyone else's edit keeps it as
    * it is. `payGroupUnavailable` if it's a new one the Worker may not be
-   * paid in (`mayBePaidIn`).
+   * paid in (`mayBePaidIn`). Whoever is editing, a Worker who keeps their
+   * Pay group but changes Country or Account is refused as
+   * `payGroupMismatch` if it no longer fits them there.
    *
    * With `samePerson` (ADR 0042), the email stays as it was, and if
    * `input`'s, trimmed and lowercased, differs, the same transaction adds
@@ -257,14 +259,15 @@ export interface WorkerData {
     input: WorkerInput,
     options?: { samePerson?: boolean; administrator?: boolean },
   ): Promise<
-    Result<
-      Worker,
-      | "notFound"
-      | "archived"
-      | "emailTaken"
-      | "accountUnavailable"
-      | "payGroupUnavailable"
-    >
+    | Result<
+        Worker,
+        | "notFound"
+        | "archived"
+        | "emailTaken"
+        | "accountUnavailable"
+        | "payGroupUnavailable"
+      >
+    | PayGroupMismatch
   >;
   /**
    * Archives the Worker with `id`, by the User: it leaves the list but still
@@ -560,13 +563,14 @@ export function createWorkerData(
             trx,
           ): Promise<
             Announced<
-              Result<
-                Worker,
-                | "notFound"
-                | "archived"
-                | "accountUnavailable"
-                | "payGroupUnavailable"
-              >
+              | Result<
+                  Worker,
+                  | "notFound"
+                  | "archived"
+                  | "accountUnavailable"
+                  | "payGroupUnavailable"
+                >
+              | PayGroupMismatch
             >
           > => {
             const current = await trx
@@ -607,6 +611,8 @@ export function createWorkerData(
             ) {
               return { result: { ok: false, failure: "payGroupUnavailable" } };
             }
+            const mismatch = await payGroupMismatch(trx, current, input);
+            if (mismatch) return { result: mismatch };
 
             const worker = await trx
               .updateTable("workers")
@@ -987,6 +993,72 @@ async function mayBePaidIn(
     .where("legalEntityCopies.archived", "=", false)
     .executeTakeFirst();
   return legalEntity !== undefined && fitsWorker(legalEntity, worker);
+}
+
+/**
+ * Why a Worker who keeps their Pay group may not change Country or Account:
+ * its Legal Entity isn't registered in the new Country, or belongs to an
+ * Account that isn't the new one (ADR 0061). `fields` are those changed
+ * that it no longer fits, for the form to show the refusal beside.
+ */
+export interface PayGroupMismatch {
+  ok: false;
+  failure: "payGroupMismatch";
+  payGroup: { id: string; name: string; legalName: string };
+  fields: ("country" | "accountId")[];
+}
+
+/**
+ * The `PayGroupMismatch` of an edit from `current` to `input` that keeps
+ * the Pay group but changes the Country or Account it no longer fits, or
+ * `undefined`. Whether either is Archived doesn't matter here, and a Pay
+ * group or Legal Entity the Copy doesn't know never refuses.
+ */
+async function payGroupMismatch(
+  trx: Transaction<DB>,
+  current: Worker,
+  input: WorkerPlace & { payGroupId: string | null },
+): Promise<PayGroupMismatch | undefined> {
+  const countryChanged = input.country !== current.country;
+  const accountChanged = input.accountId !== current.accountId;
+  if (
+    input.payGroupId === null ||
+    input.payGroupId !== current.payGroupId ||
+    !(countryChanged || accountChanged)
+  ) {
+    return undefined;
+  }
+  const payGroup = await trx
+    .selectFrom("payGroupCopies")
+    .innerJoin(
+      "legalEntityCopies",
+      "legalEntityCopies.id",
+      "payGroupCopies.legalEntityId",
+    )
+    .select([
+      "payGroupCopies.id",
+      "payGroupCopies.name",
+      "legalEntityCopies.legalName",
+      "legalEntityCopies.country",
+      "legalEntityCopies.accountId",
+    ])
+    .where("payGroupCopies.id", "=", input.payGroupId)
+    .executeTakeFirst();
+  if (!payGroup) return undefined;
+  const { country, accountId, ...named } = payGroup;
+  const fields: PayGroupMismatch["fields"] = [];
+  if (countryChanged && !fitsWorker({ country, accountId: null }, input)) {
+    fields.push("country");
+  }
+  if (
+    accountChanged &&
+    !fitsWorker({ country: input.country, accountId }, input)
+  ) {
+    fields.push("accountId");
+  }
+  return fields.length === 0
+    ? undefined
+    : { ok: false, failure: "payGroupMismatch", payGroup: named, fields };
 }
 
 /** Whether `input` would leave every field of `worker` as it is. */

@@ -32,6 +32,7 @@ import {
   currentAccount,
   failed,
   invalid,
+  payGroupMismatch,
   readWorker,
   toWorker,
 } from "../lib/worker-form.server";
@@ -122,6 +123,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       edited.failure === "payGroupUnavailable"
     ) {
       return invalid(failed(edited.failure), submitted.values);
+    }
+    if (edited.failure === "payGroupMismatch") {
+      return invalid(payGroupMismatch(edited), submitted.values);
     }
     if (edited.failure === "notFound") throw data(null, { status: 404 });
     // Archived since the form opened: it's read-only now, so the
