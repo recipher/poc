@@ -224,7 +224,7 @@ function FieldLines({
       {keys.map((key) => (
         <React.Fragment key={key}>
           <dt className="text-muted-foreground">{fields[key]?.label ?? key}</dt>
-          <dd>
+          <dd className="flex flex-wrap items-center gap-x-1">
             {before && (
               <>
                 {value(key, before[key])}
