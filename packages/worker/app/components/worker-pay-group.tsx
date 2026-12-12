@@ -17,8 +17,8 @@ export interface NamedPayGroup {
 
 /**
  * A Worker's Pay group: "<Pay group>, <Legal Entity>", each linking to its
- * page in Entities through the Shell when `linked`, as for an
- * Administrator, the only User who may open Entities. "None" without
+ * page in Entities through the Shell when `linked`, for a User who may
+ * open its Legal Entity there (ADR 0062). "None" without
  * `payGroupId`, and "Unknown pay group" when Worker's Copy doesn't know it
  * yet.
  */

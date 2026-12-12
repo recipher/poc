@@ -19,11 +19,43 @@ export function ownerOf(ids: string[], workerIds: string[] = []): Grants {
     ...Object.fromEntries(
       ids.map((id) => [
         `account:${id}`,
-        ["can_view", "can_edit", "can_add_worker"],
+        [
+          "can_view",
+          "can_edit",
+          "can_add_worker",
+          "can_view_workers",
+          "can_view_legal_entities",
+        ],
       ]),
     ),
     ...Object.fromEntries(
       theirs.map(({ id }) => [`worker:${id}`, workerRelations]),
+    ),
+  };
+}
+
+/**
+ * The grants of a Workforce manager of the Accounts `ids`, as the model
+ * gives them (ADR 0062): the Worker App, viewing their Accounts and their
+ * Workers, adding Workers to them, and every relation on each Worker seeded
+ * on them but moving it to another Account. Not their Legal Entities.
+ */
+export function workforceManagerOf(ids: string[]): Grants {
+  return {
+    "app:worker": ["can_view", "can_create"],
+    ...Object.fromEntries(
+      ids.map((id) => [
+        `account:${id}`,
+        ["can_view", "can_add_worker", "can_view_workers"],
+      ]),
+    ),
+    ...Object.fromEntries(
+      workers
+        .filter((worker) => ids.includes(worker.accountId ?? ""))
+        .map(({ id }) => [
+          `worker:${id}`,
+          workerRelations.filter((each) => each !== "can_change_account"),
+        ]),
     ),
   };
 }

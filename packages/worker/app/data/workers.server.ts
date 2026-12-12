@@ -146,11 +146,19 @@ export interface WorkerChangesPage extends ChangesPage {
   payGroups: Record<string, PayGroupName>;
 }
 
-/** A Pay group by name, with its Legal Entity's legal name. */
+/**
+ * A Pay group by name, with its Legal Entity's legal name and the Account
+ * it belongs to.
+ */
 export type PayGroupName = Pick<Selectable<PayGroupCopies>, "id" | "name"> & {
   legalEntityId: string;
   /** Its Legal Entity's, or `null` if the Copy doesn't know it. */
   legalName: string | null;
+  /**
+   * Its Legal Entity's Account, or `null` for an Internal one or one the
+   * Copy doesn't know.
+   */
+  accountId: string | null;
 };
 
 /**
@@ -690,6 +698,7 @@ export function createWorkerData(
                 "payGroupCopies.name",
                 "payGroupCopies.legalEntityId",
                 "legalEntityCopies.legalName",
+                "legalEntityCopies.accountId",
               ])
               .where("payGroupCopies.id", "in", payGroupIds)
               .execute();

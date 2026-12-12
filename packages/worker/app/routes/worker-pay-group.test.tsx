@@ -17,7 +17,7 @@ import { workers } from "../../db/seed.ts";
 import { legalEntities, payGroups } from "../../db/seeded-entities.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
-import { ownerOf } from "../test/fga";
+import { ownerOf, workforceManagerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import { expectNoToast } from "../test/toasts";
 import Worker, { loader as workerLoader } from "./worker";
@@ -209,6 +209,34 @@ describe("a Worker's page", () => {
 
     const shown = await shownPayGroup();
     expect(shown).toHaveTextContent("Monthly, Recipher B.V.");
+    expect(within(shown).queryByRole("link")).toBeNull();
+  });
+
+  it("links the Pay group to Entities for a User who may view its Legal Entity, as its Account's Owner", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+    renderAt(`/workers/${catalina.id}`, ownerOf([acme.id]));
+
+    const shown = await shownPayGroup();
+    expect(
+      within(shown).getByRole("link", { name: "Monthly" }),
+    ).toHaveAttribute(
+      "href",
+      `https://shell.example/entities/schedules/${acmeMonthly.id}`,
+    );
+    expect(
+      within(shown).getByRole("link", { name: "Acme Construction Ltd" }),
+    ).toHaveAttribute(
+      "href",
+      `https://shell.example/entities/entities/${acmeMonthly.legalEntityId}`,
+    );
+  });
+
+  it("shows a Workforce manager the Pay group as plain text", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+    renderAt(`/workers/${catalina.id}`, workforceManagerOf([acme.id]));
+
+    const shown = await shownPayGroup();
+    expect(shown).toHaveTextContent("Monthly, Acme Construction Ltd");
     expect(within(shown).queryByRole("link")).toBeNull();
   });
 
@@ -504,6 +532,18 @@ describe("the Pay group picker", () => {
     expect(within(pane()).queryByLabelText("Pay group")).toBeNull();
   });
 
+  it("isn't offered to a Workforce manager on the edit form", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+    await editCatalina(workforceManagerOf([acme.id]));
+
+    expect(
+      within(pane()).queryByRole("combobox", { name: "Pay group" }),
+    ).toBeNull();
+    expect(within(pane()).getByLabelText("Pay group")).toHaveAttribute(
+      "readonly",
+    );
+  });
+
   it("shows anyone else the Pay group read-only on the edit form", async () => {
     await putIn(catalina.id, recipherMonthly.id);
     await editCatalina(ownerOf([acme.id]));
@@ -573,6 +613,19 @@ describe("the new and edit actions", () => {
     await edit({ payGroupId: "" }, owners);
 
     expect(await payGroupIdOf(catalina.id)).toBe(acmeMonthly.id);
+  });
+
+  it("keep the Pay group when a Workforce manager sets, moves or clears it", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+    const managers = workforceManagerOf([acme.id]);
+
+    await edit({ payGroupId: recipherMonthly.id, role: "Foreman" }, managers);
+    await edit({ payGroupId: "" }, managers);
+    expect(await payGroupIdOf(catalina.id)).toBe(acmeMonthly.id);
+
+    await putIn(catalina.id, null);
+    await edit({ payGroupId: acmeMonthly.id }, managers);
+    expect(await payGroupIdOf(catalina.id)).toBeNull();
   });
 
   it("give a Worker anyone but an Administrator adds no Pay group, whatever was posted", async () => {
@@ -730,7 +783,12 @@ const fields = (change: HTMLElement) =>
   ]);
 
 describe("a Worker's Changes tab", () => {
-  it("shows a change of Pay group by its name and its Legal Entity's, linked to Entities for an Administrator", async () => {
+  /**
+   * Adds an Acme Worker with `email`, then puts them in Acme's Monthly Pay
+   * group and moves them to Recipher Ltd's Monthly salaried, an Internal
+   * Legal Entity's, as an Administrator. Returns their id.
+   */
+  async function movedThroughPayGroups(email: string) {
     const data = createWorkerData(db, user, memoryPublisher(), fakeWriter());
     const input = {
       name: "Rhys Morgan",
@@ -739,7 +797,7 @@ describe("a Worker's Changes tab", () => {
       status: "Active" as const,
       country: "GB" as const,
       region: null,
-      email: "rhys.morgan@example.com",
+      email,
       startDate: "2026-02-02",
       accountId: acme.id,
     };
@@ -753,6 +811,44 @@ describe("a Worker's Changes tab", () => {
         { administrator: true },
       );
     }
+    return id;
+  }
+
+  it("links a Pay group to Entities only for a User who may view its Legal Entity, as its Account's Owner", async () => {
+    const id = await movedThroughPayGroups("rhys.owner@example.com");
+    renderAt(`/workers/${id}/changes`, ownerOf([acme.id], [id]));
+
+    const [moved] = await changes();
+    expect(
+      within(moved!).getByRole("link", { name: "Acme Construction Ltd" }),
+    ).toHaveAttribute(
+      "href",
+      `https://shell.example/entities/entities/${acmeMonthly.legalEntityId}`,
+    );
+    expect(
+      within(moved!).queryByRole("link", { name: "Recipher Ltd" }),
+    ).toBeNull();
+  });
+
+  it("shows a Workforce manager every Pay group as plain text", async () => {
+    const id = await movedThroughPayGroups("rhys.workforce@example.com");
+    renderAt(`/workers/${id}/changes`, {
+      ...workforceManagerOf([acme.id]),
+      [`worker:${id}`]: ["can_view"],
+    });
+
+    const [moved] = await changes();
+    expect(fields(moved!)).toEqual([
+      [
+        "Pay group",
+        "Monthly, Acme Construction Ltd → Monthly salaried, Recipher Ltd",
+      ],
+    ]);
+    expect(within(moved!).queryByRole("link")).toBeNull();
+  });
+
+  it("shows a change of Pay group by its name and its Legal Entity's, linked to Entities for an Administrator", async () => {
+    const id = await movedThroughPayGroups("rhys.morgan@example.com");
     renderAt(`/workers/${id}/changes`);
 
     const [moved, assigned, first] = await changes();
