@@ -77,6 +77,17 @@ export const statusPageStyles = `
 .status-page .pill{display:inline-flex;align-items:center;gap:.5rem;padding:.25rem .75rem;border-radius:999px;background:var(--amber-background);color:var(--amber-foreground);font-size:.8125rem;font-weight:500;letter-spacing:0}
 .status-page .dot{width:.5rem;height:.5rem;border-radius:999px;background:var(--amber);animation:status-page-pulse 2s infinite}
 @keyframes status-page-pulse{50%{opacity:.35}}
+.status-page .heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:0 0 2rem}
+.status-page .heading h1{margin:0}
+.status-page .pill.neutral{background:var(--muted);color:var(--muted-foreground)}
+.status-page .pill.neutral .dot{background:var(--muted-foreground);animation:none}
+.status-page .pill.red{background:var(--red-background);color:var(--red-foreground)}
+.status-page .pill.red .dot{background:var(--red);animation:none}
+.status-page .sentence{margin:0}
+.status-page .links{display:flex;align-items:center;gap:1.5rem;flex-wrap:wrap;margin:1.5rem 0 0;font-size:.875rem}
+.status-page .links a,.status-page .links button{padding:0;border:0;background:none;color:var(--foreground);font:inherit;font-weight:500;text-decoration:underline;text-decoration-color:var(--border);text-underline-offset:.25rem;cursor:pointer}
+.status-page .links a:hover,.status-page .links button:hover{text-decoration-color:currentColor}
+.status-page .stack{margin:2rem 0 0;padding:1rem;overflow-x:auto;border-radius:var(--radius);background:var(--muted);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.75rem;line-height:1.6;white-space:pre}
 .status-page .track{height:.5rem;border-radius:999px;background:var(--muted);overflow:hidden}
 .status-page .fill{height:100%;background:var(--amber);border-radius:inherit;transition:width 1s linear}
 .status-page .ends{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:.5rem;font-size:.8125rem;color:var(--muted-foreground)}
