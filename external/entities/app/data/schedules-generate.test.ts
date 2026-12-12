@@ -9,10 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import {
+  addAccountPayGroup,
   addOperationsTeamIn,
   addSchedulablePayGroup,
   fundingByOperationsTeam,
   holdCountryYears,
+  receiveAccount,
 } from "../test/schedules.ts";
 import { applyCountryYears } from "./holiday-country-years.server.ts";
 import {
@@ -634,6 +636,71 @@ describe("generateSchedules, with Worked Holidays", () => {
         workedHolidays: ["2027-01-27"],
       },
       payrollProvider: { id: payrollProviderId, country: "BG", region: null },
+    });
+  });
+});
+
+describe("generateSchedules, with an Account's Closures and Worked Holidays", () => {
+  it("moves a Milestone the Account keeps off its Closures and onto Holidays it works, copying them in each Schedule's span", async () => {
+    const { legalEntityId, payGroupId, accountId } = await addAccountPayGroup(
+      owner,
+      data,
+      "HR",
+    );
+    await holdCountryYears(owner, "HR", {
+      2026: {},
+      2027: { "Audit Day": "2027-01-27" },
+    });
+    // December's Funding closed, January's worked, and days in neither
+    // span, all as the Account's Event carries them.
+    await receiveAccount(db, {
+      id: accountId,
+      country: "HR",
+      version: 2,
+      closures: [
+        { date: "2026-12-29", name: "Stocktake" },
+        { date: "2027-03-05", name: null },
+      ],
+      workedHolidays: [{ date: "2027-01-27" }, { date: "2027-05-03" }],
+    });
+
+    await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+
+    const drafts = await data.listDrafts(payGroupId);
+    expect(drafts.map(({ dates }) => dates)).toEqual([
+      [
+        { milestone: "Funding", gapAlone: "2026-12-29", landed: "2026-12-28" },
+        { milestone: "Pay date", gapAlone: "2026-12-31", landed: "2026-12-31" },
+      ],
+      [
+        { milestone: "Funding", gapAlone: "2027-01-27", landed: "2027-01-27" },
+        { milestone: "Pay date", gapAlone: "2027-01-31", landed: "2027-01-29" },
+      ],
+    ]);
+    const [december, january] = (await data.listSchedules(payGroupId)).map(
+      ({ draft }) => draft!.inputs.parties,
+    );
+    const legalEntity = { id: legalEntityId, country: "HR", region: null };
+    expect(december).toEqual({
+      legalEntity,
+      account: {
+        id: accountId,
+        country: "HR",
+        region: null,
+        closures: [{ date: "2026-12-29", name: "Stocktake" }],
+      },
+    });
+    expect(january).toEqual({
+      legalEntity,
+      account: {
+        id: accountId,
+        country: "HR",
+        region: null,
+        workedHolidays: ["2027-01-27"],
+      },
     });
   });
 });

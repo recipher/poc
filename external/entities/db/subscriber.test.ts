@@ -109,6 +109,8 @@ describe("EntitiesSubscriber", () => {
       country: "GB",
       archived: false,
       version: 2,
+      closures: [],
+      workedHolidays: [],
     });
   });
 

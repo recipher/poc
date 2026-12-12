@@ -97,8 +97,9 @@ async function daysOf(
  * if it has one, its effective Payroll provider (ADR 0050) and its Legal
  * Entity's Operations team, if it has them, each with its Country and
  * Region; the Working weeks set; and, from the year before `from` to the
- * year after `to`, the Legal Entity's and Payroll provider's Closures and
- * Worked Holidays (ADR 0063) and the Country-years the Copy holds of those Countries.
+ * year after `to`, the Legal Entity's, Account's (from the Copy of
+ * Accounts) and Payroll provider's Closures and Worked Holidays (ADR 0063)
+ * and the Country-years the Copy holds of those Countries.
  * `undefined` for an unknown or malformed id.
  */
 export async function loadScheduleInputs(
@@ -119,6 +120,8 @@ export async function loadScheduleInputs(
       "legalEntities.payrollProviderId as legalEntityPayrollProviderId",
       "accountCopies.id as accountId",
       "accountCopies.country as accountCountry",
+      "accountCopies.closures as accountClosures",
+      "accountCopies.workedHolidays as accountWorkedHolidays",
       "legalEntities.operationsTeamId",
     ])
     .where("payGroups.id", "=", payGroupId)
@@ -131,6 +134,8 @@ export async function loadScheduleInputs(
     legalEntityPayrollProviderId,
     accountId,
     accountCountry,
+    accountClosures,
+    accountWorkedHolidays,
     operationsTeamId,
     ...payGroupRow
   } = row;
@@ -189,15 +194,24 @@ export async function loadScheduleInputs(
       : null,
   } satisfies Record<string, PartyPlace | null>;
 
+  const span = {
+    from: `${partsOf(from).year - 1}-01-01`,
+    to: `${partsOf(to).year + 1}-12-31`,
+  };
   const days = await daysOf(db, {
     legalEntityId: payGroup.legalEntityId,
     payrollProviderId: payrollProvider?.id,
-    from: `${partsOf(from).year - 1}-01-01`,
-    to: `${partsOf(to).year + 1}-12-31`,
+    ...span,
   });
+  const inSpan = (date: string) => date >= span.from && date <= span.to;
   const parties = {
     ...places,
     legalEntity: { ...places.legalEntity, ...days.legalEntity },
+    account: places.account && {
+      ...places.account,
+      closures: (accountClosures ?? []).filter(({ date }) => inSpan(date)),
+      workedHolidays: (accountWorkedHolidays ?? []).filter(inSpan),
+    },
     payrollProvider: payrollProvider
       ? { ...payrollProvider, ...days.payrollProvider }
       : null,

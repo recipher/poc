@@ -23,6 +23,7 @@ import type {
   StoredStructure,
   StoredWorkingWeeks,
 } from "../app/lib/schedules/generations.ts";
+import type { Closure } from "../app/lib/schedules/schedule.ts";
 import type { IsoWeekday } from "../app/lib/working-weeks.ts";
 import type { Author } from "@poc/db";
 import type { SnapshotHoliday } from "@poc/events";
@@ -50,10 +51,12 @@ export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface AccountCopies {
   archived: boolean;
+  closures: ColumnType<Closure[], string | undefined, string>;
   country: string;
   id: string;
   name: string;
   version: number;
+  workedHolidays: ColumnType<string[], string | undefined, string>;
 }
 
 export interface Closures {
