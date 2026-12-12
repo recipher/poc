@@ -10,7 +10,7 @@ import {
   SchedulePayGroupNotFound,
 } from "../components/schedule-pay-group-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { payDateStructureInWords } from "../lib/pay-groups";
+import { payDateStructureInWords, payGroupAnchor } from "../lib/pay-groups";
 import { useScheduleSearch } from "../lib/schedule-search";
 
 import type { Route } from "./+types/schedules-pay-group";
@@ -49,6 +49,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         : undefined,
     payDates: payDateStructureInWords(payGroup),
     milestoneSet: milestoneSet && {
+      id: milestoneSet.id,
       name: milestoneSet.name,
       version: milestoneSet.version.number,
     },
@@ -95,22 +96,43 @@ export default function SchedulesPayGroup({
           {
             label: "Legal entity",
             value: (
-              <span className="flex items-center gap-2">
+              <Link
+                to={`/entities/${legalEntity.id}`}
+                className="flex items-center gap-2 underline"
+              >
                 <Flag
                   country={legalEntity.country}
                   decorative
                   className="h-3 w-4 shrink-0"
                 />
                 {legalEntity.legalName}
-              </span>
+              </Link>
             ),
           },
-          { label: "Pay dates", value: payDates },
+          {
+            label: "Pay dates",
+            // The Pay group's row on its Legal Entity's Pay groups tab.
+            value: (
+              <Link
+                to={{
+                  pathname: `/entities/${legalEntity.id}`,
+                  hash: payGroupAnchor(payGroup.id),
+                }}
+                className="underline"
+              >
+                {payDates}
+              </Link>
+            ),
+          },
           {
             label: "Milestone set",
-            value: milestoneSet
-              ? `${milestoneSet.name}, version ${milestoneSet.version}`
-              : "None",
+            value: milestoneSet ? (
+              <Link to={`/milestones/${milestoneSet.id}`} className="underline">
+                {milestoneSet.name}, version {milestoneSet.version}
+              </Link>
+            ) : (
+              "None"
+            ),
           },
         ]}
       />

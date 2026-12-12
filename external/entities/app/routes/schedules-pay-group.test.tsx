@@ -145,6 +145,24 @@ describe("/schedules/:payGroupId", () => {
     });
   });
 
+  it("links its Legal Entity, its Pay group by its Pay dates, and its Milestone set", async () => {
+    renderAt(`/schedules/${acmeMonthly}`, data);
+    const header = (
+      await within(await pane()).findByRole("heading", { name: "Monthly" })
+    ).closest("header")!;
+    const link = (name: string) =>
+      within(header).getByRole("link", { name }).getAttribute("href");
+
+    const legalEntity = link("Acme Construction Ltd");
+    expect(legalEntity).toMatch(/^\/entities\/[0-9A-Z]{26}$/);
+    expect(link("Monthly · paid on the last day of the period")).toBe(
+      `${legalEntity}#pay-group-${acmeMonthly}`,
+    );
+    expect(link("Monthly (external), version 2")).toMatch(
+      /^\/milestones\/[0-9A-Z]{26}$/,
+    );
+  });
+
   it("names the set a Pay group names, at its latest version", async () => {
     const busy = await addBusyMonthly();
     renderAt(`/schedules/${busy}`, data);
