@@ -103,6 +103,11 @@ import {
 } from "./party-holidays.server.ts";
 import { createSchedulesData, type SchedulesData } from "./schedules.server.ts";
 import { discardDraftsOnArchive } from "./schedule-archive.server.ts";
+import {
+  createWorkersData,
+  legalEntityViewable,
+  type WorkersData,
+} from "./workers.server.ts";
 import { isUniqueClash, updatedBy } from "./writes.server.ts";
 
 /**
@@ -278,8 +283,8 @@ export type SavePayGroupResult =
  * the ones its Pay groups use from `PayGroupMilestoneSetData`, its
  * Working weeks from `WorkingWeeksData`, its Operations teams from
  * `OperationsTeamsData`, what its Schedules section
- * lists from `SchedulesData`, and Parties' Holidays and Closures from
- * `PartyHolidaysData`.
+ * lists from `SchedulesData`, Parties' Holidays and Closures from
+ * `PartyHolidaysData`, and its Copy of Workers from `WorkersData`.
  */
 export interface EntitiesData
   extends
@@ -290,7 +295,8 @@ export interface EntitiesData
     WorkingWeeksData,
     OperationsTeamsData,
     SchedulesData,
-    PartyHolidaysData {
+    PartyHolidaysData,
+    WorkersData {
   /**
    * Page `page` (1 by default) of the Legal Entities whose legal name or
    * registration number contains `query`, ignoring case (and spaces, in a
@@ -298,8 +304,10 @@ export interface EntitiesData
    * default) to a page. Every one for a blank query. Only those belonging to
    * `belongsTo`, if given, whether or not its Account is Archived. Leaves
    * Archived Legal Entities out, or, with `archived`, lists only them. Only
-   * those of the Accounts `viewable` names, if it names any, so no Internal
-   * one (ADR 0062): `all` by default. A page past the end is the last.
+   * those of the Accounts `viewable` names, if it names any (ADR 0062), and
+   * the Internal ones employing those Accounts' EOR workers, by Entities'
+   * Copy of Workers, read live (ADR 0064): `all` by default. A page past
+   * the end is the last.
    */
   searchLegalEntities(
     query: string,
@@ -638,6 +646,7 @@ export function createEntitiesData(
     ...createWorkingWeeksData(db, author),
     ...createOperationsTeamsData(db, author),
     ...createPartyHolidaysData(db, author),
+    ...createWorkersData(db),
     ...createSchedulesData(db, author, {
       ...milestoneSets,
       ...payGroupMilestoneSets,
@@ -657,13 +666,7 @@ export function createEntitiesData(
       const spaceless = contains(query.replace(/\s+/g, ""));
       const matching = withAccounts(db)
         .where("legalEntities.archived", "=", archived)
-        .$if(viewable !== "all", (qb) =>
-          qb.where(
-            "legalEntities.accountId",
-            "=",
-            sql<string>`any(${viewable}::text[])`,
-          ),
-        )
+        .where(legalEntityViewable(viewable))
         .$if(belongsTo === "internal", (qb) =>
           qb.where("legalEntities.accountId", "is", null),
         )

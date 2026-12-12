@@ -70,6 +70,7 @@ describe("Worker's data", () => {
       },
       payGroup: null,
       misassigned: [],
+      employerOfRecord: null,
     });
   });
 

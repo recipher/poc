@@ -306,6 +306,64 @@ describe("a Worker's page", () => {
   });
 });
 
+describe("an EOR worker's page", () => {
+  it("marks them EOR beside their Pay group, of the Internal Legal Entity, to an Administrator", async () => {
+    await putIn(sanne.id, recipherBv.id);
+    renderAt(`/workers/${sanne.id}`);
+
+    expect(await shownPayGroup()).toHaveTextContent(
+      "Monthly, Recipher B.V.EOR",
+    );
+  });
+
+  it("marks them so to the Account's Owner", async () => {
+    await putIn(sanne.id, recipherBv.id);
+    renderAt(`/workers/${sanne.id}`, ownerOf([acme.id]));
+    expect(within(await shownPayGroup()).getByText("EOR")).toBeVisible();
+  });
+
+  it("marks them so to a Workforce manager", async () => {
+    await putIn(sanne.id, recipherBv.id);
+    renderAt(`/workers/${sanne.id}`, workforceManagerOf([acme.id]));
+    expect(within(await shownPayGroup()).getByText("EOR")).toBeVisible();
+  });
+
+  it("isn't marked on a Worker in their Account's own Legal Entity's Pay group", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+    renderAt(`/workers/${catalina.id}`);
+
+    expect(within(await shownPayGroup()).queryByText("EOR")).toBeNull();
+  });
+
+  it("isn't marked on an Unallocated Worker in an Internal Pay group", async () => {
+    await putIn(catalina.id, recipherMonthly.id);
+    await owner
+      .updateTable("workers")
+      .set({ accountId: null })
+      .where("id", "=", catalina.id)
+      .execute();
+    onTestFinished(() =>
+      owner
+        .updateTable("workers")
+        .set({ accountId: acme.id })
+        .where("id", "=", catalina.id)
+        .execute()
+        .then(() => {}),
+    );
+    renderAt(`/workers/${catalina.id}`);
+
+    expect(await shownPayGroup()).toHaveTextContent(/^Monthly salaried/);
+    expect(within(await shownPayGroup()).queryByText("EOR")).toBeNull();
+  });
+
+  it("isn't marked on a Worker with no Pay group", async () => {
+    await putIn(sanne.id, null);
+    renderAt(`/workers/${sanne.id}`);
+
+    expect(await shownPayGroup()).toHaveTextContent(/^None$/);
+  });
+});
+
 const list = () => screen.getByRole("region", { name: "Workers" });
 /** The list's rows, as text. */
 const listed = () =>
@@ -359,6 +417,91 @@ describe("the Misassigned filter", () => {
       within(list()).queryByRole("link", { name: "Show misassigned" }),
     ).toBeNull();
     expect(listed().join()).toContain("Catalina Muñoz");
+  });
+});
+
+describe("the EOR workers filter", () => {
+  const luka = worker("Luka Kovačević");
+  const sione = worker("Sione Taufa");
+
+  /**
+   * Sanne (Acme) and Luka (Brightside) are EOR workers; Sione, Unallocated,
+   * is in an Internal Pay group, and Catalina in Acme's own.
+   */
+  async function someEorWorkers() {
+    await putIn(sanne.id, recipherBv.id);
+    await putIn(luka.id, recipherMonthly.id);
+    await putIn(sione.id, recipherMonthly.id);
+    await putIn(catalina.id, acmeMonthly.id);
+    onTestFinished(async () => {
+      for (const { id } of [sanne, luka, sione, catalina]) {
+        await putIn(id, null);
+      }
+    });
+  }
+
+  it("lists an Administrator exactly the EOR workers", async () => {
+    await someEorWorkers();
+    renderAt("/");
+    await screen.findByRole("heading", { name: "Workers" });
+
+    const show = within(list()).getByRole("link", { name: "Show EOR workers" });
+    expect(show).toHaveAttribute("href", "/?eor");
+    fireEvent.click(show);
+
+    await within(list()).findByRole("link", { name: "Show all" });
+    expect(listed()).toHaveLength(2);
+    expect(listed().join()).toContain("Luka Kovačević");
+    expect(listed().join()).toContain("Sanne Visser");
+    expect(
+      within(list()).getByRole("link", { name: /Sanne Visser/ }),
+    ).toHaveAttribute("href", `/workers/${sanne.id}?eor`);
+    expect(
+      within(list()).getByRole("link", { name: "Show all" }),
+    ).toHaveAttribute("href", "/");
+  });
+
+  it("lists an Account's Owner only their Account's EOR workers", async () => {
+    await someEorWorkers();
+    renderAt("/?eor", ownerOf([acme.id]));
+    await within(
+      await screen.findByRole("region", { name: "Workers" }),
+    ).findByRole("link", { name: "Show all" });
+
+    expect(listed()).toHaveLength(1);
+    expect(listed()[0]).toContain("Sanne Visser");
+  });
+
+  it("lists a Workforce manager only their Account's EOR workers", async () => {
+    await someEorWorkers();
+    renderAt("/?eor", workforceManagerOf([acme.id]));
+    await within(
+      await screen.findByRole("region", { name: "Workers" }),
+    ).findByRole("link", { name: "Show all" });
+
+    expect(listed()).toHaveLength(1);
+    expect(listed()[0]).toContain("Sanne Visser");
+  });
+
+  it("combines with Show archived and Show misassigned, each link dropping only its own", async () => {
+    renderAt("/?misassigned&eor");
+    await within(
+      await screen.findByRole("region", { name: "Workers" }),
+    ).findByRole("link", { name: "Show archived" });
+
+    expect(
+      within(list()).getByRole("link", { name: "Show archived" }),
+    ).toHaveAttribute("href", "/?archived&misassigned&eor");
+    expect(
+      within(list()).getByRole("link", { name: "Show all EOR workers" }),
+    ).toHaveAttribute("href", "/?eor");
+    expect(
+      within(list()).getByRole("link", { name: "Show all misassigned" }),
+    ).toHaveAttribute("href", "/?misassigned");
+    expect(listed()).toEqual([]);
+    expect(
+      within(list()).getByText("No misassigned EOR workers."),
+    ).toBeVisible();
   });
 });
 

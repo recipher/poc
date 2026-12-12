@@ -73,6 +73,7 @@ export function workerIdentity(
               payGroupId={worker.payGroupId}
               payGroup={payGroupNamed(worker.payGroup)}
               linked={payGroupViewable}
+              eor={worker.employerOfRecord !== null}
             />
             {administrator && worker.misassigned.length > 0 && (
               <WorkerMisassigned

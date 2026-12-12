@@ -1,8 +1,8 @@
 import {
-  accountAnnouncedDetailType,
   accountNoteAddedDetail,
   accountRecord,
   isNoteAddedEvent,
+  isOwningAppAnnouncedEvent,
   workerNoteAddedDetail,
   workerRecord,
 } from "@poc/events";
@@ -54,8 +54,8 @@ const notedRecordIds = {
 /**
  * The Nudge for the owning App's pages about the record an Event announces,
  * or a Note was added to, or `undefined` for an Event from no owning App,
- * one with no record id, or `Account announced`, which changes no Account
- * (ADR 0045), so no page need refetch.
+ * one with no record id, or `Account announced` or `Worker announced`, which
+ * change no record (ADR 0045), so no page need refetch.
  */
 export function forwardedNudge({
   source,
@@ -63,7 +63,7 @@ export function forwardedNudge({
   detail,
 }: ForwardedEnvelope): Nudged | undefined {
   if (!Object.hasOwn(kindBySource, source)) return undefined;
-  if (detailType === accountAnnouncedDetailType) return undefined;
+  if (isOwningAppAnnouncedEvent({ source, detailType })) return undefined;
   const kind = kindBySource[source as keyof typeof kindBySource];
   // A Note added's names its record by id alone.
   const ids = isNoteAddedEvent({ source, detailType })
