@@ -142,7 +142,7 @@ async function archive(name: string) {
 }
 
 describe("the Pay groups tab's actions", () => {
-  it("has a menu on each row: Edit, then Archive on an open one, or Restore on an Archived one", async () => {
+  it("has a menu on each row: Edit, View schedules, Generate schedules on an open one, then Archive, or Restore on an Archived one", async () => {
     const id = await addLegalEntity();
     await addPayGroup(id, "Monthly");
     await addPayGroup(id, "Weekly");
@@ -150,13 +150,32 @@ describe("the Pay groups tab's actions", () => {
     renderAt(`/entities/${id}`, data);
 
     for (const name of ["Monthly", "Weekly"]) {
-      expect(await actions(name)).toEqual(["Edit", "Archive"]);
+      expect(await actions(name)).toEqual([
+        "Edit",
+        "View schedules",
+        "Generate schedules",
+        "Archive",
+      ]);
       expect(
         screen.getByRole("menuitem", { name: "Archive" }),
       ).not.toHaveAttribute("aria-disabled");
       await closeMenu();
     }
-    expect(await actions("Old")).toEqual(["Edit", "Restore"]);
+    expect(await actions("Old")).toEqual(["Edit", "View schedules", "Restore"]);
+  });
+
+  it("goes to the Pay group's Schedules, or to generate them, from its menu", async () => {
+    const id = await addLegalEntity();
+    const monthly = await addPayGroup(id, "Monthly");
+    renderAt(`/entities/${id}`, data);
+
+    const menu = await openPayGroupActions(await row("Monthly"), "Monthly");
+    expect(
+      within(menu).getByRole("menuitem", { name: "View schedules" }),
+    ).toHaveAttribute("href", `/schedules/${monthly}`);
+    expect(
+      within(menu).getByRole("menuitem", { name: "Generate schedules" }),
+    ).toHaveAttribute("href", `/schedules/${monthly}/generate`);
   });
 
   it("disables Archive on the last open Pay group, saying why", async () => {
@@ -366,7 +385,7 @@ describe("restoring a Legal Entity", () => {
       ).toBeInTheDocument(),
     );
     expect(await listed()).toEqual(["Monthly", "Weekly", "Old (archived)"]);
-    expect(await actions("Old")).toEqual(["Edit", "Restore"]);
+    expect(await actions("Old")).toEqual(["Edit", "View schedules", "Restore"]);
     await closeMenu();
     expect(await action("Monthly", "Archive")).not.toHaveAttribute(
       "aria-disabled",
