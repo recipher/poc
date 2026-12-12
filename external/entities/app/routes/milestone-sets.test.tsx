@@ -165,7 +165,7 @@ describe("/milestones", () => {
       /^Alternative weeklyWeekly · Internal · Version 2$/,
     );
     expect(monthly).toHaveTextContent(
-      /^Monthly \(internal\)DefaultMonthly · Internal · Version 1$/,
+      /^Monthly \(internal\)DefaultMonthly · Internal · Version 2$/,
     );
     expect(monthly).toHaveAttribute(
       "href",
@@ -353,7 +353,7 @@ describe("/milestones/:id", () => {
     expect(detailsOf(heading)).toEqual({
       "Pay frequency": "Monthly",
       Kind: "Internal",
-      "Latest version": "Version 1",
+      "Latest version": "Version 2",
     });
     const highlighted = (await rows()).filter(
       (row) => row.getAttribute("aria-current") === "page",
@@ -499,8 +499,8 @@ describe("/milestones/:id/changes", () => {
   it("lists its Changes newest first", async () => {
     const id = await idOf("Weekly (internal)");
     for (const [version, archived] of [
-      [2, true],
-      [3, false],
+      [3, true],
+      [4, false],
     ] as const) {
       await owner
         .insertInto("history")
@@ -523,12 +523,12 @@ describe("/milestones/:id/changes", () => {
       [...changes.children].map(
         (change) => change.querySelector("header")!.firstChild!.textContent,
       ),
-    ).toEqual(["Restored", "Archived", "Added"]);
+    ).toEqual(["Restored", "Archived", "Edited", "Added"]);
   });
 
   it("pages its Changes by changes-page, keeping the list's query", async () => {
     const id = await idOf("Fortnightly (internal)");
-    for (let version = 2; version <= 11; version++) {
+    for (let version = 3; version <= 11; version++) {
       await owner
         .insertInto("history")
         .values({

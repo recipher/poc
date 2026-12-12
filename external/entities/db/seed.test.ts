@@ -2,8 +2,14 @@
 import { runSeed, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { readHistory } from "@poc/history";
+import type { LegalEntityEvent } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
 import { afterEach, describe, expect, it } from "vitest";
 
+import { createEntitiesData } from "../app/data/legal-entities.server.ts";
+import { milestoneErrors } from "../app/lib/milestone-set-checks.ts";
+import { payDateMilestone } from "../app/lib/milestone-sets.ts";
+import { removeAddedMilestoneSets } from "../app/test/milestone-sets.ts";
 import { seed } from "./seed.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
 import { seededCountryYears } from "./seeded-holiday-country-years.ts";
@@ -1021,5 +1027,176 @@ describe("Entities' seeded Legal Entities' Operations teams", () => {
       after: { operationsTeamId: netherlandsPayrollTeam },
     });
     expect(await owner.selectFrom("outbox").selectAll().execute()).toEqual([]);
+  });
+});
+
+describe("Entities' seeded Milestones", () => {
+  const data = createEntitiesData(
+    owner,
+    { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+    memoryPublisher<LegalEntityEvent>(),
+  );
+
+  afterEach(() => removeAddedMilestoneSets(owner));
+
+  /** The ten defaults, as the list gives them. */
+  const defaults = async () =>
+    (await data.searchMilestoneSets("", { size: 20 })).milestoneSets.filter(
+      ({ isDefault }) => isDefault,
+    );
+
+  /** How many versions the Milestone sets have between them. */
+  const versionCount = async () =>
+    Number(
+      (
+        await owner
+          .selectFrom("milestoneSetVersions")
+          .select((eb) => eb.fn.countAll<string>().as("n"))
+          .executeTakeFirstOrThrow()
+      ).n,
+    );
+
+  it("gives each of the ten defaults a version 2 by System, over the migration's version 1 of the Pay date alone", async () => {
+    const sets = await defaults();
+
+    expect(sets).toHaveLength(10);
+    for (const set of sets) {
+      expect(set.latestVersion).toBe(2);
+      const versions = await data.listMilestoneSetVersions(set.id);
+      expect(
+        versions.map(({ number, madeBy }) => ({ number, madeBy })),
+      ).toEqual([
+        { number: 2, madeBy: SYSTEM },
+        { number: 1, madeBy: SYSTEM },
+      ]);
+      const first = await data.findMilestoneSetVersion(set.id, "1");
+      expect(first!.version.milestones).toEqual([payDateMilestone]);
+    }
+  });
+
+  it("gives Monthly (internal) a month's work around the Pay date", async () => {
+    const monthly = (await defaults()).find(
+      ({ name }) => name === "Monthly (internal)",
+    )!;
+    const { version } = (await data.findMilestoneSet(monthly.id))!;
+
+    expect(
+      version.milestones.map(({ name, side, role }) => ({ name, side, role })),
+    ).toEqual([
+      { name: "Variable pay cutoff", side: "before", role: "input-cutoff" },
+      { name: "Payroll input deadline", side: "before", role: null },
+      { name: "Payroll run", side: "before", role: null },
+      { name: "Approval", side: "before", role: "payroll-approval" },
+      { name: "Funding", side: "before", role: "funding-due" },
+      { name: "Pay date", side: "pay-date", role: null },
+      { name: "Payslips issued", side: "after", role: "payslips-issued" },
+      { name: "Pension submission", side: "after", role: "pension-submission" },
+      { name: "Tax filing", side: "after", role: "tax-filing" },
+      { name: "Journal posted", side: "after", role: "journal-posted" },
+      { name: "Reconciliation", side: "after", role: null },
+    ]);
+  });
+
+  it("gives every default Milestones on both sides of the Pay date that pass the editor's own checks", async () => {
+    for (const set of await defaults()) {
+      const { version, frequency, kind } = (await data.findMilestoneSet(
+        set.id,
+      ))!;
+      const sides = version.milestones.map(({ side }) => side);
+
+      expect(sides).toContain("before");
+      expect(sides).toContain("after");
+      expect(
+        milestoneErrors(
+          version.milestones.map((milestone, index) => ({
+            ...milestone,
+            key: String(index),
+            days: String(milestone.days),
+            role: milestone.role ?? "none",
+          })),
+          frequency,
+          kind,
+        ),
+      ).toEqual({});
+    }
+  });
+
+  it("has the Payroll provider run the External ones' payroll, with the Account among their Parties, and the Legal Entity the Internal ones'", async () => {
+    for (const set of await defaults()) {
+      const { version } = (await data.findMilestoneSet(set.id))!;
+      const run = version.milestones.find(({ name }) => name === "Payroll run");
+      const has = (party: "legalEntity" | "account" | "payrollProvider") =>
+        version.milestones.some((milestone) => milestone[party]);
+
+      if (set.kind === "external") {
+        expect(run).toMatchObject({
+          payrollProvider: true,
+          legalEntity: false,
+        });
+        expect(has("account")).toBe(true);
+      } else {
+        expect(run).toMatchObject({ legalEntity: true });
+      }
+      expect(has("payrollProvider")).toBe(true);
+    }
+  });
+
+  it("has the Operations team approve the payroll in every default, and keep no Milestone after the Pay date", async () => {
+    for (const set of await defaults()) {
+      const { version } = (await data.findMilestoneSet(set.id))!;
+      const approval = version.milestones.find(
+        ({ role }) => role === "payroll-approval",
+      );
+      const payDate = version.milestones.findIndex(
+        ({ side }) => side === "pay-date",
+      );
+
+      expect(approval).toMatchObject({ operationsTeam: true });
+      expect(
+        version.milestones
+          .slice(payDate + 1)
+          .some(({ operationsTeam }) => operationsTeam),
+      ).toBe(false);
+    }
+  });
+
+  it("records each new version in an Edited Change by System, as an edit would", async () => {
+    for (const set of await defaults()) {
+      const { changes } = await data.listMilestoneSetChanges(set.id);
+
+      expect(changes.map(({ kind }) => kind)).toEqual(["edited", "added"]);
+      expect(changes[0]).toMatchObject({
+        by: SYSTEM,
+        before: { milestoneSetVersion: 1 },
+        after: { milestoneSetVersion: 2 },
+      });
+    }
+  });
+
+  it("adds no version when run again", async () => {
+    const before = await versionCount();
+
+    await runSeed(owner, seed);
+
+    expect(await versionCount()).toBe(before);
+  });
+
+  it("leaves a default an Administrator made alone, though it holds the Pay date alone", async () => {
+    const added = await data.addMilestoneSet({
+      name: "Weekly by hand",
+      frequency: "weekly",
+      kind: "internal",
+      milestones: [payDateMilestone],
+    });
+    if (!added.ok) throw new Error("Couldn't add one");
+    const { id } = added.value;
+    expect((await data.makeMilestoneSetDefault(id)).ok).toBe(true);
+
+    await runSeed(owner, seed);
+
+    expect((await data.findMilestoneSet(id))!.version).toEqual({
+      number: 1,
+      milestones: [payDateMilestone],
+    });
   });
 });

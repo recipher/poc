@@ -80,7 +80,7 @@ describe("listMilestoneSetVersions", () => {
     );
   });
 
-  it("lists a seeded default's version 1, by System", async () => {
+  it("lists a seeded default's two versions, by System", async () => {
     const { id } = await owner
       .selectFrom("milestoneSets")
       .select("id")
@@ -88,6 +88,7 @@ describe("listMilestoneSetVersions", () => {
       .executeTakeFirstOrThrow();
 
     expect(await data.listMilestoneSetVersions(id)).toEqual([
+      expect.objectContaining({ number: 2, madeBy: SYSTEM }),
       expect.objectContaining({ number: 1, madeBy: SYSTEM }),
     ]);
   });

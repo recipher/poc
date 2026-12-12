@@ -625,6 +625,7 @@ function DateCell({
   );
   return (
     <TableCell
+      data-pay-date={payDate || undefined}
       className={cn("align-top whitespace-nowrap", payDate && "bg-muted/50")}
     >
       {cell?.live && (
