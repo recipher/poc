@@ -1,7 +1,7 @@
 import {
   ArrowUturnLeftIcon,
   PlusIcon,
-  XMarkIcon,
+  TrashIcon,
 } from "@heroicons/react/16/solid";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
@@ -228,7 +228,7 @@ function DayButton({
         {restores ? (
           <ArrowUturnLeftIcon aria-hidden className="size-4" />
         ) : (
-          <XMarkIcon aria-hidden className="size-4" />
+          <TrashIcon aria-hidden className="size-4" />
         )}
       </Button>
     </Form>

@@ -1,7 +1,7 @@
 import {
   ArrowUturnLeftIcon,
   PlusIcon,
-  XMarkIcon,
+  TrashIcon,
 } from "@heroicons/react/16/solid";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
@@ -196,7 +196,7 @@ function DayButton({
   day: "closure" | "holiday";
   date: string;
 }) {
-  const Icon = intent === "remove" ? XMarkIcon : ArrowUturnLeftIcon;
+  const Icon = intent === "remove" ? TrashIcon : ArrowUturnLeftIcon;
   const label = `${intent === "remove" ? "Remove" : "Restore"} ${day === "closure" ? "Closure" : "Holiday"} on ${formatDate(date)}`;
   return (
     <Form

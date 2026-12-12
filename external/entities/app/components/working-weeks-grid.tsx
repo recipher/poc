@@ -83,7 +83,9 @@ function RemoveWorkingWeek({ country }: { country: Country }) {
         type="submit"
         variant="ghost"
         size="icon-sm"
-        className="text-muted-foreground"
+        // Grey at rest, darkening on hover with no background, as the
+        // Holidays tabs' buttons do.
+        className="text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
         aria-label={`Remove ${name}`}
       >
         <TrashIcon aria-hidden className="size-4" />
