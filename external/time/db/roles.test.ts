@@ -34,7 +34,7 @@ describe("time_app", () => {
     );
   });
 
-  it("can read, add to and change its Copies of Workers and Accounts and its cached lists, but never delete from them", async () => {
+  it("can read, add to and change its Copies of Workers, Accounts, Legal Entities and Pay groups and its cached lists, but never delete from them", async () => {
     await grantAppRole(owner, "time", "time_app");
     const id = "01KH00000000000000000000TA";
 
@@ -74,6 +74,27 @@ describe("time_app", () => {
       })
       .execute();
     await app
+      .insertInto("legalEntityCopies")
+      .values({
+        id,
+        legalName: "Tested Ltd",
+        country: "GB",
+        accountId: null,
+        archived: false,
+        version: 1,
+      })
+      .execute();
+    await app
+      .insertInto("payGroupCopies")
+      .values({
+        id,
+        name: "Monthly",
+        legalEntityId: id,
+        archived: false,
+        version: 1,
+      })
+      .execute();
+    await app
       .insertInto("listCache")
       .values({
         email: "tess@example.com",
@@ -94,6 +115,8 @@ describe("time_app", () => {
     for (const table of [
       "workerCopies",
       "accountCopies",
+      "legalEntityCopies",
+      "payGroupCopies",
       "listCache",
     ] as const) {
       await expect(app.deleteFrom(table).execute()).rejects.toThrow(
