@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "../data/account-input.server";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { ownerOf } from "../test/fga";
+import { memberOf, ownerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import { withServer } from "../test/server-action";
 import Account, { loader as accountLoader } from "./account";
@@ -64,12 +64,6 @@ function requestContext(grants?: Grants) {
 const managerOf = (id: string): Grants => ({
   ...ownerOf(id),
   [`account:${id}`]: ["can_view", "can_edit", "can_manage_members"],
-});
-
-/** An Account member's grants on `id`: they may only view it. */
-const memberOf = (id: string): Grants => ({
-  "app:account": ["can_view"],
-  [`account:${id}`]: ["can_view"],
 });
 
 /** Renders the App at `url`, as an Administrator unless given `grants`. */

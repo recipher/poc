@@ -225,9 +225,13 @@ export const serviceManagementClient = {
  * impersonate (`impersonation.spec.ts`), so no other spec signs her in or
  * changes her Accounts. hana is `administrators.spec.ts`'s, the one User
  * a spec makes an Administrator, for a few seconds (and FGA's check cache
- * may say so for 10 s more), so no other spec signs her in. Of these,
- * Access's directory (`stub/management.ts`) has only alice, bob, carol and
- * hana.
+ * may say so for 10 s more), so no other spec signs her in. paula (Paula
+ * Grant) and wendy (Wendy Cole) are Acme Construction's seeded Account
+ * members (ADR 0062), its Payroll manager and its Workforce manager, so no
+ * spec changes their memberships. quinn owns an Account
+ * `account-members.spec.ts` makes, and adds and removes rhys as its member,
+ * so no other spec signs either in. Of these, Access's directory
+ * (`stub/management.ts`) has only alice, bob, carol and hana.
  */
 export const users = {
   alice: { name: "Alice Martin", email: "alice@example.com" },
@@ -250,6 +254,10 @@ export const users = {
   },
   lucy: { name: "Lucy Fraser", email: "lucyfraser@recipher.co.uk" },
   hana: { name: "Hana Sato", email: "hana@example.com" },
+  paula: { name: "Paula Grant", email: "paulagrant@recipher.co.uk" },
+  wendy: { name: "Wendy Cole", email: "wendycole@recipher.co.uk" },
+  quinn: { name: "Quinn Reid", email: "quinn@quillco.test" },
+  rhys: { name: "Rhys Owen", email: "rhys@quillco.test" },
 } as const;
 
 export type UserName = keyof typeof users;

@@ -1,6 +1,6 @@
 import type { Insertable } from "kysely";
 
-import type { Accounts } from "./types.ts";
+import type { AccountMembers, Accounts } from "./types.ts";
 
 type Audit = "createdAt" | "createdBy" | "updatedAt" | "updatedBy";
 
@@ -122,3 +122,21 @@ export const accounts = [
     seats: 210,
   },
 ] satisfies Omit<Insertable<Accounts>, Audit>[];
+
+/**
+ * The seeded Account members: a Payroll manager and a Workforce manager of
+ * Acme Construction, on its Owner's domain (ADR 0062), so local
+ * development and e2e have one of each.
+ */
+export const members = [
+  {
+    accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+    email: "paulagrant@recipher.co.uk",
+    roles: ["payroll_manager"],
+  },
+  {
+    accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+    email: "wendycole@recipher.co.uk",
+    roles: ["workforce_manager"],
+  },
+] satisfies Insertable<AccountMembers>[];

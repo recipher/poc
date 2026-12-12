@@ -67,7 +67,11 @@ function workerEvent(
 /** What EventBridge hands `AccessSubscriber`, around an Account Event. */
 function accountEvent(
   change: "added" | "changed" | "archived" | "restored" | "announced",
-  account: { ownerEmail?: string | null; version?: number } = {},
+  account: {
+    ownerEmail?: string | null;
+    version?: number;
+    members?: { email: string; roles: string[] }[];
+  } = {},
 ) {
   return envelope(
     `Account ${change}`,
@@ -305,6 +309,99 @@ describe("AccessSubscriber, for Accounts on the dev tenant", () => {
   });
 
   it.each(["added", "changed"] as const)(
+    "makes each Account member a verified User with no name and the default password, when an Account is %s",
+    async (change) => {
+      const tenant = fakeAuth0Tenant({ domain: link.domain });
+
+      await onDevTenant()(
+        accountEvent(change, {
+          members: [
+            { email: "pam@recipher.co.uk", roles: ["payroll_manager"] },
+            {
+              email: "wes@recipher.co.uk",
+              roles: ["payroll_manager", "workforce_manager"],
+            },
+          ],
+        }),
+      );
+
+      expect(tenant.users).toEqual(
+        [
+          "mianovak@recipher.co.uk",
+          "pam@recipher.co.uk",
+          "wes@recipher.co.uk",
+        ].map((email) => ({
+          user_id: expect.any(String),
+          connection: databaseConnection,
+          email,
+          password: "Default-Passw0rd!",
+          email_verified: true,
+          verify_email: false,
+        })),
+      );
+    },
+  );
+
+  it("leaves an existing User who becomes an Account member exactly as they were", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain, users: [existing] });
+
+    await onDevTenant()(
+      accountEvent("changed", {
+        ownerEmail: "zoe@recipher.co.uk",
+        members: [
+          { email: "mianovak@recipher.co.uk", roles: ["workforce_manager"] },
+        ],
+        version: 2,
+      }),
+    );
+
+    expect(tenant.users.map(({ email, name }) => ({ email, name }))).toEqual([
+      { email: "mianovak@recipher.co.uk", name: "Mia (Administrator)" },
+      { email: "zoe@recipher.co.uk", name: undefined },
+    ]);
+    expect(tenant.users[0]).toEqual(existing);
+  });
+
+  it("makes no User for someone who was a member only before the change", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain });
+    const event = accountEvent("changed", { members: [], version: 2 });
+
+    await onDevTenant()({
+      ...event,
+      detail: {
+        ...event.detail,
+        before: {
+          members: [
+            { email: "pam@recipher.co.uk", roles: ["payroll_manager"] },
+          ],
+        },
+      },
+    });
+
+    expect(tenant.users.map(({ email }) => email)).toEqual([
+      "mianovak@recipher.co.uk",
+    ]);
+  });
+
+  it.each(["archived", "restored", "announced"] as const)(
+    "makes no member a User when an Account is %s",
+    async (change) => {
+      const tenant = fakeAuth0Tenant({ domain: link.domain });
+
+      await onDevTenant()(
+        accountEvent(change, {
+          members: [
+            { email: "pam@recipher.co.uk", roles: ["payroll_manager"] },
+          ],
+          version: 2,
+        }),
+      );
+
+      expect(tenant.requests).toEqual([]);
+    },
+  );
+
+  it.each(["added", "changed"] as const)(
     "does nothing for an Account %s with no Owner email, from Account one deploy behind",
     async (change) => {
       const tenant = fakeAuth0Tenant({ domain: link.domain });
@@ -383,6 +480,31 @@ describe("AccessSubscriber, on qa", () => {
     expect(tenant.passwordEmails).toEqual([
       expect.objectContaining({ email: "mianovak@recipher.co.uk" }),
     ]);
+  });
+
+  it("emails each new Account member too, and an existing member no email", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain, users: [existing] });
+
+    await onQa()(
+      accountEvent("added", {
+        ownerEmail: "zoe@recipher.co.uk",
+        members: [
+          { email: "pam@recipher.co.uk", roles: ["payroll_manager"] },
+          { email: "mianovak@recipher.co.uk", roles: ["workforce_manager"] },
+        ],
+      }),
+    );
+
+    expect(tenant.passwordEmails.map(({ email }) => email)).toEqual([
+      "zoe@recipher.co.uk",
+      "pam@recipher.co.uk",
+    ]);
+    expect(tenant.users).toContainEqual(
+      expect.objectContaining({
+        email: "pam@recipher.co.uk",
+        email_verified: false,
+      }),
+    );
   });
 
   it("leaves an existing User exactly as they were, and sends no email", async () => {
