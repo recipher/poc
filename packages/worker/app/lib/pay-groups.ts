@@ -13,10 +13,18 @@ export interface WorkerPlace {
  * form's choices, so the two agree.
  */
 export function fitsWorker(legalEntity: WorkerPlace, worker: WorkerPlace) {
+  return inCountry(legalEntity, worker) && forAccount(legalEntity, worker);
+}
+
+/** Whether a Legal Entity is registered in the Worker's Country. */
+function inCountry(legalEntity: WorkerPlace, worker: WorkerPlace) {
+  return legalEntity.country === worker.country;
+}
+
+/** Whether a Legal Entity is Internal or the Worker's Account's. */
+function forAccount(legalEntity: WorkerPlace, worker: WorkerPlace) {
   return (
-    legalEntity.country === worker.country &&
-    (legalEntity.accountId === null ||
-      legalEntity.accountId === worker.accountId)
+    legalEntity.accountId === null || legalEntity.accountId === worker.accountId
   );
 }
 
@@ -36,4 +44,38 @@ export function payGroupsFor<C extends PayGroupChoice>(
   worker: WorkerPlace,
 ): C[] {
   return choices.filter(({ legalEntity }) => fitsWorker(legalEntity, worker));
+}
+
+/** Why a Worker is Misassigned: what about their Pay group no longer fits. */
+export type MisassignedReason =
+  | "payGroupArchived"
+  | "legalEntityArchived"
+  /** The Legal Entity is registered in another Country. */
+  | "country"
+  /** The Legal Entity belongs to another Account than the Worker's. */
+  | "account";
+
+/** A Worker's Pay group as Misassigned needs it, with its Legal Entity. */
+interface AssignedPayGroup {
+  archived: boolean;
+  legalEntity: (WorkerPlace & { archived: boolean }) | null;
+}
+
+/**
+ * Why a Worker in `payGroup` is Misassigned (ADR 0061), or none if they
+ * aren't: a Worker with no Pay group, or whose Pay group or Legal Entity
+ * the Copies don't know yet, isn't.
+ */
+export function whyMisassigned(
+  payGroup: AssignedPayGroup | null,
+  worker: WorkerPlace,
+): MisassignedReason[] {
+  if (!payGroup?.legalEntity) return [];
+  const { legalEntity } = payGroup;
+  const reasons: MisassignedReason[] = [];
+  if (payGroup.archived) reasons.push("payGroupArchived");
+  if (legalEntity.archived) reasons.push("legalEntityArchived");
+  if (!inCountry(legalEntity, worker)) reasons.push("country");
+  if (!forAccount(legalEntity, worker)) reasons.push("account");
+  return reasons;
 }

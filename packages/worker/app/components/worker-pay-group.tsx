@@ -1,5 +1,8 @@
+import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+
+import type { MisassignedReason } from "../lib/pay-groups";
 
 /** A Pay group as a Worker's page or History names it. */
 export interface NamedPayGroup {
@@ -60,6 +63,32 @@ export function WorkerPayGroup({
         )}
       </span>
       {payGroup.archived && <ArchivedBadge />}
+    </span>
+  );
+}
+
+/**
+ * The warning that a Worker is Misassigned, with every reason, such as
+ * "Pay group Archived" or "Legal Entity registered in IE", `country` being
+ * the Legal Entity's.
+ */
+export function WorkerMisassigned({
+  reasons,
+  country,
+}: {
+  reasons: readonly MisassignedReason[];
+  country: string | undefined;
+}) {
+  const said: Record<MisassignedReason, string> = {
+    payGroupArchived: "Pay group Archived",
+    legalEntityArchived: "Legal Entity Archived",
+    country: `Legal Entity registered in ${country}`,
+    account: "Legal Entity belongs to another Account",
+  };
+  return (
+    <span className="inline-flex items-center gap-1 text-destructive">
+      <ExclamationTriangleIcon aria-hidden className="size-4 shrink-0" />
+      Misassigned: {reasons.map((reason) => said[reason]).join(", ")}
     </span>
   );
 }

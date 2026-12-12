@@ -6,7 +6,7 @@ import { formatDate } from "@poc/ui/lib/date";
 
 import type { FoundWorker } from "../data/workers.server";
 import { WorkerAccount } from "./worker-account";
-import { WorkerPayGroup } from "./worker-pay-group";
+import { WorkerMisassigned, WorkerPayGroup } from "./worker-pay-group";
 
 /**
  * The Worker as its page shows it, beside the list (`RecordHeader`) or
@@ -62,11 +62,19 @@ export function workerIdentity(
       {
         label: "Pay group",
         value: (
-          <WorkerPayGroup
-            payGroupId={worker.payGroupId}
-            payGroup={payGroupNamed(worker.payGroup)}
-            linked={administrator}
-          />
+          <div className="flex flex-col gap-1">
+            <WorkerPayGroup
+              payGroupId={worker.payGroupId}
+              payGroup={payGroupNamed(worker.payGroup)}
+              linked={administrator}
+            />
+            {administrator && worker.misassigned.length > 0 && (
+              <WorkerMisassigned
+                reasons={worker.misassigned}
+                country={worker.payGroup?.legalEntity?.country}
+              />
+            )}
+          </div>
         ),
       },
     ],

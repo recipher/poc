@@ -93,6 +93,32 @@ function payGroupLabel({ payGroupId, payGroup }: FoundWorker) {
 }
 
 /**
+ * `worker`'s current Pay group as a choice, for when it isn't among those
+ * offered, as for a Misassigned Worker or one the Copy doesn't know yet, so
+ * an Administrator's save keeps it (the server allows an unchanged one):
+ * marked if it or its Legal Entity is Archived. None if they have none, or
+ * once the form's Country or Account is no longer the Worker's, since the
+ * Pay group must fit a new one.
+ */
+function currentPayGroup(
+  worker: FoundWorker | undefined,
+  { country, accountId }: { country?: string; accountId: string | null },
+): ComboboxOption[] {
+  if (!worker?.payGroupId) return [];
+  if (country !== worker.country || accountId !== worker.accountId) return [];
+  const { payGroup } = worker;
+  return [
+    {
+      value: worker.payGroupId,
+      label: payGroupLabel(worker),
+      archived: payGroup
+        ? payGroup.archived || payGroup.legalEntity?.archived === true
+        : undefined,
+    },
+  ];
+}
+
+/**
  * A Worker's every field, to add or edit one, in two sections. The browser
  * checks each field as the User leaves it; the server is the authority, and
  * its errors show the same way.
@@ -175,7 +201,7 @@ export function WorkerForm({
   const [payGroupId, setPayGroupId] = useState(
     () => value("payGroupId") ?? undefined,
   );
-  const payGroupChoices: ComboboxOption[] = country
+  const fitting: ComboboxOption[] = country
     ? payGroupsFor(payGroups ?? [], {
         country,
         accountId: accountId || null,
@@ -184,6 +210,15 @@ export function WorkerForm({
         label: `${name}, ${legalEntity.legalName}`,
       }))
     : [];
+  const payGroupChoices = [
+    ...currentPayGroup(worker, {
+      country,
+      accountId: accountId || null,
+    }).filter(
+      (current) => !fitting.some(({ value }) => value === current.value),
+    ),
+    ...fitting,
+  ];
 
   /** Checks the form, then asks for an Owner change if it needs one. */
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
