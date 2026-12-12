@@ -224,7 +224,41 @@ describe("Entities' routes", () => {
       [
         "routes/sections.tsx",
         "routes/settings.tsx",
+        "routes/settings-operations-teams.tsx",
+      ],
+    ],
+    [
+      "/settings/working-weeks",
+      [
+        "routes/sections.tsx",
+        "routes/settings.tsx",
         "routes/settings-working-weeks.tsx",
+      ],
+    ],
+    [
+      "/settings/operations-teams/new",
+      [
+        "routes/sections.tsx",
+        "routes/settings.tsx",
+        "routes/operations-team-new.tsx",
+      ],
+    ],
+    [
+      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM001",
+      [
+        "routes/sections.tsx",
+        "routes/settings.tsx",
+        "routes/operations-team.tsx",
+        "routes/operations-team-details.tsx",
+      ],
+    ],
+    [
+      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM001/changes",
+      [
+        "routes/sections.tsx",
+        "routes/settings.tsx",
+        "routes/operations-team.tsx",
+        "routes/operations-team-changes.tsx",
       ],
     ],
     [
@@ -243,8 +277,10 @@ describe("Entities' routes", () => {
   it.each([
     "/schedules/x/y",
     "/schedules/x/generations/y/z",
-    "/settings/working-weeks",
     "/settings/changes/2",
+    "/settings/operations-teams",
+    "/settings/operations-teams/x/edit",
+    "/settings/operations-teams/x/changes/2",
     "/entities/x/details",
     "/entities/x/changes/2",
     "/entities/x/pay-groups",

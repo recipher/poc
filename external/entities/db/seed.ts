@@ -13,6 +13,10 @@ import {
   payrollProviderChangeFields,
   payrollProviderColumns,
 } from "../app/data/payroll-providers.server.ts";
+import {
+  operationsTeamChangeFields,
+  operationsTeamColumns,
+} from "../app/data/operations-teams.server.ts";
 import { defaultMilestoneSet } from "../app/data/pay-group-milestone-sets.server.ts";
 import { applyCountryYears } from "../app/data/holiday-country-years.server.ts";
 import { seedSchedules } from "./seed-schedules.ts";
@@ -20,6 +24,7 @@ import { seededAccounts } from "./seeded-accounts.ts";
 import { seededCountryYears } from "./seeded-holiday-country-years.ts";
 import { seededLegalEntities } from "./seeded-legal-entities.ts";
 import { seededPayGroups } from "./seeded-pay-groups.ts";
+import { seededOperationsTeams } from "./seeded-operations-teams.ts";
 import { seededPayrollProviders } from "./seeded-payroll-providers.ts";
 import type { DB } from "./types.ts";
 
@@ -31,14 +36,15 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
  * missing seeded Legal Entity, puts back one that differs from the seed or
  * is Archived, bumping its `version` and announcing it (unless only its
  * Payroll provider differs, which its Events don't carry), and leaves the
- * others exactly as they are. The seeded Payroll providers come first, so
- * a Legal Entity can use one, then the Legal Entities, then the seeded Pay
+ * others exactly as they are. The seeded Payroll providers and Operations
+ * teams come first, so a Legal Entity can use one, then the Legal Entities, then the seeded Pay
  * groups, Entities' Copy of the platform's seeded Accounts, its Copy of
  * Holidays (`seedHolidays`), and, last, as they use all of those, some of
  * the Pay groups' Schedules (`seedSchedules`).
  */
 export const seed: Seed<DB> = async (db) => {
   const held = await seedPayrollProviders(db);
+  await seedOperationsTeams(db);
   await reseed(db, {
     table: "legalEntities",
     rows: seededLegalEntities.map((legalEntity) => ({
@@ -151,6 +157,39 @@ async function seedPayrollProviders(
     ]),
   );
   return (seededId) => heldIds.get(seededId) ?? seededId;
+}
+
+/**
+ * Inserts each seeded Operations team that's missing, at version 1, by
+ * System, with its Added Change, unless one of its name is already there.
+ * Operations teams announce nothing, and one already there is left exactly
+ * as it is, renamed or Archived.
+ */
+async function seedOperationsTeams(db: Kysely<DB>) {
+  const inserted = await db
+    .insertInto("operationsTeams")
+    .values(
+      seededOperationsTeams.map((operationsTeam) => ({
+        ...operationsTeam,
+        createdAt: seededAt,
+        createdBy: SYSTEM,
+        updatedAt: seededAt,
+        updatedBy: SYSTEM,
+      })),
+    )
+    // On its id, or its name.
+    .onConflict((oc) => oc.doNothing())
+    .returning([...operationsTeamColumns, "version"])
+    .execute();
+  for (const row of inserted) {
+    await addChange(db, {
+      record: "operations-team",
+      kind: "added",
+      by: SYSTEM,
+      before: null,
+      after: operationsTeamChangeFields(row),
+    });
+  }
 }
 
 /**

@@ -69,7 +69,7 @@ async function changesOf(country: "GB" | "FR") {
 
 describe("Remove, at the end of each Working weeks row", () => {
   it("is an icon-only button labelled for its Country, on every row", async () => {
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     const button = await removeButton("Saudi Arabia");
     expect(button).toHaveTextContent("");
@@ -81,7 +81,7 @@ describe("Remove, at the end of each Working weeks row", () => {
 
   it("takes the Country off the grid, with a toast, and asks nothing", async () => {
     await listedMeanwhile("GB", [1, 2, 3, 4, 7]);
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     fireEvent.click(await removeButton("United Kingdom"));
 
@@ -99,7 +99,7 @@ describe("Remove, at the end of each Working weeks row", () => {
 
   it("records a Removed Change by the Administrator", async () => {
     await listedMeanwhile("FR", [1, 2, 3, 4, 7]);
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     fireEvent.click(await removeButton("France"));
 
@@ -116,7 +116,7 @@ describe("Remove, at the end of each Working weeks row", () => {
 
   it("offers a removed Country to Add, which brings it back at Monday to Friday, its History continuing", async () => {
     await listedMeanwhile("GB", [1, 2, 3, 4, 7]);
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
     fireEvent.click(await removeButton("United Kingdom"));
     await waitFor(async () =>
       expect(await listed()).not.toContain("United Kingdom"),
@@ -152,7 +152,7 @@ describe("Remove, at the end of each Working weeks row", () => {
 
   it("refuses a Country removed since the page opened, with a toast, and shows it gone", async () => {
     await listedMeanwhile("GB");
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
     const button = await removeButton("United Kingdom");
     await data.removeWorkingWeek("GB");
 
@@ -169,7 +169,7 @@ describe("Remove, at the end of each Working weeks row", () => {
 
   it("keeps the page as it was when the network fails, with an error toast", async () => {
     await listedMeanwhile("FR");
-    renderAt("/settings", data, { server: networkFailure });
+    renderAt("/settings/working-weeks", data, { server: networkFailure });
 
     fireEvent.click(await removeButton("France"));
 

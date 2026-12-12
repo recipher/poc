@@ -140,6 +140,25 @@ import Settings, { meta as settingsMeta } from "../routes/settings";
 import SettingsChanges, {
   loader as settingsChangesLoader,
 } from "../routes/settings-changes";
+import SettingsOperationsTeams, {
+  loader as settingsOperationsTeamsLoader,
+} from "../routes/settings-operations-teams";
+import OperationsTeam, {
+  ErrorBoundary as OperationsTeamError,
+  loader as operationsTeamLoader,
+} from "../routes/operations-team";
+import OperationsTeamChanges, {
+  loader as operationsTeamChangesLoader,
+} from "../routes/operations-team-changes";
+import OperationsTeamDetails, {
+  action as operationsTeamDetailsAction,
+  clientAction as operationsTeamDetailsClientAction,
+  loader as operationsTeamDetailsLoader,
+} from "../routes/operations-team-details";
+import OperationsTeamNew, {
+  action as operationsTeamNewAction,
+  clientAction as operationsTeamNewClientAction,
+} from "../routes/operations-team-new";
 import SettingsWorkingWeeks, {
   action as settingsWorkingWeeksAction,
   clientAction as settingsWorkingWeeksClientAction,
@@ -410,6 +429,41 @@ export function renderAt(
                 children: [
                   {
                     index: true,
+                    Component: SettingsOperationsTeams,
+                    loader: settingsOperationsTeamsLoader,
+                  },
+                  {
+                    path: "operations-teams/new",
+                    Component: OperationsTeamNew,
+                    action: withServer(
+                      operationsTeamNewClientAction,
+                      server ?? operationsTeamNewAction,
+                    ),
+                  },
+                  {
+                    path: "operations-teams/:id",
+                    Component: OperationsTeam,
+                    ErrorBoundary: OperationsTeamError,
+                    loader: overTheNetwork(operationsTeamLoader),
+                    children: [
+                      {
+                        index: true,
+                        Component: OperationsTeamDetails,
+                        loader: operationsTeamDetailsLoader,
+                        action: withServer(
+                          operationsTeamDetailsClientAction,
+                          server ?? operationsTeamDetailsAction,
+                        ),
+                      },
+                      {
+                        path: "changes",
+                        Component: OperationsTeamChanges,
+                        loader: operationsTeamChangesLoader,
+                      },
+                    ],
+                  },
+                  {
+                    path: "working-weeks",
                     Component: SettingsWorkingWeeks,
                     loader: settingsWorkingWeeksLoader,
                     action: withServer(
