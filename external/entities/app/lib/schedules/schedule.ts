@@ -31,10 +31,10 @@ export interface PartyPlace {
 
 /**
  * A Pay group's Parties: its Legal Entity, its Account (none for an Internal
- * one) and its effective Payroll provider (ADR 0050), if it has one. A
- * Party it hasn't is `null`, or not there at all.
+ * one), its effective Payroll provider (ADR 0050) and its Legal Entity's
+ * Operations team, each if it has one. A Party it hasn't is `null`.
  */
-export type ScheduleParties = Partial<Record<Party, PartyPlace | null>> & {
+export type ScheduleParties = Record<Party, PartyPlace | null> & {
   legalEntity: PartyPlace;
 };
 
