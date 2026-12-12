@@ -193,10 +193,10 @@ describe("the Schedules tab's views", () => {
     // Dec's Pay date, a Draft; Funding moved off Midwinter to the 28th.
     expect(
       shown.getByRole("button", { name: "Thu 31 Dec 2026" }),
-    ).toHaveAttribute("data-mark", "filled");
+    ).toHaveAttribute("data-mark", "pay-date");
     expect(
       shown.getByRole("button", { name: "Mon 28 Dec 2026" }),
-    ).toHaveAttribute("data-mark", "ringed");
+    ).toHaveAttribute("data-mark", "milestone");
 
     fireEvent.click(within(years).getByRole("button", { name: "2027" }));
     expect(
