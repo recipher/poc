@@ -2,7 +2,7 @@
 
 The companies that employ and pay **Workers**, ours and our **Accounts'**, the **Payroll providers** that run their payroll and the **Operations teams** that operate them, as the Entities **App** keeps them.
 
-Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **Account** and **Archived** from [Records](records.md), and **Country**, **Region** and **Holiday** from [Holidays](holidays.md).
+Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **EOR worker**, **Account** and **Archived** from [Records](records.md), and **Country**, **Region** and **Holiday** from [Holidays](holidays.md).
 
 ## Language
 
@@ -13,6 +13,10 @@ _Avoid_: Entity, company, employer, organisation
 **Internal Legal Entity**:
 A **Legal Entity** of ours, belonging to no **Account**.
 _Avoid_: Own entity, our entity, house entity
+
+**Employer of record**:
+What an **Internal Legal Entity** is to the **EOR workers** it pays: their employer, in place of their **Account**. Any **Internal Legal Entity** can be one; it isn't a kind of **Legal Entity**.
+_Avoid_: EOR entity, EOR provider, host employer
 
 **Pay group**:
 The **Workers** of one **Legal Entity** who are paid together, each in no other, on one **Pay frequency** and one rule for their **Pay dates**. Every **Legal Entity** has at least one, most just one, and a **Pay group** never moves to another.
