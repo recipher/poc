@@ -204,8 +204,9 @@ test("an Administrator changes a Pay group's Pay date rule, generates again, app
   await expect(first.locator("[data-pay-period]")).toContainText(
     "Pay date rule",
   );
-  const live = await first.locator("s").innerText();
-  const draft = await first.locator("strong").innerText();
+  const payDate = first.locator("[data-pay-date]");
+  const live = await payDate.locator("s").innerText();
+  const draft = await payDate.locator("strong").innerText();
   expect(live).not.toEqual(draft);
 
   // Approving the first month alone, it becomes version 2.
@@ -243,8 +244,9 @@ test("an Administrator is warned of a missing Country-year before generating, an
   await addMonthlyPayGroup(page, "Schedules Journey Três, Lda.", "Portugal");
   await openSchedules(page, "Schedules Journey Três, Lda.");
 
-  // Every period, this year's and next: next year's 12 will be skipped.
-  await generate(page, {});
+  // Next year's periods: all 12 will be skipped. (This year's last may be
+  // too, as its Milestones after the Pay date reach into next year.)
+  await generate(page, { wholeYear: nextYear });
   const note = page.getByRole("note", { name: "Before generating" });
   await expect(note).toContainText("12 of these pay periods will be skipped:");
   await expect(note).toContainText(
