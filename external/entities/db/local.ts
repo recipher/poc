@@ -55,6 +55,7 @@ export const entities: LocalApp = {
       "schedules.working_weeks":
         "ColumnType<StoredWorkingWeeks, string, never>",
       "schedule_dates.side": "MilestoneSide",
+      "closures.created_by": "Author",
     },
     imports: {
       Author: "@poc/db#Author",

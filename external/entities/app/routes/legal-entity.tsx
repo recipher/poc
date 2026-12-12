@@ -38,11 +38,13 @@ import type { Route } from "./+types/legal-entity";
 
 /**
  * The Legal Entity's tabs, each a child route at its address plus `path`:
- * Pay groups, the index, at the page's own address, then Changes. Another
- * tab is another child route and another entry here.
+ * Pay groups, the index, at the page's own address, then Holidays and
+ * Changes. Another tab is another child route and another entry here.
  */
 const tabs: { label: string; path: string; administrator?: true }[] = [
   { label: "Pay groups", path: "" },
+  // Its Holidays and Closures, which whoever may view it sees.
+  { label: "Holidays", path: "/holidays" },
   // Its History, which only an Administrator sees.
   { label: "Changes", path: "/changes", administrator: true },
 ];
@@ -275,8 +277,8 @@ function Actions({
  * Archived, its actions (Edit and Archive, or Restore) and its details,
  * whom it belongs to, its Country, its Payroll provider, its Operations
  * team, its registration
- * number and its open Pay groups, above its tabs, Pay groups and Changes, and the tab below
- * them.
+ * number and its open Pay groups, above its tabs, Pay groups, Holidays and
+ * Changes, and the tab below them.
  */
 export default function LegalEntity({ loaderData }: Route.ComponentProps) {
   const { legalEntity, administrator, openPayGroups, drafts } = loaderData;
@@ -354,7 +356,10 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
           .map((tab) => ({
             label: tab.label,
             href: `${base}${tab.path}${search}`,
-            current: path === `${base}${tab.path}`,
+            // Holidays at another year is still the Holidays tab.
+            current:
+              path === `${base}${tab.path}` ||
+              (tab.path !== "" && path.startsWith(`${base}${tab.path}/`)),
           }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />

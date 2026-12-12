@@ -28,6 +28,11 @@ import LegalEntityEdit, {
   ErrorBoundary as EditError,
   loader as editLoader,
 } from "../routes/legal-entity-edit";
+import LegalEntityHolidays, {
+  action as holidaysAction,
+  clientAction as holidaysClientAction,
+  loader as holidaysLoader,
+} from "../routes/legal-entity-holidays";
 import LegalEntityPayGroups, {
   action as payGroupsAction,
   clientAction as payGroupsClientAction,
@@ -240,6 +245,15 @@ export function renderAt(
                         action: withServer(
                           payGroupsClientAction,
                           server ?? payGroupsAction,
+                        ),
+                      },
+                      {
+                        path: "holidays/:year?",
+                        Component: LegalEntityHolidays,
+                        loader: holidaysLoader,
+                        action: withServer(
+                          holidaysClientAction,
+                          server ?? holidaysAction,
                         ),
                       },
                       {

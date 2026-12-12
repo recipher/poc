@@ -23,6 +23,7 @@ import * as createOperationsTeams from "./2026121201_create_operations_teams.ts"
 import * as addMilestoneOperationsTeam from "./2026121202_add_milestone_operations_team.ts";
 import * as addLegalEntityOperationsTeam from "./2026121203_add_legal_entity_operations_team.ts";
 import * as createListCache from "./2026121204_create_list_cache.ts";
+import * as createClosures from "./2026121205_create_closures.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -57,4 +58,5 @@ export const migrations: Migrations = {
   "2026121202_add_milestone_operations_team": addMilestoneOperationsTeam,
   "2026121203_add_legal_entity_operations_team": addLegalEntityOperationsTeam,
   "2026121204_create_list_cache": createListCache,
+  "2026121205_create_closures": createClosures,
 };

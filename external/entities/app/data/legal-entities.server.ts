@@ -97,6 +97,10 @@ import {
   createWorkingWeeksData,
   type WorkingWeeksData,
 } from "./working-weeks.server.ts";
+import {
+  createPartyHolidaysData,
+  type PartyHolidaysData,
+} from "./party-holidays.server.ts";
 import { createSchedulesData, type SchedulesData } from "./schedules.server.ts";
 import { discardDraftsOnArchive } from "./schedule-archive.server.ts";
 import { isUniqueClash, updatedBy } from "./writes.server.ts";
@@ -273,8 +277,9 @@ export type SavePayGroupResult =
  * `PayrollProviderUseData`, its Milestone sets from `MilestoneSetsData`,
  * the ones its Pay groups use from `PayGroupMilestoneSetData`, its
  * Working weeks from `WorkingWeeksData`, its Operations teams from
- * `OperationsTeamsData`, and what its Schedules section
- * lists from `SchedulesData`.
+ * `OperationsTeamsData`, what its Schedules section
+ * lists from `SchedulesData`, and Parties' Holidays and Closures from
+ * `PartyHolidaysData`.
  */
 export interface EntitiesData
   extends
@@ -284,7 +289,8 @@ export interface EntitiesData
     PayGroupMilestoneSetData,
     WorkingWeeksData,
     OperationsTeamsData,
-    SchedulesData {
+    SchedulesData,
+    PartyHolidaysData {
   /**
    * Page `page` (1 by default) of the Legal Entities whose legal name or
    * registration number contains `query`, ignoring case (and spaces, in a
@@ -631,6 +637,7 @@ export function createEntitiesData(
     ...payGroupMilestoneSets,
     ...createWorkingWeeksData(db, author),
     ...createOperationsTeamsData(db, author),
+    ...createPartyHolidaysData(db, author),
     ...createSchedulesData(db, author, {
       ...milestoneSets,
       ...payGroupMilestoneSets,
