@@ -52,7 +52,7 @@ describe("entities_app", () => {
     expect(await app.selectFrom("outbox").select("id").execute()).toEqual([]);
   });
 
-  it("can't delete Legal Entities, Payroll providers, Operations teams, Working weeks, its Copies of Accounts and Holidays or its History", async () => {
+  it("can't delete Legal Entities, Payroll providers, Operations teams, Working weeks, its Copies of Accounts, Holidays and Workers or its History", async () => {
     await grantAppRole(owner, "entities", "entities_app");
 
     for (const table of [
@@ -62,6 +62,7 @@ describe("entities_app", () => {
       "workingWeeks",
       "accountCopies",
       "holidayCountryYears",
+      "workerCopies",
       "history",
     ] as const) {
       await expect(app.deleteFrom(table).execute()).rejects.toThrow(

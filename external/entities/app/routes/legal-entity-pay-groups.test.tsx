@@ -91,7 +91,7 @@ async function details() {
 }
 
 describe("/entities/:id, its Pay groups", () => {
-  it("is the page's first tab, at its own address, before Holidays and Changes, keeping the list's search", async () => {
+  it("is the page's first tab, at its own address, before Workers, Holidays and Changes, keeping the list's search", async () => {
     const id = await addLegalEntity();
     await addPayGroup(id, "Monthly");
     renderAt(`/entities/${id}?q=payroll`, data);
@@ -102,17 +102,19 @@ describe("/entities/:id, its Pay groups", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
+      "Workers",
       "Holidays",
       "Changes",
     ]);
     expect(tabs[0]).toHaveAttribute("href", `/entities/${id}?q=payroll`);
     expect(tabs[0]).toHaveAttribute("aria-current", "page");
-    expect(tabs[2]).toHaveAttribute(
+    expect(tabs[3]).toHaveAttribute(
       "href",
       `/entities/${id}/changes?q=payroll`,
     );
     expect(tabs[1]).not.toHaveAttribute("aria-current");
     expect(tabs[2]).not.toHaveAttribute("aria-current");
+    expect(tabs[3]).not.toHaveAttribute("aria-current");
   });
 
   it("lists each one's name and its Pay frequency and rule in words, open ones first, then Archived ones with a badge", async () => {

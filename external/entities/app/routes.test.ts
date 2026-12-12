@@ -34,6 +34,15 @@ describe("Entities' routes", () => {
       ],
     ],
     [
+      "/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1/workers",
+      [
+        "routes/sections.tsx",
+        "routes/legal-entities.tsx",
+        "routes/legal-entity.tsx",
+        "routes/legal-entity-workers.tsx",
+      ],
+    ],
+    [
       "/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1/changes",
       [
         "routes/sections.tsx",

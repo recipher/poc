@@ -80,7 +80,7 @@ const acmeLtd = seededLegalEntities.find(
 )!;
 
 describe("/entities/:id/holidays, the Holidays tab", () => {
-  it("is the page's second tab, at the current year, keeping the list's search", async () => {
+  it("is the page's third tab, at the current year, keeping the list's search", async () => {
     const id = await addLegalEntity("Recipher Tab Ltd");
     renderAt(`/entities/${id}/holidays?q=recipher`, data);
 
@@ -90,14 +90,15 @@ describe("/entities/:id/holidays, the Holidays tab", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
+      "Workers",
       "Holidays",
       "Changes",
     ]);
-    expect(tabs[1]).toHaveAttribute(
+    expect(tabs[2]).toHaveAttribute(
       "href",
       `/entities/${id}/holidays?q=recipher`,
     );
-    expect(tabs[1]).toHaveAttribute("aria-current", "page");
+    expect(tabs[2]).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("combobox", { name: "Year" })).toHaveTextContent(
       "2026",
     );

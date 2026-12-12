@@ -38,6 +38,9 @@ import LegalEntityPayGroups, {
   clientAction as payGroupsClientAction,
   loader as payGroupsLoader,
 } from "../routes/legal-entity-pay-groups";
+import LegalEntityWorkers, {
+  loader as workersLoader,
+} from "../routes/legal-entity-workers";
 import LegalEntityNew, {
   action as newAction,
   clientAction as newClientAction,
@@ -251,6 +254,11 @@ export function renderAt(
                           payGroupsClientAction,
                           server ?? payGroupsAction,
                         ),
+                      },
+                      {
+                        path: "workers",
+                        Component: LegalEntityWorkers,
+                        loader: workersLoader,
                       },
                       {
                         path: "holidays/:year?",
