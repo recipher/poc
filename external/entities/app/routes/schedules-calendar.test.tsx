@@ -9,10 +9,12 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { renderAt } from "../test/render";
 import {
+  addAccountPayGroup,
   addOperationsTeamIn,
   addSchedulablePayGroup,
   fundingByOperationsTeam,
   holdCountryYears,
+  receiveAccount,
 } from "../test/schedules";
 
 // The tests generate and approve Schedules, so they get their own
@@ -370,6 +372,40 @@ describe("the calendars' Closures and Worked Holidays", () => {
     );
     expect(await day("Thu 24 Dec 2026")).not.toHaveAttribute(
       "data-non-working",
+    );
+  });
+
+  it("shows an Account's Closures, from its Copy, and no Holiday it works as its day off", async () => {
+    const { payGroupId, accountId } = await addAccountPayGroup(
+      owner,
+      data,
+      "ME",
+    );
+    await holdCountryYears(owner, "ME", {
+      2026: { Midwinter: "2026-12-29" },
+      2027: {},
+    });
+    await receiveAccount(owner, {
+      id: accountId,
+      country: "ME",
+      version: 2,
+      closures: [{ date: "2026-12-23", name: "Stocktake" }],
+      workedHolidays: [{ date: "2026-12-29" }],
+    });
+    const generated = await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+    if (!generated.ok) throw new Error(generated.failure);
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    await view("Month");
+    expect(
+      await holidayOn("Wed 23 Dec 2026", "Closure, Stocktake"),
+    ).toHaveAttribute("title", "Account");
+    expect(await holidayOn("Tue 29 Dec 2026", "Midwinter")).toHaveAttribute(
+      "title",
+      "Legal entity and Payroll provider",
     );
   });
 });

@@ -1,11 +1,17 @@
 import { newId, SYSTEM } from "@poc/db";
-import type { SnapshotHoliday } from "@poc/events";
+import type {
+  AccountEvent,
+  Closure,
+  SnapshotHoliday,
+  WorkedHoliday,
+} from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { applyCountryYears } from "../data/holiday-country-years.server.ts";
 import type { EntitiesData } from "../data/legal-entities.server.ts";
+import { receive } from "../data/receive.server.ts";
 import { payDateMilestone, type Milestone } from "../lib/milestone-sets.ts";
 import { addMilestoneSet } from "./milestone-sets.ts";
 import { monthlyPayGroup } from "./pay-groups.ts";
@@ -143,4 +149,88 @@ export async function fundingByOperationsTeam(
     ],
   });
   if (!saved.ok) throw new Error(saved.failure);
+}
+
+/**
+ * Has `db` receive `Account changed` for the Account `id` in `country` at
+ * `version`, carrying `closures` and `workedHolidays` when given, as
+ * Account announces its Closures and Worked Holidays (ADR 0063).
+ */
+export async function receiveAccount(
+  db: Kysely<DB>,
+  {
+    id,
+    country,
+    version,
+    closures,
+    workedHolidays,
+  }: {
+    id: string;
+    country: Country;
+    version: number;
+    closures?: Closure[];
+    workedHolidays?: WorkedHoliday[];
+  },
+) {
+  const event: AccountEvent = {
+    source: "poc.account",
+    detailType: "Account changed",
+    detail: {
+      id: newId(),
+      by: SYSTEM,
+      account: {
+        id,
+        name: `Account ${id}`,
+        ownerEmail: "owner@example.com",
+        country,
+        plan: "Team",
+        status: "Active",
+        customerSince: "2021-03-14",
+        seats: 3,
+        archived: false,
+        version,
+        updatedAt: "2026-12-05T10:00:00.000Z",
+        updatedBy: SYSTEM,
+        ...(closures && { closures }),
+        ...(workedHolidays && { workedHolidays }),
+      },
+    },
+  };
+  await receive(db, event);
+}
+
+/**
+ * Adds, as `addSchedulablePayGroup` does, a Legal Entity in `country`
+ * that belongs to a new Account in `country` too, received into the Copy,
+ * whose Pay group's Milestone set has Funding kept by the Account in
+ * place of the Payroll provider. Its ids.
+ */
+export async function addAccountPayGroup(
+  owner: Kysely<DB>,
+  data: EntitiesData,
+  country: Country,
+) {
+  const added = await addSchedulablePayGroup(owner, data, country);
+  const accountId = newId();
+  await receiveAccount(owner, { id: accountId, country, version: 1 });
+  const milestoneSetId = await addMilestoneSet(owner, {
+    name: `Set ${newId()}`,
+    frequency: "monthly",
+    kind: "external",
+    milestones: [
+      { ...funding, account: true, payrollProvider: false },
+      payDateMilestone,
+    ],
+  });
+  await owner
+    .updateTable("legalEntities")
+    .set({ accountId })
+    .where("id", "=", added.legalEntityId)
+    .execute();
+  await owner
+    .updateTable("payGroups")
+    .set({ milestoneSetId })
+    .where("id", "=", added.payGroupId)
+    .execute();
+  return { ...added, milestoneSetId, accountId };
 }

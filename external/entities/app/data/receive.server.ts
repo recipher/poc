@@ -23,7 +23,9 @@ import { applyCountryYears } from "./holiday-country-years.server.ts";
  * `version` wins, so a repeat or an older version arriving late changes
  * nothing. `Account added`, `changed`, `archived` and `restored`, and
  * `Account announced` (ADR 0045), apply alike; Archived Accounts stay as
- * rows, and it never deletes.
+ * rows, and it never deletes. It keeps the Account's Closures and Worked
+ * Holidays (ADR 0063) whole, as the Event carries them: an Event without
+ * them, from before Accounts had them, means none.
  *
  * Applies a Holidays snapshot, `Holidays changed` or `Holidays announced`
  * alike, to `holiday_country_years` (`applyCountryYears`): it replaces the
@@ -47,13 +49,20 @@ export async function receive(
     return;
   }
   if (event.source !== accountSource) return;
-  const { id, name, country, archived, version } = event.detail.account;
+  const { id, name, country, archived, version, closures, workedHolidays } =
+    event.detail.account;
   await applyToCopy(db, "accountCopies", {
     id,
     name,
     country,
     archived,
     version,
+    closures: JSON.stringify(
+      (closures ?? []).map(({ date, name }) => ({ date, name: name ?? null })),
+    ),
+    workedHolidays: JSON.stringify(
+      (workedHolidays ?? []).map(({ date }) => date),
+    ),
   });
   await listCache(db).clear(usersOf(event.detail));
 }

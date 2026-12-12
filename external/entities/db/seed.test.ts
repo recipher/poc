@@ -301,6 +301,8 @@ describe("Entities' seed", () => {
       country: "GB",
       archived: false,
       version: 1,
+      closures: [],
+      workedHolidays: [],
     });
   });
 

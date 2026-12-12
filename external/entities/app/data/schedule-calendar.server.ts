@@ -23,10 +23,9 @@ export interface ScheduleCalendar {
  * The Pay group `payGroupId`'s Parties, in role order (its Legal Entity,
  * its Account, should it have one, its effective Payroll provider, ADR
  * 0050, and its Legal Entity's Operations team, should it have them), each
- * with its name, Country and Region, and the Legal Entity and Payroll
- * provider with their Closures and Worked Holidays of the years `from` to
- * `to`; with the Working
- * weeks set and the Country-years the Copy holds of their Countries for
+ * with its name, Country and Region, and the Legal Entity, Account and
+ * Payroll provider with their Closures and Worked Holidays of the years
+ * `from` to `to`; with the Working weeks set and the Country-years the Copy holds of their Countries for
  * the years `from` to `to`. `undefined` for an unknown id.
  */
 export async function scheduleCalendarOf(
@@ -48,6 +47,8 @@ export async function scheduleCalendarOf(
       "accountCopies.id as accountId",
       "accountCopies.name as accountName",
       "accountCopies.country as accountCountry",
+      "accountCopies.closures as accountClosures",
+      "accountCopies.workedHolidays as accountWorkedHolidays",
       "legalEntities.operationsTeamId",
     ])
     .where("payGroups.id", "=", payGroupId)
@@ -83,8 +84,10 @@ export async function scheduleCalendarOf(
       ...days.legalEntity,
     },
   ];
-  // An Account's Closures and Worked Holidays would join its place here,
-  // from its Copy.
+  // An Account's Closures and Worked Holidays come from its Copy, which
+  // holds all its years.
+  const inYears = (date: string) =>
+    date >= `${from}-01-01` && date <= `${to}-12-31`;
   if (
     row.accountId !== null &&
     row.accountName !== null &&
@@ -97,6 +100,8 @@ export async function scheduleCalendarOf(
       name: row.accountName,
       country: row.accountCountry,
       region: null,
+      closures: (row.accountClosures ?? []).filter(({ date }) => inYears(date)),
+      workedHolidays: (row.accountWorkedHolidays ?? []).filter(inYears),
     });
   }
   if (payrollProvider) {
