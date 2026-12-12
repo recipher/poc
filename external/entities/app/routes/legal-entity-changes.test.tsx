@@ -201,6 +201,22 @@ describe("/entities/:id/changes, its Changes", () => {
     });
   });
 
+  it("shows a Worked Holiday added and removed by its weekday and date, or None", async () => {
+    const id = await add("internal", "Worked SAS");
+    const party = { party: "legalEntity", id } as const;
+    await data.addWorkedHoliday(party, "2026-12-25");
+    await data.removeWorkedHoliday(party, "2026-12-25");
+    renderAt(`/entities/${id}/changes`, data);
+
+    const [removed, added] = await changes();
+    expect(fieldsOf(added!)).toEqual({
+      "Worked holiday": "None → Fri 25 Dec 2026",
+    });
+    expect(fieldsOf(removed!)).toEqual({
+      "Worked holiday": "Fri 25 Dec 2026 → None",
+    });
+  });
+
   it("shows Archived and Restored Changes with Archived Yes or No", async () => {
     const id = await add("internal", "Archived SAS");
     await data.archiveLegalEntity(id);

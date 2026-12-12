@@ -40,8 +40,10 @@ async function daysOf(
   if (!found) throw new Error("No Legal Entity");
   return found.days.map((day) =>
     day.kind === "holiday"
-      ? `${day.date} ${day.name}${day.observed ? ` (observed ${day.observed})` : ""}`
-      : `${day.date} Closure${day.name ? ` ${day.name}` : ""}`,
+      ? `${day.date} ${day.name}${day.observed ? ` (observed ${day.observed})` : ""}${day.worked ? " Worked" : ""}`
+      : day.kind === "closure"
+        ? `${day.date} Closure${day.name ? ` ${day.name}` : ""}`
+        : `${day.date} Worked, no Holiday`,
   );
 }
 
@@ -259,6 +261,191 @@ describe("removeClosure", () => {
     });
   });
 });
+
+describe("addWorkedHoliday", () => {
+  it("marks the Holiday on its date Worked, still listed, with an Edited Change of the Worked Holiday added", async () => {
+    const recipher = await addLegalEntity("Recipher Works Christmas Ltd");
+
+    expect(await data.addWorkedHoliday(recipher, "2026-12-25")).toEqual({
+      ok: true,
+      value: "2026-12-25",
+    });
+
+    expect(await daysOf(recipher, 2026)).toContain(
+      "2026-12-25 Christmas Day Worked",
+    );
+    expect(await workedHolidayChanges(recipher.id)).toEqual([
+      {
+        kind: "edited",
+        by: alice,
+        before: { workedHoliday: null },
+        after: { workedHoliday: "2026-12-25" },
+      },
+    ]);
+  });
+
+  it("marks a Holiday Worked by its Observed date, not its date", async () => {
+    const recipher = await addLegalEntity("Recipher Works Boxing Day Ltd");
+
+    await data.addWorkedHoliday(recipher, "2026-12-28");
+
+    expect(await daysOf(recipher, 2026)).toContain(
+      "2026-12-26 Boxing Day (observed 2026-12-28) Worked",
+    );
+  });
+
+  it("accepts a date with no Holiday on it, listing it by its date as having none", async () => {
+    const recipher = await addLegalEntity("Recipher Works Orphans Ltd");
+
+    for (const date of ["2026-07-01", "2026-12-26"]) {
+      expect(await data.addWorkedHoliday(recipher, date)).toMatchObject({
+        ok: true,
+      });
+    }
+
+    expect(await daysOf(recipher, 2026)).toEqual([
+      ...wholeGb2026.slice(0, 4),
+      "2026-07-01 Worked, no Holiday",
+      "2026-12-25 Christmas Day",
+      "2026-12-26 Boxing Day (observed 2026-12-28)",
+      "2026-12-26 Worked, no Holiday",
+    ]);
+  });
+
+  it("lists one in a year the Copy doesn't hold, and offers its year", async () => {
+    const recipher = await addLegalEntity("Recipher Works Unheld Ltd");
+
+    await data.addWorkedHoliday(recipher, "2031-01-01");
+
+    expect(await data.findPartyHolidays(recipher, 2031)).toMatchObject({
+      held: false,
+      days: [{ kind: "worked-holiday", date: "2031-01-01" }],
+      years: [2026, 2027, 2028, 2031],
+    });
+  });
+
+  it("refuses a second on the same date, adding no Change", async () => {
+    const recipher = await addLegalEntity("Recipher Works Twice Ltd");
+    await data.addWorkedHoliday(recipher, "2026-12-25");
+
+    expect(await data.addWorkedHoliday(recipher, "2026-12-25")).toEqual({
+      ok: false,
+      failure: "alreadyWorked",
+    });
+    expect(await workedHolidayChanges(recipher.id)).toHaveLength(1);
+  });
+
+  it("refuses a date that's one of its Closures, and a Closure on a date it works, so a date is never both", async () => {
+    const recipher = await addLegalEntity("Recipher Works Closed Ltd");
+    await data.addClosure(recipher, { date: "2026-12-24", name: null });
+    await data.addWorkedHoliday(recipher, "2026-12-25");
+
+    expect(await data.addWorkedHoliday(recipher, "2026-12-24")).toEqual({
+      ok: false,
+      failure: "closed",
+    });
+    expect(
+      await data.addClosure(recipher, { date: "2026-12-25", name: null }),
+    ).toEqual({ ok: false, failure: "worked" });
+    expect(await daysOf(recipher, 2026)).toEqual([
+      ...wholeGb2026.slice(0, 4),
+      "2026-12-24 Closure",
+      "2026-12-25 Christmas Day Worked",
+      "2026-12-26 Boxing Day (observed 2026-12-28)",
+    ]);
+  });
+
+  it("lets two Legal Entities work the same Holiday", async () => {
+    const one = await addLegalEntity("Recipher Works One Ltd");
+    const two = await addLegalEntity("Recipher Works Two Ltd");
+
+    await data.addWorkedHoliday(one, "2026-12-25");
+    expect(await data.addWorkedHoliday(two, "2026-12-25")).toMatchObject({
+      ok: true,
+    });
+  });
+
+  it("refuses an Archived Legal Entity, and an unknown one", async () => {
+    const recipher = await addLegalEntity("Recipher Works Archived Ltd");
+    await data.archiveLegalEntity(recipher.id);
+
+    expect(await data.addWorkedHoliday(recipher, "2026-12-25")).toEqual({
+      ok: false,
+      failure: "archived",
+    });
+    expect(
+      await data.addWorkedHoliday(
+        { party: "legalEntity", id: "01KJ4M8Z2B3W5Q6R7T8V9XYZZZ" },
+        "2026-12-25",
+      ),
+    ).toEqual({ ok: false, failure: "notFound" });
+  });
+});
+
+describe("removeWorkedHoliday", () => {
+  it("restores the Holiday, with an Edited Change of the Worked Holiday removed", async () => {
+    const recipher = await addLegalEntity("Recipher Restores Ltd");
+    await data.addWorkedHoliday(recipher, "2026-12-25");
+
+    expect(await data.removeWorkedHoliday(recipher, "2026-12-25")).toEqual({
+      ok: true,
+      value: "2026-12-25",
+    });
+
+    expect(await daysOf(recipher, 2026)).toEqual(wholeGb2026);
+    expect((await workedHolidayChanges(recipher.id))[0]).toEqual({
+      kind: "edited",
+      by: alice,
+      before: { workedHoliday: "2026-12-25" },
+      after: { workedHoliday: null },
+    });
+  });
+
+  it("takes one with no Holiday on its date off the list", async () => {
+    const recipher = await addLegalEntity("Recipher Restores Orphan Ltd");
+    await data.addWorkedHoliday(recipher, "2026-07-01");
+
+    await data.removeWorkedHoliday(recipher, "2026-07-01");
+
+    expect(await daysOf(recipher, 2026)).toEqual(wholeGb2026);
+  });
+
+  it("refuses a date it doesn't work, adding no Change", async () => {
+    const recipher = await addLegalEntity("Recipher Restores Nothing Ltd");
+
+    expect(await data.removeWorkedHoliday(recipher, "2026-12-25")).toEqual({
+      ok: false,
+      failure: "notWorked",
+    });
+    expect(await workedHolidayChanges(recipher.id)).toEqual([]);
+  });
+
+  it("refuses an Archived Legal Entity", async () => {
+    const recipher = await addLegalEntity("Recipher Restores Archived Ltd");
+    await data.addWorkedHoliday(recipher, "2026-12-25");
+    await data.archiveLegalEntity(recipher.id);
+
+    expect(await data.removeWorkedHoliday(recipher, "2026-12-25")).toEqual({
+      ok: false,
+      failure: "archived",
+    });
+  });
+});
+
+/**
+ * The Legal Entity's Changes to its Worked Holidays, newest first: who
+ * made each, and of what.
+ */
+async function workedHolidayChanges(id: string) {
+  const { changes } = await data.listChanges(id);
+  return changes
+    .filter(
+      ({ record, before, after }) =>
+        record === "legal-entity" &&
+        ("workedHoliday" in after || "workedHoliday" in (before ?? {})),
+    )
+    .map(({ kind, by, before, after }) => ({ kind, by, before, after }));
+}
 
 /**
  * The Legal Entity's Changes to its Closures, newest first: who made each,

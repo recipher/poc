@@ -30,14 +30,16 @@ export interface Closure {
 
 /**
  * A Party's place: its id, its Country, its Region's code, if it has one,
- * and its own Closures (ADR 0063), a missing list meaning none. Only a
- * Legal Entity, an Account or a Payroll provider has Closures.
+ * and its own Closures and Worked Holidays, by date (ADR 0063), a missing
+ * list meaning none. Only a Legal Entity, an Account or a Payroll provider
+ * has them.
  */
 export interface PartyPlace {
   id: string;
   country: Country;
   region: string | null;
   closures?: readonly Closure[];
+  workedHolidays?: readonly string[];
 }
 
 /**
@@ -114,8 +116,9 @@ export interface ScheduleDate {
 /**
  * What a Schedule was built from (ADR 0059, as 0063 amends it): its
  * Milestone set version, the Pay date structure, the Parties its
- * Milestones keep, with their places, each with its Closures from the
- * Schedule's first date to its last (no list when it has none there), and
+ * Milestones keep, with their places, each with its Closures and Worked
+ * Holidays from the Schedule's first date to its last (no list when it
+ * has none there), and
  * the Working week of each of their Countries.
  */
 export interface ScheduleInputs {
@@ -212,7 +215,11 @@ function workingDays({ workingWeeks, countryYears }: Calendar) {
     countryYears.map(({ country, year }) => `${country} ${year}`),
   );
 
-  /** Why `date` isn't a working day for `party`: empty when it is. */
+  /**
+   * Why `date` isn't a working day for `party`: empty when it is. Its
+   * Holidays on a date it has as a Worked Holiday give no reason, but a day
+   * outside the Working week still does.
+   */
   function whyNotWorking(party: PlacedParty, date: string): MoveReason[] {
     const year = partsOf(date).year;
     if (!held.has(`${party.country} ${year}`)) {
@@ -222,8 +229,9 @@ function workingDays({ workingWeeks, countryYears }: Calendar) {
         year,
       });
     }
+    const worked = party.workedHolidays?.includes(date) ?? false;
     const reasons: MoveReason[] = countryYears
-      .filter(({ country }) => country === party.country)
+      .filter(({ country }) => !worked && country === party.country)
       .flatMap(({ holidays }) => holidays)
       .filter(
         (holiday) =>
@@ -390,15 +398,23 @@ export function calculateSchedule(
   const first = spanned.reduce((a, b) => (a < b ? a : b));
   const last = spanned.reduce((a, b) => (a > b ? a : b));
   const used = new Map<Party, PartyPlace>();
+  const inSpan = (date: string) => date >= first && date <= last;
   for (const milestone of milestones) {
-    for (const { party, closures = [], ...place } of partiesOf(milestone)) {
-      const inSpan = closures.filter(
-        ({ date }) => date >= first && date <= last,
-      );
-      used.set(
-        party,
-        inSpan.length > 0 ? { ...place, closures: inSpan } : place,
-      );
+    for (const {
+      party,
+      closures = [],
+      workedHolidays = [],
+      ...place
+    } of partiesOf(milestone)) {
+      // A list with none in the span is left out, as a Schedule stored
+      // before Parties had them has none.
+      const closed = closures.filter(({ date }) => inSpan(date));
+      const worked = workedHolidays.filter(inSpan);
+      used.set(party, {
+        ...place,
+        ...(closed.length > 0 && { closures: closed }),
+        ...(worked.length > 0 && { workedHolidays: worked }),
+      });
     }
   }
   const countries = [

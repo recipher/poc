@@ -15,7 +15,7 @@ import {
   entitiesDataContext,
   type AccountListing,
 } from "../data/legal-entities.server";
-import { closureChangeField } from "../lib/closures";
+import { closureChangeField, workedHolidayChangeField } from "../lib/closures";
 import type { OperationsTeam } from "../lib/operations-teams";
 import type { PayrollProvider } from "../lib/payroll-providers";
 import {
@@ -51,7 +51,7 @@ const isPayDateRule = (value: unknown): value is PayDateRule =>
  * `operationsTeams` (its id if there's none), or None.
  * A Pay group's Milestone set shows as recorded: "Default", or the name of
  * the set it named. Archived is both's. A Closure added or removed shows
- * by its date and name.
+ * by its date and name, a Worked Holiday by its date.
  */
 function fieldsOf(
   accounts: readonly AccountListing[],
@@ -119,6 +119,7 @@ function fieldsOf(
     milestoneSet: { label: "Milestone set" },
     archived: { label: "Archived", format: yesNo },
     closure: closureChangeField,
+    workedHoliday: workedHolidayChangeField,
   } satisfies Record<string, ChangeField>;
 }
 

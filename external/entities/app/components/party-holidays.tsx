@@ -1,4 +1,8 @@
-import { PlusIcon, XMarkIcon } from "@heroicons/react/16/solid";
+import {
+  ArrowUturnLeftIcon,
+  PlusIcon,
+  XMarkIcon,
+} from "@heroicons/react/16/solid";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
@@ -33,11 +37,15 @@ const dayAndMonth = (iso: string) =>
 /**
  * A Party's Holidays tab (ADR 0063), modelled on the Holidays App's page:
  * Add a closure, if `editable`, then the year chooser, of `years`, which
- * goes to `yearTo` the year chosen, then the year's Holidays and Closures
- * in date order, each Closure with Remove if `editable`, or, for a
- * Country-year the Copy doesn't hold yet, that there are none yet, above
- * any Closures. Its forms post `intent` `add` (a `date` and an optional
- * `name`) or `remove` (a `date`) to the page's own action.
+ * goes to `yearTo` the year chosen, then the year's Holidays, Closures and
+ * Worked Holidays with no Holiday in date order, or, for a Country-year
+ * the Copy doesn't hold yet, that there are none yet, above any Closures.
+ * If `editable`, a Closure has Remove, a Holiday Remove or, once worked,
+ * Restore, and a Worked Holiday with no Holiday Restore. Its forms post
+ * to the page's own action: `intent` `add` (a `date` and an optional
+ * `name`) or `remove` (a `date`) of a Closure, or, with `day` `holiday`,
+ * `remove` or `restore` (a `date`) of a Holiday, adding or deleting the
+ * Worked Holiday on its Observed date, or else its date.
  */
 export function PartyHolidaysTab({
   holidays,
@@ -99,8 +107,10 @@ export function PartyHolidaysTab({
 
 /**
  * A row's content: its date, its name, if it has one, then a Holiday's
- * Observed date and Region, or a Closure's badge and, if `editable`, its
- * Remove.
+ * Observed date and Region, and Worked badge if the Party works it; a
+ * Closure's badge; or, for a Worked Holiday with no Holiday, that there's
+ * none, and its Worked badge. Each, if `editable`, with its Remove or
+ * Restore.
  */
 function DayRow({ day, editable }: { day: PartyDay; editable: boolean }) {
   return (
@@ -111,9 +121,9 @@ function DayRow({ day, editable }: { day: PartyDay; editable: boolean }) {
       >
         {dayAndMonth(day.date)}
       </time>
-      <span className="min-w-0 flex-1 font-medium">{day.name}</span>
       {day.kind === "holiday" ? (
         <>
+          <span className="min-w-0 flex-1 font-medium">{day.name}</span>
           {day.observed && (
             <span className="shrink-0 text-xs text-muted-foreground">
               Observed {dayAndMonth(day.observed)}
@@ -124,32 +134,66 @@ function DayRow({ day, editable }: { day: PartyDay; editable: boolean }) {
               {regionName(day.region)}
             </span>
           )}
+          {day.worked && <Badge variant="secondary">Worked</Badge>}
+          {editable && (
+            <DayButton
+              intent={day.worked ? "restore" : "remove"}
+              day="holiday"
+              date={day.observed ?? day.date}
+            />
+          )}
+        </>
+      ) : day.kind === "closure" ? (
+        <>
+          <span className="min-w-0 flex-1 font-medium">{day.name}</span>
+          <Badge variant="outline">Closure</Badge>
+          {editable && (
+            <DayButton intent="remove" day="closure" date={day.date} />
+          )}
         </>
       ) : (
         <>
-          <Badge variant="outline">Closure</Badge>
-          {editable && <RemoveClosure date={day.date} />}
+          <span className="min-w-0 flex-1 text-muted-foreground italic">
+            No holiday on this date
+          </span>
+          <Badge variant="secondary">Worked</Badge>
+          {editable && (
+            <DayButton intent="restore" day="holiday" date={day.date} />
+          )}
         </>
       )}
     </>
   );
 }
 
-/** A Closure's Remove: quick to undo by adding it again, so it doesn't ask. */
-function RemoveClosure({ date }: { date: string }) {
+/**
+ * A row's Remove or Restore, of the Closure or the Holiday, by the Worked
+ * Holiday's date, on `date`: quick to undo, so it doesn't ask.
+ */
+function DayButton({
+  intent,
+  day,
+  date,
+}: {
+  intent: "remove" | "restore";
+  day: "closure" | "holiday";
+  date: string;
+}) {
+  const Icon = intent === "remove" ? XMarkIcon : ArrowUturnLeftIcon;
   return (
     <Form method="post" className="self-center">
+      <input type="hidden" name="day" value={day} />
       <input type="hidden" name="date" value={date} />
       <Button
         type="submit"
         name="intent"
-        value="remove"
+        value={intent}
         variant="ghost"
         size="sm"
-        aria-label={`Remove closure on ${formatDate(date)}`}
+        aria-label={`${intent === "remove" ? "Remove" : "Restore"} ${day} on ${formatDate(date)}`}
       >
-        <XMarkIcon aria-hidden className="size-4" />
-        Remove
+        <Icon aria-hidden className="size-4" />
+        {intent === "remove" ? "Remove" : "Restore"}
       </Button>
     </Form>
   );

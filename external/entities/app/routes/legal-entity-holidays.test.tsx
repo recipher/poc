@@ -279,45 +279,174 @@ describe("Remove, on a Closure", () => {
       after: { closure: null },
     });
   });
+});
 
-  it("is only on a Closure, never on a Holiday", async () => {
-    const id = await addLegalEntity("Recipher Holiday Ltd");
+describe("Remove, on a Holiday", () => {
+  it("makes it a Worked Holiday, still listed, marked Worked, with a toast, recording it in Changes", async () => {
+    const id = await addLegalEntity("Recipher Works Ltd");
     renderAt(`/entities/${id}/holidays/2026`, data);
 
-    await rows();
-    expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Remove holiday on 25 Dec 2026",
+      }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Removed holiday on 25 Dec 2026",
+    );
+    await waitFor(async () =>
+      expect(await rows()).toContain("25 DecChristmas DayWorked"),
+    );
+    expect(
+      screen.queryByRole("button", { name: "Remove holiday on 25 Dec 2026" }),
+    ).toBeNull();
+    const { changes } = await data.listChanges(id);
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      by: alice,
+      after: { workedHoliday: "2026-12-25" },
+    });
+  });
+
+  it("works a Holiday with an Observed date on its Observed date", async () => {
+    const id = await addLegalEntity("Recipher Works Observed Ltd");
+    renderAt(`/entities/${id}/holidays/2026`, data);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Remove holiday on 28 Dec 2026",
+      }),
+    );
+
+    await waitFor(async () =>
+      expect(await rows()).toContain("26 DecBoxing DayObserved 28 DecWorked"),
+    );
+    expect(
+      await data.findPartyHolidays({ party: "legalEntity", id }, 2026),
+    ).toMatchObject({
+      days: expect.arrayContaining([
+        expect.objectContaining({ name: "Boxing Day", worked: true }),
+      ]) as unknown,
+    });
+  });
+
+  it("refuses a date that's a Closure, saying why", async () => {
+    const id = await addLegalEntity("Recipher Works Closed Ltd");
+    renderAt(`/entities/${id}/holidays/2026`, data);
+    const remove = await screen.findByRole("button", {
+      name: "Remove holiday on 25 Dec 2026",
+    });
+    await data.addClosure(
+      { party: "legalEntity", id },
+      { date: "2026-12-25", name: null },
+    );
+
+    fireEvent.click(remove);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t remove holiday on 25 Dec 2026: it’s a closure",
+    );
   });
 });
 
-describe("who sees Add and Remove", () => {
+describe("Restore, on a Worked Holiday", () => {
+  it("restores its Holiday, with a toast, recording it in Changes", async () => {
+    const id = await addLegalEntity("Recipher Restores Ltd");
+    await data.addWorkedHoliday({ party: "legalEntity", id }, "2026-12-25");
+    renderAt(`/entities/${id}/holidays/2026`, data);
+
+    fireEvent.click(
+      await screen.findByRole("button", {
+        name: "Restore holiday on 25 Dec 2026",
+      }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Restored holiday on 25 Dec 2026",
+    );
+    await waitFor(async () =>
+      expect(await rows()).toContain("25 DecChristmas Day"),
+    );
+    const { changes } = await data.listChanges(id);
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      before: { workedHoliday: "2026-12-25" },
+      after: { workedHoliday: null },
+    });
+  });
+
+  it("shows one with no Holiday on its date by its date, with Restore, which takes it off the list", async () => {
+    const id = await addLegalEntity("Recipher Restores Orphan Ltd");
+    await data.addWorkedHoliday({ party: "legalEntity", id }, "2026-07-01");
+    renderAt(`/entities/${id}/holidays/2026`, data);
+
+    expect(await rows()).toContain("1 JulNo holiday on this dateWorked");
+
+    fireEvent.click(
+      screen.getByRole("button", { name: "Restore holiday on 1 Jul 2026" }),
+    );
+
+    await waitFor(async () =>
+      expect(await rows()).not.toContain("1 JulNo holiday on this dateWorked"),
+    );
+  });
+
+  it("refuses one restored meanwhile, saying why", async () => {
+    const id = await addLegalEntity("Recipher Restores Twice Ltd");
+    await data.addWorkedHoliday({ party: "legalEntity", id }, "2026-12-25");
+    renderAt(`/entities/${id}/holidays/2026`, data);
+    const restore = await screen.findByRole("button", {
+      name: "Restore holiday on 25 Dec 2026",
+    });
+    await data.removeWorkedHoliday({ party: "legalEntity", id }, "2026-12-25");
+
+    fireEvent.click(restore);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t restore holiday on 25 Dec 2026: it’s no longer worked",
+    );
+  });
+});
+
+describe("who sees Add, Remove and Restore", () => {
   /** A Payroll manager of Acme Construction, as the model gives them. */
   const payrollManager: Grants = {
     "app:entities": ["can_view"],
     [`account:${acmeLtd.accountId}`]: ["can_view", "can_view_legal_entities"],
   };
 
-  it("shows a Payroll manager the tab, with its Closures, but neither Add nor Remove", async () => {
+  it("shows a Payroll manager the tab, with its Closures and Worked Holidays, but no Add, Remove or Restore", async () => {
     await data.addClosure(
       { party: "legalEntity", id: acmeLtd.id },
       { date: "2026-12-24", name: "Christmas Eve" },
+    );
+    await data.addWorkedHoliday(
+      { party: "legalEntity", id: acmeLtd.id },
+      "2026-12-25",
     );
     renderAt(`/entities/${acmeLtd.id}/holidays/2026`, data, {
       grants: payrollManager,
     });
 
     expect(await rows()).toContain("24 DecChristmas EveClosure");
+    expect(await rows()).toContain("25 DecChristmas DayWorked");
+    expect(
+      screen.queryByRole("button", { name: /Restore holiday/ }),
+    ).toBeNull();
     expect(
       screen.queryByRole("form", { name: "Add a closure" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
   });
 
-  it("shows an Archived Legal Entity's tab to an Administrator without Add or Remove", async () => {
+  it("shows an Archived Legal Entity's tab to an Administrator without Add, Remove or Restore", async () => {
     const id = await addLegalEntity("Recipher Archived Ltd");
     await data.addClosure(
       { party: "legalEntity", id },
       { date: "2026-12-24", name: null },
     );
+    await data.addWorkedHoliday({ party: "legalEntity", id }, "2026-12-25");
     await data.archiveLegalEntity(id);
     renderAt(`/entities/${id}/holidays/2026`, data);
 
@@ -326,5 +455,8 @@ describe("who sees Add and Remove", () => {
       screen.queryByRole("form", { name: "Add a closure" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Restore holiday/ }),
+    ).toBeNull();
   });
 });

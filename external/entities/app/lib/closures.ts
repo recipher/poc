@@ -24,3 +24,18 @@ export const closureChangeField = {
         ? `${formatWeekdayDate(value.date)}${typeof value.name === "string" ? ` · ${value.name}` : ""}`
         : rawValue(value),
 } satisfies ChangeField;
+
+/**
+ * A Change's `workedHoliday`, the Worked Holiday a Party's Change added or
+ * removed: by its weekday and date, "Fri 25 Dec 2026", or None, on the side
+ * it wasn't (ADR 0063).
+ */
+export const workedHolidayChangeField = {
+  label: "Worked holiday",
+  format: (value) =>
+    value === null
+      ? "None"
+      : typeof value === "string" && isDate(value)
+        ? formatWeekdayDate(value)
+        : rawValue(value),
+} satisfies ChangeField;
