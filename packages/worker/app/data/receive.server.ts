@@ -3,7 +3,12 @@
 // (ADR 0016), and moves Workers to a User's new email on Settings' `Email
 // changed` (ADR 0031). `WorkerSubscriber`'s handler (`db/subscriber.ts`)
 // calls it, as `worker_app`.
-import { accountSource, settingsSource, toEmailKey } from "@poc/events";
+import {
+  type AccountMember,
+  accountSource,
+  settingsSource,
+  toEmailKey,
+} from "@poc/events";
 import {
   applyToCopy,
   type Publisher,
@@ -26,7 +31,9 @@ import { moveWorkerEmail } from "./workers.server.ts";
  *
  * When the Copy changes, in the same transaction, it clears the cached
  * Worker lists of the Account's Owners before and after (ADR 0035), as an
- * Owner change moves the Account's Workers from one list to the other.
+ * Owner change moves the Account's Workers from one list to the other, and
+ * of its Account members before and after, as a Workforce manager sees its
+ * Workers too (ADR 0062).
  *
  * Only when the Copy changed does it send an `account` Nudge on Worker's
  * topic, so a page refetches once its Copy has the change. A failed Nudge is
@@ -50,6 +57,7 @@ export async function receive(
   if (event.source !== accountSource) return;
   const { id, name, country, region, ownerEmail, archived, version } =
     event.detail.account;
+  const members = membersOf(event.detail);
   const changed = await db.transaction().execute(async (trx) => {
     const [before] = await accountOwners(trx, [id]);
     const applied = await applyToCopy<DB, "accountCopies">(
@@ -69,11 +77,27 @@ export async function receive(
     if (applied) {
       const after = ownerEmail ? toEmailKey(ownerEmail) : undefined;
       await listCache<DB>(trx).clear(
-        [...new Set([before, after])].filter((email) => email !== undefined),
+        [...new Set([before, after, ...members])].filter(
+          (email) => email !== undefined,
+        ),
       );
     }
     return applied;
   });
   if (changed)
     await bestEffort(nudger).nudge("worker", { kind: "account", id });
+}
+
+/**
+ * The emails of an Account Event's members before and after, as keys. The
+ * members before are the Event's `before`, when its members changed, else
+ * those after; an Event announced before Accounts had members names none.
+ */
+function membersOf(detail: {
+  account: { members?: AccountMember[] };
+  before?: Record<string, unknown>;
+}): string[] {
+  const after = detail.account.members ?? [];
+  const before = (detail.before?.members as AccountMember[] | undefined) ?? [];
+  return [...before, ...after].map(({ email }) => toEmailKey(email));
 }

@@ -1,5 +1,9 @@
 import { data, redirect } from "react-router";
 
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { PayrollProviderForm } from "../components/payroll-provider-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
@@ -18,7 +22,8 @@ import { invalidIn, toastSubmission } from "../lib/submission-toast";
 import type { Route } from "./+types/payroll-provider-new";
 
 /** The Country and kind to start with: the list's filters', if set. */
-export function loader({ url }: Route.LoaderArgs) {
+export async function loader({ url, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const { country, kind } = payrollProviderListSearchOf(url.search);
   return { country, kind };
 }
@@ -30,6 +35,7 @@ export function loader({ url }: Route.LoaderArgs) {
  * what was typed.
  */
 export async function action({ request, url, context }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const values: Record<string, string> = {};
   for (const [field, value] of await request.formData()) {
     if (typeof value === "string") values[field] = value;

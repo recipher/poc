@@ -1,5 +1,9 @@
 import { data, redirect } from "react-router";
 
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { MilestoneSetForm } from "../components/milestone-set-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
@@ -17,7 +21,8 @@ import { invalidIn, toastSubmission } from "../lib/submission-toast";
 import type { Route } from "./+types/milestone-set-new";
 
 /** The Pay frequency and kind to start with: the list's filters', if set. */
-export function loader({ url }: Route.LoaderArgs) {
+export async function loader({ url, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const { frequency, kind } = milestoneSetListSearchOf(url.search);
   return { frequency, kind };
 }
@@ -29,6 +34,7 @@ export function loader({ url }: Route.LoaderArgs) {
  * have, comes back with each wrong field's error and what was typed.
  */
 export async function action({ request, url, context }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const values: Record<string, string> = {};
   for (const [field, value] of await request.formData()) {
     if (typeof value === "string") values[field] = value;

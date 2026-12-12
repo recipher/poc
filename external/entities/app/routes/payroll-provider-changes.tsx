@@ -9,6 +9,7 @@ import {
 import { regionValue } from "@poc/ui/components/country-and-region";
 import { Link, useLocation } from "react-router";
 
+import { requireAdministrator } from "../lib/administrator.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   payrollProviderListSearchOf,
@@ -42,6 +43,7 @@ const fields = {
  * for an unknown id first.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   return context
     .get(entitiesDataContext)
     .listPayrollProviderChanges(params.id, {

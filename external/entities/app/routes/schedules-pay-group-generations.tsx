@@ -4,6 +4,10 @@ import { data, Link } from "react-router";
 
 import { ApproveSchedules } from "../components/approve-schedules";
 import { entitiesDataContext } from "../data/legal-entities.server";
+import {
+  isAdministrator,
+  requireAdministrator,
+} from "../lib/administrator.server";
 import type { DraftNow } from "../data/schedule-generations.server";
 import { useScheduleSearch } from "../lib/schedule-search";
 import {
@@ -53,6 +57,8 @@ function nowInWords(now: DraftNow) {
  * Entity is Archived. Not found for an unknown or malformed Pay group id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
+  // How a Pay group's Schedules were made is an Administrator's alone.
+  await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
@@ -75,7 +81,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return {
     payGroupId: payGroup.id,
     payGroupName: payGroup.name,
-    approves: !payGroup.archived && !legalEntity.archived,
+    // Only an Administrator approves, and not while it or its Legal
+    // Entity is Archived.
+    approves:
+      !payGroup.archived &&
+      !legalEntity.archived &&
+      (await isAdministrator(context)),
     generations: generations.map((generation) => {
       const periods = generation.periods.map((outcome) => ({
         ...outcome,

@@ -145,7 +145,9 @@ const profileOf = (page: Page) =>
 test.describe("an Account Owner", () => {
   test.use({ user: "tom" });
 
-  test("sees Account, Worker and Payroll, and not Holidays, Entities, Access or Service", async ({
+  // Every Account Owner sees Entities, read-only for their Accounts' Legal
+  // Entities (ADR 0062).
+  test("sees Account, Worker, Payroll and Entities, and not Holidays, Access or Service", async ({
     page,
   }) => {
     await page.goto(`${urls.shell}/home`);
@@ -155,6 +157,7 @@ test.describe("an Account Owner", () => {
       "Worker",
       "Account",
       "Payroll",
+      "Legal Entities",
     ]);
   });
 
@@ -226,7 +229,7 @@ test.describe("an Account Owner", () => {
     }
   });
 
-  for (const path of ["/access", "/service", "/holidays", "/entities"]) {
+  for (const path of ["/access", "/service", "/holidays"]) {
     test(`gets not found at the Shell URL ${path}`, async ({ page }) => {
       await expectNotFound(page, path);
     });

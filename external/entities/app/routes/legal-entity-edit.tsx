@@ -1,5 +1,9 @@
 import { data, redirect } from "react-router";
 
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { LegalEntityForm } from "../components/legal-entity-form";
 import { LegalEntityNotFound } from "../components/legal-entity-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
@@ -30,6 +34,7 @@ import type { Route } from "./+types/legal-entity-edit";
  * its edit URL shows its page. Not found for an unknown or malformed id.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
   const [legalEntity, allPayrollProviders, allOperationsTeams] =
     await Promise.all([
@@ -65,6 +70,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const values: Record<string, string> = {};
   for (const [field, value] of await request.formData()) {
     if (typeof value === "string") values[field] = value;

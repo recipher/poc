@@ -7,6 +7,7 @@ import { countryName } from "@poc/ui/lib/countries";
 import { searchOf } from "@poc/ui/lib/search-string";
 import { Link } from "react-router";
 
+import { requireAdministrator } from "../lib/administrator.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { tabPageOf } from "../lib/list-search";
 import {
@@ -34,6 +35,7 @@ const fields = {
  * that doesn't change them, its days as they were.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const { changes, ...pages } = await context
     .get(entitiesDataContext)
     .listWorkingWeekChanges({ page: tabPageOf(url.search, "changes-page") });

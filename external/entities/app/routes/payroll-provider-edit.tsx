@@ -1,5 +1,9 @@
 import { data, redirect } from "react-router";
 
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { PayrollProviderForm } from "../components/payroll-provider-form";
 import { PayrollProviderNotFound } from "../components/payroll-provider-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";
@@ -27,6 +31,7 @@ import type { Route } from "./+types/payroll-provider-edit";
  * URL shows its page. Not found for an unknown or malformed id.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const payrollProvider = await context
     .get(entitiesDataContext)
     .findPayrollProvider(params.id);
@@ -49,6 +54,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const values: Record<string, string> = {};
   for (const [field, value] of await request.formData()) {
     if (typeof value === "string") values[field] = value;

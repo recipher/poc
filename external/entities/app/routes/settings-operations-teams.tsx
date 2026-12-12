@@ -5,12 +5,14 @@ import { CountryWithFlag } from "@poc/ui/components/country-with-flag";
 import { regionName } from "@poc/ui/lib/regions";
 import { Link } from "react-router";
 
+import { requireAdministrator } from "../lib/administrator.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 
 import type { Route } from "./+types/settings-operations-teams";
 
 /** Every Operations team, by name. */
 export async function loader({ context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   return {
     operationsTeams: await context
       .get(entitiesDataContext)

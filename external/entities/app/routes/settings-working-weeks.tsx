@@ -3,6 +3,10 @@ import { toastError } from "@poc/ui/components/sonner";
 import { countryName } from "@poc/ui/lib/countries";
 import { data, redirect } from "react-router";
 
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { AddWorkingWeek } from "../components/add-working-week";
 import { WorkingWeeksGrid } from "../components/working-weeks-grid";
 import {
@@ -20,6 +24,7 @@ import type { Route } from "./+types/settings-working-weeks";
 
 /** The Working weeks listed, by the Country's name. */
 export async function loader({ context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   return {
     workingWeeks: await context.get(entitiesDataContext).listWorkingWeeks(),
   };
@@ -64,6 +69,7 @@ const writes: Record<string, Write> = {
  * the grid loads again, as it is now.
  */
 export async function action({ request, context }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const form = await request.formData();
   const intent = form.get("intent");
   const write =

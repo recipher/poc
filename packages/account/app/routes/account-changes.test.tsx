@@ -24,7 +24,7 @@ import type { AccountInput } from "../data/account-input.server";
 import {
   accountDataContext,
   createAccountData,
-  moveOwnerEmail,
+  moveEmail,
 } from "../data/accounts.server";
 import Account, {
   action as accountAction,
@@ -176,7 +176,7 @@ const fields = (change: HTMLElement) =>
   ]);
 
 describe("an Account's Changes tab", () => {
-  it("is the tab after Notes, marked current at /changes, keeping the list's search", async () => {
+  it("is the tab after Members, marked current at /changes, keeping the list's search", async () => {
     renderAt(`/accounts/${juniperId}/changes?q=juniper`);
 
     await changes();
@@ -184,7 +184,7 @@ describe("an Account's Changes tab", () => {
       within(pane().getByRole("navigation", { name: "Account" }))
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Workers", "Legal Entities", "Notes", "Changes"]);
+    ).toEqual(["Workers", "Legal Entities", "Notes", "Members", "Changes"]);
     expect(tab("Changes")).toHaveAttribute("aria-current", "page");
     expect(tab("Changes")).toHaveAttribute(
       "href",
@@ -301,7 +301,7 @@ describe("an Account's Changes tab", () => {
       name: "Lark Moved",
       ownerEmail: "lark@old.test",
     });
-    await moveOwnerEmail(db, memoryPublisher(), fakeWriter(), {
+    await moveEmail(db, memoryPublisher(), fakeWriter(), {
       from: "lark@old.test",
       to: "lark@new.test",
     });

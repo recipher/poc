@@ -15,6 +15,8 @@ import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, redirect, useLocation } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { isAdministrator } from "../lib/administrator.server";
+import { viewableAccounts } from "../lib/legal-entity-access.server";
 import {
   listSearchOf,
   searchFor,
@@ -29,27 +31,40 @@ const all = "all";
 
 /**
  * The list's page of Legal Entities, searched, filtered by whom they belong
- * to and paged as the query says, and Entities' Copy of Accounts, for the
- * Belongs-to dropdown. A `belongsTo` that's no Account Entities knows falls back
- * to All, by going to the same page without it.
+ * to and paged as the query says, Entities' Copy of Accounts, for the
+ * Belongs-to dropdown, and whether the User is an Administrator, who alone
+ * may add one. Only the Legal Entities, and the Accounts, the User may view
+ * (ADR 0062): every one for an Administrator, and for anyone else their
+ * Accounts', with no Internal one. A `belongsTo` that's no Account they
+ * may view falls back to All, by going to the same page without it, as
+ * does Internal for anyone but an Administrator.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
   const list = listSearchOf(url.search);
   const entities = context.get(entitiesDataContext);
-  const accounts = await entities.listAccounts();
+  const [viewable, administrator] = await Promise.all([
+    viewableAccounts(context),
+    isAdministrator(context),
+  ]);
+  const internal = viewable === "all";
+  const accounts = await entities.listAccounts(viewable);
   const { belongsTo } = list;
   if (
     belongsTo !== undefined &&
-    belongsTo !== "internal" &&
-    !accounts.some(({ id }) => id === belongsTo)
+    !(belongsTo === "internal"
+      ? internal
+      : accounts.some(({ id }) => id === belongsTo))
   ) {
     throw redirect(url.pathname + searchFor({ ...list, belongsTo: undefined }));
   }
   return {
     ...list,
+    // Only an Administrator adds a Legal Entity.
+    administrator,
+    internal,
     accounts,
-    ...(await entities.searchLegalEntities(list.query, list)),
+    ...(await entities.searchLegalEntities(list.query, { ...list, viewable })),
   };
 }
 
@@ -81,6 +96,8 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
     archived,
     size,
     belongsTo,
+    administrator,
+    internal,
     accounts,
     legalEntities,
     page,
@@ -104,12 +121,14 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
           <h1 id="legal-entities-heading" className="text-2xl font-semibold">
             Legal Entities
           </h1>
-          <Button size="sm" asChild>
-            <Link to={{ pathname: "/entities/new", search }}>
-              <PlusIcon aria-hidden className="size-4" />
-              Add
-            </Link>
-          </Button>
+          {administrator && (
+            <Button size="sm" asChild>
+              <Link to={{ pathname: "/entities/new", search }}>
+                <PlusIcon aria-hidden className="size-4" />
+                Add
+              </Link>
+            </Button>
+          )}
         </header>
         <SearchInput
           label="Search legal entities"
@@ -128,7 +147,7 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
           </SelectTrigger>
           <SelectContent>
             <SelectItem value={all}>All</SelectItem>
-            <SelectItem value="internal">Internal</SelectItem>
+            {internal && <SelectItem value="internal">Internal</SelectItem>}
             {accounts.length > 0 && <SelectSeparator />}
             {accounts.map((account) => (
               <SelectItem key={account.id} value={account.id}>

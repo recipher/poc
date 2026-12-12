@@ -24,7 +24,10 @@ export type TupleStore = TupleReader & TupleWriter;
 export interface Reconciled {
   /** How many records it enqueued, and so wrote again. */
   records: number;
-  /** How many `app:<type>#member` tuples it deleted. */
+  /**
+   * How many `app:<type>#member` tuples, and tuples of the source's
+   * `grants`, it deleted.
+   */
   removed: number;
 }
 
@@ -44,9 +47,10 @@ const IDLE_LIMIT = "10s";
  *   as its trigger would, and drains it, so each record's tuples and its
  *   Owner's `app:<type>#member` are written again as its row says now;
  * - Reads every `app:<type>#member` tuple, and deletes those of Users who
- *   Own no record of the type, as the database says. Each email is checked
- *   and deleted under the lock the drains take, so it never deletes a
- *   membership a concurrent drain has just written.
+ *   Own no record of the type, as the database says, and likewise every
+ *   tuple of each of the source's `grants` whose User no record grants it.
+ *   Each email is checked and deleted under the lock the drains take, so it
+ *   never deletes a membership a concurrent drain has just written.
  *
  * Running it again changes nothing. Throws if FGA does, leaving any rows
  * it enqueued for a later drain or the sweep.
@@ -72,37 +76,52 @@ export async function reconcileTuples<DB, State>(
   }
   await drainTupleOutbox(db, store, source);
 
-  const app = `app:${source.type}`;
-  const members = await store.read({ object: app, relation: "member" });
-  const emails = [
-    ...new Set(
-      members
-        .map((tuple) => tuple.user)
-        .filter((user) => user.startsWith("user:"))
-        .map((user) => user.slice("user:".length)),
-    ),
+  const memberships = [
+    {
+      object: `app:${source.type}`,
+      relation: "member",
+      holding: (trx: Kysely<DB>, emails: string[]) =>
+        source.owning(trx, emails),
+    },
+    ...(source.grants ?? []).map((grant) => ({
+      object: grant.object,
+      relation: grant.relation,
+      holding: (trx: Kysely<DB>, emails: string[]) =>
+        grant.holding(trx, emails),
+    })),
   ];
   let removed = 0;
-  for (const batch of batches(emails, MEMBER_BATCH)) {
-    removed += await db.transaction().execute(async (trx) => {
-      await sql`set local idle_in_transaction_session_timeout = ${sql.lit(IDLE_LIMIT)}`.execute(
-        trx,
-      );
-      await lockEmails(trx, source.type, batch);
-      const owning = new Set(await source.owning(trx, batch));
-      const strays = batch.filter((email) => !owning.has(email));
-      if (strays.length > 0) {
-        await store.write({
-          writes: [],
-          deletes: strays.map((email) => ({
-            user: `user:${email}`,
-            relation: "member",
-            object: app,
-          })),
-        });
-      }
-      return strays.length;
-    });
+  for (const { object, relation, holding } of memberships) {
+    const tuples = await store.read({ object, relation });
+    const emails = [
+      ...new Set(
+        tuples
+          .map((tuple) => tuple.user)
+          .filter((user) => user.startsWith("user:"))
+          .map((user) => user.slice("user:".length)),
+      ),
+    ];
+    for (const batch of batches(emails, MEMBER_BATCH)) {
+      removed += await db.transaction().execute(async (trx) => {
+        await sql`set local idle_in_transaction_session_timeout = ${sql.lit(IDLE_LIMIT)}`.execute(
+          trx,
+        );
+        await lockEmails(trx, source.type, batch);
+        const held = new Set(await holding(trx, batch));
+        const strays = batch.filter((email) => !held.has(email));
+        if (strays.length > 0) {
+          await store.write({
+            writes: [],
+            deletes: strays.map((email) => ({
+              user: `user:${email}`,
+              relation,
+              object,
+            })),
+          });
+        }
+        return strays.length;
+      });
+    }
   }
   return { records: ids.length, removed };
 }

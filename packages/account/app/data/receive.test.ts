@@ -805,6 +805,142 @@ describe("receiving Settings' Email changed", () => {
     expect(publisher.batches).toEqual([]);
   });
 
+  it("moves a member's memberships to their new email, even on another domain", async () => {
+    const first = await added("own@x.test", "Juniper Member One");
+    const second = await added("own@x.test", "Juniper Member Two");
+    await data.addMember(first, {
+      email: "pam@x.test",
+      roles: ["payroll_manager"],
+    });
+    await data.addMember(second, {
+      email: "pam@x.test",
+      roles: ["payroll_manager", "workforce_manager"],
+    });
+
+    await receive(db, emailChanged("pam@x.test", "pam@elsewhere.test"));
+
+    expect(await data.listMembers(first)).toEqual([
+      { email: "pam@elsewhere.test", roles: ["payroll_manager"] },
+    ]);
+    expect(await data.listMembers(second)).toEqual([
+      {
+        email: "pam@elsewhere.test",
+        roles: ["payroll_manager", "workforce_manager"],
+      },
+    ]);
+    expect(await accountOf(first)).toMatchObject({
+      ownerEmail: "own@x.test",
+      updatedBy: SYSTEM,
+    });
+  });
+
+  it("records a member's move as a Change by System and announces their members", async () => {
+    const id = await added("own@y.test", "Juniper Member History");
+    await data.addMember(id, {
+      email: "wes@y.test",
+      roles: ["workforce_manager"],
+    });
+    const publisher = memoryPublisher();
+
+    await receiveNudging(
+      db,
+      emailChanged("wes@y.test", "wes@elsewhere.test"),
+      memoryNudger(),
+      publisher,
+    );
+
+    expect((await historyOf(id))[0]).toMatchObject({
+      kind: "edited",
+      by: SYSTEM,
+      reason: "Email change",
+      before: {
+        members: [{ email: "wes@y.test", roles: ["workforce_manager"] }],
+      },
+      after: {
+        members: [
+          { email: "wes@elsewhere.test", roles: ["workforce_manager"] },
+        ],
+      },
+    });
+    expect(publisher.published).toEqual([
+      expect.objectContaining({
+        detailType: "Account changed",
+        detail: expect.objectContaining({
+          by: SYSTEM,
+          account: expect.objectContaining({
+            id,
+            ownerEmail: "own@y.test",
+            members: [
+              { email: "wes@elsewhere.test", roles: ["workforce_manager"] },
+            ],
+          }),
+          before: {
+            members: [{ email: "wes@y.test", roles: ["workforce_manager"] }],
+          },
+        }),
+      }),
+    ]);
+  });
+
+  it("moves a member onto a new email that was a member before, or still is, with the roles of both", async () => {
+    const id = await added("own@z.test", "Juniper Member Clash");
+    await data.addMember(id, {
+      email: "old@z.test",
+      roles: ["payroll_manager"],
+    });
+    await data.removeMember(id, "old@z.test");
+    await data.addMember(id, {
+      email: "new@z.test",
+      roles: ["workforce_manager"],
+    });
+
+    await receive(db, emailChanged("new@z.test", "old@z.test"));
+    expect(await data.listMembers(id)).toEqual([
+      { email: "old@z.test", roles: ["workforce_manager"] },
+    ]);
+
+    await data.addMember(id, {
+      email: "new@z.test",
+      roles: ["payroll_manager"],
+    });
+    await receive(db, emailChanged("new@z.test", "old@z.test"));
+    expect(await data.listMembers(id)).toEqual([
+      {
+        email: "old@z.test",
+        roles: ["payroll_manager", "workforce_manager"],
+      },
+    ]);
+  });
+
+  it("drops a member who moves to the Owner's email", async () => {
+    const id = await added("own@w.test", "Juniper Member Owner");
+    await data.addMember(id, {
+      email: "pam@w.test",
+      roles: ["payroll_manager"],
+    });
+
+    await receive(db, emailChanged("pam@w.test", "own@w.test"));
+
+    expect(await data.listMembers(id)).toEqual([]);
+    expect(await accountOf(id)).toMatchObject({ ownerEmail: "own@w.test" });
+  });
+
+  it("changes nothing for a member's duplicate", async () => {
+    const id = await added("own@v.test", "Juniper Member Duplicate");
+    await data.addMember(id, {
+      email: "pam@v.test",
+      roles: ["payroll_manager"],
+    });
+    const event = emailChanged("pam@v.test", "pam@new.test");
+    await receive(db, event);
+    const publisher = memoryPublisher();
+
+    await receiveNudging(db, event, memoryNudger(), publisher);
+
+    expect(await accountOf(id)).toMatchObject({ version: 3 });
+    expect(publisher.batches).toEqual([]);
+  });
+
   it("changes nothing for a stale Event, from an email the Account has moved on from", async () => {
     const id = await added("gus@x.test");
     await receive(db, emailChanged("gus@x.test", "gus@new.test"));

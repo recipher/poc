@@ -1,3 +1,7 @@
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { LegalEntityNotFound } from "../components/legal-entity-not-found";
 import { PayGroupForm } from "../components/pay-group-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
@@ -15,6 +19,7 @@ import type { Route } from "./+types/pay-group-new";
  * malformed id.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
   const [found, payrollProviders] = await Promise.all([
     entities.findLegalEntity(params.id),
@@ -44,6 +49,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const entities = context.get(entitiesDataContext);
   return savePayGroup(
     { request, url, legalEntityId: params.id, entities },

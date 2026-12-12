@@ -11,6 +11,11 @@ import { TabBar } from "@poc/ui/components/tab-bar";
 import { Fragment } from "react";
 import { data, Form, Link, Outlet, redirect, useLocation } from "react-router";
 
+import {
+  isAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
+import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
 import { ArchiveLegalEntity } from "../components/archive-legal-entity";
 import {
   BackToList,
@@ -35,27 +40,32 @@ import type { Route } from "./+types/legal-entity";
  * Pay groups, the index, at the page's own address, then Changes. Another
  * tab is another child route and another entry here.
  */
-const tabs = [
+const tabs: { label: string; path: string; administrator?: true }[] = [
   { label: "Pay groups", path: "" },
-  { label: "Changes", path: "/changes" },
+  // Its History, which only an Administrator sees.
+  { label: "Changes", path: "/changes", administrator: true },
 ];
 
 /**
  * The Legal Entity, Archived or not, whatever the list shows, its open
  * Pay groups, for its header, and its Pay groups' Drafts, which Archiving
- * it would discard: Not found for an unknown or malformed id.
+ * it would discard: Not found for an unknown or malformed id, and Not
+ * permitted for one the User may not view (ADR 0062).
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [legalEntity, payGroups, drafts] = await Promise.all([
-    entities.findLegalEntity(params.id),
+  const legalEntity = await entities.findLegalEntity(params.id);
+  if (!legalEntity) throw data(null, { status: 404 });
+  await requireLegalEntityViewable(context, legalEntity.belongsTo?.id ?? null);
+  const [payGroups, drafts, administrator] = await Promise.all([
     entities.listPayGroups(params.id),
     entities.countDrafts(params.id),
+    isAdministrator(context),
   ]);
-  if (!legalEntity) throw data(null, { status: 404 });
   const counts = Object.values(drafts);
   return {
     legalEntity,
+    administrator,
     openPayGroups: payGroups.filter((payGroup) => !payGroup.archived),
     drafts: {
       count: counts.reduce((sum, count) => sum + count, 0),
@@ -75,6 +85,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const intent = (await request.formData()).get("intent");
   const entities = context.get(entitiesDataContext);
   const written =
@@ -123,27 +134,43 @@ function BelongsTo({ legalEntity }: { legalEntity: LegalEntityRecord }) {
 
 /**
  * The Payroll provider that runs a Legal Entity, by name, "(archived)" when
- * it's Archived, linked to its page in the Payroll Providers section,
- * which keeps none of this section's search.
+ * it's Archived, linked, for an Administrator, to its page in the Payroll
+ * Providers section, which keeps none of this section's search.
  */
-function PayrollProvider({ legalEntity }: { legalEntity: LegalEntityRecord }) {
+function PayrollProvider({
+  legalEntity,
+  linked,
+}: {
+  legalEntity: LegalEntityRecord;
+  linked: boolean;
+}) {
   const payrollProvider = legalEntity.payrollProvider;
+  const name = payrollProvider.archived
+    ? `${payrollProvider.name} (archived)`
+    : payrollProvider.name;
+  if (!linked) return name;
   return (
     <Link to={`/providers/${payrollProvider.id}`} className="underline">
-      {payrollProvider.archived
-        ? `${payrollProvider.name} (archived)`
-        : payrollProvider.name}
+      {name}
     </Link>
   );
 }
 
 /**
- * The Operations team that operates a Legal Entity, by name, linked to its
- * page in Settings, or None for one from before Operations teams.
+ * The Operations team that operates a Legal Entity, by name, linked, for
+ * an Administrator, to its page in Settings, or None for one from before
+ * Operations teams.
  */
-function OperationsTeam({ legalEntity }: { legalEntity: LegalEntityRecord }) {
+function OperationsTeam({
+  legalEntity,
+  linked,
+}: {
+  legalEntity: LegalEntityRecord;
+  linked: boolean;
+}) {
   const operationsTeam = legalEntity.operationsTeam;
   if (!operationsTeam) return "None";
+  if (!linked) return operationsTeam.name;
   return (
     <Link
       to={`/settings/operations-teams/${operationsTeam.id}`}
@@ -253,7 +280,7 @@ function Actions({
  * them.
  */
 export default function LegalEntity({ loaderData }: Route.ComponentProps) {
-  const { legalEntity, openPayGroups, drafts } = loaderData;
+  const { legalEntity, administrator, openPayGroups, drafts } = loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
@@ -266,7 +293,13 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
         title={legalEntity.legalName}
         badges={legalEntity.archived && <ArchivedBadge />}
         actions={
-          <Actions legalEntity={legalEntity} search={search} drafts={drafts} />
+          administrator && (
+            <Actions
+              legalEntity={legalEntity}
+              search={search}
+              drafts={drafts}
+            />
+          )
         }
         details={[
           {
@@ -284,11 +317,21 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
           },
           {
             label: "Payroll provider",
-            value: <PayrollProvider legalEntity={legalEntity} />,
+            value: (
+              <PayrollProvider
+                legalEntity={legalEntity}
+                linked={administrator}
+              />
+            ),
           },
           {
             label: "Operations team",
-            value: <OperationsTeam legalEntity={legalEntity} />,
+            value: (
+              <OperationsTeam
+                legalEntity={legalEntity}
+                linked={administrator}
+              />
+            ),
           },
           {
             label: "Registration number",
@@ -297,8 +340,9 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
           payGroupsDetail(
             openPayGroups,
             `${base}${search}`,
-            // An Archived Legal Entity is read-only.
-            legalEntity.archived
+            // An Archived Legal Entity is read-only, as it is to anyone but
+            // an Administrator.
+            legalEntity.archived || !administrator
               ? undefined
               : `${base}/pay-groups/new${search}`,
           ),
@@ -306,11 +350,13 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
       />
       <TabBar
         label="Legal entity"
-        tabs={tabs.map((tab) => ({
-          label: tab.label,
-          href: `${base}${tab.path}${search}`,
-          current: path === `${base}${tab.path}`,
-        }))}
+        tabs={tabs
+          .filter((tab) => administrator || !tab.administrator)
+          .map((tab) => ({
+            label: tab.label,
+            href: `${base}${tab.path}${search}`,
+            current: path === `${base}${tab.path}`,
+          }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
       <Outlet />

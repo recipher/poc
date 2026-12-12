@@ -5,6 +5,7 @@ import { Badge } from "@poc/ui/components/badge";
 import { Flag } from "@poc/ui/components/flag";
 import { Link } from "react-router";
 
+import { requireAdministrator } from "../lib/administrator.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import type { PayGroupUser } from "../data/payroll-provider-use.server";
 import { payGroupAnchor } from "../lib/pay-groups";
@@ -18,6 +19,7 @@ import type { Route } from "./+types/payroll-provider-used-by";
  * too. Its page 404s for an unknown id first.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const { archived } = payrollProviderListSearchOf(url.search);
   return context
     .get(entitiesDataContext)

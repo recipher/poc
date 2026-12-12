@@ -13,6 +13,7 @@ import {
 import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
+import { requireAdministrator } from "../lib/administrator.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   milestoneSetListSearchOf,
@@ -36,6 +37,7 @@ const all = "all";
  * and kind and paged as the query says.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
   const list = milestoneSetListSearchOf(url.search);
   const page = await context

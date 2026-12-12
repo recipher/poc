@@ -122,7 +122,7 @@ describe("the Workers tab's Add", () => {
   it("is missing without can_add_worker on the Account", async () => {
     renderTab(brightside.id, {
       "app:account": ["can_view"],
-      [`account:${brightside.id}`]: ["can_view"],
+      [`account:${brightside.id}`]: ["can_view", "can_view_workers"],
     });
 
     const list = await screen.findByRole("list", { name: "Workers" });

@@ -47,6 +47,17 @@ const audited = {
   updatedBy: author,
 };
 
+/**
+ * An Account member (ADR 0062): their email, trimmed and lowercased, and
+ * the Account roles they hold, as plain strings (`payroll_manager`,
+ * `workforce_manager`), so a role Account adds later doesn't make a
+ * receiver one deploy behind refuse the Event.
+ */
+export const accountMember = z.object({
+  email: z.string(),
+  roles: z.array(z.string()),
+});
+
 /** An Account after the write: every column but `created_*`. */
 export const accountRecord = z.object({
   id: ulid,
@@ -69,6 +80,12 @@ export const accountRecord = z.object({
   status: z.string(),
   customerSince: z.iso.date(),
   seats: z.int().nonnegative(),
+  /**
+   * Its Account members, by email, as the write left them (ADR 0062). An
+   * Event announced before Accounts had members lacks it, so receivers
+   * read a missing one as none.
+   */
+  members: z.array(accountMember).optional(),
   ...audited,
 });
 
@@ -368,6 +385,8 @@ export const sessionEndedDetail = z.object({
 export type Author = z.infer<typeof author>;
 export type Before = z.infer<typeof before>;
 export type AccountRecord = z.infer<typeof accountRecord>;
+/** An Account member, as an Account's Events carry them. */
+export type AccountMember = z.infer<typeof accountMember>;
 export type WorkerRecord = z.infer<typeof workerRecord>;
 export type LegalEntityRecord = z.infer<typeof legalEntityRecord>;
 export type AccountDetail = z.infer<typeof accountDetail>;
@@ -417,8 +436,9 @@ export const workerFields = {
 
 /**
  * An Account's changeable fields, labelled as its form labels them, in form
- * order. Each App formats the values itself. `owner`, the Owner's name from
- * before Accounts had an Owner email, is no longer one.
+ * order, then its Account members, changed on the Account's page rather
+ * than its form. Each App formats the values itself. `owner`, the Owner's
+ * name from before Accounts had an Owner email, is no longer one.
  */
 export const accountFields = {
   name: "Name",
@@ -429,6 +449,7 @@ export const accountFields = {
   region: "Region",
   customerSince: "Customer since",
   seats: "Seats",
+  members: "Members",
 } as const satisfies Record<
   Exclude<keyof AccountRecord, Bookkeeping | "owner">,
   string

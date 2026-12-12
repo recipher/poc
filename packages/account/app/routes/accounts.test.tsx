@@ -194,7 +194,12 @@ describe("an account's loader", () => {
   it("finds a known account", async () => {
     expect(await load(acme.id)).toEqual({
       account: { ...acme, archived: false },
-      may: { can_edit: true, can_archive: true, can_change_owner: true },
+      may: {
+        can_edit: true,
+        can_archive: true,
+        can_change_owner: true,
+        can_view_workers: true,
+      },
     });
   });
 });

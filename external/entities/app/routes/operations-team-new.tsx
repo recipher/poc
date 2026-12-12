@@ -1,5 +1,9 @@
 import { data, redirect } from "react-router";
 
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { OperationsTeamForm } from "../components/operations-team-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
@@ -12,12 +16,19 @@ import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/operations-team-new";
 
+/** Nothing, but only an Administrator may add an Operations team. */
+export async function loader({ context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
+  return null;
+}
+
 /**
  * Adds the Operations team the form submitted, then goes to its page. A
  * form that doesn't validate, or whose name another team has, comes back
  * with each wrong field's error and what was typed.
  */
 export async function action({ request, context }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const values: Record<string, string> = {};
   for (const [field, value] of await request.formData()) {
     if (typeof value === "string") values[field] = value;

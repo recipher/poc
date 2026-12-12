@@ -20,7 +20,7 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { ownerOf } from "../test/fga";
+import { memberOf, ownerOf, workforceManagerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import Account, {
   action as accountAction,
@@ -35,6 +35,9 @@ import AccountNew, {
   action as newAction,
   loader as newLoader,
 } from "./account-new";
+import AccountLegalEntities, {
+  loader as legalEntitiesLoader,
+} from "./account-legal-entities";
 import AccountNotes, { loader as notesLoader } from "./account-notes";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";
 import Accounts, { loader as accountsLoader } from "./accounts";
@@ -77,6 +80,8 @@ const asAdministrator: Asking = { grants: administratorGrants() };
 const asOwner: Asking = { grants: ownerOf(acme.id, granite.id) };
 // Tom, who owns only Brightside.
 const asAnotherOwner: Asking = { grants: ownerOf(brightside.id) };
+// Pam, a member of Acme and Brightside, who owns nothing.
+const asMember: Asking = { grants: memberOf(acme.id, brightside.id) };
 
 /** The error page, saying the status it was given. */
 function ErrorPage() {
@@ -115,6 +120,11 @@ function renderAt(url: string, asking: Asking) {
                     index: true,
                     Component: AccountWorkers,
                     loader: workersLoader,
+                  },
+                  {
+                    path: "legal-entities",
+                    Component: AccountLegalEntities,
+                    loader: legalEntitiesLoader,
                   },
                   {
                     path: "notes",
@@ -305,6 +315,131 @@ describe("an Account's Owner", () => {
         context: requestContext(asOwner),
       } as unknown as Parameters<typeof newAction>[0]),
     ).rejects.toMatchObject({ init: { status: 404 } });
+  });
+});
+
+describe("an Account member", () => {
+  it("lists only the Accounts they're a member of", async () => {
+    renderAt(`/accounts/${acme.id}`, asMember);
+    await screen.findByRole("heading", { name: acme.name });
+
+    const list = screen.getByRole("region", { name: "Accounts" });
+    expect(within(list).getByText(acme.name)).toBeInTheDocument();
+    expect(within(list).getByText(brightside.name)).toBeInTheDocument();
+    expect(within(list).queryByText(granite.name)).not.toBeInTheDocument();
+  });
+
+  it("sees their Account's details with no actions, nor Add", async () => {
+    renderAt(`/accounts/${acme.id}`, asMember);
+    await screen.findByRole("heading", { name: acme.name });
+
+    expect(actionsIn()).toEqual([]);
+    expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
+    expect(
+      within(pane()).getByText(`Owned by ${acme.ownerEmail}`),
+    ).toBeInTheDocument();
+  });
+
+  it("sees its Notes with no form to add one", async () => {
+    renderAt(`/accounts/${acme.id}/notes`, asMember);
+
+    expect(
+      await screen.findByRole("list", { name: "Notes" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByLabelText("Add a note")).not.toBeInTheDocument();
+  });
+
+  it("is turned back from its edit form, and refused an edit, which is saved nowhere", async () => {
+    renderAt(`/accounts/${acme.id}/edit`, asMember);
+    await screen.findByRole("heading", { name: acme.name });
+    expect(
+      screen.queryByRole("heading", { name: `Edit ${acme.name}` }),
+    ).not.toBeInTheDocument();
+
+    await expect(
+      editWith(acme.id, { name: "Hijacked" }, asMember),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    expect((await stored(acme.id)).name).toBe(acme.name);
+  });
+
+  it("is refused an Archive", async () => {
+    await expect(
+      archiveAction(brightside.id, "archive", asMember),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    expect((await stored(brightside.id)).archived).toBe(false);
+  });
+
+  it("still sees an Archived Account by its address", async () => {
+    const archived = seeded("Evergreen Maintenance");
+    await asAlice.archiveAccount(archived.id);
+    renderAt(`/accounts/${archived.id}`, { grants: memberOf(archived.id) });
+    await screen.findByRole("heading", { name: archived.name });
+
+    expect(within(profile()).getByText("Archived")).toBeInTheDocument();
+    expect(actionsIn(profile())).toEqual([]);
+  });
+
+  it("gets Not found for an Account once they're removed from it", async () => {
+    renderAt(`/accounts/${acme.id}`, { grants: memberOf(brightside.id) });
+
+    expect(
+      await screen.findByRole("heading", { name: "Error 404" }),
+    ).toBeInTheDocument();
+  });
+});
+
+/** The Account's tabs, by name. */
+const tabNames = () =>
+  within(screen.getByRole("navigation", { name: "Account" }))
+    .getAllByRole("link")
+    .map((link) => link.textContent);
+
+describe("a Payroll manager", () => {
+  // Pam, a member of Acme and Brightside, holds no more than `can_view`.
+  it("sees no Workers tab, and opens the Account at its Legal Entities", async () => {
+    renderAt(`/accounts/${acme.id}`, asMember);
+    await screen.findByRole("heading", { name: acme.name });
+
+    expect(tabNames()).not.toContain("Workers");
+    expect(
+      screen.queryByRole("list", { name: "Workers" }),
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: "Legal Entities" }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("is sent from the Workers tab's loader, asked alone, to the Legal Entities tab", async () => {
+    const response = await workersLoader({
+      request: new Request(`http://account.test/accounts/${acme.id}?q=a`),
+      params: { id: acme.id },
+      context: requestContext(asMember),
+    } as unknown as Parameters<typeof workersLoader>[0]).catch(
+      (thrown: unknown) => thrown,
+    );
+
+    expect(response).toBeInstanceOf(Response);
+    expect((response as Response).headers.get("Location")).toBe(
+      `/accounts/${acme.id}/legal-entities?q=a`,
+    );
+  });
+});
+
+describe("a Workforce manager", () => {
+  it("sees the Account's Workers tab, with Add", async () => {
+    renderAt(`/accounts/${acme.id}`, {
+      grants: workforceManagerOf(acme.id, brightside.id),
+    });
+    await screen.findByRole("heading", { name: acme.name });
+
+    expect(tabNames()).toContain("Workers");
+    expect(
+      await screen.findByRole("list", { name: "Workers" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Add worker" }),
+    ).toBeInTheDocument();
+    expect(actionsIn()).toEqual([]);
   });
 });
 

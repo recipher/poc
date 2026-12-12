@@ -2,6 +2,7 @@ import { Badge } from "@poc/ui/components/badge";
 import { exactTime } from "@poc/ui/lib/relative-time";
 import { Link } from "react-router";
 
+import { requireAdministrator } from "../lib/administrator.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { useMilestoneSetSearch } from "../lib/milestone-set-search";
 import type { MilestoneSetVersionMade } from "../lib/milestone-sets";
@@ -13,6 +14,7 @@ import type { Route } from "./+types/milestone-set-versions";
  * unknown id first.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const versions = await context
     .get(entitiesDataContext)
     .listMilestoneSetVersions(params.id);

@@ -3,6 +3,7 @@ import { isDate } from "@poc/ui/lib/date";
 import { data, Link, useLocation } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { requireAdministrator } from "../lib/administrator.server";
 import { tabPageOf } from "../lib/list-search";
 import {
   scheduleListSearchOf,
@@ -79,6 +80,8 @@ function periodOf(
  * or malformed id.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
+  // A Pay group's History, as a Legal Entity's, is an Administrator's alone.
+  await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
   const [found, { changes, ...pages }] = await Promise.all([
     entities.findSchedulePayGroup(params.payGroupId),

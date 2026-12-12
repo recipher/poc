@@ -6,6 +6,7 @@ export {
   drainTupleOutbox,
   drainTuplesAfterWrite,
   tupleSweepHandler,
+  type AppGrant,
   type DrainOptions,
   type TupleOutboxTable,
   type TupleSource,

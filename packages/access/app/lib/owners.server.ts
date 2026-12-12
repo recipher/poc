@@ -1,7 +1,8 @@
 /**
- * How Access makes each record's Owner a User (ADR 0017): `AccessSubscriber`
- * receives Worker's and Account's Events and, on each `added` and
- * `changed`, finds the Owner's User by email, creating one if there's none.
+ * How Access makes each record's Owner a User (ADR 0017), and each Account
+ * member too (ADR 0062): `AccessSubscriber` receives Worker's and Account's
+ * Events and, on each `added` and `changed`, finds each one's User by email,
+ * creating one if there's none.
  * It never changes a User it didn't create, and keeps no state of its own,
  * so duplicate and out-of-order Events are harmless.
  */
@@ -41,7 +42,10 @@ export interface OwnersHandlerOptions {
   tenant: () => OwnerTenant;
 }
 
-/** An Owner to upsert: their email, and the name to create them with. */
+/**
+ * An Owner or Account member to upsert: their email, and the name to create
+ * them with.
+ */
 interface Owner {
   email: string;
   name?: string;
@@ -78,14 +82,15 @@ export function ownersReceiver({
   let clients: Clients | undefined;
 
   return async (event) => {
-    const owner = ownerOf(event);
-    if (!owner) return;
+    const owners = ownersOf(event);
+    if (owners.length === 0) return;
     clients ??= clientsFor(management());
-    await upsertOwner(
-      clients.management,
-      owner,
-      ownerPolicy(tenant(), clients),
-    );
+    const policy = ownerPolicy(tenant(), clients);
+    // One at a time, as the Management API's rate limits want. A failure
+    // throws, and the retry finds those already made.
+    for (const owner of owners) {
+      await upsertOwner(clients.management, owner, policy);
+    }
   };
 }
 
@@ -97,29 +102,34 @@ function clientsFor(link: ManagementLink): Clients {
 }
 
 /**
- * The Owner whose User an Event may need: a Worker's own, or an Account's,
- * on `added` and `changed`. Undefined for `archived` and `restored`, which
- * can't change an Owner, for an Account Event with no Owner email, and for
- * Events Access doesn't need.
+ * Whose Users an Event may need: a Worker's own Owner, or an Account's
+ * Owner and its members as the change left them, on `added` and `changed`.
+ * None for `archived` and `restored`, which can't change who they are, and
+ * for Events Access doesn't need. Someone who was a member only before the
+ * change needs no User made now.
  */
-function ownerOf(event: BusEvent): Owner | undefined {
+function ownersOf(event: BusEvent): Owner[] {
   if (
     event.detailType === "Worker added" ||
     event.detailType === "Worker changed"
   ) {
     const { email, name } = event.detail.worker;
-    return { email, name };
+    return [{ email, name }];
   }
   if (
     event.detailType === "Account added" ||
     event.detailType === "Account changed"
   ) {
-    // No name: Auth0 uses the email. Missing from an Account one deploy
-    // behind, and null for one written before it had an Owner email.
-    const { ownerEmail } = event.detail.account;
-    return ownerEmail ? { email: ownerEmail } : undefined;
+    // No names: Auth0 uses the email. The Owner email is missing from an
+    // Account one deploy behind, and null for one written before it had
+    // one. Members are missing from an Event from before Accounts had them.
+    const { ownerEmail, members = [] } = event.detail.account;
+    return [
+      ...(ownerEmail ? [{ email: ownerEmail }] : []),
+      ...members.map(({ email }) => ({ email })),
+    ];
   }
-  return undefined;
+  return [];
 }
 
 /**

@@ -19,6 +19,11 @@ import { cn } from "@poc/ui/lib/utils";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { data, Link, redirect, useLocation } from "react-router";
 
+import {
+  isAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
+import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
 import { SchedulesApprovalBar } from "../components/schedules-approval-bar";
 import { SchedulesMonth } from "../components/schedules-month";
 import { SchedulesYear } from "../components/schedules-year";
@@ -105,6 +110,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity, milestoneSet } = found;
+  await requireLegalEntityViewable(context, legalEntity.accountId);
   const listed = await entities.listSchedules(payGroup.id);
   const schedules = new Map(listed.map((period) => [period.first, period]));
   const moves = await entities.explainMoves(
@@ -132,7 +138,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     span,
     parties,
     calendar,
-    approves: !payGroup.archived && !legalEntity.archived,
+    // Only an Administrator approves, and not while it or its Legal
+    // Entity is Archived.
+    approves:
+      !payGroup.archived &&
+      !legalEntity.archived &&
+      (await isAdministrator(context)),
     columns: milestones.map(({ name, side }) => ({
       name,
       payDate: side === "pay-date",
@@ -205,6 +216,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const form = await request.formData();
   const entities = context.get(entitiesDataContext);
   const chosen = form.getAll("draft").map(String);

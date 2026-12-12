@@ -4,6 +4,7 @@ import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Flag } from "@poc/ui/components/flag";
 import { Link } from "react-router";
 
+import { requireAdministrator } from "../lib/administrator.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 
 import type { Route } from "./+types/operations-team-used-by";
@@ -13,6 +14,7 @@ import type { Route } from "./+types/operations-team-used-by";
  * Its page 404s for an unknown id first.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   return {
     legalEntities: await context
       .get(entitiesDataContext)
