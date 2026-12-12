@@ -10,6 +10,7 @@ import type {
   LegalEntityAnnouncedEvent,
   LegalEntityEvent,
   LegalEntityRecord,
+  WorkerAnnouncedEvent,
   WorkerDetailType,
   WorkerEvent,
   WorkerRecord,
@@ -64,9 +65,9 @@ const mia: WorkerRecord = {
 
 let events = 0;
 function event(
-  detailType: WorkerDetailType,
+  detailType: WorkerDetailType | WorkerAnnouncedEvent["detailType"],
   worker: Partial<WorkerRecord> = {},
-): WorkerEvent {
+): WorkerEvent | WorkerAnnouncedEvent {
   events += 1;
   return {
     source: "poc.worker",
@@ -216,6 +217,25 @@ describe("receiving Worker's Events into Account's Copy", () => {
       event("Worker changed", { id, accountId: null, version: 3 }),
     );
     expect(await copyOf(id)).toMatchObject({ accountId: null, version: 3 });
+  });
+
+  it("adds a Worker announced that it hasn't seen, and ignores one older than the Copy's", async () => {
+    const id = "01KH00000000000000000000W9";
+
+    await receive(
+      db,
+      event("Worker announced", { id, archived: true, version: 4 }),
+    );
+    await receive(
+      db,
+      event("Worker announced", { id, name: "Mia One", version: 3 }),
+    );
+
+    expect(await copyOf(id)).toMatchObject({
+      name: "Mia Novak",
+      archived: true,
+      version: 4,
+    });
   });
 
   it("ignores Account's own Events", async () => {

@@ -1,6 +1,7 @@
-// `EntitiesSubscriber`: Entities hears Account's Events and Holidays'
-// snapshots by a rule on the platform's Bus, in Entities' own SST app (ADR
-// 0043), and applies them to its Copies of Accounts and Holidays. Copied from the platform's `declareBusSubscriber`
+// `EntitiesSubscriber`: Entities hears Account's Events, Holidays'
+// snapshots and Worker's Events by a rule on the platform's Bus, in
+// Entities' own SST app (ADR 0043), and applies them to its Copies of
+// Accounts, Holidays and Workers (ADR 0064). Copied from the platform's `declareBusSubscriber`
 // (`infra/subscriber.ts`) and `declareSubscriber` (`infra/database.ts`),
 // which are the reference: when the platform changes how it declares a
 // subscriber, change this to match. The difference is the Bus: the
@@ -13,7 +14,7 @@ import {
   platformBusArn,
   type platformMaintenance,
 } from "@poc/auth/platform-links";
-import { accountSource, holidaysSource } from "@poc/events";
+import { accountSource, holidaysSource, workerSource } from "@poc/events";
 
 import { type EntitiesNetwork, rdsCertificates } from "./database";
 
@@ -45,10 +46,11 @@ const visibilityTimeout = "3 minutes";
 const maximumConcurrency = 2;
 
 /**
- * `EntitiesSubscriber`: a Lambda for Account's Events (`poc.account`) and
- * Holidays' Country-year snapshots (`poc.holidays`, ADR 0055) on the
- * platform's Bus, applying them to Entities' Copies of Accounts and
- * Holidays as `entities_app` (`db/subscriber.handler`). In the platform's private
+ * `EntitiesSubscriber`: a Lambda for Account's Events (`poc.account`),
+ * Holidays' Country-year snapshots (`poc.holidays`, ADR 0055) and Worker's
+ * Events (`poc.worker`, ADR 0064) on the platform's Bus, applying them to
+ * Entities' Copies of Accounts, Holidays and Workers as `entities_app`
+ * (`db/subscriber.handler`). In the platform's private
  * subnets on deployed stages, with a 30 s timeout. It takes `migration` as
  * `ENTITIES_DATABASE_MIGRATION`, so it updates only after Entities'
  * migrations have run. It nudges nobody: Entities' pages refetch on
@@ -109,7 +111,7 @@ export function declareSubscriber({
     platformBusArn({ stage: $app.stage }),
     events,
     {
-      pattern: { source: [accountSource, holidaysSource] },
+      pattern: { source: [accountSource, holidaysSource, workerSource] },
       transform: {
         target: (args) => {
           args.deadLetterConfig = { arn: failedEvents.arn };
