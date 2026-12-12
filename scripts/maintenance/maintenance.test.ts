@@ -59,6 +59,7 @@ const buffered = [
   "InboxSubscriber",
   "AccessSubscriber",
   "EntitiesSubscriber",
+  "TimeSubscriber",
 ];
 
 type MappingState = "Enabled" | "Disabled" | "Enabling" | "Disabling";
@@ -382,6 +383,7 @@ describe("status with the writers", () => {
         "  InboxSubscriber: enabled",
         "  AccessSubscriber: enabled",
         "  EntitiesSubscriber: enabled",
+        "  TimeSubscriber: enabled",
       ].join("\n"),
     );
   });

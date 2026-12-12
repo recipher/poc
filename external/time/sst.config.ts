@@ -43,6 +43,7 @@ export default $config({
       withRdsCertificates,
     } = await import("./infra/database");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
+    const { declareSubscriber } = await import("./infra/subscriber");
 
     const url = hostUrl("time");
     const shell = hostUrl("shell");
@@ -55,14 +56,19 @@ export default $config({
     // Under `sst dev`, Time's database in the platform's local container; on
     // deployed stages, its own cluster in the platform's private subnets,
     // behind its own security group (ADR 0026), migrated on every deploy
-    // (ADR 0012). No Bus: Time publishes nothing.
+    // (ADR 0012). Time publishes nothing, so it needs no Bus of its own.
     if ($dev) declareLocalDatabase();
     const network = $dev ? undefined : declareNetwork();
     const { database, migration } = declareDatabase(network);
 
-    // The platform's Maintenance switch (ADR 0048), which the server reads,
-    // with `ssm:GetParameter` on it alone.
+    // The platform's Maintenance switch (ADR 0048), which the server and the
+    // subscriber read, with `ssm:GetParameter` on it alone.
     const maintenance = platformMaintenance({ stage: $app.stage });
+
+    // Hears Worker's and Account's Events by a rule on the platform's Bus,
+    // through `TimeEvents`, keeping Time's Copies (ADR 0043), retrying into
+    // `TimeFailedEvents`, and paused by Maintenance (ADR 0048).
+    declareSubscriber({ database, network, migration, maintenance });
 
     const time = new sst.aws.React("Time", {
       path: ".",

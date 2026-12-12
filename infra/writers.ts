@@ -75,10 +75,8 @@ export const writers = {
     jobs: ["EntitiesOutboxSweep"],
     external: true,
   },
-  // None yet: `TimeSubscriber` joins this row when Time's own SST app
-  // declares it.
   time: {
-    subscribers: [],
+    subscribers: [{ name: "TimeSubscriber", buffered: true }],
     jobs: [],
     external: true,
   },
