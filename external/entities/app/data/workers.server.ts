@@ -50,13 +50,13 @@ export interface WorkersData {
     options?: { accounts?: Viewable },
   ): Promise<LegalEntityWorkers>;
   /**
-   * Of the Accounts `accountIds`, those with a Worker, not Archived, in one
-   * of the Pay groups, Archived ones too, of the Legal Entity `within` names,
-   * as Entities' Copy holds them now: whom it employs EOR workers for, when
-   * it's Internal (ADR 0064).
+   * Of the Accounts `accountIds`, those with a Worker, not Archived, in the
+   * Pay group `within` names, or in one of the Pay groups, Archived ones
+   * too, of the Legal Entity it names, as Entities' Copy holds them now:
+   * whom it pays EOR workers for, when it's Internal (ADR 0064).
    */
   employingAccounts(
-    within: { legalEntityId: string },
+    within: { legalEntityId: string } | { payGroupId: string },
     accountIds: readonly string[],
   ): Promise<string[]>;
 }
@@ -76,6 +76,30 @@ export function employsWorkersOf(
       .selectFrom("workerCopies")
       .innerJoin("payGroups", "payGroups.id", "workerCopies.payGroupId")
       .whereRef("payGroups.legalEntityId", "=", "legalEntities.id")
+      .where("workerCopies.archived", "=", false)
+      .where(
+        "workerCopies.accountId",
+        "=",
+        sql<string>`any(${accountIds}::text[])`,
+      )
+      .select(sql`1`.as("one")),
+  );
+}
+
+/**
+ * Whether the outer query's `pay_groups` row has a Worker of one of the
+ * Accounts `accountIds`, not Archived, as Entities' Copy holds them now:
+ * whether, in an Internal Legal Entity, it pays their EOR workers (ADR
+ * 0064).
+ */
+export function paysWorkersOf(
+  eb: ExpressionBuilder<DB, "payGroups">,
+  accountIds: readonly string[],
+) {
+  return eb.exists(
+    eb
+      .selectFrom("workerCopies")
+      .whereRef("workerCopies.payGroupId", "=", "payGroups.id")
       .where("workerCopies.archived", "=", false)
       .where(
         "workerCopies.accountId",
@@ -138,12 +162,16 @@ export function createWorkersData(db: Kysely<DB>): WorkersData {
       };
     },
 
-    async employingAccounts({ legalEntityId }, accountIds) {
+    async employingAccounts(within, accountIds) {
       if (accountIds.length === 0) return [];
       const rows = await db
         .selectFrom("workerCopies")
         .innerJoin("payGroups", "payGroups.id", "workerCopies.payGroupId")
-        .where("payGroups.legalEntityId", "=", legalEntityId)
+        .where((eb) =>
+          "payGroupId" in within
+            ? eb("payGroups.id", "=", within.payGroupId)
+            : eb("payGroups.legalEntityId", "=", within.legalEntityId),
+        )
         .where("workerCopies.archived", "=", false)
         .where(
           "workerCopies.accountId",

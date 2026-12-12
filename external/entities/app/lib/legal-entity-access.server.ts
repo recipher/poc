@@ -2,8 +2,9 @@
 // one. Anyone else past the App gate, an Account's Owner or Payroll
 // manager, sees the Legal Entities of the Accounts they hold
 // `can_view_legal_entities` on, and an Internal one only as the Employer of
-// record of one of those Accounts' EOR workers (ADR 0064): its overview and
-// those Workers, while Entities' Copy of Workers holds one there.
+// record of one of those Accounts' EOR workers (ADR 0064): its overview,
+// those Workers, and the Live Schedules of the Pay groups they're in, while
+// Entities' Copy of Workers holds one there.
 import type { Viewable } from "@poc/fga";
 import { askFga } from "@poc/fga/react-router.server";
 import type { RouterContextProvider } from "react-router";
@@ -29,9 +30,10 @@ export function viewableAccounts(
  * belonging to the Account `accountId`: an Administrator may view every
  * one, as everywhere, whatever FGA holds of the Account; anyone else needs
  * `can_view_legal_entities` on it, so never sees an Internal one (`null`).
- * For every page of a Legal Entity, its Pay groups and its Schedules, by
- * its address too, but its overview and Workers tab, which its Employer of
- * record's Accounts see too (`requireLegalEntityView`).
+ * For every page of a Legal Entity and its Pay groups, by its address
+ * too, but its overview and Workers tab, and its Pay groups' Schedules,
+ * which its Employer of record's Accounts see too (`requireLegalEntityView`,
+ * `requirePayGroupView`).
  */
 export async function requireLegalEntityViewable(
   context: Readonly<RouterContextProvider>,
@@ -80,6 +82,30 @@ export async function requireLegalEntityView(
 }
 
 /**
+ * How the request's User sees the Pay group `payGroupId`'s Schedules, its
+ * Legal Entity belonging to the Account `accountId`, or Internal (`null`):
+ * as `requireLegalEntityView` says of its Legal Entity, but on an Internal
+ * one as the Employer of record only of the Accounts with a Worker, not
+ * Archived, in this Pay group itself, so never of its Legal Entity's other
+ * Pay groups (ADR 0064). Throws Not permitted to anyone else. For its
+ * Schedules tab, by its address too, its Live Schedules alone: its other
+ * tabs, and its Drafts, are an Administrator's.
+ */
+export async function requirePayGroupView(
+  context: Readonly<RouterContextProvider>,
+  { payGroupId, accountId }: { payGroupId: string; accountId: string | null },
+): Promise<LegalEntityView> {
+  if (accountId !== null) {
+    await requireLegalEntityViewable(context, accountId);
+    return { employerOfRecord: false };
+  }
+  if (await isAdministrator(context)) return { employerOfRecord: false };
+  const accounts = await employerOfRecordFor(context, { payGroupId });
+  if (accounts.length === 0) notPermitted();
+  return { employerOfRecord: true, accounts };
+}
+
+/**
  * The Accounts the request's User holds `can_view_legal_entities` on that
  * have a Worker, not Archived, in `within`, as Entities' Copy of Workers
  * holds them now. Their Accounts come from the cached ListObjects filter
@@ -88,7 +114,7 @@ export async function requireLegalEntityView(
  */
 async function employerOfRecordFor(
   context: Readonly<RouterContextProvider>,
-  within: { legalEntityId: string },
+  within: { legalEntityId: string } | { payGroupId: string },
 ): Promise<string[]> {
   const entities = context.get(entitiesDataContext);
   const viewable = await viewableAccounts(context);

@@ -52,6 +52,7 @@ import {
   type DraftListing,
   type ListedSchedule,
 } from "./schedule-records.server.ts";
+import { employsWorkersOf, paysWorkersOf } from "./workers.server.ts";
 
 /** A Legal Entity, as the Schedules section names it. */
 export interface ScheduleLegalEntity {
@@ -111,8 +112,11 @@ export interface SchedulesData {
    * `archived` the Archived ones, whose legal name contains `query`,
    * ignoring case, by legal name, then id, `size` (`pageSize` by default)
    * to a page, each with its Pay groups. Every one for a blank query. Only
-   * those of the Accounts `viewable` names, if it names any, so no Internal
-   * one (ADR 0062): `all` by default. A page past the end is the last.
+   * those of the Accounts `viewable` names, if it names any (ADR 0062), and
+   * the Internal ones whose Pay groups Entities' Copy of Workers shows have
+   * one of those Accounts' Workers, not Archived: their EOR workers'
+   * Employer of record, with only those Pay groups, counting no Drafts (ADR
+   * 0064). `all` by default. A page past the end is the last.
    */
   searchSchedules(
     query: string,
@@ -305,11 +309,20 @@ export function createSchedulesData(
       { archived = false, page = 1, size = pageSize, viewable = "all" } = {},
     ) {
       const pattern = contains(query);
+      // The Accounts whose EOR workers' Pay groups alone show, of an
+      // Internal Legal Entity: none for an Administrator, who sees every one.
+      const eor = viewable === "all" ? [] : viewable;
       const matching = db
         .selectFrom("legalEntities")
         .where("archived", "=", archived)
         .$if(viewable !== "all", (qb) =>
-          qb.where("accountId", "=", sql<string>`any(${viewable}::text[])`),
+          qb.where((eb) =>
+            eb.or([
+              eb("accountId", "=", sql<string>`any(${viewable}::text[])`),
+              // Their EOR workers' Employer of record (ADR 0064).
+              eb.and([eb("accountId", "is", null), employsWorkersOf(eb, eor)]),
+            ]),
+          ),
         )
         .$if(pattern !== undefined, (qb) =>
           qb.where("legalName", "ilike", pattern!),
@@ -321,7 +334,7 @@ export function createSchedulesData(
       const pages = pagesOf(Number(count), size);
       const shownAt = shownPage(page, pages);
       const legalEntities = await matching
-        .select(["id", "legalName", "country"])
+        .select(["id", "legalName", "country", "accountId"])
         .orderBy("legalName")
         .orderBy("id")
         .limit(size)
@@ -348,19 +361,50 @@ export function createSchedulesData(
                 "in",
                 legalEntities.map(({ id }) => id),
               )
+              // Of an Internal one, only those paying their EOR workers,
+              // unless they see every one.
+              .$if(viewable !== "all", (qb) =>
+                qb.where((eb) =>
+                  eb.or([
+                    eb(
+                      "legalEntityId",
+                      "=",
+                      sql<string>`any(${legalEntities.flatMap(
+                        ({ id, accountId }) => (accountId === null ? [] : [id]),
+                      )}::text[])`,
+                    ),
+                    paysWorkersOf(eb, eor),
+                  ]),
+                ),
+              )
               .orderBy("archived")
               .orderBy(sql`lower(name)`)
               .orderBy("id")
               .execute();
+      // An Employer of record's Drafts are its own (ADR 0064): its EOR
+      // workers' Accounts count none.
+      const employerOfRecord = new Set(
+        viewable === "all"
+          ? []
+          : legalEntities.flatMap(({ id, accountId }) =>
+              accountId === null ? [id] : [],
+            ),
+      );
       const counts = await Promise.all(
-        payGroups.map(({ id }) => draftCounts(db, id)),
+        payGroups.map(({ id, legalEntityId }) =>
+          employerOfRecord.has(legalEntityId)
+            ? { drafts: 0, outOfDate: 0 }
+            : draftCounts(db, id),
+        ),
       );
       return {
-        legalEntities: legalEntities.map((legalEntity) => ({
-          ...legalEntity,
+        legalEntities: legalEntities.map(({ id, legalName, country }) => ({
+          id,
+          legalName,
+          country,
           payGroups: payGroups.flatMap(
             ({ legalEntityId, liveTo, ...payGroup }, index) =>
-              legalEntityId === legalEntity.id
+              legalEntityId === id
                 ? [{ ...payGroup, liveTo: liveTo ?? null, ...counts[index]! }]
                 : [],
           ),
