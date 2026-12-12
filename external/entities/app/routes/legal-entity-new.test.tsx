@@ -631,12 +631,18 @@ describe("/entities/new's Payroll provider", () => {
       .where("name", "=", name)
       .execute();
 
-  /** The Payroll provider picker's options' text, once it's opened. */
+  /**
+   * The Payroll provider picker's options' text, once it's opened. It
+   * closes the picker again, then waits for the picker to put focus back on
+   * its trigger, which it does a moment later. Otherwise that focus would
+   * close the next list opened.
+   */
   async function payrollProviderOptions() {
     await openPayrollProviders();
     const options = await screen.findAllByRole("option");
     const names = options.map((option) => option.textContent);
     fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+    await act(() => new Promise((resolve) => setTimeout(resolve)));
     return names;
   }
 
