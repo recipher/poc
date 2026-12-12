@@ -7,6 +7,7 @@ import {
   accountSource,
   type Event,
   isOwningAppRecordEvent,
+  workerAnnouncedDetailType,
   workerSource,
 } from "@poc/events";
 import { applyToCopy, type ReceivedEvent } from "@poc/events/server";
@@ -27,7 +28,7 @@ const copies = {
  * `account_copies` with `applyToCopy`: a higher `version` wins, so duplicate
  * and out-of-order Events change nothing. All four kinds apply alike,
  * Archived records stay as rows, and it never deletes. `Account announced`
- * applies as they do (ADR 0045). Events about no record Home copies
+ * and `Worker announced` apply as they do (ADR 0045). Events about no record Home copies
  * (Settings' `Email changed`, Entities' Legal Entities') are ignored.
  *
  * Only when a Copy changed does it send a `worker` or `account` Nudge on
@@ -42,7 +43,8 @@ export async function receive(
 ): Promise<void> {
   if (
     !isOwningAppRecordEvent(event) &&
-    event.detailType !== accountAnnouncedDetailType
+    event.detailType !== accountAnnouncedDetailType &&
+    event.detailType !== workerAnnouncedDetailType
   )
     return;
   const { id, status, archived, version } =

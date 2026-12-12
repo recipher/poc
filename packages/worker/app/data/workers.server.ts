@@ -359,7 +359,7 @@ const columns = [
 /**
  * The columns a write returns, for its Event: every column but `created_*`.
  */
-const writtenColumns = [
+export const writtenColumns = [
   ...columns,
   "version",
   "updatedAt",
@@ -1051,7 +1051,10 @@ function toWorker(worker: WrittenWorker): Worker {
 }
 
 /** A Worker as its Events carry it. */
-function toWorkerRecord({ updatedAt, ...worker }: WrittenWorker): WorkerRecord {
+export function toWorkerRecord({
+  updatedAt,
+  ...worker
+}: WrittenWorker): WorkerRecord {
   return { ...worker, updatedAt: updatedAt.toISOString() };
 }
 
