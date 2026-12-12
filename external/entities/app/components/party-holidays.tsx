@@ -134,7 +134,11 @@ function DayRow({ day, editable }: { day: PartyDay; editable: boolean }) {
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{day.name}</span>
-              {day.worked && <Badge variant="outline" className={amberBadge}>Worked</Badge>}
+              {day.worked && (
+                <Badge variant="outline" className={amberBadge}>
+                  Worked
+                </Badge>
+              )}
             </span>
             {(day.observed ?? day.region) && (
               <span className="text-xs text-muted-foreground">
@@ -159,7 +163,9 @@ function DayRow({ day, editable }: { day: PartyDay; editable: boolean }) {
         <>
           <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
             {day.name && <span className="font-medium">{day.name}</span>}
-            <Badge variant="outline" className={amberBadge}>Closure</Badge>
+            <Badge variant="outline" className={amberBadge}>
+              Closure
+            </Badge>
           </span>
           {editable && (
             <DayButton intent="remove" day="closure" date={day.date} />
@@ -171,7 +177,9 @@ function DayRow({ day, editable }: { day: PartyDay; editable: boolean }) {
             <span className="text-muted-foreground italic">
               No Holiday on this date
             </span>
-            <Badge variant="outline" className={amberBadge}>Worked</Badge>
+            <Badge variant="outline" className={amberBadge}>
+              Worked
+            </Badge>
           </span>
           {editable && (
             <DayButton intent="restore" day="holiday" date={day.date} />
