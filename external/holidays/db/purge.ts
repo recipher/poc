@@ -30,8 +30,8 @@ export interface Purged {
  * Added Holidays and their History stay.
  *
  * Then, in the same transaction, it announces every Country-year Holidays
- * holds again (ADR 0056), bumped to its next version, so Entities' Copy
- * drops what was deleted: its outbox gets a snapshot of each, holding only
+ * holds again (ADR 0056), bumped to its next version, so Entities' and
+ * Account's Copies drop what was deleted: its outbox gets a snapshot of each, holding only
  * its Added Holidays, or none. A drain, or the sweep, publishes them.
  *
  * `db` connects as the database's owner: it throws, deleting nothing, as
@@ -104,8 +104,8 @@ export async function purge(db: Kysely<DB>): Promise<Purged> {
       )
       .executeTakeFirst();
 
-    // Entities' Copy holds what was deleted too (ADR 0056): each
-    // Country-year goes out again, bumped, as what's left of it.
+    // Entities' and Account's Copies hold what was deleted too (ADRs 0056,
+    // 0063): each Country-year goes out again, bumped, as what's left of it.
     const held = await trx
       .selectFrom("countryYears")
       .select(["country", "year"])
