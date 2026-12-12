@@ -1,4 +1,4 @@
-import { SparklesIcon } from "@heroicons/react/16/solid";
+import { DocumentPlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import { RecordHeader } from "@poc/ui/components/record-header";
@@ -85,7 +85,7 @@ export default function SchedulesPayGroup({
           generates && (
             <Button size="sm" asChild>
               <Link to={{ pathname: `${base}/generate`, search }}>
-                <SparklesIcon aria-hidden className="size-4" />
+                <DocumentPlusIcon aria-hidden className="size-4" />
                 Generate
               </Link>
             </Button>
