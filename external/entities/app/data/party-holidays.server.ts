@@ -23,6 +23,11 @@ const partyTables = {
     record: "legal-entity",
     column: "legalEntityId",
   },
+  payrollProvider: {
+    table: "payrollProviders",
+    record: "payroll-provider",
+    column: "payrollProviderId",
+  },
 } as const;
 
 /** The column of `closures` and `workedHolidays` naming their Party. */

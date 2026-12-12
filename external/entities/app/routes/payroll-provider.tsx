@@ -31,10 +31,12 @@ import type { Route } from "./+types/payroll-provider";
 
 /**
  * The Payroll provider's tabs, each a child route at its address plus
- * `path`: Used by, the index, at the page's own address, then Changes.
+ * `path`: Used by, the index, at the page's own address, then Holidays,
+ * the current one at any year, and Changes.
  */
 const tabs = [
   { label: "Used by", path: "" },
+  { label: "Holidays", path: "/holidays" },
   { label: "Changes", path: "/changes" },
 ];
 
@@ -96,7 +98,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * A Payroll provider's page, beside the list: its header, with its name,
  * its kind and whether it's Archived as badges, its actions (Edit and
  * Archive, or Restore) and its details, its Country, above
- * its tabs, Used by and Changes, and the tab below them.
+ * its tabs, Used by, Holidays and Changes, and the tab below them.
  */
 export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
   const { payrollProvider } = loaderData;
@@ -136,7 +138,10 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
         tabs={tabs.map((tab) => ({
           label: tab.label,
           href: `${base}${tab.path}${search}`,
-          current: path === `${base}${tab.path}`,
+          // Holidays at another year is still the Holidays tab.
+          current:
+            path === `${base}${tab.path}` ||
+            (tab.path !== "" && path.startsWith(`${base}${tab.path}/`)),
         }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />

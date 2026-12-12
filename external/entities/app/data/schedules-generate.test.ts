@@ -640,14 +640,74 @@ describe("generateSchedules, with Worked Holidays", () => {
   });
 });
 
+describe("generateSchedules, with a Payroll provider's Closures and Worked Holidays", () => {
+  it("lands its Milestones off its Closures and on the Holidays it works, copying those in each Schedule's span", async () => {
+    const { legalEntityId, payGroupId, payrollProviderId } =
+      await addSchedulablePayGroup(owner, data, "HR");
+    await holdCountryYears(owner, "HR", {
+      2026: {},
+      2027: { "Audit Day": "2027-01-27" },
+    });
+    const payrollProvider = {
+      party: "payrollProvider",
+      id: payrollProviderId,
+    } as const;
+    // December's Funding, January's on a Holiday, and a day in neither span.
+    await data.addClosure(payrollProvider, {
+      date: "2026-12-29",
+      name: "Year end",
+    });
+    await data.addWorkedHoliday(payrollProvider, "2027-01-27");
+    await data.addWorkedHoliday(payrollProvider, "2027-03-05");
+
+    await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+
+    const drafts = await data.listDrafts(payGroupId);
+    expect(drafts.map(({ dates }) => dates)).toEqual([
+      [
+        { milestone: "Funding", gapAlone: "2026-12-29", landed: "2026-12-28" },
+        { milestone: "Pay date", gapAlone: "2026-12-31", landed: "2026-12-31" },
+      ],
+      [
+        { milestone: "Funding", gapAlone: "2027-01-27", landed: "2027-01-27" },
+        { milestone: "Pay date", gapAlone: "2027-01-31", landed: "2027-01-29" },
+      ],
+    ]);
+    const [december, january] = (await data.listSchedules(payGroupId)).map(
+      ({ draft }) => draft!.inputs.parties,
+    );
+    expect(december).toEqual({
+      legalEntity: { id: legalEntityId, country: "HR", region: null },
+      payrollProvider: {
+        id: payrollProviderId,
+        country: "HR",
+        region: null,
+        closures: [{ date: "2026-12-29", name: "Year end" }],
+      },
+    });
+    expect(january).toEqual({
+      legalEntity: { id: legalEntityId, country: "HR", region: null },
+      payrollProvider: {
+        id: payrollProviderId,
+        country: "HR",
+        region: null,
+        workedHolidays: ["2027-01-27"],
+      },
+    });
+  });
+});
+
 describe("generateSchedules, with an Account's Closures and Worked Holidays", () => {
   it("moves a Milestone the Account keeps off its Closures and onto Holidays it works, copying them in each Schedule's span", async () => {
     const { legalEntityId, payGroupId, accountId } = await addAccountPayGroup(
       owner,
       data,
-      "HR",
+      "RS",
     );
-    await holdCountryYears(owner, "HR", {
+    await holdCountryYears(owner, "RS", {
       2026: {},
       2027: { "Audit Day": "2027-01-27" },
     });
@@ -655,7 +715,7 @@ describe("generateSchedules, with an Account's Closures and Worked Holidays", ()
     // span, all as the Account's Event carries them.
     await receiveAccount(db, {
       id: accountId,
-      country: "HR",
+      country: "RS",
       version: 2,
       closures: [
         { date: "2026-12-29", name: "Stocktake" },
@@ -683,12 +743,12 @@ describe("generateSchedules, with an Account's Closures and Worked Holidays", ()
     const [december, january] = (await data.listSchedules(payGroupId)).map(
       ({ draft }) => draft!.inputs.parties,
     );
-    const legalEntity = { id: legalEntityId, country: "HR", region: null };
+    const legalEntity = { id: legalEntityId, country: "RS", region: null };
     expect(december).toEqual({
       legalEntity,
       account: {
         id: accountId,
-        country: "HR",
+        country: "RS",
         region: null,
         closures: [{ date: "2026-12-29", name: "Stocktake" }],
       },
@@ -697,7 +757,7 @@ describe("generateSchedules, with an Account's Closures and Worked Holidays", ()
       legalEntity,
       account: {
         id: accountId,
-        country: "HR",
+        country: "RS",
         region: null,
         workedHolidays: ["2027-01-27"],
       },

@@ -342,14 +342,14 @@ describe("Out of date Drafts, as an Account's Closures and Worked Holidays chang
     const { payGroupId, accountId } = await addAccountPayGroup(
       owner,
       data,
-      "HU",
+      "AL",
     );
-    await holdCountryYears(owner, "HU", { 2026: {}, 2027: {} });
+    await holdCountryYears(owner, "AL", { 2026: {}, 2027: {} });
     await data.generateSchedules(payGroupId, {
       from: "2026-12-01",
       to: "2027-02-01",
     });
-    const account = { id: accountId, country: "HU" } as const;
+    const account = { id: accountId, country: "AL" } as const;
 
     // Not in any Schedule's span.
     await receiveAccount(db, {
@@ -508,5 +508,37 @@ describe("the Schedules list's counts", () => {
     expect(legalEntities[0]!.payGroups).toEqual([
       expect.objectContaining({ id: payGroupId, drafts: 3, outOfDate: 1 }),
     ]);
+  });
+});
+
+describe("Out of date Drafts, as a Payroll provider's Closures and Worked Holidays change", () => {
+  it("are those one added in their span affects, and none once it's removed", async () => {
+    const { payGroupId, payrollProviderId } = await threeDrafts("SK");
+    const payrollProvider = {
+      party: "payrollProvider",
+      id: payrollProviderId,
+    } as const;
+    const none = {
+      "2026-12-01": false,
+      "2027-01-01": false,
+      "2027-02-01": false,
+    };
+
+    // Not in any Schedule's span.
+    await data.addClosure(payrollProvider, { date: "2027-01-20", name: null });
+    expect(await outOfDate(payGroupId)).toEqual(none);
+
+    // January's Funding, and February's, though no Holiday is on it.
+    await data.addClosure(payrollProvider, { date: "2027-01-27", name: null });
+    await data.addWorkedHoliday(payrollProvider, "2027-02-24");
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2026-12-01": false,
+      "2027-01-01": true,
+      "2027-02-01": true,
+    });
+
+    await data.removeClosure(payrollProvider, "2027-01-27");
+    await data.removeWorkedHoliday(payrollProvider, "2027-02-24");
+    expect(await outOfDate(payGroupId)).toEqual(none);
   });
 });
