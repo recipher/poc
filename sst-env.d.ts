@@ -254,6 +254,10 @@ declare module "sst" {
       "name": string
       "type": "sst.aws.Dynamo"
     }
+    "Time": {
+      "type": "sst.sst.Linkable"
+      "url": string
+    }
     "Worker": {
       "type": "sst.aws.React"
       "url": string

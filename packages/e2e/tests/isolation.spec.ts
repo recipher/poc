@@ -58,6 +58,7 @@ const appNames = [
   "Account",
   "Holidays",
   "Legal Entities",
+  "Time",
   "Access",
   "Service",
 ];

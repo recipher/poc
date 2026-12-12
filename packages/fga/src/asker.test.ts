@@ -276,6 +276,7 @@ describe("fgaAsker", () => {
             "service",
             "holidays",
             "entities",
+            "time",
             "payroll",
           ].map((app) => ({
             user: "user:alice@example.com",
@@ -300,8 +301,16 @@ describe("fgaAsker", () => {
         "app:service",
         "app:holidays",
         "app:entities",
+        "app:time",
         "app:payroll",
       ]);
+    });
+
+    it("answers for Time, gated like any other App", async () => {
+      fga.grant("can_view", "app:worker");
+      fga.grant("can_view", "app:time");
+
+      expect(await asker().visibleApps()).toEqual(["worker", "time"]);
     });
 
     // The sidebar accepts FGA's lag (ADR 0036).
@@ -389,6 +398,7 @@ describe("fgaAsker", () => {
         "app:service",
         "app:holidays",
         "app:entities",
+        "app:time",
         "app:payroll",
       ]);
     });

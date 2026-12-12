@@ -20,6 +20,7 @@ import { novuLinks } from "./novu";
 import { payroll } from "./payroll";
 import { service } from "./service";
 import { settings } from "./settings";
+import { time } from "./time";
 import { worker } from "./worker";
 
 const url = shellUrl();
@@ -38,6 +39,7 @@ export const shell = new sst.aws.React("Shell", {
     account,
     holidays,
     entities,
+    time,
     payroll,
     access,
     service,

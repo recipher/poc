@@ -8,7 +8,7 @@ type platform
     define administrator: [user]
     define can_manage_administrators: administrator
 
-# The gated Apps (Account, Worker, Access, Service, Holidays and Entities) and the gated
+# The gated Apps (Account, Worker, Access, Service, Holidays, Entities and Time) and the gated
 # Unmigrated Applications (Payroll) only.
 type app
   relations
@@ -27,8 +27,11 @@ type app
     # On app:worker, written by the Account App while a User is a Workforce
     # manager of any Account (ADR 0062).
     define workforce_manager: [user]
+    # An App whose viewers view this one: the Worker App on app:time, so
+    # Time's viewers are always Worker's, with no tuples per User (ADR 0065).
+    define viewers_of: [app]
     define creator: member from account_app or workforce_manager
-    define can_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or administrator from platform
+    define can_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or can_view from viewers_of or administrator from platform
     define can_create: creator or administrator from platform
 
 type account
