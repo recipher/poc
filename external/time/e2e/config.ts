@@ -63,6 +63,23 @@ export const payrollManagerOf = {
   name: "Acme Construction",
 };
 
+/** The suite's own database, beside Time's dev one. */
+export const e2eDatabase = "time_e2e";
+
+/**
+ * Time's connection to it, as `time_app` on the local container: the
+ * `TimeDatabase` link's properties. `@poc/db/local`'s `appConnection`,
+ * which `database.ts` checks it against, as `sst dev`'s link has them.
+ */
+export const e2eConnection = {
+  host: "localhost",
+  port: 5433,
+  database: e2eDatabase,
+  user: "time_app",
+  password: "time_app",
+  ssl: false,
+};
+
 /**
  * The stub's self-signed certificate, made before the suite starts, in a
  * git-ignored folder. The files are `@poc/stub/certificate`'s

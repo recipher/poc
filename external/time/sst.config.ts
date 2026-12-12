@@ -36,6 +36,12 @@ export default $config({
       await import("@poc/auth/platform-links");
     const { timeAuth } = await import("./infra/auth");
     const { timeFga } = await import("./infra/fga");
+    const {
+      declareDatabase,
+      declareLocalDatabase,
+      declareNetwork,
+      withRdsCertificates,
+    } = await import("./infra/database");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
 
     const url = hostUrl("time");
@@ -45,6 +51,14 @@ export default $config({
         `Time runs only under \`sst dev\` and on \`qa\`: stage \`${$app.stage}\` has no domain`,
       );
     }
+
+    // Under `sst dev`, Time's database in the platform's local container; on
+    // deployed stages, its own cluster in the platform's private subnets,
+    // behind its own security group (ADR 0026), migrated on every deploy
+    // (ADR 0012). No Bus: Time publishes nothing.
+    if ($dev) declareLocalDatabase();
+    const network = $dev ? undefined : declareNetwork();
+    const { database, migration } = declareDatabase(network);
 
     // The platform's Maintenance switch (ADR 0048), which the server reads,
     // with `ssm:GetParameter` on it alone.
@@ -57,6 +71,8 @@ export default $config({
       domain: domain(),
       link: [
         timeAuth(url),
+        // Its Copies and cached lists, as `time_app`.
+        database,
         // Where it asks FGA who may see it, as its own read-only client.
         timeFga(),
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and
@@ -71,10 +87,19 @@ export default $config({
         // Time's own, for signing in.
         SHELL_URL: shell,
         APP_URL: url,
+        // Waits for the migrator, and changes only with the schema, so the
+        // server updates after its migrations and only when they change.
+        ...(migration ? { TIME_DATABASE_MIGRATION: migration } : {}),
         // Where the maintenance page's switch is (ADR 0048).
         ...maintenance.environment,
       },
       permissions: maintenance.permissions,
+      // In the platform's private subnets, to reach the cluster; out to Auth0
+      // and FGA through the platform's NAT instance. None under `sst dev`.
+      vpc: network,
+      // A paused cluster takes about 15 s to resume.
+      server: { timeout: "30 seconds" },
+      transform: { server: withRdsCertificates },
       // `npm run dev` is `sst dev` itself.
       dev: { command: "npx react-router dev", url: devUrl("time") },
     });

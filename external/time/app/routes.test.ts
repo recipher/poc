@@ -15,13 +15,15 @@ function filesAt(path: string) {
 
 describe("Time's routes", () => {
   it.each([
-    ["/", ["routes/home.tsx"]],
+    ["/", ["routes/workers.tsx", "routes/workers-index.tsx"]],
+    ["/workers/x", ["routes/workers.tsx", "routes/worker.tsx"]],
+    ["/workers", ["routes/workers-redirect.tsx"]],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);
   });
 
-  it.each(["/workers/x", "/entities"])(
+  it.each(["/workers/x/edit", "/workers/x/changes", "/entities"])(
     "have no page for %s, which is not found",
     (path) => {
       expect(filesAt(path)).toEqual(["routes/not-found.tsx"]);

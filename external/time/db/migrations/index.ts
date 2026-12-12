@@ -1,0 +1,11 @@
+import type { Migrations } from "@poc/db";
+import * as createWorkerCopies from "./2026121300_create_worker_copies.ts";
+import * as createAccountCopies from "./2026121301_create_account_copies.ts";
+import * as createListCache from "./2026121302_create_list_cache.ts";
+
+/** Time's migrations, by name, in the order they run. */
+export const migrations: Migrations = {
+  "2026121300_create_worker_copies": createWorkerCopies,
+  "2026121301_create_account_copies": createAccountCopies,
+  "2026121302_create_list_cache": createListCache,
+};

@@ -4,6 +4,7 @@ import { defineConfig, devices } from "@playwright/test";
 
 import {
   certificateFile,
+  e2eConnection,
   fgaFile,
   fgaStore,
   shellClientId,
@@ -36,12 +37,15 @@ function fgaLink(): object {
 /**
  * Time's e2e (ADR 0029): Time in Isolation, as `dev:isolated` runs it, with
  * its links at the vendored `@poc/stub` standing in for Auth0 and the
- * sign-out record, and its FGA store the suite's own, with no AWS and no
- * Auth0. Chromium only, on ports of its own (`e2e/config.ts`). `npm run
- * e2e` makes the stub's certificate and resets the FGA store first.
+ * sign-out record, and its database and FGA store the suite's own, with no
+ * AWS and no Auth0. Chromium only, on ports of its own (`e2e/config.ts`).
+ * `npm run e2e` makes the stub's certificate and resets the FGA store
+ * first.
  */
 export default defineConfig({
   testDir: "e2e/tests",
+  // Makes `time_e2e` afresh.
+  globalSetup: "./e2e/global-setup.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   reporter: "list",
@@ -67,6 +71,7 @@ export default defineConfig({
         SST_RESOURCE_Auth0: link({ domain: stubHost, shellClientId }),
         SST_RESOURCE_TimeAuth: link(timeClient),
         SST_RESOURCE_SignOutRecord: link({ name: "poc-e2e-SignOutRecord" }),
+        SST_RESOURCE_TimeDatabase: link(e2eConnection),
         // The local OpenFGA's `time-e2e` store, with no credentials.
         SST_RESOURCE_TimeFga: link(fgaLink()),
         // The sign-out record's DynamoDB client, at the stub, which ignores

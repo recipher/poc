@@ -11,5 +11,7 @@ export default defineConfig({
     // Playwright's, run by `npm run e2e`.
     exclude: [...configDefaults.exclude, "e2e/**"],
     setupFiles: ["./vitest.setup.ts"],
+    // A migrated, seeded copy of Time's database for each test file.
+    globalSetup: ["./vitest.global-setup.ts"],
   },
 });
