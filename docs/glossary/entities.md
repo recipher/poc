@@ -1,6 +1,6 @@
 # Entities
 
-The companies that employ and pay **Workers**, ours and our **Accounts'**, and the **Payroll providers** that run their payroll, as the Entities **App** keeps them.
+The companies that employ and pay **Workers**, ours and our **Accounts'**, the **Payroll providers** that run their payroll and the **Operations teams** that operate them, as the Entities **App** keeps them.
 
 Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **Account** and **Archived** from [Records](records.md), and **Country**, **Region** and **Holiday** from [Holidays](holidays.md).
 
@@ -46,6 +46,10 @@ _Avoid_: In-house provider, own provider
 A **Payroll provider** that is a third party running the payroll for us.
 _Avoid_: Outsourced provider, bureau
 
+**Operations team**:
+One of our own teams that operates **Legal Entities**, in one **Country** and, where it has one, one of its **Regions**. A **Country** may have any number. Each **Legal Entity** is operated by exactly one, which every one of its **Pay groups** follows.
+_Avoid_: Operations, ops, operator, ops team
+
 **Milestone set**:
 The ordered **Milestones** of one **Pay period**, for one **Pay frequency**, either an **Internal milestone set** or an **External milestone set**, and never moves between them. Each **Pay frequency** has one default of each, which a **Pay group** follows unless it names its own of its kind.
 _Avoid_: Milestone template, payroll calendar, schedule, cycle
@@ -67,7 +71,7 @@ What a **Milestone** means to work beyond its **Pay period**, from a fixed list.
 _Avoid_: Tag, label, milestone type, kind
 
 **Party**:
-A **Legal Entity**, its **Account** or its **Payroll provider**, as one whose **Country**, and **Region** if it has one, decides a **Milestone**'s **Working days**. Every **Milestone** has at least one; the **Pay date**'s is its **Legal Entity** alone.
+A **Legal Entity**, its **Account**, its **Payroll provider** or its **Operations team**, as one whose **Country**, and **Region** if it has one, decides a **Milestone**'s **Working days**. Every **Milestone** has at least one; the **Pay date**'s is its **Legal Entity** alone.
 _Avoid_: Stakeholder, participant, owner
 
 **Milestone set version**:
