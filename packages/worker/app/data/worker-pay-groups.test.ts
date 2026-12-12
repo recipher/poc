@@ -564,6 +564,177 @@ describe("a Misassigned Worker", () => {
   });
 });
 
+describe("an EOR worker", () => {
+  it("is a Worker with an Account in an Internal Legal Entity's Pay group, employed by it", async () => {
+    const id = await addedByAdministrator(
+      newWorker({ accountId: acme.id, payGroupId: recipherMonthly.id }),
+    );
+
+    expect(await data.findWorker(id)).toMatchObject({
+      employerOfRecord: { id: recipherLtd.id, legalName: "Recipher Ltd" },
+    });
+  });
+
+  it("isn't an Unallocated Worker in an Internal Pay group", async () => {
+    const id = await addedByAdministrator(
+      newWorker({ payGroupId: recipherMonthly.id }),
+    );
+
+    expect(await data.findWorker(id)).toMatchObject({
+      employerOfRecord: null,
+    });
+  });
+
+  it("isn't a Worker in their Account's own Legal Entity's Pay group", async () => {
+    const id = await addedByAdministrator(
+      newWorker({ accountId: acme.id, payGroupId: acmeMonthly.id }),
+    );
+
+    expect(await data.findWorker(id)).toMatchObject({
+      employerOfRecord: null,
+    });
+  });
+
+  it("isn't a Worker with no Pay group, or one the Copy doesn't know", async () => {
+    const none = await addedByAdministrator(newWorker({ accountId: acme.id }));
+    const unknown = await addedByAdministrator(
+      newWorker({ accountId: acme.id }),
+    );
+    await owner
+      .updateTable("workers")
+      .set({ payGroupId: unknownId })
+      .where("id", "=", unknown)
+      .execute();
+
+    expect(await data.findWorker(none)).toMatchObject({
+      employerOfRecord: null,
+    });
+    expect(await data.findWorker(unknown)).toMatchObject({
+      employerOfRecord: null,
+    });
+  });
+
+  it("moves to another Account keeping their Pay group, with no warning, and to none as Unallocated", async () => {
+    const brightside = accounts.find(
+      ({ name }) => name === "Brightside Homes",
+    )!;
+    const input = newWorker({
+      accountId: acme.id,
+      payGroupId: recipherMonthly.id,
+    });
+    const id = await addedByAdministrator(input);
+
+    const moved = await data.editWorker(
+      id,
+      { ...input, accountId: brightside.id },
+      { administrator: true },
+    );
+    expect(moved).toMatchObject({
+      ok: true,
+      value: { accountId: brightside.id, payGroupId: recipherMonthly.id },
+    });
+    expect(await data.findWorker(id)).toMatchObject({
+      misassigned: [],
+      employerOfRecord: { id: recipherLtd.id },
+    });
+
+    const unallocated = await data.editWorker(
+      id,
+      { ...input, accountId: null },
+      { administrator: true },
+    );
+    expect(unallocated).toMatchObject({
+      ok: true,
+      value: { accountId: null, payGroupId: recipherMonthly.id },
+    });
+    expect(await data.findWorker(id)).toMatchObject({
+      misassigned: [],
+      employerOfRecord: null,
+    });
+  });
+});
+
+describe("listing EOR workers", () => {
+  /** The ids of the EOR workers `options` list, among `among`. */
+  const eorIds = async (
+    among: string[],
+    options: {
+      visible?: string[] | "all";
+      archived?: boolean;
+      misassigned?: boolean;
+    } = {},
+  ) => {
+    const { workers } = await data.searchWorkers("Mia Novak", {
+      visible: "all",
+      ...options,
+      eor: true,
+      size: 1000,
+    });
+    return workers.map(({ id }) => id).filter((id) => among.includes(id));
+  };
+
+  it("lists exactly the Workers who have an Employer of record", async () => {
+    const brightside = accounts.find(
+      ({ name }) => name === "Brightside Homes",
+    )!;
+    const among: string[] = [];
+    for (const [fields, payGroupId] of [
+      [{ accountId: acme.id }, recipherMonthly.id],
+      [{ accountId: brightside.id }, recipherWeekly.id],
+      [{ accountId: acme.id, country: "NL" }, recipherBv.id],
+      [{}, recipherMonthly.id],
+      [{ accountId: acme.id }, acmeMonthly.id],
+      [{ accountId: acme.id }, acmeScotland.id],
+      [{ accountId: acme.id }, unknownId],
+      [{ accountId: acme.id }, null],
+    ] as const) {
+      const id = await addedByAdministrator(newWorker(fields));
+      await owner
+        .updateTable("workers")
+        .set({ payGroupId })
+        .where("id", "=", id)
+        .execute();
+      among.push(id);
+    }
+    // Archived, or in another Country, they're still paid there.
+    await archivePayGroup(recipherWeekly.id);
+    await changeLegalEntity(recipherBv.legalEntityId, { country: "BE" });
+
+    const flagged: string[] = [];
+    for (const id of among) {
+      if ((await data.findWorker(id))!.employerOfRecord) flagged.push(id);
+    }
+    expect(flagged).toEqual(among.slice(0, 3));
+    expect((await eorIds(among)).sort()).toEqual([...flagged].sort());
+  });
+
+  it("lists only those visible, only the Archived with archived, and combines with misassigned", async () => {
+    const shown = await addedByAdministrator(
+      newWorker({ accountId: acme.id, payGroupId: recipherMonthly.id }),
+    );
+    const hidden = await addedByAdministrator(
+      newWorker({ accountId: acme.id, payGroupId: recipherMonthly.id }),
+    );
+    const archived = await addedByAdministrator(
+      newWorker({ accountId: acme.id, payGroupId: recipherMonthly.id }),
+    );
+    const weekly = await addedByAdministrator(
+      newWorker({ accountId: acme.id, payGroupId: recipherWeekly.id }),
+    );
+    await data.archiveWorker(archived);
+    await archivePayGroup(recipherWeekly.id);
+    const among = [shown, hidden, archived, weekly];
+
+    expect(
+      (await eorIds(among, { visible: [shown, archived, weekly] })).sort(),
+    ).toEqual([shown, weekly].sort());
+    expect(
+      await eorIds(among, { visible: [shown, archived], archived: true }),
+    ).toEqual([archived]);
+    expect(await eorIds(among, { misassigned: true })).toEqual([weekly]);
+  });
+});
+
 describe("listing Misassigned Workers", () => {
   /** The ids of the Misassigned Workers `options` list, among `among`. */
   const misassignedIds = async (

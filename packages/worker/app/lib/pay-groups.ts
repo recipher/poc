@@ -105,3 +105,21 @@ export function whyMisassigned(
   if (legalEntity.archived) reasons.push("legalEntityArchived");
   return [...reasons, ...misfits(legalEntity, worker)];
 }
+
+/**
+ * The Internal Legal Entity that employs a Worker in `payGroup` as an EOR
+ * worker (ADR 0064), or `null` if they aren't one: an EOR worker has an
+ * Account, and their Pay group's Legal Entity is Internal. An Unallocated
+ * Worker in an Internal Pay group isn't one, nor is a Worker with no Pay
+ * group, or whose Pay group or Legal Entity the Copies don't know yet.
+ * Whether either is Archived, or fits, doesn't matter: they're still paid
+ * there. Worked out as a Worker is read, never stored.
+ */
+export function employerOfRecord<L extends { accountId: string | null }>(
+  payGroup: { legalEntity: L | null } | null,
+  worker: { accountId: string | null },
+): L | null {
+  const legalEntity = payGroup?.legalEntity;
+  if (!legalEntity || worker.accountId === null) return null;
+  return legalEntity.accountId === null ? legalEntity : null;
+}

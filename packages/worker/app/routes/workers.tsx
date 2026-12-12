@@ -39,7 +39,8 @@ import type { Route } from "./+types/workers";
  * offers Add only with `can_create`. When FGA doesn't answer and nothing is
  * cached, it lists nothing and offers a retry: it fails closed. Only an
  * Administrator, whose list is unfiltered, may list only the Misassigned
- * Workers: anyone else's `misassigned` is ignored.
+ * Workers: anyone else's `misassigned` is ignored. Anyone may list only the
+ * EOR workers among those they see (`eor`).
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const search = listSearchOfRequest(request);
@@ -55,6 +56,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       query,
       archived,
       misassigned: false,
+      eor: search.eor,
       administrator: false,
       size,
       unavailable: true,
@@ -81,11 +83,13 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   }
   const administrator = visible === "all";
   const misassigned = administrator && search.misassigned;
+  const { eor } = search;
   return {
     view: "list" as const,
     query,
     archived,
     misassigned,
+    eor,
     administrator,
     size,
     unavailable: false,
@@ -94,6 +98,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       visible,
       archived,
       misassigned,
+      eor,
       page,
       size,
     })),
@@ -101,11 +106,16 @@ export async function loader({ request, context }: Route.LoaderArgs) {
 }
 
 /** What the list says when it lists nothing. */
-function emptyMessage(query: string, archived: boolean, misassigned: boolean) {
+function emptyMessage(
+  query: string,
+  archived: boolean,
+  misassigned: boolean,
+  eor: boolean,
+) {
   const workers = [
     archived && "archived",
     misassigned && "misassigned",
-    "workers",
+    eor ? "EOR workers" : "workers",
   ]
     .filter(Boolean)
     .join(" ");
@@ -154,10 +164,12 @@ function Unavailable() {
 export default function Workers({ loaderData }: Route.ComponentProps) {
   // Added, changed, Archived and restored Workers show without a reload, and
   // so do changes to the Accounts they work for, once Worker's Copy has them,
-  // and, listing the Misassigned, to Pay groups and Legal Entities.
-  const misassigned = loaderData.view === "list" && loaderData.misassigned;
+  // and, listing the Misassigned or the EOR workers, to Pay groups and
+  // Legal Entities.
+  const byPayGroup =
+    loaderData.view === "list" && (loaderData.misassigned || loaderData.eor);
   useNudges({
-    kinds: misassigned
+    kinds: byPayGroup
       ? ["worker", "account", "pay-group", "legal-entity"]
       : ["worker", "account"],
   });
@@ -215,6 +227,7 @@ function WorkersList({
   query,
   archived,
   misassigned,
+  eor,
   administrator,
   size,
   unavailable,
@@ -295,7 +308,7 @@ function WorkersList({
           </ul>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {emptyMessage(query, archived, misassigned)}
+            {emptyMessage(query, archived, misassigned, eor)}
           </p>
         )}
         {/* Previous and Next keep the path, so the selection stays open. */}
@@ -304,7 +317,7 @@ function WorkersList({
           pages={pages}
           href={(to) =>
             pathname +
-            searchFor({ query, archived, misassigned, page: to, size })
+            searchFor({ query, archived, misassigned, eor, page: to, size })
           }
           renderLink={({ href, ...props }) => (
             <Link to={href} preventScrollReset {...props} />
@@ -318,6 +331,7 @@ function WorkersList({
                 query,
                 archived: !archived,
                 misassigned,
+                eor,
                 page: 1,
                 size,
               }),
@@ -334,15 +348,40 @@ function WorkersList({
                   query,
                   archived,
                   misassigned: !misassigned,
+                  eor,
                   page: 1,
                   size,
                 }),
               }}
               className={filterLink}
             >
-              {misassigned ? "Show all" : "Show misassigned"}
+              {misassigned
+                ? eor
+                  ? "Show all EOR workers"
+                  : "Show all"
+                : "Show misassigned"}
             </Link>
           )}
+          <Link
+            to={{
+              pathname: "/",
+              search: searchFor({
+                query,
+                archived,
+                misassigned,
+                eor: !eor,
+                page: 1,
+                size,
+              }),
+            }}
+            className={filterLink}
+          >
+            {eor
+              ? misassigned
+                ? "Show all misassigned"
+                : "Show all"
+              : "Show EOR workers"}
+          </Link>
         </div>
       </section>
       <section

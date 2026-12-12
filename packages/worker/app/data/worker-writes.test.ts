@@ -56,6 +56,7 @@ const shown = (worker: (typeof seeded)[number], archived: boolean) => ({
   ...inList(worker, archived),
   payGroup: null,
   misassigned: [],
+  employerOfRecord: null,
 });
 
 /** A seeded Worker as the list shows it, with its seeded Account. */
@@ -103,6 +104,7 @@ describe("adding a Worker", () => {
       account: null,
       payGroup: null,
       misassigned: [],
+      employerOfRecord: null,
     });
     expect(await listed("mia novak")).toEqual([
       { id, ...mia, archived: false, account: null },
@@ -144,6 +146,7 @@ describe("editing a Worker", () => {
       account: null,
       payGroup: null,
       misassigned: [],
+      employerOfRecord: null,
     });
     const after = await audit(sanneId);
     expect(after).toMatchObject({ createdBy: SYSTEM, updatedBy: alice });
