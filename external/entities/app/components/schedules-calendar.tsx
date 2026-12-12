@@ -46,7 +46,9 @@ export function PartyToggles({
             aria-pressed={!hidden.has(party)}
             onClick={() => onToggle(party)}
             className={cn(
-              "flex cursor-pointer items-center gap-1.5 rounded-full border px-2 py-0.5",
+              // The flag a little smaller than CountryAndRegion's own, to sit
+              // in a toggle this size.
+              "flex cursor-pointer items-center gap-1.5 rounded-full border px-2 py-0.5 [&_[data-slot=country-and-region]]:gap-1.5 [&_[data-slot=country-and-region]>:first-child]:h-3",
               hidden.has(party) ? "opacity-50" : partyColours[party].soft,
             )}
           >
