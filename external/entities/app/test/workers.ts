@@ -131,16 +131,17 @@ export function workerFixtures(db: Kysely<DB>, owner: Kysely<DB>) {
   return { addLegalEntity, addPayGroup, addWorker, changeWorker };
 }
 
-/** The Workers tab's rows, each as its cells' text, once they show. */
+/**
+ * The Workers tab's rows, once they show, each as its name and the line
+ * beneath it: the Pay group, and on an Internal Legal Entity " · " and the
+ * Account or Unallocated.
+ */
 export async function rows() {
-  const table = await screen.findByRole("table", { name: "Workers" });
-  return within(table)
-    .getAllByRole("row")
-    .slice(1)
-    .map((row) =>
-      within(row)
-        .getAllByRole("cell")
-        .map((cell) => cell.textContent),
+  const list = await screen.findByRole("list", { name: "Workers" });
+  return within(list)
+    .getAllByRole("listitem")
+    .map((item) =>
+      [...item.firstElementChild!.children].map((line) => line.textContent),
     );
 }
 

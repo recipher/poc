@@ -74,7 +74,7 @@ describe("/entities/:id/workers, for an Administrator", () => {
     renderAt(`/entities/${id}/workers`, data);
 
     expect(await screen.findByText("No workers.")).toBeVisible();
-    expect(screen.queryByRole("table", { name: "Workers" })).toBeNull();
+    expect(screen.queryByRole("list", { name: "Workers" })).toBeNull();
     const options = await openPayGroupFilter();
     expect(options.map((option) => option.textContent)).toEqual(["All"]);
   });
@@ -91,15 +91,10 @@ describe("/entities/:id/workers, for an Administrator", () => {
     renderAt(`/entities/${id}/workers`, data);
 
     expect(await rows()).toEqual([
-      ["Ada Lovelace", "Monthly", "Acme Construction"],
-      ["Grace Hopper", "Monthly", "Brightside Homes"],
-      ["Hedy Lamarr", "Monthly", "Unallocated"],
+      ["Ada Lovelace", "Monthly · Acme Construction"],
+      ["Grace Hopper", "Monthly · Brightside Homes"],
+      ["Hedy Lamarr", "Monthly · Unallocated"],
     ]);
-    expect(
-      within(screen.getByRole("table", { name: "Workers" }))
-        .getAllByRole("columnheader")
-        .map((header) => header.textContent),
-    ).toEqual(["Name", "Pay group", "Account"]);
   });
 
   it("lists a Misassigned Worker, of another Account, with no warning", async () => {
@@ -182,8 +177,8 @@ describe("/entities/:id/workers, for an Administrator", () => {
     });
 
     const link = within(
-      await screen.findByRole("table", { name: "Workers" }),
-    ).getByRole("link", { name: "Ada Lovelace" });
+      await screen.findByRole("list", { name: "Workers" }),
+    ).getByRole("link", { name: /^Ada Lovelace/ });
     expect(link).toHaveAttribute(
       "href",
       `https://shell.example/worker/workers/${ada}`,
@@ -253,8 +248,8 @@ describe("/entities/:id/workers, for an Account's Owner", () => {
     ]);
     expect(await rows()).toEqual([["Ada Lovelace", "Monthly"]]);
     expect(
-      within(screen.getByRole("table", { name: "Workers" })).getByRole("link", {
-        name: "Ada Lovelace",
+      within(screen.getByRole("list", { name: "Workers" })).getByRole("link", {
+        name: /^Ada Lovelace/,
       }),
     ).toHaveAttribute("href", `https://shell.example/worker/workers/${ada}`);
   });
@@ -290,9 +285,7 @@ describe("/entities/:id/workers, for a Payroll manager", () => {
     ]);
     expect(await rows()).toEqual([["Ada Lovelace", "Monthly"]]);
     expect(
-      within(screen.getByRole("table", { name: "Workers" })).queryByRole(
-        "link",
-      ),
+      within(screen.getByRole("list", { name: "Workers" })).queryByRole("link"),
     ).toBeNull();
   });
 

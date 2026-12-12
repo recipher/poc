@@ -51,7 +51,7 @@ describe("an Employer of record's Workers tab, for a Payroll manager", () => {
     renderAt(`/entities/${id}/workers`, data, { grants: payrollManager });
 
     expect(await rows()).toEqual([
-      ["Ada Lovelace", "Monthly", "Acme Construction"],
+      ["Ada Lovelace", "Monthly · Acme Construction"],
     ]);
     const tabs = within(
       screen.getByRole("navigation", { name: "Legal entity" }),
@@ -110,7 +110,7 @@ describe("an Employer of record's page, for a Payroll manager", () => {
       expect(location()).toBe(`/entities/${id}/workers?q=payroll`),
     );
     expect(await rows()).toEqual([
-      ["Ada Lovelace", "Monthly", "Acme Construction"],
+      ["Ada Lovelace", "Monthly · Acme Construction"],
     ]);
   });
 });
@@ -300,9 +300,9 @@ describe("an Employer of record, for an Account's Owner", () => {
     });
 
     expect(await rows()).toEqual([
-      ["Ada Lovelace", "Monthly", "Acme Construction"],
+      ["Ada Lovelace", "Monthly · Acme Construction"],
     ]);
-    expect(screen.getByRole("link", { name: "Ada Lovelace" })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /^Ada Lovelace/ })).toHaveAttribute(
       "href",
       `https://shell.example/worker/workers/${ada}`,
     );

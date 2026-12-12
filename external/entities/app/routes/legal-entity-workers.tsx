@@ -1,4 +1,6 @@
+import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import {
   Select,
   SelectContent,
@@ -6,14 +8,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@poc/ui/components/table";
 import { searchOf } from "@poc/ui/lib/search-string";
 import { data, useLocation, useNavigate } from "react-router";
 
@@ -124,11 +118,11 @@ function PayGroupFilter({
 }
 
 /**
- * The Legal Entity's Workers tab: the Pay group filter above each Worker's
- * name and Pay group, and, on an Internal Legal Entity, their Account, or
- * Unallocated. Each name links to the Worker's page in Worker, through the
- * Shell, when the Worker says so. A Misassigned Worker is listed like any
- * other: Worker decides that (ADR 0061).
+ * The Legal Entity's Workers tab: the Pay group filter above a list, like
+ * Account's, of each Worker's name over their Pay group and, on an Internal
+ * Legal Entity, their Account, or Unallocated. A row links to the Worker's
+ * page in Worker, through the Shell, when the Worker says so. A Misassigned
+ * Worker is listed like any other: Worker decides that (ADR 0061).
  */
 export default function LegalEntityWorkers({
   loaderData,
@@ -139,40 +133,40 @@ export default function LegalEntityWorkers({
     <div className="flex flex-col gap-4">
       <PayGroupFilter payGroup={payGroup} payGroups={payGroups} />
       {workers.length === 0 ? (
-        <p className="text-sm text-muted-foreground">No workers.</p>
+        <Alert role="note" className="border-0 bg-transparent px-0">
+          <InformationCircleIcon aria-hidden className="size-4" />
+          <AlertTitle>No workers.</AlertTitle>
+        </Alert>
       ) : (
-        <Table aria-label="Workers" className="rounded-md border">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Pay group</TableHead>
-              {internal && <TableHead>Account</TableHead>}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {workers.map((worker) => (
-              <TableRow key={worker.id}>
-                <TableCell>
-                  {worker.linked ? (
-                    <ShellLink
-                      app="worker"
-                      to={`/workers/${worker.id}`}
-                      className="underline"
-                    >
-                      {worker.name}
-                    </ShellLink>
-                  ) : (
-                    worker.name
-                  )}
-                </TableCell>
-                <TableCell>{worker.payGroup.name}</TableCell>
-                {internal && (
-                  <TableCell>{worker.account?.name ?? "Unallocated"}</TableCell>
+        <ul aria-label="Workers" className="flex flex-col gap-1">
+          {workers.map((worker) => {
+            const row = (
+              <>
+                <span className="font-medium">{worker.name}</span>
+                <span className="text-sm text-muted-foreground">
+                  {internal
+                    ? `${worker.payGroup.name} · ${worker.account?.name ?? "Unallocated"}`
+                    : worker.payGroup.name}
+                </span>
+              </>
+            );
+            return (
+              <li key={worker.id}>
+                {worker.linked ? (
+                  <ShellLink
+                    app="worker"
+                    to={`/workers/${worker.id}`}
+                    className="flex flex-col px-3 py-2"
+                  >
+                    {row}
+                  </ShellLink>
+                ) : (
+                  <div className="flex flex-col px-3 py-2">{row}</div>
                 )}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
+              </li>
+            );
+          })}
+        </ul>
       )}
     </div>
   );
