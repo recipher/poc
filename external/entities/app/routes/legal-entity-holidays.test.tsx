@@ -320,7 +320,7 @@ describe("Remove, on a Holiday", () => {
     );
 
     await waitFor(async () =>
-      expect(await rows()).toContain("26 DecBoxing DayObserved 28 DecWorked"),
+      expect(await rows()).toContain("26 DecBoxing DayWorkedObserved 28 Dec"),
     );
     expect(
       await data.findPartyHolidays({ party: "legalEntity", id }, 2026),

@@ -34,6 +34,14 @@ const dayAndMonthFormat = new Intl.DateTimeFormat("en-GB", {
 const dayAndMonth = (iso: string) =>
   dayAndMonthFormat.format(new Date(`${iso}T00:00:00Z`));
 
+/** A Worked or Closure badge, in amber, as the Apps' other warnings are. */
+const amberBadge =
+  "border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200";
+
+/** Grey at rest, darkening on hover, with no background. */
+const dayButtonClass =
+  "text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent";
+
 /**
  * A Party's Holidays tab (ADR 0063), modelled on the Holidays App's page:
  * Add a Closure, if `editable`, then the year chooser, of `years`, which
@@ -87,11 +95,11 @@ export function PartyHolidaysTab({
         </p>
       )}
       {days.length > 0 && (
-        <ul aria-label="Holidays" className="flex flex-col gap-1">
+        <ul aria-label="Holidays" className="flex flex-col">
           {days.map((day) => (
             <li
               key={`${day.kind} ${day.date} ${day.kind === "holiday" ? day.name : ""}`}
-              className="flex items-baseline gap-3 rounded-md px-3 py-2"
+              className="group flex items-center gap-3 rounded-md px-3 py-1 hover:bg-muted/50"
             >
               <DayRow day={day} editable={editable} />
             </li>
@@ -106,11 +114,11 @@ export function PartyHolidaysTab({
 }
 
 /**
- * A row's content: its date, its name, if it has one, then a Holiday's
- * Observed date and Region, and Worked badge if the Party works it; a
- * Closure's badge; or, for a Worked Holiday with no Holiday, that there's
- * none, and its Worked badge. Each, if `editable`, with its Remove or
- * Restore.
+ * A row's content: its date, its name, if it has one, with a Holiday's
+ * Worked badge if the Party works it, or a Closure's badge, and under it a
+ * Holiday's Observed date and Region; or, for a Worked Holiday with no
+ * Holiday, that there's none, and its Worked badge. Each, if `editable`,
+ * with its Remove or Restore, shown on the row's hover or focus.
  */
 function DayRow({ day, editable }: { day: PartyDay; editable: boolean }) {
   return (
@@ -123,18 +131,22 @@ function DayRow({ day, editable }: { day: PartyDay; editable: boolean }) {
       </time>
       {day.kind === "holiday" ? (
         <>
-          <span className="min-w-0 flex-1 font-medium">{day.name}</span>
-          {day.observed && (
-            <span className="shrink-0 text-xs text-muted-foreground">
-              Observed {dayAndMonth(day.observed)}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{day.name}</span>
+              {day.worked && <Badge variant="outline" className={amberBadge}>Worked</Badge>}
             </span>
-          )}
-          {day.region && (
-            <span className="shrink-0 text-xs text-muted-foreground">
-              {regionName(day.region)}
-            </span>
-          )}
-          {day.worked && <Badge variant="secondary">Worked</Badge>}
+            {(day.observed ?? day.region) && (
+              <span className="text-xs text-muted-foreground">
+                {[
+                  day.observed && `Observed ${dayAndMonth(day.observed)}`,
+                  day.region && regionName(day.region),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              </span>
+            )}
+          </div>
           {editable && (
             <DayButton
               intent={day.worked ? "restore" : "remove"}
@@ -145,18 +157,22 @@ function DayRow({ day, editable }: { day: PartyDay; editable: boolean }) {
         </>
       ) : day.kind === "closure" ? (
         <>
-          <span className="min-w-0 flex-1 font-medium">{day.name}</span>
-          <Badge variant="outline">Closure</Badge>
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {day.name && <span className="font-medium">{day.name}</span>}
+            <Badge variant="outline" className={amberBadge}>Closure</Badge>
+          </span>
           {editable && (
             <DayButton intent="remove" day="closure" date={day.date} />
           )}
         </>
       ) : (
         <>
-          <span className="min-w-0 flex-1 text-muted-foreground italic">
-            No Holiday on this date
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <span className="text-muted-foreground italic">
+              No Holiday on this date
+            </span>
+            <Badge variant="outline" className={amberBadge}>Worked</Badge>
           </span>
-          <Badge variant="secondary">Worked</Badge>
           {editable && (
             <DayButton intent="restore" day="holiday" date={day.date} />
           )}
@@ -168,7 +184,8 @@ function DayRow({ day, editable }: { day: PartyDay; editable: boolean }) {
 
 /**
  * A row's Remove or Restore, of the Closure or the Holiday, by the Worked
- * Holiday's date, on `date`: quick to undo, so it doesn't ask.
+ * Holiday's date, on `date`: quick to undo, so it doesn't ask. An icon
+ * alone, named by its label, shown while its row is hovered or focused.
  */
 function DayButton({
   intent,
@@ -180,8 +197,12 @@ function DayButton({
   date: string;
 }) {
   const Icon = intent === "remove" ? XMarkIcon : ArrowUturnLeftIcon;
+  const label = `${intent === "remove" ? "Remove" : "Restore"} ${day === "closure" ? "Closure" : "Holiday"} on ${formatDate(date)}`;
   return (
-    <Form method="post" className="self-center">
+    <Form
+      method="post"
+      className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+    >
       <input type="hidden" name="day" value={day} />
       <input type="hidden" name="date" value={date} />
       <Button
@@ -189,11 +210,12 @@ function DayButton({
         name="intent"
         value={intent}
         variant="ghost"
-        size="sm"
-        aria-label={`${intent === "remove" ? "Remove" : "Restore"} ${day === "closure" ? "Closure" : "Holiday"} on ${formatDate(date)}`}
+        size="icon-sm"
+        className={dayButtonClass}
+        aria-label={label}
+        title={label}
       >
         <Icon aria-hidden className="size-4" />
-        {intent === "remove" ? "Remove" : "Restore"}
       </Button>
     </Form>
   );

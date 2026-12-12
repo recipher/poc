@@ -33,6 +33,14 @@ const dayAndMonthFormat = new Intl.DateTimeFormat("en-GB", {
 const dayAndMonth = (iso: string) =>
   dayAndMonthFormat.format(new Date(`${iso}T00:00:00Z`));
 
+/** A Worked or Closure badge, in amber, as the Apps' other warnings are. */
+const amberBadge =
+  "border-amber-400 bg-amber-50 text-amber-800 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200";
+
+/** Grey at rest, darkening on hover, with no background. */
+const dayButtonClass =
+  "text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent";
+
 /**
  * An Account's Holidays tab (ADR 0063), modelled on the Holidays App's page,
  * as Entities' Legal Entity's is: Add a Closure, if `editable`, then the
@@ -84,11 +92,11 @@ export function AccountHolidaysTab({
         </p>
       )}
       {days.length > 0 && (
-        <ul aria-label="Holidays" className="flex flex-col gap-1">
+        <ul aria-label="Holidays" className="flex flex-col">
           {days.map((day) => (
             <li
               key={`${day.kind} ${day.date}`}
-              className="flex items-baseline gap-3 rounded-md px-3 py-2"
+              className="group flex items-center gap-3 rounded-md px-3 py-1 hover:bg-muted/50"
             >
               <DayRow day={day} editable={editable} />
             </li>
@@ -103,9 +111,10 @@ export function AccountHolidaysTab({
 }
 
 /**
- * A row's content: its date, its name, if it has one, then a Holiday's
- * Observed date and whether it's worked, or a Closure's badge, and, if
- * `editable`, the button that changes it.
+ * A row's content: its date, its name, if it has one, with a Holiday's
+ * Worked badge or a Closure's, and under it a Holiday's Observed date, and,
+ * if `editable`, the button that changes it, shown on the row's hover or
+ * focus.
  */
 function DayRow({ day, editable }: { day: AccountDay; editable: boolean }) {
   return (
@@ -118,21 +127,29 @@ function DayRow({ day, editable }: { day: AccountDay; editable: boolean }) {
       </time>
       {day.kind === "holiday" && (
         <>
-          <span
-            className={
-              day.worked
-                ? "min-w-0 flex-1 font-medium text-muted-foreground line-through"
-                : "min-w-0 flex-1 font-medium"
-            }
-          >
-            {day.name}
-          </span>
-          {day.observed && (
-            <span className="shrink-0 text-xs text-muted-foreground">
-              Observed {dayAndMonth(day.observed)}
+          <div className="flex min-w-0 flex-1 flex-col">
+            <span className="flex flex-wrap items-center gap-2">
+              <span
+                className={
+                  day.worked
+                    ? "font-medium text-muted-foreground line-through"
+                    : "font-medium"
+                }
+              >
+                {day.name}
+              </span>
+              {day.worked && (
+                <Badge variant="outline" className={amberBadge}>
+                  Worked
+                </Badge>
+              )}
             </span>
-          )}
-          {day.worked && <Badge variant="outline">Worked</Badge>}
+            {day.observed && (
+              <span className="text-xs text-muted-foreground">
+                Observed {dayAndMonth(day.observed)}
+              </span>
+            )}
+          </div>
           {editable && (
             <DayButton
               intent={day.worked ? "restore" : "work"}
@@ -145,17 +162,25 @@ function DayRow({ day, editable }: { day: AccountDay; editable: boolean }) {
       )}
       {day.kind === "workedHoliday" && (
         <>
-          <span className="min-w-0 flex-1 text-sm text-muted-foreground">
-            No Holiday on this date
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">
+              No Holiday on this date
+            </span>
+            <Badge variant="outline" className={amberBadge}>
+              Worked
+            </Badge>
           </span>
-          <Badge variant="outline">Worked</Badge>
           {editable && <DayButton intent="restore" date={day.date} />}
         </>
       )}
       {day.kind === "closure" && (
         <>
-          <span className="min-w-0 flex-1 font-medium">{day.name}</span>
-          <Badge variant="outline">Closure</Badge>
+          <span className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {day.name && <span className="font-medium">{day.name}</span>}
+            <Badge variant="outline" className={amberBadge}>
+              Closure
+            </Badge>
+          </span>
           {editable && <DayButton intent="remove" date={day.date} />}
         </>
       )}
@@ -166,7 +191,8 @@ function DayRow({ day, editable }: { day: AccountDay; editable: boolean }) {
 /**
  * A row's Remove or Restore: each quick to undo by the other, or by adding
  * the Closure again, so none asks. Named for its Holiday, if it has one,
- * else by its date.
+ * else by its date. An icon alone, named by its label, shown while its row
+ * is hovered or focused.
  */
 function DayButton({
   intent,
@@ -181,8 +207,12 @@ function DayButton({
   const what =
     holiday ??
     `${intent === "remove" ? "Closure" : "Holiday"} on ${formatDate(date)}`;
+  const label = `${restores ? "Restore" : "Remove"} ${what}`;
   return (
-    <Form method="post" className="self-center">
+    <Form
+      method="post"
+      className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+    >
       <input type="hidden" name="date" value={date} />
       {holiday && <input type="hidden" name="holiday" value={holiday} />}
       <Button
@@ -190,15 +220,16 @@ function DayButton({
         name="intent"
         value={intent}
         variant="ghost"
-        size="sm"
-        aria-label={`${restores ? "Restore" : "Remove"} ${what}`}
+        size="icon-sm"
+        className={dayButtonClass}
+        aria-label={label}
+        title={label}
       >
         {restores ? (
           <ArrowUturnLeftIcon aria-hidden className="size-4" />
         ) : (
           <XMarkIcon aria-hidden className="size-4" />
         )}
-        {restores ? "Restore" : "Remove"}
       </Button>
     </Form>
   );

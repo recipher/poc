@@ -381,7 +381,7 @@ describe("Remove and Restore", () => {
       "Removed Boxing Day",
     );
     await waitFor(async () =>
-      expect(await rows()).toContain("26 DecBoxing DayObserved 28 DecWorked"),
+      expect(await rows()).toContain("26 DecBoxing DayWorkedObserved 28 Dec"),
     );
     expect(await asAlice.findAccountHolidays(id, 2026)).toMatchObject({
       days: expect.arrayContaining([
