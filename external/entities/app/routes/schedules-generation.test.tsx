@@ -231,14 +231,14 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
     ]);
   });
 
-  it("goes to the grid from See them in the grid", async () => {
+  it("goes to the grid from View them now", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "SK");
     await holdCountryYears(owner, "SK", { 2026: {} });
     const id = await generate(payGroupId, "2026-12-01", "2026-12-01");
     renderAt(`/schedules/${payGroupId}/generations/${id}?q=payroll`, data);
 
     fireEvent.click(
-      (await result()).getByRole("link", { name: "See them in the grid" }),
+      (await result()).getByRole("link", { name: "View them now" }),
     );
 
     expect(

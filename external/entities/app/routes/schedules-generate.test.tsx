@@ -196,7 +196,7 @@ describe("/schedules/:payGroupId/generate", () => {
     ).toEqual(["Dec 2026 · New · Draft", "Jan 2027 · New · Draft"]);
 
     fireEvent.click(
-      within(result).getByRole("link", { name: "See them in the grid" }),
+      within(result).getByRole("link", { name: "View them now" }),
     );
 
     const [december, january, february] = await rows();
