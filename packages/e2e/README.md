@@ -43,7 +43,7 @@ The stub's Users are in `stub/config.ts`'s `users`. **A User's key is their `sub
 | `priya` | Priya Shah   | Owns Acme Construction and Granite & Co                | `impersonation.spec.ts`: the one User in `POC_IMPERSONATE`                                        |
 | `hana`  | Hana Sato    | Made an Administrator for a few seconds                | `administrators.spec.ts`                                                                          |
 | `paula` | Paula Grant  | Account: Acme Construction's seeded Payroll manager    | shared; no spec changes her membership                                                            |
-| `wendy` | Wendy Cole   | Account: Acme Construction's seeded Workforce manager  | shared; no spec changes her membership                                                            |
+| `wendy` | Wendy Cole   | Account and Worker: Acme's seeded Workforce manager    | shared; no spec changes her membership; `workforce-managers.spec.ts` adds Workers to Acme         |
 | `quinn` | Quinn Reid   | Made an Account's Owner                                | `account-members.spec.ts`: adds and removes rhys                                                  |
 | `rhys`  | Rhys Owen    | Made a member of quinn's Account, then removed         | `account-members.spec.ts`                                                                         |
 

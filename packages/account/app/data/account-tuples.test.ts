@@ -372,9 +372,12 @@ describe("Account's member changes write its role tuples", () => {
 
     await data.removeMember(first.id, "pam@removed.test");
 
-    expect(writer.deleted).toEqual([
+    expect(writer.deleted).toContainEqual(
       role(first.id, "payroll_manager", "pam@removed.test"),
-    ]);
+    );
+    expect(writer.deleted).not.toContainEqual(
+      accountMember("pam@removed.test"),
+    );
     expect(writer.written).toContainEqual(accountMember("pam@removed.test"));
     writer.clear();
 
@@ -465,9 +468,12 @@ describe("Account's member changes write its role tuples", () => {
     expect(writer.written).toContainEqual(
       role(id, "payroll_manager", "pam@roles.test"),
     );
-    expect(writer.deleted).toEqual([
+    expect(writer.deleted).toContainEqual(
       role(id, "workforce_manager", "pam@roles.test"),
-    ]);
+    );
+    expect(writer.deleted).not.toContainEqual(
+      role(id, "payroll_manager", "pam@roles.test"),
+    );
   });
 
   it("enqueues a change to members made by hand, as the trigger sees it", async () => {
@@ -489,6 +495,89 @@ describe("Account's member changes write its role tuples", () => {
         role(id, "workforce_manager", "wes@roles.test"),
         accountMember("wes@roles.test"),
       ]),
+    );
+  });
+});
+
+const workforceManager = (email: string) => ({
+  user: `user:${email}`,
+  relation: "workforce_manager",
+  object: "app:worker",
+});
+
+describe("Workforce managers' membership of the Worker App", () => {
+  it("is written for a Workforce manager, and not for a Payroll manager", async () => {
+    const { id } = await added({ ownerEmail: "mia@workforce.test" });
+    writer.clear();
+
+    await data.addMember(id, {
+      email: "wes@workforce.test",
+      roles: ["workforce_manager"],
+    });
+    await data.addMember(id, {
+      email: "pam@workforce.test",
+      roles: ["payroll_manager"],
+    });
+
+    expect(writer.written).toContainEqual(
+      workforceManager("wes@workforce.test"),
+    );
+    expect(writer.written).not.toContainEqual(
+      workforceManager("pam@workforce.test"),
+    );
+    expect(writer.written).not.toContainEqual({
+      user: "user:wes@workforce.test",
+      relation: "member",
+      object: "app:worker",
+    });
+  });
+
+  it("goes when the role is taken away, though they stay a member", async () => {
+    const { id } = await added({ ownerEmail: "mia@workforce.test" });
+    await data.addMember(id, {
+      email: "max@workforce.test",
+      roles: ["payroll_manager", "workforce_manager"],
+    });
+    writer.clear();
+
+    await data.changeMemberRoles(id, {
+      email: "max@workforce.test",
+      roles: ["payroll_manager"],
+    });
+
+    expect(writer.deleted).toContainEqual(
+      workforceManager("max@workforce.test"),
+    );
+    expect(writer.written).toContainEqual(accountMember("max@workforce.test"));
+  });
+
+  it("stays while they're a Workforce manager of another Account, Archived ones included", async () => {
+    const first = await added({ ownerEmail: "mia@workforce.test" });
+    const second = await added({ ownerEmail: "ola@workforce.test" });
+    for (const { id } of [first, second]) {
+      await data.addMember(id, {
+        email: "wendy@workforce.test",
+        roles: ["workforce_manager"],
+      });
+    }
+    await data.archiveAccount(second.id);
+    writer.clear();
+
+    await data.removeMember(first.id, "wendy@workforce.test");
+
+    expect(writer.written).toContainEqual(
+      workforceManager("wendy@workforce.test"),
+    );
+    expect(writer.deleted).not.toContainEqual(
+      workforceManager("wendy@workforce.test"),
+    );
+    writer.clear();
+
+    await data.restoreAccount(second.id);
+    await data.removeMember(second.id, "wendy@workforce.test");
+
+    expect(writer.deleted).toContainEqual(
+      workforceManager("wendy@workforce.test"),
     );
   });
 });

@@ -23,9 +23,11 @@ import type { Route } from "./+types/account";
 /**
  * The Account's tabs, each a child route at the Account's address plus
  * `path`. Another tab is another child route and another entry here.
+ * Workers shows only to a User who may view the Account's Workers
+ * (`can_view_workers`): a Payroll manager may not (ADR 0062).
  */
 const tabs = [
-  { label: "Workers", path: "" },
+  { label: "Workers", path: "", workers: true },
   { label: "Legal Entities", path: "/legal-entities" },
   { label: "Notes", path: "/notes" },
   { label: "Members", path: "/members" },
@@ -37,11 +39,10 @@ const tabs = [
  * found if they may not view it.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
-  const may = await recordActions(
-    context,
-    `account:${params.id}`,
-    accountPageActions,
-  );
+  const may = await recordActions(context, `account:${params.id}`, [
+    ...accountPageActions,
+    "can_view_workers",
+  ]);
   const account = await context.get(accountDataContext).findAccount(params.id);
   if (!account) throw data(null, { status: 404 });
   return { account, may };
@@ -142,11 +143,13 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   const tabBar = (
     <TabBar
       label="Account"
-      tabs={tabs.map((tab) => ({
-        label: tab.label,
-        href: `${base}${tab.path}${search}`,
-        current: path === `${base}${tab.path}`,
-      }))}
+      tabs={tabs
+        .filter((tab) => !tab.workers || may.can_view_workers)
+        .map((tab) => ({
+          label: tab.label,
+          href: `${base}${tab.path}${search}`,
+          current: path === `${base}${tab.path}`,
+        }))}
       renderLink={({ href, ...props }) => <Link to={href} {...props} />}
     />
   );
