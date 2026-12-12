@@ -117,6 +117,38 @@ describe("approving Drafts from the Schedules tab", () => {
     expect(within(january).getByText("New")).toBeVisible();
   });
 
+  it("chooses or unchooses every Draft at once from the header, which shows some chosen as mixed", async () => {
+    const { payGroupId } = await liveAndReplaced("ME", "MK");
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    const all = await within(await pane()).findByRole("checkbox", {
+      name: "Choose all",
+    });
+    const each = async () =>
+      ["Dec 2026", "Jan 2027"].map(async (label) =>
+        within(await row(label))
+          .getByRole("checkbox", { name: `Choose ${label}` })
+          .getAttribute("aria-checked"),
+      );
+    const states = async () => Promise.all(await each());
+
+    expect(all).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(all);
+    expect(await states()).toEqual(["false", "false"]);
+    expect(all).toHaveAttribute("aria-checked", "false");
+    fireEvent.click(all);
+    expect(await states()).toEqual(["true", "true"]);
+
+    fireEvent.click(
+      within(await row("Jan 2027")).getByRole("checkbox", {
+        name: "Choose Jan 2027",
+      }),
+    );
+    expect(all).toHaveAttribute("aria-checked", "mixed");
+    fireEvent.click(all);
+    expect(await states()).toEqual(["true", "true"]);
+  });
+
   it("ticks every Draft, and approves the chosen ones once confirmed", async () => {
     const { payGroupId } = await liveAndReplaced("SE", "NO");
     await data.generateSchedules(payGroupId, {
