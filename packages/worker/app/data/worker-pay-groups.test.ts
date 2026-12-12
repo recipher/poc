@@ -652,6 +652,31 @@ describe("an EOR worker", () => {
       employerOfRecord: null,
     });
   });
+  it("records a move to another Account in their History, as any Account change", async () => {
+    const brightside = accounts.find(
+      ({ name }) => name === "Brightside Homes",
+    )!;
+    const input = newWorker({
+      accountId: acme.id,
+      payGroupId: recipherMonthly.id,
+    });
+    const id = await addedByAdministrator(input);
+
+    await data.editWorker(
+      id,
+      { ...input, accountId: brightside.id },
+      { administrator: true },
+    );
+
+    const [moved] = (await data.listChanges(id)).changes;
+    expect(moved).toMatchObject({
+      kind: "edited",
+      version: 2,
+      by: alice,
+      before: { accountId: acme.id },
+      after: { accountId: brightside.id },
+    });
+  });
 });
 
 describe("listing EOR workers", () => {
