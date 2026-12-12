@@ -57,8 +57,8 @@ async function addAccount(page: Page, name: string, owner: string) {
 /** Adds `email` as a member with `role` on the Account members tab open in `app`. */
 async function addMember(app: FrameLocator, email: string, role: string) {
   await app.getByRole("textbox", { name: "Add an Account member" }).fill(email);
-  await app.getByRole("checkbox", { name: role }).first().check();
-  await app.getByRole("button", { name: "Add Account member" }).click();
+  await app.getByRole("switch", { name: role }).first().click();
+  await app.getByRole("button", { name: "Add member" }).click();
 }
 
 /** The members listed on the Account members tab open in `app`. */
@@ -98,7 +98,9 @@ async function expectReadOnly(
   await expect(
     app.getByRole("textbox", { name: "Add an Account member" }),
   ).toHaveCount(0);
-  await expect(app.getByRole("button", { name: "Remove" })).toHaveCount(0);
+  await expect(
+    app.getByRole("button", { name: `Actions for ${member}` }),
+  ).toHaveCount(0);
 
   // Editing by address goes back to the Account's page.
   await page.goto(`${accountUrl}/edit`);
@@ -160,7 +162,11 @@ test.describe("an Account member", () => {
     // quinn removes him, and he loses the Account.
     await quinns.reload();
     await owners
-      .getByRole("form", { name: "rhys@quillco.test’s roles" })
+      .getByRole("button", { name: "Actions for rhys@quillco.test" })
+      .click();
+    await owners.getByRole("menuitem", { name: "Remove" }).click();
+    await owners
+      .getByRole("dialog")
       .getByRole("button", { name: "Remove" })
       .click();
     await expect(owners.getByText("No Account members yet.")).toBeVisible();

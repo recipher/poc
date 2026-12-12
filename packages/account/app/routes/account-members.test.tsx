@@ -125,9 +125,19 @@ function addByForm(email: string, roles: string[]) {
   fireEvent.change(emailField(), { target: { value: email } });
   const form = emailField().closest("form")!;
   for (const role of roles) {
-    fireEvent.click(within(form).getByRole("checkbox", { name: role }));
+    fireEvent.click(within(form).getByRole("switch", { name: role }));
   }
-  fireEvent.click(screen.getByRole("button", { name: "Add Account member" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add member" }));
+}
+
+/** Picks `item` from `email`'s menu. */
+async function openMenu(email: string, item: string) {
+  const trigger = await screen.findByRole("button", {
+    name: `Actions for ${email}`,
+  });
+  // Radix opens its menu on a pointer down, or a key.
+  fireEvent.keyDown(trigger, { key: "Enter" });
+  fireEvent.click(await screen.findByRole("menuitem", { name: item }));
 }
 
 /** The action, as `grants`' User, posting `fields`. */
@@ -195,38 +205,81 @@ describe("an Account's Account members tab", () => {
     expect(await asAlice.listMembers(id)).toEqual([]);
   });
 
-  it("changes a member's roles, and removes them", async () => {
+  it("changes a member's roles as each switch flips, and removes them once confirmed", async () => {
     const id = await addAccount();
     await asAlice.addMember(id, {
       email: "pam@novak.test",
       roles: ["payroll_manager"],
     });
     renderAt(`/accounts/${id}/members`, managerOf(id));
-    const controls = within(
-      await screen.findByRole("form", { name: "pam@novak.test’s roles" }),
-    );
+    expect(
+      screen.queryByRole("group", { name: "pam@novak.test’s roles" }),
+    ).toBeNull();
 
-    fireEvent.click(
-      controls.getByRole("checkbox", { name: "Workforce manager" }),
+    await openMenu("pam@novak.test", "Change roles");
+    const roles = within(
+      await screen.findByRole("group", { name: "pam@novak.test’s roles" }),
     );
-    fireEvent.click(controls.getByRole("button", { name: "Save roles" }));
+    // Their only role can't be taken away: that's Remove.
+    expect(
+      roles.getByRole("switch", { name: "Payroll manager" }),
+    ).toBeDisabled();
 
+    fireEvent.click(roles.getByRole("switch", { name: "Workforce manager" }));
+    expect(
+      await screen.findByText("Saved pam@novak.test’s roles"),
+    ).toBeInTheDocument();
     await waitFor(async () =>
       expect(await members()).toEqual([
         ["pam@novak.test", "Payroll manager", "Workforce manager"],
       ]),
     );
+    expect(
+      roles.getByRole("switch", { name: "Payroll manager" }),
+    ).toBeEnabled();
 
-    fireEvent.click(
-      within(
-        screen.getByRole("form", { name: "pam@novak.test’s roles" }),
-      ).getByRole("button", { name: "Remove" }),
+    fireEvent.click(roles.getByRole("switch", { name: "Payroll manager" }));
+    await waitFor(async () =>
+      expect(await members()).toEqual([
+        ["pam@novak.test", "Workforce manager"],
+      ]),
     );
+    expect(
+      roles.getByRole("switch", { name: "Workforce manager" }),
+    ).toBeDisabled();
+
+    await openMenu("pam@novak.test", "Remove");
+    const dialog = within(await screen.findByRole("dialog"));
+    fireEvent.click(dialog.getByRole("button", { name: "Remove" }));
 
     expect(
       await screen.findByText("No Account members yet."),
     ).toBeInTheDocument();
     expect(await asAlice.listMembers(id)).toEqual([]);
+  });
+
+  it("changes one member's roles at a time, and closes with the ×", async () => {
+    const id = await addAccount();
+    for (const email of ["pam@novak.test", "wes@novak.test"]) {
+      await asAlice.addMember(id, { email, roles: ["payroll_manager"] });
+    }
+    renderAt(`/accounts/${id}/members`, managerOf(id));
+    const rolesOf = (email: string) =>
+      screen.queryByRole("group", { name: `${email}’s roles` });
+
+    await openMenu("pam@novak.test", "Change roles");
+    expect(rolesOf("pam@novak.test")).not.toBeNull();
+
+    await openMenu("wes@novak.test", "Change roles");
+    expect(rolesOf("wes@novak.test")).not.toBeNull();
+    expect(rolesOf("pam@novak.test")).toBeNull();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Stop changing wes@novak.test’s roles",
+      }),
+    );
+    expect(rolesOf("wes@novak.test")).toBeNull();
   });
 
   it("shows a member the members, with no controls, and refuses their changes", async () => {
@@ -239,7 +292,9 @@ describe("an Account's Account members tab", () => {
 
     expect(await members()).toEqual([["pam@novak.test", "Payroll manager"]]);
     expect(addForm()).toBeNull();
-    expect(screen.queryByRole("button", { name: "Remove" })).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: "Actions for pam@novak.test" }),
+    ).toBeNull();
     await expect(
       post(
         id,
