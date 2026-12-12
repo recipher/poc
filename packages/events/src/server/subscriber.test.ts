@@ -279,6 +279,37 @@ describe("a subscriber's handler", () => {
     ]);
   });
 
+  it("hands receive Worker announced, for an App's Copy of Workers", async () => {
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ ...open, connection, receive });
+    const detail = {
+      id: "01KH00000000000000000000N2",
+      by,
+      worker: {
+        id: "01KH00000000000000000000W1",
+        name: "Sanne de Vries",
+        role: "Electrician",
+        location: "Utrecht",
+        status: "Active",
+        email: "sanne@x.test",
+        country: "NL",
+        startDate: "2024-02-29",
+        accountId: account.id,
+        payGroupId: "01KH00000000000000000000G1",
+        archived: false,
+        version: 3,
+        updatedAt: "2026-12-05T10:00:00.000Z",
+        updatedBy: by,
+      },
+    };
+
+    await handler(batch(envelope("Worker announced", detail, "poc.worker")));
+
+    expect(received.map(({ event }) => event)).toEqual([
+      { source: "poc.worker", detailType: "Worker announced", detail },
+    ]);
+  });
+
   it("hands receive Entities' Legal Entity Events, for Account's Copy", async () => {
     const { received, receive } = recording();
     const handler = subscriberHandler({ ...open, connection, receive });

@@ -1,5 +1,5 @@
 // The shapes of Events: what Worker and Account announce over EventBridge
-// when one of their records changes or gets a Note, or Account announces
+// when one of their records changes or gets a Note, or announce again
 // again to refill a Copy (ADR 0045), what Holidays, an External App,
 // announces when a Sync finishes (ADR 0028) and of each Country-year it
 // holds, as a snapshot (ADR 0055), what Entities, another,
@@ -604,6 +604,14 @@ export const workerDetailTypes = {
 } as const satisfies Record<EventKind, string>;
 
 /**
+ * A Worker announced again, whole, at its current `version`, by Worker's
+ * `npm run announce`, as `Account announced` is (ADR 0045), so that a Copy
+ * made after it last changed, such as Entities' (ADR 0064), can be filled.
+ * Not one of Worker's record Events.
+ */
+export const workerAnnouncedDetailType = "Worker announced";
+
+/**
  * Worker's and Account's Events about a record's Notes, not the record
  * itself: no Copy, Change or Notification comes of them, only a Nudge for
  * the record's open pages.
@@ -710,6 +718,13 @@ export type PayGroupAnnouncedEvent = {
 export type WorkerEvent = {
   source: typeof workerSource;
   detailType: WorkerDetailType;
+  detail: WorkerDetail;
+};
+
+/** The Event Worker's `npm run announce` publishes for each Worker. */
+export type WorkerAnnouncedEvent = {
+  source: typeof workerSource;
+  detailType: typeof workerAnnouncedDetailType;
   detail: WorkerDetail;
 };
 
@@ -847,6 +862,7 @@ export type OwningAppEvent = Event | NoteAddedEvent | EmailChangeRequestedEvent;
 export type BusEvent =
   | Event
   | AccountAnnouncedEvent
+  | WorkerAnnouncedEvent
   | LegalEntityEvent
   | LegalEntityAnnouncedEvent
   | PayGroupEvent
@@ -979,6 +995,10 @@ export const detailSchemas = {
     source: accountSource,
     schema: accountDetail,
   },
+  [workerAnnouncedDetailType]: {
+    source: workerSource,
+    schema: workerDetail,
+  },
   [legalEntityAnnouncedDetailType]: {
     source: entitiesSource,
     schema: legalEntityDetail,
@@ -1031,6 +1051,11 @@ export const detailSchemas = {
   [T in typeof accountAnnouncedDetailType]: {
     source: typeof accountSource;
     schema: typeof accountDetail;
+  };
+} & {
+  [T in typeof workerAnnouncedDetailType]: {
+    source: typeof workerSource;
+    schema: typeof workerDetail;
   };
 } & {
   [T in LegalEntityDetailType | typeof legalEntityAnnouncedDetailType]: {
