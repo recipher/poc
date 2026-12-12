@@ -84,6 +84,12 @@ describe("forwardedNudge", () => {
     ).toBeUndefined();
   });
 
+  it("nudges nobody about a Worker announced, which changes no Worker", () => {
+    expect(
+      forwardedNudge({ ...workerAdded, "detail-type": "Worker announced" }),
+    ).toBeUndefined();
+  });
+
   it("nudges nobody about an Event from elsewhere", () => {
     expect(
       forwardedNudge({ source: "poc.other", "detail-type": "x", detail: {} }),

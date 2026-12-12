@@ -23,7 +23,7 @@ import {
   isAdministrator,
   requireAdministratorToWrite,
 } from "../lib/fga.server";
-import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
+import { requirePayGroupView } from "../lib/legal-entity-access.server";
 import { SchedulesApprovalBar } from "../components/schedules-approval-bar";
 import { SchedulesMonth } from "../components/schedules-month";
 import { SchedulesYear } from "../components/schedules-year";
@@ -103,15 +103,28 @@ const cellsOf = (
  * versions, newest first; and its Milestone set's latest version's
  * Milestones, the grid's columns: the Pay date alone should it have no
  * set. Drafts are approved only while neither the Pay group nor its Legal
- * Entity is Archived. Not found for an unknown or malformed id.
+ * Entity is Archived. Its Employer of record's Accounts see none of its
+ * Drafts. Not found for an unknown or malformed id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity, milestoneSet } = found;
-  await requireLegalEntityViewable(context, legalEntity.accountId);
-  const listed = await entities.listSchedules(payGroup.id);
+  const { employerOfRecord } = await requirePayGroupView(context, {
+    payGroupId: payGroup.id,
+    accountId: legalEntity.accountId,
+  });
+  // An Employer of record's Drafts are its own: its EOR workers' Accounts
+  // see only the periods it has approved (ADR 0064).
+  const listed = (await entities.listSchedules(payGroup.id)).flatMap(
+    (period) =>
+      !employerOfRecord
+        ? [period]
+        : period.versions.length > 0
+          ? [{ ...period, draft: undefined }]
+          : [],
+  );
   const schedules = new Map(listed.map((period) => [period.first, period]));
   const moves = await entities.explainMoves(
     listed.flatMap(({ draft, versions }) => [

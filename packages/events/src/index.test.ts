@@ -21,6 +21,7 @@ import {
   holidaysDetailTypes,
   holidaysSource,
   isLegalEntityEvent,
+  isOwningAppAnnouncedEvent,
   isOwningAppRecordEvent,
   isPayGroupEvent,
   isRecordEvent,
@@ -40,6 +41,7 @@ import {
   shellDetailTypes,
   shellSource,
   syncFinishedDetail,
+  workerAnnouncedDetailType,
   workerDetail,
   workerDetailTypes,
   workerFields,
@@ -532,6 +534,38 @@ describe("isOwningAppRecordEvent", () => {
   });
 });
 
+describe("isOwningAppAnnouncedEvent", () => {
+  it("is true of an Account or a Worker announced again", () => {
+    expect(
+      isOwningAppAnnouncedEvent({
+        source: "poc.account",
+        detailType: "Account announced",
+      }),
+    ).toBe(true);
+    expect(
+      isOwningAppAnnouncedEvent({
+        source: "poc.worker",
+        detailType: "Worker announced",
+      }),
+    ).toBe(true);
+  });
+
+  it("is false of their record Events, and of a Legal Entity announced", () => {
+    expect(
+      isOwningAppAnnouncedEvent({
+        source: "poc.worker",
+        detailType: "Worker changed",
+      }),
+    ).toBe(false);
+    expect(
+      isOwningAppAnnouncedEvent({
+        source: "poc.entities",
+        detailType: "Legal Entity announced",
+      }),
+    ).toBe(false);
+  });
+});
+
 describe("an Account announced Event", () => {
   it("carries the whole Account, as Account's other four do", () => {
     expect(accountAnnouncedDetailType).toBe("Account announced");
@@ -549,6 +583,37 @@ describe("an Account announced Event", () => {
         detail: { id: "01KH00000000000000000000E2", by, account },
       }),
     ).toBe(false);
+  });
+});
+
+describe("a Worker announced Event", () => {
+  it("carries the whole Worker, as Worker's other four do", () => {
+    expect(workerAnnouncedDetailType).toBe("Worker announced");
+    expect(detailSchemas["Worker announced"]).toEqual({
+      source: "poc.worker",
+      schema: workerDetail,
+    });
+  });
+
+  it("parses a Worker as it is now, with its Pay group", () => {
+    const detail = {
+      id: "01KH00000000000000000000E5",
+      by,
+      worker: { ...worker, payGroupId: "01KH00000000000000000000G1" },
+    };
+    expect(detailSchemas["Worker announced"].schema.parse(detail)).toEqual(
+      detail,
+    );
+  });
+
+  it("isn't one of the four record Events every receiver acts on", () => {
+    const event = {
+      source: workerSource,
+      detailType: workerAnnouncedDetailType,
+      detail: { id: "01KH00000000000000000000E6", by, worker },
+    } as const;
+    expect(isRecordEvent(event)).toBe(false);
+    expect(isOwningAppRecordEvent(event)).toBe(false);
   });
 });
 
@@ -948,7 +1013,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(29);
+    expect(Object.keys(detailSchemas)).toHaveLength(30);
   });
 });
 

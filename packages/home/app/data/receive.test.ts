@@ -5,6 +5,7 @@ import type {
   AccountDetailType,
   AccountEvent,
   AccountRecord,
+  WorkerAnnouncedEvent,
   WorkerDetailType,
   WorkerEvent,
   WorkerRecord,
@@ -63,9 +64,9 @@ const nextId = () => {
 };
 
 function workerEvent(
-  detailType: WorkerDetailType,
+  detailType: WorkerDetailType | WorkerAnnouncedEvent["detailType"],
   worker: Partial<WorkerRecord> = {},
-): WorkerEvent {
+): WorkerEvent | WorkerAnnouncedEvent {
   return {
     source: "poc.worker",
     detailType,
@@ -316,6 +317,42 @@ describe("receiving Account announced into Home's Copy of Accounts", () => {
 
     expect(await accountCopy(id)).toEqual(before);
     expect(nudged.nudged).toEqual([]);
+  });
+});
+
+describe("receiving Worker announced into Home's Copy of Workers", () => {
+  it("adds a Worker it hasn't seen, as npm run announce fills a Copy", async () => {
+    const id = "01KH00000000000000000000W6";
+
+    await receive(
+      db,
+      workerEvent("Worker announced", { id, archived: true, version: 4 }),
+    );
+
+    expect(await workerCopy(id)).toEqual({
+      id,
+      status: "Active",
+      archived: true,
+      version: 4,
+    });
+  });
+
+  it("changes nothing for an older version than the Copy's", async () => {
+    const id = "01KH00000000000000000000W7";
+    await receive(
+      db,
+      workerEvent("Worker changed", { id, status: "Inactive", version: 3 }),
+    );
+
+    await receive(
+      db,
+      workerEvent("Worker announced", { id, status: "Active", version: 2 }),
+    );
+
+    expect(await workerCopy(id)).toMatchObject({
+      status: "Inactive",
+      version: 3,
+    });
   });
 });
 
