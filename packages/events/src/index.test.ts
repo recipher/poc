@@ -425,6 +425,25 @@ describe("a record's Region", () => {
   });
 });
 
+describe("a Worker's Pay group", () => {
+  const payGroupId = "01KJ4M8Z2B3W5Q6R7T8V9PG001";
+
+  it("is carried as its id, or null for none", () => {
+    expect(workerRecord.parse({ ...worker, payGroupId })).toHaveProperty(
+      "payGroupId",
+      payGroupId,
+    );
+    expect(workerRecord.parse({ ...worker, payGroupId: null })).toHaveProperty(
+      "payGroupId",
+      null,
+    );
+  });
+
+  it("may be missing, from a publisher before Workers had one", () => {
+    expect(workerRecord.parse(worker)).not.toHaveProperty("payGroupId");
+  });
+});
+
 describe("isOwningAppRecordEvent", () => {
   it("is true of an Account's and a Worker's record Events", () => {
     expect(
@@ -1080,6 +1099,7 @@ describe("the field labels", () => {
       ["name", "Name"],
       ["role", "Role"],
       ["accountId", "Account"],
+      ["payGroupId", "Pay group"],
       ["location", "Location"],
       ["status", "Status"],
       ["country", "Country"],
