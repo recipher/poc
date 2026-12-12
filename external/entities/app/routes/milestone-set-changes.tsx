@@ -37,7 +37,10 @@ function isMilestone(value: unknown): value is Milestone {
     isOneOf(milestoneSides, milestone.side) &&
     typeof milestone.days === "number" &&
     (milestone.role === null || isMilestoneRole(milestone.role)) &&
-    partyKinds.every((party) => typeof milestone[party] === "boolean")
+    // A Change made before a kind of Party was added has none of it.
+    partyKinds.every((party) =>
+      ["boolean", "undefined"].includes(typeof milestone[party]),
+    )
   );
 }
 

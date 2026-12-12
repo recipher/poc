@@ -117,6 +117,8 @@ export async function loadScheduleInputs(
         ? null
         : { id: accountId, country: accountCountry as Country, region: null },
     payrollProvider: payrollProvider ?? null,
+    // No Operations team yet: a Milestone naming it alone is unmade, for
+    // want of it.
   } satisfies Record<string, PartyPlace | null>;
 
   const countries = [

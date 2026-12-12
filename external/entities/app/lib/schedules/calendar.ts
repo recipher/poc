@@ -57,6 +57,10 @@ export const partyColours: Record<Party, { dot: string; soft: string }> = {
     dot: "bg-pink-500",
     soft: "border-pink-300 bg-pink-50",
   },
+  operationsTeam: {
+    dot: "bg-slate-500",
+    soft: "border-slate-300 bg-slate-50",
+  },
 };
 
 /** How a Schedule's chip reads its status: the List's language. */

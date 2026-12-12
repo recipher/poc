@@ -33,9 +33,10 @@ export type { Party };
 
 /**
  * A Pay group's Parties: its Legal Entity, its Account (none for an Internal
- * one) and its effective Payroll provider (ADR 0050), if it has one.
+ * one) and its effective Payroll provider (ADR 0050), if it has one. A
+ * Party it hasn't is `null`, or not there at all.
  */
-export type ScheduleParties = Record<Party, PartyPlace | null> & {
+export type ScheduleParties = Partial<Record<Party, PartyPlace | null>> & {
   legalEntity: PartyPlace;
 };
 
@@ -266,7 +267,7 @@ export function calculateSchedule(
     const named = partyKinds.filter((party) => milestone[party]);
     const kept = named.flatMap((party) => {
       const place = input.parties[party];
-      return place === null ? [] : [{ party, ...place }];
+      return place ? [{ party, ...place }] : [];
     });
     if (kept.length === 0) {
       for (const party of named) missingParties.add(party);

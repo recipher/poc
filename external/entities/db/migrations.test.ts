@@ -512,3 +512,32 @@ describe("the Legal Entities' Payroll providers backfill", () => {
     });
   });
 });
+
+describe("the Milestones' Operations team Party", () => {
+  const addOperationsTeam =
+    migrations["2026121202_add_milestone_operations_team"]!;
+
+  it("is false on every existing Milestone, which keeps its other Parties", async () => {
+    await rolledBack(async (trx) => {
+      await addOperationsTeam.down!(trx);
+      const before = await trx
+        .selectFrom("milestones")
+        .selectAll()
+        .orderBy("versionId")
+        .orderBy("position")
+        .execute();
+      expect(before.length).toBeGreaterThan(0);
+
+      await addOperationsTeam.up(trx);
+
+      expect(
+        await trx
+          .selectFrom("milestones")
+          .selectAll()
+          .orderBy("versionId")
+          .orderBy("position")
+          .execute(),
+      ).toEqual(before.map((each) => ({ ...each, operationsTeam: false })));
+    });
+  });
+});

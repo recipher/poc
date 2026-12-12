@@ -107,6 +107,7 @@ export interface Milestones {
   days: number;
   legalEntity: boolean;
   name: string;
+  operationsTeam: Generated<boolean>;
   payrollProvider: boolean;
   position: number;
   role: MilestoneRole | null;

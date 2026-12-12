@@ -550,6 +550,14 @@ describe("milestones", () => {
     await expect(
       insertMilestone(version, { payrollProvider: false, account: true }),
     ).resolves.toBeDefined();
+    await expect(
+      insertMilestone(version, {
+        payrollProvider: false,
+        operationsTeam: true,
+        name: "Ops",
+        position: 1,
+      }),
+    ).resolves.toBeDefined();
   });
 
   it.each([-1, 32])("refuse a gap of %i days", async (days) => {
@@ -625,6 +633,7 @@ describe("milestones", () => {
       { role: "funding-due" },
       { payrollProvider: true },
       { legalEntity: false, account: true },
+      { operationsTeam: true },
     ]) {
       await expect(
         insertMilestone(another, { ...payDate, ...wrong }),

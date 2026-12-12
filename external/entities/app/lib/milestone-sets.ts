@@ -62,13 +62,15 @@ export const isMilestoneRole = (value: unknown): value is MilestoneRole =>
 /**
  * The kinds of Party a Milestone can have, those whose Countries decide its
  * working days, in the order the screens list them: the Legal Entity, its
- * Account (on External milestone sets only) and its Payroll provider. The
- * one place they're listed: everything else follows this.
+ * Account (on External milestone sets only), its Payroll provider and its
+ * Operations team. The one place they're listed: everything else follows
+ * this.
  */
 export const partyKinds = [
   "legalEntity",
   "account",
   "payrollProvider",
+  "operationsTeam",
 ] as const;
 
 /** A kind of Party, by its role in a Milestone. */
@@ -96,6 +98,7 @@ export const partyNames: Record<Party, string> = {
   legalEntity: "Legal entity",
   account: "Account",
   payrollProvider: "Payroll provider",
+  operationsTeam: "Operations team",
 };
 
 /**

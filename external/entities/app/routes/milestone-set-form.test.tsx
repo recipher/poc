@@ -37,6 +37,7 @@ const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
   legalEntity: true,
   account: false,
   payrollProvider: false,
+  operationsTeam: false,
   ...changes,
 });
 
@@ -204,10 +205,11 @@ describe("/milestones/new", () => {
     expect(row.days()).toHaveValue("");
     expect(within(rows()[0]!).getByText("0 to 7")).toBeVisible();
     expect(row.role()).toHaveTextContent("None");
-    expect(within(row.parties()).getAllByRole("checkbox")).toHaveLength(3);
+    expect(within(row.parties()).getAllByRole("checkbox")).toHaveLength(4);
     expect(row.party("Legal entity")).not.toBeChecked();
     expect(row.party("Account")).not.toBeChecked();
     expect(row.party("Payroll provider")).not.toBeChecked();
+    expect(row.party("Operations team")).not.toBeChecked();
     expect(row.button("Remove")).toBeVisible();
     expect(row.button("Drag to reorder")).toBeVisible();
     expect(row.button("Move up")).toBeDisabled();
@@ -261,6 +263,30 @@ describe("/milestones/new", () => {
     fireEvent.click(radio("External"));
     expect(rowAt(0).party("Account")).not.toBeChecked();
   });
+
+  it.each(["internal", "external"])(
+    "adds a Milestone with the Operations team as its only Party, on an %s set",
+    async (kind) => {
+      await openAdd(`/milestones/new?frequency=weekly&kind=${kind}`);
+      type(field("Name"), `Ops checked ${kind}`);
+      addBefore();
+      fillRow(0, "Checks", "1");
+      fireEvent.click(rowAt(0).party("Legal entity"));
+      fireEvent.click(rowAt(0).party("Operations team"));
+
+      save();
+
+      const page = await screen.findByRole("article");
+      expect(
+        within(within(page).getByRole("list", { name: "Milestones" }))
+          .getAllByRole("listitem")
+          .map((item) => item.textContent),
+      ).toEqual([
+        "ChecksOperations team1 day before Pay date",
+        "Pay dateLegal entity",
+      ]);
+    },
+  );
 
   it("removes a Milestone", async () => {
     await openAdd();
@@ -598,6 +624,29 @@ describe("a saved set's Changes", () => {
     );
     expect(after).toHaveTextContent(
       /^Payslips · Legal entity, Payroll provider · 1 day before Pay date$/,
+    );
+    expect(edited.getByText("Version 1 → Version 2")).toBeVisible();
+  });
+
+  it("shows the Operations team Party an edit ticked", async () => {
+    const id = await addMilestoneSet(owner, approvals);
+    await openEdit(id);
+    fireEvent.click(rowAt(2).party("Operations team"));
+    save();
+    await screen.findByText("Saved Weekly approvals");
+
+    fireEvent.click(await screen.findByRole("link", { name: "Changes" }));
+
+    const changes = await screen.findByRole("list", { name: "Changes" });
+    const edited = within(changes.children[0] as HTMLElement);
+    const [before, after] = edited.getAllByRole("list", {
+      name: "Milestones",
+    });
+    expect(before).toHaveTextContent(
+      /^Payslips · Legal entity, Payroll provider · 1 day after Pay date$/,
+    );
+    expect(after).toHaveTextContent(
+      /^Payslips · Legal entity, Payroll provider, Operations team · 1 day after Pay date$/,
     );
     expect(edited.getByText("Version 1 → Version 2")).toBeVisible();
   });

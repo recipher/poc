@@ -22,6 +22,7 @@ export const funding: Milestone = {
   legalEntity: false,
   account: false,
   payrollProvider: true,
+  operationsTeam: false,
 };
 
 /**

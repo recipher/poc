@@ -73,6 +73,7 @@ function milestone(
     legalEntity: parties.includes("le"),
     account: parties.includes("account"),
     payrollProvider: parties.includes("provider"),
+    operationsTeam: false,
   };
 }
 
@@ -155,7 +156,7 @@ function expectInvariants(made: ScheduleInput, schedule: Schedule) {
     const keptBy = (Object.keys(made.parties) as (keyof Parties)[])
       .filter((party) => each[party])
       .map((party) => made.parties[party])
-      .filter((party) => party !== null);
+      .filter((party) => party != null);
     for (const party of keptBy) {
       expect(
         isWorkingFor(made, party, landed),

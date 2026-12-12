@@ -49,6 +49,7 @@ const busy = {
       legalEntity: false,
       account: true,
       payrollProvider: false,
+      operationsTeam: false,
     },
     {
       name: "Approval",
@@ -58,6 +59,7 @@ const busy = {
       legalEntity: true,
       account: true,
       payrollProvider: false,
+      operationsTeam: false,
     },
     {
       name: "Funding",
@@ -67,6 +69,7 @@ const busy = {
       legalEntity: true,
       account: false,
       payrollProvider: false,
+      operationsTeam: false,
     },
     {
       name: "Pay date",
@@ -76,6 +79,7 @@ const busy = {
       legalEntity: true,
       account: false,
       payrollProvider: false,
+      operationsTeam: false,
     },
     {
       name: "Payslips issued",
@@ -85,6 +89,7 @@ const busy = {
       legalEntity: false,
       account: false,
       payrollProvider: true,
+      operationsTeam: false,
     },
     {
       name: "Journal",
@@ -94,6 +99,7 @@ const busy = {
       legalEntity: false,
       account: false,
       payrollProvider: true,
+      operationsTeam: false,
     },
   ],
 } as const;

@@ -133,6 +133,7 @@ describe("findMilestoneSet", () => {
           legalEntity: false,
           account: true,
           payrollProvider: false,
+          operationsTeam: false,
         },
         {
           name: "Pay date",
@@ -142,6 +143,7 @@ describe("findMilestoneSet", () => {
           legalEntity: true,
           account: false,
           payrollProvider: false,
+          operationsTeam: false,
         },
         {
           name: "Payslips issued",
@@ -151,6 +153,7 @@ describe("findMilestoneSet", () => {
           legalEntity: false,
           account: false,
           payrollProvider: true,
+          operationsTeam: false,
         },
       ],
     });
@@ -179,6 +182,7 @@ describe("findMilestoneSet", () => {
             legalEntity: false,
             account: false,
             payrollProvider: true,
+            operationsTeam: false,
           },
         ],
       },

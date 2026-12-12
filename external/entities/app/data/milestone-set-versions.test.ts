@@ -33,6 +33,7 @@ const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
   legalEntity: true,
   account: false,
   payrollProvider: false,
+  operationsTeam: false,
   ...changes,
 });
 
