@@ -305,6 +305,36 @@ describe("Out of date Drafts, as a Legal Entity's Closures change", () => {
   });
 });
 
+describe("Out of date Drafts, as a Legal Entity's Worked Holidays change", () => {
+  it("are those a Worked Holiday added in their span affects, and none once it's removed", async () => {
+    const { payGroupId, legalEntityId } = await threeDrafts("RO");
+    const legalEntity = { party: "legalEntity", id: legalEntityId } as const;
+
+    // Not in any Schedule's span.
+    await data.addWorkedHoliday(legalEntity, "2027-01-15");
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2026-12-01": false,
+      "2027-01-01": false,
+      "2027-02-01": false,
+    });
+
+    // January's Pay date, though no Holiday is on it.
+    await data.addWorkedHoliday(legalEntity, "2027-01-29");
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2026-12-01": false,
+      "2027-01-01": true,
+      "2027-02-01": false,
+    });
+
+    await data.removeWorkedHoliday(legalEntity, "2027-01-29");
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2026-12-01": false,
+      "2027-01-01": false,
+      "2027-02-01": false,
+    });
+  });
+});
+
 describe("discardSchedules", () => {
   it("removes each chosen Draft, with a `discarded` Change, from its dates to none, saying why", async () => {
     const { payGroupId } = await threeDrafts("AT");

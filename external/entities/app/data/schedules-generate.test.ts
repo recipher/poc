@@ -583,3 +583,57 @@ describe("generateSchedules, with Closures", () => {
     });
   });
 });
+
+describe("generateSchedules, with Worked Holidays", () => {
+  it("lands the Pay date on a Holiday the Legal Entity works, but not a Milestone only the Payroll provider keeps, copying them in each Schedule's span", async () => {
+    const { legalEntityId, payGroupId, payrollProviderId } =
+      await addSchedulablePayGroup(owner, data, "BG");
+    await holdCountryYears(owner, "BG", {
+      2026: { "Year's End": "2026-12-31" },
+      2027: { "Audit Day": "2027-01-27" },
+    });
+    const legalEntity = { party: "legalEntity", id: legalEntityId } as const;
+    // December's Pay date, January's Funding, and a day in neither span.
+    for (const date of ["2026-12-31", "2027-01-27", "2027-03-05"]) {
+      await data.addWorkedHoliday(legalEntity, date);
+    }
+
+    await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+
+    const drafts = await data.listDrafts(payGroupId);
+    expect(drafts.map(({ dates }) => dates)).toEqual([
+      [
+        { milestone: "Funding", gapAlone: "2026-12-29", landed: "2026-12-29" },
+        { milestone: "Pay date", gapAlone: "2026-12-31", landed: "2026-12-31" },
+      ],
+      [
+        { milestone: "Funding", gapAlone: "2027-01-27", landed: "2027-01-26" },
+        { milestone: "Pay date", gapAlone: "2027-01-31", landed: "2027-01-29" },
+      ],
+    ]);
+    const [december, january] = (await data.listSchedules(payGroupId)).map(
+      ({ draft }) => draft!.inputs.parties,
+    );
+    expect(december).toEqual({
+      legalEntity: {
+        id: legalEntityId,
+        country: "BG",
+        region: null,
+        workedHolidays: ["2026-12-31"],
+      },
+      payrollProvider: { id: payrollProviderId, country: "BG", region: null },
+    });
+    expect(january).toEqual({
+      legalEntity: {
+        id: legalEntityId,
+        country: "BG",
+        region: null,
+        workedHolidays: ["2027-01-27"],
+      },
+      payrollProvider: { id: payrollProviderId, country: "BG", region: null },
+    });
+  });
+});

@@ -63,16 +63,21 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 const refusals = {
   alreadyClosed: "it’s already a closure",
   notClosed: "it’s no longer a closure",
+  worked: "it’s a worked holiday",
+  alreadyWorked: "it’s already worked",
+  notWorked: "it’s no longer worked",
+  closed: "it’s a closure",
   archived: "its legal entity was archived",
   noDate: "choose a date",
 } as const;
 
 /**
- * Adds or removes the Legal Entity's Closure on the form's `date`, as its
- * `intent` says, then shows the tab at the Closure's year, keeping only the
- * list's search. A refusal, such as a second Closure on one date, is
- * returned, for the `clientAction` to say why, and the tab loads again, as
- * it is now.
+ * Changes the Legal Entity's days on the form's `date`, as its `intent`
+ * and `day` say: adds or removes a Closure, or, of a `holiday`, removes it,
+ * adding a Worked Holiday, or restores it, deleting the Worked Holiday.
+ * Then shows the tab at the date's year, keeping only the list's search. A
+ * refusal, such as a second Closure on one date, is returned, for the
+ * `clientAction` to say why, and the tab loads again, as it is now.
  */
 export async function action({
   request,
@@ -85,20 +90,30 @@ export async function action({
   const intent = form.get("intent");
   const date = form.get("date");
   const name = form.get("name");
-  if (intent !== "add" && intent !== "remove") {
+  const holiday = form.get("day") === "holiday";
+  if (
+    !(intent === "add" && !holiday) &&
+    intent !== "remove" &&
+    !(intent === "restore" && holiday)
+  ) {
     throw data(null, { status: 400 });
   }
   if (typeof date !== "string" || !isDate(date)) {
     return { refused: refusals.noDate };
   }
   const entities = context.get(entitiesDataContext);
+  const party = partyOf(params.id);
   const written =
     intent === "add"
-      ? await entities.addClosure(partyOf(params.id), {
+      ? await entities.addClosure(party, {
           date,
           name: typeof name === "string" ? name : null,
         })
-      : await entities.removeClosure(partyOf(params.id), date);
+      : !holiday
+        ? await entities.removeClosure(party, date)
+        : intent === "remove"
+          ? await entities.addWorkedHoliday(party, date)
+          : await entities.removeWorkedHoliday(party, date);
   if (!written.ok) {
     if (written.failure === "notFound") throw data(null, { status: 404 });
     return { refused: refusals[written.failure] };
@@ -108,13 +123,20 @@ export async function action({
   );
 }
 
-/** "closure on 24 Dec 2026", the Closure a form names, for its toasts. */
-const closureIn = (form: FormData) => {
+/**
+ * "closure on 24 Dec 2026", or "holiday on 25 Dec 2026", the Closure or
+ * Holiday a form names, for its toasts.
+ */
+const dayIn = (form: FormData) => {
   const date = form.get("date");
+  const day = form.get("day") === "holiday" ? "holiday" : "closure";
   return typeof date === "string" && isDate(date)
-    ? `closure on ${formatDate(date)}`
-    : "closure";
+    ? `${day} on ${formatDate(date)}`
+    : day;
 };
+
+/** What each intent couldn't do, as a refusal's toast says. */
+const failedVerbs = { add: "add", remove: "remove", restore: "restore" };
 
 /**
  * Says what it did once it's done, "Added closure on 24 Dec 2026", or keeps
@@ -125,17 +147,22 @@ export async function clientAction({
   serverAction,
 }: Route.ClientActionArgs) {
   const form = await request.clone().formData();
-  const written = await toastSubmission(serverAction, request, closureIn);
+  const written = await toastSubmission(serverAction, request, dayIn);
   if (written && typeof written === "object" && "refused" in written) {
-    const verb = form.get("intent") === "remove" ? "remove" : "add";
-    toastError(`Couldn’t ${verb} ${closureIn(form)}: ${written.refused}`);
+    const intent = form.get("intent");
+    const verb =
+      typeof intent === "string" && Object.hasOwn(failedVerbs, intent)
+        ? failedVerbs[intent as keyof typeof failedVerbs]
+        : "add";
+    toastError(`Couldn’t ${verb} ${dayIn(form)}: ${written.refused}`);
   }
   return written;
 }
 
 /**
  * The Legal Entity's Holidays tab: its Country's Holidays and its
- * Region's for one year, beside its Closures (`PartyHolidaysTab`).
+ * Region's for one year, beside its Closures and Worked Holidays
+ * (`PartyHolidaysTab`).
  */
 export default function LegalEntityHolidays({
   loaderData,

@@ -238,6 +238,15 @@ export interface Schedules {
   workingWeeks: ColumnType<StoredWorkingWeeks, string, never>;
 }
 
+export interface WorkedHolidays {
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  date: string;
+  id: string;
+  legalEntityId: string | null;
+  payrollProviderId: string | null;
+}
+
 export interface WorkingWeeks {
   country: Country;
   createdAt: Generated<Timestamp>;
@@ -267,5 +276,6 @@ export interface DB {
   payrollProviders: PayrollProviders;
   scheduleDates: ScheduleDates;
   schedules: Schedules;
+  workedHolidays: WorkedHolidays;
   workingWeeks: WorkingWeeks;
 }

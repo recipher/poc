@@ -35,10 +35,11 @@ export interface LoadedScheduleInputs {
 }
 
 /**
- * The Closures of the Legal Entity `legalEntityId` and the Payroll provider
- * `payrollProviderId`, if given, from `from` to `to`, each by date.
+ * The Closures and Worked Holidays of the Legal Entity `legalEntityId` and
+ * the Payroll provider `payrollProviderId`, if given, from `from` to `to`,
+ * each by date.
  */
-async function closuresOf(
+async function daysOf(
   db: Kysely<DB>,
   {
     legalEntityId,
@@ -52,32 +53,41 @@ async function closuresOf(
     to: string;
   },
 ) {
-  const rows = await db
-    .selectFrom("closures")
-    .select(["legalEntityId", "date", "name"])
-    .where((eb) =>
-      eb.or([
-        eb("legalEntityId", "=", legalEntityId),
-        ...(payrollProviderId
-          ? [eb("payrollProviderId", "=", payrollProviderId)]
-          : []),
-      ]),
-    )
-    .where("date", ">=", from)
-    .where("date", "<=", to)
-    .orderBy("date")
-    .execute();
-  const closures = {
-    legalEntity: [] as Closure[],
-    payrollProvider: [] as Closure[],
+  const ofTheParties = (table: "closures" | "workedHolidays") =>
+    db
+      .selectFrom(table)
+      .select(["legalEntityId", "date"])
+      .where((eb) =>
+        eb.or([
+          eb("legalEntityId", "=", legalEntityId),
+          ...(payrollProviderId
+            ? [eb("payrollProviderId", "=", payrollProviderId)]
+            : []),
+        ]),
+      )
+      .where("date", ">=", from)
+      .where("date", "<=", to)
+      .orderBy("date");
+  const [closureRows, workedRows] = await Promise.all([
+    ofTheParties("closures").select("name").execute(),
+    ofTheParties("workedHolidays").execute(),
+  ]);
+  const days = {
+    legalEntity: { closures: [] as Closure[], workedHolidays: [] as string[] },
+    payrollProvider: {
+      closures: [] as Closure[],
+      workedHolidays: [] as string[],
+    },
   };
-  for (const { legalEntityId: of, date, name } of rows) {
-    closures[of === null ? "payrollProvider" : "legalEntity"].push({
-      date,
-      name,
-    });
+  const partyOf = (of: string | null) =>
+    days[of === null ? "payrollProvider" : "legalEntity"];
+  for (const { legalEntityId: of, date, name } of closureRows) {
+    partyOf(of).closures.push({ date, name });
   }
-  return closures;
+  for (const { legalEntityId: of, date } of workedRows) {
+    partyOf(of).workedHolidays.push(date);
+  }
+  return days;
 }
 
 /**
@@ -87,8 +97,8 @@ async function closuresOf(
  * if it has one, its effective Payroll provider (ADR 0050) and its Legal
  * Entity's Operations team, if it has them, each with its Country and
  * Region; the Working weeks set; and, from the year before `from` to the
- * year after `to`, the Legal Entity's and Payroll provider's Closures (ADR
- * 0063) and the Country-years the Copy holds of those Countries.
+ * year after `to`, the Legal Entity's and Payroll provider's Closures and
+ * Worked Holidays (ADR 0063) and the Country-years the Copy holds of those Countries.
  * `undefined` for an unknown or malformed id.
  */
 export async function loadScheduleInputs(
@@ -179,7 +189,7 @@ export async function loadScheduleInputs(
       : null,
   } satisfies Record<string, PartyPlace | null>;
 
-  const closures = await closuresOf(db, {
+  const days = await daysOf(db, {
     legalEntityId: payGroup.legalEntityId,
     payrollProviderId: payrollProvider?.id,
     from: `${partsOf(from).year - 1}-01-01`,
@@ -187,9 +197,9 @@ export async function loadScheduleInputs(
   });
   const parties = {
     ...places,
-    legalEntity: { ...places.legalEntity, closures: closures.legalEntity },
+    legalEntity: { ...places.legalEntity, ...days.legalEntity },
     payrollProvider: payrollProvider
-      ? { ...payrollProvider, closures: closures.payrollProvider }
+      ? { ...payrollProvider, ...days.payrollProvider }
       : null,
   } satisfies Record<string, PartyPlace | null>;
 
