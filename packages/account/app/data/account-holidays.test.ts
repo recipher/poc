@@ -301,6 +301,36 @@ describe("an Account's Holidays tab", () => {
     ]);
   });
 
+  it("matches a Worked Holiday to a Holiday of the year either side that's Observed in this one", async () => {
+    // The US takes New Year's Day 2028, a Saturday, on the Friday before.
+    await applyCountryYear(db, {
+      country: "US",
+      year: 2028,
+      version: 1,
+      holidays: [
+        {
+          name: "New Year's Day",
+          date: "2028-01-01",
+          observed: "2027-12-31",
+          regions: [],
+        },
+      ],
+    });
+    const id = await added({ country: "US" });
+    await data.addWorkedHoliday(id, "2027-12-31");
+
+    expect((await data.findAccountHolidays(id, 2027))?.days).toEqual([]);
+    expect((await data.findAccountHolidays(id, 2028))?.days).toEqual([
+      {
+        kind: "holiday",
+        name: "New Year's Day",
+        date: "2028-01-01",
+        observed: "2027-12-31",
+        worked: true,
+      },
+    ]);
+  });
+
   it("says a Country-year the Copy doesn't hold isn't held, still listing the year's Closures, and offers the years it has any in", async () => {
     const id = await added();
     await data.addClosure(id, { date: "2031-01-02", name: "Shutdown" });
