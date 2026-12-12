@@ -492,3 +492,77 @@ describe("Account's member changes write its role tuples", () => {
     );
   });
 });
+
+const appRole = (object: string, relation: string, email: string) => ({
+  user: `user:${email}`,
+  relation,
+  object,
+});
+/** Entities and Payroll for a Payroll manager (ADR 0062). */
+const payrollApps = (email: string) => [
+  appRole("app:entities", "payroll_manager", email),
+  appRole("app:payroll", "payroll_manager", email),
+];
+
+describe("Payroll managers' Entities and Payroll", () => {
+  it("gives a new Payroll manager Entities and Payroll, and a Workforce manager neither", async () => {
+    const { id } = await added({ ownerEmail: "mia@apps.test" });
+    writer.clear();
+
+    await data.addMember(id, {
+      email: "pam@apps.test",
+      roles: ["payroll_manager"],
+    });
+    await data.addMember(id, {
+      email: "wes@apps.test",
+      roles: ["workforce_manager"],
+    });
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining(payrollApps("pam@apps.test")),
+    );
+    for (const tuple of payrollApps("wes@apps.test")) {
+      expect(writer.written).not.toContainEqual(tuple);
+    }
+  });
+
+  it("takes them away with the role", async () => {
+    const { id } = await added({ ownerEmail: "mia@apps-taken.test" });
+    await data.addMember(id, {
+      email: "pam@apps-taken.test",
+      roles: ["payroll_manager", "workforce_manager"],
+    });
+    writer.clear();
+
+    await data.changeMemberRoles(id, {
+      email: "pam@apps-taken.test",
+      roles: ["workforce_manager"],
+    });
+
+    expect(writer.deleted).toEqual(
+      expect.arrayContaining(payrollApps("pam@apps-taken.test")),
+    );
+  });
+
+  it("keeps them while the User is a Payroll manager of another Account, Archived ones included", async () => {
+    const first = await added({ ownerEmail: "mia@apps-kept.test" });
+    const second = await added({ ownerEmail: "ola@apps-kept.test" });
+    for (const { id } of [first, second]) {
+      await data.addMember(id, {
+        email: "pam@apps-kept.test",
+        roles: ["payroll_manager"],
+      });
+    }
+    await data.archiveAccount(second.id);
+    writer.clear();
+
+    await data.removeMember(first.id, "pam@apps-kept.test");
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining(payrollApps("pam@apps-kept.test")),
+    );
+    for (const tuple of payrollApps("pam@apps-kept.test")) {
+      expect(writer.deleted).not.toContainEqual(tuple);
+    }
+  });
+});

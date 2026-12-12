@@ -1,10 +1,12 @@
 // What Account's tuple outbox drains to FGA (ADR 0034): each Account's
 // `platform` and `owner` tuples, its Account members' roles on it, its
 // Owners' membership of the Account App, `app:account#member`, and its
-// members', `app:account#account_member` (ADR 0062). It also clears the
+// members', `app:account#account_member`, and its Payroll managers' of
+// Entities and Payroll, `app:entities#payroll_manager` and
+// `app:payroll#payroll_manager` (ADR 0062). It also clears the
 // cached Account lists (ADR 0035) of the Owners and members it touches.
 import { userObject, type Tuple } from "@poc/fga";
-import { listCache, type TupleSource } from "@poc/fga/server";
+import { type AppGrant, listCache, type TupleSource } from "@poc/fga/server";
 import { sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -33,6 +35,29 @@ function knowable(email: string): string | undefined {
 
 /** Whether a member's row holds a role: a removed member's holds none. */
 const holdsARole = sql<boolean>`cardinality(roles) > 0`;
+
+/**
+ * `<app>#payroll_manager`, kept while the User is a Payroll manager of any
+ * Account, Archived ones included (ADR 0062). Every member a state names is
+ * checked, so a Payroll manager role taken away is too.
+ */
+function payrollManagerOf(object: string): AppGrant<DB, AccountOwnership> {
+  return {
+    object,
+    relation: "payroll_manager",
+    emails: ({ members = [] }) => members.map(({ email }) => email),
+    async holding(db, emails) {
+      const rows = await db
+        .selectFrom("accountMembers")
+        .select("email")
+        .distinct()
+        .where("email", "in", emails)
+        .where(sql<boolean>`'payroll_manager' = any(roles)`)
+        .execute();
+      return rows.map((row) => row.email);
+    },
+  };
+}
 
 /** The Account App's tuple source, for its drains, sweep and migrator. */
 export const accountTuples: TupleSource<DB, AccountOwnership> = {
@@ -109,6 +134,9 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
         return rows.map((row) => row.email);
       },
     },
+    // Entities and Payroll, for a Payroll manager of any Account.
+    payrollManagerOf("app:entities"),
+    payrollManagerOf("app:payroll"),
   ],
 
   async ids(db) {

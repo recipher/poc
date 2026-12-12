@@ -108,7 +108,7 @@ describe("reconcileTuples, for Account", () => {
     expect(store.tuples).toContainEqual(member("mia@novak.test"));
   });
 
-  it("writes every member's roles and membership again, and deletes the membership of a User who is no member", async () => {
+  it("writes every member's roles and memberships again, and deletes the membership of a User who is no member", async () => {
     const data = createAccountData(db, alice, memoryPublisher(), store);
     const added = await data.addAccount({
       name: "Orla Painting",
@@ -141,7 +141,15 @@ describe("reconcileTuples, for Account", () => {
     const { removed } = await reconcileTuples(db, store, accountTuples);
 
     expect(store.tuples).toEqual(
-      expect.arrayContaining([payroll, accountMember("pam@orla.test")]),
+      expect.arrayContaining([
+        payroll,
+        accountMember("pam@orla.test"),
+        ...["app:entities", "app:payroll"].map((object) => ({
+          user: "user:pam@orla.test",
+          relation: "payroll_manager",
+          object,
+        })),
+      ]),
     );
     expect(store.tuples).not.toContainEqual(accountMember("gone@orla.test"));
     expect(removed).toBe(1);

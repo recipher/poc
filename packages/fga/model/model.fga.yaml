@@ -27,6 +27,7 @@ tuples:
   - { user: platform:poc, relation: platform, object: app:payroll }
   - { user: app:account, relation: account_app, object: app:worker }
   - { user: app:account, relation: account_app, object: app:payroll }
+  - { user: app:account, relation: account_app, object: app:entities }
 
   - {
       user: user:ada@example.com,
@@ -105,6 +106,29 @@ tuples:
       object: app:account,
     }
 
+  # Entities and Payroll for Payroll managers, kept by the Account App's
+  # tuple writer while each User is a Payroll manager of any Account.
+  - {
+      user: user:pam@example.com,
+      relation: payroll_manager,
+      object: app:entities,
+    }
+  - {
+      user: user:pam@example.com,
+      relation: payroll_manager,
+      object: app:payroll,
+    }
+  - {
+      user: user:max@example.com,
+      relation: payroll_manager,
+      object: app:entities,
+    }
+  - {
+      user: user:max@example.com,
+      relation: payroll_manager,
+      object: app:payroll,
+    }
+
 tests:
   - name: An Administrator sees and does everything
     check:
@@ -143,6 +167,7 @@ tests:
           can_change_owner: true
           can_archive: true
           can_add_worker: true
+          can_view_legal_entities: true
       - user: user:ada@example.com
         object: worker:will
         assertions:
@@ -168,8 +193,13 @@ tests:
         type: worker
         assertions:
           can_view: [worker:will, worker:bea, worker:carl, worker:zed]
+      - user: user:ada@example.com
+        type: account
+        assertions:
+          can_view_legal_entities:
+            [account:acme, account:globex, account:initech]
 
-  - name: An Account Owner with Workers sees and works on their Account and its Workers
+  - name: An Account Owner with Workers sees and works on their Account and its Workers, and sees its Legal Entities
     check:
       - user: user:owen@example.com
         object: platform:poc
@@ -193,7 +223,7 @@ tests:
         assertions: { can_view: false }
       - user: user:owen@example.com
         object: app:entities
-        assertions: { can_view: false }
+        assertions: { can_view: true }
       - user: user:owen@example.com
         object: app:payroll
         assertions: { can_view: true }
@@ -206,6 +236,7 @@ tests:
           can_change_owner: false
           can_archive: false
           can_add_worker: true
+          can_view_legal_entities: true
       - user: user:owen@example.com
         object: account:globex
         assertions:
@@ -213,6 +244,7 @@ tests:
           can_edit: false
           can_manage_members: false
           can_add_worker: false
+          can_view_legal_entities: false
       - user: user:owen@example.com
         object: worker:will
         assertions:
@@ -234,6 +266,7 @@ tests:
         type: account
         assertions:
           can_view: [account:acme]
+          can_view_legal_entities: [account:acme]
       - user: user:owen@example.com
         type: worker
         assertions:
@@ -289,6 +322,9 @@ tests:
         object: app:payroll
         assertions: { can_view: false }
       - user: user:will@example.com
+        object: app:entities
+        assertions: { can_view: false }
+      - user: user:will@example.com
         object: worker:will
         assertions:
           can_view: true
@@ -301,7 +337,12 @@ tests:
         assertions: { can_view: false, can_edit: false }
       - user: user:will@example.com
         object: account:acme
-        assertions: { can_view: false, can_add_worker: false }
+        assertions:
+          {
+            can_view: false,
+            can_add_worker: false,
+            can_view_legal_entities: false,
+          }
     list_objects:
       - user: user:will@example.com
         type: worker
@@ -440,7 +481,12 @@ tests:
           can_archive: false
       - user: user:pam@example.com
         object: account:globex
-        assertions: { can_view: false, can_manage_members: false }
+        assertions:
+          {
+            can_view: false,
+            can_manage_members: false,
+            can_view_legal_entities: false,
+          }
       - user: user:wes@example.com
         object: app:account
         assertions: { can_view: true, can_create: false }
@@ -467,6 +513,55 @@ tests:
         assertions:
           can_view: [account:acme]
 
+  - name: A Payroll manager sees Entities and Payroll, and their Account's Legal Entities, but not its Workers
+    check:
+      - user: user:pam@example.com
+        object: app:entities
+        assertions: { can_view: true, can_create: false }
+      - user: user:pam@example.com
+        object: app:payroll
+        assertions: { can_view: true }
+      - user: user:pam@example.com
+        object: app:worker
+        assertions: { can_view: false, can_create: false }
+      - user: user:pam@example.com
+        object: account:acme
+        assertions:
+          can_view_legal_entities: true
+          can_add_worker: false
+      - user: user:pam@example.com
+        object: account:globex
+        assertions: { can_view_legal_entities: false }
+      - user: user:pam@example.com
+        object: worker:will
+        assertions: { can_view: false, can_edit: false }
+    list_objects:
+      - user: user:pam@example.com
+        type: account
+        assertions:
+          can_view_legal_entities: [account:acme]
+      - user: user:pam@example.com
+        type: worker
+        assertions:
+          can_view: []
+
+  - name: A Workforce manager sees neither Entities, Payroll nor their Account's Legal Entities
+    check:
+      - user: user:wes@example.com
+        object: app:entities
+        assertions: { can_view: false, can_create: false }
+      - user: user:wes@example.com
+        object: app:payroll
+        assertions: { can_view: false }
+      - user: user:wes@example.com
+        object: account:acme
+        assertions: { can_view_legal_entities: false }
+    list_objects:
+      - user: user:wes@example.com
+        type: account
+        assertions:
+          can_view_legal_entities: []
+
   - name: A member of two Accounts holds on each only the roles given there
     check:
       - user: user:max@example.com
@@ -491,11 +586,21 @@ tests:
       - user: user:max@example.com
         object: account:initech
         assertions: { can_view: false }
+      - user: user:max@example.com
+        object: app:entities
+        assertions: { can_view: true }
+      - user: user:max@example.com
+        object: account:acme
+        assertions: { can_view_legal_entities: true }
+      - user: user:max@example.com
+        object: account:globex
+        assertions: { can_view_legal_entities: false }
     list_objects:
       - user: user:max@example.com
         type: account
         assertions:
           can_view: [account:acme, account:globex]
+          can_view_legal_entities: [account:acme]
 
   # Until Workforce managers reach an Account's Workers (ADR 0062's
   # `can_view_workers`), an Account's members see it but not its Workers, so
