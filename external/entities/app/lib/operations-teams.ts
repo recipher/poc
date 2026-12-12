@@ -37,7 +37,7 @@ export function operationsTeamNameTaken(holder: {
   name: string;
   archived: boolean;
 }) {
-  return `There's already an operations team called ${holder.name}${holder.archived ? " (archived)" : ""}`;
+  return `There’s already an operations team called ${holder.name}${holder.archived ? " (archived)" : ""}`;
 }
 
 /**

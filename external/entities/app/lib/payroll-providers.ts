@@ -59,7 +59,7 @@ export function payrollProviderNameTaken(
   holder: { name: string; archived: boolean },
   country: Country,
 ) {
-  return `There's already a payroll provider called ${holder.name} in ${countryName(country)}${holder.archived ? " (archived)" : ""}`;
+  return `There’s already a payroll provider called ${holder.name} in ${countryName(country)}${holder.archived ? " (archived)" : ""}`;
 }
 
 /**

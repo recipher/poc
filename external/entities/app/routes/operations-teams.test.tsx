@@ -263,7 +263,7 @@ describe("/settings/operations-teams/new", () => {
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "There's already an operations team called UK Payroll Team",
+        "There’s already an operations team called UK Payroll Team",
       ),
     );
     expect(field("Name")).toHaveValue("uk payroll team");
@@ -290,7 +290,7 @@ describe("/settings/operations-teams/new", () => {
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "There's already an operations team called Defunct Team (archived)",
+        "There’s already an operations team called Defunct Team (archived)",
       ),
     );
   });
@@ -390,7 +390,7 @@ describe("/settings/operations-teams/:id", () => {
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "There's already an operations team called Scotland Payroll Team",
+        "There’s already an operations team called Scotland Payroll Team",
       ),
     );
     expect(await data.findOperationsTeam(ukPayrollTeam)).toMatchObject({
