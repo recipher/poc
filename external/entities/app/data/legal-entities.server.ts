@@ -105,7 +105,7 @@ import { createSchedulesData, type SchedulesData } from "./schedules.server.ts";
 import { discardDraftsOnArchive } from "./schedule-archive.server.ts";
 import {
   createWorkersData,
-  employsWorkersOf,
+  legalEntityViewable,
   type WorkersData,
 } from "./workers.server.ts";
 import { isUniqueClash, updatedBy } from "./writes.server.ts";
@@ -666,22 +666,7 @@ export function createEntitiesData(
       const spaceless = contains(query.replace(/\s+/g, ""));
       const matching = withAccounts(db)
         .where("legalEntities.archived", "=", archived)
-        .$if(viewable !== "all", (qb) =>
-          qb.where((eb) =>
-            eb.or([
-              eb(
-                "legalEntities.accountId",
-                "=",
-                sql<string>`any(${viewable}::text[])`,
-              ),
-              // Their EOR workers' Employer of record (ADR 0064).
-              eb.and([
-                eb("legalEntities.accountId", "is", null),
-                employsWorkersOf(eb, viewable === "all" ? [] : viewable),
-              ]),
-            ]),
-          ),
-        )
+        .where(legalEntityViewable(viewable))
         .$if(belongsTo === "internal", (qb) =>
           qb.where("legalEntities.accountId", "is", null),
         )

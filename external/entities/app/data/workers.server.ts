@@ -2,7 +2,7 @@
 // (ADR 0064). Only for showing Workers: Entities never refuses a change, or
 // decides who is Misassigned, by it (ADR 0061).
 import type { Viewable } from "@poc/fga";
-import { sql, type ExpressionBuilder, type Kysely } from "kysely";
+import { expressionBuilder, sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 
@@ -62,50 +62,65 @@ export interface WorkersData {
 }
 
 /**
- * Whether the Legal Entity of the outer query's `legal_entities` row has a
- * Worker of one of the Accounts `accountIds`, not Archived, in one of its
- * Pay groups, Archived ones too, as Entities' Copy holds them now: whether
- * it employs their EOR workers, if it's Internal (ADR 0064).
+ * Whether the outer query's `worker_copies` row is a Worker, not Archived,
+ * of one of the Accounts `accounts` names, or of any for `all`.
  */
-export function employsWorkersOf(
-  eb: ExpressionBuilder<DB, "legalEntities">,
-  accountIds: readonly string[],
-) {
-  return eb.exists(
-    eb
-      .selectFrom("workerCopies")
-      .innerJoin("payGroups", "payGroups.id", "workerCopies.payGroupId")
-      .whereRef("payGroups.legalEntityId", "=", "legalEntities.id")
-      .where("workerCopies.archived", "=", false)
-      .where(
-        "workerCopies.accountId",
-        "=",
-        sql<string>`any(${accountIds}::text[])`,
-      )
-      .select(sql`1`.as("one")),
-  );
+function workingFor(accounts: Viewable | readonly string[]) {
+  const eb = expressionBuilder<DB, "workerCopies">();
+  const notArchived = eb("workerCopies.archived", "=", false);
+  return accounts === "all"
+    ? notArchived
+    : eb.and([
+        notArchived,
+        eb(
+          "workerCopies.accountId",
+          "=",
+          sql<string>`any(${accounts}::text[])`,
+        ),
+      ]);
+}
+
+/**
+ * Whether the outer query's `legal_entities` row is one the User viewing
+ * the Accounts `viewable` names may view: every one for `all`, else one
+ * belonging to one of those Accounts, or an Internal one with a Worker of
+ * one of them, not Archived, in one of its Pay groups, Archived ones too,
+ * as Entities' Copy holds them now: their EOR workers' Employer of record
+ * (ADR 0064).
+ */
+export function legalEntityViewable(viewable: Viewable) {
+  const eb = expressionBuilder<DB, "legalEntities">();
+  if (viewable === "all") return eb.lit(true);
+  return eb.or([
+    eb("legalEntities.accountId", "=", sql<string>`any(${viewable}::text[])`),
+    eb.and([
+      eb("legalEntities.accountId", "is", null),
+      eb.exists(
+        eb
+          .selectFrom("workerCopies")
+          .innerJoin("payGroups", "payGroups.id", "workerCopies.payGroupId")
+          .whereRef("payGroups.legalEntityId", "=", "legalEntities.id")
+          .where(workingFor(viewable))
+          .select(sql`1`.as("one")),
+      ),
+    ]),
+  ]);
 }
 
 /**
  * Whether the outer query's `pay_groups` row has a Worker of one of the
- * Accounts `accountIds`, not Archived, as Entities' Copy holds them now:
- * whether, in an Internal Legal Entity, it pays their EOR workers (ADR
- * 0064).
+ * Accounts `viewable` names, not Archived, as Entities' Copy holds them
+ * now, so whether, in an Internal Legal Entity, it pays their EOR workers
+ * (ADR 0064): always, for `all`.
  */
-export function paysWorkersOf(
-  eb: ExpressionBuilder<DB, "payGroups">,
-  accountIds: readonly string[],
-) {
+export function paysWorkersOf(viewable: Viewable) {
+  const eb = expressionBuilder<DB, "payGroups">();
+  if (viewable === "all") return eb.lit(true);
   return eb.exists(
     eb
       .selectFrom("workerCopies")
       .whereRef("workerCopies.payGroupId", "=", "payGroups.id")
-      .where("workerCopies.archived", "=", false)
-      .where(
-        "workerCopies.accountId",
-        "=",
-        sql<string>`any(${accountIds}::text[])`,
-      )
+      .where(workingFor(viewable))
       .select(sql`1`.as("one")),
   );
 }
@@ -118,14 +133,7 @@ export function createWorkersData(db: Kysely<DB>): WorkersData {
         .innerJoin("payGroups", "payGroups.id", "workerCopies.payGroupId")
         .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
         .where("payGroups.legalEntityId", "=", legalEntityId)
-        .where("workerCopies.archived", "=", false)
-        .$if(accounts !== "all", (qb) =>
-          qb.where(
-            "workerCopies.accountId",
-            "=",
-            sql<string>`any(${accounts}::text[])`,
-          ),
-        )
+        .where(workingFor(accounts))
         .select([
           "workerCopies.id",
           "workerCopies.name",
@@ -172,12 +180,7 @@ export function createWorkersData(db: Kysely<DB>): WorkersData {
             ? eb("payGroups.id", "=", within.payGroupId)
             : eb("payGroups.legalEntityId", "=", within.legalEntityId),
         )
-        .where("workerCopies.archived", "=", false)
-        .where(
-          "workerCopies.accountId",
-          "=",
-          sql<string>`any(${accountIds}::text[])`,
-        )
+        .where(workingFor(accountIds))
         .select("workerCopies.accountId")
         .distinct()
         .execute();
