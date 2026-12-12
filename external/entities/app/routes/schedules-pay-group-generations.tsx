@@ -138,7 +138,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
  * The Generations tab: the Pay group's Generations, newest first, each a
  * link that opens it out as its result, or closes it again: its Drafted,
  * Unchanged and Skipped periods, Approve its n drafts… (through the
- * Schedules tab's approval, which it lands on) and View them now.
+ * Schedules tab's approval, which it lands on) and View, to the grid.
  */
 export default function SchedulesPayGroupGenerations({
   loaderData,
@@ -210,7 +210,7 @@ export default function SchedulesPayGroupGenerations({
                     />
                   )}
                   <Button size="sm" variant="outline" asChild>
-                    <Link to={{ pathname: base, search }}>View them now</Link>
+                    <Link to={{ pathname: base, search }}>View</Link>
                   </Button>
                 </span>
               </section>
