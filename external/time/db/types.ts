@@ -27,12 +27,29 @@ export interface AccountCopies {
   workedHolidays: ColumnType<string[], string | undefined, string>;
 }
 
+export interface LegalEntityCopies {
+  accountId: string | null;
+  archived: boolean;
+  country: string;
+  id: string;
+  legalName: string;
+  version: number;
+}
+
 export interface ListCache {
   email: string;
   fetchedAt: Timestamp;
   ids: string[];
   relation: string;
   type: string;
+}
+
+export interface PayGroupCopies {
+  archived: boolean;
+  id: string;
+  legalEntityId: string;
+  name: string;
+  version: number;
 }
 
 export interface WorkerCopies {
@@ -53,6 +70,8 @@ export interface WorkerCopies {
 
 export interface DB {
   accountCopies: AccountCopies;
+  legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
+  payGroupCopies: PayGroupCopies;
   workerCopies: WorkerCopies;
 }

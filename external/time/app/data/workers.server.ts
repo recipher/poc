@@ -57,6 +57,37 @@ function account(eb: ExpressionBuilder<DB, "workerCopies">) {
   ).as("account");
 }
 
+/**
+ * A Worker's Pay group from the Copies, with its Legal Entity, or `null`
+ * when they have none or the Copy doesn't hold it; its Legal Entity is
+ * `null` when the Copy doesn't hold that.
+ */
+function payGroup(eb: ExpressionBuilder<DB, "workerCopies">) {
+  return jsonObjectFrom(
+    eb
+      .selectFrom("payGroupCopies")
+      .select([
+        "payGroupCopies.id",
+        "payGroupCopies.name",
+        "payGroupCopies.legalEntityId",
+        "payGroupCopies.archived",
+      ])
+      .select((eb) =>
+        jsonObjectFrom(
+          eb
+            .selectFrom("legalEntityCopies")
+            .select(["legalName", "accountId", "archived"])
+            .whereRef(
+              "legalEntityCopies.id",
+              "=",
+              "payGroupCopies.legalEntityId",
+            ),
+        ).as("legalEntity"),
+      )
+      .whereRef("payGroupCopies.id", "=", "workerCopies.payGroupId"),
+  ).as("payGroup");
+}
+
 /** Time's `TimeData` on `db`, as `time_app`. */
 export function createTimeData(db: Kysely<DB>) {
   return {
@@ -126,12 +157,16 @@ export function createTimeData(db: Kysely<DB>) {
       return { workers, page: shown, pages };
     },
 
-    /** The Worker with `id`, or `undefined` when the Copy doesn't hold them. */
+    /**
+     * The Worker with `id`, with their Account and Pay group from the
+     * Copies, or `undefined` when the Copy doesn't hold them.
+     */
     async findWorker(id: string) {
       return db
         .selectFrom("workerCopies")
         .select(columns)
         .select(account)
+        .select(payGroup)
         .where("id", "=", id)
         .executeTakeFirst();
     },
