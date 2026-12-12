@@ -2,12 +2,14 @@
  * A stand-in App for `@poc/events`' own tests: an outbox and a History
  * (`@poc/history`'s migration), created as a publishing App's migrations
  * create them, a Copy, as a receiving App's does, and an owning App's
- * Legal Entities, for `reseed`. `migrate` lets
+ * Legal Entities, for `reseed`, and a Copy of Holidays' Country-years, as
+ * Account's and Entities' are. `migrate` lets
  * `events_app` delete from the outbox.
  */
 import type { Author, Migrations, Seed } from "@poc/db";
+import type { SnapshotHoliday } from "../src/index.ts";
 import { historyMigration, type HistoryTable } from "@poc/history";
-import { sql, type Generated, type Kysely } from "kysely";
+import { sql, type ColumnType, type Generated, type Kysely } from "kysely";
 
 import type { OutboxTable } from "../src/server/index.ts";
 
@@ -16,6 +18,15 @@ export interface FixtureDatabase {
   history: HistoryTable;
   thingCopies: ThingCopiesTable;
   legalEntities: LegalEntitiesTable;
+  holidayCountryYears: HolidayCountryYearsTable;
+}
+
+/** A Copy of Holidays' Country-years, one row each. */
+export interface HolidayCountryYearsTable {
+  country: string;
+  year: number;
+  version: number;
+  holidays: ColumnType<SnapshotHoliday[], string, string>;
 }
 
 /**
@@ -99,6 +110,22 @@ export const migrations: Migrations = {
     },
     async down(db: Kysely<unknown>) {
       await sql`drop table legal_entities`.execute(db);
+    },
+  },
+  "2026120904_create_holiday_country_years": {
+    async up(db: Kysely<unknown>) {
+      await sql`
+        create table holiday_country_years (
+          country text not null,
+          year integer not null,
+          version integer not null,
+          holidays jsonb not null,
+          primary key (country, year)
+        )
+      `.execute(db);
+    },
+    async down(db: Kysely<unknown>) {
+      await sql`drop table holiday_country_years`.execute(db);
     },
   },
 };

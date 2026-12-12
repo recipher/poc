@@ -1,5 +1,10 @@
 import { sql, type Insertable, type Kysely } from "kysely";
 
+import type { CountryYearSnapshotDetail } from "../index.ts";
+
+/** A Country-year as a Copy holds it: a snapshot without its Event's id. */
+export type HeldCountryYear = Omit<CountryYearSnapshotDetail, "id">;
+
 /**
  * Applies a record from an Event to the Copy `table`: inserts one the Copy
  * hasn't seen (so `changed` before `added` works), and overwrites one only
@@ -15,6 +20,41 @@ export async function applyToCopy<DB, Table extends keyof DB & string>(
   row: Insertable<DB[Table]> & { id: string; version: number },
 ): Promise<boolean> {
   return (await upsertNewer(db, table, [row])) === 1;
+}
+
+/**
+ * Applies a Country-year snapshot (ADR 0055) to the Copy `table`, a table
+ * keyed by `country` and `year` with `version` and `holidays` (jsonb)
+ * columns: inserts one the Copy hasn't seen, and replaces one whole only when
+ * `countryYear.version` is higher than the Copy's, so a duplicate or a late
+ * older snapshot changes nothing. An empty list of Holidays is held like any
+ * other. It never deletes, so a Country-year is never pruned. It resolves to
+ * whether it changed the Copy.
+ */
+export async function applyCountryYear<DB, Table extends keyof DB & string>(
+  db: Kysely<DB>,
+  table: Table,
+  { country, year, version, holidays }: HeldCountryYear,
+): Promise<boolean> {
+  // Kysely can't follow a table picked by a type parameter, as in
+  // `upsertNewer`.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const copies = db as Kysely<any>;
+  const name: string = table;
+  const result = await copies
+    .insertInto(name)
+    .values({ country, year, version, holidays: JSON.stringify(holidays) })
+    .onConflict((oc) =>
+      oc
+        .columns(["country", "year"])
+        .doUpdateSet((eb) => ({
+          version: eb.ref("excluded.version"),
+          holidays: eb.ref("excluded.holidays"),
+        }))
+        .where(sql<boolean>`${sql.ref(`${name}.version`)} < excluded.version`),
+    )
+    .executeTakeFirst();
+  return Number(result.numInsertedOrUpdatedRows ?? 0n) === 1;
 }
 
 /**
