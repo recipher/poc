@@ -48,9 +48,14 @@ const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 
 /**
  * What SQS hands `EntitiesSubscriber` from `EntitiesEvents`: one record,
- * carrying an Account Event as EventBridge put it on the queue.
+ * carrying an Event, Account's unless `source` says, as EventBridge put it
+ * on the queue.
  */
-const batch = (detailType: string, detail: unknown) => ({
+const batch = (
+  detailType: string,
+  detail: unknown,
+  source = "poc.account",
+) => ({
   Records: [
     {
       messageId: "message-1",
@@ -58,7 +63,7 @@ const batch = (detailType: string, detail: unknown) => ({
         version: "0",
         id: "6a7e8feb-b491-4cf7-a9f1-bf3703467718",
         "detail-type": detailType,
-        source: "poc.account",
+        source,
         account: "123456789012",
         time: "2026-12-05T10:00:01Z",
         region: "eu-west-2",
@@ -111,6 +116,54 @@ describe("EntitiesSubscriber", () => {
       version: 2,
       closures: [],
       workedHolidays: [],
+    });
+  });
+
+  it("applies a Worker announced from its queue to Entities' Copy of Workers", async () => {
+    const id = "01KH00000000000000000000W9";
+
+    await expect(
+      handler(
+        batch(
+          "Worker announced",
+          {
+            id: "01KH0000000000000000000EA3",
+            by,
+            worker: {
+              id,
+              name: "Ada Lovelace",
+              role: "Engineer",
+              location: "London",
+              status: "Active",
+              email: "ada@example.com",
+              country: "GB",
+              startDate: "2026-01-05",
+              accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+              payGroupId: "01KH00000000000000000000P1",
+              archived: false,
+              version: 3,
+              updatedAt: "2026-12-05T10:00:00.000Z",
+              updatedBy: by,
+            },
+          },
+          "poc.worker",
+        ),
+      ),
+    ).resolves.toEqual({ batchItemFailures: [] });
+
+    expect(
+      await db
+        .selectFrom("workerCopies")
+        .selectAll()
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    ).toEqual({
+      id,
+      name: "Ada Lovelace",
+      accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+      payGroupId: "01KH00000000000000000000P1",
+      archived: false,
+      version: 3,
     });
   });
 

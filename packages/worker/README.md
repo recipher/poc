@@ -62,6 +62,23 @@ A Worker's Notes tab (`app/routes/worker-notes.tsx`, at the Worker's own address
 - **The text** is trimmed, then 1 to 2,000 characters: `noteInput` (`app/data/worker-input.server.ts`) is the authority, and `checkNote` (`app/lib/worker-checks.ts`) its browser copy, as [Form errors](#form-errors) has it.
 - **The seed** adds three Notes to each seeded Worker who works for an Account, by that Account's Owner (a Worker with no Account gets none), with ids fixed from the Worker's, so a reseed adds none twice.
 
+## Refilling Copies of Workers
+
+A **Copy** of Workers fills only from the Events announced after its subscriber exists, so an App that starts keeping one on a stage where Workers already exist (Entities, [ADR 0064](../../docs/adr/0064-entities-copies-workers-to-list-them-and-to-show-an-eor-workers-account-its-employer-of-record.md)), or a Copy left stale by an Event in a failure queue, needs every Worker announced again. `npm run announce` does that, as Account's does for Accounts ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)): `announceWorkers` (`app/data/announce.server.ts`) reads every Worker as `worker_app`, Archived ones included, and puts one `Worker announced` on the stage's Bus for each, whole, Pay group included, at its current `version`, by System, 10 at a time. It writes nothing: no `version`, Change or outbox row.
+
+- **Who acts on it**: the Apps that keep a Copy of Workers (Entities, Account and Home), each receiver as `@poc/events`' [Worker announced](../events/README.md#worker-announced) says.
+- **It's safe to run again.** If PutEvents refuses some, it carries on, then says how many it couldn't announce and exits non-zero: run it again.
+- **When to run it**: once on each stage after Entities first deploys its Copy of Workers and its rule hearing `poc.worker`, and whenever a Copy of Workers is stale (a `Worker` Event in `<App>FailedEvents`). Run before Entities' rule exists, the Events reach Account and Home but not Entities.
+
+It runs under `sst shell`, as Account's does (Account's README, "Refilling Copies of Accounts", has the Session Manager steps for `qa` and production), with `WorkerDatabase` in place of `AccountDatabase`. From the repository's root:
+
+```sh
+npx sst shell --stage <stage> -- npm run announce -w @poc/worker
+npx sst shell --stage <stage> -- env PGHOST=localhost PGPORT=15432 npm run announce -w @poc/worker
+```
+
+The first reads your local `worker` database; the second, a deployed stage's through a port forward. It ends by saying how many Workers it announced, and on which Bus.
+
 ## Form errors
 
 The add and edit form and the Notes form check inline with `@poc/ui`'s `FormField` and `useInlineChecks` (see its README's Forms). `app/lib/worker-checks.ts` is the browser's copy of the server's schemas, which stay the authority: the two share their messages, and `worker-checks.test.ts` checks they agree. Change both together.

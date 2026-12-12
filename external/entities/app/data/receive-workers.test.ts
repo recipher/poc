@@ -1,6 +1,11 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
-import type { WorkerDetailType, WorkerEvent, WorkerRecord } from "@poc/events";
+import type {
+  WorkerAnnouncedEvent,
+  WorkerDetailType,
+  WorkerEvent,
+  WorkerRecord,
+} from "@poc/events";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -37,9 +42,9 @@ const ada: WorkerRecord = {
 let events = 0;
 /** A hand-made Worker Event, as Worker publishes it. */
 function event(
-  detailType: WorkerDetailType,
+  detailType: WorkerDetailType | WorkerAnnouncedEvent["detailType"],
   worker: Partial<WorkerRecord> = {},
-): WorkerEvent {
+): WorkerEvent | WorkerAnnouncedEvent {
   events += 1;
   return {
     source: "poc.worker",
@@ -135,5 +140,65 @@ describe("receiving Worker's Events into Entities' Copy of Workers", () => {
     await receive(db, before);
 
     expect(await copyOf(id)).toMatchObject({ payGroupId: null });
+  });
+});
+
+describe("receiving Worker announced, as Worker's npm run announce fills the Copy", () => {
+  it("adds a Worker who existed before the Copy, Archived ones included", async () => {
+    const id = "01KH00000000000000000000W6";
+
+    await receive(
+      db,
+      event("Worker announced", { id, archived: true, version: 4 }),
+    );
+
+    expect(await copyOf(id)).toEqual({
+      id,
+      name: "Ada Lovelace",
+      accountId: acme,
+      payGroupId: payGroup,
+      archived: true,
+      version: 4,
+    });
+  });
+
+  it("brings an older Copy up to the announced version", async () => {
+    const id = "01KH00000000000000000000W7";
+    await receive(db, event("Worker added", { id }));
+
+    await receive(
+      db,
+      event("Worker announced", {
+        id,
+        name: "Ada King",
+        accountId: null,
+        version: 3,
+      }),
+    );
+
+    expect(await copyOf(id)).toMatchObject({
+      name: "Ada King",
+      accountId: null,
+      version: 3,
+    });
+  });
+
+  it("ignores one at an older version than the Copy holds, or the same", async () => {
+    const id = "01KH00000000000000000000W8";
+    await receive(
+      db,
+      event("Worker changed", { id, name: "Ada King", version: 5 }),
+    );
+
+    await receive(
+      db,
+      event("Worker announced", { id, name: "Ada Byron", version: 4 }),
+    );
+    await receive(
+      db,
+      event("Worker announced", { id, name: "Ada Byron", version: 5 }),
+    );
+
+    expect(await copyOf(id)).toMatchObject({ name: "Ada King", version: 5 });
   });
 });

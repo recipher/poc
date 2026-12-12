@@ -34,8 +34,8 @@ import { applyWorker } from "./worker-copies.server.ts";
  * Country-year whole when its `version` is higher, and holds one with no
  * Holidays as it holds any other.
  *
- * Applies a Worker Event, `Worker added`, `changed`, `archived` and
- * `restored` alike, to `worker_copies` (`applyWorker`, ADR 0064), by
+ * Applies a Worker Event, `Worker added`, `changed`, `archived`,
+ * `restored` and `announced` (ADR 0045) alike, to `worker_copies` (`applyWorker`, ADR 0064), by
  * `version` as Accounts are. Every other App's Events are ignored.
  *
  * It clears the cached Legal Entities lists (ADRs 0035, 0062) of the

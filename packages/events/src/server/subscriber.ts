@@ -17,6 +17,8 @@ import {
   type PayGroupAnnouncedEvent,
   type RecordEvent,
   settingsDetailTypes,
+  workerAnnouncedDetailType,
+  type WorkerAnnouncedEvent,
 } from "../index.ts";
 
 /** What EventBridge hands a subscriber's Lambda: the parts it reads. */
@@ -187,8 +189,8 @@ export function eventHandler({
 /**
  * What `subscriberHandler` hands an App with a database: Events about
  * records, an owning App's or Entities' Legal Entities and Pay groups,
- * which it keeps Copies of; `Account announced`, `Legal Entity announced`
- * and `Pay group announced`, for an App that keeps a Copy of them to apply
+ * which it keeps Copies of; `Account announced`, `Worker announced`,
+ * `Legal Entity announced` and `Pay group announced`, for an App that keeps a Copy of them to apply
  * as it applies any of the record's Events, and any other to ignore (ADR
  * 0045); Settings' `Email changed`, for it to move the records it keys
  * by the old email (ADR 0031); and Holidays' Country-year snapshots,
@@ -198,6 +200,7 @@ export function eventHandler({
 export type ReceivedEvent =
   | RecordEvent
   | AccountAnnouncedEvent
+  | WorkerAnnouncedEvent
   | LegalEntityAnnouncedEvent
   | PayGroupAnnouncedEvent
   | EmailChangedEvent
@@ -208,6 +211,7 @@ function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
   return (
     isRecordEvent(event) ||
     event.detailType === accountAnnouncedDetailType ||
+    event.detailType === workerAnnouncedDetailType ||
     event.detailType === legalEntityAnnouncedDetailType ||
     event.detailType === payGroupAnnouncedDetailType ||
     event.detailType === settingsDetailTypes.emailChanged ||
