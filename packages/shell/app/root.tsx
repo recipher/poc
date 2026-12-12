@@ -134,12 +134,6 @@ export default function App({ loaderData }: Route.ComponentProps) {
  */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   return (
-    <StatusPage
-      error={error}
-      app="Pock"
-      home="/"
-      topBar
-      dev={import.meta.env.DEV}
-    />
+    <StatusPage error={error} app="Pock" topBar dev={import.meta.env.DEV} />
   );
 }

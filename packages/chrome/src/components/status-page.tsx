@@ -1,6 +1,13 @@
 "use client";
 
-import { statusPageStyles } from "../status-page";
+import { useEffect, useRef } from "react";
+
+import {
+  escapeHtml,
+  statusPageFrame,
+  statusPageHeading,
+  statusPageStyles,
+} from "../status-page";
 
 /** What a status page says for an error: its pill and sentence. */
 interface Status {
@@ -61,16 +68,18 @@ function statusOf(error: unknown): Status {
 }
 
 /**
- * A whole-page error as a status page, in the Maintenance page's look
- * (`status-page.ts`, whose stylesheet it injects and whose class names it
- * uses): `app`'s name (an App's label, or "Pock" for the Shell) with a pill
- * saying what happened, a sentence, and a link to `home`.
+ * A whole-page error as a status page, in the Maintenance page's look: its
+ * stylesheet, frame and heading are `status-page.ts`'s, drawn from the same
+ * markup, so the two can't drift apart. `app`'s name (an App's label, or
+ * "Pock" for the Shell) heads it, with a pill saying what happened, a
+ * sentence, and a link to `home`, the root by default.
  *
  * - A 404 is "Not found"; another 4xx is "Error <status>" with its
  *   `statusText`. Both are neutral.
  * - A 5xx or a thrown error is "Something went wrong", red, with "Try
  *   again", which reloads the page. With `dev`, a thrown `Error`'s stack
- *   shows below.
+ *   shows below. `error` is duck-typed: a route's `ErrorResponse`, a
+ *   `Response` or a plain `{ status: 404 }` alike.
  *
  * `topBar` adds the plain "Pock" top bar, for a whole-document error (the
  * Shell's, or a Next App's global error): never inside an App, framed or in
@@ -79,45 +88,48 @@ function statusOf(error: unknown): Status {
 export function StatusPage({
   error,
   app,
-  home,
+  home = "/",
   topBar = false,
   dev = false,
 }: {
   error: unknown;
   app: string;
-  home: string;
+  home?: string;
   topBar?: boolean;
   dev?: boolean;
 }) {
+  const root = useRef<HTMLDivElement>(null);
   const { pill, tone, sentence, retry } = statusOf(error);
   const stack = dev && error instanceof Error ? error.stack : undefined;
+
+  // The markup is a string, so "Try again" gets its handler here, on the
+  // root, which outlives the markup.
+  useEffect(() => {
+    const element = root.current;
+    const click = (event: MouseEvent) => {
+      if ((event.target as Element).closest("button[data-retry]")) {
+        location.reload();
+      }
+    };
+    element?.addEventListener("click", click);
+    return () => element?.removeEventListener("click", click);
+  }, []);
+
+  const content = [
+    statusPageHeading({ name: app, pill, tone }),
+    `<p class="sentence">${escapeHtml(sentence)}</p>`,
+    `<p class="links"><a href="${escapeHtml(home)}">Back to ${escapeHtml(app)}</a>${retry ? `<button type="button" data-retry>Try again</button>` : ""}</p>`,
+    stack ? `<pre class="stack"><code>${escapeHtml(stack)}</code></pre>` : "",
+  ].join("\n");
+  const html = `<style>${statusPageStyles}</style>${statusPageFrame({
+    top: topBar ? { label: "Pock" } : undefined,
+    content,
+  })}`;
   return (
-    <div className="status-page">
-      <style dangerouslySetInnerHTML={{ __html: statusPageStyles }} />
-      {topBar && <header className="top">Pock</header>}
-      <div className="column">
-        <div className="heading">
-          <h1>{app}</h1>
-          <span className={`pill ${tone}`}>
-            <span className="dot" />
-            {pill}
-          </span>
-        </div>
-        <p className="sentence">{sentence}</p>
-        <p className="links">
-          <a href={home}>Back to {app}</a>
-          {retry && (
-            <button type="button" onClick={() => location.reload()}>
-              Try again
-            </button>
-          )}
-        </p>
-        {stack && (
-          <pre className="stack">
-            <code>{stack}</code>
-          </pre>
-        )}
-      </div>
-    </div>
+    <div
+      ref={root}
+      className="status-page"
+      dangerouslySetInnerHTML={{ __html: html }}
+    />
   );
 }

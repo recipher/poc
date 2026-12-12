@@ -6,7 +6,7 @@ import {
   getUser,
   withUser,
 } from "@poc/auth/react-router.server";
-import { appSlugs, findApp } from "@poc/chrome/apps";
+import { appLabel, appSlugs } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
@@ -47,11 +47,8 @@ import { workerWriter } from "./lib/fga-writer.server";
 import { notPermittedReason } from "./lib/not-permitted";
 import { workerPublisher } from "./lib/publisher.server";
 
-/** This app's slug in the shell, and its own entry in the navigation. */
+/** This App's slug in the Shell, and its own entry in the navigation. */
 const slug = "worker";
-
-/** This App's name, as the navigation and its status pages show it. */
-const label = findApp(slug)?.label ?? slug;
 
 /** How this app is framed: at `/worker/*` in the shell. */
 const frame = {
@@ -193,8 +190,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     <ChromeInIsolation slug={slug} isolation={isolation}>
       <StatusPage
         error={error}
-        app={label}
-        home="/"
+        app={appLabel(slug)}
         dev={import.meta.env.DEV}
       />
     </ChromeInIsolation>

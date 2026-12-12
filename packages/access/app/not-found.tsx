@@ -1,11 +1,17 @@
+import { appLabel } from "@poc/chrome/apps";
 import { StatusPage } from "@poc/chrome/components/status-page";
 
-import { label } from "./app";
+import { slug } from "./app";
 
 /**
  * Any path Access has no page for, as a status page inside the layout, framed
  * or in Isolation, so with no top bar.
  */
 export default function NotFound() {
-  return <StatusPage error={{ status: 404 }} app={label} home="/" />;
+  return (
+    <>
+      <title>Not found</title>
+      <StatusPage error={{ status: 404 }} app={appLabel(slug)} />
+    </>
+  );
 }

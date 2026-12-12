@@ -520,12 +520,6 @@ describe("the root route", () => {
 
   it("shows the status page inside the Isolation chrome in Isolation", async () => {
     vi.stubEnv("POC_ISOLATED", "1");
-    // jsdom has no matchMedia; the Isolation chrome's sidebar uses it.
-    vi.stubGlobal("matchMedia", () => ({
-      matches: false,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
     await renderRoot({ user: ada, thrown: data(null, { status: 404 }) });
 
     expect(

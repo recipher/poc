@@ -32,7 +32,11 @@ describe("the status page's stylesheet", () => {
 
     expect(all.length).toBeGreaterThan(20);
     for (const selector of all) {
-      expect(selector).toMatch(/(^|\s)\.status-page(?![\w-])/);
+      // Rooted at `.status-page`, or descending from it under `<html>`'s
+      // `.dark` or `.framed`: never `h1 .status-page` or `.status-page, h1`.
+      expect(selector).toMatch(
+        /^(?:(?:html)?\.(?:dark|framed) )?\.status-page(?:$|[\s:>~+.[])/,
+      );
     }
   });
 

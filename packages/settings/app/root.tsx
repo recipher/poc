@@ -13,7 +13,7 @@ import {
   getUser,
   withUser,
 } from "@poc/auth/react-router.server";
-import { appSlugs, findApp } from "@poc/chrome/apps";
+import { appLabel, appSlugs } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
@@ -60,9 +60,6 @@ import { revalidateUnlessSessionEnded } from "./lib/session-ended";
  * entry in the sidebar.
  */
 const slug = "settings";
-
-/** This App's name, as the navigation and its status pages show it. */
-const label = findApp(slug)?.label ?? slug;
 
 /** How this App is framed: at `/settings/*` in the Shell. */
 const frame = {
@@ -207,8 +204,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     <ChromeInIsolation slug={slug} isolation={isolation}>
       <StatusPage
         error={error}
-        app={label}
-        home="/"
+        app={appLabel(slug)}
         dev={import.meta.env.DEV}
       />
     </ChromeInIsolation>

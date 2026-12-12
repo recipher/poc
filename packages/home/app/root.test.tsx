@@ -104,7 +104,6 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -188,12 +187,6 @@ describe("the root route", () => {
 
   it("shows the status page inside the Isolation chrome in Isolation", async () => {
     vi.stubEnv("POC_ISOLATED", "1");
-    // jsdom has no matchMedia; the Isolation chrome's sidebar uses it.
-    vi.stubGlobal("matchMedia", () => ({
-      matches: false,
-      addEventListener: () => {},
-      removeEventListener: () => {},
-    }));
     renderRoot({ thrown: data(null, { status: 404 }) });
     expect(
       await screen.findByRole("heading", { level: 1, name: "Home" }),
