@@ -472,7 +472,7 @@ describe("who sees Add, Remove and Restore", () => {
         }),
         params: { id },
         context: withFga(context, memberOf(id)),
-      } as Parameters<typeof holidaysAction>[0]),
+      } as unknown as Parameters<typeof holidaysAction>[0]),
     ).rejects.toMatchObject({ init: { status: 403 } });
     expect(await asAlice.findAccountHolidays(id, 2026)).toMatchObject({
       days: expect.not.arrayContaining([
