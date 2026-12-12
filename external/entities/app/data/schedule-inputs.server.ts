@@ -12,6 +12,7 @@ import {
 } from "../lib/pay-groups.ts";
 import { partsOf } from "../lib/schedules/days.ts";
 import type {
+  Closure,
   CountryYear,
   PartyPlace,
   ScheduleInput,
@@ -34,14 +35,61 @@ export interface LoadedScheduleInputs {
 }
 
 /**
+ * The Closures of the Legal Entity `legalEntityId` and the Payroll provider
+ * `payrollProviderId`, if given, from `from` to `to`, each by date.
+ */
+async function closuresOf(
+  db: Kysely<DB>,
+  {
+    legalEntityId,
+    payrollProviderId,
+    from,
+    to,
+  }: {
+    legalEntityId: string;
+    payrollProviderId: string | undefined;
+    from: string;
+    to: string;
+  },
+) {
+  const rows = await db
+    .selectFrom("closures")
+    .select(["legalEntityId", "date", "name"])
+    .where((eb) =>
+      eb.or([
+        eb("legalEntityId", "=", legalEntityId),
+        ...(payrollProviderId
+          ? [eb("payrollProviderId", "=", payrollProviderId)]
+          : []),
+      ]),
+    )
+    .where("date", ">=", from)
+    .where("date", "<=", to)
+    .orderBy("date")
+    .execute();
+  const closures = {
+    legalEntity: [] as Closure[],
+    payrollProvider: [] as Closure[],
+  };
+  for (const { legalEntityId: of, date, name } of rows) {
+    closures[of === null ? "payrollProvider" : "legalEntity"].push({
+      date,
+      name,
+    });
+  }
+  return closures;
+}
+
+/**
  * The Pay group with `payGroupId` and its Schedules' input for the days
  * `from` to `to` (ISO dates), read in `db`: its Pay date structure; its
  * effective Milestone set's latest version; its Legal Entity, its Account,
  * if it has one, its effective Payroll provider (ADR 0050) and its Legal
  * Entity's Operations team, if it has them, each with its Country and
- * Region; the Working weeks set; and the Country-years the
- * Copy holds of those Countries from the year before `from` to the year
- * after `to`. `undefined` for an unknown or malformed id.
+ * Region; the Working weeks set; and, from the year before `from` to the
+ * year after `to`, the Legal Entity's and Payroll provider's Closures (ADR
+ * 0063) and the Country-years the Copy holds of those Countries.
+ * `undefined` for an unknown or malformed id.
  */
 export async function loadScheduleInputs(
   db: Kysely<DB>,
@@ -111,7 +159,7 @@ export async function loadScheduleInputs(
           .where("id", "=", payrollProviderId)
           .executeTakeFirst();
   const operationsTeam = await operationsTeamPartyOf(db, operationsTeamId);
-  const parties = {
+  const places = {
     legalEntity: {
       id: payGroup.legalEntityId,
       country: legalEntityCountry,
@@ -128,6 +176,20 @@ export async function loadScheduleInputs(
           country: operationsTeam.country,
           region: operationsTeam.region,
         }
+      : null,
+  } satisfies Record<string, PartyPlace | null>;
+
+  const closures = await closuresOf(db, {
+    legalEntityId: payGroup.legalEntityId,
+    payrollProviderId: payrollProvider?.id,
+    from: `${partsOf(from).year - 1}-01-01`,
+    to: `${partsOf(to).year + 1}-12-31`,
+  });
+  const parties = {
+    ...places,
+    legalEntity: { ...places.legalEntity, closures: closures.legalEntity },
+    payrollProvider: payrollProvider
+      ? { ...payrollProvider, closures: closures.payrollProvider }
       : null,
   } satisfies Record<string, PartyPlace | null>;
 

@@ -1,5 +1,5 @@
 /**
- * The Schedule calculation (ADRs 0049, 0051 and 0058): pure and
+ * The Schedule calculation (ADRs 0049, 0051, 0058 and 0063): pure and
  * synchronous, plain data in and out, ISO `YYYY-MM-DD` dates. Everything
  * that makes, compares or recalculates a Schedule goes through it. The Pay
  * date rule, moving dates and the chain stay private.
@@ -22,11 +22,22 @@ import {
 import { addDays, isoFrom, isoWeekdayOf, monthEnd, partsOf } from "./days";
 import type { PayPeriod } from "./pay-periods";
 
-/** A Party's place: its id, its Country and its Region's code, if it has one. */
+/** A Closure: one date its Party doesn't work, named or not (ADR 0063). */
+export interface Closure {
+  date: string;
+  name: string | null;
+}
+
+/**
+ * A Party's place: its id, its Country, its Region's code, if it has one,
+ * and its own Closures (ADR 0063), a missing list meaning none. Only a
+ * Legal Entity, an Account or a Payroll provider has Closures.
+ */
 export interface PartyPlace {
   id: string;
   country: Country;
   region: string | null;
+  closures?: readonly Closure[];
 }
 
 /**
@@ -101,9 +112,11 @@ export interface ScheduleDate {
 }
 
 /**
- * What a Schedule was built from (ADR 0059): its Milestone set version,
- * the Pay date structure, the Parties its Milestones keep, with their
- * places, and the Working week of each of their Countries.
+ * What a Schedule was built from (ADR 0059, as 0063 amends it): its
+ * Milestone set version, the Pay date structure, the Parties its
+ * Milestones keep, with their places, each with its Closures from the
+ * Schedule's first date to its last (no list when it has none there), and
+ * the Working week of each of their Countries.
  */
 export interface ScheduleInputs {
   milestoneSetVersionId: string;
@@ -236,7 +249,19 @@ function workingDays({ workingWeeks, countryYears }: Calendar) {
     return reasons;
   }
 
-  return { whyNotWorking, missing };
+  /**
+   * Whether `date` is a working day for `party`: no reason it isn't, and
+   * not one of its Closures. A Closure gives no reason yet: a date it
+   * moved says only where it moved from.
+   */
+  function isWorking(party: PlacedParty, date: string) {
+    return (
+      whyNotWorking(party, date).length === 0 &&
+      !party.closures?.some((closure) => closure.date === date)
+    );
+  }
+
+  return { whyNotWorking, isWorking, missing };
 }
 
 /** `country`'s Working week: Monday to Friday unless one is set. */
@@ -260,7 +285,7 @@ export function calculateSchedule(
 ): ScheduleOutcome {
   const { structure, milestoneSetVersion, calendar } = input;
   const { milestones } = milestoneSetVersion;
-  const { whyNotWorking, missing } = workingDays(calendar);
+  const { whyNotWorking, isWorking, missing } = workingDays(calendar);
   const missingParties = new Set<Party>();
   const unshared = new Map<string, UnmadeReason>();
 
@@ -319,7 +344,9 @@ export function calculateSchedule(
     );
     if (sharedDays.length === 0) return giveUp();
     let landed = gapAlone;
-    for (let moved = 0; reasonsOn(landed).length > 0; moved++) {
+    const worksOn = (date: string) =>
+      kept.every((party) => isWorking(party, date));
+    for (let moved = 0; !worksOn(landed); moved++) {
       if (moved === furthestMove) return giveUp();
       landed = addDays(landed, step);
     }
@@ -358,10 +385,20 @@ export function calculateSchedule(
     };
   }
 
+  // Its span: from its first date, gap-alone or landed, to its last.
+  const spanned = dates.flatMap(({ gapAlone, landed }) => [gapAlone, landed]);
+  const first = spanned.reduce((a, b) => (a < b ? a : b));
+  const last = spanned.reduce((a, b) => (a > b ? a : b));
   const used = new Map<Party, PartyPlace>();
   for (const milestone of milestones) {
-    for (const { party, ...place } of partiesOf(milestone)) {
-      used.set(party, place);
+    for (const { party, closures = [], ...place } of partiesOf(milestone)) {
+      const inSpan = closures.filter(
+        ({ date }) => date >= first && date <= last,
+      );
+      used.set(
+        party,
+        inSpan.length > 0 ? { ...place, closures: inSpan } : place,
+      );
     }
   }
   const countries = [
