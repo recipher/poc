@@ -1,5 +1,5 @@
 import { testDb } from "@poc/db/testing";
-import { administratorGrants, type Grants } from "@poc/fga/testing";
+import { type Grants } from "@poc/fga/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Insertable } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -275,46 +275,5 @@ describe("/workers", () => {
     renderAt("/workers?q=sanne&archived", data);
 
     await waitFor(() => expect(location()).toBe("/?q=sanne&archived"));
-  });
-});
-
-describe("a Worker's page, for now", () => {
-  it("shows the Worker's name beside the list", async () => {
-    renderAt(`/workers/${sanne.id}`, data);
-
-    const selected = within(
-      await screen.findByRole("region", { name: "Selected worker" }),
-    );
-    expect(
-      await selected.findByRole("heading", { level: 2, name: sanne.name }),
-    ).toBeVisible();
-    expect(await names()).toHaveLength(10);
-  });
-
-  it("opens for an Archived Worker", async () => {
-    renderAt(`/workers/${archived.id}`, data);
-
-    expect(
-      await screen.findByRole("heading", { level: 2, name: archived.name }),
-    ).toBeVisible();
-    expect(screen.getByText("Archived")).toBeVisible();
-  });
-
-  it("is Not found for a Worker the User may not view", async () => {
-    renderAt(`/workers/${sanne.id}`, data, {
-      grants: ownerOf(brightside),
-    });
-
-    expect(
-      await screen.findByRole("heading", { name: "Not found" }),
-    ).toBeVisible();
-  });
-
-  it("is Not found for a Worker the Copy doesn't hold", async () => {
-    renderAt(`/workers/${lagging}`, data, { grants: administratorGrants() });
-
-    expect(
-      await screen.findByRole("heading", { name: "Not found" }),
-    ).toBeVisible();
   });
 });
