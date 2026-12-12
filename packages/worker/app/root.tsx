@@ -1,11 +1,4 @@
-import {
-  isRouteErrorResponse,
-  Links,
-  Meta,
-  Outlet,
-  Scripts,
-  ScrollRestoration,
-} from "react-router";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 
 import { useRevalidateOnVisible } from "@poc/auth/react-router";
 import {
@@ -13,7 +6,7 @@ import {
   getUser,
   withUser,
 } from "@poc/auth/react-router.server";
-import { appSlugs } from "@poc/chrome/apps";
+import { appLabel, appSlugs } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
@@ -22,6 +15,7 @@ import {
   GateRefusal,
   isGateRefusal,
 } from "@poc/chrome/components/gate-refusal";
+import { StatusPage } from "@poc/chrome/components/status-page";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
@@ -53,7 +47,7 @@ import { workerWriter } from "./lib/fga-writer.server";
 import { notPermittedReason } from "./lib/not-permitted";
 import { workerPublisher } from "./lib/publisher.server";
 
-/** This app's slug in the shell, and its own entry in the navigation. */
+/** This App's slug in the Shell, and its own entry in the navigation. */
 const slug = "worker";
 
 /** How this app is framed: at `/worker/*` in the shell. */
@@ -192,32 +186,13 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     );
   }
 
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
-  let stack: string | undefined;
-
-  if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
-    details =
-      error.status === 404
-        ? "The requested page could not be found."
-        : error.statusText || details;
-  } else if (import.meta.env.DEV && error && error instanceof Error) {
-    details = error.message;
-    stack = error.stack;
-  }
-
   return (
     <ChromeInIsolation slug={slug} isolation={isolation}>
-      <main className="container mx-auto p-4 pt-16">
-        <h1>{message}</h1>
-        <p>{details}</p>
-        {stack && (
-          <pre className="w-full overflow-x-auto p-4">
-            <code>{stack}</code>
-          </pre>
-        )}
-      </main>
+      <StatusPage
+        error={error}
+        app={appLabel(slug)}
+        dev={import.meta.env.DEV}
+      />
     </ChromeInIsolation>
   );
 }

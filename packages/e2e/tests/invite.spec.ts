@@ -118,7 +118,7 @@ test.describe("a User who isn't an Administrator", () => {
   test("can't invite: Access's API answers 403", async ({ page }) => {
     await page.goto(`${urls.access}/`);
     await expect(
-      bridged(page).core.getByRole("heading", { name: "404" }),
+      bridged(page).core.getByText("Not found", { exact: true }),
     ).toBeVisible();
     const someone = newcomer();
 

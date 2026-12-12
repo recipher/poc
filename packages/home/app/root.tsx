@@ -1,5 +1,4 @@
 import {
-  isRouteErrorResponse,
   Links,
   Meta,
   Outlet,
@@ -14,11 +13,12 @@ import {
   getUser,
   withUser,
 } from "@poc/auth/react-router.server";
-import { appSlugs } from "@poc/chrome/apps";
+import { appLabel, appSlugs } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
+import { StatusPage } from "@poc/chrome/components/status-page";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
@@ -44,10 +44,10 @@ import { auth } from "./lib/auth.server";
 import { fga } from "./lib/fga.server";
 import { homeDb } from "./lib/db.server";
 
-/** This app's slug in the shell, and its own entry in the navigation. */
+/** This App's slug in the Shell, and its own entry in the navigation. */
 const slug = "home";
 
-/** How this app is framed: at `/home/*` in the shell. */
+/** How this App is framed: at `/home/*` in the Shell. */
 const frame = {
   slug,
   signOutUrl: auth.signOutUrl,
@@ -70,9 +70,9 @@ export const middleware: Route.MiddlewareFunction[] = [
   withUser((user, context) =>
     context.set(dashboardDataContext, createDashboardData(homeDb(), user)),
   ),
-  // Loaded at the top level, the app shows itself inside the shell; framed,
-  // it lets only the shell and its own bridge frame it. In Isolation there's
-  // no shell or bridge.
+  // Loaded at the top level, the App shows itself inside the Shell; framed,
+  // it lets only the Shell and its own Bridge frame it. In Isolation there's
+  // no Shell or Bridge.
   frameMiddleware(frame),
 ];
 
@@ -96,7 +96,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <Links />
       </head>
       <body>
-        {/* Not shown: proves to e2e that this app's server knows the User. */}
+        {/* Not shown: proves to e2e that this App's server knows the User. */}
         {user && (
           <p hidden data-testid="user">
             {user}
@@ -115,7 +115,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   return {
     ...frameLoader(frame),
     user,
-    // In Isolation, the navigation and header the shell would draw (ADR
+    // In Isolation, the navigation and header the Shell would draw (ADR
     // 0006), with the Apps the User sees, and the banners for the suite's
     // Planned Maintenance and Home's own (ADR 0054), which in Shell mode the
     // Shell shows.
@@ -150,32 +150,13 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   // Undefined if the root loader itself failed.
   const isolation = useRouteLoaderData<typeof loader>("root")?.isolation;
 
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
-  let stack: string | undefined;
-
-  if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
-    details =
-      error.status === 404
-        ? "The requested page could not be found."
-        : error.statusText || details;
-  } else if (import.meta.env.DEV && error && error instanceof Error) {
-    details = error.message;
-    stack = error.stack;
-  }
-
   return (
     <ChromeInIsolation slug={slug} isolation={isolation}>
-      <main className="container mx-auto p-4 pt-16">
-        <h1>{message}</h1>
-        <p>{details}</p>
-        {stack && (
-          <pre className="w-full overflow-x-auto p-4">
-            <code>{stack}</code>
-          </pre>
-        )}
-      </main>
+      <StatusPage
+        error={error}
+        app={appLabel(slug)}
+        dev={import.meta.env.DEV}
+      />
     </ChromeInIsolation>
   );
 }

@@ -1,7 +1,7 @@
 import type { User } from "@poc/auth/next.server";
 import { platform } from "@poc/fga";
 
-import { slug } from "../frame";
+import { slug } from "../app";
 import { fga } from "./fga.server";
 
 /**

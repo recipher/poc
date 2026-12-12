@@ -222,10 +222,12 @@ describe("an Account's Workers tab", () => {
     renderAt(`/accounts/${acme.id}`);
 
     expect(await rows()).toEqual([
+      "Aoife ByrneElectricianActive",
       "Catalina MuñozSurveyorActive",
       "José AlvaradoCarpenterActive",
       "Moussa NdiayePlumberActive",
       "Nguyễn Thị LanSurveyorActive",
+      "Oliver BennettSite supervisorActive",
       "Sanne VisserSite supervisorActive",
     ]);
     const sanne = within(pane())

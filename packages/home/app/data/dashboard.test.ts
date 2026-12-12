@@ -92,7 +92,7 @@ describe("Home's dashboard", () => {
     const { stats } = await data.getDashboard();
 
     expect(stats).toEqual([
-      { label: "Active workers", value: "36", detail: "of 48 Workers" },
+      { label: "Active workers", value: "42", detail: "of 54 Workers" },
       { label: "Open accounts", value: "7", detail: "of 8 Accounts" },
       { label: "Jobs this week", value: "317", detail: "+12% on last week" },
       { label: "Revenue", value: "£48,250", detail: "+8% on last week" },
@@ -123,8 +123,8 @@ describe("Active workers, after Worker's Events", () => {
     await receive(db, workerEvent({ status: "Active", version: 1 }));
 
     expect(await figure("Active workers")).toMatchObject({
-      value: "37",
-      detail: "of 49 Workers",
+      value: "43",
+      detail: "of 55 Workers",
     });
   });
 
@@ -132,8 +132,8 @@ describe("Active workers, after Worker's Events", () => {
     await receive(db, workerEvent({ status: "On leave", version: 2 }));
 
     expect(await figure("Active workers")).toMatchObject({
-      value: "36",
-      detail: "of 49 Workers",
+      value: "42",
+      detail: "of 55 Workers",
     });
   });
 
@@ -149,8 +149,8 @@ describe("Active workers, after Worker's Events", () => {
     );
 
     expect(await figure("Active workers")).toMatchObject({
-      value: "35",
-      detail: "of 48 Workers",
+      value: "41",
+      detail: "of 54 Workers",
     });
   });
 });

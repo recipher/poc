@@ -9,6 +9,7 @@ import { describe, expect, expectTypeOf, it } from "vitest";
 import {
   apps,
   appSlugs,
+  appLabel,
   findApp,
   isVisible,
   findUnmigrated,
@@ -105,6 +106,16 @@ describe("findApp", () => {
   it("finds nothing for an unknown or missing slug", () => {
     expect(findApp("nope")).toBeUndefined();
     expect(findApp(undefined)).toBeUndefined();
+  });
+});
+
+describe("appLabel", () => {
+  it("names an App by its label", () => {
+    expect(appLabel("entities")).toBe("Legal Entities");
+  });
+
+  it("falls back to the slug for an unknown App", () => {
+    expect(appLabel("nope")).toBe("nope");
   });
 });
 

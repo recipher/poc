@@ -154,6 +154,14 @@ export function findApp(slug: string | undefined): App | undefined {
   return apps.find((app) => app.slug === slug);
 }
 
+/**
+ * An App's name, as the navigation, its status pages and the Assistant show
+ * it: its label, or `slug` itself for an App the registry doesn't list.
+ */
+export function appLabel(slug: string): string {
+  return findApp(slug)?.label ?? slug;
+}
+
 export function findUnmigrated(
   slug: string | undefined,
 ): UnmigratedApplication | undefined {

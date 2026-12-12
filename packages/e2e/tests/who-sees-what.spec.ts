@@ -40,7 +40,7 @@ async function expectNotFound(page: Page, path: string) {
   const response = await page.goto(`${urls.shell}${path}`);
 
   expect(response?.status(), path).toBe(404);
-  await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+  await expect(page.getByText("Not found", { exact: true })).toBeVisible();
   await expect(page.locator("iframe")).toHaveCount(0);
 }
 
@@ -257,7 +257,7 @@ test.describe("an Account Owner", () => {
     await page.goto(`${urls.shell}/account/accounts/${acmeId}`);
 
     await expect(
-      appIn(page).getByRole("heading", { name: "404" }),
+      appIn(page).getByText("Not found", { exact: true }),
     ).toBeVisible();
   });
 
@@ -332,7 +332,7 @@ test.describe("an Account Owner", () => {
     await page.goto(`${urls.shell}/worker/workers/${sanneWorkerId}`);
 
     await expect(
-      appIn(page).getByRole("heading", { name: "404" }),
+      appIn(page).getByText("Not found", { exact: true }),
     ).toBeVisible();
   });
 });
@@ -501,7 +501,7 @@ test.describe("a User who owns nothing", () => {
     await page.goto(`${urls.access}/anything`);
     const { core } = bridged(page);
 
-    await expect(core.getByRole("heading", { name: "404" })).toBeVisible();
+    await expect(core.getByText("Not found", { exact: true })).toBeVisible();
     await expect(core.locator("iframe")).toHaveCount(0);
     await expect(page).toHaveURL(`${urls.access}/anything`);
   });
@@ -577,7 +577,7 @@ test.describe("a User who isn't an Administrator, reaching Access anyway", () =>
     await expect(
       app.getByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
-    await expect(app.getByRole("heading", { name: "404" })).toHaveCount(0);
+    await expect(app.getByText("Not found", { exact: true })).toHaveCount(0);
     await expect(page).toHaveTitle("Not permitted");
     await expect(page).toHaveURL(`${urls.shell}/access/nope`);
   });
@@ -639,7 +639,7 @@ test.describe("a User who isn't an Administrator, reaching Service anyway", () =
     await expect(
       app.getByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
-    await expect(app.getByRole("heading", { name: "404" })).toHaveCount(0);
+    await expect(app.getByText("Not found", { exact: true })).toHaveCount(0);
     await expect(page).toHaveTitle("Not permitted");
     await expect(page).toHaveURL(`${urls.shell}/service/nope`);
   });
