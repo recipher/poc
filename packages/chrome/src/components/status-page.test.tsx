@@ -140,6 +140,20 @@ describe("StatusPage", () => {
     expect(screen.queryByRole("banner")).not.toBeInTheDocument();
   });
 
+  it("sits at the left of an App's page, as the framed Maintenance page does", () => {
+    render(<StatusPage error={errorResponse(404)} app="Worker" />);
+
+    const column = screen.getByRole("heading", { level: 1 }).parentElement!;
+    expect(getComputedStyle(column).marginLeft).toBe("0px");
+  });
+
+  it("centres its column under the top bar, as a whole document", () => {
+    render(<StatusPage error={errorResponse(404)} app="Pock" topBar />);
+
+    const column = screen.getByRole("heading", { level: 1 }).parentElement!;
+    expect(getComputedStyle(column).marginLeft).toBe("auto");
+  });
+
   it("shows a plain Pock top bar when asked, as a whole document", () => {
     render(<StatusPage error={errorResponse(404)} app="Pock" topBar />);
 

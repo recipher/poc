@@ -7,7 +7,9 @@
  * Every rule is scoped under the root class `.status-page`, tokens included,
  * so injecting the stylesheet into an App's page neither overrides
  * `globals.css` nor restyles anything around it. The theme's `.dark` and the
- * Maintenance page's `.framed` still apply from `<html>`.
+ * Maintenance page's `.framed` still apply from `<html>`; an error page
+ * inside an App's chrome puts `.framed` on its root instead, for the same
+ * left-aligned column.
  */
 
 /**
@@ -105,7 +107,7 @@ export const statusPageStyles = `
 .status-page footer{margin-top:2.5rem;font-size:.8125rem;color:var(--muted-foreground)}
 .status-page footer[hidden]{display:none}
 .framed .status-page .top{display:none}
-.framed .status-page .column{margin:0;padding-top:1.5rem}
+.framed .status-page .column,.status-page.framed .column{margin:0;padding-top:1.5rem}
 .framed .status-page .elsewhere{display:block}
 @media (prefers-reduced-motion:reduce){.status-page .dot{animation:none}.status-page .fill{transition:none}}
 `;

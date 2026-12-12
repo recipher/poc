@@ -82,8 +82,9 @@ function statusOf(error: unknown): Status {
  *   `Response` or a plain `{ status: 404 }` alike.
  *
  * `topBar` adds the plain "Pock" top bar, for a whole-document error (the
- * Shell's, or a Next App's global error): never inside an App, framed or in
- * Isolation, where chrome is already around it.
+ * Shell's, or a Next App's global error), whose column is centred. Without
+ * it, the page sits inside an App's chrome, framed or in Isolation, and its
+ * column sits at the left, as the framed Maintenance page's does.
  */
 export function StatusPage({
   error,
@@ -128,7 +129,7 @@ export function StatusPage({
   return (
     <div
       ref={root}
-      className="status-page"
+      className={topBar ? "status-page" : "status-page framed"}
       dangerouslySetInnerHTML={{ __html: html }}
     />
   );
