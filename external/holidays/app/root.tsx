@@ -1,5 +1,4 @@
 import {
-  isRouteErrorResponse,
   Links,
   Meta,
   Outlet,
@@ -14,7 +13,7 @@ import {
   getUser,
   withUser,
 } from "@poc/auth/react-router.server";
-import { appSlugs } from "@poc/chrome/apps";
+import { appSlugs, findApp } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
@@ -26,6 +25,7 @@ import {
 } from "@poc/chrome/components/not-permitted";
 import { appsVisibleTo } from "@poc/fga";
 import { appGate } from "@poc/fga/react-router.server";
+import { StatusPage } from "@poc/chrome/components/status-page";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
@@ -61,6 +61,9 @@ import { launchSync } from "./sync/launch.server";
  * External App, admitted into `@poc/chrome`'s `apps` (ADR 0023).
  */
 const slug = "holidays";
+
+/** Holidays' name, as the navigation and its status pages show it. */
+const label = findApp(slug)?.label ?? slug;
 
 /** How Holidays is framed: at `/holidays/*` in the Shell. */
 const frame = {
@@ -207,10 +210,6 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     );
   }
 
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
-  let stack: string | undefined;
-
   // FGA didn't answer, so Holidays can't tell whether the User may see it.
   if (isFgaUnavailable(error)) {
     return (
@@ -220,28 +219,14 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     );
   }
 
-  if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
-    details =
-      error.status === 404
-        ? "The requested page could not be found."
-        : error.statusText || details;
-  } else if (import.meta.env.DEV && error && error instanceof Error) {
-    details = error.message;
-    stack = error.stack;
-  }
-
   return (
     <ChromeInIsolation slug={slug} isolation={isolation}>
-      <main className="container mx-auto p-4 pt-16">
-        <h1>{message}</h1>
-        <p>{details}</p>
-        {stack && (
-          <pre className="w-full overflow-x-auto p-4">
-            <code>{stack}</code>
-          </pre>
-        )}
-      </main>
+      <StatusPage
+        error={error}
+        app={label}
+        home="/"
+        dev={import.meta.env.DEV}
+      />
     </ChromeInIsolation>
   );
 }
