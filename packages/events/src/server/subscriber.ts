@@ -3,13 +3,13 @@ import { createDb, type Connection } from "@poc/db";
 import type { Kysely } from "kysely";
 
 import {
-  accountAnnouncedDetailType,
   type AccountAnnouncedEvent,
   type BusEvent,
   type CountryYearSnapshotEvent,
   detailSchemas,
   type EmailChangedEvent,
   holidaysDetailTypes,
+  isOwningAppAnnouncedEvent,
   isRecordEvent,
   legalEntityAnnouncedDetailType,
   type LegalEntityAnnouncedEvent,
@@ -17,7 +17,6 @@ import {
   type PayGroupAnnouncedEvent,
   type RecordEvent,
   settingsDetailTypes,
-  workerAnnouncedDetailType,
   type WorkerAnnouncedEvent,
 } from "../index.ts";
 
@@ -210,8 +209,7 @@ export type ReceivedEvent =
 function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
   return (
     isRecordEvent(event) ||
-    event.detailType === accountAnnouncedDetailType ||
-    event.detailType === workerAnnouncedDetailType ||
+    isOwningAppAnnouncedEvent(event) ||
     event.detailType === legalEntityAnnouncedDetailType ||
     event.detailType === payGroupAnnouncedDetailType ||
     event.detailType === settingsDetailTypes.emailChanged ||
