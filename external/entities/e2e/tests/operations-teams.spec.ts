@@ -102,7 +102,7 @@ test("an Administrator adds an Operations team, gives it a Legal Entity and a Mi
   await expect(page).toHaveURL(/\/generations\/[0-9A-Z]{26}\?/);
   await page
     .getByRole("region", { name: "Result" })
-    .getByRole("link", { name: "See them in the grid" })
+    .getByRole("link", { name: "View them now" })
     .click();
 
   // March's Team sign-off moved off Saint Patrick's Day, to the working day
