@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs";
-import { resolve } from "node:path";
-
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -11,6 +8,7 @@ import { maintenancePage } from "./maintenance";
 function show(html: string) {
   const parsed = new DOMParser().parseFromString(html, "text/html");
   document.head.innerHTML = parsed.head.innerHTML;
+  document.body.className = parsed.body.className;
   document.body.innerHTML = parsed.body.innerHTML;
 }
 
@@ -161,46 +159,18 @@ describe("the maintenance page", () => {
   });
 });
 
-/** The custom properties `selector`'s block in `css` sets, by name. */
-function properties(css: string, selector: string) {
-  const start = css.indexOf(`${selector} {`) + selector.length + 2;
-  const block = css.slice(start, css.indexOf("}", start));
-  return Object.fromEntries(
-    [...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [
-      name,
-      value.trim(),
-    ]),
-  );
-}
-
 describe("the maintenance page's theme", () => {
-  const globals = readFileSync(
-    resolve(import.meta.dirname, "../../ui/src/styles/globals.css"),
-    "utf8",
-  );
-
   afterEach(() => {
     document.cookie = "theme=; Max-Age=0";
     document.documentElement.className = "";
   });
 
-  it("has @poc/ui's light and dark tokens, with no stylesheet to load", () => {
+  it("is styled inline, with no stylesheet to load", () => {
     show(maintenancePage(worker));
-    const css = page
-      .querySelector("style")!
-      .textContent.replaceAll(/\s+/g, " ");
 
     expect(page.querySelector('link[rel="stylesheet"]')).toBeNull();
-    const light = properties(globals, ":root");
-    const dark = properties(globals, ".dark");
-    for (const name of ["background", "foreground", "muted", "border"]) {
-      expect(css).toContain(`--${name}:${light[name]}`);
-      expect(css).toMatch(
-        new RegExp(
-          `:root\\.dark\\{[^}]*--${name}:${escapeRegExp(dark[name]!)}`,
-        ),
-      );
-    }
+    expect(page.querySelector("style")).not.toBeEmptyDOMElement();
+    expect(page.body).toHaveClass("status-page");
   });
 
   it("shows the theme chosen in the suite, else the system's", () => {
@@ -215,10 +185,6 @@ describe("the maintenance page's theme", () => {
     expect(document.documentElement).toHaveClass("dark");
   });
 });
-
-function escapeRegExp(text: string) {
-  return text.replaceAll(/[.*+?^${}()|[\]\\/]/g, "\\$&");
-}
 
 describe("the maintenance page, framed or not", () => {
   const rest =

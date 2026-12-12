@@ -175,7 +175,7 @@ for (const app of isolatedApps) {
       const response = await page.goto(`${app.url}/nope`);
 
       expect(response?.status()).toBe(404);
-      await expect(page.getByRole("heading", { name: "404" })).toBeVisible();
+      await expect(page.getByText("Not found", { exact: true })).toBeVisible();
       await expect(apps(page)).toBeVisible();
       await expect(
         page.locator("header").getByRole("button", { name: alice.name }),

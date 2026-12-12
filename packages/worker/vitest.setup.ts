@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import "@poc/chrome/jsdom";
 import { dismissToasts } from "@poc/ui/components/sonner";
 import { cleanup } from "@testing-library/react";
 import { afterEach } from "vitest";

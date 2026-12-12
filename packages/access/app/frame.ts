@@ -1,10 +1,8 @@
 import { appSlugs } from "@poc/chrome/apps";
 import type { FrameOptions } from "@poc/frame/next.server";
 
+import { slug } from "./app";
 import { auth } from "./lib/auth.server";
-
-/** This App's slug in the Shell, and its own entry in the navigation. */
-export const slug = "access";
 
 /**
  * How Access is framed: at `/access/*` in the Shell, its Bridge finishing an

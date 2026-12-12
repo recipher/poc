@@ -1,10 +1,8 @@
 import { appSlugs } from "@poc/chrome/apps";
 import type { FrameOptions } from "@poc/frame/next.server";
 
+import { slug } from "./app";
 import { auth } from "./lib/auth.server";
-
-/** This App's slug in the Shell, and its own entry in the registry. */
-export const slug = "inbox";
 
 /**
  * How the Inbox is framed: at `/inbox/*` in the Shell, its Bridge finishing
