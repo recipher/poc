@@ -192,6 +192,35 @@ describe("/entities/:id/workers, for an Administrator", () => {
   });
 });
 
+/**
+ * Expects a User with `grants` on Acme Construction to see, on its Legal
+ * Entity's Workers tab, only Acme's Workers: not a Misassigned Worker of
+ * another Account, nor an Unallocated one, and the filter only Acme's
+ * Workers' Pay groups.
+ */
+async function expectOnlyTheirWorkers(grants: Grants) {
+  const id = await addLegalEntity(acme);
+  await addWorker("Ada Lovelace", {
+    payGroupId: await addPayGroup(id, "Monthly"),
+  });
+  await addWorker("Grace Hopper", {
+    payGroupId: await addPayGroup(id, "Weekly"),
+    accountId: brightside,
+  });
+  await addWorker("Hedy Lamarr", {
+    payGroupId: await addPayGroup(id, "Hourly"),
+    accountId: null,
+  });
+  renderAt(`/entities/${id}/workers`, data, { grants });
+
+  expect(await rows()).toEqual([["Ada Lovelace", "Monthly"]]);
+  const options = await openPayGroupFilter();
+  expect(options.map((option) => option.textContent)).toEqual([
+    "All",
+    "Monthly",
+  ]);
+}
+
 describe("/entities/:id/workers, for an Account's Owner", () => {
   /** Acme Construction's Owner, as the model gives them. */
   const accountOwner: Grants = {
@@ -230,27 +259,8 @@ describe("/entities/:id/workers, for an Account's Owner", () => {
     ).toHaveAttribute("href", `https://shell.example/worker/workers/${ada}`);
   });
 
-  it("doesn't link a Misassigned Worker of an Account whose Workers they may not view", async () => {
-    const id = await addLegalEntity(acme);
-    const monthly = await addPayGroup(id, "Monthly");
-    await addWorker("Ada Lovelace", { payGroupId: monthly });
-    await addWorker("Grace Hopper", {
-      payGroupId: monthly,
-      accountId: brightside,
-    });
-    renderAt(`/entities/${id}/workers`, data, {
-      grants: accountOwner,
-      shellOrigin: "https://shell.example",
-    });
-
-    await rows();
-    const table = screen.getByRole("table", { name: "Workers" });
-    expect(
-      within(table)
-        .getAllByRole("link")
-        .map((link) => link.textContent),
-    ).toEqual(["Ada Lovelace"]);
-  });
+  it("lists only their Account's Workers, and only their Pay groups", () =>
+    expectOnlyTheirWorkers(accountOwner));
 });
 
 describe("/entities/:id/workers, for a Payroll manager", () => {
@@ -285,6 +295,9 @@ describe("/entities/:id/workers, for a Payroll manager", () => {
       ),
     ).toBeNull();
   });
+
+  it("lists only their Account's Workers, and only their Pay groups", () =>
+    expectOnlyTheirWorkers(payrollManager));
 
   // An Internal one's, as their Employer of record: employer-of-record.test.tsx.
   it("is Not permitted the tab of another Account's Legal Entity", async () => {
