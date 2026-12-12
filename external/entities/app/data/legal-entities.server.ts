@@ -103,7 +103,11 @@ import {
 } from "./party-holidays.server.ts";
 import { createSchedulesData, type SchedulesData } from "./schedules.server.ts";
 import { discardDraftsOnArchive } from "./schedule-archive.server.ts";
-import { createWorkersData, type WorkersData } from "./workers.server.ts";
+import {
+  createWorkersData,
+  employsWorkersOf,
+  type WorkersData,
+} from "./workers.server.ts";
 import { isUniqueClash, updatedBy } from "./writes.server.ts";
 
 /**
@@ -300,8 +304,10 @@ export interface EntitiesData
    * default) to a page. Every one for a blank query. Only those belonging to
    * `belongsTo`, if given, whether or not its Account is Archived. Leaves
    * Archived Legal Entities out, or, with `archived`, lists only them. Only
-   * those of the Accounts `viewable` names, if it names any, so no Internal
-   * one (ADR 0062): `all` by default. A page past the end is the last.
+   * those of the Accounts `viewable` names, if it names any (ADR 0062), and
+   * the Internal ones employing those Accounts' EOR workers, by Entities'
+   * Copy of Workers, read live (ADR 0064): `all` by default. A page past
+   * the end is the last.
    */
   searchLegalEntities(
     query: string,
@@ -661,10 +667,19 @@ export function createEntitiesData(
       const matching = withAccounts(db)
         .where("legalEntities.archived", "=", archived)
         .$if(viewable !== "all", (qb) =>
-          qb.where(
-            "legalEntities.accountId",
-            "=",
-            sql<string>`any(${viewable}::text[])`,
+          qb.where((eb) =>
+            eb.or([
+              eb(
+                "legalEntities.accountId",
+                "=",
+                sql<string>`any(${viewable}::text[])`,
+              ),
+              // Their EOR workers' Employer of record (ADR 0064).
+              eb.and([
+                eb("legalEntities.accountId", "is", null),
+                employsWorkersOf(eb, viewable === "all" ? [] : viewable),
+              ]),
+            ]),
           ),
         )
         .$if(belongsTo === "internal", (qb) =>

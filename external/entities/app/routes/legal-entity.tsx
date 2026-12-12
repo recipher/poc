@@ -15,7 +15,7 @@ import {
   isAdministrator,
   requireAdministratorToWrite,
 } from "../lib/fga.server";
-import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
+import { requireLegalEntityView } from "../lib/legal-entity-access.server";
 import { ArchiveLegalEntity } from "../components/archive-legal-entity";
 import { OptionalLink } from "../components/optional-link";
 import {
@@ -41,16 +41,42 @@ import type { Route } from "./+types/legal-entity";
  * Pay groups, the index, at the page's own address, then Workers, Holidays
  * and Changes. Another tab is another child route and another entry here.
  */
-const tabs: { label: string; path: string; administrator?: true }[] = [
+const tabs: {
+  label: string;
+  path: string;
+  /** Who sees it: anyone who may view the Legal Entity, unless it says. */
+  for?: "administrator" | "anyone";
+}[] = [
   { label: "Pay groups", path: "" },
   // Who it pays, from Entities' Copy of Workers (ADR 0064), which whoever
-  // may view it sees.
-  { label: "Workers", path: "/workers" },
+  // may view it sees, as its Employer of record too.
+  { label: "Workers", path: "/workers", for: "anyone" },
   // Its Holidays and Closures, which whoever may view it sees.
   { label: "Holidays", path: "/holidays" },
   // Its History, which only an Administrator sees.
-  { label: "Changes", path: "/changes", administrator: true },
+  { label: "Changes", path: "/changes", for: "administrator" },
 ];
+
+/**
+ * Whether a tab shows to a User: an Administrator sees every one, someone
+ * seeing the Legal Entity as their Employer of record only those for
+ * anyone, and anyone else all but an Administrator's.
+ */
+function shows(
+  tab: (typeof tabs)[number],
+  { administrator, employerOfRecord }: Viewer,
+) {
+  if (administrator) return true;
+  if (employerOfRecord) return tab.for === "anyone";
+  return tab.for !== "administrator";
+}
+
+/** Who's looking at the Legal Entity, for what they're shown of it. */
+interface Viewer {
+  administrator: boolean;
+  /** Seeing it as their Employer of record, its overview and Workers alone. */
+  employerOfRecord: boolean;
+}
 
 /**
  * The Legal Entity, Archived or not, whatever the list shows, its open
@@ -62,7 +88,21 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const legalEntity = await entities.findLegalEntity(params.id);
   if (!legalEntity) throw data(null, { status: 404 });
-  await requireLegalEntityViewable(context, legalEntity.belongsTo?.id ?? null);
+  const { employerOfRecord } = await requireLegalEntityView(context, {
+    id: legalEntity.id,
+    accountId: legalEntity.belongsTo?.id ?? null,
+  });
+  // Its Employer of record's Accounts see its overview alone, so it reads
+  // none of its Pay groups for them.
+  if (employerOfRecord) {
+    return {
+      legalEntity,
+      administrator: false,
+      employerOfRecord,
+      openPayGroups: [],
+      drafts: { count: 0, payGroups: 0 },
+    };
+  }
   const [payGroups, drafts, administrator] = await Promise.all([
     entities.listPayGroups(params.id),
     entities.countDrafts(params.id),
@@ -72,6 +112,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   return {
     legalEntity,
     administrator,
+    employerOfRecord,
     openPayGroups: payGroups.filter((payGroup) => !payGroup.archived),
     drafts: {
       count: counts.reduce((sum, count) => sum + count, 0),
@@ -280,15 +321,36 @@ function Actions({
  * Archived, its actions (Edit and Archive, or Restore) and its details,
  * whom it belongs to, its Country, its Payroll provider, its Operations
  * team, its registration
- * number and its open Pay groups, above its tabs, Pay groups, Holidays and
- * Changes, and the tab below them.
+ * number and its open Pay groups, above its tabs, Pay groups, Workers,
+ * Holidays and Changes, and the tab below them. Its Employer of record's
+ * Accounts see only its legal name, Country and registration number, above
+ * its Workers tab (ADR 0064).
  */
 export default function LegalEntity({ loaderData }: Route.ComponentProps) {
-  const { legalEntity, administrator, openPayGroups, drafts } = loaderData;
+  const {
+    legalEntity,
+    administrator,
+    employerOfRecord,
+    openPayGroups,
+    drafts,
+  } = loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
   const base = `/entities/${legalEntity.id}`;
+  const country: RecordDetail = {
+    label: "Country",
+    value: (
+      <CountryAndRegion
+        country={legalEntity.country}
+        region={legalEntity.region}
+      />
+    ),
+  };
+  const registrationNumber: RecordDetail = {
+    label: "Registration number",
+    value: legalEntity.registrationNumber ?? "None",
+  };
 
   return (
     <article className="flex flex-col gap-4">
@@ -305,57 +367,50 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
             />
           )
         }
-        details={[
-          {
-            label: "Belongs to",
-            value: <BelongsTo legalEntity={legalEntity} />,
-          },
-          {
-            label: "Country",
-            value: (
-              <CountryAndRegion
-                country={legalEntity.country}
-                region={legalEntity.region}
-              />
-            ),
-          },
-          {
-            label: "Payroll provider",
-            value: (
-              <PayrollProvider
-                legalEntity={legalEntity}
-                linked={administrator}
-              />
-            ),
-          },
-          {
-            label: "Operations team",
-            value: (
-              <OperationsTeam
-                legalEntity={legalEntity}
-                linked={administrator}
-              />
-            ),
-          },
-          {
-            label: "Registration number",
-            value: legalEntity.registrationNumber ?? "None",
-          },
-          payGroupsDetail(
-            openPayGroups,
-            `${base}${search}`,
-            // An Archived Legal Entity is read-only, as it is to anyone but
-            // an Administrator.
-            legalEntity.archived || !administrator
-              ? undefined
-              : `${base}/pay-groups/new${search}`,
-          ),
-        ]}
+        details={
+          employerOfRecord
+            ? [country, registrationNumber]
+            : [
+                {
+                  label: "Belongs to",
+                  value: <BelongsTo legalEntity={legalEntity} />,
+                },
+                country,
+                {
+                  label: "Payroll provider",
+                  value: (
+                    <PayrollProvider
+                      legalEntity={legalEntity}
+                      linked={administrator}
+                    />
+                  ),
+                },
+                {
+                  label: "Operations team",
+                  value: (
+                    <OperationsTeam
+                      legalEntity={legalEntity}
+                      linked={administrator}
+                    />
+                  ),
+                },
+                registrationNumber,
+                payGroupsDetail(
+                  openPayGroups,
+                  `${base}${search}`,
+                  // An Archived Legal Entity is read-only, as it is to anyone but
+                  // an Administrator.
+                  legalEntity.archived || !administrator
+                    ? undefined
+                    : `${base}/pay-groups/new${search}`,
+                ),
+              ]
+        }
       />
       <TabBar
         label="Legal entity"
         tabs={tabs
-          .filter((tab) => administrator || !tab.administrator)
+          .filter((tab) => shows(tab, { administrator, employerOfRecord }))
           .map((tab) => ({
             label: tab.label,
             href: `${base}${tab.path}${search}`,
