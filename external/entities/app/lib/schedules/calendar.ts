@@ -2,14 +2,9 @@
 // non-working Parties, the Milestones on each day, the months shown, the
 // span they move over, and the colours. Pure, plain ISO dates: the Month
 // view uses it, and so does the Year view.
-import { partyNames } from "../milestone-sets";
+import { partyNameOf, type Party } from "../milestone-sets";
 import { addDays, isoFrom, isoWeekdayOf, monthEnd, partsOf } from "./days";
-import {
-  whyNotWorkingOn,
-  type Calendar,
-  type Party,
-  type PlacedParty,
-} from "./schedule";
+import { whyNotWorkingOn, type Calendar, type PlacedParty } from "./schedule";
 import type { PeriodStatus } from "./status";
 
 /** `iso` as a Date at its midnight, UTC, for the calendars to format. */
@@ -131,11 +126,11 @@ export const partiesInWords = (
   named: readonly CalendarParty[],
 ) =>
   new Intl.ListFormat("en-GB").format(
-    parties.map(
-      (party) =>
-        (party === "operationsTeam" &&
-          named.find((each) => each.party === party)?.name) ||
-        partyNames[party],
+    parties.map((party) =>
+      partyNameOf(
+        party,
+        named.find((each) => each.party === "operationsTeam")?.name,
+      ),
     ),
   );
 

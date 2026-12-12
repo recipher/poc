@@ -29,14 +29,12 @@ export interface PartyPlace {
   region: string | null;
 }
 
-export type { Party };
-
 /**
  * A Pay group's Parties: its Legal Entity, its Account (none for an Internal
- * one) and its effective Payroll provider (ADR 0050), if it has one. A
- * Party it hasn't is `null`, or not there at all.
+ * one), its effective Payroll provider (ADR 0050) and its Legal Entity's
+ * Operations team, each if it has one. A Party it hasn't is `null`.
  */
-export type ScheduleParties = Partial<Record<Party, PartyPlace | null>> & {
+export type ScheduleParties = Record<Party, PartyPlace | null> & {
   legalEntity: PartyPlace;
 };
 
@@ -79,9 +77,9 @@ export interface ScheduleInput {
 /**
  * Why a date moved off a day, for one of its Parties: a Holiday kept in
  * `place` (its Country's code, or its Region's for a Region's Holiday), or
- * a day outside its Country's Working week. `partyName` is the Party's
- * name now, should it be said by it: the Operations team's, when its
- * moves are explained (ADR 0059).
+ * a day outside its Country's Working week. `partyName` is the Party as
+ * said once its moves are explained (`movesOf`): the Operations team by
+ * its name now (ADR 0059), the others by role.
  */
 export type MoveReason = { party: Party; partyName?: string } & (
   | { kind: "holiday"; name: string; place: string }
@@ -125,10 +123,11 @@ export interface Schedule {
 
 /**
  * Why a Schedule can't be made: a Country-year a day it checks needs that
- * isn't held; a Party a Milestone names that the Pay group hasn't, and so
- * a Milestone with none left; or a Milestone whose Parties share no
- * working day to land on, their Working weeks never overlapping or none
- * of their days working within a month of its date.
+ * isn't held; a Party a Milestone names that the Pay group hasn't: the
+ * Operations team always, another only when the Milestone has none left;
+ * or a Milestone whose Parties share no working day to land on, their
+ * Working weeks never overlapping or none of their days working within a
+ * month of its date.
  */
 export type UnmadeReason =
   | { kind: "missing-country-year"; country: Country; year: number }
@@ -265,16 +264,25 @@ export function calculateSchedule(
   const missingParties = new Set<Party>();
   const unshared = new Map<string, UnmadeReason>();
 
-  /** A Milestone's Parties the Pay group has, noting any it has none of. */
+  /**
+   * A Milestone's Parties the Pay group has, noting the missing ones: the
+   * Operations team whenever it names one and the Legal Entity has none,
+   * as every Legal Entity is to have one, and the others only when it
+   * keeps none of its Parties.
+   */
   function partiesOf(milestone: Milestone): PlacedParty[] {
     const named = partyKinds.filter((party) => milestone[party]);
     const kept = named.flatMap((party) => {
       const place = input.parties[party];
       return place ? [{ party, ...place }] : [];
     });
-    if (kept.length === 0) {
-      for (const party of named) missingParties.add(party);
-    }
+    const missing =
+      kept.length === 0
+        ? named
+        : named.filter(
+            (party) => party === "operationsTeam" && !input.parties[party],
+          );
+    for (const party of missing) missingParties.add(party);
     return kept;
   }
 

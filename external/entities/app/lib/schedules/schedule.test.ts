@@ -84,7 +84,12 @@ const gbProvider = { id: "pp-gb", country: "GB", region: null } as const;
 function input({
   structure,
   milestones = [payDateMilestone],
-  parties = { legalEntity: gb, account: null, payrollProvider: gbProvider },
+  parties = {
+    legalEntity: gb,
+    account: null,
+    payrollProvider: gbProvider,
+    operationsTeam: null,
+  },
   held = ["GB 2025", "GB 2026", "GB 2027", "GB 2028"],
   weeks,
   holidays,
@@ -490,6 +495,7 @@ describe("calculateSchedule's moves", () => {
           legalEntity: gb,
           account: null,
           payrollProvider: { id: "pp-ae", country: "AE", region: null },
+          operationsTeam: null,
         },
         held: ["GB 2027", "AE 2027"],
         weeks: { AE: [7, 1, 2, 3, 4] },
@@ -520,6 +526,7 @@ describe("calculateSchedule's moves", () => {
           legalEntity: { id: "le-sct", country: "GB", region: "GB-SCT" },
           account: null,
           payrollProvider: null,
+          operationsTeam: null,
         },
         holidays: [stAndrews],
       }),
@@ -544,6 +551,7 @@ describe("calculateSchedule's moves", () => {
           legalEntity: { id: "le-eng", country: "GB", region: "GB-ENG" },
           account: null,
           payrollProvider: null,
+          operationsTeam: null,
         },
         holidays: [stAndrews],
       }),
@@ -769,6 +777,17 @@ describe("calculateSchedule's Operations team", () => {
       reasons: [{ kind: "missing-party", party: "operationsTeam" }],
     });
   });
+
+  it("can't make one when a Milestone names the team with another Party and the Legal Entity has none", () => {
+    const outcome = calculateSchedule(
+      teamInput({ operationsTeam: null, approvalBy: ["le", "team"] }),
+      { first: "2027-03-01", last: "2027-03-31" },
+    );
+    expect(outcome).toEqual({
+      kind: "unmade",
+      reasons: [{ kind: "missing-party", party: "operationsTeam" }],
+    });
+  });
 });
 
 describe("calculateSchedule's reasons it can't make one", () => {
@@ -835,6 +854,7 @@ describe("calculateSchedule's reasons it can't make one", () => {
             legalEntity: gb,
             account: null,
             payrollProvider: { id: "pp-ie", country: "IE", region: null },
+            operationsTeam: null,
           },
           held: [],
         }),
@@ -859,6 +879,7 @@ describe("calculateSchedule's reasons it can't make one", () => {
             legalEntity: gb,
             account: null,
             payrollProvider: { id: "pp-ae", country: "AE", region: null },
+            operationsTeam: null,
           },
           held: ["GB 2027", "AE 2027"],
           weeks: { AE: [6, 7] },
@@ -902,7 +923,12 @@ describe("calculateSchedule's reasons it can't make one", () => {
             milestone("Funding", "before", 1, ["le", "account"]),
             payDateMilestone,
           ],
-          parties: { legalEntity: gb, account: null, payrollProvider: null },
+          parties: {
+            legalEntity: gb,
+            account: null,
+            payrollProvider: null,
+            operationsTeam: null,
+          },
         }),
         "2027-03-01",
       ),
@@ -918,7 +944,12 @@ describe("calculateSchedule's reasons it can't make one", () => {
             milestone("Approval", "before", 1, ["le", "provider"]),
             payDateMilestone,
           ],
-          parties: { legalEntity: gb, account: null, payrollProvider: null },
+          parties: {
+            legalEntity: gb,
+            account: null,
+            payrollProvider: null,
+            operationsTeam: null,
+          },
         }),
         "2027-03-01",
       ),
@@ -939,6 +970,7 @@ describe("calculateSchedule's inputs", () => {
           legalEntity: { id: "le-sct", country: "GB", region: "GB-SCT" },
           account: { id: "acc-fr", country: "FR", region: null },
           payrollProvider: { id: "pp-ae", country: "AE", region: null },
+          operationsTeam: null,
         },
         held: ["GB 2027", "AE 2027"],
         weeks: { AE: [7, 1, 2, 3, 4], FR: [1, 2, 3, 4] },
@@ -1053,6 +1085,7 @@ describe("sameSchedule", () => {
           legalEntity: { ...gb, region: "GB-ENG" },
           account: null,
           payrollProvider: gbProvider,
+          operationsTeam: null,
         },
       },
     ],
@@ -1063,6 +1096,7 @@ describe("sameSchedule", () => {
           legalEntity: gb,
           account: null,
           payrollProvider: { ...gbProvider, id: "pp-other" },
+          operationsTeam: null,
         },
       },
     ],

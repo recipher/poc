@@ -3,30 +3,21 @@ import { addChange, readHistory, type RecordChangesPage } from "@poc/history";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { LegalEntityUser } from "../lib/legal-entity-users.ts";
 import type {
   OperationsTeam,
   OperationsTeamRefusal,
 } from "../lib/operations-teams.ts";
 import { ulid } from "../lib/ulid.ts";
 import type { OperationsTeamInput } from "./operations-team-input.server.ts";
-import type { LegalEntityUser } from "./payroll-provider-use.server.ts";
-import { isUniqueClash, refuseNewChoice, updatedBy } from "./writes.server.ts";
-
-/**
- * The Operations team, Archived or not, already holding a name, which no
- * other may hold, ignoring case.
- */
-export interface OperationsTeamNameHolder {
-  name: string;
-  archived: boolean;
-}
-
-/** A refusal because `holder` already has the name. */
-interface NameTaken {
-  ok: false;
-  failure: "nameTaken";
-  holder: OperationsTeamNameHolder;
-}
+import {
+  pickColumns,
+  refuseNewChoice,
+  refusingTakenName,
+  setArchived,
+  updatedBy,
+  type NameTaken,
+} from "./writes.server.ts";
 
 /**
  * What adding an Operations team did: added it, or refused it because
@@ -153,28 +144,20 @@ export function createOperationsTeamsData(
   author: Author,
 ): OperationsTeamsData {
   /**
-   * Runs `write`, refusing it as `nameTaken`, naming the holder, if it
-   * clashes on the name `input` gives.
+   * Runs `write`, refusing it as `nameTaken`, naming the holder, if another
+   * Operations team has the name `input` gives, ignoring case.
    */
-  async function refusingTakenName<T>(
+  const refusingTakenNameOf = <T>(
     input: OperationsTeamInput,
     write: () => Promise<T>,
-  ): Promise<T | NameTaken> {
-    try {
-      return await write();
-    } catch (error) {
-      if (!isUniqueClash(error, "operations_teams_name_key")) throw error;
-      return {
-        ok: false,
-        failure: "nameTaken",
-        holder: await db
-          .selectFrom("operationsTeams")
-          .select(["name", "archived"])
-          .where(sql`lower(name)`, "=", sql`lower(${input.name})`)
-          .executeTakeFirstOrThrow(),
-      };
-    }
-  }
+  ) =>
+    refusingTakenName("operations_teams_name_key", write, () =>
+      db
+        .selectFrom("operationsTeams")
+        .select(["name", "archived"])
+        .where(sql`lower(name)`, "=", sql`lower(${input.name})`)
+        .executeTakeFirstOrThrow(),
+    );
 
   return {
     async listOperationsTeams() {
@@ -196,7 +179,7 @@ export function createOperationsTeamsData(
     },
 
     async addOperationsTeam(input) {
-      return refusingTakenName(input, () =>
+      return refusingTakenNameOf(input, () =>
         db.transaction().execute(async (trx) => {
           const row = await trx
             .insertInto("operationsTeams")
@@ -215,14 +198,14 @@ export function createOperationsTeamsData(
             before: null,
             after: operationsTeamChangeFields(row),
           });
-          return { ok: true, value: operationsTeamOf(row) };
+          return { ok: true, value: pickColumns(row, operationsTeamColumns) };
         }),
       );
     },
 
     async editOperationsTeam(id, input) {
       if (!ulid.test(id)) return { ok: false, failure: "notFound" };
-      return refusingTakenName(input, () =>
+      return refusingTakenNameOf(input, () =>
         db
           .transaction()
           .execute(async (trx): Promise<EditOperationsTeamResult> => {
@@ -238,7 +221,10 @@ export function createOperationsTeamsData(
               current.country === input.country &&
               current.region === input.region
             ) {
-              return { ok: true, value: operationsTeamOf(current) };
+              return {
+                ok: true,
+                value: pickColumns(current, operationsTeamColumns),
+              };
             }
             const row = await trx
               .updateTable("operationsTeams")
@@ -253,7 +239,7 @@ export function createOperationsTeamsData(
               before: operationsTeamChangeFields(current),
               after: operationsTeamChangeFields(row),
             });
-            return { ok: true, value: operationsTeamOf(row) };
+            return { ok: true, value: pickColumns(row, operationsTeamColumns) };
           }),
       );
     },
@@ -278,51 +264,46 @@ export function createOperationsTeamsData(
     },
 
     async archiveOperationsTeam(id) {
-      if (!ulid.test(id)) return { ok: false, failure: "notFound" };
-      return db
-        .transaction()
-        .execute(async (trx): Promise<ArchiveOperationsTeamResult> => {
-          const current = await trx
+      return setArchived(db, author, "operationsTeams", id, {
+        archived: true,
+        read: (trx) =>
+          trx
             .selectFrom("operationsTeams")
-            .select([...operationsTeamColumns, "version"])
+            .select(operationsTeamColumns)
             .where("id", "=", id)
-            // Locked, so a Legal Entity newly choosing it waits, and is
-            // refused once it's Archived.
-            .forUpdate()
-            .executeTakeFirst();
-          if (!current) return { ok: false, failure: "notFound" };
-          if (current.archived) {
-            return { ok: true, value: operationsTeamOf(current) };
-          }
+            .executeTakeFirstOrThrow(),
+        refuse: async (trx) => {
           const { count } = await trx
             .selectFrom("legalEntities")
             .select((eb) => eb.fn.countAll<string>().as("count"))
             .where("operationsTeamId", "=", id)
             .executeTakeFirstOrThrow();
-          if (Number(count) > 0) {
-            return {
-              ok: false,
-              failure: "operatesLegalEntities",
-              legalEntities: Number(count),
-            };
-          }
-          const row = await trx
-            .updateTable("operationsTeams")
-            .set({ archived: true, ...updatedBy(author) })
-            .where("id", "=", id)
-            .returning([...operationsTeamColumns, "version"])
-            .executeTakeFirstOrThrow();
-          await addChange(trx, {
-            record: "operations-team",
-            kind: "archived",
-            by: author,
-            before: { id, version: current.version, archived: false },
-            after: { id, version: row.version, archived: true },
-          });
-          return { ok: true, value: operationsTeamOf(row) };
-        });
+          return Number(count) > 0
+            ? {
+                ok: false as const,
+                failure: "operatesLegalEntities" as const,
+                legalEntities: Number(count),
+              }
+            : undefined;
+        },
+      });
     },
   };
+}
+
+/**
+ * The Operations team with `id` as a Party of a Legal Entity's Schedules:
+ * its id, name, Country and Region. `undefined` for none, as a Legal
+ * Entity from before Operations teams has.
+ */
+export function operationsTeamPartyOf(db: Kysely<DB>, id: string | null) {
+  return id === null
+    ? Promise.resolve(undefined)
+    : db
+        .selectFrom("operationsTeams")
+        .select(["id", "name", "country", "region"])
+        .where("id", "=", id)
+        .executeTakeFirst();
 }
 
 /**
@@ -348,15 +329,4 @@ export function refuseNewOperationsTeam(
     unavailable: "operationsTeamUnavailable",
     refuse: ({ archived }) => (archived ? "operationsTeamArchived" : undefined),
   });
-}
-
-/** An Operations team as the pages show it, from a row with more. */
-function operationsTeamOf({
-  id,
-  name,
-  country,
-  region,
-  archived,
-}: OperationsTeam): OperationsTeam {
-  return { id, name, country, region, archived };
 }

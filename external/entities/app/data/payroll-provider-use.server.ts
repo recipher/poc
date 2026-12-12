@@ -1,7 +1,7 @@
-import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { LegalEntityUser } from "../lib/legal-entity-users.ts";
 import { effectivePayrollProviderId } from "../lib/pay-groups.ts";
 import type { PayrollProviderRefusal } from "../lib/payroll-provider-refusals.ts";
 import { ulid } from "../lib/ulid.ts";
@@ -15,15 +15,6 @@ import { refuseNewChoice } from "./writes.server.ts";
 export interface PayrollProviderListing {
   id: string;
   name: string;
-  archived: boolean;
-}
-
-/** A Legal Entity, as a Payroll provider's Used by tab names it. */
-export interface LegalEntityUser {
-  id: string;
-  legalName: string;
-  /** For its flag. */
-  country: Country;
   archived: boolean;
 }
 

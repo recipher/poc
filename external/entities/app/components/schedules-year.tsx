@@ -9,7 +9,7 @@ import {
 import { cn } from "@poc/ui/lib/utils";
 import { useState, type ReactElement } from "react";
 
-import { partyNames } from "../lib/milestone-sets";
+import { partyNames, type Party } from "../lib/milestone-sets";
 import {
   calendarDayOf,
   dateOf,
@@ -33,7 +33,7 @@ import {
   partsOf,
 } from "../lib/schedules/days";
 import { dayLabel } from "../lib/schedules/pay-periods";
-import type { Calendar, Party } from "../lib/schedules/schedule";
+import type { Calendar } from "../lib/schedules/schedule";
 import { statusInWords } from "../lib/schedules/status";
 
 import { CalendarKey, PartyDots, PartyToggles } from "./schedules-calendar";

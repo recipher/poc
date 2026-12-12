@@ -30,7 +30,12 @@ import {
 import type { PayFrequency } from "../lib/pay-groups.ts";
 import { ulid } from "../lib/ulid.ts";
 import type { MilestoneSetInput } from "./milestone-set-input.server.ts";
-import { inTransaction, isUniqueClash, updatedBy } from "./writes.server.ts";
+import {
+  inTransaction,
+  refusingTakenName,
+  updatedBy,
+  type NameTaken,
+} from "./writes.server.ts";
 
 /** A page of the Milestone sets list. */
 export interface MilestoneSetsPage {
@@ -43,20 +48,10 @@ export interface MilestoneSetsPage {
 }
 
 /**
- * The Milestone set, Archived or not, already holding a name among the
- * sets of a Pay frequency and kind, which no other may hold, ignoring case.
+ * A refusal because another Milestone set, Archived or not, already holds
+ * the name among the sets of its Pay frequency and kind, ignoring case.
  */
-export interface MilestoneSetNameHolder {
-  name: string;
-  archived: boolean;
-}
-
-/** A refusal because `holder` already has the name. */
-interface MilestoneSetNameTaken {
-  ok: false;
-  failure: "nameTaken";
-  holder: MilestoneSetNameHolder;
-}
+type MilestoneSetNameTaken = NameTaken;
 
 /**
  * What adding a Milestone set did: added it, or refused it because
@@ -359,28 +354,21 @@ export function createMilestoneSetsData(
    * clashes on `name` among the sets of the Pay frequency and kind
    * `sameAs` gives: the set's own, which never change.
    */
-  async function refusingTakenName<T>(
+  function refusingTakenNameOf<T>(
     name: string,
     sameAs: () => Promise<Pick<MilestoneSet, "frequency" | "kind">>,
     write: () => Promise<T>,
   ): Promise<T | MilestoneSetNameTaken> {
-    try {
-      return await write();
-    } catch (error) {
-      if (!isUniqueClash(error, "milestone_sets_name_key")) throw error;
+    return refusingTakenName("milestone_sets_name_key", write, async () => {
       const { frequency, kind } = await sameAs();
-      return {
-        ok: false,
-        failure: "nameTaken",
-        holder: await db
-          .selectFrom("milestoneSets")
-          .select(["name", "archived"])
-          .where("frequency", "=", frequency)
-          .where("kind", "=", kind)
-          .where(sql`lower(name)`, "=", sql`lower(${name})`)
-          .executeTakeFirstOrThrow(),
-      };
-    }
+      return db
+        .selectFrom("milestoneSets")
+        .select(["name", "archived"])
+        .where("frequency", "=", frequency)
+        .where("kind", "=", kind)
+        .where(sql`lower(name)`, "=", sql`lower(${name})`)
+        .executeTakeFirstOrThrow();
+    });
   }
 
   /**
@@ -530,7 +518,7 @@ export function createMilestoneSetsData(
     },
 
     async addMilestoneSet(input) {
-      return refusingTakenName(
+      return refusingTakenNameOf(
         input.name,
         async () => input,
         () =>
@@ -587,7 +575,7 @@ export function createMilestoneSetsData(
           .select(["frequency", "kind"])
           .where("id", "=", id)
           .executeTakeFirstOrThrow();
-      return refusingTakenName(input.name, ownFrequencyAndKind, () =>
+      return refusingTakenNameOf(input.name, ownFrequencyAndKind, () =>
         db
           .transaction()
           .execute(async (trx): Promise<SaveMilestoneSetResult> => {

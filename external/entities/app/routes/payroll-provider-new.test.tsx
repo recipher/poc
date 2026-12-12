@@ -218,7 +218,7 @@ describe("/providers/new", () => {
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "There's already a payroll provider called Recipher Payroll in United Kingdom",
+        "There’s already a payroll provider called Recipher Payroll in United Kingdom",
       ),
     );
     expect(field("Name")).toHaveValue("recipher payroll");
@@ -245,7 +245,7 @@ describe("/providers/new", () => {
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "There's already a payroll provider called Defunct Payroll in Germany (archived)",
+        "There’s already a payroll provider called Defunct Payroll in Germany (archived)",
       ),
     );
   });
