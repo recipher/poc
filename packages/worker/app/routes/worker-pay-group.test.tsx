@@ -307,39 +307,35 @@ describe("a Worker's page", () => {
 });
 
 describe("an EOR worker's page", () => {
-  it("says they're an EOR worker, naming the Internal Legal Entity, to an Administrator", async () => {
+  it("marks them EOR beside their Pay group, of the Internal Legal Entity, to an Administrator", async () => {
     await putIn(sanne.id, recipherBv.id);
     renderAt(`/workers/${sanne.id}`);
 
     expect(await shownPayGroup()).toHaveTextContent(
-      "Monthly, Recipher B.V.EOR worker, employed by Recipher B.V.",
+      "Monthly, Recipher B.V.EOR",
     );
   });
 
-  it("says so to the Account's Owner", async () => {
+  it("marks them so to the Account's Owner", async () => {
     await putIn(sanne.id, recipherBv.id);
     renderAt(`/workers/${sanne.id}`, ownerOf([acme.id]));
-    expect(await shownPayGroup()).toHaveTextContent(
-      "EOR worker, employed by Recipher B.V.",
-    );
+    expect(within(await shownPayGroup()).getByText("EOR")).toBeVisible();
   });
 
-  it("says so to a Workforce manager", async () => {
+  it("marks them so to a Workforce manager", async () => {
     await putIn(sanne.id, recipherBv.id);
     renderAt(`/workers/${sanne.id}`, workforceManagerOf([acme.id]));
-    expect(await shownPayGroup()).toHaveTextContent(
-      "EOR worker, employed by Recipher B.V.",
-    );
+    expect(within(await shownPayGroup()).getByText("EOR")).toBeVisible();
   });
 
-  it("isn't said of a Worker in their Account's own Legal Entity's Pay group", async () => {
+  it("isn't marked on a Worker in their Account's own Legal Entity's Pay group", async () => {
     await putIn(catalina.id, acmeMonthly.id);
     renderAt(`/workers/${catalina.id}`);
 
-    expect(await shownPayGroup()).not.toHaveTextContent("EOR worker");
+    expect(within(await shownPayGroup()).queryByText("EOR")).toBeNull();
   });
 
-  it("isn't said of an Unallocated Worker in an Internal Pay group", async () => {
+  it("isn't marked on an Unallocated Worker in an Internal Pay group", async () => {
     await putIn(catalina.id, recipherMonthly.id);
     await owner
       .updateTable("workers")
@@ -357,10 +353,10 @@ describe("an EOR worker's page", () => {
     renderAt(`/workers/${catalina.id}`);
 
     expect(await shownPayGroup()).toHaveTextContent(/^Monthly salaried/);
-    expect(await shownPayGroup()).not.toHaveTextContent("EOR worker");
+    expect(within(await shownPayGroup()).queryByText("EOR")).toBeNull();
   });
 
-  it("isn't said of a Worker with no Pay group", async () => {
+  it("isn't marked on a Worker with no Pay group", async () => {
     await putIn(sanne.id, null);
     renderAt(`/workers/${sanne.id}`);
 
