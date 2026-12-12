@@ -4,7 +4,7 @@ import type { AddressInfo } from "node:net";
 
 import { appConnection } from "@poc/db/local/constants";
 import { testDb } from "@poc/db/testing";
-import { detailSchemas, type LegalEntityEvent } from "@poc/events";
+import { detailSchemas, type EntitiesEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
 import {
@@ -97,14 +97,14 @@ beforeEach(() => {
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
 /**
- * Adds a Legal Entity and Archives it while the Bus is unreachable, so both
- * Events stay in the outbox for the sweep.
+ * Adds a Legal Entity, with its first Pay group, and Archives it while the
+ * Bus is unreachable, so all three Events stay in the outbox for the sweep.
  */
 async function leftInTheOutbox(legalName: string) {
   const data = createEntitiesData(
     db,
     alice,
-    memoryPublisher<LegalEntityEvent>({ throws: new Error("unreachable") }),
+    memoryPublisher<EntitiesEvent>({ throws: new Error("unreachable") }),
   );
   const added = await data.addLegalEntity({
     belongsTo: "01KH2DJ200SHCYE5YWRWCEN6CD",
@@ -142,16 +142,26 @@ describe("EntitiesOutboxSweep", () => {
       {
         EventBusName: "poc-qa-Bus",
         Source: "poc.entities",
+        DetailType: "Pay group added",
+      },
+      {
+        EventBusName: "poc-qa-Bus",
+        Source: "poc.entities",
         DetailType: "Legal Entity archived",
       },
     ]);
     const details = entries.map(({ DetailType, Detail }) =>
-      detailSchemas[DetailType as LegalEntityEvent["detailType"]].schema.parse(
+      detailSchemas[DetailType as EntitiesEvent["detailType"]].schema.parse(
         JSON.parse(Detail!),
       ),
     );
-    expect(details.map(({ legalEntity }) => legalEntity)).toEqual([
+    expect(
+      details.map((detail) =>
+        "legalEntity" in detail ? detail.legalEntity : detail.payGroup,
+      ),
+    ).toEqual([
       expect.objectContaining({ id, archived: false, version: 1 }),
+      expect.objectContaining({ legalEntityId: id, version: 1 }),
       expect.objectContaining({ id, archived: true, version: 2 }),
     ]);
     expect(await db.selectFrom("outbox").select("id").execute()).toEqual([]);
@@ -167,13 +177,14 @@ describe("EntitiesOutboxSweep", () => {
       await db.selectFrom("outbox").select("detailType").execute(),
     ).toEqual([
       { detailType: "Legal Entity added" },
+      { detailType: "Pay group added" },
       { detailType: "Legal Entity archived" },
     ]);
 
     // The next run publishes them.
     refusing = false;
     await handler();
-    expect(entries).toHaveLength(2);
+    expect(entries).toHaveLength(3);
     expect(await db.selectFrom("outbox").select("id").execute()).toEqual([]);
   });
 });
@@ -213,7 +224,7 @@ describe("EntitiesOutboxSweep under Maintenance", () => {
       expect(entries).toEqual([]);
       expect(
         await db.selectFrom("outbox").select("detailType").execute(),
-      ).toHaveLength(2);
+      ).toHaveLength(3);
     },
   );
 
@@ -224,7 +235,7 @@ describe("EntitiesOutboxSweep under Maintenance", () => {
       await sweep({ apps: { account: { since } } })
     )();
 
-    expect(entries).toHaveLength(2);
+    expect(entries).toHaveLength(3);
     expect(await db.selectFrom("outbox").select("id").execute()).toEqual([]);
   });
 });

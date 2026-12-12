@@ -1,3 +1,11 @@
+import { newId, type Author } from "@poc/db";
+import {
+  entitiesSource,
+  payGroupDetailTypes,
+  type EventKind,
+  type PayGroupEvent,
+} from "@poc/events";
+import type { ChangeFields } from "@poc/history";
 import type { Insertable, Selectable } from "kysely";
 
 import type { PayGroups } from "../../db/types.ts";
@@ -154,5 +162,66 @@ export function payGroupChangeFields(
     payrollProviderId: payrollProviderId ?? followsLegalEntity,
     milestoneSet,
     archived,
+  };
+}
+
+/**
+ * A Pay group as a write leaves it: its columns, and its `version` and who
+ * last wrote it, which its Events carry.
+ */
+export const writtenPayGroupColumns = [
+  ...payGroupColumns,
+  "version",
+  "updatedAt",
+  "updatedBy",
+] as const;
+
+/** A `pay_groups` row, as `writtenPayGroupColumns` reads it. */
+export type WrittenPayGroup = Pick<
+  Selectable<PayGroups>,
+  (typeof writtenPayGroupColumns)[number]
+>;
+
+/** The fields of a Pay group its Events carry, beside its bookkeeping. */
+const announcedFields = ["name", "legalEntityId", "archived"];
+
+/**
+ * The Event announcing a write of kind `kind` by `by` that left a Pay group
+ * as `row` (ADR 0044): the Pay group as a Copy keeps it, and, of a Change's
+ * `before`, only the fields it carries, none if that leaves none. A write
+ * to only the fields it doesn't carry (its Pay frequency, Pay date rule,
+ * Payroll provider, Milestone set) still announces it, so a Copy's
+ * `version` keeps up.
+ */
+export function payGroupEventOf(
+  kind: EventKind,
+  by: Author,
+  row: WrittenPayGroup,
+  before: ChangeFields | null = null,
+): PayGroupEvent {
+  const { id, name, legalEntityId, archived, version, updatedAt, updatedBy } =
+    row;
+  const announced = Object.fromEntries(
+    Object.entries(before ?? {}).filter(([field]) =>
+      announcedFields.includes(field),
+    ),
+  );
+  return {
+    source: entitiesSource,
+    detailType: payGroupDetailTypes[kind],
+    detail: {
+      id: newId(),
+      by,
+      payGroup: {
+        id,
+        name,
+        legalEntityId,
+        archived,
+        version,
+        updatedAt: updatedAt.toISOString(),
+        updatedBy,
+      },
+      ...(Object.keys(announced).length > 0 && { before: announced }),
+    },
   };
 }
