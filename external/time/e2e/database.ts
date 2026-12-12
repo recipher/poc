@@ -29,7 +29,7 @@ if (!isDeepStrictEqual(connection, e2eConnection)) {
 await up();
 await recreateDatabase(time, e2eDatabase);
 
-// Archives Catalina Muñoz's Copy as Worker's Event would, by passing a
+// Archives Callum Reid's Copy as Worker's Event would, by passing a
 // hand-made `Worker archived` through `receive`, so every run starts with
 // one Archived Worker. Nothing about Events goes further in this suite.
 const db = createDb<DB>(connection);
@@ -44,14 +44,14 @@ try {
       worker: {
         id: archivedWorker.id,
         name: archivedWorker.name,
-        role: "Surveyor",
-        location: "Valparaíso",
+        role: "Plumber",
+        location: "Glasgow",
         status: "Active",
-        email: "catalinamunoz@recipher.co.uk",
-        country: "CL",
-        region: null,
-        startDate: "2024-04-15",
-        accountId: seededAccount("Acme Construction"),
+        email: "callumreid@recipher.co.uk",
+        country: "GB",
+        region: "GB-SCT",
+        startDate: "2023-10-16",
+        accountId: seededAccount("Brightside Homes"),
         payGroupId: null,
         archived: true,
         version: 2,

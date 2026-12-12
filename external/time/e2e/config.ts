@@ -40,16 +40,33 @@ export const timeClient = {
 export const shellClientId = "poc-e2e-shell";
 
 /**
- * The stub's Users, who sign in without a password: alice is an
- * Administrator, in the suite's FGA store, bob has no tuples, and paula is
- * a Payroll manager of Acme Construction (`payrollManagerOf`), who may use
- * Entities but not Worker, so not Time. Keyed by id, their ID tokens'
- * `sub`. FGA alone decides who may use Time, and the Isolated navigation.
+ * The stub's Users, who sign in without a password. Keyed by id, their ID
+ * tokens' `sub`. FGA alone decides who may use Time, whom its list shows,
+ * and the Isolated navigation, from the tuples `e2e/fga.ts` writes as
+ * Worker's and Account's drains would:
+ *
+ * - alice, an Administrator, the suite's only one, sees every Worker.
+ * - bob has no tuples.
+ * - paula is a Payroll manager of Acme Construction (`payrollManagerOf`),
+ *   who may use Entities but not Worker, so not Time.
+ * - tom is the Owner of Brightside Homes (`accountOwnerOf`), so sees its
+ *   Workers alone.
+ * - sanne is a seeded Worker (`ownWorker`), the Owner of her own Worker
+ *   alone, so goes straight to her page.
+ * - wendy is a Workforce manager of Acme Construction, managing only a
+ *   Worker Time's Copy doesn't hold (`unheldWorker`), so sees the empty
+ *   state.
+ *
+ * tom's, sanne's and wendy's emails are those Account's and Worker's seeds
+ * give them.
  */
 export const users = {
   alice: { name: "Alice Martin", email: "alice@example.com" },
   bob: { name: "Bob Okafor", email: "bob@example.com" },
   paula: { name: "Paula Grant", email: "paula@example.com" },
+  tom: { name: "Tom Hughes", email: "tomhughes@recipher.co.uk" },
+  sanne: { name: "Sanne Visser", email: "sannevisser@recipher.co.uk" },
+  wendy: { name: "Wendy Cole", email: "wendycole@recipher.co.uk" },
 } as const;
 
 export type UserName = keyof typeof users;
@@ -64,14 +81,38 @@ export const payrollManagerOf = {
 };
 
 /**
+ * The seeded Account tom owns, with its six seeded Workers, each of whom
+ * the suite's FGA store puts on it as Worker's drain would.
+ */
+export const accountOwnerOf = {
+  id: "01KHA4R700G65WGGBC6TEJW7C0",
+  name: "Brightside Homes",
+  workers: 6,
+};
+
+/** The seeded Worker sanne is, and owns, on Acme Construction. */
+export const ownWorker = {
+  id: "01KE5Q8600QHD3G5NVDNREMKPT",
+  name: "Sanne Visser",
+};
+
+/**
+ * The Account wendy is a Workforce manager of, and the one Worker on it
+ * the suite's FGA store knows of: an id Time's Copy doesn't hold, as when
+ * FGA hears of a Worker before Time does.
+ */
+export const workforceManagerOf = payrollManagerOf;
+export const unheldWorker = "01KH0000000000000000000W01";
+
+/**
  * The seeded Worker whose Copy the suite's database setup Archives, by a
- * hand-made `Worker archived` through `receive` (`database.ts`): Catalina
- * Muñoz, a Surveyor on Acme Construction, so every run starts with one
- * Archived Worker for Show archived.
+ * hand-made `Worker archived` through `receive` (`database.ts`): Callum
+ * Reid, a Plumber on Brightside Homes, so every run starts with one
+ * Archived Worker, among tom's, for Show archived.
  */
 export const archivedWorker = {
-  id: "01KGJZ5R002GTBMH8JMEDVCW5B",
-  name: "Catalina Muñoz",
+  id: "01KW360H0040WBB0H0W32RDJE3",
+  name: "Callum Reid",
 };
 
 /** The suite's own database, beside Time's dev one. */
