@@ -21,7 +21,7 @@ const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 
-/** Leaves only the seeded defaults. */
+/** Leaves only the seeded sets. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
 /** A Milestone, before the Pay date unless `changes` say otherwise. */

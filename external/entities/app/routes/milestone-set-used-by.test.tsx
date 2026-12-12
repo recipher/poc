@@ -25,7 +25,7 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Leaves only the seeded defaults, still the defaults. */
+/** Leaves only the seeded sets, the seeded defaults still the defaults. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
 /** A Fortnightly Pay group, which no seeded one is, following the default. */

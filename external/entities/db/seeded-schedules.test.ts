@@ -31,6 +31,8 @@ const irelandWeekly = "01KJ4M8Z2B3W5Q6R7T8V9PG007";
 const brightsideSemiMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG008";
 /** Granite & Co Pty Ltd's Fortnightly. */
 const graniteFortnightly = "01KJ4M8Z2B3W5Q6R7T8V9PG012";
+/** The UK Payroll Team, which operates Granite & Co Pty Ltd. */
+const ukPayrollTeam = "01KJ4M8Z2B3W5Q6R7T8V9TM001";
 /** Harbour Property Group Portugal, Lda.'s Four-weekly. */
 const portugalFourWeekly = "01KJ4M8Z2B3W5Q6R7T8V9PG014";
 /** Harbour Property Group Portugal, Lda.'s Monthly. */
@@ -166,6 +168,25 @@ describe("Entities' seeded Schedules", () => {
     expect(periods[0]!.first <= today && today <= periods[0]!.last).toBe(true);
     expect(periods.at(-1)!.first >= `${nextYear}-12-18`).toBe(true);
     for (const period of periods) expect(period.states).toEqual(["live 1"]);
+  });
+
+  it("give the Fortnightly Milestones its Legal Entity's Operations team keeps, built with that team", async () => {
+    const periods = await data.listSchedules(graniteFortnightly);
+
+    expect(periods.length).toBeGreaterThan(0);
+    for (const { versions } of periods) {
+      const [live] = versions;
+      expect(live!.dates.map(({ milestone }) => milestone)).toEqual([
+        "Payroll approval",
+        "Pay date",
+        "Payslips issued",
+      ]);
+      expect(live!.inputs.parties.operationsTeam).toEqual({
+        id: ukPayrollTeam,
+        country: "GB",
+        region: null,
+      });
+    }
   });
 
   it("make one Four-weekly Live for every period it could make", async () => {

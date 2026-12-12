@@ -519,6 +519,12 @@ describe("the Milestones' Operations team Party", () => {
 
   it("is false on every existing Milestone, which keeps its other Parties", async () => {
     await rolledBack(async (trx) => {
+      // The seed's Milestones the Operations team keeps alone first, as
+      // the old check refuses them.
+      await trx
+        .deleteFrom("milestones")
+        .where("operationsTeam", "=", true)
+        .execute();
       await addOperationsTeam.down!(trx);
       const before = await trx
         .selectFrom("milestones")
@@ -616,6 +622,12 @@ describe("the Legal Entities' Operations team", () => {
 
   it("is null on every existing Legal Entity, which keeps its other fields", async () => {
     await rolledBack(async (trx) => {
+      // The seed's Milestones the Operations team keeps alone first, as
+      // the old check refuses them.
+      await trx
+        .deleteFrom("milestones")
+        .where("operationsTeam", "=", true)
+        .execute();
       await addOperationsTeam.down!(trx);
       const before = await trx
         .selectFrom("legalEntities")

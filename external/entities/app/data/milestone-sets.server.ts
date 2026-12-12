@@ -30,7 +30,7 @@ import {
 import type { PayFrequency } from "../lib/pay-groups.ts";
 import { ulid } from "../lib/ulid.ts";
 import type { MilestoneSetInput } from "./milestone-set-input.server.ts";
-import { isUniqueClash, updatedBy } from "./writes.server.ts";
+import { inTransaction, isUniqueClash, updatedBy } from "./writes.server.ts";
 
 /** A page of the Milestone sets list. */
 export interface MilestoneSetsPage {
@@ -534,7 +534,8 @@ export function createMilestoneSetsData(
         input.name,
         async () => input,
         () =>
-          db.transaction().execute(async (trx) => {
+          // In the seed's own transaction, should it add one.
+          inTransaction(db, async (trx) => {
             const id = newId();
             const row = await trx
               .insertInto("milestoneSets")
