@@ -1,0 +1,486 @@
+import { accounts } from "@poc/account/seed";
+import { memoryPublisher } from "@poc/events/server";
+import { withFga } from "@poc/fga/react-router.testing";
+import { fakeWriter, type Grants } from "@poc/fga/testing";
+import { testDb } from "@poc/db/testing";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import { createRoutesStub, RouterContextProvider } from "react-router";
+import { describe, expect, it } from "vitest";
+
+import { workers } from "../../db/seed.ts";
+import { legalEntities, payGroups } from "../../db/seeded-entities.ts";
+import type { DB } from "../../db/types.ts";
+import { createWorkerData, workerDataContext } from "../data/workers.server";
+import { ownerOf } from "../test/fga";
+import { TestRoot } from "../test/test-root";
+import { expectNoToast } from "../test/toasts";
+import Worker, { loader as workerLoader } from "./worker";
+import WorkerChanges, { loader as changesLoader } from "./worker-changes";
+import WorkerNotes, { loader as notesLoader } from "./worker-notes";
+import WorkerEdit, {
+  action as editAction,
+  loader as editLoader,
+} from "./worker-edit";
+import WorkerNew, {
+  action as newAction,
+  loader as newLoader,
+} from "./worker-new";
+import Workers, { loader as workersLoader } from "./workers";
+import WorkersIndex from "./workers-index";
+
+// Assigning writes, and the tests change Workers, so they get their own
+// database.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+
+const user = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+
+const worker = (name: string) => workers.find((w) => w.name === name)!;
+const acme = accounts.find((a) => a.name === "Acme Construction")!;
+
+const legalEntityNamed = (legalName: string) =>
+  legalEntities.find((each) => each.legalName === legalName)!;
+/** The seeded Pay group of the Legal Entity `legalName` called `name`. */
+const payGroupOf = (legalName: string, name: string) =>
+  payGroups.find(
+    (each) =>
+      each.legalEntityId === legalEntityNamed(legalName).id &&
+      each.name === name,
+  )!;
+const acmeMonthly = payGroupOf("Acme Construction Ltd", "Monthly");
+const recipherMonthly = payGroupOf("Recipher Ltd", "Monthly salaried");
+const recipherBv = payGroupOf("Recipher B.V.", "Monthly");
+
+// Sanne works for Acme, in NL; Catalina for Acme, in CL. Move Catalina to
+// GB, where Acme has Legal Entities, for the tests to choose among them.
+const sanne = worker("Sanne Visser");
+const catalina = worker("Catalina Muñoz");
+await owner
+  .updateTable("workers")
+  .set({ country: "GB", region: null })
+  .where("id", "=", catalina.id)
+  .execute();
+
+/** Puts a Worker in a Pay group directly, as no form could. */
+const putIn = (id: string, payGroupId: string | null) =>
+  owner
+    .updateTable("workers")
+    .set({ payGroupId })
+    .where("id", "=", id)
+    .execute();
+
+/** A request's context, as the root middleware leaves it, for `grants`. */
+function requestContext(grants?: Grants) {
+  const context = new RouterContextProvider();
+  context.set(
+    workerDataContext,
+    createWorkerData(db, user, memoryPublisher(), fakeWriter()),
+  );
+  return withFga(context, grants);
+}
+
+/** Worker's routes, as a User with `grants`: an Administrator's by default. */
+function renderAt(url: string, grants?: Grants) {
+  const Stub = createRoutesStub(
+    [
+      {
+        id: "root",
+        loader: () => ({ shellOrigin: "https://shell.example" }),
+        Component: TestRoot,
+        children: [
+          {
+            Component: Workers,
+            loader: workersLoader,
+            children: [
+              { index: true, Component: WorkersIndex },
+              {
+                path: "/workers/new",
+                Component: WorkerNew,
+                loader: newLoader,
+                action: newAction,
+              },
+              {
+                path: "/workers/:id",
+                Component: Worker,
+                loader: workerLoader,
+                children: [
+                  { index: true, Component: WorkerNotes, loader: notesLoader },
+                  {
+                    path: "changes",
+                    Component: WorkerChanges,
+                    loader: changesLoader,
+                  },
+                ],
+              },
+              {
+                path: "/workers/:id/edit",
+                Component: WorkerEdit,
+                loader: editLoader,
+                action: editAction,
+              },
+            ],
+          },
+        ],
+      },
+    ] as Parameters<typeof createRoutesStub>[0],
+    requestContext(grants),
+  );
+  render(<Stub initialEntries={[url]} />);
+}
+
+const pane = () => screen.getByRole("region", { name: "Selected worker" });
+
+/** The Worker's Pay group, as its page's details show it. */
+async function shownPayGroup() {
+  const region = await screen.findByRole("region", {
+    name: "Selected worker",
+  });
+  const term = await within(region).findByText("Pay group", {
+    selector: "dt",
+  });
+  return term.nextElementSibling as HTMLElement;
+}
+
+describe("a Worker's page", () => {
+  it("shows the Pay group and its Legal Entity, each linked to Entities through the Shell", async () => {
+    await putIn(sanne.id, recipherBv.id);
+    renderAt(`/workers/${sanne.id}`);
+
+    const shown = await shownPayGroup();
+    expect(shown).toHaveTextContent("Monthly, Recipher B.V.");
+    expect(
+      within(shown).getByRole("link", { name: "Monthly" }),
+    ).toHaveAttribute(
+      "href",
+      `https://shell.example/entities/schedules/${recipherBv.id}`,
+    );
+    expect(
+      within(shown).getByRole("link", { name: "Recipher B.V." }),
+    ).toHaveAttribute(
+      "href",
+      `https://shell.example/entities/entities/${recipherBv.legalEntityId}`,
+    );
+  });
+
+  it("shows the Pay group unlinked to anyone but an Administrator, who can't open Entities", async () => {
+    await putIn(sanne.id, recipherBv.id);
+    renderAt(`/workers/${sanne.id}`, ownerOf([acme.id]));
+
+    const shown = await shownPayGroup();
+    expect(shown).toHaveTextContent("Monthly, Recipher B.V.");
+    expect(within(shown).queryByRole("link")).toBeNull();
+  });
+
+  it("says None without a Pay group", async () => {
+    await putIn(sanne.id, null);
+    renderAt(`/workers/${sanne.id}`);
+
+    expect(await shownPayGroup()).toHaveTextContent(/^None$/);
+  });
+
+  it("says Unknown pay group when the Copy doesn't know it yet", async () => {
+    await putIn(sanne.id, "01KH00000000000000000000ZZ");
+    renderAt(`/workers/${sanne.id}`);
+
+    expect(await shownPayGroup()).toHaveTextContent(/^Unknown pay group$/);
+  });
+});
+
+const picker = () =>
+  within(pane()).getByRole("combobox", { name: "Pay group" });
+
+/** The choices the Pay group picker offers. */
+async function offered() {
+  fireEvent.click(picker());
+  const listbox = await screen.findByRole("listbox");
+  const options = within(listbox)
+    .getAllByRole("option")
+    .map((option) => option.textContent);
+  fireEvent.keyDown(document.activeElement!, { key: "Escape" });
+  return options;
+}
+
+async function pick(name: string) {
+  fireEvent.click(picker());
+  fireEvent.click(await screen.findByRole("option", { name }));
+}
+
+const save = () =>
+  fireEvent.click(within(pane()).getByRole("button", { name: "Save" }));
+
+/** Opens Catalina's edit form, as a User with `grants`. */
+async function editCatalina(grants?: Grants) {
+  renderAt(`/workers/${catalina.id}/edit`, grants);
+  await screen.findByRole("heading", { name: "Edit Catalina Muñoz" });
+}
+
+describe("the Pay group picker", () => {
+  it("offers an Administrator None and the Pay groups that fit the Worker, by Legal Entity then name", async () => {
+    await putIn(catalina.id, null);
+    await editCatalina();
+
+    expect(picker()).toHaveTextContent("None");
+    expect(await offered()).toEqual([
+      "None",
+      "Fortnightly site staff, Acme Construction Ltd",
+      "Monthly, Acme Construction Ltd",
+      "Monthly, Acme Construction (Scotland) Ltd",
+      "Monthly salaried, Recipher Ltd",
+      "Weekly hourly, Recipher Ltd",
+    ]);
+  });
+
+  it("lets an Administrator assign a Pay group, showing it on the Worker's page", async () => {
+    await putIn(catalina.id, null);
+    await editCatalina();
+
+    await pick("Monthly, Acme Construction Ltd");
+    save();
+
+    await waitFor(async () =>
+      expect(await shownPayGroup()).toHaveTextContent(
+        "Monthly, Acme Construction Ltd",
+      ),
+    );
+  });
+
+  it("lets an Administrator move a Worker to another Pay group", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+    await editCatalina();
+
+    expect(picker()).toHaveTextContent("Monthly, Acme Construction Ltd");
+    await pick("Monthly salaried, Recipher Ltd");
+    save();
+
+    await waitFor(async () =>
+      expect(await shownPayGroup()).toHaveTextContent(
+        "Monthly salaried, Recipher Ltd",
+      ),
+    );
+  });
+
+  it("lets an Administrator clear a Worker's Pay group with None", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+    await editCatalina();
+
+    await pick("None");
+    save();
+
+    await waitFor(async () =>
+      expect(await shownPayGroup()).toHaveTextContent(/^None$/),
+    );
+  });
+
+  it("offers the Pay groups of the Country and Account chosen on the form", async () => {
+    await putIn(catalina.id, null);
+    await editCatalina();
+
+    fireEvent.click(within(pane()).getByRole("combobox", { name: "Country" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Ireland" }));
+    expect(await offered()).toEqual([
+      "None",
+      "Weekly, Acme Construction Ireland Ltd",
+    ]);
+
+    fireEvent.click(within(pane()).getByRole("combobox", { name: "Account" }));
+    fireEvent.click(await screen.findByRole("option", { name: "No account" }));
+    expect(await offered()).toEqual(["None"]);
+  });
+
+  it("is offered on a new Worker's form to an Administrator, starting at None", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    expect(picker()).toHaveTextContent("None");
+  });
+
+  it("isn't offered to anyone else, on a new Worker's form", async () => {
+    renderAt("/workers/new", ownerOf([acme.id]));
+    await screen.findByRole("heading", { name: "New worker" });
+
+    expect(
+      within(pane()).queryByRole("combobox", { name: "Pay group" }),
+    ).toBeNull();
+    expect(within(pane()).queryByLabelText("Pay group")).toBeNull();
+  });
+
+  it("shows anyone else the Pay group read-only on the edit form", async () => {
+    await putIn(catalina.id, recipherMonthly.id);
+    await editCatalina(ownerOf([acme.id]));
+
+    expect(
+      within(pane()).queryByRole("combobox", { name: "Pay group" }),
+    ).toBeNull();
+    expect(within(pane()).getByLabelText("Pay group")).toHaveValue(
+      "Monthly salaried, Recipher Ltd",
+    );
+    expect(within(pane()).getByLabelText("Pay group")).toHaveAttribute(
+      "readonly",
+    );
+  });
+});
+
+describe("the new and edit actions", () => {
+  const post = (url: string, fields: Record<string, string>) =>
+    new Request(url, { method: "POST", body: new URLSearchParams(fields) });
+  /** Catalina's fields as her edit form sends them, but for `fields`. */
+  const catalinaWith = (fields: Record<string, string>) => ({
+    name: catalina.name,
+    role: catalina.role,
+    location: catalina.location,
+    status: catalina.status,
+    country: "GB",
+    email: catalina.email,
+    startDate: catalina.startDate,
+    accountId: acme.id,
+    ...fields,
+  });
+  const edit = (fields: Record<string, string>, grants?: Grants) =>
+    editAction({
+      request: post(
+        `http://worker.test/workers/${catalina.id}/edit`,
+        catalinaWith(fields),
+      ),
+      params: { id: catalina.id },
+      context: requestContext(grants),
+    } as unknown as Parameters<typeof editAction>[0]);
+  const payGroupIdOf = async (id: string) =>
+    (
+      await owner
+        .selectFrom("workers")
+        .select("payGroupId")
+        .where("id", "=", id)
+        .executeTakeFirstOrThrow()
+    ).payGroupId;
+
+  it("refuse a Pay group that doesn't fit the Worker as a field error", async () => {
+    await putIn(catalina.id, null);
+
+    expect(await edit({ payGroupId: recipherBv.id })).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: { payGroupId: "That pay group isn't available for them" },
+      },
+    });
+    expect(await payGroupIdOf(catalina.id)).toBeNull();
+  });
+
+  it("keep the Pay group when anyone but an Administrator posts one, as a tampered form would", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+    const owners = ownerOf([acme.id]);
+
+    await edit({ payGroupId: recipherMonthly.id, role: "Foreman" }, owners);
+    await edit({ payGroupId: "" }, owners);
+
+    expect(await payGroupIdOf(catalina.id)).toBe(acmeMonthly.id);
+  });
+
+  it("give a Worker anyone but an Administrator adds no Pay group, whatever was posted", async () => {
+    const response = await newAction({
+      request: post("http://worker.test/workers/new", {
+        ...catalinaWith({ payGroupId: recipherMonthly.id }),
+        email: "new.starter@example.com",
+      }),
+      params: {},
+      context: requestContext(ownerOf([acme.id])),
+    } as unknown as Parameters<typeof newAction>[0]);
+
+    const id = (response as Response).headers
+      .get("Location")!
+      .split("/")
+      .pop()!;
+    expect(await payGroupIdOf(id)).toBeNull();
+  });
+
+  it("show the refusal on the Pay group field, without a toast", async () => {
+    await putIn(catalina.id, null);
+    await editCatalina();
+
+    await pick("Monthly, Acme Construction Ltd");
+    await owner
+      .updateTable("payGroupCopies")
+      .set({ archived: true })
+      .where("id", "=", acmeMonthly.id)
+      .execute();
+    save();
+
+    expect(
+      await within(pane()).findByText(
+        "That pay group isn't available for them",
+      ),
+    ).toBeInTheDocument();
+    await expectNoToast();
+    await owner
+      .updateTable("payGroupCopies")
+      .set({ archived: false })
+      .where("id", "=", acmeMonthly.id)
+      .execute();
+  });
+});
+
+/** Each Change shown, top to bottom. */
+async function changes() {
+  const list = await screen.findByRole("list", { name: "Changes" });
+  return within(list)
+    .getAllByRole("listitem")
+    .filter((item) => item.parentElement === list);
+}
+
+/** A Change's fields, as label and value text. */
+const fields = (change: HTMLElement) =>
+  [...change.querySelectorAll("dt")].map((label) => [
+    label.textContent,
+    label.nextElementSibling!.textContent,
+  ]);
+
+describe("a Worker's Changes tab", () => {
+  it("shows a change of Pay group by its name and its Legal Entity's, linked to Entities for an Administrator", async () => {
+    const data = createWorkerData(db, user, memoryPublisher(), fakeWriter());
+    const input = {
+      name: "Rhys Morgan",
+      role: "Joiner",
+      location: "Cardiff",
+      status: "Active" as const,
+      country: "GB" as const,
+      region: null,
+      email: "rhys.morgan@example.com",
+      startDate: "2026-02-02",
+      accountId: acme.id,
+    };
+    const added = await data.addWorker(input, { administrator: true });
+    if (!added.ok) throw new Error(added.failure);
+    const { id } = added.value;
+    for (const payGroupId of [acmeMonthly.id, recipherMonthly.id]) {
+      await data.editWorker(
+        id,
+        { ...input, payGroupId },
+        { administrator: true },
+      );
+    }
+    renderAt(`/workers/${id}/changes`);
+
+    const [moved, assigned, first] = await changes();
+    expect(fields(moved!)).toEqual([
+      [
+        "Pay group",
+        "Monthly, Acme Construction Ltd → Monthly salaried, Recipher Ltd",
+      ],
+    ]);
+    expect(fields(assigned!)).toEqual([
+      ["Pay group", "None → Monthly, Acme Construction Ltd"],
+    ]);
+    expect(fields(first!)).toContainEqual(["Pay group", "None"]);
+    expect(
+      within(moved!).getByRole("link", { name: "Recipher Ltd" }),
+    ).toHaveAttribute(
+      "href",
+      `https://shell.example/entities/entities/${recipherMonthly.legalEntityId}`,
+    );
+  });
+});

@@ -45,6 +45,14 @@ export const workerInput = z
       .trim()
       .optional()
       .transform((id) => id || null),
+    // The Pay group's id, "" for none, or nothing to keep it as it is, as
+    // a form without the picker sends. Whether the Worker may be paid in
+    // it is the data's to say, and whether the User may choose it, too.
+    payGroupId: z
+      .string()
+      .trim()
+      .transform((id) => id || null)
+      .optional(),
   })
   .superRefine(
     ({ country, region }, ctx) => {

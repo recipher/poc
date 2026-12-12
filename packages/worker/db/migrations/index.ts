@@ -17,6 +17,7 @@ import * as createWorkerNotes from "./2026121800_create_worker_notes.ts";
 import * as makeWorkerNotesAddOnly from "./2026121900_make_worker_notes_add_only.ts";
 import * as addWorkerRegion from "./2026122000_add_worker_region.ts";
 import * as createPayGroupAndLegalEntityCopies from "./2026122100_create_pay_group_and_legal_entity_copies.ts";
+import * as addWorkerPayGroup from "./2026122200_add_worker_pay_group.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -38,4 +39,5 @@ export const migrations: Migrations = {
   "2026122000_add_worker_region": addWorkerRegion,
   "2026122100_create_pay_group_and_legal_entity_copies":
     createPayGroupAndLegalEntityCopies,
+  "2026122200_add_worker_pay_group": addWorkerPayGroup,
 };

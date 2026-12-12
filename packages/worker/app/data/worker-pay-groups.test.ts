@@ -1,0 +1,424 @@
+import { accounts } from "@poc/account/seed";
+import { memoryPublisher } from "@poc/events/server";
+import { fakeWriter } from "@poc/fga/testing";
+import { testDb } from "@poc/db/testing";
+import { describe, expect, it, onTestFinished } from "vitest";
+
+import { legalEntities, payGroups } from "../../db/seeded-entities.ts";
+import type { DB } from "../../db/types.ts";
+import type { WorkerInput } from "./worker-input.server.ts";
+import { payGroupsFor } from "../lib/pay-groups.ts";
+import { createWorkerData } from "./workers.server.ts";
+
+// Assigning changes Workers and the Copies, so it gets its own database.
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const publisher = memoryPublisher();
+const data = createWorkerData(db, alice, publisher, fakeWriter());
+
+const acme = accounts.find(({ name }) => name === "Acme Construction")!;
+
+const legalEntityNamed = (legalName: string) =>
+  legalEntities.find((each) => each.legalName === legalName)!;
+const recipherLtd = legalEntityNamed("Recipher Ltd");
+
+/** The seeded Pay group of the Legal Entity `legalName` called `name`. */
+const payGroupOf = (legalName: string, name: string) =>
+  payGroups.find(
+    (each) =>
+      each.legalEntityId === legalEntityNamed(legalName).id &&
+      each.name === name,
+  )!;
+const recipherMonthly = payGroupOf("Recipher Ltd", "Monthly salaried");
+const recipherWeekly = payGroupOf("Recipher Ltd", "Weekly hourly");
+const recipherBv = payGroupOf("Recipher B.V.", "Monthly");
+const acmeMonthly = payGroupOf("Acme Construction Ltd", "Monthly");
+const acmeScotland = payGroupOf("Acme Construction (Scotland) Ltd", "Monthly");
+const unknownId = "01KH00000000000000000000ZZ";
+
+/**
+ * Archives a row of one of Worker's Copies, as Entities' Event would, for
+ * the test: it's restored once the test finishes.
+ */
+const archiveIn =
+  (copy: "payGroupCopies" | "legalEntityCopies") => async (id: string) => {
+    const archived = (archived: boolean) =>
+      owner.updateTable(copy).set({ archived }).where("id", "=", id).execute();
+    await archived(true);
+    onTestFinished(() => archived(false).then(() => {}));
+  };
+const archivePayGroup = archiveIn("payGroupCopies");
+const archiveLegalEntity = archiveIn("legalEntityCopies");
+
+let emails = 0;
+/** A Worker in GB with no Account, with an email no other has. */
+const newWorker = (fields: Partial<WorkerInput> = {}): WorkerInput => ({
+  name: "Mia Novak",
+  role: "Painter",
+  location: "York",
+  status: "Active",
+  country: "GB",
+  region: null,
+  email: `mia.${++emails}@example.com`,
+  startDate: "2026-02-02",
+  accountId: null,
+  ...fields,
+});
+
+/** Adds `input` as an Administrator, returning the new Worker's id. */
+const addedByAdministrator = async (input: WorkerInput) => {
+  const added = await data.addWorker(input, { administrator: true });
+  if (!added.ok) throw new Error(`Not added: ${added.failure}`);
+  return added.value.id;
+};
+
+describe("assigning a Worker to a Pay group", () => {
+  it("lets an Administrator add a Worker in a Pay group, read with its Legal Entity", async () => {
+    const id = await addedByAdministrator(
+      newWorker({ payGroupId: recipherMonthly.id }),
+    );
+
+    const worker = await data.findWorker(id);
+    expect(worker).toMatchObject({
+      payGroupId: recipherMonthly.id,
+      payGroup: {
+        id: recipherMonthly.id,
+        name: "Monthly salaried",
+        archived: false,
+        legalEntity: {
+          id: recipherLtd.id,
+          legalName: "Recipher Ltd",
+          country: "GB",
+          accountId: null,
+          archived: false,
+        },
+      },
+    });
+  });
+
+  it("starts a Worker added with no Pay group with none", async () => {
+    const id = await addedByAdministrator(newWorker());
+
+    expect(await data.findWorker(id)).toMatchObject({
+      payGroupId: null,
+      payGroup: null,
+    });
+  });
+
+  it("lets an Administrator put a Worker of an Account in the Account's Legal Entity's Pay group", async () => {
+    const id = await addedByAdministrator(
+      newWorker({ accountId: acme.id, payGroupId: acmeMonthly.id }),
+    );
+
+    expect(await data.findWorker(id)).toMatchObject({
+      payGroupId: acmeMonthly.id,
+    });
+  });
+
+  it("lets an Administrator put a Worker of an Account in an Internal Legal Entity's Pay group", async () => {
+    const id = await addedByAdministrator(
+      newWorker({ accountId: acme.id, payGroupId: recipherWeekly.id }),
+    );
+
+    expect(await data.findWorker(id)).toMatchObject({
+      payGroupId: recipherWeekly.id,
+    });
+  });
+
+  it("gives a Worker added by anyone but an Administrator no Pay group, whatever was sent", async () => {
+    const added = await data.addWorker(
+      newWorker({ payGroupId: recipherMonthly.id }),
+    );
+
+    expect(added).toMatchObject({ ok: true, value: { payGroupId: null } });
+  });
+
+  describe("refuses as payGroupUnavailable", () => {
+    const refused = { ok: false, failure: "payGroupUnavailable" };
+
+    it("a Pay group whose Legal Entity is in another Country", async () => {
+      expect(
+        await data.addWorker(newWorker({ payGroupId: recipherBv.id }), {
+          administrator: true,
+        }),
+      ).toEqual(refused);
+    });
+
+    it("another Account's Legal Entity's Pay group", async () => {
+      const brightside = accounts.find(
+        ({ name }) => name === "Brightside Homes",
+      )!;
+      expect(
+        await data.addWorker(
+          newWorker({ accountId: brightside.id, payGroupId: acmeMonthly.id }),
+          { administrator: true },
+        ),
+      ).toEqual(refused);
+    });
+
+    it("an Account's Legal Entity's Pay group, for a Worker with no Account", async () => {
+      expect(
+        await data.addWorker(newWorker({ payGroupId: acmeMonthly.id }), {
+          administrator: true,
+        }),
+      ).toEqual(refused);
+    });
+
+    it("an Archived Pay group", async () => {
+      await archivePayGroup(acmeScotland.id);
+
+      expect(
+        await data.addWorker(
+          newWorker({ accountId: acme.id, payGroupId: acmeScotland.id }),
+          { administrator: true },
+        ),
+      ).toEqual(refused);
+    });
+
+    it("a Pay group whose Legal Entity is Archived", async () => {
+      const ireland = payGroupOf("Acme Construction Ireland Ltd", "Weekly");
+      await archiveLegalEntity(ireland.legalEntityId);
+
+      expect(
+        await data.addWorker(
+          newWorker({
+            country: "IE",
+            accountId: acme.id,
+            payGroupId: ireland.id,
+          }),
+          { administrator: true },
+        ),
+      ).toEqual(refused);
+    });
+
+    it("a Pay group the Copy doesn't know", async () => {
+      expect(
+        await data.addWorker(newWorker({ payGroupId: unknownId }), {
+          administrator: true,
+        }),
+      ).toEqual(refused);
+    });
+  });
+});
+
+describe("changing a Worker's Pay group", () => {
+  /** A new Worker of Acme in GB, in `payGroupId`, and its input. */
+  const acmeWorker = async (payGroupId: string | null = acmeMonthly.id) => {
+    const input = newWorker({ accountId: acme.id, payGroupId });
+    return { id: await addedByAdministrator(input), input };
+  };
+
+  it("lets an Administrator move a Worker to another Pay group", async () => {
+    const { id, input } = await acmeWorker();
+
+    const edited = await data.editWorker(
+      id,
+      { ...input, payGroupId: recipherMonthly.id },
+      { administrator: true },
+    );
+
+    expect(edited).toMatchObject({
+      ok: true,
+      value: { payGroupId: recipherMonthly.id },
+    });
+    expect(await data.findWorker(id)).toMatchObject({
+      payGroup: { name: "Monthly salaried" },
+    });
+  });
+
+  it("lets an Administrator clear a Worker's Pay group", async () => {
+    const { id, input } = await acmeWorker();
+
+    await data.editWorker(
+      id,
+      { ...input, payGroupId: null },
+      { administrator: true },
+    );
+
+    expect(await data.findWorker(id)).toMatchObject({
+      payGroupId: null,
+      payGroup: null,
+    });
+  });
+
+  it("keeps the Pay group of an Administrator's edit that doesn't send one", async () => {
+    const { id, input } = await acmeWorker();
+    await data.editWorker(
+      id,
+      { ...input, payGroupId: undefined, role: "Plasterer" },
+      { administrator: true },
+    );
+
+    expect(await data.findWorker(id)).toMatchObject({
+      role: "Plasterer",
+      payGroupId: acmeMonthly.id,
+    });
+  });
+
+  it("refuses to move a Worker to a Pay group that doesn't fit as payGroupUnavailable", async () => {
+    const { id, input } = await acmeWorker();
+
+    expect(
+      await data.editWorker(
+        id,
+        { ...input, payGroupId: recipherBv.id },
+        { administrator: true },
+      ),
+    ).toEqual({ ok: false, failure: "payGroupUnavailable" });
+    expect(await data.findWorker(id)).toMatchObject({
+      payGroupId: acmeMonthly.id,
+    });
+  });
+
+  it("keeps the Pay group when anyone but an Administrator saves, whatever was sent", async () => {
+    const { id, input } = await acmeWorker();
+
+    await data.editWorker(id, {
+      ...input,
+      role: "Plasterer",
+      payGroupId: recipherMonthly.id,
+    });
+    await data.editWorker(id, { ...input, payGroupId: null });
+
+    expect(await data.findWorker(id)).toMatchObject({
+      payGroupId: acmeMonthly.id,
+    });
+  });
+
+  it("leaves an Archived Worker's Pay group as it is", async () => {
+    const { id, input } = await acmeWorker();
+    await data.archiveWorker(id);
+
+    expect(
+      await data.editWorker(
+        id,
+        { ...input, payGroupId: null },
+        { administrator: true },
+      ),
+    ).toEqual({ ok: false, failure: "archived" });
+    expect(await data.findWorker(id)).toMatchObject({
+      payGroupId: acmeMonthly.id,
+    });
+  });
+
+  it("records each change as a Change in the Worker's History, its Pay groups named", async () => {
+    const { id, input } = await acmeWorker(null);
+    await data.editWorker(id, input, { administrator: true });
+    await data.editWorker(
+      id,
+      { ...input, payGroupId: acmeMonthly.id },
+      { administrator: true },
+    );
+    await data.editWorker(
+      id,
+      { ...input, payGroupId: recipherMonthly.id },
+      { administrator: true },
+    );
+
+    const { changes, payGroups } = await data.listChanges(id);
+
+    expect(
+      changes.map(({ kind, by, before, after }) => ({
+        kind,
+        by,
+        before,
+        after,
+      })),
+    ).toEqual([
+      {
+        kind: "edited",
+        by: alice,
+        before: { payGroupId: acmeMonthly.id },
+        after: { payGroupId: recipherMonthly.id },
+      },
+      {
+        kind: "edited",
+        by: alice,
+        before: { payGroupId: null },
+        after: { payGroupId: acmeMonthly.id },
+      },
+      expect.objectContaining({
+        kind: "added",
+        after: expect.objectContaining({ payGroupId: null }),
+      }),
+    ]);
+    expect(payGroups).toEqual({
+      [acmeMonthly.id]: {
+        id: acmeMonthly.id,
+        name: "Monthly",
+        legalEntityId: legalEntityNamed("Acme Construction Ltd").id,
+        legalName: "Acme Construction Ltd",
+      },
+      [recipherMonthly.id]: {
+        id: recipherMonthly.id,
+        name: "Monthly salaried",
+        legalEntityId: recipherLtd.id,
+        legalName: "Recipher Ltd",
+      },
+    });
+  });
+
+  it("announces each change as `Worker changed`, carrying the Pay group id and its before", async () => {
+    const { id, input } = await acmeWorker();
+    publisher.published.length = 0;
+
+    await data.editWorker(
+      id,
+      { ...input, payGroupId: recipherWeekly.id },
+      { administrator: true },
+    );
+
+    expect(publisher.published).toEqual([
+      expect.objectContaining({
+        source: "poc.worker",
+        detailType: "Worker changed",
+        detail: expect.objectContaining({
+          worker: expect.objectContaining({
+            id,
+            payGroupId: recipherWeekly.id,
+          }),
+          before: { payGroupId: acmeMonthly.id },
+        }),
+      }),
+    ]);
+  });
+});
+
+describe("the Pay groups an Administrator may choose", () => {
+  /** The choices for a Worker in `country` of `accountId`, as labelled. */
+  const choicesFor = async (country: string, accountId: string | null) =>
+    payGroupsFor(await data.listPayGroups(), { country, accountId }).map(
+      ({ id, name, legalEntity }) => [id, `${name}, ${legalEntity.legalName}`],
+    );
+
+  it("are, for a Worker of an Account, its Legal Entities' and Internal ones' in the Worker's Country, by Legal Entity then name", async () => {
+    expect(await choicesFor("GB", acme.id)).toEqual([
+      [
+        payGroupOf("Acme Construction Ltd", "Fortnightly site staff").id,
+        "Fortnightly site staff, Acme Construction Ltd",
+      ],
+      [acmeMonthly.id, "Monthly, Acme Construction Ltd"],
+      [acmeScotland.id, "Monthly, Acme Construction (Scotland) Ltd"],
+      [recipherMonthly.id, "Monthly salaried, Recipher Ltd"],
+      [recipherWeekly.id, "Weekly hourly, Recipher Ltd"],
+    ]);
+  });
+
+  it("are, for a Worker with no Account, only Internal Legal Entities'", async () => {
+    expect(await choicesFor("NL", null)).toEqual([
+      [recipherBv.id, "Monthly, Recipher B.V."],
+    ]);
+  });
+
+  it("leave out Archived Pay groups and those of Archived Legal Entities", async () => {
+    await archivePayGroup(recipherWeekly.id);
+    await archiveLegalEntity(legalEntityNamed("Recipher B.V.").id);
+
+    expect(await choicesFor("GB", null)).toEqual([
+      [recipherMonthly.id, "Monthly salaried, Recipher Ltd"],
+    ]);
+    expect(await choicesFor("NL", null)).toEqual([]);
+  });
+});

@@ -48,8 +48,20 @@ import {
 import { jsonObjectFrom } from "kysely/helpers/postgres";
 import { createContext } from "react-router";
 
-import type { AccountCopies, DB, Notes, Workers } from "../../db/types.ts";
+import type {
+  AccountCopies,
+  DB,
+  LegalEntityCopies,
+  Notes,
+  PayGroupCopies,
+  Workers,
+} from "../../db/types.ts";
 import type { NoteInput, WorkerInput } from "./worker-input.server.ts";
+import {
+  fitsWorker,
+  type PayGroupChoice,
+  type WorkerPlace,
+} from "../lib/pay-groups.ts";
 import { workerTuples } from "./worker-tuples.server.ts";
 
 /** A Worker as the pages show one: no audit columns. */
@@ -65,6 +77,7 @@ export type Worker = Pick<
   | "email"
   | "startDate"
   | "accountId"
+  | "payGroupId"
   | "archived"
 >;
 
@@ -83,13 +96,52 @@ export type WorkerAccount = Pick<
 export type WorkerWithAccount = Worker & { account: WorkerAccount | null };
 
 /**
+ * The Legal Entity a Pay group belongs to, as Worker's Copy knows it: an
+ * Internal one has no `accountId`.
+ */
+export type PayGroupLegalEntity = Pick<
+  Selectable<LegalEntityCopies>,
+  "id" | "legalName" | "country" | "accountId" | "archived"
+>;
+
+/**
+ * A Worker's Pay group, as Worker's Copy knows it, with its Legal Entity,
+ * or `null` for one the Copy doesn't know yet.
+ */
+export type WorkerPayGroup = Pick<
+  Selectable<PayGroupCopies>,
+  "id" | "name" | "legalEntityId" | "archived"
+> & { legalEntity: PayGroupLegalEntity | null };
+
+/**
+ * One Worker as its page shows it: with its Account, and its Pay group, or
+ * `null` if it has none or the Copy doesn't know its `payGroupId`.
+ */
+export type FoundWorker = WorkerWithAccount & {
+  payGroup: WorkerPayGroup | null;
+};
+
+/**
  * A page of a Worker's History, with the Accounts its Changes mention, by
  * id, as Worker's Copy knows them now. An Account the Copy doesn't know
  * isn't there.
  */
 export interface WorkerChangesPage extends ChangesPage {
   accounts: Record<string, WorkerAccount>;
+  /**
+   * The Pay groups its Changes mention, by id, with their Legal Entity's
+   * legal name, as Worker's Copies know them now. A Pay group the Copy
+   * doesn't know isn't there.
+   */
+  payGroups: Record<string, PayGroupName>;
 }
+
+/** A Pay group by name, with its Legal Entity's legal name. */
+export type PayGroupName = Pick<Selectable<PayGroupCopies>, "id" | "name"> & {
+  legalEntityId: string;
+  /** Its Legal Entity's, or `null` if the Copy doesn't know it. */
+  legalName: string | null;
+};
 
 /**
  * A Note about a Worker: its text, its Author as they were when they wrote
@@ -147,8 +199,11 @@ export interface WorkerData {
       size?: number;
     },
   ): Promise<WorkersPage>;
-  /** The Worker with `id`, or `undefined` if there's none. */
-  findWorker(id: string | undefined): Promise<WorkerWithAccount | undefined>;
+  /**
+   * The Worker with `id`, with its Account and its Pay group, or
+   * `undefined` if there's none.
+   */
+  findWorker(id: string | undefined): Promise<FoundWorker | undefined>;
   /**
    * The Accounts in Worker's Copy that `asker`'s User may assign a Worker
    * to, by name: those FGA's ListObjects of `can_add_worker` gives, through
@@ -158,19 +213,37 @@ export interface WorkerData {
    */
   listAccounts(asker: Asker): Promise<AssignableAccount[]>;
   /**
+   * Every Pay group in Worker's Copy an Administrator may choose for some
+   * Worker, with its Legal Entity: those not Archived whose Legal Entity is
+   * in the Copy and not Archived, by the Legal Entity's legal name, then
+   * the Pay group's name. Which a Worker may be paid in depends on their
+   * Country and Account: `payGroupsFor` picks them.
+   */
+  listPayGroups(): Promise<PayGroupChoice[]>;
+  /**
    * Adds a Worker with a new id, by the User. `emailTaken` if another Worker
    * has its email, ignoring case. `accountUnavailable` if its Account isn't
-   * in the Copy or is Archived.
+   * in the Copy or is Archived. Only an `administrator` gives it a Pay
+   * group: anyone else's starts with none. `payGroupUnavailable` if it may
+   * not be paid in it (`mayBePaidIn`).
    */
   addWorker(
     input: WorkerInput,
-  ): Promise<Result<Worker, "emailTaken" | "accountUnavailable">>;
+    options?: { administrator?: boolean },
+  ): Promise<
+    Result<Worker, "emailTaken" | "accountUnavailable" | "payGroupUnavailable">
+  >;
   /**
    * Replaces every field of the Worker with `id`, by the User. An edit that
    * changes nothing writes nothing, leaving its last change as it was.
    * `emailTaken` if another Worker has its email, ignoring case. An
    * Archived Worker is read-only. `accountUnavailable` if its Account isn't
    * in the Copy or is Archived, unless it's the one the Worker has already.
+   *
+   * Only an `administrator` changes the Pay group, and only when `input`
+   * has a `payGroupId` (`null` clears it): anyone else's edit keeps it as
+   * it is. `payGroupUnavailable` if it's a new one the Worker may not be
+   * paid in (`mayBePaidIn`).
    *
    * With `samePerson` (ADR 0042), the email stays as it was, and if
    * `input`'s, trimmed and lowercased, differs, the same transaction adds
@@ -182,11 +255,15 @@ export interface WorkerData {
   editWorker(
     id: string,
     input: WorkerInput,
-    options?: { samePerson?: boolean },
+    options?: { samePerson?: boolean; administrator?: boolean },
   ): Promise<
     Result<
       Worker,
-      "notFound" | "archived" | "emailTaken" | "accountUnavailable"
+      | "notFound"
+      | "archived"
+      | "emailTaken"
+      | "accountUnavailable"
+      | "payGroupUnavailable"
     >
   >;
   /**
@@ -202,8 +279,8 @@ export interface WorkerData {
   /**
    * Page `page` (1 by default) of the History of the Worker with `id`,
    * newest first, `size` (`pageSize` by default) to a page. A page past the
-   * end is the last. Archived Workers keep theirs. With it, each Account its
-   * Changes mention that the Copy knows, by its current name.
+   * end is the last. Archived Workers keep theirs. With it, each Account and
+   * Pay group its Changes mention that the Copies know, by its current name.
    */
   listChanges(
     id: string,
@@ -242,6 +319,7 @@ const columns = [
   "email",
   "startDate",
   "accountId",
+  "payGroupId",
   "archived",
 ] as const;
 
@@ -262,12 +340,22 @@ type WrittenWorker = Pick<Selectable<Workers>, (typeof writtenColumns)[number]>;
  * Every Account a page of Worker Changes names, before or after, the
  * Accounts the Copy doesn't know included.
  */
-export function accountIdsOf({ changes }: Pick<ChangesPage, "changes">) {
+export function accountIdsOf(page: Pick<ChangesPage, "changes">) {
+  return idsOf(page, "accountId");
+}
+
+/** Every Pay group a page of Worker Changes names, before or after. */
+function payGroupIdsOf(page: Pick<ChangesPage, "changes">) {
+  return idsOf(page, "payGroupId");
+}
+
+/** Every id in `field` a page of Changes names, before or after. */
+function idsOf({ changes }: Pick<ChangesPage, "changes">, field: string) {
   return [
     ...new Set(
       changes
-        .flatMap(({ before, after }) => [before?.accountId, after.accountId])
-        .filter((accountId) => typeof accountId === "string"),
+        .flatMap(({ before, after }) => [before?.[field], after[field]])
+        .filter((id) => typeof id === "string"),
     ),
   ];
 }
@@ -364,7 +452,10 @@ export function createWorkerData(
 
     async findWorker(id) {
       if (id === undefined) return undefined;
-      return withAccount().where("id", "=", id).executeTakeFirst();
+      return withAccount()
+        .select(payGroup)
+        .where("id", "=", id)
+        .executeTakeFirst();
     },
 
     async listAccounts(asker) {
@@ -383,14 +474,60 @@ export function createWorkerData(
         .execute();
     },
 
-    async addWorker(input) {
+    async listPayGroups() {
+      const rows = await db
+        .selectFrom("payGroupCopies")
+        .innerJoin(
+          "legalEntityCopies",
+          "legalEntityCopies.id",
+          "payGroupCopies.legalEntityId",
+        )
+        .select([
+          "payGroupCopies.id",
+          "payGroupCopies.name",
+          "legalEntityCopies.id as legalEntityId",
+          "legalEntityCopies.legalName",
+          "legalEntityCopies.country",
+          "legalEntityCopies.accountId",
+        ])
+        .where("payGroupCopies.archived", "=", false)
+        .where("legalEntityCopies.archived", "=", false)
+        .orderBy("legalEntityCopies.legalName")
+        .orderBy("legalEntityCopies.id")
+        .orderBy("payGroupCopies.name")
+        .orderBy("payGroupCopies.id")
+        .execute();
+      return rows.map(
+        ({ id, name, legalEntityId, legalName, country, accountId }) => ({
+          id,
+          name,
+          legalEntity: { id: legalEntityId, legalName, country, accountId },
+        }),
+      );
+    },
+
+    async addWorker(submitted, { administrator = false } = {}) {
+      const input = {
+        ...submitted,
+        payGroupId: (administrator && submitted.payGroupId) || null,
+      };
       return emailUnique(() =>
         announcingTuples(
           async (
             trx,
-          ): Promise<Announced<Result<Worker, "accountUnavailable">>> => {
+          ): Promise<
+            Announced<
+              Result<Worker, "accountUnavailable" | "payGroupUnavailable">
+            >
+          > => {
             if (!(await mayWorkFor(trx, input.accountId))) {
               return { result: { ok: false, failure: "accountUnavailable" } };
+            }
+            if (
+              input.payGroupId !== null &&
+              !(await mayBePaidIn(trx, input.payGroupId, input))
+            ) {
+              return { result: { ok: false, failure: "payGroupUnavailable" } };
             }
             const worker = await trx
               .insertInto("workers")
@@ -412,14 +549,24 @@ export function createWorkerData(
       );
     },
 
-    async editWorker(id, submitted, { samePerson = false } = {}) {
+    async editWorker(
+      id,
+      submitted,
+      { samePerson = false, administrator = false } = {},
+    ) {
       return emailUnique(() =>
         announcingTuples(
           async (
             trx,
           ): Promise<
             Announced<
-              Result<Worker, "notFound" | "archived" | "accountUnavailable">
+              Result<
+                Worker,
+                | "notFound"
+                | "archived"
+                | "accountUnavailable"
+                | "payGroupUnavailable"
+              >
             >
           > => {
             const current = await trx
@@ -439,12 +586,26 @@ export function createWorkerData(
               samePerson,
               by: author,
             });
-            const input = { ...submitted, email };
+            const input = {
+              ...submitted,
+              email,
+              payGroupId:
+                administrator && submitted.payGroupId !== undefined
+                  ? submitted.payGroupId
+                  : current.payGroupId,
+            };
             if (sameFields(current, input)) {
               return { result: { ok: true, value: current }, alsoAnnounce };
             }
             if (!(await mayWorkFor(trx, input.accountId, current))) {
               return { result: { ok: false, failure: "accountUnavailable" } };
+            }
+            if (
+              input.payGroupId !== current.payGroupId &&
+              input.payGroupId !== null &&
+              !(await mayBePaidIn(trx, input.payGroupId, input))
+            ) {
+              return { result: { ok: false, failure: "payGroupUnavailable" } };
             }
 
             const worker = await trx
@@ -488,9 +649,29 @@ export function createWorkerData(
               .select(["id", "name", "country", "archived"])
               .where("id", "in", ids)
               .execute();
+      const payGroupIds = payGroupIdsOf(shown);
+      const payGroups =
+        payGroupIds.length === 0
+          ? []
+          : await db
+              .selectFrom("payGroupCopies")
+              .leftJoin(
+                "legalEntityCopies",
+                "legalEntityCopies.id",
+                "payGroupCopies.legalEntityId",
+              )
+              .select([
+                "payGroupCopies.id",
+                "payGroupCopies.name",
+                "payGroupCopies.legalEntityId",
+                "legalEntityCopies.legalName",
+              ])
+              .where("payGroupCopies.id", "in", payGroupIds)
+              .execute();
       return {
         ...shown,
         accounts: Object.fromEntries(known.map((a) => [a.id, a])),
+        payGroups: Object.fromEntries(payGroups.map((p) => [p.id, p])),
       };
     },
 
@@ -720,6 +901,36 @@ function account(eb: ExpressionBuilder<DB, "workers">) {
   ).as("account");
 }
 
+/**
+ * A Worker's Pay group from the Copy, with its Legal Entity, or `null` if it
+ * has none or the Copy doesn't know it.
+ */
+function payGroup(eb: ExpressionBuilder<DB, "workers">) {
+  return jsonObjectFrom(
+    eb
+      .selectFrom("payGroupCopies")
+      .select([
+        "payGroupCopies.id",
+        "payGroupCopies.name",
+        "payGroupCopies.legalEntityId",
+        "archived",
+      ])
+      .select((eb) =>
+        jsonObjectFrom(
+          eb
+            .selectFrom("legalEntityCopies")
+            .select(["id", "legalName", "country", "accountId", "archived"])
+            .whereRef(
+              "legalEntityCopies.id",
+              "=",
+              "payGroupCopies.legalEntityId",
+            ),
+        ).as("legalEntity"),
+      )
+      .whereRef("payGroupCopies.id", "=", "workers.payGroupId"),
+  ).as("payGroup");
+}
+
 /** A Worker as a page shows it, from the row a write returned. */
 function toWorker(worker: WrittenWorker): Worker {
   return Object.fromEntries(
@@ -750,6 +961,32 @@ async function mayWorkFor(
     .where("archived", "=", false)
     .executeTakeFirst();
   return account !== undefined;
+}
+
+/**
+ * Whether a Worker in `worker`'s Country and Account may newly be paid in
+ * the Pay group with `payGroupId` (ADR 0061): one in the Copy, not
+ * Archived, whose Legal Entity is in the Copy, not Archived, and fits the
+ * Worker (`fitsWorker`).
+ */
+async function mayBePaidIn(
+  trx: Transaction<DB>,
+  payGroupId: string,
+  worker: WorkerPlace,
+) {
+  const legalEntity = await trx
+    .selectFrom("payGroupCopies")
+    .innerJoin(
+      "legalEntityCopies",
+      "legalEntityCopies.id",
+      "payGroupCopies.legalEntityId",
+    )
+    .select(["legalEntityCopies.country", "legalEntityCopies.accountId"])
+    .where("payGroupCopies.id", "=", payGroupId)
+    .where("payGroupCopies.archived", "=", false)
+    .where("legalEntityCopies.archived", "=", false)
+    .executeTakeFirst();
+  return legalEntity !== undefined && fitsWorker(legalEntity, worker);
 }
 
 /** Whether `input` would leave every field of `worker` as it is. */

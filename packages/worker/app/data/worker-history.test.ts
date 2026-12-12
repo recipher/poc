@@ -28,6 +28,7 @@ const mia: WorkerInput = {
   email: "mia.novak@example.com",
   startDate: "2026-02-02",
   accountId: null,
+  payGroupId: null,
 };
 
 const seededWorker = (name: string) =>
@@ -148,6 +149,7 @@ describe("paging a Worker's History", () => {
       page: 1,
       pages: 1,
       accounts: {},
+      payGroups: {},
     });
   });
 });

@@ -30,9 +30,19 @@ export const accountUnavailable: WorkerErrors = {
   accountId: "That account is no longer available",
 };
 
+/**
+ * What the form shows when the Worker may not be paid in its Pay group,
+ * as when the form's choices went stale.
+ */
+export const payGroupUnavailable: WorkerErrors = {
+  payGroupId: "That pay group isn't available for them",
+};
+
 /** What the form shows for a write's expected failure. */
-export function failed(failure: "emailTaken" | "accountUnavailable") {
-  return failure === "emailTaken" ? emailTaken : accountUnavailable;
+export function failed(
+  failure: "emailTaken" | "accountUnavailable" | "payGroupUnavailable",
+) {
+  return { emailTaken, accountUnavailable, payGroupUnavailable }[failure];
 }
 
 /**

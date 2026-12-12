@@ -86,6 +86,11 @@ export const workerRecord = z.object({
   startDate: z.iso.date(),
   /** The Account the Worker works for, if any. */
   accountId: ulid.nullable(),
+  /**
+   * The Pay group the Worker is paid in, if any. Missing from a publisher
+   * before Workers had one.
+   */
+  payGroupId: ulid.nullish(),
   ...audited,
 });
 
@@ -433,6 +438,7 @@ export const workerFields = {
   name: "Name",
   role: "Role",
   accountId: "Account",
+  payGroupId: "Pay group",
   location: "Location",
   status: "Status",
   country: "Country",
