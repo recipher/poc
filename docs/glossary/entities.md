@@ -15,7 +15,7 @@ A **Legal Entity** of ours, belonging to no **Account**.
 _Avoid_: Own entity, our entity, house entity
 
 **Pay group**:
-The **Workers** of one **Legal Entity** who are paid together, on one **Pay frequency** and one rule for their **Pay dates**. Every **Legal Entity** has at least one, most just one, and a **Pay group** never moves to another.
+The **Workers** of one **Legal Entity** who are paid together, each in no other, on one **Pay frequency** and one rule for their **Pay dates**. Every **Legal Entity** has at least one, most just one, and a **Pay group** never moves to another.
 _Avoid_: Payroll, pay schedule, payroll run
 
 **Pay frequency**:

@@ -24,6 +24,7 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Holidays → Notifications**: the **Administrator** who started a **Sync** is told when it finishes
 - **Platform → Assistant**: the **Shell**, not any **App**, offers the **Assistant**, which knows the **App** and **Location** the **User** is at
 - **Identity → Assistant**: every **Conversation** is one **User**'s
+- **Entities → Records**: a **Worker** is paid in at most one **Pay group**, of a **Legal Entity** in the **Worker**'s **Country** that is either Internal or its **Account**'s
 - **Records → Entities**: a **Legal Entity** that isn't an **Internal Legal Entity** belongs to one **Account**, and each **App** keeps a **Copy** of the other's
 - **Identity → Entities**: only **Administrators** see the Entities **App**
 - **Holidays → Entities**: every **Legal Entity** is registered in one **Country**, whose **Holidays** and **Working week** decide its **Pay dates**' **Working days**, and every **Payroll provider** and **Operations team** is in one **Country**; the **Countries** of a **Milestone**'s **Parties** decide its **Working days**
