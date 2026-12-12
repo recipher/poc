@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   accountDetail,
   accountDetailTypes,
+  accountMemberEmails,
   accountFields,
   accountRecord,
   accountAnnouncedDetailType,
@@ -961,7 +962,7 @@ describe("the field labels", () => {
       ["region", "Region"],
       ["customerSince", "Customer since"],
       ["seats", "Seats"],
-      ["members", "Members"],
+      ["members", "Account members"],
     ]);
   });
 
@@ -996,5 +997,35 @@ describe("eventKind", () => {
     expect(
       eventKind({ source: accountSource, detailType: "Account added", detail }),
     ).toBe("added");
+  });
+});
+
+describe("accountMemberEmails", () => {
+  const pam = { email: " Pam@X.test ", roles: ["payroll_manager"] };
+  const wes = { email: "wes@x.test", roles: ["workforce_manager"] };
+
+  it("gives the members after and, when they changed, before, as keys, once each", () => {
+    expect(
+      accountMemberEmails({
+        account: { ...account, members: [pam, wes] },
+        before: { members: [wes, { email: "max@x.test", roles: [] }] },
+      }),
+    ).toEqual(["pam@x.test", "wes@x.test", "max@x.test"]);
+  });
+
+  it("reads the members after as those before when the members didn't change", () => {
+    expect(
+      accountMemberEmails({
+        account: { ...account, members: [wes] },
+        before: { name: "Acme Ltd" },
+      }),
+    ).toEqual(["wes@x.test"]);
+  });
+
+  it("gives none for an Event from before Accounts had members, or a before it can't read", () => {
+    expect(accountMemberEmails({ account })).toEqual([]);
+    expect(
+      accountMemberEmails({ account, before: { members: "pam@x.test" } }),
+    ).toEqual([]);
   });
 });

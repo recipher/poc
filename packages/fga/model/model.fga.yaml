@@ -27,7 +27,7 @@ tuples:
   - { user: platform:poc, relation: platform, object: app:payroll }
   - { user: app:account, relation: account_app, object: app:worker }
   - { user: app:account, relation: account_app, object: app:payroll }
-  - { user: app:account, relation: account_app, object: app:entities }
+  - { user: app:account, relation: viewer_app, object: app:entities }
 
   - {
       user: user:ada@example.com,
@@ -237,7 +237,7 @@ tests:
         assertions: { can_view: false }
       - user: user:owen@example.com
         object: app:entities
-        assertions: { can_view: true }
+        assertions: { can_view: true, can_create: false }
       - user: user:owen@example.com
         object: app:payroll
         assertions: { can_view: true }

@@ -8,11 +8,12 @@ type app
     define platform: [platform]
     define account_app: [app]
     define member: [user] or member from account_app
+    define viewer_app: [app]           # on app:entities: the Account App, so Owners view Entities
     define account_member: [user]      # on app:account, written by Account
     define payroll_manager: [user]     # on app:entities and app:payroll, written by Account
     define workforce_manager: [user]   # on app:worker, written by Account
     define creator: member from account_app or workforce_manager
-    define can_view: member or account_member or payroll_manager or workforce_manager or administrator from platform
+    define can_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or administrator from platform
     define can_create: creator or administrator from platform
 type account
   relations
@@ -42,7 +43,7 @@ type worker
 
 **The Account App writes every role tuple**, because membership is part of the Account and only its database knows it ([0034](./0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)). The trigger also enqueues when an Account's members change. A drain writes the Account's `payroll_manager` and `workforce_manager` tuples as its row says now. For each email it touches, under the same per-email lock, it keeps `app:account#account_member`, `app:entities#payroll_manager`, `app:payroll#payroll_manager` and `app:worker#workforce_manager` while the Account App's database says that User holds the role on any Account.
 
-**App membership is split by who decides it.** A member's tuples go on their own relations of `app`, never on `member`. `member` on `app:account` flows through `account_app` to the Worker App, and now to Entities. A Payroll manager written there would see the Worker App and could add Workers. Worker would also be writing `app:worker#member` while Account wrote it too, and each would delete it whenever its own database said so. A new fixed tuple, `app:entities#account_app@app:account`, gives every Account Owner the Entities App. As with Payroll's, nothing asks the `can_create` it incidentally grants there. Payroll managers see Payroll, the Unmigrated Application, as Account Owners already do. Workforce managers don't.
+**App membership is split by who decides it.** A member's tuples go on their own relations of `app`, never on `member`. `member` on `app:account` flows through `account_app` to the Worker App, and through `viewer_app` to Entities. A Payroll manager written there would see the Worker App and could add Workers. Worker would also be writing `app:worker#member` while Account wrote it too, and each would delete it whenever its own database said so. A new fixed tuple, `app:entities#viewer_app@app:account`, gives every Account Owner the Entities App to view: unlike `account_app`, `viewer_app` grants no `can_create`, as an Owner creates nothing in Entities. Payroll managers see Payroll, the Unmigrated Application, as Account Owners already do. Workforce managers don't.
 
 **Entities filters by Account.** A Payroll manager's list of Legal Entities is filtered by the Accounts that ListObjects returns for `can_view_legal_entities` on `account`, cached as [0035](./0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md) caches Worker's and Account's. A Legal Entity's pages check `can_view_legal_entities` on its Account. An Internal Legal Entity belongs to no Account, so only an Administrator sees it. Entities' receiver of Account **Events** clears the cache rows of the Owner and members before and after each change, so the Events carry the members. Administrators skip the filter, as everywhere.
 

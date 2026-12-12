@@ -7,6 +7,7 @@ import type { Tuple } from "../model.ts";
 import {
   drainTupleOutbox,
   lockEmails,
+  membershipsOf,
   type TupleOutboxTable,
   type TupleSource,
 } from "./outbox.ts";
@@ -76,22 +77,8 @@ export async function reconcileTuples<DB, State>(
   }
   await drainTupleOutbox(db, store, source);
 
-  const memberships = [
-    {
-      object: `app:${source.type}`,
-      relation: "member",
-      holding: (trx: Kysely<DB>, emails: string[]) =>
-        source.owning(trx, emails),
-    },
-    ...(source.grants ?? []).map((grant) => ({
-      object: grant.object,
-      relation: grant.relation,
-      holding: (trx: Kysely<DB>, emails: string[]) =>
-        grant.holding(trx, emails),
-    })),
-  ];
   let removed = 0;
-  for (const { object, relation, holding } of memberships) {
+  for (const { object, relation, holding } of membershipsOf(source)) {
     const tuples = await store.read({ object, relation });
     const emails = [
       ...new Set(

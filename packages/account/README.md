@@ -42,9 +42,9 @@ Account writes each Account's tuples to FGA, its Account members' roles on it, a
 - **A save drains after its commit and before publishing its Event**, so Worker, which clears its cached lists when it hears an Owner change, asks FGA once FGA has it. A failed drain is logged and the save still succeeds; `AccountOutboxSweep` (`db/sweep.ts`) and the migrator also drain. The drain clears the cached lists of every email it touches, so an Owner change shows at once for both Owners.
 - **Repairing drift** is the root's `npm run fga:reconcile` (docs/development.md "Repairing drift"), over the same source, exported as `@poc/account/tuples`.
 
-## Members
+## Account members
 
-An Account's Members tab (`app/routes/account-members.tsx`) lists its **Account members** by email, each with their **Account roles** ([ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)). Membership is part of the Account, kept in `account_members` (one row per Account and email, its `roles` a `text[]` of `payroll_manager` and `workforce_manager`).
+An Account’s Account members tab (`app/routes/account-members.tsx`) lists its **Account members** by email, each with their **Account roles** ([ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)). Membership is part of the Account, kept in `account_members` (one row per Account and email, its `roles` a `text[]` of `payroll_manager` and `workforce_manager`).
 
 - **Reading** needs `can_view` on the Account, as every tab does, so its members see one another. **Adding, changing roles and removing** need `can_manage_members` (its Owner or an Administrator), asked again with `HIGHER_CONSISTENCY` by the action, and an Account that isn't Archived: there are no controls on an Archived one, and a change from a form opened before it was Archived is refused with an error toast.
 - **The rules** are `addMember`'s, `changeMemberRoles`'s and `removeMember`'s (`app/data/accounts.server.ts`): a member's email is trimmed and lowercased; when they're added it must be on the Owner's domain, matched exactly, ignoring case, whoever adds them; the Owner can't be added, nor someone already a member. Taking away a member's last role removes them. A later change of Owner, or an Email change, leaves members in place, whatever their domain.

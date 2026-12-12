@@ -4,7 +4,7 @@
 // changed` (ADR 0031). `WorkerSubscriber`'s handler (`db/subscriber.ts`)
 // calls it, as `worker_app`.
 import {
-  type AccountMember,
+  accountMemberEmails,
   accountSource,
   settingsSource,
   toEmailKey,
@@ -57,7 +57,7 @@ export async function receive(
   if (event.source !== accountSource) return;
   const { id, name, country, region, ownerEmail, archived, version } =
     event.detail.account;
-  const members = membersOf(event.detail);
+  const members = accountMemberEmails(event.detail);
   const changed = await db.transaction().execute(async (trx) => {
     const [before] = await accountOwners(trx, [id]);
     const applied = await applyToCopy<DB, "accountCopies">(
@@ -86,18 +86,4 @@ export async function receive(
   });
   if (changed)
     await bestEffort(nudger).nudge("worker", { kind: "account", id });
-}
-
-/**
- * The emails of an Account Event's members before and after, as keys. The
- * members before are the Event's `before`, when its members changed, else
- * those after; an Event announced before Accounts had members names none.
- */
-function membersOf(detail: {
-  account: { members?: AccountMember[] };
-  before?: Record<string, unknown>;
-}): string[] {
-  const after = detail.account.members ?? [];
-  const before = (detail.before?.members as AccountMember[] | undefined) ?? [];
-  return [...before, ...after].map(({ email }) => toEmailKey(email));
 }

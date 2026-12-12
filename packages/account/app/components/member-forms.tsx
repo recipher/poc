@@ -99,7 +99,7 @@ export function AddMemberForm({
   return (
     <Form method="post" className="flex flex-col gap-2" {...checks.form}>
       <input type="hidden" name="name" value={name} />
-      <FormField {...checks.field("email")} label="Add a member">
+      <FormField {...checks.field("email")} label="Add an Account member">
         {(control) => (
           <Input
             {...control}
@@ -145,7 +145,7 @@ export function AddMemberForm({
         className="self-start"
         disabled={adding}
       >
-        Add member
+        Add Account member
       </Button>
     </Form>
   );

@@ -97,6 +97,25 @@ export interface AppGrant<DB, State> {
 }
 
 /**
+ * Every membership of an App `source`'s records keep, for the drain and
+ * the reconcile alike: its Owners' `app:<type>#member`, with no `emails`,
+ * as the drain takes those from the Owners it touched, then its `grants`.
+ */
+export function membershipsOf<DB, State>(
+  source: TupleSource<DB, State>,
+): (Omit<AppGrant<DB, State>, "emails"> &
+  Partial<Pick<AppGrant<DB, State>, "emails">>)[] {
+  return [
+    {
+      object: `app:${source.type}`,
+      relation: "member",
+      holding: (db, emails) => source.owning(db, emails),
+    },
+    ...(source.grants ?? []),
+  ];
+}
+
+/**
  * Outbox rows a drain takes at once: at most about 100 tuples, a few
  * requests' worth.
  */
@@ -197,40 +216,31 @@ export async function drainTupleOutbox<DB, State>(
           );
         }
 
-        const touched = [...emails];
-        const granted = (source.grants ?? []).map((grant) => ({
-          grant,
-          emails: [
-            ...new Set(
-              states.flatMap((state) =>
-                grant.emails(state).flatMap((email) => normalised(email) ?? []),
-              ),
-            ),
-          ],
-        }));
+        // The Owners the batch touched for `member`, and for each grant,
+        // the emails its states name.
+        const memberships = membershipsOf(source).map(
+          ({ emails: named, ...membership }) => ({
+            ...membership,
+            emails: named
+              ? [
+                  ...new Set(
+                    states.flatMap((state) =>
+                      named(state).flatMap((email) => normalised(email) ?? []),
+                    ),
+                  ),
+                ]
+              : [...emails],
+          }),
+        );
         const locked = [
-          ...new Set([...touched, ...granted.flatMap(({ emails }) => emails)]),
+          ...new Set(memberships.flatMap(({ emails }) => emails)),
         ];
         await lockEmails(trx, source.type, locked);
-        const memberships = [
-          {
-            object: `app:${source.type}`,
-            relation: "member",
-            emails: touched,
-            holding: (emails: string[]) => source.owning(trx, emails),
-          },
-          ...granted.map(({ grant, emails }) => ({
-            object: grant.object,
-            relation: grant.relation,
-            emails,
-            holding: (emails: string[]) => grant.holding(trx, emails),
-          })),
-        ];
         const membershipWrites: Tuple[] = [];
         const membershipDeletes: Tuple[] = [];
         for (const { object, relation, emails, holding } of memberships) {
           if (emails.length === 0) continue;
-          const held = new Set(await holding(emails));
+          const held = new Set(await holding(trx, emails));
           for (const email of emails) {
             const tuple = { user: `user:${email}`, relation, object };
             (held.has(email) ? membershipWrites : membershipDeletes).push(

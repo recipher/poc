@@ -15,6 +15,9 @@ type app
     define platform: [platform]
     define account_app: [app]
     define member: [user] or member from account_app
+    # An App whose members view this one and create nothing in it: the
+    # Account App on app:entities, so Account Owners see Entities (ADR 0062).
+    define viewer_app: [app]
     # On app:account, written by the Account App while a User is an Account
     # member of any Account (ADR 0062).
     define account_member: [user]
@@ -25,7 +28,7 @@ type app
     # manager of any Account (ADR 0062).
     define workforce_manager: [user]
     define creator: member from account_app or workforce_manager
-    define can_view: member or account_member or payroll_manager or workforce_manager or administrator from platform
+    define can_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or administrator from platform
     define can_create: creator or administrator from platform
 
 type account

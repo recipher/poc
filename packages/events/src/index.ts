@@ -269,6 +269,24 @@ export function toEmailKey(email: string): string {
   return email.trim().toLowerCase();
 }
 
+/**
+ * The emails of an Account Event's Account members before and after, as
+ * keys ({@link toEmailKey}), once each: those whose views of the Account the
+ * Event may change (ADR 0062). The members before are the Event's `before`,
+ * when they changed, else those after; an Event announced before Accounts
+ * had members names none, and a `before` it can't read adds none.
+ */
+export function accountMemberEmails(
+  detail: Pick<AccountDetail, "account" | "before">,
+): string[] {
+  const before = accountMember.array().safeParse(detail.before?.members);
+  const members = [
+    ...(detail.account.members ?? []),
+    ...(before.success ? before.data : []),
+  ];
+  return [...new Set(members.map(({ email }) => toEmailKey(email)))];
+}
+
 /** An email as a key ({@link toEmailKey}), and an email. */
 const emailKey = z.string().transform(toEmailKey).pipe(z.email());
 
@@ -449,7 +467,7 @@ export const accountFields = {
   region: "Region",
   customerSince: "Customer since",
   seats: "Seats",
-  members: "Members",
+  members: "Account members",
 } as const satisfies Record<
   Exclude<keyof AccountRecord, Bookkeeping | "owner">,
   string

@@ -187,10 +187,10 @@ export default function AccountMembers({
         // screen reader for.
         <Alert role="note" className="border-0 bg-transparent px-0">
           <InformationCircleIcon aria-hidden className="size-4" />
-          <AlertTitle>No members yet.</AlertTitle>
+          <AlertTitle>No Account members yet.</AlertTitle>
         </Alert>
       ) : (
-        <ul aria-label="Members" className="flex flex-col divide-y">
+        <ul aria-label="Account members" className="flex flex-col divide-y">
           {members.map((member) => (
             <li key={member.email} className="flex flex-col gap-2 py-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
