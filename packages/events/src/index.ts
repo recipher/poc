@@ -845,12 +845,10 @@ export function isOwningAppRecordEvent(event: BusEvent): event is Event {
 export function isLegalEntityEvent(
   event: BusEvent,
 ): event is LegalEntityEvent | LegalEntityAnnouncedEvent {
-  return (
-    event.source === entitiesSource &&
-    (event.detailType === legalEntityAnnouncedDetailType ||
-      (Object.values(legalEntityDetailTypes) as string[]).includes(
-        event.detailType,
-      ))
+  return isEntitiesEventOf(
+    event,
+    legalEntityDetailTypes,
+    legalEntityAnnouncedDetailType,
   );
 }
 
@@ -861,12 +859,25 @@ export function isLegalEntityEvent(
 export function isPayGroupEvent(
   event: BusEvent,
 ): event is PayGroupEvent | PayGroupAnnouncedEvent {
+  return isEntitiesEventOf(
+    event,
+    payGroupDetailTypes,
+    payGroupAnnouncedDetailType,
+  );
+}
+
+/**
+ * Whether `event` is Entities' and has one of a record's four
+ * `detailTypes` or its `announced` one.
+ */
+function isEntitiesEventOf(
+  event: BusEvent,
+  detailTypes: Record<string, string>,
+  announced: string,
+) {
   return (
     event.source === entitiesSource &&
-    (event.detailType === payGroupAnnouncedDetailType ||
-      (Object.values(payGroupDetailTypes) as string[]).includes(
-        event.detailType,
-      ))
+    [announced, ...Object.values(detailTypes)].includes(event.detailType)
   );
 }
 
