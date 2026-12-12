@@ -3,10 +3,11 @@
 // they aren't running, makes the `time-e2e` store up to date with the
 // platform's model, its fixed tuples among them (`app:time#viewers_of@
 // app:worker`, ADR 0065), empties it and seeds it, with alice its only
-// Administrator and paula a Payroll manager of Acme Construction, as the
-// Account App would write her, then writes its ids for Playwright's config.
-// Playwright starts its web servers before any global setup, and Time needs
-// the store's id when it starts. Runs under `tsx`.
+// Administrator, then writes the other Users' tuples by hand, as Worker's
+// and Account's drains would write them (`users` in `config.ts`), and
+// writes its ids for Playwright's config. Playwright starts its web servers
+// before any global setup, and Time needs the store's id when it starts.
+// Runs under `tsx`.
 //
 //   tsx e2e/fga.ts
 
@@ -14,37 +15,80 @@ import { writeFileSync } from "node:fs";
 
 import { resetLocalStore, up } from "@poc/fga/local";
 
-import { fgaFile, fgaStore, payrollManagerOf, users } from "./config.ts";
+import { seededWorkers } from "../db/seeded-workers.ts";
+import {
+  accountOwnerOf,
+  fgaFile,
+  fgaStore,
+  ownWorker,
+  payrollManagerOf,
+  unheldWorker,
+  users,
+  workforceManagerOf,
+} from "./config.ts";
 
 await up();
 const link = await resetLocalStore(fgaStore, [users.alice.email]);
 
-// paula's role on Acme, and Entities for her (ADR 0062), written through
-// the local OpenFGA's API, which takes no credentials. Neither lets her view
-// Worker, so neither lets her view Time.
 const paula = `user:${users.paula.email}`;
+const tom = `user:${users.tom.email}`;
+const sanne = `user:${users.sanne.email}`;
+const wendy = `user:${users.wendy.email}`;
+const tuples = [
+  // paula's role on Acme, and Entities for her (ADR 0062). Neither lets her
+  // view Worker, so neither lets her view Time.
+  {
+    user: paula,
+    relation: "payroll_manager",
+    object: `account:${payrollManagerOf.id}`,
+  },
+  { user: paula, relation: "payroll_manager", object: "app:entities" },
+  // tom owns Brightside Homes, and so may use Account, and Worker's drain
+  // puts each of its Workers on it.
+  { user: tom, relation: "owner", object: `account:${accountOwnerOf.id}` },
+  { user: tom, relation: "member", object: "app:account" },
+  ...seededWorkers
+    .filter((worker) => worker.accountId === accountOwnerOf.id)
+    .map((worker) => ({
+      user: `account:${accountOwnerOf.id}`,
+      relation: "account",
+      object: `worker:${worker.id}`,
+    })),
+  // sanne owns her own Worker, and so may use Worker, but no Account puts
+  // it on one here, so she may view herself alone.
+  { user: sanne, relation: "owner", object: `worker:${ownWorker.id}` },
+  { user: sanne, relation: "member", object: "app:worker" },
+  // wendy manages Acme's Workers, of whom FGA knows only one Time's Copy
+  // doesn't hold.
+  {
+    user: wendy,
+    relation: "workforce_manager",
+    object: `account:${workforceManagerOf.id}`,
+  },
+  { user: wendy, relation: "workforce_manager", object: "app:worker" },
+  {
+    user: `account:${workforceManagerOf.id}`,
+    relation: "account",
+    object: `worker:${unheldWorker}`,
+  },
+];
+
+// Through the local OpenFGA's API, which takes no credentials.
 const written = await fetch(`${link.apiUrl}/stores/${link.storeId}/write`, {
   method: "POST",
   headers: { "Content-Type": "application/json" },
   body: JSON.stringify({
     authorization_model_id: link.modelId,
-    writes: {
-      tuple_keys: [
-        {
-          user: paula,
-          relation: "payroll_manager",
-          object: `account:${payrollManagerOf.id}`,
-        },
-        { user: paula, relation: "payroll_manager", object: "app:entities" },
-      ],
-    },
+    writes: { tuple_keys: tuples },
   }),
 });
 if (!written.ok) {
-  throw new Error(`FGA ${fgaStore}: writing paula's tuples: ${written.status}`);
+  throw new Error(
+    `FGA ${fgaStore}: writing the Users' tuples: ${written.status} ${await written.text()}`,
+  );
 }
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
 console.log(
-  `FGA ${fgaStore}: reset, alice its only Administrator, paula a Payroll manager`,
+  `FGA ${fgaStore}: reset, alice its only Administrator, with paula's, tom's, sanne's and wendy's tuples`,
 );
