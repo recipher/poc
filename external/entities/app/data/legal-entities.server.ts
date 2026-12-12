@@ -27,6 +27,8 @@ import {
   type NewChange,
   type RecordChangesPage,
 } from "@poc/history";
+import type { Asker, Viewable } from "@poc/fga";
+import { listCache } from "@poc/fga/server";
 import type { Country } from "@poc/ui/lib/countries";
 import {
   sql,
@@ -284,8 +286,9 @@ export interface EntitiesData
    * registration number), by legal name and then id, `size` (`pageSize` by
    * default) to a page. Every one for a blank query. Only those belonging to
    * `belongsTo`, if given, whether or not its Account is Archived. Leaves
-   * Archived Legal Entities out, or, with `archived`, lists only them. A page
-   * past the end is the last.
+   * Archived Legal Entities out, or, with `archived`, lists only them. Only
+   * those of the Accounts `viewable` names, if it names any, so no Internal
+   * one (ADR 0062): `all` by default. A page past the end is the last.
    */
   searchLegalEntities(
     query: string,
@@ -294,10 +297,21 @@ export interface EntitiesData
       archived?: boolean;
       page?: number;
       size?: number;
+      viewable?: Viewable;
     },
   ): Promise<LegalEntitiesPage>;
-  /** Entities' Copy of every Account, by name and then id, Archived ones too. */
-  listAccounts(): Promise<AccountListing[]>;
+  /**
+   * Entities' Copy of every Account, or of those `viewable` names, by name
+   * and then id, Archived ones too.
+   */
+  listAccounts(viewable?: Viewable): Promise<AccountListing[]>;
+  /**
+   * The Accounts whose Legal Entities `asker`'s User may view:
+   * `can_view_legal_entities` on `account`, by ListObjects, cached in
+   * Entities' database (ADRs 0035, 0062), or `all` for an Administrator.
+   * Throws `FgaUnavailable` when FGA doesn't answer and nothing is cached.
+   */
+  viewableAccounts(asker: Asker): Promise<Viewable>;
   /**
    * The Legal Entity with `id`, Archived or not, or `undefined` if there's
    * none, a malformed `id` included.
@@ -611,12 +625,25 @@ export function createEntitiesData(
 
     async searchLegalEntities(
       query,
-      { belongsTo, archived = false, page = 1, size = pageSize } = {},
+      {
+        belongsTo,
+        archived = false,
+        page = 1,
+        size = pageSize,
+        viewable = "all",
+      } = {},
     ) {
       const pattern = contains(query);
       const spaceless = contains(query.replace(/\s+/g, ""));
       const matching = withAccounts(db)
         .where("legalEntities.archived", "=", archived)
+        .$if(viewable !== "all", (qb) =>
+          qb.where(
+            "legalEntities.accountId",
+            "=",
+            sql<string>`any(${viewable}::text[])`,
+          ),
+        )
         .$if(belongsTo === "internal", (qb) =>
           qb.where("legalEntities.accountId", "is", null),
         )
@@ -655,10 +682,19 @@ export function createEntitiesData(
       return { legalEntities: rows.map(legalEntityOf), page: shownAt, pages };
     },
 
-    async listAccounts() {
+    async viewableAccounts(asker) {
+      return asker.listViewable("account", listCache(db), {
+        relation: "can_view_legal_entities",
+      });
+    },
+
+    async listAccounts(viewable = "all") {
       return db
         .selectFrom("accountCopies")
         .select(["id", "name", "archived"])
+        .$if(viewable !== "all", (qb) =>
+          qb.where("id", "=", sql<string>`any(${viewable}::text[])`),
+        )
         .orderBy("name")
         .orderBy("id")
         .execute();

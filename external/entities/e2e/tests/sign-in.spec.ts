@@ -57,7 +57,7 @@ test.describe("anyone FGA says isn't an Administrator", () => {
       page.getByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
     await expect(
-      page.getByText("Only Administrators can use Entities."),
+      page.getByText("You don't have access to this in Entities."),
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: "Legal Entities" }),

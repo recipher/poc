@@ -70,6 +70,18 @@ const payGroup = await owner
 /** A User past the App gate who isn't an Administrator. */
 const notAdministrator: Grants = { "app:entities": ["can_view"] };
 
+/** Acme Construction, an Account. */
+const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
+
+/**
+ * A Payroll manager of Acme Construction, who sees its Legal Entities but
+ * isn't an Administrator.
+ */
+const payrollManager: Grants = {
+  ...notAdministrator,
+  [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
+};
+
 /**
  * Posts `form` to a route's server `action` at `params`, as a User with
  * `grants` (and `stale` ones, FGA's lagging reads), as a request by its
@@ -134,6 +146,8 @@ describe("a User who isn't an Administrator", () => {
       `/entities/${payGroup.legalEntityId}/pay-groups/${payGroup.id}/edit`,
     ],
     ["a Pay group's Generate", `/schedules/${payGroup.id}/generate`],
+    ["a Pay group's Generations", `/schedules/${payGroup.id}/generations`],
+    ["a Pay group's Changes", `/schedules/${payGroup.id}/changes`],
   ])("is Not permitted %s, by its address", async (_, url) => {
     renderAt(url, data, { grants: notAdministrator });
 
@@ -216,9 +230,18 @@ describe("the controls", () => {
     vi.useRealTimers();
   });
 
-  /** A Pay group with Drafts for Dec 2026 and Jan 2027, and their Generation. */
+  /**
+   * A Pay group of a Legal Entity of Acme Construction, which its Payroll
+   * manager may view, with Drafts for Dec 2026 and Jan 2027, and their
+   * Generation.
+   */
   async function drafted() {
     const added = await addSchedulablePayGroup(owner, data, "CY");
+    await owner
+      .updateTable("legalEntities")
+      .set({ accountId: acme })
+      .where("id", "=", added.legalEntityId)
+      .execute();
     await holdCountryYears(owner, "CY", { 2026: {}, 2027: {} });
     const generated = await data.generateSchedules(added.payGroupId, {
       from: "2026-12-01",
@@ -255,7 +278,7 @@ describe("the controls", () => {
   });
 
   it("hide Add from the Legal Entities list from a User who isn't an Administrator", async () => {
-    renderAt("/entities", data, { grants: notAdministrator });
+    renderAt("/entities", data, { grants: payrollManager });
 
     await screen.findByRole("list", { name: "Legal Entities" });
     expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
@@ -263,7 +286,7 @@ describe("the controls", () => {
 
   it("hide Edit, Archive, the Pay groups' actions, Add pay group and History on a Legal Entity from a User who isn't an Administrator", async () => {
     const { legalEntityId } = await drafted();
-    renderAt(`/entities/${legalEntityId}`, data, { grants: notAdministrator });
+    renderAt(`/entities/${legalEntityId}`, data, { grants: payrollManager });
 
     const payGroups = await screen.findByRole("list", { name: "Pay groups" });
     expect(within(payGroups).getAllByRole("listitem")).toHaveLength(1);
@@ -301,7 +324,7 @@ describe("the controls", () => {
 
   it("hide Generate, Approve and Discard on a Pay group's Schedules from a User who isn't an Administrator", async () => {
     const { payGroupId } = await drafted();
-    renderAt(`/schedules/${payGroupId}`, data, { grants: notAdministrator });
+    renderAt(`/schedules/${payGroupId}`, data, { grants: payrollManager });
 
     await screen.findByRole("table", { name: "Schedules" });
     expect(
@@ -323,18 +346,6 @@ describe("the controls", () => {
     expect(screen.getByRole("link", { name: "Generate" })).toBeVisible();
     expect(screen.getByRole("button", { name: /^Approve 2/ })).toBeVisible();
     expect(screen.getByRole("button", { name: /^Discard 2/ })).toBeVisible();
-  });
-
-  it("hide Approve on a Pay group's Generations from a User who isn't an Administrator", async () => {
-    const { payGroupId, generationId } = await drafted();
-    renderAt(`/schedules/${payGroupId}/generations/${generationId}`, data, {
-      grants: notAdministrator,
-    });
-
-    await screen.findByRole("region", { name: "Result" });
-    expect(
-      screen.queryByRole("button", { name: /^Approve/ }),
-    ).not.toBeInTheDocument();
   });
 
   it("leave an Administrator Approve on a Pay group's Generations", async () => {

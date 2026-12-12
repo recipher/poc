@@ -15,6 +15,7 @@ import {
   isAdministrator,
   requireAdministratorToWrite,
 } from "../lib/administrator.server";
+import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
 import { ArchiveLegalEntity } from "../components/archive-legal-entity";
 import {
   BackToList,
@@ -48,17 +49,19 @@ const tabs: { label: string; path: string; administrator?: true }[] = [
 /**
  * The Legal Entity, Archived or not, whatever the list shows, its open
  * Pay groups, for its header, and its Pay groups' Drafts, which Archiving
- * it would discard: Not found for an unknown or malformed id.
+ * it would discard: Not found for an unknown or malformed id, and Not
+ * permitted for one the User may not view (ADR 0062).
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [legalEntity, payGroups, drafts, administrator] = await Promise.all([
-    entities.findLegalEntity(params.id),
+  const legalEntity = await entities.findLegalEntity(params.id);
+  if (!legalEntity) throw data(null, { status: 404 });
+  await requireLegalEntityViewable(context, legalEntity.belongsTo?.id ?? null);
+  const [payGroups, drafts, administrator] = await Promise.all([
     entities.listPayGroups(params.id),
     entities.countDrafts(params.id),
     isAdministrator(context),
   ]);
-  if (!legalEntity) throw data(null, { status: 404 });
   const counts = Object.values(drafts);
   return {
     legalEntity,
@@ -131,27 +134,43 @@ function BelongsTo({ legalEntity }: { legalEntity: LegalEntityRecord }) {
 
 /**
  * The Payroll provider that runs a Legal Entity, by name, "(archived)" when
- * it's Archived, linked to its page in the Payroll Providers section,
- * which keeps none of this section's search.
+ * it's Archived, linked, for an Administrator, to its page in the Payroll
+ * Providers section, which keeps none of this section's search.
  */
-function PayrollProvider({ legalEntity }: { legalEntity: LegalEntityRecord }) {
+function PayrollProvider({
+  legalEntity,
+  linked,
+}: {
+  legalEntity: LegalEntityRecord;
+  linked: boolean;
+}) {
   const payrollProvider = legalEntity.payrollProvider;
+  const name = payrollProvider.archived
+    ? `${payrollProvider.name} (archived)`
+    : payrollProvider.name;
+  if (!linked) return name;
   return (
     <Link to={`/providers/${payrollProvider.id}`} className="underline">
-      {payrollProvider.archived
-        ? `${payrollProvider.name} (archived)`
-        : payrollProvider.name}
+      {name}
     </Link>
   );
 }
 
 /**
- * The Operations team that operates a Legal Entity, by name, linked to its
- * page in Settings, or None for one from before Operations teams.
+ * The Operations team that operates a Legal Entity, by name, linked, for
+ * an Administrator, to its page in Settings, or None for one from before
+ * Operations teams.
  */
-function OperationsTeam({ legalEntity }: { legalEntity: LegalEntityRecord }) {
+function OperationsTeam({
+  legalEntity,
+  linked,
+}: {
+  legalEntity: LegalEntityRecord;
+  linked: boolean;
+}) {
   const operationsTeam = legalEntity.operationsTeam;
   if (!operationsTeam) return "None";
+  if (!linked) return operationsTeam.name;
   return (
     <Link
       to={`/settings/operations-teams/${operationsTeam.id}`}
@@ -298,11 +317,21 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
           },
           {
             label: "Payroll provider",
-            value: <PayrollProvider legalEntity={legalEntity} />,
+            value: (
+              <PayrollProvider
+                legalEntity={legalEntity}
+                linked={administrator}
+              />
+            ),
           },
           {
             label: "Operations team",
-            value: <OperationsTeam legalEntity={legalEntity} />,
+            value: (
+              <OperationsTeam
+                legalEntity={legalEntity}
+                linked={administrator}
+              />
+            ),
           },
           {
             label: "Registration number",

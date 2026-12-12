@@ -23,6 +23,7 @@ import {
   isAdministrator,
   requireAdministratorToWrite,
 } from "../lib/administrator.server";
+import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
 import { SchedulesApprovalBar } from "../components/schedules-approval-bar";
 import { SchedulesMonth } from "../components/schedules-month";
 import { SchedulesYear } from "../components/schedules-year";
@@ -109,6 +110,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity, milestoneSet } = found;
+  await requireLegalEntityViewable(context, legalEntity.accountId);
   const listed = await entities.listSchedules(payGroup.id);
   const schedules = new Map(listed.map((period) => [period.first, period]));
   const moves = await entities.explainMoves(

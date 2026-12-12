@@ -8,6 +8,7 @@ import {
   isAdministrator,
   requireAdministratorToWrite,
 } from "../lib/administrator.server";
+import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
 import { PayGroupActions } from "../components/pay-group-actions";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { payGroupAnchor, payDateStructureInWords } from "../lib/pay-groups";
@@ -30,9 +31,15 @@ import type { Route } from "./+types/legal-entity-pay-groups";
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [legalEntity, payGroups, payrollProviders, drafts, administrator] =
+  const legalEntity = await entities.findLegalEntity(params.id);
+  if (legalEntity) {
+    await requireLegalEntityViewable(
+      context,
+      legalEntity.belongsTo?.id ?? null,
+    );
+  }
+  const [payGroups, payrollProviders, drafts, administrator] =
     await Promise.all([
-      entities.findLegalEntity(params.id),
       entities.listPayGroups(params.id),
       entities.listPayrollProviders(),
       entities.countDrafts(params.id),
@@ -71,6 +78,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     // Its Pay groups can be changed: by an Administrator alone, and not
     // while the Legal Entity is Archived.
     editable: administrator && !(legalEntity?.archived ?? false),
+    // Milestone sets are an Administrator's alone, so only they get links.
+    administrator,
     payGroups: payGroups.map((payGroup) => {
       const own =
         payGroup.payrollProviderId === null
@@ -182,7 +191,7 @@ export default function LegalEntityPayGroups({
   loaderData,
   params,
 }: Route.ComponentProps) {
-  const { editable, payGroups } = loaderData;
+  const { editable, administrator, payGroups } = loaderData;
   const search = useListSearch();
   const base = `/entities/${params.id}/pay-groups`;
   const addTo = { pathname: `${base}/new`, search };
@@ -241,7 +250,7 @@ export default function LegalEntityPayGroups({
               >
                 Milestone set:{" "}
                 {payGroup.ownMilestoneSet === null ? (
-                  payGroup.defaultMilestoneSetId === null ? (
+                  payGroup.defaultMilestoneSetId === null || !administrator ? (
                     "Default"
                   ) : (
                     <Link
@@ -253,12 +262,16 @@ export default function LegalEntityPayGroups({
                   )
                 ) : (
                   <>
-                    <Link
-                      to={`/milestones/${payGroup.ownMilestoneSet.id}`}
-                      className="underline"
-                    >
-                      {payGroup.ownMilestoneSet.name}
-                    </Link>
+                    {administrator ? (
+                      <Link
+                        to={`/milestones/${payGroup.ownMilestoneSet.id}`}
+                        className="underline"
+                      >
+                        {payGroup.ownMilestoneSet.name}
+                      </Link>
+                    ) : (
+                      payGroup.ownMilestoneSet.name
+                    )}
                     {payGroup.ownMilestoneSet.archived && " (archived)"}
                   </>
                 )}

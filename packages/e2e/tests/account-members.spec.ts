@@ -5,7 +5,7 @@ import type { Browser, FrameLocator, Page } from "@playwright/test";
 import { urls } from "../playwright.config";
 import type { UserName } from "../stub/config.ts";
 import { chooseCountry, pickDate } from "./forms";
-import { appIn } from "./frames";
+import { appIn, apps } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
 // An Account's Owner adds Account members, each with Account roles, on its
@@ -198,4 +198,42 @@ test.describe("Acme Construction's seeded members", () => {
       });
     });
   }
+
+  // A Payroll manager sees Entities, read-only for their Accounts' Legal
+  // Entities, and Payroll; a Workforce manager neither (ADR 0062). Entities
+  // doesn't run in this suite: its own e2e shows what paula sees in it.
+  test.describe("paula, a Payroll manager", () => {
+    test.use({ user: "paula" });
+
+    test("sees Entities and Payroll, and no Worker", async ({ page }) => {
+      await page.goto(`${urls.shell}/home`);
+
+      expect(await sidebarOf(page)).toEqual([
+        "Home",
+        "Account",
+        "Payroll",
+        "Legal Entities",
+      ]);
+    });
+  });
+
+  test.describe("wendy, a Workforce manager", () => {
+    test.use({ user: "wendy" });
+
+    test("sees neither Entities nor Payroll", async ({ page }) => {
+      await page.goto(`${urls.shell}/home`);
+
+      const sidebar = await sidebarOf(page);
+      expect(sidebar).toContain("Account");
+      expect(sidebar).not.toContain("Payroll");
+      expect(sidebar).not.toContain("Legal Entities");
+    });
+  });
 });
+
+/** The Shell sidebar's entries, as their names, in order. */
+async function sidebarOf(page: Page) {
+  const nav = apps(page);
+  await expect(nav.getByRole("link", { name: "Home" })).toBeVisible();
+  return nav.getByRole("link").allTextContents();
+}
