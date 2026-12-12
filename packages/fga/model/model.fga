@@ -21,8 +21,11 @@ type app
     # On app:entities and app:payroll, written by the Account App while a
     # User is a Payroll manager of any Account (ADR 0062).
     define payroll_manager: [user]
-    define creator: member from account_app
-    define can_view: member or account_member or payroll_manager or administrator from platform
+    # On app:worker, written by the Account App while a User is a Workforce
+    # manager of any Account (ADR 0062).
+    define workforce_manager: [user]
+    define creator: member from account_app or workforce_manager
+    define can_view: member or account_member or payroll_manager or workforce_manager or administrator from platform
     define can_create: creator or administrator from platform
 
 type account
@@ -37,7 +40,8 @@ type account
     define can_manage_members: owner or administrator from platform
     define can_change_owner: administrator from platform
     define can_archive: administrator from platform
-    define can_add_worker: owner or administrator from platform
+    define can_add_worker: owner or workforce_manager or administrator from platform
+    define can_view_workers: owner or workforce_manager or administrator from platform
     define can_view_legal_entities: owner or payroll_manager or administrator from platform
 
 type worker
@@ -45,8 +49,8 @@ type worker
     define platform: [platform]
     define account: [account]
     define owner: [user]
-    define can_view: owner or owner from account or administrator from platform
+    define can_view: owner or owner from account or workforce_manager from account or administrator from platform
     define can_edit: can_view
-    define can_change_email: owner from account or administrator from platform
+    define can_change_email: owner from account or workforce_manager from account or administrator from platform
     define can_change_account: owner from account or administrator from platform
-    define can_archive: owner from account or administrator from platform
+    define can_archive: owner from account or workforce_manager from account or administrator from platform

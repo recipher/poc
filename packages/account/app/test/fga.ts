@@ -7,7 +7,7 @@ export function ownerOf(...ids: string[]): Grants {
     ...Object.fromEntries(
       ids.map((id) => [
         `account:${id}`,
-        ["can_view", "can_edit", "can_add_worker"],
+        ["can_view", "can_edit", "can_add_worker", "can_view_workers"],
       ]),
     ),
   };
@@ -21,5 +21,21 @@ export function memberOf(...ids: string[]): Grants {
   return {
     "app:account": ["can_view"],
     ...Object.fromEntries(ids.map((id) => [`account:${id}`, ["can_view"]])),
+  };
+}
+
+/**
+ * The grants of a Workforce manager of the Accounts `ids`: a member who may
+ * also see and add each one's Workers.
+ */
+export function workforceManagerOf(...ids: string[]): Grants {
+  return {
+    "app:account": ["can_view"],
+    ...Object.fromEntries(
+      ids.map((id) => [
+        `account:${id}`,
+        ["can_view", "can_add_worker", "can_view_workers"],
+      ]),
+    ),
   };
 }

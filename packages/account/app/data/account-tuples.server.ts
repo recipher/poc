@@ -1,9 +1,10 @@
 // What Account's tuple outbox drains to FGA (ADR 0034): each Account's
 // `platform` and `owner` tuples, its Account members' roles on it, its
 // Owners' membership of the Account App, `app:account#member`, and its
-// members', `app:account#account_member`, and its Payroll managers' of
+// members', `app:account#account_member`, its Payroll managers' of
 // Entities and Payroll, `app:entities#payroll_manager` and
-// `app:payroll#payroll_manager` (ADR 0062). It also clears the
+// `app:payroll#payroll_manager`, and its Workforce managers',
+// `app:worker#workforce_manager` (ADR 0062). It also clears the
 // cached Account lists (ADR 0035) of the Owners and members it touches.
 import { userObject, type Tuple } from "@poc/fga";
 import { type AppGrant, listCache, type TupleSource } from "@poc/fga/server";
@@ -137,6 +138,23 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
     // Entities and Payroll, for a Payroll manager of any Account.
     payrollManagerOf("app:entities"),
     payrollManagerOf("app:payroll"),
+    {
+      object: "app:worker",
+      relation: "workforce_manager",
+      // Every member the state names, so a role taken away is checked too.
+      emails: ({ members = [] }) => members.map(({ email }) => email),
+      // A Workforce manager of any Account, Archived ones included.
+      async holding(db, emails) {
+        const rows = await db
+          .selectFrom("accountMembers")
+          .select("email")
+          .distinct()
+          .where("email", "in", emails)
+          .where(sql<boolean>`'workforce_manager' = any(roles)`)
+          .execute();
+        return rows.map((row) => row.email);
+      },
+    },
   ],
 
   async ids(db) {
