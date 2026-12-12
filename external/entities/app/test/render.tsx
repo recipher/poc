@@ -144,9 +144,14 @@ import SettingsOperationsTeams, {
   loader as settingsOperationsTeamsLoader,
 } from "../routes/settings-operations-teams";
 import OperationsTeam, {
+  action as operationsTeamAction,
+  clientAction as operationsTeamClientAction,
   ErrorBoundary as OperationsTeamError,
   loader as operationsTeamLoader,
 } from "../routes/operations-team";
+import OperationsTeamUsedBy, {
+  loader as operationsTeamUsedByLoader,
+} from "../routes/operations-team-used-by";
 import OperationsTeamChanges, {
   loader as operationsTeamChangesLoader,
 } from "../routes/operations-team-changes";
@@ -445,6 +450,10 @@ export function renderAt(
                     Component: OperationsTeam,
                     ErrorBoundary: OperationsTeamError,
                     loader: overTheNetwork(operationsTeamLoader),
+                    action: withServer(
+                      operationsTeamClientAction,
+                      server ?? operationsTeamAction,
+                    ),
                     children: [
                       {
                         index: true,
@@ -454,6 +463,11 @@ export function renderAt(
                           operationsTeamDetailsClientAction,
                           server ?? operationsTeamDetailsAction,
                         ),
+                      },
+                      {
+                        path: "used-by",
+                        Component: OperationsTeamUsedBy,
+                        loader: operationsTeamUsedByLoader,
                       },
                       {
                         path: "changes",
