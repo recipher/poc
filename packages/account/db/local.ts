@@ -32,8 +32,10 @@ export const account: LocalApp = {
       "accounts.created_by": "Author",
       "accounts.updated_by": "Author",
       "notes.author": "Author",
+      "account_members.roles": "AccountRole[]",
     },
     imports: {
+      AccountRole: "./values.ts#AccountRole",
       AccountStatus: "./values.ts#AccountStatus",
       Author: "@poc/db#Author",
       Country: "@poc/ui/lib/countries#Country",

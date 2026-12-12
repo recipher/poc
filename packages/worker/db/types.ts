@@ -37,6 +37,7 @@ export interface AccountCopies {
   archived: boolean;
   country: string;
   id: string;
+  memberEmails: Generated<string[]>;
   name: string;
   ownerEmail: string | null;
   region: string | null;

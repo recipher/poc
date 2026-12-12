@@ -29,10 +29,11 @@ Each App writes its records' tuples from an outbox, by their current state ([ADR
 - **40 tuples a request**, under Auth0 FGA's limit of 100, for every write: drains, store setup and e2e's reset. Writes ignore a tuple that's there already and deletes one that isn't, so each is idempotent.
 - **A drain takes 10 outbox rows a transaction** (about 100 tuples), skipping rows another drain holds. Each request gets 2 s and no retry; a failure throws `FgaWriteFailed`, carrying no SDK error (those hold emails), and leaves the rows.
 - **`app:<type>#member` is written under a Postgres advisory lock per email**, taken in key order and held until FGA has answered and the transaction ends, so concurrent drains (and the reconcile) can't race a membership. A drain's transaction may idle 10 s at most, so a Lambda frozen mid-write releases its rows and locks.
+- **Other memberships a record grants** go in its `TupleSource`'s `grants`, each a relation on an `app:` object kept while any record grants it, under the same lock: Account's `app:account#account_member`, for an Account member, `app:entities#payroll_manager` and `app:payroll#payroll_manager`, for a Payroll manager, and `app:worker#workforce_manager`, for a Workforce manager ([ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)).
 - **An Owner email FGA can't know** (`#`, `:`) gets no `owner` tuple, and is logged with the record's id.
 - **After its write commits**, a request drains for 2 s at most, logging a failure and never throwing; the sweep drains the rest.
 - **On a stage without FGA** every write succeeds and writes nothing, so drains empty their outboxes quietly, and a stage that gets FGA later needs the reconcile.
-- **The reconcile** (`npm run fga:reconcile`, [docs/development.md](../../docs/development.md#repairing-drift)) enqueues every record again and drains, then deletes the memberships of emails that own nothing. Running it again changes nothing. It lives in `@poc/fga/reconcile`, apart from `@poc/fga/deploy`, so infra never bundles `pg`.
+- **The reconcile** (`npm run fga:reconcile`, [docs/development.md](../../docs/development.md#repairing-drift)) enqueues every record again and drains, then deletes the memberships of emails that own nothing, and the `grants` of emails nothing grants them. Running it again changes nothing. It lives in `@poc/fga/reconcile`, apart from `@poc/fga/deploy`, so infra never bundles `pg`.
 
 ## Testing
 

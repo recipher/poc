@@ -177,7 +177,7 @@ describe("account_copies", () => {
     version: 3,
   };
 
-  it("holds an Account's id, name, country, Region, Owner email, archived and version", async () => {
+  it("holds an Account's id, name, country, Region, Owner email, members, archived and version", async () => {
     await owner.insertInto("accountCopies").values(copy).execute();
 
     expect(
@@ -186,7 +186,7 @@ describe("account_copies", () => {
         .selectAll()
         .where("id", "=", copy.id)
         .executeTakeFirst(),
-    ).toEqual(copy);
+    ).toEqual({ ...copy, memberEmails: [] });
   });
 
   it("holds each Account once", async () => {

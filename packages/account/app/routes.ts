@@ -14,6 +14,7 @@ export default [
       index("routes/account-workers.tsx"),
       route("legal-entities", "routes/account-legal-entities.tsx"),
       route("notes", "routes/account-notes.tsx"),
+      route("members", "routes/account-members.tsx"),
       route("changes", "routes/account-changes.tsx"),
     ]),
     route("accounts/:id/edit", "routes/account-edit.tsx"),

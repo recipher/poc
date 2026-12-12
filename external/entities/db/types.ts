@@ -103,6 +103,14 @@ export interface LegalEntities {
   version: Generated<number>;
 }
 
+export interface ListCache {
+  email: string;
+  fetchedAt: Timestamp;
+  ids: string[];
+  relation: string;
+  type: string;
+}
+
 export interface Milestones {
   account: boolean;
   days: number;
@@ -238,6 +246,7 @@ export interface DB {
   history: History;
   holidayCountryYears: HolidayCountryYears;
   legalEntities: LegalEntities;
+  listCache: ListCache;
   milestones: Milestones;
   milestoneSets: MilestoneSets;
   milestoneSetVersions: MilestoneSetVersions;

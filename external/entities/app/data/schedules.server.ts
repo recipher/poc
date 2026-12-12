@@ -6,6 +6,7 @@ import {
   shownPage,
   type Author,
 } from "@poc/db";
+import type { Viewable } from "@poc/fga";
 import { readHistory, type RecordChangesPage } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
@@ -95,7 +96,11 @@ export interface SchedulesPage {
  */
 export interface SchedulePayGroup {
   payGroup: PayGroup;
-  legalEntity: ScheduleLegalEntity & { archived: boolean };
+  /** With the Account it belongs to, `null` for an Internal one. */
+  legalEntity: ScheduleLegalEntity & {
+    archived: boolean;
+    accountId: string | null;
+  };
   milestoneSet: MilestoneSetWithVersion | undefined;
 }
 
@@ -105,12 +110,18 @@ export interface SchedulesData {
    * Page `page` (1 by default) of the open Legal Entities, or with
    * `archived` the Archived ones, whose legal name contains `query`,
    * ignoring case, by legal name, then id, `size` (`pageSize` by default)
-   * to a page, each with its Pay groups. Every one for a blank query. A
-   * page past the end is the last.
+   * to a page, each with its Pay groups. Every one for a blank query. Only
+   * those of the Accounts `viewable` names, if it names any, so no Internal
+   * one (ADR 0062): `all` by default. A page past the end is the last.
    */
   searchSchedules(
     query: string,
-    options?: { archived?: boolean; page?: number; size?: number },
+    options?: {
+      archived?: boolean;
+      page?: number;
+      size?: number;
+      viewable?: Viewable;
+    },
   ): Promise<SchedulesPage>;
   /**
    * The Pay group with `id`, Archived or not, with its Legal Entity and
@@ -291,12 +302,15 @@ export function createSchedulesData(
 
     async searchSchedules(
       query,
-      { archived = false, page = 1, size = pageSize } = {},
+      { archived = false, page = 1, size = pageSize, viewable = "all" } = {},
     ) {
       const pattern = contains(query);
       const matching = db
         .selectFrom("legalEntities")
         .where("archived", "=", archived)
+        .$if(viewable !== "all", (qb) =>
+          qb.where("accountId", "=", sql<string>`any(${viewable}::text[])`),
+        )
         .$if(pattern !== undefined, (qb) =>
           qb.where("legalName", "ilike", pattern!),
         );
@@ -370,6 +384,7 @@ export function createSchedulesData(
           "legalEntities.legalName",
           "legalEntities.country as legalEntityCountry",
           "legalEntities.archived as legalEntityArchived",
+          "legalEntities.accountId as legalEntityAccountId",
         ])
         .where("payGroups.id", "=", id)
         .executeTakeFirst();
@@ -378,6 +393,7 @@ export function createSchedulesData(
         legalName,
         legalEntityCountry,
         legalEntityArchived,
+        legalEntityAccountId,
         ...payGroup
       } = row;
       const effective = await milestoneSets.findEffectiveMilestoneSet(
@@ -393,6 +409,7 @@ export function createSchedulesData(
           legalName,
           country: legalEntityCountry,
           archived: legalEntityArchived,
+          accountId: legalEntityAccountId,
         },
       };
     },

@@ -6,6 +6,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { viewableAccounts } from "../lib/legal-entity-access.server";
 import {
   scheduleListSearchOf,
   scheduleSearchFor,
@@ -17,14 +18,16 @@ import type { Route } from "./+types/schedules";
 
 /**
  * The list's page of Legal Entities, open or Archived, each with its Pay
- * groups, searched and paged as the query says.
+ * groups, searched and paged as the query says: only those the User may
+ * view (ADR 0062), every one for an Administrator.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
   const list = scheduleListSearchOf(url.search);
+  const viewable = await viewableAccounts(context);
   const page = await context
     .get(entitiesDataContext)
-    .searchSchedules(list.query, list);
+    .searchSchedules(list.query, { ...list, viewable });
   return { ...list, ...page };
 }
 

@@ -92,8 +92,33 @@ describe("receiving Account's Events into Worker's Copy", () => {
       country: "GB",
       region: "GB-ENG",
       ownerEmail: "priyashah@recipher.co.uk",
+      memberEmails: [],
       archived: false,
       version: 1,
+    });
+  });
+
+  it("keeps the Account's members by email as a key, through a later Event that carries none", async () => {
+    const id = "01KH00000000000000000000AM";
+    await receive(
+      db,
+      event("Account added", {
+        id,
+        members: [
+          { email: " Wes@Members.TEST", roles: ["workforce_manager"] },
+          { email: "pam@members.test", roles: ["payroll_manager"] },
+        ],
+      }),
+    );
+    expect(await copyOf(id)).toMatchObject({
+      memberEmails: ["wes@members.test", "pam@members.test"],
+    });
+
+    await receive(db, event("Account announced", { id, version: 2 }));
+
+    expect(await copyOf(id)).toMatchObject({
+      version: 2,
+      memberEmails: ["wes@members.test", "pam@members.test"],
     });
   });
 
@@ -135,6 +160,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
       country: "FR",
       region: null,
       ownerEmail: "tomhughes@recipher.co.uk",
+      memberEmails: [],
       archived: false,
       version: 2,
     });
@@ -181,6 +207,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
       country: "GB",
       region: "GB-ENG",
       ownerEmail: "priyashah@recipher.co.uk",
+      memberEmails: [],
       archived: false,
       version: 2,
     });
@@ -217,6 +244,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
       country: "GB",
       region: "GB-ENG",
       ownerEmail: "priyashah@recipher.co.uk",
+      memberEmails: [],
       archived: true,
       version: 4,
     });
@@ -405,6 +433,71 @@ describe("clearing Worker's cached lists from Account's Events", () => {
 
     expect(await fetchedAt("kept@owner.test")).toEqual(fetched);
     expect(await fetchedAt("stale@owner.test")).toEqual(fetched);
+  });
+
+  it("clears the members’ before and after when an Account's members change", async () => {
+    const id = "01KH00000000000000000000L4";
+    await receive(
+      db,
+      event("Account added", { id, ownerEmail: "owner@members.test" }),
+    );
+    await cached(
+      "owner@members.test",
+      "kept@members.test",
+      "removed@members.test",
+      "added@members.test",
+      "bystander@members.test",
+    );
+    const changed = event("Account changed", {
+      id,
+      ownerEmail: "owner@members.test",
+      members: [
+        { email: "kept@members.test", roles: ["workforce_manager"] },
+        { email: "added@members.test", roles: ["workforce_manager"] },
+      ],
+      version: 2,
+    });
+
+    await receive(db, {
+      ...changed,
+      detail: {
+        ...changed.detail,
+        before: {
+          members: [
+            { email: "kept@members.test", roles: ["payroll_manager"] },
+            { email: "removed@members.test", roles: ["workforce_manager"] },
+          ],
+        },
+      },
+    } as AccountEvent);
+
+    for (const email of [
+      "owner@members.test",
+      "kept@members.test",
+      "removed@members.test",
+      "added@members.test",
+    ]) {
+      expect(await fetchedAt(email)).toEqual(new Date(0));
+    }
+    expect(await fetchedAt("bystander@members.test")).toEqual(fetched);
+  });
+
+  it("clears the members’ of an Event whose members didn't change", async () => {
+    const id = "01KH00000000000000000000L5";
+    await cached("member@unchanged.test");
+
+    await receive(
+      db,
+      event("Account added", {
+        id,
+        ownerEmail: "owner@unchanged.test",
+        members: [
+          { email: "member@unchanged.test", roles: ["payroll_manager"] },
+        ],
+      }),
+    );
+
+    expect(await fetchedAt("member@unchanged.test")).toEqual(new Date(0));
   });
 
   it("clears only the new Owner’s when the Copy knew no Owner", async () => {

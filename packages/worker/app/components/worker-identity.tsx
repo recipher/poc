@@ -12,14 +12,20 @@ import { WorkerMisassigned, WorkerPayGroup } from "./worker-pay-group";
  * The Worker as its page shows it, beside the list (`RecordHeader`) or
  * alone (`RecordProfile`): everything but the actions, which the page adds.
  * Its Account links to Account only when `accountViewable`, and its Pay
- * group and Legal Entity to Entities only for an `administrator`.
+ * group and Legal Entity to Entities only when `payGroupViewable`. Only an
+ * `administrator` is warned that it's Misassigned.
  */
 export function workerIdentity(
   worker: FoundWorker,
   {
     accountViewable,
+    payGroupViewable,
     administrator,
-  }: { accountViewable: boolean; administrator: boolean },
+  }: {
+    accountViewable: boolean;
+    payGroupViewable: boolean;
+    administrator: boolean;
+  },
 ): Omit<RecordIdentity, "actions"> {
   return {
     title: worker.name,
@@ -66,7 +72,7 @@ export function workerIdentity(
             <WorkerPayGroup
               payGroupId={worker.payGroupId}
               payGroup={payGroupNamed(worker.payGroup)}
-              linked={administrator}
+              linked={payGroupViewable}
             />
             {administrator && worker.misassigned.length > 0 && (
               <WorkerMisassigned

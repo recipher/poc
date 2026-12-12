@@ -19,6 +19,7 @@ import {
   type EmailChangedDetail,
   type EventKind,
   noteDetailTypes,
+  toEmailKey,
 } from "@poc/events";
 import {
   ownerEmailSave,
@@ -41,6 +42,7 @@ import {
 import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
 import { createContext } from "react-router";
 
+import { accountRoles, type AccountRole } from "../../db/values.ts";
 import type {
   Accounts,
   DB,
@@ -48,7 +50,11 @@ import type {
   Notes,
   WorkerCopies,
 } from "../../db/types.ts";
-import type { AccountInput, NoteInput } from "./account-input.server.ts";
+import type {
+  AccountInput,
+  MemberInput,
+  NoteInput,
+} from "./account-input.server.ts";
 import { accountTuples } from "./account-tuples.server.ts";
 
 /** An Account as the pages show one: no audit columns. */
@@ -136,6 +142,24 @@ export interface AccountNotesPage {
   /** How many pages the Notes fill: at least 1, even when there are none. */
   pages: number;
 }
+
+/**
+ * An Account member (ADR 0062): their email, trimmed and lowercased, and
+ * the Account roles they hold there, at least one, in `accountRoles`'
+ * order.
+ */
+export interface AccountMember {
+  email: string;
+  roles: AccountRole[];
+}
+
+/** Why a change to an Account's members was refused, besides its rules'. */
+type MembersFailure = "notFound" | "archived";
+
+/** A change to an Account's members: its members after, or why it failed. */
+type MembersResult<F extends string> =
+  | { ok: true; value: AccountMember[] }
+  | { ok: false; failure: MembersFailure | F };
 
 /** What Account's loaders read and its actions write, for one request's User. */
 export interface AccountData {
@@ -231,6 +255,47 @@ export interface AccountData {
     id: string,
     options?: { page?: number; size?: number },
   ): Promise<AccountNotesPage>;
+  /**
+   * The Account members of the Account with `id`, by email: none for an
+   * Account there isn't.
+   */
+  listMembers(id: string): Promise<AccountMember[]>;
+  /**
+   * Adds `input`'s email, trimmed and lowercased, as an Account member of
+   * the Account with `id` holding `input`'s roles, by the User, resolving
+   * to its members after. Refused for an email that isn't on the Owner's
+   * domain (`otherDomain`), matched exactly, ignoring case, whoever adds
+   * it; for the Owner (`owner`); for someone who's already a member
+   * (`alreadyMember`); and while the Account is Archived.
+   *
+   * Every change to an Account's members is a Change to the Account (an
+   * `edited` one, holding `members`), announced as `Account changed`
+   * carrying its members, and enqueues its tuples (ADR 0034).
+   */
+  addMember(
+    id: string,
+    input: MemberInput,
+  ): Promise<
+    Result<
+      AccountMember[],
+      MembersFailure | "otherDomain" | "owner" | "alreadyMember"
+    >
+  >;
+  /**
+   * Gives the Account member with `input`'s email exactly `input`'s roles,
+   * by the User, as `addMember` changes members, resolving to the members
+   * after. Taking away their last role removes them. Refused for someone
+   * who isn't a member (`notMember`) and while the Account is Archived.
+   */
+  changeMemberRoles(
+    id: string,
+    input: { email: string; roles: readonly AccountRole[] },
+  ): Promise<Result<AccountMember[], MembersFailure | "notMember">>;
+  /** Removes the Account member with `email`: `changeMemberRoles` with none. */
+  removeMember(
+    id: string,
+    email: string,
+  ): Promise<Result<AccountMember[], MembersFailure | "notMember">>;
   /**
    * Adds a Note to the Account with `id`, by the User as its Author. Not a
    * Change: it writes no History, and leaves the Account's `version`,
@@ -425,7 +490,7 @@ export function createAccountData(
           .executeTakeFirstOrThrow();
         return {
           result: { ok: true, value: toAccount(account) },
-          announce: announcementBy(author, "added", account),
+          announce: announcementBy(author, "added", account, []),
           change: newChange(author, "added", null, account),
         };
       });
@@ -458,16 +523,23 @@ export function createAccountData(
             return { result: { ok: true, value: current }, alsoAnnounce };
           }
 
+          const membersBefore = await membersOf(trx, id);
           const account = await trx
             .updateTable("accounts")
             .set({ ...input, ...changeBy(author) })
             .where("id", "=", id)
             .returning(writtenColumns)
             .executeTakeFirstOrThrow();
+          const members = await dropOwnerAsMember(trx, account);
           return {
             result: { ok: true, value: toAccount(account) },
-            announce: announcementBy(author, "changed", account),
-            change: newChange(author, "edited", current, account),
+            announce: announcementBy(author, "changed", account, members),
+            change: newChange(
+              author,
+              "edited",
+              { ...current, members: membersBefore },
+              { ...account, members },
+            ),
             alsoAnnounce,
           };
         },
@@ -480,6 +552,37 @@ export function createAccountData(
 
     async restoreAccount(id) {
       return setArchived(id, false);
+    },
+
+    async listMembers(id) {
+      return membersOf(db, id);
+    },
+
+    async addMember(id, { email: typed, roles }) {
+      const email = toEmailKey(typed);
+      return changingMembers(id, async (trx, account, members) => {
+        const owner = toEmailKey(account.ownerEmail);
+        if (email === owner) return "owner";
+        if (domainOf(email) !== domainOf(owner)) return "otherDomain";
+        if (members.some((member) => member.email === email)) {
+          return "alreadyMember";
+        }
+        await setRoles(trx, id, email, roles);
+      });
+    },
+
+    async changeMemberRoles(id, { email: typed, roles }) {
+      const email = toEmailKey(typed);
+      return changingMembers(id, async (trx, _account, members) => {
+        if (!members.some((member) => member.email === email)) {
+          return "notMember";
+        }
+        await setRoles(trx, id, email, roles);
+      });
+    },
+
+    async removeMember(id, email) {
+      return this.changeMemberRoles(id, { email, roles: [] });
     },
 
     async listChanges(id, { page, size } = {}) {
@@ -564,11 +667,67 @@ export function createAccountData(
           .where("id", "=", id)
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
+        const members = await membersOf(trx, id);
         const kind = archived ? "archived" : "restored";
         return {
           result: { ok: true, value: toAccount(account) },
-          announce: announcementBy(author, kind, account),
+          announce: announcementBy(author, kind, account, members),
           change: newChange(author, kind, current, account),
+        };
+      },
+    );
+  }
+
+  /**
+   * Runs `change` on the members of the Account with `id`, locked, unless
+   * it's Archived, as one write: if the members it leaves differ, it bumps
+   * the Account's `version`, adds an `edited` Change holding `members` and
+   * announces `Account changed`, carrying them, draining the tuple outbox
+   * their trigger filled first. `change` refuses by returning its failure.
+   */
+  async function changingMembers<F extends string>(
+    id: string,
+    change: (
+      trx: Transaction<DB>,
+      account: Account,
+      members: AccountMember[],
+    ) => Promise<F | undefined>,
+  ): Promise<MembersResult<F>> {
+    return announcingTuples(
+      async (trx): Promise<Announced<MembersResult<F>>> => {
+        const current = await trx
+          .selectFrom("accounts")
+          .select(columns)
+          .where("id", "=", id)
+          .forUpdate()
+          .executeTakeFirst();
+        if (!current) return { result: { ok: false, failure: "notFound" } };
+        if (current.archived) {
+          return { result: { ok: false, failure: "archived" } };
+        }
+        const before = await membersOf(trx, id);
+        const failure = await change(trx, current, before);
+        if (failure !== undefined) return { result: { ok: false, failure } };
+        const members = await membersOf(trx, id);
+        if (JSON.stringify(members) === JSON.stringify(before)) {
+          return { result: { ok: true, value: members } };
+        }
+
+        const account = await trx
+          .updateTable("accounts")
+          .set(changeBy(author))
+          .where("id", "=", id)
+          .returning(writtenColumns)
+          .executeTakeFirstOrThrow();
+        return {
+          result: { ok: true, value: members },
+          announce: announcementBy(author, "changed", account, members),
+          change: newChange(
+            author,
+            "edited",
+            { ...current, members: before },
+            { ...account, members },
+          ),
         };
       },
     );
@@ -576,34 +735,114 @@ export function createAccountData(
 }
 
 /**
- * Moves every Account whose Owner email, trimmed and lowercased, is `from`
- * to `to`, for Settings' `Email changed` (ADR 0031). Each move is Account's
- * normal write, by System: in its own transaction it bumps the Account's
- * `version`, adds an `edited` Change by System, its `reason` the Email
- * change, to the History, and `Account changed` to the outbox, then drains
- * it to `publisher`. Archived Accounts move too, and stay Archived.
+ * The Account members of the Account with `id`, by email, each with their
+ * roles in `accountRoles`' order. A removed member's row, holding no role,
+ * isn't one.
+ */
+async function membersOf(db: Kysely<DB>, id: string): Promise<AccountMember[]> {
+  const rows = await db
+    .selectFrom("accountMembers")
+    .select(["email", "roles"])
+    .where("accountId", "=", id)
+    .where(sql<number>`cardinality(roles)`, ">", 0)
+    .orderBy("email")
+    .execute();
+  return rows.map(({ email, roles }) => ({ email, roles: inOrder(roles) }));
+}
+
+/** `roles`, each once, in `accountRoles`' order. */
+const inOrder = (roles: readonly AccountRole[]) =>
+  accountRoles.filter((role) => roles.includes(role));
+
+/**
+ * Gives `email` exactly `roles` on the Account with `id`, adding them as a
+ * member if they aren't one. With none, they're removed: their row stays,
+ * holding no role, as the App's role may not delete.
+ */
+async function setRoles(
+  trx: Transaction<DB>,
+  id: string,
+  email: string,
+  roles: readonly AccountRole[],
+): Promise<void> {
+  const held = inOrder(roles);
+  await trx
+    .insertInto("accountMembers")
+    .values({ accountId: id, email, roles: held })
+    .onConflict((oc) =>
+      oc.columns(["accountId", "email"]).doUpdateSet({ roles: held }),
+    )
+    .execute();
+}
+
+/**
+ * Removes `account`'s Owner from its Account members, if they were one, so
+ * nobody is both, resolving to its members after.
+ */
+async function dropOwnerAsMember(
+  trx: Transaction<DB>,
+  account: Pick<Account, "id" | "ownerEmail">,
+): Promise<AccountMember[]> {
+  await trx
+    .updateTable("accountMembers")
+    .set({ roles: [] })
+    .where("accountId", "=", account.id)
+    .where("email", "=", toEmailKey(account.ownerEmail))
+    .where(sql<number>`cardinality(roles)`, ">", 0)
+    .execute();
+  return membersOf(trx, account.id);
+}
+
+/** The domain of an email, trimmed and lowercased: all after its last `@`. */
+const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1);
+
+/**
+ * Moves `from` to `to` on every Account it owns or is an Account member of,
+ * for Settings' `Email changed` (ADR 0031). An Owner email is matched
+ * trimmed and lowercased. A member keeps their roles on the new email, even
+ * on another domain: the same-domain rule applies only when one's added.
+ * Each move is Account's normal write, by System: in its own transaction it
+ * bumps the Account's `version`, adds an `edited` Change by System, its
+ * `reason` the Email change, to the History, and `Account changed` to the
+ * outbox, then drains it to `publisher`. Archived Accounts move too, and
+ * stay Archived.
  *
- * An Account no longer owned by `from` when its turn comes is left alone,
- * so a duplicate or stale Event changes nothing. Owner emails needn't be
- * unique, so the new email already owning Accounts is no clash.
+ * An Account `from` no longer owns or is a member of when its turn comes is
+ * left alone, so a duplicate or stale Event changes nothing. Owner emails
+ * needn't be unique, so the new email already owning Accounts is no clash.
+ * Where the new email is already a member, it gets the roles of both; where
+ * it's the Owner, the moved membership is dropped, so nobody is both. The
+ * old email's member row stays, holding no role, as the App's role may not
+ * delete.
  *
  * Each move drains the tuple outbox its trigger filled to `writer` (ADR
  * 0034) before publishing its Event, logging a failure.
  */
-export async function moveOwnerEmail(
+export async function moveEmail(
   db: Kysely<DB>,
   publisher: Publisher,
   writer: TupleWriter,
   { from, to }: Pick<EmailChangedDetail, "from" | "to">,
 ): Promise<void> {
   if (from === to) return;
-  const owned = await db
+  const touched = await db
     .selectFrom("accounts")
     .select("id")
-    .where(sql<string>`lower(trim(owner_email))`, "=", from)
+    .where(({ eb, exists, or, selectFrom }) =>
+      or([
+        eb(sql<string>`lower(trim(owner_email))`, "=", from),
+        exists(
+          selectFrom("accountMembers")
+            .select("accountMembers.accountId")
+            .whereRef("accountMembers.accountId", "=", "accounts.id")
+            .where("accountMembers.email", "=", from)
+            .where(sql<number>`cardinality(roles)`, ">", 0),
+        ),
+      ]),
+    )
     .orderBy("id")
     .execute();
-  for (const { id } of owned) {
+  for (const { id } of touched) {
     await writeAndAnnounce(
       db,
       publisher,
@@ -612,21 +851,39 @@ export async function moveOwnerEmail(
           .selectFrom("accounts")
           .select(columns)
           .where("id", "=", id)
-          .where(sql<string>`lower(trim(owner_email))`, "=", from)
           .forUpdate()
           .executeTakeFirst();
         if (!current) return { result: undefined };
+        const owned = toEmailKey(current.ownerEmail) === from;
+        const membersBefore = await membersOf(trx, id);
+        const moving = membersBefore.find(({ email }) => email === from);
+        if (!owned && !moving) return { result: undefined };
+
+        if (moving) {
+          const joining = membersBefore.find(({ email }) => email === to);
+          await setRoles(trx, id, to, [
+            ...(joining?.roles ?? []),
+            ...moving.roles,
+          ]);
+          await setRoles(trx, id, from, []);
+        }
         const account = await trx
           .updateTable("accounts")
-          .set({ ownerEmail: to, ...changeBy(SYSTEM) })
+          .set({ ...(owned && { ownerEmail: to }), ...changeBy(SYSTEM) })
           .where("id", "=", id)
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
+        const members = await dropOwnerAsMember(trx, account);
         return {
           result: undefined,
-          announce: announcementBy(SYSTEM, "changed", account),
+          announce: announcementBy(SYSTEM, "changed", account, members),
           change: {
-            ...newChange(SYSTEM, "edited", current, account),
+            ...newChange(
+              SYSTEM,
+              "edited",
+              { ...current, members: membersBefore },
+              { ...account, members },
+            ),
             reason: emailChangeReason,
           },
         };
@@ -660,31 +917,37 @@ function changeBy(author: Author) {
 }
 
 /**
- * The Event of `kind` by `author` announcing `account`, as the write left
- * it.
+ * The Event of `kind` by `author` announcing `account` and its `members`,
+ * as the write left them.
  */
 function announcementBy(
   author: Author,
   kind: EventKind,
   account: WrittenAccount,
+  members: AccountMember[],
 ): AccountEvent {
   return {
     source: accountSource,
     detailType: accountDetailTypes[kind],
-    detail: { id: newId(), by: author, account: toAccountRecord(account) },
+    detail: {
+      id: newId(),
+      by: author,
+      account: toAccountRecord(account, members),
+    },
   };
 }
 
 /**
  * The Change of `kind` to `account` by `author`, for `writeAndAnnounce` to
  * add to its History: `before` is the Account as it was, `null` for one
- * just added.
+ * just added. A write that may change the Account's members gives them in
+ * both, so the Change holds them only if they changed.
  */
 function newChange(
   author: Author,
   kind: ChangeKind,
-  before: Account | null,
-  account: WrittenAccount,
+  before: (Account & { members?: AccountMember[] }) | null,
+  account: WrittenAccount & { members?: AccountMember[] },
 ): NewChange {
   return { record: "account", kind, by: author, before, after: account };
 }
@@ -696,12 +959,16 @@ function toAccount(account: WrittenAccount): Account {
   ) as Account;
 }
 
-/** An Account as its Events carry it. */
-export function toAccountRecord({
-  updatedAt,
-  ...account
-}: WrittenAccount): AccountRecord {
-  return { ...account, updatedAt: updatedAt.toISOString() };
+/** An Account as its Events carry it, with its `members` if given. */
+export function toAccountRecord(
+  { updatedAt, ...account }: WrittenAccount,
+  members?: AccountMember[],
+): AccountRecord {
+  return {
+    ...account,
+    ...(members && { members }),
+    updatedAt: updatedAt.toISOString(),
+  };
 }
 
 /** Whether `input` would leave every field of `account` as it is. */

@@ -9,7 +9,7 @@ import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "./account-input.server.ts";
 import { accountTuples } from "./account-tuples.server.ts";
-import { createAccountData, moveOwnerEmail } from "./accounts.server.ts";
+import { createAccountData, moveEmail } from "./accounts.server.ts";
 
 // Its own database, so the list cache and tuple outbox here are this file's.
 const db = await testDb<DB>();
@@ -142,13 +142,37 @@ describe("Account's drain clears the lists of the emails it touches", () => {
     await data.addAccount(account);
     await cached(account.ownerEmail, "lee-moved@lists.test");
 
-    await moveOwnerEmail(db, memoryPublisher(), writer, {
+    await moveEmail(db, memoryPublisher(), writer, {
       from: account.ownerEmail,
       to: "lee-moved@lists.test",
     });
 
     expect(await fetchedAt(account.ownerEmail)).toEqual(new Date(0));
     expect(await fetchedAt("lee-moved@lists.test")).toEqual(new Date(0));
+  });
+
+  it("clears a member's when they're added, their roles change, or they're removed", async () => {
+    const account = input({ ownerEmail: "lee-members@lists.test" });
+    const added = await data.addAccount(account);
+    if (!added.ok) throw new Error("not added");
+    const { id } = added.value;
+    const pam = "pam-members@lists.test";
+
+    await cached(pam, "bystander@lists.test");
+    await data.addMember(id, { email: pam, roles: ["payroll_manager"] });
+    expect(await fetchedAt(pam)).toEqual(new Date(0));
+    expect(await fetchedAt("bystander@lists.test")).toEqual(fetched);
+
+    await cached(pam);
+    await data.changeMemberRoles(id, {
+      email: pam,
+      roles: ["workforce_manager"],
+    });
+    expect(await fetchedAt(pam)).toEqual(new Date(0));
+
+    await cached(pam);
+    await data.removeMember(id, pam);
+    expect(await fetchedAt(pam)).toEqual(new Date(0));
   });
 
   it("clears nothing when FGA doesn't take the tuples, leaving them for the next drain", async () => {

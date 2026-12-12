@@ -3,7 +3,7 @@ import { reseed, seedCopy } from "@poc/events/server";
 import { workers } from "@poc/worker/seed";
 import type { Insertable } from "kysely";
 
-import { accounts, seededOwner } from "./seeded-accounts.ts";
+import { accounts, members, seededOwner } from "./seeded-accounts.ts";
 import { legalEntities } from "./seeded-legal-entities.ts";
 import type { DB, Notes } from "./types.ts";
 
@@ -40,7 +40,9 @@ const notes = accounts.flatMap(({ id, ownerEmail }, index) => {
  * by System: it inserts a missing Account, puts back one that differs from
  * the seed or is Archived, bumping its `version` and announcing it, and
  * leaves the others exactly as they are. Then the seeded Notes missing,
- * which, as every Note, are never changed. Then Account's Copy of Worker's
+ * which, as every Note, are never changed, and the seeded Account members
+ * missing, announcing nothing, whose tuples the trigger enqueues: a member
+ * changed or removed since is left as they are. Then Account's Copy of Worker's
  * seeded Workers, and of Entities' seeded Legal Entities that belong to
  * Accounts.
  */
@@ -50,6 +52,11 @@ export const seed: Seed<DB> = async (db) => {
     .insertInto("notes")
     .values(notes)
     .onConflict((oc) => oc.column("id").doNothing())
+    .execute();
+  await db
+    .insertInto("accountMembers")
+    .values(members)
+    .onConflict((oc) => oc.columns(["accountId", "email"]).doNothing())
     .execute();
   // Account's Copy of the Workers Worker seeds.
   await seedCopy(

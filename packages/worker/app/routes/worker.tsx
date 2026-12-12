@@ -17,6 +17,7 @@ import { useListSearch } from "../lib/search";
 import {
   isAdministrator,
   workerAccountViewable,
+  workerPayGroupViewable,
   workerPageActions,
 } from "../lib/worker-actions.server";
 import { toastSubmission } from "../lib/submission-toast";
@@ -35,8 +36,9 @@ const tabs = [
 
 /**
  * The Worker, with what the User may do with it, whether they may view its
- * Account, and whether they're an Administrator, who may follow its Pay
- * group into Entities. Not found if they may not view the Worker.
+ * Account, whether they may follow its Pay group into Entities, and
+ * whether they're an Administrator. Not found if they may not view the
+ * Worker.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const may = await recordActions(
@@ -46,11 +48,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   );
   const worker = await context.get(workerDataContext).findWorker(params.id);
   if (!worker) throw data(null, { status: 404 });
-  const [accountViewable, administrator] = await Promise.all([
+  const [accountViewable, payGroupViewable, administrator] = await Promise.all([
     workerAccountViewable(context, worker),
+    workerPayGroupViewable(context, worker),
     isAdministrator(context),
   ]);
-  return { worker, may, accountViewable, administrator };
+  return { worker, may, accountViewable, payGroupViewable, administrator };
 }
 
 /**
@@ -104,7 +107,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * right, with no way back to a list.
  */
 export default function Worker({ loaderData }: Route.ComponentProps) {
-  const { worker, may, accountViewable, administrator } = loaderData;
+  const { worker, may, accountViewable, payGroupViewable, administrator } =
+    loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
@@ -115,7 +119,11 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
   useNudges({ kinds: ["worker"], id: worker.id });
 
   const identity = {
-    ...workerIdentity(worker, { accountViewable, administrator }),
+    ...workerIdentity(worker, {
+      accountViewable,
+      payGroupViewable,
+      administrator,
+    }),
     actions: worker.archived
       ? // Restoring is quick to undo, so it doesn't ask.
         may.can_archive && (

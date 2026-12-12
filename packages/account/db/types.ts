@@ -3,7 +3,7 @@
  * Please do not edit it manually.
  */
 
-import type { AccountStatus, Plan } from "./values.ts";
+import type { AccountRole, AccountStatus, Plan } from "./values.ts";
 import type { Author } from "@poc/db";
 import type { Country } from "@poc/ui/lib/countries";
 import type { ColumnType } from "kysely";
@@ -32,6 +32,13 @@ export type JsonPrimitive = boolean | number | string | null;
 export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
+
+export interface AccountMembers {
+  accountId: string;
+  createdAt: Generated<Timestamp>;
+  email: string;
+  roles: AccountRole[];
+}
 
 export interface Accounts {
   archived: Generated<boolean>;
@@ -119,6 +126,7 @@ export interface WorkerCopies {
 }
 
 export interface DB {
+  accountMembers: AccountMembers;
   accounts: Accounts;
   history: History;
   legalEntityCopies: LegalEntityCopies;

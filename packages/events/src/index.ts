@@ -48,6 +48,17 @@ const audited = {
   updatedBy: author,
 };
 
+/**
+ * An Account member (ADR 0062): their email, trimmed and lowercased, and
+ * the Account roles they hold, as plain strings (`payroll_manager`,
+ * `workforce_manager`), so a role Account adds later doesn't make a
+ * receiver one deploy behind refuse the Event.
+ */
+export const accountMember = z.object({
+  email: z.string(),
+  roles: z.array(z.string()),
+});
+
 /** An Account after the write: every column but `created_*`. */
 export const accountRecord = z.object({
   id: ulid,
@@ -70,6 +81,12 @@ export const accountRecord = z.object({
   status: z.string(),
   customerSince: z.iso.date(),
   seats: z.int().nonnegative(),
+  /**
+   * Its Account members, by email, as the write left them (ADR 0062). An
+   * Event announced before Accounts had members lacks it, so receivers
+   * read a missing one as none.
+   */
+  members: z.array(accountMember).optional(),
   ...audited,
 });
 
@@ -281,6 +298,24 @@ export function toEmailKey(email: string): string {
   return email.trim().toLowerCase();
 }
 
+/**
+ * The emails of an Account Event's Account members before and after, as
+ * keys ({@link toEmailKey}), once each: those whose views of the Account the
+ * Event may change (ADR 0062). The members before are the Event's `before`,
+ * when they changed, else those after; an Event announced before Accounts
+ * had members names none, and a `before` it can't read adds none.
+ */
+export function accountMemberEmails(
+  detail: Pick<AccountDetail, "account" | "before">,
+): string[] {
+  const before = accountMember.array().safeParse(detail.before?.members);
+  const members = [
+    ...(detail.account.members ?? []),
+    ...(before.success ? before.data : []),
+  ];
+  return [...new Set(members.map(({ email }) => toEmailKey(email)))];
+}
+
 /** An email as a key ({@link toEmailKey}), and an email. */
 const emailKey = z.string().transform(toEmailKey).pipe(z.email());
 
@@ -397,6 +432,8 @@ export const sessionEndedDetail = z.object({
 export type Author = z.infer<typeof author>;
 export type Before = z.infer<typeof before>;
 export type AccountRecord = z.infer<typeof accountRecord>;
+/** An Account member, as an Account's Events carry them. */
+export type AccountMember = z.infer<typeof accountMember>;
 export type WorkerRecord = z.infer<typeof workerRecord>;
 export type LegalEntityRecord = z.infer<typeof legalEntityRecord>;
 export type PayGroupRecord = z.infer<typeof payGroupRecord>;
@@ -449,8 +486,9 @@ export const workerFields = {
 
 /**
  * An Account's changeable fields, labelled as its form labels them, in form
- * order. Each App formats the values itself. `owner`, the Owner's name from
- * before Accounts had an Owner email, is no longer one.
+ * order, then its Account members, changed on the Account's page rather
+ * than its form. Each App formats the values itself. `owner`, the Owner's
+ * name from before Accounts had an Owner email, is no longer one.
  */
 export const accountFields = {
   name: "Name",
@@ -461,6 +499,7 @@ export const accountFields = {
   region: "Region",
   customerSince: "Customer since",
   seats: "Seats",
+  members: "Account members",
 } as const satisfies Record<
   Exclude<keyof AccountRecord, Bookkeeping | "owner">,
   string

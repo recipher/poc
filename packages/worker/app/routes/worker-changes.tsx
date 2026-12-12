@@ -25,7 +25,7 @@ import {
 } from "../data/workers.server";
 import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 import {
-  isAdministrator,
+  legalEntitiesViewable,
   viewableAccounts,
 } from "../lib/worker-actions.server";
 
@@ -37,12 +37,14 @@ import type { Route } from "./+types/worker-changes";
  * Account shows by its current name from `accounts`, as `listChanges` gives
  * them, linked if it's one of `viewable`, the Accounts the User may view.
  * Its Pay group shows by its current name and its Legal Entity's from
- * `payGroups`, linked to Entities for an `administrator`.
+ * `payGroups`, linked to Entities if its Legal Entity's Account is one of
+ * `openable`, those whose Legal Entities the User may open there (`null`
+ * for an Internal one).
  */
 function fieldsOf(
   { accounts, payGroups }: Pick<WorkerChangesPage, "accounts" | "payGroups">,
   viewable: readonly string[],
-  administrator: boolean,
+  openable: readonly (string | null)[],
 ) {
   return {
     ...labelled(workerFields),
@@ -61,16 +63,17 @@ function fieldsOf(
     },
     payGroupId: {
       label: workerFields.payGroupId,
-      format: (value) =>
-        value === null || typeof value === "string" ? (
+      format: (value) => {
+        if (value !== null && typeof value !== "string") return rawValue(value);
+        const payGroup = (value && payGroups[value]) || null;
+        return (
           <WorkerPayGroup
             payGroupId={value}
-            payGroup={(value && payGroups[value]) || null}
-            linked={administrator}
+            payGroup={payGroup}
+            linked={payGroup !== null && openable.includes(payGroup.accountId)}
           />
-        ) : (
-          rawValue(value)
-        ),
+        );
+      },
     },
     status: {
       label: workerFields.status,
@@ -90,9 +93,9 @@ function fieldsOf(
 
 /**
  * A page of the Worker's History, Authors included, for whoever may view
- * the Worker, which of its Accounts they may view, and whether they're an
- * Administrator, who may follow its Pay groups into Entities. Not found for
- * anyone else.
+ * the Worker, which of its Accounts they may view, and which of its Pay
+ * groups' Legal Entities they may follow into Entities, by Account. Not
+ * found for anyone else.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   await viewableRecord(context, `worker:${params.id}`);
@@ -100,11 +103,14 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const changes = await context
     .get(workerDataContext)
     .listChanges(params.id, { page });
-  const [viewable, administrator] = await Promise.all([
+  const [viewable, openable] = await Promise.all([
     viewableAccounts(context, accountIdsOf(changes)),
-    isAdministrator(context),
+    legalEntitiesViewable(
+      context,
+      Object.values(changes.payGroups).map(({ accountId }) => accountId),
+    ),
   ]);
-  return { ...changes, viewable, administrator };
+  return { ...changes, viewable, openable };
 }
 
 /**
@@ -112,7 +118,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * is `changes-page`, which only its own Pager sets.
  */
 export default function WorkerChanges({ loaderData }: Route.ComponentProps) {
-  const { changes, page, pages, accounts, payGroups, viewable, administrator } =
+  const { changes, page, pages, accounts, payGroups, viewable, openable } =
     loaderData;
   const { pathname, search } = useLocation();
 
@@ -121,7 +127,7 @@ export default function WorkerChanges({ loaderData }: Route.ComponentProps) {
       changes={changes}
       page={page}
       pages={pages}
-      fields={fieldsOf({ accounts, payGroups }, viewable, administrator)}
+      fields={fieldsOf({ accounts, payGroups }, viewable, openable)}
       // Previous and Next keep the list's search, so it doesn't reset.
       href={(to) =>
         pathname + tabSearchFor(listSearchOf(search), "changes-page", to)

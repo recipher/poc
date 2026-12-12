@@ -9,6 +9,7 @@ import type {
   CountryYearSnapshotEvent,
   LegalEntityEvent,
 } from "@poc/events";
+import { listCache } from "@poc/fga/server";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
@@ -232,6 +233,77 @@ describe("receiving Account's Events into Entities' Copy of Accounts", () => {
     await receive(db, own);
 
     expect(await copyOf(id)).toBeUndefined();
+  });
+});
+
+describe("clearing the cached Legal Entities lists on Account's Events", () => {
+  const cache = listCache(db);
+  const fetched = new Date("2026-12-05T10:00:00.000Z");
+  const key = (email: string) => ({
+    email,
+    relation: "can_view_legal_entities",
+    type: "account",
+  });
+  const cached = async (...emails: string[]) => {
+    for (const email of emails) {
+      await cache.put(key(email), { ids: ["x"], fetchedAt: fetched });
+    }
+  };
+  const fetchedAt = async (email: string) =>
+    (await cache.get(key(email)))?.fetchedAt;
+
+  it("clears the lists of the Owner and members before and after", async () => {
+    await cached(
+      "old@owner.test",
+      "new@owner.test",
+      "gone@owner.test",
+      "kept@owner.test",
+      "added@owner.test",
+      "bystander@owner.test",
+    );
+    const changed = event("Account changed", {
+      id: "01KH00000000000000000000C1",
+      ownerEmail: "New@Owner.test",
+      members: [
+        { email: "kept@owner.test", roles: ["payroll_manager"] },
+        { email: "added@owner.test", roles: ["payroll_manager"] },
+      ],
+    }) as AccountEvent;
+    changed.detail.before = {
+      ownerEmail: "old@owner.test",
+      members: [
+        { email: "gone@owner.test", roles: ["payroll_manager"] },
+        { email: "kept@owner.test", roles: ["workforce_manager"] },
+      ],
+    };
+
+    await receive(db, changed);
+
+    for (const email of [
+      "old@owner.test",
+      "new@owner.test",
+      "gone@owner.test",
+      "kept@owner.test",
+      "added@owner.test",
+    ]) {
+      expect(await fetchedAt(email)).toEqual(new Date(0));
+    }
+    expect(await fetchedAt("bystander@owner.test")).toEqual(fetched);
+  });
+
+  it("clears the Owner's and members' lists for an Event from before Accounts had members", async () => {
+    await cached("owner@before.test", "bystander@before.test");
+
+    await receive(
+      db,
+      event("Account changed", {
+        id: "01KH00000000000000000000C2",
+        ownerEmail: "owner@before.test",
+      }),
+    );
+
+    expect(await fetchedAt("owner@before.test")).toEqual(new Date(0));
+    expect(await fetchedAt("bystander@before.test")).toEqual(fetched);
   });
 });
 

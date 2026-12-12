@@ -17,7 +17,7 @@ import type { AccountInput } from "../data/account-input.server";
 import {
   accountDataContext,
   createAccountData,
-  moveOwnerEmail,
+  moveEmail,
 } from "../data/accounts.server";
 import { ownerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
@@ -530,7 +530,7 @@ describe("a Note", () => {
     const asWren = createAccountData(db, wren, memoryPublisher(), fakeWriter());
     await addNote(id, "From Wren.", asWren);
 
-    await moveOwnerEmail(db, memoryPublisher(), fakeWriter(), {
+    await moveEmail(db, memoryPublisher(), fakeWriter(), {
       from: "wren@old.test",
       to: "wren@new.test",
     });

@@ -462,6 +462,69 @@ describe("Account's seeded Notes", () => {
   });
 });
 
+describe("Account's seeded members", () => {
+  const data = createAccountData(
+    owner,
+    SYSTEM,
+    memoryPublisher(),
+    fakeWriter(),
+  );
+
+  /** Puts Acme's members back as seeded. */
+  afterEach(async () => {
+    await owner
+      .deleteFrom("accountMembers")
+      .where("accountId", "=", acme.id)
+      .execute();
+    await runSeed(owner, seed);
+    await owner.deleteFrom("outbox").execute();
+  });
+
+  it("gives Acme a Payroll manager and a Workforce manager, on its Owner's domain", async () => {
+    expect(await data.listMembers(acme.id)).toEqual([
+      { email: "paulagrant@recipher.co.uk", roles: ["payroll_manager"] },
+      { email: "wendycole@recipher.co.uk", roles: ["workforce_manager"] },
+    ]);
+  });
+
+  it("gives no other Account a member", async () => {
+    for (const { id } of await everyone()) {
+      if (id !== acme.id) expect(await data.listMembers(id), id).toEqual([]);
+    }
+  });
+
+  it("adds them once: a reseed announces nothing, and leaves a change made since alone", async () => {
+    await data.changeMemberRoles(acme.id, {
+      email: "paulagrant@recipher.co.uk",
+      roles: ["payroll_manager", "workforce_manager"],
+    });
+    await data.removeMember(acme.id, "wendycole@recipher.co.uk");
+    await owner.deleteFrom("outbox").execute();
+
+    await runSeed(owner, seed);
+
+    expect(await data.listMembers(acme.id)).toEqual([
+      {
+        email: "paulagrant@recipher.co.uk",
+        roles: ["payroll_manager", "workforce_manager"],
+      },
+    ]);
+    expect(await outbox()).toEqual([]);
+  });
+
+  it("puts back a missing seeded member, announcing nothing", async () => {
+    await owner
+      .deleteFrom("accountMembers")
+      .where("accountId", "=", acme.id)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(await data.listMembers(acme.id)).toHaveLength(2);
+    expect(await outbox()).toEqual([]);
+  });
+});
+
 describe("Account's seeded Copy of Workers", () => {
   const copies = () =>
     owner.selectFrom("workerCopies").selectAll().orderBy("id").execute();

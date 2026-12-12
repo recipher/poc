@@ -23,6 +23,7 @@ import { workerPath } from "../lib/worker-path";
 import {
   isAdministrator,
   workerAccountViewable,
+  workerPayGroupViewable,
   workerPageActions,
 } from "../lib/worker-actions.server";
 import {
@@ -62,6 +63,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   return {
     worker,
     accountViewable: await workerAccountViewable(context, worker),
+    payGroupViewable: await workerPayGroupViewable(context, worker),
     administrator,
     emailEditable: may.can_change_email,
     asksOwnerChange:
@@ -172,6 +174,7 @@ export default function WorkerEdit({
   const {
     worker,
     accountViewable,
+    payGroupViewable,
     administrator,
     accounts,
     emailEditable,
@@ -205,7 +208,11 @@ export default function WorkerEdit({
       label="Worker"
       profile={
         <RecordProfile
-          {...workerIdentity(worker, { accountViewable, administrator })}
+          {...workerIdentity(worker, {
+            accountViewable,
+            payGroupViewable,
+            administrator,
+          })}
         />
       }
     >

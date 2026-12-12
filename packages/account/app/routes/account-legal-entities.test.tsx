@@ -173,7 +173,13 @@ describe("an Account's Legal Entities tab", () => {
       within(tabs)
         .getAllByRole("link")
         .map((link) => link.textContent),
-    ).toEqual(["Workers", "Legal Entities", "Notes", "Changes"]);
+    ).toEqual([
+      "Workers",
+      "Legal Entities",
+      "Notes",
+      "Account members",
+      "Changes",
+    ]);
     const tab = within(tabs).getByRole("link", { name: "Legal Entities" });
     expect(tab).toHaveAttribute(
       "href",

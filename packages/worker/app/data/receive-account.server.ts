@@ -4,6 +4,7 @@
 import {
   type AccountAnnouncedEvent,
   type AccountEvent,
+  accountMemberEmails,
   toEmailKey,
 } from "@poc/events";
 import { applyToCopy } from "@poc/events/server";
@@ -22,7 +23,9 @@ import { accountOwners } from "./worker-tuples.server.ts";
  *
  * When the Copy changes, in the same transaction, it clears the cached
  * Worker lists of the Account's Owners before and after (ADR 0035), as an
- * Owner change moves the Account's Workers from one list to the other.
+ * Owner change moves the Account's Workers from one list to the other, and
+ * of its Account members before and after, as a Workforce manager sees its
+ * Workers too (ADR 0062).
  *
  * Only when the Copy changed does it send an `account` Nudge on Worker's
  * topic, so a page refetches once its Copy has the change. A failed Nudge is
@@ -35,6 +38,7 @@ export async function receiveAccount(
 ): Promise<void> {
   const { id, name, country, region, ownerEmail, archived, version } =
     event.detail.account;
+  const members = accountMemberEmails(event.detail);
   const changed = await db.transaction().execute(async (trx) => {
     const [before] = await accountOwners(trx, [id]);
     const applied = await applyToCopy<DB, "accountCopies">(
@@ -47,6 +51,13 @@ export async function receiveAccount(
         // None from a publisher before Accounts had a Region.
         region: region ?? null,
         ownerEmail: ownerEmail ?? null,
+        // Kept as they were from an Event that carries none, such as one
+        // announced before Accounts had members.
+        ...(event.detail.account.members && {
+          memberEmails: event.detail.account.members.map(({ email }) =>
+            toEmailKey(email),
+          ),
+        }),
         archived,
         version,
       },
@@ -54,7 +65,9 @@ export async function receiveAccount(
     if (applied) {
       const after = ownerEmail ? toEmailKey(ownerEmail) : undefined;
       await listCache<DB>(trx).clear(
-        [...new Set([before, after])].filter((email) => email !== undefined),
+        [...new Set([before, after, ...members])].filter(
+          (email) => email !== undefined,
+        ),
       );
     }
     return applied;

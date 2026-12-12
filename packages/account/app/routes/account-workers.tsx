@@ -8,17 +8,27 @@ import { Pager } from "@poc/ui/components/pager";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { isCountry } from "@poc/ui/lib/countries";
 import { recordActions } from "@poc/fga/react-router.server";
-import { Link, useLocation, useParams } from "react-router";
+import { Link, redirect, useLocation, useParams } from "react-router";
 
 import { accountDataContext } from "../data/accounts.server";
+import { accountPath } from "../lib/account-path";
 import { listSearchOf, tabPageOf, tabSearchFor } from "../lib/search";
 
 import type { Route } from "./+types/account-workers";
 
+/**
+ * A page of the Account's Workers, and whether the User may add one. A User
+ * who may view the Account but not its Workers (`can_view_workers`), a
+ * Payroll manager, goes to its Legal Entities tab instead (ADR 0062).
+ */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const may = await recordActions(context, `account:${params.id}`, [
+    "can_view_workers",
     "can_add_worker",
   ]);
+  if (!may.can_view_workers) {
+    throw redirect(accountPath(request, params.id, "/legal-entities"));
+  }
   const page = tabPageOf(new URL(request.url).search, "workers-page");
   const workers = await context
     .get(accountDataContext)
