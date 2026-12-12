@@ -9,7 +9,7 @@ import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import type { AccountInput } from "./account-input.server.ts";
 import { accountTuples } from "./account-tuples.server.ts";
-import { createAccountData, moveOwnerEmail } from "./accounts.server.ts";
+import { createAccountData, moveEmail } from "./accounts.server.ts";
 
 // Its own database, so the list cache and tuple outbox here are this file's.
 const db = await testDb<DB>();
@@ -142,7 +142,7 @@ describe("Account's drain clears the lists of the emails it touches", () => {
     await data.addAccount(account);
     await cached(account.ownerEmail, "lee-moved@lists.test");
 
-    await moveOwnerEmail(db, memoryPublisher(), writer, {
+    await moveEmail(db, memoryPublisher(), writer, {
       from: account.ownerEmail,
       to: "lee-moved@lists.test",
     });

@@ -1,8 +1,8 @@
 // Account's side of receiving Events (`@poc/events`): applies Worker's Events
 // to Account's read-only Copy of Workers, then nudges Account's pages (ADR
 // 0016), applies Entities' to its Copy of each Account's Legal Entities (ADR
-// 0044), and moves Accounts to their Owner's new email on Settings' `Email
-// changed` (ADR 0031). `AccountSubscriber`'s handler (`db/subscriber.ts`)
+// 0044), and moves Accounts and their memberships to an Owner's or Account
+// member's new email on Settings' `Email changed` (ADR 0031). `AccountSubscriber`'s handler (`db/subscriber.ts`)
 // calls it, as `account_app`.
 import {
   entitiesSource,
@@ -20,7 +20,7 @@ import { bestEffort, type Nudger } from "@poc/nudge/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { moveOwnerEmail } from "./accounts.server.ts";
+import { moveEmail } from "./accounts.server.ts";
 
 /**
  * Applies a Worker Event to `worker_copies` with `applyToCopy`: a higher
@@ -34,8 +34,8 @@ import { moveOwnerEmail } from "./accounts.server.ts";
  * topic, so a page refetches once its Copy has the change. A failed Nudge is
  * logged and swallowed: retrying the Event would find the Copy up to date.
  *
- * On `Email changed` it moves the Accounts the old email owns to the new
- * one, by System (`moveOwnerEmail`), publishing each `Account changed` to
+ * On `Email changed` it moves the Accounts the old email owns, and its
+ * memberships, to the new one, by System (`moveEmail`), publishing each `Account changed` to
  * `publisher` and writing their tuples to `writer`. It nudges nobody for
  * those: `NudgeForwarder` does, from the Events.
  */
@@ -47,7 +47,7 @@ export async function receive(
   writer: TupleWriter,
 ): Promise<void> {
   if (event.source === settingsSource) {
-    return moveOwnerEmail(db, publisher, writer, event.detail);
+    return moveEmail(db, publisher, writer, event.detail);
   }
   if (event.source === entitiesSource)
     return receiveLegalEntity(db, event, nudger);
