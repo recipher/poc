@@ -134,6 +134,13 @@ It runs Time alone, without the Shell and with no platform process running ([ADR
 
 `sst shell` hands out the links your stage had when `npm run dev` last deployed it, so on a new stage, or whenever a change adds a link, run `npm run dev` until it's up, then stop it, before `npm run dev:isolated`. Otherwise it fails on its first request with `"TimeFga" is not linked in your sst.config.ts`, naming whichever link is missing.
 
+What Isolation shows:
+
+- **The list is filtered for real**: Time asks the platform's local `dev` FGA store, the one `npm run dev` in the platform's checkout sets up and seeds ([FGA](#fga)), so whom it shows is FGA's answer, as on a stage.
+- **Who you see as**: an Administrator sees every Worker. Impersonating a seeded Account Owner shows only that Account's Workers, and Impersonating a seeded Worker goes straight to their page. Only the emails in `.env`'s `POC_IMPERSONATE` can be Impersonated.
+- **The Copies are only the seed's**: an Isolated App receives no Events, so Time's Copies hold what its seed wrote and nothing changes them. A Worker added or renamed in Worker doesn't show.
+- **The header's links into other Apps are disabled**, with no Shell to follow them through: the Account, the Pay group and Open in Worker show as text.
+
 ## Hearing Events
 
 Time keeps its Copies of Workers, Accounts, Legal Entities, Pay groups and Country-years up to date from the platform's Bus, by a rule in its own SST app ([ADR 0043](../../docs/adr/0043-an-external-app-hears-the-platforms-bus-by-a-rule-in-its-own-sst-app.md)), as Entities does. It publishes nothing, and nudges nobody: its pages refetch on navigation.
@@ -174,6 +181,17 @@ On `qa`, Time runs at `https://time.poc.qa.testglobal.net`, framed by the Shell 
    ```
 
 2. **Deploy in the [order above](#per-stage)**: the platform (`npm run deploy:qa` in its checkout), then Time (`npm run deploy:qa` here), then the announces.
+
+### Checking `qa` by hand
+
+After each deploy that changes how Time fits with the platform, check on `qa` what no automated test crosses:
+
+- [ ] Time shows in the Shell's sidebar and opens framed at `/time`.
+- [ ] After the deploy, the four announces fill Time's Copies, and an Administrator sees every Worker in its list.
+- [ ] Impersonating a Worker goes straight to their page. Impersonating an Account Owner shows only that Account's Workers.
+- [ ] A Payroll manager who isn't also a Worker, Account Owner or Workforce manager doesn't see Time in the navigation.
+- [ ] Renaming a Worker in Worker shows the new name in Time after navigating.
+- [ ] A new Worker added in Worker appears in Time's list for its Account's Owner.
 
 ## The database
 
@@ -250,10 +268,10 @@ npm run e2e
 ```
 
 - **Its servers** (`playwright.config.ts`, with ports, URLs, the client and Users in `e2e/config.ts`): the stub at `https://localhost:5385` (`e2e/stub.ts`), with a self-signed certificate `npm run e2e` makes first, and Time as `dev:isolated` runs it at `http://time.poc.localhost:5384`. Ports of their own, so it runs alongside `npm run dev`, the platform's e2e, Holidays' and Entities'.
-- **Its database** is `time_e2e`, in the local container beside Time's dev one: the global setup (`e2e/global-setup.ts`, running `e2e/database.ts`) drops, creates, migrates and seeds it on every run, then Archives Catalina Muñoz's Copy by passing a hand-made `Worker archived` through `receive` (`archivedWorker` in `e2e/config.ts`), and Playwright hands it to Time as `TimeDatabase` (`e2eConnection` in `e2e/config.ts`).
-- **Its FGA store** is `time-e2e`, in the local OpenFGA beside the platform's, Holidays' and Entities'. `npm run e2e` runs `e2e/fga.ts` first, which makes it up to date with the platform's model and fixed tuples, empties it and seeds it with alice its only Administrator and paula a Payroll manager of Acme Construction, as the Account App would write her, then writes its ids to git-ignored `e2e/.fga.json`. Run the suite through `npm run e2e`: Playwright alone fails without that file.
-- **Its Users**: `alice`, an Administrator, signs in by default; `bob`, with no tuples, with `test.use({ user: "bob" })`; `paula`, a Payroll manager, with `test.use({ user: "paula" })`.
-- **Its specs** (`e2e/tests/`): `sign-in.spec.ts`, alice gets in and signs out back to the stub's sign-in, and bob and paula see Not permitted with Worker's reason.
+- **Its database** is `time_e2e`, in the local container beside Time's dev one: the global setup (`e2e/global-setup.ts`, running `e2e/database.ts`) drops, creates, migrates and seeds it on every run, then Archives Callum Reid's Copy, one of Brightside Homes' Workers, by passing a hand-made `Worker archived` through `receive` (`archivedWorker` in `e2e/config.ts`), and Playwright hands it to Time as `TimeDatabase` (`e2eConnection` in `e2e/config.ts`).
+- **Its FGA store** is `time-e2e`, in the local OpenFGA beside the platform's, Holidays' and Entities'. `npm run e2e` runs `e2e/fga.ts` first, which makes it up to date with the platform's model and fixed tuples, empties it and seeds it with alice its only Administrator, then writes the other Users' tuples (below), then writes its ids to git-ignored `e2e/.fga.json`. Run the suite through `npm run e2e`: Playwright alone fails without that file.
+- **Its Users** (`users` in `e2e/config.ts`), whose tuples `e2e/fga.ts` writes as Worker's and Account's drains would: `alice`, an Administrator, signs in by default; the others with `test.use({ user: … })`. `bob` has no tuples; `paula` is a Payroll manager of Acme Construction; `tom` owns Brightside Homes, with its six Workers on it; `sanne` is a seeded Worker, the Owner of her own Worker alone; and `wendy` is a Workforce manager of Acme Construction, managing only a Worker id Time's Copy doesn't hold.
+- **Its specs** (`e2e/tests/`): `sign-in.spec.ts`, alice gets in and signs out back to the stub's sign-in, and bob and paula see Not permitted with Worker's reason; `workers.spec.ts`, tom's list shows only Brightside Homes' Workers, with search, the pager and Show archived, his search travels onto a Worker's page and back, a Worker's page shows the header over the greyed strip, sanne goes straight to her own page, and wendy sees the empty state.
 
 ## The vendored `@poc/*` packages
 
