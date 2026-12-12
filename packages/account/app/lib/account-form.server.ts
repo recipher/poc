@@ -5,9 +5,11 @@ import type { z } from "zod";
 import {
   accountInput,
   fieldErrors,
+  memberInput,
+  memberRolesInput,
   noteInput,
 } from "../data/account-input.server";
-import { accountFields, noteFields } from "./account-checks";
+import { accountFields, memberFields, noteFields } from "./account-checks";
 import { accountPath } from "./account-path";
 
 /**
@@ -27,8 +29,27 @@ export function readNote(request: Request) {
 }
 
 /**
+ * The Account member a form submitted to add, parsed, or a 400 with each
+ * invalid field's error and the input as it came, for the form to show
+ * again.
+ */
+export function readMember(request: Request) {
+  return read(request, memberInput, memberFields);
+}
+
+/**
+ * The Account member and the roles a form submitted for them, parsed, or a
+ * 400.
+ */
+export function readMemberRoles(request: Request) {
+  return read(request, memberRolesInput, memberFields);
+}
+
+/**
  * What `request`'s form submitted, parsed with `schema`, whose fields are
- * `fields`, or a 400.
+ * `fields`, or a 400. A field submitted more than once, as ticked boxes
+ * are, holds its values joined with commas, as `useInlineChecks` gives
+ * them.
  */
 async function read<T, F extends string>(
   request: Request,
@@ -40,7 +61,8 @@ async function read<T, F extends string>(
 > {
   const values: Record<string, string> = {};
   for (const [field, value] of await request.formData()) {
-    if (typeof value === "string") values[field] = value;
+    if (typeof value !== "string") continue;
+    values[field] = field in values ? `${values[field]},${value}` : value;
   }
   const parsed = schema.safeParse(values);
   return parsed.success
@@ -52,7 +74,7 @@ async function read<T, F extends string>(
 }
 
 /** A 400 with each invalid field's error and the input, to show again. */
-function invalid<F extends string>(
+export function invalid<F extends string>(
   errors: FieldErrors<F>,
   values: Record<string, string>,
 ) {

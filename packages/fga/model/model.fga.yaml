@@ -10,6 +10,9 @@
 #   Worker is Carl.
 # - Nora owns nothing.
 # - Zed is a Worker with no Account.
+# - Pam is a Payroll manager on Acme, and Wes a Workforce manager on Acme.
+# - Max is an Account member of two Accounts: a Payroll manager on Acme and
+#   a Workforce manager on Globex.
 name: poc
 model_file: ./model.fga
 
@@ -62,6 +65,46 @@ tuples:
   - { user: user:carl@example.com, relation: member, object: app:worker }
   - { user: user:zed@example.com, relation: member, object: app:worker }
 
+  # Account members and their Account roles (ADR 0062).
+  - {
+      user: user:pam@example.com,
+      relation: payroll_manager,
+      object: account:acme,
+    }
+  - {
+      user: user:wes@example.com,
+      relation: workforce_manager,
+      object: account:acme,
+    }
+  - {
+      user: user:max@example.com,
+      relation: payroll_manager,
+      object: account:acme,
+    }
+  - {
+      user: user:max@example.com,
+      relation: workforce_manager,
+      object: account:globex,
+    }
+
+  # Membership of the Account App, kept by the Account App's tuple writer
+  # while each User is an Account member of any Account.
+  - {
+      user: user:pam@example.com,
+      relation: account_member,
+      object: app:account,
+    }
+  - {
+      user: user:wes@example.com,
+      relation: account_member,
+      object: app:account,
+    }
+  - {
+      user: user:max@example.com,
+      relation: account_member,
+      object: app:account,
+    }
+
 tests:
   - name: An Administrator sees and does everything
     check:
@@ -96,6 +139,7 @@ tests:
         assertions:
           can_view: true
           can_edit: true
+          can_manage_members: true
           can_change_owner: true
           can_archive: true
           can_add_worker: true
@@ -158,6 +202,7 @@ tests:
         assertions:
           can_view: true
           can_edit: true
+          can_manage_members: true
           can_change_owner: false
           can_archive: false
           can_add_worker: true
@@ -166,6 +211,7 @@ tests:
         assertions:
           can_view: false
           can_edit: false
+          can_manage_members: false
           can_add_worker: false
       - user: user:owen@example.com
         object: worker:will
@@ -372,9 +418,91 @@ tests:
         assertions:
           can_view: []
 
-  - name: Whoever may view an Account may view every one of its Workers
+  - name: An Account member sees the Account App and their Account, but changes nothing
     check:
-      # Acme's viewers: Ada, as Administrator, and Owen, its Owner.
+      - user: user:pam@example.com
+        object: platform:poc
+        assertions:
+          administrator: false
+          can_manage_administrators: false
+      - user: user:pam@example.com
+        object: app:account
+        assertions: { can_view: true, can_create: false }
+      - user: user:pam@example.com
+        object: account:acme
+        assertions:
+          payroll_manager: true
+          workforce_manager: false
+          can_view: true
+          can_edit: false
+          can_manage_members: false
+          can_change_owner: false
+          can_archive: false
+      - user: user:pam@example.com
+        object: account:globex
+        assertions: { can_view: false, can_manage_members: false }
+      - user: user:wes@example.com
+        object: app:account
+        assertions: { can_view: true, can_create: false }
+      - user: user:wes@example.com
+        object: account:acme
+        assertions:
+          payroll_manager: false
+          workforce_manager: true
+          can_view: true
+          can_edit: false
+          can_manage_members: false
+          can_change_owner: false
+          can_archive: false
+      - user: user:wes@example.com
+        object: account:initech
+        assertions: { can_view: false }
+    list_objects:
+      - user: user:pam@example.com
+        type: account
+        assertions:
+          can_view: [account:acme]
+      - user: user:wes@example.com
+        type: account
+        assertions:
+          can_view: [account:acme]
+
+  - name: A member of two Accounts holds on each only the roles given there
+    check:
+      - user: user:max@example.com
+        object: app:account
+        assertions: { can_view: true, can_create: false }
+      - user: user:max@example.com
+        object: account:acme
+        assertions:
+          payroll_manager: true
+          workforce_manager: false
+          can_view: true
+          can_edit: false
+          can_manage_members: false
+      - user: user:max@example.com
+        object: account:globex
+        assertions:
+          payroll_manager: false
+          workforce_manager: true
+          can_view: true
+          can_edit: false
+          can_manage_members: false
+      - user: user:max@example.com
+        object: account:initech
+        assertions: { can_view: false }
+    list_objects:
+      - user: user:max@example.com
+        type: account
+        assertions:
+          can_view: [account:acme, account:globex]
+
+  # Until Workforce managers reach an Account's Workers (ADR 0062's
+  # `can_view_workers`), an Account's members see it but not its Workers, so
+  # the claim is made of `can_edit`: its Owner and the Administrators.
+  - name: Whoever may edit an Account may view every one of its Workers
+    check:
+      # Acme's editors: Ada, as Administrator, and Owen, its Owner.
       - user: user:ada@example.com
         object: account:acme
         assertions: { can_view: true }
@@ -403,14 +531,14 @@ tests:
       - user: user:ada@example.com
         object: worker:carl
         assertions: { can_view: true }
-    # Each Account's viewers, and each of its Workers' viewers beyond the
+    # Each Account's editors, and each of its Workers' viewers beyond the
     # Worker themselves, are the same Users.
     list_users:
       - object: account:acme
         user_filter:
           - type: user
         assertions:
-          can_view:
+          can_edit:
             users: [user:ada@example.com, user:owen@example.com]
       - object: worker:will
         user_filter:

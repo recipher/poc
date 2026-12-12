@@ -272,3 +272,193 @@ describe("Account's writes write its tuples", () => {
     );
   });
 });
+
+const role = (id: string, relation: string, email: string) => ({
+  user: `user:${email}`,
+  relation,
+  object: `account:${id}`,
+});
+const accountMember = (email: string) => ({
+  user: `user:${email}`,
+  relation: "account_member",
+  object: "app:account",
+});
+
+describe("Account's member changes write its role tuples", () => {
+  it("writes a new member's roles on the Account, and their membership of the Account App", async () => {
+    const { id } = await added({ ownerEmail: "mia@roles.test" });
+    writer.clear();
+
+    await data.addMember(id, {
+      email: "Pam@Roles.test",
+      roles: ["payroll_manager", "workforce_manager"],
+    });
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([
+        role(id, "payroll_manager", "pam@roles.test"),
+        role(id, "workforce_manager", "pam@roles.test"),
+        accountMember("pam@roles.test"),
+      ]),
+    );
+    expect(writer.written).not.toContainEqual(member("pam@roles.test"));
+    expect(writer.deleted).not.toContainEqual(accountMember("pam@roles.test"));
+    expect(await outbox()).toEqual([]);
+  });
+
+  it("writes the roles given and deletes those taken away", async () => {
+    const { id } = await added({ ownerEmail: "mia@roles.test" });
+    await data.addMember(id, {
+      email: "pam@roles.test",
+      roles: ["payroll_manager"],
+    });
+    writer.clear();
+
+    await data.changeMemberRoles(id, {
+      email: "pam@roles.test",
+      roles: ["workforce_manager"],
+    });
+
+    expect(writer.written).toContainEqual(
+      role(id, "workforce_manager", "pam@roles.test"),
+    );
+    expect(writer.written).toContainEqual(accountMember("pam@roles.test"));
+    expect(writer.deleted).toEqual([
+      role(id, "payroll_manager", "pam@roles.test"),
+    ]);
+  });
+
+  it("deletes a removed member's roles, and their membership with their last Account, Archived ones included", async () => {
+    const first = await added({ ownerEmail: "mia@removed.test" });
+    const second = await added({ ownerEmail: "ola@removed.test" });
+    for (const { id } of [first, second]) {
+      await data.addMember(id, {
+        email: "pam@removed.test",
+        roles: ["payroll_manager"],
+      });
+    }
+    await data.archiveAccount(second.id);
+    writer.clear();
+
+    await data.removeMember(first.id, "pam@removed.test");
+
+    expect(writer.deleted).toEqual([
+      role(first.id, "payroll_manager", "pam@removed.test"),
+    ]);
+    expect(writer.written).toContainEqual(accountMember("pam@removed.test"));
+    writer.clear();
+
+    // Restored, as an Archived Account's members don't change.
+    await data.restoreAccount(second.id);
+    await data.removeMember(second.id, "pam@removed.test");
+
+    expect(writer.deleted).toEqual(
+      expect.arrayContaining([
+        role(second.id, "payroll_manager", "pam@removed.test"),
+        accountMember("pam@removed.test"),
+      ]),
+    );
+    expect(writer.written).not.toContainEqual(
+      accountMember("pam@removed.test"),
+    );
+  });
+
+  it("moves a member made the Owner from their roles to the owner", async () => {
+    const { id, input: novak } = await added({
+      ownerEmail: "mia@made-owner.test",
+    });
+    await data.addMember(id, {
+      email: "pam@made-owner.test",
+      roles: ["workforce_manager"],
+    });
+    writer.clear();
+
+    await data.editAccount(id, { ...novak, ownerEmail: "pam@made-owner.test" });
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([
+        ownerOf(id, "pam@made-owner.test"),
+        member("pam@made-owner.test"),
+      ]),
+    );
+    expect(writer.deleted).toEqual(
+      expect.arrayContaining([
+        ownerOf(id, "mia@made-owner.test"),
+        member("mia@made-owner.test"),
+        role(id, "workforce_manager", "pam@made-owner.test"),
+        accountMember("pam@made-owner.test"),
+      ]),
+    );
+    expect(writer.written).not.toContainEqual(
+      accountMember("mia@made-owner.test"),
+    );
+  });
+
+  it("keeps the roles of members when the Owner changes", async () => {
+    const { id, input: novak } = await added({ ownerEmail: "mia@roles.test" });
+    await data.addMember(id, {
+      email: "pam@roles.test",
+      roles: ["payroll_manager"],
+    });
+    writer.clear();
+
+    await data.editAccount(id, { ...novak, ownerEmail: "ola@berg.test" });
+
+    expect(writer.deleted).not.toContainEqual(
+      role(id, "payroll_manager", "pam@roles.test"),
+    );
+    expect(writer.deleted).not.toContainEqual(accountMember("pam@roles.test"));
+  });
+
+  it("writes members' roles from the Account's rows as they are now", async () => {
+    const { id } = await added({ ownerEmail: "mia@roles.test" });
+    await data.addMember(id, {
+      email: "pam@roles.test",
+      roles: ["payroll_manager"],
+    });
+    writer.clear();
+    // A row as an older change left it, when Pam was a Workforce manager.
+    await owner
+      .insertInto("tupleOutbox")
+      .values({
+        recordId: id,
+        before: null,
+        after: JSON.stringify({
+          ownerEmail: "mia@roles.test",
+          members: [{ email: "pam@roles.test", roles: ["workforce_manager"] }],
+        }),
+      })
+      .execute();
+
+    await drainTupleOutbox(db, writer, accountTuples);
+
+    expect(writer.written).toContainEqual(
+      role(id, "payroll_manager", "pam@roles.test"),
+    );
+    expect(writer.deleted).toEqual([
+      role(id, "workforce_manager", "pam@roles.test"),
+    ]);
+  });
+
+  it("enqueues a change to members made by hand, as the trigger sees it", async () => {
+    const { id } = await added({ ownerEmail: "mia@roles.test" });
+    writer.clear();
+
+    await owner
+      .insertInto("accountMembers")
+      .values({
+        accountId: id,
+        email: "wes@roles.test",
+        roles: ["workforce_manager"],
+      })
+      .execute();
+    await drainTupleOutbox(db, writer, accountTuples);
+
+    expect(writer.written).toEqual(
+      expect.arrayContaining([
+        role(id, "workforce_manager", "wes@roles.test"),
+        accountMember("wes@roles.test"),
+      ]),
+    );
+  });
+});

@@ -3,7 +3,7 @@ import { countries, isCountry } from "@poc/ui/lib/countries";
 import { isDate } from "@poc/ui/lib/date";
 import { isRegionOf } from "@poc/ui/lib/regions";
 
-import { accountStatuses, plans } from "../../db/values.ts";
+import { accountRoles, accountStatuses, plans } from "../../db/values.ts";
 
 /** What the Account form says is wrong with a field. The server's schema says the same. */
 export const accountMessages = {
@@ -73,6 +73,54 @@ export function checkAccount(
   const seats = values.seats?.trim() ?? "";
   if (!/^\d+$/.test(seats)) errors.seats = messages.seats;
   else if (Number(seats) > mostSeats) errors.seats = messages.fewerSeats;
+  return errors;
+}
+
+/** What the Members form says is wrong with a field. The server's schema says the same. */
+export const memberMessages = {
+  email: "Enter the member's email",
+  validEmail: "Enter a valid email",
+  roles: "Choose at least one role",
+} as const;
+
+/**
+ * What the form to add an Account member says when the server refuses an
+ * email only it can check, against the Account.
+ */
+export const memberRefusals = {
+  otherDomain: (domain: string) =>
+    `Enter an email on the owner’s domain, ${domain}`,
+  owner: "They’re the account’s owner",
+  alreadyMember: "They’re already a member",
+} as const;
+
+/** Each Account role's name, as the pages show it, in `accountRoles`' order. */
+export const accountRoleLabels = {
+  payroll_manager: "Payroll manager",
+  workforce_manager: "Workforce manager",
+} as const satisfies Record<(typeof accountRoles)[number], string>;
+
+/** The fields the form to add an Account member submits. */
+export const memberFields = ["email", "roles"] as const;
+export type MemberField = (typeof memberFields)[number];
+
+/**
+ * What's wrong with the form to add an Account member, in the browser,
+ * before it's sent: the same as the server's `memberInput` says, which
+ * stays the authority. `values.roles` is every role ticked, joined by
+ * commas.
+ */
+export function checkMember(
+  values: Record<string, string>,
+): FieldErrors<MemberField> {
+  const errors: FieldErrors<MemberField> = {};
+  const email = values.email?.trim() ?? "";
+  if (!email) errors.email = memberMessages.email;
+  else if (!emailPattern.test(email)) errors.email = memberMessages.validEmail;
+  const roles = (values.roles ?? "").split(",").filter(Boolean);
+  if (!roles.some((role) => among(accountRoles, role))) {
+    errors.roles = memberMessages.roles;
+  }
   return errors;
 }
 
