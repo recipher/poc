@@ -1,4 +1,9 @@
 import { apps, findApp } from "./apps";
+import {
+  escapeHtml as escape,
+  statusPageFrame,
+  statusPageStyles,
+} from "./status-page";
 import { themeScript } from "./theme-script";
 
 /**
@@ -48,12 +53,12 @@ export function maintenancePage({
 <title>${escape(heading)}</title>
 <script>${themeScript}</script>
 <script>${framedScript}</script>
-<style>${styles}</style>
+<style>${statusPageStyles}</style>
 </head>
-<body>
-<header class="top">${wrench} Pock <span>/ Status</span></header>
-<div class="column">
-<main>
+<body class="status-page">
+${statusPageFrame({
+  top: { label: "Pock", detail: "Status", icon: wrench },
+  content: `<main>
 <h1 aria-label="${escape(heading)}"><span>${escape(name)}</span> <span class="pill"><span class="dot"></span>Under maintenance</span></h1>
 ${progress(started, back)}
 <section aria-labelledby="updates">
@@ -64,8 +69,8 @@ ${app ? "" : appList()}
 ${app ? `<p class="elsewhere">The rest of Pock is still open — pick another App from the menu.</p>` : ""}
 ${local ? `<p class="note"><code>POC_MAINTENANCE</code> on this server shut it, so <code>npm run maintenance</code> can’t reopen it: restart the server without <code>POC_MAINTENANCE</code>.</p>` : ""}
 </main>
-<footer hidden>This page checks again every minute and opens ${escape(name)} when it’s back. Next check in <span data-next>60</span> s.</footer>
-</div>
+<footer hidden>This page checks again every minute and opens ${escape(name)} when it’s back. Next check in <span data-next>60</span> s.</footer>`,
+})}
 <script>${behaviour}</script>
 </body>
 </html>`;
@@ -134,14 +139,6 @@ function utc(date: Date) {
   return `${time} UTC on ${day}`;
 }
 
-function escape(text: string) {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
-
 /**
  * Marks `<html>` `framed` inside the Shell's frame, before anything paints,
  * so the page lays itself out for the frame without a jump.
@@ -204,84 +201,6 @@ const behaviour = `(function () {
   tick();
   setInterval(tick, 1000);
 })();`;
-
-/**
- * `@poc/ui`'s tokens, light and `.dark` (`globals.css`, which a test checks
- * these against), with an amber accent from Tailwind's palette.
- */
-const tokens = {
-  light: {
-    background: "oklch(1 0 0)",
-    foreground: "oklch(0.145 0 0)",
-    muted: "oklch(0.97 0 0)",
-    "muted-foreground": "oklch(0.556 0 0)",
-    border: "oklch(0.922 0 0)",
-  },
-  dark: {
-    background: "oklch(0.145 0 0)",
-    foreground: "oklch(0.985 0 0)",
-    muted: "oklch(0.269 0 0)",
-    "muted-foreground": "oklch(0.708 0 0)",
-    border: "oklch(1 0 0 / 10%)",
-  },
-};
-
-/** Tailwind's amber: 500, 100 and 800 in light; 400, 950 and 200 in dark. */
-const amber = {
-  light: {
-    amber: "oklch(0.769 0.188 70.08)",
-    "amber-background": "oklch(0.962 0.059 95.617)",
-    "amber-foreground": "oklch(0.473 0.137 46.201)",
-  },
-  dark: {
-    amber: "oklch(0.828 0.189 84.429)",
-    "amber-background": "oklch(0.279 0.077 45.635)",
-    "amber-foreground": "oklch(0.924 0.12 95.746)",
-  },
-};
-
-function variables(values: Record<string, string>) {
-  return Object.entries(values)
-    .map(([name, value]) => `--${name}:${value}`)
-    .join(";");
-}
-
-const styles = `
-:root{${variables({ ...tokens.light, ...amber.light })};--radius:0.625rem}
-:root.dark{${variables({ ...tokens.dark, ...amber.dark })}}
-*{box-sizing:border-box}
-body{margin:0;background:var(--background);color:var(--foreground);font-family:"Inter Variable",ui-sans-serif,system-ui,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
-.top{display:flex;align-items:center;gap:.5rem;padding:1rem 1.5rem;border-bottom:1px solid var(--border);font-weight:600;font-size:.9375rem}
-.top span{color:var(--muted-foreground);font-weight:400}
-.top svg{width:1.25rem;height:1.25rem;flex:none}
-.column{max-width:44rem;margin:0 auto;padding:2.5rem 1.5rem}
-h1{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:0 0 2rem;font-size:1.75rem;line-height:1.2;font-weight:600;letter-spacing:-.02em}
-.pill{display:inline-flex;align-items:center;gap:.5rem;padding:.25rem .75rem;border-radius:999px;background:var(--amber-background);color:var(--amber-foreground);font-size:.8125rem;font-weight:500;letter-spacing:0}
-.dot{width:.5rem;height:.5rem;border-radius:999px;background:var(--amber);animation:pulse 2s infinite}
-@keyframes pulse{50%{opacity:.35}}
-.track{height:.5rem;border-radius:999px;background:var(--muted);overflow:hidden}
-.fill{height:100%;background:var(--amber);border-radius:inherit;transition:width 1s linear}
-.ends{display:flex;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin-top:.5rem;font-size:.8125rem;color:var(--muted-foreground)}
-.ends time{color:var(--foreground);font-weight:500}
-section{margin-top:2.5rem}
-h2{margin:0 0 1rem;font-size:.75rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--muted-foreground)}
-.updates{list-style:none;margin:0;padding:0;border-left:2px solid var(--border)}
-.updates li{position:relative;padding:0 0 1.25rem 1.25rem}
-.updates li::before{content:"";position:absolute;left:-.4375rem;top:.375rem;width:.75rem;height:.75rem;border-radius:999px;background:var(--background);border:2px solid var(--amber)}
-.updates time{display:block;font-size:.8125rem;color:var(--muted-foreground)}
-.updates p{margin:.125rem 0 0}
-.apps{list-style:none;margin:0;padding:0;font-size:.875rem}
-.apps li{display:flex;justify-content:space-between;gap:1rem;padding:.625rem 0;border-bottom:1px solid var(--border)}
-.state{color:var(--amber-foreground)}
-.elsewhere,.note{margin:2rem 0 0;padding:.75rem 1rem;border-radius:var(--radius);background:var(--muted);font-size:.875rem}
-.elsewhere{display:none}
-footer{margin-top:2.5rem;font-size:.8125rem;color:var(--muted-foreground)}
-footer[hidden]{display:none}
-.framed .top{display:none}
-.framed .column{margin:0;padding-top:1.5rem}
-.framed .elsewhere{display:block}
-@media (prefers-reduced-motion:reduce){.dot{animation:none}.fill{transition:none}}
-`;
 
 /** Heroicons' 20/solid wrench-screwdriver. */
 const wrench = `<svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" width="20" height="20"><path fill-rule="evenodd" d="M14.5 10a4.5 4.5 0 0 0 4.284-5.882c-.105-.324-.51-.391-.752-.15L15.34 6.66a.454.454 0 0 1-.493.11 3.01 3.01 0 0 1-1.618-1.616.455.455 0 0 1 .11-.494l2.694-2.692c.24-.241.174-.647-.15-.752a4.5 4.5 0 0 0-5.873 4.575c.055.873-.128 1.808-.8 2.368l-7.23 6.024a2.724 2.724 0 1 0 3.837 3.837l6.024-7.23c.56-.672 1.495-.855 2.368-.8.096.007.193.01.291.01ZM5 16a1 1 0 1 1-2 0 1 1 0 0 1 2 0Z" clip-rule="evenodd"/><path d="M14.5 11.5c.173 0 .345-.007.514-.022l3.754 3.754a2.5 2.5 0 0 1-3.536 3.536l-4.41-4.41 2.172-2.607c.052-.063.147-.138.342-.196.202-.06.469-.087.777-.067.128.008.257.012.387.012ZM6 4.586l2.33 2.33a.452.452 0 0 1-.08.09L6.8 8.214 4.586 6H3.309a.5.5 0 0 1-.447-.276l-1.7-3.402a.5.5 0 0 1 .093-.577l.49-.49a.5.5 0 0 1 .577-.094l3.402 1.7A.5.5 0 0 1 6 3.31v1.277Z"/></svg>`;
