@@ -1,6 +1,7 @@
 import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
 import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
+import { Badge } from "@poc/ui/components/badge";
 
 import type { MisassignedReason } from "../lib/pay-groups";
 
@@ -26,10 +27,13 @@ export function WorkerPayGroup({
   payGroupId,
   payGroup,
   linked,
+  eor = false,
 }: {
   payGroupId: string | null;
   payGroup: NamedPayGroup | null;
   linked: boolean;
+  /** Whether the Worker is an EOR worker, marked with `EorBadge`. */
+  eor?: boolean;
 }) {
   if (!payGroupId) return <>None</>;
   if (!payGroup) return <>Unknown pay group</>;
@@ -62,8 +66,21 @@ export function WorkerPayGroup({
           legalName
         )}
       </span>
+      {eor && <EorBadge />}
       {payGroup.archived && <ArchivedBadge />}
     </span>
+  );
+}
+
+/**
+ * Marks a Worker as an EOR worker (ADR 0064): an amber "EOR" beside their
+ * Pay group, whose Internal Legal Entity, named there, employs them.
+ */
+function EorBadge() {
+  return (
+    <Badge className="bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200">
+      EOR
+    </Badge>
   );
 }
 

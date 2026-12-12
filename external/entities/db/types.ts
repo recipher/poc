@@ -250,6 +250,15 @@ export interface WorkedHolidays {
   payrollProviderId: string | null;
 }
 
+export interface WorkerCopies {
+  accountId: string | null;
+  archived: boolean;
+  id: string;
+  name: string;
+  payGroupId: string | null;
+  version: number;
+}
+
 export interface WorkingWeeks {
   country: Country;
   createdAt: Generated<Timestamp>;
@@ -280,5 +289,6 @@ export interface DB {
   scheduleDates: ScheduleDates;
   schedules: Schedules;
   workedHolidays: WorkedHolidays;
+  workerCopies: WorkerCopies;
   workingWeeks: WorkingWeeks;
 }

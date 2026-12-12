@@ -35,7 +35,8 @@ const all = "all";
  * Belongs-to dropdown, and whether the User is an Administrator, who alone
  * may add one. Only the Legal Entities, and the Accounts, the User may view
  * (ADR 0062): every one for an Administrator, and for anyone else their
- * Accounts', with no Internal one. A `belongsTo` that's no Account they
+ * Accounts', with the Internal ones employing their EOR workers, their
+ * Employer of record (ADR 0064). A `belongsTo` that's no Account they
  * may view falls back to All, by going to the same page without it, as
  * does Internal for anyone but an Administrator.
  */
@@ -178,7 +179,10 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
                       {legalEntity.legalName}
                     </span>
                     <span className="text-sm text-muted-foreground">
-                      {legalEntity.belongsTo?.name ?? "Internal"}
+                      {legalEntity.belongsTo?.name ??
+                        // Only their EOR workers' Employer of record is
+                        // Internal to anyone else (ADR 0064).
+                        (internal ? "Internal" : "Employer of record")}
                     </span>
                     {legalEntity.operationsTeam && (
                       <span
