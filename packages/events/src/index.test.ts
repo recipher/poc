@@ -7,6 +7,7 @@ import {
   accountRecord,
   accountAnnouncedDetailType,
   accountSource,
+  type BusEvent,
   countryYearSnapshotDetail,
   detailSchemas,
   emailChangedDetail,
@@ -18,12 +19,19 @@ import {
   eventKind,
   holidaysDetailTypes,
   holidaysSource,
+  isLegalEntityEvent,
   isOwningAppRecordEvent,
+  isPayGroupEvent,
   isRecordEvent,
   legalEntityRecord,
   legalEntityDetail,
   legalEntityDetailTypes,
+  legalEntityAnnouncedDetailType,
   pageViewedDetail,
+  payGroupAnnouncedDetailType,
+  payGroupDetail,
+  payGroupDetailTypes,
+  payGroupRecord,
   pageViewVias,
   sessionEndedDetail,
   settingsDetailTypes,
@@ -244,6 +252,153 @@ describe("a Legal Entity Event's detail", () => {
       ).toBe(true);
     },
   );
+});
+
+describe("a Legal Entity announced Event", () => {
+  it("carries the whole Legal Entity, as Entities' other four do", () => {
+    expect(legalEntityAnnouncedDetailType).toBe("Legal Entity announced");
+    expect(detailSchemas["Legal Entity announced"]).toEqual({
+      source: "poc.entities",
+      schema: legalEntityDetail,
+    });
+  });
+
+  it("isn't one of the four record Events", () => {
+    expect(
+      isRecordEvent({
+        source: entitiesSource,
+        detailType: legalEntityAnnouncedDetailType,
+        detail: { id: "01KH00000000000000000000E3", by, legalEntity },
+      }),
+    ).toBe(false);
+  });
+});
+
+const payGroup = {
+  id: "01KH00000000000000000000G1",
+  name: "Monthly",
+  legalEntityId: legalEntity.id,
+  archived: false,
+  version: 3,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+describe("a Pay group Event's detail", () => {
+  const detail = { id: "01KH00000000000000000000E4", by, payGroup };
+
+  it("accepts the full record with its id and Author, with or without the changed fields' before", () => {
+    expect(payGroupDetail.parse(detail)).toEqual(detail);
+    const changed = { ...detail, before: { name: "Monthly salaried" } };
+    expect(payGroupDetail.parse(changed)).toEqual(changed);
+  });
+
+  it("accepts an Archived Pay group", () => {
+    const archived = { ...detail, payGroup: { ...payGroup, archived: true } };
+    expect(payGroupDetail.parse(archived)).toEqual(archived);
+  });
+
+  it("strips fields it doesn't know, such as the Pay group's Pay frequency", () => {
+    expect(payGroupRecord.parse({ ...payGroup, frequency: "monthly" })).toEqual(
+      payGroup,
+    );
+  });
+
+  it("refuses a Pay group with no Legal Entity, or one that isn't a ULID", () => {
+    const orphan: Partial<typeof payGroup> = { ...payGroup };
+    delete orphan.legalEntityId;
+    expect(
+      payGroupDetail.safeParse({ ...detail, payGroup: orphan }).success,
+    ).toBe(false);
+    expect(
+      payGroupDetail.safeParse({
+        ...detail,
+        payGroup: { ...payGroup, legalEntityId: "recipher" },
+      }).success,
+    ).toBe(false);
+  });
+
+  it("names four from Entities, and Pay group announced, each with a Pay group's schema", () => {
+    expect(Object.values(payGroupDetailTypes)).toEqual([
+      "Pay group added",
+      "Pay group changed",
+      "Pay group archived",
+      "Pay group restored",
+    ]);
+    expect(payGroupAnnouncedDetailType).toBe("Pay group announced");
+    for (const detailType of [
+      ...Object.values(payGroupDetailTypes),
+      payGroupAnnouncedDetailType,
+    ] as const) {
+      expect(detailSchemas[detailType]).toEqual({
+        source: "poc.entities",
+        schema: payGroupDetail,
+      });
+    }
+  });
+
+  it.each(Object.values(payGroupDetailTypes))(
+    "is about a record that a Copy is kept of, but not an owning App's: %s",
+    (detailType) => {
+      const event = { source: entitiesSource, detailType, detail } as const;
+      expect(isRecordEvent(event)).toBe(true);
+      expect(isOwningAppRecordEvent(event)).toBe(false);
+    },
+  );
+
+  it("isn't a record Event when announced again", () => {
+    expect(
+      isRecordEvent({
+        source: entitiesSource,
+        detailType: payGroupAnnouncedDetailType,
+        detail,
+      }),
+    ).toBe(false);
+  });
+});
+
+describe("telling Entities' Events apart", () => {
+  const legalEntityEvents = [
+    ...Object.values(legalEntityDetailTypes),
+    legalEntityAnnouncedDetailType,
+  ].map((detailType) => ({
+    source: entitiesSource,
+    detailType,
+    detail: { id: "01KH00000000000000000000E5", by, legalEntity },
+  }));
+  const payGroupEvents = [
+    ...Object.values(payGroupDetailTypes),
+    payGroupAnnouncedDetailType,
+  ].map((detailType) => ({
+    source: entitiesSource,
+    detailType,
+    detail: { id: "01KH00000000000000000000E6", by, payGroup },
+  }));
+
+  it("knows each of the five about a Legal Entity, and nothing else", () => {
+    for (const event of legalEntityEvents) {
+      expect(isLegalEntityEvent(event as BusEvent)).toBe(true);
+    }
+    for (const event of payGroupEvents) {
+      expect(isLegalEntityEvent(event as BusEvent)).toBe(false);
+    }
+  });
+
+  it("knows each of the five about a Pay group, and nothing else", () => {
+    for (const event of payGroupEvents) {
+      expect(isPayGroupEvent(event as BusEvent)).toBe(true);
+    }
+    for (const event of legalEntityEvents) {
+      expect(isPayGroupEvent(event as BusEvent)).toBe(false);
+    }
+    expect(
+      isPayGroupEvent({
+        source: accountSource,
+        detailType: accountDetailTypes.added,
+        detail: { id: "01KH00000000000000000000E7", by, account },
+      }),
+    ).toBe(false);
+  });
 });
 
 describe("a record's Region", () => {
@@ -722,7 +877,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(23);
+    expect(Object.keys(detailSchemas)).toHaveLength(29);
   });
 });
 

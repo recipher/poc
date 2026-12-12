@@ -5,6 +5,7 @@ import type {
   AccountEvent,
   EmailChangedEvent,
   LegalEntityDetailType,
+  LegalEntityAnnouncedEvent,
   LegalEntityEvent,
   LegalEntityRecord,
   WorkerDetailType,
@@ -324,9 +325,9 @@ const acmeLtd: LegalEntityRecord = {
 };
 
 function legalEntityEvent(
-  detailType: LegalEntityDetailType,
+  detailType: LegalEntityDetailType | LegalEntityAnnouncedEvent["detailType"],
   legalEntity: Partial<LegalEntityRecord> = {},
-): LegalEntityEvent {
+): LegalEntityEvent | LegalEntityAnnouncedEvent {
   events += 1;
   return {
     source: "poc.entities",
@@ -484,6 +485,52 @@ describe("receiving Entities' Legal Entity Events into Account's Copy", () => {
     );
 
     expect(await legalEntityCopyOf(id)).toBeUndefined();
+  });
+
+  it("adds a Legal Entity announced that it hasn't seen, as Entities' npm run announce fills a Copy", async () => {
+    const id = "01KH00000000000000000000GA";
+
+    await receive(
+      db,
+      legalEntityEvent("Legal Entity announced", {
+        id,
+        archived: true,
+        version: 4,
+      }),
+    );
+
+    expect(await legalEntityCopyOf(id)).toMatchObject({
+      archived: true,
+      version: 4,
+    });
+  });
+
+  it("ignores Entities' Pay group Events, which Account keeps no Copy of", async () => {
+    const nudged = memoryNudger();
+    const payGroup = {
+      id: "01KH00000000000000000000GB",
+      name: "Monthly",
+      legalEntityId: acmeLtd.id,
+      archived: false,
+      version: 1,
+      updatedAt: "2026-12-05T10:00:00.000Z",
+      updatedBy: by,
+    };
+    const detail = { id: "01KH0000000000000000000EZ8", by, payGroup };
+
+    await receiveNudging(
+      db,
+      { source: "poc.entities", detailType: "Pay group added", detail },
+      nudged,
+    );
+    await receiveNudging(
+      db,
+      { source: "poc.entities", detailType: "Pay group announced", detail },
+      nudged,
+    );
+
+    expect(await legalEntityCopyOf(payGroup.id)).toBeUndefined();
+    expect(nudged.nudged).toEqual([]);
   });
 
   it("puts nothing on the Account's History", async () => {

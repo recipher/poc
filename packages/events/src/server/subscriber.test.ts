@@ -307,6 +307,61 @@ describe("a subscriber's handler", () => {
     ]);
   });
 
+  it("hands receive Entities' Legal Entity announced, for an App's Copy of Legal Entities", async () => {
+    const { received, receive } = recording();
+    const handler = subscriberHandler({ ...open, connection, receive });
+    const detail = {
+      id: "01KH00000000000000000000N4",
+      by,
+      legalEntity: {
+        id: "01KH00000000000000000000E1",
+        legalName: "Recipher Ltd",
+        country: "GB",
+        registrationNumber: null,
+        accountId: null,
+        archived: true,
+        version: 4,
+        updatedAt: "2026-12-05T10:00:00.000Z",
+        updatedBy: by,
+      },
+    };
+
+    await handler(
+      batch(envelope("Legal Entity announced", detail, "poc.entities")),
+    );
+
+    expect(received.map(({ event }) => event)).toEqual([
+      { source: "poc.entities", detailType: "Legal Entity announced", detail },
+    ]);
+  });
+
+  it.each(["Pay group added", "Pay group archived", "Pay group announced"])(
+    "hands receive Entities' %s, for Worker's Copy of Pay groups",
+    async (detailType) => {
+      const { received, receive } = recording();
+      const handler = subscriberHandler({ ...open, connection, receive });
+      const detail = {
+        id: "01KH00000000000000000000N5",
+        by,
+        payGroup: {
+          id: "01KH00000000000000000000G1",
+          name: "Monthly",
+          legalEntityId: "01KH00000000000000000000E1",
+          archived: false,
+          version: 2,
+          updatedAt: "2026-12-05T10:00:00.000Z",
+          updatedBy: by,
+        },
+      };
+
+      await handler(batch(envelope(detailType, detail, "poc.entities")));
+
+      expect(received.map(({ event }) => event)).toEqual([
+        { source: "poc.entities", detailType, detail },
+      ]);
+    },
+  );
+
   it.each([
     [
       "Worker note added",
