@@ -24,7 +24,7 @@ import type { AccountInput } from "../data/account-input.server";
 import {
   accountDataContext,
   createAccountData,
-  moveOwnerEmail,
+  moveEmail,
 } from "../data/accounts.server";
 import Account, {
   action as accountAction,
@@ -301,7 +301,7 @@ describe("an Account's Changes tab", () => {
       name: "Lark Moved",
       ownerEmail: "lark@old.test",
     });
-    await moveOwnerEmail(db, memoryPublisher(), fakeWriter(), {
+    await moveEmail(db, memoryPublisher(), fakeWriter(), {
       from: "lark@old.test",
       to: "lark@new.test",
     });

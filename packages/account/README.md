@@ -4,7 +4,7 @@ The Account App: a React Router App, framed by the Shell at `/account/*`, that o
 
 ## When a User's email changes
 
-An Account's `ownerEmail` is its **Owner**, the User it belongs to ([ADR 0017](../../docs/adr/0017-access-makes-owners-users-from-events.md)), so when a User confirms an Email change, Account moves their Accounts to the new email ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). `AccountSubscriber` hears Settings as well as Worker, and `receive` (`app/data/receive.server.ts`) hands `Email changed` to `moveOwnerEmail` (`app/data/accounts.server.ts`).
+An Account's `ownerEmail` is its **Owner**, the User it belongs to ([ADR 0017](../../docs/adr/0017-access-makes-owners-users-from-events.md)), so when a User confirms an Email change, Account moves their Accounts, and their memberships as an Account member, to the new email, even on another domain ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). `AccountSubscriber` hears Settings as well as Worker, and `receive` (`app/data/receive.server.ts`) hands `Email changed` to `moveEmail` (`app/data/accounts.server.ts`).
 
 - **Every Account whose `ownerEmail`, trimmed and lowercased, is the Event's `from` moves**, Archived ones too, which stay Archived. Each move is Account's normal write by System, one Account to a transaction: a new `version`, an `edited` Change with the reason `Email change`, and `Account changed` in the outbox, drained to the Bus.
 - **Repeats change nothing**: an Account no longer owned by `from` is left alone.

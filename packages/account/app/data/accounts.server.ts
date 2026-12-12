@@ -797,34 +797,52 @@ async function dropOwnerAsMember(
 const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1);
 
 /**
- * Moves every Account whose Owner email, trimmed and lowercased, is `from`
- * to `to`, for Settings' `Email changed` (ADR 0031). Each move is Account's
- * normal write, by System: in its own transaction it bumps the Account's
- * `version`, adds an `edited` Change by System, its `reason` the Email
- * change, to the History, and `Account changed` to the outbox, then drains
- * it to `publisher`. Archived Accounts move too, and stay Archived.
+ * Moves `from` to `to` on every Account it owns or is an Account member of,
+ * for Settings' `Email changed` (ADR 0031). An Owner email is matched
+ * trimmed and lowercased. A member keeps their roles on the new email, even
+ * on another domain: the same-domain rule applies only when one's added.
+ * Each move is Account's normal write, by System: in its own transaction it
+ * bumps the Account's `version`, adds an `edited` Change by System, its
+ * `reason` the Email change, to the History, and `Account changed` to the
+ * outbox, then drains it to `publisher`. Archived Accounts move too, and
+ * stay Archived.
  *
- * An Account no longer owned by `from` when its turn comes is left alone,
- * so a duplicate or stale Event changes nothing. Owner emails needn't be
- * unique, so the new email already owning Accounts is no clash.
+ * An Account `from` no longer owns or is a member of when its turn comes is
+ * left alone, so a duplicate or stale Event changes nothing. Owner emails
+ * needn't be unique, so the new email already owning Accounts is no clash.
+ * Where the new email is already a member, it gets the roles of both; where
+ * it's the Owner, the moved membership is dropped, so nobody is both. The
+ * old email's member row stays, holding no role, as the App's role may not
+ * delete.
  *
  * Each move drains the tuple outbox its trigger filled to `writer` (ADR
  * 0034) before publishing its Event, logging a failure.
  */
-export async function moveOwnerEmail(
+export async function moveEmail(
   db: Kysely<DB>,
   publisher: Publisher,
   writer: TupleWriter,
   { from, to }: Pick<EmailChangedDetail, "from" | "to">,
 ): Promise<void> {
   if (from === to) return;
-  const owned = await db
+  const touched = await db
     .selectFrom("accounts")
     .select("id")
-    .where(sql<string>`lower(trim(owner_email))`, "=", from)
+    .where(({ eb, exists, or, selectFrom }) =>
+      or([
+        eb(sql<string>`lower(trim(owner_email))`, "=", from),
+        exists(
+          selectFrom("accountMembers")
+            .select("accountMembers.accountId")
+            .whereRef("accountMembers.accountId", "=", "accounts.id")
+            .where("accountMembers.email", "=", from)
+            .where(sql<number>`cardinality(roles)`, ">", 0),
+        ),
+      ]),
+    )
     .orderBy("id")
     .execute();
-  for (const { id } of owned) {
+  for (const { id } of touched) {
     await writeAndAnnounce(
       db,
       publisher,
@@ -833,14 +851,25 @@ export async function moveOwnerEmail(
           .selectFrom("accounts")
           .select(columns)
           .where("id", "=", id)
-          .where(sql<string>`lower(trim(owner_email))`, "=", from)
           .forUpdate()
           .executeTakeFirst();
         if (!current) return { result: undefined };
+        const owned = toEmailKey(current.ownerEmail) === from;
         const membersBefore = await membersOf(trx, id);
+        const moving = membersBefore.find(({ email }) => email === from);
+        if (!owned && !moving) return { result: undefined };
+
+        if (moving) {
+          const joining = membersBefore.find(({ email }) => email === to);
+          await setRoles(trx, id, to, [
+            ...(joining?.roles ?? []),
+            ...moving.roles,
+          ]);
+          await setRoles(trx, id, from, []);
+        }
         const account = await trx
           .updateTable("accounts")
-          .set({ ownerEmail: to, ...changeBy(SYSTEM) })
+          .set({ ...(owned && { ownerEmail: to }), ...changeBy(SYSTEM) })
           .where("id", "=", id)
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
