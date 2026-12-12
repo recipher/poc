@@ -534,7 +534,10 @@ describe("Operations teams", () => {
         country: "GB",
         region: "GB-SCT",
       });
-      const another = await add(trx, { name: "Leeds Payroll Team", country: "GB" });
+      const another = await add(trx, {
+        name: "Leeds Payroll Team",
+        country: "GB",
+      });
 
       expect(team).toMatchObject({
         name: "Glasgow Payroll Team",

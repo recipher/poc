@@ -36,8 +36,7 @@ export type AddOperationsTeamResult = Result<OperationsTeam> | NameTaken;
  * its name (`nameTaken`).
  */
 export type EditOperationsTeamResult =
-  | Result<OperationsTeam, "notFound">
-  | NameTaken;
+  Result<OperationsTeam, "notFound"> | NameTaken;
 
 /**
  * What Entities' loaders read and its actions write of its Operations
@@ -53,7 +52,9 @@ export interface OperationsTeamsData {
    * The Operations team with `id`, Archived or not, or `undefined` if
    * there's none, a malformed `id` included.
    */
-  findOperationsTeam(id: string | undefined): Promise<OperationsTeam | undefined>;
+  findOperationsTeam(
+    id: string | undefined,
+  ): Promise<OperationsTeam | undefined>;
   /**
    * Adds an Operations team with a new id, by the User. It and its Added
    * Change, of its name, Country and Region, commit together. Refused if
@@ -61,7 +62,9 @@ export interface OperationsTeamsData {
    * the unique index decides, so of two added at once, the second is
    * refused.
    */
-  addOperationsTeam(input: OperationsTeamInput): Promise<AddOperationsTeamResult>;
+  addOperationsTeam(
+    input: OperationsTeamInput,
+  ): Promise<AddOperationsTeamResult>;
   /**
    * Saves the Operations team with `id`'s name, Country and Region as
    * `input` gives them, by the User. It and its Edited Change, of only the

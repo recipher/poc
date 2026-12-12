@@ -114,9 +114,9 @@ describe("the sections strip", () => {
   });
 });
 
-describe("/settings", () => {
-  it("opens on the Working weeks tab, under the Settings heading", async () => {
-    renderAt("/settings", data);
+describe("/settings/working-weeks", () => {
+  it("shows the Working weeks tab, under the Settings heading", async () => {
+    renderAt("/settings/working-weeks", data);
 
     expect(
       await screen.findByRole("heading", { level: 1, name: "Settings" }),
@@ -128,7 +128,7 @@ describe("/settings", () => {
   });
 
   it("has a column for each day, Mon to Sun, after the Country", async () => {
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     expect(
       within(await grid())
@@ -138,7 +138,7 @@ describe("/settings", () => {
   });
 
   it("lists the seeded Countries by name, each with its flag", async () => {
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     const rows = await countryRows();
     expect(
@@ -166,7 +166,7 @@ describe("/settings", () => {
   });
 
   it("fills each Country's working days", async () => {
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     const byName = Object.fromEntries(
       (await countryRows()).map((row) => [
@@ -196,7 +196,7 @@ describe("/settings", () => {
         })
         .execute();
     }
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     const names = (await countryRows()).map(
       (row) => within(row).getByRole("rowheader").textContent,
@@ -208,7 +208,7 @@ describe("/settings", () => {
 
 describe("a Working week's day toggles", () => {
   it("are a toggle button for each day, labelled with its Country and day, pressed for a Working day", async () => {
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     const row = await rowOf("Saudi Arabia");
     expect(
@@ -233,7 +233,7 @@ describe("a Working week's day toggles", () => {
 
   it("makes a day working on a click, saving it, with a toast", async () => {
     await list("GB", [1, 2, 3, 4, 5]);
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     fireEvent.click(
       within(await rowOf("United Kingdom")).getByRole("button", {
@@ -257,7 +257,7 @@ describe("a Working week's day toggles", () => {
 
   it("makes a day not working on a click, saving it, with a toast", async () => {
     await list("GB", [1, 2, 3, 4, 5]);
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     fireEvent.click(
       within(await rowOf("United Kingdom")).getByRole("button", {
@@ -282,7 +282,7 @@ describe("a Working week's day toggles", () => {
 
   it("refuses to untick a Country's last Working day, with a toast saying why", async () => {
     await list("GB", [3]);
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     fireEvent.click(
       within(await rowOf("United Kingdom")).getByRole("button", {
@@ -304,7 +304,7 @@ describe("a Working week's day toggles", () => {
 
   it("sets a day to what it was clicked to become, not flipping what a colleague saved meanwhile", async () => {
     await list("GB", [1, 2, 3, 4, 5]);
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
     const saturday = within(await rowOf("United Kingdom")).getByRole("button", {
       name: "United Kingdom, Saturday",
     });
@@ -323,7 +323,7 @@ describe("a Working week's day toggles", () => {
 
   it("refuses a Country removed meanwhile, with a toast, and takes its row away", async () => {
     await list("GB", [1, 2, 3, 4, 5]);
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
     const saturday = within(await rowOf("United Kingdom")).getByRole("button", {
       name: "United Kingdom, Saturday",
     });
@@ -353,7 +353,7 @@ describe("a Working week's day toggles", () => {
   ])(
     "keeps the day as it was when %s, with an error toast",
     async (_, server) => {
-      renderAt("/settings", data, { server });
+      renderAt("/settings/working-weeks", data, { server });
 
       fireEvent.click(
         within(await rowOf("Saudi Arabia")).getByRole("button", {

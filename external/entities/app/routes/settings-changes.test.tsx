@@ -101,12 +101,13 @@ function fieldsOf(change: HTMLElement) {
 }
 
 describe("/settings/changes", () => {
-  it("shows the Changes tab, current, after Working weeks", async () => {
+  it("shows the Changes tab, current, after Operations teams and Working weeks", async () => {
     renderAt("/settings/changes", data);
 
     expect(await changes()).not.toHaveLength(0);
     const tabs = within(screen.getByRole("navigation", { name: "Settings" }));
     expect(tabs.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Operations teams",
       "Working weeks",
       "Changes",
     ]);
@@ -162,6 +163,21 @@ describe("/settings/changes", () => {
     expect(fieldsOf(edited!)).toEqual({ "Working week": "Sun–Thu → Mon–Fri" });
     expect(added).toHaveTextContent(/^AddedUnited KingdomAlice/);
     expect(fieldsOf(added!)).toEqual({ "Working week": "Sun–Thu" });
+  });
+
+  it("shows only Working weeks' Changes, not an Operations team's", async () => {
+    await add("GB");
+    // Added after the Working week, so it would be newest if it were listed.
+    await data.addOperationsTeam({
+      name: "Settings Changes Team",
+      country: "GB",
+      region: null,
+    });
+    renderAt("/settings/changes", data);
+
+    const [newest] = await changes();
+    expect(newest).toHaveTextContent(/^AddedUnited KingdomAlice/);
+    expect(screen.queryByText(/Settings Changes Team/)).toBeNull();
   });
 
   it("shows odd weeks in short: a single day, days apart, and all seven", async () => {

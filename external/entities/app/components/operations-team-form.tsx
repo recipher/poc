@@ -1,0 +1,126 @@
+import { Button } from "@poc/ui/components/button";
+import { CountrySelect } from "@poc/ui/components/country-select";
+import { FormField } from "@poc/ui/components/form-field";
+import { FormSection } from "@poc/ui/components/form-section";
+import { Input } from "@poc/ui/components/input";
+import { RegionSelect, regionField } from "@poc/ui/components/region-select";
+import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
+import { isCountry } from "@poc/ui/lib/countries";
+import { useState } from "react";
+import { Form, Link, useNavigation, type To } from "react-router";
+
+import {
+  checkOperationsTeam,
+  operationsTeamFields,
+  type OperationsTeam,
+  type OperationsTeamField as Field,
+} from "../lib/operations-teams";
+import { noSuggestions } from "./no-suggestions";
+
+/** What the action returns for a form that didn't validate. */
+export type OperationsTeamFormErrors = {
+  errors: Partial<Record<Field, string>>;
+  values: Record<string, string>;
+};
+
+type OperationsTeamFormProps = {
+  /** The form's heading, if it has one of its own. */
+  title?: string;
+  /** The Operations team to edit, its fields filled in; none to add one. */
+  operationsTeam?: OperationsTeam;
+  /** The last submission's errors and input, if it didn't validate. */
+  invalid?: OperationsTeamFormErrors;
+  cancelTo: To;
+};
+
+/**
+ * An Operations team's fields, to add one or edit one: its name, unique
+ * across every team, its Country, and its optional Region within it, whose
+ * choices are the chosen Country's. The browser checks each field as the
+ * Administrator leaves it, counting what's left to fix on Save; the server
+ * is the authority, and its errors show the same way. Adding one submits
+ * `intent` `add`, and its name as `operationsTeamName`, for its toast.
+ */
+export function OperationsTeamForm({
+  title,
+  operationsTeam,
+  invalid,
+  cancelTo,
+}: OperationsTeamFormProps) {
+  const saving = useNavigation().state === "submitting";
+  const checks = useInlineChecks<Field>({
+    fields: operationsTeamFields,
+    check: checkOperationsTeam,
+    idPrefix: "operations-team",
+    server: invalid,
+  });
+  const values = invalid?.values;
+  const name = values ? values.operationsTeamName : operationsTeam?.name;
+  const country = values ? values.country : operationsTeam?.country;
+  /** The Country chosen so far, whose Regions the Region field offers. */
+  const [chosenCountry, setChosenCountry] = useState(() =>
+    country && isCountry(country) ? country : undefined,
+  );
+  const region = regionField(chosenCountry);
+  const regionValue = values ? values.region : operationsTeam?.region;
+
+  return (
+    <Form
+      method="post"
+      aria-label={title ?? "Operations team details"}
+      className="flex max-w-2xl flex-col gap-6"
+      {...checks.form}
+    >
+      {title && <h2 className="text-xl font-semibold">{title}</h2>}
+      {!operationsTeam && <input type="hidden" name="intent" value="add" />}
+      <FormSection title="The operations team">
+        <FormField
+          {...checks.field("operationsTeamName")}
+          label="Name"
+          hint="Unique across every team"
+        >
+          {(control) => (
+            <Input
+              {...control}
+              name="operationsTeamName"
+              defaultValue={name ?? ""}
+              required
+              {...noSuggestions}
+            />
+          )}
+        </FormField>
+        <FormField {...checks.field("country")} label="Country">
+          {(control) => (
+            <CountrySelect
+              {...control}
+              name="country"
+              defaultValue={country && isCountry(country) ? country : undefined}
+              required
+              className="w-full"
+              onValueChange={setChosenCountry}
+            />
+          )}
+        </FormField>
+        <FormField {...checks.field("region")} {...region}>
+          {(control) => (
+            <RegionSelect
+              {...control}
+              name="region"
+              country={chosenCountry}
+              defaultValue={regionValue}
+              className="w-full"
+            />
+          )}
+        </FormField>
+      </FormSection>
+      <div className="flex gap-2">
+        <Button type="submit" disabled={saving}>
+          {checks.toFix ? `Save (${checks.toFix} to fix)` : "Save"}
+        </Button>
+        <Button variant="outline" asChild>
+          <Link to={cancelTo}>Cancel</Link>
+        </Button>
+      </div>
+    </Form>
+  );
+}

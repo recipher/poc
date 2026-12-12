@@ -2,11 +2,14 @@ import { TabBar } from "@poc/ui/components/tab-bar";
 import { Link, Outlet, useLocation } from "react-router";
 
 /**
- * Settings' tabs, in order, each at its path under `/settings`: Working
- * weeks at Settings' own address, then Changes.
+ * Settings' tabs, in order, each at its path under `/settings`: Operations
+ * teams at Settings' own address, then Working weeks and Changes. A tab is
+ * current on its own address and, for Operations teams, on Add and each
+ * team's pages, under `also`.
  */
 const tabs = [
-  { label: "Working weeks", path: "" },
+  { label: "Operations teams", path: "", also: "/operations-teams/" },
+  { label: "Working weeks", path: "/working-weeks" },
   { label: "Changes", path: "/changes" },
 ];
 
@@ -32,7 +35,9 @@ export default function Settings() {
         tabs={tabs.map((tab) => ({
           label: tab.label,
           href: `${base}${tab.path}`,
-          current: path === `${base}${tab.path}`,
+          current:
+            path === `${base}${tab.path}` ||
+            (tab.also !== undefined && path.startsWith(`${base}${tab.also}`)),
         }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />

@@ -73,7 +73,7 @@ export async function action({ request, context }: Route.ActionArgs) {
   const written = await write?.(context.get(entitiesDataContext), form);
   if (!written) throw data(null, { status: 400 });
   if (!written.ok) return { refused: written.failure };
-  return redirect("/settings");
+  return redirect("/settings/working-weeks");
 }
 
 /** The Country a form names, by name, for its toast. */

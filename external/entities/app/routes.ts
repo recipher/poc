@@ -73,11 +73,20 @@ export default [
       // Edit does elsewhere.
       route(":payGroupId/generate", "routes/schedules-generate.tsx"),
     ]),
-    // Settings and its tabs: Working weeks at its own address, then
-    // Changes.
+    // Settings and its tabs: Operations teams at its own address, then
+    // Working weeks and Changes.
     route("settings", "routes/settings.tsx", [
-      index("routes/settings-working-weeks.tsx"),
+      index("routes/settings-operations-teams.tsx"),
+      route("working-weeks", "routes/settings-working-weeks.tsx"),
       route("changes", "routes/settings-changes.tsx"),
+      // Add, from the list, and an Operations team's page and its tabs,
+      // under the Operations teams tab: Details, its edit form, at the
+      // page's own address, then Changes.
+      route("operations-teams/new", "routes/operations-team-new.tsx"),
+      route("operations-teams/:id", "routes/operations-team.tsx", [
+        index("routes/operations-team-details.tsx"),
+        route("changes", "routes/operations-team-changes.tsx"),
+      ]),
     ]),
   ]),
   route("auth/*", "routes/auth.ts"),

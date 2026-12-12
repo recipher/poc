@@ -77,7 +77,8 @@ describe("addOperationsTeam", () => {
     await add({ name: "Galway Payroll Team", country: "IE", region: null });
 
     const inIreland = (await data.listOperationsTeams()).filter(
-      ({ name }) => name === "Cork Payroll Team" || name === "Galway Payroll Team",
+      ({ name }) =>
+        name === "Cork Payroll Team" || name === "Galway Payroll Team",
     );
     expect(inIreland).toHaveLength(2);
   });

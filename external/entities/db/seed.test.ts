@@ -873,7 +873,12 @@ describe("Entities' seeded Operations teams", () => {
         region,
       })),
     ).toEqual([
-      { id: ukPayrollTeam, name: "UK Payroll Team", country: "GB", region: null },
+      {
+        id: ukPayrollTeam,
+        name: "UK Payroll Team",
+        country: "GB",
+        region: null,
+      },
       {
         id: "01KJ4M8Z2B3W5Q6R7T8V9TM002",
         name: "Scotland Payroll Team",
