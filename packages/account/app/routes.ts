@@ -13,6 +13,7 @@ export default [
     route("accounts/:id", "routes/account.tsx", [
       index("routes/account-workers.tsx"),
       route("legal-entities", "routes/account-legal-entities.tsx"),
+      route("holidays/:year?", "routes/account-holidays.tsx"),
       route("notes", "routes/account-notes.tsx"),
       route("members", "routes/account-members.tsx"),
       route("changes", "routes/account-changes.tsx"),

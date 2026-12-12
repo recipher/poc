@@ -55,6 +55,13 @@ import type {
   MemberInput,
   NoteInput,
 } from "./account-input.server.ts";
+import {
+  daysOf,
+  findAccountHolidays,
+  type AccountDays,
+  type AccountHolidays,
+  type Closure,
+} from "./account-days.server.ts";
 import { accountTuples } from "./account-tuples.server.ts";
 
 /** An Account as the pages show one: no audit columns. */
@@ -160,6 +167,16 @@ type MembersFailure = "notFound" | "archived";
 type MembersResult<F extends string> =
   | { ok: true; value: AccountMember[] }
   | { ok: false; failure: MembersFailure | F };
+
+/** Why a change to an Account's Closures or Worked Holidays was refused. */
+type DaysResult<F extends string> =
+  { ok: true; value: AccountDays } | { ok: false; failure: MembersFailure | F };
+
+/**
+ * An Account's members, Closures and Worked Holidays: the parts of it its
+ * Events carry beside its row.
+ */
+type AccountParts = { members: AccountMember[] } & AccountDays;
 
 /** What Account's loaders read and its actions write, for one request's User. */
 export interface AccountData {
@@ -306,6 +323,51 @@ export interface AccountData {
     id: string,
     input: NoteInput,
   ): Promise<Result<AccountNote, "notFound" | "archived">>;
+  /**
+   * The Holidays tab of the Account with `id` for `year` (ADR 0063): its
+   * Country's whole-Country Holidays, as Account's Copy holds them, each
+   * marked if the Account works it, beside its Closures and Worked
+   * Holidays in the year. `undefined` for an Account there isn't.
+   */
+  findAccountHolidays(
+    id: string,
+    year: number,
+  ): Promise<AccountHolidays | undefined>;
+  /**
+   * Adds a Closure to the Account with `id` on `closure.date`, an ISO date,
+   * past ones included, named if `closure.name` isn't blank, by the User,
+   * resolving to its Closures and Worked Holidays after. Refused for a date
+   * that's already a Closure (`alreadyClosed`) or a Worked Holiday
+   * (`worked`), and while the Account is Archived.
+   *
+   * Every change to an Account's Closures or Worked Holidays is a Change to
+   * the Account (an `edited` one, holding `closures` or `workedHolidays`),
+   * announced as `Account changed` carrying both.
+   */
+  addClosure(
+    id: string,
+    closure: Closure,
+  ): Promise<DaysResult<"alreadyClosed" | "worked">>;
+  /** Deletes the Account's Closure on `date`, as `addClosure` adds one. */
+  removeClosure(id: string, date: string): Promise<DaysResult<"notClosed">>;
+  /**
+   * Adds a Worked Holiday to the Account with `id` on `date`, as
+   * `addClosure` adds a Closure, whether or not a Holiday is taken that
+   * day. Refused for a date that's already a Worked Holiday
+   * (`alreadyWorked`) or a Closure (`closed`).
+   */
+  addWorkedHoliday(
+    id: string,
+    date: string,
+  ): Promise<DaysResult<"alreadyWorked" | "closed">>;
+  /**
+   * Deletes the Account's Worked Holiday on `date`, restoring its Holiday,
+   * as `addWorkedHoliday` adds one.
+   */
+  removeWorkedHoliday(
+    id: string,
+    date: string,
+  ): Promise<DaysResult<"notWorked">>;
 }
 
 const columns = [
@@ -490,7 +552,11 @@ export function createAccountData(
           .executeTakeFirstOrThrow();
         return {
           result: { ok: true, value: toAccount(account) },
-          announce: announcementBy(author, "added", account, []),
+          announce: announcementBy(author, "added", account, {
+            members: [],
+            closures: [],
+            workedHolidays: [],
+          }),
           change: newChange(author, "added", null, account),
         };
       });
@@ -533,7 +599,10 @@ export function createAccountData(
           const members = await dropOwnerAsMember(trx, account);
           return {
             result: { ok: true, value: toAccount(account) },
-            announce: announcementBy(author, "changed", account, members),
+            announce: announcementBy(author, "changed", account, {
+              members,
+              ...(await daysOf(trx, id)),
+            }),
             change: newChange(
               author,
               "edited",
@@ -583,6 +652,65 @@ export function createAccountData(
 
     async removeMember(id, email) {
       return this.changeMemberRoles(id, { email, roles: [] });
+    },
+
+    async findAccountHolidays(id, year) {
+      return findAccountHolidays(db, id, year);
+    },
+
+    async addClosure(id, { date, name }) {
+      return changingDays(id, async (trx, { closures, workedHolidays }) => {
+        if (closures.some((closure) => closure.date === date)) {
+          return "alreadyClosed";
+        }
+        if (workedHolidays.some((worked) => worked.date === date)) {
+          return "worked";
+        }
+        await trx
+          .insertInto("accountClosures")
+          .values({
+            accountId: id,
+            date,
+            name: name?.trim() || null,
+            createdBy: author,
+          })
+          .execute();
+      });
+    },
+
+    async removeClosure(id, date) {
+      return changingDays(id, async (trx) => {
+        const removed = await trx
+          .deleteFrom("accountClosures")
+          .where("accountId", "=", id)
+          .where("date", "=", date)
+          .executeTakeFirst();
+        if (removed.numDeletedRows === 0n) return "notClosed";
+      });
+    },
+
+    async addWorkedHoliday(id, date) {
+      return changingDays(id, async (trx, { closures, workedHolidays }) => {
+        if (workedHolidays.some((worked) => worked.date === date)) {
+          return "alreadyWorked";
+        }
+        if (closures.some((closure) => closure.date === date)) return "closed";
+        await trx
+          .insertInto("accountWorkedHolidays")
+          .values({ accountId: id, date, createdBy: author })
+          .execute();
+      });
+    },
+
+    async removeWorkedHoliday(id, date) {
+      return changingDays(id, async (trx) => {
+        const removed = await trx
+          .deleteFrom("accountWorkedHolidays")
+          .where("accountId", "=", id)
+          .where("date", "=", date)
+          .executeTakeFirst();
+        if (removed.numDeletedRows === 0n) return "notWorked";
+      });
     },
 
     async listChanges(id, { page, size } = {}) {
@@ -667,11 +795,15 @@ export function createAccountData(
           .where("id", "=", id)
           .returning(writtenColumns)
           .executeTakeFirstOrThrow();
-        const members = await membersOf(trx, id);
         const kind = archived ? "archived" : "restored";
         return {
           result: { ok: true, value: toAccount(account) },
-          announce: announcementBy(author, kind, account, members),
+          announce: announcementBy(
+            author,
+            kind,
+            account,
+            await partsOf(trx, id),
+          ),
           change: newChange(author, kind, current, account),
         };
       },
@@ -721,7 +853,10 @@ export function createAccountData(
           .executeTakeFirstOrThrow();
         return {
           result: { ok: true, value: members },
-          announce: announcementBy(author, "changed", account, members),
+          announce: announcementBy(author, "changed", account, {
+            members,
+            ...(await daysOf(trx, id)),
+          }),
           change: newChange(
             author,
             "edited",
@@ -732,6 +867,69 @@ export function createAccountData(
       },
     );
   }
+
+  /**
+   * Runs `change` on the Closures and Worked Holidays of the Account with
+   * `id`, locked, unless it's Archived, as one write: if they differ after,
+   * it bumps the Account's `version`, adds an `edited` Change holding
+   * `closures` and `workedHolidays` and announces `Account changed`,
+   * carrying them. Locking the Account serialises its writes, so two at
+   * once can't both pass `change`'s checks. `change` refuses by returning
+   * its failure.
+   */
+  async function changingDays<F extends string>(
+    id: string,
+    change: (trx: Transaction<DB>, days: AccountDays) => Promise<F | undefined>,
+  ): Promise<DaysResult<F>> {
+    return announcing(async (trx): Promise<Announced<DaysResult<F>>> => {
+      const current = await trx
+        .selectFrom("accounts")
+        .select(columns)
+        .where("id", "=", id)
+        .forUpdate()
+        .executeTakeFirst();
+      if (!current) return { result: { ok: false, failure: "notFound" } };
+      if (current.archived) {
+        return { result: { ok: false, failure: "archived" } };
+      }
+      const before = await daysOf(trx, id);
+      const failure = await change(trx, before);
+      if (failure !== undefined) return { result: { ok: false, failure } };
+      const days = await daysOf(trx, id);
+      if (JSON.stringify(days) === JSON.stringify(before)) {
+        return { result: { ok: true, value: days } };
+      }
+
+      const account = await trx
+        .updateTable("accounts")
+        .set(changeBy(author))
+        .where("id", "=", id)
+        .returning(writtenColumns)
+        .executeTakeFirstOrThrow();
+      return {
+        result: { ok: true, value: days },
+        announce: announcementBy(author, "changed", account, {
+          members: await membersOf(trx, id),
+          ...days,
+        }),
+        change: newChange(
+          author,
+          "edited",
+          { ...current, ...before },
+          { ...account, ...days },
+        ),
+      };
+    });
+  }
+}
+
+/** The Account with `id`'s members, Closures and Worked Holidays. */
+async function partsOf(db: Kysely<DB>, id: string): Promise<AccountParts> {
+  const [members, days] = await Promise.all([
+    membersOf(db, id),
+    daysOf(db, id),
+  ]);
+  return { members, ...days };
 }
 
 /**
@@ -876,7 +1074,10 @@ export async function moveEmail(
         const members = await dropOwnerAsMember(trx, account);
         return {
           result: undefined,
-          announce: announcementBy(SYSTEM, "changed", account, members),
+          announce: announcementBy(SYSTEM, "changed", account, {
+            members,
+            ...(await daysOf(trx, id)),
+          }),
           change: {
             ...newChange(
               SYSTEM,
@@ -917,14 +1118,14 @@ function changeBy(author: Author) {
 }
 
 /**
- * The Event of `kind` by `author` announcing `account` and its `members`,
- * as the write left them.
+ * The Event of `kind` by `author` announcing `account` and its `parts`, as
+ * the write left them.
  */
 function announcementBy(
   author: Author,
   kind: EventKind,
   account: WrittenAccount,
-  members: AccountMember[],
+  parts: AccountParts,
 ): AccountEvent {
   return {
     source: accountSource,
@@ -932,7 +1133,7 @@ function announcementBy(
     detail: {
       id: newId(),
       by: author,
-      account: toAccountRecord(account, members),
+      account: toAccountRecord(account, parts),
     },
   };
 }
@@ -940,14 +1141,15 @@ function announcementBy(
 /**
  * The Change of `kind` to `account` by `author`, for `writeAndAnnounce` to
  * add to its History: `before` is the Account as it was, `null` for one
- * just added. A write that may change the Account's members gives them in
- * both, so the Change holds them only if they changed.
+ * just added. A write that may change the Account's members, Closures or
+ * Worked Holidays gives them in both, so the Change holds them only if they
+ * changed.
  */
 function newChange(
   author: Author,
   kind: ChangeKind,
-  before: (Account & { members?: AccountMember[] }) | null,
-  account: WrittenAccount & { members?: AccountMember[] },
+  before: (Account & Partial<AccountParts>) | null,
+  account: WrittenAccount & Partial<AccountParts>,
 ): NewChange {
   return { record: "account", kind, by: author, before, after: account };
 }
@@ -959,14 +1161,17 @@ function toAccount(account: WrittenAccount): Account {
   ) as Account;
 }
 
-/** An Account as its Events carry it, with its `members` if given. */
+/**
+ * An Account as its Events carry it, with whichever of its members,
+ * Closures and Worked Holidays are given.
+ */
 export function toAccountRecord(
   { updatedAt, ...account }: WrittenAccount,
-  members?: AccountMember[],
+  parts: Partial<AccountParts> = {},
 ): AccountRecord {
   return {
     ...account,
-    ...(members && { members }),
+    ...parts,
     updatedAt: updatedAt.toISOString(),
   };
 }

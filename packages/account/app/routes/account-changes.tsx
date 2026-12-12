@@ -10,6 +10,7 @@ import {
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
 import { regionValue } from "@poc/ui/components/country-and-region";
+import { formatDate, isDate } from "@poc/ui/lib/date";
 import { viewableRecord } from "@poc/fga/react-router.server";
 import { Link, useLocation } from "react-router";
 
@@ -45,8 +46,46 @@ const fields = {
   region: { label: accountFields.region, format: regionValue },
   customerSince: { label: accountFields.customerSince, format: dateValue },
   members: { label: accountFields.members, format: membersValue },
+  closures: { label: accountFields.closures, format: daysValue },
+  workedHolidays: { label: accountFields.workedHolidays, format: daysValue },
   archived: { label: "Archived", format: yesNo },
-} satisfies Record<Exclude<keyof Account, "id"> | "members", ChangeField>;
+} satisfies Record<
+  Exclude<keyof Account, "id"> | "members" | "closures" | "workedHolidays",
+  ChangeField
+>;
+
+const shortWeekday = new Intl.DateTimeFormat("en-GB", {
+  weekday: "short",
+  timeZone: "UTC",
+});
+
+/** Whether `value` is a Closure or Worked Holiday, as a Change holds one. */
+const isDay = (value: unknown): value is { date: string; name?: unknown } =>
+  typeof value === "object" &&
+  value !== null &&
+  typeof (value as { date?: unknown }).date === "string" &&
+  isDate((value as { date: string }).date);
+
+/**
+ * An Account's Closures or Worked Holidays as a Change holds them (ADR
+ * 0063): each by its weekday and date, a Closure with its name if it has
+ * one, "Thu 24 Dec 2026 · Christmas Eve", one to a line, or None.
+ */
+function daysValue(value: unknown) {
+  if (!Array.isArray(value) || !value.every(isDay)) return rawValue(value);
+  if (value.length === 0) return "None";
+  return (
+    <ul className="flex flex-col gap-1">
+      {value.map(({ date, name }) => (
+        <li key={date}>
+          {shortWeekday.format(new Date(`${date}T00:00:00Z`))}{" "}
+          {formatDate(date)}
+          {typeof name === "string" && ` · ${name}`}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * An Account's members as a Change holds them: each email with its roles,

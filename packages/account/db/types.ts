@@ -34,6 +34,14 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface AccountClosures {
+  accountId: string;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  date: string;
+  name: string | null;
+}
+
 export interface AccountMembers {
   accountId: string;
   createdAt: Generated<Timestamp>;
@@ -57,6 +65,13 @@ export interface Accounts {
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
   version: Generated<number>;
+}
+
+export interface AccountWorkedHolidays {
+  accountId: string;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  date: string;
 }
 
 export interface History {
@@ -134,8 +149,10 @@ export interface WorkerCopies {
 }
 
 export interface DB {
+  accountClosures: AccountClosures;
   accountMembers: AccountMembers;
   accounts: Accounts;
+  accountWorkedHolidays: AccountWorkedHolidays;
   history: History;
   holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;

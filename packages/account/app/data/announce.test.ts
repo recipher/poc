@@ -44,6 +44,8 @@ describe("npm run announce", () => {
       by: system,
       account: {
         ...acme,
+        closures: [],
+        workedHolidays: [],
         archived: false,
         version: 1,
         updatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
@@ -54,6 +56,30 @@ describe("npm run announce", () => {
       bus.published.find(({ detail }) => detail.account.id === cobalt.id)!
         .detail.account,
     ).toMatchObject({ archived: true, version: 2, updatedBy: alice });
+  });
+
+  it("carries each Account's Closures and Worked Holidays, so a refilled Copy keeps them", async () => {
+    const data = createAccountData(db, alice, memoryPublisher(), fakeWriter());
+    await data.addClosure(acme.id, {
+      date: "2026-12-24",
+      name: "Christmas Eve",
+    });
+    await data.addWorkedHoliday(acme.id, "2026-12-28");
+    const bus = memoryPublisher<AccountAnnouncedEvent>();
+
+    await announceAccounts(db, bus);
+
+    const account = (id: string) =>
+      bus.published.find(({ detail }) => detail.account.id === id)!.detail
+        .account;
+    expect(account(acme.id)).toMatchObject({
+      closures: [{ date: "2026-12-24", name: "Christmas Eve" }],
+      workedHolidays: [{ date: "2026-12-28" }],
+    });
+    expect(account(cobalt.id)).toMatchObject({
+      closures: [],
+      workedHolidays: [],
+    });
   });
 
   it("announces them again, each with a new Event id, when run again", async () => {

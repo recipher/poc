@@ -176,6 +176,7 @@ describe("an Account's Legal Entities tab", () => {
     ).toEqual([
       "Workers",
       "Legal Entities",
+      "Holidays",
       "Notes",
       "Account members",
       "Changes",

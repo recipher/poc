@@ -22,13 +22,15 @@ import type { Route } from "./+types/account";
 
 /**
  * The Account's tabs, each a child route at the Account's address plus
- * `path`. Another tab is another child route and another entry here.
+ * `path`, and current there and below (Holidays' years). Another tab is
+ * another child route and another entry here.
  * Workers shows only to a User who may view the Account's Workers
  * (`can_view_workers`): a Payroll manager may not (ADR 0062).
  */
 const tabs = [
   { label: "Workers", path: "", workers: true },
   { label: "Legal Entities", path: "/legal-entities" },
+  { label: "Holidays", path: "/holidays" },
   { label: "Notes", path: "/notes" },
   { label: "Account members", path: "/members" },
   { label: "Changes", path: "/changes" },
@@ -148,7 +150,9 @@ export default function Account({ loaderData }: Route.ComponentProps) {
         .map((tab) => ({
           label: tab.label,
           href: `${base}${tab.path}${search}`,
-          current: path === `${base}${tab.path}`,
+          current:
+            path === `${base}${tab.path}` ||
+            (tab.path !== "" && path.startsWith(`${base}${tab.path}/`)),
         }))}
       renderLink={({ href, ...props }) => <Link to={href} {...props} />}
     />
