@@ -1,6 +1,4 @@
-import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
-import type { WorkerRecord } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Grants } from "@poc/fga/testing";
@@ -8,10 +6,14 @@ import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
-import { payDateStructureColumnsOf } from "../data/pay-groups.server";
-import { receive } from "../data/receive.server";
-import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
+import {
+  acme,
+  brightside,
+  openPayGroupFilter,
+  rows,
+  workerFixtures,
+} from "../test/workers";
 
 // A Legal Entity's Workers tab (ADR 0064): who it pays, from Entities'
 // Copy of Workers, filtered by Pay group, for whoever may view the Legal
@@ -25,120 +27,7 @@ const data = createEntitiesData(
   { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
   memoryPublisher(),
 );
-
-const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
-const brightside = "01KHA4R700G65WGGBC6TEJW7C0";
-
-/**
- * Adds a Legal Entity with no Pay group, Internal unless it belongs to
- * `accountId`, returning its id.
- */
-async function addLegalEntity(accountId: string | null = null) {
-  const id = newId();
-  await owner
-    .insertInto("legalEntities")
-    .values({
-      id,
-      legalName: `Payroll ${id} Ltd`,
-      country: "GB",
-      registrationNumber: null,
-      accountId,
-      payrollProviderId: recipherPayroll,
-      archived: false,
-      createdBy: SYSTEM,
-      updatedBy: SYSTEM,
-    })
-    .execute();
-  return id;
-}
-
-/** Gives the Legal Entity `legalEntityId` a Monthly Pay group, returning its id. */
-async function addPayGroup(
-  legalEntityId: string,
-  name: string,
-  archived = false,
-) {
-  const id = newId();
-  await owner
-    .insertInto("payGroups")
-    .values({
-      id,
-      legalEntityId,
-      name,
-      ...payDateStructureColumnsOf({
-        frequency: "monthly",
-        periodStart: null,
-        rule: { kind: "last-day" },
-      }),
-      archived,
-      createdBy: SYSTEM,
-      updatedBy: SYSTEM,
-    })
-    .execute();
-  return id;
-}
-
-const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
-
-/**
- * Puts a Worker in Entities' Copy as Worker's Event would, returning its
- * id: named `name`, of Acme Construction unless `accountId` says otherwise,
- * in `payGroupId`.
- */
-async function addWorker(
-  name: string,
-  worker: Partial<WorkerRecord> & { payGroupId: string | null },
-) {
-  const id = worker.id ?? newId();
-  await receive(db, {
-    source: "poc.worker",
-    detailType: "Worker added",
-    detail: {
-      id: newId(),
-      by,
-      worker: {
-        id,
-        name,
-        role: "Engineer",
-        location: "London",
-        status: "Active",
-        email: `${id}@example.com`,
-        country: "GB",
-        region: null,
-        startDate: "2026-01-05",
-        accountId: acme,
-        archived: false,
-        version: 1,
-        updatedAt: "2026-12-05T10:00:00.000Z",
-        updatedBy: by,
-        ...worker,
-      },
-    },
-  });
-  return id;
-}
-
-/** The Workers tab's rows, each as its cells' text, once they show. */
-async function rows() {
-  const table = await screen.findByRole("table", { name: "Workers" });
-  return within(table)
-    .getAllByRole("row")
-    .slice(1)
-    .map((row) =>
-      within(row)
-        .getAllByRole("cell")
-        .map((cell) => cell.textContent),
-    );
-}
-
-/** Opens the Pay group filter, giving the options it offers. */
-async function openPayGroupFilter() {
-  fireEvent.keyDown(
-    await screen.findByRole("combobox", { name: "Pay group" }),
-    { key: "Enter" },
-  );
-  return screen.findAllByRole("option");
-}
+const { addLegalEntity, addPayGroup, addWorker } = workerFixtures(db, owner);
 
 describe("/entities/:id/workers, for an Administrator", () => {
   it("is a tab after Pay groups, keeping the list's search", async () => {
@@ -397,11 +286,9 @@ describe("/entities/:id/workers, for a Payroll manager", () => {
     ).toBeNull();
   });
 
-  it.each([
-    ["another Account's", brightside],
-    ["an Internal", null],
-  ])("is Not permitted the tab of %s Legal Entity", async (_, accountId) => {
-    const id = await addLegalEntity(accountId);
+  // An Internal one's, as their Employer of record: employer-of-record.test.tsx.
+  it("is Not permitted the tab of another Account's Legal Entity", async () => {
+    const id = await addLegalEntity(brightside);
     await addWorker("Ada Lovelace", {
       payGroupId: await addPayGroup(id, "Monthly"),
     });
