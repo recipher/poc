@@ -33,6 +33,8 @@ export const account: LocalApp = {
       "accounts.updated_by": "Author",
       "notes.author": "Author",
       "account_members.roles": "AccountRole[]",
+      "holiday_country_years.holidays":
+        "ColumnType<SnapshotHoliday[], string, string>",
     },
     imports: {
       AccountRole: "./values.ts#AccountRole",
@@ -40,6 +42,7 @@ export const account: LocalApp = {
       Author: "@poc/db#Author",
       Country: "@poc/ui/lib/countries#Country",
       Plan: "./values.ts#Plan",
+      SnapshotHoliday: "@poc/events#SnapshotHoliday",
     },
   },
 };

@@ -5,6 +5,7 @@
 
 import type { AccountRole, AccountStatus, Plan } from "./values.ts";
 import type { Author } from "@poc/db";
+import type { SnapshotHoliday } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
 import type { ColumnType } from "kysely";
 
@@ -71,6 +72,13 @@ export interface History {
   version: number;
 }
 
+export interface HolidayCountryYears {
+  country: string;
+  holidays: ColumnType<SnapshotHoliday[], string, string>;
+  version: number;
+  year: number;
+}
+
 export interface LegalEntityCopies {
   accountId: string;
   archived: boolean;
@@ -129,6 +137,7 @@ export interface DB {
   accountMembers: AccountMembers;
   accounts: Accounts;
   history: History;
+  holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
   notes: Notes;
