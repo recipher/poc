@@ -140,4 +140,31 @@ describe("account_app", () => {
       /never be changed or removed/,
     );
   });
+
+  it("can keep its Copy of Holidays, but never delete from it, after the role step runs again", async () => {
+    await grantAppRole(owner, "account", "account_app");
+
+    await app
+      .insertInto("holidayCountryYears")
+      .values({ country: "GB", year: 2040, version: 1, holidays: "[]" })
+      .execute();
+    await app
+      .updateTable("holidayCountryYears")
+      .set({ version: 2 })
+      .where("country", "=", "GB")
+      .where("year", "=", 2040)
+      .execute();
+    expect(
+      await app
+        .selectFrom("holidayCountryYears")
+        .select(["version", "holidays"])
+        .where("country", "=", "GB")
+        .where("year", "=", 2040)
+        .executeTakeFirst(),
+    ).toEqual({ version: 2, holidays: [] });
+
+    await expect(
+      app.deleteFrom("holidayCountryYears").execute(),
+    ).rejects.toThrow(/permission denied/);
+  });
 });

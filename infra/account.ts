@@ -1,5 +1,11 @@
 import { impersonationEnvironment } from "@poc/auth/infra";
-import { entitiesSource, settingsSource, workerSource } from "@poc/events";
+import {
+  entitiesSource,
+  holidaysDetailTypes,
+  holidaysSource,
+  settingsSource,
+  workerSource,
+} from "@poc/events";
 
 import { authLinks } from "./auth";
 import { bus } from "./bus";
@@ -40,8 +46,10 @@ const { database, migration } = declareAppDatabase("account", network, {
 
 /**
  * `AccountSubscriber`: applies Worker's Events to Account's Copy of Workers,
- * and Entities' to its Copy of each Account's Legal Entities (ADR 0044),
- * after Account's migrations, with failures kept in `AccountFailedEvents`.
+ * Entities' to its Copy of each Account's Legal Entities (ADR 0044), and
+ * Holidays' Country-year snapshots, `Holidays changed` and `Holidays
+ * announced` alone, to its Copy of Holidays (ADR 0063), after Account's
+ * migrations, with failures kept in `AccountFailedEvents`.
  * On Settings' `Email changed` it moves Accounts to their Owner's new email,
  * publishing their Events to the Bus and writing their tuples to FGA.
  */
@@ -51,7 +59,13 @@ declareSubscriber("account", {
   network,
   migration,
   nudgeLinks: nudgeLinks.publisher,
-  sources: [workerSource, entitiesSource, settingsSource],
+  sources: [workerSource, entitiesSource, settingsSource, holidaysSource],
+  detailTypesOf: {
+    [holidaysSource]: [
+      holidaysDetailTypes.holidaysChanged,
+      holidaysDetailTypes.holidaysAnnounced,
+    ],
+  },
   publishes: true,
   links: fga,
 });

@@ -4,7 +4,7 @@
 // connects as `holidays_app`. `PGHOST` (and `PGPORT`, 5432 by default)
 // point it at a Session Manager port forward to a deployed stage's private
 // cluster instead, over TLS without verifying, as the certificate names the
-// cluster's host. See the README's "Refilling Entities' Copy".
+// cluster's host. See the README's "Refilling the Copies".
 import { createDb } from "@poc/db";
 import { eventBridgePublisher } from "@poc/events/server";
 import { Resource } from "sst";

@@ -1,10 +1,13 @@
 // Account's side of receiving Events (`@poc/events`): applies Worker's Events
 // to Account's read-only Copy of Workers, then nudges Account's pages (ADR
 // 0016), applies Entities' to its Copy of each Account's Legal Entities (ADR
-// 0044), and moves Accounts and their memberships to an Owner's or Account
-// member's new email on Settings' `Email changed` (ADR 0031). `AccountSubscriber`'s handler (`db/subscriber.ts`)
-// calls it, as `account_app`.
+// 0044), Holidays' Country-year snapshots to its Copy of Holidays (ADR
+// 0063), and moves Accounts and their memberships to an Owner's or Account
+// member's new email on Settings' `Email changed` (ADR 0031).
+// `AccountSubscriber`'s handler (`db/subscriber.ts`) calls it, as
+// `account_app`.
 import {
+  holidaysSource,
   isLegalEntityEvent,
   type LegalEntityAnnouncedEvent,
   type LegalEntityEvent,
@@ -22,6 +25,7 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { moveEmail } from "./accounts.server.ts";
+import { applyCountryYear } from "./holiday-country-years.server.ts";
 
 /**
  * Applies a Worker Event to `worker_copies` with `applyToCopy`: a higher
@@ -40,6 +44,12 @@ import { moveEmail } from "./accounts.server.ts";
  * memberships, to the new one, by System (`moveEmail`), publishing each `Account changed` to
  * `publisher` and writing their tuples to `writer`. It nudges nobody for
  * those: `NudgeForwarder` does, from the Events.
+ *
+ * A Holidays snapshot, `Holidays changed` or `Holidays announced` alike,
+ * replaces its Country-year in `holiday_country_years` when its `version`
+ * is higher (`applyCountryYear`), and one with no Holidays is held as any
+ * other, as in Entities' Copy (ADRs 0055, 0063). Writing the Copy is no
+ * Change, and nudges nobody.
  */
 export async function receive(
   db: Kysely<DB>,
@@ -50,6 +60,10 @@ export async function receive(
 ): Promise<void> {
   if (event.source === settingsSource) {
     return moveEmail(db, publisher, writer, event.detail);
+  }
+  if (event.source === holidaysSource) {
+    const { country, year, version, holidays } = event.detail;
+    return applyCountryYear(db, { country, year, version, holidays });
   }
   if (isLegalEntityEvent(event)) return receiveLegalEntity(db, event, nudger);
   if (event.source !== workerSource) return;

@@ -29,12 +29,12 @@ It's part of the Shell–App contract (`@poc/frame`'s README): Holidays vendors 
 
 ## Country-year snapshots
 
-Holidays announces each **Country-year** whole, as one snapshot, for Entities to keep a Copy of ([ADR 0055](../../docs/adr/0055-holidays-announces-each-country-year-as-a-snapshot-that-replaces-entities-copy-of-it.md)): `Holidays changed` after a write to it, and `Holidays announced` when `npm run announce` publishes every Country-year again to fill a Copy ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)). Both carry the same `detail` (`countryYearSnapshotDetail`):
+Holidays announces each **Country-year** whole, as one snapshot, for Entities and Account to keep Copies of ([ADR 0055](../../docs/adr/0055-holidays-announces-each-country-year-as-a-snapshot-that-replaces-entities-copy-of-it.md), [ADR 0063](../../docs/adr/0063-a-legal-entity-account-or-payroll-provider-has-closures-and-worked-holidays-of-its-own.md)): `Holidays changed` after a write to it, and `Holidays announced` when `npm run announce` publishes every Country-year again to fill a Copy ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)). Both carry the same `detail` (`countryYearSnapshotDetail`):
 
 - `id`, the Event's own ULID and its outbox row's id; `country` and `year`; and `version`, the Country-year's, bumped by every write to it. Version 0 is a seeded Copy's, which any real snapshot replaces.
 - `holidays`: every Holiday that counts, which may be none (an empty Country-year is still held). Each has its `name`, `date`, `observed` (its Observed date, left out when it's taken on its date) and `regions`, by `@poc/ui`'s codes, none meaning the whole Country. Removed and Dropped Holidays, and anything else Holidays keeps of them, aren't in it.
 
-Not a record Event, nor a per-Holiday one: a receiver replaces what it holds of the Country-year with the snapshot when its `version` is higher than the one it holds, so duplicates and late ones change nothing. They're part of the Shell–App contract as `Sync finished` is, so they change only by adding fields. Only Entities' rule takes them; the Inbox's names `Sync finished` alone, so a Sync's burst of snapshots never reaches it.
+Not a record Event, nor a per-Holiday one: a receiver replaces what it holds of the Country-year with the snapshot when its `version` is higher than the one it holds, so duplicates and late ones change nothing. They're part of the Shell–App contract as `Sync finished` is, so they change only by adding fields. Only Entities' and Account's rules take them, Account's naming the two alone; the Inbox's names `Sync finished` alone, so a Sync's burst of snapshots never reaches it.
 
 ## Legal Entity Events
 
