@@ -16,7 +16,7 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { recordOf, writtenColumns } from "./legal-entities.server.ts";
 import {
-  payGroupEventOf,
+  payGroupRecordOf,
   writtenPayGroupColumns,
 } from "./pay-groups.server.ts";
 
@@ -66,8 +66,9 @@ export async function announceEntities(
       detail: { id: newId(), by: SYSTEM, legalEntity: recordOf(row) },
     })),
     ...payGroups.map((row): PayGroupAnnouncedEvent => ({
-      ...payGroupEventOf("changed", SYSTEM, row),
+      source: entitiesSource,
       detailType: payGroupAnnouncedDetailType,
+      detail: { id: newId(), by: SYSTEM, payGroup: payGroupRecordOf(row) },
     })),
   ];
   const refused: string[] = [];
