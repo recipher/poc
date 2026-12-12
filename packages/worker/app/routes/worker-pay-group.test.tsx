@@ -589,6 +589,22 @@ describe("the new and edit actions", () => {
     expect(await payGroupIdOf(id)).toBeNull();
   });
 
+  it("refuse an Account the Pay group no longer fits as an error on the Account", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+
+    expect(
+      await edit({ accountId: "", payGroupId: acmeMonthly.id }),
+    ).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: {
+          accountId: `${mismatchIn} Monthly, Acme Construction Ltd belongs to another account`,
+        },
+      },
+    });
+    expect(await payGroupIdOf(catalina.id)).toBe(acmeMonthly.id);
+  });
+
   it("show the refusal on the Pay group field, without a toast", async () => {
     await putIn(catalina.id, null);
     await editCatalina();
@@ -612,6 +628,37 @@ describe("the new and edit actions", () => {
       .set({ archived: false })
       .where("id", "=", acmeMonthly.id)
       .execute();
+  });
+});
+
+const mismatchIn = "Change or clear their pay group first:";
+
+describe("a Country or Account edit that would break the Pay group", () => {
+  it("is refused beside the Country, naming the Pay group, for anyone editing", async () => {
+    await putIn(catalina.id, acmeMonthly.id);
+    await editCatalina(ownerOf([acme.id]));
+
+    fireEvent.click(within(pane()).getByRole("combobox", { name: "Country" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Ireland" }));
+    save();
+
+    const country = () =>
+      within(pane()).getByRole("combobox", { name: "Country" });
+    await waitFor(() =>
+      expect(country()).toHaveAccessibleDescription(
+        `${mismatchIn} Monthly, Acme Construction Ltd is registered in another country`,
+      ),
+    );
+    await expectNoToast();
+    expect(
+      (
+        await owner
+          .selectFrom("workers")
+          .select("country")
+          .where("id", "=", catalina.id)
+          .executeTakeFirstOrThrow()
+      ).country,
+    ).toBe("GB");
   });
 });
 
