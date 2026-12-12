@@ -37,7 +37,11 @@ describe("TooltipContent", () => {
     const { body, arrow } = open();
 
     expect(body).toHaveClass("bg-foreground", "text-background");
-    expect(arrow).toHaveClass("bg-foreground", "fill-foreground");
+    expect(arrow).toHaveClass(
+      "bg-foreground",
+      "fill-foreground",
+      "translate-y-[calc(-50%_-_2px)]",
+    );
   });
 
   it.each([
@@ -61,6 +65,9 @@ describe("TooltipContent", () => {
         "border-b",
       );
       expect(arrow).not.toHaveClass("bg-foreground");
+      // A pixel further out than the default's, so its border meets the
+      // body's edge rather than sitting a pixel inside it.
+      expect(arrow).toHaveClass("translate-y-[calc(-50%_-_1px)]");
     },
   );
 });
