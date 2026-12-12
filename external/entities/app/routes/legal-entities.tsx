@@ -15,7 +15,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, redirect, useLocation } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { isAdministrator } from "../lib/administrator.server";
+import { isAdministrator } from "../lib/fga.server";
 import { viewableAccounts } from "../lib/legal-entity-access.server";
 import {
   listSearchOf,

@@ -14,9 +14,10 @@ import { data, Form, Link, Outlet, redirect, useLocation } from "react-router";
 import {
   isAdministrator,
   requireAdministratorToWrite,
-} from "../lib/administrator.server";
+} from "../lib/fga.server";
 import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
 import { ArchiveLegalEntity } from "../components/archive-legal-entity";
+import { OptionalLink } from "../components/optional-link";
 import {
   BackToList,
   LegalEntityNotFound,
@@ -148,11 +149,10 @@ function PayrollProvider({
   const name = payrollProvider.archived
     ? `${payrollProvider.name} (archived)`
     : payrollProvider.name;
-  if (!linked) return name;
   return (
-    <Link to={`/providers/${payrollProvider.id}`} className="underline">
+    <OptionalLink to={`/providers/${payrollProvider.id}`} linked={linked}>
       {name}
-    </Link>
+    </OptionalLink>
   );
 }
 
@@ -170,14 +170,13 @@ function OperationsTeam({
 }) {
   const operationsTeam = legalEntity.operationsTeam;
   if (!operationsTeam) return "None";
-  if (!linked) return operationsTeam.name;
   return (
-    <Link
+    <OptionalLink
       to={`/settings/operations-teams/${operationsTeam.id}`}
-      className="underline"
+      linked={linked}
     >
       {operationsTeam.name}
-    </Link>
+    </OptionalLink>
   );
 }
 

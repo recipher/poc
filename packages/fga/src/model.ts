@@ -57,11 +57,12 @@ export const gated: readonly Gated[] = [
  * The tuples written with the model, not by any App: each gated App's and
  * Unmigrated Application's `platform`, and the Account App as the Worker
  * App's `account_app`, so whoever owns an Account sees the Worker App and
- * may add Workers there, as Payroll's, so whoever owns an Account sees
- * Payroll, and as Entities', so whoever owns an Account sees Entities, read-
- * only, for their Accounts' Legal Entities (ADR 0062). Nothing writes
- * Payroll's or Entities' `member`s directly, and nothing asks the
- * `can_create` their `account_app` incidentally grants.
+ * may add Workers there, and as Payroll's, so whoever owns an Account sees
+ * Payroll; and the Account App as Entities' `viewer_app`, so whoever owns
+ * an Account sees Entities, read-only, for their Accounts' Legal Entities,
+ * with no `can_create` there (ADR 0062). Nothing writes Payroll's or
+ * Entities' `member`s directly, and nothing asks the `can_create` Payroll's
+ * `account_app` incidentally grants.
  */
 export const fixedTuples: Tuple[] = [
   ...gated.map((app) => ({
@@ -71,7 +72,7 @@ export const fixedTuples: Tuple[] = [
   })),
   { user: "app:account", relation: "account_app", object: "app:worker" },
   { user: "app:account", relation: "account_app", object: "app:payroll" },
-  { user: "app:account", relation: "account_app", object: "app:entities" },
+  { user: "app:account", relation: "viewer_app", object: "app:entities" },
 ];
 
 /**

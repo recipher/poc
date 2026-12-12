@@ -3,7 +3,7 @@ import { data, redirect } from "react-router";
 import {
   requireAdministrator,
   requireAdministratorToWrite,
-} from "../lib/administrator.server";
+} from "../lib/fga.server";
 import { PayrollProviderForm } from "../components/payroll-provider-form";
 import { PayrollProviderNotFound } from "../components/payroll-provider-not-found";
 import { entitiesDataContext } from "../data/legal-entities.server";

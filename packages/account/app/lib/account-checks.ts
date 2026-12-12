@@ -76,9 +76,9 @@ export function checkAccount(
   return errors;
 }
 
-/** What the Members form says is wrong with a field. The server's schema says the same. */
+/** What the Account members form says is wrong with a field. The server's schema says the same. */
 export const memberMessages = {
-  email: "Enter the member's email",
+  email: "Enter the Account member’s email",
   validEmail: "Enter a valid email",
   roles: "Choose at least one role",
 } as const;
@@ -91,7 +91,7 @@ export const memberRefusals = {
   otherDomain: (domain: string) =>
     `Enter an email on the owner’s domain, ${domain}`,
   owner: "They’re the account’s owner",
-  alreadyMember: "They’re already a member",
+  alreadyMember: "They’re already an Account member",
 } as const;
 
 /** Each Account role's name, as the pages show it, in `accountRoles`' order. */

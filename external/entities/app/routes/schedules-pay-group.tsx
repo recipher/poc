@@ -9,8 +9,9 @@ import {
   BackToSchedules,
   SchedulePayGroupNotFound,
 } from "../components/schedule-pay-group-not-found";
+import { OptionalLink } from "../components/optional-link";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { isAdministrator } from "../lib/administrator.server";
+import { isAdministrator } from "../lib/fga.server";
 import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
 import { payDateStructureInWords, payGroupAnchor } from "../lib/pay-groups";
 import { useScheduleSearch } from "../lib/schedule-search";
@@ -146,12 +147,13 @@ export default function SchedulesPayGroup({
             // get a link.
             value: !milestoneSet ? (
               "None"
-            ) : administrator ? (
-              <Link to={`/milestones/${milestoneSet.id}`} className="underline">
-                {milestoneSet.name}, version {milestoneSet.version}
-              </Link>
             ) : (
-              `${milestoneSet.name}, version ${milestoneSet.version}`
+              <OptionalLink
+                to={`/milestones/${milestoneSet.id}`}
+                linked={administrator}
+              >
+                {milestoneSet.name}, version {milestoneSet.version}
+              </OptionalLink>
             ),
           },
         ]}

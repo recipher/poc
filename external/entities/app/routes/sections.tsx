@@ -1,7 +1,7 @@
 import { cn } from "@poc/ui/lib/utils";
 import { NavLink, Outlet, useLocation } from "react-router";
 
-import { isAdministrator } from "../lib/administrator.server";
+import { isAdministrator } from "../lib/fga.server";
 import { keepMilestoneSetSearch } from "../lib/milestone-set-search";
 import { keepPayrollProviderSearch } from "../lib/payroll-provider-search";
 import { keepScheduleSearch } from "../lib/schedule-search";

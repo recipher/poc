@@ -54,16 +54,16 @@ async function addAccount(page: Page, name: string, owner: string) {
   return page.url();
 }
 
-/** Adds `email` as a member with `role` on the Members tab open in `app`. */
+/** Adds `email` as a member with `role` on the Account members tab open in `app`. */
 async function addMember(app: FrameLocator, email: string, role: string) {
-  await app.getByRole("textbox", { name: "Add a member" }).fill(email);
+  await app.getByRole("textbox", { name: "Add an Account member" }).fill(email);
   await app.getByRole("checkbox", { name: role }).first().check();
-  await app.getByRole("button", { name: "Add member" }).click();
+  await app.getByRole("button", { name: "Add Account member" }).click();
 }
 
-/** The members listed on the Members tab open in `app`. */
+/** The members listed on the Account members tab open in `app`. */
 const membersIn = (app: FrameLocator) =>
-  app.getByRole("list", { name: "Members" }).getByRole("listitem");
+  app.getByRole("list", { name: "Account members" }).getByRole("listitem");
 
 /** The profile split's left pane: the only Account the User sees. */
 const profileOf = (page: Page) =>
@@ -95,9 +95,9 @@ async function expectReadOnly(
 
   await page.goto(`${accountUrl}/members`);
   await expect(membersIn(app).filter({ hasText: member })).toContainText(role);
-  await expect(app.getByRole("textbox", { name: "Add a member" })).toHaveCount(
-    0,
-  );
+  await expect(
+    app.getByRole("textbox", { name: "Add an Account member" }),
+  ).toHaveCount(0);
   await expect(app.getByRole("button", { name: "Remove" })).toHaveCount(0);
 
   // Editing by address goes back to the Account's page.
@@ -121,12 +121,12 @@ test.describe("an Account member", () => {
     const quinns = await pageAs(browser, "quinn");
     const owners = appIn(quinns);
     await quinns.goto(`${accountUrl}/members`);
-    await expect(owners.getByText("No members yet.")).toBeVisible();
+    await expect(owners.getByText("No Account members yet.")).toBeVisible();
     await addMember(owners, "rhys@elsewhere.test", "Payroll manager");
     await expect(
       owners.getByText("Enter an email on the owner’s domain, quillco.test"),
     ).toBeVisible();
-    await expect(owners.getByText("No members yet.")).toBeVisible();
+    await expect(owners.getByText("No Account members yet.")).toBeVisible();
 
     await addMember(owners, "rhys@quillco.test", "Payroll manager");
     await expect(membersIn(owners)).toHaveCount(1);
@@ -163,7 +163,7 @@ test.describe("an Account member", () => {
       .getByRole("form", { name: "rhys@quillco.test’s roles" })
       .getByRole("button", { name: "Remove" })
       .click();
-    await expect(owners.getByText("No members yet.")).toBeVisible();
+    await expect(owners.getByText("No Account members yet.")).toBeVisible();
 
     await expect(async () => {
       const response = await rhyss.goto(accountUrl);

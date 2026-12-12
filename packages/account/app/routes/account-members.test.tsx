@@ -104,7 +104,7 @@ function renderAt(url: string, grants?: Grants) {
 
 /** Each member shown, top to bottom: their email, then their roles. */
 async function members() {
-  const list = await screen.findByRole("list", { name: "Members" });
+  const list = await screen.findByRole("list", { name: "Account members" });
   return within(list)
     .getAllByRole("listitem")
     .map((item) => [
@@ -115,8 +115,10 @@ async function members() {
     ]);
 }
 
-const emailField = () => screen.getByRole("textbox", { name: "Add a member" });
-const addForm = () => screen.queryByRole("textbox", { name: "Add a member" });
+const emailField = () =>
+  screen.getByRole("textbox", { name: "Add an Account member" });
+const addForm = () =>
+  screen.queryByRole("textbox", { name: "Add an Account member" });
 
 /** Adds `email` with `roles`, by the form. */
 function addByForm(email: string, roles: string[]) {
@@ -125,7 +127,7 @@ function addByForm(email: string, roles: string[]) {
   for (const role of roles) {
     fireEvent.click(within(form).getByRole("checkbox", { name: role }));
   }
-  fireEvent.click(screen.getByRole("button", { name: "Add member" }));
+  fireEvent.click(screen.getByRole("button", { name: "Add Account member" }));
 }
 
 /** The action, as `grants`' User, posting `fields`. */
@@ -139,20 +141,20 @@ const post = (id: string, fields: [string, string][], grants?: Grants) =>
     context: requestContext(grants),
   } as unknown as Parameters<typeof membersAction>[0]);
 
-describe("an Account's Members tab", () => {
-  it("says “No members yet.” when there are none", async () => {
+describe("an Account's Account members tab", () => {
+  it("says “No Account members yet.” when there are none", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/members`);
 
     expect(await screen.findByRole("note")).toHaveTextContent(
-      "No members yet.",
+      "No Account members yet.",
     );
   });
 
   it("lets its Owner add a member with their roles", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/members`, managerOf(id));
-    await screen.findByText("No members yet.");
+    await screen.findByText("No Account members yet.");
 
     addByForm(" Pam@Novak.test ", ["Payroll manager", "Workforce manager"]);
 
@@ -167,7 +169,7 @@ describe("an Account's Members tab", () => {
   it("refuses an email off the Owner's domain, saying which domain, and keeps what was typed", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/members`, managerOf(id));
-    await screen.findByText("No members yet.");
+    await screen.findByText("No Account members yet.");
 
     addByForm("pam@elsewhere.test", ["Payroll manager"]);
 
@@ -183,7 +185,7 @@ describe("an Account's Members tab", () => {
   it("asks for a role before sending anything", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/members`, managerOf(id));
-    await screen.findByText("No members yet.");
+    await screen.findByText("No Account members yet.");
 
     addByForm("pam@novak.test", []);
 
@@ -221,7 +223,9 @@ describe("an Account's Members tab", () => {
       ).getByRole("button", { name: "Remove" }),
     );
 
-    expect(await screen.findByText("No members yet.")).toBeInTheDocument();
+    expect(
+      await screen.findByText("No Account members yet."),
+    ).toBeInTheDocument();
     expect(await asAlice.listMembers(id)).toEqual([]);
   });
 

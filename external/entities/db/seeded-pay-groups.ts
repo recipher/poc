@@ -41,6 +41,10 @@ export type SeededPayGroup = Omit<
  * kind of Pay date rule. The counted ones start on Monday 5 January 2026.
  * Those two seconds name their own Payroll provider, another than their
  * Legal Entity's (ADR 0050); the rest follow their Legal Entity's.
+ *
+ * Worker's hand-kept Copy of them, in `packages/worker/db/seeded-entities.ts`,
+ * holds the same ids, names and Legal Entities: change one list, change the
+ * other.
  */
 export const seededPayGroups: SeededPayGroup[] = [
   {

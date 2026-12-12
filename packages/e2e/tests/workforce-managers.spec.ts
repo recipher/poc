@@ -77,13 +77,14 @@ test.describe("a Workforce manager", () => {
     const pane = app.getByRole("region", { name: "Selected worker" });
     await expect(pane.getByRole("heading", { name })).toBeVisible();
 
-    // Edits it, with no way to move it to another Account.
+    // Edits it, with no way to move it to another Account or Pay group.
     const renamed = `${name} Edited`;
     await pane.getByRole("link", { name: "Edit" }).click();
     await expect(
       app.getByRole("heading", { name: `Edit ${name}` }),
     ).toBeVisible();
     await expect(app.getByLabel("Account")).not.toBeEditable();
+    await expect(app.getByLabel("Pay group")).not.toBeEditable();
     await app.getByRole("textbox", { name: "Name" }).fill(renamed);
     await app.getByRole("button", { name: "Save" }).click();
     await expect(pane.getByRole("heading", { name: renamed })).toBeVisible();

@@ -13,7 +13,7 @@ import { data, Form, Link, redirect, useNavigation } from "react-router";
 import {
   requireAdministrator,
   requireAdministratorToWrite,
-} from "../lib/administrator.server";
+} from "../lib/fga.server";
 import {
   BackToSchedules,
   SchedulePayGroupNotFound,

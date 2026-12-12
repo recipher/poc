@@ -122,6 +122,7 @@ describe("WorkerSubscriber", () => {
       country: "US",
       region: null,
       ownerEmail: "tom@x.test",
+      memberEmails: [],
       archived: false,
       version: 7,
     });

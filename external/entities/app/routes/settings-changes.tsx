@@ -7,7 +7,7 @@ import { countryName } from "@poc/ui/lib/countries";
 import { searchOf } from "@poc/ui/lib/search-string";
 import { Link } from "react-router";
 
-import { requireAdministrator } from "../lib/administrator.server";
+import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { tabPageOf } from "../lib/list-search";
 import {

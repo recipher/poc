@@ -11,6 +11,8 @@ import { type AppGrant, listCache, type TupleSource } from "@poc/fga/server";
 import { sql } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { AccountRole } from "../../db/values.ts";
+import type { AccountMember } from "./accounts.server.ts";
 
 /**
  * The part of an Account its tuples are made from, as the triggers put it
@@ -22,7 +24,7 @@ import type { DB } from "../../db/types.ts";
  */
 export interface AccountOwnership {
   ownerEmail: string;
-  members?: { email: string; roles: string[] }[];
+  members?: AccountMember[];
 }
 
 /** The User `email` is to FGA, or undefined if FGA can't know them. */
@@ -38,22 +40,31 @@ function knowable(email: string): string | undefined {
 const holdsARole = sql<boolean>`cardinality(roles) > 0`;
 
 /**
- * `<app>#payroll_manager`, kept while the User is a Payroll manager of any
- * Account, Archived ones included (ADR 0062). Every member a state names is
- * checked, so a Payroll manager role taken away is too.
+ * Every Account member a state names, whatever their roles, so a grant
+ * re-checks a member whose role was taken away too.
  */
-function payrollManagerOf(object: string): AppGrant<DB, AccountOwnership> {
+const memberEmails = ({ members = [] }: AccountOwnership) =>
+  members.map(({ email }) => email);
+
+/**
+ * `<object>#<role>`, kept while the User holds `role` on any Account,
+ * Archived ones included (ADR 0062).
+ */
+function roleHolderOf(
+  object: string,
+  role: AccountRole,
+): AppGrant<DB, AccountOwnership> {
   return {
     object,
-    relation: "payroll_manager",
-    emails: ({ members = [] }) => members.map(({ email }) => email),
+    relation: role,
+    emails: memberEmails,
     async holding(db, emails) {
       const rows = await db
         .selectFrom("accountMembers")
         .select("email")
         .distinct()
         .where("email", "in", emails)
-        .where(sql<boolean>`'payroll_manager' = any(roles)`)
+        .where(sql<boolean>`${role} = any(roles)`)
         .execute();
       return rows.map((row) => row.email);
     },
@@ -122,7 +133,7 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
     {
       object: "app:account",
       relation: "account_member",
-      emails: ({ members = [] }) => members.map(({ email }) => email),
+      emails: memberEmails,
       // A member of any Account, Archived ones included.
       async holding(db, emails) {
         const rows = await db
@@ -135,26 +146,11 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
         return rows.map((row) => row.email);
       },
     },
-    // Entities and Payroll, for a Payroll manager of any Account.
-    payrollManagerOf("app:entities"),
-    payrollManagerOf("app:payroll"),
-    {
-      object: "app:worker",
-      relation: "workforce_manager",
-      // Every member the state names, so a role taken away is checked too.
-      emails: ({ members = [] }) => members.map(({ email }) => email),
-      // A Workforce manager of any Account, Archived ones included.
-      async holding(db, emails) {
-        const rows = await db
-          .selectFrom("accountMembers")
-          .select("email")
-          .distinct()
-          .where("email", "in", emails)
-          .where(sql<boolean>`'workforce_manager' = any(roles)`)
-          .execute();
-        return rows.map((row) => row.email);
-      },
-    },
+    // Entities and Payroll, for a Payroll manager of any Account, and the
+    // Worker App, for a Workforce manager of any Account.
+    roleHolderOf("app:entities", "payroll_manager"),
+    roleHolderOf("app:payroll", "payroll_manager"),
+    roleHolderOf("app:worker", "workforce_manager"),
   ],
 
   async ids(db) {

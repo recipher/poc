@@ -39,11 +39,13 @@ const mia: WorkerInput = {
   email: "mia.novak@example.com",
   startDate: "2026-02-02",
   accountId: accountId("Dunmore Estates"),
+  payGroupId: null,
 };
 
 const byName = (name: string) => {
   const { id, ...input } = seeded.find((worker) => worker.name === name)!;
-  return { id, input };
+  // None of the seeded Workers has a Pay group.
+  return { id, input: { ...input, payGroupId: null } };
 };
 
 /**

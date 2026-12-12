@@ -1,8 +1,9 @@
-import { accounts, seededOwner } from "@poc/account/seed";
+import { accounts, members, seededOwner } from "@poc/account/seed";
 import type { Seed } from "@poc/db";
 import { reseed, seedCopy } from "@poc/events/server";
 import type { Insertable } from "kysely";
 
+import { legalEntities, payGroups } from "./seeded-entities.ts";
 import type { DB, Notes, Workers } from "./types.ts";
 
 type Audit = "createdAt" | "createdBy" | "updatedAt" | "updatedBy";
@@ -643,7 +644,8 @@ const notes = workers.flatMap(({ id, accountId }, index) => {
  * the seed or is Archived, bumping its `version` and announcing it, and
  * leaves the others exactly as they are. Then the seeded Notes missing,
  * which, as every Note, are never changed. Then Worker's Copy of Account's
- * seeded Accounts.
+ * seeded Accounts, and its Copies of Entities' seeded Legal Entities and
+ * Pay groups.
  */
 export const seed: Seed<DB> = async (db) => {
   await reseed(db, { table: "workers", rows: workers, seededAt });
@@ -652,7 +654,7 @@ export const seed: Seed<DB> = async (db) => {
     .values(notes)
     .onConflict((oc) => oc.column("id").doNothing())
     .execute();
-  // Worker's Copy of the Accounts Account seeds.
+  // Worker's Copy of the Accounts Account seeds, with their members.
   await seedCopy(
     db,
     "accountCopies",
@@ -662,6 +664,12 @@ export const seed: Seed<DB> = async (db) => {
       country,
       region,
       ownerEmail,
+      memberEmails: members
+        .filter((member) => member.accountId === id)
+        .map(({ email }) => email),
     })),
   );
+  // Worker's Copies of the Legal Entities and Pay groups Entities seeds.
+  await seedCopy(db, "legalEntityCopies", legalEntities);
+  await seedCopy(db, "payGroupCopies", payGroups);
 };

@@ -338,6 +338,44 @@ describe("the controls", () => {
     ).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["Generate", "generate"],
+    ["Generations", "generations"],
+  ])(
+    "refuse a Payroll manager, or an Owner, %s of their own Account's Pay group, by its address",
+    async (_, tab) => {
+      const { payGroupId } = await drafted();
+      renderAt(`/schedules/${payGroupId}/${tab}`, data, {
+        grants: payrollManager,
+      });
+
+      expect(
+        await screen.findByRole("heading", { name: "Not permitted" }),
+      ).toBeInTheDocument();
+    },
+  );
+
+  it("refuse a Payroll manager, or an Owner, generating, approving or discarding their own Account's Schedules", async () => {
+    const { payGroupId } = await drafted();
+    const before = await data.listGenerations(payGroupId);
+
+    await expect(
+      submit(
+        generate,
+        { payGroupId },
+        payrollManager,
+        {},
+        { from: "2027-01-01", to: "2027-02-01" },
+      ),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    for (const intent of ["approve", "discard"]) {
+      await expect(
+        submit(approve, { payGroupId }, payrollManager, {}, { intent }),
+      ).rejects.toMatchObject({ init: { status: 403 } });
+    }
+    expect(await data.listGenerations(payGroupId)).toEqual(before);
+  });
+
   it("leave an Administrator Generate, Approve and Discard on a Pay group's Schedules", async () => {
     const { payGroupId } = await drafted();
     renderAt(`/schedules/${payGroupId}`, data);

@@ -1,4 +1,4 @@
-import type { LegalEntityEvent } from "@poc/events";
+import type { EntitiesEvent } from "@poc/events";
 import { eventBridgePublisher, type Publisher } from "@poc/events/server";
 import { Resource } from "sst";
 
@@ -9,6 +9,6 @@ import { Resource } from "sst";
  * reads the link when it publishes, so a server without it (Isolation's
  * e2e) still serves; its writes' Events wait in the outbox.
  */
-export const publisher: Publisher<LegalEntityEvent> = eventBridgePublisher(
+export const publisher: Publisher<EntitiesEvent> = eventBridgePublisher(
   () => Resource.Bus.name,
 );

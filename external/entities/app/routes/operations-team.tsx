@@ -14,7 +14,7 @@ import {
 import {
   requireAdministrator,
   requireAdministratorToWrite,
-} from "../lib/administrator.server";
+} from "../lib/fga.server";
 import { ArchiveOperationsTeam } from "../components/archive-operations-team";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { legalEntityCount } from "../lib/operations-teams";

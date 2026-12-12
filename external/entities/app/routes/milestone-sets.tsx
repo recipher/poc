@@ -13,7 +13,7 @@ import {
 import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
-import { requireAdministrator } from "../lib/administrator.server";
+import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   milestoneSetListSearchOf,

@@ -10,7 +10,7 @@ import { data, Form, Link, Outlet, redirect, useLocation } from "react-router";
 import {
   requireAdministrator,
   requireAdministratorToWrite,
-} from "../lib/administrator.server";
+} from "../lib/fga.server";
 import { ArchivePayrollProvider } from "../components/archive-payroll-provider";
 import {
   BackToPayrollProviders,

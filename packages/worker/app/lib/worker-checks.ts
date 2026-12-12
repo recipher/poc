@@ -28,6 +28,7 @@ export const workerFields = [
   "role",
   "status",
   "accountId",
+  "payGroupId",
   "startDate",
 ] as const;
 export type WorkerField = (typeof workerFields)[number];

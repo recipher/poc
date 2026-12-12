@@ -2,7 +2,7 @@ import { Badge } from "@poc/ui/components/badge";
 import { exactTime } from "@poc/ui/lib/relative-time";
 import { Link } from "react-router";
 
-import { requireAdministrator } from "../lib/administrator.server";
+import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { useMilestoneSetSearch } from "../lib/milestone-set-search";
 import type { MilestoneSetVersionMade } from "../lib/milestone-sets";

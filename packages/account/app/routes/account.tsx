@@ -30,7 +30,7 @@ const tabs = [
   { label: "Workers", path: "", workers: true },
   { label: "Legal Entities", path: "/legal-entities" },
   { label: "Notes", path: "/notes" },
-  { label: "Members", path: "/members" },
+  { label: "Account members", path: "/members" },
   { label: "Changes", path: "/changes" },
 ];
 

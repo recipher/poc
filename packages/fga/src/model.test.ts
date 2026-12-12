@@ -31,7 +31,7 @@ describe("fixedTuples", () => {
         { user: "app:account", relation: "account_app", object: "app:payroll" },
         {
           user: "app:account",
-          relation: "account_app",
+          relation: "viewer_app",
           object: "app:entities",
         },
       ]),

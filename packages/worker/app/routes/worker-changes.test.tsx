@@ -198,7 +198,7 @@ describe("a Worker's Changes tab", () => {
       within(header)
         .getAllByRole("term")
         .map((term) => term.textContent),
-    ).toEqual(["Location", "Country", "Email", "Started"]);
+    ).toEqual(["Location", "Country", "Email", "Started", "Pay group"]);
     expect(within(header).getByText("Leipzig")).toBeInTheDocument();
     expect(
       within(header).getByRole("link", { name: "ines.brandt@example.com" }),
@@ -230,6 +230,7 @@ describe("a Worker's Changes tab", () => {
       ["Name", "Ines Brandt"],
       ["Role", "Painter"],
       ["Account", "None"],
+      ["Pay group", "None"],
       ["Location", "Leipzig"],
       ["Status", "Active"],
       ["Country", "Germany"],
