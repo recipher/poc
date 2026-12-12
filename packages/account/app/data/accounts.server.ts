@@ -168,7 +168,11 @@ type MembersResult<F extends string> =
   | { ok: true; value: AccountMember[] }
   | { ok: false; failure: MembersFailure | F };
 
-/** Why a change to an Account's Closures or Worked Holidays was refused. */
+/**
+ * A change to an Account's Closures and Worked Holidays: both after, or why
+ * it failed. Not `Result`, a conditional type, which TypeScript can't
+ * resolve while `F` is a type parameter, as it is in `changingDays`.
+ */
 type DaysResult<F extends string> =
   { ok: true; value: AccountDays } | { ok: false; failure: MembersFailure | F };
 
@@ -870,8 +874,8 @@ export function createAccountData(
 
   /**
    * Runs `change` on the Closures and Worked Holidays of the Account with
-   * `id`, locked, unless it's Archived, as one write: if they differ after,
-   * it bumps the Account's `version`, adds an `edited` Change holding
+   * `id`, locked, unless it's Archived, as one write: unless `change`
+   * refuses, which it must if it would change nothing, it bumps the Account's `version`, adds an `edited` Change holding
    * `closures` and `workedHolidays` and announces `Account changed`,
    * carrying them. Locking the Account serialises its writes, so two at
    * once can't both pass `change`'s checks. `change` refuses by returning
@@ -896,10 +900,6 @@ export function createAccountData(
       const failure = await change(trx, before);
       if (failure !== undefined) return { result: { ok: false, failure } };
       const days = await daysOf(trx, id);
-      if (JSON.stringify(days) === JSON.stringify(before)) {
-        return { result: { ok: true, value: days } };
-      }
-
       const account = await trx
         .updateTable("accounts")
         .set(changeBy(author))

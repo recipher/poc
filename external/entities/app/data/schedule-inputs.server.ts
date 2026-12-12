@@ -80,13 +80,14 @@ export async function partyDaysOf(
       workedHolidays: [] as string[],
     },
   };
-  const partyOf = (of: string | null) =>
-    days[of === null ? "payrollProvider" : "legalEntity"];
-  for (const { legalEntityId: of, date, name } of closureRows) {
-    partyOf(of).closures.push({ date, name });
+  // A row names its Legal Entity, or else it's the Payroll provider's.
+  const partyOf = (rowLegalEntityId: string | null) =>
+    days[rowLegalEntityId === null ? "payrollProvider" : "legalEntity"];
+  for (const { legalEntityId: rowLegalEntityId, date, name } of closureRows) {
+    partyOf(rowLegalEntityId).closures.push({ date, name });
   }
-  for (const { legalEntityId: of, date } of workedRows) {
-    partyOf(of).workedHolidays.push(date);
+  for (const { legalEntityId: rowLegalEntityId, date } of workedRows) {
+    partyOf(rowLegalEntityId).workedHolidays.push(date);
   }
   return days;
 }
