@@ -71,6 +71,10 @@ import {
   type PayGroupMilestoneSetData,
 } from "./pay-group-milestone-sets.server.ts";
 import {
+  createOperationsTeamsData,
+  type OperationsTeamsData,
+} from "./operations-teams.server.ts";
+import {
   createPayrollProviderUseData,
   refuseNewPayrollProvider,
   type PayrollProviderListing,
@@ -241,7 +245,8 @@ export type SavePayGroupResult =
  * from `PayrollProvidersData`, what uses them from
  * `PayrollProviderUseData`, its Milestone sets from `MilestoneSetsData`,
  * the ones its Pay groups use from `PayGroupMilestoneSetData`, its
- * Working weeks from `WorkingWeeksData`, and what its Schedules section
+ * Working weeks from `WorkingWeeksData`, its Operations teams from
+ * `OperationsTeamsData`, and what its Schedules section
  * lists from `SchedulesData`.
  */
 export interface EntitiesData
@@ -251,6 +256,7 @@ export interface EntitiesData
     MilestoneSetsData,
     PayGroupMilestoneSetData,
     WorkingWeeksData,
+    OperationsTeamsData,
     SchedulesData {
   /**
    * Page `page` (1 by default) of the Legal Entities whose legal name or
@@ -556,6 +562,7 @@ export function createEntitiesData(
     ...milestoneSets,
     ...payGroupMilestoneSets,
     ...createWorkingWeeksData(db, author),
+    ...createOperationsTeamsData(db, author),
     ...createSchedulesData(db, author, {
       ...milestoneSets,
       ...payGroupMilestoneSets,

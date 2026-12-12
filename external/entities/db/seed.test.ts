@@ -847,3 +847,100 @@ describe("Entities' seeded Regions", () => {
     ]);
   });
 });
+
+describe("Entities' seeded Operations teams", () => {
+  const ukPayrollTeam = "01KJ4M8Z2B3W5Q6R7T8V9TM001";
+
+  const operationsTeams = () =>
+    owner.selectFrom("operationsTeams").selectAll().orderBy("id").execute();
+
+  afterEach(async () => {
+    await owner
+      .updateTable("operationsTeams")
+      .set({ name: "UK Payroll Team", archived: false, version: 1 })
+      .where("id", "=", ukPayrollTeam)
+      .execute();
+  });
+
+  it("holds two in GB, one in Scotland, and one each in NL and PT, with fixed ULIDs, open, at version 1, by System", async () => {
+    const rows = await operationsTeams();
+
+    expect(
+      rows.map(({ id, name, country, region }) => ({
+        id,
+        name,
+        country,
+        region,
+      })),
+    ).toEqual([
+      { id: ukPayrollTeam, name: "UK Payroll Team", country: "GB", region: null },
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9TM002",
+        name: "Scotland Payroll Team",
+        country: "GB",
+        region: "GB-SCT",
+      },
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9TM003",
+        name: "Netherlands Payroll Team",
+        country: "NL",
+        region: null,
+      },
+      {
+        id: "01KJ4M8Z2B3W5Q6R7T8V9TM004",
+        name: "Portugal Payroll Team",
+        country: "PT",
+        region: null,
+      },
+    ]);
+    for (const row of rows) {
+      expect(row).toMatchObject({
+        archived: false,
+        version: 1,
+        createdAt: seededAt,
+        createdBy: SYSTEM,
+        updatedAt: seededAt,
+        updatedBy: SYSTEM,
+      });
+    }
+  });
+
+  it("gives each an Added Change by System, with its name, Country and Region", async () => {
+    const { changes } = await readHistory(owner, {
+      record: "operations-team",
+      id: "01KJ4M8Z2B3W5Q6R7T8V9TM002",
+    });
+
+    expect(changes).toEqual([
+      expect.objectContaining({
+        kind: "added",
+        by: SYSTEM,
+        before: null,
+        after: {
+          name: "Scotland Payroll Team",
+          country: "GB",
+          region: "GB-SCT",
+          archived: false,
+        },
+      }),
+    ]);
+  });
+
+  it("leaves one already there alone, changed or Archived, and changes nothing when run again", async () => {
+    await owner
+      .updateTable("operationsTeams")
+      .set({ name: "UK Payroll Team North", archived: true, version: 3 })
+      .where("id", "=", ukPayrollTeam)
+      .execute();
+    const before = await operationsTeams();
+
+    await runSeed(owner, seed);
+
+    expect(await operationsTeams()).toEqual(before);
+    const { changes } = await readHistory(owner, {
+      record: "operations-team",
+      id: ukPayrollTeam,
+    });
+    expect(changes).toHaveLength(1);
+  });
+});

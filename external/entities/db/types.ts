@@ -137,6 +137,19 @@ export interface MilestoneSetVersions {
   revertedFrom: number | null;
 }
 
+export interface OperationsTeams {
+  archived: Generated<boolean>;
+  country: Country;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  id: string;
+  name: string;
+  region: string | null;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+}
+
 export interface Outbox {
   createdAt: Generated<Timestamp>;
   detail: Json;
@@ -226,6 +239,7 @@ export interface DB {
   milestones: Milestones;
   milestoneSets: MilestoneSets;
   milestoneSetVersions: MilestoneSetVersions;
+  operationsTeams: OperationsTeams;
   outbox: Outbox;
   payGroups: PayGroups;
   payrollProviders: PayrollProviders;
