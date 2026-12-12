@@ -17,6 +17,13 @@ const legalEntities = () =>
   owner.selectFrom("legalEntityCopies").selectAll().orderBy("id").execute();
 const payGroups = () =>
   owner.selectFrom("payGroupCopies").selectAll().orderBy("id").execute();
+const countryYears = () =>
+  owner
+    .selectFrom("holidayCountryYears")
+    .selectAll()
+    .orderBy("country")
+    .orderBy("year")
+    .execute();
 
 describe("Time's seed", () => {
   it("holds a Copy of the platform's 54 seeded Workers, 45 of them on its 8 seeded Accounts, at version 1, none Archived", async () => {
@@ -127,6 +134,36 @@ describe("Time's seed", () => {
     }
   });
 
+  it("holds Entities' 33 seeded Country-years, 11 Countries from 2026 to 2028, at version 0, for any real snapshot to replace", async () => {
+    const held = await countryYears();
+
+    expect(held).toHaveLength(33);
+    expect(new Set(held.map(({ country }) => country))).toEqual(
+      new Set([
+        "AU",
+        "BR",
+        "DE",
+        "GB",
+        "IE",
+        "IN",
+        "JP",
+        "NL",
+        "PT",
+        "US",
+        "ZA",
+      ]),
+    );
+    expect(
+      held.find(({ country, year }) => country === "GB" && year === 2026),
+    ).toMatchObject({
+      version: 0,
+      holidays: expect.arrayContaining([
+        { name: "Christmas Day", date: "2026-12-25", regions: [] },
+      ]),
+    });
+    for (const countryYear of held) expect(countryYear.version).toBe(0);
+  });
+
   it("changes nothing when run again, and never rolls back what Events moved on", async () => {
     await owner
       .updateTable("workerCopies")
@@ -138,11 +175,18 @@ describe("Time's seed", () => {
       .set({ name: "Biweekly site staff", archived: true, version: 2 })
       .where("id", "=", "01KJ4M8Z2B3W5Q6R7T8V9PG005")
       .execute();
+    await owner
+      .updateTable("holidayCountryYears")
+      .set({ version: 1, holidays: JSON.stringify([]) })
+      .where("country", "=", "GB")
+      .where("year", "=", 2027)
+      .execute();
     const copies = async () => ({
       workers: await workers(),
       accounts: await accounts(),
       legalEntities: await legalEntities(),
       payGroups: await payGroups(),
+      countryYears: await countryYears(),
     });
     const before = await copies();
 

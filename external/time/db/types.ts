@@ -3,7 +3,7 @@
  * Please do not edit it manually.
  */
 
-import type { Closure } from "@poc/events";
+import type { Closure, SnapshotHoliday } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
 import type { ColumnType } from "kysely";
 
@@ -25,6 +25,13 @@ export interface AccountCopies {
   region: string | null;
   version: number;
   workedHolidays: ColumnType<string[], string | undefined, string>;
+}
+
+export interface HolidayCountryYears {
+  country: string;
+  holidays: ColumnType<SnapshotHoliday[], string, string>;
+  version: number;
+  year: number;
 }
 
 export interface LegalEntityCopies {
@@ -70,6 +77,7 @@ export interface WorkerCopies {
 
 export interface DB {
   accountCopies: AccountCopies;
+  holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
   payGroupCopies: PayGroupCopies;

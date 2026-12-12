@@ -34,7 +34,7 @@ describe("time_app", () => {
     );
   });
 
-  it("can read, add to and change its Copies of Workers, Accounts, Legal Entities and Pay groups and its cached lists, but never delete from them", async () => {
+  it("can read, add to and change its Copies of Workers, Accounts, Legal Entities, Pay groups and Country-years and its cached lists, but never delete from them", async () => {
     await grantAppRole(owner, "time", "time_app");
     const id = "01KH00000000000000000000TA";
 
@@ -95,6 +95,16 @@ describe("time_app", () => {
       })
       .execute();
     await app
+      .insertInto("holidayCountryYears")
+      .values({ country: "GB", year: 2041, version: 1, holidays: "[]" })
+      .execute();
+    await app
+      .updateTable("holidayCountryYears")
+      .set({ version: 2 })
+      .where("country", "=", "GB")
+      .where("year", "=", 2041)
+      .execute();
+    await app
       .insertInto("listCache")
       .values({
         email: "tess@example.com",
@@ -117,6 +127,7 @@ describe("time_app", () => {
       "accountCopies",
       "legalEntityCopies",
       "payGroupCopies",
+      "holidayCountryYears",
       "listCache",
     ] as const) {
       await expect(app.deleteFrom(table).execute()).rejects.toThrow(

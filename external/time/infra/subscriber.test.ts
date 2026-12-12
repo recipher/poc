@@ -6,8 +6,8 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 // The SST app declares resources as it loads, so this reads its source, as
-// `maintenance.test.ts` does: Time's rule hears Worker's and Account's
-// Events, and each App's `npm run announce` sends a burst of them, so the
+// `maintenance.test.ts` does: Time's rule hears Worker's, Account's,
+// Entities' and Holidays' Events, and each App's `npm run announce` sends a burst of them, so the
 // mapping caps how many `TimeSubscriber`s run at once.
 
 const file = "infra/subscriber.ts";
@@ -47,12 +47,17 @@ function property(object: ts.ObjectLiteralExpression, name: string) {
 }
 
 describe("TimeSubscriber's rule and mapping", () => {
-  it("hears Worker's and Account's Events", () => {
+  it("hears Worker's, Account's, Entities' and Holidays' Events", () => {
     const [rule] = optionsOf("sst.aws.Bus.subscribeQueue", 3);
     const pattern = rule && property(rule, "pattern");
 
-    expect(pattern?.getText(source).replace(/\s+/g, " ")).toBe(
-      "{ source: [workerSource, accountSource] }",
+    expect(
+      pattern
+        ?.getText(source)
+        .replace(/,\s*([\]}])/g, " $1")
+        .replace(/\s+/g, " "),
+    ).toBe(
+      "{ source: [workerSource, accountSource, entitiesSource, holidaysSource] }",
     );
   });
 
