@@ -62,6 +62,7 @@ import {
   fitsWorker,
   mismatches,
   whyMisassigned,
+  employerOfRecord,
   type MisassignedReason,
   type Misfit,
   type PayGroupChoice,
@@ -129,6 +130,12 @@ export type FoundWorker = WorkerWithAccount & {
    * Copies as it's read: none if they aren't.
    */
   misassigned: MisassignedReason[];
+  /**
+   * The Internal Legal Entity that employs the Worker as an EOR worker
+   * (`employerOfRecord`), worked out from the Copies as it's read: `null`
+   * if they aren't one.
+   */
+  employerOfRecord: PayGroupLegalEntity | null;
 };
 
 /**
@@ -207,7 +214,9 @@ export interface WorkerData {
    * then id, `size` (`pageSize` by default) to a page. Everyone visible for
    * a blank query. Leaves Archived Workers out, or, with `archived`, lists
    * only them. With `misassigned`, lists only the Misassigned ones
-   * (`whyMisassigned`). A page past the end is the last.
+   * (`whyMisassigned`), and with `eor`, only the EOR workers
+   * (`employerOfRecord`), both together if both are asked for. A page past
+   * the end is the last.
    */
   searchWorkers(
     query: string,
@@ -215,6 +224,7 @@ export interface WorkerData {
       visible: Viewable;
       archived?: boolean;
       misassigned?: boolean;
+      eor?: boolean;
       page?: number;
       size?: number;
     },
@@ -443,6 +453,7 @@ export function createWorkerData(
         visible,
         archived = false,
         misassigned = false,
+        eor = false,
         page = 1,
         size = pageSize,
       },
@@ -455,6 +466,7 @@ export function createWorkerData(
         )
         .where("archived", "=", archived)
         .$if(misassigned, (qb) => qb.where(isMisassigned(db)))
+        .$if(eor, (qb) => qb.where(isEorWorker(db)))
         .$if(pattern !== undefined, (qb) =>
           qb.where((eb) =>
             eb.or([
@@ -490,6 +502,7 @@ export function createWorkerData(
         worker && {
           ...worker,
           misassigned: whyMisassigned(worker.payGroup, worker),
+          employerOfRecord: employerOfRecord(worker.payGroup, worker),
         }
       );
     },
@@ -1010,6 +1023,24 @@ function isMisassigned(db: Pick<QueryCreator<DB>, "selectFrom">) {
           ]),
         ),
     );
+}
+
+/**
+ * Whether a Worker is an EOR worker, as `employerOfRecord` works it out:
+ * with an Account, in a Pay group the Copy knows, whose Legal Entity the
+ * Copy knows and is Internal.
+ */
+function isEorWorker(db: Pick<QueryCreator<DB>, "selectFrom">) {
+  return (worker: ExpressionBuilder<DB, "workers">) =>
+    worker.and([
+      worker("workers.accountId", "is not", null),
+      worker.exists(
+        withLegalEntities(db)
+          .select(sql.lit(1).as("one"))
+          .where("payGroupCopies.id", "=", worker.ref("workers.payGroupId"))
+          .where("legalEntityCopies.accountId", "is", null),
+      ),
+    ]);
 }
 
 /** A Worker as a page shows it, from the row a write returned. */

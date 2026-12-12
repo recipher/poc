@@ -68,6 +68,18 @@ export function WorkerPayGroup({
 }
 
 /**
+ * That a Worker is an EOR worker (ADR 0064): "EOR worker, employed by
+ * <Internal Legal Entity>", whose legal name is `legalName`.
+ */
+export function WorkerEmployerOfRecord({ legalName }: { legalName: string }) {
+  return (
+    <span className="text-sm text-muted-foreground">
+      EOR worker, employed by {legalName}
+    </span>
+  );
+}
+
+/**
  * The warning that a Worker is Misassigned, with every reason, such as
  * "Pay group Archived" or "Legal Entity registered in IE", `country` being
  * the Legal Entity's.
