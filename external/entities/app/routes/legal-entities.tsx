@@ -15,6 +15,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, redirect, useLocation } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { isAdministrator } from "../lib/administrator.server";
 import {
   listSearchOf,
   searchFor,
@@ -29,8 +30,9 @@ const all = "all";
 
 /**
  * The list's page of Legal Entities, searched, filtered by whom they belong
- * to and paged as the query says, and Entities' Copy of Accounts, for the
- * Belongs-to dropdown. A `belongsTo` that's no Account Entities knows falls back
+ * to and paged as the query says, Entities' Copy of Accounts, for the
+ * Belongs-to dropdown, and whether the User is an Administrator, who alone
+ * may add one. A `belongsTo` that's no Account Entities knows falls back
  * to All, by going to the same page without it.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
@@ -48,6 +50,8 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   }
   return {
     ...list,
+    // Only an Administrator adds a Legal Entity.
+    administrator: await isAdministrator(context),
     accounts,
     ...(await entities.searchLegalEntities(list.query, list)),
   };
@@ -81,6 +85,7 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
     archived,
     size,
     belongsTo,
+    administrator,
     accounts,
     legalEntities,
     page,
@@ -104,12 +109,14 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
           <h1 id="legal-entities-heading" className="text-2xl font-semibold">
             Legal Entities
           </h1>
-          <Button size="sm" asChild>
-            <Link to={{ pathname: "/entities/new", search }}>
-              <PlusIcon aria-hidden className="size-4" />
-              Add
-            </Link>
-          </Button>
+          {administrator && (
+            <Button size="sm" asChild>
+              <Link to={{ pathname: "/entities/new", search }}>
+                <PlusIcon aria-hidden className="size-4" />
+                Add
+              </Link>
+            </Button>
+          )}
         </header>
         <SearchInput
           label="Search legal entities"

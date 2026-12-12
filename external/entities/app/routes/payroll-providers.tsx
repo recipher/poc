@@ -19,6 +19,7 @@ import {
 import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
+import { requireAdministrator } from "../lib/administrator.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   payrollProviderListSearchOf,
@@ -42,6 +43,7 @@ const all = "all";
  * with a Payroll provider, and the one filtered to, by name.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
   const list = payrollProviderListSearchOf(url.search);
   const entities = context.get(entitiesDataContext);

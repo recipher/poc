@@ -1,5 +1,9 @@
 import { data, redirect } from "react-router";
 
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { OperationsTeamForm } from "../components/operations-team-form";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { fieldErrors } from "../data/legal-entity-input.server";
@@ -18,6 +22,7 @@ import type { Route } from "./+types/operations-team-details";
  * as its page is.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
   const [operationsTeam, usedBy] = await Promise.all([
     entities.findOperationsTeam(params.id),
@@ -33,6 +38,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
  * with each wrong field's error and what was typed.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const values: Record<string, string> = {};
   for (const [field, value] of await request.formData()) {
     if (typeof value === "string") values[field] = value;

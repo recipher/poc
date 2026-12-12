@@ -135,6 +135,7 @@ function renderRoot({
         children: [
           {
             Component: Sections,
+            loader: () => ({ administrator: true }),
             children: [
               {
                 path: "/entities",

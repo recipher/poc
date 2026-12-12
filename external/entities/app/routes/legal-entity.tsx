@@ -11,6 +11,10 @@ import { TabBar } from "@poc/ui/components/tab-bar";
 import { Fragment } from "react";
 import { data, Form, Link, Outlet, redirect, useLocation } from "react-router";
 
+import {
+  isAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { ArchiveLegalEntity } from "../components/archive-legal-entity";
 import {
   BackToList,
@@ -35,9 +39,10 @@ import type { Route } from "./+types/legal-entity";
  * Pay groups, the index, at the page's own address, then Changes. Another
  * tab is another child route and another entry here.
  */
-const tabs = [
+const tabs: { label: string; path: string; administrator?: true }[] = [
   { label: "Pay groups", path: "" },
-  { label: "Changes", path: "/changes" },
+  // Its History, which only an Administrator sees.
+  { label: "Changes", path: "/changes", administrator: true },
 ];
 
 /**
@@ -47,15 +52,17 @@ const tabs = [
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [legalEntity, payGroups, drafts] = await Promise.all([
+  const [legalEntity, payGroups, drafts, administrator] = await Promise.all([
     entities.findLegalEntity(params.id),
     entities.listPayGroups(params.id),
     entities.countDrafts(params.id),
+    isAdministrator(context),
   ]);
   if (!legalEntity) throw data(null, { status: 404 });
   const counts = Object.values(drafts);
   return {
     legalEntity,
+    administrator,
     openPayGroups: payGroups.filter((payGroup) => !payGroup.archived),
     drafts: {
       count: counts.reduce((sum, count) => sum + count, 0),
@@ -75,6 +82,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const intent = (await request.formData()).get("intent");
   const entities = context.get(entitiesDataContext);
   const written =
@@ -253,7 +261,7 @@ function Actions({
  * them.
  */
 export default function LegalEntity({ loaderData }: Route.ComponentProps) {
-  const { legalEntity, openPayGroups, drafts } = loaderData;
+  const { legalEntity, administrator, openPayGroups, drafts } = loaderData;
   // A trailing slash reaches the same tab, so it's the same page.
   const path = useLocation().pathname.replace(/\/+$/, "");
   const search = useListSearch();
@@ -266,7 +274,13 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
         title={legalEntity.legalName}
         badges={legalEntity.archived && <ArchivedBadge />}
         actions={
-          <Actions legalEntity={legalEntity} search={search} drafts={drafts} />
+          administrator && (
+            <Actions
+              legalEntity={legalEntity}
+              search={search}
+              drafts={drafts}
+            />
+          )
         }
         details={[
           {
@@ -297,8 +311,9 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
           payGroupsDetail(
             openPayGroups,
             `${base}${search}`,
-            // An Archived Legal Entity is read-only.
-            legalEntity.archived
+            // An Archived Legal Entity is read-only, as it is to anyone but
+            // an Administrator.
+            legalEntity.archived || !administrator
               ? undefined
               : `${base}/pay-groups/new${search}`,
           ),
@@ -306,11 +321,13 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
       />
       <TabBar
         label="Legal entity"
-        tabs={tabs.map((tab) => ({
-          label: tab.label,
-          href: `${base}${tab.path}${search}`,
-          current: path === `${base}${tab.path}`,
-        }))}
+        tabs={tabs
+          .filter((tab) => administrator || !tab.administrator)
+          .map((tab) => ({
+            label: tab.label,
+            href: `${base}${tab.path}${search}`,
+            current: path === `${base}${tab.path}`,
+          }))}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
       <Outlet />
