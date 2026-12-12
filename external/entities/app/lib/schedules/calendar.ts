@@ -4,6 +4,7 @@
 // view uses it, and so does the Year view.
 import { partyNameOf, type Party } from "../milestone-sets";
 import { addDays, isoFrom, isoWeekdayOf, monthEnd, partsOf } from "./days";
+import { closureInWords } from "./moves";
 import { whyNotWorkingOn, type Calendar, type PlacedParty } from "./schedule";
 import type { PeriodStatus } from "./status";
 
@@ -134,7 +135,10 @@ export const partiesInWords = (
     ),
   );
 
-/** A Holiday on a day, once, with the Parties that keep it. */
+/**
+ * A Holiday on a day, once, with the Parties that keep it; or a Closure,
+ * named as `closureInWords` says, with the Parties closed then.
+ */
 export interface DayHoliday {
   name: string;
   parties: Party[];
@@ -147,10 +151,12 @@ export interface CalendarDay {
 }
 
 /**
- * `date` for `parties`, as the calculation reads `calendar`: each Holiday
- * kept that day (on its Observed date, should it have one) once, with the
- * Parties that keep it, in `parties`' order; and the Parties for which
- * it's not a working day, by a Holiday or their Working week.
+ * `date` for `parties`, as the calculation reads `calendar` and their
+ * places: each Holiday kept that day (on its Observed date, should it have
+ * one) and each of their Closures that day, once, with the Parties that
+ * keep it (a Holiday they work left out), in `parties`' order; and the Parties
+ * for which it's not a working day, by a Holiday, a Closure or their
+ * Working week.
  */
 export function calendarDayOf(
   calendar: Calendar,
@@ -163,10 +169,12 @@ export function calendarDayOf(
     const reasons = whyNotWorkingOn(calendar, [party], date);
     if (reasons.length > 0) off.push(party.party);
     for (const reason of reasons) {
-      if (reason.kind !== "holiday") continue;
-      const keeping = holidays.get(reason.name) ?? [];
+      if (reason.kind === "outside-working-week") continue;
+      const name =
+        reason.kind === "holiday" ? reason.name : closureInWords(reason.name);
+      const keeping = holidays.get(name) ?? [];
       if (!keeping.includes(party.party)) keeping.push(party.party);
-      holidays.set(reason.name, keeping);
+      holidays.set(name, keeping);
     }
   }
   return {

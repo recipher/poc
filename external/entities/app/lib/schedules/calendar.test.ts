@@ -82,6 +82,55 @@ describe("a calendar day", () => {
   });
 });
 
+describe("a calendar day, with the Parties' Closures and Worked Holidays", () => {
+  // The Legal Entity works Good Friday and closes on Thu 25 Mar, named,
+  // and on Mon 29 Mar; the Account closes on Thu 25 Mar too, unnamed.
+  const own: PlacedParty[] = [
+    {
+      party: "legalEntity",
+      id: "le",
+      country: "GB",
+      region: "GB-SCT",
+      closures: [
+        { date: "2027-03-25", name: "Founders’ Day" },
+        { date: "2027-03-29", name: null },
+      ],
+      workedHolidays: ["2027-03-26"],
+    },
+    {
+      party: "account",
+      id: "ac",
+      country: "GB",
+      region: null,
+      closures: [{ date: "2027-03-25", name: null }],
+    },
+    { party: "payrollProvider", id: "pp", country: "IE", region: null },
+  ];
+
+  it("shows each Party's Closures beside the Holidays, by name should they have one", () => {
+    expect(calendarDayOf(calendar, own, "2027-03-25")).toEqual({
+      holidays: [
+        { name: "Closure, Founders’ Day", parties: ["legalEntity"] },
+        { name: "Closure", parties: ["account"] },
+      ],
+      off: ["legalEntity", "account"],
+    });
+    expect(calendarDayOf(calendar, own, "2027-03-29")).toEqual({
+      holidays: [{ name: "Closure", parties: ["legalEntity"] }],
+      off: ["legalEntity"],
+    });
+  });
+
+  it("doesn't show a Holiday as a day off for a Party that works it", () => {
+    expect(calendarDayOf(calendar, own, "2027-03-26")).toEqual({
+      holidays: [
+        { name: "Good Friday", parties: ["account", "payrollProvider"] },
+      ],
+      off: ["account", "payrollProvider"],
+    });
+  });
+});
+
 describe("an Operations team's calendar day", () => {
   const operated: CalendarParty[] = [
     {
