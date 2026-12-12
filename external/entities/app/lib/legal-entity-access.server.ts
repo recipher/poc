@@ -43,3 +43,27 @@ export async function requireLegalEntityViewable(
     ));
   if (!viewable) notPermitted();
 }
+
+/**
+ * Of the Accounts `accountIds`, those whose Workers the request's User may
+ * open in the Worker App, so whose names link there: every one for an
+ * Administrator, else those they hold `can_view_workers` on, an Account's
+ * Owner but not its Payroll manager. One Check per distinct Account. Never
+ * Unallocated (`null`), whose Workers only an Administrator opens.
+ */
+export async function workersViewable(
+  context: Readonly<RouterContextProvider>,
+  accountIds: readonly (string | null)[],
+): Promise<(accountId: string | null) => boolean> {
+  if (await isAdministrator(context)) return () => true;
+  const distinct = [
+    ...new Set(accountIds.filter((id): id is string => id !== null)),
+  ];
+  const viewable = await askFga(context, (asker) =>
+    Promise.all(
+      distinct.map((id) => asker.check(`account:${id}`, "can_view_workers")),
+    ),
+  );
+  const accounts = new Set(distinct.filter((_, index) => viewable[index]));
+  return (accountId) => accountId !== null && accounts.has(accountId);
+}

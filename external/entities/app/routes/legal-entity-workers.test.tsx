@@ -14,7 +14,9 @@ import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
 
 // A Legal Entity's Workers tab (ADR 0064): who it pays, from Entities'
-// Copy of Workers, filtered by Pay group. Administrators only, for now.
+// Copy of Workers, filtered by Pay group, for whoever may view the Legal
+// Entity (ADR 0062). A name links to the Worker App only for a User it
+// lets in.
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -301,38 +303,132 @@ describe("/entities/:id/workers, for an Administrator", () => {
   });
 });
 
-describe("/entities/:id/workers, for anyone but an Administrator", () => {
-  /** A Payroll manager of Acme Construction, as the model gives them. */
-  const payrollManager: Grants = {
+describe("/entities/:id/workers, for an Account's Owner", () => {
+  /** Acme Construction's Owner, as the model gives them. */
+  const accountOwner: Grants = {
     "app:entities": ["can_view"],
-    [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
+    [`account:${acme}`]: [
+      "can_view",
+      "can_add_worker",
+      "can_view_workers",
+      "can_view_legal_entities",
+    ],
   };
 
-  /** An Acme Construction Legal Entity paying one Worker. */
-  async function acmeLegalEntity() {
+  it("shows the tab on their Account's Legal Entity, each name linked", async () => {
     const id = await addLegalEntity(acme);
-    await addWorker("Ada Lovelace", {
+    const ada = await addWorker("Ada Lovelace", {
       payGroupId: await addPayGroup(id, "Monthly"),
     });
-    return id;
-  }
-
-  it("hides the tab on their Account's Legal Entity", async () => {
-    const id = await acmeLegalEntity();
-    renderAt(`/entities/${id}`, data, { grants: payrollManager });
+    renderAt(`/entities/${id}/workers`, data, {
+      grants: accountOwner,
+      shellOrigin: "https://shell.example",
+    });
 
     const tabs = within(
       await screen.findByRole("navigation", { name: "Legal entity" }),
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
+      "Workers",
       "Holidays",
     ]);
+    expect(await rows()).toEqual([["Ada Lovelace", "Monthly"]]);
+    expect(
+      within(screen.getByRole("table", { name: "Workers" })).getByRole("link", {
+        name: "Ada Lovelace",
+      }),
+    ).toHaveAttribute("href", `https://shell.example/worker/workers/${ada}`);
   });
 
-  it("is Not permitted the tab by its address", async () => {
-    const id = await acmeLegalEntity();
+  it("doesn't link a Misassigned Worker of an Account whose Workers they may not view", async () => {
+    const id = await addLegalEntity(acme);
+    const monthly = await addPayGroup(id, "Monthly");
+    await addWorker("Ada Lovelace", { payGroupId: monthly });
+    await addWorker("Grace Hopper", {
+      payGroupId: monthly,
+      accountId: brightside,
+    });
+    renderAt(`/entities/${id}/workers`, data, {
+      grants: accountOwner,
+      shellOrigin: "https://shell.example",
+    });
+
+    await rows();
+    const table = screen.getByRole("table", { name: "Workers" });
+    expect(
+      within(table)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Ada Lovelace"]);
+  });
+});
+
+describe("/entities/:id/workers, for a Payroll manager", () => {
+  /** A Payroll manager of Acme Construction, as the model gives them. */
+  const payrollManager: Grants = {
+    "app:entities": ["can_view"],
+    [`account:${acme}`]: ["can_view", "can_view_legal_entities"],
+  };
+
+  it("shows the tab on their Account's Legal Entity, each name plain text", async () => {
+    const id = await addLegalEntity(acme);
+    await addWorker("Ada Lovelace", {
+      payGroupId: await addPayGroup(id, "Monthly"),
+    });
+    renderAt(`/entities/${id}/workers`, data, {
+      grants: payrollManager,
+      shellOrigin: "https://shell.example",
+    });
+
+    const tabs = within(
+      await screen.findByRole("navigation", { name: "Legal entity" }),
+    ).getAllByRole("link");
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      "Pay groups",
+      "Workers",
+      "Holidays",
+    ]);
+    expect(await rows()).toEqual([["Ada Lovelace", "Monthly"]]);
+    expect(
+      within(screen.getByRole("table", { name: "Workers" })).queryByRole(
+        "link",
+      ),
+    ).toBeNull();
+  });
+
+  it.each([
+    ["another Account's", brightside],
+    ["an Internal", null],
+  ])("is Not permitted the tab of %s Legal Entity", async (_, accountId) => {
+    const id = await addLegalEntity(accountId);
+    await addWorker("Ada Lovelace", {
+      payGroupId: await addPayGroup(id, "Monthly"),
+    });
     renderAt(`/entities/${id}/workers`, data, { grants: payrollManager });
+
+    expect(
+      await screen.findByRole("heading", { name: "Not permitted" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("/entities/:id/workers, for a Workforce manager", () => {
+  /**
+   * A Workforce manager of Acme Construction, as the model gives them,
+   * who may view its Workers but none of its Legal Entities.
+   */
+  const workforceManager: Grants = {
+    "app:entities": ["can_view"],
+    [`account:${acme}`]: ["can_view", "can_add_worker", "can_view_workers"],
+  };
+
+  it("is Not permitted the tab of their Account's Legal Entity", async () => {
+    const id = await addLegalEntity(acme);
+    await addWorker("Ada Lovelace", {
+      payGroupId: await addPayGroup(id, "Monthly"),
+    });
+    renderAt(`/entities/${id}/workers`, data, { grants: workforceManager });
 
     expect(
       await screen.findByRole("heading", { name: "Not permitted" }),

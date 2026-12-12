@@ -43,9 +43,9 @@ import type { Route } from "./+types/legal-entity";
  */
 const tabs: { label: string; path: string; administrator?: true }[] = [
   { label: "Pay groups", path: "" },
-  // Who it pays, from Entities' Copy of Workers (ADR 0064), which only an
-  // Administrator sees for now.
-  { label: "Workers", path: "/workers", administrator: true },
+  // Who it pays, from Entities' Copy of Workers (ADR 0064), which whoever
+  // may view it sees.
+  { label: "Workers", path: "/workers" },
   // Its Holidays and Closures, which whoever may view it sees.
   { label: "Holidays", path: "/holidays" },
   // Its History, which only an Administrator sees.
