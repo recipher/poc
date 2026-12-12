@@ -7,7 +7,13 @@ import { sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules.ts";
+import {
+  addOperationsTeamIn,
+  addSchedulablePayGroup,
+  fundingByOperationsTeam,
+  holdCountryYears,
+} from "../test/schedules.ts";
+import { applyCountryYears } from "./holiday-country-years.server.ts";
 import {
   createEntitiesData,
   type EntitiesData,
@@ -296,6 +302,100 @@ describe("generateSchedules", () => {
       "2027-01-01": ["2027-01-27", "2027-01-29"],
     });
     expect(await changesOf(payGroupId, "2026-12-01")).toHaveLength(1);
+  });
+
+  it("lands an Operations team's Milestone on a working day for the team, its Region's Holidays too", async () => {
+    // The team's in Geneva, whose Holiday is Tue 29 Dec; Zurich's, Mon 28
+    // Dec, isn't the team's.
+    const team = await addOperationsTeamIn(data, "CH", "CH-GE");
+    const { payGroupId, milestoneSetId } = await addSchedulablePayGroup(
+      owner,
+      data,
+      "DE",
+      { operationsTeamId: team },
+    );
+    await holdCountryYears(owner, "DE", { 2026: {}, 2027: {} });
+    await applyCountryYears(owner, [
+      {
+        country: "CH",
+        year: 2026,
+        version: 1,
+        holidays: [
+          { name: "Geneva Day", date: "2026-12-29", regions: ["CH-GE"] },
+          { name: "Zurich Day", date: "2026-12-28", regions: ["CH-ZH"] },
+        ],
+      },
+      { country: "CH", year: 2027, version: 1, holidays: [] },
+    ]);
+    await fundingByOperationsTeam(data, milestoneSetId);
+
+    await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+
+    const [draft] = await data.listDrafts(payGroupId);
+    expect(draft!.dates).toEqual([
+      { milestone: "Funding", gapAlone: "2026-12-29", landed: "2026-12-28" },
+      { milestone: "Pay date", gapAlone: "2026-12-31", landed: "2026-12-31" },
+    ]);
+    const [listed] = await data.listSchedules(payGroupId);
+    expect(listed!.draft!.inputs.parties).toEqual({
+      legalEntity: { id: expect.any(String), country: "DE", region: null },
+      operationsTeam: { id: team, country: "CH", region: "CH-GE" },
+    });
+  });
+
+  it("skips each period whose Milestone has only the Operations team as its Party when the Legal Entity has none, naming it missing", async () => {
+    const { payGroupId, legalEntityId, milestoneSetId } =
+      await addSchedulablePayGroup(owner, data, "IS");
+    await owner
+      .updateTable("legalEntities")
+      .set({ operationsTeamId: null })
+      .where("id", "=", legalEntityId)
+      .execute();
+    await holdCountryYears(owner, "IS", { 2026: {}, 2027: {} });
+    await fundingByOperationsTeam(data, milestoneSetId);
+
+    const generated = await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+
+    const missing = [{ kind: "missing-party", party: "operationsTeam" }];
+    expect(outcomesOf(generated)).toEqual([
+      { first: "2026-12-01", kind: "skipped", reasons: missing },
+      { first: "2027-01-01", kind: "skipped", reasons: missing },
+    ]);
+    expect(await landed(payGroupId)).toEqual({});
+  });
+
+  it("skips a period whose Milestone has the Operations team with another Party when the Legal Entity has none", async () => {
+    const { payGroupId, legalEntityId, milestoneSetId } =
+      await addSchedulablePayGroup(owner, data, "LI");
+    await owner
+      .updateTable("legalEntities")
+      .set({ operationsTeamId: null })
+      .where("id", "=", legalEntityId)
+      .execute();
+    await holdCountryYears(owner, "LI", { 2026: {}, 2027: {} });
+    await fundingByOperationsTeam(data, milestoneSetId, {
+      withLegalEntity: true,
+    });
+
+    const generated = await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+
+    expect(outcomesOf(generated)).toEqual([
+      {
+        first: "2026-12-01",
+        kind: "skipped",
+        reasons: [{ kind: "missing-party", party: "operationsTeam" }],
+      },
+    ]);
+    expect(await landed(payGroupId)).toEqual({});
   });
 
   it("makes no Draft for a period that matches its Live Schedule, discarding the one it had", async () => {

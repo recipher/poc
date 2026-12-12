@@ -158,6 +158,8 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
     .first();
   await payrollProvider.click();
   await page.getByRole("option", { name: /Lohnwerk GmbH/ }).click();
+  await form.getByRole("combobox", { name: "Operations team" }).click();
+  await page.getByRole("option", { name: "UK Payroll Team" }).click();
   await form.getByLabel("Registration number (optional)").fill("HRB 4711");
 
   // Its first Pay group, named from its Pay frequency until typed over.
@@ -228,6 +230,8 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
   await page.getByRole("option", { name: "Ireland" }).click();
   await payrollProvider.click();
   await page.getByRole("option", { name: /Liffey Payroll Bureau/ }).click();
+  await form.getByRole("combobox", { name: "Operations team" }).click();
+  await page.getByRole("option", { name: "UK Payroll Team" }).click();
   await firstPayGroup.getByRole("combobox", { name: "Pay frequency" }).click();
   await page.getByRole("option", { name: "Monthly", exact: true }).click();
   await firstPayGroup.getByRole("combobox", { name: "Pay date rule" }).click();

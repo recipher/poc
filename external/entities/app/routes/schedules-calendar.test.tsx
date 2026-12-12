@@ -7,7 +7,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { renderAt } from "../test/render";
-import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+import {
+  addOperationsTeamIn,
+  addSchedulablePayGroup,
+  fundingByOperationsTeam,
+  holdCountryYears,
+} from "../test/schedules";
 
 // The tests generate and approve Schedules, so they get their own
 // database, each in a Country of its own with a small invented calendar.
@@ -245,5 +250,60 @@ describe("the Schedules tab's views", () => {
       ),
     );
     expect(await row("Dec 2026")).toHaveAttribute("data-focused");
+  });
+});
+
+describe("the calendars' Operations team", () => {
+  /**
+   * A Pay group in LT operated by a team in IE, keeping Funding: Tue 29
+   * Dec 2026 is the team's Holiday, so Dec's Funding moves to Mon 28 Dec.
+   * Its ids, and the team's name.
+   */
+  async function operated() {
+    const team = await addOperationsTeamIn(data, "IE");
+    const added = await addSchedulablePayGroup(owner, data, "LT", {
+      operationsTeamId: team,
+    });
+    await holdCountryYears(owner, "LT", { 2026: {}, 2027: {} });
+    await holdCountryYears(owner, "IE", {
+      2026: { "Team Day": "2026-12-29" },
+      2027: {},
+    });
+    await fundingByOperationsTeam(data, added.milestoneSetId);
+    const generated = await data.generateSchedules(added.payGroupId, {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+    if (!generated.ok) throw new Error(generated.failure);
+    return { ...added, name: (await data.findOperationsTeam(team))!.name };
+  }
+
+  it("shows the team's Holidays among the other Parties', named by the team's name", async () => {
+    const { payGroupId, name } = await operated();
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    await view("Month");
+    const shown = await pane();
+    expect(
+      within(shown.getByRole("group", { name: "Holidays of" })).getByRole(
+        "button",
+        { name: new RegExp(`^Operations team${name}`) },
+      ),
+    ).toHaveAttribute("aria-pressed", "true");
+    const teamDay = within(await day("Tue 29 Dec 2026")).getByText("Team Day");
+    expect(teamDay.closest("[data-holiday]")).toHaveAttribute("title", name);
+    expect(
+      within(await day("Mon 28 Dec 2026")).getByRole("button", {
+        name: "Funding Dec ’26",
+      }),
+    ).toBeInTheDocument();
+
+    await view("Year");
+    fireEvent.click(
+      (await pane()).getByRole("button", { name: "Tue 29 Dec 2026" }),
+    );
+    expect(
+      (await pane()).getByRole("region", { name: "Chosen day" }),
+    ).toHaveTextContent(`Team DayOperations team, ${name}`);
   });
 });

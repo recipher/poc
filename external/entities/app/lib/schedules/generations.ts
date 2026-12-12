@@ -1,9 +1,9 @@
-import { partyNames } from "../milestone-sets";
+import { partyNames, type Party } from "../milestone-sets";
 import type { PayDateStructure, PayFrequency } from "../pay-groups";
 import type { WorkingWeek } from "../working-weeks";
 import { partsOf } from "./days";
 import type { PayPeriod } from "./pay-periods";
-import type { Party, PartyPlace, UnmadeReason } from "./schedule";
+import type { PartyPlace, UnmadeReason } from "./schedule";
 
 /**
  * A Schedule's states (ADR 0057): a Draft, generated and not yet approved;

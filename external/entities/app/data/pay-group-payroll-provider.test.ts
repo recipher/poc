@@ -10,6 +10,7 @@ import type { DB } from "../../db/types.ts";
 import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import type { PayGroupInput } from "./pay-group-input.server.ts";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The cases add Legal Entities, Pay groups and Payroll providers, and
 // Archive some, so they get their own database.
@@ -70,6 +71,7 @@ async function addLegalEntity(legalName: string, payrollProviderId: string) {
     region: null,
     registrationNumber: null,
     payrollProviderId,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup: monthlyPayGroup,
   });
   if (!result.ok) throw new Error(result.failure);
@@ -224,6 +226,7 @@ describe("a Pay group's own Payroll provider", () => {
       region: null,
       registrationNumber: null,
       payrollProviderId: lohnwerk,
+      operationsTeamId: ukPayrollTeam,
       firstPayGroup: { ...monthlyPayGroup, payrollProviderId: northgate },
     });
     if (!result.ok) throw new Error(result.failure);
@@ -245,6 +248,7 @@ describe("a Pay group's own Payroll provider", () => {
         region: null,
         registrationNumber: null,
         payrollProviderId: lohnwerk,
+        operationsTeamId: ukPayrollTeam,
         firstPayGroup: { ...monthlyPayGroup, payrollProviderId },
       });
 
@@ -280,6 +284,7 @@ describe("a Legal Entity's Payroll provider change", () => {
       region: null,
       registrationNumber: null,
       payrollProviderId: northgate,
+      operationsTeamId: ukPayrollTeam,
     });
 
     const { changes } = await data.listChanges(id);
@@ -356,6 +361,7 @@ describe("listPayrollProviderUsedBy's Pay groups", () => {
       region: null,
       registrationNumber: null,
       payrollProviderId: after,
+      operationsTeamId: ukPayrollTeam,
     });
 
     expect(await data.listPayrollProviderUsedBy(before)).toEqual({

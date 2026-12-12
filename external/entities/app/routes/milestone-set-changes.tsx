@@ -21,6 +21,7 @@ import {
   milestoneSides,
   milestonesWithGaps,
   partiesInWords,
+  partyKinds,
   type Milestone,
 } from "../lib/milestone-sets";
 import { payFrequencies, payFrequencyNames } from "../lib/pay-groups";
@@ -36,9 +37,10 @@ function isMilestone(value: unknown): value is Milestone {
     isOneOf(milestoneSides, milestone.side) &&
     typeof milestone.days === "number" &&
     (milestone.role === null || isMilestoneRole(milestone.role)) &&
-    typeof milestone.legalEntity === "boolean" &&
-    typeof milestone.account === "boolean" &&
-    typeof milestone.payrollProvider === "boolean"
+    // A Change made before a kind of Party was added has none of it.
+    partyKinds.every((party) =>
+      ["boolean", "undefined"].includes(typeof milestone[party]),
+    )
   );
 }
 

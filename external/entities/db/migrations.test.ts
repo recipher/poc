@@ -514,3 +514,150 @@ describe("the Legal Entities' Payroll providers backfill", () => {
     });
   });
 });
+
+describe("the Milestones' Operations team Party", () => {
+  const addOperationsTeam =
+    migrations["2026121202_add_milestone_operations_team"]!;
+
+  it("is false on every existing Milestone, which keeps its other Parties", async () => {
+    await rolledBack(async (trx) => {
+      // The seed's Milestones the Operations team keeps alone first, as
+      // the old check refuses them.
+      await trx
+        .deleteFrom("milestones")
+        .where("operationsTeam", "=", true)
+        .execute();
+      await addOperationsTeam.down!(trx);
+      const before = await trx
+        .selectFrom("milestones")
+        .selectAll()
+        .orderBy("versionId")
+        .orderBy("position")
+        .execute();
+      expect(before.length).toBeGreaterThan(0);
+
+      await addOperationsTeam.up(trx);
+
+      expect(
+        await trx
+          .selectFrom("milestones")
+          .selectAll()
+          .orderBy("versionId")
+          .orderBy("position")
+          .execute(),
+      ).toEqual(before.map((each) => ({ ...each, operationsTeam: false })));
+    });
+  });
+});
+
+describe("Operations teams", () => {
+  const alice = { id: "auth0|alice", name: "Alice", email: "a@example.com" };
+
+  /** Adds an Operations team as the owner, returning it as stored. */
+  const add = (
+    db: Kysely<DB>,
+    team: { name: string; country: "GB" | "IE"; region?: string | null },
+  ) =>
+    db
+      .insertInto("operationsTeams")
+      .values({ id: newId(), ...team, createdBy: alice, updatedBy: alice })
+      .returningAll()
+      .executeTakeFirstOrThrow();
+
+  it("hold a name, a Country and an optional Region, open, at version 1", async () => {
+    await rolledBack(async (trx) => {
+      const team = await add(trx, {
+        name: "Glasgow Payroll Team",
+        country: "GB",
+        region: "GB-SCT",
+      });
+      const another = await add(trx, {
+        name: "Leeds Payroll Team",
+        country: "GB",
+      });
+
+      expect(team).toMatchObject({
+        name: "Glasgow Payroll Team",
+        country: "GB",
+        region: "GB-SCT",
+        archived: false,
+        version: 1,
+        createdBy: alice,
+        updatedBy: alice,
+      });
+      expect(another.region).toBeNull();
+    });
+  });
+
+  it("refuse a name another holds, ignoring case, in any Country, Archived or not", async () => {
+    await rolledBack(async (trx) => {
+      await trx
+        .insertInto("operationsTeams")
+        .values({
+          id: newId(),
+          name: "Dublin Payroll Team",
+          country: "IE",
+          archived: true,
+          createdBy: alice,
+          updatedBy: alice,
+        })
+        .execute();
+
+      await expect(
+        add(trx, { name: "DUBLIN payroll team", country: "GB" }),
+      ).rejects.toThrow(/operations_teams_name_key/);
+    });
+  });
+
+  it("refuse a Region that isn't shaped as one", async () => {
+    await rolledBack(async (trx) => {
+      await expect(
+        add(trx, { name: "Nowhere Team", country: "GB", region: "Scotland" }),
+      ).rejects.toThrow(/operations_teams_region_check/);
+    });
+  });
+});
+
+describe("the Legal Entities' Operations team", () => {
+  const addOperationsTeam =
+    migrations["2026121203_add_legal_entity_operations_team"]!;
+
+  it("is null on every existing Legal Entity, which keeps its other fields", async () => {
+    await rolledBack(async (trx) => {
+      // The seed's Milestones the Operations team keeps alone first, as
+      // the old check refuses them.
+      await trx
+        .deleteFrom("milestones")
+        .where("operationsTeam", "=", true)
+        .execute();
+      await addOperationsTeam.down!(trx);
+      const before = await trx
+        .selectFrom("legalEntities")
+        .selectAll()
+        .orderBy("id")
+        .execute();
+      expect(before.length).toBeGreaterThan(0);
+
+      await addOperationsTeam.up(trx);
+
+      expect(
+        await trx
+          .selectFrom("legalEntities")
+          .selectAll()
+          .orderBy("id")
+          .execute(),
+      ).toEqual(before.map((each) => ({ ...each, operationsTeamId: null })));
+    });
+  });
+
+  it("refuses a team there's none of", async () => {
+    await rolledBack(async (trx) => {
+      await expect(
+        trx
+          .updateTable("legalEntities")
+          .set({ operationsTeamId: newId() })
+          .execute(),
+      ).rejects.toThrow(/legal_entities_operations_team_id_fkey/);
+    });
+  });
+});

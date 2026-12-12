@@ -49,6 +49,7 @@ const busy = {
       legalEntity: false,
       account: true,
       payrollProvider: false,
+      operationsTeam: false,
     },
     {
       name: "Approval",
@@ -58,6 +59,7 @@ const busy = {
       legalEntity: true,
       account: true,
       payrollProvider: false,
+      operationsTeam: false,
     },
     {
       name: "Funding",
@@ -67,6 +69,7 @@ const busy = {
       legalEntity: true,
       account: false,
       payrollProvider: false,
+      operationsTeam: false,
     },
     {
       name: "Pay date",
@@ -76,6 +79,7 @@ const busy = {
       legalEntity: true,
       account: false,
       payrollProvider: false,
+      operationsTeam: false,
     },
     {
       name: "Payslips issued",
@@ -85,6 +89,7 @@ const busy = {
       legalEntity: false,
       account: false,
       payrollProvider: true,
+      operationsTeam: false,
     },
     {
       name: "Journal",
@@ -94,6 +99,7 @@ const busy = {
       legalEntity: false,
       account: false,
       payrollProvider: true,
+      operationsTeam: false,
     },
   ],
 } as const;
@@ -144,6 +150,7 @@ describe("/milestones", () => {
       "Alternative weekly",
       "Fortnightly (external)",
       "Fortnightly (internal)",
+      "Fortnightly, operations team sign-off",
       "Four-weekly (external)",
       "Four-weekly (internal)",
       "Monthly (external)",
@@ -153,7 +160,7 @@ describe("/milestones", () => {
       "Weekly (external)",
       "Weekly (internal)",
     ]);
-    const [alternative, , , , , , monthly] = await rows();
+    const [alternative, , , , , , , monthly] = await rows();
     expect(alternative).toHaveTextContent(
       /^Alternative weeklyWeekly · Internal · Version 2$/,
     );
@@ -261,7 +268,7 @@ describe("/milestones", () => {
     renderAt("/milestones?frequency=daily&kind=shared&page=x&size=y", data);
 
     expect(await shownNames()).toHaveLength(10);
-    expect(within(await list()).getByText("Page 1 of 1")).toBeVisible();
+    expect(within(await list()).getByText("Page 1 of 2")).toBeVisible();
     const [first] = await rows();
     expect(first).toHaveAttribute(
       "href",
@@ -274,6 +281,7 @@ describe("/milestones", () => {
 
     expect(await within(await list()).findByText("Page 3 of 3")).toBeVisible();
     expect(await shownNames()).toEqual([
+      "Semi-monthly (internal)",
       "Weekly (external)",
       "Weekly (internal)",
     ]);
@@ -285,7 +293,7 @@ describe("/milestones", () => {
     const pager = within(await list()).getByRole("navigation", {
       name: "Pages",
     });
-    expect(within(pager).getByText("Page 2 of 5")).toBeVisible();
+    expect(within(pager).getByText("Page 2 of 6")).toBeVisible();
     expect(
       within(pager).getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", "/milestones?q=e&kind=external&size=1");

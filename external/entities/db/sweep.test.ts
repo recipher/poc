@@ -23,6 +23,7 @@ import { handler } from "./sweep.ts";
 import type { DB } from "./types.ts";
 import { monthlyPayGroup } from "../app/test/pay-groups.ts";
 import { recipherPayroll } from "../app/test/payroll-providers.ts";
+import { ukPayrollTeam } from "../app/test/operations-teams.ts";
 
 const db = await testDb<DB>();
 
@@ -112,6 +113,7 @@ async function leftInTheOutbox(legalName: string) {
     region: null,
     registrationNumber: null,
     payrollProviderId: recipherPayroll,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup: monthlyPayGroup,
   });
   if (!added.ok) throw new Error(added.failure);

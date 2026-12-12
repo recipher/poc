@@ -27,7 +27,8 @@ import {
 } from "../lib/schedules/calendar";
 import { isoWeekdayOf } from "../lib/schedules/days";
 import { dayLabel } from "../lib/schedules/pay-periods";
-import type { Calendar, Party } from "../lib/schedules/schedule";
+import type { Party } from "../lib/milestone-sets";
+import type { Calendar } from "../lib/schedules/schedule";
 import { statusColour, statusInWords } from "../lib/schedules/status";
 
 import { CalendarKey, PartyDots, PartyToggles } from "./schedules-calendar";
@@ -160,7 +161,7 @@ export function SchedulesMonth({
                   <span
                     key={name}
                     data-holiday
-                    title={partiesInWords(keeping)}
+                    title={partiesInWords(keeping, parties)}
                     className="flex items-center gap-1 px-1 text-[11px] text-muted-foreground"
                   >
                     <PartyDots parties={keeping} />

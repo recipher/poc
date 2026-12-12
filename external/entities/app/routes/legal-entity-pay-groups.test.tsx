@@ -331,6 +331,7 @@ describe("/entities/:id, its header's Pay groups", () => {
       "Belongs to",
       "Country",
       "Payroll provider",
+      "Operations team",
       "Registration number",
       "Pay group",
     ]);

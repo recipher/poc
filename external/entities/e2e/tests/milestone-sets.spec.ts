@@ -54,13 +54,16 @@ test("an Administrator drags a Milestone across the Pay date by keyboard, and it
   expect(await order(milestones)).toEqual(["Approval", "Cutoff", "Pay date"]);
 
   // Picked up by its handle, moved down over Cutoff, then the Pay date,
-  // each step waiting for its announcement: a key pressed before the last
-  // step lands (a move, or the smooth scroll dnd-kit makes instead of one
-  // near the viewport's foot) is lost.
-  const announced = page.getByRole("status");
+  // each key once the one before has landed, as its announcement says. The
+  // form is taller than the window, so each move smooth-scrolls the page,
+  // and the row moves with it; a key pressed mid-scroll moves it short.
+  // dnd-kit listens for the moving keys only from a task after the pick up,
+  // which one more task waits out.
+  const announced = page.locator("[id^=DndLiveRegion]");
   await rowAt(0).getByRole("button", { name: "Drag to reorder" }).focus();
   await page.keyboard.press("Space");
   await expect(announced).toHaveText("Approval is over Approval.");
+  await page.evaluate(() => new Promise((done) => setTimeout(done)));
   await page.keyboard.press("ArrowDown");
   await expect(announced).toHaveText("Approval is over Cutoff.");
   await page.keyboard.press("ArrowDown");

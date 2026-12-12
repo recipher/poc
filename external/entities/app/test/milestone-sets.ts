@@ -1,6 +1,7 @@
 import { newId, SYSTEM } from "@poc/db";
 import type { Kysely } from "kysely";
 
+import { seededMilestoneSet } from "../../db/seeded-milestone-sets.ts";
 import type { DB } from "../../db/types.ts";
 import {
   milestoneSetKinds,
@@ -71,26 +72,28 @@ export async function addMilestoneSet(
 }
 
 /** The seeded defaults' names, such as "Monthly (internal)". */
-const seededNames = payFrequencies.flatMap((frequency) =>
+const defaultNames = payFrequencies.flatMap((frequency) =>
   milestoneSetKinds.map((kind) => `${payFrequencyNames[frequency]} (${kind})`),
 );
+/** The seeded sets' names: the defaults' and the one beyond them. */
+const seededNames = [...defaultNames, seededMilestoneSet.name];
 
 /**
- * Removes every Milestone set but the seeded defaults, with their versions
- * and Milestones, as only the owner can, and makes the seeded ones the
- * defaults again, should a case have made another set the default.
+ * Removes every Milestone set but the seeded ones, with their versions
+ * and Milestones, as only the owner can, and makes the seeded defaults
+ * the defaults again, should a case have made another set the default.
  */
 export async function removeAddedMilestoneSets(owner: Kysely<DB>) {
   // Another default unset first, as a frequency and kind have one at most.
   await owner
     .updateTable("milestoneSets")
     .set({ isDefault: false })
-    .where("name", "not in", seededNames)
+    .where("name", "not in", defaultNames)
     .execute();
   await owner
     .updateTable("milestoneSets")
     .set({ isDefault: true, archived: false })
-    .where("name", "in", seededNames)
+    .where("name", "in", defaultNames)
     .execute();
   const added = owner
     .selectFrom("milestoneSets")

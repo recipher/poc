@@ -2,14 +2,9 @@
 // non-working Parties, the Milestones on each day, the months shown, the
 // span they move over, and the colours. Pure, plain ISO dates: the Month
 // view uses it, and so does the Year view.
-import { partyNames } from "../milestone-sets";
+import { partyNameOf, type Party } from "../milestone-sets";
 import { addDays, isoFrom, isoWeekdayOf, monthEnd, partsOf } from "./days";
-import {
-  whyNotWorkingOn,
-  type Calendar,
-  type Party,
-  type PlacedParty,
-} from "./schedule";
+import { whyNotWorkingOn, type Calendar, type PlacedParty } from "./schedule";
 import type { PeriodStatus } from "./status";
 
 /** `iso` as a Date at its midnight, UTC, for the calendars to format. */
@@ -48,7 +43,8 @@ export interface CalendarPeriod {
 
 /**
  * The Parties' colours, fixed by role: none is a status colour
- * (green, amber, red) or the moved-date blue.
+ * (green, amber, red), the moved-date blue or a grey, which would read as
+ * a non-working day.
  */
 export const partyColours: Record<Party, { dot: string; soft: string }> = {
   legalEntity: { dot: "bg-violet-500", soft: "border-violet-300 bg-violet-50" },
@@ -56,6 +52,10 @@ export const partyColours: Record<Party, { dot: string; soft: string }> = {
   payrollProvider: {
     dot: "bg-pink-500",
     soft: "border-pink-300 bg-pink-50",
+  },
+  operationsTeam: {
+    dot: "bg-fuchsia-500",
+    soft: "border-fuchsia-300 bg-fuchsia-50",
   },
 };
 
@@ -116,10 +116,22 @@ export function milestonesByDay(
   return days;
 }
 
-/** Parties' roles in words, `Legal entity and Payroll provider`. */
-export const partiesInWords = (parties: readonly Party[]) =>
+/**
+ * Parties in words, `Legal entity and Payroll provider`: each by its role,
+ * but the Operations team by its name among `named`, the Pay group's
+ * Parties, should it be there, `Legal entity and UK Payroll Team`.
+ */
+export const partiesInWords = (
+  parties: readonly Party[],
+  named: readonly CalendarParty[],
+) =>
   new Intl.ListFormat("en-GB").format(
-    parties.map((party) => partyNames[party]),
+    parties.map((party) =>
+      partyNameOf(
+        party,
+        named.find((each) => each.party === "operationsTeam")?.name,
+      ),
+    ),
   );
 
 /** A Holiday on a day, once, with the Parties that keep it. */

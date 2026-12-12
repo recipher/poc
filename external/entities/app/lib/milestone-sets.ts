@@ -60,21 +60,45 @@ export const isMilestoneRole = (value: unknown): value is MilestoneRole =>
   milestoneRoles.includes(value as MilestoneRole);
 
 /**
- * A Milestone's Parties, those whose Countries decide its working days:
- * the Legal Entity, its Account (on External milestone sets only) and its
- * Payroll provider. At least one.
+ * The kinds of Party a Milestone can have, those whose Countries decide its
+ * working days, in the order the screens list them: the Legal Entity, its
+ * Account (on External milestone sets only), its Payroll provider and its
+ * Operations team. The one place they're listed: everything else follows
+ * this.
  */
-export interface Parties {
-  legalEntity: boolean;
-  account: boolean;
-  payrollProvider: boolean;
-}
+export const partyKinds = [
+  "legalEntity",
+  "account",
+  "payrollProvider",
+  "operationsTeam",
+] as const;
 
-/** The Parties, in the order the screens list them, with their names. */
-export const partyNames: Record<keyof Parties, string> = {
+/** A kind of Party, by its role in a Milestone. */
+export type Party = (typeof partyKinds)[number];
+
+/** Whether `value` is a kind of Party. */
+export const isParty = (value: unknown): value is Party =>
+  partyKinds.includes(value as Party);
+
+/** A Milestone's Parties, each kind ticked or not. At least one. */
+export type Parties = Record<Party, boolean>;
+
+/** No Parties: each kind unticked. */
+export const noParties = (): Parties =>
+  Object.fromEntries(partyKinds.map((party) => [party, false])) as Parties;
+
+/** The Parties of `parties`, and nothing else it holds, in order. */
+export const partiesOf = (parties: Parties): Parties =>
+  Object.fromEntries(
+    partyKinds.map((party) => [party, parties[party]]),
+  ) as Parties;
+
+/** Each Party's name. */
+export const partyNames: Record<Party, string> = {
   legalEntity: "Legal entity",
   account: "Account",
   payrollProvider: "Payroll provider",
+  operationsTeam: "Operations team",
 };
 
 /**
@@ -95,9 +119,8 @@ export const payDateMilestone: Milestone = {
   side: "pay-date",
   days: 0,
   role: null,
+  ...noParties(),
   legalEntity: true,
-  account: false,
-  payrollProvider: false,
 };
 
 /**
@@ -148,9 +171,17 @@ export interface MilestoneSetWithVersion extends MilestoneSet {
   version: MilestoneSetVersion;
 }
 
+/**
+ * A Party as the screens say it: the Operations team by its name, should
+ * `operationsTeamName` give it, `UK Payroll Team`, each other Party by its
+ * role, `Legal entity`.
+ */
+export const partyNameOf = (party: Party, operationsTeamName?: string) =>
+  (party === "operationsTeam" && operationsTeamName) || partyNames[party];
+
 /** A Milestone's Parties as the screens list them: "Legal entity, Account". */
 export const partiesInWords = (parties: Parties) =>
-  (Object.keys(partyNames) as (keyof Parties)[])
+  partyKinds
     .filter((party) => parties[party])
     .map((party) => partyNames[party])
     .join(", ");
@@ -217,22 +248,12 @@ export interface RecordedMilestone extends Milestone {
 }
 
 /** A Milestone's own fields, in order, without anything else it holds. */
-const fieldsOf = ({
-  name,
-  side,
-  days,
-  role,
-  legalEntity,
-  account,
-  payrollProvider,
-}: Milestone): Milestone => ({
-  name,
-  side,
-  days,
-  role,
-  legalEntity,
-  account,
-  payrollProvider,
+const fieldsOf = (milestone: Milestone): Milestone => ({
+  name: milestone.name,
+  side: milestone.side,
+  days: milestone.days,
+  role: milestone.role,
+  ...partiesOf(milestone),
 });
 
 /** Whether `before` and `after` are the same Milestones, in the same order. */

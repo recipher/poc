@@ -19,6 +19,9 @@ import * as seedWorkingWeeks from "./2026121016_seed_working_weeks.ts";
 import * as addRegion from "./2026121017_add_region.ts";
 import * as createHolidayCountryYears from "./2026121018_create_holiday_country_years.ts";
 import * as createSchedules from "./2026121019_create_schedules.ts";
+import * as createOperationsTeams from "./2026121201_create_operations_teams.ts";
+import * as addMilestoneOperationsTeam from "./2026121202_add_milestone_operations_team.ts";
+import * as addLegalEntityOperationsTeam from "./2026121203_add_legal_entity_operations_team.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -49,4 +52,7 @@ export const migrations: Migrations = {
   "2026121017_add_region": addRegion,
   "2026121018_create_holiday_country_years": createHolidayCountryYears,
   "2026121019_create_schedules": createSchedules,
+  "2026121201_create_operations_teams": createOperationsTeams,
+  "2026121202_add_milestone_operations_team": addMilestoneOperationsTeam,
+  "2026121203_add_legal_entity_operations_team": addLegalEntityOperationsTeam,
 };

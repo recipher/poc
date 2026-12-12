@@ -1,9 +1,10 @@
 // What a Draft would change about the Live Schedule it replaces,
 // as its review shows it before approving.
+import { partyKinds, partyNames } from "../milestone-sets";
 import { payDateRuleInWords } from "../pay-groups";
 import { isoWeekdayShortNames } from "../working-weeks";
 import { dayLabel } from "./pay-periods";
-import type { Party, ScheduleInputs } from "./schedule";
+import type { ScheduleInputs } from "./schedule";
 
 /** A Schedule as a replacement compares it: its dates and its inputs. */
 export interface ComparedSchedule {
@@ -29,13 +30,6 @@ export interface Replacement {
   dates: ChangedDate[];
   inputs: string[];
 }
-
-/** Each Party's name, as a changed input or a moved date names it. */
-export const partyNames: Record<Party, string> = {
-  legalEntity: "Legal entity",
-  account: "Account",
-  payrollProvider: "Payroll provider",
-};
 
 /** `a → b`. */
 const arrow = (from: string, to: string) => `${from} → ${to}`;
@@ -79,7 +73,7 @@ export function replacementOf(
       `Pay date rule ${arrow(payDateRuleInWords(live.inputs.rule), payDateRuleInWords(draft.inputs.rule))}`,
     );
   }
-  for (const party of Object.keys(partyNames) as Party[]) {
+  for (const party of partyKinds) {
     const was = live.inputs.parties[party];
     const is = draft.inputs.parties[party];
     if (!was && !is) continue;

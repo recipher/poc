@@ -14,6 +14,7 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { monthlyPayGroup } from "../test/pay-groups";
 import { location, renderAt } from "../test/render";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The tests add Legal Entities and Pay groups, and Archive Payroll
 // providers, so they get their own database.
@@ -56,6 +57,7 @@ async function addLegalEntity(legalName: string) {
     region: null,
     registrationNumber: null,
     payrollProviderId: liffey,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup: monthlyPayGroup,
   });
   if (!result.ok) throw new Error(result.failure);

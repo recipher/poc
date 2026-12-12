@@ -23,16 +23,17 @@ const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 const namesOf = (page: { milestoneSets: { name: string }[] }) =>
   page.milestoneSets.map(({ name }) => name);
 
-/** Leaves only the seeded defaults. */
+/** Leaves only the seeded sets. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
 describe("searchMilestoneSets", () => {
-  it("lists the open ones by name, the ten seeded defaults at version 2", async () => {
-    const page = await data.searchMilestoneSets("");
+  it("lists the open ones by name, the ten seeded defaults at version 2 and the seeded set beyond them", async () => {
+    const page = await data.searchMilestoneSets("", { size: 20 });
 
     expect(namesOf(page)).toEqual([
       "Fortnightly (external)",
       "Fortnightly (internal)",
+      "Fortnightly, operations team sign-off",
       "Four-weekly (external)",
       "Four-weekly (internal)",
       "Monthly (external)",
@@ -42,7 +43,7 @@ describe("searchMilestoneSets", () => {
       "Weekly (external)",
       "Weekly (internal)",
     ]);
-    expect(page.milestoneSets[5]).toEqual({
+    expect(page.milestoneSets[6]).toEqual({
       id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
       name: "Monthly (internal)",
       frequency: "monthly",
@@ -104,6 +105,7 @@ describe("searchMilestoneSets", () => {
     expect(await data.searchMilestoneSets("", { size: 4, page: 3 })).toEqual(
       expect.objectContaining({
         milestoneSets: [
+          expect.objectContaining({ name: "Semi-monthly (internal)" }),
           expect.objectContaining({ name: "Weekly (external)" }),
           expect.objectContaining({ name: "Weekly (internal)" }),
         ],
@@ -133,6 +135,7 @@ describe("findMilestoneSet", () => {
           legalEntity: false,
           account: true,
           payrollProvider: false,
+          operationsTeam: false,
         },
         {
           name: "Pay date",
@@ -142,6 +145,7 @@ describe("findMilestoneSet", () => {
           legalEntity: true,
           account: false,
           payrollProvider: false,
+          operationsTeam: false,
         },
         {
           name: "Payslips issued",
@@ -151,6 +155,7 @@ describe("findMilestoneSet", () => {
           legalEntity: false,
           account: false,
           payrollProvider: true,
+          operationsTeam: false,
         },
       ],
     });
@@ -179,6 +184,7 @@ describe("findMilestoneSet", () => {
             legalEntity: false,
             account: false,
             payrollProvider: true,
+            operationsTeam: false,
           },
         ],
       },

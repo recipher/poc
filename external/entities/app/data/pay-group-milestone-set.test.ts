@@ -14,6 +14,7 @@ import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import type { PayGroupInput } from "./pay-group-input.server.ts";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The cases add Legal Entities, Pay groups and Milestone sets, and change
 // which sets are the defaults, so they get their own database.
@@ -26,7 +27,7 @@ const data = createEntitiesData(db, alice, memoryPublisher<LegalEntityEvent>());
 /** Acme Construction, a seeded Account in Entities' Copy. */
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 
-/** Leaves only the seeded defaults, still the defaults. */
+/** Leaves only the seeded sets, the seeded defaults still the defaults. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
 /** The id of the Milestone set called `name`. */
@@ -55,6 +56,7 @@ async function addLegalEntity(
     region: null,
     registrationNumber: null,
     payrollProviderId: recipherPayroll,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup,
   });
   if (!result.ok) throw new Error(result.failure);

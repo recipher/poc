@@ -86,7 +86,7 @@ async function listedMeanwhile(country: "GB" | "FR") {
 describe("Add, above the Working weeks grid", () => {
   it("offers only the Countries not listed, by name", async () => {
     await listedMeanwhile("GB");
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     const names = await offered();
     expect(names).toContain("France");
@@ -97,7 +97,7 @@ describe("Add, above the Working weeks grid", () => {
   });
 
   it("lists the Country chosen at Monday to Friday, with a toast, and stops offering it", async () => {
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     await add("United Kingdom");
 
@@ -117,7 +117,7 @@ describe("Add, above the Working weeks grid", () => {
   });
 
   it("records an Added Change by the Administrator", async () => {
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
 
     await add("France");
 
@@ -140,7 +140,7 @@ describe("Add, above the Working weeks grid", () => {
   });
 
   it("refuses a Country listed since the page opened, with a toast, and shows it listed", async () => {
-    renderAt("/settings", data);
+    renderAt("/settings/working-weeks", data);
     await countrySelect();
     await listedMeanwhile("GB");
 
@@ -155,7 +155,7 @@ describe("Add, above the Working weeks grid", () => {
   });
 
   it("keeps the page as it was when the network fails, with an error toast", async () => {
-    renderAt("/settings", data, { server: networkFailure });
+    renderAt("/settings/working-weeks", data, { server: networkFailure });
 
     await add("France");
 

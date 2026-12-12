@@ -3,8 +3,12 @@ import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 import {
   isMilestoneRole,
   isMilestoneSetKind,
+  isParty,
   milestoneSetKindNames,
+  noParties,
+  partyKinds,
   type MilestoneSetKind,
+  type Parties,
 } from "./milestone-sets";
 import { oneOf, wholeNumberUpTo } from "./pay-group-checks";
 import {
@@ -79,23 +83,20 @@ export type MilestonePart = (typeof milestoneParts)[number];
 
 /**
  * The form field of the Milestone keyed `key`'s `part`, such as
- * `milestones.3.name`. Its Parties submit as `….legalEntity`, `….account`
- * and `….payrollProvider`, each `on` when ticked, and check as one field,
+ * `milestones.3.name`. Its Parties submit one field a kind, such as
+ * `….legalEntity`, each `on` when ticked, and check as one field,
  * `….parties`.
  */
 export const milestoneField = (key: string, part: MilestonePart | string) =>
   `milestones.${key}.${part}`;
 
 /** A Milestone as the form submits it, by its row's key, untrimmed. */
-export interface SubmittedMilestone {
+export interface SubmittedMilestone extends Parties {
   key: string;
   side?: string;
   name?: string;
   days?: string;
   role?: string;
-  legalEntity: boolean;
-  account: boolean;
-  payrollProvider: boolean;
 }
 
 const milestoneFieldPattern = /^milestones\.([^.]+)\.(\w+)$/;
@@ -113,12 +114,7 @@ export function submittedMilestones(
     if (key === undefined || part === undefined) continue;
     let milestone = byKey.get(key);
     if (!milestone) {
-      milestone = {
-        key,
-        legalEntity: false,
-        account: false,
-        payrollProvider: false,
-      };
+      milestone = { key, ...noParties() };
       byKey.set(key, milestone);
     }
     switch (part) {
@@ -128,11 +124,8 @@ export function submittedMilestones(
       case "role":
         milestone[part] = value;
         break;
-      case "legalEntity":
-      case "account":
-      case "payrollProvider":
-        milestone[part] = value === "on";
-        break;
+      default:
+        if (isParty(part)) milestone[part] = value === "on";
     }
   }
   return [...byKey.values()];
@@ -219,11 +212,7 @@ export function milestoneErrors(
 
     if (milestone.account && kind === "internal") {
       errors[field("parties")] = messages.accountExternalOnly;
-    } else if (
-      !milestone.legalEntity &&
-      !milestone.account &&
-      !milestone.payrollProvider
-    ) {
+    } else if (!partyKinds.some((party) => milestone[party])) {
       errors[field("parties")] = messages.parties;
     }
   });

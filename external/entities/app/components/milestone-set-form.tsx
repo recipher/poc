@@ -61,6 +61,7 @@ import {
   milestoneRoles,
   milestoneSetKindNames,
   milestoneSetKinds,
+  partyKinds,
   partyNames,
   payDateMilestone,
   type MilestoneSetKind,
@@ -563,7 +564,7 @@ function MilestoneRowFields({
   const parties = fieldOf("parties");
   const partiesHelp = `${parties.id}-help`;
   const buttonId = milestoneButtonId(row.key);
-  const shownParties = (["legalEntity", "account", "payrollProvider"] as const)
+  const shownParties = partyKinds
     // Account only on an External set.
     .filter((party) => external || party !== "account");
 

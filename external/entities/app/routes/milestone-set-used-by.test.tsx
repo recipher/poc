@@ -13,6 +13,7 @@ import {
 } from "../test/milestone-sets";
 import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The tests add Legal Entities, Pay groups and Milestone sets, and change
 // which sets are the defaults, so they get their own database.
@@ -24,7 +25,7 @@ const data = createEntitiesData(
   memoryPublisher<LegalEntityEvent>(),
 );
 
-/** Leaves only the seeded defaults, still the defaults. */
+/** Leaves only the seeded sets, the seeded defaults still the defaults. */
 afterEach(() => removeAddedMilestoneSets(owner));
 
 /** A Fortnightly Pay group, which no seeded one is, following the default. */
@@ -52,6 +53,7 @@ async function addLegalEntity(
     region: null,
     registrationNumber: null,
     payrollProviderId: recipherPayroll,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup: { ...fortnightly, ...firstPayGroup },
   });
   if (!result.ok) throw new Error(result.failure);

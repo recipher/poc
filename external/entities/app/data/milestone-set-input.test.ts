@@ -84,6 +84,7 @@ describe("milestoneSetInput", () => {
           legalEntity: true,
           account: true,
           payrollProvider: false,
+          operationsTeam: false,
         },
         payDateMilestone,
         {
@@ -94,6 +95,7 @@ describe("milestoneSetInput", () => {
           legalEntity: false,
           account: false,
           payrollProvider: true,
+          operationsTeam: false,
         },
       ],
     });
@@ -242,6 +244,39 @@ describe("milestoneSetInput", () => {
 
   it("allows Account alone on an External set", () => {
     expectAllowed(with_(weekly, { "milestones.0.legalEntity": undefined }));
+  });
+
+  it.each(["internal", "external"])(
+    "allows the Operations team alone on an %s set",
+    (kind) => {
+      const values = with_(weekly, {
+        kind,
+        "milestones.0.legalEntity": undefined,
+        "milestones.0.account": undefined,
+        "milestones.0.operationsTeam": "on",
+      });
+
+      expectAllowed(values);
+      expect(milestoneSetInput.parse(values).milestones[0]).toEqual(
+        expect.objectContaining({
+          legalEntity: false,
+          account: false,
+          payrollProvider: false,
+          operationsTeam: true,
+        }),
+      );
+    },
+  );
+
+  it("keeps the Pay date's Party the Legal Entity alone, whatever's sent for it", () => {
+    expect(
+      milestoneSetInput.parse(
+        with_(weekly, { "milestones.7.operationsTeam": "on" }),
+      ).milestones[1],
+    ).toEqual(payDateMilestone);
+    expect(payDateMilestone).toEqual(
+      expect.objectContaining({ legalEntity: true, operationsTeam: false }),
+    );
   });
 
   it("refuses Account on an Internal set", () => {

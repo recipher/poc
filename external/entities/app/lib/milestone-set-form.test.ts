@@ -28,6 +28,7 @@ const row = (
   legalEntity: true,
   account: false,
   payrollProvider: false,
+  operationsTeam: false,
 });
 
 const payDate = (): MilestoneRow => ({
@@ -159,6 +160,7 @@ describe("addMilestone and removeMilestone", () => {
       legalEntity: false,
       account: false,
       payrollProvider: false,
+      operationsTeam: false,
     });
   });
 
@@ -189,6 +191,7 @@ describe("rowsOfMilestones", () => {
         legalEntity: true,
         account: false,
         payrollProvider: false,
+        operationsTeam: false,
       },
     ]);
   });

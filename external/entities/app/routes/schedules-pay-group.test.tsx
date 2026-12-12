@@ -17,6 +17,7 @@ import { monthlyPayGroup } from "../test/pay-groups";
 import { recipherPayroll } from "../test/payroll-providers";
 import { renderAt } from "../test/render";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The tests add Legal Entities and Milestone sets, so they get their own
 // database.
@@ -56,6 +57,7 @@ const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
   legalEntity: true,
   account: false,
   payrollProvider: false,
+  operationsTeam: false,
   ...changes,
 });
 
@@ -82,6 +84,7 @@ async function addBusyMonthly() {
     region: null,
     registrationNumber: null,
     payrollProviderId: recipherPayroll,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup: { ...monthlyPayGroup, milestoneSetId },
   });
   if (!result.ok) throw new Error(result.failure);

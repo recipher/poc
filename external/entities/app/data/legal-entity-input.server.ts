@@ -28,6 +28,10 @@ const legalEntityFieldsInput = z.object({
     .string({ error: messages.payrollProvider })
     .trim()
     .min(1, messages.payrollProvider),
+  operationsTeamId: z
+    .string({ error: messages.operationsTeam })
+    .trim()
+    .min(1, messages.operationsTeam),
   registrationNumber: z
     .string()
     .trim()
@@ -40,7 +44,7 @@ const legalEntityFieldsInput = z.object({
  * What an Administrator submits to add a Legal Entity, as the form sends it,
  * trimmed: whom it belongs to (`internal`, or an Account's id), its legal
  * name, its Country and optional Region within it, its Payroll provider's
- * id, and its registration number, none when blank. The action is the
+ * id, its Operations team's id, and its registration number, none when blank. The action is the
  * authority: it parses with this and returns its field errors. Server only,
  * so the browser gets no zod.
  */

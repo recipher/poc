@@ -7,6 +7,7 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The cases Archive and restore Legal Entities and Archive an Account, so
 // they get their own database.
@@ -37,6 +38,7 @@ async function add(legalName: string, registrationNumber: string | null) {
     region: null,
     registrationNumber,
     payrollProviderId: recipherPayroll,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup: monthlyPayGroup,
   });
   if (!added.ok) throw new Error(added.failure);

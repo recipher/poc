@@ -4,7 +4,9 @@ import {
   calendarDayOf,
   calendarSpan,
   monthDays,
+  partiesInWords,
   partyColours,
+  type CalendarParty,
   shortPeriodLabel,
 } from "./calendar";
 import type { Calendar, PlacedParty } from "./schedule";
@@ -80,6 +82,42 @@ describe("a calendar day", () => {
   });
 });
 
+describe("an Operations team's calendar day", () => {
+  const operated: CalendarParty[] = [
+    {
+      party: "legalEntity",
+      id: "le",
+      name: "Acme Ltd",
+      country: "GB",
+      region: null,
+    },
+    {
+      party: "operationsTeam",
+      id: "ot",
+      name: "Scotland Payroll Team",
+      country: "GB",
+      region: "GB-SCT",
+    },
+  ];
+
+  it("shows the team's Holidays among the other Parties', its Region's too", () => {
+    expect(calendarDayOf(calendar, operated, "2027-03-26").holidays).toEqual([
+      { name: "Good Friday", parties: ["legalEntity", "operationsTeam"] },
+    ]);
+    expect(calendarDayOf(calendar, operated, "2027-11-30")).toEqual({
+      holidays: [{ name: "St Andrew’s Day", parties: ["operationsTeam"] }],
+      off: ["operationsTeam"],
+    });
+  });
+
+  it("names the team by its name, and the other Parties by their roles", () => {
+    expect(partiesInWords(["legalEntity", "operationsTeam"], operated)).toBe(
+      "Legal entity and Scotland Payroll Team",
+    );
+    expect(partiesInWords(["operationsTeam"], [])).toBe("Operations team");
+  });
+});
+
 describe("a month's days", () => {
   it("runs Monday to Sunday, from the week of the 1st to the week of the last", () => {
     const days = monthDays("2027-03-01");
@@ -124,8 +162,14 @@ describe("a period's short label", () => {
 
 describe("the Parties' colours", () => {
   // The status colours (green, amber, red), the hues near enough to be
-  // taken for them, and the moved-date blue.
+  // taken for them, the moved-date blue, and the greys, which would read
+  // as a non-working day.
   const taken = [
+    "slate",
+    "gray",
+    "zinc",
+    "neutral",
+    "stone",
     "emerald",
     "green",
     "lime",

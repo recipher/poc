@@ -94,6 +94,7 @@ export interface LegalEntities {
   createdBy: Author;
   id: string;
   legalName: string;
+  operationsTeamId: string | null;
   payrollProviderId: string;
   region: string | null;
   registrationNumber: string | null;
@@ -107,6 +108,7 @@ export interface Milestones {
   days: number;
   legalEntity: boolean;
   name: string;
+  operationsTeam: Generated<boolean>;
   payrollProvider: boolean;
   position: number;
   role: MilestoneRole | null;
@@ -135,6 +137,19 @@ export interface MilestoneSetVersions {
   milestoneSetId: string;
   number: number;
   revertedFrom: number | null;
+}
+
+export interface OperationsTeams {
+  archived: Generated<boolean>;
+  country: Country;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  id: string;
+  name: string;
+  region: string | null;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
 }
 
 export interface Outbox {
@@ -226,6 +241,7 @@ export interface DB {
   milestones: Milestones;
   milestoneSets: MilestoneSets;
   milestoneSetVersions: MilestoneSetVersions;
+  operationsTeams: OperationsTeams;
   outbox: Outbox;
   payGroups: PayGroups;
   payrollProviders: PayrollProviders;

@@ -9,6 +9,8 @@ import { effectivePayrollProviderId } from "../lib/pay-groups.ts";
 import type { CalendarParty } from "../lib/schedules/calendar.ts";
 import type { Calendar, CountryYear } from "../lib/schedules/schedule.ts";
 
+import { operationsTeamPartyOf } from "./operations-teams.server.ts";
+
 /** A Pay group's Parties, and the calendar of their working days. */
 export interface ScheduleCalendar {
   parties: CalendarParty[];
@@ -17,8 +19,9 @@ export interface ScheduleCalendar {
 
 /**
  * The Pay group `payGroupId`'s Parties, in role order (its Legal Entity,
- * its Account, should it have one, and its effective Payroll provider,
- * ADR 0050), each with its name, Country and Region; with the Working
+ * its Account, should it have one, its effective Payroll provider, ADR
+ * 0050, and its Legal Entity's Operations team, should it have them), each
+ * with its name, Country and Region; with the Working
  * weeks set and the Country-years the Copy holds of their Countries for
  * the years `from` to `to`. `undefined` for an unknown id.
  */
@@ -41,6 +44,7 @@ export async function scheduleCalendarOf(
       "accountCopies.id as accountId",
       "accountCopies.name as accountName",
       "accountCopies.country as accountCountry",
+      "legalEntities.operationsTeamId",
     ])
     .where("payGroups.id", "=", payGroupId)
     .executeTakeFirst();
@@ -83,6 +87,10 @@ export async function scheduleCalendarOf(
           .executeTakeFirst();
   if (payrollProvider) {
     parties.push({ party: "payrollProvider", ...payrollProvider });
+  }
+  const operationsTeam = await operationsTeamPartyOf(db, row.operationsTeamId);
+  if (operationsTeam) {
+    parties.push({ party: "operationsTeam", ...operationsTeam });
   }
 
   const countries = [...new Set(parties.map(({ country }) => country))];

@@ -5,6 +5,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { partyKinds } from "../lib/milestone-sets.ts";
 import {
   effectivePayrollProviderId,
   type PayGroup,
@@ -17,6 +18,7 @@ import type {
 } from "../lib/schedules/schedule.ts";
 import { ulid } from "../lib/ulid.ts";
 
+import { operationsTeamPartyOf } from "./operations-teams.server.ts";
 import { createPayGroupMilestoneSetData } from "./pay-group-milestone-sets.server.ts";
 import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
 
@@ -35,8 +37,9 @@ export interface LoadedScheduleInputs {
  * The Pay group with `payGroupId` and its Schedules' input for the days
  * `from` to `to` (ISO dates), read in `db`: its Pay date structure; its
  * effective Milestone set's latest version; its Legal Entity, its Account,
- * if it has one, and its effective Payroll provider (ADR 0050), each with
- * its Country and Region; the Working weeks set; and the Country-years the
+ * if it has one, its effective Payroll provider (ADR 0050) and its Legal
+ * Entity's Operations team, if it has them, each with its Country and
+ * Region; the Working weeks set; and the Country-years the
  * Copy holds of those Countries from the year before `from` to the year
  * after `to`. `undefined` for an unknown or malformed id.
  */
@@ -58,6 +61,7 @@ export async function loadScheduleInputs(
       "legalEntities.payrollProviderId as legalEntityPayrollProviderId",
       "accountCopies.id as accountId",
       "accountCopies.country as accountCountry",
+      "legalEntities.operationsTeamId",
     ])
     .where("payGroups.id", "=", payGroupId)
     .executeTakeFirst();
@@ -69,6 +73,7 @@ export async function loadScheduleInputs(
     legalEntityPayrollProviderId,
     accountId,
     accountCountry,
+    operationsTeamId,
     ...payGroupRow
   } = row;
   const payGroup = payGroupOf(payGroupRow);
@@ -88,15 +93,7 @@ export async function loadScheduleInputs(
   if (!version) return { ...loaded, input: undefined };
   const milestones = await db
     .selectFrom("milestones")
-    .select([
-      "name",
-      "side",
-      "days",
-      "role",
-      "legalEntity",
-      "account",
-      "payrollProvider",
-    ])
+    .select(["name", "side", "days", "role", ...partyKinds])
     .where("versionId", "=", version.id)
     .orderBy("position")
     .execute();
@@ -113,6 +110,7 @@ export async function loadScheduleInputs(
           .select(["id", "country", "region"])
           .where("id", "=", payrollProviderId)
           .executeTakeFirst();
+  const operationsTeam = await operationsTeamPartyOf(db, operationsTeamId);
   const parties = {
     legalEntity: {
       id: payGroup.legalEntityId,
@@ -124,6 +122,13 @@ export async function loadScheduleInputs(
         ? null
         : { id: accountId, country: accountCountry as Country, region: null },
     payrollProvider: payrollProvider ?? null,
+    operationsTeam: operationsTeam
+      ? {
+          id: operationsTeam.id,
+          country: operationsTeam.country,
+          region: operationsTeam.region,
+        }
+      : null,
   } satisfies Record<string, PartyPlace | null>;
 
   const countries = [
