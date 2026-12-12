@@ -115,7 +115,7 @@ test("an Administrator generates a year, sees the Generation's result, and appro
   );
 
   // In the grid, every Draft is chosen: approving only the first three.
-  await result.getByRole("link", { name: "View them now" }).click();
+  await result.getByRole("link", { name: "View", exact: true }).click();
   for (const month of months.slice(3)) {
     await page.getByRole("checkbox", { name: `Choose ${month}` }).uncheck();
   }
@@ -193,7 +193,7 @@ test("an Administrator changes a Pay group's Pay date rule, generates again, app
   await expect(
     page.getByRole("region", { name: "Result" }).getByRole("listitem").first(),
   ).toHaveText(`${months[0]} · Replaces version 1 · Draft`);
-  await page.getByRole("link", { name: "View them now" }).click();
+  await page.getByRole("link", { name: "View", exact: true }).click();
 
   // The first month's Draft names what changed, and its changed Pay date
   // shows the Live one struck through beside the Draft's.

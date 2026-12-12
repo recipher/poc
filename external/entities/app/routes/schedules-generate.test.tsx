@@ -195,9 +195,7 @@ describe("/schedules/:payGroupId/generate", () => {
         .map((item) => item.textContent),
     ).toEqual(["Dec 2026 · New · Draft", "Jan 2027 · New · Draft"]);
 
-    fireEvent.click(
-      within(result).getByRole("link", { name: "View them now" }),
-    );
+    fireEvent.click(within(result).getByRole("link", { name: "View" }));
 
     const [december, january, february] = await rows();
     expect(location()).toBe(`/schedules/${payGroupId}?q=payroll`);
