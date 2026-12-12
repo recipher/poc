@@ -120,6 +120,7 @@ describe("an Account's tabs", () => {
     ).toEqual([
       "Workers",
       "Legal Entities",
+      "Holidays",
       "Notes",
       "Account members",
       "Changes",

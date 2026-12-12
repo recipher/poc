@@ -21,6 +21,7 @@ import * as createLegalEntityCopies from "./2026122200_create_legal_entity_copie
 import * as addAccountRegion from "./2026122300_add_account_region.ts";
 import * as createAccountMembers from "./2026122400_create_account_members.ts";
 import * as createHolidayCountryYears from "./2026122500_create_holiday_country_years.ts";
+import * as createAccountClosuresAndWorkedHolidays from "./2026122600_create_account_closures_and_worked_holidays.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -45,4 +46,6 @@ export const migrations: Migrations = {
   "2026122300_add_account_region": addAccountRegion,
   "2026122400_create_account_members": createAccountMembers,
   "2026122500_create_holiday_country_years": createHolidayCountryYears,
+  "2026122600_create_account_closures_and_worked_holidays":
+    createAccountClosuresAndWorkedHolidays,
 };

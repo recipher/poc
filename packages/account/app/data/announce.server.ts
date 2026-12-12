@@ -11,6 +11,7 @@ import { PublishError, type Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { daysOf } from "./account-days.server.ts";
 import { toAccountRecord, writtenColumns } from "./accounts.server.ts";
 
 /** At most this many Events to a `publish`, as PutEvents takes. */
@@ -18,8 +19,8 @@ const batchSize = 10;
 
 /**
  * Publishes one `Account announced` to `publisher` for each Account,
- * Archived ones included, whole and at its current `version`, by System,
- * each with a new Event id. It writes nothing, and the Apps that keep a Copy
+ * Archived ones included, whole and at its current `version`, with its
+ * Closures and Worked Holidays, by System, each with a new Event id. It writes nothing, and the Apps that keep a Copy
  * apply it with `applyToCopy`, so it's safe to run again.
  *
  * It publishes 10 at a time, in id order. A batch that's refused, in part
@@ -37,11 +38,18 @@ export async function announceAccounts(
     .select(writtenColumns)
     .orderBy("id")
     .execute();
-  const events = accounts.map((account): AccountAnnouncedEvent => ({
-    source: accountSource,
-    detailType: accountAnnouncedDetailType,
-    detail: { id: newId(), by: SYSTEM, account: toAccountRecord(account) },
-  }));
+  const events: AccountAnnouncedEvent[] = [];
+  for (const account of accounts) {
+    events.push({
+      source: accountSource,
+      detailType: accountAnnouncedDetailType,
+      detail: {
+        id: newId(),
+        by: SYSTEM,
+        account: toAccountRecord(account, await daysOf(db, account.id)),
+      },
+    });
+  }
   const refused: string[] = [];
   const reasons: string[] = [];
   for (let start = 0; start < events.length; start += batchSize) {

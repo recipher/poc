@@ -167,4 +167,33 @@ describe("account_app", () => {
       app.deleteFrom("holidayCountryYears").execute(),
     ).rejects.toThrow(/permission denied/);
   });
+  it("can add and delete an Account's Closures and Worked Holidays, after the role step runs again", async () => {
+    await grantAppRole(owner, "account", "account_app");
+    const accountId = "01KH00000000000000000000AA";
+
+    await app
+      .insertInto("accountClosures")
+      .values({ accountId, date: "2026-12-24", name: null, createdBy: SYSTEM })
+      .execute();
+    await app
+      .insertInto("accountWorkedHolidays")
+      .values({ accountId, date: "2026-12-28", createdBy: SYSTEM })
+      .execute();
+    await app
+      .deleteFrom("accountClosures")
+      .where("accountId", "=", accountId)
+      .execute();
+    await app
+      .deleteFrom("accountWorkedHolidays")
+      .where("accountId", "=", accountId)
+      .execute();
+
+    expect(
+      await app
+        .selectFrom("accountClosures")
+        .select("date")
+        .where("accountId", "=", accountId)
+        .execute(),
+    ).toEqual([]);
+  });
 });
