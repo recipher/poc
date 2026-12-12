@@ -245,7 +245,7 @@ describe("a subscriber's handler", () => {
   });
 
   it.each(["Holidays changed", "Holidays announced"])(
-    "hands receive Holidays' %s, for Entities' Copy of Holidays",
+    "hands receive Holidays' %s, for a Copy of Holidays",
     async (detailType) => {
       const { received, receive } = recording();
       const handler = subscriberHandler({ ...open, connection, receive });

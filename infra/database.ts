@@ -254,7 +254,9 @@ export function declareOutboxSweep(
  * fails for good is dropped (Service's, ADR 0037).
  *
  * Given `detailTypes`, its rule takes only those of `sources`' Events
- * (Settings', which hears only `Email change requested`), and given
+ * (Settings', which hears only `Email change requested`); given
+ * `detailTypesOf`, only those of a source it names (Account's, which hears
+ * Holidays' Country-year snapshots alone, ADR 0063); and given
  * `environment`, it has that too.
  *
  * Under `sst dev` the handler runs on the laptop against the local container.
@@ -268,6 +270,7 @@ export function declareSubscriber(
     migration,
     sources,
     detailTypes,
+    detailTypesOf,
     nudgeLinks,
     publishes = false,
     failedEvents,
@@ -281,6 +284,7 @@ export function declareSubscriber(
     migration?: $util.Input<string>;
     sources: string[];
     detailTypes?: string[];
+    detailTypesOf?: Record<string, string[]>;
     publishes?: boolean;
     failedEvents?: boolean;
     links?: unknown[];
@@ -291,6 +295,7 @@ export function declareSubscriber(
     bus,
     sources,
     detailTypes,
+    detailTypesOf,
     failedEvents,
     handler: `packages/${app}/db/subscriber.handler`,
     vpc: network,
