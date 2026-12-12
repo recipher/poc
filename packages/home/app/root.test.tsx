@@ -104,6 +104,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -156,32 +157,49 @@ describe("the root route", () => {
     expect(screen.getByTestId("user")).toHaveTextContent("Alice");
   });
 
-  it("says a missing page couldn't be found", async () => {
+  it("shows a missing page as the Not found status page, without a top bar", async () => {
     renderRoot({ thrown: data(null, { status: 404 }) });
     expect(
-      await screen.findByRole("heading", { name: "404" }),
+      await screen.findByRole("heading", { level: 1, name: "Home" }),
     ).toBeInTheDocument();
-    expect(
-      screen.getByText("The requested page could not be found."),
-    ).toBeInTheDocument();
+    expect(screen.getByText("Not found")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to Home" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
   });
 
-  it("gives another error response's status text", async () => {
-    renderRoot({
-      thrown: new Response(null, { status: 403, statusText: "Forbidden" }),
-    });
+  it("shows a server error as the Something went wrong status page, without a top bar", async () => {
+    renderRoot({ thrown: data(null, { status: 500 }) });
     expect(
-      await screen.findByRole("heading", { name: "Error" }),
+      await screen.findByRole("heading", { level: 1, name: "Home" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Forbidden")).toBeInTheDocument();
+    expect(screen.getByText("Something went wrong")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to Home" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+    expect(
+      screen.getByRole("button", { name: "Try again" }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("banner")).not.toBeInTheDocument();
   });
 
-  it("shows a thrown error's message and stack on a dev server", async () => {
-    renderRoot({ thrown: new Error("Something broke") });
+  it("shows the status page inside the Isolation chrome in Isolation", async () => {
+    vi.stubEnv("POC_ISOLATED", "1");
+    // jsdom has no matchMedia; the Isolation chrome's sidebar uses it.
+    vi.stubGlobal("matchMedia", () => ({
+      matches: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    }));
+    renderRoot({ thrown: data(null, { status: 404 }) });
     expect(
-      await screen.findByRole("heading", { name: "Oops!" }),
+      await screen.findByRole("heading", { level: 1, name: "Home" }),
     ).toBeInTheDocument();
-    expect(screen.getByText("Something broke")).toBeInTheDocument();
-    expect(screen.getByText(/at /, { selector: "code" })).toBeInTheDocument();
+    expect(screen.getByText("Not found")).toBeInTheDocument();
+    // The Isolation chrome's header, with the User's menu.
+    expect(screen.getByRole("banner")).toBeInTheDocument();
   });
 });
