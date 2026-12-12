@@ -1,9 +1,10 @@
+import { PlusIcon } from "@heroicons/react/16/solid";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
-import { Checkbox } from "@poc/ui/components/checkbox";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { Label } from "@poc/ui/components/label";
+import { Switch } from "@poc/ui/components/switch";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { cn } from "@poc/ui/lib/utils";
 import { Form, useNavigation } from "react-router";
@@ -36,7 +37,7 @@ export function RoleBadges({ roles }: { roles: readonly AccountRole[] }) {
 }
 
 /**
- * A box for each Account role, named `roles`, those in `checked` ticked,
+ * A switch for each Account role, named `roles`, those in `checked` on,
  * labelled by `idPrefix`.
  */
 function RoleChoices({
@@ -52,7 +53,7 @@ function RoleChoices({
     <div className="flex flex-wrap gap-x-4 gap-y-2">
       {accountRoles.map((role) => (
         <div key={role} className="flex items-center gap-2">
-          <Checkbox
+          <Switch
             id={`${idPrefix}-${role}`}
             name="roles"
             value={role}
@@ -141,59 +142,14 @@ export function AddMemberForm({
         type="submit"
         name="intent"
         value="add"
+        variant="outline"
         size="sm"
         className="self-start"
         disabled={adding}
       >
-        Add Account member
+        <PlusIcon aria-hidden className="size-4" />
+        Add member
       </Button>
-    </Form>
-  );
-}
-
-/**
- * The controls for one Account member: a box for each role, ticked as they
- * hold them, to Save, and Remove. Saving with none ticked removes them.
- */
-export function MemberControls({
-  name,
-  email,
-  roles,
-}: {
-  /** The Account's name, for a toast to name. */
-  name: string;
-  email: string;
-  roles: readonly AccountRole[];
-}) {
-  return (
-    <Form
-      method="post"
-      aria-label={`${email}’s roles`}
-      className="flex flex-wrap items-center gap-3"
-    >
-      <input type="hidden" name="name" value={name} />
-      <input type="hidden" name="email" value={email} />
-      <RoleChoices idPrefix={`member-${email}`} checked={roles} />
-      <div className="flex gap-2">
-        <Button
-          type="submit"
-          name="intent"
-          value="roles"
-          variant="outline"
-          size="sm"
-        >
-          Save roles
-        </Button>
-        <Button
-          type="submit"
-          name="intent"
-          value="remove"
-          variant="outline"
-          size="sm"
-        >
-          Remove
-        </Button>
-      </div>
     </Form>
   );
 }
