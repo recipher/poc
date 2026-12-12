@@ -71,7 +71,7 @@ What a **Milestone** means to work beyond its **Pay period**, from a fixed list.
 _Avoid_: Tag, label, milestone type, kind
 
 **Party**:
-A **Legal Entity**, its **Account**, its **Payroll provider** or its **Operations team**, as one whose **Country**, and **Region** if it has one, decides a **Milestone**'s **Working days**. Every **Milestone** has at least one; the **Pay date**'s is its **Legal Entity** alone.
+A **Legal Entity**, its **Account**, its **Payroll provider** or its **Operations team**, as one whose **Country**, **Region** if it has one, and its own **Closures** and **Worked Holidays** decide a **Milestone**'s **Working days**. Every **Milestone** has at least one; the **Pay date**'s is its **Legal Entity** alone.
 _Avoid_: Stakeholder, participant, owner
 
 **Milestone set version**:
@@ -83,8 +83,16 @@ The days of the week a **Country** works, at least one of them. Every **Country*
 _Avoid_: Work week, weekend, business week
 
 **Working day**:
-A day in a **Party**'s **Country**'s **Working week** that isn't one of that **Country**'s **Holidays** for the whole of it or, when the **Party** has a **Region**, for that **Region**. A day is a working day or it isn't: there are no half days.
+A day in a **Party**'s **Country**'s **Working week** that isn't one of that **Country**'s **Holidays** for the whole of it or, when the **Party** has a **Region**, for that **Region**, unless the **Party** has made it a **Worked Holiday**, and isn't one of the **Party**'s **Closures**. A day is a working day or it isn't: there are no half days.
 _Avoid_: Business day, workday
+
+**Closure**:
+One date a **Legal Entity**, **Account** or **Payroll provider** doesn't work, though it otherwise would, with a name if one is given. Its **Party** keeps it: an **Account**'s in the Account **App**, the others' in the Entities **App**. An **Operations team** has none: its days off are its **Country**'s **Holidays**.
+_Avoid_: Override, exception, day off, shutdown, custom holiday
+
+**Worked Holiday**:
+One date a **Legal Entity**, **Account** or **Payroll provider** works, though it's one of the **Holidays** its **Working days** would otherwise leave out. It's kept by date, not by **Holiday**, so it does nothing on a date with no **Holiday**, and never makes a day outside the **Working week** a working one. Kept as **Closures** are.
+_Avoid_: Override, exception, working holiday, unholiday
 
 **Schedule**:
 One **Pay group**'s dates for one **Pay period**: its **Pay date** and where each **Milestone** of one **Milestone set version** lands. It keeps what it was built from, so later changes never move it. Each is a **Draft**, **Live** or **Superseded**.
