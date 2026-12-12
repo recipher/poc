@@ -53,8 +53,9 @@ export interface SeededLegalEntity {
  *
  * The 10 match Account's hand-kept Copy of them exactly, in
  * `packages/account/db/seeded-legal-entities.ts`: same ids, legal names,
- * Countries, registration numbers and Accounts. Change one list, change the
- * other. Neither App imports the other's, and drift is harmless, since an
+ * Countries, registration numbers and Accounts. All 12 match Worker's, in
+ * `packages/worker/db/seeded-entities.ts`: same ids, legal names, Countries
+ * and Accounts. Change one list, change the others. Neither App imports the other's, and drift is harmless, since an
  * Event at a higher `version` overwrites a Copy.
  *
  * Acme Construction has 3, Harbour Property Group 2, Cobalt Facilities none

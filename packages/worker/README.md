@@ -1,10 +1,10 @@
 # @poc/worker
 
-The Worker App: a React Router App, framed by the Shell at `/worker/*`, that owns Workers and their database, and keeps a Copy of Accounts. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
+The Worker App: a React Router App, framed by the Shell at `/worker/*`, that owns Workers and their database, and keeps Copies of Accounts, and of Entities' Legal Entities and Pay groups ([ADR 0061](../../docs/adr/0061-a-workers-pay-group-is-kept-by-worker-and-entities-changes-that-break-it-make-them-misassigned.md)). Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
 
 ## When a User's email changes
 
-A Worker's `email` is its Owner, the User it belongs to ([ADR 0017](../../docs/adr/0017-access-makes-owners-users-from-events.md)), so when a User confirms an Email change, Worker moves their Workers to the new email ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). `WorkerSubscriber` hears Settings' `poc.settings` as well as Account's `poc.account`; `moveWorkerEmail` (`app/data/workers.server.ts`) does the move.
+A Worker's `email` is its Owner, the User it belongs to ([ADR 0017](../../docs/adr/0017-access-makes-owners-users-from-events.md)), so when a User confirms an Email change, Worker moves their Workers to the new email ([ADR 0031](../../docs/adr/0031-a-users-email-changes-by-confirmation-then-an-email-changed-event-moves-what-its-keyed-by.md)). `WorkerSubscriber` hears Settings' `poc.settings` as well as Account's `poc.account` and Entities' `poc.entities`, and `receive` (`app/data/receive.server.ts`) hands each on by `source`; `moveWorkerEmail` (`app/data/workers.server.ts`) does the move.
 
 - **Which Workers**: every one whose `email`, trimmed and lowercased, is the Event's `from`, Archived ones too, which stay Archived.
 - **How**: each move is Worker's normal write, by System, with the reason `Email change`, so its History reads "Edited · System · Email change" and it announces `Worker changed`. The Inbox tells nobody, since the Author is System.
