@@ -9,6 +9,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The cases add Legal Entities and Payroll providers, and Archive some, so
 // they get their own database.
@@ -73,6 +74,7 @@ const add = (legalName: string, payrollProviderId: string) =>
     region: null,
     registrationNumber: null,
     payrollProviderId,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup: monthlyPayGroup,
   });
 
@@ -95,6 +97,7 @@ const editPayrollProvider = (
     region: null,
     registrationNumber: null,
     payrollProviderId,
+    operationsTeamId: ukPayrollTeam,
   });
 
 /** The Legal Entity's own Changes, newest first. */

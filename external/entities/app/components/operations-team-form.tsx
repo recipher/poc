@@ -1,16 +1,21 @@
+import { ExclamationTriangleIcon } from "@heroicons/react/16/solid";
+import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { Button } from "@poc/ui/components/button";
+import { Combobox } from "@poc/ui/components/combobox";
 import { CountrySelect } from "@poc/ui/components/country-select";
 import { FormField } from "@poc/ui/components/form-field";
 import { FormSection } from "@poc/ui/components/form-section";
 import { Input } from "@poc/ui/components/input";
-import { RegionSelect, regionField } from "@poc/ui/components/region-select";
+import { regionField } from "@poc/ui/components/region-select";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
-import { isCountry } from "@poc/ui/lib/countries";
-import { useState } from "react";
+import { isCountry, type Country } from "@poc/ui/lib/countries";
+import { regionNoun, regionsOf } from "@poc/ui/lib/regions";
+import { useState, type ComponentProps } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import {
   checkOperationsTeam,
+  legalEntityCount,
   operationsTeamFields,
   type OperationsTeam,
   type OperationsTeamField as Field,
@@ -28,10 +33,48 @@ type OperationsTeamFormProps = {
   title?: string;
   /** The Operations team to edit, its fields filled in; none to add one. */
   operationsTeam?: OperationsTeam;
+  /**
+   * How many Legal Entities the Operations team to edit operates, which a
+   * new Country or Region warns of.
+   */
+  legalEntities?: number;
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: OperationsTeamFormErrors;
   cancelTo: To;
 };
+
+/**
+ * Picks one of `country`'s Regions, or none, as `RegionSelect` does, but
+ * says each choice as it's made, so the form can see it.
+ */
+function RegionPicker({
+  country,
+  defaultValue,
+  ...props
+}: {
+  name: string;
+  country: Country | undefined;
+  defaultValue?: string | null;
+  className?: string;
+  onValueChange: (value: string) => void;
+} & Pick<
+  ComponentProps<typeof Combobox>,
+  "id" | "aria-label" | "aria-invalid" | "aria-describedby"
+>) {
+  const regions = country ? regionsOf(country) : [];
+  return (
+    <Combobox
+      // A new country remounts it, so it starts with none.
+      key={country}
+      {...props}
+      options={regions.map(({ code, name }) => ({ value: code, label: name }))}
+      none={`No ${regionNoun(country).toLowerCase()}`}
+      searchPlaceholder="Search by name"
+      defaultValue={defaultValue ?? ""}
+      disabled={regions.length === 0}
+    />
+  );
+}
 
 /**
  * An Operations team's fields, to add one or edit one: its name, unique
@@ -40,10 +83,13 @@ type OperationsTeamFormProps = {
  * Administrator leaves it, counting what's left to fix on Save; the server
  * is the authority, and its errors show the same way. Adding one submits
  * `intent` `add`, and its name as `operationsTeamName`, for its toast.
+ * Editing one that operates Legal Entities warns how many once its Country
+ * or Region is changed, which still saves.
  */
 export function OperationsTeamForm({
   title,
   operationsTeam,
+  legalEntities = 0,
   invalid,
   cancelTo,
 }: OperationsTeamFormProps) {
@@ -63,6 +109,12 @@ export function OperationsTeamForm({
   );
   const region = regionField(chosenCountry);
   const regionValue = values ? values.region : operationsTeam?.region;
+  /** The Region chosen so far, "" for none. */
+  const [chosenRegion, setChosenRegion] = useState(regionValue ?? "");
+  const moved =
+    operationsTeam !== undefined &&
+    (chosenCountry !== operationsTeam.country ||
+      (chosenRegion || null) !== operationsTeam.region);
 
   return (
     <Form
@@ -97,21 +149,35 @@ export function OperationsTeamForm({
               defaultValue={country && isCountry(country) ? country : undefined}
               required
               className="w-full"
-              onValueChange={setChosenCountry}
+              onValueChange={(chosen) => {
+                setChosenCountry(chosen);
+                // The Region starts again with none.
+                setChosenRegion("");
+              }}
             />
           )}
         </FormField>
         <FormField {...checks.field("region")} {...region}>
           {(control) => (
-            <RegionSelect
+            <RegionPicker
               {...control}
               name="region"
               country={chosenCountry}
               defaultValue={regionValue}
               className="w-full"
+              onValueChange={setChosenRegion}
             />
           )}
         </FormField>
+        {moved && legalEntities > 0 && (
+          <Alert role="status">
+            <ExclamationTriangleIcon aria-hidden className="size-4" />
+            <AlertTitle>
+              {operationsTeam.name} operates {legalEntityCount(legalEntities)},
+              whose schedules follow its country and region.
+            </AlertTitle>
+          </Alert>
+        )}
       </FormSection>
       <div className="flex gap-2">
         <Button type="submit" disabled={saving}>

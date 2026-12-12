@@ -94,6 +94,7 @@ export interface LegalEntities {
   createdBy: Author;
   id: string;
   legalName: string;
+  operationsTeamId: string | null;
   payrollProviderId: string;
   region: string | null;
   registrationNumber: string | null;

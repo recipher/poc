@@ -8,6 +8,7 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import type { PayGroupInput } from "./pay-group-input.server.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The cases add Legal Entities and Archive an Account, so adding gets its
 // own database.
@@ -39,6 +40,7 @@ describe("addLegalEntity", () => {
       region: null,
       registrationNumber: "HRB 12345",
       payrollProviderId: recipherPayroll,
+      operationsTeamId: ukPayrollTeam,
       firstPayGroup: {
         name: "Weekly hourly",
         frequency: "weekly",
@@ -65,6 +67,7 @@ describe("addLegalEntity", () => {
         name: "Recipher Payroll",
         archived: false,
       },
+      operationsTeam: { id: ukPayrollTeam, name: "UK Payroll Team" },
     });
     const payGroups = await data.listPayGroups(id);
     expect(payGroups).toEqual([
@@ -114,6 +117,7 @@ describe("addLegalEntity", () => {
           region: null,
           registrationNumber: "HRB 12345",
           payrollProviderId: recipherPayroll,
+          operationsTeamId: ukPayrollTeam,
           belongsTo: "internal",
           archived: false,
         },
@@ -131,6 +135,7 @@ describe("addLegalEntity", () => {
         registrationNumber: null,
         // Past a Weekly period's 7 days, which the table refuses too.
         payrollProviderId: recipherPayroll,
+        operationsTeamId: ukPayrollTeam,
         firstPayGroup: {
           name: "Weekly",
           frequency: "weekly",
@@ -155,6 +160,7 @@ describe("addLegalEntity", () => {
       region: null,
       registrationNumber: null,
       payrollProviderId: recipherPayroll,
+      operationsTeamId: ukPayrollTeam,
       firstPayGroup,
     });
 
@@ -188,6 +194,7 @@ describe("addLegalEntity's Belongs-to check", () => {
         region: null,
         registrationNumber: null,
         payrollProviderId: recipherPayroll,
+        operationsTeamId: ukPayrollTeam,
         firstPayGroup,
       }),
     ).toEqual({ ok: false, failure: "accountArchived" });
@@ -205,6 +212,7 @@ describe("addLegalEntity's Belongs-to check", () => {
         region: null,
         registrationNumber: null,
         payrollProviderId: recipherPayroll,
+        operationsTeamId: ukPayrollTeam,
         firstPayGroup,
       }),
     ).toEqual({ ok: false, failure: "accountUnavailable" });
@@ -220,6 +228,7 @@ describe("addLegalEntity's registration-number clash", () => {
       region: null,
       registrationNumber,
       payrollProviderId: recipherPayroll,
+      operationsTeamId: ukPayrollTeam,
       firstPayGroup,
     });
 

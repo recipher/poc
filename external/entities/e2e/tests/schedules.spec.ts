@@ -46,6 +46,8 @@ async function addMonthlyPayGroup(
   await page
     .getByRole("option", { name: /Northgate Payroll Services/ })
     .click();
+  await form.getByRole("combobox", { name: "Operations team" }).click();
+  await page.getByRole("option", { name: "UK Payroll Team" }).click();
   const firstPayGroup = form.getByRole("group", { name: "First pay group" });
   await firstPayGroup.getByRole("combobox", { name: "Pay frequency" }).click();
   await page.getByRole("option", { name: "Monthly", exact: true }).click();

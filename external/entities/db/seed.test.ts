@@ -8,6 +8,7 @@ import { seed } from "./seed.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
 import { seededCountryYears } from "./seeded-holiday-country-years.ts";
 import { seededLegalEntities } from "./seeded-legal-entities.ts";
+import { seededOperationsTeams } from "./seeded-operations-teams.ts";
 import { seededPayrollProviders } from "./seeded-payroll-providers.ts";
 import type { DB } from "./types.ts";
 
@@ -102,6 +103,7 @@ describe("Entities' seed", () => {
           region: null,
           registrationNumber: "09876543",
           payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP001",
+          operationsTeamId: "01KJ4M8Z2B3W5Q6R7T8V9TM001",
           belongsTo: "internal",
           archived: false,
         },
@@ -124,6 +126,7 @@ describe("Entities' seed", () => {
           region: null,
           registrationNumber: "04567812",
           payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP003",
+          operationsTeamId: "01KJ4M8Z2B3W5Q6R7T8V9TM001",
           belongsTo: "01KH2DJ200SHCYE5YWRWCEN6CD",
           archived: false,
         },
@@ -947,5 +950,76 @@ describe("Entities' seeded Operations teams", () => {
       id: ukPayrollTeam,
     });
     expect(changes).toHaveLength(1);
+  });
+});
+
+describe("Entities' seeded Legal Entities' Operations teams", () => {
+  /** Recipher B.V., which the Netherlands Payroll Team operates. */
+  const recipherBv = "01KJ4M8Z2B3W5Q6R7T8V9XYZA2";
+  const netherlandsPayrollTeam = "01KJ4M8Z2B3W5Q6R7T8V9TM003";
+  const ukPayrollTeam = "01KJ4M8Z2B3W5Q6R7T8V9TM001";
+
+  afterEach(async () => {
+    await owner
+      .updateTable("legalEntities")
+      .set({ operationsTeamId: netherlandsPayrollTeam, version: 1 })
+      .where("id", "=", recipherBv)
+      .execute();
+    // Its version goes back to 1, so its later Changes go too.
+    await owner
+      .deleteFrom("history")
+      .where("recordId", "=", recipherBv)
+      .where("version", ">", 1)
+      .execute();
+    await owner.deleteFrom("outbox").execute();
+  });
+
+  it("gives every seeded Legal Entity a seeded Operations team", async () => {
+    const seededIds = new Set(seededOperationsTeams.map(({ id }) => id));
+
+    for (const row of await legalEntities()) {
+      expect(seededIds).toContain(row.operationsTeamId);
+    }
+  });
+
+  it("has the Scotland Payroll Team operate Acme Construction (Scotland) Ltd, in its Region", async () => {
+    const scotland = seededOperationsTeams.find(
+      ({ region }) => region === "GB-SCT",
+    )!;
+
+    expect(
+      (await legalEntities())
+        .filter((row) => row.operationsTeamId === scotland.id)
+        .map(({ legalName }) => legalName),
+    ).toEqual(["Acme Construction (Scotland) Ltd"]);
+  });
+
+  it("puts back one whose team differs, recording it, announcing nothing", async () => {
+    await owner
+      .updateTable("legalEntities")
+      .set({ operationsTeamId: ukPayrollTeam })
+      .where("id", "=", recipherBv)
+      .execute();
+
+    await runSeed(owner, seed);
+
+    expect(
+      await owner
+        .selectFrom("legalEntities")
+        .select(["operationsTeamId", "version"])
+        .where("id", "=", recipherBv)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ operationsTeamId: netherlandsPayrollTeam, version: 2 });
+    const { changes } = await readHistory(owner, {
+      record: "legal-entity",
+      id: recipherBv,
+    });
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      by: SYSTEM,
+      before: { operationsTeamId: ukPayrollTeam },
+      after: { operationsTeamId: netherlandsPayrollTeam },
+    });
+    expect(await owner.selectFrom("outbox").selectAll().execute()).toEqual([]);
   });
 });

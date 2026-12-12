@@ -16,6 +16,7 @@ const valid = {
   legalName: "Recipher GmbH",
   country: "DE",
   payrollProviderId: "01KJ4M8Z2B3W5Q6R7T8V9PP005",
+  operationsTeamId: "01KJ4M8Z2B3W5Q6R7T8V9TM001",
   registrationNumber: "HRB 12345",
 };
 
@@ -33,6 +34,7 @@ describe("legalEntityInput", () => {
         legalName: "  Recipher GmbH ",
         country: "DE",
         payrollProviderId: " 01KJ4M8Z2B3W5Q6R7T8V9PP005 ",
+        operationsTeamId: " 01KJ4M8Z2B3W5Q6R7T8V9TM001 ",
         registrationNumber: " HRB 12345  ",
         region: " DE-BY ",
       }),
@@ -51,12 +53,14 @@ describe("legalEntityInput", () => {
       legalEntityInput.parse({ ...valid, registrationNumber: "   " }),
     ).toMatchObject({ registrationNumber: null });
     const { belongsTo, legalName, country, payrollProviderId } = valid;
+    const { operationsTeamId } = valid;
     expect(
       legalEntityInput.parse({
         belongsTo,
         legalName,
         country,
         payrollProviderId,
+        operationsTeamId,
       }),
     ).toMatchObject({ registrationNumber: null });
   });
@@ -107,6 +111,11 @@ describe("legalEntityInput", () => {
       { payrollProviderId: "Choose a payroll provider" },
     ],
     [
+      "no Operations team",
+      { ...valid, operationsTeamId: " " },
+      { operationsTeamId: "Choose an operations team" },
+    ],
+    [
       "a registration number over 50 characters",
       { ...valid, registrationNumber: "1".repeat(51) },
       {
@@ -137,19 +146,21 @@ describe("legalEntityInput", () => {
 
 describe("legalEntityEdit", () => {
   it("takes no Belongs to, ignoring one if it's sent, and checks the rest as Add does", () => {
-    const { legalName, country, payrollProviderId } = valid;
+    const { legalName, country, payrollProviderId, operationsTeamId } = valid;
     expect(
       legalEntityEdit.parse({
         belongsTo: "01KH2DJ200SHCYE5YWRWCEN6CD",
         legalName: ` ${legalName} `,
         country,
         payrollProviderId,
+        operationsTeamId,
         registrationNumber: " ",
       }),
     ).toEqual({
       legalName,
       country,
       payrollProviderId,
+      operationsTeamId,
       registrationNumber: null,
       region: null,
     });
@@ -159,6 +170,7 @@ describe("legalEntityEdit", () => {
           legalName,
           country,
           payrollProviderId,
+          operationsTeamId,
           region: "FR-ARA",
         })
         .error?.issues.map((issue) => issue.path),
@@ -169,6 +181,7 @@ describe("legalEntityEdit", () => {
     ).toEqual({
       legalName: "Enter a legal name",
       payrollProviderId: "Choose a payroll provider",
+      operationsTeamId: "Choose an operations team",
     });
   });
 });

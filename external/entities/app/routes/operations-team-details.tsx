@@ -12,13 +12,19 @@ import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/operations-team-details";
 
-/** The Operations team to edit: Not found for an unknown id, as its page is. */
+/**
+ * The Operations team to edit, and how many Legal Entities it operates, for
+ * the warning a new Country or Region shows: Not found for an unknown id,
+ * as its page is.
+ */
 export async function loader({ params, context }: Route.LoaderArgs) {
-  const operationsTeam = await context
-    .get(entitiesDataContext)
-    .findOperationsTeam(params.id);
+  const entities = context.get(entitiesDataContext);
+  const [operationsTeam, usedBy] = await Promise.all([
+    entities.findOperationsTeam(params.id),
+    entities.listOperationsTeamUsedBy(params.id),
+  ]);
   if (!operationsTeam) throw data(null, { status: 404 });
-  return { operationsTeam };
+  return { operationsTeam, legalEntities: usedBy.length };
 }
 
 /**
@@ -62,20 +68,22 @@ export async function clientAction({
 }
 
 /**
- * The Operations team's Details tab: its fields, filled in, to change.
- * Cancel goes back to the list.
+ * The Operations team's Details tab: its fields, filled in, to change,
+ * warning how many Legal Entities it operates once its Country or Region
+ * changes. Cancel goes back to the list.
  */
 export default function OperationsTeamDetails({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { operationsTeam } = loaderData;
+  const { operationsTeam, legalEntities } = loaderData;
 
   return (
     <OperationsTeamForm
       // A save starts the form again from what was saved.
       key={JSON.stringify(operationsTeam)}
       operationsTeam={operationsTeam}
+      legalEntities={legalEntities}
       invalid={invalidIn(actionData)}
       cancelTo="/settings"
     />

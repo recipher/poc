@@ -13,6 +13,7 @@ import {
 import { monthlyPayGroup } from "../test/pay-groups";
 import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The tests add Legal Entities, Pay groups and Milestone sets, and Archive
 // sets, so they get their own database.
@@ -42,6 +43,7 @@ async function addLegalEntity(
     region: null,
     registrationNumber: null,
     payrollProviderId: recipherPayroll,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup: { ...monthlyPayGroup, milestoneSetId },
   });
   if (!result.ok) throw new Error(result.failure);

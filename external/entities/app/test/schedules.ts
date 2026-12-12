@@ -9,6 +9,7 @@ import type { EntitiesData } from "../data/legal-entities.server.ts";
 import { payDateMilestone, type Milestone } from "../lib/milestone-sets.ts";
 import { addMilestoneSet } from "./milestone-sets.ts";
 import { monthlyPayGroup } from "./pay-groups.ts";
+import { ukPayrollTeam } from "./operations-teams.ts";
 
 /**
  * Funding, 2 days before the Pay date, kept by the Payroll provider: with
@@ -62,6 +63,7 @@ export async function addSchedulablePayGroup(
     region: null,
     registrationNumber: null,
     payrollProviderId,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup: { ...monthlyPayGroup, milestoneSetId },
   });
   if (!added.ok) throw new Error(added.failure);

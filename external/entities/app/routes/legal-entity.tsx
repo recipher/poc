@@ -138,6 +138,23 @@ function PayrollProvider({ legalEntity }: { legalEntity: LegalEntityRecord }) {
 }
 
 /**
+ * The Operations team that operates a Legal Entity, by name, linked to its
+ * page in Settings, or None for one from before Operations teams.
+ */
+function OperationsTeam({ legalEntity }: { legalEntity: LegalEntityRecord }) {
+  const operationsTeam = legalEntity.operationsTeam;
+  if (!operationsTeam) return "None";
+  return (
+    <Link
+      to={`/settings/operations-teams/${operationsTeam.id}`}
+      className="underline"
+    >
+      {operationsTeam.name}
+    </Link>
+  );
+}
+
+/**
  * The header's Pay groups detail, of the Legal Entity's open Pay groups:
  * the one's rule in words, labelled Pay group; the count and names of
  * several, each linking to its row on the Pay groups tab, labelled Pay
@@ -230,7 +247,8 @@ function Actions({
 /**
  * A Legal Entity's page, beside the list: its header, with whether it's
  * Archived, its actions (Edit and Archive, or Restore) and its details,
- * whom it belongs to, its Country, its Payroll provider, its registration
+ * whom it belongs to, its Country, its Payroll provider, its Operations
+ * team, its registration
  * number and its open Pay groups, above its tabs, Pay groups and Changes, and the tab below
  * them.
  */
@@ -267,6 +285,10 @@ export default function LegalEntity({ loaderData }: Route.ComponentProps) {
           {
             label: "Payroll provider",
             value: <PayrollProvider legalEntity={legalEntity} />,
+          },
+          {
+            label: "Operations team",
+            value: <OperationsTeam legalEntity={legalEntity} />,
           },
           {
             label: "Registration number",

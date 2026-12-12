@@ -14,6 +14,7 @@ import {
   legalEntityFields,
   registrationNumberTaken,
 } from "../lib/legal-entity-checks";
+import { operationsTeamRefusals } from "../lib/operations-teams";
 import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
 import { payrollProviderRefused } from "../lib/payroll-provider-refusals";
 import { payGroupInput } from "../data/pay-group-input.server";
@@ -26,16 +27,19 @@ import type { Route } from "./+types/legal-entity-new";
 /**
  * The open Accounts, by name, for Belongs to, whom it belongs to to start
  * with: the list's `belongsTo`, if that's Internal or one of them, the
- * open Payroll providers, by name, for its Payroll provider, and the open
- * Milestone sets, of both kinds, for its first Pay group's.
+ * open Payroll providers, by name, for its Payroll provider, the open
+ * Operations teams, by name, for its team, and the open Milestone sets, of
+ * both kinds, for its first Pay group's.
  */
 export async function loader({ url, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
-  const [allAccounts, allPayrollProviders, milestoneSets] = await Promise.all([
-    entities.listAccounts(),
-    entities.listPayrollProviders(),
-    entities.listMilestoneSetChoices(),
-  ]);
+  const [allAccounts, allPayrollProviders, allOperationsTeams, milestoneSets] =
+    await Promise.all([
+      entities.listAccounts(),
+      entities.listPayrollProviders(),
+      entities.listOperationsTeams(),
+      entities.listMilestoneSetChoices(),
+    ]);
   const accounts = allAccounts.filter((account) => !account.archived);
   const { belongsTo } = listSearchOf(url.search);
   return {
@@ -43,6 +47,7 @@ export async function loader({ url, context }: Route.LoaderArgs) {
     payrollProviders: allPayrollProviders.filter(
       (payrollProvider) => !payrollProvider.archived,
     ),
+    operationsTeams: allOperationsTeams.filter(({ archived }) => !archived),
     milestoneSets,
     belongsTo:
       belongsTo === "internal" || accounts.some(({ id }) => id === belongsTo)
@@ -68,6 +73,9 @@ function refusal(
         "of" in added ? "payGroupPayrollProviderId" : "payrollProviderId",
         added.failure,
       );
+    case "operationsTeamArchived":
+    case "operationsTeamUnavailable":
+      return { operationsTeamId: operationsTeamRefusals[added.failure] };
     case "milestoneSetUnavailable":
     case "milestoneSetOtherFrequency":
     case "milestoneSetOtherKind":
@@ -141,6 +149,7 @@ export default function LegalEntityNew({
       accounts={loaderData.accounts}
       belongsTo={loaderData.belongsTo}
       payrollProviders={loaderData.payrollProviders}
+      operationsTeams={loaderData.operationsTeams}
       milestoneSets={loaderData.milestoneSets}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: "/entities", search }}

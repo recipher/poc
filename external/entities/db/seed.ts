@@ -35,7 +35,8 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
  * migrator off production run. A reseed is a write by System: it inserts a
  * missing seeded Legal Entity, puts back one that differs from the seed or
  * is Archived, bumping its `version` and announcing it (unless only its
- * Payroll provider differs, which its Events don't carry), and leaves the
+ * Payroll provider or Operations team differs, which its Events don't
+ * carry), and leaves the
  * others exactly as they are. The seeded Payroll providers and Operations
  * teams come first, so a Legal Entity can use one, then the Legal Entities, then the seeded Pay
  * groups, Entities' Copy of the platform's seeded Accounts, its Copy of
@@ -44,16 +45,17 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
  */
 export const seed: Seed<DB> = async (db) => {
   const held = await seedPayrollProviders(db);
-  await seedOperationsTeams(db);
+  const heldTeam = await seedOperationsTeams(db);
   await reseed(db, {
     table: "legalEntities",
     rows: seededLegalEntities.map((legalEntity) => ({
       ...legalEntity,
       payrollProviderId: held(legalEntity.payrollProviderId),
+      operationsTeamId: heldTeam(legalEntity.operationsTeamId),
     })),
     seededAt,
-    // As the App's own writes leave it out of the Legal Entity Event.
-    unannounced: ["payrollProviderId"],
+    // As the App's own writes leave them out of the Legal Entity Event.
+    unannounced: ["payrollProviderId", "operationsTeamId"],
   });
   await seedPayGroups(db, held);
   await seedCopy(db, "accountCopies", seededAccounts);
@@ -164,8 +166,15 @@ async function seedPayrollProviders(
  * System, with its Added Change, unless one of its name is already there.
  * Operations teams announce nothing, and one already there is left exactly
  * as it is, renamed or Archived.
+ *
+ * Gives the id of the Operations team holding each seeded one's place, for
+ * the seeded Legal Entities it operates: its own, if it's there, else that
+ * of the one with its name, such as one an Administrator added before the
+ * seed had it.
  */
-async function seedOperationsTeams(db: Kysely<DB>) {
+async function seedOperationsTeams(
+  db: Kysely<DB>,
+): Promise<(seededId: string) => string> {
   const inserted = await db
     .insertInto("operationsTeams")
     .values(
@@ -190,6 +199,29 @@ async function seedOperationsTeams(db: Kysely<DB>) {
       after: operationsTeamChangeFields(row),
     });
   }
+
+  const holders = await db
+    .selectFrom("operationsTeams")
+    .select(["id", sql<string>`lower(name)`.as("lowerName")])
+    .where((eb) =>
+      eb.or(
+        seededOperationsTeams.flatMap(({ id, name }) => [
+          eb("id", "=", id),
+          eb(sql`lower(name)`, "=", name.toLowerCase()),
+        ]),
+      ),
+    )
+    .execute();
+  const heldIds = new Map(
+    seededOperationsTeams.map(({ id, name }) => [
+      id,
+      (
+        holders.find((holder) => holder.id === id) ??
+        holders.find((holder) => holder.lowerName === name.toLowerCase())
+      )?.id ?? id,
+    ]),
+  );
+  return (seededId) => heldIds.get(seededId) ?? seededId;
 }
 
 /**

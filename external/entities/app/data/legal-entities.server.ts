@@ -43,6 +43,7 @@ import {
   milestoneSetKindOf,
   type MilestoneSetRefusal,
 } from "../lib/pay-group-milestone-sets.ts";
+import type { OperationsTeamRefusal } from "../lib/operations-teams.ts";
 import type { PayrollProviderRefusal } from "../lib/payroll-provider-refusals.ts";
 import { ulid } from "../lib/ulid.ts";
 import type {
@@ -72,6 +73,7 @@ import {
 } from "./pay-group-milestone-sets.server.ts";
 import {
   createOperationsTeamsData,
+  refuseNewOperationsTeam,
   type OperationsTeamsData,
 } from "./operations-teams.server.ts";
 import {
@@ -108,10 +110,21 @@ export interface AccountListing {
 }
 
 /**
+ * A Legal Entity's Operations team, as the pages name it: its id and name.
+ * It's never Archived, which no team operating a Legal Entity can be.
+ */
+export interface OperationsTeamListing {
+  id: string;
+  name: string;
+}
+
+/**
  * A Legal Entity as the pages show one: no audit columns. `belongsTo` is
  * the Account it belongs to, from Entities' Copy of Accounts, or `null` for
  * an Internal Legal Entity. `payrollProvider` is the Payroll provider that
- * runs it, which every Legal Entity has.
+ * runs it, which every Legal Entity has. `operationsTeam` is the Operations
+ * team that operates it, which all its Pay groups follow: `null` only for
+ * one from before Operations teams, until it's next edited.
  */
 export interface LegalEntity {
   id: string;
@@ -123,6 +136,7 @@ export interface LegalEntity {
   archived: boolean;
   belongsTo: AccountListing | null;
   payrollProvider: PayrollProviderListing;
+  operationsTeam: OperationsTeamListing | null;
 }
 
 /** A page of the Legal Entities list. */
@@ -165,7 +179,8 @@ interface RegistrationNumberTaken {
  * Account it's to belong to is Archived (`accountArchived`) or unknown to
  * Entities' Copy (`accountUnavailable`), because its Payroll provider is
  * Archived or unknown (`PayrollProviderRefusal`), or its first Pay group's
- * own one is (the same, `of` `firstPayGroup`), because its first Pay
+ * own one is (the same, `of` `firstPayGroup`), because its Operations team
+ * is Archived or unknown (`OperationsTeamRefusal`), because its first Pay
  * group's own Milestone set is refused (`MilestoneSetRefusal`), or because
  * `holder` already has its registration number in its Country
  * (`registrationNumberTaken`).
@@ -176,6 +191,7 @@ export type AddLegalEntityResult =
       | "accountArchived"
       | "accountUnavailable"
       | PayrollProviderRefusal
+      | OperationsTeamRefusal
       | MilestoneSetRefusal
     >
   | { ok: false; failure: PayrollProviderRefusal; of: "firstPayGroup" }
@@ -185,11 +201,15 @@ export type AddLegalEntityResult =
  * What editing a Legal Entity did: saved it, or refused it because there's
  * none with its id (`notFound`), because it's Archived (`archived`),
  * because the Payroll provider it newly chose is Archived or unknown
- * (`PayrollProviderRefusal`), or because `holder` already has its
+ * (`PayrollProviderRefusal`), as is the Operations team it newly chose
+ * (`OperationsTeamRefusal`), or because `holder` already has its
  * registration number in its Country (`registrationNumberTaken`).
  */
 export type EditLegalEntityResult =
-  | Result<LegalEntity, "notFound" | "archived" | PayrollProviderRefusal>
+  | Result<
+      LegalEntity,
+      "notFound" | "archived" | PayrollProviderRefusal | OperationsTeamRefusal
+    >
   | RegistrationNumberTaken;
 
 /**
@@ -289,10 +309,11 @@ export interface EntitiesData
    * that isn't Archived, checked as it's written, with its first Pay group,
    * `input.firstPayGroup`, run by the Payroll provider
    * `input.payrollProviderId`, which must be open, checked as it's written,
-   * as must the first Pay group's own, if it names one.
+   * as must the first Pay group's own, if it names one, and operated by
+   * the Operations team `input.operationsTeamId`, which must be open too.
    * It, its Pay group, their Added Changes, the Legal Entity's first, which
    * records whom it belongs to as the Account's id or `internal` and its
-   * Payroll provider by id, and its `Legal Entity added` Event commit
+   * Payroll provider and Operations team by id, and its `Legal Entity added` Event commit
    * together, or, if any fails, none does. Refused if another Legal Entity, Archived or not,
    * has its registration number in its Country, ignoring case and spaces:
    * the unique index decides, so of two added at once, the second is
@@ -301,10 +322,11 @@ export interface EntitiesData
   addLegalEntity(input: NewLegalEntity): Promise<AddLegalEntityResult>;
   /**
    * Saves the Legal Entity with `id`'s legal name, Country, Payroll
-   * provider and registration number as `input` gives them, by the User,
-   * unless it's Archived. Whom it belongs to never changes. A Payroll
-   * provider it newly chooses must be open, checked as it's written; the
-   * one it has stays, Archived or not. It, its Edited Change, of only the fields
+   * provider, Operations team and registration number as `input` gives
+   * them, by the User, unless it's Archived. Whom it belongs to never
+   * changes. A Payroll provider or Operations team it newly chooses must be
+   * open, checked as it's written; the Payroll provider it has stays,
+   * Archived or not. Its Operations team's own History records nothing. It, its Edited Change, of only the fields
    * that changed, and its `Legal Entity changed` Event commit together; a
    * save that changes nothing writes and announces nothing. The last save wins: there's no version check. Refused, as
    * adding is, if another Legal Entity, Archived or not, has its
@@ -418,8 +440,8 @@ export interface EntitiesData
 export const entitiesDataContext = createContext<EntitiesData>();
 
 /**
- * The Legal Entities, each with the Copy of the Account it belongs to and
- * its Payroll provider.
+ * The Legal Entities, each with the Copy of the Account it belongs to, its
+ * Payroll provider and its Operations team, if it has one.
  */
 function withAccounts(db: Kysely<DB>) {
   return db
@@ -429,6 +451,11 @@ function withAccounts(db: Kysely<DB>) {
       "payrollProviders",
       "payrollProviders.id",
       "legalEntities.payrollProviderId",
+    )
+    .leftJoin(
+      "operationsTeams",
+      "operationsTeams.id",
+      "legalEntities.operationsTeamId",
     );
 }
 
@@ -447,6 +474,8 @@ function selectShown<Q extends ReturnType<typeof withAccounts>>(query: Q) {
     "legalEntities.payrollProviderId",
     "payrollProviders.name as payrollProviderName",
     "payrollProviders.archived as payrollProviderArchived",
+    "legalEntities.operationsTeamId",
+    "operationsTeams.name as operationsTeamName",
   ]);
 }
 
@@ -464,6 +493,8 @@ function legalEntityOf(row: {
   payrollProviderId: string;
   payrollProviderName: string;
   payrollProviderArchived: boolean;
+  operationsTeamId: string | null;
+  operationsTeamName: string | null;
 }): LegalEntity {
   const {
     accountId,
@@ -472,10 +503,19 @@ function legalEntityOf(row: {
     payrollProviderId,
     payrollProviderName,
     payrollProviderArchived,
+    operationsTeamId,
+    operationsTeamName,
     ...rest
   } = row;
   return {
     ...rest,
+    operationsTeam:
+      operationsTeamId === null
+        ? null
+        : {
+            id: operationsTeamId,
+            name: operationsTeamName ?? operationsTeamId,
+          },
     payrollProvider: {
       id: payrollProviderId,
       name: payrollProviderName,
@@ -661,6 +701,13 @@ export function createEntitiesData(
               result: { ok: false, failure: refusedOwn, of: "firstPayGroup" },
             };
           }
+          const refusedTeam = await refuseNewOperationsTeam(
+            trx,
+            input.operationsTeamId,
+          );
+          if (refusedTeam) {
+            return { result: { ok: false, failure: refusedTeam } };
+          }
           const refusedSet = await refuseNewMilestoneSet(
             trx,
             firstPayGroup.milestoneSetId,
@@ -728,12 +775,21 @@ export function createEntitiesData(
             current.payrollProviderId,
           );
           if (refused) return { result: { ok: false, failure: refused } };
+          const refusedTeam = await refuseNewOperationsTeam(
+            trx,
+            input.operationsTeamId,
+            current.operationsTeamId,
+          );
+          if (refusedTeam) {
+            return { result: { ok: false, failure: refusedTeam } };
+          }
           if (
             current.legalName === input.legalName &&
             current.country === input.country &&
             current.region === input.region &&
             current.registrationNumber === input.registrationNumber &&
-            current.payrollProviderId === input.payrollProviderId
+            current.payrollProviderId === input.payrollProviderId &&
+            current.operationsTeamId === input.operationsTeamId
           ) {
             return {
               result: { ok: true, value: (await findLegalEntityIn(trx, id))! },
@@ -1156,7 +1212,8 @@ export function createEntitiesData(
 
 /**
  * A Legal Entity as a write leaves it: what its Event carries, and its
- * Payroll provider, which its Changes record but its Event doesn't carry.
+ * Payroll provider and Operations team, which its Changes record but its
+ * Event doesn't carry.
  */
 const writtenColumns = [
   "id",
@@ -1166,6 +1223,7 @@ const writtenColumns = [
   "registrationNumber",
   "accountId",
   "payrollProviderId",
+  "operationsTeamId",
   "archived",
   "version",
   "updatedAt",
@@ -1205,8 +1263,8 @@ const eventKinds = {
 >;
 
 /**
- * A Legal Entity as its Events carry it: never its Payroll provider, so
- * the Legal Entity Event stays as it was before Payroll providers.
+ * A Legal Entity as its Events carry it: never its Payroll provider or
+ * Operations team, so the Legal Entity Event stays as it was before them.
  */
 function recordOf({
   id,
@@ -1234,21 +1292,27 @@ function recordOf({
   };
 }
 
+/** The fields a Legal Entity's Changes record that its Events never carry. */
+const unannouncedFields = ["payrollProviderId", "operationsTeamId"];
+
 /**
  * A Change's `before` as the Event carries it: only the fields the Event
- * carries, so never the Payroll provider, and none if that leaves nothing.
+ * carries, so never the Payroll provider or Operations team, and none if
+ * that leaves nothing.
  */
 function announcedFields(before: ChangeFields | null) {
   if (!before) return null;
   const announced = Object.fromEntries(
-    Object.entries(before).filter(([field]) => field !== "payrollProviderId"),
+    Object.entries(before).filter(
+      ([field]) => !unannouncedFields.includes(field),
+    ),
   );
   return Object.keys(announced).length > 0 ? announced : null;
 }
 
 /**
  * The fields of a written Legal Entity its Changes compare, its Payroll
- * provider by id: never whom it belongs to, which an Added Change records
+ * provider and Operations team by id: never whom it belongs to, which an Added Change records
  * as `belongsTo` and nothing changes.
  */
 function changeFieldsOf(row: WrittenLegalEntity) {
@@ -1260,6 +1324,7 @@ function changeFieldsOf(row: WrittenLegalEntity) {
     region,
     registrationNumber,
     payrollProviderId,
+    operationsTeamId,
     archived,
   } = row;
   return {
@@ -1270,6 +1335,7 @@ function changeFieldsOf(row: WrittenLegalEntity) {
     region,
     registrationNumber,
     payrollProviderId,
+    operationsTeamId,
     archived,
   };
 }
@@ -1283,6 +1349,7 @@ const editedColumns = [
   "region",
   "registrationNumber",
   "payrollProviderId",
+  "operationsTeamId",
   "archived",
 ] as const;
 

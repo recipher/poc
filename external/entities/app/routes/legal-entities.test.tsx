@@ -107,6 +107,33 @@ describe("/entities", () => {
     expect(await shownNames()).toHaveLength(12);
   });
 
+  it("shows each one's Operations team, with no filter for it", async () => {
+    renderAt("/entities?size=20", data);
+
+    const teams = (await rows()).map(
+      (row) => row.querySelector("[data-operations-team]")?.textContent,
+    );
+    expect(teams).toEqual([
+      "UK Payroll Team",
+      "UK Payroll Team",
+      "Scotland Payroll Team",
+      "UK Payroll Team",
+      "UK Payroll Team",
+      "UK Payroll Team",
+      "UK Payroll Team",
+      "UK Payroll Team",
+      "Portugal Payroll Team",
+      "Portugal Payroll Team",
+      "Netherlands Payroll Team",
+      "UK Payroll Team",
+    ]);
+    expect(
+      within(await list()).queryByRole("combobox", {
+        name: /operations team/i,
+      }),
+    ).toBeNull();
+  });
+
   it("asks to select a legal entity beside the list", async () => {
     renderAt("/entities", data);
 
@@ -323,6 +350,7 @@ describe("/entities/:id", () => {
       "Belongs to": "Harbour Property Group",
       Country: "Brazil",
       "Payroll provider": "Recipher Payroll",
+      "Operations team": "Portugal Payroll Team",
       "Registration number": "None",
       "Pay group": "Monthly · paid 5 days after the period ends",
     });
@@ -354,6 +382,40 @@ describe("/entities/:id", () => {
     ]);
   });
 
+  it("links its Operations team to the team's page in Settings", async () => {
+    renderAt(`/entities/${harbourBrazil}`, data);
+
+    const page = await screen.findByRole("article");
+    expect(
+      await within(page).findByRole("link", { name: "Portugal Payroll Team" }),
+    ).toHaveAttribute(
+      "href",
+      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM004",
+    );
+  });
+
+  it("shows None for the Operations team of one from before Operations teams", async () => {
+    const id = newId();
+    await owner
+      .insertInto("legalEntities")
+      .values({
+        id,
+        legalName: "Teamless GmbH",
+        country: "DE",
+        registrationNumber: null,
+        accountId: null,
+        payrollProviderId: recipherPayroll,
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    renderAt(`/entities/${id}`, data);
+
+    const page = await screen.findByRole("article");
+    const heading = within(page).getByRole("heading", { level: 2 });
+    expect(detailsOf(heading)).toMatchObject({ "Operations team": "None" });
+  });
+
   it("shows an Internal one's details, Internal not a link", async () => {
     renderAt("/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1", data, {
       shellOrigin: "https://shell.example",
@@ -365,6 +427,7 @@ describe("/entities/:id", () => {
       "Belongs to": "Internal",
       Country: "United Kingdom",
       "Payroll provider": "Recipher Payroll",
+      "Operations team": "UK Payroll Team",
       "Registration number": "09876543",
       "Pay groups": "2: Monthly salaried, Weekly hourly",
     });

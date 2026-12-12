@@ -1,4 +1,5 @@
 import { seededAccounts } from "./seeded-accounts.ts";
+import { seededOperationsTeams } from "./seeded-operations-teams.ts";
 import { seededPayrollProviders } from "./seeded-payroll-providers.ts";
 
 /** A seeded Account's id, by its name. */
@@ -18,10 +19,20 @@ function payrollProviderId(name: string) {
   return payrollProvider.id;
 }
 
+/** A seeded Operations team's id, by its name. */
+function operationsTeamId(name: string) {
+  const operationsTeam = seededOperationsTeams.find(
+    (each) => each.name === name,
+  );
+  if (!operationsTeam)
+    throw new Error(`No seeded Operations team is called ${name}`);
+  return operationsTeam.id;
+}
+
 /**
  * A seeded Legal Entity: its seeded fields, `id` included, and nothing else.
- * Its Payroll provider is one of the seeded ones, part of its row, so a
- * reseed puts it back too.
+ * Its Payroll provider and Operations team are seeded ones, part of its
+ * row, so a reseed puts them back too.
  */
 export interface SeededLegalEntity {
   id: string;
@@ -32,6 +43,7 @@ export interface SeededLegalEntity {
   registrationNumber: string | null;
   accountId: string | null;
   payrollProviderId: string;
+  operationsTeamId: string;
 }
 
 /**
@@ -56,6 +68,10 @@ export interface SeededLegalEntity {
  * British ones of Acme's and Liffey the Irish one, and Recipher Payroll, in
  * GB, every other, each in another Country from its own. None uses
  * Lohnwerk.
+ *
+ * The Netherlands Payroll Team operates Recipher B.V., the Scotland Payroll
+ * Team Acme's Scottish one, and the Portugal Payroll Team both of
+ * Harbour's; the UK Payroll Team operates every other.
  */
 export const seededLegalEntities: SeededLegalEntity[] = [
   {
@@ -66,6 +82,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     region: null,
     registrationNumber: "09876543",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
+    operationsTeamId: operationsTeamId("UK Payroll Team"),
   },
   {
     id: "01KJ4M8Z2B3W5Q6R7T8V9XYZA2",
@@ -75,6 +92,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     region: null,
     registrationNumber: "81234567",
     payrollProviderId: payrollProviderId("Recipher Payroll NL"),
+    operationsTeamId: operationsTeamId("Netherlands Payroll Team"),
   },
   {
     id: "01KJNQKN5K5CZ3Z8HHS8STQ9GN",
@@ -84,6 +102,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     region: null,
     registrationNumber: "04567812",
     payrollProviderId: payrollProviderId("Northgate Payroll Services"),
+    operationsTeamId: operationsTeamId("UK Payroll Team"),
   },
   {
     id: "01KJDNKQ5538NDAC7GTNTBF3TS",
@@ -93,6 +112,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     region: "GB-SCT",
     registrationNumber: "SC 123456",
     payrollProviderId: payrollProviderId("Northgate Payroll Services"),
+    operationsTeamId: operationsTeamId("Scotland Payroll Team"),
   },
   {
     id: "01KJ8S8JD20R3NM8C9GS2AZFK5",
@@ -102,6 +122,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     region: null,
     registrationNumber: "654321",
     payrollProviderId: payrollProviderId("Liffey Payroll Bureau"),
+    operationsTeamId: operationsTeamId("UK Payroll Team"),
   },
   {
     id: "01KJK1WYRTYSDK9DYGNKH26GH0",
@@ -111,6 +132,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     region: null,
     registrationNumber: "84-1234567",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
+    operationsTeamId: operationsTeamId("UK Payroll Team"),
   },
   {
     id: "01KJWTZN4WHJ1FT5QZZJDNVH6B",
@@ -120,6 +142,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     region: null,
     registrationNumber: "2015/123456/07",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
+    operationsTeamId: operationsTeamId("UK Payroll Team"),
   },
   {
     id: "01KJ8CRWFYGFEB5AXEY9XCAXXQ",
@@ -129,6 +152,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     region: null,
     registrationNumber: "1010001234567",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
+    operationsTeamId: operationsTeamId("UK Payroll Team"),
   },
   {
     id: "01KJZ74HDG3FS1H67W3ZZNPS5T",
@@ -138,6 +162,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     region: null,
     registrationNumber: "U70100MH2015PTC123456",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
+    operationsTeamId: operationsTeamId("UK Payroll Team"),
   },
   {
     id: "01KJJ2W4J6ZR13VRCP9099CPXD",
@@ -147,6 +172,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     region: null,
     registrationNumber: "509123456",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
+    operationsTeamId: operationsTeamId("UK Payroll Team"),
   },
   {
     id: "01KJRQKXA0D619QC71HD0E262Y",
@@ -156,6 +182,7 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     region: null,
     registrationNumber: null,
     payrollProviderId: payrollProviderId("Recipher Payroll"),
+    operationsTeamId: operationsTeamId("Portugal Payroll Team"),
   },
   {
     id: "01KJBT5WD57154QHX5BWPE3TJB",
@@ -165,5 +192,6 @@ export const seededLegalEntities: SeededLegalEntity[] = [
     region: null,
     registrationNumber: "509123456",
     payrollProviderId: payrollProviderId("Recipher Payroll"),
+    operationsTeamId: operationsTeamId("Portugal Payroll Team"),
   },
 ];

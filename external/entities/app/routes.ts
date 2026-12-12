@@ -81,10 +81,11 @@ export default [
       route("changes", "routes/settings-changes.tsx"),
       // Add, from the list, and an Operations team's page and its tabs,
       // under the Operations teams tab: Details, its edit form, at the
-      // page's own address, then Changes.
+      // page's own address, then Used by and Changes.
       route("operations-teams/new", "routes/operations-team-new.tsx"),
       route("operations-teams/:id", "routes/operations-team.tsx", [
         index("routes/operations-team-details.tsx"),
+        route("used-by", "routes/operations-team-used-by.tsx"),
         route("changes", "routes/operations-team-changes.tsx"),
       ]),
     ]),

@@ -8,6 +8,7 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
+import { ukPayrollTeam } from "../test/operations-teams.ts";
 
 // The cases add, edit, Archive and restore Legal Entities, so announcing
 // gets its own database.
@@ -45,6 +46,7 @@ async function added(registrationNumber: string | null = null) {
     region: null,
     registrationNumber,
     payrollProviderId: recipherPayroll,
+    operationsTeamId: ukPayrollTeam,
     firstPayGroup: monthlyPayGroup,
   });
   if (!result.ok) throw new Error(`Couldn't add: ${result.failure}`);
@@ -60,6 +62,7 @@ describe("announcing Legal Entities", () => {
       region: null,
       registrationNumber: "HRB 12345",
       payrollProviderId: recipherPayroll,
+      operationsTeamId: ukPayrollTeam,
       firstPayGroup: monthlyPayGroup,
     });
     if (!result.ok) throw new Error(result.failure);
@@ -98,6 +101,7 @@ describe("announcing Legal Entities", () => {
       region: "DE-BE",
       registrationNumber: "HRB 99",
       payrollProviderId: recipherPayroll,
+      operationsTeamId: ukPayrollTeam,
     });
 
     expect(publisher.published.at(-1)).toEqual({
@@ -137,6 +141,7 @@ describe("announcing Legal Entities", () => {
       region: null,
       registrationNumber: "HRB 7",
       payrollProviderId: recipherPayroll,
+      operationsTeamId: ukPayrollTeam,
     });
 
     expect(publisher.published).toHaveLength(announced);
@@ -203,6 +208,7 @@ describe("announcing Legal Entities", () => {
       region: null,
       registrationNumber: null,
       payrollProviderId: recipherPayroll,
+      operationsTeamId: ukPayrollTeam,
       firstPayGroup: monthlyPayGroup,
     });
 
@@ -239,6 +245,7 @@ describe("announcing Legal Entities", () => {
       // Recipher Ltd's, as the seed holds it.
       registrationNumber: "09876543",
       payrollProviderId: recipherPayroll,
+      operationsTeamId: ukPayrollTeam,
       firstPayGroup: monthlyPayGroup,
     });
 

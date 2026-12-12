@@ -253,6 +253,15 @@ describe("Entities' routes", () => {
       ],
     ],
     [
+      "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM001/used-by",
+      [
+        "routes/sections.tsx",
+        "routes/settings.tsx",
+        "routes/operations-team.tsx",
+        "routes/operations-team-used-by.tsx",
+      ],
+    ],
+    [
       "/settings/operations-teams/01KJ4M8Z2B3W5Q6R7T8V9TM001/changes",
       [
         "routes/sections.tsx",
