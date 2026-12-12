@@ -16,6 +16,7 @@ import {
   sameSchedule,
   type Calendar,
   type Holiday,
+  type PartyPlace,
   type Schedule,
   type ScheduleInput,
   type ScheduleParties,
@@ -127,9 +128,10 @@ const counted = (
 /** Whether `date` is a working day for `party` in `calendar`, worked out by hand. */
 function isWorkingFor(
   { calendar }: ScheduleInput,
-  party: { country: Country; region: string | null },
+  party: PartyPlace,
   date: string,
 ) {
+  if (party.closures?.some((closure) => closure.date === date)) return false;
   const week =
     calendar.workingWeeks.find(({ country }) => country === party.country)
       ?.days ?? mondayToFriday;
@@ -607,6 +609,110 @@ describe("calculateSchedule's moves", () => {
     expect(datesOf(scheduleOf(made, "2027-01-01"))).toEqual({
       Funding: ["2026-12-26", "2026-12-24"],
       "Pay date": ["2027-01-05", "2027-01-05"],
+    });
+  });
+});
+
+describe("calculateSchedule's Closures", () => {
+  it("moves a Pay date off its Legal Entity's Closure, as off a Holiday", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: lastDay,
+        parties: {
+          legalEntity: {
+            ...gb,
+            closures: [{ date: "2027-03-31", name: "Year end" }],
+          },
+          account: null,
+          payrollProvider: gbProvider,
+          operationsTeam: null,
+        },
+      }),
+      "2027-03-01",
+    );
+    expect(datesOf(schedule)).toEqual({
+      "Pay date": ["2027-03-31", "2027-03-30"],
+    });
+  });
+
+  const closed = (...dates: string[]) => ({
+    legalEntity: {
+      ...gb,
+      closures: dates.map((date) => ({ date, name: null })),
+    },
+    account: null,
+    payrollProvider: gbProvider,
+    operationsTeam: null,
+  });
+
+  it("moves a Milestone the Legal Entity keeps off its Closure, away from the Pay date", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: lastDay,
+        milestones: [
+          milestone("Approval", "before", 2, ["le", "provider"]),
+          payDateMilestone,
+          milestone("Payslips", "after", 1, ["le"]),
+        ],
+        parties: closed("2027-03-29", "2027-04-01"),
+      }),
+      "2027-03-01",
+    );
+    expect(datesOf(schedule)).toEqual({
+      Approval: ["2027-03-29", "2027-03-26"],
+      "Pay date": ["2027-03-31", "2027-03-31"],
+      Payslips: ["2027-04-01", "2027-04-02"],
+    });
+  });
+
+  it("keeps its Parties' Closures from its first date to its last among its inputs", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: lastDay,
+        milestones: [
+          milestone("Approval", "before", 2, ["le", "provider"]),
+          payDateMilestone,
+          milestone("Payslips", "after", 1, ["le"]),
+        ],
+        parties: closed("2027-03-25", "2027-03-29", "2027-04-01", "2027-04-05"),
+      }),
+      "2027-03-01",
+    );
+    expect(schedule.inputs.parties).toEqual({
+      legalEntity: {
+        ...gb,
+        closures: [
+          { date: "2027-03-29", name: null },
+          { date: "2027-04-01", name: null },
+        ],
+      },
+      payrollProvider: gbProvider,
+    });
+  });
+
+  it("keeps no list for a Party with no Closures in its span", () => {
+    const schedule = scheduleOf(
+      input({ structure: lastDay, parties: closed("2027-05-03") }),
+      "2027-03-01",
+    );
+    expect(schedule.inputs.parties).toEqual({ legalEntity: gb });
+  });
+
+  it("doesn't move a Milestone the Legal Entity doesn't keep off its Closure", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: lastDay,
+        milestones: [
+          milestone("Approval", "before", 2, ["provider"]),
+          payDateMilestone,
+        ],
+        parties: closed("2027-03-29"),
+      }),
+      "2027-03-01",
+    );
+    expect(datesOf(schedule)).toEqual({
+      Approval: ["2027-03-29", "2027-03-29"],
+      "Pay date": ["2027-03-31", "2027-03-31"],
     });
   });
 });

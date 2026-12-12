@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
@@ -517,5 +518,68 @@ describe("generateSchedules", () => {
       ]),
     );
     expect(await data.listDrafts(payGroupId)).toHaveLength(2);
+  });
+});
+
+describe("generateSchedules, with Closures", () => {
+  it("lands the Pay date off the Legal Entity's Closures and the Payroll provider's Milestones off its own, copying those in each Schedule's span", async () => {
+    const { legalEntityId, payGroupId, payrollProviderId } =
+      await addSchedulablePayGroup(owner, data, "LU");
+    await holdCountryYears(owner, "LU", { 2026: {}, 2027: {} });
+    const legalEntity = { party: "legalEntity", id: legalEntityId } as const;
+    // The Pay date and Funding's day in December, and a day in neither span.
+    await data.addClosure(legalEntity, {
+      date: "2026-12-31",
+      name: "Year end",
+    });
+    await data.addClosure(legalEntity, { date: "2026-12-28", name: null });
+    await data.addClosure(legalEntity, { date: "2027-03-05", name: null });
+    // Funding's day in January, kept by the Payroll provider.
+    await owner
+      .insertInto("closures")
+      .values({
+        id: newId(),
+        payrollProviderId,
+        date: "2027-01-27",
+        name: "Audit",
+        createdBy: SYSTEM,
+      })
+      .execute();
+
+    await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+
+    const drafts = await data.listDrafts(payGroupId);
+    expect(drafts.map(({ dates }) => dates)).toEqual([
+      [
+        { milestone: "Funding", gapAlone: "2026-12-28", landed: "2026-12-28" },
+        { milestone: "Pay date", gapAlone: "2026-12-31", landed: "2026-12-30" },
+      ],
+      [
+        { milestone: "Funding", gapAlone: "2027-01-27", landed: "2027-01-26" },
+        { milestone: "Pay date", gapAlone: "2027-01-31", landed: "2027-01-29" },
+      ],
+    ]);
+    const [december, january] = (await data.listSchedules(payGroupId)).map(
+      ({ draft }) => draft!.inputs.parties,
+    );
+    expect(december).toEqual({
+      legalEntity: expect.objectContaining({
+        id: legalEntityId,
+        closures: [
+          { date: "2026-12-28", name: null },
+          { date: "2026-12-31", name: "Year end" },
+        ],
+      }),
+      payrollProvider: { id: payrollProviderId, country: "LU", region: null },
+    });
+    expect(january).toEqual({
+      legalEntity: { id: legalEntityId, country: "LU", region: null },
+      payrollProvider: expect.objectContaining({
+        closures: [{ date: "2027-01-27", name: "Audit" }],
+      }),
+    });
   });
 });
