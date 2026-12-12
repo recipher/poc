@@ -18,6 +18,7 @@ import {
 } from "../lib/milestone-set-checks.ts";
 import {
   compareMilestones,
+  partyKinds,
   sameMilestones,
   type Milestone,
   type MilestoneSet,
@@ -220,9 +221,7 @@ const milestoneColumns = [
   "side",
   "days",
   "role",
-  "legalEntity",
-  "account",
-  "payrollProvider",
+  ...partyKinds,
 ] as const;
 
 const setColumns = [

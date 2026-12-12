@@ -36,6 +36,7 @@ const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
   legalEntity: true,
   account: false,
   payrollProvider: false,
+  operationsTeam: false,
   ...changes,
 });
 
@@ -223,6 +224,21 @@ describe("/milestones/:id/versions/:version", () => {
         name: "Revert to this version",
       }),
     ).not.toBeInTheDocument();
+  });
+
+  it("shows a Milestone's Operations team Party", async () => {
+    const id = await addBusy();
+    await data.saveMilestoneSet(id, {
+      name: "Busy",
+      milestones: [
+        { ...cutoff, legalEntity: false, operationsTeam: true },
+        payDateMilestone,
+      ],
+    });
+    renderAt(`/milestones/${id}/versions/4`, data);
+
+    await header("Busy");
+    expect(within(await pane()).getByText("Operations team")).toBeVisible();
   });
 
   it("opens from its row on the Versions tab", async () => {

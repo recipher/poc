@@ -7,7 +7,12 @@ import { sql } from "kysely";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules.ts";
+import { payDateMilestone } from "../lib/milestone-sets.ts";
+import {
+  addSchedulablePayGroup,
+  funding,
+  holdCountryYears,
+} from "../test/schedules.ts";
 import {
   createEntitiesData,
   type EntitiesData,
@@ -296,6 +301,35 @@ describe("generateSchedules", () => {
       "2027-01-01": ["2027-01-27", "2027-01-29"],
     });
     expect(await changesOf(payGroupId, "2026-12-01")).toHaveLength(1);
+  });
+
+  it("skips each period whose Milestone has only the Operations team as its Party, naming it missing", async () => {
+    const { payGroupId, milestoneSetId } = await addSchedulablePayGroup(
+      owner,
+      data,
+      "IS",
+    );
+    await holdCountryYears(owner, "IS", { 2026: {}, 2027: {} });
+    const saved = await data.saveMilestoneSet(milestoneSetId, {
+      name: (await data.findMilestoneSet(milestoneSetId))!.name,
+      milestones: [
+        { ...funding, payrollProvider: false, operationsTeam: true },
+        payDateMilestone,
+      ],
+    });
+    if (!saved.ok) throw new Error(saved.failure);
+
+    const generated = await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+
+    const missing = [{ kind: "missing-party", party: "operationsTeam" }];
+    expect(outcomesOf(generated)).toEqual([
+      { first: "2026-12-01", kind: "skipped", reasons: missing },
+      { first: "2027-01-01", kind: "skipped", reasons: missing },
+    ]);
+    expect(await landed(payGroupId)).toEqual({});
   });
 
   it("makes no Draft for a period that matches its Live Schedule, discarding the one it had", async () => {

@@ -1,9 +1,11 @@
 import { submittedMilestones } from "./milestone-set-checks";
 import {
   isMilestoneRole,
+  noParties,
   type Milestone,
   type MilestoneRole,
   type MilestoneSide,
+  type Parties,
 } from "./milestone-sets";
 
 /**
@@ -12,7 +14,7 @@ import {
  * its controls, their names and their errors move with it. The form's
  * Milestones are an array of these, the Pay date among them, in order.
  */
-export interface MilestoneRow {
+export interface MilestoneRow extends Parties {
   key: string;
   name: string;
   side: MilestoneSide;
@@ -20,9 +22,6 @@ export interface MilestoneRow {
   days: string;
   /** Its Milestone role, or `""` for none. */
   role: MilestoneRole | "";
-  legalEntity: boolean;
-  account: boolean;
-  payrollProvider: boolean;
 }
 
 /** The form's rows for a version's Milestones, keyed by position. */
@@ -136,9 +135,7 @@ export function addMilestone(
     side,
     days: "",
     role: "",
-    legalEntity: false,
-    account: false,
-    payrollProvider: false,
+    ...noParties(),
   };
   const at = side === "before" ? payDateIn(rows) : rows.length;
   return [...rows.slice(0, at), added, ...rows.slice(at)];

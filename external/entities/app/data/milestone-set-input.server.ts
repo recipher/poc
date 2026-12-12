@@ -9,6 +9,7 @@ import {
 } from "../lib/milestone-set-checks";
 import {
   milestoneSetKinds,
+  partiesOf,
   payDateMilestone,
   type Milestone,
   type MilestoneRole,
@@ -88,9 +89,7 @@ export const milestoneSetInput = milestoneSetFieldsInput
                 0,
               )!,
               role: roleOf(milestone.role),
-              legalEntity: milestone.legalEntity,
-              account: milestone.account,
-              payrollProvider: milestone.payrollProvider,
+              ...partiesOf(milestone),
             },
     ),
   }));

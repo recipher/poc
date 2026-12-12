@@ -33,6 +33,7 @@ const milestone = (name: string, changes: Partial<Milestone> = {}) => ({
   legalEntity: true,
   account: false,
   payrollProvider: false,
+  operationsTeam: false,
   ...changes,
 });
 
@@ -175,6 +176,81 @@ describe("addMilestoneSet", () => {
     expect(results.filter((result) => !result.ok)).toEqual([
       expect.objectContaining({ failure: "nameTaken" }),
     ]);
+  });
+});
+
+describe("the Operations team Party", () => {
+  const checks = milestone("Checks", {
+    legalEntity: false,
+    operationsTeam: true,
+  });
+
+  it.each(["internal", "external"] as const)(
+    "is kept on a Milestone of an %s set",
+    async (kind) => {
+      const added = await data.addMilestoneSet({
+        ...weekly,
+        kind,
+        milestones: [checks, payDateMilestone],
+      });
+      if (!added.ok) throw new Error(added.failure);
+
+      expect(
+        (await data.findMilestoneSet(added.value.id))?.version.milestones,
+      ).toEqual([
+        {
+          name: "Checks",
+          side: "before",
+          days: 2,
+          role: null,
+          legalEntity: false,
+          account: false,
+          payrollProvider: false,
+          operationsTeam: true,
+        },
+        payDateMilestone,
+      ]);
+    },
+  );
+
+  it("makes a new version when it's ticked, its Change recording it", async () => {
+    const id = await add();
+
+    const saved = await data.saveMilestoneSet(id, {
+      name: weekly.name,
+      milestones: [
+        cutoff,
+        { ...approval, operationsTeam: true },
+        payDateMilestone,
+        payslips,
+      ],
+    });
+
+    expect(saved).toEqual({
+      ok: true,
+      value: expect.objectContaining({ latestVersion: 2 }),
+    });
+    const [edited] = await changesOf(id);
+    expect(edited).toEqual(
+      expect.objectContaining({
+        kind: "edited",
+        before: {
+          milestones: [
+            expect.objectContaining({
+              name: "Approval",
+              operationsTeam: false,
+            }),
+          ],
+          milestoneSetVersion: 1,
+        },
+        after: {
+          milestones: [
+            expect.objectContaining({ name: "Approval", operationsTeam: true }),
+          ],
+          milestoneSetVersion: 2,
+        },
+      }),
+    );
   });
 });
 

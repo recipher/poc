@@ -7,7 +7,7 @@
 
 import type { Country } from "@poc/ui/lib/countries";
 
-import type { Milestone, Parties } from "../milestone-sets";
+import { partyKinds, type Milestone, type Party } from "../milestone-sets";
 import {
   weekdays,
   type PayDateRule,
@@ -29,18 +29,16 @@ export interface PartyPlace {
   region: string | null;
 }
 
-/** A Party, by its role in a Milestone. */
-export type Party = keyof Parties;
+export type { Party };
 
 /**
  * A Pay group's Parties: its Legal Entity, its Account (none for an Internal
- * one) and its effective Payroll provider (ADR 0050), if it has one.
+ * one) and its effective Payroll provider (ADR 0050), if it has one. A
+ * Party it hasn't is `null`, or not there at all.
  */
-export interface ScheduleParties {
+export type ScheduleParties = Partial<Record<Party, PartyPlace | null>> & {
   legalEntity: PartyPlace;
-  account: PartyPlace | null;
-  payrollProvider: PartyPlace | null;
-}
+};
 
 /**
  * A Holiday as the Copy holds it: its name, its date, its Observed date if
@@ -138,8 +136,6 @@ export type UnmadeReason =
 export type ScheduleOutcome =
   | { kind: "made"; schedule: Schedule }
   | { kind: "unmade"; reasons: UnmadeReason[] };
-
-const parties: readonly Party[] = ["legalEntity", "account", "payrollProvider"];
 
 /** How many days a date moves looking for a working day before giving up. */
 const furthestMove = 31;
@@ -268,10 +264,10 @@ export function calculateSchedule(
 
   /** A Milestone's Parties the Pay group has, noting any it has none of. */
   function partiesOf(milestone: Milestone): PlacedParty[] {
-    const named = parties.filter((party) => milestone[party]);
+    const named = partyKinds.filter((party) => milestone[party]);
     const kept = named.flatMap((party) => {
       const place = input.parties[party];
-      return place === null ? [] : [{ party, ...place }];
+      return place ? [{ party, ...place }] : [];
     });
     if (kept.length === 0) {
       for (const party of named) missingParties.add(party);
@@ -342,7 +338,7 @@ export function calculateSchedule(
     return {
       kind: "unmade",
       reasons: [
-        ...parties
+        ...partyKinds
           .filter((party) => missingParties.has(party))
           .map((party): UnmadeReason => ({ kind: "missing-party", party })),
         ...[...missing.keys()].sort().map((key) => missing.get(key)!),
@@ -371,7 +367,7 @@ export function calculateSchedule(
         periodStart: structure.periodStart,
         rule: structure.rule,
         parties: Object.fromEntries(
-          parties
+          partyKinds
             .filter((party) => used.has(party))
             .map((party) => [party, used.get(party)!]),
         ),
