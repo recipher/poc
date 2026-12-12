@@ -20,7 +20,12 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import { Form, Link, useNavigation, type To } from "react-router";
 
 import { workerStatuses } from "../../db/values.ts";
-import type { Worker } from "../data/workers.server";
+import type { FoundWorker } from "../data/workers.server";
+import {
+  mismatches,
+  payGroupsFor,
+  type PayGroupChoice,
+} from "../lib/pay-groups";
 import {
   checkWorker,
   workerFields,
@@ -36,7 +41,7 @@ export type WorkerFormErrors = {
 type WorkerFormProps = {
   title: string;
   /** The Worker being edited, or nothing for a new one. */
-  worker?: Worker;
+  worker?: FoundWorker;
   /**
    * The Accounts it may be assigned to, by name, or, when the Account isn't
    * editable, its current one.
@@ -55,6 +60,13 @@ type WorkerFormProps = {
   accountRequired?: boolean;
   /** The Account a new Worker starts with, one of `accounts`. */
   accountId?: string;
+  /**
+   * The Pay groups an Administrator may choose among (`listPayGroups`), of
+   * which it offers those that fit the Country and Account chosen. Without
+   * them, as for anyone else, an edited Worker's Pay group is read-only,
+   * and not sent, and a new Worker's isn't shown.
+   */
+  payGroups?: readonly PayGroupChoice[];
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: WorkerFormErrors;
   cancelTo: To;
@@ -67,11 +79,52 @@ const hints: Partial<Record<Field, string>> = {
   location: "Town or city",
   role: "e.g. Site engineer",
   accountId: "Optional: who they work for",
+  payGroupId: "Optional: who pays them, and when",
   startDate: "Their first working day",
 };
 
 /** The hint of a field only their Account’s Owner or an Administrator may change. */
 const notYours = "Only their Account’s Owner or an Administrator can change it";
+
+/** The hint of a field only an Administrator may change. */
+const onlyAdministrators = "Only an Administrator can change it";
+
+/** A Worker's Pay group as its read-only field shows it. */
+function payGroupLabel({ payGroupId, payGroup }: FoundWorker) {
+  if (!payGroupId) return "None";
+  if (!payGroup) return "Unknown pay group";
+  return `${payGroup.name}, ${payGroup.legalEntity?.legalName ?? "Unknown legal entity"}`;
+}
+
+/**
+ * `worker`'s current Pay group as a choice, for when it isn't among those
+ * offered, as for a Misassigned Worker or one the Copy doesn't know yet, so
+ * an Administrator's save keeps it (the server allows an unchanged one):
+ * marked if it or its Legal Entity is Archived, and if it doesn't fit the
+ * form's new Country or Account (`mismatches`), which the server refuses
+ * until it's changed or cleared. None if they have none.
+ */
+function currentPayGroup(
+  worker: FoundWorker | undefined,
+  edited: { country?: string; accountId: string | null },
+): ComboboxOption[] {
+  if (!worker?.payGroupId) return [];
+  const legalEntity = worker.payGroup?.legalEntity;
+  const misfit =
+    legalEntity &&
+    edited.country &&
+    mismatches(legalEntity, worker, { ...edited, country: edited.country })
+      .length > 0;
+  return [
+    {
+      value: worker.payGroupId,
+      label: `${payGroupLabel(worker)}${misfit ? " (doesn’t fit)" : ""}`,
+      archived: worker.payGroup
+        ? worker.payGroup.archived || legalEntity?.archived === true
+        : undefined,
+    },
+  ];
+}
 
 /**
  * A Worker's every field, to add or edit one, in two sections. The browser
@@ -87,6 +140,7 @@ export function WorkerForm({
   accountEditable = true,
   accountRequired = false,
   accountId: newAccountId,
+  payGroups,
   invalid,
   cancelTo,
 }: WorkerFormProps) {
@@ -147,7 +201,32 @@ export function WorkerForm({
       children={control}
     />
   );
-  const accountId = value("accountId") ?? undefined;
+  /** The Account chosen, whose Legal Entities' Pay groups it offers. */
+  const [accountId, setAccountId] = useState(
+    () => value("accountId") ?? undefined,
+  );
+  /** The Pay group chosen, kept as the choices change. */
+  const [payGroupId, setPayGroupId] = useState(
+    () => value("payGroupId") ?? undefined,
+  );
+  const fitting: ComboboxOption[] = country
+    ? payGroupsFor(payGroups ?? [], {
+        country,
+        accountId: accountId || null,
+      }).map(({ id, name, legalEntity }) => ({
+        value: id,
+        label: `${name}, ${legalEntity.legalName}`,
+      }))
+    : [];
+  const payGroupChoices = [
+    ...currentPayGroup(worker, {
+      country,
+      accountId: accountId || null,
+    }).filter(
+      (current) => !fitting.some(({ value }) => value === current.value),
+    ),
+    ...fitting,
+  ];
 
   /** Checks the form, then asks for an Owner change if it needs one. */
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
@@ -232,6 +311,7 @@ export function WorkerForm({
                     none={accountRequired ? "Choose an account" : "No account"}
                     searchPlaceholder="Search accounts"
                     defaultValue={accountId}
+                    onValueChange={setAccountId}
                     className="w-full"
                   />
                 ),
@@ -254,6 +334,37 @@ export function WorkerForm({
                   </>
                 ),
                 notYours,
+              )}
+          {payGroups
+            ? row(
+                "payGroupId",
+                "Pay group",
+                (control) => (
+                  <Combobox
+                    {...control}
+                    // A new Country or Account offers other choices, keeping
+                    // the one chosen only if it's still among them, as the
+                    // Worker's current one always is.
+                    key={`${country}:${accountId}`}
+                    name="payGroupId"
+                    options={payGroupChoices}
+                    none="None"
+                    searchPlaceholder="Search pay groups"
+                    defaultValue={payGroupId}
+                    onValueChange={setPayGroupId}
+                    className="w-full"
+                  />
+                ),
+                hints.payGroupId,
+              )
+            : worker &&
+              row(
+                "payGroupId",
+                "Pay group",
+                (control) => (
+                  <Input {...control} value={payGroupLabel(worker)} readOnly />
+                ),
+                onlyAdministrators,
               )}
           {row("startDate", "Start date", (control) => (
             <DatePicker

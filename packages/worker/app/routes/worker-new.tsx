@@ -21,27 +21,30 @@ import type { Route } from "./+types/worker-new";
 /**
  * The Accounts the User may add a Worker to, whether they must choose one
  * (anyone but an Administrator must), and the one to fill in: `?account=`,
- * as the Account's Workers tab gives it, if it's one of those choices. Not
- * found without `can_create` on `app:worker`.
+ * as the Account's Workers tab gives it, if it's one of those choices. For
+ * an Administrator, the Pay groups they may choose among. Not found without
+ * `can_create` on `app:worker`.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   if (!(await mayCreate(context, "worker"))) throw data(null, { status: 404 });
-  const accounts = await accountOptions(
-    context,
-    context.get(workerDataContext),
-  );
+  const workers = context.get(workerDataContext);
+  const [accounts, administrator] = await Promise.all([
+    accountOptions(context, workers),
+    isAdministrator(context),
+  ]);
   const given = new URL(request.url).searchParams.get("account");
   return {
     accounts,
-    accountRequired: !(await isAdministrator(context)),
+    accountRequired: !administrator,
     accountId: accounts.find((account) => account.value === given)?.value,
+    payGroups: administrator ? await workers.listPayGroups() : undefined,
   };
 }
 
 /**
  * Adds the Worker if FGA, asked with `HIGHER_CONSISTENCY`, says the User may
  * add Workers, to the Account chosen, or, only for an Administrator, to
- * none.
+ * none. Only an Administrator's gets the Pay group chosen.
  */
 export async function action({ request, context }: Route.ActionArgs) {
   if (!(await mayCreate(context, "worker", { mutation: true })))
@@ -52,7 +55,11 @@ export async function action({ request, context }: Route.ActionArgs) {
   if (choice === "accountRequired")
     return invalid(accountRequired, submitted.values);
 
-  const added = await context.get(workerDataContext).addWorker(submitted.input);
+  const added = await context
+    .get(workerDataContext)
+    .addWorker(submitted.input, {
+      administrator: await isAdministrator(context, { mutation: true }),
+    });
   if (!added.ok) return invalid(failed(added.failure), submitted.values);
   return toWorker(request, added.value.id);
 }
@@ -88,6 +95,7 @@ export default function WorkerNew({
       accounts={loaderData.accounts}
       accountRequired={loaderData.accountRequired}
       accountId={loaderData.accountId}
+      payGroups={loaderData.payGroups}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: "/", search }}
     />

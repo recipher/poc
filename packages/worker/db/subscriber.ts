@@ -1,6 +1,7 @@
 // `WorkerSubscriber`'s Lambda handler: applies Account's Events from the
-// stage's Bus to Worker's Copy of Accounts, as `worker_app`, and nudges
-// Worker's pages on the stage's `Realtime` when the Copy changed. On
+// stage's Bus to Worker's Copy of Accounts, and Entities' to its Copies of
+// Legal Entities and Pay groups, as `worker_app`, and nudges Worker's pages
+// on the stage's `Realtime` when a Copy changed. On
 // Settings' `Email changed` it moves Workers to the new email, publishing
 // their `Worker changed` to the Bus and writing their tuples to FGA. While
 // Worker, or the suite, is under Maintenance (ADR 0048), it hands each batch

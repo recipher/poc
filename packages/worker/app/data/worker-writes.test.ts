@@ -5,7 +5,7 @@ import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
 
-import { workers as seeded } from "../../db/seed.ts";
+import { workers as seededWorkers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import type { WorkerInput } from "./worker-input.server.ts";
 import { createWorkerData } from "./workers.server.ts";
@@ -38,14 +38,28 @@ const mia: WorkerInput = {
   email: "mia.novak@example.com",
   startDate: "2026-02-02",
   accountId: null,
+  payGroupId: null,
 };
+
+/** The seeded Workers, as the reads show them: none has a Pay group. */
+const seeded = seededWorkers.map((worker) => ({ ...worker, payGroupId: null }));
 
 const sanne = seeded.find((worker) => worker.name === "Sanne Visser")!;
 const { id: sanneId, ...sanneInput } = sanne;
 const luka = seeded.find((worker) => worker.name === "Luka Kovačević")!;
 
-/** A seeded Worker as the reads show it, with its seeded Account. */
-const shown = (worker: (typeof seeded)[number], archived: boolean) => {
+/**
+ * A seeded Worker as `findWorker` shows it: with its Pay group, none, so
+ * not Misassigned.
+ */
+const shown = (worker: (typeof seeded)[number], archived: boolean) => ({
+  ...inList(worker, archived),
+  payGroup: null,
+  misassigned: [],
+});
+
+/** A seeded Worker as the list shows it, with its seeded Account. */
+const inList = (worker: (typeof seeded)[number], archived: boolean) => {
   const account = accounts.find(({ id }) => id === worker.accountId);
   return {
     ...worker,
@@ -87,6 +101,8 @@ describe("adding a Worker", () => {
       ...mia,
       archived: false,
       account: null,
+      payGroup: null,
+      misassigned: [],
     });
     expect(await listed("mia novak")).toEqual([
       { id, ...mia, archived: false, account: null },
@@ -126,6 +142,8 @@ describe("editing a Worker", () => {
       ...changed,
       archived: false,
       account: null,
+      payGroup: null,
+      misassigned: [],
     });
     const after = await audit(sanneId);
     expect(after).toMatchObject({ createdBy: SYSTEM, updatedBy: alice });
@@ -229,10 +247,10 @@ describe("archiving a Worker", () => {
     await data.archiveWorker(aminata.id);
 
     const archived = await listed("", { archived: true });
-    expect(archived).toContainEqual(shown(aminata, true));
+    expect(archived).toContainEqual(inList(aminata, true));
     expect(archived.every((worker) => worker.archived)).toBe(true);
     expect(await listed("DIOP", { archived: true })).toEqual([
-      shown(aminata, true),
+      inList(aminata, true),
     ]);
     expect(await listed("visser", { archived: true })).toEqual([]);
   });
@@ -265,7 +283,7 @@ describe("restoring a Worker", () => {
       ok: true,
       value: { ...valentina, archived: false },
     });
-    expect(await listed("valentina")).toEqual([shown(valentina, false)]);
+    expect(await listed("valentina")).toEqual([inList(valentina, false)]);
     const after = await audit(valentina.id);
     expect(after.updatedBy).toEqual(alice);
     expect(after.updatedAt.getTime()).toBeGreaterThan(

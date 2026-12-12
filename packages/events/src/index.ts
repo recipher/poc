@@ -3,7 +3,8 @@
 // again to refill a Copy (ADR 0045), what Holidays, an External App,
 // announces when a Sync finishes (ADR 0028) and of each Country-year it
 // holds, as a snapshot (ADR 0055), what Entities, another,
-// announces when a Legal Entity changes (ADR 0044), what Worker and Account
+// announces when a Legal Entity or a Pay group changes (ADR 0044) or
+// again to refill a Copy (ADR 0045), what Worker and Account
 // announce to ask Settings for an Email change (ADR 0042), what Settings
 // announces when a User's Email change is confirmed (ADR 0031) or when it
 // can't start one it was asked for (ADR 0042), and what the Shell
@@ -85,6 +86,11 @@ export const workerRecord = z.object({
   startDate: z.iso.date(),
   /** The Account the Worker works for, if any. */
   accountId: ulid.nullable(),
+  /**
+   * The Pay group the Worker is paid in, if any. Missing from a publisher
+   * before Workers had one.
+   */
+  payGroupId: ulid.nullish(),
   ...audited,
 });
 
@@ -101,6 +107,18 @@ export const legalEntityRecord = z.object({
   registrationNumber: z.string().nullable(),
   /** The Account it belongs to, fixed when it's added; null when Internal. */
   accountId: ulid.nullable(),
+  ...audited,
+});
+
+/**
+ * A Pay group after the write: the columns a Copy keeps. Entities' other
+ * columns (its Pay frequency, Pay date rule and the rest) stay in Entities.
+ */
+export const payGroupRecord = z.object({
+  id: ulid,
+  name: z.string(),
+  /** The Legal Entity it belongs to, fixed when it's added. */
+  legalEntityId: ulid,
   ...audited,
 });
 
@@ -143,6 +161,17 @@ export const legalEntityDetail = z.object({
   id: ulid,
   by: author,
   legalEntity: legalEntityRecord,
+  before: before.optional(),
+});
+
+/**
+ * A Pay group Event's `detail`: its own id, its Author, the Pay group, and,
+ * for a change to one, the changed fields' `before`.
+ */
+export const payGroupDetail = z.object({
+  id: ulid,
+  by: author,
+  payGroup: payGroupRecord,
   before: before.optional(),
 });
 
@@ -370,9 +399,11 @@ export type Before = z.infer<typeof before>;
 export type AccountRecord = z.infer<typeof accountRecord>;
 export type WorkerRecord = z.infer<typeof workerRecord>;
 export type LegalEntityRecord = z.infer<typeof legalEntityRecord>;
+export type PayGroupRecord = z.infer<typeof payGroupRecord>;
 export type AccountDetail = z.infer<typeof accountDetail>;
 export type WorkerDetail = z.infer<typeof workerDetail>;
 export type LegalEntityDetail = z.infer<typeof legalEntityDetail>;
+export type PayGroupDetail = z.infer<typeof payGroupDetail>;
 export type WorkerNoteAddedDetail = z.infer<typeof workerNoteAddedDetail>;
 export type AccountNoteAddedDetail = z.infer<typeof accountNoteAddedDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
@@ -407,6 +438,7 @@ export const workerFields = {
   name: "Name",
   role: "Role",
   accountId: "Account",
+  payGroupId: "Pay group",
   location: "Location",
   status: "Status",
   country: "Country",
@@ -474,6 +506,27 @@ export const legalEntityDetailTypes = {
   restored: "Legal Entity restored",
 } as const satisfies Record<EventKind, string>;
 
+/**
+ * A Legal Entity announced again, whole, at its current `version`, by
+ * Entities' `npm run announce`, so that a Copy made after it last changed
+ * can be filled (ADR 0045). Not one of the four record Events.
+ */
+export const legalEntityAnnouncedDetailType = "Legal Entity announced";
+
+/** Entities' Events about a Pay group, by kind of Event. */
+export const payGroupDetailTypes = {
+  added: "Pay group added",
+  changed: "Pay group changed",
+  archived: "Pay group archived",
+  restored: "Pay group restored",
+} as const satisfies Record<EventKind, string>;
+
+/**
+ * A Pay group announced again, whole, at its current `version`, by
+ * Entities' `npm run announce`, as `Legal Entity announced` is (ADR 0045).
+ */
+export const payGroupAnnouncedDetailType = "Pay group announced";
+
 /** Worker's Events' `detail-type`s, by kind of Event. */
 export const workerDetailTypes = {
   added: "Worker added",
@@ -540,6 +593,8 @@ export type WorkerDetailType =
   (typeof workerDetailTypes)[keyof typeof workerDetailTypes];
 export type LegalEntityDetailType =
   (typeof legalEntityDetailTypes)[keyof typeof legalEntityDetailTypes];
+export type PayGroupDetailType =
+  (typeof payGroupDetailTypes)[keyof typeof payGroupDetailTypes];
 
 /** An Event Account announces. */
 export type AccountEvent = {
@@ -560,6 +615,27 @@ export type LegalEntityEvent = {
   source: typeof entitiesSource;
   detailType: LegalEntityDetailType;
   detail: LegalEntityDetail;
+};
+
+/** The Event Entities' `npm run announce` publishes for each Legal Entity. */
+export type LegalEntityAnnouncedEvent = {
+  source: typeof entitiesSource;
+  detailType: typeof legalEntityAnnouncedDetailType;
+  detail: LegalEntityDetail;
+};
+
+/** An Event Entities announces about a Pay group. */
+export type PayGroupEvent = {
+  source: typeof entitiesSource;
+  detailType: PayGroupDetailType;
+  detail: PayGroupDetail;
+};
+
+/** The Event Entities' `npm run announce` publishes for each Pay group. */
+export type PayGroupAnnouncedEvent = {
+  source: typeof entitiesSource;
+  detailType: typeof payGroupAnnouncedDetailType;
+  detail: PayGroupDetail;
 };
 
 /** An Event Worker announces. */
@@ -676,10 +752,21 @@ export type Event = AccountEvent | WorkerEvent;
 
 /**
  * Every Event about a record that a Copy is kept of: an owning App's, and
- * Entities' about a Legal Entity, which Account keeps a Copy of (ADR 0044)
- * but which tells nobody.
+ * Entities' about a Legal Entity, which Account and Worker keep Copies of
+ * (ADR 0044), or a Pay group, which Worker keeps a Copy of, but which tell
+ * nobody.
  */
-export type RecordEvent = Event | LegalEntityEvent;
+export type RecordEvent = Event | LegalEntityEvent | PayGroupEvent;
+
+/**
+ * Every Event Entities announces: about a Legal Entity or a Pay group, or
+ * either announced again.
+ */
+export type EntitiesEvent =
+  | LegalEntityEvent
+  | LegalEntityAnnouncedEvent
+  | PayGroupEvent
+  | PayGroupAnnouncedEvent;
 
 /**
  * Every Event an owning App, Worker or Account, announces: about its
@@ -693,6 +780,9 @@ export type BusEvent =
   | Event
   | AccountAnnouncedEvent
   | LegalEntityEvent
+  | LegalEntityAnnouncedEvent
+  | PayGroupEvent
+  | PayGroupAnnouncedEvent
   | NoteAddedEvent
   | HolidaysEvent
   | CountryYearSnapshotEvent
@@ -710,41 +800,85 @@ export function eventKind(event: Event): EventKind {
   return kinds.find((kind) => detailTypes[kind] === event.detailType)!;
 }
 
-/** Each record `source`'s four `detail-type`s. */
+/**
+ * Each record `source`'s `detail-type`s, four for each kind of record it
+ * announces: Entities announces two, Legal Entities and Pay groups.
+ */
 const recordDetailTypes: Record<
   RecordEvent["source"],
-  Record<EventKind, string>
+  Record<EventKind, string>[]
 > = {
-  [accountSource]: accountDetailTypes,
-  [workerSource]: workerDetailTypes,
-  [entitiesSource]: legalEntityDetailTypes,
+  [accountSource]: [accountDetailTypes],
+  [workerSource]: [workerDetailTypes],
+  [entitiesSource]: [legalEntityDetailTypes, payGroupDetailTypes],
 };
 
 /**
- * Whether `event` is about a record, an Account, a Worker or a Legal
- * Entity: not Holidays' or Settings', nor about a record's Note, nor an
- * Account announced again.
+ * Whether `event` is about a record, an Account, a Worker, a Legal Entity
+ * or a Pay group: not Holidays' or Settings', nor about a record's Note,
+ * nor a record announced again.
  */
 export function isRecordEvent(event: BusEvent): event is RecordEvent {
-  const detailTypes: Record<EventKind, string> | undefined = Object.hasOwn(
+  const detailTypes: Record<EventKind, string>[] = Object.hasOwn(
     recordDetailTypes,
     event.source,
   )
     ? recordDetailTypes[event.source as RecordEvent["source"]]
-    : undefined;
-  return (
-    detailTypes !== undefined &&
-    Object.values(detailTypes).includes(event.detailType)
+    : [];
+  return detailTypes.some((each) =>
+    Object.values(each).includes(event.detailType),
   );
 }
 
 /**
  * Whether `event` is about an owning App's record, an Account or a Worker:
- * a record Event but a Legal Entity's, which tells nobody and which only
- * Account keeps a Copy of.
+ * a record Event but Entities', which tell nobody.
  */
 export function isOwningAppRecordEvent(event: BusEvent): event is Event {
   return isRecordEvent(event) && event.source !== entitiesSource;
+}
+
+/**
+ * Whether `event` is one of Entities' five about a Legal Entity: its four
+ * record Events, or `Legal Entity announced`.
+ */
+export function isLegalEntityEvent(
+  event: BusEvent,
+): event is LegalEntityEvent | LegalEntityAnnouncedEvent {
+  return isEntitiesEventOf(
+    event,
+    legalEntityDetailTypes,
+    legalEntityAnnouncedDetailType,
+  );
+}
+
+/**
+ * Whether `event` is one of Entities' five about a Pay group: its four
+ * record Events, or `Pay group announced`.
+ */
+export function isPayGroupEvent(
+  event: BusEvent,
+): event is PayGroupEvent | PayGroupAnnouncedEvent {
+  return isEntitiesEventOf(
+    event,
+    payGroupDetailTypes,
+    payGroupAnnouncedDetailType,
+  );
+}
+
+/**
+ * Whether `event` is Entities' and has one of a record's four
+ * `detailTypes` or its `announced` one.
+ */
+function isEntitiesEventOf(
+  event: BusEvent,
+  detailTypes: Record<string, string>,
+  announced: string,
+) {
+  return (
+    event.source === entitiesSource &&
+    [announced, ...Object.values(detailTypes)].includes(event.detailType)
+  );
 }
 
 /**
@@ -772,9 +906,18 @@ export const detailSchemas = {
   ...forEach(accountDetailTypes, accountSource, accountDetail),
   ...forEach(workerDetailTypes, workerSource, workerDetail),
   ...forEach(legalEntityDetailTypes, entitiesSource, legalEntityDetail),
+  ...forEach(payGroupDetailTypes, entitiesSource, payGroupDetail),
   [accountAnnouncedDetailType]: {
     source: accountSource,
     schema: accountDetail,
+  },
+  [legalEntityAnnouncedDetailType]: {
+    source: entitiesSource,
+    schema: legalEntityDetail,
+  },
+  [payGroupAnnouncedDetailType]: {
+    source: entitiesSource,
+    schema: payGroupDetail,
   },
   [noteDetailTypes.workerNoteAdded]: {
     source: workerSource,
@@ -822,9 +965,14 @@ export const detailSchemas = {
     schema: typeof accountDetail;
   };
 } & {
-  [T in LegalEntityDetailType]: {
+  [T in LegalEntityDetailType | typeof legalEntityAnnouncedDetailType]: {
     source: typeof entitiesSource;
     schema: typeof legalEntityDetail;
+  };
+} & {
+  [T in PayGroupDetailType | typeof payGroupAnnouncedDetailType]: {
+    source: typeof entitiesSource;
+    schema: typeof payGroupDetail;
   };
 } & {
   [T in typeof noteDetailTypes.workerNoteAdded]: {

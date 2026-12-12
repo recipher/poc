@@ -1,5 +1,5 @@
 import { impersonationEnvironment } from "@poc/auth/infra";
-import { accountSource, settingsSource } from "@poc/events";
+import { accountSource, entitiesSource, settingsSource } from "@poc/events";
 
 import { authLinks } from "./auth";
 import { bus } from "./bus";
@@ -40,8 +40,9 @@ const { database, migration } = declareAppDatabase("worker", network, {
 
 /**
  * `WorkerSubscriber`: applies Account's Events to Worker's Copy of Accounts,
+ * and Entities' to its Copies of Legal Entities and Pay groups (ADR 0061),
  * after Worker's migrations, with failures kept in `WorkerFailedEvents`, and
- * nudges Worker's pages when the Copy changed. On Settings' `Email changed`
+ * nudges Worker's pages when a Copy changed. On Settings' `Email changed`
  * it moves Workers to the new email, publishing their Events to the Bus and
  * writing their tuples to FGA.
  */
@@ -51,7 +52,7 @@ declareSubscriber("worker", {
   network,
   migration,
   nudgeLinks: nudgeLinks.publisher,
-  sources: [accountSource, settingsSource],
+  sources: [accountSource, entitiesSource, settingsSource],
   publishes: true,
   links: fga,
 });

@@ -1,36 +1,26 @@
-// Worker's side of receiving Events (`@poc/events`): applies Account's
-// Events to Worker's read-only Copy of Accounts, then nudges Worker's pages
-// (ADR 0016), and moves Workers to a User's new email on Settings' `Email
-// changed` (ADR 0031). `WorkerSubscriber`'s handler (`db/subscriber.ts`)
-// calls it, as `worker_app`.
-import { accountSource, settingsSource, toEmailKey } from "@poc/events";
-import {
-  applyToCopy,
-  type Publisher,
-  type ReceivedEvent,
-} from "@poc/events/server";
-import { listCache, type TupleWriter } from "@poc/fga/server";
-import { bestEffort, type Nudger } from "@poc/nudge/server";
+// Worker's side of receiving Events (`@poc/events`), split by `source`:
+// Account's go to Worker's Copy of Accounts (`receive-account.server.ts`),
+// Entities' to its Copies of Legal Entities and Pay groups
+// (`receive-entities.server.ts`), each nudging Worker's pages (ADR 0016),
+// and Settings' `Email changed` moves Workers to a User's new email (ADR
+// 0031). `WorkerSubscriber`'s handler (`db/subscriber.ts`) calls it, as
+// `worker_app`.
+import { accountSource, entitiesSource, settingsSource } from "@poc/events";
+import type { Publisher, ReceivedEvent } from "@poc/events/server";
+import type { TupleWriter } from "@poc/fga/server";
+import type { Nudger } from "@poc/nudge/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { accountOwners } from "./worker-tuples.server.ts";
+import { receiveAccount } from "./receive-account.server.ts";
+import { receiveEntities } from "./receive-entities.server.ts";
 import { moveWorkerEmail } from "./workers.server.ts";
 
 /**
- * Applies an Account Event to `account_copies` with `applyToCopy`: a higher
- * `version` wins, so duplicate and out-of-order Events change nothing. All
- * four kinds, and `Account announced` (ADR 0045), apply alike, Archived
- * Accounts stay as rows, and it never deletes. Other Apps' Events are
- * ignored.
- *
- * When the Copy changes, in the same transaction, it clears the cached
- * Worker lists of the Account's Owners before and after (ADR 0035), as an
- * Owner change moves the Account's Workers from one list to the other.
- *
- * Only when the Copy changed does it send an `account` Nudge on Worker's
- * topic, so a page refetches once its Copy has the change. A failed Nudge is
- * logged and swallowed: retrying the Event would find the Copy up to date.
+ * Hands `event` on by its `source`: Account's to `receiveAccount`,
+ * Entities' to `receiveEntities`, each applying it to a Copy and nudging
+ * Worker's pages only when the Copy changed. Every other App's is ignored,
+ * Worker's own among them.
  *
  * On `Email changed` it moves the Workers on the old email to the new one,
  * by System (`moveWorkerEmail`), publishing each `Worker changed` to
@@ -44,36 +34,12 @@ export async function receive(
   publisher: Publisher,
   writer: TupleWriter,
 ): Promise<void> {
-  if (event.source === settingsSource) {
-    return moveWorkerEmail(db, publisher, writer, event.detail);
+  switch (event.source) {
+    case settingsSource:
+      return moveWorkerEmail(db, publisher, writer, event.detail);
+    case accountSource:
+      return receiveAccount(db, event, nudger);
+    case entitiesSource:
+      return receiveEntities(db, event, nudger);
   }
-  if (event.source !== accountSource) return;
-  const { id, name, country, region, ownerEmail, archived, version } =
-    event.detail.account;
-  const changed = await db.transaction().execute(async (trx) => {
-    const [before] = await accountOwners(trx, [id]);
-    const applied = await applyToCopy<DB, "accountCopies">(
-      trx,
-      "accountCopies",
-      {
-        id,
-        name,
-        country,
-        // None from a publisher before Accounts had a Region.
-        region: region ?? null,
-        ownerEmail: ownerEmail ?? null,
-        archived,
-        version,
-      },
-    );
-    if (applied) {
-      const after = ownerEmail ? toEmailKey(ownerEmail) : undefined;
-      await listCache<DB>(trx).clear(
-        [...new Set([before, after])].filter((email) => email !== undefined),
-      );
-    }
-    return applied;
-  });
-  if (changed)
-    await bestEffort(nudger).nudge("worker", { kind: "account", id });
 }

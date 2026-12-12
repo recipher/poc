@@ -4,17 +4,22 @@ import type { RecordIdentity } from "@poc/ui/components/record-header";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
 import { formatDate } from "@poc/ui/lib/date";
 
-import type { WorkerWithAccount } from "../data/workers.server";
+import type { FoundWorker } from "../data/workers.server";
 import { WorkerAccount } from "./worker-account";
+import { WorkerMisassigned, WorkerPayGroup } from "./worker-pay-group";
 
 /**
  * The Worker as its page shows it, beside the list (`RecordHeader`) or
  * alone (`RecordProfile`): everything but the actions, which the page adds.
- * Its Account links to Account only when `accountViewable`.
+ * Its Account links to Account only when `accountViewable`, and its Pay
+ * group and Legal Entity to Entities only for an `administrator`.
  */
 export function workerIdentity(
-  worker: WorkerWithAccount,
-  accountViewable: boolean,
+  worker: FoundWorker,
+  {
+    accountViewable,
+    administrator,
+  }: { accountViewable: boolean; administrator: boolean },
 ): Omit<RecordIdentity, "actions"> {
   return {
     title: worker.name,
@@ -54,6 +59,35 @@ export function workerIdentity(
         ),
       },
       { label: "Started", value: formatDate(worker.startDate) },
+      {
+        label: "Pay group",
+        value: (
+          <div className="flex flex-col gap-1">
+            <WorkerPayGroup
+              payGroupId={worker.payGroupId}
+              payGroup={payGroupNamed(worker.payGroup)}
+              linked={administrator}
+            />
+            {administrator && worker.misassigned.length > 0 && (
+              <WorkerMisassigned
+                reasons={worker.misassigned}
+                country={worker.payGroup?.legalEntity?.country}
+              />
+            )}
+          </div>
+        ),
+      },
     ],
+  };
+}
+
+/** A Worker's Pay group from the Copies, as `WorkerPayGroup` names it. */
+function payGroupNamed(payGroup: FoundWorker["payGroup"]) {
+  if (!payGroup) return null;
+  const { legalEntity } = payGroup;
+  return {
+    ...payGroup,
+    legalName: legalEntity?.legalName ?? null,
+    archived: payGroup.archived || legalEntity?.archived === true,
   };
 }
