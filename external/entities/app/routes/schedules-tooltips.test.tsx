@@ -314,6 +314,34 @@ describe("a moved date", () => {
   });
 });
 
+describe("a date moved off a Closure", () => {
+  it("names the Closure and its Party, even once a Live Schedule's Closure is removed", async () => {
+    // HR's Dec 2026 Pay date, Thu 31 Dec, is the Legal Entity's Closure.
+    const added = await addSchedulablePayGroup(owner, data, "HR");
+    await holdCountryYears(owner, "HR", { 2026: {}, 2027: {} });
+    const legalEntity = {
+      party: "legalEntity" as const,
+      id: added.legalEntityId,
+    };
+    await data.addClosure(legalEntity, {
+      date: "2026-12-31",
+      name: "Year end",
+    });
+    await generate(added.payGroupId, "2026-12-01", "2026-12-01");
+    await approveAll(added.payGroupId);
+    await data.removeClosure(legalEntity, "2026-12-31");
+
+    renderAt(`/schedules/${added.payGroupId}`, data);
+
+    expect(await cellOf(await row("Dec 2026"), "Pay date")).toHaveTextContent(
+      "Wed 30 Dec",
+    );
+    expect(await dateTooltipOf("Dec 2026", "Pay date")).toBe(
+      "Moved from Thu 31 Dec (Closure, Year end: Legal entity)",
+    );
+  });
+});
+
 describe("a date moved for the Operations team", () => {
   /**
    * A Pay group in PL whose Legal Entity's team is in Geneva, keeping

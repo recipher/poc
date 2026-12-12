@@ -1,3 +1,4 @@
+import { newId, SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
@@ -305,5 +306,70 @@ describe("the calendars' Operations team", () => {
     expect(
       (await pane()).getByRole("region", { name: "Chosen day" }),
     ).toHaveTextContent(`Team DayOperations team, ${name}`);
+  });
+});
+
+describe("the calendars' Closures and Worked Holidays", () => {
+  /**
+   * A Pay group in SK, where Tue 29 Dec 2026 is Midwinter, which its
+   * Legal Entity works. The Legal Entity closes on Thu 24 Dec, for
+   * Christmas Eve, and its Payroll provider on Tue 22 Dec, unnamed.
+   */
+  async function closed() {
+    const added = await addSchedulablePayGroup(owner, data, "SK");
+    await holdCountryYears(owner, "SK", {
+      2026: { Midwinter: "2026-12-29" },
+      2027: {},
+    });
+    const legalEntity = {
+      party: "legalEntity" as const,
+      id: added.legalEntityId,
+    };
+    await data.addClosure(legalEntity, {
+      date: "2026-12-24",
+      name: "Christmas Eve",
+    });
+    await data.addWorkedHoliday(legalEntity, "2026-12-29");
+    await owner
+      .insertInto("closures")
+      .values({
+        id: newId(),
+        payrollProviderId: added.payrollProviderId,
+        date: "2026-12-22",
+        name: null,
+        createdBy: SYSTEM,
+      })
+      .execute();
+    return added;
+  }
+
+  /** The Month view's Holiday or Closure `name` on the day `label`. */
+  const holidayOn = async (label: string, name: string) =>
+    within(await day(label))
+      .getByText(name)
+      .closest("[data-holiday]");
+
+  it("shows each Party's Closures beside the Holidays, and no Holiday as a day off for a Party that works it", async () => {
+    const { payGroupId } = await closed();
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    await view("Month");
+    expect(
+      await holidayOn("Thu 24 Dec 2026", "Closure, Christmas Eve"),
+    ).toHaveAttribute("title", "Legal entity");
+    expect(await holidayOn("Tue 22 Dec 2026", "Closure")).toHaveAttribute(
+      "title",
+      "Payroll provider",
+    );
+    expect(await holidayOn("Tue 29 Dec 2026", "Midwinter")).toHaveAttribute(
+      "title",
+      "Payroll provider",
+    );
+    expect(await day("Tue 29 Dec 2026")).not.toHaveAttribute(
+      "data-non-working",
+    );
+    expect(await day("Thu 24 Dec 2026")).not.toHaveAttribute(
+      "data-non-working",
+    );
   });
 });

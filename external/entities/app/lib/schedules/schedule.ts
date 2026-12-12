@@ -89,13 +89,15 @@ export interface ScheduleInput {
 
 /**
  * Why a date moved off a day, for one of its Parties: a Holiday kept in
- * `place` (its Country's code, or its Region's for a Region's Holiday), or
+ * `place` (its Country's code, or its Region's for a Region's Holiday),
+ * one of its own Closures, by its name should it have one (ADR 0063), or
  * a day outside its Country's Working week. `partyName` is the Party as
  * said once its moves are explained (`movesOf`): the Operations team by
  * its name now (ADR 0059), the others by role.
  */
 export type MoveReason = { party: Party; partyName?: string } & (
   | { kind: "holiday"; name: string; place: string }
+  | { kind: "closure"; name: string | null }
   | { kind: "outside-working-week"; country: Country }
 );
 
@@ -217,8 +219,8 @@ function workingDays({ workingWeeks, countryYears }: Calendar) {
 
   /**
    * Why `date` isn't a working day for `party`: empty when it is. Its
-   * Holidays on a date it has as a Worked Holiday give no reason, but a day
-   * outside the Working week still does.
+   * Holidays on a date it has as a Worked Holiday give no reason, but its
+   * Closures and a day outside the Working week still do.
    */
   function whyNotWorking(party: PlacedParty, date: string): MoveReason[] {
     const year = partsOf(date).year;
@@ -245,6 +247,10 @@ function workingDays({ workingWeeks, countryYears }: Calendar) {
         party: party.party,
         place: holiday.regions.length === 0 ? party.country : party.region!,
       }));
+    for (const closure of party.closures ?? []) {
+      if (closure.date !== date) continue;
+      reasons.push({ kind: "closure", name: closure.name, party: party.party });
+    }
     if (
       !workingWeekOf(workingWeeks, party.country).includes(isoWeekdayOf(date))
     ) {
@@ -257,19 +263,7 @@ function workingDays({ workingWeeks, countryYears }: Calendar) {
     return reasons;
   }
 
-  /**
-   * Whether `date` is a working day for `party`: no reason it isn't, and
-   * not one of its Closures. A Closure gives no reason yet: a date it
-   * moved says only where it moved from.
-   */
-  function isWorking(party: PlacedParty, date: string) {
-    return (
-      whyNotWorking(party, date).length === 0 &&
-      !party.closures?.some((closure) => closure.date === date)
-    );
-  }
-
-  return { whyNotWorking, isWorking, missing };
+  return { whyNotWorking, missing };
 }
 
 /** `country`'s Working week: Monday to Friday unless one is set. */
@@ -293,7 +287,7 @@ export function calculateSchedule(
 ): ScheduleOutcome {
   const { structure, milestoneSetVersion, calendar } = input;
   const { milestones } = milestoneSetVersion;
-  const { whyNotWorking, isWorking, missing } = workingDays(calendar);
+  const { whyNotWorking, missing } = workingDays(calendar);
   const missingParties = new Set<Party>();
   const unshared = new Map<string, UnmadeReason>();
 
@@ -353,7 +347,7 @@ export function calculateSchedule(
     if (sharedDays.length === 0) return giveUp();
     let landed = gapAlone;
     const worksOn = (date: string) =>
-      kept.every((party) => isWorking(party, date));
+      kept.every((party) => whyNotWorking(party, date).length === 0);
     for (let moved = 0; !worksOn(landed); moved++) {
       if (moved === furthestMove) return giveUp();
       landed = addDays(landed, step);
