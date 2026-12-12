@@ -205,15 +205,15 @@ export default function SchedulesGenerate({
   return (
     <Form method="post" className="flex max-w-xl flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <p className="text-sm text-muted-foreground">
-          {legalName} · {payGroup.name}
-        </p>
         <div className="flex items-start gap-1">
           <BackToSchedules />
           <h2 className="text-xl leading-9 font-semibold">
             Generate schedules
           </h2>
         </div>
+        <p className="text-sm text-muted-foreground">
+          {legalName} · {payGroup.name}
+        </p>
       </header>
       <input type="hidden" name="intent" value="generate" />
       <input type="hidden" name="payGroupName" value={payGroup.name} />
