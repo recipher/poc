@@ -59,6 +59,21 @@ export const accountMember = z.object({
   roles: z.array(z.string()),
 });
 
+/**
+ * A Closure (ADR 0063): a date its Party doesn't work, with its name, if
+ * it has one (null or missing when it hasn't).
+ */
+const closure = z.object({
+  date: z.iso.date(),
+  name: z.string().nullish(),
+});
+
+/**
+ * A Worked Holiday (ADR 0063): a date its Party works though it's one of
+ * its Holidays, kept by date, not by Holiday.
+ */
+const workedHoliday = z.object({ date: z.iso.date() });
+
 /** An Account after the write: every column but `created_*`. */
 export const accountRecord = z.object({
   id: ulid,
@@ -87,6 +102,14 @@ export const accountRecord = z.object({
    * read a missing one as none.
    */
   members: z.array(accountMember).optional(),
+  /**
+   * Its Closures, by date, as the write left them (ADR 0063). An Event
+   * announced before Accounts had them lacks it, so receivers read a
+   * missing one as none.
+   */
+  closures: z.array(closure).optional(),
+  /** Its Worked Holidays, by date, read as `closures` is. */
+  workedHolidays: z.array(workedHoliday).optional(),
   ...audited,
 });
 
@@ -434,6 +457,10 @@ export type Before = z.infer<typeof before>;
 export type AccountRecord = z.infer<typeof accountRecord>;
 /** An Account member, as an Account's Events carry them. */
 export type AccountMember = z.infer<typeof accountMember>;
+/** A Closure, as an Account's Events carry them. */
+export type Closure = z.infer<typeof closure>;
+/** A Worked Holiday, as an Account's Events carry them. */
+export type WorkedHoliday = z.infer<typeof workedHoliday>;
 export type WorkerRecord = z.infer<typeof workerRecord>;
 export type LegalEntityRecord = z.infer<typeof legalEntityRecord>;
 export type PayGroupRecord = z.infer<typeof payGroupRecord>;
@@ -486,8 +513,8 @@ export const workerFields = {
 
 /**
  * An Account's changeable fields, labelled as its form labels them, in form
- * order, then its Account members, changed on the Account's page rather
- * than its form. Each App formats the values itself. `owner`, the Owner's
+ * order, then its Account members, Closures and Worked Holidays, changed
+ * on the Account's page rather than its form. Each App formats the values itself. `owner`, the Owner's
  * name from before Accounts had an Owner email, is no longer one.
  */
 export const accountFields = {
@@ -500,6 +527,8 @@ export const accountFields = {
   customerSince: "Customer since",
   seats: "Seats",
   members: "Account members",
+  closures: "Closures",
+  workedHolidays: "Worked Holidays",
 } as const satisfies Record<
   Exclude<keyof AccountRecord, Bookkeeping | "owner">,
   string

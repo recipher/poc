@@ -140,4 +140,60 @@ describe("account_app", () => {
       /never be changed or removed/,
     );
   });
+
+  it("can keep its Copy of Holidays, but never delete from it, after the role step runs again", async () => {
+    await grantAppRole(owner, "account", "account_app");
+
+    await app
+      .insertInto("holidayCountryYears")
+      .values({ country: "GB", year: 2040, version: 1, holidays: "[]" })
+      .execute();
+    await app
+      .updateTable("holidayCountryYears")
+      .set({ version: 2 })
+      .where("country", "=", "GB")
+      .where("year", "=", 2040)
+      .execute();
+    expect(
+      await app
+        .selectFrom("holidayCountryYears")
+        .select(["version", "holidays"])
+        .where("country", "=", "GB")
+        .where("year", "=", 2040)
+        .executeTakeFirst(),
+    ).toEqual({ version: 2, holidays: [] });
+
+    await expect(
+      app.deleteFrom("holidayCountryYears").execute(),
+    ).rejects.toThrow(/permission denied/);
+  });
+  it("can add and delete an Account's Closures and Worked Holidays, after the role step runs again", async () => {
+    await grantAppRole(owner, "account", "account_app");
+    const accountId = "01KH00000000000000000000AA";
+
+    await app
+      .insertInto("accountClosures")
+      .values({ accountId, date: "2026-12-24", name: null, createdBy: SYSTEM })
+      .execute();
+    await app
+      .insertInto("accountWorkedHolidays")
+      .values({ accountId, date: "2026-12-28", createdBy: SYSTEM })
+      .execute();
+    await app
+      .deleteFrom("accountClosures")
+      .where("accountId", "=", accountId)
+      .execute();
+    await app
+      .deleteFrom("accountWorkedHolidays")
+      .where("accountId", "=", accountId)
+      .execute();
+
+    expect(
+      await app
+        .selectFrom("accountClosures")
+        .select("date")
+        .where("accountId", "=", accountId)
+        .execute(),
+    ).toEqual([]);
+  });
 });

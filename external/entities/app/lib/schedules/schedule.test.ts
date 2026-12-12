@@ -16,6 +16,7 @@ import {
   sameSchedule,
   type Calendar,
   type Holiday,
+  type PartyPlace,
   type Schedule,
   type ScheduleInput,
   type ScheduleParties,
@@ -127,24 +128,29 @@ const counted = (
 /** Whether `date` is a working day for `party` in `calendar`, worked out by hand. */
 function isWorkingFor(
   { calendar }: ScheduleInput,
-  party: { country: Country; region: string | null },
+  party: PartyPlace,
   date: string,
 ) {
+  if (party.closures?.some((closure) => closure.date === date)) return false;
+  const worked = party.workedHolidays?.includes(date) ?? false;
   const week =
     calendar.workingWeeks.find(({ country }) => country === party.country)
       ?.days ?? mondayToFriday;
   const weekday = (((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7) +
     1) as IsoWeekday;
   if (!week.includes(weekday)) return false;
-  return !calendar.countryYears
-    .filter(({ country }) => country === party.country)
-    .flatMap(({ holidays }) => holidays)
-    .some(
-      (holiday) =>
-        (holiday.observed ?? holiday.date) === date &&
-        (holiday.regions.length === 0 ||
-          (party.region !== null && holiday.regions.includes(party.region))),
-    );
+  return (
+    worked ||
+    !calendar.countryYears
+      .filter(({ country }) => country === party.country)
+      .flatMap(({ holidays }) => holidays)
+      .some(
+        (holiday) =>
+          (holiday.observed ?? holiday.date) === date &&
+          (holiday.regions.length === 0 ||
+            (party.region !== null && holiday.regions.includes(party.region))),
+      )
+  );
 }
 
 /**
@@ -607,6 +613,245 @@ describe("calculateSchedule's moves", () => {
     expect(datesOf(scheduleOf(made, "2027-01-01"))).toEqual({
       Funding: ["2026-12-26", "2026-12-24"],
       "Pay date": ["2027-01-05", "2027-01-05"],
+    });
+  });
+});
+
+describe("calculateSchedule's Closures", () => {
+  it("moves a Pay date off its Legal Entity's Closure, as off a Holiday", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: lastDay,
+        parties: {
+          legalEntity: {
+            ...gb,
+            closures: [{ date: "2027-03-31", name: "Year end" }],
+          },
+          account: null,
+          payrollProvider: gbProvider,
+          operationsTeam: null,
+        },
+      }),
+      "2027-03-01",
+    );
+    expect(datesOf(schedule)).toEqual({
+      "Pay date": ["2027-03-31", "2027-03-30"],
+    });
+    expect(schedule.dates[0]!.movedBecause).toEqual([
+      { kind: "closure", name: "Year end", party: "legalEntity" },
+    ]);
+  });
+
+  const closed = (...dates: string[]) => ({
+    legalEntity: {
+      ...gb,
+      closures: dates.map((date) => ({ date, name: null })),
+    },
+    account: null,
+    payrollProvider: gbProvider,
+    operationsTeam: null,
+  });
+
+  it("moves a Milestone the Legal Entity keeps off its Closure, away from the Pay date", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: lastDay,
+        milestones: [
+          milestone("Approval", "before", 2, ["le", "provider"]),
+          payDateMilestone,
+          milestone("Payslips", "after", 1, ["le"]),
+        ],
+        parties: closed("2027-03-29", "2027-04-01"),
+      }),
+      "2027-03-01",
+    );
+    expect(datesOf(schedule)).toEqual({
+      Approval: ["2027-03-29", "2027-03-26"],
+      "Pay date": ["2027-03-31", "2027-03-31"],
+      Payslips: ["2027-04-01", "2027-04-02"],
+    });
+  });
+
+  it("keeps its Parties' Closures from its first date to its last among its inputs", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: lastDay,
+        milestones: [
+          milestone("Approval", "before", 2, ["le", "provider"]),
+          payDateMilestone,
+          milestone("Payslips", "after", 1, ["le"]),
+        ],
+        parties: closed("2027-03-25", "2027-03-29", "2027-04-01", "2027-04-05"),
+      }),
+      "2027-03-01",
+    );
+    expect(schedule.inputs.parties).toEqual({
+      legalEntity: {
+        ...gb,
+        closures: [
+          { date: "2027-03-29", name: null },
+          { date: "2027-04-01", name: null },
+        ],
+      },
+      payrollProvider: gbProvider,
+    });
+  });
+
+  it("keeps no list for a Party with no Closures in its span", () => {
+    const schedule = scheduleOf(
+      input({ structure: lastDay, parties: closed("2027-05-03") }),
+      "2027-03-01",
+    );
+    expect(schedule.inputs.parties).toEqual({ legalEntity: gb });
+  });
+
+  it("doesn't move a Milestone the Legal Entity doesn't keep off its Closure", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: lastDay,
+        milestones: [
+          milestone("Approval", "before", 2, ["provider"]),
+          payDateMilestone,
+        ],
+        parties: closed("2027-03-29"),
+      }),
+      "2027-03-01",
+    );
+    expect(datesOf(schedule)).toEqual({
+      Approval: ["2027-03-29", "2027-03-29"],
+      "Pay date": ["2027-03-31", "2027-03-31"],
+    });
+  });
+});
+
+describe("calculateSchedule's Worked Holidays", () => {
+  /** Paid on the 28th: in December 2026, Boxing Day's Observed date. */
+  const on28th = monthly({
+    kind: "day-of-month",
+    day: 28,
+    month: "period-month",
+  });
+  const christmas = [
+    {
+      country: "GB",
+      name: "Christmas Day",
+      date: "2026-12-25",
+      regions: [],
+    },
+    {
+      country: "GB",
+      name: "Boxing Day",
+      date: "2026-12-26",
+      observed: "2026-12-28",
+      regions: [],
+    },
+  ] satisfies (Holiday & { country: Country })[];
+
+  /** The Parties, the Legal Entity and Payroll provider working `le` and `provider`. */
+  const working = (le: string[], provider: string[] = []) => ({
+    legalEntity: { ...gb, workedHolidays: le },
+    account: null,
+    payrollProvider: { ...gbProvider, workedHolidays: provider },
+    operationsTeam: null,
+  });
+
+  it("makes a Holiday's Observed date working for the Legal Entity, so the Pay date stays on it", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: on28th,
+        holidays: christmas,
+        parties: working(["2026-12-28"]),
+      }),
+      "2026-12-01",
+    );
+    expect(schedule.dates).toEqual([
+      {
+        milestone: "Pay date",
+        gapAlone: "2026-12-28",
+        landed: "2026-12-28",
+        movedBecause: [],
+      },
+    ]);
+  });
+
+  it("does nothing on a Holiday's date when it has an Observed date, nor on a date with no Holiday", () => {
+    const made = input({
+      structure: on28th,
+      holidays: christmas,
+      parties: working(["2026-12-26", "2026-12-24"]),
+    });
+    expect(datesOf(scheduleOf(made, "2026-12-01"))).toEqual({
+      "Pay date": ["2026-12-28", "2026-12-24"],
+    });
+  });
+
+  it("never makes a day outside the Working week working", () => {
+    const made = input({
+      structure: monthly({
+        kind: "day-of-month",
+        day: 26,
+        month: "period-month",
+      }),
+      holidays: [
+        {
+          country: "GB",
+          name: "Saturday's Day",
+          date: "2026-12-26",
+          regions: [],
+        },
+        christmas[0],
+      ],
+      parties: working(["2026-12-26"]),
+    });
+    expect(datesOf(scheduleOf(made, "2026-12-01"))).toEqual({
+      "Pay date": ["2026-12-26", "2026-12-24"],
+    });
+  });
+
+  it("makes a day working for its own Party only: a Milestone others keep still moves", () => {
+    const made = input({
+      structure: on28th,
+      holidays: christmas,
+      milestones: [
+        milestone("Approval", "before", 0, ["le", "provider"]),
+        payDateMilestone,
+      ],
+      parties: working(["2026-12-28"]),
+    });
+    const schedule = scheduleOf(made, "2026-12-01");
+    expect(datesOf(schedule)).toEqual({
+      Approval: ["2026-12-28", "2026-12-24"],
+      "Pay date": ["2026-12-28", "2026-12-28"],
+    });
+    expect(schedule.dates[0]!.movedBecause).toEqual([
+      {
+        kind: "holiday",
+        name: "Boxing Day",
+        party: "payrollProvider",
+        place: "GB",
+      },
+    ]);
+  });
+
+  it("keeps its Parties' Worked Holidays in its span among its inputs, and no list for one with none there", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: on28th,
+        holidays: christmas,
+        milestones: [
+          milestone("Approval", "before", 0, ["le", "provider"]),
+          payDateMilestone,
+        ],
+        parties: working(
+          ["2026-12-01", "2026-12-25", "2026-12-28"],
+          ["2027-01-01"],
+        ),
+      }),
+      "2026-12-01",
+    );
+    expect(schedule.inputs.parties).toEqual({
+      legalEntity: { ...gb, workedHolidays: ["2026-12-25", "2026-12-28"] },
+      payrollProvider: gbProvider,
     });
   });
 });

@@ -14,6 +14,7 @@ import {
 import { action as archiveLegalEntity } from "./legal-entity";
 import { action as editLegalEntity } from "./legal-entity-edit";
 import { action as addLegalEntity } from "./legal-entity-new";
+import { action as changeClosures } from "./legal-entity-holidays";
 import { action as archivePayGroup } from "./legal-entity-pay-groups";
 import { action as archiveMilestoneSet } from "./milestone-set";
 import { action as editMilestoneSet } from "./milestone-set-edit";
@@ -26,6 +27,7 @@ import { action as editPayGroup } from "./pay-group-edit";
 import { action as addPayGroup } from "./pay-group-new";
 import { action as archivePayrollProvider } from "./payroll-provider";
 import { action as editPayrollProvider } from "./payroll-provider-edit";
+import { action as changePayrollProviderDays } from "./payroll-provider-holidays";
 import { action as addPayrollProvider } from "./payroll-provider-new";
 import { action as generate } from "./schedules-generate";
 import { action as approve } from "./schedules-pay-group-schedules";
@@ -114,6 +116,7 @@ describe("a User who isn't an Administrator", () => {
   it.each([
     ["the Payroll providers list", "/providers"],
     ["a Payroll provider", `/providers/${recipherPayroll}`],
+    ["a Payroll provider's Holidays", `/providers/${recipherPayroll}/holidays`],
     ["a Payroll provider's Changes", `/providers/${recipherPayroll}/changes`],
     ["Add payroll provider", "/providers/new"],
     ["a Payroll provider's Edit", `/providers/${recipherPayroll}/edit`],
@@ -161,6 +164,7 @@ describe("a User who isn't an Administrator", () => {
     ["editing a Legal Entity", editLegalEntity, { id: recipherLtd }],
     ["archiving a Legal Entity", archiveLegalEntity, { id: recipherLtd }],
     ["archiving a Pay group", archivePayGroup, { id: recipherLtd }],
+    ["changing a Legal Entity's Closures", changeClosures, { id: recipherLtd }],
     ["adding a Pay group", addPayGroup, { id: recipherLtd }],
     [
       "editing a Pay group",
@@ -178,6 +182,11 @@ describe("a User who isn't an Administrator", () => {
     [
       "archiving a Payroll provider",
       archivePayrollProvider,
+      { id: recipherPayroll },
+    ],
+    [
+      "changing a Payroll provider's Closures",
+      changePayrollProviderDays,
       { id: recipherPayroll },
     ],
     ["adding a Milestone set", addMilestoneSet, {}],

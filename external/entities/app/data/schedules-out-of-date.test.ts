@@ -9,10 +9,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import {
+  addAccountPayGroup,
   addOperationsTeamIn,
   addSchedulablePayGroup,
   fundingByOperationsTeam,
   holdCountryYears,
+  receiveAccount,
 } from "../test/schedules.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
@@ -270,6 +272,123 @@ describe("Out of date Drafts of a Pay group operated by an Operations team", () 
   });
 });
 
+describe("Out of date Drafts, as a Legal Entity's Closures change", () => {
+  it("are those a Closure added in their span affects, and none once it's removed, Live Schedules never moving", async () => {
+    const { payGroupId, legalEntityId } = await threeDrafts("LT");
+    const legalEntity = { party: "legalEntity", id: legalEntityId } as const;
+    await data.approveSchedules(payGroupId, [
+      (await draftIds(payGroupId))["2026-12-01"]!,
+    ]);
+    const [december] = await data.listSchedules(payGroupId);
+    const live = december!.versions[0]!;
+
+    // Not in any Schedule's span.
+    await data.addClosure(legalEntity, { date: "2027-01-15", name: null });
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2027-01-01": false,
+      "2027-02-01": false,
+    });
+
+    // Live December's Pay date, and January's.
+    await data.addClosure(legalEntity, { date: "2026-12-31", name: null });
+    await data.addClosure(legalEntity, { date: "2027-01-29", name: "Audit" });
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2027-01-01": true,
+      "2027-02-01": false,
+    });
+    const [decemberNow] = await data.listSchedules(payGroupId);
+    expect(decemberNow!.versions[0]!).toEqual(live);
+
+    await data.removeClosure(legalEntity, "2027-01-29");
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2027-01-01": false,
+      "2027-02-01": false,
+    });
+  });
+});
+
+describe("Out of date Drafts, as a Legal Entity's Worked Holidays change", () => {
+  it("are those a Worked Holiday added in their span affects, and none once it's removed", async () => {
+    const { payGroupId, legalEntityId } = await threeDrafts("RO");
+    const legalEntity = { party: "legalEntity", id: legalEntityId } as const;
+
+    // Not in any Schedule's span.
+    await data.addWorkedHoliday(legalEntity, "2027-01-15");
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2026-12-01": false,
+      "2027-01-01": false,
+      "2027-02-01": false,
+    });
+
+    // January's Pay date, though no Holiday is on it.
+    await data.addWorkedHoliday(legalEntity, "2027-01-29");
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2026-12-01": false,
+      "2027-01-01": true,
+      "2027-02-01": false,
+    });
+
+    await data.removeWorkedHoliday(legalEntity, "2027-01-29");
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2026-12-01": false,
+      "2027-01-01": false,
+      "2027-02-01": false,
+    });
+  });
+});
+
+describe("Out of date Drafts, as an Account's Closures and Worked Holidays change by its Events", () => {
+  it("are those a change in their span affects, and none once an Event no longer carries it", async () => {
+    const { payGroupId, accountId } = await addAccountPayGroup(
+      owner,
+      data,
+      "AL",
+    );
+    await holdCountryYears(owner, "AL", { 2026: {}, 2027: {} });
+    await data.generateSchedules(payGroupId, {
+      from: "2026-12-01",
+      to: "2027-02-01",
+    });
+    const account = { id: accountId, country: "AL" } as const;
+
+    // Not in any Schedule's span.
+    await receiveAccount(db, {
+      ...account,
+      version: 2,
+      closures: [{ date: "2027-01-15", name: null }],
+    });
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2026-12-01": false,
+      "2027-01-01": false,
+      "2027-02-01": false,
+    });
+
+    // January's Funding closed, and February's Pay date worked, though no
+    // Holiday is on it.
+    await receiveAccount(db, {
+      ...account,
+      version: 3,
+      closures: [
+        { date: "2027-01-15", name: null },
+        { date: "2027-01-27", name: "Stocktake" },
+      ],
+      workedHolidays: [{ date: "2027-02-26" }],
+    });
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2026-12-01": false,
+      "2027-01-01": true,
+      "2027-02-01": true,
+    });
+
+    await receiveAccount(db, { ...account, version: 4 });
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2026-12-01": false,
+      "2027-01-01": false,
+      "2027-02-01": false,
+    });
+  });
+});
+
 describe("discardSchedules", () => {
   it("removes each chosen Draft, with a `discarded` Change, from its dates to none, saying why", async () => {
     const { payGroupId } = await threeDrafts("AT");
@@ -389,5 +508,37 @@ describe("the Schedules list's counts", () => {
     expect(legalEntities[0]!.payGroups).toEqual([
       expect.objectContaining({ id: payGroupId, drafts: 3, outOfDate: 1 }),
     ]);
+  });
+});
+
+describe("Out of date Drafts, as a Payroll provider's Closures and Worked Holidays change", () => {
+  it("are those one added in their span affects, and none once it's removed", async () => {
+    const { payGroupId, payrollProviderId } = await threeDrafts("SK");
+    const payrollProvider = {
+      party: "payrollProvider",
+      id: payrollProviderId,
+    } as const;
+    const none = {
+      "2026-12-01": false,
+      "2027-01-01": false,
+      "2027-02-01": false,
+    };
+
+    // Not in any Schedule's span.
+    await data.addClosure(payrollProvider, { date: "2027-01-20", name: null });
+    expect(await outOfDate(payGroupId)).toEqual(none);
+
+    // January's Funding, and February's, though no Holiday is on it.
+    await data.addClosure(payrollProvider, { date: "2027-01-27", name: null });
+    await data.addWorkedHoliday(payrollProvider, "2027-02-24");
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2026-12-01": false,
+      "2027-01-01": true,
+      "2027-02-01": true,
+    });
+
+    await data.removeClosure(payrollProvider, "2027-01-27");
+    await data.removeWorkedHoliday(payrollProvider, "2027-02-24");
+    expect(await outOfDate(payGroupId)).toEqual(none);
   });
 });

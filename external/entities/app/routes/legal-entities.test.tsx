@@ -363,6 +363,7 @@ describe("/entities/:id", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
+      "Holidays",
       "Changes",
     ]);
     expect(tabs[0]).toHaveAttribute("aria-current", "page");

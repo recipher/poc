@@ -187,6 +187,7 @@ describe("an Account's Changes tab", () => {
     ).toEqual([
       "Workers",
       "Legal Entities",
+      "Holidays",
       "Notes",
       "Account members",
       "Changes",
@@ -390,6 +391,25 @@ describe("how an Account's Change shows its fields", () => {
     expect(
       line("Country").querySelectorAll('[data-slot="country-with-flag"]'),
     ).toHaveLength(2);
+  });
+
+  it("shows Closures and Worked Holidays by date, a Closure with its name, or None", async () => {
+    const id = await add({ ...juniper, name: "Hazel Row" });
+    await data.addClosure(id, { date: "2026-12-24", name: "Christmas Eve" });
+    await data.addClosure(id, { date: "2026-12-31", name: null });
+    await data.addWorkedHoliday(id, "2026-12-28");
+    renderAt(`/accounts/${id}/changes`);
+
+    const [worked, closed] = await changes();
+    expect(fields(worked)).toEqual([
+      ["Worked Holidays", "None → Mon 28 Dec 2026"],
+    ]);
+    expect(fields(closed)).toEqual([
+      [
+        "Closures",
+        "Thu 24 Dec 2026 · Christmas Eve → Thu 24 Dec 2026 · Christmas EveThu 31 Dec 2026",
+      ],
+    ]);
   });
 
   it("shows a field it doesn't recognise, or a value it can't format, by its key and raw value", async () => {

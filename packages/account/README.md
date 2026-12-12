@@ -1,6 +1,6 @@
 # @poc/account
 
-The Account App: a React Router App, framed by the Shell at `/account/*`, that owns Accounts and their database, and keeps a Copy of Workers for each Account's Workers tab and a Copy of Entities' Legal Entities for its Legal Entities tab. Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
+The Account App: a React Router App, framed by the Shell at `/account/*`, that owns Accounts and their database, and keeps a Copy of Workers for each Account's Workers tab, a Copy of Entities' Legal Entities for its Legal Entities tab, and a Copy of Holidays' Country-years ([below](#holidays)). Its data goes through `app/data` (see `@poc/db`'s README), its Events through `@poc/events`, and its pages hear Nudges through `@poc/nudge`.
 
 ## When a User's email changes
 
@@ -68,6 +68,25 @@ An Account's Legal Entities tab (`app/routes/account-legal-entities.tsx`) lists 
 - **The Copy** is `legal_entity_copies`. `AccountSubscriber` hears `poc.entities`, and `receive` applies each `Legal Entity added`, `changed`, `archived` and `restored` with `applyToCopy`, so an older version or a repeat changes nothing. It ignores Internal Legal Entities, which belong to no Account. Writing the Copy is no Change: nothing goes on the Account's History. Only when it changed a row does it nudge Account's topic with `{ kind: "legal-entity", id }`, as for a Worker.
 - **The tab** shows anyone who can view the Account its Legal Entities, those in use by legal name, then the Archived, badged, paged by `legal-entities-page`. An Administrator's rows link into Entities with its list filtered to the Account (`?belongs-to=`), and below them "Add legal entity" opens Entities' Add for it, except on an Archived Account. It hears every `legal-entity` Nudge and refetches, so it updates while open.
 - **The seed** writes a hand-kept Copy of Entities' 10 seeded Legal Entities that belong to Accounts (`db/seeded-legal-entities.ts`), which must match Entities' own seed.
+
+## Holidays
+
+Account keeps a **Copy** of Holidays by **Country-year**, as Entities does, for an Account's Holidays tab, where its **Closures** and **Worked Holidays** are edited ([ADR 0063](../../docs/adr/0063-a-legal-entity-account-or-payroll-provider-has-closures-and-worked-holidays-of-its-own.md)).
+
+- **The Copy** is `holiday_country_years`, one row per Country-year: its `country`, `year`, `version` and `holidays`, the snapshot's list as it came (each Holiday's `name`, `date`, `observed` if it has one, and `regions`, none meaning the whole Country). `AccountSubscriber`'s rule takes Holidays' `Holidays changed` and `Holidays announced` from `poc.holidays`, and nothing else of Holidays' (`infra/account.ts`). `receive` applies each with `applyCountryYear` (`app/data/holiday-country-years.server.ts`), replacing the Country-year whole only when the snapshot's `version` is higher, so a duplicate or a late older one changes nothing ([ADR 0055](../../docs/adr/0055-holidays-announces-each-country-year-as-a-snapshot-that-replaces-entities-copy-of-it.md)).
+- **Held** once any snapshot of it has arrived, empty or not. A Country-year with no row isn't held. Rows are never deleted: `account_app` may not, and a purge's shortened list is an update ([ADR 0056](../../docs/adr/0056-holidays-purge-reaches-entities-copy-by-announcing-each-country-year-again.md)).
+- **Writing it is no Change** and nudges nobody.
+- **Filling it**: Holidays' `npm run announce` (Holidays' README, "Refilling the Copies"), on each stage once the platform has deployed Account's Copy, and whenever it's stale (a `Holidays` Event in `AccountFailedEvents`). Holidays' purge reaches it as it reaches Entities'. The seed writes none: locally it stays empty until Holidays announces onto your stage while the platform's `npm run dev` runs.
+
+### The Holidays tab
+
+An Account's Holidays tab (`app/routes/account-holidays.tsx`, at `/accounts/:id/holidays` and `/holidays/<year>`) shows one year, the current one by default, styled like the Holidays App's page and Entities' Legal Entity's tab (`app/components/account-holidays.tsx`).
+
+- **Its rows**, by date: its Country's whole-Country Holidays from the Copy (an Account has no Region), each with its Observed date if it has one; its Closures, badged "Closure", with their names; and its Worked Holidays. A worked Holiday stays listed, struck through and badged "Worked"; a Worked Holiday on a date no Holiday is taken (its Holiday since Removed, Dropped or moved in Holidays) shows by its date, as "No Holiday on this date". A Country-year the Copy doesn't hold says "No Holidays for {Country} {year} yet", above any Closures.
+- **The year chooser** offers the years the Copy holds of its Country, those it has Closures or Worked Holidays in, this year and next.
+- **Reading** needs `can_view` on the Account, as every tab does. **Add a Closure** (a date, past ones included, and an optional name), **Remove** on a Closure or a Holiday and **Restore** on a worked one need `can_edit`, asked again with `HIGHER_CONSISTENCY` by the action, and an Account that isn't Archived. Removing a Holiday adds a Worked Holiday on its Observed date, if it has one, else its date; Restore deletes it. There's no edit: rename a Closure by removing it and adding it again.
+- **The rules** are the factory's (`addClosure`, `removeClosure`, `addWorkedHoliday`, `removeWorkedHoliday` in `app/data/accounts.server.ts`, reading through `app/data/account-days.server.ts`): one Closure and one Worked Holiday per date, never both on one date, each refused with a toast saying why. They're kept in `account_closures` and `account_worked_holidays`, which `account_app` may delete from, under the Account's row lock.
+- **Each change is a Change to the Account**: it bumps its `version`, adds an `edited` Change holding `closures` or `workedHolidays` before and after, shown on the Changes tab, and announces `Account changed`, so its Owners get a Notification. Every Account Event, and `npm run announce`'s, carries both lists as the write left them, for Entities' Copy of Accounts.
 
 ## Notes
 

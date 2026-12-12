@@ -55,6 +55,12 @@ export const entities: LocalApp = {
       "schedules.working_weeks":
         "ColumnType<StoredWorkingWeeks, string, never>",
       "schedule_dates.side": "MilestoneSide",
+      "closures.created_by": "Author",
+      "worked_holidays.created_by": "Author",
+      "account_copies.closures":
+        "ColumnType<Closure[], string | undefined, string>",
+      "account_copies.worked_holidays":
+        "ColumnType<string[], string | undefined, string>",
     },
     imports: {
       Author: "@poc/db#Author",
@@ -71,6 +77,7 @@ export const entities: LocalApp = {
       MilestoneRole: "../app/lib/milestone-sets.ts#MilestoneRole",
       IsoWeekday: "../app/lib/working-weeks.ts#IsoWeekday",
       SnapshotHoliday: "@poc/events#SnapshotHoliday",
+      Closure: "../app/lib/schedules/schedule.ts#Closure",
       PeriodOutcome: "../app/lib/schedules/generations.ts#PeriodOutcome",
       ScheduleState: "../app/lib/schedules/generations.ts#ScheduleState",
       StoredStructure: "../app/lib/schedules/generations.ts#StoredStructure",

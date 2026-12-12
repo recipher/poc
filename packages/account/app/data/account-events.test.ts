@@ -50,8 +50,10 @@ const announced = (account: object, before?: object) => ({
   id: expect.stringMatching(/^[0-9A-Z]{26}$/),
   by: alice,
   account: {
-    // No members, unless the test says.
+    // No members, Closures or Worked Holidays, unless the test says.
     members: [],
+    closures: [],
+    workedHolidays: [],
     ...account,
     updatedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
     updatedBy: alice,

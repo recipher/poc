@@ -334,7 +334,7 @@ describe("restoring a Pay group", () => {
     fireEvent.click(await action("Weekly", "Restore"));
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t restore Weekly: its legal entity was archived",
+      "Couldn’t restore Weekly: its Legal Entity was archived",
     );
     await waitFor(async () =>
       expect(

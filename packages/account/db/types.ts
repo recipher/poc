@@ -5,6 +5,7 @@
 
 import type { AccountRole, AccountStatus, Plan } from "./values.ts";
 import type { Author } from "@poc/db";
+import type { SnapshotHoliday } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
 import type { ColumnType } from "kysely";
 
@@ -33,6 +34,14 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
+export interface AccountClosures {
+  accountId: string;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  date: string;
+  name: string | null;
+}
+
 export interface AccountMembers {
   accountId: string;
   createdAt: Generated<Timestamp>;
@@ -58,6 +67,13 @@ export interface Accounts {
   version: Generated<number>;
 }
 
+export interface AccountWorkedHolidays {
+  accountId: string;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  date: string;
+}
+
 export interface History {
   after: Json;
   at: Generated<Timestamp>;
@@ -69,6 +85,13 @@ export interface History {
   recordId: string;
   recordKind: string;
   version: number;
+}
+
+export interface HolidayCountryYears {
+  country: string;
+  holidays: ColumnType<SnapshotHoliday[], string, string>;
+  version: number;
+  year: number;
 }
 
 export interface LegalEntityCopies {
@@ -126,9 +149,12 @@ export interface WorkerCopies {
 }
 
 export interface DB {
+  accountClosures: AccountClosures;
   accountMembers: AccountMembers;
   accounts: Accounts;
+  accountWorkedHolidays: AccountWorkedHolidays;
   history: History;
+  holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
   notes: Notes;

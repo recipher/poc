@@ -70,6 +70,8 @@ describe("receiving Account's Events into Entities' Copy of Accounts", () => {
       country: "GB",
       archived: false,
       version: 1,
+      closures: [],
+      workedHolidays: [],
     });
   });
 
@@ -93,6 +95,8 @@ describe("receiving Account's Events into Entities' Copy of Accounts", () => {
       country: "FR",
       archived: false,
       version: 2,
+      closures: [],
+      workedHolidays: [],
     });
   });
 
@@ -166,6 +170,8 @@ describe("receiving Account's Events into Entities' Copy of Accounts", () => {
       country: "GB",
       archived: true,
       version: 4,
+      closures: [],
+      workedHolidays: [],
     });
   });
 
@@ -205,6 +211,72 @@ describe("receiving Account's Events into Entities' Copy of Accounts", () => {
       country: "DE",
       archived: true,
       version: 2,
+      closures: [],
+      workedHolidays: [],
+    });
+  });
+
+  it("keeps the Account's Closures and Worked Holidays an Event carries", async () => {
+    const id = "01KH00000000000000000000A9";
+
+    await receive(
+      db,
+      event("Account changed", {
+        id,
+        version: 2,
+        closures: [
+          { date: "2026-12-24", name: "Christmas Eve" },
+          { date: "2026-12-31", name: null },
+        ],
+        workedHolidays: [{ date: "2026-08-31" }],
+      }),
+    );
+
+    expect(await copyOf(id)).toMatchObject({
+      closures: [
+        { date: "2026-12-24", name: "Christmas Eve" },
+        { date: "2026-12-31", name: null },
+      ],
+      workedHolidays: ["2026-08-31"],
+    });
+  });
+
+  it("empties them for a newer Event without them, as one from before Accounts had them", async () => {
+    const id = "01KH00000000000000000AB0";
+    await receive(
+      db,
+      event("Account changed", {
+        id,
+        version: 2,
+        closures: [{ date: "2026-12-24", name: null }],
+        workedHolidays: [{ date: "2026-08-31" }],
+      }),
+    );
+
+    await receive(db, event("Account announced", { id, version: 3 }));
+
+    expect(await copyOf(id)).toMatchObject({
+      version: 3,
+      closures: [],
+      workedHolidays: [],
+    });
+  });
+
+  it("keeps them through an older Event without them", async () => {
+    const id = "01KH00000000000000000AB1";
+    await receive(
+      db,
+      event("Account changed", {
+        id,
+        version: 2,
+        closures: [{ date: "2026-12-24", name: null }],
+      }),
+    );
+
+    await receive(db, event("Account added", { id, version: 1 }));
+
+    expect(await copyOf(id)).toMatchObject({
+      closures: [{ date: "2026-12-24", name: null }],
     });
   });
 

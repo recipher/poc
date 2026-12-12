@@ -192,8 +192,8 @@ export function eventHandler({
  * as it applies any of the record's Events, and any other to ignore (ADR
  * 0045); Settings' `Email changed`, for it to move the records it keys
  * by the old email (ADR 0031); and Holidays' Country-year snapshots,
- * `Holidays changed` and `Holidays announced`, for Entities' Copy of
- * Holidays (ADR 0055).
+ * `Holidays changed` and `Holidays announced`, for Entities' and Account's
+ * Copies of Holidays (ADRs 0055, 0063).
  */
 export type ReceivedEvent =
   | RecordEvent

@@ -140,6 +140,40 @@ describe("an Account Event's detail", () => {
     }
   });
 
+  it("accepts an Account with or without its Closures and Worked Holidays", () => {
+    for (const record of [
+      account,
+      { ...account, closures: [], workedHolidays: [] },
+      {
+        ...account,
+        closures: [
+          { date: "2026-12-24", name: "Christmas Eve" },
+          { date: "2026-12-31", name: null },
+          { date: "2027-01-02" },
+        ],
+        workedHolidays: [{ date: "2026-12-28" }],
+      },
+    ]) {
+      const detail = { id: "01KH00000000000000000000E1", by, account: record };
+      expect(accountDetail.parse(detail)).toEqual(detail);
+    }
+  });
+
+  it("refuses a Closure or Worked Holiday whose date isn't one", () => {
+    for (const record of [
+      { ...account, closures: [{ date: "24 Dec", name: null }] },
+      { ...account, workedHolidays: [{ date: "2026-13-01" }] },
+    ]) {
+      expect(
+        accountDetail.safeParse({
+          id: "01KH00000000000000000000E1",
+          by,
+          account: record,
+        }).success,
+      ).toBe(false);
+    }
+  });
+
   it("accepts a detail with or without the changed fields' before", () => {
     const changed = {
       id: "01KH00000000000000000000E1",
@@ -1127,7 +1161,7 @@ describe("the field labels", () => {
     ]);
   });
 
-  it("label an Account's changeable fields as its form does, in form order, then its members", () => {
+  it("label an Account's changeable fields as its form does, in form order, then its members, Closures and Worked Holidays", () => {
     expect(Object.entries(accountFields)).toEqual([
       ["name", "Name"],
       ["ownerEmail", "Owner email"],
@@ -1138,6 +1172,8 @@ describe("the field labels", () => {
       ["customerSince", "Customer since"],
       ["seats", "Seats"],
       ["members", "Account members"],
+      ["closures", "Closures"],
+      ["workedHolidays", "Worked Holidays"],
     ]);
   });
 

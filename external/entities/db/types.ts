@@ -23,6 +23,7 @@ import type {
   StoredStructure,
   StoredWorkingWeeks,
 } from "../app/lib/schedules/generations.ts";
+import type { Closure } from "../app/lib/schedules/schedule.ts";
 import type { IsoWeekday } from "../app/lib/working-weeks.ts";
 import type { Author } from "@poc/db";
 import type { SnapshotHoliday } from "@poc/events";
@@ -50,10 +51,22 @@ export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
 export interface AccountCopies {
   archived: boolean;
+  closures: ColumnType<Closure[], string | undefined, string>;
   country: string;
   id: string;
   name: string;
   version: number;
+  workedHolidays: ColumnType<string[], string | undefined, string>;
+}
+
+export interface Closures {
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  date: string;
+  id: string;
+  legalEntityId: string | null;
+  name: string | null;
+  payrollProviderId: string | null;
 }
 
 export interface Generations {
@@ -228,6 +241,15 @@ export interface Schedules {
   workingWeeks: ColumnType<StoredWorkingWeeks, string, never>;
 }
 
+export interface WorkedHolidays {
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  date: string;
+  id: string;
+  legalEntityId: string | null;
+  payrollProviderId: string | null;
+}
+
 export interface WorkingWeeks {
   country: Country;
   createdAt: Generated<Timestamp>;
@@ -242,6 +264,7 @@ export interface WorkingWeeks {
 
 export interface DB {
   accountCopies: AccountCopies;
+  closures: Closures;
   generations: Generations;
   history: History;
   holidayCountryYears: HolidayCountryYears;
@@ -256,5 +279,6 @@ export interface DB {
   payrollProviders: PayrollProviders;
   scheduleDates: ScheduleDates;
   schedules: Schedules;
+  workedHolidays: WorkedHolidays;
   workingWeeks: WorkingWeeks;
 }

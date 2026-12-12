@@ -28,6 +28,11 @@ import LegalEntityEdit, {
   ErrorBoundary as EditError,
   loader as editLoader,
 } from "../routes/legal-entity-edit";
+import LegalEntityHolidays, {
+  action as holidaysAction,
+  clientAction as holidaysClientAction,
+  loader as holidaysLoader,
+} from "../routes/legal-entity-holidays";
 import LegalEntityPayGroups, {
   action as payGroupsAction,
   clientAction as payGroupsClientAction,
@@ -102,6 +107,11 @@ import PayrollProviderEdit, {
 import PayrollProviderChanges, {
   loader as payrollProviderChangesLoader,
 } from "../routes/payroll-provider-changes";
+import PayrollProviderHolidays, {
+  action as payrollProviderHolidaysAction,
+  clientAction as payrollProviderHolidaysClientAction,
+  loader as payrollProviderHolidaysLoader,
+} from "../routes/payroll-provider-holidays";
 import PayrollProviderNew, {
   action as payrollProviderNewAction,
   clientAction as payrollProviderNewClientAction,
@@ -243,6 +253,15 @@ export function renderAt(
                         ),
                       },
                       {
+                        path: "holidays/:year?",
+                        Component: LegalEntityHolidays,
+                        loader: holidaysLoader,
+                        action: withServer(
+                          holidaysClientAction,
+                          server ?? holidaysAction,
+                        ),
+                      },
+                      {
                         path: "changes",
                         Component: LegalEntityChanges,
                         loader: changesLoader,
@@ -307,6 +326,15 @@ export function renderAt(
                         index: true,
                         Component: PayrollProviderUsedBy,
                         loader: payrollProviderUsedByLoader,
+                      },
+                      {
+                        path: "holidays/:year?",
+                        Component: PayrollProviderHolidays,
+                        loader: payrollProviderHolidaysLoader,
+                        action: withServer(
+                          payrollProviderHolidaysClientAction,
+                          server ?? payrollProviderHolidaysAction,
+                        ),
                       },
                       {
                         path: "changes",

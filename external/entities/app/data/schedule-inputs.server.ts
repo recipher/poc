@@ -12,6 +12,7 @@ import {
 } from "../lib/pay-groups.ts";
 import { partsOf } from "../lib/schedules/days.ts";
 import type {
+  Closure,
   CountryYear,
   PartyPlace,
   ScheduleInput,
@@ -34,14 +35,74 @@ export interface LoadedScheduleInputs {
 }
 
 /**
+ * The Closures and Worked Holidays of the Legal Entity `legalEntityId` and
+ * the Payroll provider `payrollProviderId`, if given, from `from` to `to`,
+ * each by date: what the Schedule calculation and the calendars read of
+ * the Parties' own days (ADR 0063). An Account's are its Copy's, not here.
+ */
+export async function partyDaysOf(
+  db: Kysely<DB>,
+  {
+    legalEntityId,
+    payrollProviderId,
+    from,
+    to,
+  }: {
+    legalEntityId: string;
+    payrollProviderId: string | undefined;
+    from: string;
+    to: string;
+  },
+) {
+  const ofTheParties = (table: "closures" | "workedHolidays") =>
+    db
+      .selectFrom(table)
+      .select(["legalEntityId", "date"])
+      .where((eb) =>
+        eb.or([
+          eb("legalEntityId", "=", legalEntityId),
+          ...(payrollProviderId
+            ? [eb("payrollProviderId", "=", payrollProviderId)]
+            : []),
+        ]),
+      )
+      .where("date", ">=", from)
+      .where("date", "<=", to)
+      .orderBy("date");
+  const [closureRows, workedRows] = await Promise.all([
+    ofTheParties("closures").select("name").execute(),
+    ofTheParties("workedHolidays").execute(),
+  ]);
+  const days = {
+    legalEntity: { closures: [] as Closure[], workedHolidays: [] as string[] },
+    payrollProvider: {
+      closures: [] as Closure[],
+      workedHolidays: [] as string[],
+    },
+  };
+  // A row names its Legal Entity, or else it's the Payroll provider's.
+  const partyOf = (rowLegalEntityId: string | null) =>
+    days[rowLegalEntityId === null ? "payrollProvider" : "legalEntity"];
+  for (const { legalEntityId: rowLegalEntityId, date, name } of closureRows) {
+    partyOf(rowLegalEntityId).closures.push({ date, name });
+  }
+  for (const { legalEntityId: rowLegalEntityId, date } of workedRows) {
+    partyOf(rowLegalEntityId).workedHolidays.push(date);
+  }
+  return days;
+}
+
+/**
  * The Pay group with `payGroupId` and its Schedules' input for the days
  * `from` to `to` (ISO dates), read in `db`: its Pay date structure; its
  * effective Milestone set's latest version; its Legal Entity, its Account,
  * if it has one, its effective Payroll provider (ADR 0050) and its Legal
  * Entity's Operations team, if it has them, each with its Country and
- * Region; the Working weeks set; and the Country-years the
- * Copy holds of those Countries from the year before `from` to the year
- * after `to`. `undefined` for an unknown or malformed id.
+ * Region; the Working weeks set; and, from the year before `from` to the
+ * year after `to`, the Legal Entity's, Account's (from the Copy of
+ * Accounts) and Payroll provider's Closures and Worked Holidays (ADR 0063)
+ * and the Country-years the Copy holds of those Countries.
+ * `undefined` for an unknown or malformed id.
  */
 export async function loadScheduleInputs(
   db: Kysely<DB>,
@@ -61,6 +122,8 @@ export async function loadScheduleInputs(
       "legalEntities.payrollProviderId as legalEntityPayrollProviderId",
       "accountCopies.id as accountId",
       "accountCopies.country as accountCountry",
+      "accountCopies.closures as accountClosures",
+      "accountCopies.workedHolidays as accountWorkedHolidays",
       "legalEntities.operationsTeamId",
     ])
     .where("payGroups.id", "=", payGroupId)
@@ -73,6 +136,8 @@ export async function loadScheduleInputs(
     legalEntityPayrollProviderId,
     accountId,
     accountCountry,
+    accountClosures,
+    accountWorkedHolidays,
     operationsTeamId,
     ...payGroupRow
   } = row;
@@ -111,7 +176,7 @@ export async function loadScheduleInputs(
           .where("id", "=", payrollProviderId)
           .executeTakeFirst();
   const operationsTeam = await operationsTeamPartyOf(db, operationsTeamId);
-  const parties = {
+  const places = {
     legalEntity: {
       id: payGroup.legalEntityId,
       country: legalEntityCountry,
@@ -128,6 +193,29 @@ export async function loadScheduleInputs(
           country: operationsTeam.country,
           region: operationsTeam.region,
         }
+      : null,
+  } satisfies Record<string, PartyPlace | null>;
+
+  const span = {
+    from: `${partsOf(from).year - 1}-01-01`,
+    to: `${partsOf(to).year + 1}-12-31`,
+  };
+  const days = await partyDaysOf(db, {
+    legalEntityId: payGroup.legalEntityId,
+    payrollProviderId: payrollProvider?.id,
+    ...span,
+  });
+  const inSpan = (date: string) => date >= span.from && date <= span.to;
+  const parties = {
+    ...places,
+    legalEntity: { ...places.legalEntity, ...days.legalEntity },
+    account: places.account && {
+      ...places.account,
+      closures: (accountClosures ?? []).filter(({ date }) => inSpan(date)),
+      workedHolidays: (accountWorkedHolidays ?? []).filter(inSpan),
+    },
+    payrollProvider: payrollProvider
+      ? { ...payrollProvider, ...days.payrollProvider }
       : null,
   } satisfies Record<string, PartyPlace | null>;
 

@@ -149,8 +149,8 @@ export function SchedulesYear({
         </div>
         <CalendarKey />
         <p className="text-xs text-muted-foreground">
-          Filled: a Pay date. Ringed: another Milestone. Underlined: a Holiday,
-          in the colours of the Parties keeping it.
+          Filled: a Pay date. Ringed: another Milestone. Underlined: a Holiday
+          or Closure, in the colours of the Parties keeping it.
         </p>
       </div>
     </TooltipProvider>

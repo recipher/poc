@@ -147,7 +147,7 @@ export async function action({
       case "lastOpenPayGroup":
         return { refused: "a legal entity needs at least one pay group", tab };
       case "archived":
-        return { refused: "its legal entity was archived", tab };
+        return { refused: "its Legal Entity was archived", tab };
     }
   }
   return redirect(tab);

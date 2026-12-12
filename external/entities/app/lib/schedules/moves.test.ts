@@ -134,6 +134,74 @@ describe("movesOf", () => {
   });
 });
 
+describe("movesOf, with Closures and Worked Holidays", () => {
+  // Thu 24 Dec 2027 is a Closure of the Legal Entity's, unnamed one of
+  // the Payroll provider's; Fri 26 Mar 2027 is Good Friday, which the
+  // Legal Entity works.
+  const closed: ExplainedSchedule = {
+    dates: [
+      { gapAlone: "2027-12-24", landed: "2027-12-23" },
+      { gapAlone: "2027-03-26", landed: "2027-03-25" },
+    ],
+    keeps: [
+      ["legalEntity", "payrollProvider"],
+      ["legalEntity", "account"],
+    ],
+    inputs: {
+      parties: {
+        legalEntity: {
+          id: "le",
+          country: "GB",
+          region: null,
+          closures: [{ date: "2027-12-24", name: "Christmas Eve" }],
+          workedHolidays: ["2027-03-26"],
+        },
+        account: { id: "ac", country: "GB", region: null },
+        payrollProvider: {
+          id: "pp",
+          country: "IE",
+          region: null,
+          closures: [{ date: "2027-12-24", name: null }],
+        },
+      },
+      workingWeeks: [{ country: "GB", days: [1, 2, 3, 4, 5] }],
+    },
+  };
+
+  it("names each Closure and its Party, from the Schedule's own copy", () => {
+    expect(movesOf(closed, countryYears)[0]).toEqual([
+      {
+        kind: "closure",
+        name: "Christmas Eve",
+        party: "legalEntity",
+        partyName: "Legal entity",
+      },
+      {
+        kind: "closure",
+        name: null,
+        party: "payrollProvider",
+        partyName: "Payroll provider",
+      },
+    ]);
+  });
+
+  it("explains a Closure's move with no Copy of Holidays at all", () => {
+    expect(movesOf(closed, [])[0]).toHaveLength(2);
+  });
+
+  it("gives no Holiday a Party works as a reason for it", () => {
+    expect(movesOf(closed, countryYears)[1]).toEqual([
+      {
+        kind: "holiday",
+        name: "Good Friday",
+        party: "account",
+        partyName: "Account",
+        place: "GB",
+      },
+    ]);
+  });
+});
+
 describe("movedInWords", () => {
   it("says where its gap alone put it and the Holiday, whose, and where", () => {
     expect(
@@ -216,6 +284,25 @@ describe("movedInWords", () => {
         { kind: "outside-working-week", party: "account", country: "GB" },
       ]),
     ).toBe("Moved from Sat 27 Mar (Saturday: Legal entity and Account, GB)");
+  });
+
+  it("names a Closure, by its name should it have one, with whose it is", () => {
+    expect(
+      movedInWords("2027-12-24", [
+        { kind: "closure", name: "Christmas Eve", party: "legalEntity" },
+        { kind: "closure", name: "Christmas Eve", party: "payrollProvider" },
+        { kind: "closure", name: null, party: "account" },
+        {
+          kind: "holiday",
+          name: "Christmas Eve",
+          party: "operationsTeam",
+          partyName: "UK Payroll Team",
+          place: "GB",
+        },
+      ]),
+    ).toBe(
+      "Moved from Fri 24 Dec (Closure, Christmas Eve: Legal entity and Payroll provider; Closure: Account; Christmas Eve: UK Payroll Team, GB)",
+    );
   });
 
   it("says only where it moved from when there's no reason now", () => {

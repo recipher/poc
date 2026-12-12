@@ -14,9 +14,11 @@ export default [
       index("routes/legal-entities-index.tsx"),
       route("new", "routes/legal-entity-new.tsx"),
       // The Legal Entity's page and its tabs: Pay groups at the page's own
-      // address, then Changes.
+      // address, then Holidays, at the current year or the one given, and
+      // Changes.
       route(":id", "routes/legal-entity.tsx", [
         index("routes/legal-entity-pay-groups.tsx"),
+        route("holidays/:year?", "routes/legal-entity-holidays.tsx"),
         route("changes", "routes/legal-entity-changes.tsx"),
       ]),
       // Edit replaces the Legal Entity's page, its header and tab, as do
@@ -30,9 +32,11 @@ export default [
       index("routes/payroll-providers-index.tsx"),
       route("new", "routes/payroll-provider-new.tsx"),
       // The Payroll provider's page and its tabs: Used by at the page's own
-      // address, then Changes.
+      // address, then Holidays, at the current year or the one given, and
+      // Changes.
       route(":id", "routes/payroll-provider.tsx", [
         index("routes/payroll-provider-used-by.tsx"),
+        route("holidays/:year?", "routes/payroll-provider-holidays.tsx"),
         route("changes", "routes/payroll-provider-changes.tsx"),
       ]),
       // Edit replaces the Payroll provider's page, its header and tab.
