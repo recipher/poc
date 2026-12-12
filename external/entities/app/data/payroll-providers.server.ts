@@ -304,7 +304,10 @@ export function createPayrollProvidersData(
               current.country === input.country &&
               current.region === input.region
             ) {
-              return { ok: true, value: pickColumns(current, payrollProviderColumns) };
+              return {
+                ok: true,
+                value: pickColumns(current, payrollProviderColumns),
+              };
             }
             const row = await trx
               .updateTable("payrollProviders")
@@ -319,7 +322,10 @@ export function createPayrollProvidersData(
               before: payrollProviderChangeFields(current),
               after: payrollProviderChangeFields(row),
             });
-            return { ok: true, value: pickColumns(row, payrollProviderColumns) };
+            return {
+              ok: true,
+              value: pickColumns(row, payrollProviderColumns),
+            };
           }),
       );
     },

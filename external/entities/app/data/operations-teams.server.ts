@@ -221,7 +221,10 @@ export function createOperationsTeamsData(
               current.country === input.country &&
               current.region === input.region
             ) {
-              return { ok: true, value: pickColumns(current, operationsTeamColumns) };
+              return {
+                ok: true,
+                value: pickColumns(current, operationsTeamColumns),
+              };
             }
             const row = await trx
               .updateTable("operationsTeams")

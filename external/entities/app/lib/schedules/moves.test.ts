@@ -71,8 +71,14 @@ describe("movesOf", () => {
           place: "IE",
         },
       ],
-      [{ kind: "outside-working-week", party: "legalEntity",
-          partyName: "Legal entity", country: "GB" }],
+      [
+        {
+          kind: "outside-working-week",
+          party: "legalEntity",
+          partyName: "Legal entity",
+          country: "GB",
+        },
+      ],
       [],
     ]);
   });
