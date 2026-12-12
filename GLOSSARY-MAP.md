@@ -15,7 +15,7 @@ One product made of separately built and deployed web apps, shown to the user in
 ## Relationships
 
 - **Identity → Platform**: a **User**'s **Session** is shared by the **Shell** and every **App**; only **Administrators** see the Access and Service **Apps**
-- **Identity → Records**: every **Worker** and **Account** has a **User** as its **Owner**, and every **Change** a **User** or **System** as its **Author**; Access makes each **Owner** a **User** from **Events**
+- **Identity → Records**: every **Worker** and **Account** has a **User** as its **Owner**, an **Account** may have other **Users** as its **Account members**, and every **Change** a **User** or **System** as its **Author**; Access makes each **Owner** a **User** from **Events**
 - **Platform → Records**: each **App** keeps its own records, and shares them with other **Apps** only through **Events** into **Copies**
 - **Identity → Notifications**: every **Notification** is to one **User**, who sets their **Notification preferences** in **Settings**
 - **Records → Notifications**: a **Change** to a **Worker** or **Account** is told to its **Owners** as **Notifications**
@@ -26,6 +26,6 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Identity → Assistant**: every **Conversation** is one **User**'s
 - **Entities → Records**: a **Worker** is paid in at most one **Pay group**, of a **Legal Entity** in the **Worker**'s **Country** that is either Internal or its **Account**'s
 - **Records → Entities**: a **Legal Entity** that isn't an **Internal Legal Entity** belongs to one **Account**, and each **App** keeps a **Copy** of the other's
-- **Identity → Entities**: only **Administrators** see the Entities **App**
+- **Identity → Entities**: **Administrators** see all of the Entities **App**; an **Account Owner** or **Payroll manager** sees only their **Accounts**' **Legal Entities**, **Pay groups** and **Schedules** there
 - **Holidays → Entities**: every **Legal Entity** is registered in one **Country**, whose **Holidays** and **Working week** decide its **Pay dates**' **Working days**, and every **Payroll provider** and **Operations team** is in one **Country**; the **Countries** of a **Milestone**'s **Parties** decide its **Working days**
 - **Entities → Records**: every **Legal Entity** has a **History**, whose **Changes** are by an **Administrator** or **System**
