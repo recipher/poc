@@ -270,6 +270,41 @@ describe("Out of date Drafts of a Pay group operated by an Operations team", () 
   });
 });
 
+describe("Out of date Drafts, as a Legal Entity's Closures change", () => {
+  it("are those a Closure added in their span affects, and none once it's removed, Live Schedules never moving", async () => {
+    const { payGroupId, legalEntityId } = await threeDrafts("LT");
+    const legalEntity = { party: "legalEntity", id: legalEntityId } as const;
+    await data.approveSchedules(payGroupId, [
+      (await draftIds(payGroupId))["2026-12-01"]!,
+    ]);
+    const [december] = await data.listSchedules(payGroupId);
+    const live = december!.versions[0]!;
+
+    // Not in any Schedule's span.
+    await data.addClosure(legalEntity, { date: "2027-01-15", name: null });
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2027-01-01": false,
+      "2027-02-01": false,
+    });
+
+    // Live December's Pay date, and January's.
+    await data.addClosure(legalEntity, { date: "2026-12-31", name: null });
+    await data.addClosure(legalEntity, { date: "2027-01-29", name: "Audit" });
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2027-01-01": true,
+      "2027-02-01": false,
+    });
+    const [decemberNow] = await data.listSchedules(payGroupId);
+    expect(decemberNow!.versions[0]!).toEqual(live);
+
+    await data.removeClosure(legalEntity, "2027-01-29");
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2027-01-01": false,
+      "2027-02-01": false,
+    });
+  });
+});
+
 describe("discardSchedules", () => {
   it("removes each chosen Draft, with a `discarded` Change, from its dates to none, saying why", async () => {
     const { payGroupId } = await threeDrafts("AT");
