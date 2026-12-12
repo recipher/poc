@@ -414,7 +414,7 @@ function calendarPeriodsOf(
  * The List: one row per Pay period, by its label, and a column per
  * Milestone of the version, the Pay date's shaded. A period with a Draft
  * shows its dates, with an amber status stripe, a checkbox (should it be
- * `choosable`), and its review: New, or Replaces version n, with each
+ * `choosable`, the header's choosing or unchoosing them all), and its review: New, or Replaces version n, with each
  * changed date as `Live → Draft` and each changed input named. One with
  * only a Live Schedule shows its dates, with a green stripe; one with no
  * Schedule is greyed, its dates blank. Choosing a period that has a Live
@@ -442,6 +442,9 @@ function Grid({
     focused.current?.scrollIntoView({ block: "center" });
   }, []);
 
+  const allChosen = [...choosable].every((id) => chosen.has(id));
+  const noneChosen = ![...choosable].some((id) => chosen.has(id));
+
   function choose(id: string, on: boolean) {
     const next = new Set(chosen);
     if (on) next.add(id);
@@ -459,7 +462,20 @@ function Grid({
                 <span className="sr-only">Status</span>
               </TableHead>
               <TableHead className="w-8 px-2">
-                <span className="sr-only">Chosen</span>
+                {choosable.size > 0 ? (
+                  <Checkbox
+                    aria-label="Choose all"
+                    checked={
+                      allChosen ? true : noneChosen ? false : "indeterminate"
+                    }
+                    // Mixed or none chooses every Draft; all, none.
+                    onCheckedChange={() =>
+                      onChosen(allChosen ? new Set() : new Set(choosable))
+                    }
+                  />
+                ) : (
+                  <span className="sr-only">Chosen</span>
+                )}
               </TableHead>
               <TableHead>Pay period</TableHead>
               {columns.map((column) => (
