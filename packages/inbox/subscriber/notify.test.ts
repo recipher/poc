@@ -755,6 +755,14 @@ describe("Who InboxSubscriber tells", () => {
     expect(fake.triggers).toEqual([]);
   });
 
+  it("tells nobody about a Worker announced, which only refills Copies", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler()(workerEvent("announced"));
+
+    expect(fake.triggers).toEqual([]);
+  });
+
   it.each([
     "Legal Entity added",
     "Legal Entity changed",

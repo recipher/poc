@@ -69,3 +69,31 @@ export function memoryPublisher<E extends BusEvent = OwningAppEvent>({
     },
   };
 }
+
+/** At most this many Events to a `publish`, as PutEvents takes. */
+const batchSize = 10;
+
+/**
+ * Publishes `events` to `publisher` 10 at a time, in order, for a script
+ * that announces every record of a kind (ADR 0045). A batch that's
+ * refused, in part or whole, doesn't stop the rest: once every batch has
+ * been tried, it throws a `PublishError` naming every refused Event, so
+ * running it again announces them. Any other error stops it at once.
+ */
+export async function publishInBatches<E extends BusEvent>(
+  publisher: Publisher<E>,
+  events: readonly E[],
+): Promise<void> {
+  const refused: string[] = [];
+  const reasons: string[] = [];
+  for (let start = 0; start < events.length; start += batchSize) {
+    try {
+      await publisher.publish(events.slice(start, start + batchSize));
+    } catch (error) {
+      if (!(error instanceof PublishError)) throw error;
+      refused.push(...error.refused);
+      reasons.push(error.message);
+    }
+  }
+  if (refused.length > 0) throw new PublishError(refused, reasons);
+}

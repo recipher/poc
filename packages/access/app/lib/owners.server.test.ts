@@ -35,7 +35,7 @@ function envelope<Detail>(
 
 /** What EventBridge hands `AccessSubscriber`, around a Worker Event. */
 function workerEvent(
-  change: "added" | "changed" | "archived" | "restored",
+  change: "added" | "changed" | "archived" | "restored" | "announced",
   worker: { name?: string; email?: string; version?: number } = {},
 ) {
   return envelope(
@@ -231,6 +231,16 @@ describe("AccessSubscriber, on the dev tenant", () => {
       ...workerEvent("added"),
       "detail-type": "Worker promoted",
     });
+
+    expect(tenant.requests).toEqual([]);
+  });
+
+  it("makes no User when a Worker is announced, which only refills Copies", async () => {
+    const tenant = fakeAuth0Tenant({ domain: link.domain });
+
+    await onDevTenant()(
+      workerEvent("announced", { email: "eva@recipher.co.uk", version: 4 }),
+    );
 
     expect(tenant.requests).toEqual([]);
   });

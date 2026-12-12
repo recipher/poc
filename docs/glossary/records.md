@@ -2,13 +2,21 @@
 
 The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday** and of a **Legal Entity** is kept the same way, and **Legal Entities** are shared the same way.
 
-Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Account role**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), and **Legal Entity**, **Internal Legal Entity**, **Pay group**, **Closure** and **Worked Holiday** from [Entities](entities.md).
+Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Account role**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), and **Legal Entity**, **Internal Legal Entity**, **Employer of record**, **Pay group**, **Closure** and **Worked Holiday** from [Entities](entities.md).
 
 ## Language
 
 **Worker**:
 A person who does the work, kept by the Worker **App**. Each has at most one **Account**, and is paid in at most one **Pay group**, which an **Administrator** assigns. That **Pay group**'s **Legal Entity** is registered in the Worker's **Country**, and is either an **Internal Legal Entity** or belongs to the Worker's **Account**.
 _Avoid_: Employee, staff, technician
+
+**Unallocated**:
+A **Worker** with no **Account**, who can be paid only by an **Internal Legal Entity**.
+_Avoid_: Unassigned, freelance, bench, no account
+
+**EOR worker**:
+A **Worker** with an **Account** who is paid in a **Pay group** of an **Internal Legal Entity**, which employs them on that **Account**'s behalf as their **Employer of record**. A **Worker** is one by where they are paid, not by being marked as one.
+_Avoid_: Contractor, hosted worker, EOR employee, internal worker
 
 **Misassigned**:
 A **Worker** in a **Pay group** they could no longer be assigned to, because it or its **Legal Entity** is **Archived**, or that **Legal Entity**'s **Country** or **Account** no longer matches the **Worker**'s. They stay in it until an **Administrator** moves them.

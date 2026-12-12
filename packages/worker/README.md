@@ -47,6 +47,7 @@ A Worker is paid in at most one Pay group, kept on the Worker with no foreign ke
 - **A kept Pay group** is checked only against what changed, whoever is editing: a new Country against its Legal Entity's Country, a new Account against its Account. One that no longer fits is refused beside the field that changed, naming it, until an Administrator changes or clears it, in the same save or earlier. One the Copies don't know yet never refuses. On an Administrator's form it stays chosen whatever the Country and Account, marked where it no longer fits the change, so a save never clears it unasked.
 - **The page** shows the Pay group and its Legal Entity, each linked to its page in Entities only for a User who may open that Legal Entity there: an Administrator, or one holding `can_view_legal_entities` on its Account, as its Owner does ([ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)). Anyone else, a Workforce manager included, sees them as plain text. It hears the Nudges for its own Pay group and Legal Entity.
 - **Misassigned** is worked out as a Worker is read, from the Worker and the Copies, never stored, so it clears as soon as its cause is undone. Reading a Worker gives the reasons, and the list's filter finds the same Workers in SQL, which a test keeps in step. A Pay group or Legal Entity the Copies don't know yet isn't Misassigned. The page warns an Administrator with every reason. The list's filter, combined with Show archived and the search, is offered only to an Administrator, and anyone else's is ignored.
+- **An EOR worker** ([ADR 0064](../../docs/adr/0064-entities-copies-workers-to-list-them-and-to-show-an-eor-workers-account-its-employer-of-record.md)) is worked out as Misassigned is, never stored: a Worker with an Account whose Pay group's Legal Entity, as the Copies know it, is Internal (`employerOfRecord` in `app/data/workers.server.ts`, beside its SQL twin `isEorWorker`). Archived or Misassigned, they're still one. The page marks them with an amber "EOR" badge beside the Pay group, whose Legal Entity it names, to anyone who may view the Worker. The list's "Show EOR workers" filter (`?eor`) finds the same Workers in SQL, which a test keeps in step; it's offered to everyone, within the Workers they may see, and combines with Show archived and Show misassigned. Moving one to another Account keeps the Pay group with no warning, since an Internal one fits any Account; moving them to none makes them Unallocated.
 - **A Misassigned Worker's edit form** keeps their Pay group chosen, marked Archived where it is, so an Administrator saves other fields without moving them: the server allows a kept Pay group while the Country and Account stay as they are. A Pay group the Copies don't know yet is kept the same way, as "Unknown pay group".
 - **Each change** is a Change in the History, shown by the Copies' current names, and goes out on `Worker changed`, so the Inbox tells the Owners.
 
@@ -60,6 +61,23 @@ A Worker's Notes tab (`app/routes/worker-notes.tsx`, at the Worker's own address
 - **Once added**, the page shows the first page of Notes, the new one on top, and the form starts again, empty. There's no toast: the Note at the top says it was kept.
 - **The text** is trimmed, then 1 to 2,000 characters: `noteInput` (`app/data/worker-input.server.ts`) is the authority, and `checkNote` (`app/lib/worker-checks.ts`) its browser copy, as [Form errors](#form-errors) has it.
 - **The seed** adds three Notes to each seeded Worker who works for an Account, by that Account's Owner (a Worker with no Account gets none), with ids fixed from the Worker's, so a reseed adds none twice.
+
+## Refilling Copies of Workers
+
+A **Copy** of Workers fills only from the Events announced after its subscriber exists, so an App that starts keeping one on a stage where Workers already exist (Entities, [ADR 0064](../../docs/adr/0064-entities-copies-workers-to-list-them-and-to-show-an-eor-workers-account-its-employer-of-record.md)), or a Copy left stale by an Event in a failure queue, needs every Worker announced again. `npm run announce` does that, as Account's does for Accounts ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)): `announceWorkers` (`app/data/announce.server.ts`) reads every Worker as `worker_app`, Archived ones included, and puts one `Worker announced` on the stage's Bus for each, whole, Pay group included, at its current `version`, by System, 10 at a time. It writes nothing: no `version`, Change or outbox row.
+
+- **Who acts on it**: the Apps that keep a Copy of Workers, each receiver as `@poc/events`' [Worker announced](../events/README.md#worker-announced) says.
+- **It's safe to run again.** If PutEvents refuses some, it carries on, then says how many it couldn't announce and exits non-zero: run it again.
+- **When to run it**: once on each stage after Entities first deploys its Copy of Workers and its rule hearing `poc.worker`, and whenever a Copy of Workers is stale (a `Worker` Event in `<App>FailedEvents`). Run before Entities' rule exists, the Events reach Account and Home but not Entities.
+
+It runs under `sst shell`, as Account's does (Account's README, "Refilling Copies of Accounts", has the Session Manager steps for `qa` and production), with `WorkerDatabase` in place of `AccountDatabase`. From the repository's root:
+
+```sh
+npx sst shell --stage <stage> -- npm run announce -w @poc/worker
+npx sst shell --stage <stage> -- env PGHOST=localhost PGPORT=15432 npm run announce -w @poc/worker
+```
+
+The first reads your local `worker` database; the second, a deployed stage's through a port forward. It ends by saying how many Workers it announced, and on which Bus.
 
 ## Form errors
 

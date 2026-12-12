@@ -10,6 +10,7 @@ import {
   accountSource,
   holidaysSource,
   toEmailKey,
+  workerSource,
 } from "@poc/events";
 import { applyToCopy, type ReceivedEvent } from "@poc/events/server";
 import { listCache } from "@poc/fga/server";
@@ -17,6 +18,7 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { applyCountryYears } from "./holiday-country-years.server.ts";
+import { applyWorker } from "./worker-copies.server.ts";
 
 /**
  * Applies an Account Event to `account_copies` with `applyToCopy`: a higher
@@ -30,7 +32,11 @@ import { applyCountryYears } from "./holiday-country-years.server.ts";
  * Applies a Holidays snapshot, `Holidays changed` or `Holidays announced`
  * alike, to `holiday_country_years` (`applyCountryYears`): it replaces the
  * Country-year whole when its `version` is higher, and holds one with no
- * Holidays as it holds any other. Every other App's Events are ignored.
+ * Holidays as it holds any other.
+ *
+ * Applies a Worker Event, `Worker added`, `changed`, `archived`,
+ * `restored` and `announced` (ADR 0045) alike, to `worker_copies` (`applyWorker`, ADR 0064), by
+ * `version` as Accounts are. Every other App's Events are ignored.
  *
  * It clears the cached Legal Entities lists (ADRs 0035, 0062) of the
  * Account's Owner and members before and after, whose Accounts the Event
@@ -46,6 +52,10 @@ export async function receive(
   if (event.source === holidaysSource) {
     const { country, year, version, holidays } = event.detail;
     await applyCountryYears(db, [{ country, year, version, holidays }]);
+    return;
+  }
+  if (event.source === workerSource) {
+    await applyWorker(db, event.detail.worker);
     return;
   }
   if (event.source !== accountSource) return;

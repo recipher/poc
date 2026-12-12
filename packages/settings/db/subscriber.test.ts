@@ -68,6 +68,39 @@ describe("SettingsSubscriber", () => {
     ).resolves.toEqual({ batchItemFailures: [] });
   });
 
+  it("acknowledges a Worker announced, starting nothing", async () => {
+    const log = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    await expect(
+      handler(
+        envelope("Worker announced", "poc.worker", {
+          id: "01KH0000000000000000000EW1",
+          by,
+          worker: {
+            id: "01KH00000000000000000000W1",
+            name: "Mia Novak",
+            role: "Painter",
+            location: "York",
+            status: "Active",
+            email: "mianovak@recipher.co.uk",
+            country: "GB",
+            startDate: "2026-02-02",
+            accountId: null,
+            payGroupId: null,
+            archived: false,
+            version: 4,
+            updatedAt: "2026-12-05T10:00:00.000Z",
+            updatedBy: by,
+          },
+        }),
+      ),
+    ).resolves.toEqual({ batchItemFailures: [] });
+    expect(log).toHaveBeenCalledWith(
+      expect.stringContaining('"Worker announced" from poc.worker'),
+    );
+    log.mockRestore();
+  });
+
   it("acknowledges a detail-type it doesn't know yet", async () => {
     await expect(
       handler(envelope("Something new", "poc.account", {})),

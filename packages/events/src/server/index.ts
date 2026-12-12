@@ -7,6 +7,7 @@ export {
 export {
   memoryPublisher,
   PublishError,
+  publishInBatches,
   type MemoryPublisher,
   type Publisher,
 } from "./publisher.ts";

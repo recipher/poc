@@ -1,6 +1,6 @@
 // `EntitiesSubscriber`'s Lambda handler (`infra/subscriber.ts`): applies
-// Account's Events, which the platform's Bus puts on `EntitiesEvents`, to
-// Entities' Copy of Accounts, as `entities_app` (ADR 0043). A detail-type it
+// Account's, Holidays' and Worker's Events, which the platform's Bus puts on
+// `EntitiesEvents`, to Entities' Copies, as `entities_app` (ADR 0043). A detail-type it
 // doesn't know is logged and acknowledged; a record that fails goes back on
 // the queue to be retried, then lands in `EntitiesFailedEvents`. While
 // Entities, or the suite, is under Maintenance (ADR 0048), it hands each

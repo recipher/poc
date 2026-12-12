@@ -8,7 +8,7 @@ import {
   isAdministrator,
   requireAdministratorToWrite,
 } from "../lib/fga.server";
-import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
+import { requireLegalEntityView } from "../lib/legal-entity-access.server";
 import { OptionalLink } from "../components/optional-link";
 import { PayGroupActions } from "../components/pay-group-actions";
 import { entitiesDataContext } from "../data/legal-entities.server";
@@ -28,16 +28,21 @@ import type { Route } from "./+types/legal-entity-pay-groups";
  * Milestone set it names, if it does, or the default it follows, and
  * whether they can be changed: only by an Administrator, and not while the
  * Legal Entity is Archived, which leaves them as they were.
- * Its page 404s for an unknown id first.
+ * Its page 404s for an unknown id first. Its Employer of record's Accounts
+ * (ADR 0064) go to its Workers tab instead, keeping the search.
  */
-export async function loader({ params, context }: Route.LoaderArgs) {
+export async function loader({ url, params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
   const legalEntity = await entities.findLegalEntity(params.id);
   if (legalEntity) {
-    await requireLegalEntityViewable(
-      context,
-      legalEntity.belongsTo?.id ?? null,
-    );
+    const { employerOfRecord } = await requireLegalEntityView(context, {
+      id: legalEntity.id,
+      accountId: legalEntity.belongsTo?.id ?? null,
+    });
+    // Its Pay groups aren't theirs to see, so they open at its Workers.
+    if (employerOfRecord) {
+      throw redirect(`/entities/${legalEntity.id}/workers${url.search}`);
+    }
   }
   const [payGroups, payrollProviders, drafts, administrator] =
     await Promise.all([
