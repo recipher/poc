@@ -13,7 +13,7 @@ export function BackToSchedules() {
     <Link
       to={{ pathname: "/schedules", search }}
       aria-label="All pay groups"
-      className="-ml-2 inline-flex size-9 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
+      className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
     >
       <ArrowLeftIcon aria-hidden className="size-5" />
     </Link>
@@ -31,10 +31,15 @@ export function SchedulePayGroupNotFound({ error }: { error: unknown }) {
       aria-labelledby="pay-group-not-found"
       className="flex flex-col gap-4"
     >
-      <BackToSchedules />
-      <h2 id="pay-group-not-found" className="text-xl font-semibold">
-        Pay group not found
-      </h2>
+      <div className="flex items-start gap-1">
+        <BackToSchedules />
+        <h2
+          id="pay-group-not-found"
+          className="text-xl leading-9 font-semibold"
+        >
+          Pay group not found
+        </h2>
+      </div>
       <p className="text-sm text-muted-foreground">
         Pick a pay group from the list.
       </p>

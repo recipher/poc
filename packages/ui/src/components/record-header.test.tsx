@@ -63,4 +63,19 @@ describe("RecordHeader", () => {
 
     expect(screen.getByRole("banner").querySelector("dl")).toBeNull();
   });
+
+  it("shows its back link on the title's left", () => {
+    render(
+      <RecordHeader
+        title="Acme"
+        back={<a href="/">All accounts</a>}
+        details={[]}
+      />,
+    );
+
+    const back = screen.getByRole("link", { name: "All accounts" });
+    expect(back.nextElementSibling).toContainElement(
+      screen.getByRole("heading", { level: 2, name: "Acme" }),
+    );
+  });
 });

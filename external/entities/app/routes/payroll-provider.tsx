@@ -107,8 +107,8 @@ export default function PayrollProvider({ loaderData }: Route.ComponentProps) {
 
   return (
     <article className="flex flex-col gap-4">
-      <BackToPayrollProviders />
       <RecordHeader
+        back={<BackToPayrollProviders />}
         title={payrollProvider.name}
         badges={
           <>
