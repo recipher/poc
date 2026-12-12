@@ -24,8 +24,8 @@ const granite = seededAccount("Granite & Co");
 const harbour = seededAccount("Harbour Property Group");
 
 /**
- * Today's Workers, ULIDs included: the only copy. 40 of them work for one of
- * Account's seeded Accounts, 5 to each.
+ * Today's Workers, ULIDs included: the only copy. 45 of them work for one of
+ * Account's seeded Accounts, at least 5 to each.
  */
 export const workers = [
   {
@@ -602,6 +602,80 @@ export const workers = [
     region: null,
     email: "serahnaupa@recipher.co.uk",
     startDate: "2023-07-31",
+    accountId: harbour,
+  },
+  // Workers in Countries where Entities seeds Legal Entities, so each is
+  // offered Pay groups: their Account's, an Internal Legal Entity's, or both.
+  {
+    id: "01KT5CF9004YBANAWJE00T6GBK",
+    name: "Oliver Bennett",
+    role: "Site supervisor",
+    status: "Active",
+    location: "Manchester",
+    country: "GB",
+    region: "GB-ENG",
+    email: "oliverbennett@recipher.co.uk",
+    startDate: "2020-09-07",
+    accountId: acme,
+  },
+  {
+    id: "01KTSZN100ABX9WEK4SJMDDJFA",
+    name: "Aoife Byrne",
+    role: "Electrician",
+    status: "Active",
+    location: "Cork",
+    country: "IE",
+    region: "IE-M",
+    email: "aoifebyrne@recipher.co.uk",
+    startDate: "2022-02-14",
+    accountId: acme,
+  },
+  {
+    id: "01KVEJTS00VGMJK1D4MQF9ZJJ2",
+    name: "Hannah Price",
+    role: "Surveyor",
+    status: "Active",
+    location: "Cardiff",
+    country: "GB",
+    region: "GB-WLS",
+    email: "hannahprice@recipher.co.uk",
+    startDate: "2021-06-01",
+    accountId: null,
+  },
+  {
+    id: "01KW360H0040WBB0H0W32RDJE3",
+    name: "Callum Reid",
+    role: "Plumber",
+    status: "Active",
+    location: "Glasgow",
+    country: "GB",
+    region: "GB-SCT",
+    email: "callumreid@recipher.co.uk",
+    startDate: "2023-10-16",
+    accountId: brightside,
+  },
+  {
+    id: "01KWQS69002KKS3SCTC3R99FT3",
+    name: "Inês Carvalho",
+    role: "Carpenter",
+    status: "Active",
+    location: "Porto",
+    country: "PT",
+    region: "PT-13",
+    email: "inescarvalho@recipher.co.uk",
+    startDate: "2019-05-20",
+    accountId: harbour,
+  },
+  {
+    id: "01KXCCC100M0WHTE0CCCND68MC",
+    name: "João Ferreira",
+    role: "Apprentice",
+    status: "Active",
+    location: "Lisbon",
+    country: "PT",
+    region: "PT-11",
+    email: "joaoferreira@recipher.co.uk",
+    startDate: "2025-09-01",
     accountId: harbour,
   },
 ] satisfies Omit<Insertable<Workers>, Audit>[];

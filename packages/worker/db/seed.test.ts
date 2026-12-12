@@ -40,7 +40,7 @@ const sanne: Selectable<Workers> = {
 
 /** Where each country the seed may use lies. */
 const regions = {
-  Europe: ["BE", "ES", "FR", "HR", "IS", "NL"],
+  Europe: ["BE", "ES", "FR", "GB", "HR", "IE", "IS", "NL", "PT"],
   Africa: ["CM", "EG", "SN", "TZ", "UG", "ZA", "ZW"],
   Asia: ["JP", "KZ", "LK", "MY", "NP", "PH", "VN"],
   "North America": ["DO", "GT", "HN"],
@@ -125,12 +125,12 @@ describe("Worker's seed", () => {
   it("holds today's Workers, authored by System at 2026-01-01", async () => {
     const workers = await everyone();
 
-    expect(workers).toHaveLength(48);
+    expect(workers).toHaveLength(54);
     expect(workers[0]).toEqual(sanne);
     expect(workers.at(-1)).toMatchObject({
-      id: "01KSGS9H00GVR18RF6K59JWMV2",
-      name: "Serah Naupa",
-      country: "VU",
+      id: "01KXCCC100M0WHTE0CCCND68MC",
+      name: "João Ferreira",
+      country: "PT",
     });
     for (const worker of workers) {
       expect(worker).toMatchObject({
@@ -197,15 +197,22 @@ describe("Worker's seed", () => {
     expect(emailOf("Nguyễn Thị Lan")).toBe("nguyenthilan@recipher.co.uk");
   });
 
-  it("assigns 40 Workers to Account's seeded Accounts, 5 to each", async () => {
+  it("assigns 45 Workers to Account's seeded Accounts, at least 5 to each", async () => {
     const workers = await everyone();
     const assigned = workers.flatMap((worker) =>
       worker.accountId ? [worker.accountId] : [],
     );
+    // Acme's, Brightside's and Harbour's Workers in GB, IE and PT, where
+    // Entities seeds Legal Entities.
+    const extra = new Map([
+      ["Acme Construction", 2],
+      ["Brightside Homes", 1],
+      ["Harbour Property Group", 2],
+    ]);
 
-    expect(assigned).toHaveLength(40);
+    expect(assigned).toHaveLength(45);
     expect([...count(assigned)].sort()).toEqual(
-      accounts.map(({ id }) => [id, 5]).sort(),
+      accounts.map(({ id, name }) => [id, 5 + (extra.get(name) ?? 0)]).sort(),
     );
   });
 

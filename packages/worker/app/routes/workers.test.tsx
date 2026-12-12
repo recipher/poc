@@ -156,9 +156,9 @@ describe("Workers", () => {
     });
     fireEvent.submit(screen.getByRole("search"));
 
-    // The list holds all 48 Workers before the search, 8 Plumbers after.
+    // The list holds all 54 Workers before the search, 9 Plumbers after.
     await waitFor(() =>
-      expect(within(workerList()).getAllByRole("link")).toHaveLength(8),
+      expect(within(workerList()).getAllByRole("link")).toHaveLength(9),
     );
     const list = within(workerList());
     expect(list.getByText("Lotte Peeters")).toBeInTheDocument();

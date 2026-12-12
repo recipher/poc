@@ -81,17 +81,17 @@ describe("Worker's data", () => {
 
   it("lists every Worker by name, 10 to a page, for a blank query", async () => {
     for (const query of ["", "  "]) {
-      // 48 Workers in use: 5 pages, the last holding 8.
+      // 54 Workers in use: 6 pages, the last holding 4.
       const first = await searchAll(query);
-      expect(first.pages).toBe(5);
+      expect(first.pages).toBe(6);
       expect(names(first.workers).slice(0, 4)).toEqual([
         "Aigerim Seitkali",
         "Aminata Diop",
         "Andrés Paredes",
         "Anna Molisa",
       ]);
-      const last = names(await listed(query, { page: 5 }));
-      expect(last).toHaveLength(8);
+      const last = names(await listed(query, { page: 6 }));
+      expect(last).toHaveLength(4);
       expect(last.slice(-3)).toEqual([
         "Thomas Dubois",
         "Valentina Rodríguez",
@@ -105,6 +105,7 @@ describe("Worker's data", () => {
     expect(names(await listed("plumb"))).toEqual([
       "Anna Molisa",
       "Brice Ngono",
+      "Callum Reid",
       "Esther Maetala",
       "Gabriela Andrade",
       "Íñigo Fernández",
@@ -138,35 +139,35 @@ describe("paging Worker's list", () => {
   it("shows 10 Workers to a page, by name, with the page and how many", async () => {
     const first = await searchAll("", { page: 1 });
     expect(first.page).toBe(1);
-    expect(first.pages).toBe(5);
+    expect(first.pages).toBe(6);
     expect(names(first.workers)).toEqual([
       "Aigerim Seitkali",
       "Aminata Diop",
       "Andrés Paredes",
       "Anna Molisa",
+      "Aoife Byrne",
       "Bikash Shrestha",
       "Brice Ngono",
+      "Callum Reid",
       "Camille Lefèvre",
       "Carolina Peña",
-      "Catalina Muñoz",
-      "Esther Maetala",
     ]);
 
-    const last = await searchAll("", { page: 5 });
-    expect(last.page).toBe(5);
+    const last = await searchAll("", { page: 6 });
+    expect(last.page).toBe(6);
     expect(names(last.workers).slice(-3)).toEqual([
       "Thomas Dubois",
       "Valentina Rodríguez",
       "Youssef Mansour",
     ]);
-    expect(last.workers).toHaveLength(8);
+    expect(last.workers).toHaveLength(4);
   });
 
   it("starts at page 1, and shows the last page for one past the end", async () => {
     expect((await searchAll("")).page).toBe(1);
     const past = await searchAll("", { page: 9 });
-    expect(past.page).toBe(5);
-    expect(past.workers).toHaveLength(8);
+    expect(past.page).toBe(6);
+    expect(past.workers).toHaveLength(4);
   });
 
   it("has one page when nothing matches", async () => {
