@@ -292,6 +292,21 @@ export function createOperationsTeamsData(
 }
 
 /**
+ * The Operations team with `id` as a Party of a Legal Entity's Schedules:
+ * its id, name, Country and Region. `undefined` for none, as a Legal
+ * Entity from before Operations teams has.
+ */
+export function operationsTeamPartyOf(db: Kysely<DB>, id: string | null) {
+  return id === null
+    ? Promise.resolve(undefined)
+    : db
+        .selectFrom("operationsTeams")
+        .select(["id", "name", "country", "region"])
+        .where("id", "=", id)
+        .executeTakeFirst();
+}
+
+/**
  * Why a write, in `trx`, can't give a Legal Entity the Operations team
  * `chosen` in place of its `current` one, as `refuseNewChoice` says: an
  * unknown one is `operationsTeamUnavailable`, an Archived one

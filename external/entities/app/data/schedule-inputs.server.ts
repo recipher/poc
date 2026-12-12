@@ -18,6 +18,7 @@ import type {
 } from "../lib/schedules/schedule.ts";
 import { ulid } from "../lib/ulid.ts";
 
+import { operationsTeamPartyOf } from "./operations-teams.server.ts";
 import { createPayGroupMilestoneSetData } from "./pay-group-milestone-sets.server.ts";
 import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
 
@@ -52,11 +53,6 @@ export async function loadScheduleInputs(
     .selectFrom("payGroups")
     .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
     .leftJoin("accountCopies", "accountCopies.id", "legalEntities.accountId")
-    .leftJoin(
-      "operationsTeams",
-      "operationsTeams.id",
-      "legalEntities.operationsTeamId",
-    )
     .select(payGroupColumns.map((column) => `payGroups.${column}` as const))
     .select([
       "legalEntities.archived as legalEntityArchived",
@@ -65,9 +61,7 @@ export async function loadScheduleInputs(
       "legalEntities.payrollProviderId as legalEntityPayrollProviderId",
       "accountCopies.id as accountId",
       "accountCopies.country as accountCountry",
-      "operationsTeams.id as operationsTeamId",
-      "operationsTeams.country as operationsTeamCountry",
-      "operationsTeams.region as operationsTeamRegion",
+      "legalEntities.operationsTeamId",
     ])
     .where("payGroups.id", "=", payGroupId)
     .executeTakeFirst();
@@ -80,8 +74,6 @@ export async function loadScheduleInputs(
     accountId,
     accountCountry,
     operationsTeamId,
-    operationsTeamCountry,
-    operationsTeamRegion,
     ...payGroupRow
   } = row;
   const payGroup = payGroupOf(payGroupRow);
@@ -118,6 +110,7 @@ export async function loadScheduleInputs(
           .select(["id", "country", "region"])
           .where("id", "=", payrollProviderId)
           .executeTakeFirst();
+  const operationsTeam = await operationsTeamPartyOf(db, operationsTeamId);
   const parties = {
     legalEntity: {
       id: payGroup.legalEntityId,
@@ -129,14 +122,13 @@ export async function loadScheduleInputs(
         ? null
         : { id: accountId, country: accountCountry as Country, region: null },
     payrollProvider: payrollProvider ?? null,
-    operationsTeam:
-      operationsTeamId === null || operationsTeamCountry === null
-        ? null
-        : {
-            id: operationsTeamId,
-            country: operationsTeamCountry,
-            region: operationsTeamRegion,
-          },
+    operationsTeam: operationsTeam
+      ? {
+          id: operationsTeam.id,
+          country: operationsTeam.country,
+          region: operationsTeam.region,
+        }
+      : null,
   } satisfies Record<string, PartyPlace | null>;
 
   const countries = [

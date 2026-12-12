@@ -9,6 +9,8 @@ import { effectivePayrollProviderId } from "../lib/pay-groups.ts";
 import type { CalendarParty } from "../lib/schedules/calendar.ts";
 import type { Calendar, CountryYear } from "../lib/schedules/schedule.ts";
 
+import { operationsTeamPartyOf } from "./operations-teams.server.ts";
+
 /** A Pay group's Parties, and the calendar of their working days. */
 export interface ScheduleCalendar {
   parties: CalendarParty[];
@@ -32,11 +34,6 @@ export async function scheduleCalendarOf(
     .selectFrom("payGroups")
     .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
     .leftJoin("accountCopies", "accountCopies.id", "legalEntities.accountId")
-    .leftJoin(
-      "operationsTeams",
-      "operationsTeams.id",
-      "legalEntities.operationsTeamId",
-    )
     .select([
       "payGroups.payrollProviderId",
       "legalEntities.id as legalEntityId",
@@ -47,10 +44,7 @@ export async function scheduleCalendarOf(
       "accountCopies.id as accountId",
       "accountCopies.name as accountName",
       "accountCopies.country as accountCountry",
-      "operationsTeams.id as operationsTeamId",
-      "operationsTeams.name as operationsTeamName",
-      "operationsTeams.country as operationsTeamCountry",
-      "operationsTeams.region as operationsTeamRegion",
+      "legalEntities.operationsTeamId",
     ])
     .where("payGroups.id", "=", payGroupId)
     .executeTakeFirst();
@@ -94,18 +88,9 @@ export async function scheduleCalendarOf(
   if (payrollProvider) {
     parties.push({ party: "payrollProvider", ...payrollProvider });
   }
-  if (
-    row.operationsTeamId !== null &&
-    row.operationsTeamName !== null &&
-    row.operationsTeamCountry !== null
-  ) {
-    parties.push({
-      party: "operationsTeam",
-      id: row.operationsTeamId,
-      name: row.operationsTeamName,
-      country: row.operationsTeamCountry,
-      region: row.operationsTeamRegion,
-    });
+  const operationsTeam = await operationsTeamPartyOf(db, row.operationsTeamId);
+  if (operationsTeam) {
+    parties.push({ party: "operationsTeam", ...operationsTeam });
   }
 
   const countries = [...new Set(parties.map(({ country }) => country))];
