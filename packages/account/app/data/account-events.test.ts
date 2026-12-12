@@ -94,7 +94,23 @@ describe("Account's writes announce Events", () => {
         source: "poc.account",
         detailType: "Account changed",
         detail: announced(
-          { id, ...juniper, archived: false, version: 2 },
+          {
+            id,
+            ...juniper,
+            archived: false,
+            version: 2,
+            // Acme's seeded members, whom a new Owner keeps.
+            members: [
+              {
+                email: "paulagrant@recipher.co.uk",
+                roles: ["payroll_manager"],
+              },
+              {
+                email: "wendycole@recipher.co.uk",
+                roles: ["workforce_manager"],
+              },
+            ],
+          },
           {
             name: "Acme Construction",
             ownerEmail: "priyashah@recipher.co.uk",
