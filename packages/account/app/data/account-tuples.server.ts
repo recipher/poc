@@ -1,7 +1,8 @@
 // What Account's tuple outbox drains to FGA (ADR 0034): each Account's
 // `platform` and `owner` tuples, its Account members' roles on it, its
 // Owners' membership of the Account App, `app:account#member`, and its
-// members', `app:account#account_member` (ADR 0062). It also clears the
+// members', `app:account#account_member`, and its Workforce managers',
+// `app:worker#workforce_manager` (ADR 0062). It also clears the
 // cached Account lists (ADR 0035) of the Owners and members it touches.
 import { userObject, type Tuple } from "@poc/fga";
 import { listCache, type TupleSource } from "@poc/fga/server";
@@ -105,6 +106,23 @@ export const accountTuples: TupleSource<DB, AccountOwnership> = {
           .distinct()
           .where("email", "in", emails)
           .where(holdsARole)
+          .execute();
+        return rows.map((row) => row.email);
+      },
+    },
+    {
+      object: "app:worker",
+      relation: "workforce_manager",
+      // Every member the state names, so a role taken away is checked too.
+      emails: ({ members = [] }) => members.map(({ email }) => email),
+      // A Workforce manager of any Account, Archived ones included.
+      async holding(db, emails) {
+        const rows = await db
+          .selectFrom("accountMembers")
+          .select("email")
+          .distinct()
+          .where("email", "in", emails)
+          .where(sql<boolean>`'workforce_manager' = any(roles)`)
           .execute();
         return rows.map((row) => row.email);
       },

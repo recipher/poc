@@ -189,7 +189,11 @@ test.describe("Acme Construction's seeded members", () => {
       }) => {
         const accountUrl = `${urls.shell}/account/accounts/${acmeId}`;
         await page.goto(`${urls.shell}/account`);
-        await expect(page).toHaveURL(accountUrl);
+        // A Payroll manager's opens at its Legal Entities tab, with no
+        // Workers tab.
+        await expect(page).toHaveURL(
+          user === "paula" ? `${accountUrl}/legal-entities` : accountUrl,
+        );
 
         await expectReadOnly(page, accountUrl, "Acme Construction", {
           member: user,

@@ -20,7 +20,7 @@ import { describe, expect, it } from "vitest";
 import { accounts } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { accountDataContext, createAccountData } from "../data/accounts.server";
-import { memberOf, ownerOf } from "../test/fga";
+import { memberOf, ownerOf, workforceManagerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import Account, {
   action as accountAction,
@@ -35,6 +35,9 @@ import AccountNew, {
   action as newAction,
   loader as newLoader,
 } from "./account-new";
+import AccountLegalEntities, {
+  loader as legalEntitiesLoader,
+} from "./account-legal-entities";
 import AccountNotes, { loader as notesLoader } from "./account-notes";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";
 import Accounts, { loader as accountsLoader } from "./accounts";
@@ -117,6 +120,11 @@ function renderAt(url: string, asking: Asking) {
                     index: true,
                     Component: AccountWorkers,
                     loader: workersLoader,
+                  },
+                  {
+                    path: "legal-entities",
+                    Component: AccountLegalEntities,
+                    loader: legalEntitiesLoader,
                   },
                   {
                     path: "notes",
@@ -377,6 +385,61 @@ describe("an Account member", () => {
     expect(
       await screen.findByRole("heading", { name: "Error 404" }),
     ).toBeInTheDocument();
+  });
+});
+
+/** The Account's tabs, by name. */
+const tabNames = () =>
+  within(screen.getByRole("navigation", { name: "Account" }))
+    .getAllByRole("link")
+    .map((link) => link.textContent);
+
+describe("a Payroll manager", () => {
+  // Pam, a member of Acme and Brightside, holds no more than `can_view`.
+  it("sees no Workers tab, and opens the Account at its Legal Entities", async () => {
+    renderAt(`/accounts/${acme.id}`, asMember);
+    await screen.findByRole("heading", { name: acme.name });
+
+    expect(tabNames()).not.toContain("Workers");
+    expect(
+      screen.queryByRole("list", { name: "Workers" }),
+    ).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole("link", { name: "Legal Entities" }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("is sent from the Workers tab's loader, asked alone, to the Legal Entities tab", async () => {
+    const response = await workersLoader({
+      request: new Request(`http://account.test/accounts/${acme.id}?q=a`),
+      params: { id: acme.id },
+      context: requestContext(asMember),
+    } as unknown as Parameters<typeof workersLoader>[0]).catch(
+      (thrown: unknown) => thrown,
+    );
+
+    expect(response).toBeInstanceOf(Response);
+    expect((response as Response).headers.get("Location")).toBe(
+      `/accounts/${acme.id}/legal-entities?q=a`,
+    );
+  });
+});
+
+describe("a Workforce manager", () => {
+  it("sees the Account's Workers tab, with Add", async () => {
+    renderAt(`/accounts/${acme.id}`, {
+      grants: workforceManagerOf(acme.id, brightside.id),
+    });
+    await screen.findByRole("heading", { name: acme.name });
+
+    expect(tabNames()).toContain("Workers");
+    expect(
+      await screen.findByRole("list", { name: "Workers" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Add worker" }),
+    ).toBeInTheDocument();
+    expect(actionsIn()).toEqual([]);
   });
 });
 
