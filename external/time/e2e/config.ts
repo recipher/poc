@@ -63,6 +63,17 @@ export const payrollManagerOf = {
   name: "Acme Construction",
 };
 
+/**
+ * The seeded Worker whose Copy the suite's database setup Archives, by a
+ * hand-made `Worker archived` through `receive` (`database.ts`): Catalina
+ * Muñoz, a Surveyor on Acme Construction, so every run starts with one
+ * Archived Worker for Show archived.
+ */
+export const archivedWorker = {
+  id: "01KGJZ5R002GTBMH8JMEDVCW5B",
+  name: "Catalina Muñoz",
+};
+
 /** The suite's own database, beside Time's dev one. */
 export const e2eDatabase = "time_e2e";
 
