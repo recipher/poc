@@ -3,6 +3,7 @@ import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Link } from "react-router";
 
+import { requireAdministrator } from "../lib/administrator.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import type { MilestoneSetPayGroup } from "../data/pay-group-milestone-sets.server";
 import { milestoneSetListSearchOf } from "../lib/milestone-set-search";
@@ -16,6 +17,7 @@ import type { Route } from "./+types/milestone-set-used-by";
  * archived, the Archived ones too. Its page 404s for an unknown id first.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const { archived } = milestoneSetListSearchOf(url.search);
   return context
     .get(entitiesDataContext)

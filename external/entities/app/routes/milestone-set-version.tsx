@@ -16,6 +16,10 @@ import { exactTime } from "@poc/ui/lib/relative-time";
 import { useState } from "react";
 import { data, Form, Link, redirect } from "react-router";
 
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { MilestoneList } from "../components/milestone-list";
 import { MilestoneSetHeader } from "../components/milestone-set-header";
 import {
@@ -42,6 +46,7 @@ import type { Route } from "./+types/milestone-set-version";
  * it is now: Not found for an unknown or malformed id or version.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const found = await context
     .get(entitiesDataContext)
     .findMilestoneSetVersion(params.id, params.version);
@@ -63,6 +68,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   if ((await request.formData()).get("intent") !== "revert") {
     throw data(null, { status: 400 });
   }

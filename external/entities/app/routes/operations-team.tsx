@@ -11,6 +11,10 @@ import {
   useLocation,
 } from "react-router";
 
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { ArchiveOperationsTeam } from "../components/archive-operations-team";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { legalEntityCount } from "../lib/operations-teams";
@@ -39,6 +43,7 @@ const tabs = [
  * malformed id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
   const [operationsTeam, usedBy] = await Promise.all([
     entities.findOperationsTeam(params.id),
@@ -55,6 +60,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
  * returned for the `clientAction` to say.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const intent = (await request.formData()).get("intent");
   if (intent !== "archive") throw data(null, { status: 400 });
   const archived = await context

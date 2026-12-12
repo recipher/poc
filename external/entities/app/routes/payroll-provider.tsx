@@ -7,6 +7,10 @@ import { RecordHeader } from "@poc/ui/components/record-header";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { data, Form, Link, Outlet, redirect, useLocation } from "react-router";
 
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { ArchivePayrollProvider } from "../components/archive-payroll-provider";
 import {
   BackToPayrollProviders,
@@ -39,6 +43,7 @@ const tabs = [
  * for an unknown or malformed id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const payrollProvider = await context
     .get(entitiesDataContext)
     .findPayrollProvider(params.id);
@@ -57,6 +62,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const intent = (await request.formData()).get("intent");
   const entities = context.get(entitiesDataContext);
   const written =

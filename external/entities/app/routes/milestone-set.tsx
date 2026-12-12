@@ -1,6 +1,10 @@
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { data, Link, Outlet, redirect, useLocation } from "react-router";
 
+import {
+  requireAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { MilestoneList } from "../components/milestone-list";
 import { MilestoneSetHeader } from "../components/milestone-set-header";
 import { MilestoneSetActions } from "../components/milestone-set-actions";
@@ -36,6 +40,7 @@ const tabs = [
  * latest version: Not found for an unknown or malformed id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
+  await requireAdministrator(context);
   const milestoneSet = await context
     .get(entitiesDataContext)
     .findMilestoneSet(params.id);
@@ -67,6 +72,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const intent = (await request.formData()).get("intent");
   if (!isIntent(intent)) throw data(null, { status: 400 });
   const entities = context.get(entitiesDataContext);

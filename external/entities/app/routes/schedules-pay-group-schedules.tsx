@@ -19,6 +19,10 @@ import { cn } from "@poc/ui/lib/utils";
 import { Fragment, useEffect, useRef, useState } from "react";
 import { data, Link, redirect, useLocation } from "react-router";
 
+import {
+  isAdministrator,
+  requireAdministratorToWrite,
+} from "../lib/administrator.server";
 import { SchedulesApprovalBar } from "../components/schedules-approval-bar";
 import { SchedulesMonth } from "../components/schedules-month";
 import { SchedulesYear } from "../components/schedules-year";
@@ -132,7 +136,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     span,
     parties,
     calendar,
-    approves: !payGroup.archived && !legalEntity.archived,
+    // Only an Administrator approves, and not while it or its Legal
+    // Entity is Archived.
+    approves:
+      !payGroup.archived &&
+      !legalEntity.archived &&
+      (await isAdministrator(context)),
     columns: milestones.map(({ name, side }) => ({
       name,
       payDate: side === "pay-date",
@@ -205,6 +214,7 @@ export async function action({
   params,
   context,
 }: Route.ActionArgs) {
+  await requireAdministratorToWrite(context);
   const form = await request.formData();
   const entities = context.get(entitiesDataContext);
   const chosen = form.getAll("draft").map(String);
