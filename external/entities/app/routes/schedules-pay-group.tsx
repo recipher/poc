@@ -12,7 +12,7 @@ import {
 import { OptionalLink } from "../components/optional-link";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { isAdministrator } from "../lib/fga.server";
-import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
+import { requirePayGroupView } from "../lib/legal-entity-access.server";
 import { payDateStructureInWords, payGroupAnchor } from "../lib/pay-groups";
 import { useScheduleSearch } from "../lib/schedule-search";
 
@@ -41,7 +41,10 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     .findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity, milestoneSet } = found;
-  await requireLegalEntityViewable(context, legalEntity.accountId);
+  const { employerOfRecord } = await requirePayGroupView(context, {
+    payGroupId: payGroup.id,
+    accountId: legalEntity.accountId,
+  });
   const administrator = await isAdministrator(context);
   // Restoring and generating are an Administrator's alone.
   const restore = administrator ? " Restore it to generate." : "";
@@ -49,6 +52,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     payGroup: { id: payGroup.id, name: payGroup.name },
     legalEntity,
     administrator,
+    employerOfRecord,
     // Nothing new is made for an Archived Pay group or Legal Entity: its
     // page is read-only, saying why. Only an Administrator generates.
     generates: !payGroup.archived && !legalEntity.archived && administrator,
@@ -84,6 +88,7 @@ export default function SchedulesPayGroup({
     payGroup,
     legalEntity,
     administrator,
+    employerOfRecord,
     generates,
     readOnly,
     payDates,
@@ -128,17 +133,15 @@ export default function SchedulesPayGroup({
           },
           {
             label: "Pay dates",
-            // The Pay group's row on its Legal Entity's Pay groups tab.
+            // The Pay group's row on its Legal Entity's Pay groups tab,
+            // which its Employer of record's Accounts don't see.
             value: (
-              <Link
-                to={{
-                  pathname: `/entities/${legalEntity.id}`,
-                  hash: payGroupAnchor(payGroup.id),
-                }}
-                className="underline"
+              <OptionalLink
+                to={`/entities/${legalEntity.id}#${payGroupAnchor(payGroup.id)}`}
+                linked={!employerOfRecord}
               >
                 {payDates}
-              </Link>
+              </OptionalLink>
             ),
           },
           {

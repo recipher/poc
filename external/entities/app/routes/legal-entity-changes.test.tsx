@@ -107,7 +107,7 @@ function fieldsOf(change: HTMLElement) {
 }
 
 describe("/entities/:id/changes, its Changes", () => {
-  it("is the page's second tab, at its own address, keeping the list's search", async () => {
+  it("is the page's last tab, at its own address, keeping the list's search", async () => {
     const id = await add("internal", "Recipher SAS");
     renderAt(`/entities/${id}/changes?q=recipher`, data);
 
@@ -117,14 +117,15 @@ describe("/entities/:id/changes, its Changes", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
+      "Workers",
       "Holidays",
       "Changes",
     ]);
-    expect(tabs[2]).toHaveAttribute(
+    expect(tabs[3]).toHaveAttribute(
       "href",
       `/entities/${id}/changes?q=recipher`,
     );
-    expect(tabs[2]).toHaveAttribute("aria-current", "page");
+    expect(tabs[3]).toHaveAttribute("aria-current", "page");
     expect(tabs[0]).not.toHaveAttribute("aria-current");
   });
 
