@@ -45,7 +45,7 @@ export function WorkingWeeksGrid({
       </thead>
       <tbody>
         {workingWeeks.map(({ country, days }) => (
-          <tr key={country} className="border-b last:border-0">
+          <tr key={country} className="group border-b last:border-0">
             <th scope="row" className="py-2 pr-6 text-left font-normal">
               <CountryWithFlag country={country} />
             </th>
@@ -71,12 +71,16 @@ export function WorkingWeeksGrid({
 /**
  * A row's Remove: an icon-only button, labelled "Remove Saudi Arabia",
  * which submits `intent=remove` with the Country's code, asking nothing
- * first: Add brings it back.
+ * first: Add brings it back. Shown while its row is hovered or focused, as
+ * the Holidays tabs' buttons are.
  */
 function RemoveWorkingWeek({ country }: { country: Country }) {
   const name = countryName(country);
   return (
-    <Form method="post">
+    <Form
+      method="post"
+      className="opacity-0 group-focus-within:opacity-100 group-hover:opacity-100"
+    >
       <input type="hidden" name="intent" value="remove" />
       <input type="hidden" name="country" value={country} />
       <Button
