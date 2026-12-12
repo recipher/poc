@@ -2,7 +2,7 @@
 
 Who the people using the product are, how they sign in, and what they may do.
 
-Uses **Shell** and **App** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md).
+Uses **Shell**, **App** and **Unmigrated Application** from [Platform](platform.md), **Author**, **Owner**, **Worker**, **Account**, **Change**, **Note**, **Archived** and **System** from [Records](records.md), **Notification** and **Notification preference** from [Notifications](notifications.md), and **Legal Entity**, **Pay group**, **Schedule** and **Operations team** from [Entities](entities.md).
 
 ## Language
 
@@ -15,8 +15,24 @@ A **User** who may see and do anything: every **App**, and every **Worker** and 
 _Avoid_: admin, Access (that's the **App**), superuser, staff, role
 
 **Account Owner**:
-A **User** who is the **Owner** of at least one **Account**. They see and change those **Accounts** and their **Workers**, and nothing of any other.
+A **User** who is the **Owner** of at least one **Account**. They see and change those **Accounts** and their **Workers**, manage their **Account members**, and may do whatever any **Account role** allows on them, but nothing of any other **Account**.
 _Avoid_: Customer, client admin, Owner (of one record)
+
+**Account member**:
+A **User**, other than its **Owner**, given one or more **Account roles** on one **Account** by its **Owner** or an **Administrator**. Their email must have the same domain as the **Owner**'s when they are added, but an **Email change** of theirs, or a later change of **Owner**, leaves them in place. They see the **Account**, its **Notes** and its other Account members, but can't change it, add a **Note** or manage Account members. To give another email the same roles, the **Owner** removes them and adds it. A **User** may be an Account member of any number of **Accounts**, and the **Owner** of others.
+_Avoid_: Member (alone), user (of an Account), collaborator, seat, delegate
+
+**Account role**:
+What an **Account member** may do on their **Account**, beyond seeing it: **Payroll manager** or **Workforce manager**.
+_Avoid_: Role (alone: Administrators are not a role), permission, access level
+
+**Payroll manager**:
+An **Account role** that sees the **Account**'s **Legal Entities**, their **Pay groups** and their **Schedules** in the Entities **App**, without changing them, and the Payroll **Unmigrated Application**. They see nothing of the **Account**'s **Workers**.
+_Avoid_: Payroll admin, payroll contact
+
+**Workforce manager**:
+An **Account role** that sees and changes every **Worker** of the **Account** as its **Owner** can, adds **Workers** to it, and **Archives** and restores them, but can't move a **Worker** to another **Account** or into a **Pay group**. They see a **Worker**'s **Pay group** by name, but nothing of it in the Entities **App**.
+_Avoid_: Team manager (an **Operations team** is ours, not an **Account**'s), people manager, HR
 
 **Session**:
 A **User**'s time signed in, begun by a successful **Sign-in**: one, shared by the **Shell** and every **App**. Signing out anywhere ends it everywhere.

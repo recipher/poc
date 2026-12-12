@@ -1,4 +1,4 @@
-import { apps, findApp } from "@poc/chrome/apps";
+import { appLabel, apps } from "@poc/chrome/apps";
 import { shellPath } from "@poc/frame/shell";
 
 import type { Where } from "../index.ts";
@@ -56,7 +56,7 @@ export const systemPrompt = [
  * URL's path, which is also how the Assistant may link to it.
  */
 export function contextLine({ app, location, pageTitle }: Where): string {
-  const label = findApp(app)?.label ?? app;
+  const label = appLabel(app);
   const path = /^[^?#]*/.exec(location)![0];
   const at = shellPath(app, {
     path,

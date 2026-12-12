@@ -510,6 +510,10 @@ function Grid({
                     )}
                   >
                     <TableCell className={cn("w-1 p-0", stripeOf(period))}>
+                      {/* A table cell's width is only a hint: something
+                          4px wide keeps a wide grid from squeezing the
+                          stripe away. */}
+                      <div aria-hidden className="w-1" />
                       <span className="sr-only">{status}</span>
                     </TableCell>
                     <TableCell className="w-8 px-2">

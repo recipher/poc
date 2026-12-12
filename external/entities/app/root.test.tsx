@@ -235,7 +235,7 @@ describe("the root route", () => {
     expect(
       await screen.findByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "404" })).toBeNull();
+    expect(screen.queryByText("Not found")).toBeNull();
   });
 
   it("says Entities couldn't check access, with a retry, when FGA is unavailable", async () => {
@@ -250,10 +250,31 @@ describe("the root route", () => {
     expect(screen.queryByRole("heading", { name: "Not permitted" })).toBeNull();
   });
 
-  it("says a missing page couldn't be found, to an Administrator", async () => {
+  it("shows an Administrator a missing page as the Not found status page, without a top bar", async () => {
     renderRoot({ user: administrator, thrown: data(null, { status: 404 }) });
 
-    expect(await screen.findByRole("heading", { name: "404" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Legal Entities" }),
+    ).toBeVisible();
+    expect(screen.getByText("Not found")).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Back to Legal Entities" }),
+    ).toHaveAttribute("href", "/");
+    expect(screen.queryByRole("banner")).toBeNull();
+  });
+
+  it("shows an Administrator a server error as the Something went wrong status page, without a top bar", async () => {
+    renderRoot({ user: administrator, thrown: data(null, { status: 500 }) });
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Legal Entities" }),
+    ).toBeVisible();
+    expect(screen.getByText("Something went wrong")).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Back to Legal Entities" }),
+    ).toHaveAttribute("href", "/");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(screen.queryByRole("banner")).toBeNull();
   });
 });
 

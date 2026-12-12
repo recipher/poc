@@ -485,30 +485,36 @@ describe("the root route", () => {
     expect(settings).toHaveAttribute("target", "_top");
   });
 
-  it("says a missing page couldn't be found", async () => {
+  it("shows a missing page as Pock's status page, Not found", async () => {
     renderRoot({ thrown: data(null, { status: 404 }) });
 
-    expect(await screen.findByRole("heading", { name: "404" })).toBeVisible();
     expect(
-      screen.getByText("The requested page could not be found."),
+      await screen.findByRole("heading", { level: 1, name: "Pock" }),
     ).toBeVisible();
+    expect(screen.getByText("Not found")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Back to Pock" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+    expect(screen.getByRole("banner")).toHaveTextContent("Pock");
+    expect(
+      screen.queryByRole("button", { name: "Try again" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("gives another error response's status text", async () => {
-    renderRoot({
-      thrown: new Response(null, { status: 403, statusText: "Forbidden" }),
-    });
+  it("shows a failure as Pock's status page, offering to try again", async () => {
+    renderRoot({ thrown: data(null, { status: 500 }) });
 
-    expect(await screen.findByRole("heading", { name: "Error" })).toBeVisible();
-    expect(screen.getByText("Forbidden")).toBeVisible();
-  });
-
-  it("shows a thrown error's message and stack on a dev server", async () => {
-    renderRoot({ thrown: new Error("Something broke") });
-
-    expect(await screen.findByRole("heading", { name: "Oops!" })).toBeVisible();
-    expect(screen.getByText("Something broke")).toBeVisible();
-    expect(screen.getByText(/at /, { selector: "code" })).toBeInTheDocument();
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Pock" }),
+    ).toBeVisible();
+    expect(screen.getByText("Something went wrong")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Back to Pock" })).toHaveAttribute(
+      "href",
+      "/",
+    );
+    expect(screen.getByRole("banner")).toHaveTextContent("Pock");
+    expect(screen.getByRole("button", { name: "Try again" })).toBeVisible();
   });
 });
 

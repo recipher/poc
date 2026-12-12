@@ -2,7 +2,7 @@
 
 The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday** and of a **Legal Entity** is kept the same way, and **Legal Entities** are shared the same way.
 
-Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), and **Legal Entity**, **Internal Legal Entity** and **Pay group** from [Entities](entities.md).
+Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Account role**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), and **Legal Entity**, **Internal Legal Entity** and **Pay group** from [Entities](entities.md).
 
 ## Language
 
@@ -19,7 +19,7 @@ A business the **Workers** work for, kept by the Account **App**. Not a **User**
 _Avoid_: Customer, client, tenant
 
 **Owner**:
-The **User** a **Worker** or **Account** belongs to, known by their email. A **Worker**'s Owner is that **Worker** themself. Every **Worker** and **Account** has exactly one Owner, which can be changed but never removed. A **User** can own many **Accounts** but only one **Worker**. Apart from an **Administrator**, a **User** sees only what they own and the **Workers** of the **Accounts** they own.
+The **User** a **Worker** or **Account** belongs to, known by their email. A **Worker**'s Owner is that **Worker** themself. Every **Worker** and **Account** has exactly one Owner, which can be changed but never removed. A **User** can own many **Accounts** but only one **Worker**. Apart from an **Administrator**, a **User** sees only what they own, the **Workers** of the **Accounts** they own, and what their **Account roles** let them see.
 _Avoid_: Contact, assignee, holder
 
 **Author**:

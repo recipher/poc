@@ -448,7 +448,7 @@ test.describe("a User who isn't an Administrator", () => {
     // Bridge, on Access's origin, before the Shell says not found.
     await page.goto(`${urls.access}/`);
     await expect(
-      bridged(page).core.getByRole("heading", { name: "404" }),
+      bridged(page).core.getByText("Not found", { exact: true }),
     ).toBeVisible();
 
     const statuses = await page.evaluate(async () =>

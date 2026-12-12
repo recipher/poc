@@ -1,6 +1,6 @@
 # FGA knows a User by their email, and answers every permission as a relation
 
-Auth0 roles are giving way to Auth0 FGA (OpenFGA locally). FGA is the only source of what a **User** may see and do. Only ownership gives access: a User sees what they own, and an **Account Owner** also sees their Accounts' Workers. **Administrators** see and do everything. So **the model knows a User as `user:<lowercased email>`, links every record to a single `platform:poc` that holds the Administrators, and gives each permission its own relation for the Apps to Check.**
+Auth0 roles are giving way to Auth0 FGA (OpenFGA locally). FGA is the only source of what a **User** may see and do. Only ownership gives access: a User sees what they own, and an **Account Owner** also sees their Accounts' Workers. **Administrators** see and do everything. (**Account roles** now give access too: see [0062](./0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md).) So **the model knows a User as `user:<lowercased email>`, links every record to a single `platform:poc` that holds the Administrators, and gives each permission its own relation for the Apps to Check.**
 
 ```fga
 model
