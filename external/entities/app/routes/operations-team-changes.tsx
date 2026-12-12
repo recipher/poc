@@ -8,7 +8,7 @@ import { regionValue } from "@poc/ui/components/country-and-region";
 import { searchOf } from "@poc/ui/lib/search-string";
 import { Link, useLocation } from "react-router";
 
-import { requireAdministrator } from "../lib/administrator.server";
+import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { tabPageOf } from "../lib/list-search";
 

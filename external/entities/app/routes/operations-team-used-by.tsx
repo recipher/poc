@@ -4,7 +4,7 @@ import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Flag } from "@poc/ui/components/flag";
 import { Link } from "react-router";
 
-import { requireAdministrator } from "../lib/administrator.server";
+import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 
 import type { Route } from "./+types/operations-team-used-by";

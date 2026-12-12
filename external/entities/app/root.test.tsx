@@ -222,7 +222,7 @@ describe("the root route", () => {
       await screen.findByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
     expect(
-      screen.getByText("You don't have access to this in Entities."),
+      screen.getByText("You don’t have access to this in Entities."),
     ).toBeVisible();
     expect(
       screen.queryByRole("heading", { name: "Legal Entities" }),

@@ -3,7 +3,7 @@ import { isDate } from "@poc/ui/lib/date";
 import { data, Link, useLocation } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { requireAdministrator } from "../lib/administrator.server";
+import { requireAdministrator } from "../lib/fga.server";
 import { tabPageOf } from "../lib/list-search";
 import {
   scheduleListSearchOf,

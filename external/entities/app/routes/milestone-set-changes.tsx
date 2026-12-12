@@ -7,7 +7,7 @@ import {
 } from "@poc/ui/components/changes-tab";
 import { Link, useLocation } from "react-router";
 
-import { requireAdministrator } from "../lib/administrator.server";
+import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { tabPageOf } from "../lib/list-search";
 import {

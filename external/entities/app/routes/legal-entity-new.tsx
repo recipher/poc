@@ -3,7 +3,7 @@ import { data, redirect } from "react-router";
 import {
   requireAdministrator,
   requireAdministratorToWrite,
-} from "../lib/administrator.server";
+} from "../lib/fga.server";
 import { LegalEntityForm } from "../components/legal-entity-form";
 import {
   entitiesDataContext,

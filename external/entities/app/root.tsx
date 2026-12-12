@@ -195,7 +195,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
       <ChromeInIsolation slug={slug} isolation={isolation}>
         <NotPermitted
           app="Entities"
-          reason="You don't have access to this in Entities."
+          reason="You don’t have access to this in Entities."
         />
       </ChromeInIsolation>
     );

@@ -7,8 +7,9 @@ import { data, Link, redirect } from "react-router";
 import {
   isAdministrator,
   requireAdministratorToWrite,
-} from "../lib/administrator.server";
+} from "../lib/fga.server";
 import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
+import { OptionalLink } from "../components/optional-link";
 import { PayGroupActions } from "../components/pay-group-actions";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { payGroupAnchor, payDateStructureInWords } from "../lib/pay-groups";
@@ -250,28 +251,22 @@ export default function LegalEntityPayGroups({
               >
                 Milestone set:{" "}
                 {payGroup.ownMilestoneSet === null ? (
-                  payGroup.defaultMilestoneSetId === null || !administrator ? (
-                    "Default"
-                  ) : (
-                    <Link
-                      to={`/milestones/${payGroup.defaultMilestoneSetId}`}
-                      className="underline"
-                    >
-                      Default
-                    </Link>
-                  )
+                  <OptionalLink
+                    to={`/milestones/${payGroup.defaultMilestoneSetId}`}
+                    linked={
+                      payGroup.defaultMilestoneSetId !== null && administrator
+                    }
+                  >
+                    Default
+                  </OptionalLink>
                 ) : (
                   <>
-                    {administrator ? (
-                      <Link
-                        to={`/milestones/${payGroup.ownMilestoneSet.id}`}
-                        className="underline"
-                      >
-                        {payGroup.ownMilestoneSet.name}
-                      </Link>
-                    ) : (
-                      payGroup.ownMilestoneSet.name
-                    )}
+                    <OptionalLink
+                      to={`/milestones/${payGroup.ownMilestoneSet.id}`}
+                      linked={administrator}
+                    >
+                      {payGroup.ownMilestoneSet.name}
+                    </OptionalLink>
                     {payGroup.ownMilestoneSet.archived && " (archived)"}
                   </>
                 )}

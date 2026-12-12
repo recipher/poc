@@ -5,7 +5,7 @@ import { Badge } from "@poc/ui/components/badge";
 import { Flag } from "@poc/ui/components/flag";
 import { Link } from "react-router";
 
-import { requireAdministrator } from "../lib/administrator.server";
+import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import type { PayGroupUser } from "../data/payroll-provider-use.server";
 import { payGroupAnchor } from "../lib/pay-groups";

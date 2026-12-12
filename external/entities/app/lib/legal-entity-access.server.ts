@@ -3,15 +3,12 @@
 // manager, sees only the Legal Entities of the Accounts they hold
 // `can_view_legal_entities` on, and so never an Internal one, which belongs
 // to no Account.
-import { type Viewable, platform } from "@poc/fga";
-import {
-  askFga,
-  notPermittedStatus,
-  notPermittedStatusText,
-} from "@poc/fga/react-router.server";
-import { data, type RouterContextProvider } from "react-router";
+import type { Viewable } from "@poc/fga";
+import { askFga } from "@poc/fga/react-router.server";
+import type { RouterContextProvider } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
+import { isAdministrator, notPermitted } from "./fga.server";
 
 /**
  * The Accounts whose Legal Entities the request's User may view, for a
@@ -38,16 +35,11 @@ export async function requireLegalEntityViewable(
   context: Readonly<RouterContextProvider>,
   accountId: string | null,
 ): Promise<void> {
-  const viewable = await askFga(
-    context,
-    async (asker) =>
-      (await asker.check(platform, "administrator")) ||
-      (accountId !== null &&
-        (await asker.check(`account:${accountId}`, "can_view_legal_entities"))),
-  );
-  if (viewable) return;
-  throw data(null, {
-    status: notPermittedStatus,
-    statusText: notPermittedStatusText,
-  });
+  if (await isAdministrator(context)) return;
+  const viewable =
+    accountId !== null &&
+    (await askFga(context, (asker) =>
+      asker.check(`account:${accountId}`, "can_view_legal_entities"),
+    ));
+  if (!viewable) notPermitted();
 }

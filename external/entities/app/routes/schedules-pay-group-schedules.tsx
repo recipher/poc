@@ -22,7 +22,7 @@ import { data, Link, redirect, useLocation } from "react-router";
 import {
   isAdministrator,
   requireAdministratorToWrite,
-} from "../lib/administrator.server";
+} from "../lib/fga.server";
 import { requireLegalEntityViewable } from "../lib/legal-entity-access.server";
 import { SchedulesApprovalBar } from "../components/schedules-approval-bar";
 import { SchedulesMonth } from "../components/schedules-month";

@@ -6,7 +6,7 @@ import { data, redirect } from "react-router";
 import {
   requireAdministrator,
   requireAdministratorToWrite,
-} from "../lib/administrator.server";
+} from "../lib/fga.server";
 import { AddWorkingWeek } from "../components/add-working-week";
 import { WorkingWeeksGrid } from "../components/working-weeks-grid";
 import {

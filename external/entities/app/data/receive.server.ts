@@ -4,7 +4,13 @@
 // Country-year snapshots to its Copy of Holidays, which Schedules read
 // (ADR 0055). `EntitiesSubscriber`'s handler (`db/subscriber.ts`) calls it,
 // as `entities_app`, and the e2e setup calls it with a hand-made Event.
-import { accountMember, accountSource, holidaysSource } from "@poc/events";
+import {
+  type AccountDetail,
+  accountMemberEmails,
+  accountSource,
+  holidaysSource,
+  toEmailKey,
+} from "@poc/events";
 import { applyToCopy, type ReceivedEvent } from "@poc/events/server";
 import { listCache } from "@poc/fga/server";
 import type { Kysely } from "kysely";
@@ -41,8 +47,7 @@ export async function receive(
     return;
   }
   if (event.source !== accountSource) return;
-  const { account, before } = event.detail;
-  const { id, name, country, archived, version } = account;
+  const { id, name, country, archived, version } = event.detail.account;
   await applyToCopy(db, "accountCopies", {
     id,
     name,
@@ -50,31 +55,18 @@ export async function receive(
     archived,
     version,
   });
-  await listCache(db).clear(usersOf(account, before));
+  await listCache(db).clear(usersOf(event.detail));
 }
 
 /**
  * The Owners and Account members of an Account Event's Account before and
- * after, by lowercased email. `before` names the Owner and members only
- * when they changed; an Event from before Accounts had members names none.
+ * after, as keys. `before` names the Owner only when they changed.
  */
-function usersOf(
-  account: { ownerEmail?: string | null; members?: { email: string }[] },
-  before: Record<string, unknown> | undefined,
-): string[] {
-  const membersBefore = accountMember.array().safeParse(before?.members);
-  const ownerBefore = before?.ownerEmail;
-  const emails = [
-    account.ownerEmail,
+function usersOf(detail: AccountDetail): string[] {
+  const ownerBefore = detail.before?.ownerEmail;
+  const owners = [
+    detail.account.ownerEmail,
     typeof ownerBefore === "string" ? ownerBefore : undefined,
-    ...(account.members ?? []).map(({ email }) => email),
-    ...(membersBefore.success ? membersBefore.data : []).map(
-      ({ email }) => email,
-    ),
-  ];
-  return [
-    ...new Set(
-      emails.flatMap((email) => (email ? [email.trim().toLowerCase()] : [])),
-    ),
-  ];
+  ].flatMap((email) => (email ? [toEmailKey(email)] : []));
+  return [...new Set([...owners, ...accountMemberEmails(detail)])];
 }

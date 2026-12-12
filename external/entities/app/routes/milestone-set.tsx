@@ -4,7 +4,7 @@ import { data, Link, Outlet, redirect, useLocation } from "react-router";
 import {
   requireAdministrator,
   requireAdministratorToWrite,
-} from "../lib/administrator.server";
+} from "../lib/fga.server";
 import { MilestoneList } from "../components/milestone-list";
 import { MilestoneSetHeader } from "../components/milestone-set-header";
 import { MilestoneSetActions } from "../components/milestone-set-actions";

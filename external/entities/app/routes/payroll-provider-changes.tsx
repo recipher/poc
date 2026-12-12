@@ -9,7 +9,7 @@ import {
 import { regionValue } from "@poc/ui/components/country-and-region";
 import { Link, useLocation } from "react-router";
 
-import { requireAdministrator } from "../lib/administrator.server";
+import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import {
   payrollProviderListSearchOf,
