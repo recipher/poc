@@ -14,7 +14,7 @@
     "resolveJsonModule": true,
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
-    // scripts/ run on Node directly, which needs the extensions and only
+    // scripts/ and db/ run on Node directly, which needs the extensions and only
     // erasable syntax.
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
@@ -28,6 +28,7 @@
     "app",
     "e2e",
     "scripts",
+    "db",
     "sst-env.d.ts",
     "**/.server/**/*",
     "**/.client/**/*",
@@ -36,6 +37,7 @@
     "vite.config.ts",
     "playwright.config.ts",
     "vitest.config.ts",
-    "vitest.setup.ts"
+    "vitest.setup.ts",
+    "vitest.global-setup.ts"
   ]
 }

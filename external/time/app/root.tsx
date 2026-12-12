@@ -44,7 +44,9 @@ import { isolated } from "@poc/frame/isolation.server";
 import type { Route } from "./+types/root";
 import { Button } from "@poc/ui/components/button";
 import "@poc/ui/globals.css";
+import { createTimeData, timeDataContext } from "./data/workers.server";
 import { auth } from "./lib/auth.server";
+import { timeDb } from "./lib/db.server";
 import { fgaContext, timeAsker } from "./lib/fga.server";
 
 /**
@@ -72,6 +74,10 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs but these: at
   // the top level before the bridge is served, silently when framed.
   auth.middleware,
+  // Loaders reach Time's database only through its data, which only reads.
+  withUser((_, context) =>
+    context.set(timeDataContext, createTimeData(timeDb())),
+  ),
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).
   withUser((user, context) => context.set(fgaContext, timeAsker(user.email))),

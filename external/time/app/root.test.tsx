@@ -15,7 +15,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { fgaContext } from "./lib/fga.server";
 import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
-import Home, { meta } from "./routes/home";
 
 // The whole suite's Maintenance is planned (ADR 0054), and Time's own, and
 // Worker's, which Time doesn't show. Read as Time's sign-in is made, so set
@@ -121,8 +120,7 @@ function renderRoot({
         children: [
           {
             index: true,
-            Component: Home,
-            meta,
+            Component: () => <h1>Workers</h1>,
             loader: () => {
               ran();
               if (thrown !== undefined) throw thrown;
