@@ -56,6 +56,16 @@ export interface AccountCopies {
   version: number;
 }
 
+export interface Closures {
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  date: string;
+  id: string;
+  legalEntityId: string | null;
+  name: string | null;
+  payrollProviderId: string | null;
+}
+
 export interface Generations {
   fromFirstDay: string;
   id: string;
@@ -242,6 +252,7 @@ export interface WorkingWeeks {
 
 export interface DB {
   accountCopies: AccountCopies;
+  closures: Closures;
   generations: Generations;
   history: History;
   holidayCountryYears: HolidayCountryYears;
