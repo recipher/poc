@@ -13,7 +13,7 @@ export interface WorkerPlace {
  * form's choices, so the two agree.
  */
 export function fitsWorker(legalEntity: WorkerPlace, worker: WorkerPlace) {
-  return inCountry(legalEntity, worker) && forAccount(legalEntity, worker);
+  return misfits(legalEntity, worker).length === 0;
 }
 
 /** Whether a Legal Entity is registered in the Worker's Country. */
@@ -46,14 +46,42 @@ export function payGroupsFor<C extends PayGroupChoice>(
   return choices.filter(({ legalEntity }) => fitsWorker(legalEntity, worker));
 }
 
+/**
+ * What about a Legal Entity doesn't fit a Worker: it's registered in another
+ * Country, or it belongs to another Account than the Worker's.
+ */
+export type Misfit = "country" | "account";
+
+/** What about `legalEntity` doesn't fit `worker`: none if it fits. */
+function misfits(legalEntity: WorkerPlace, worker: WorkerPlace): Misfit[] {
+  const found: Misfit[] = [];
+  if (!inCountry(legalEntity, worker)) found.push("country");
+  if (!forAccount(legalEntity, worker)) found.push("account");
+  return found;
+}
+
+/**
+ * Why a Worker who keeps a Pay group of `legalEntity` may not move from
+ * `current` to `edited` (ADR 0061): what doesn't fit of what changed, so a
+ * new Country is checked against the Legal Entity's Country and a new
+ * Account against its Account. None if it may. Shared by the server's check
+ * and the form's marker, so the two agree.
+ */
+export function mismatches(
+  legalEntity: WorkerPlace,
+  current: WorkerPlace,
+  edited: WorkerPlace,
+): Misfit[] {
+  const changed: Record<Misfit, boolean> = {
+    country: edited.country !== current.country,
+    account: edited.accountId !== current.accountId,
+  };
+  return misfits(legalEntity, edited).filter((misfit) => changed[misfit]);
+}
+
 /** Why a Worker is Misassigned: what about their Pay group no longer fits. */
 export type MisassignedReason =
-  | "payGroupArchived"
-  | "legalEntityArchived"
-  /** The Legal Entity is registered in another Country. */
-  | "country"
-  /** The Legal Entity belongs to another Account than the Worker's. */
-  | "account";
+  "payGroupArchived" | "legalEntityArchived" | Misfit;
 
 /** A Worker's Pay group as Misassigned needs it, with its Legal Entity. */
 interface AssignedPayGroup {
@@ -75,7 +103,5 @@ export function whyMisassigned(
   const reasons: MisassignedReason[] = [];
   if (payGroup.archived) reasons.push("payGroupArchived");
   if (legalEntity.archived) reasons.push("legalEntityArchived");
-  if (!inCountry(legalEntity, worker)) reasons.push("country");
-  if (!forAccount(legalEntity, worker)) reasons.push("account");
-  return reasons;
+  return [...reasons, ...misfits(legalEntity, worker)];
 }

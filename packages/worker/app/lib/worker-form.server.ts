@@ -48,14 +48,14 @@ export const payGroupUnavailable: WorkerErrors = {
  */
 export function payGroupMismatch({
   payGroup,
-  fields,
+  misfits,
 }: PayGroupMismatch): WorkerErrors {
   const named = `Change or clear their pay group first: ${payGroup.name}, ${payGroup.legalName}`;
   const errors: WorkerErrors = {};
-  if (fields.includes("country")) {
+  if (misfits.includes("country")) {
     errors.country = `${named} is registered in another country`;
   }
-  if (fields.includes("accountId")) {
+  if (misfits.includes("account")) {
     errors.accountId = `${named} belongs to another account`;
   }
   return errors;

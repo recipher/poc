@@ -42,6 +42,7 @@ import {
   sql,
   type ExpressionBuilder,
   type Kysely,
+  type QueryCreator,
   type Selectable,
   type Transaction,
 } from "kysely";
@@ -59,8 +60,10 @@ import type {
 import type { NoteInput, WorkerInput } from "./worker-input.server.ts";
 import {
   fitsWorker,
+  mismatches,
   whyMisassigned,
   type MisassignedReason,
+  type Misfit,
   type PayGroupChoice,
   type WorkerPlace,
 } from "../lib/pay-groups.ts";
@@ -443,7 +446,7 @@ export function createWorkerData(
           qb.where("id", "=", sql<string>`any(${visible}::text[])`),
         )
         .where("archived", "=", archived)
-        .$if(misassigned, (qb) => qb.where(isMisassigned))
+        .$if(misassigned, (qb) => qb.where(isMisassigned(db)))
         .$if(pattern !== undefined, (qb) =>
           qb.where((eb) =>
             eb.or([
@@ -500,13 +503,7 @@ export function createWorkerData(
     },
 
     async listPayGroups() {
-      const rows = await db
-        .selectFrom("payGroupCopies")
-        .innerJoin(
-          "legalEntityCopies",
-          "legalEntityCopies.id",
-          "payGroupCopies.legalEntityId",
-        )
+      const rows = await withLegalEntities(db)
         .select([
           "payGroupCopies.id",
           "payGroupCopies.name",
@@ -930,6 +927,20 @@ function account(eb: ExpressionBuilder<DB, "workers">) {
 }
 
 /**
+ * The Copy's Pay groups joined to their Legal Entities, leaving out any
+ * whose Legal Entity the Copy doesn't know yet.
+ */
+function withLegalEntities(db: Pick<QueryCreator<DB>, "selectFrom">) {
+  return db
+    .selectFrom("payGroupCopies")
+    .innerJoin(
+      "legalEntityCopies",
+      "legalEntityCopies.id",
+      "payGroupCopies.legalEntityId",
+    );
+}
+
+/**
  * A Worker's Pay group from the Copy, with its Legal Entity, or `null` if it
  * has none or the Copy doesn't know it.
  */
@@ -964,33 +975,32 @@ function payGroup(eb: ExpressionBuilder<DB, "workers">) {
  * Pay group the Copy knows, whose Legal Entity the Copy knows, with either
  * Archived, or the Legal Entity in another Country, or another Account's.
  */
-function isMisassigned(eb: ExpressionBuilder<DB, "workers">) {
-  return eb.exists(
-    eb
-      .selectFrom("payGroupCopies")
-      .innerJoin(
-        "legalEntityCopies",
-        "legalEntityCopies.id",
-        "payGroupCopies.legalEntityId",
-      )
-      .select(sql.lit(1).as("one"))
-      .whereRef("payGroupCopies.id", "=", "workers.payGroupId")
-      .where((eb) =>
-        eb.or([
-          eb("payGroupCopies.archived", "=", true),
-          eb("legalEntityCopies.archived", "=", true),
-          eb("legalEntityCopies.country", "<>", eb.ref("workers.country")),
-          eb.and([
-            eb("legalEntityCopies.accountId", "is not", null),
+function isMisassigned(db: Pick<QueryCreator<DB>, "selectFrom">) {
+  return (worker: ExpressionBuilder<DB, "workers">) =>
+    worker.exists(
+      withLegalEntities(db)
+        .select(sql.lit(1).as("one"))
+        .where("payGroupCopies.id", "=", worker.ref("workers.payGroupId"))
+        .where((eb) =>
+          eb.or([
+            eb("payGroupCopies.archived", "=", true),
+            eb("legalEntityCopies.archived", "=", true),
             eb(
-              "legalEntityCopies.accountId",
-              "is distinct from",
-              eb.ref("workers.accountId"),
+              "legalEntityCopies.country",
+              "<>",
+              worker.ref("workers.country"),
             ),
+            eb.and([
+              eb("legalEntityCopies.accountId", "is not", null),
+              eb(
+                "legalEntityCopies.accountId",
+                "is distinct from",
+                worker.ref("workers.accountId"),
+              ),
+            ]),
           ]),
-        ]),
-      ),
-  );
+        ),
+    );
 }
 
 /** A Worker as a page shows it, from the row a write returned. */
@@ -1036,13 +1046,7 @@ async function mayBePaidIn(
   payGroupId: string,
   worker: WorkerPlace,
 ) {
-  const legalEntity = await trx
-    .selectFrom("payGroupCopies")
-    .innerJoin(
-      "legalEntityCopies",
-      "legalEntityCopies.id",
-      "payGroupCopies.legalEntityId",
-    )
+  const legalEntity = await withLegalEntities(trx)
     .select(["legalEntityCopies.country", "legalEntityCopies.accountId"])
     .where("payGroupCopies.id", "=", payGroupId)
     .where("payGroupCopies.archived", "=", false)
@@ -1054,14 +1058,15 @@ async function mayBePaidIn(
 /**
  * Why a Worker who keeps their Pay group may not change Country or Account:
  * its Legal Entity isn't registered in the new Country, or belongs to an
- * Account that isn't the new one (ADR 0061). `fields` are those changed
- * that it no longer fits, for the form to show the refusal beside.
+ * Account that isn't the new one (ADR 0061). `misfits` are those of the
+ * changes it no longer fits (`mismatches`), for the form to show the
+ * refusal beside the Country or the Account.
  */
 export interface PayGroupMismatch {
   ok: false;
   failure: "payGroupMismatch";
   payGroup: { id: string; name: string; legalName: string };
-  fields: ("country" | "accountId")[];
+  misfits: Misfit[];
 }
 
 /**
@@ -1075,22 +1080,14 @@ async function payGroupMismatch(
   current: Worker,
   input: WorkerPlace & { payGroupId: string | null },
 ): Promise<PayGroupMismatch | undefined> {
-  const countryChanged = input.country !== current.country;
-  const accountChanged = input.accountId !== current.accountId;
   if (
     input.payGroupId === null ||
     input.payGroupId !== current.payGroupId ||
-    !(countryChanged || accountChanged)
+    (input.country === current.country && input.accountId === current.accountId)
   ) {
     return undefined;
   }
-  const payGroup = await trx
-    .selectFrom("payGroupCopies")
-    .innerJoin(
-      "legalEntityCopies",
-      "legalEntityCopies.id",
-      "payGroupCopies.legalEntityId",
-    )
+  const payGroup = await withLegalEntities(trx)
     .select([
       "payGroupCopies.id",
       "payGroupCopies.name",
@@ -1102,19 +1099,10 @@ async function payGroupMismatch(
     .executeTakeFirst();
   if (!payGroup) return undefined;
   const { country, accountId, ...named } = payGroup;
-  const fields: PayGroupMismatch["fields"] = [];
-  if (countryChanged && !fitsWorker({ country, accountId: null }, input)) {
-    fields.push("country");
-  }
-  if (
-    accountChanged &&
-    !fitsWorker({ country: input.country, accountId }, input)
-  ) {
-    fields.push("accountId");
-  }
-  return fields.length === 0
+  const misfits = mismatches({ country, accountId }, current, input);
+  return misfits.length === 0
     ? undefined
-    : { ok: false, failure: "payGroupMismatch", payGroup: named, fields };
+    : { ok: false, failure: "payGroupMismatch", payGroup: named, misfits };
 }
 
 /** Whether `input` would leave every field of `worker` as it is. */
