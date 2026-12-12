@@ -41,19 +41,26 @@ function RecordHeader({
   details,
   back,
 }: RecordIdentity & { back?: React.ReactNode }) {
+  const name = (
+    <div className="flex flex-wrap items-center gap-2">
+      <h2 className={cn("text-xl font-semibold", back && "leading-9")}>
+        {title}
+      </h2>
+      {badges}
+    </div>
+  );
   return (
     <header className="flex flex-col gap-2">
       <div className="flex items-start justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <div className="flex items-start gap-1">
-            {back}
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className={cn("text-xl font-semibold", back && "leading-9")}>
-                {title}
-              </h2>
-              {badges}
+          {back ? (
+            <div className="flex items-start gap-1">
+              {back}
+              {name}
             </div>
-          </div>
+          ) : (
+            name
+          )}
           {summary && (
             <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
               {summary}
