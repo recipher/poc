@@ -92,8 +92,33 @@ describe("receiving Account's Events into Worker's Copy", () => {
       country: "GB",
       region: "GB-ENG",
       ownerEmail: "priyashah@recipher.co.uk",
+      memberEmails: [],
       archived: false,
       version: 1,
+    });
+  });
+
+  it("keeps the Account's members by email as a key, through a later Event that carries none", async () => {
+    const id = "01KH00000000000000000000AM";
+    await receive(
+      db,
+      event("Account added", {
+        id,
+        members: [
+          { email: " Wes@Members.TEST", roles: ["workforce_manager"] },
+          { email: "pam@members.test", roles: ["payroll_manager"] },
+        ],
+      }),
+    );
+    expect(await copyOf(id)).toMatchObject({
+      memberEmails: ["wes@members.test", "pam@members.test"],
+    });
+
+    await receive(db, event("Account announced", { id, version: 2 }));
+
+    expect(await copyOf(id)).toMatchObject({
+      version: 2,
+      memberEmails: ["wes@members.test", "pam@members.test"],
     });
   });
 
@@ -135,6 +160,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
       country: "FR",
       region: null,
       ownerEmail: "tomhughes@recipher.co.uk",
+      memberEmails: [],
       archived: false,
       version: 2,
     });
@@ -181,6 +207,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
       country: "GB",
       region: "GB-ENG",
       ownerEmail: "priyashah@recipher.co.uk",
+      memberEmails: [],
       archived: false,
       version: 2,
     });
@@ -217,6 +244,7 @@ describe("receiving Account's Events into Worker's Copy", () => {
       country: "GB",
       region: "GB-ENG",
       ownerEmail: "priyashah@recipher.co.uk",
+      memberEmails: [],
       archived: true,
       version: 4,
     });

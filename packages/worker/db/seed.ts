@@ -1,4 +1,4 @@
-import { accounts, seededOwner } from "@poc/account/seed";
+import { accounts, members, seededOwner } from "@poc/account/seed";
 import type { Seed } from "@poc/db";
 import { reseed, seedCopy } from "@poc/events/server";
 import type { Insertable } from "kysely";
@@ -654,7 +654,7 @@ export const seed: Seed<DB> = async (db) => {
     .values(notes)
     .onConflict((oc) => oc.column("id").doNothing())
     .execute();
-  // Worker's Copy of the Accounts Account seeds.
+  // Worker's Copy of the Accounts Account seeds, with their members.
   await seedCopy(
     db,
     "accountCopies",
@@ -664,6 +664,9 @@ export const seed: Seed<DB> = async (db) => {
       country,
       region,
       ownerEmail,
+      memberEmails: members
+        .filter((member) => member.accountId === id)
+        .map(({ email }) => email),
     })),
   );
   // Worker's Copies of the Legal Entities and Pay groups Entities seeds.

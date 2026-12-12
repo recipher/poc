@@ -114,6 +114,18 @@ describe("Worker's drain clears the lists of the emails it touches", () => {
     expect(await fetchedAt(brightside.ownerEmail)).toEqual(fetched);
   });
 
+  it("clears the Account members of a new Worker's Account, its Workforce managers among them, as the Copy knows them", async () => {
+    const wendy = "wendycole@recipher.co.uk";
+    await cached(wendy, "paulagrant@recipher.co.uk");
+
+    await added({ accountId: brightside.id });
+    expect(await fetchedAt(wendy)).toEqual(fetched);
+
+    await added({ accountId: acme.id });
+    expect(await fetchedAt(wendy)).toEqual(cleared);
+    expect(await fetchedAt("paulagrant@recipher.co.uk")).toEqual(cleared);
+  });
+
   it("clears the acting User's own, though the Copy knows no Owner of the Account", async () => {
     const tom = { id: "auth0|tom", name: "Tom", email: " Tom@Lists.TEST " };
     const asTom = createWorkerData(db, tom, memoryPublisher(), writer);

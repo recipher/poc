@@ -463,17 +463,20 @@ describe("Worker's seeded Copy of Accounts", () => {
       country: "GB",
       region: "GB-ENG",
       ownerEmail: "priyashah@recipher.co.uk",
+      memberEmails: ["paulagrant@recipher.co.uk", "wendycole@recipher.co.uk"],
       archived: false,
       version: 1,
     });
-    expect(held).toEqual(
+    expect(held.slice(1)).toEqual(
       accounts
+        .filter(({ id }) => id !== "01KH2DJ200SHCYE5YWRWCEN6CD")
         .map(({ id, name, country, region, ownerEmail }) => ({
           id,
           name,
           country,
           region,
           ownerEmail,
+          memberEmails: [],
           archived: false,
           version: 1,
         }))
@@ -488,6 +491,7 @@ describe("Worker's seeded Copy of Accounts", () => {
       country: "FR",
       region: null,
       ownerEmail: "tomhughes@recipher.co.uk",
+      memberEmails: [],
       archived: true,
       version: 4,
     };
@@ -528,6 +532,7 @@ describe("Worker's seeded Copy of Accounts", () => {
       country: "BR",
       region: "BR-SP",
       ownerEmail: "robertfugui@recipher.co.uk",
+      memberEmails: [],
       archived: false,
       version: 1,
     });

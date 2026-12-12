@@ -51,6 +51,13 @@ export async function receiveAccount(
         // None from a publisher before Accounts had a Region.
         region: region ?? null,
         ownerEmail: ownerEmail ?? null,
+        // Kept as they were from an Event that carries none, such as one
+        // announced before Accounts had members.
+        ...(event.detail.account.members && {
+          memberEmails: event.detail.account.members.map(({ email }) =>
+            toEmailKey(email),
+          ),
+        }),
         archived,
         version,
       },

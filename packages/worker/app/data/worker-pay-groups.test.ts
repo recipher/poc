@@ -378,12 +378,14 @@ describe("changing a Worker's Pay group", () => {
         name: "Monthly",
         legalEntityId: legalEntityNamed("Acme Construction Ltd").id,
         legalName: "Acme Construction Ltd",
+        accountId: legalEntityNamed("Acme Construction Ltd").accountId,
       },
       [recipherMonthly.id]: {
         id: recipherMonthly.id,
         name: "Monthly salaried",
         legalEntityId: recipherLtd.id,
         legalName: "Recipher Ltd",
+        accountId: null,
       },
     });
   });

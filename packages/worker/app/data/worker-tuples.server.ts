@@ -62,16 +62,37 @@ export const workerTuples: TupleSource<DB, WorkerOwnership> = {
     return rows.map((row) => row.id);
   },
 
-  // A Worker's own lists, and those of the Owners of its Account before and
+  // A Worker's own lists, and those of the Owners and Account members, its
+  // Workforce managers among them (ADR 0062), of its Account before and
   // after, as the Account Copy knows them, are the ones it changes.
   async clearLists(db, emails, states) {
     const accountIds = [
       ...new Set(states.flatMap(({ accountId }) => accountId ?? [])),
     ];
-    const owners = await accountOwners(db, accountIds);
-    await listCache(db).clear([...new Set([...emails, ...owners])]);
+    const [owners, members] = await Promise.all([
+      accountOwners(db, accountIds),
+      accountMembers(db, accountIds),
+    ]);
+    await listCache(db).clear([...new Set([...emails, ...owners, ...members])]);
   },
 };
+
+/**
+ * The Account members of the Accounts with `ids`, as the Account Copy knows
+ * them, by email as a key.
+ */
+async function accountMembers(
+  db: Kysely<DB>,
+  ids: readonly string[],
+): Promise<string[]> {
+  if (ids.length === 0) return [];
+  const rows = await db
+    .selectFrom("accountCopies")
+    .select(sql<string>`unnest(member_emails)`.as("email"))
+    .where("id", "in", ids)
+    .execute();
+  return rows.map((row) => row.email);
+}
 
 /**
  * The Owners of the Accounts with `ids`, as the Account Copy knows them,
