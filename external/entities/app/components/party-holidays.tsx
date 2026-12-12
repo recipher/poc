@@ -36,7 +36,7 @@ const dayAndMonth = (iso: string) =>
 
 /**
  * A Party's Holidays tab (ADR 0063), modelled on the Holidays App's page:
- * Add a closure, if `editable`, then the year chooser, of `years`, which
+ * Add a Closure, if `editable`, then the year chooser, of `years`, which
  * goes to `yearTo` the year chosen, then the year's Holidays, Closures and
  * Worked Holidays with no Holiday in date order, or, for a Country-year
  * the Copy doesn't hold yet, that there are none yet, above any Closures.
@@ -154,7 +154,7 @@ function DayRow({ day, editable }: { day: PartyDay; editable: boolean }) {
       ) : (
         <>
           <span className="min-w-0 flex-1 text-muted-foreground italic">
-            No holiday on this date
+            No Holiday on this date
           </span>
           <Badge variant="secondary">Worked</Badge>
           {editable && (
@@ -190,7 +190,7 @@ function DayButton({
         value={intent}
         variant="ghost"
         size="sm"
-        aria-label={`${intent === "remove" ? "Remove" : "Restore"} ${day} on ${formatDate(date)}`}
+        aria-label={`${intent === "remove" ? "Remove" : "Restore"} ${day === "closure" ? "Closure" : "Holiday"} on ${formatDate(date)}`}
       >
         <Icon aria-hidden className="size-4" />
         {intent === "remove" ? "Remove" : "Restore"}
@@ -199,12 +199,12 @@ function DayButton({
   );
 }
 
-/** Add a closure: a date, past ones included, and an optional name. */
+/** Add a Closure: a date, past ones included, and an optional name. */
 function AddClosure() {
   return (
     <Form
       method="post"
-      aria-label="Add a closure"
+      aria-label="Add a Closure"
       className="flex flex-wrap items-center gap-2"
     >
       <input type="hidden" name="intent" value="add" />

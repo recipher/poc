@@ -37,7 +37,11 @@ type PartyColumn = (typeof partyTables)[keyof typeof partyTables]["column"];
 const partyColumn = ({ party, id }: PartyRef) =>
   ({ [partyTables[party].column]: id }) as Partial<Record<PartyColumn, string>>;
 
-/** A write's outcome, as `Result` gives it for `Failure`. */
+/**
+ * A write's outcome, as `Result` gives it for `Failure`, for a generic
+ * `Failure`: `Result` is a conditional type, which TypeScript can't resolve
+ * while `Failure` is a type parameter, so nothing is assignable to it.
+ */
 type Written<Value, Failure extends string> =
   { ok: true; value: Value } | { ok: false; failure: Failure };
 

@@ -61,7 +61,7 @@ async function rows() {
 
 /** The Add form, once it shows. */
 const addForm = async () =>
-  within(await screen.findByRole("form", { name: "Add a closure" }));
+  within(await screen.findByRole("form", { name: "Add a Closure" }));
 
 /** Adds a Closure on `date`, named `name` if given, from the Add form. */
 async function addClosure(date: string, name?: string) {
@@ -163,7 +163,7 @@ describe("/entities/:id/holidays, the Holidays tab", () => {
     await addClosure("2031-01-02", "Winter shutdown");
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Added closure on 2 Jan 2031",
+      "Added Closure on 2 Jan 2031",
     );
     await waitFor(async () =>
       expect(await rows()).toEqual(["2 JanWinter shutdownClosure"]),
@@ -184,7 +184,7 @@ describe("/entities/:id/holidays, the Holidays tab", () => {
   });
 });
 
-describe("Add a closure", () => {
+describe("Add a Closure", () => {
   it("adds one with a name among the Holidays in date order, with a toast, and records it in Changes", async () => {
     const id = await addLegalEntity("Recipher Add Ltd");
     renderAt(`/entities/${id}/holidays/2026`, data);
@@ -192,7 +192,7 @@ describe("Add a closure", () => {
     await addClosure("2026-12-24", "Christmas Eve");
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Added closure on 24 Dec 2026",
+      "Added Closure on 24 Dec 2026",
     );
     await waitFor(async () =>
       expect(await rows()).toContain("24 DecChristmas EveClosure"),
@@ -232,7 +232,7 @@ describe("Add a closure", () => {
     await addClosure("2026-12-24", "Again");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t add closure on 24 Dec 2026: it’s already a closure",
+      "Couldn’t add Closure on 24 Dec 2026: it’s already a Closure",
     );
     expect(await rows()).toContain("24 DecClosure");
   });
@@ -246,7 +246,7 @@ describe("Add a closure", () => {
     await addClosure("2026-12-24");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t save closure on 24 Dec 2026: something went wrong. Try again.",
+      "Couldn’t save Closure on 24 Dec 2026: something went wrong. Try again.",
     );
   });
 });
@@ -262,12 +262,12 @@ describe("Remove, on a Closure", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Remove closure on 24 Dec 2026",
+        name: "Remove Closure on 24 Dec 2026",
       }),
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Removed closure on 24 Dec 2026",
+      "Removed Closure on 24 Dec 2026",
     );
     await waitFor(async () =>
       expect(await rows()).not.toContain("24 DecChristmas EveClosure"),
@@ -288,18 +288,18 @@ describe("Remove, on a Holiday", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Remove holiday on 25 Dec 2026",
+        name: "Remove Holiday on 25 Dec 2026",
       }),
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Removed holiday on 25 Dec 2026",
+      "Removed Holiday on 25 Dec 2026",
     );
     await waitFor(async () =>
       expect(await rows()).toContain("25 DecChristmas DayWorked"),
     );
     expect(
-      screen.queryByRole("button", { name: "Remove holiday on 25 Dec 2026" }),
+      screen.queryByRole("button", { name: "Remove Holiday on 25 Dec 2026" }),
     ).toBeNull();
     const { changes } = await data.listChanges(id);
     expect(changes[0]).toMatchObject({
@@ -315,7 +315,7 @@ describe("Remove, on a Holiday", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Remove holiday on 28 Dec 2026",
+        name: "Remove Holiday on 28 Dec 2026",
       }),
     );
 
@@ -335,7 +335,7 @@ describe("Remove, on a Holiday", () => {
     const id = await addLegalEntity("Recipher Works Closed Ltd");
     renderAt(`/entities/${id}/holidays/2026`, data);
     const remove = await screen.findByRole("button", {
-      name: "Remove holiday on 25 Dec 2026",
+      name: "Remove Holiday on 25 Dec 2026",
     });
     await data.addClosure(
       { party: "legalEntity", id },
@@ -345,7 +345,7 @@ describe("Remove, on a Holiday", () => {
     fireEvent.click(remove);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t remove holiday on 25 Dec 2026: it’s a closure",
+      "Couldn’t remove Holiday on 25 Dec 2026: it’s a Closure",
     );
   });
 });
@@ -358,12 +358,12 @@ describe("Restore, on a Worked Holiday", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Restore holiday on 25 Dec 2026",
+        name: "Restore Holiday on 25 Dec 2026",
       }),
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Restored holiday on 25 Dec 2026",
+      "Restored Holiday on 25 Dec 2026",
     );
     await waitFor(async () =>
       expect(await rows()).toContain("25 DecChristmas Day"),
@@ -381,14 +381,14 @@ describe("Restore, on a Worked Holiday", () => {
     await data.addWorkedHoliday({ party: "legalEntity", id }, "2026-07-01");
     renderAt(`/entities/${id}/holidays/2026`, data);
 
-    expect(await rows()).toContain("1 JulNo holiday on this dateWorked");
+    expect(await rows()).toContain("1 JulNo Holiday on this dateWorked");
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Restore holiday on 1 Jul 2026" }),
+      screen.getByRole("button", { name: "Restore Holiday on 1 Jul 2026" }),
     );
 
     await waitFor(async () =>
-      expect(await rows()).not.toContain("1 JulNo holiday on this dateWorked"),
+      expect(await rows()).not.toContain("1 JulNo Holiday on this dateWorked"),
     );
   });
 
@@ -397,14 +397,14 @@ describe("Restore, on a Worked Holiday", () => {
     await data.addWorkedHoliday({ party: "legalEntity", id }, "2026-12-25");
     renderAt(`/entities/${id}/holidays/2026`, data);
     const restore = await screen.findByRole("button", {
-      name: "Restore holiday on 25 Dec 2026",
+      name: "Restore Holiday on 25 Dec 2026",
     });
     await data.removeWorkedHoliday({ party: "legalEntity", id }, "2026-12-25");
 
     fireEvent.click(restore);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t restore holiday on 25 Dec 2026: it’s no longer worked",
+      "Couldn’t restore Holiday on 25 Dec 2026: it’s no longer worked",
     );
   });
 });
@@ -435,7 +435,7 @@ describe("who sees Add, Remove and Restore", () => {
       screen.queryByRole("button", { name: /Restore holiday/ }),
     ).toBeNull();
     expect(
-      screen.queryByRole("form", { name: "Add a closure" }),
+      screen.queryByRole("form", { name: "Add a Closure" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
   });
@@ -452,7 +452,7 @@ describe("who sees Add, Remove and Restore", () => {
 
     expect(await rows()).toContain("24 DecClosure");
     expect(
-      screen.queryByRole("form", { name: "Add a closure" }),
+      screen.queryByRole("form", { name: "Add a Closure" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
     expect(

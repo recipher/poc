@@ -57,7 +57,7 @@ async function rows() {
 /** Adds a Closure on `date`, named `name` if given, from the Add form. */
 async function addClosure(date: string, name?: string) {
   const form = within(
-    await screen.findByRole("form", { name: "Add a closure" }),
+    await screen.findByRole("form", { name: "Add a Closure" }),
   );
   await pickDate(form.getByRole("button", { name: "Date" }), date);
   if (name) {
@@ -153,7 +153,7 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
     await addClosure("2027-12-24", "Christmas Eve");
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Added closure on 24 Dec 2027",
+      "Added Closure on 24 Dec 2027",
     );
     await waitFor(() =>
       expect(location()).toBe(`/providers/${id}/holidays/2027?kind=external`),
@@ -174,12 +174,12 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Remove closure on 24 Dec 2026",
+        name: "Remove Closure on 24 Dec 2026",
       }),
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Removed closure on 24 Dec 2026",
+      "Removed Closure on 24 Dec 2026",
     );
     await waitFor(async () =>
       expect(await rows()).not.toContain("24 DecClosure"),
@@ -192,7 +192,7 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Remove holiday on 25 Dec 2026",
+        name: "Remove Holiday on 25 Dec 2026",
       }),
     );
     await waitFor(async () =>
@@ -205,11 +205,11 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
     });
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Restore holiday on 25 Dec 2026" }),
+      screen.getByRole("button", { name: "Restore Holiday on 25 Dec 2026" }),
     );
 
     expect(
-      await screen.findByText("Restored holiday on 25 Dec 2026"),
+      await screen.findByText("Restored Holiday on 25 Dec 2026"),
     ).toBeVisible();
     await waitFor(async () =>
       expect(await rows()).toContain("25 DecChristmas Day"),
@@ -224,7 +224,7 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
     await addClosure("2026-12-25");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t add closure on 25 Dec 2026: it’s a worked holiday",
+      "Couldn’t add Closure on 25 Dec 2026: it’s a Worked Holiday",
     );
   });
 
@@ -232,14 +232,14 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
     const id = await addPayrollProvider("Archived Meanwhile Payroll");
     renderAt(`/providers/${id}/holidays/2026`, data);
     const remove = await screen.findByRole("button", {
-      name: "Remove holiday on 25 Dec 2026",
+      name: "Remove Holiday on 25 Dec 2026",
     });
     await data.archivePayrollProvider(id);
 
     fireEvent.click(remove);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t remove holiday on 25 Dec 2026: its payroll provider was archived",
+      "Couldn’t remove Holiday on 25 Dec 2026: its Payroll provider was archived",
     );
   });
 
@@ -253,7 +253,7 @@ describe("a Payroll provider's Closures and Worked Holidays", () => {
     expect(await rows()).toContain("24 DecClosure");
     expect(await rows()).toContain("25 DecChristmas DayWorked");
     expect(
-      screen.queryByRole("form", { name: "Add a closure" }),
+      screen.queryByRole("form", { name: "Add a Closure" }),
     ).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /Remove/ })).toBeNull();
     expect(
@@ -283,10 +283,10 @@ describe("/providers/:id/changes, of Closures and Worked Holidays", () => {
       Closure: "Thu 24 Dec 2026 · Christmas Eve → None",
     });
     expect(fieldsOf(worked!)).toEqual({
-      "Worked holiday": "None → Fri 25 Dec 2026",
+      "Worked Holiday": "None → Fri 25 Dec 2026",
     });
     expect(fieldsOf(restored!)).toEqual({
-      "Worked holiday": "Fri 25 Dec 2026 → None",
+      "Worked Holiday": "Fri 25 Dec 2026 → None",
     });
   });
 });

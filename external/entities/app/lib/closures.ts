@@ -31,7 +31,7 @@ export const closureChangeField = {
  * it wasn't (ADR 0063).
  */
 export const workedHolidayChangeField = {
-  label: "Worked holiday",
+  label: "Worked Holiday",
   format: (value) =>
     value === null
       ? "None"

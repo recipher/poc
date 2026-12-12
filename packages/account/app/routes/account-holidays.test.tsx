@@ -166,7 +166,7 @@ async function rows() {
 
 /** The Add form, once it shows. */
 const addForm = async () =>
-  within(await screen.findByRole("form", { name: "Add a closure" }));
+  within(await screen.findByRole("form", { name: "Add a Closure" }));
 
 /** Adds a Closure on `date`, named `name` if given, from the Add form. */
 async function addClosure(date: string, name?: string) {
@@ -254,7 +254,7 @@ describe("/accounts/:id/holidays, the Holidays tab", () => {
     await addClosure("2031-01-02", "Winter shutdown");
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Added closure on 2 Jan 2031",
+      "Added Closure on 2 Jan 2031",
     );
     await waitFor(async () =>
       expect(await rows()).toEqual(["2 JanWinter shutdownClosure"]),
@@ -275,7 +275,7 @@ describe("/accounts/:id/holidays, the Holidays tab", () => {
   });
 });
 
-describe("Add a closure", () => {
+describe("Add a Closure", () => {
   it("adds one with a name among the Holidays in date order, with a toast, as a Change to the Account", async () => {
     const id = await addAccount();
     renderAt(`/accounts/${id}/holidays/2026`);
@@ -283,7 +283,7 @@ describe("Add a closure", () => {
     await addClosure("2026-12-24", "Christmas Eve");
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Added closure on 24 Dec 2026",
+      "Added Closure on 24 Dec 2026",
     );
     await waitFor(async () =>
       expect(await rows()).toEqual([
@@ -320,7 +320,7 @@ describe("Add a closure", () => {
     await addClosure("2026-12-24", "Again");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t add closure on 24 Dec 2026: it’s already a closure",
+      "Couldn’t add Closure on 24 Dec 2026: it’s already a Closure",
     );
     expect(await rows()).toContain("24 DecClosure");
   });
@@ -333,7 +333,7 @@ describe("Add a closure", () => {
     await addClosure("2026-12-25");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t add closure on 25 Dec 2026: it’s a worked holiday",
+      "Couldn’t add Closure on 25 Dec 2026: it’s a Worked Holiday",
     );
   });
 
@@ -344,7 +344,7 @@ describe("Add a closure", () => {
     await addClosure("2026-12-24");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Couldn’t add closure on 24 Dec 2026: something went wrong. Try again.",
+      "Couldn’t add Closure on 24 Dec 2026: something went wrong. Try again.",
     );
   });
 });
@@ -357,12 +357,12 @@ describe("Remove and Restore", () => {
 
     fireEvent.click(
       await screen.findByRole("button", {
-        name: "Remove closure on 24 Dec 2026",
+        name: "Remove Closure on 24 Dec 2026",
       }),
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Removed closure on 24 Dec 2026",
+      "Removed Closure on 24 Dec 2026",
     );
     await waitFor(async () =>
       expect(await rows()).not.toContain("24 DecChristmas EveClosure"),
@@ -409,7 +409,7 @@ describe("Remove and Restore", () => {
     expect(await rows()).toContain("3 MarNo Holiday on this dateWorked");
 
     fireEvent.click(
-      screen.getByRole("button", { name: "Restore holiday on 3 Mar 2026" }),
+      screen.getByRole("button", { name: "Restore Holiday on 3 Mar 2026" }),
     );
 
     await waitFor(async () =>
@@ -427,7 +427,7 @@ describe("who sees Add, Remove and Restore", () => {
 
     await addForm();
     expect(
-      screen.getByRole("button", { name: "Remove closure on 24 Dec 2026" }),
+      screen.getByRole("button", { name: "Remove Closure on 24 Dec 2026" }),
     ).toBeVisible();
     expect(
       screen.getByRole("button", { name: "Restore Christmas Day" }),
@@ -450,7 +450,7 @@ describe("who sees Add, Remove and Restore", () => {
       "26 DecBoxing DayObserved 28 Dec",
     ]);
     expect(
-      screen.queryByRole("form", { name: "Add a closure" }),
+      screen.queryByRole("form", { name: "Add a Closure" }),
     ).not.toBeInTheDocument();
     expect(
       within(screen.getByRole("list", { name: "Holidays" })).queryByRole(
@@ -489,7 +489,7 @@ describe("who sees Add, Remove and Restore", () => {
 
     expect(await rows()).toContain("24 DecClosure");
     expect(
-      screen.queryByRole("form", { name: "Add a closure" }),
+      screen.queryByRole("form", { name: "Add a Closure" }),
     ).not.toBeInTheDocument();
     expect(
       within(screen.getByRole("list", { name: "Holidays" })).queryByRole(

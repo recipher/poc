@@ -110,14 +110,17 @@ export async function findAccountHolidays(
   if (!account) return undefined;
   const { country } = account;
   const inYear = (date: string) => date.startsWith(`${year}-`);
-  const [countryYear, heldYears, { closures, workedHolidays }] =
+  // A Holiday's Observed date may fall in the year either side of its
+  // date, so a Worked Holiday is matched to the Holidays of all three.
+  const [countryYears, heldYears, { closures, workedHolidays }] =
     await Promise.all([
       db
         .selectFrom("holidayCountryYears")
-        .select("holidays")
+        .select(["year", "holidays"])
         .where("country", "=", country)
-        .where("year", "=", year)
-        .executeTakeFirst(),
+        .where("year", ">=", year - 1)
+        .where("year", "<=", year + 1)
+        .execute(),
       db
         .selectFrom("holidayCountryYears")
         .select("year")
@@ -125,11 +128,17 @@ export async function findAccountHolidays(
         .execute(),
       daysOf(db, id),
     ]);
-  const holidays = (countryYear?.holidays ?? []).filter(
-    ({ regions }) => regions.length === 0,
-  );
+  const wholeCountry = ({ regions }: { regions: readonly string[] }) =>
+    regions.length === 0;
+  const countryYear = countryYears.find((each) => each.year === year);
+  const holidays = (countryYear?.holidays ?? []).filter(wholeCountry);
   const worked = new Set(workedHolidays.map(({ date }) => date));
-  const taken = new Set(holidays.map(takenOn));
+  const taken = new Set(
+    countryYears
+      .flatMap(({ holidays }) => holidays)
+      .filter(wholeCountry)
+      .map(takenOn),
+  );
   const days: AccountDay[] = [
     ...holidays.map((holiday): AccountDay => ({
       kind: "holiday",
