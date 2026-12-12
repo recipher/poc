@@ -25,6 +25,7 @@ export const gatedApps = [
   "service",
   "holidays",
   "entities",
+  "time",
 ] as const;
 
 export type GatedApp = (typeof gatedApps)[number];
@@ -62,7 +63,9 @@ export const gated: readonly Gated[] = [
  * an Account sees Entities, read-only, for their Accounts' Legal Entities,
  * with no `can_create` there (ADR 0062). Nothing writes Payroll's or
  * Entities' `member`s directly, and nothing asks the `can_create` Payroll's
- * `account_app` incidentally grants.
+ * `account_app` incidentally grants. And the Worker App as Time's
+ * `viewers_of`, so whoever may view the Worker App views Time, and no one
+ * else, with no tuples per User (ADR 0065).
  */
 export const fixedTuples: Tuple[] = [
   ...gated.map((app) => ({
@@ -73,6 +76,7 @@ export const fixedTuples: Tuple[] = [
   { user: "app:account", relation: "account_app", object: "app:worker" },
   { user: "app:account", relation: "account_app", object: "app:payroll" },
   { user: "app:account", relation: "viewer_app", object: "app:entities" },
+  { user: "app:worker", relation: "viewers_of", object: "app:time" },
 ];
 
 /**
