@@ -456,3 +456,35 @@ describe("the Schedules list's counts", () => {
     ]);
   });
 });
+
+describe("Out of date Drafts, as a Payroll provider's Closures and Worked Holidays change", () => {
+  it("are those one added in their span affects, and none once it's removed", async () => {
+    const { payGroupId, payrollProviderId } = await threeDrafts("SK");
+    const payrollProvider = {
+      party: "payrollProvider",
+      id: payrollProviderId,
+    } as const;
+    const none = {
+      "2026-12-01": false,
+      "2027-01-01": false,
+      "2027-02-01": false,
+    };
+
+    // Not in any Schedule's span.
+    await data.addClosure(payrollProvider, { date: "2027-01-20", name: null });
+    expect(await outOfDate(payGroupId)).toEqual(none);
+
+    // January's Funding, and February's, though no Holiday is on it.
+    await data.addClosure(payrollProvider, { date: "2027-01-27", name: null });
+    await data.addWorkedHoliday(payrollProvider, "2027-02-24");
+    expect(await outOfDate(payGroupId)).toEqual({
+      "2026-12-01": false,
+      "2027-01-01": true,
+      "2027-02-01": true,
+    });
+
+    await data.removeClosure(payrollProvider, "2027-01-27");
+    await data.removeWorkedHoliday(payrollProvider, "2027-02-24");
+    expect(await outOfDate(payGroupId)).toEqual(none);
+  });
+});
