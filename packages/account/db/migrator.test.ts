@@ -42,7 +42,7 @@ afterEach(() => {
 describe("Account's migrator", () => {
   it("migrates Account's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026122500_create_holiday_country_years",
+      migration: "2026122600_create_account_closures_and_worked_holidays",
     });
   });
 
@@ -93,7 +93,7 @@ describe("Account's migrator", () => {
 
     // FGA doesn't answer here, so the drain fails.
     expect(await handler()).toEqual({
-      migration: "2026122500_create_holiday_country_years",
+      migration: "2026122600_create_account_closures_and_worked_holidays",
     });
 
     expect(logged).toHaveBeenCalledWith(
