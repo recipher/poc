@@ -1,5 +1,4 @@
 import {
-  isRouteErrorResponse,
   Links,
   Meta,
   Outlet,
@@ -14,11 +13,12 @@ import {
   getUser,
   withUser,
 } from "@poc/auth/react-router.server";
-import { appSlugs } from "@poc/chrome/apps";
+import { appSlugs, findApp } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
 } from "@poc/chrome/components/isolated-layout";
+import { StatusPage } from "@poc/chrome/components/status-page";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { chooseTheme } from "@poc/chrome/theme";
 import {
@@ -60,6 +60,9 @@ import { revalidateUnlessSessionEnded } from "./lib/session-ended";
  * entry in the sidebar.
  */
 const slug = "settings";
+
+/** This App's name, as the navigation and its status pages show it. */
+const label = findApp(slug)?.label ?? slug;
 
 /** How this App is framed: at `/settings/*` in the Shell. */
 const frame = {
@@ -200,32 +203,14 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
   // Undefined if the root loader itself failed.
   const isolation = useRouteLoaderData<typeof loader>("root")?.isolation;
 
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
-  let stack: string | undefined;
-
-  if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
-    details =
-      error.status === 404
-        ? "The requested page could not be found."
-        : error.statusText || details;
-  } else if (import.meta.env.DEV && error && error instanceof Error) {
-    details = error.message;
-    stack = error.stack;
-  }
-
   return (
     <ChromeInIsolation slug={slug} isolation={isolation}>
-      <main className="container mx-auto p-4 pt-16">
-        <h1>{message}</h1>
-        <p>{details}</p>
-        {stack && (
-          <pre className="w-full overflow-x-auto p-4">
-            <code>{stack}</code>
-          </pre>
-        )}
-      </main>
+      <StatusPage
+        error={error}
+        app={label}
+        home="/"
+        dev={import.meta.env.DEV}
+      />
     </ChromeInIsolation>
   );
 }

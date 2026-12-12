@@ -254,7 +254,7 @@ test.describe("an Account Owner", () => {
     await page.goto(`${urls.shell}/account/accounts/${acmeId}`);
 
     await expect(
-      appIn(page).getByRole("heading", { name: "404" }),
+      appIn(page).getByText("Not found", { exact: true }),
     ).toBeVisible();
   });
 
@@ -329,7 +329,7 @@ test.describe("an Account Owner", () => {
     await page.goto(`${urls.shell}/worker/workers/${sanneWorkerId}`);
 
     await expect(
-      appIn(page).getByRole("heading", { name: "404" }),
+      appIn(page).getByText("Not found", { exact: true }),
     ).toBeVisible();
   });
 });
@@ -636,7 +636,7 @@ test.describe("a User who isn't an Administrator, reaching Service anyway", () =
     await expect(
       app.getByRole("heading", { name: "Not permitted" }),
     ).toBeVisible();
-    await expect(app.getByRole("heading", { name: "404" })).toHaveCount(0);
+    await expect(app.getByText("Not found", { exact: true })).toHaveCount(0);
     await expect(page).toHaveTitle("Not permitted");
     await expect(page).toHaveURL(`${urls.shell}/service/nope`);
   });
