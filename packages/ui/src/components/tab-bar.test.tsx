@@ -1,0 +1,73 @@
+import { render, screen, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { TabBar, type Tab } from "./tab-bar";
+
+/**
+ * A router's link, standing in for React Router's or Next.js's: like them,
+ * it passes on the props the TabBar hands it.
+ */
+function RouterLink({
+  href,
+  ...props
+}: { href: string } & React.ComponentProps<"a">) {
+  return <a data-router="stub" href={href} {...props} />;
+}
+
+function renderTabBar(tabs: Tab[]) {
+  render(
+    <TabBar
+      label="Worker"
+      tabs={tabs}
+      renderLink={(props) => <RouterLink {...props} />}
+    />,
+  );
+  return within(screen.getByRole("navigation", { name: "Worker" }));
+}
+
+describe("TabBar", () => {
+  it("links each tab to its page, marking the current one", () => {
+    const bar = renderTabBar([
+      { label: "Profile", href: "/workers/1", current: true },
+      { label: "Notes", href: "/workers/1/notes", current: false },
+    ]);
+
+    const profile = bar.getByRole("link", { name: "Profile" });
+    expect(profile).toHaveAttribute("href", "/workers/1");
+    expect(profile).toHaveAttribute("aria-current", "page");
+    expect(profile).toHaveAttribute("data-router", "stub");
+    const notes = bar.getByRole("link", { name: "Notes" });
+    expect(notes).toHaveAttribute("href", "/workers/1/notes");
+    expect(notes).not.toHaveAttribute("aria-current");
+    expect(notes).not.toHaveAttribute("aria-disabled");
+  });
+
+  it("shows a disabled tab greyed, as text that can't be followed or focused", () => {
+    const bar = renderTabBar([
+      { label: "Leave", disabled: true },
+      { label: "Absence", disabled: true },
+    ]);
+
+    expect(bar.queryAllByRole("link")).toHaveLength(0);
+    const leave = bar.getByText("Leave");
+    expect(leave.tagName).toBe("SPAN");
+    expect(leave).toHaveAttribute("aria-disabled", "true");
+    expect(leave).not.toHaveAttribute("href");
+    expect(leave).not.toHaveAttribute("tabindex");
+    expect(leave).toHaveClass("text-muted-foreground/50");
+  });
+
+  it("links the tabs that aren't disabled beside one that is", () => {
+    const bar = renderTabBar([
+      { label: "Profile", href: "/workers/1", current: true },
+      { label: "Leave", disabled: true },
+    ]);
+
+    expect(bar.getAllByRole("link")).toHaveLength(1);
+    expect(bar.getByRole("link", { name: "Profile" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(bar.getByText("Leave")).toHaveAttribute("aria-disabled", "true");
+  });
+});
