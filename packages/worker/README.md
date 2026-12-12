@@ -37,6 +37,16 @@ Worker writes each Worker's tuples to FGA, and its Owners' membership of the Wor
 - **A trigger on `workers` enqueues**: every insert, and every update that changes `email` or `account_id`. So the App's writes, an Email change's moves, the seed and hand-written SQL all enqueue. Archive and restore write no tuples: membership counts Archived Workers.
 - **Who drains**: each write that may change a Worker's Owner or Account, after its commit and before publishing its Event (a failure is logged and the save still succeeds); `WorkerOutboxSweep`, with the Event outbox; the migrator, after the migrations and seed; and locally `db:migrate`, `db:seed` and e2e's rebuild (`db/local.ts`: `worker_e2e` to the `e2e` store, else `dev`).
 
+## Pay groups
+
+A Worker is paid in at most one Pay group, a nullable `pay_group_id` on `workers` with no foreign key, since the Copies may lag ([ADR 0061](../../docs/adr/0061-a-workers-pay-group-is-kept-by-worker-and-entities-changes-that-break-it-make-them-misassigned.md)). Existing Workers, and the seed's, have none.
+
+- **Only an Administrator changes it**, on the add and edit forms, through `addWorker` and `editWorker`'s `administrator` option. Anyone else's save keeps it as it is, whatever the form posted, and their form shows it read-only, or, on Add, not at all. An Archived Worker's is read-only, as the rest of it is.
+- **The choices** are `listPayGroups` (the Copy's un-Archived Pay groups of un-Archived Legal Entities, by legal name then name), narrowed in the form by `payGroupsFor` (`app/lib/pay-groups.ts`) to the Country and Account chosen, so changing either offers others. "None" clears it.
+- **The rule**, `fitsWorker` in the same module, is shared by the form and the server: the Legal Entity is registered in the Worker's Country (not its Region), and is Internal or the Worker's Account's. A new or changed Pay group that's unknown, Archived, of an Archived Legal Entity or doesn't fit is refused as `payGroupUnavailable`, shown on the field.
+- **The page** shows "Pay group: <name>, <Legal Entity>", each linked to its page in Entities (`/schedules/<id>`, `/entities/<id>`) for an Administrator, the only User Entities lets in. It hears the `pay-group` and `legal-entity` Nudges for its own Pay group and Legal Entity.
+- **Each change** is a Change in the History, shown by the Copies' current names, and goes out on `Worker changed` with the record's `payGroupId`, so the Inbox tells the Owners.
+
 ## Notes
 
 A Worker's Notes tab (`app/routes/worker-notes.tsx`, at the Worker's own address) lists its **Notes** newest first, paged by `notes-page` as the Changes tab is by `changes-page`, with a form above them for a User who may add one.

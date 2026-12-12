@@ -115,6 +115,7 @@ export interface Workers {
   id: string;
   location: string;
   name: string;
+  payGroupId: string | null;
   region: string | null;
   role: string;
   startDate: string;

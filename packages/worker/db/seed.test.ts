@@ -29,6 +29,7 @@ const sanne: Selectable<Workers> = {
   startDate: "2021-03-15",
   // Acme Construction.
   accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+  payGroupId: null,
   archived: false,
   version: 1,
   createdAt: seededAt,
@@ -96,6 +97,7 @@ const sanneAdded = {
     email: "sannevisser@recipher.co.uk",
     startDate: "2021-03-15",
     accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+    payGroupId: null,
     archived: false,
   },
 };
@@ -262,6 +264,7 @@ describe("Worker's seed", () => {
             email: "sannevisser@recipher.co.uk",
             startDate: "2021-03-15",
             accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
+            payGroupId: null,
             archived: false,
             version: 4,
             updatedAt: reseeded.updatedAt.toISOString(),

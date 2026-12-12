@@ -44,7 +44,8 @@ import type { Route } from "./+types/worker-edit";
  * The email is read-only without `can_change_email`, and the Account
  * without `can_change_account`; anyone but an Administrator who may
  * change it must choose one. One who may not keeps it as it is, none
- * included.
+ * included. Only an Administrator may change the Pay group, so only they
+ * get the Pay groups to choose among.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const may = await recordActions(
@@ -56,18 +57,20 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const worker = await workers.findWorker(params.id);
   if (!worker) throw data(null, { status: 404 });
   if (worker.archived || !may.can_edit) throw toWorker(request, worker.id);
+  const administrator = await isAdministrator(context);
   return {
     worker,
     accountViewable: await workerAccountViewable(context, worker),
+    administrator,
     emailEditable: may.can_change_email,
     asksOwnerChange:
       may.can_change_email === true && emailChangeOffered(worker.email),
     accountEditable: may.can_change_account,
-    accountRequired:
-      may.can_change_account && !(await isAdministrator(context)),
+    accountRequired: may.can_change_account && !administrator,
     accounts: may.can_change_account
       ? await accountOptions(context, workers, worker)
       : currentAccount(worker),
+    payGroups: administrator ? await workers.listPayGroups() : undefined,
   };
 }
 
@@ -78,7 +81,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * Administrator, to none. Where the Email change is offered, a changed
  * email needs the User's Owner change (ADR 0042): a New Owner saves it;
  * the Same person keeps it, asking Settings to change the Owner's email.
- * Elsewhere, it makes a New Owner, whatever was chosen.
+ * Elsewhere, it makes a New Owner, whatever was chosen. Only an
+ * Administrator's save changes the Pay group: anyone else's keeps it.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const may = await recordActions(
@@ -109,11 +113,13 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   }
   const edited = await workers.editWorker(params.id, submitted.input, {
     samePerson: asking && choice === "samePerson",
+    administrator: await isAdministrator(context, { mutation: true }),
   });
   if (!edited.ok) {
     if (
       edited.failure === "emailTaken" ||
-      edited.failure === "accountUnavailable"
+      edited.failure === "accountUnavailable" ||
+      edited.failure === "payGroupUnavailable"
     ) {
       return invalid(failed(edited.failure), submitted.values);
     }
@@ -162,11 +168,13 @@ export default function WorkerEdit({
   const {
     worker,
     accountViewable,
+    administrator,
     accounts,
     emailEditable,
     asksOwnerChange,
     accountEditable,
     accountRequired,
+    payGroups,
   } = loaderData;
   const { search } = useLocation();
   const oneWorker = useOneRecord();
@@ -181,6 +189,7 @@ export default function WorkerEdit({
       asksOwnerChange={asksOwnerChange}
       accountEditable={accountEditable}
       accountRequired={accountRequired}
+      payGroups={payGroups}
       invalid={invalidIn(actionData)}
       cancelTo={{ pathname: `/workers/${worker.id}`, search }}
     />
@@ -190,7 +199,11 @@ export default function WorkerEdit({
   return oneWorker ? (
     <ProfileSplit
       label="Worker"
-      profile={<RecordProfile {...workerIdentity(worker, accountViewable)} />}
+      profile={
+        <RecordProfile
+          {...workerIdentity(worker, { accountViewable, administrator })}
+        />
+      }
     >
       {form}
     </ProfileSplit>
