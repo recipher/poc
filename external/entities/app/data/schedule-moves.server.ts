@@ -4,6 +4,7 @@
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { partyKinds } from "../lib/milestone-sets.ts";
 import { partsOf } from "../lib/schedules/days.ts";
 import { movesOf } from "../lib/schedules/moves.ts";
 import type {
@@ -13,8 +14,6 @@ import type {
 } from "../lib/schedules/schedule.ts";
 
 import type { ListedSchedule } from "./schedule-records.server.ts";
-
-const parties: readonly Party[] = ["legalEntity", "account", "payrollProvider"];
 
 /**
  * Why each of `schedules`' dates moved off its gap-alone day, by Schedule
@@ -53,7 +52,7 @@ export async function movesIn(
   const [milestones, countryYears] = await Promise.all([
     db
       .selectFrom("milestones")
-      .select(["versionId", "legalEntity", "account", "payrollProvider"])
+      .select(["versionId", ...partyKinds])
       .where("versionId", "in", versionIds)
       .orderBy("versionId")
       .orderBy("position")
@@ -73,7 +72,7 @@ export async function movesIn(
   for (const { versionId, ...milestone } of milestones) {
     keeps.set(versionId, [
       ...(keeps.get(versionId) ?? []),
-      parties.filter((party) => milestone[party]),
+      partyKinds.filter((party) => milestone[party]),
     ]);
   }
   return new Map(

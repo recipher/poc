@@ -5,6 +5,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { partyKinds } from "../lib/milestone-sets.ts";
 import {
   effectivePayrollProviderId,
   type PayGroup,
@@ -88,15 +89,7 @@ export async function loadScheduleInputs(
   if (!version) return { ...loaded, input: undefined };
   const milestones = await db
     .selectFrom("milestones")
-    .select([
-      "name",
-      "side",
-      "days",
-      "role",
-      "legalEntity",
-      "account",
-      "payrollProvider",
-    ])
+    .select(["name", "side", "days", "role", ...partyKinds])
     .where("versionId", "=", version.id)
     .orderBy("position")
     .execute();
