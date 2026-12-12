@@ -31,31 +31,35 @@ export function PartyToggles({
     <div
       role="group"
       aria-labelledby={label}
-      className="flex flex-wrap items-center gap-2 text-xs"
+      className="flex items-baseline gap-2 text-xs"
     >
-      <span id={label} className="text-muted-foreground">
+      {/* The title keeps its own column, so Parties that wrap line up
+          under each other, not under it. */}
+      <span id={label} className="shrink-0 text-muted-foreground">
         Holidays of
       </span>
-      {parties.map(({ party, name, country, region }) => (
-        <button
-          key={party}
-          type="button"
-          aria-pressed={!hidden.has(party)}
-          onClick={() => onToggle(party)}
-          className={cn(
-            "flex cursor-pointer items-center gap-1.5 rounded-full border px-2 py-0.5",
-            hidden.has(party) ? "opacity-50" : partyColours[party].soft,
-          )}
-        >
-          <span
-            aria-hidden
-            className={cn("size-2 rounded-full", partyColours[party].dot)}
-          />
-          <span className="font-medium">{partyNames[party]}</span>
-          <span className="text-muted-foreground">{name}</span>
-          <CountryAndRegion country={country} region={region} />
-        </button>
-      ))}
+      <div className="flex flex-wrap items-center gap-2">
+        {parties.map(({ party, name, country, region }) => (
+          <button
+            key={party}
+            type="button"
+            aria-pressed={!hidden.has(party)}
+            onClick={() => onToggle(party)}
+            className={cn(
+              "flex cursor-pointer items-center gap-1.5 rounded-full border px-2 py-0.5",
+              hidden.has(party) ? "opacity-50" : partyColours[party].soft,
+            )}
+          >
+            <span
+              aria-hidden
+              className={cn("size-2 rounded-full", partyColours[party].dot)}
+            />
+            <span className="font-medium">{partyNames[party]}</span>
+            <span className="text-muted-foreground">{name}</span>
+            <CountryAndRegion country={country} region={region} />
+          </button>
+        ))}
+      </div>
     </div>
   );
 }
