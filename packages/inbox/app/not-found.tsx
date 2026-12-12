@@ -1,12 +1,11 @@
-"use client";
+import { StatusPage } from "@poc/chrome/components/status-page";
 
-/** Any path the Inbox has no page for, shown inside the Shell like any page. */
+import { label } from "./app";
+
+/**
+ * Any path the Inbox has no page for, as a status page inside the layout, framed
+ * or in Isolation, so with no top bar.
+ */
 export default function NotFound() {
-  return (
-    <main className="container mx-auto p-4 pt-16">
-      <title>404</title>
-      <h1>404</h1>
-      <p>The requested page could not be found.</p>
-    </main>
-  );
+  return <StatusPage error={{ status: 404 }} app={label} home="/" />;
 }
