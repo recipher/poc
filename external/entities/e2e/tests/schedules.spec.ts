@@ -102,7 +102,7 @@ test("an Administrator generates a year, sees the Generation's result, and appro
   await generate(page, { wholeYear: nextYear });
   await expect(
     page.getByText(
-      "12 pay periods, built against Monthly (internal), version 1.",
+      "12 pay periods, built against Monthly (internal), version 2.",
     ),
   ).toBeVisible();
   await page.getByRole("button", { name: "Generate" }).click();

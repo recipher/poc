@@ -82,7 +82,8 @@ describe("entities_app", () => {
       .values({
         id: versionId,
         milestoneSetId: set.id,
-        number: 2,
+        // After the seed's version 2.
+        number: 3,
         madeBy: { id: "auth0|alice", name: "Alice", email: "a@example.com" },
       })
       .execute();

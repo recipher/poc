@@ -29,7 +29,7 @@ import {
 import type { PayFrequency } from "../lib/pay-groups.ts";
 import { ulid } from "../lib/ulid.ts";
 import type { MilestoneSetInput } from "./milestone-set-input.server.ts";
-import { isUniqueClash, updatedBy } from "./writes.server.ts";
+import { inTransaction, isUniqueClash, updatedBy } from "./writes.server.ts";
 
 /** A page of the Milestone sets list. */
 export interface MilestoneSetsPage {
@@ -139,7 +139,8 @@ export interface MilestoneSetsData {
    * name, and the Milestones added, removed, moved or changed
    * (`compareMilestones`), naming the new version, if any. A save that
    * changes nothing writes nothing. The last save wins: there's no version
-   * check. Refused, as adding is, if another set has its name.
+   * check. Refused, as adding is, if another set has its name. Joins the
+   * transaction it's given, as the seed's (`inTransaction`).
    */
   saveMilestoneSet(
     id: string,
@@ -588,61 +589,60 @@ export function createMilestoneSetsData(
           .where("id", "=", id)
           .executeTakeFirstOrThrow();
       return refusingTakenName(input.name, ownFrequencyAndKind, () =>
-        db
-          .transaction()
-          .execute(async (trx): Promise<SaveMilestoneSetResult> => {
-            const current = await trx
-              .selectFrom("milestoneSets")
-              .select(["name", "frequency", "kind", "archived", "version"])
-              .where("id", "=", id)
-              // Locked, so of two saves the second waits, then compares with
-              // the version the first made.
-              .forUpdate()
-              .executeTakeFirst();
-            if (!current) return { ok: false, failure: "notFound" };
-            if (current.archived) return { ok: false, failure: "archived" };
-            const latest = (await findIn(trx, id))!;
-            const milestonesChanged = !sameMilestones(
-              latest.version.milestones,
-              input.milestones,
-            );
-            if (current.name === input.name && !milestonesChanged) {
-              return { ok: true, value: latest };
-            }
-            const saved = await trx
-              .updateTable("milestoneSets")
-              .set({ name: input.name, ...updatedByAuthor })
-              .where("id", "=", id)
-              .returning(["version"])
-              .executeTakeFirstOrThrow();
-            const number = latest.version.number + 1;
-            const changed = milestonesChanged
-              ? compareMilestones(latest.version.milestones, input.milestones)
-              : undefined;
-            if (changed) await addVersion(trx, id, number, input.milestones);
-            await addChange(trx, {
-              record: "milestone-set",
-              kind: "edited",
-              by: author,
-              before: {
-                name: current.name,
-                ...(changed && {
-                  milestones: changed.before,
-                  milestoneSetVersion: latest.version.number,
-                }),
-              },
-              after: {
-                id,
-                version: saved.version,
-                name: input.name,
-                ...(changed && {
-                  milestones: changed.after,
-                  milestoneSetVersion: number,
-                }),
-              },
-            });
-            return { ok: true, value: (await findIn(trx, id))! };
-          }),
+        // The seed's transaction, when it saves the defaults' Milestones.
+        inTransaction(db, async (trx): Promise<SaveMilestoneSetResult> => {
+          const current = await trx
+            .selectFrom("milestoneSets")
+            .select(["name", "frequency", "kind", "archived", "version"])
+            .where("id", "=", id)
+            // Locked, so of two saves the second waits, then compares with
+            // the version the first made.
+            .forUpdate()
+            .executeTakeFirst();
+          if (!current) return { ok: false, failure: "notFound" };
+          if (current.archived) return { ok: false, failure: "archived" };
+          const latest = (await findIn(trx, id))!;
+          const milestonesChanged = !sameMilestones(
+            latest.version.milestones,
+            input.milestones,
+          );
+          if (current.name === input.name && !milestonesChanged) {
+            return { ok: true, value: latest };
+          }
+          const saved = await trx
+            .updateTable("milestoneSets")
+            .set({ name: input.name, ...updatedByAuthor })
+            .where("id", "=", id)
+            .returning(["version"])
+            .executeTakeFirstOrThrow();
+          const number = latest.version.number + 1;
+          const changed = milestonesChanged
+            ? compareMilestones(latest.version.milestones, input.milestones)
+            : undefined;
+          if (changed) await addVersion(trx, id, number, input.milestones);
+          await addChange(trx, {
+            record: "milestone-set",
+            kind: "edited",
+            by: author,
+            before: {
+              name: current.name,
+              ...(changed && {
+                milestones: changed.before,
+                milestoneSetVersion: latest.version.number,
+              }),
+            },
+            after: {
+              id,
+              version: saved.version,
+              name: input.name,
+              ...(changed && {
+                milestones: changed.after,
+                milestoneSetVersion: number,
+              }),
+            },
+          });
+          return { ok: true, value: (await findIn(trx, id))! };
+        }),
       );
     },
 

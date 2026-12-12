@@ -232,6 +232,55 @@ describe("Entities' seeded Schedules", () => {
     }
   });
 
+  it("build each Schedule against its default Milestone set's seeded version 2, a date for each of its Milestones", async () => {
+    for (const id of withSchedules) {
+      for (const { draft, versions } of await data.listSchedules(id)) {
+        for (const schedule of [...(draft ? [draft] : []), ...versions]) {
+          const set = await owner
+            .selectFrom("milestoneSetVersions")
+            .select("number")
+            .where("id", "=", schedule.inputs.milestoneSetVersionId)
+            .executeTakeFirstOrThrow();
+          expect(set.number).toBe(2);
+          expect(schedule.dates.length).toBeGreaterThan(5);
+        }
+      }
+    }
+    const [first] = await data.listSchedules(recipherMonthly);
+    expect(first!.versions[0]!.dates.map(({ milestone }) => milestone)).toEqual(
+      [
+        "Variable pay cutoff",
+        "Payroll input deadline",
+        "Payroll run",
+        "Approval",
+        "Funding",
+        "Pay date",
+        "Payslips issued",
+        "Pension submission",
+        "Tax filing",
+        "Journal posted",
+        "Reconciliation",
+      ],
+    );
+  });
+
+  it("move some Milestones other than the Pay date off non-working days in every Pay group with Schedules", async () => {
+    for (const id of withSchedules) {
+      const moved = (await data.listSchedules(id)).flatMap(
+        ({ draft, versions }) =>
+          [...(draft ? [draft] : []), ...versions].flatMap(({ dates }) =>
+            dates.filter(
+              ({ milestone, gapAlone, landed }) =>
+                milestone !== "Pay date" && gapAlone !== landed,
+            ),
+          ),
+      );
+      // In December, the Four-weekly in Portugal has none.
+      if (id === portugalFourWeekly && moved.length === 0) continue;
+      expect(moved.length).toBeGreaterThan(0);
+    }
+  });
+
   it("credit every Generation and approval to System", async () => {
     for (const id of withSchedules) {
       for (const generation of await data.listGenerations(id)) {

@@ -138,7 +138,7 @@ describe("/schedules/:payGroupId", () => {
     expect(await details("Monthly")).toEqual({
       "Legal entity": "Acme Construction Ltd",
       "Pay dates": "Monthly · paid on the last day of the period",
-      "Milestone set": "Monthly (external), version 1",
+      "Milestone set": "Monthly (external), version 2",
     });
   });
 
@@ -243,7 +243,12 @@ describe("/schedules/:payGroupId", () => {
       "Status",
       "Chosen",
       "Pay period",
+      "Timesheet cutoff",
+      "Payroll run",
+      "Approval",
+      "Funding",
       "Pay date",
+      "Payslips issued",
     ]);
     const shown = await periods();
     expect(shown).toHaveLength(56);

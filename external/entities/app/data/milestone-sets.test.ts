@@ -27,7 +27,7 @@ const namesOf = (page: { milestoneSets: { name: string }[] }) =>
 afterEach(() => removeAddedMilestoneSets(owner));
 
 describe("searchMilestoneSets", () => {
-  it("lists the open ones by name, the ten seeded defaults at version 1", async () => {
+  it("lists the open ones by name, the ten seeded defaults at version 2", async () => {
     const page = await data.searchMilestoneSets("");
 
     expect(namesOf(page)).toEqual([
@@ -49,7 +49,7 @@ describe("searchMilestoneSets", () => {
       kind: "internal",
       isDefault: true,
       archived: false,
-      latestVersion: 1,
+      latestVersion: 2,
     });
     expect(page).toEqual(expect.objectContaining({ page: 1, pages: 1 }));
   });
@@ -208,7 +208,7 @@ describe("listMilestoneSetChanges", () => {
         id: newId(),
         recordKind: "milestone-set",
         recordId: monthly!.id,
-        version: 2,
+        version: 3,
         kind: "archived",
         author: JSON.stringify(SYSTEM),
         before: JSON.stringify({ archived: false }),
@@ -220,10 +220,14 @@ describe("listMilestoneSetChanges", () => {
       monthly!.id,
     );
 
-    expect(changes.map(({ kind }) => kind)).toEqual(["archived", "added"]);
+    expect(changes.map(({ kind }) => kind)).toEqual([
+      "archived",
+      "edited",
+      "added",
+    ]);
     expect({ page, pages }).toEqual({ page: 1, pages: 1 });
     expect(
-      (await data.listMilestoneSetChanges(monthly!.id, { size: 1, page: 2 }))
+      (await data.listMilestoneSetChanges(monthly!.id, { size: 1, page: 3 }))
         .changes,
     ).toEqual([expect.objectContaining({ kind: "added" })]);
   });
