@@ -2,7 +2,7 @@
 // worked out again from the Copy of Holidays as it is now whenever it's
 // shown (ADR 0059), so a later Holiday edit or a purge can leave a moved
 // date with no reason, said as just where it moved from.
-import { partyNames } from "../milestone-sets";
+import { partyNameOf, partyNames } from "../milestone-sets";
 import { isoWeekdayNames } from "../working-weeks";
 import { isoWeekdayOf } from "./days";
 import { dayLabel } from "./pay-periods";
@@ -32,9 +32,10 @@ export interface ExplainedSchedule {
  * Why each of `schedule`'s dates moved off its gap-alone day, in its
  * order: for each Party its Milestone keeps, with the place and Working
  * week the Schedule was built with, the Holidays `countryYears` (the Copy
- * now) has on that day and whether it's outside the Working week, the
- * Operations team's with its name now, should it be given. Empty for a
- * date that didn't move, or one the Copy no longer explains.
+ * now) has on that day and whether it's outside the Working week, each
+ * with its Party as said (`partyNameOf`), the Operations team by its name
+ * now, should it be given. Empty for a date that didn't move, or one the
+ * Copy no longer explains.
  */
 export function movesOf(
   schedule: ExplainedSchedule,
@@ -47,12 +48,10 @@ export function movesOf(
       const place = schedule.inputs.parties[party];
       return place ? [{ party, ...place }] : [];
     });
-    return whyNotWorkingOn(calendar, parties, gapAlone).map((reason) =>
-      reason.party === "operationsTeam" &&
-      schedule.operationsTeamName !== undefined
-        ? { ...reason, partyName: schedule.operationsTeamName }
-        : reason,
-    );
+    return whyNotWorkingOn(calendar, parties, gapAlone).map((reason) => ({
+      ...reason,
+      partyName: partyNameOf(reason.party, schedule.operationsTeamName),
+    }));
   });
 }
 

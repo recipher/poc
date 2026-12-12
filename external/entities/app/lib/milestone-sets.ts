@@ -171,6 +171,14 @@ export interface MilestoneSetWithVersion extends MilestoneSet {
   version: MilestoneSetVersion;
 }
 
+/**
+ * A Party as the screens say it: the Operations team by its name, should
+ * `operationsTeamName` give it, `UK Payroll Team`, each other Party by its
+ * role, `Legal entity`.
+ */
+export const partyNameOf = (party: Party, operationsTeamName?: string) =>
+  (party === "operationsTeam" && operationsTeamName) || partyNames[party];
+
 /** A Milestone's Parties as the screens list them: "Legal entity, Account". */
 export const partiesInWords = (parties: Parties) =>
   partyKinds

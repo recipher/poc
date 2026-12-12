@@ -53,22 +53,26 @@ describe("movesOf", () => {
           kind: "holiday",
           name: "Good Friday",
           party: "legalEntity",
+          partyName: "Legal entity",
           place: "GB",
         },
         {
           kind: "holiday",
           name: "Spring Day",
           party: "legalEntity",
+          partyName: "Legal entity",
           place: "GB-SCT",
         },
         {
           kind: "holiday",
           name: "Good Friday",
           party: "payrollProvider",
+          partyName: "Payroll provider",
           place: "IE",
         },
       ],
-      [{ kind: "outside-working-week", party: "legalEntity", country: "GB" }],
+      [{ kind: "outside-working-week", party: "legalEntity",
+          partyName: "Legal entity", country: "GB" }],
       [],
     ]);
   });

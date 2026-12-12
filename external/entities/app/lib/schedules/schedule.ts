@@ -79,9 +79,9 @@ export interface ScheduleInput {
 /**
  * Why a date moved off a day, for one of its Parties: a Holiday kept in
  * `place` (its Country's code, or its Region's for a Region's Holiday), or
- * a day outside its Country's Working week. `partyName` is the Party's
- * name now, should it be said by it: the Operations team's, when its
- * moves are explained (ADR 0059).
+ * a day outside its Country's Working week. `partyName` is the Party as
+ * said once its moves are explained (`movesOf`): the Operations team by
+ * its name now (ADR 0059), the others by role.
  */
 export type MoveReason = { party: Party; partyName?: string } & (
   | { kind: "holiday"; name: string; place: string }
