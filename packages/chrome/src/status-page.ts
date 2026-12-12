@@ -1,7 +1,7 @@
 /**
  * The status page's look, shared by the Maintenance page (ADR 0048) and the
- * error pages, so they can't drift apart: its stylesheet and its frame (a
- * top bar and a column). Strings, not components, so the Maintenance page
+ * error pages, so they can't drift apart: its stylesheet, its frame (a top
+ * bar and a column) and its heading. Strings, not components, so the Maintenance page
  * stays a whole document needing no stylesheet and no React.
  *
  * Every rule is scoped under the root class `.status-page`, tokens included,
@@ -77,8 +77,6 @@ export const statusPageStyles = `
 .status-page .pill{display:inline-flex;align-items:center;gap:.5rem;padding:.25rem .75rem;border-radius:999px;background:var(--amber-background);color:var(--amber-foreground);font-size:.8125rem;font-weight:500;letter-spacing:0}
 .status-page .dot{width:.5rem;height:.5rem;border-radius:999px;background:var(--amber);animation:status-page-pulse 2s infinite}
 @keyframes status-page-pulse{50%{opacity:.35}}
-.status-page .heading{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:0 0 2rem}
-.status-page .heading h1{margin:0}
 .status-page .pill.neutral{background:var(--muted);color:var(--muted-foreground)}
 .status-page .pill.neutral .dot{background:var(--muted-foreground);animation:none}
 .status-page .pill.red{background:var(--red-background);color:var(--red-foreground)}
@@ -134,6 +132,27 @@ export function statusPageFrame({
   return `${top ? topBar(top) : ""}<div class="column">
 ${content}
 </div>`;
+}
+
+/**
+ * The status page's heading: `name` (an App's label, or "Pock") with a pill
+ * saying its state, amber unless `tone` says otherwise. Its accessible name
+ * is `label`, which says the state too where the pill matters to it ("Worker
+ * is under maintenance"), or only `name` by default.
+ */
+export function statusPageHeading({
+  name,
+  pill,
+  tone,
+  label = name,
+}: {
+  name: string;
+  pill: string;
+  tone?: "neutral" | "red";
+  label?: string;
+}): string {
+  const pillClass = tone ? `pill ${tone}` : "pill";
+  return `<h1 aria-label="${escapeHtml(label)}"><span>${escapeHtml(name)}</span> <span class="${pillClass}"><span class="dot"></span>${escapeHtml(pill)}</span></h1>`;
 }
 
 function topBar({ label, detail, icon }: StatusTopBar) {

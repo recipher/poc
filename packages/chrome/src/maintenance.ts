@@ -1,7 +1,8 @@
 import { apps, findApp } from "./apps";
 import {
-  escapeHtml as escape,
+  escapeHtml,
   statusPageFrame,
+  statusPageHeading,
   statusPageStyles,
 } from "./status-page";
 import { themeScript } from "./theme-script";
@@ -50,7 +51,7 @@ export function maintenancePage({
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${escape(heading)}</title>
+<title>${escapeHtml(heading)}</title>
 <script>${themeScript}</script>
 <script>${framedScript}</script>
 <style>${statusPageStyles}</style>
@@ -59,17 +60,17 @@ export function maintenancePage({
 ${statusPageFrame({
   top: { label: "Pock", detail: "Status", icon: wrench },
   content: `<main>
-<h1 aria-label="${escape(heading)}"><span>${escape(name)}</span> <span class="pill"><span class="dot"></span>Under maintenance</span></h1>
+${statusPageHeading({ name, pill: "Under maintenance", label: heading })}
 ${progress(started, back)}
 <section aria-labelledby="updates">
 <h2 id="updates">Updates</h2>
-<ol aria-labelledby="updates" class="updates"><li>${started ? time(started) : ""}<p>${escape(message ?? "Closed until maintenance work is completed.")}</p></li></ol>
+<ol aria-labelledby="updates" class="updates"><li>${started ? time(started) : ""}<p>${escapeHtml(message ?? "Closed until maintenance work is completed.")}</p></li></ol>
 </section>
 ${app ? "" : appList()}
 ${app ? `<p class="elsewhere">The rest of Pock is still open — pick another App from the menu.</p>` : ""}
 ${local ? `<p class="note"><code>POC_MAINTENANCE</code> on this server shut it, so <code>npm run maintenance</code> can’t reopen it: restart the server without <code>POC_MAINTENANCE</code>.</p>` : ""}
 </main>
-<footer hidden>This page checks again every minute and opens ${escape(name)} when it’s back. Next check in <span data-next>60</span> s.</footer>`,
+<footer hidden>This page checks again every minute and opens ${escapeHtml(name)} when it’s back. Next check in <span data-next>60</span> s.</footer>`,
 })}
 <script>${behaviour}</script>
 </body>
@@ -112,7 +113,7 @@ function appList() {
   const rows = apps
     .map(
       ({ label }) =>
-        `<li><span>${escape(label)}</span><span class="state">Under maintenance</span></li>`,
+        `<li><span>${escapeHtml(label)}</span><span class="state">Under maintenance</span></li>`,
     )
     .join("");
   return `<section aria-labelledby="apps">
@@ -123,7 +124,7 @@ function appList() {
 
 /** `date` as a `<time>`, in UTC until the script shows it in local time. */
 function time(date: Date) {
-  return `<time datetime="${date.toISOString()}">${escape(utc(date))}</time>`;
+  return `<time datetime="${date.toISOString()}">${escapeHtml(utc(date))}</time>`;
 }
 
 /** `date` in UTC, as "11:30 UTC on 10 December 2026". */

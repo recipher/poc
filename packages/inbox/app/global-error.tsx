@@ -1,10 +1,11 @@
 "use client";
 
+import { appLabel } from "@poc/chrome/apps";
 import { StatusPage } from "@poc/chrome/components/status-page";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 
 import "@poc/ui/globals.css";
-import { label } from "./app";
+import { slug } from "./app";
 
 /**
  * An error in the root layout itself, which this replaces: a whole document,
@@ -22,8 +23,7 @@ export default function GlobalError({ error }: { error: Error }) {
       <body>
         <StatusPage
           error={error}
-          app={label}
-          home="/"
+          app={appLabel(slug)}
           topBar
           dev={process.env.NODE_ENV === "development"}
         />

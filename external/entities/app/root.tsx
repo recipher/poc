@@ -13,7 +13,7 @@ import {
   getUser,
   withUser,
 } from "@poc/auth/react-router.server";
-import { appSlugs, findApp } from "@poc/chrome/apps";
+import { appLabel, appSlugs } from "@poc/chrome/apps";
 import {
   ChromeInIsolation,
   isolationData,
@@ -59,9 +59,6 @@ import { publisher } from "./lib/publisher.server";
  * External App, admitted into `@poc/chrome`'s `apps` (ADR 0023).
  */
 const slug = "entities";
-
-/** Entities' name, as the navigation and its status pages show it. */
-const label = findApp(slug)?.label ?? slug;
 
 /** How Entities is framed: at `/entities/*` in the Shell. */
 const frame = {
@@ -214,8 +211,7 @@ export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
     <ChromeInIsolation slug={slug} isolation={isolation}>
       <StatusPage
         error={error}
-        app={label}
-        home="/"
+        app={appLabel(slug)}
         dev={import.meta.env.DEV}
       />
     </ChromeInIsolation>

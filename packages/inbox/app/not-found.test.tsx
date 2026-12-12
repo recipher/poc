@@ -17,3 +17,9 @@ it("shows the status page's Not found, with a link home and no top bar", () => {
   expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
   expect(screen.queryByRole("banner")).toBeNull();
 });
+
+it("titles the page Not found, as it was before the status page", () => {
+  render(<NotFound />);
+
+  expect(document.title).toBe("Not found");
+});

@@ -1,8 +1,9 @@
 "use client";
 
+import { appLabel } from "@poc/chrome/apps";
 import { StatusPage } from "@poc/chrome/components/status-page";
 
-import { label } from "./app";
+import { slug } from "./app";
 
 /**
  * An error thrown below the root layout, as a status page inside the layout,
@@ -12,8 +13,7 @@ export default function ErrorPage({ error }: { error: Error }) {
   return (
     <StatusPage
       error={error}
-      app={label}
-      home="/"
+      app={appLabel(slug)}
       dev={process.env.NODE_ENV === "development"}
     />
   );
