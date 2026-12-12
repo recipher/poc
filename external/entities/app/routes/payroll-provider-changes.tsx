@@ -19,6 +19,7 @@ import {
   payrollProviderKindNames,
   payrollProviderKinds,
 } from "../lib/payroll-providers";
+import { closureChangeField, workedHolidayChangeField } from "../lib/closures";
 import { tabPageOf } from "../lib/list-search";
 
 import type { Route } from "./+types/payroll-provider-changes";
@@ -36,6 +37,8 @@ const fields = {
   country: { label: "Country", format: countryValue },
   region: { label: "Region", format: regionValue },
   archived: { label: "Archived", format: yesNo },
+  closure: closureChangeField,
+  workedHoliday: workedHolidayChangeField,
 } satisfies Record<string, ChangeField>;
 
 /**
@@ -53,7 +56,8 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
 
 /**
  * The Payroll provider's Changes tab: a page of its History, newest first,
- * Archive and Restore with their Archived field, as a Legal Entity's.
+ * Archive and Restore with their Archived field, and its Closures and
+ * Worked Holidays added and removed, as a Legal Entity's.
  */
 export default function PayrollProviderChanges({
   loaderData,
