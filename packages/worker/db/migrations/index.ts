@@ -16,6 +16,7 @@ import * as addAccountCopyOwnerEmail from "./2026121700_add_account_copy_owner_e
 import * as createWorkerNotes from "./2026121800_create_worker_notes.ts";
 import * as makeWorkerNotesAddOnly from "./2026121900_make_worker_notes_add_only.ts";
 import * as addWorkerRegion from "./2026122000_add_worker_region.ts";
+import * as createPayGroupAndLegalEntityCopies from "./2026122100_create_pay_group_and_legal_entity_copies.ts";
 
 /** Every migration, in order. A test checks this matches the folder. */
 export const migrations: Migrations = {
@@ -35,4 +36,6 @@ export const migrations: Migrations = {
   "2026121800_create_worker_notes": createWorkerNotes,
   "2026121900_make_worker_notes_add_only": makeWorkerNotesAddOnly,
   "2026122000_add_worker_region": addWorkerRegion,
+  "2026122100_create_pay_group_and_legal_entity_copies":
+    createPayGroupAndLegalEntityCopies,
 };

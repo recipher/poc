@@ -11,6 +11,10 @@ import {
   type EmailChangedEvent,
   holidaysDetailTypes,
   isRecordEvent,
+  legalEntityAnnouncedDetailType,
+  type LegalEntityAnnouncedEvent,
+  payGroupAnnouncedDetailType,
+  type PayGroupAnnouncedEvent,
   type RecordEvent,
   settingsDetailTypes,
 } from "../index.ts";
@@ -182,9 +186,10 @@ export function eventHandler({
 
 /**
  * What `subscriberHandler` hands an App with a database: Events about
- * records, an owning App's or Entities' Legal Entities, which it keeps
- * Copies of; `Account announced`, for an App that keeps a Copy of Accounts
- * to apply as it applies any Account Event, and any other to ignore (ADR
+ * records, an owning App's or Entities' Legal Entities and Pay groups,
+ * which it keeps Copies of; `Account announced`, `Legal Entity announced`
+ * and `Pay group announced`, for an App that keeps a Copy of them to apply
+ * as it applies any of the record's Events, and any other to ignore (ADR
  * 0045); Settings' `Email changed`, for it to move the records it keys
  * by the old email (ADR 0031); and Holidays' Country-year snapshots,
  * `Holidays changed` and `Holidays announced`, for Entities' Copy of
@@ -193,6 +198,8 @@ export function eventHandler({
 export type ReceivedEvent =
   | RecordEvent
   | AccountAnnouncedEvent
+  | LegalEntityAnnouncedEvent
+  | PayGroupAnnouncedEvent
   | EmailChangedEvent
   | CountryYearSnapshotEvent;
 
@@ -201,6 +208,8 @@ function isReceivedEvent(event: BusEvent): event is ReceivedEvent {
   return (
     isRecordEvent(event) ||
     event.detailType === accountAnnouncedDetailType ||
+    event.detailType === legalEntityAnnouncedDetailType ||
+    event.detailType === payGroupAnnouncedDetailType ||
     event.detailType === settingsDetailTypes.emailChanged ||
     event.detailType === holidaysDetailTypes.holidaysChanged ||
     event.detailType === holidaysDetailTypes.holidaysAnnounced
@@ -226,8 +235,9 @@ export interface SubscriberOptions<DB> extends BufferedOptions {
  * reads its Events from its queue (`bufferedHandler`): `eventHandler`,
  * with `receive` also given one `Kysely` the container
  * keeps, made when the first known Event arrives. It hands `receive` the
- * `ReceivedEvent`s: Events about records, Legal Entities' included, which
- * Copies are kept of, `Account announced`, Settings' `Email changed`, and
+ * `ReceivedEvent`s: Events about records, Legal Entities' and Pay groups'
+ * included, which Copies are kept of, each record announced again,
+ * Settings' `Email changed`, and
  * Holidays' Country-year snapshots.
  * Any other (Holidays' `Sync finished`, which no App with a database needs,
  * Worker's and Account's `Email change requested`, which only Settings' own
