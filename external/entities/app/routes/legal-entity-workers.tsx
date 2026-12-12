@@ -18,7 +18,10 @@ import { searchOf } from "@poc/ui/lib/search-string";
 import { data, useLocation, useNavigate } from "react-router";
 
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { requireAdministrator } from "../lib/fga.server";
+import {
+  requireLegalEntityViewable,
+  workersViewable,
+} from "../lib/legal-entity-access.server";
 import { listSearchOf, searchFor } from "../lib/search";
 
 import type { Route } from "./+types/legal-entity-workers";
@@ -35,14 +38,15 @@ const all = "all";
  * `pay-group` names, if it's one the filter offers (else All), the Pay
  * groups it offers, and whether it's Internal, whose Workers each show
  * their Account. Each Worker says whether their name links to their page
- * in Worker: always, for an Administrator, who alone sees them for now.
- * Its page 404s for an unknown id first.
+ * in Worker: only for a User Worker lets open it there. Its page 404s for
+ * an unknown id first, then is Not permitted to a User who may not view
+ * the Legal Entity (ADR 0062).
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
-  await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
   const legalEntity = await entities.findLegalEntity(params.id);
   if (!legalEntity) throw data(null, { status: 404 });
+  await requireLegalEntityViewable(context, legalEntity.belongsTo?.id ?? null);
   const asked = new URLSearchParams(url.search).get(payGroupParam);
   const { workers, payGroups } = await entities.listLegalEntityWorkers(
     legalEntity.id,
@@ -50,13 +54,21 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   const payGroup = payGroups.some(({ id }) => id === asked)
     ? asked!
     : undefined;
+  const shown = workers.filter(
+    (worker) => !payGroup || worker.payGroup.id === payGroup,
+  );
+  const linked = await workersViewable(
+    context,
+    shown.map((worker) => worker.account?.id ?? null),
+  );
   return {
     internal: legalEntity.belongsTo === null,
     payGroup,
     payGroups,
-    workers: workers
-      .filter((worker) => !payGroup || worker.payGroup.id === payGroup)
-      .map((worker) => ({ ...worker, linked: true })),
+    workers: shown.map((worker) => ({
+      ...worker,
+      linked: linked(worker.account?.id ?? null),
+    })),
   };
 }
 
