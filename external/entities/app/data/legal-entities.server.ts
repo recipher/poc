@@ -1272,7 +1272,7 @@ export function createEntitiesData(
  * Payroll provider and Operations team, which its Changes record but its
  * Event doesn't carry.
  */
-const writtenColumns = [
+export const writtenColumns = [
   "id",
   "legalName",
   "country",
@@ -1326,7 +1326,7 @@ const eventKinds = {
  * A Legal Entity as its Events carry it: never its Payroll provider or
  * Operations team, so the Legal Entity Event stays as it was before them.
  */
-function recordOf({
+export function recordOf({
   id,
   legalName,
   country,
