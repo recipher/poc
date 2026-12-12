@@ -1,6 +1,8 @@
 import {
   ArchiveBoxIcon,
   ArrowUturnLeftIcon,
+  CalendarDaysIcon,
+  DocumentPlusIcon,
   EllipsisHorizontalIcon,
   PencilIcon,
 } from "@heroicons/react/16/solid";
@@ -28,7 +30,9 @@ import type { PayGroup } from "../lib/pay-groups";
 
 /**
  * A Pay group row's actions, in one "Actions for <name>" menu: Edit, going
- * to `editTo`, then Archive on an open one, or Restore once Archived.
+ * to `editTo`; View schedules, its page in the Schedules section, and on
+ * an open one Generate schedules, that page's Generate; then Archive on an
+ * open one, or Restore once Archived.
  * Archive asks to confirm in a dialog; Restore, quick to undo, doesn't.
  * Each posts `intent`, the `payGroupId` and the `payGroupName` to the Pay
  * groups tab's action, so a failure's toast shows on the tab. On the Legal
@@ -79,6 +83,20 @@ export function PayGroupActions({
               Edit
             </Link>
           </DropdownMenuItem>
+          <DropdownMenuItem asChild>
+            <Link to={`/schedules/${payGroup.id}`}>
+              <CalendarDaysIcon aria-hidden className="size-4" />
+              View schedules
+            </Link>
+          </DropdownMenuItem>
+          {!payGroup.archived && (
+            <DropdownMenuItem asChild>
+              <Link to={`/schedules/${payGroup.id}/generate`}>
+                <DocumentPlusIcon aria-hidden className="size-4" />
+                Generate schedules
+              </Link>
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           {payGroup.archived ? (
             <DropdownMenuItem onSelect={restore}>
