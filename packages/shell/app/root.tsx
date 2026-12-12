@@ -1,11 +1,4 @@
-import {
-  isRouteErrorResponse,
-  Links,
-  Meta,
-  Outlet,
-  Scripts,
-  ScrollRestoration,
-} from "react-router";
+import { Links, Meta, Outlet, Scripts, ScrollRestoration } from "react-router";
 
 import type { Route } from "./+types/root";
 import "@poc/ui/globals.css";
@@ -16,6 +9,7 @@ import {
   withUser,
 } from "@poc/auth/react-router.server";
 import { appSlugs } from "@poc/chrome/apps";
+import { StatusPage } from "@poc/chrome/components/status-page";
 import { ThemeScript } from "@poc/chrome/components/theme-script";
 import { readSidebarOpen } from "@poc/chrome/sidebar-state";
 import { readTheme } from "@poc/chrome/theme";
@@ -134,31 +128,18 @@ export default function App({ loaderData }: Route.ComponentProps) {
   );
 }
 
+/**
+ * An error in the Shell itself takes the whole document, so its status page
+ * has the plain "Pock" top bar, and leads back to the Shell's root.
+ */
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {
-  let message = "Oops!";
-  let details = "An unexpected error occurred.";
-  let stack: string | undefined;
-
-  if (isRouteErrorResponse(error)) {
-    message = error.status === 404 ? "404" : "Error";
-    details =
-      error.status === 404
-        ? "The requested page could not be found."
-        : error.statusText || details;
-  } else if (import.meta.env.DEV && error && error instanceof Error) {
-    details = error.message;
-    stack = error.stack;
-  }
-
   return (
-    <main className="container mx-auto p-4 pt-16">
-      <h1>{message}</h1>
-      <p>{details}</p>
-      {stack && (
-        <pre className="w-full overflow-x-auto p-4">
-          <code>{stack}</code>
-        </pre>
-      )}
-    </main>
+    <StatusPage
+      error={error}
+      app="Pock"
+      home="/"
+      topBar
+      dev={import.meta.env.DEV}
+    />
   );
 }
