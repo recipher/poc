@@ -165,6 +165,12 @@ describe("platformParameters", () => {
         clientId: "/poc/alice/platform/impersonation-lookup/client-id",
         clientSecret: "/poc/alice/platform/impersonation-lookup/client-secret",
       },
+      Realtime: {
+        endpoint: "/poc/alice/platform/realtime/endpoint",
+        authorizer: "/poc/alice/platform/realtime/authorizer",
+      },
+      Nudges: { topicPrefix: "/poc/alice/platform/nudges/topic-prefix" },
+      NudgesSecret: { secret: "/poc/alice/platform/nudges-secret/secret" },
       contract: "/poc/alice/platform/contract",
     });
   });
@@ -232,6 +238,41 @@ describe("platformParameterValues", () => {
         name: "/poc/alice/platform/impersonation-lookup/client-secret",
         type: "SecureString",
         value: "lookup-secret",
+      },
+    ]);
+  });
+
+  it("publishes the Nudge links, their secret a SecureString", () => {
+    expect(
+      platformParameterValues("alice", {
+        Realtime: { endpoint: "iot.example.com", authorizer: "authoriser" },
+        Nudges: { topicPrefix: "poc/alice" },
+        NudgesSecret: { secret: "nudges-secret" },
+      }),
+    ).toEqual([
+      {
+        id: "RealtimeEndpoint",
+        name: "/poc/alice/platform/realtime/endpoint",
+        type: "String",
+        value: "iot.example.com",
+      },
+      {
+        id: "RealtimeAuthorizer",
+        name: "/poc/alice/platform/realtime/authorizer",
+        type: "String",
+        value: "authoriser",
+      },
+      {
+        id: "NudgesTopicPrefix",
+        name: "/poc/alice/platform/nudges/topic-prefix",
+        type: "String",
+        value: "poc/alice",
+      },
+      {
+        id: "NudgesSecretSecret",
+        name: "/poc/alice/platform/nudges-secret/secret",
+        type: "SecureString",
+        value: "nudges-secret",
       },
     ]);
   });
@@ -374,6 +415,17 @@ function published(stage: string, impersonation: boolean) {
   ];
 }
 
+// The server-side Nudge links, as the platform publishes them (ADR 0068).
+function publishedNudges(stage: string) {
+  const platform = `/poc/${stage}/platform`;
+  return [
+    { name: `${platform}/realtime/endpoint`, value: "iot.example.com" },
+    { name: `${platform}/realtime/authorizer`, value: "authoriser" },
+    { name: `${platform}/nudges/topic-prefix`, value: `poc/${stage}` },
+    { name: `${platform}/nudges-secret/secret`, value: "nudges-secret" },
+  ];
+}
+
 describe("platformLinkProperties", () => {
   it("rebuilds all four links on a personal stage", () => {
     expect(
@@ -405,6 +457,48 @@ describe("platformLinkProperties", () => {
       Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
       SignOutRecord: { name: "sign-out-table" },
     });
+  });
+
+  it("rebuilds the Nudge links for an App whose pages hear Nudges", () => {
+    expect(
+      platformLinkProperties({
+        stage: "qa",
+        level: 1,
+        parameters: [...published("qa", false), ...publishedNudges("qa")],
+        nudges: true,
+      }),
+    ).toEqual({
+      Auth0: { domain: "auth.example.com", shellClientId: "shell-client" },
+      SignOutRecord: { name: "sign-out-table" },
+      Realtime: { endpoint: "iot.example.com", authorizer: "authoriser" },
+      Nudges: { topicPrefix: "poc/qa" },
+      NudgesSecret: { secret: "nudges-secret" },
+    });
+  });
+
+  it("rebuilds no Nudge links for an App that doesn't ask for them", () => {
+    expect(
+      Object.keys(
+        platformLinkProperties({
+          stage: "qa",
+          level: 1,
+          parameters: [...published("qa", false), ...publishedNudges("qa")],
+        }),
+      ),
+    ).toEqual(["Auth0", "SignOutRecord"]);
+  });
+
+  it("fails when Nudge links are asked for and the platform hasn't published them", () => {
+    expect(() =>
+      platformLinkProperties({
+        stage: "qa",
+        level: 1,
+        parameters: published("qa", false),
+        nudges: true,
+      }),
+    ).toThrow(
+      "no platform stage `qa`: run the platform's `sst dev` on `qa` first",
+    );
   });
 
   it("fails when the platform hasn't run on the stage", () => {
@@ -467,6 +561,17 @@ describe("platformLinkGrants", () => {
     expect(platformLinkGrants("qa")).toEqual({
       Auth0: [],
       SignOutRecord: ["dynamodb:GetItem"],
+    });
+  });
+
+  // An External App only subscribes: never `iot:Publish` (ADR 0068).
+  it("grants nothing with the Nudge links", () => {
+    expect(platformLinkGrants("qa", { nudges: true })).toEqual({
+      Auth0: [],
+      SignOutRecord: ["dynamodb:GetItem"],
+      Realtime: [],
+      Nudges: [],
+      NudgesSecret: [],
     });
   });
 });

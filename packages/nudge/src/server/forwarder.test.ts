@@ -90,6 +90,69 @@ describe("forwardedNudge", () => {
     ).toBeUndefined();
   });
 
+  const timeOffId = "01JTIMEOFF0000000000000000";
+  const timeOffEvent = (detailType: string) => ({
+    source: "poc.time",
+    "detail-type": detailType,
+    detail: {
+      id: "01JEVENT00000000000000000T",
+      timeOff: { id: timeOffId, workerId },
+    },
+  });
+
+  it("nudges Time's pages about the Worker whose Time off an Event announces", () => {
+    for (const detailType of ["Time off added", "Time off changed"]) {
+      expect(forwardedNudge(timeOffEvent(detailType))).toEqual({
+        app: "time",
+        nudge: { kind: "worker", id: workerId },
+      });
+    }
+  });
+
+  it("nudges nobody about a Time off announced, which changes no Time off", () => {
+    expect(forwardedNudge(timeOffEvent("Time off announced"))).toBeUndefined();
+  });
+
+  it("nudges nobody about a Type's Events", () => {
+    for (const detailType of [
+      "Type added",
+      "Type changed",
+      "Type archived",
+      "Type restored",
+      "Type announced",
+    ]) {
+      expect(
+        forwardedNudge({
+          source: "poc.time",
+          "detail-type": detailType,
+          detail: { id: "01JEVENT00000000000000000U", type: { id: workerId } },
+        }),
+      ).toBeUndefined();
+    }
+  });
+
+  it("nudges nobody about a Time off Event with no Worker", () => {
+    expect(
+      forwardedNudge({
+        source: "poc.time",
+        "detail-type": "Time off changed",
+        detail: {
+          id: "01JEVENT00000000000000000V",
+          timeOff: { id: timeOffId },
+        },
+      }),
+    ).toBeUndefined();
+  });
+
+  it("nudges nobody about a Time off Event from another source", () => {
+    expect(
+      forwardedNudge({
+        ...timeOffEvent("Time off added"),
+        source: "poc.worker",
+      }),
+    ).toBeUndefined();
+  });
+
   it("nudges nobody about an Event from elsewhere", () => {
     expect(
       forwardedNudge({ source: "poc.other", "detail-type": "x", detail: {} }),
@@ -105,6 +168,23 @@ describe("the forwarder's handler", () => {
 
     expect(nudger.nudged).toEqual([
       { app: "account", nudge: { kind: "account", id: accountId } },
+    ]);
+  });
+
+  it("publishes a Time off Event as a Nudge on Time's topic", async () => {
+    const nudger = memoryNudger();
+
+    await forwarderHandler(nudger)({
+      source: "poc.time",
+      "detail-type": "Time off changed",
+      detail: {
+        id: "01JEVENT00000000000000000W",
+        timeOff: { id: "01JTIMEOFF0000000000000000", workerId },
+      },
+    });
+
+    expect(nudger.nudged).toEqual([
+      { app: "time", nudge: { kind: "worker", id: workerId } },
     ]);
   });
 
