@@ -2,7 +2,6 @@
 // Workers, and clears the cached lists of whoever the change moves.
 // `receive` (`receive.server.ts`) hands it Worker's Events.
 import {
-  toEmailKey,
   type WorkerAnnouncedEvent,
   workerAnnouncedDetailType,
   type WorkerEvent,
@@ -13,7 +12,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { accountUsers } from "./account-users.server.ts";
+import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
 
 /**
  * Applies a Worker Event to `worker_copies` with `applyToCopy`: the whole
@@ -57,11 +56,11 @@ export async function receiveWorker(
     const accounts = [worker.accountId, before?.accountId].filter(
       (id) => typeof id === "string",
     );
-    const emails = [worker.email, before?.email].flatMap((email) =>
-      typeof email === "string" ? [toEmailKey(email)] : [],
-    );
     await listCache<DB>(trx).clear([
-      ...new Set([...emails, ...(await accountUsers(trx, accounts))]),
+      ...new Set([
+        ...emailKeys(worker.email, before?.email),
+        ...(await accountEmailKeys(trx, accounts)),
+      ]),
     ]);
   });
 }

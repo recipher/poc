@@ -57,6 +57,23 @@ describe("TabBar", () => {
     expect(leave).toHaveClass("text-muted-foreground/50");
   });
 
+  it("needs no link when every tab is disabled", () => {
+    render(
+      <TabBar
+        label="Worker"
+        tabs={[
+          { label: "Leave", disabled: true },
+          { label: "Absence", disabled: true },
+        ]}
+      />,
+    );
+    const bar = within(screen.getByRole("navigation", { name: "Worker" }));
+
+    expect(bar.queryAllByRole("link")).toHaveLength(0);
+    expect(bar.getByText("Leave")).toHaveAttribute("aria-disabled", "true");
+    expect(bar.getByText("Absence")).toHaveAttribute("aria-disabled", "true");
+  });
+
   it("links the tabs that aren't disabled beside one that is", () => {
     const bar = renderTabBar([
       { label: "Profile", href: "/workers/1", current: true },

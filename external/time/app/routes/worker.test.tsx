@@ -243,7 +243,7 @@ describe("the header's links", () => {
   });
 });
 
-describe("what Time will hold", () => {
+describe("Leave, Absence and Timesheets", () => {
   it("shows a greyed Leave · Absence · Timesheets strip that can't be followed, over an empty state", async () => {
     renderAt(`/workers/${paid.id}`, data);
 

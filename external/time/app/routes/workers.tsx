@@ -42,10 +42,10 @@ import type { Route } from "./+types/workers";
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { query, archived, page, size } = listSearchOfRequest(request);
-  const workers = context.get(timeDataContext);
+  const timeData = context.get(timeDataContext);
   let visible;
   try {
-    visible = await workers.viewableWorkers(context.get(fgaContext));
+    visible = await timeData.viewableWorkers(context.get(fgaContext));
   } catch (error) {
     if (!(error instanceof FgaUnavailable)) throw error;
     return {
@@ -60,7 +60,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     };
   }
   if (visible !== "all") {
-    const held = await workers.heldWorkers(visible);
+    const held = await timeData.heldWorkerIds(visible);
     if (held.length === 0) return { view: "none" as const };
     // From the list itself it goes to the one Worker; on their page,
     // there's no list beside it.
@@ -78,7 +78,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     archived,
     size,
     unavailable: false,
-    ...(await workers.searchWorkers(query, { visible, archived, page, size })),
+    ...(await timeData.searchWorkers(query, { visible, archived, page, size })),
   };
 }
 

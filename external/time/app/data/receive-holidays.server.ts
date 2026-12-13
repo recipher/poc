@@ -1,7 +1,6 @@
 // Time's side of receiving Holidays' Events: each Country-year snapshot
-// (ADR 0055) replaces Time's Copy of that Country-year, ready for a later
-// Leave effort to work out working days. `receive` (`receive.server.ts`)
-// hands it Holidays' Events.
+// (ADR 0055) replaces Time's Copy of that Country-year. `receive`
+// (`receive.server.ts`) hands it Holidays' Events.
 import type { CountryYearSnapshotEvent } from "@poc/events";
 import { applyCountryYear } from "@poc/events/server";
 import type { Kysely } from "kysely";

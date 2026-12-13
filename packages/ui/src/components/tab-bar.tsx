@@ -14,13 +14,21 @@ export interface TabLinkProps {
 }
 
 /**
+ * A tab without a page: it shows greyed, as text that can't be followed or
+ * focused.
+ */
+export interface DisabledTab {
+  label: string;
+  disabled: true;
+}
+
+/**
  * One tab: its label, its page's address, and whether it's that page. Or a
- * `disabled` tab, which has no page yet: it shows greyed, as text that can't
- * be followed or focused.
+ * `DisabledTab`.
  */
 export type Tab =
   | { label: string; href: string; current: boolean; disabled?: false }
-  | { label: string; disabled: true };
+  | DisabledTab;
 
 /**
  * A row of tabs, each a link to its own page, in a `nav` labelled `label`,
@@ -28,22 +36,25 @@ export type Tab =
  * Radix Tabs: following one changes the address, so `tablist`/`tabpanel`
  * semantics would be wrong. `renderLink` renders each with the App's own
  * router's link, so this package needn't know the router. A disabled tab is a
- * `span` marked `aria-disabled`, never a link.
+ * `span` marked `aria-disabled`, never a link, so a bar whose tabs are all
+ * disabled needs no `renderLink`.
  */
 export function TabBar({
   label,
   tabs,
   renderLink,
-}: {
-  label: string;
-  tabs: Tab[];
-  renderLink: (props: TabLinkProps) => React.ReactElement;
-}) {
+}:
+  | {
+      label: string;
+      tabs: Tab[];
+      renderLink: (props: TabLinkProps) => React.ReactElement;
+    }
+  | { label: string; tabs: DisabledTab[]; renderLink?: undefined }) {
   return (
     <nav aria-label={label} className="flex gap-6 border-b">
       {tabs.map((tab) => (
         <React.Fragment key={tab.label}>
-          {tab.disabled ? (
+          {tab.disabled || !renderLink ? (
             <span
               aria-disabled="true"
               className="-mb-px cursor-not-allowed border-b-2 border-transparent py-2 text-sm font-medium text-muted-foreground/50"
