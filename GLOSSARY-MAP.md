@@ -31,3 +31,4 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Holidays → Entities**: every **Legal Entity** is registered in one **Country**, whose **Holidays** and **Working week** decide its **Pay dates**' **Working days**, and every **Payroll provider** and **Operations team** is in one **Country**; the **Countries** of a **Milestone**'s **Parties** decide its **Working days**
 - **Entities → Records**: every **Legal Entity** has a **History**, whose **Changes** are by an **Administrator** or **System**
 - **Records → Time**: a **Worker**'s **Effective Policy** comes from their **Account** and **Country**; only **Administrators** set **Policies**
+- **Entities → Time**: a **Worker**'s **Leave** and **Absence** are counted in their own **Working days**, from their **Country**'s **Working week** and **Holidays** and their **Account**'s **Closures** and **Worked Holidays**

@@ -2,7 +2,7 @@
 
 The Leave and Absence of **Workers**, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how.
 
-Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **Account**, **Unallocated** and **Archived** from [Records](records.md), and **Country** and **Holiday** from [Holidays](holidays.md).
+Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **Account**, **Unallocated** and **Archived** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
 
 ## Language
 
@@ -45,3 +45,13 @@ _Avoid_: Client policy, company policy, custom policy
 **Effective Policy**:
 What a **Worker** may take: their **Account Policy**, **Country Policy** and the **Default Policy** taken together, for the **Worker**'s own **Country**. An **Unallocated** **Worker**'s has no **Account Policy**.
 _Avoid_: Assigned policy, resolved policy, applicable policy
+
+### Counting
+
+**Half day**:
+The morning or the afternoon of a **Working day**, as **Leave** or **Absence** may start or end on one. It counts as half a **Working day**, and belongs to the time off, never to the day: a **Working day** itself has no halves.
+_Avoid_: Part day, AM/PM, half holiday
+
+**Recount**:
+Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, or the **Worker**'s own **Country**, **Region** or **Account** changes. Days already past keep the count they had.
+_Avoid_: Recalculation, adjustment, rebalance

@@ -2,7 +2,7 @@
 
 The companies that employ and pay **Workers**, ours and our **Accounts'**, the **Payroll providers** that run their payroll and the **Operations teams** that operate them, as the Entities **App** keeps them.
 
-Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **EOR worker**, **Account** and **Archived** from [Records](records.md), and **Country**, **Region** and **Holiday** from [Holidays](holidays.md).
+Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **EOR worker**, **Account**, **Unallocated** and **Archived** from [Records](records.md), and **Country**, **Region** and **Holiday** from [Holidays](holidays.md).
 
 ## Language
 
@@ -87,7 +87,7 @@ The days of the week a **Country** works, at least one of them. Every **Country*
 _Avoid_: Work week, weekend, business week
 
 **Working day**:
-A day in a **Party**'s **Country**'s **Working week** that isn't one of that **Country**'s **Holidays** for the whole of it or, when the **Party** has a **Region**, for that **Region**, unless the **Party** has made it a **Worked Holiday**, and isn't one of the **Party**'s **Closures**. A day is a working day or it isn't: there are no half days.
+A day in a **Party**'s **Country**'s **Working week** that isn't one of that **Country**'s **Holidays** for the whole of it or, when the **Party** has a **Region**, for that **Region**, unless the **Party** has made it a **Worked Holiday**, and isn't one of the **Party**'s **Closures**. A **Worker**'s are worked out the same way from their own **Country** and **Region**, whatever their **Legal Entity**'s, leaving out their **Account**'s **Closures**, wherever the **Account** is, and counting its **Worked Holidays** only when the **Account**'s **Country** is the **Worker**'s own. An **Unallocated** **Worker** has neither, nor has one whose **Account** is **Archived**. A day is a working day or it isn't: there are no half days.
 _Avoid_: Business day, workday
 
 **Closure**:
