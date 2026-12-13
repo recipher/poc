@@ -17,7 +17,7 @@ import {
   withServer,
 } from "../test/server-action";
 import { TestRoot } from "../test/test-root";
-import { expectNoToast } from "../test/toasts";
+import { expectNoToast, findToast, queryToast } from "../test/toasts";
 import Account, { loader as accountLoader } from "./account";
 import AccountNotes, { loader as notesLoader } from "./account-notes";
 import AccountWorkers, { loader as workersLoader } from "./account-workers";
@@ -121,20 +121,36 @@ function type(label: string, value: string) {
 }
 
 /**
+ * Lets a list just closed hand focus back to its trigger, a tick later,
+ * before another opens: landing outside the new one, it would close it.
+ */
+const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+/**
  * Picks `option` from the Select or Combobox labelled `label`: a Combobox
  * opens on a click, a Select on Enter.
  */
 async function choose(label: string, option: string) {
+  await settled();
   const control = within(pane()).getByRole("combobox", { name: label });
   fireEvent.click(control);
   fireEvent.keyDown(control, { key: "Enter" });
-  fireEvent.click(await screen.findByRole("option", { name: option }));
+  fireEvent.click(
+    within(await screen.findByRole("listbox")).getByRole("option", {
+      name: option,
+    }),
+  );
 }
 
 /** Picks `option` from the Combobox labelled `label`. */
 async function pick(label: string, option: string) {
+  await settled();
   fireEvent.click(within(pane()).getByRole("combobox", { name: label }));
-  fireEvent.click(await screen.findByRole("option", { name: option }));
+  fireEvent.click(
+    within(await screen.findByRole("listbox")).getByRole("option", {
+      name: option,
+    }),
+  );
 }
 
 /** Moves focus out of the field labelled `label`, as tabbing away does. */
@@ -208,9 +224,7 @@ describe("adding an Account", () => {
     expect(listed.getAttribute("href")).toMatch(
       /^\/accounts\/[0-9A-Z]{26}\?q=juniper$/,
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Saved Juniper Builds",
-    );
+    expect(await findToast("status")).toHaveTextContent("Saved Juniper Builds");
   });
 
   it("asks for a Region once a country is chosen, in its word, and clears it for a new country", async () => {
@@ -449,9 +463,7 @@ describe("editing an Account", () => {
     expect(
       await screen.findByRole("heading", { name: "Acme Building" }),
     ).toBeInTheDocument();
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Saved Acme Building",
-    );
+    expect(await findToast("status")).toHaveTextContent("Saved Acme Building");
     expect(within(pane()).getByText("Team")).toBeInTheDocument();
     expect(
       within(pane()).getByText("Owned by priya@x.test"),
@@ -509,10 +521,10 @@ describe("a save that fails unexpectedly", () => {
       type("Seats", "12");
       save();
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
+      expect(await findToast("alert")).toHaveTextContent(
         "Couldn't save Cobalt FM: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(queryToast("status")).not.toBeInTheDocument();
       expect(
         screen.getByRole("heading", { name: "Edit Cobalt Facilities" }),
       ).toBeInTheDocument();
@@ -536,7 +548,7 @@ describe("a save that fails unexpectedly", () => {
     type("Seats", "5");
     save();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await findToast("alert")).toHaveTextContent(
       "Couldn't save Juniper Builds: something went wrong. Try again.",
     );
     expect(screen.getByRole("heading", { name: "New account" })).toBeVisible();

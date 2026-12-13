@@ -17,7 +17,7 @@ import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
 import { TestRoot } from "../test/test-root";
-import { expectNoToast } from "../test/toasts";
+import { expectNoToast, findToast, queryToast } from "../test/toasts";
 import Worker, { loader as workerLoader } from "./worker";
 import {
   networkFailure,
@@ -119,20 +119,36 @@ function type(label: string, value: string) {
 }
 
 /**
+ * Lets a list just closed hand focus back to its trigger, a tick later,
+ * before another opens: landing outside the new one, it would close it.
+ */
+const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+/**
  * Picks `option` from the Select or Combobox labelled `label`: a Combobox
  * opens on a click, a Select on Enter.
  */
 async function choose(label: string, option: string) {
+  await settled();
   const control = within(pane()).getByRole("combobox", { name: label });
   fireEvent.click(control);
   fireEvent.keyDown(control, { key: "Enter" });
-  fireEvent.click(await screen.findByRole("option", { name: option }));
+  fireEvent.click(
+    within(await screen.findByRole("listbox")).getByRole("option", {
+      name: option,
+    }),
+  );
 }
 
 /** Picks `option` from the Combobox labelled `label`. */
 async function pick(label: string, option: string) {
+  await settled();
   fireEvent.click(within(pane()).getByRole("combobox", { name: label }));
-  fireEvent.click(await screen.findByRole("option", { name: option }));
+  fireEvent.click(
+    within(await screen.findByRole("listbox")).getByRole("option", {
+      name: option,
+    }),
+  );
 }
 
 /** Moves focus out of the field labelled `label`, as tabbing away does. */
@@ -203,9 +219,7 @@ describe("adding a Worker", () => {
     expect(listed.getAttribute("href")).toMatch(
       /^\/workers\/[0-9A-Z]{26}\?q=mia$/,
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Saved Mia Novak",
-    );
+    expect(await findToast("status")).toHaveTextContent("Saved Mia Novak");
   });
 
   it("asks for a Region once a country is chosen, in its word, and clears it for a new country", async () => {
@@ -344,7 +358,9 @@ describe("the form's inline errors", () => {
 
     status.focus();
     fireEvent.keyDown(status, { key: "Enter" });
-    await screen.findByRole("option", { name: "On leave" });
+    within(await screen.findByRole("listbox")).getByRole("option", {
+      name: "On leave",
+    });
 
     expect(status).not.toHaveAttribute("aria-invalid");
   });
@@ -485,9 +501,7 @@ describe("editing a Worker", () => {
     expect(
       await screen.findByRole("heading", { name: "Sanne Visser" }),
     ).toBeInTheDocument();
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Saved Sanne Visser",
-    );
+    expect(await findToast("status")).toHaveTextContent("Saved Sanne Visser");
     expect(within(pane()).getByText("Site manager")).toBeInTheDocument();
     expect(within(pane()).getByText("Inactive")).toBeInTheDocument();
     expect(
@@ -514,9 +528,7 @@ describe("editing a Worker", () => {
     expect(
       await screen.findByRole("heading", { name: "Lotte Peeters" }),
     ).toBeInTheDocument();
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Saved Lotte Peeters",
-    );
+    expect(await findToast("status")).toHaveTextContent("Saved Lotte Peeters");
     expect(within(pane()).getByText("Site lead")).toBeInTheDocument();
   });
 
@@ -564,10 +576,10 @@ describe("a save that fails unexpectedly", () => {
       type("Location", "Zagreb");
       save();
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
+      expect(await findToast("alert")).toHaveTextContent(
         "Couldn't save Luka K.: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(queryToast("status")).not.toBeInTheDocument();
       expect(
         screen.getByRole("heading", { name: "Edit Luka Kovačević" }),
       ).toBeInTheDocument();
@@ -591,7 +603,7 @@ describe("a save that fails unexpectedly", () => {
     await pickDate(field("Start date"), "2026-02-02");
     save();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await findToast("alert")).toHaveTextContent(
       "Couldn't save Mia Novak: something went wrong. Try again.",
     );
     expect(screen.getByRole("heading", { name: "New worker" })).toBeVisible();
