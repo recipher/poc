@@ -8,6 +8,7 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { TypeSettings } from "../lib/policies.ts";
+import type { TimeOffState } from "../lib/time-off.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData, type NewTimeOff } from "./time-off.server.ts";
 
@@ -316,28 +317,22 @@ describe("refusing Time off", () => {
 
   it("refuses a Type that can't be backdated starting before today, but not today", async () => {
     expect(
-      await addOn(
-        timeOff(sanne.id, annual.id, "2026-06-12", "2026-06-16"),
-      ),
+      await addOn(timeOff(sanne.id, annual.id, "2026-06-12", "2026-06-16")),
     ).toEqual({ ok: false, failure: "tooFarBack", earliest: today });
-    expect(
-      (await addOn(timeOff(sanne.id, annual.id, today, today))).ok,
-    ).toBe(true);
+    expect((await addOn(timeOff(sanne.id, annual.id, today, today))).ok).toBe(
+      true,
+    );
   });
 
   it("refuses Absence further back than its Type allows", async () => {
     expect(
-      await addOn(
-        timeOff(sanne.id, sickness.id, "2026-06-05", "2026-06-05"),
-      ),
+      await addOn(timeOff(sanne.id, sickness.id, "2026-06-05", "2026-06-05")),
     ).toEqual({ ok: false, failure: "tooFarBack", earliest: "2026-06-08" });
   });
 
   it("refuses a Type the Worker's Effective Policy doesn't offer", async () => {
     expect(
-      await addOn(
-        timeOff(sanne.id, unoffered.id, "2026-09-07", "2026-09-07"),
-      ),
+      await addOn(timeOff(sanne.id, unoffered.id, "2026-09-07", "2026-09-07")),
     ).toEqual({ ok: false, failure: "typeNotOffered" });
   });
 
@@ -349,9 +344,7 @@ describe("refusing Time off", () => {
       .execute();
 
     expect(
-      await addOn(
-        timeOff(kenji.id, annual.id, "2026-09-07", "2026-09-07"),
-      ),
+      await addOn(timeOff(kenji.id, annual.id, "2026-09-07", "2026-09-07")),
     ).toEqual({ ok: false, failure: "workerArchived" });
   });
 
@@ -365,15 +358,18 @@ describe("refusing Time off", () => {
 
   it("refuses dates that aren't a span", async () => {
     expect(
-      await addOn(
-        timeOff(sanne.id, annual.id, "2026-09-08", "2026-09-07"),
-      ),
+      await addOn(timeOff(sanne.id, annual.id, "2026-09-08", "2026-09-07")),
     ).toEqual({ ok: false, failure: "notASpan" });
   });
 });
 
 describe("the exclusion constraint", () => {
-  const row = (id: string, state: string, firstDay: string, lastDay: string) =>
+  const row = (
+    id: string,
+    state: TimeOffState,
+    firstDay: string,
+    lastDay: string,
+  ) =>
     ({
       id,
       workerId: sanne.id,
@@ -388,13 +384,27 @@ describe("the exclusion constraint", () => {
   it("refuses two Standing pieces of one Worker's Time off sharing a half day, whoever writes", async () => {
     await owner
       .insertInto("timeOff")
-      .values(row("01KH00000000000000000000C1", "approved", "2026-10-05", "2026-10-06"))
+      .values(
+        row(
+          "01KH00000000000000000000C1",
+          "approved",
+          "2026-10-05",
+          "2026-10-06",
+        ),
+      )
       .execute();
 
     await expect(
       owner
         .insertInto("timeOff")
-        .values(row("01KH00000000000000000000C2", "recorded", "2026-10-06", "2026-10-07"))
+        .values(
+          row(
+            "01KH00000000000000000000C2",
+            "recorded",
+            "2026-10-06",
+            "2026-10-07",
+          ),
+        )
         .execute(),
     ).rejects.toThrow(/time_off_no_overlap/);
   });
@@ -403,9 +413,24 @@ describe("the exclusion constraint", () => {
     await owner
       .insertInto("timeOff")
       .values([
-        row("01KH00000000000000000000C3", "declined", "2026-10-12", "2026-10-13"),
-        row("01KH00000000000000000000C4", "cancelled", "2026-10-12", "2026-10-13"),
-        row("01KH00000000000000000000C5", "requested", "2026-10-12", "2026-10-13"),
+        row(
+          "01KH00000000000000000000C3",
+          "declined",
+          "2026-10-12",
+          "2026-10-13",
+        ),
+        row(
+          "01KH00000000000000000000C4",
+          "cancelled",
+          "2026-10-12",
+          "2026-10-13",
+        ),
+        row(
+          "01KH00000000000000000000C5",
+          "requested",
+          "2026-10-12",
+          "2026-10-13",
+        ),
       ])
       .execute();
   });
