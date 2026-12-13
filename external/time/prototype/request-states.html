@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>PROTOTYPE: the states of Leave and Absence (Time v2)</title>
+    <style>
+      :root { --accent: #4f46e5; --line: #e5e7eb; --muted: #6b7280; }
+      * { box-sizing: border-box; }
+      body { font: 15px/1.5 system-ui, sans-serif; color: #111827; margin: 0; background: #f9fafb; }
+      main { max-width: 1100px; margin: 0 auto; padding: 32px 24px 80px; }
+      h1 { font-size: 22px; margin: 0 0 4px; }
+      h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 32px 0 10px; }
+      p { margin: 6px 0; }
+      .muted { color: var(--muted); }
+      .proto { display: inline-block; background: #fef3c7; color: #92400e; font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 4px; }
+      .panel { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 16px; }
+      .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+      @media (max-width: 800px) { .grid { grid-template-columns: 1fr; } }
+      button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: #fff; cursor: pointer; }
+      button:hover { border-color: var(--accent); }
+      button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+      button.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+      button:disabled { opacity: 0.45; cursor: default; }
+      select, input { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
+      label { display: inline-flex; flex-direction: column; font-size: 12px; color: var(--muted); gap: 2px; margin: 0 8px 8px 0; }
+      .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+      .banner { padding: 10px 14px; border-radius: 8px; border: 1px solid var(--line); background: #fff; margin-top: 12px; }
+      .banner.refused { border-color: #fca5a5; background: #fef2f2; }
+      .banner.ok { border-color: #a5b4fc; background: #eef2ff; }
+      .badge { display: inline-block; font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; border: 1px solid; }
+      .Requested { color: #92400e; border-color: #fcd34d; background: #fffbeb; }
+      .Approved, .Recorded { color: #166534; border-color: #86efac; background: #f0fdf4; }
+      .Declined, .Cancelled { color: #6b7280; border-color: #d1d5db; background: #f3f4f6; }
+      .card { border: 1px solid var(--line); border-radius: 8px; padding: 12px; margin-bottom: 10px; background: #fff; }
+      .card.changed { border-color: var(--accent); box-shadow: 0 0 0 2px #e0e7ff; }
+      .card h3 { margin: 0; font-size: 15px; }
+      .card ul { margin: 6px 0 8px; padding-left: 18px; font-size: 13px; color: var(--muted); }
+      .warn { color: #b45309; font-size: 13px; }
+      table { border-collapse: collapse; width: 100%; font-size: 14px; }
+      th, td { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); }
+      th { font-size: 12px; color: var(--muted); font-weight: 500; }
+      .tabs { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+      .steps button { display: block; width: 100%; text-align: left; margin-bottom: 6px; }
+      .steps button.next { border-color: var(--accent); background: #eef2ff; }
+      .steps button.done { color: var(--muted); }
+      ol.rules { padding-left: 20px; margin: 6px 0; }
+      ol.rules li { margin-bottom: 4px; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="proto">PROTOTYPE · throwaway · recipher/poc#658</span>
+      <h1>What states does a Leave or Absence request move through?</h1>
+      <p>
+        One Worker's time off, with fake data. Press the buttons and watch what each action does to its state and to
+        the Worker's balance. The question: <strong>are these the right states, and the right rules for moving between them?</strong>
+        Every refusal below is a rule being proposed, so the interesting moments are "that shouldn't be possible" and
+        "that should have been allowed".
+      </p>
+      <details>
+        <summary class="muted">The rules this demo proposes</summary>
+        <ol class="rules">
+          <li>Five states. <b>Requested</b> (awaiting a decision), <b>Approved</b>, <b>Declined</b>, <b>Cancelled</b>, and <b>Recorded</b> for time off whose Type needs no approval. Declined and Cancelled are final. "Booked", "taken" and "open" are not states: they follow from the dates.</li>
+          <li>A Type that needs approval starts Requested when the Worker asks, and Approved when an Approver records it. A Type that needs none starts Recorded, whoever enters it.</li>
+          <li>A Worker may cancel a request that's still Requested, Approved Leave that hasn't begun, and Recorded time off as far back as they could have backdated it. An Approver may cancel any of it, at any time.</li>
+          <li>A Worker may give back days still to come from Approved Leave without asking again. Adding or moving days is a new request: there is no "change awaiting approval". An Approver may correct any dates.</li>
+          <li>Absence of a Type that needs no approval may be reported with no end date, starting today or earlier. It counts up to today until someone ends it.</li>
+          <li>The backdating limit binds the Worker. An Approver recording for them isn't bound by it.</li>
+          <li>No two live pieces of a Worker's time off share a half day. Requested counts as live. Declined and Cancelled free their days.</li>
+          <li>Time off across the end of a leave year is one request with one decision. Each day counts against the leave year it falls in.</li>
+          <li>Balance: Requested days are <i>pending</i>, Approved or Recorded days to come are <i>booked</i>, days gone are <i>taken</i>. All three reduce what remains. Declined and Cancelled count for nothing.</li>
+          <li>A request left Requested after its dates pass stays Requested: nothing expires.</li>
+          <li>An Archived Worker's pending requests stay. They can be declined or cancelled, not approved, until the Worker is restored.</li>
+        </ol>
+        <p class="muted">Fake for the demo: Monday to Friday Working week; Holidays on 25 and 28 December 2026 and 1 January 2027; the leave year is the calendar year; 25 days of Annual leave and 5 of Study leave. The Entitlement itself is another ticket's question.</p>
+      </details>
+
+      <div id="banner"></div>
+
+      <h2>Current state</h2>
+      <div class="grid">
+        <div class="panel" id="summary"></div>
+        <div class="panel" id="balances"></div>
+      </div>
+      <h2>The Worker's time off</h2>
+      <div id="requests"></div>
+
+      <h2>Free play</h2>
+      <div class="panel">
+        <div class="row" style="margin-bottom: 12px">
+          <span class="muted">Acting as</span>
+          <button id="as-worker">The Worker</button>
+          <button id="as-approver">An Approver</button>
+          <span style="flex: 1"></span>
+          <button data-act="advance" data-days="1">Next day →</button>
+          <button data-act="advance" data-days="7">Next week →</button>
+          <button id="archive"></button>
+          <button id="reset">Start again</button>
+        </div>
+        <div>
+          <label>Type <select id="f-type"></select></label>
+          <label>First day <input type="date" id="f-start" /></label>
+          <label>Starting <select id="f-starthalf"><option value="am">in the morning</option><option value="pm">in the afternoon</option></select></label>
+          <label>Last day <input type="date" id="f-end" /></label>
+          <label>Ending <select id="f-endhalf"><option value="pm">at the end of the day</option><option value="am">after the morning</option></select></label>
+          <label>&nbsp;<span><input type="checkbox" id="f-open" /> no end date yet</span></label>
+        </div>
+        <button class="primary" id="f-submit"></button>
+        <p class="muted">The buttons on each piece of time off above act as whoever is chosen here. "Change to these dates" uses the dates in this form.</p>
+      </div>
+
+      <h2>Guided walkthroughs</h2>
+      <div class="panel">
+        <div class="tabs" id="tabs"></div>
+        <p id="scenario-text"></p>
+        <div class="steps" id="steps"></div>
+      </div>
+
+      <h2>Everything that's happened</h2>
+      <div class="panel"><ol id="log" reversed style="margin: 0; padding-left: 22px; font-size: 14px"></ol></div>
+    </main>
+
+    <!-- The model: pure, no DOM. This is the part worth lifting. -->
+    <script>
+      const Model = (() => {
+        const DAY = 86400000;
+        const HOLIDAYS = ["2026-12-25", "2026-12-28", "2027-01-01"];
+        const TYPES = {
+          annual: { name: "Annual leave", family: "Leave", approval: true, backdating: 0, counts: true, allowance: 25 },
+          study: { name: "Study leave", family: "Leave", approval: true, backdating: 7, counts: true, allowance: 5 },
+          sickness: { name: "Sickness", family: "Absence", approval: false, backdating: 7, counts: false },
+        };
+        const num = (iso) => Date.parse(iso + "T00:00:00Z") / DAY;
+        const iso = (n) => new Date(n * DAY).toISOString().slice(0, 10);
+        const addDays = (d, n) => iso(num(d) + n);
+        const isWorkingDay = (d) => {
+          const dow = new Date(d + "T00:00:00Z").getUTCDay();
+          return dow !== 0 && dow !== 6 && !HOLIDAYS.includes(d);
+        };
+        const LIVE = ["Requested", "Approved", "Recorded"];
+        const isLive = (r) => LIVE.includes(r.state);
+
+        const initial = () => ({ today: "2026-12-14", archived: false, requests: [], nextId: 1, log: [] });
+
+        // A piece of time off occupies half-day slots: slot = day * 2 (+1 for the afternoon).
+        // One with no end date occupies up to the end of today.
+        const slots = (r, today) => {
+          const first = num(r.start) * 2 + (r.startHalf === "pm" ? 1 : 0);
+          const last = r.end ? num(r.end) * 2 + (r.endHalf === "am" ? 0 : 1) : num(today) * 2 + 1;
+          return [first, last];
+        };
+        const slotDay = (s) => iso(Math.floor(s / 2));
+        const overlapping = (state, r, exceptId) => {
+          const [a, b] = slots(r, state.today);
+          return state.requests.find((o) => {
+            if (o.id === exceptId || !isLive(o)) return false;
+            const [c, d] = slots(o, state.today);
+            return a <= d && c <= b;
+          });
+        };
+        // Working days counted, by leave year (the calendar year here), split by whether the day has gone.
+        // Days another live piece of time off already holds aren't counted twice (only an open Absence can run into one).
+        const count = (state, r) => {
+          const out = {};
+          const [a, b] = slots(r, state.today);
+          const others = state.requests.filter((o) => o.id !== r.id && isLive(o) && isLive(r)).map((o) => slots(o, state.today));
+          for (let s = a; s <= b; s++) {
+            const d = slotDay(s);
+            if (!isWorkingDay(d)) continue;
+            if (others.some(([c, e]) => c <= s && s <= e)) continue;
+            const y = d.slice(0, 4);
+            out[y] ??= { gone: 0, toCome: 0 };
+            out[y][d < state.today ? "gone" : "toCome"] += 0.5;
+          }
+          return out;
+        };
+        const total = (c) => Object.values(c).reduce((n, y) => n + y.gone + y.toCome, 0);
+        const balance = (state, typeKey, year) => {
+          const b = { allowance: TYPES[typeKey].allowance, taken: 0, booked: 0, pending: 0 };
+          for (const r of state.requests) {
+            if (r.type !== typeKey || !isLive(r)) continue;
+            const c = count(state, r)[year];
+            if (!c) continue;
+            if (r.state === "Requested") b.pending += c.gone + c.toCome;
+            else (b.taken += c.gone), (b.booked += c.toCome);
+          }
+          b.remaining = b.allowance - b.taken - b.booked - b.pending;
+          return b;
+        };
+
+        // Would these dates be allowed, entered now by this person? Returns the refusal, or null.
+        const refusal = (state, r, by, exceptId, { checkBackdating = true } = {}) => {
+          const type = TYPES[r.type];
+          if (!r.end) {
+            if (type.approval) return `${type.name} needs approval in advance, so it needs an end date.`;
+            if (r.start > state.today) return "Time off with no end date yet has to start today or earlier.";
+          } else {
+            const [a, b] = slots(r, state.today);
+            if (b < a) return "It ends before it starts.";
+            if (total(count({ ...state, requests: [] }, r)) === 0) return "There are no Working days in it.";
+          }
+          if (by === "worker" && checkBackdating && r.start < state.today) {
+            const back = num(state.today) - num(r.start);
+            if (type.backdating === 0) return `${type.name} can't be backdated. An Approver can record it.`;
+            if (type.backdating !== Infinity && back > type.backdating)
+              return `${type.name} can be backdated ${type.backdating} days at most; this is ${back}. An Approver can record it.`;
+          }
+          const clash = overlapping(state, r, exceptId);
+          if (clash) return `It overlaps ${TYPES[clash.type].name} (${clash.state}) from ${clash.start}.`;
+          return null;
+        };
+
+        const who = (by) => (by === "worker" ? "The Worker" : "An Approver");
+        const span = (r) => {
+          const s = r.start + (r.startHalf === "pm" ? " (afternoon)" : "");
+          if (!r.end) return `from ${s}, no end date yet`;
+          const e = r.end + (r.endHalf === "am" ? " (morning)" : "");
+          return r.start === r.end ? `on ${r.start}${r.startHalf === "pm" ? " (afternoon)" : r.endHalf === "am" ? " (morning)" : ""}` : `${s} to ${e}`;
+        };
+
+        // (state, action) => { state, refused, touched }
+        const act = (prev, action) => {
+          const state = structuredClone(prev);
+          const { by } = action;
+          const find = () => state.requests.find((r) => r.id === action.id);
+          const done = (text, r) => {
+            state.log.push({ text, on: state.today });
+            if (r) r.history.push(`${state.today}: ${text}`);
+            return { state, touched: r?.id };
+          };
+          const refuse = (what, why) => {
+            const s = structuredClone(prev);
+            s.log.push({ text: `Refused: ${what}. ${why}`, on: s.today, refused: true });
+            return { state: s, refused: why, touched: action.id };
+          };
+
+          switch (action.kind) {
+            case "advance":
+              state.today = addDays(state.today, action.days);
+              return done(`Time passes: it's now ${state.today}.`);
+            case "archive":
+              state.archived = !state.archived;
+              return done(state.archived ? "The Worker is Archived." : "The Worker is restored.");
+            case "new": {
+              const type = TYPES[action.type];
+              const r = { id: state.nextId, type: action.type, start: action.start, startHalf: action.startHalf ?? "am", end: action.end ?? null, endHalf: action.endHalf ?? "pm", by, history: [] };
+              const what = `${who(by)} ${by === "worker" && type.approval ? "requests" : "records"} ${type.name} ${span(r)}`;
+              if (state.archived) return refuse(what, "The Worker is Archived: no new time off, from anyone.");
+              const why = refusal(state, r, by);
+              if (why) return refuse(what, why);
+              r.state = !type.approval ? "Recorded" : by === "approver" ? "Approved" : "Requested";
+              state.nextId++;
+              state.requests.push(r);
+              return done(`${what}. It is ${r.state}${r.state === "Approved" ? ", as recorded" : ""}.`, r);
+            }
+            case "approve":
+            case "decline": {
+              const r = find();
+              const name = TYPES[r.type].name;
+              const what = `An Approver ${action.kind}s ${name} ${span(r)}`;
+              if (r.state !== "Requested") return refuse(what, `It is ${r.state}, not awaiting a decision.`);
+              if (action.kind === "approve" && state.archived) return refuse(what, "The Worker is Archived. It can be declined, or wait until they're restored.");
+              r.state = action.kind === "approve" ? "Approved" : "Declined";
+              return done(`${what}.`, r);
+            }
+            case "cancel": {
+              const r = find();
+              const type = TYPES[r.type];
+              const what = `${who(by)} cancels ${type.name} ${span(r)}`;
+              if (!isLive(r)) return refuse(what, `It is already ${r.state}.`);
+              if (by === "approver" && r.state === "Requested") return refuse(what, "An Approver declines a request; only the Worker withdraws it.");
+              if (by === "worker" && r.state === "Approved" && r.start < state.today)
+                return refuse(what, "It has already begun. The Worker can give back the days still to come, or ask an Approver.");
+              if (by === "worker" && r.state === "Recorded" && r.start < state.today) {
+                const back = num(state.today) - num(r.start);
+                if (type.backdating !== Infinity && back > type.backdating)
+                  return refuse(what, `It started ${back} days ago, further back than the Worker may backdate ${type.name}. An Approver can cancel it.`);
+              }
+              r.state = "Cancelled";
+              return done(`${what}.`, r);
+            }
+            case "change": {
+              const r = find();
+              const type = TYPES[r.type];
+              const next = { ...r, start: action.start ?? r.start, startHalf: action.startHalf ?? r.startHalf, end: action.end === undefined ? r.end : action.end, endHalf: action.endHalf ?? r.endHalf };
+              const what = `${who(by)} changes ${type.name} ${span(r)} to ${span(next)}`;
+              if (!isLive(r)) return refuse(what, `It is ${r.state}.`);
+              if (by === "worker" && r.state === "Approved") {
+                const [a, b] = slots(r, state.today);
+                const [c, d] = slots(next, state.today);
+                if (c < a || d > b) return refuse(what, "That adds days to Approved Leave. The Worker asks for the extra days as a new request.");
+                const firstToday = num(state.today) * 2;
+                if ((c > a && a < firstToday) || (d < b && d + 1 < firstToday)) return refuse(what, "That gives back days already gone. An Approver can correct them.");
+              }
+              const why = refusal(state, next, by, r.id, { checkBackdating: next.start !== r.start });
+              if (why) return refuse(what, why);
+              Object.assign(r, next);
+              return done(`${what}. It stays ${r.state}.`, r);
+            }
+          }
+        };
+
+        return { TYPES, initial, act, count, total, balance, isLive, span, addDays, overlapping };
+      })();
+    </script>
+
+    <!-- The page: a thin shell over the model. -->
+    <script>
+      const $ = (id) => document.getElementById(id);
+      const T = Model.TYPES;
+      let state, actor, last, scenario, step;
+
+      const SCENARIOS = [
+        {
+          name: "The plain case",
+          text: "Annual leave asked for, approved and taken. Watch the days move from pending to booked to taken: the state stays Approved throughout.",
+          steps: [
+            ["The Worker requests Annual leave, 21 to 23 December", { kind: "new", by: "worker", type: "annual", start: "2026-12-21", end: "2026-12-23" }],
+            ["An Approver approves it", { kind: "approve", id: 1 }],
+            ["A week passes: it's 21 December", { kind: "advance", days: 7 }],
+            ["Three more days pass: it's 24 December", { kind: "advance", days: 3 }],
+          ],
+        },
+        {
+          name: "Declined, then asked again",
+          text: "Declined is final, and frees the days. Asking again is a fresh request, not a reopening.",
+          steps: [
+            ["The Worker requests Annual leave, 21 to 23 December", { kind: "new", by: "worker", type: "annual", start: "2026-12-21", end: "2026-12-23" }],
+            ["An Approver declines it", { kind: "decline", id: 1 }],
+            ["An Approver tries to approve it after all", { kind: "approve", id: 1 }],
+            ["The Worker requests 22 to 23 December instead", { kind: "new", by: "worker", type: "annual", start: "2026-12-22", end: "2026-12-23" }],
+            ["The Worker withdraws that request", { kind: "cancel", by: "worker", id: 2 }],
+          ],
+        },
+        {
+          name: "Changing approved Leave",
+          text: "Does a change need approval again? Proposed: giving days back never does, adding days is always a new request, and so there's no \"change awaiting approval\" state. Once Leave has begun, the Worker can only give back what's still to come.",
+          steps: [
+            ["The Worker requests Annual leave, 16 to 22 December", { kind: "new", by: "worker", type: "annual", start: "2026-12-16", end: "2026-12-22" }],
+            ["An Approver approves it", { kind: "approve", id: 1 }],
+            ["The Worker tries to extend it to 23 December", { kind: "change", by: "worker", id: 1, end: "2026-12-23" }],
+            ["The Worker gives back 22 December (now ends on the 21st)", { kind: "change", by: "worker", id: 1, end: "2026-12-21" }],
+            ["Three days pass: it's 17 December, and the Leave has begun", { kind: "advance", days: 3 }],
+            ["The Worker tries to cancel it", { kind: "cancel", by: "worker", id: 1 }],
+            ["The Worker tries to give back the 16th, already gone", { kind: "change", by: "worker", id: 1, start: "2026-12-17" }],
+            ["The Worker gives back everything after today", { kind: "change", by: "worker", id: 1, end: "2026-12-17" }],
+            ["An Approver corrects it: the Worker did work on the 16th", { kind: "change", by: "approver", id: 1, start: "2026-12-17" }],
+            ["An Approver cancels the lot", { kind: "cancel", by: "approver", id: 1 }],
+          ],
+        },
+        {
+          name: "Sickness with no end date",
+          text: "Absence reported on the day, with no end date yet. It's Recorded at once and counts up to today, growing as days pass, until the Worker or an Approver ends it. \"Open\" isn't a state: it's only a missing end date.",
+          steps: [
+            ["The Worker tries to request Annual leave with no end date", { kind: "new", by: "worker", type: "annual", start: "2026-12-14" }],
+            ["The Worker reports Sickness from this afternoon, no end date", { kind: "new", by: "worker", type: "sickness", start: "2026-12-14", startHalf: "pm" }],
+            ["Three days pass: it's 17 December", { kind: "advance", days: 3 }],
+            ["The Worker, back today, ends it yesterday", { kind: "change", by: "worker", id: 1, end: "2026-12-16" }],
+            ["The Worker corrects it: they were off the whole of the 14th", { kind: "change", by: "worker", id: 1, startHalf: "am" }],
+          ],
+        },
+        {
+          name: "Backdating",
+          text: "Annual leave can't be backdated, Sickness and Study leave up to 7 days. The limit binds the Worker; an Approver recording for them isn't bound. A backdated Type that needs approval is still Requested, and approved after the fact.",
+          steps: [
+            ["The Worker tries to request Annual leave for last Friday", { kind: "new", by: "worker", type: "annual", start: "2026-12-11", end: "2026-12-11" }],
+            ["An Approver records that Annual leave for them", { kind: "new", by: "approver", type: "annual", start: "2026-12-11", end: "2026-12-11" }],
+            ["The Worker reports Sickness for last Wednesday and Thursday", { kind: "new", by: "worker", type: "sickness", start: "2026-12-09", end: "2026-12-10" }],
+            ["The Worker tries to report Sickness for three weeks ago", { kind: "new", by: "worker", type: "sickness", start: "2026-11-23", end: "2026-11-24" }],
+            ["An Approver records it for them", { kind: "new", by: "approver", type: "sickness", start: "2026-11-23", end: "2026-11-24" }],
+            ["The Worker requests Study leave for last Tuesday", { kind: "new", by: "worker", type: "study", start: "2026-12-08", end: "2026-12-08" }],
+            ["An Approver approves it, after the fact", { kind: "approve", id: 4 }],
+            ["The Worker tries to cancel the Sickness from three weeks ago", { kind: "cancel", by: "worker", id: 3 }],
+          ],
+        },
+        {
+          name: "Recorded by an Approver",
+          text: "Leave an Approver records is Approved as recorded, with no Requested step. Absence is Recorded, as it would be if the Worker reported it. History says who did it.",
+          steps: [
+            ["An Approver records Annual leave, 21 to 23 December", { kind: "new", by: "approver", type: "annual", start: "2026-12-21", end: "2026-12-23" }],
+            ["An Approver records Sickness for today", { kind: "new", by: "approver", type: "sickness", start: "2026-12-14", end: "2026-12-14" }],
+            ["The Worker cancels the Annual leave recorded for them", { kind: "cancel", by: "worker", id: 1 }],
+          ],
+        },
+        {
+          name: "Overlapping",
+          text: "No two live pieces of time off share a half day, and a request still awaiting a decision holds its days. Two halves of one day are fine.",
+          steps: [
+            ["The Worker requests Annual leave, 21 to 23 December", { kind: "new", by: "worker", type: "annual", start: "2026-12-21", end: "2026-12-23" }],
+            ["The Worker tries to request Study leave, 23 to 24 December", { kind: "new", by: "worker", type: "study", start: "2026-12-23", end: "2026-12-24" }],
+            ["The Worker requests Annual leave for the morning of the 24th", { kind: "new", by: "worker", type: "annual", start: "2026-12-24", end: "2026-12-24", endHalf: "am" }],
+            ["The Worker requests Study leave for the afternoon of the 24th", { kind: "new", by: "worker", type: "study", start: "2026-12-24", startHalf: "pm", end: "2026-12-24" }],
+            ["An Approver declines the first request", { kind: "decline", id: 1 }],
+            ["The Worker requests Study leave, 22 to 23 December: the days are free", { kind: "new", by: "worker", type: "study", start: "2026-12-22", end: "2026-12-23" }],
+          ],
+        },
+        {
+          name: "Across the leave year's end",
+          text: "One request, one decision, across 31 December. Each day counts against the leave year it falls in: watch both years' balances. The Holidays and weekends inside it count for nothing.",
+          steps: [
+            ["The Worker requests Annual leave, 21 December to 8 January", { kind: "new", by: "worker", type: "annual", start: "2026-12-21", end: "2027-01-08" }],
+            ["An Approver approves it", { kind: "approve", id: 1 }],
+            ["Three weeks pass: it's 4 January", { kind: "advance", days: 21 }],
+            ["The Worker gives back 7 and 8 January", { kind: "change", by: "worker", id: 1, end: "2027-01-06" }],
+          ],
+        },
+        {
+          name: "Sick into booked Leave",
+          text: "The awkward one. Sickness with no end date runs into Annual leave already approved. Proposed: the Leave keeps its days and the Sickness doesn't count them twice, but the Sickness can't be given an end date inside or past the Leave until an Approver cancels or cuts the Leave. Is that right, or should Sickness displace Leave by itself?",
+          steps: [
+            ["The Worker requests Annual leave, 21 to 23 December", { kind: "new", by: "worker", type: "annual", start: "2026-12-21", end: "2026-12-23" }],
+            ["An Approver approves it", { kind: "approve", id: 1 }],
+            ["Two days pass: it's 16 December", { kind: "advance", days: 2 }],
+            ["The Worker reports Sickness from today, no end date", { kind: "new", by: "worker", type: "sickness", start: "2026-12-16" }],
+            ["A week passes: it's 23 December, still off sick", { kind: "advance", days: 7 }],
+            ["The Worker tries to end the Sickness on 24 December", { kind: "change", by: "worker", id: 2, end: "2026-12-24" }],
+            ["The Worker tries to cancel the Leave, to get the days back", { kind: "cancel", by: "worker", id: 1 }],
+            ["An Approver cancels the Leave", { kind: "cancel", by: "approver", id: 1 }],
+            ["The Worker ends the Sickness on 24 December", { kind: "change", by: "worker", id: 2, end: "2026-12-24" }],
+          ],
+        },
+        {
+          name: "An Archived Worker",
+          text: "Archiving a Worker with a request awaiting a decision. Proposed: nothing happens by itself. The request stays, can be declined or withdrawn but not approved, and can be approved again once the Worker is restored. Approved Leave to come stays too, for an Approver to cancel.",
+          steps: [
+            ["The Worker requests Annual leave, 21 to 23 December", { kind: "new", by: "worker", type: "annual", start: "2026-12-21", end: "2026-12-23" }],
+            ["The Worker is Archived", { kind: "archive" }],
+            ["An Approver tries to approve the request", { kind: "approve", id: 1 }],
+            ["An Approver tries to record Sickness for them", { kind: "new", by: "approver", type: "sickness", start: "2026-12-14", end: "2026-12-14" }],
+            ["The Worker is restored", { kind: "archive" }],
+            ["An Approver approves the request", { kind: "approve", id: 1 }],
+          ],
+        },
+      ];
+
+      function dispatch(action) {
+        const result = Model.act(state, action);
+        state = result.state;
+        last = { ...result, text: state.log.at(-1).text };
+        render();
+      }
+      function reset() {
+        state = Model.initial();
+        last = null;
+        $("f-start").value = $("f-end").value = Model.addDays(state.today, 7);
+      }
+      const days = (n) => `${n} day${n === 1 ? "" : "s"}`;
+
+      function render() {
+        $("banner").innerHTML = last ? `<div class="banner ${last.refused ? "refused" : "ok"}"><b>${last.refused ? "Refused" : "Done"}.</b> ${last.text.replace(/^Refused: /, "")}</div>` : "";
+        const weekday = new Date(state.today + "T00:00:00Z").toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+        $("summary").innerHTML = `<p><span class="muted">Today</span><br /><b>${weekday}</b></p><p><span class="muted">The Worker</span><br /><b>${state.archived ? "Archived" : "Active"}</b></p>`;
+
+        const years = [...new Set([state.today.slice(0, 4), ...state.requests.flatMap((r) => Object.keys(Model.count(state, r)))])].sort();
+        $("balances").innerHTML =
+          `<table><tr><th>Balance</th><th>Allowance</th><th>Taken</th><th>Booked</th><th>Pending</th><th>Remaining</th></tr>` +
+          years.flatMap((y) => ["annual", "study"].map((k) => {
+            const b = Model.balance(state, k, y);
+            return `<tr><td>${T[k].name} ${y}</td><td>${b.allowance}</td><td>${b.taken}</td><td>${b.booked}</td><td>${b.pending}</td><td><b>${b.remaining}</b></td></tr>`;
+          })).join("") + `</table><p class="muted" style="font-size: 13px">Sickness doesn't count against an Entitlement.</p>`;
+
+        $("requests").innerHTML = state.requests.length ? "" : `<p class="muted">None yet.</p>`;
+        for (const r of [...state.requests].reverse()) {
+          const c = Model.count(state, r);
+          const live = Model.isLive(r);
+          const counts = Object.entries(c).map(([y, n]) => `${days(n.gone + n.toCome)} in ${y}${live && r.state !== "Requested" ? ` (${n.gone} gone, ${n.toCome} to come)` : ""}`).join(" · ") || "no Working days";
+          const clash = !r.end && live && state.requests.find((o) => o.id !== r.id && Model.isLive(o) && Model.overlapping({ ...state, requests: [o] }, r));
+          const card = document.createElement("div");
+          card.className = "card" + (last?.touched === r.id ? " changed" : "");
+          card.innerHTML =
+            `<div class="row"><h3>${T[r.type].name}</h3><span class="badge ${r.state}">${r.state}</span><span class="muted">${T[r.type].family} · ${Model.span(r)} · ${counts}</span></div>` +
+            (clash ? `<p class="warn">Runs into ${T[clash.type].name} (${clash.state}) from ${clash.start}: those days stay with the ${T[clash.type].name} and aren't counted here.</p>` : "") +
+            `<ul>${r.history.map((h) => `<li>${h}</li>`).join("")}</ul>` +
+            (live ? `<div class="row">` +
+              (r.state === "Requested" ? `<button data-do="approve">Approve</button><button data-do="decline">Decline</button>` : "") +
+              `<button data-do="cancel">${r.state === "Requested" && actor === "worker" ? "Withdraw" : "Cancel"}</button><button data-do="change">Change to these dates</button>` +
+              (!r.end ? `<button data-do="end">End it today</button>` : "") + `</div>` : "");
+          card.querySelectorAll("button").forEach((b) => (b.onclick = () => {
+            const kind = b.dataset.do;
+            if (kind === "change") dispatch({ kind, by: actor, id: r.id, ...form() });
+            else if (kind === "end") dispatch({ kind: "change", by: actor, id: r.id, end: state.today, endHalf: "pm" });
+            else dispatch({ kind, by: actor, id: r.id });
+          }));
+          $("requests").append(card);
+        }
+
+        $("as-worker").className = actor === "worker" ? "on" : "";
+        $("as-approver").className = actor === "approver" ? "on" : "";
+        $("archive").textContent = state.archived ? "Restore the Worker" : "Archive the Worker";
+        const type = T[$("f-type").value];
+        $("f-submit").textContent = actor === "worker" ? (type.approval ? `Request ${type.name}` : `Report ${type.name}`) : `Record ${type.name} for the Worker`;
+        $("f-end").disabled = $("f-endhalf").disabled = $("f-open").checked;
+
+        $("tabs").innerHTML = "";
+        SCENARIOS.forEach((s, i) => {
+          const b = document.createElement("button");
+          b.textContent = s.name;
+          b.className = i === scenario ? "on" : "";
+          b.onclick = () => { scenario = i; step = 0; reset(); render(); };
+          $("tabs").append(b);
+        });
+        $("steps").innerHTML = "";
+        if (scenario == null) $("scenario-text").innerHTML = `<span class="muted">Pick a walkthrough. Each starts again from nothing, on Monday 14 December 2026, and its buttons are pressed in order.</span>`;
+        else {
+          $("scenario-text").textContent = SCENARIOS[scenario].text;
+          SCENARIOS[scenario].steps.forEach(([label, action], i) => {
+            const b = document.createElement("button");
+            b.textContent = `${i + 1}. ${label}`;
+            b.className = i === step ? "next" : i < step ? "done" : "";
+            b.disabled = i !== step;
+            b.onclick = () => { step++; dispatch(action); };
+            $("steps").append(b);
+          });
+        }
+        $("log").innerHTML = [...state.log].reverse().map((l) => `<li style="${l.refused ? "color:#b91c1c" : ""}">${l.text}</li>`).join("");
+      }
+
+      const form = () => ({
+        start: $("f-start").value, startHalf: $("f-starthalf").value,
+        end: $("f-open").checked ? null : $("f-end").value, endHalf: $("f-endhalf").value,
+      });
+      $("f-type").innerHTML = Object.entries(T).map(([k, t]) => `<option value="${k}">${t.name} (${t.family}; ${t.approval ? "needs approval" : "no approval"}; ${t.backdating ? `backdated up to ${t.backdating} days` : "no backdating"}; ${t.counts ? "counted" : "not counted"})</option>`).join("");
+      $("f-type").onchange = $("f-open").onchange = render;
+      $("f-submit").onclick = () => dispatch({ kind: "new", by: actor, type: $("f-type").value, ...form() });
+      $("as-worker").onclick = () => { actor = "worker"; render(); };
+      $("as-approver").onclick = () => { actor = "approver"; render(); };
+      $("archive").onclick = () => dispatch({ kind: "archive" });
+      $("reset").onclick = () => { scenario = null; reset(); render(); };
+      document.querySelectorAll("[data-act=advance]").forEach((b) => (b.onclick = () => dispatch({ kind: "advance", days: +b.dataset.days })));
+      actor = "worker";
+      reset();
+      render();
+    </script>
+  </body>
+</html>
