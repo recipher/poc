@@ -11,6 +11,7 @@ import {
   drainAfterWrite,
   type Publisher,
 } from "@poc/events/server";
+import type { Viewable } from "@poc/fga";
 import { addChange, readHistory } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { createContext } from "react-router";
@@ -31,9 +32,11 @@ import {
   countTimeOff,
   type CountedDay,
   earliestFirstDay,
+  halvesOn,
   mayBeOpen,
   slotsOf,
   spanProblem,
+  type StandingState,
   standingStates,
   startingState,
   type TimeOffSpan,
@@ -210,6 +213,21 @@ export interface TimeOffWorker {
   startDate: string;
 }
 
+/**
+ * A Worker off on a day: a day their Standing Time off counts, and which
+ * half, `null` for all day.
+ */
+export interface DayOff {
+  date: string;
+  workerId: string;
+  workerName: string;
+  timeOffId: string;
+  typeId: string;
+  typeName: string;
+  state: StandingState;
+  half: "morning" | "afternoon" | null;
+}
+
 /** What Time's pages read and write of Time off. */
 export interface TimeOffData {
   /**
@@ -240,6 +258,19 @@ export interface TimeOffData {
     to: string,
     today: string,
   ): Promise<StandingDay[]>;
+  /**
+   * Each day from `from` to `to` that Standing Time off of a Worker in use
+   * among `managed` (`"all"` for every Worker) counts, by date then the
+   * Worker's name: the days it has counted, and an Open Absence's Working
+   * days after those up to `today`, except a day the Worker's other Time
+   * off holds.
+   */
+  offAmong(
+    managed: Viewable,
+    from: string,
+    to: string,
+    today: string,
+  ): Promise<DayOff[]>;
   /**
    * Every Adjustment to the Worker with `workerId`'s Entitlements, of every
    * Type and Leave year, oldest first: what their Balances add up.
@@ -1007,6 +1038,92 @@ export function createTimeOffData(
         }));
       return [...stored, ...workedOut].sort((a, b) =>
         a.date.localeCompare(b.date),
+      );
+    },
+
+    async offAmong(managed, from, to, today) {
+      /** Standing Time off of a Worker in use among `managed`. */
+      const standing = db
+        .selectFrom("timeOff")
+        .innerJoin("types", "types.id", "timeOff.typeId")
+        .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
+        .where("timeOff.state", "in", standingStates)
+        .where("workerCopies.archived", "=", false)
+        .$if(managed !== "all", (query) =>
+          query.where(
+            "timeOff.workerId",
+            "=",
+            sql<string>`any(${managed}::text[])`,
+          ),
+        )
+        .select([
+          "timeOff.id as timeOffId",
+          "timeOff.workerId",
+          "workerCopies.name as workerName",
+          "timeOff.typeId",
+          "types.name as typeName",
+          "timeOff.state",
+          "timeOff.firstDay",
+          "timeOff.startsAfternoon",
+        ]);
+      const [counted, open] = await Promise.all([
+        standing
+          .innerJoin("timeOffDays", "timeOffDays.timeOffId", "timeOff.id")
+          .select(["timeOffDays.date", "timeOffDays.amount"])
+          .where("timeOffDays.date", ">=", from)
+          .where("timeOffDays.date", "<=", to)
+          .execute(),
+        // Open Absence counts its days since its last write on read.
+        standing
+          .where("timeOff.lastDay", "is", null)
+          .where("timeOff.firstDay", "<=", to < today ? to : today)
+          .execute(),
+      ]);
+      const off: DayOff[] = counted.map((row) => ({
+        date: row.date,
+        workerId: row.workerId,
+        workerName: row.workerName,
+        timeOffId: row.timeOffId,
+        typeId: row.typeId,
+        typeName: row.typeName,
+        state: row.state as StandingState,
+        half:
+          Number(row.amount) === 1
+            ? null
+            : row.date === row.firstDay && row.startsAfternoon
+              ? "afternoon"
+              : "morning",
+      }));
+      for (const absence of open) {
+        const since = await openSince(db, absence.workerId, today);
+        if (!since || since.open.id !== absence.timeOffId) continue;
+        const others = spansOf(since.runsInto);
+        for (const { date, amount } of since.days) {
+          if (date < from || date > to) continue;
+          off.push({
+            date,
+            workerId: absence.workerId,
+            workerName: absence.workerName,
+            timeOffId: absence.timeOffId,
+            typeId: absence.typeId,
+            typeName: absence.typeName,
+            state: absence.state as StandingState,
+            half:
+              amount === 1
+                ? null
+                : (date === absence.firstDay && absence.startsAfternoon) ||
+                    others.some((other) => halvesOn(other, date).morning)
+                  ? "afternoon"
+                  : "morning",
+          });
+        }
+      }
+      return off.sort(
+        (a, b) =>
+          a.date.localeCompare(b.date) ||
+          a.workerName.localeCompare(b.workerName) ||
+          a.workerId.localeCompare(b.workerId) ||
+          (a.half === "afternoon" ? 1 : 0) - (b.half === "afternoon" ? 1 : 0),
       );
     },
 

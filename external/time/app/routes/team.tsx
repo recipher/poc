@@ -5,6 +5,9 @@ import { countryName } from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 
+import { OffTodayMark, WhosOffFolded } from "../components/whos-off";
+import { policiesDataContext } from "../data/policies.server";
+import { timeOffDataContext } from "../data/time-off.server";
 import { timeDataContext, type ListedWorker } from "../data/workers.server";
 import {
   keepTeamSearch,
@@ -15,6 +18,9 @@ import {
 } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
+import { todayContext } from "../lib/today.server";
+import { colourIndexes } from "../lib/type-colours";
+import { twoWeeksOf, type WhosOff, whosOffOf } from "../lib/whos-off";
 
 import type { Route } from "./+types/team";
 
@@ -23,19 +29,44 @@ import type { Route } from "./+types/team";
  * Administrator: anyone else is Not permitted. Its list is the Workers
  * whose time the User may manage (`can_manage_time`'s list, their own
  * included), from Time's Copy, searched and paged; an Administrator's is
- * every Worker.
+ * every Worker. Who's off, each Worker "Off today" and this week and next,
+ * is worked out across every Worker in use the User manages, not only the
+ * page shown.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { team, managed } = await sectionsOf(context);
   if (!team) notPermitted();
   const { query, archived, page } = listSearchOfRequest(request);
+  const today = context.get(todayContext);
+  const [thisWeek, nextWeek] = twoWeeksOf(today);
+  const [listed, off, types] = await Promise.all([
+    context.get(timeDataContext).searchTeam(query, { managed, archived, page }),
+    context
+      .get(timeOffDataContext)
+      .offAmong(managed, thisWeek![0]!, nextWeek!.at(-1)!, today),
+    context.get(policiesDataContext).listTypes(),
+  ]);
+  const { whosOff, offToday } = whosOffOf(
+    off,
+    today,
+    colourIndexes(types.map(({ id }) => id)),
+  );
   return {
     query,
     archived,
-    ...(await context
-      .get(timeDataContext)
-      .searchTeam(query, { managed, archived, page })),
+    ...listed,
+    workers: listed.workers.map((worker) => ({
+      ...worker,
+      offToday: offToday[worker.id],
+    })),
+    whosOff,
   };
+}
+
+/** What Team gives the page beside its list: who's off, and its query. */
+export interface TeamOutlet {
+  whosOff: WhosOff;
+  search: string;
 }
 
 export function meta() {
@@ -59,10 +90,10 @@ function emptyMessage({
 }
 
 /** A run of the page's Workers of one Account, or of none. */
-interface Group {
+interface Group<Worker extends ListedWorker> {
   key: string;
   name: string;
-  workers: ListedWorker[];
+  workers: Worker[];
 }
 
 /**
@@ -70,8 +101,8 @@ interface Group {
  * account" when the Copy doesn't hold it yet, "Unallocated" for none. A
  * page that continues an Account's run starts with its heading again.
  */
-function groupsOf(workers: readonly ListedWorker[]) {
-  const groups: Group[] = [];
+function groupsOf<Worker extends ListedWorker>(workers: readonly Worker[]) {
+  const groups: Group<Worker>[] = [];
   for (const worker of workers) {
     const key = worker.accountId ?? "";
     let group = groups.at(-1);
@@ -100,7 +131,7 @@ const filterLink =
  * `/team/…`.
  */
 export default function Team({ loaderData }: Route.ComponentProps) {
-  const { query, archived, workers, page, pages } = loaderData;
+  const { query, archived, workers, page, pages, whosOff } = loaderData;
   const { pathname, search } = useLocation();
   const selected = pathname !== sectionPaths.team;
   const onSearch = useSearch();
@@ -109,6 +140,9 @@ export default function Team({ loaderData }: Route.ComponentProps) {
 
   return (
     <main className="flex flex-1 flex-col gap-6 p-6 md:flex-row">
+      {!selected && (
+        <WhosOffFolded whosOff={whosOff} search={kept} className="md:hidden" />
+      )}
       <section
         aria-labelledby="team-heading"
         className={cn(
@@ -162,6 +196,9 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                           {worker.role} · {countryName(worker.country)}
                         </span>
                       </span>
+                      {worker.offToday && (
+                        <OffTodayMark off={worker.offToday} />
+                      )}
                     </NavLink>
                   </li>
                 ))}
@@ -196,7 +233,7 @@ export default function Team({ loaderData }: Route.ComponentProps) {
         aria-label="Selected worker"
         className={cn("min-w-0 flex-1 md:block", !selected && "hidden")}
       >
-        <Outlet />
+        <Outlet context={{ whosOff, search: kept } satisfies TeamOutlet} />
       </section>
     </main>
   );

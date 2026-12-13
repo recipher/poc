@@ -2,7 +2,13 @@ import { testDb } from "@poc/db/testing";
 import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
 import { type Grants } from "@poc/fga/testing";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { Insertable } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -711,5 +717,164 @@ describe("the old Worker addresses", () => {
     });
 
     await waitFor(() => expect(location()).toBe("/my-time"));
+  });
+});
+
+describe("who's off", () => {
+  // Monday 15 June 2026 is today.
+  const kenji = worker("Kenji Watanabe");
+  const nimal = worker("Nimal Perera");
+  const esther = worker("Esther Maetala");
+  const catalina = worker("Catalina Muñoz");
+  /** An Approver of both Acme Construction and Brightside Homes. */
+  const ofBoth = approverOf(...idsOf(acme), ...idsOf(brightside));
+
+  beforeAll(async () => {
+    // Brightside's: Kenji's Approved Leave today and tomorrow, Nimal's
+    // request today, Esther's next Tuesday; Acme's: Catalina's Sickness.
+    await held(kenji, annual, "2026-06-15", "2026-06-16", "approved");
+    await held(nimal, annual, "2026-06-15", "2026-06-15");
+    await held(esther, annual, "2026-06-23", "2026-06-23");
+    await held(catalina, sickness, "2026-06-15", "2026-06-15");
+  });
+
+  /** This week and next beside the list, once it shows. */
+  const weeks = async () =>
+    within(
+      within(
+        await screen.findByRole("region", { name: "Selected worker" }),
+      ).getByRole("region", { name: "This week and next" }),
+    );
+  /** The Workers off on the day headed `day`, by their links' names. */
+  const offOn = async (day: string) => {
+    const column = (await weeks()).getByRole("list", { name: day });
+    return within(column)
+      .queryAllByRole("link")
+      .map((link) => link.getAttribute("aria-label"));
+  };
+
+  it("marks a Worker off today for Approved or Recorded Time off, not Requested", async () => {
+    renderAt("/team", data, tom);
+
+    expect(within(await row(kenji.name)).getByText("Off today")).toBeVisible();
+    expect(
+      within(await row(kenji.name)).getByText("Off today"),
+    ).toHaveAttribute("title", "Annual leave");
+    expect(
+      within(await row(nimal.name)).queryByText("Off today"),
+    ).not.toBeInTheDocument();
+    expect(
+      within(await row(esther.name)).queryByText("Off today"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows an Approver of one Account this week and next, day by day, Requested told apart", async () => {
+    renderAt("/team?q=s", data, tom);
+
+    const shown = await weeks();
+    expect(shown.getByRole("heading", { name: "This week" })).toBeVisible();
+    expect(shown.getByRole("heading", { name: "Next week" })).toBeVisible();
+    expect(await offOn("Mon 15 Jun")).toEqual([
+      `${kenji.name}: Annual leave (Approved)`,
+      `${nimal.name}: Annual leave (Requested)`,
+    ]);
+    expect(await offOn("Tue 16 Jun")).toEqual([
+      `${kenji.name}: Annual leave (Approved)`,
+    ]);
+    expect(await offOn("Tue 23 Jun")).toEqual([
+      `${esther.name}: Annual leave (Requested)`,
+    ]);
+    expect(await offOn("Fri 26 Jun")).toEqual([]);
+    expect(
+      within(shown.getByRole("list", { name: "Fri 26 Jun" })).getByText(
+        "Everyone’s in",
+      ),
+    ).toBeVisible();
+    expect(
+      within(shown.getByRole("list", { name: "Mon 15 Jun" })).getByRole(
+        "link",
+        { name: `${kenji.name}: Annual leave (Approved)` },
+      ),
+    ).toHaveAttribute("href", `/team/${kenji.id}?q=s`);
+  });
+
+  it("opens the Worker named", async () => {
+    renderAt("/team", data, tom);
+
+    fireEvent.click(
+      (await weeks()).getByRole("link", {
+        name: `${esther.name}: Annual leave (Requested)`,
+      }),
+    );
+
+    await waitFor(() => expect(location()).toBe(`/team/${esther.id}`));
+  });
+
+  it("works both out across every Worker of an Approver of several Accounts, not the page shown", async () => {
+    renderAt(`/team?q=${encodeURIComponent(kenji.name)}`, data, ofBoth);
+
+    expect(await groups()).toEqual([["Brightside Homes", [kenji.name]]]);
+    expect(within(await row(kenji.name)).getByText("Off today")).toBeVisible();
+    expect(await offOn("Mon 15 Jun")).toEqual([
+      `${catalina.name}: Sickness (Recorded)`,
+      `${kenji.name}: Annual leave (Approved)`,
+      `${nimal.name}: Annual leave (Requested)`,
+    ]);
+  });
+
+  it("works both out across every Worker for an Administrator", async () => {
+    renderAt("/team?page=6", data, { email: "alice@example.com" });
+
+    expect(await offOn("Mon 15 Jun")).toEqual([
+      `${catalina.name}: Sickness (Recorded)`,
+      `${kenji.name}: Annual leave (Approved)`,
+      `${nimal.name}: Annual leave (Requested)`,
+    ]);
+    expect(await offOn("Tue 23 Jun")).toEqual([
+      `${esther.name}: Annual leave (Requested)`,
+    ]);
+  });
+
+  it("marks an Approver's and an Administrator's Workers of any Account off today", async () => {
+    renderAt("/team", data, ofBoth);
+    expect(
+      within(await row(catalina.name)).getByText("Off today"),
+    ).toBeVisible();
+
+    cleanup();
+    renderAt("/team", data, { email: "alice@example.com" });
+
+    expect(
+      within(await row(catalina.name)).getByText("Off today"),
+    ).toBeVisible();
+  });
+
+  it("folds this week and next above the list below md, closed, with how many are off", async () => {
+    renderAt("/team", data, tom);
+
+    const folded = await screen.findByRole("group", {
+      name: "This week and next · 3 off",
+    });
+    expect(folded).not.toHaveAttribute("open");
+    expect(folded).toHaveClass("md:hidden");
+    expect(
+      within(folded).getAllByRole("link", {
+        name: `${kenji.name}: Annual leave (Approved)`,
+      }),
+    ).toHaveLength(2);
+  });
+
+  it("isn't beside a Worker's page", async () => {
+    renderAt(`/team/${kenji.id}`, data, tom);
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: kenji.name }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("group", { name: /^This week and next/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "This week and next" }),
+    ).not.toBeInTheDocument();
   });
 });
