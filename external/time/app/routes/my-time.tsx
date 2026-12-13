@@ -7,13 +7,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@poc/ui/components/dialog";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@poc/ui/components/sheet";
 import { useCallback, useState } from "react";
 import { redirect, useSearchParams } from "react-router";
 
@@ -29,7 +22,7 @@ import { shortDayText } from "../lib/days";
 import { workerMay } from "../lib/own-time-off";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
-import { medium, useMatches, wide } from "../lib/use-matches";
+import { useMatches, wide } from "../lib/use-matches";
 import { workerYearOf } from "../lib/worker-year.server";
 
 import type { Route } from "./+types/my-time";
@@ -83,12 +76,12 @@ const noDays: TimeOffDraft = { firstDay: "", lastDay: "" };
 /**
  * My time: the Leave year's Balances, what Time off stands outside the
  * Start date and Leaving date in words, the Leave year as twelve months, a
- * switch above it to the year before or after, and a panel beside it with the key
- * under it, and the year's Declined and Cancelled Time off beneath.
- * Clicking a first and a last day, or "Request time off", opens the Time
- * off form in a dialog; clicking Time off, or one in the list, opens it in
- * the panel (`?timeoff=<id>`). Below `xl` the panel is a sheet, and the key
- * sits under the calendar. It refetches when a Nudge names the Worker
+ * switch above it to the year before or after, and a panel beside it, from
+ * `xl` up, with a hint and the key under it, and the year's Declined and
+ * Cancelled Time off beneath. Clicking a first and a last day, or "Request
+ * time off", opens the Time off form in a dialog; clicking Time off, or one
+ * in the list, opens it in a dialog too (`?timeoff=<id>`). Below `xl` the
+ * key sits under the calendar. It refetches when a Nudge names the Worker
  * (ADR 0068): their request decided while they look.
  */
 export default function MyTime({ loaderData }: Route.ComponentProps) {
@@ -109,7 +102,6 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
   } = loaderData;
   useNudges({ kinds: ["worker"], id: workerId });
   const isWide = useMatches(wide);
-  const isMedium = useMatches(medium);
   const [, setSearchParams] = useSearchParams();
   const [composing, setComposing] = useState(false);
   const [draft, setDraft] = useState<TimeOffDraft>(noDays);
@@ -231,39 +223,32 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
               aria-label="Panel"
               className="flex min-h-40 flex-col gap-3 rounded-xl border p-4"
             >
-              {detail ?? (
-                <p className="text-sm text-muted-foreground">
-                  {awaitingLast
-                    ? "Now click the last day."
-                    : "Click a first and a last day on the calendar to ask for time off, or click your time off to open it."}
-                </p>
-              )}
+              <p className="text-sm text-muted-foreground">
+                {awaitingLast
+                  ? "Now click the last day."
+                  : "Click a first and a last day on the calendar to ask for time off, or click your time off to open it."}
+              </p>
             </section>
           )}
           <CalendarKey types={keyTypes} />
         </aside>
       </div>
-      {!isWide && (
-        <Sheet
-          open={detail !== undefined}
-          onOpenChange={(isOpen) => {
-            if (!isOpen) open(undefined);
-          }}
-        >
-          <SheetContent
-            side={isMedium ? "right" : "bottom"}
-            className="overflow-y-auto p-4"
-          >
-            <SheetHeader className="p-0">
-              <SheetTitle>Time off</SheetTitle>
-              <SheetDescription>
-                What it is, what happened to it, and what you can do.
-              </SheetDescription>
-            </SheetHeader>
-            {detail}
-          </SheetContent>
-        </Sheet>
-      )}
+      <Dialog
+        open={detail !== undefined}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) open(undefined);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Time off</DialogTitle>
+            <DialogDescription>
+              What it is, what happened to it, and what you can do.
+            </DialogDescription>
+          </DialogHeader>
+          {detail}
+        </DialogContent>
+      </Dialog>
       <Dialog
         // Opened once the last day is clicked, so the calendar can be.
         open={composing && !awaitingLast}

@@ -1,5 +1,14 @@
 import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
+import {
+  Select,
+  SelectContent,
+  SelectGroup,
+  SelectItem,
+  SelectLabel,
+  SelectTrigger,
+  SelectValue,
+} from "@poc/ui/components/select";
 import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
@@ -29,10 +38,6 @@ export interface TimeOffDraft {
   firstDay: string;
   lastDay: string;
 }
-
-/** A native select, styled as the inputs are. */
-const selectClass =
-  "h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm shadow-xs aria-invalid:border-destructive";
 
 /**
  * The one form for Time off, Leave and Absence alike: its days, given by
@@ -191,27 +196,31 @@ export function TimeOffForm({
         )}
       </div>
       <Field id={`${id}-type`} label="Type" error={errors.typeId}>
-        <select
-          id={`${id}-type`}
-          name="typeId"
-          className={selectClass}
-          value={type?.id ?? ""}
-          onChange={(event) => setChosenType(event.target.value)}
-          aria-invalid={errors.typeId ? true : undefined}
-        >
-          {families.map((family) => {
-            const ofFamily = types.filter((type) => type.family === family);
-            return ofFamily.length === 0 ? null : (
-              <optgroup key={family} label={familyNames[family]}>
-                {ofFamily.map((type) => (
-                  <option key={type.id} value={type.id}>
-                    {type.name}
-                  </option>
-                ))}
-              </optgroup>
-            );
-          })}
-        </select>
+        <input type="hidden" name="typeId" value={type?.id ?? ""} />
+        <Select value={type?.id ?? ""} onValueChange={setChosenType}>
+          <SelectTrigger
+            id={`${id}-type`}
+            className="w-full"
+            aria-invalid={errors.typeId ? true : undefined}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {families.map((family) => {
+              const ofFamily = types.filter((type) => type.family === family);
+              return ofFamily.length === 0 ? null : (
+                <SelectGroup key={family}>
+                  <SelectLabel>{familyNames[family]}</SelectLabel>
+                  {ofFamily.map((type) => (
+                    <SelectItem key={type.id} value={type.id}>
+                      {type.name}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
+              );
+            })}
+          </SelectContent>
+        </Select>
       </Field>
       {openOffered && (
         <label className="flex items-center gap-2 text-sm">

@@ -55,8 +55,9 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
   await day(page, "Monday 7 September 2026").click();
   await day(page, "Friday 11 September 2026").click();
   const asking = page.getByRole("form", { name: "Time off" });
-  await expect(asking.getByLabel("Type")).toHaveValue(/.+/);
-  await asking.getByLabel("Type").selectOption({ label: "Annual leave" });
+  await expect(asking.getByRole("combobox", { name: "Type" })).not.toBeEmpty();
+  await asking.getByRole("combobox", { name: "Type" }).click();
+  await page.getByRole("option", { name: "Annual leave" }).click();
   const counts = asking.getByRole("region", { name: "What it counts" });
   await expect(counts).toContainText("Counts 5 days");
   await expect(counts).toContainText(
@@ -76,7 +77,8 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
   await day(page, "Monday 15 June 2026").click();
   await day(page, "Monday 15 June 2026").click();
   const reporting = page.getByRole("form", { name: "Time off" });
-  await reporting.getByLabel("Type").selectOption({ label: "Sickness" });
+  await reporting.getByRole("combobox", { name: "Type" }).click();
+  await page.getByRole("option", { name: "Sickness" }).click();
   await reporting.getByLabel("I don’t know when I’ll be back").check();
   await expect(
     reporting.getByRole("region", { name: "What it counts" }),

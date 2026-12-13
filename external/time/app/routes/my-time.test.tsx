@@ -20,6 +20,16 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt } from "../test/render";
 
+/** Chooses the Type named `name` in a Time off form's Type select. */
+async function chooseType(form: ReturnType<typeof within>, name: string) {
+  const control = form.getByRole("combobox", { name: "Type" });
+  fireEvent.click(control);
+  fireEvent.keyDown(control, { key: "Enter" });
+  fireEvent.click(
+    within(await screen.findByRole("listbox")).getByRole("option", { name }),
+  );
+}
+
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createTimeData(db);
@@ -273,7 +283,9 @@ describe("asking for time off", () => {
       "Monday 7 September 2026",
       "Sunday 13 September 2026",
     );
-    expect(asking.getByLabelText("Type")).toHaveDisplayValue("Annual leave");
+    expect(asking.getByRole("combobox", { name: "Type" })).toHaveTextContent(
+      "Annual leave",
+    );
     const counts = asking.getByRole("region", { name: "What it counts" });
     expect(counts).toHaveTextContent("Counts 5 days");
     expect(counts).toHaveTextContent("Not counted: 2 weekend days");
@@ -343,7 +355,9 @@ describe("asking for time off", () => {
       "Thursday 11 June 2026",
     );
 
-    expect(asking.getByLabelText("Type")).toHaveDisplayValue("Sickness");
+    expect(asking.getByRole("combobox", { name: "Type" })).toHaveTextContent(
+      "Sickness",
+    );
     expect(
       asking.getByRole("region", { name: "What it counts" }),
     ).toHaveTextContent("Recorded straight away: nobody needs to approve it.");
@@ -378,9 +392,7 @@ describe("refusing time off", () => {
     renderAt("/my-time/2026", data, { ...ownerOf(sanne), today: "2026-06-15" });
 
     const asking = await pick("Monday 1 June 2026", "Monday 1 June 2026");
-    fireEvent.change(asking.getByLabelText("Type"), {
-      target: { value: annual.id },
-    });
+    await chooseType(asking, "Annual leave");
     fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
 
     expect(
@@ -465,9 +477,14 @@ async function held(
   return result.value;
 }
 
-/** The opened Time off, once it shows. */
+/** The opened Time off, once it shows in its dialog. */
 const opened = async () =>
-  within(await screen.findByRole("region", { name: "Opened time off" }));
+  within(
+    within(await screen.findByRole("dialog", { name: "Time off" })).getByRole(
+      "region",
+      { name: "Opened time off" },
+    ),
+  );
 
 describe("?timeoff", () => {
   it("opens the Worker's own Time off, with its Type, state, dates, count and History", async () => {
@@ -634,7 +651,7 @@ describe("what a Worker does to their Time off", () => {
     ).toBeVisible();
   });
 
-  it("lists the year's Declined Time off, opening it in the panel", async () => {
+  it("lists the year's Declined Time off, opening it in a dialog", async () => {
     await held(sanne, "2026-12-15", "2026-12-15", "declined");
     renderAt("/my-time/2026", data, ownerOf(sanne));
 
@@ -867,18 +884,14 @@ describe("Open Absence", () => {
     renderAt("/my-time/2026", data, ownerOf(aminata));
 
     let asking = await pick("Monday 22 June 2026", "Monday 22 June 2026");
-    fireEvent.change(asking.getByLabelText("Type"), {
-      target: { value: (await sickness()).id },
-    });
+    await chooseType(asking, "Sickness");
     expect(
       asking.queryByLabelText("I don’t know when I’ll be back"),
     ).not.toBeInTheDocument();
     fireEvent.click(asking.getByRole("button", { name: "Cancel" }));
 
     asking = await pick("Monday 8 June 2026", "Monday 8 June 2026");
-    fireEvent.change(asking.getByLabelText("Type"), {
-      target: { value: annual.id },
-    });
+    await chooseType(asking, "Annual leave");
     expect(
       asking.queryByLabelText("I don’t know when I’ll be back"),
     ).not.toBeInTheDocument();
@@ -919,7 +932,7 @@ describe("Open Absence", () => {
     ).toBeInTheDocument();
   });
 
-  it("is ended from the panel by giving it a last day", async () => {
+  it("is ended from its dialog by giving it a last day", async () => {
     const absence = await openFor(sione, "2026-06-10");
     renderAt(`/my-time/2026?timeoff=${absence.id}`, data, ownerOf(sione));
 

@@ -41,7 +41,8 @@ test("tom's Team shows Kenji's request to decide as soon as he asks, without a r
     await day("Monday 7 September 2026").click();
     await day("Wednesday 9 September 2026").click();
     const asking = kenji.page.getByRole("form", { name: "Time off" });
-    await asking.getByLabel("Type").selectOption({ label: "Annual leave" });
+    await asking.getByRole("combobox", { name: "Type" }).click();
+    await kenji.page.getByRole("option", { name: "Annual leave" }).click();
     await asking.getByRole("button", { name: "Request leave" }).click();
     await expect(
       kenji.page.getByRole("button", {

@@ -139,7 +139,8 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await day(page, "Tuesday 4 August 2026").click();
     await day(page, "Wednesday 5 August 2026").click();
     const recording = page.getByRole("form", { name: "Time off" });
-    await recording.getByLabel("Type").selectOption({ label: "Annual leave" });
+    await recording.getByRole("combobox", { name: "Type" }).click();
+    await page.getByRole("option", { name: "Annual leave" }).click();
     const counts = recording.getByRole("region", { name: "What it counts" });
     await expect(counts).toContainText("Counts 2 days");
     await expect(counts).toContainText("Approved as recorded.");

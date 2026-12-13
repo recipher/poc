@@ -23,6 +23,16 @@ import { createTimeData } from "../data/workers.server";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { action as teamWorkerAction } from "./team-worker";
 
+/** Chooses the Type named `name` in a Time off form's Type select. */
+async function chooseType(form: ReturnType<typeof within>, name: string) {
+  const control = form.getByRole("combobox", { name: "Type" });
+  fireEvent.click(control);
+  fireEvent.keyDown(control, { key: "Enter" });
+  fireEvent.click(
+    within(await screen.findByRole("listbox")).getByRole("option", { name }),
+  );
+}
+
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createTimeData(db);
@@ -1260,10 +1270,10 @@ describe("recording, correcting, cancelling and ending", () => {
     fireEvent.click(dayButton("Monday 1 June 2026"));
     fireEvent.click(dayButton("Tuesday 2 June 2026"));
     const form = await recording();
-    expect(form.getByLabelText("Type")).toHaveDisplayValue("Sickness");
-    fireEvent.change(form.getByLabelText("Type"), {
-      target: { value: annual.id },
-    });
+    expect(form.getByRole("combobox", { name: "Type" })).toHaveTextContent(
+      "Sickness",
+    );
+    await chooseType(form, "Annual leave");
     const counts = form.getByRole("region", { name: "What it counts" });
     expect(counts).toHaveTextContent("Counts 2 days");
     expect(counts).toHaveTextContent(
@@ -1298,7 +1308,9 @@ describe("recording, correcting, cancelling and ending", () => {
     fireEvent.click(dayButton("Monday 6 July 2026"));
     fireEvent.click(dayButton("Friday 28 August 2026"));
     const leave = await recording();
-    expect(leave.getByLabelText("Type")).toHaveDisplayValue("Annual leave");
+    expect(leave.getByRole("combobox", { name: "Type" })).toHaveTextContent(
+      "Annual leave",
+    );
     expect(
       leave.getByRole("region", { name: "What it counts" }),
     ).toHaveTextContent(/more Annual leave than is left/);
