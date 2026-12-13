@@ -587,7 +587,6 @@ describe("a Worker's dates", () => {
 
   it.each([
     ["an Account Owner", asOwner],
-    ["a Workforce manager", { grants: workforceManagerOf([brightside.id]) }],
     ["an Administrator", asAdministrator],
   ])("are set, changed and cleared by %s", async (_, asking) => {
     for (const [startDate, leavingDate] of [
@@ -603,6 +602,22 @@ describe("a Worker's dates", () => {
         leavingDate: leavingDate || null,
       });
     }
+  });
+
+  it("are read-only to a Workforce manager, who still changes the email", async () => {
+    const asManager = { grants: workforceManagerOf([brightside.id]) };
+    renderAt(`/workers/${luka.id}/edit`, asManager);
+    await screen.findByRole("heading", { name: `Edit ${luka.name}` });
+
+    expect(field("Email")).not.toHaveAttribute("readonly");
+    expect(field("Start date")).toHaveAttribute("readonly");
+    expect(field("Leaving date")).toHaveAttribute("readonly");
+    await expect(
+      editWith(theirs, { startDate: "2024-02-01" }, asManager),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    await expect(
+      editWith(theirs, { leavingDate: "2027-03-31" }, asManager),
+    ).rejects.toMatchObject({ init: { status: 403 } });
   });
 
   it("are editable on an Account Owner's form", async () => {

@@ -23,16 +23,16 @@ export const workerEditActions = [...workerPageActions, "owner"] as const;
 
 /**
  * Whether the User may change a Worker's Start date and Leaving date, from
- * what FGA answered on the Worker: whoever may change its email (its
- * Account's Owner and Workforce managers, and Administrators), but never
- * the Worker themself, though they're their Account's Owner too, as both
- * dates decide their Entitlement in Time.
+ * what FGA answered on the Worker: their Account's Owner or an
+ * Administrator, the two `can_change_account` gives, not a Workforce
+ * manager, and never the Worker themself, though they're their Account's
+ * Owner too, as both dates decide their Entitlement in Time.
  */
 export function datesEditable(may: {
-  can_change_email: boolean;
+  can_change_account: boolean;
   owner: boolean;
 }): boolean {
-  return may.can_change_email && !may.owner;
+  return may.can_change_account && !may.owner;
 }
 
 /**
