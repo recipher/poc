@@ -13,11 +13,25 @@ import {
   type TypeSettings,
 } from "./policies.ts";
 
-/** How an Entitlement was pro-rated: from which day, how many of the year's days. */
+/**
+ * A Worker's first and last days employed: the Start date, and the Leaving
+ * date when one is set. Their Entitlements run between them, inclusive.
+ */
+export interface Employment {
+  startDate: string;
+  leavingDate?: string | null;
+}
+
+/**
+ * How an Entitlement was pro-rated: from which day, to which, and how many
+ * of the year's days that leaves.
+ */
 export interface ProRating {
-  /** The day it runs from: the Start date. */
-  from: string;
-  /** The calendar days of the Leave year from `from` to its end. */
+  /** The day it runs from, when the Start date cuts the Leave year's start. */
+  from?: string;
+  /** The day it runs to, when the Leaving date cuts the Leave year's end. */
+  to?: string;
+  /** The calendar days of the Leave year from `from` to `to`, or none. */
   days: number;
   /** The calendar days in the whole Leave year. */
   of: number;
@@ -44,7 +58,8 @@ export interface Adjustment {
 
 /**
  * An Entitlement: the Allowance a Leave year, and the days it comes to,
- * with how it was pro-rated when the Start date cuts the year short, and
+ * with how it was pro-rated when the Start date or the Leaving date cuts
+ * the year short, and
  * the Adjustments added to it, when there are any.
  */
 export interface Entitlement {
@@ -66,23 +81,24 @@ const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
 
 /**
  * The Entitlement an `allowance` a Leave year comes to in the Leave year
- * `bounds`, for a Worker who started on `startDate`, with their
- * `adjustments` of the Type: the whole Allowance when they started before
- * the year, otherwise pro-rated by the calendar days from the Start date
- * to the year's end, rounded up to the nearest half day, and none when the
- * year ended before they started; plus each Adjustment anchored in the
- * year.
+ * `bounds`, for a Worker employed from their Start date to their Leaving
+ * date, if any (`employment`), with their `adjustments` of the Type: the
+ * whole Allowance when they're employed the whole year, otherwise
+ * pro-rated by the calendar days from the Start date (or the year's start)
+ * to the Leaving date (or the year's end), inclusive, rounded up to the
+ * nearest half day, and none for a year wholly outside the two; plus each
+ * Adjustment anchored in the year.
  */
 export function entitlementOf(
   allowance: number,
   bounds: LeaveYearBounds,
-  startDate: string,
+  employment: Employment,
   adjustments: readonly Adjustment[] = [],
 ): Entitlement {
   const made = adjustments.filter((adjustment) =>
     anchoredIn(adjustment, bounds),
   );
-  const proRated = proRatedOf(allowance, bounds, startDate);
+  const proRated = proRatedOf(allowance, bounds, employment);
   if (made.length === 0) return proRated;
   return {
     ...proRated,
@@ -91,21 +107,34 @@ export function entitlementOf(
   };
 }
 
-/** An Allowance pro-rated from the Start date, as `entitlementOf` says. */
+/** An Allowance pro-rated to the days employed, as `entitlementOf` says. */
 function proRatedOf(
   allowance: number,
   bounds: LeaveYearBounds,
-  startDate: string,
+  { startDate, leavingDate }: Employment,
 ): Entitlement {
-  if (startDate <= bounds.start) return { allowance, days: allowance };
+  const from = startDate > bounds.start ? startDate : undefined;
+  const to =
+    leavingDate != null && leavingDate < bounds.end ? leavingDate : undefined;
+  if (from === undefined && to === undefined) {
+    return { allowance, days: allowance };
+  }
   const of = dayNumber(bounds.end) - dayNumber(bounds.start) + 1;
-  const days = Math.max(0, dayNumber(bounds.end) - dayNumber(startDate) + 1);
+  const days = Math.max(
+    0,
+    dayNumber(to ?? bounds.end) - dayNumber(from ?? bounds.start) + 1,
+  );
   // Rounded up in half days, whole numbers, so nothing else is rounded.
   const halves = Math.ceil((allowance * 2 * days) / of);
   return {
     allowance,
     days: halves / 2,
-    proRated: { from: startDate, days, of },
+    proRated: {
+      ...(from !== undefined ? { from } : {}),
+      ...(to !== undefined ? { to } : {}),
+      days,
+      of,
+    },
   };
 }
 
@@ -140,7 +169,7 @@ export interface Balance {
  * A Worker's Balances in the Leave year starting in `year`, one per Type
  * of their Effective Policy (its `leaveYear` and `types`) that counts
  * against an Entitlement, in its order: each Entitlement from the Start
- * date `startDate`, less the Standing `days` falling in that Leave year,
+ * date `startDate` to the Leaving date `leavingDate`, if any, less the Standing `days` falling in that Leave year,
  * a day gone once it's before `today`.
  */
 export function balancesOf({
@@ -148,6 +177,7 @@ export function balancesOf({
   types,
   year,
   startDate,
+  leavingDate = null,
   days,
   today,
   adjustments = [],
@@ -159,6 +189,8 @@ export function balancesOf({
   }[];
   year: number;
   startDate: string;
+  /** Their last day employed, if one is set. */
+  leavingDate?: string | null;
   days: readonly StandingDay[];
   today: string;
   /** The Worker's Adjustments, of any Type and Leave year. */
@@ -170,7 +202,7 @@ export function balancesOf({
     const entitlement = entitlementOf(
       settings.allowance,
       bounds,
-      startDate,
+      { startDate, leavingDate },
       adjustments.filter(({ typeId }) => typeId === type.id),
     );
     let taken = 0;
@@ -271,8 +303,8 @@ const adjustmentText = (adjustment: Adjustment) =>
 
 /**
  * How `entitlement` of the Type `typeName` is made up, in sentences: the
- * Allowance a Leave year, where the Start date pro-rates it what it comes
- * to and why, and each Adjustment with its days, reason, who and when.
+ * Allowance a Leave year, where the Start date or the Leaving date
+ * pro-rates it what it comes to and why, and each Adjustment with its days, reason, who and when.
  * Worded alike for the Worker and their Approver.
  */
 export function madeUpText(typeName: string, entitlement: Entitlement) {
@@ -283,16 +315,23 @@ export function madeUpText(typeName: string, entitlement: Entitlement) {
       ? `The Policy gives no ${typeName} a Leave year.`
       : `The Policy gives ${daysText(allowance)} of ${typeName} a Leave year.`,
   ];
-  if (proRated && allowance > 0) {
-    const from = shortDayText(proRated.from);
-    sentences.push(
-      proRated.days === 0
-        ? `The Start date, ${from}, is after this Leave year, so there’s none of it.`
-        : `The Start date, ${from}, leaves ${proRated.days} of the Leave year’s ${proRated.of} days, so it’s pro-rated to ${daysText(days)}, rounded up to the nearest half day.`,
-    );
-  }
+  if (proRated && allowance > 0) sentences.push(proRatedText(proRated, days));
   sentences.push(...adjustments.map(adjustmentText));
   return sentences;
+}
+
+/** Why pro-rating brought an Allowance to `days`, in a sentence. */
+function proRatedText({ from, to, days: of_, of }: ProRating, days: number) {
+  const start = from && `the Start date, ${shortDayText(from)}`;
+  const leaving = to && `the Leaving date, ${shortDayText(to)}`;
+  if (of_ === 0) {
+    return start
+      ? `The Start date, ${shortDayText(from!)}, is after this Leave year, so there’s none of it.`
+      : `The Leaving date, ${shortDayText(to!)}, is before this Leave year, so there’s none of it.`;
+  }
+  const cause = [start, leaving].filter(Boolean).join(", and ");
+  const leaves = start && leaving ? "leave" : "leaves";
+  return `${cause[0]!.toUpperCase()}${cause.slice(1)}, ${leaves} ${of_} of the Leave year’s ${of} days, so it’s pro-rated to ${daysText(days)}, rounded up to the nearest half day.`;
 }
 
 /**

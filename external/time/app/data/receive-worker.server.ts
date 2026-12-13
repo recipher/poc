@@ -13,6 +13,7 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
+import { writeOpenAbsence } from "./time-off.server.ts";
 
 /**
  * Applies a Worker Event to `worker_copies` with `applyToCopy`: the whole
@@ -28,13 +29,34 @@ import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
  * their email and Account. Worker drains its tuples before it publishes, so
  * FGA already has the change. `Worker announced` clears nothing: it changes
  * no record, only fills the Copy.
+ *
+ * Before it applies a newer Event that changes the Leaving date, it writes
+ * the Worker's Open Absence up to `today`, stopping at the old Leaving date
+ * (`writeOpenAbsence`), so the days it counted stay counted. A changed
+ * Leaving date or Start date stores and recounts nothing else, and writes
+ * no Change and no Event: Entitlements and Balances follow when read.
  */
 export async function receiveWorker(
   db: Kysely<DB>,
   event: WorkerEvent | WorkerAnnouncedEvent,
+  today: string,
 ): Promise<void> {
   const { worker, before } = event.detail;
+  const leavingDate = worker.leavingDate ?? null;
   await db.transaction().execute(async (trx) => {
+    const copy = await trx
+      .selectFrom("workerCopies")
+      .select(["leavingDate", "version"])
+      .where("id", "=", worker.id)
+      .forUpdate()
+      .executeTakeFirst();
+    if (
+      copy &&
+      worker.version > copy.version &&
+      copy.leavingDate !== leavingDate
+    ) {
+      await writeOpenAbsence(trx, worker.id, today);
+    }
     const applied = await applyToCopy<DB, "workerCopies">(trx, "workerCopies", {
       id: worker.id,
       name: worker.name,
@@ -47,6 +69,8 @@ export async function receiveWorker(
       // None from a publisher before Workers had a Region or Pay group.
       region: worker.region ?? null,
       startDate: worker.startDate,
+      // None from a publisher before Workers had a Leaving date.
+      leavingDate,
       accountId: worker.accountId,
       payGroupId: worker.payGroupId ?? null,
       archived: worker.archived,

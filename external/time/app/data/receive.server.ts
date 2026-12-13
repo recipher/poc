@@ -18,6 +18,7 @@ import type { ReceivedEvent } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { todayOf } from "../lib/today.server.ts";
 import { receiveAccount } from "./receive-account.server.ts";
 import { receiveEntities } from "./receive-entities.server.ts";
 import { receiveHolidays } from "./receive-holidays.server.ts";
@@ -30,14 +31,19 @@ import { receiveWorker } from "./receive-worker.server.ts";
  * Time doesn't copy: `subscriberHandler` never hands it Notes Events or
  * `Sync finished`, and Settings' `Email changed` arrives as `Worker
  * changed` and `Account changed` too, so Time needs none of it.
+ *
+ * `today` is the day it's received on: by default the day it is in UTC
+ * (`todayOf` on a deployed stage, where nothing fixes it); tests give
+ * their own.
  */
 export async function receive(
   db: Kysely<DB>,
   event: ReceivedEvent,
+  today: string = todayOf({ env: {}, dev: false }),
 ): Promise<void> {
   switch (event.source) {
     case workerSource:
-      return receiveWorker(db, event);
+      return receiveWorker(db, event, today);
     case accountSource:
       return receiveAccount(db, event);
     case entitiesSource:

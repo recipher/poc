@@ -8,6 +8,7 @@ import {
   earliestFirstDay,
   halvesOn,
   mayBeOpen,
+  outsideEmployment,
   passedOverText,
   spanProblem,
   spanText,
@@ -339,5 +340,45 @@ describe("whether Time off may have no last day", () => {
   it("may not for a Type needing approval, or starting after today", () => {
     expect(mayBeOpen(true, "2026-06-15", "2026-06-15")).toBe(false);
     expect(mayBeOpen(false, "2026-06-16", "2026-06-15")).toBe(false);
+  });
+});
+
+describe("Days outside the Start date and the Leaving date", () => {
+  const employed = { startDate: "2026-04-13", leavingDate: "2026-09-30" };
+  const days = (firstDay: string, lastDay: string) => ({ firstDay, lastDay });
+
+  it("refuses new Time off with any day before the Start date or after the Leaving date", () => {
+    expect(
+      outsideEmployment(days("2026-04-10", "2026-04-14"), employed),
+    ).toEqual({ problem: "beforeStartDate", startDate: "2026-04-13" });
+    expect(
+      outsideEmployment(days("2026-09-30", "2026-10-01"), employed),
+    ).toEqual({ problem: "afterLeavingDate", leavingDate: "2026-09-30" });
+    expect(
+      outsideEmployment(days("2026-04-13", "2026-09-30"), employed),
+    ).toBeUndefined();
+    expect(
+      outsideEmployment(days("2030-01-01", "2030-01-02"), {
+        startDate: "2026-04-13",
+        leavingDate: null,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("refuses a correction only the days outside it newly covers", () => {
+    const was = days("2026-09-28", "2026-10-02");
+    expect(
+      outsideEmployment(days("2026-09-29", "2026-10-02"), employed, was),
+    ).toBeUndefined();
+    expect(
+      outsideEmployment(days("2026-09-28", "2026-10-05"), employed, was),
+    ).toEqual({ problem: "afterLeavingDate", leavingDate: "2026-09-30" });
+    expect(
+      outsideEmployment(
+        days("2026-04-01", "2026-04-20"),
+        employed,
+        days("2026-04-08", "2026-04-20"),
+      ),
+    ).toEqual({ problem: "beforeStartDate", startDate: "2026-04-13" });
   });
 });

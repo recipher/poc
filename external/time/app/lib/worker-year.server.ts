@@ -106,6 +106,7 @@ export async function workerYearOf(
       types: policy.types,
       year: leaveYear,
       startDate: worker.startDate,
+      leavingDate: worker.leavingDate,
       days,
       today,
       adjustments,

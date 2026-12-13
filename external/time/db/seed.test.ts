@@ -55,6 +55,7 @@ describe("Time's seed", () => {
       region: "NL-UT",
       email: "sannevisser@recipher.co.uk",
       startDate: "2021-03-15",
+      leavingDate: null,
       accountId: acme,
       payGroupId: null,
       archived: false,

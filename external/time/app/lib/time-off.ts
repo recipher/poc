@@ -165,6 +165,49 @@ export function spanProblem(span: TimeOffSpan) {
 }
 
 /**
+ * A Worker's first and last days employed: their Start date, and their
+ * Leaving date when one is set.
+ */
+export interface EmployedDays {
+  startDate: string;
+  leavingDate: string | null;
+}
+
+/** Why days fall outside a Worker's employment, and the date they pass. */
+export type OutsideEmployment =
+  | { problem: "beforeStartDate"; startDate: string }
+  | { problem: "afterLeavingDate"; leavingDate: string };
+
+/**
+ * Why the days `firstDay` to `lastDay` are refused, for everyone: a day
+ * of them falls before the Start date or after the Leaving date of
+ * `employed`. For a correction, only days `was` didn't already cover are
+ * refused, so Time off standing outside the two stays as it is. Nothing
+ * when none does.
+ */
+export function outsideEmployment(
+  { firstDay, lastDay }: { firstDay: string; lastDay: string },
+  { startDate, leavingDate }: EmployedDays,
+  was?: { firstDay: string; lastDay: string },
+): OutsideEmployment | undefined {
+  // Whether the days `from` to `to` hold one `was` didn't cover.
+  const newly = (from: string, to: string) =>
+    from <= to &&
+    (was === undefined || from < was.firstDay || to > was.lastDay);
+  const dayBefore = addDays(startDate, -1);
+  if (newly(firstDay, lastDay < dayBefore ? lastDay : dayBefore)) {
+    return { problem: "beforeStartDate", startDate };
+  }
+  if (leavingDate !== null) {
+    const dayAfter = addDays(leavingDate, 1);
+    if (newly(firstDay > dayAfter ? firstDay : dayAfter, lastDay)) {
+      return { problem: "afterLeavingDate", leavingDate };
+    }
+  }
+  return undefined;
+}
+
+/**
  * The earliest first day a Worker may give Time off of a Type backdated
  * as `backdating`, today being `today`: today itself when it can't be
  * backdated, as starting today isn't backdating; that many days back; or

@@ -32,6 +32,8 @@ import {
   type CountedDay,
   earliestFirstDay,
   mayBeOpen,
+  outsideEmployment,
+  type OutsideEmployment,
   slotsOf,
   spanProblem,
   standingStates,
@@ -88,8 +90,9 @@ export interface OverlappingTimeOff {
  * their Effective Policy doesn't offer the Type (`typeNotOffered`); the
  * dates aren't a span (`notASpan`); it starts before the `earliest` day
  * its Type may be backdated to (`tooFarBack`); it counts no Working day
- * (`noWorkingDays`); or it shares a half day with `other` Standing Time
- * off (`overlaps`).
+ * (`noWorkingDays`); it shares a half day with `other` Standing Time off
+ * (`overlaps`); or a day of it falls before the Worker's Start date
+ * (`beforeStartDate`) or after their Leaving date (`afterLeavingDate`).
  */
 export type AddTimeOffResult =
   | Result<
@@ -101,7 +104,16 @@ export type AddTimeOffResult =
       | "noWorkingDays"
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
-  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff };
+  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
+  | OutsideEmploymentFailure;
+
+/**
+ * Days refused, for everyone, as they fall before the Worker's Start date
+ * or after their Leaving date (`outsideEmployment`).
+ */
+export type OutsideEmploymentFailure =
+  | { ok: false; failure: "beforeStartDate"; startDate: string }
+  | { ok: false; failure: "afterLeavingDate"; leavingDate: string };
 
 /**
  * Open Absence a Worker reports: theirs, of a Type, from a first day,
@@ -120,7 +132,8 @@ export interface NewOpenAbsence {
  * refused it as `AddTimeOffResult` does, or because its Type needs
  * approval or it starts after today (`notOpenable`), or the Worker has
  * Open Absence already (`alreadyOpen`). Only its first half day must be
- * free (ADR 0067).
+ * free (ADR 0067), and only its first day must fall between the Start
+ * date and the Leaving date: it counts nothing after the Leaving date.
  */
 export type AddOpenAbsenceResult =
   | Result<
@@ -132,7 +145,8 @@ export type AddOpenAbsenceResult =
       | "alreadyOpen"
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
-  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff };
+  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
+  | OutsideEmploymentFailure;
 
 /** The last day given to a Worker's Open Absence, perhaps at midday. */
 export interface OpenAbsenceEnd {
@@ -146,12 +160,14 @@ export interface OpenAbsenceEnd {
  * What ending Open Absence did: gave it its last day, or refused, as the
  * Worker has no such Time off (`notFound`); it isn't Open Absence
  * (`notAllowed`); the last day isn't one for its first (`notASpan`); it
- * would count no Working day (`noWorkingDays`); or it would end inside or
- * past `other` Standing Time off (`overlaps`).
+ * would count no Working day (`noWorkingDays`); it would end inside or
+ * past `other` Standing Time off (`overlaps`); or it would end after
+ * today and the Worker's Leaving date both (`afterLeavingDate`).
  */
 export type EndOpenAbsenceResult =
   | Result<TimeOff, "notFound" | "notAllowed" | "notASpan" | "noWorkingDays">
-  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff };
+  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
+  | OutsideEmploymentFailure;
 
 /** Open Absence as it stands today: its days so far, and what it runs into. */
 export interface OpenSoFar {
@@ -174,8 +190,10 @@ export interface OwnTimeOffChange extends TimeOffSpan {
  * (`notASpan`); they change nothing (`unchanged`); they add or move days
  * of Approved Leave, or give back days gone (`notGivingBack`); it would
  * start before the `earliest` day they could have entered it
- * (`tooFarBack`); it would count no Working day (`noWorkingDays`); or it
- * would share a half day with `other` Standing Time off (`overlaps`).
+ * (`tooFarBack`); it would count no Working day (`noWorkingDays`); it
+ * would share a half day with `other` Standing Time off (`overlaps`); or
+ * it would newly cover a day before the Start date or after the Leaving
+ * date (`beforeStartDate`, `afterLeavingDate`).
  */
 export type ChangeTimeOffResult =
   | Result<
@@ -188,7 +206,8 @@ export type ChangeTimeOffResult =
       | "noWorkingDays"
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
-  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff };
+  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
+  | OutsideEmploymentFailure;
 
 /**
  * What a Worker cancelling their own Time off did: cancelled it, or
@@ -208,6 +227,8 @@ export interface TimeOffWorker {
   archived: boolean;
   /** Their first day employed, from which their Entitlements run. */
   startDate: string;
+  /** Their last day employed, if one is set: their Entitlements run to it. */
+  leavingDate: string | null;
 }
 
 /** What Time's pages read and write of Time off. */
@@ -414,6 +435,18 @@ const totalOf = (days: readonly { amount: number }[]) =>
 const backdatingOf = (policy: EffectivePolicy, typeId: string) =>
   policy.types.find(({ type }) => type.id === typeId)?.settings.backdating;
 
+/** `outsideEmployment`'s problem as a write's failure. */
+const outsideFailure = (
+  outside: OutsideEmployment,
+): OutsideEmploymentFailure =>
+  outside.problem === "beforeStartDate"
+    ? { ok: false, failure: "beforeStartDate", startDate: outside.startDate }
+    : {
+        ok: false,
+        failure: "afterLeavingDate",
+        leavingDate: outside.leavingDate,
+      };
+
 /** Whether `error` is the exclusion constraint refusing an overlap. */
 const isOverlap = (error: unknown) =>
   error instanceof Error &&
@@ -430,6 +463,160 @@ const isOpenTaken = (error: unknown) =>
 const firstSlotOf = (firstDay: string, startsAfternoon: boolean) =>
   dayNumber(firstDay) * 2 + (startsAfternoon ? 1 : 0);
 
+/** The Worker's Working days over the calendar years `from` to `to` touch. */
+const calendarFor = async (
+  on: Kysely<DB>,
+  workerId: string,
+  from: string,
+  to: string,
+): Promise<WorkingCalendar | undefined> => {
+  const years = [];
+  for (let year = partsOf(from).year; year <= partsOf(to).year; year++) {
+    years.push(year);
+  }
+  const input = await createTimeData(on).workingCalendarInput(workerId, years);
+  return input && workingCalendarOf(input);
+};
+
+/**
+ * The Worker's Standing Time off with an end date touching `from` to
+ * `to`, other than `except`, by first day: what Open Absence over those
+ * days runs into, and doesn't count.
+ */
+const standingWithin = async (
+  on: Kysely<DB>,
+  workerId: string,
+  from: string,
+  to: string,
+  except?: string,
+): Promise<OverlappingTimeOff[]> => {
+  const rows = await on
+    .selectFrom("timeOff")
+    .innerJoin("types", "types.id", "timeOff.typeId")
+    .select([
+      "timeOff.id",
+      "types.name as typeName",
+      "timeOff.state",
+      "timeOff.firstDay",
+      "timeOff.lastDay",
+      "timeOff.startsAfternoon",
+      "timeOff.endsMorning",
+    ])
+    .where("timeOff.workerId", "=", workerId)
+    .where("timeOff.state", "in", standingStates)
+    .where("timeOff.lastDay", "is not", null)
+    .where("timeOff.firstDay", "<=", to)
+    .where("timeOff.lastDay", ">=", from)
+    .$if(except !== undefined, (query) =>
+      query.where("timeOff.id", "!=", except!),
+    )
+    .orderBy("timeOff.firstDay")
+    .execute();
+  return rows;
+};
+
+/** Spans of Time off that has an end date. */
+const spansOf = (pieces: readonly OverlappingTimeOff[]): TimeOffSpan[] =>
+  pieces.flatMap((piece) =>
+    piece.lastDay === null ? [] : [{ ...piece, lastDay: piece.lastDay }],
+  );
+
+/**
+ * The Worker's Standing Open Absence, if any, with the days it counts
+ * since its last write through `today`, or through their Leaving date when
+ * that's earlier, as their Copy holds it: Open Absence counts nothing after
+ * it. By the calendar now, less the days of the Time off it runs into (ADR
+ * 0066), and what it runs into so far.
+ */
+const openSince = async (on: Kysely<DB>, workerId: string, today: string) => {
+  const open = await on
+    .selectFrom("timeOff")
+    .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
+    .select([
+      "timeOff.id",
+      "timeOff.typeId",
+      "timeOff.firstDay",
+      "timeOff.startsAfternoon",
+      "timeOff.countedTo",
+      "workerCopies.leavingDate",
+      (eb) =>
+        eb
+          .selectFrom("timeOffDays")
+          .select((days) => days.fn.max("date").as("lastCounted"))
+          .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
+          .as("lastCounted"),
+    ])
+    .where("timeOff.workerId", "=", workerId)
+    .where("timeOff.state", "=", "recorded")
+    .where("timeOff.lastDay", "is", null)
+    .executeTakeFirst();
+  if (!open) return undefined;
+  const runsInto = await standingWithin(
+    on,
+    workerId,
+    open.firstDay,
+    today,
+    open.id,
+  );
+  const through = countedThrough(today, open.leavingDate);
+  const since = open.countedTo ?? open.lastCounted;
+  const from = since === null ? open.firstDay : addDays(since, 1);
+  let days: CountedDay[] = [];
+  if (from <= through) {
+    const calendar = await calendarFor(on, workerId, open.firstDay, through);
+    days = calendar
+      ? countOpenAbsence(
+          calendar,
+          open,
+          through,
+          spansOf(runsInto),
+        ).days.filter(({ date }) => date >= from)
+      : [];
+  }
+  return { open, runsInto, days };
+};
+
+/**
+ * The last day Open Absence counts through on `today`: today, or the
+ * Leaving date `leavingDate` when that's earlier.
+ */
+const countedThrough = (today: string, leavingDate: string | null) =>
+  leavingDate !== null && leavingDate < today ? leavingDate : today;
+
+/**
+ * Writes the Worker with `workerId`'s Open Absence, if any, up to `today`
+ * in `trx`: its days since its last write, by the calendar and the Leaving
+ * date as Time's Copies hold them now, become rows, and it's counted to
+ * today. Rows already written stay. No Change and no Event: what it
+ * counts doesn't change. Takes the Worker's advisory lock. Called before a
+ * change to what its count rests on is applied (ADR 0066).
+ */
+export async function writeOpenAbsence(
+  trx: Transaction<DB>,
+  workerId: string,
+  today: string,
+): Promise<void> {
+  await lockWorker(trx, workerId);
+  const since = await openSince(trx, workerId, today);
+  if (!since) return;
+  if (since.days.length > 0) {
+    await trx
+      .insertInto("timeOffDays")
+      .values(
+        since.days.map(({ date, amount }) => ({
+          timeOffId: since.open.id,
+          date,
+          amount: String(amount),
+        })),
+      )
+      .execute();
+  }
+  await trx
+    .updateTable("timeOff")
+    .set({ countedTo: today })
+    .where("id", "=", since.open.id)
+    .execute();
+}
 /**
  * Time's Time off, read and written as `author`, whom writes record as
  * their Author. Each write adds its Change and its Event in its own
@@ -555,20 +742,6 @@ export function createTimeOffData(
     return rows.map(timeOffOf);
   };
 
-  /** The Worker's Working days over the calendar years `from` to `to` touch. */
-  const calendarFor = async (
-    workerId: string,
-    from: string,
-    to: string,
-  ): Promise<WorkingCalendar | undefined> => {
-    const years = [];
-    for (let year = partsOf(from).year; year <= partsOf(to).year; year++) {
-      years.push(year);
-    }
-    const input = await timeData.workingCalendarInput(workerId, years);
-    return input && workingCalendarOf(input);
-  };
-
   /**
    * The row of the Worker's Time off with `id`, locked until `trx` ends,
    * or none when they have no such Time off.
@@ -595,99 +768,6 @@ export function createTimeOffData(
         .orderBy("date")
         .execute()
     ).map(({ date, amount }) => ({ date, amount: Number(amount) }));
-
-  /**
-   * The Worker's Standing Time off with an end date touching `from` to
-   * `to`, other than `except`, by first day: what Open Absence over those
-   * days runs into, and doesn't count.
-   */
-  const standingWithin = async (
-    on: Kysely<DB>,
-    workerId: string,
-    from: string,
-    to: string,
-    except?: string,
-  ): Promise<OverlappingTimeOff[]> => {
-    const rows = await on
-      .selectFrom("timeOff")
-      .innerJoin("types", "types.id", "timeOff.typeId")
-      .select([
-        "timeOff.id",
-        "types.name as typeName",
-        "timeOff.state",
-        "timeOff.firstDay",
-        "timeOff.lastDay",
-        "timeOff.startsAfternoon",
-        "timeOff.endsMorning",
-      ])
-      .where("timeOff.workerId", "=", workerId)
-      .where("timeOff.state", "in", standingStates)
-      .where("timeOff.lastDay", "is not", null)
-      .where("timeOff.firstDay", "<=", to)
-      .where("timeOff.lastDay", ">=", from)
-      .$if(except !== undefined, (query) =>
-        query.where("timeOff.id", "!=", except!),
-      )
-      .orderBy("timeOff.firstDay")
-      .execute();
-    return rows;
-  };
-
-  /** Spans of Time off that has an end date. */
-  const spansOf = (pieces: readonly OverlappingTimeOff[]): TimeOffSpan[] =>
-    pieces.flatMap((piece) =>
-      piece.lastDay === null ? [] : [{ ...piece, lastDay: piece.lastDay }],
-    );
-
-  /**
-   * The Worker's Standing Open Absence, if any, with the days it counts
-   * since its last write through `today`, by the calendar now, less those
-   * of the Time off it runs into (ADR 0066), and what it runs into so far.
-   */
-  const openSince = async (on: Kysely<DB>, workerId: string, today: string) => {
-    const open = await on
-      .selectFrom("timeOff")
-      .select([
-        "id",
-        "typeId",
-        "firstDay",
-        "startsAfternoon",
-        "countedTo",
-        (eb) =>
-          eb
-            .selectFrom("timeOffDays")
-            .select((days) => days.fn.max("date").as("lastCounted"))
-            .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
-            .as("lastCounted"),
-      ])
-      .where("workerId", "=", workerId)
-      .where("state", "=", "recorded")
-      .where("lastDay", "is", null)
-      .executeTakeFirst();
-    if (!open) return undefined;
-    const runsInto = await standingWithin(
-      on,
-      workerId,
-      open.firstDay,
-      today,
-      open.id,
-    );
-    const since = open.countedTo ?? open.lastCounted;
-    const from = since === null ? open.firstDay : addDays(since, 1);
-    let days: CountedDay[] = [];
-    if (from <= today) {
-      const calendar = await calendarFor(workerId, open.firstDay, today);
-      days = calendar
-        ? countOpenAbsence(
-            calendar,
-            open,
-            today,
-            spansOf(runsInto),
-          ).days.filter(({ date }) => date >= from)
-        : [];
-    }
-    return { open, runsInto, days };
-  };
 
   /**
    * Adds the Edited Change a write made to Time off, from `before` to
@@ -746,6 +826,7 @@ export function createTimeOffData(
           "workerCopies.accountId",
           "workerCopies.archived",
           "workerCopies.startDate",
+          "workerCopies.leavingDate",
           "accountCopies.archived as accountArchived",
         ])
         .where("workerCopies.id", "=", workerId)
@@ -828,7 +909,13 @@ export function createTimeOffData(
       }
       if (problem) return { ok: false, failure: problem.problem };
       if (was.lastDay === null) return { ok: false, failure: "notAllowed" };
+      const outside = outsideEmployment(input, found.worker, {
+        firstDay: was.firstDay,
+        lastDay: was.lastDay,
+      });
+      if (outside) return outsideFailure(outside);
       const calendar = await calendarFor(
+        db,
         input.workerId,
         was.firstDay < input.firstDay ? was.firstDay : input.firstDay,
         was.lastDay > input.lastDay ? was.lastDay : input.lastDay,
@@ -1022,6 +1109,8 @@ export function createTimeOffData(
       if (worker.archived) return { ok: false, failure: "workerArchived" };
       const offered = policy.types.find(({ type }) => type.id === input.typeId);
       if (!offered) return { ok: false, failure: "typeNotOffered" };
+      const outside = outsideEmployment(input, worker);
+      if (outside) return outsideFailure(outside);
       const earliest = earliestFirstDay(offered.settings.backdating, today);
       if (earliest !== undefined && input.firstDay < earliest) {
         return { ok: false, failure: "tooFarBack", earliest };
@@ -1140,11 +1229,18 @@ export function createTimeOffData(
       if (!mayBeOpen(offered.settings.approval, input.firstDay, today)) {
         return { ok: false, failure: "notOpenable" };
       }
+      const outside = outsideEmployment(
+        { firstDay: input.firstDay, lastDay: input.firstDay },
+        worker,
+      );
+      if (outside) return outsideFailure(outside);
+      // It counts nothing after the Leaving date.
+      const through = countedThrough(today, worker.leavingDate);
       const earliest = earliestFirstDay(offered.settings.backdating, today);
       if (earliest !== undefined && input.firstDay < earliest) {
         return { ok: false, failure: "tooFarBack", earliest };
       }
-      const calendar = await calendarFor(worker.id, input.firstDay, today);
+      const calendar = await calendarFor(db, worker.id, input.firstDay, today);
       if (!calendar) return { ok: false, failure: "workerNotFound" };
       const firstSlot = firstSlotOf(input.firstDay, input.startsAfternoon);
 
@@ -1187,7 +1283,7 @@ export function createTimeOffData(
             const counted = countOpenAbsence(
               calendar,
               input,
-              today,
+              through,
               spansOf(runsInto),
             );
             const row = await trx
@@ -1278,7 +1374,18 @@ export function createTimeOffData(
         endsMorning: input.endsMorning,
       };
       if (spanProblem(after)) return { ok: false, failure: "notASpan" };
+      const found = await data.workerPolicy(input.workerId);
+      if (!found) return { ok: false, failure: "notFound" };
+      const { leavingDate } = found.worker;
+      // It has covered its days to today so far: only days after that are
+      // newly covered.
+      const outside = outsideEmployment(after, found.worker, {
+        firstDay: was.firstDay,
+        lastDay: today > was.firstDay ? today : was.firstDay,
+      });
+      if (outside) return outsideFailure(outside);
       const calendar = await calendarFor(
+        db,
         input.workerId,
         was.firstDay,
         input.lastDay > today ? input.lastDay : today,
@@ -1323,12 +1430,22 @@ export function createTimeOffData(
             // last day go (ADR 0066).
             const writtenTo =
               countedTo ?? counted.at(-1)?.date ?? addDays(before.firstDay, -1);
-            const corrected = correctedDays(
+            const recounted = correctedDays(
               { ...after, lastDay: writtenTo, endsMorning: false },
               counted,
               after,
               calendar,
             );
+            // Open Absence counts nothing after the Leaving date: of the
+            // days counted now, those past it go.
+            const written = new Set(counted.map(({ date }) => date));
+            const days = recounted.days.filter(
+              ({ date }) =>
+                leavingDate === null ||
+                date <= leavingDate ||
+                written.has(date),
+            );
+            const corrected = { days, total: totalOf(days) };
             if (corrected.total === 0) {
               return { ok: false, failure: "noWorkingDays" };
             }
