@@ -1,7 +1,13 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
@@ -35,6 +41,11 @@ const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
 const sanne = worker("Sanne Visser");
 const kenji = worker("Kenji Watanabe");
+const tendaiUser = {
+  id: "auth0|tendai",
+  name: "Tendai Moyo",
+  email: "tendai@example.com",
+};
 
 /** The User who owns `worker`'s Worker, and no other. */
 const ownerOf = (worker: { id: string; email: string }) => ({
@@ -389,5 +400,141 @@ describe("Time off on the calendar", () => {
     expect(
       within(key).getByText("Requested: waiting for a decision"),
     ).toBeVisible();
+  });
+});
+
+describe("Balances", () => {
+  const tendai = worker("Tendai Moyo");
+
+  /** The Balances strip, once it shows. */
+  const strip = async () =>
+    within(await screen.findByRole("region", { name: "Balances" }));
+
+  it("shows one per Type that counts, with its Leave year, days left and what's taken, booked and awaiting a decision", async () => {
+    // Taken: 1–2 June, Recorded; booked: 15 June (today); awaiting: 7–8 July.
+    for (const [first, last] of [
+      ["2026-06-01", "2026-06-02"],
+      ["2026-06-15", "2026-06-15"],
+    ] as const) {
+      await owner
+        .insertInto("timeOff")
+        .values({
+          id: `01KH0000000000000000000B${first.slice(-1)}${last.slice(-1)}`,
+          workerId: tendai.id,
+          typeId: annual.id,
+          state: "recorded",
+          firstDay: first,
+          lastDay: last,
+          createdBy: tendaiUser,
+          updatedBy: tendaiUser,
+        })
+        .execute();
+    }
+    await owner
+      .insertInto("timeOffDays")
+      .values(
+        [
+          ["01KH0000000000000000000B12", "2026-06-01"],
+          ["01KH0000000000000000000B12", "2026-06-02"],
+          ["01KH0000000000000000000B55", "2026-06-15"],
+        ].map(([timeOffId, date]) => ({
+          timeOffId: timeOffId!,
+          date: date!,
+          amount: "1",
+        })),
+      )
+      .execute();
+    const asked = await timeOff.addTimeOff(
+      {
+        workerId: tendai.id,
+        typeId: annual.id,
+        firstDay: "2026-07-07",
+        lastDay: "2026-07-08",
+        startsAfternoon: true,
+        endsMorning: false,
+      },
+      "2026-06-15",
+    );
+    expect(asked.ok).toBe(true);
+
+    renderAt("/my-time/2026", data, {
+      ...ownerOf(tendai),
+      today: "2026-06-15",
+    });
+
+    const balances = await strip();
+    const balance = within(balances.getByRole("listitem"));
+    expect(balance.getByText("Annual leave")).toBeVisible();
+    expect(balance.getByText("1 Jan 2026 – 31 Dec 2026")).toBeVisible();
+    expect(balance.getByText("20.5 days left")).toBeVisible();
+    expect(balance.getByText("of 25 days")).toBeVisible();
+    expect(
+      balance.getByText("2 taken · 1 booked · 1.5 awaiting a decision"),
+    ).toBeVisible();
+    expect(balances.queryByText("Sickness")).not.toBeInTheDocument();
+  });
+
+  it("opens to say how the Entitlement is made up", async () => {
+    renderAt("/my-time/2026", data, ownerOf(tendai));
+
+    fireEvent.click(
+      (await strip()).getByRole("button", { name: /Annual leave/ }),
+    );
+
+    expect(
+      await screen.findByText(
+        "The Policy gives 25 days of Annual leave a Leave year.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("says what a request leaves, and warns when it's more than is left", async () => {
+    renderAt("/my-time/2026", data, ownerOf(tendai));
+
+    let asking = await pick("Monday 2 November 2026", "Friday 6 November 2026");
+    let counts = asking.getByRole("region", { name: "What it counts" });
+    expect(counts).toHaveTextContent("Leaves 15.5 days of Annual leave.");
+    expect(counts).not.toHaveTextContent("more Annual leave than is left");
+
+    fireEvent.click(asking.getByRole("button", { name: "Clear" }));
+    asking = await pick("Monday 2 November 2026", "Friday 4 December 2026");
+    counts = asking.getByRole("region", { name: "What it counts" });
+    expect(counts).toHaveTextContent("Leaves Annual leave 4.5 days over.");
+    expect(counts).toHaveTextContent(
+      "That’s 4.5 days more Annual leave than is left.",
+    );
+    // Warned, never refused.
+    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+    expect(await (await strip()).findByText("4.5 days over")).toBeVisible();
+  });
+});
+
+describe("Balances following the Policy", () => {
+  const mariana = worker("Mariana Quispe");
+
+  it("show a changed Allowance and Leave year start at once, and none for a withdrawn Type", async () => {
+    const bolivia = await policies.addPolicy("BO", null);
+    if (!bolivia.ok) throw new Error("Bolivia's Policy wasn't added");
+    await policies.setPolicyType(bolivia.value.id, annual.id, {
+      approval: true,
+      backdating: "none",
+      allowance: 30,
+    });
+    await policies.setLeaveYear(bolivia.value.id, { day: 1, month: 4 });
+
+    renderAt("/my-time/2026", data, ownerOf(mariana));
+    const balances = within(
+      await screen.findByRole("region", { name: "Balances" }),
+    );
+    expect(balances.getByText("30 days left")).toBeVisible();
+    expect(balances.getByText("1 Apr 2026 – 31 Mar 2027")).toBeVisible();
+    cleanup();
+
+    await policies.withdrawPolicyType(bolivia.value.id, annual.id);
+    renderAt("/my-time/2026", data, ownerOf(mariana));
+    await months();
+    expect(
+      screen.queryByRole("region", { name: "Balances" }),
+    ).not.toBeInTheDocument();
   });
 });

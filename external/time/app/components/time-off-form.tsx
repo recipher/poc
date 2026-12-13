@@ -4,6 +4,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
+import { type Balance, leavesOf, leavesText } from "../lib/balances";
 import { isIsoDate } from "../lib/days";
 import { daysText, families, familyNames } from "../lib/policies";
 import {
@@ -34,8 +35,10 @@ const selectClass =
  * The one form for Time off, Leave and Absence alike: its days, given by
  * clicking the calendar or with the pickers, its Type grouped by Family,
  * and its Half days. Before it's sent it says what the days count and
- * what they pass over without counting, and whether it goes to an
- * Approver or is recorded straight away; its button follows the Type.
+ * what they pass over without counting, what it leaves of the Type's
+ * Balance in each Leave year it falls in, warning (never refusing) when
+ * it's more than is left, and whether it goes to an Approver or is
+ * recorded straight away; its button follows the Type.
  * Time's own, for My time and Team's recording dialog alike: it posts
  * `intent` `add-time-off` to the page's action, and `onDone` once saved.
  */
@@ -43,6 +46,7 @@ export function TimeOffForm({
   types,
   calendar,
   today,
+  balances = [],
   draft,
   onDraftChange,
   onDone,
@@ -52,6 +56,8 @@ export function TimeOffForm({
   /** The Worker's Working days, to count the days before they're sent. */
   calendar: WorkingCalendar;
   today: string;
+  /** The Worker's Balances in the Leave years a request may fall in. */
+  balances?: readonly Balance[];
   draft: TimeOffDraft;
   onDraftChange: (draft: TimeOffDraft) => void;
   onDone: () => void;
@@ -89,6 +95,10 @@ export function TimeOffForm({
   const problem = span && spanProblem(span);
   const counted = span && !problem ? countTimeOff(calendar, span) : undefined;
   const passedOver = counted && passedOverText(counted.passedOver);
+  const leaves =
+    counted && type
+      ? leavesText(type.name, leavesOf(balances, type.id, counted.days))
+      : undefined;
 
   if (types.length === 0) {
     return (
@@ -211,6 +221,19 @@ export function TimeOffForm({
             {passedOver && (
               <p className="text-muted-foreground">Not counted: {passedOver}</p>
             )}
+            {leaves?.leaves.map((sentence) => (
+              <p key={sentence} className="text-muted-foreground">
+                {sentence}
+              </p>
+            ))}
+            {leaves?.warnings.map((warning) => (
+              <p
+                key={warning}
+                className="font-medium text-amber-700 dark:text-amber-400"
+              >
+                {warning}
+              </p>
+            ))}
           </>
         ) : (
           <p className="text-muted-foreground">
