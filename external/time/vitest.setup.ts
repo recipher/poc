@@ -1,5 +1,5 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach, vi } from "vitest";
 
 // A page's Nudges come from the stage's Realtime, which no test has: each
@@ -18,6 +18,11 @@ if (typeof Element !== "undefined") {
     disconnect() {}
   };
 }
+
+// A page's `findBy…` waits on loaders and actions against Postgres, which
+// take longer than Testing Library's 1 s while CI runs the test files side
+// by side: give them 4 s, so a slow run waits rather than fails.
+configure({ asyncUtilTimeout: 4000 });
 
 afterEach(() => {
   cleanup();
