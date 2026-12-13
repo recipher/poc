@@ -11,7 +11,8 @@ import {
   drainAfterWrite,
   type Publisher,
 } from "@poc/events/server";
-import { addChange } from "@poc/history";
+import { addChange, readHistory, type RecordChangesPage } from "@poc/history";
+import { byCountryName, type Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { createContext } from "react-router";
 
@@ -65,14 +66,67 @@ export type SetLeaveYearResult = Result<
   "notFound" | "leaveYearRequired"
 >;
 
-/** A Policy as its page shows it: its Leave year and the Types it sets. */
+/**
+ * What withdrawing a Type in a Policy did: as setting one does, or refused
+ * because only a Country Policy withdraws a Type (`notCountryPolicy`).
+ */
+export type WithdrawPolicyTypeResult =
+  SetPolicyTypeResult | { ok: false; failure: "notCountryPolicy" };
+
+/**
+ * What adding a Policy did: gave it, new, revived or already there, or
+ * refused it for an Account Time holds no Copy of (`accountNotFound`).
+ */
+export type AddPolicyResult = Result<Policy, "accountNotFound">;
+
+/**
+ * What removing a Policy did, or why it refused: there's no such Policy in
+ * use (`notFound`), or it isn't empty (`notEmpty`): it sets a Type or a
+ * Leave year, has Account Policies under it, or is the Default.
+ */
+export type RemovePolicyResult = Result<undefined, "notFound" | "notEmpty">;
+
+/** A Policy as its page shows it: its layer, its Leave year and the Types it sets. */
 export interface Policy {
   id: string;
   version: number;
+  /** Its Country, or `null` for the Default. */
+  country: Country | null;
+  /** Its Account, for an Account Policy, or `null`. */
+  accountId: string | null;
   /** When its Leave year starts, or `null` to leave it to the layer above. */
   leaveYear: LeaveYear | null;
   /** What it says of each Type it sets or withdraws, by the Type's id. */
   entries: Record<string, PolicyEntry>;
+}
+
+/** A Policy as the list of Policies shows it. */
+export interface ListedPolicy {
+  id: string;
+  country: Country | null;
+  accountId: string | null;
+  /** Its Account's name, from the Copy, or `null` if it doesn't hold it. */
+  accountName: string | null;
+  /** Whether its Account is Archived, so it applies to nobody for now. */
+  accountArchived: boolean;
+  /** How many Workers, Archived ones aside, it's a layer of. */
+  workers: number;
+}
+
+/** A Worker under a Policy, as its page lists them. */
+export interface WorkerUnder {
+  id: string;
+  name: string;
+  country: Country;
+  accountId: string | null;
+  accountName: string | null;
+}
+
+/** An Account a Policy may be added for, from the Copy. */
+export interface PolicyAccount {
+  id: string;
+  name: string;
+  archived: boolean;
 }
 
 /** What Time's Policies pages read and write of its Types and Policies. */
@@ -84,6 +138,61 @@ export interface PoliciesData {
   listTypes(): Promise<Type[]>;
   /** The Default Policy, which always exists. */
   defaultPolicy(): Promise<Policy>;
+  /**
+   * The Policy in use at a layer: `country`'s, or with `accountId` that
+   * Account's in it. None for a layer with no Policy, or a removed one.
+   */
+  policyAt(
+    country: Country,
+    accountId: string | null,
+  ): Promise<Policy | undefined>;
+  /**
+   * The Policies in use as their list shows them: the Default, then each
+   * Country Policy by its Country's name, its Account Policies after it by
+   * the Account's name, each with how many Workers it's a layer of.
+   */
+  listPolicies(): Promise<ListedPolicy[]>;
+  /**
+   * The Workers, Archived ones aside, `policy` is a layer of, by name: every
+   * one for the Default, those in its Country for a Country Policy, and its
+   * Account's there for an Account Policy, none while the Account is
+   * Archived.
+   */
+  workersUnder(
+    policy: Pick<Policy, "country" | "accountId">,
+  ): Promise<WorkerUnder[]>;
+  /** Every Account Time holds a Copy of, by name, for adding a Policy. */
+  listAccounts(): Promise<PolicyAccount[]>;
+  /**
+   * Page `page` of the Policy with `id`'s History and every Type's, as one
+   * list, newest first.
+   */
+  policyChanges(id: string, page?: number): Promise<RecordChangesPage>;
+  /**
+   * Adds `country`'s Policy, or with `accountId` that Account's in it, and
+   * its Country's first if there's none, by the User. A new one starts
+   * empty, with its Added Change; a removed one is revived under its id,
+   * with an Edited Change; one in use is given as it is.
+   */
+  addPolicy(
+    country: Country,
+    accountId: string | null,
+  ): Promise<AddPolicyResult>;
+  /**
+   * Removes the empty Policy with `id`, by the User, with an Edited Change:
+   * one that sets no Type and no Leave year and, for a Country Policy, has
+   * no Account Policy in use under it. Adding it again revives it.
+   */
+  removePolicy(id: string): Promise<RemovePolicyResult>;
+  /**
+   * Withdraws the Type with `typeId` in the Country Policy with `policyId`,
+   * by the User, as `setPolicyType` sets one: its Workers aren't offered it
+   * unless their Account Policy sets it. Only a Country Policy withdraws.
+   */
+  withdrawPolicyType(
+    policyId: string,
+    typeId: string,
+  ): Promise<WithdrawPolicyTypeResult>;
   /**
    * Adds a Type with a new id, by the User, with its Added Change. It's
    * offered by no Policy until one sets it. Refused if another Type,
@@ -218,6 +327,16 @@ function storedSettings({ approval, backdating, allowance }: TypeSettings) {
   };
 }
 
+/** A `policy_types` row that withdraws its Type. */
+const withdrawnRow = {
+  withdrawn: true,
+  approval: null,
+  backdating: null,
+  backdatingDays: null,
+  counts: null,
+  allowance: null,
+};
+
 /** What a Policy says of a Type, from its `policy_types` row. */
 function entryOf(row: PolicyTypeRow): PolicyEntry {
   if (row.withdrawn) return "withdrawn";
@@ -331,6 +450,8 @@ export function createPoliciesData(
     return {
       id: row.id,
       version: row.version,
+      country: row.country as Country | null,
+      accountId: row.accountId,
       leaveYear:
         row.leaveYearMonth === null || row.leaveYearDay === null
           ? null
@@ -341,13 +462,18 @@ export function createPoliciesData(
     };
   }
 
-  /** The Policy with `id`'s row, locked until `trx` ends, or none. */
+  /**
+   * The Policy with `id`'s row, locked until `trx` ends, or none if there's
+   * no such Policy in use: a removed one is written to only by adding it
+   * again.
+   */
   const lockedPolicy = (trx: Transaction<DB>, id: string) =>
     ulid.test(id)
       ? trx
           .selectFrom("policies")
           .select(policyColumns)
           .where("id", "=", id)
+          .where("removed", "=", false)
           .forUpdate()
           .executeTakeFirst()
       : Promise.resolve(undefined);
@@ -376,7 +502,11 @@ export function createPoliciesData(
     current: PolicyRow,
     before: Record<string, unknown>,
     after: Record<string, unknown>,
-    set: { leaveYearMonth?: number | null; leaveYearDay?: number | null } = {},
+    set: {
+      leaveYearMonth?: number | null;
+      leaveYearDay?: number | null;
+      removed?: boolean;
+    } = {},
   ) {
     const row = await trx
       .updateTable("policies")
@@ -468,6 +598,106 @@ export function createPoliciesData(
     return result;
   }
 
+  /**
+   * The id of the Policy at `country`'s layer, or `accountId`'s in it, in
+   * use: as it is, revived from removed by the User with an Edited Change,
+   * or added, empty, with its Added Change. Locked until `trx` ends.
+   */
+  async function policyInUse(
+    trx: Transaction<DB>,
+    country: Country,
+    accountId: string | null,
+  ): Promise<string> {
+    const current = await trx
+      .selectFrom("policies")
+      .select(policyColumns)
+      .where("country", "=", country)
+      .where("accountId", accountId === null ? "is" : "=", accountId)
+      .forUpdate()
+      .executeTakeFirst();
+    if (current) {
+      if (current.removed) {
+        await recordPolicyEdit(trx, current, {}, {}, { removed: false });
+      }
+      return current.id;
+    }
+    const row = await trx
+      .insertInto("policies")
+      .values({
+        id: newId(),
+        country,
+        accountId,
+        createdBy: author,
+        updatedBy: author,
+      })
+      .returning(policyColumns)
+      .executeTakeFirstOrThrow();
+    await addChange(trx, {
+      record: "policy",
+      kind: "added",
+      by: author,
+      before: null,
+      after: policyChangeFields(row),
+    });
+    return row.id;
+  }
+
+  /**
+   * Sets what the Policy with `policyId` says of the Type with `typeId` to
+   * `entry`, its settings or `withdrawn`, by the User, as `setPolicyType`
+   * says. Only a Country Policy withdraws.
+   */
+  function writeEntry(
+    policyId: string,
+    typeId: string,
+    entry: PolicyEntry,
+  ): Promise<WithdrawPolicyTypeResult> {
+    return db
+      .transaction()
+      .execute(async (trx): Promise<WithdrawPolicyTypeResult> => {
+        const current = await lockedPolicy(trx, policyId);
+        if (!current) return { ok: false, failure: "notFound" };
+        if (
+          entry === "withdrawn" &&
+          (current.country === null || current.accountId !== null)
+        ) {
+          return { ok: false, failure: "notCountryPolicy" };
+        }
+        // Share-locked, so an Archive waits for this write, and this for
+        // an Archive.
+        const type = ulid.test(typeId)
+          ? await trx
+              .selectFrom("types")
+              .select("archived")
+              .where("id", "=", typeId)
+              .forShare()
+              .executeTakeFirst()
+          : undefined;
+        if (!type) return { ok: false, failure: "typeNotFound" };
+        if (type.archived) return { ok: false, failure: "typeArchived" };
+        const was = changeValueOf(await entryIn(trx, policyId, typeId));
+        const now = changeValueOf(entry);
+        if (JSON.stringify(was) !== JSON.stringify(now)) {
+          const stored =
+            entry === "withdrawn" ? withdrawnRow : storedSettings(entry);
+          await trx
+            .insertInto("policyTypes")
+            .values({ policyId, typeId, ...stored })
+            .onConflict((oc) =>
+              oc.columns(["policyId", "typeId"]).doUpdateSet(stored),
+            )
+            .execute();
+          await recordPolicyEdit(
+            trx,
+            current,
+            { [typeId]: was },
+            { [typeId]: now },
+          );
+        }
+        return { ok: true, value: await readPolicy(trx, policyId) };
+      });
+  }
+
   const typeOf = ({ id, name, family, archived }: Type): Type => ({
     id,
     name,
@@ -493,6 +723,188 @@ export function createPoliciesData(
         .where("country", "is", null)
         .executeTakeFirstOrThrow();
       return readPolicy(db, id);
+    },
+
+    async policyAt(country, accountId) {
+      const row = await db
+        .selectFrom("policies")
+        .select("id")
+        .where("country", "=", country)
+        .where("accountId", accountId === null ? "is" : "=", accountId)
+        .where("removed", "=", false)
+        .executeTakeFirst();
+      return row && readPolicy(db, row.id);
+    },
+
+    async listPolicies() {
+      const rows = await db
+        .selectFrom("policies")
+        .leftJoin("accountCopies", "accountCopies.id", "policies.accountId")
+        .select((eb) => [
+          "policies.id",
+          "policies.country",
+          "policies.accountId",
+          "accountCopies.name as accountName",
+          eb.fn
+            .coalesce("accountCopies.archived", eb.val(false))
+            .as("accountArchived"),
+          eb
+            .selectFrom("workerCopies")
+            .select((count) => count.fn.countAll<string>().as("count"))
+            .where("workerCopies.archived", "=", false)
+            .where((worker) =>
+              worker.or([
+                worker("policies.country", "is", null),
+                worker.and([
+                  worker(
+                    "workerCopies.country",
+                    "=",
+                    worker.ref("policies.country"),
+                  ),
+                  worker.or([
+                    worker("policies.accountId", "is", null),
+                    worker.and([
+                      worker(
+                        "workerCopies.accountId",
+                        "=",
+                        worker.ref("policies.accountId"),
+                      ),
+                      worker("accountCopies.archived", "=", false),
+                    ]),
+                  ]),
+                ]),
+              ]),
+            )
+            .as("workers"),
+        ])
+        .where("policies.removed", "=", false)
+        .execute();
+      const listed = rows.map((row) => ({
+        ...row,
+        country: row.country as Country | null,
+        accountArchived: Boolean(row.accountArchived),
+        workers: Number(row.workers),
+      }));
+      const byName = (a: ListedPolicy, b: ListedPolicy) =>
+        (a.accountName ?? "").localeCompare(b.accountName ?? "") ||
+        a.id.localeCompare(b.id);
+      const countries = listed
+        .filter((policy) => policy.country !== null && !policy.accountId)
+        .sort((a, b) => byCountryName(a.country!, b.country!));
+      return [
+        ...listed.filter((policy) => policy.country === null),
+        ...countries.flatMap((country) => [
+          country,
+          ...listed
+            .filter(
+              (policy) =>
+                policy.country === country.country && policy.accountId,
+            )
+            .sort(byName),
+        ]),
+      ];
+    },
+
+    async workersUnder({ country, accountId }) {
+      let query = db
+        .selectFrom("workerCopies")
+        .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+        .select([
+          "workerCopies.id",
+          "workerCopies.name",
+          "workerCopies.country",
+          "workerCopies.accountId",
+          "accountCopies.name as accountName",
+        ])
+        .where("workerCopies.archived", "=", false);
+      if (country !== null) {
+        query = query.where("workerCopies.country", "=", country);
+      }
+      if (accountId !== null) {
+        query = query
+          .where("workerCopies.accountId", "=", accountId)
+          .where("accountCopies.archived", "=", false);
+      }
+      return query
+        .orderBy(sql`lower(worker_copies.name)`)
+        .orderBy("workerCopies.id")
+        .execute();
+    },
+
+    async listAccounts() {
+      return db
+        .selectFrom("accountCopies")
+        .select(["id", "name", "archived"])
+        .orderBy(sql`lower(name)`)
+        .orderBy("id")
+        .execute();
+    },
+
+    async policyChanges(id, page = 1) {
+      const types = await db.selectFrom("types").select("id").execute();
+      return readHistory(db, {
+        records: [
+          { record: "policy", id },
+          ...types.map((type) => ({ record: "type", id: type.id })),
+        ],
+        page,
+      });
+    },
+
+    async addPolicy(country, accountId) {
+      if (accountId !== null) {
+        const account = ulid.test(accountId)
+          ? await db
+              .selectFrom("accountCopies")
+              .select("id")
+              .where("id", "=", accountId)
+              .executeTakeFirst()
+          : undefined;
+        if (!account) return { ok: false, failure: "accountNotFound" };
+      }
+      return db.transaction().execute(async (trx): Promise<AddPolicyResult> => {
+        // An Account Policy sits under its Country's, added if need be.
+        const countryId = await policyInUse(trx, country, null);
+        const id =
+          accountId === null
+            ? countryId
+            : await policyInUse(trx, country, accountId);
+        return { ok: true, value: await readPolicy(trx, id) };
+      });
+    },
+
+    removePolicy(id) {
+      return db
+        .transaction()
+        .execute(async (trx): Promise<RemovePolicyResult> => {
+          const current = await lockedPolicy(trx, id);
+          if (!current) return { ok: false, failure: "notFound" };
+          const setsType = await trx
+            .selectFrom("policyTypes")
+            .select("typeId")
+            .where("policyId", "=", id)
+            .executeTakeFirst();
+          const accountsUnder =
+            current.country !== null && current.accountId === null
+              ? await trx
+                  .selectFrom("policies")
+                  .select("id")
+                  .where("country", "=", current.country)
+                  .where("accountId", "is not", null)
+                  .where("removed", "=", false)
+                  .executeTakeFirst()
+              : undefined;
+          if (
+            current.country === null ||
+            current.leaveYearMonth !== null ||
+            setsType ||
+            accountsUnder
+          ) {
+            return { ok: false, failure: "notEmpty" };
+          }
+          await recordPolicyEdit(trx, current, {}, {}, { removed: true });
+          return { ok: true, value: undefined };
+        });
     },
 
     addType({ name, family }) {
@@ -556,43 +968,16 @@ export function createPoliciesData(
     },
 
     setPolicyType(policyId, typeId, settings) {
-      return db
-        .transaction()
-        .execute(async (trx): Promise<SetPolicyTypeResult> => {
-          const current = await lockedPolicy(trx, policyId);
-          if (!current) return { ok: false, failure: "notFound" };
-          // Share-locked, so an Archive waits for this write, and this for
-          // an Archive.
-          const type = ulid.test(typeId)
-            ? await trx
-                .selectFrom("types")
-                .select("archived")
-                .where("id", "=", typeId)
-                .forShare()
-                .executeTakeFirst()
-            : undefined;
-          if (!type) return { ok: false, failure: "typeNotFound" };
-          if (type.archived) return { ok: false, failure: "typeArchived" };
-          const was = changeValueOf(await entryIn(trx, policyId, typeId));
-          const now = changeValueOf(settings);
-          if (JSON.stringify(was) !== JSON.stringify(now)) {
-            const stored = storedSettings(settings);
-            await trx
-              .insertInto("policyTypes")
-              .values({ policyId, typeId, ...stored })
-              .onConflict((oc) =>
-                oc.columns(["policyId", "typeId"]).doUpdateSet(stored),
-              )
-              .execute();
-            await recordPolicyEdit(
-              trx,
-              current,
-              { [typeId]: was },
-              { [typeId]: now },
-            );
-          }
-          return { ok: true, value: await readPolicy(trx, policyId) };
-        });
+      // Settings are never a withdrawal, so never refused as one.
+      return writeEntry(
+        policyId,
+        typeId,
+        settings,
+      ) as Promise<SetPolicyTypeResult>;
+    },
+
+    async withdrawPolicyType(policyId, typeId) {
+      return writeEntry(policyId, typeId, "withdrawn");
     },
 
     clearPolicyType(policyId, typeId) {

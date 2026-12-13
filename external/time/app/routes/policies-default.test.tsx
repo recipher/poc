@@ -162,6 +162,7 @@ describe("setting a Type in the Default", () => {
     expect(
       form.getByRole("checkbox", { name: "Counts against an Entitlement" }),
     ).toBeChecked();
+    expect(form.getByRole("spinbutton", { name: "Allowance" })).toHaveValue(20);
     fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
       target: { value: "25.5" },
     });
@@ -210,6 +211,9 @@ describe("setting a Type in the Default", () => {
     });
     fireEvent.change(form.getByRole("spinbutton", { name: "Days back" }), {
       target: { value: "14" },
+    });
+    fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "0" },
     });
     await save();
 
