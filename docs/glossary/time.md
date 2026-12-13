@@ -1,0 +1,129 @@
+# Time
+
+The Leave and Absence of **Workers**, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how.
+
+Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner** and **Workforce manager** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Start date**, **Leaving date**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
+
+## Language
+
+### Time off
+
+**Time off**:
+One stretch of **Leave** or **Absence** of one **Type**, from a first day to a last, that a **Worker** asked for or that was recorded for them. A request is Time off that is **Requested**, not Time off in general.
+_Avoid_: Request (as the general term), booking, leave record, absence record
+
+**Leave**:
+The **Family** of time off that is planned and asked for before it's taken, such as annual leave or parental leave. A **Worker**'s status of On leave is not it: that is set by hand in the Worker **App**, and Time neither reads nor sets it.
+_Avoid_: Holiday (a public holiday), vacation, PTO
+
+**Absence**:
+The **Family** of time off that wasn't planned, reported during or after it, such as sickness.
+_Avoid_: Sick leave, unplanned leave
+
+**Family**:
+One of the two kinds of time off, **Leave** or **Absence**. Every **Type** belongs to one, for good.
+_Avoid_: Category, kind, class
+
+**Type**:
+A kind of time off **Workers** may take, such as Annual leave or Sickness, in one **Family** and the same in every **Country**. A **Type** is **Archived** rather than deleted.
+_Avoid_: Leave type, absence code, reason, category
+
+### Sections
+
+**My time**:
+The section of the Time **App** where a **User** who is a **Worker** sees their own **Time off**, calendar and **Balances**, asks for **Leave** and reports **Absence**. Nobody else acts there for them.
+_Avoid_: My leave, self-service, dashboard
+
+**Team**:
+The section of the Time **App** where a **User** sees the **Workers** they are an **Approver** of, with their **Time off** and **Balances**, decides their requests and records for them. Nobody sets a Team: it is whoever the **User** is an **Approver** of at that moment, and is not a group of **Workers**.
+_Avoid_: Team (as a group of **Workers**), department, direct reports, my people
+
+### Policies
+
+**Policy**:
+The **Types** a group of **Workers** may take, and each one's settings: whether it needs approval in advance, how far it may be backdated, and whether it counts against an **Entitlement**, with what **Allowance**. It also sets when its **Workers**' **Leave year** starts. It lists only the **Types** it adds to or sets differently from the **Policy** above it. One that lists none and sets no **Leave year** changes nothing for its **Workers**, and an **Administrator** may remove it; the **Default Policy** is never removed.
+_Avoid_: Plan, scheme, rule set, leave policy
+
+**Default Policy**:
+The one **Policy** at the top, which applies wherever no **Country Policy** or **Account Policy** says otherwise.
+_Avoid_: Global policy, base policy, fallback
+
+**Country Policy**:
+A **Policy** for the **Workers** of one **Country**, below the **Default Policy**. It may withdraw a **Type** the **Default Policy** offers.
+_Avoid_: Statutory policy, local policy
+
+**Account Policy**:
+A **Policy** for one **Account**'s **Workers** in one **Country**, below that **Country**'s **Country Policy**. It can't withdraw a **Type** the **Country Policy** offers.
+_Avoid_: Client policy, company policy, custom policy
+
+**Effective Policy**:
+What a **Worker** may take: their **Account Policy**, **Country Policy** and the **Default Policy** taken together, for the **Worker**'s own **Country**. An **Unallocated** **Worker**'s has no **Account Policy**.
+_Avoid_: Assigned policy, resolved policy, applicable policy
+
+### Deciding
+
+**Approver**:
+A **User** who may decide a **Worker**'s **Leave** and record **Leave** or **Absence** for them: the **Account Owner** of the **Worker**'s **Account**, a **Workforce manager** of it, or an **Administrator**. An **Unallocated** **Worker**'s only Approvers are **Administrators**. Nobody is their own Approver: a **Worker** who is also an **Account Owner**, a **Workforce manager** or an **Administrator** has their **Leave** decided by another. A **User** is an Approver of a **Worker**, never an Approver in general.
+_Avoid_: Manager, line manager, team manager, authoriser, reviewer
+
+### States
+
+**Requested**:
+The state of **Leave** a **Worker** has asked for and no **Approver** has decided yet. It holds its days: nothing else of the **Worker**'s may overlap it.
+_Avoid_: Pending, submitted, awaiting approval
+
+**Approved**:
+The state of time off an **Approver** has agreed to, or recorded for the **Worker** themself.
+_Avoid_: Accepted, authorised, confirmed
+
+**Declined**:
+The state of a request an **Approver** refused. It is final: the **Worker** asks again with a new one.
+_Avoid_: Rejected, refused, denied
+
+**Cancelled**:
+The state of time off that was **Requested**, **Approved** or **Recorded** and then called off, by the **Worker**, an **Approver** or the System. It is final.
+_Avoid_: Withdrawn, revoked, deleted, retracted
+
+**Recorded**:
+The state of time off whose **Type** needs no approval, such as sickness, from the moment it's entered, by the **Worker** or for them. Nobody decides it.
+_Avoid_: Reported (what a **Worker** does, not the state), logged, auto-approved
+
+**Standing**:
+**Time off** that is **Requested**, **Approved** or **Recorded**: it holds its days, so nothing else of the **Worker**'s may overlap it, and it is what a **Balance** and a **Recount** count. **Declined** and **Cancelled** Time off is not.
+_Avoid_: Live (a **Schedule**'s state), active, current, open
+
+**Open**:
+**Absence** with no end date yet, which grows by a day at a time until someone gives it one. Being Open is not a state: Open **Absence** is **Recorded**. A **Worker** has at most one.
+_Avoid_: Ongoing, indefinite, unending
+
+### Counting
+
+**Half day**:
+The morning or the afternoon of a **Working day**, as **Leave** or **Absence** may start or end on one. It counts as half a **Working day**, and belongs to the time off, never to the day: a **Working day** itself has no halves.
+_Avoid_: Part day, AM/PM, half holiday
+
+**Recount**:
+Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, or the **Worker**'s own **Country**, **Region** or **Account** changes. Days already past keep the count they had.
+_Avoid_: Recalculation, adjustment, rebalance
+
+### Entitlements
+
+**Leave year**:
+The twelve months a **Worker**'s **Entitlements** run for, starting on the day and month their **Effective Policy** sets, the same for every **Type** they may take, **Absence** included. Each day of time off counts in the Leave year it falls in.
+_Avoid_: Holiday year, plan year, cycle, balance period
+
+**Allowance**:
+The days of a **Type** a **Policy** gives for a full **Leave year**, in whole and half days. Only a **Type** that counts against an **Entitlement** has one, and it may be none at all, leaving the **Entitlement** to **Adjustments**.
+_Avoid_: Quota, allocation, accrual
+
+**Entitlement**:
+The days of a **Type** one **Worker** may take in one **Leave year**: the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their **Start date** and their **Leaving date**, with their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end lapses.
+_Avoid_: Allowance (the **Policy**'s figure), accrual, quota
+
+**Adjustment**:
+Days an **Administrator** adds to or takes from one **Worker**'s **Entitlement** for one **Type** in one **Leave year**, with a reason the **Worker** can read. It is countered by another Adjustment, never changed or removed, and making one is not a **Change**: it names its own **Author**.
+_Avoid_: Override, correction, carry-over, manual entry
+
+**Balance**:
+What's left of an **Entitlement**: the **Entitlement** less the days of **Standing** Time off: those taken, which are days gone of **Approved** or **Recorded** Time off, those booked, which are its days still to come, and those awaiting a decision, which are **Requested**. It may fall below nothing, and nothing is refused for want of it.
+_Avoid_: Remaining, days left (as a term), accrued balance
