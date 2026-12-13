@@ -33,6 +33,12 @@ const worker = (name: string) =>
 const sanne = worker("Sanne Visser");
 const kenji = worker("Kenji Watanabe");
 const luka = seededWorkers[1]!;
+// Workers no other case gives Time off.
+const [other, another] = seededWorkers.filter(
+  (worker) =>
+    ![sanne.id, kenji.id, luka.id].includes(worker.id) &&
+    worker.name !== "Lotte Peeters",
+) as [typeof sanne, typeof sanne];
 
 const policies = createPoliciesData(db, alice, memoryPublisher());
 let publisher = memoryPublisher<TimeEvent>();
@@ -471,6 +477,349 @@ describe("Time off in a Leave year", () => {
       state: "requested",
       days: 3,
     });
+  });
+});
+
+/** Puts the Time off with `id` in `state`, as an Approver's decision would. */
+const decided = (id: string, state: TimeOffState) =>
+  owner.updateTable("timeOff").set({ state }).where("id", "=", id).execute();
+
+describe("a Worker changing their Time off's dates", () => {
+  it("moves a Requested request, which stays Requested, and rewrites its counted days", async () => {
+    const requested = await added(
+      timeOff(sanne.id, annual.id, "2027-01-11", "2027-01-13"),
+    );
+    publisher = memoryPublisher<TimeEvent>();
+    data = createTimeOffData(db, sanneUser, publisher);
+
+    const result = await data.changeOwnTimeOff(
+      {
+        ...timeOff(sanne.id, annual.id, "2027-01-18", "2027-01-19"),
+        id: requested.id,
+      },
+      today,
+    );
+
+    expect(result).toEqual({
+      ok: true,
+      value: expect.objectContaining({
+        state: "requested",
+        firstDay: "2027-01-18",
+        lastDay: "2027-01-19",
+        days: 2,
+      }),
+    });
+    expect(await daysOf(requested.id)).toEqual([
+      { date: "2027-01-18", amount: "1.0" },
+      { date: "2027-01-19", amount: "1.0" },
+    ]);
+  });
+
+  it("adds an Edited Change and announces Time off changed whose before holds the old dates", async () => {
+    const requested = await added(
+      timeOff(sanne.id, annual.id, "2027-01-25", "2027-01-27"),
+    );
+    publisher = memoryPublisher<TimeEvent>();
+    data = createTimeOffData(db, sanneUser, publisher);
+
+    await data.changeOwnTimeOff(
+      {
+        ...timeOff(sanne.id, annual.id, "2027-01-25", "2027-01-26"),
+        id: requested.id,
+      },
+      today,
+    );
+
+    const { changes } = await readHistory(db, {
+      record: "time-off",
+      id: requested.id,
+    });
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      by: sanneUser,
+      before: { lastDay: "2027-01-27", days: 3 },
+      after: { lastDay: "2027-01-26", days: 2 },
+    });
+    expect(publisher.published).toEqual([
+      expect.objectContaining({
+        detailType: "Time off changed",
+        detail: expect.objectContaining({
+          typeName: "Annual leave",
+          before: { lastDay: "2027-01-27", days: 3 },
+          timeOff: expect.objectContaining({
+            lastDay: "2027-01-26",
+            days: 2,
+            version: 2,
+          }),
+        }),
+      }),
+    ]);
+  });
+
+  it("gives back days still to come of begun Approved Leave", async () => {
+    const begun = await added(
+      timeOff(other.id, annual.id, "2026-06-15", "2026-06-19"),
+    );
+    await decided(begun.id, "approved");
+
+    const result = await data.changeOwnTimeOff(
+      {
+        ...timeOff(other.id, annual.id, "2026-06-15", "2026-06-16"),
+        id: begun.id,
+      },
+      "2026-06-16",
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { state: "approved", lastDay: "2026-06-16", days: 2 },
+    });
+  });
+
+  it("refuses moving the days of Approved Leave, or giving back days gone", async () => {
+    const approved = await added(
+      timeOff(other.id, annual.id, "2026-06-22", "2026-06-26"),
+    );
+    await decided(approved.id, "approved");
+
+    expect(
+      await data.changeOwnTimeOff(
+        {
+          ...timeOff(other.id, annual.id, "2026-06-22", "2026-06-29"),
+          id: approved.id,
+        },
+        today,
+      ),
+    ).toEqual({ ok: false, failure: "notGivingBack" });
+    expect(
+      await data.changeOwnTimeOff(
+        {
+          ...timeOff(other.id, annual.id, "2026-06-22", "2026-06-23"),
+          id: approved.id,
+        },
+        "2026-06-25",
+      ),
+    ).toEqual({ ok: false, failure: "notGivingBack" });
+  });
+
+  it("refuses a Requested request moved before what they could ask fresh", async () => {
+    const requested = await added(
+      timeOff(sanne.id, annual.id, "2027-02-01", "2027-02-02"),
+    );
+
+    expect(
+      await data.changeOwnTimeOff(
+        {
+          ...timeOff(sanne.id, annual.id, "2026-06-12", "2026-06-12"),
+          id: requested.id,
+        },
+        today,
+      ),
+    ).toEqual({ ok: false, failure: "tooFarBack", earliest: today });
+  });
+
+  it("refuses dates overlapping their other Standing Time off, but not its own", async () => {
+    const first = await added(
+      timeOff(sanne.id, annual.id, "2027-02-08", "2027-02-10"),
+    );
+    const second = await added(
+      timeOff(sanne.id, annual.id, "2027-02-11", "2027-02-12"),
+    );
+
+    expect(
+      await data.changeOwnTimeOff(
+        {
+          ...timeOff(sanne.id, annual.id, "2027-02-09", "2027-02-12"),
+          id: second.id,
+        },
+        today,
+      ),
+    ).toMatchObject({
+      ok: false,
+      failure: "overlaps",
+      other: { id: first.id },
+    });
+    expect(
+      (
+        await data.changeOwnTimeOff(
+          {
+            ...timeOff(sanne.id, annual.id, "2027-02-08", "2027-02-11"),
+            id: first.id,
+          },
+          today,
+        )
+      ).ok,
+    ).toBe(false);
+    expect(
+      (
+        await data.changeOwnTimeOff(
+          {
+            ...timeOff(sanne.id, annual.id, "2027-02-08", "2027-02-09"),
+            id: first.id,
+          },
+          today,
+        )
+      ).ok,
+    ).toBe(true);
+  });
+
+  it("refuses a change to Declined Time off, and Time off of someone else's", async () => {
+    const declined = await added(
+      timeOff(sanne.id, annual.id, "2027-02-15", "2027-02-16"),
+    );
+    await decided(declined.id, "declined");
+
+    expect(
+      await data.changeOwnTimeOff(
+        {
+          ...timeOff(sanne.id, annual.id, "2027-02-15", "2027-02-15"),
+          id: declined.id,
+        },
+        today,
+      ),
+    ).toEqual({ ok: false, failure: "notAllowed" });
+    expect(
+      await data.changeOwnTimeOff(
+        {
+          ...timeOff(other.id, annual.id, "2027-02-15", "2027-02-15"),
+          id: declined.id,
+        },
+        today,
+      ),
+    ).toEqual({ ok: false, failure: "notFound" });
+  });
+});
+
+describe("a Worker cancelling their Time off", () => {
+  it("withdraws a Requested request, keeping its counted days frozen, and announces its old state", async () => {
+    const requested = await added(
+      timeOff(sanne.id, annual.id, "2027-03-01", "2027-03-02"),
+    );
+    publisher = memoryPublisher<TimeEvent>();
+    data = createTimeOffData(db, sanneUser, publisher);
+
+    const result = await data.cancelOwnTimeOff(
+      { id: requested.id, workerId: sanne.id },
+      today,
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { state: "cancelled", days: 2 },
+    });
+    expect(await daysOf(requested.id)).toHaveLength(2);
+    expect(publisher.published).toEqual([
+      expect.objectContaining({
+        detailType: "Time off changed",
+        detail: expect.objectContaining({
+          before: { state: "requested" },
+          typeName: "Annual leave",
+          timeOff: expect.objectContaining({ state: "cancelled" }),
+        }),
+      }),
+    ]);
+    // Its days are free again.
+    expect(
+      (await addOn(timeOff(sanne.id, annual.id, "2027-03-01", "2027-03-02")))
+        .ok,
+    ).toBe(true);
+  });
+
+  it("cancels Approved Leave that hasn't begun, and not once it has", async () => {
+    const booked = await added(
+      timeOff(another.id, annual.id, "2026-06-22", "2026-06-23"),
+    );
+    await decided(booked.id, "approved");
+    expect(
+      await data.cancelOwnTimeOff(
+        { id: booked.id, workerId: another.id },
+        "2026-06-22",
+      ),
+    ).toEqual({ ok: false, failure: "notAllowed" });
+    expect(
+      (
+        await data.cancelOwnTimeOff(
+          { id: booked.id, workerId: another.id },
+          today,
+        )
+      ).ok,
+    ).toBe(true);
+  });
+
+  it("cancels Recorded Time off only as far back as it could have been backdated", async () => {
+    const recorded = await added(
+      timeOff(sanne.id, sickness.id, "2026-06-10", "2026-06-10"),
+    );
+
+    expect(
+      await data.cancelOwnTimeOff(
+        { id: recorded.id, workerId: sanne.id },
+        "2026-06-30",
+      ),
+    ).toEqual({ ok: false, failure: "notAllowed" });
+    expect(
+      (
+        await data.cancelOwnTimeOff(
+          { id: recorded.id, workerId: sanne.id },
+          today,
+        )
+      ).ok,
+    ).toBe(true);
+  });
+});
+
+describe("opening a Worker's Time off", () => {
+  it("gives the Worker's own Time off, in any state, with its History newest first", async () => {
+    const requested = await added(
+      timeOff(sanne.id, annual.id, "2027-03-08", "2027-03-09"),
+    );
+    await data.cancelOwnTimeOff(
+      { id: requested.id, workerId: sanne.id },
+      today,
+    );
+
+    const opened = await data.ownTimeOff(sanne.id, requested.id);
+
+    expect(opened?.timeOff).toMatchObject({
+      id: requested.id,
+      typeName: "Annual leave",
+      state: "cancelled",
+      days: 2,
+    });
+    expect(
+      opened?.history.map(({ kind, after }) => [kind, after.state]),
+    ).toEqual([
+      ["edited", "cancelled"],
+      ["added", "requested"],
+    ]);
+  });
+
+  it("gives nothing for someone else's Time off, or an id that isn't one", async () => {
+    const theirs = await added(
+      timeOff(other.id, annual.id, "2027-03-15", "2027-03-15"),
+    );
+
+    expect(await data.ownTimeOff(sanne.id, theirs.id)).toBeUndefined();
+    expect(await data.ownTimeOff(sanne.id, "nonsense")).toBeUndefined();
+  });
+
+  it("lists a Worker's Declined and Cancelled Time off touching the dates", async () => {
+    const declined = await added(
+      timeOff(sanne.id, annual.id, "2027-04-05", "2027-04-06"),
+    );
+    await decided(declined.id, "declined");
+    const standing = await added(
+      timeOff(sanne.id, annual.id, "2027-04-07", "2027-04-07"),
+    );
+
+    const listed = await data.declinedAndCancelled(
+      sanne.id,
+      "2027-04-01",
+      "2027-04-30",
+    );
+
+    expect(listed.map(({ id }) => id)).toContain(declined.id);
+    expect(listed.map(({ id }) => id)).not.toContain(standing.id);
   });
 });
 

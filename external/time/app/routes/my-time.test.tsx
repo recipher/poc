@@ -42,6 +42,11 @@ const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
 const sanne = worker("Sanne Visser");
 const kenji = worker("Kenji Watanabe");
+const luka = seededWorkers.find(
+  (worker) =>
+    worker.country === "GB" &&
+    !["Sanne Visser", "Tendai Moyo"].includes(worker.name),
+)!;
 const tendaiUser = {
   id: "auth0|tendai",
   name: "Tendai Moyo",
@@ -61,7 +66,8 @@ const months = async () => {
   await screen.findByRole("heading", { name: "My time", level: 1 });
   return screen
     .getAllByRole("heading", { level: 2 })
-    .map((heading) => heading.textContent);
+    .map((heading) => heading.textContent)
+    .filter((text) => /\d{4}$/.test(text ?? ""));
 };
 
 const calendarYear = (year: number) =>
@@ -365,7 +371,8 @@ describe("refusing time off", () => {
     await screen.findByRole("button", {
       name: "Monday 5 October 2026: Working day, Annual leave (Requested)",
     });
-    asking = await pick("Tuesday 6 October 2026", "Wednesday 7 October 2026");
+    // From a free day back to a held one: a held day clicked first opens it.
+    asking = await pick("Wednesday 7 October 2026", "Tuesday 6 October 2026");
     fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
 
     expect(await asking.findByRole("alert")).toHaveTextContent(
@@ -401,6 +408,219 @@ describe("Time off on the calendar", () => {
     expect(
       within(key).getByText("Requested: waiting for a decision"),
     ).toBeVisible();
+  });
+});
+
+/** Adds Time off for `worker`, by them, in `state` once decided. */
+async function held(
+  worker: { id: string },
+  firstDay: string,
+  lastDay: string,
+  state?: "approved" | "declined",
+) {
+  const result = await timeOff.addTimeOff(
+    {
+      workerId: worker.id,
+      typeId: annual.id,
+      firstDay,
+      lastDay,
+      startsAfternoon: false,
+      endsMorning: false,
+    },
+    "2026-06-15",
+  );
+  if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+  if (state) {
+    await owner
+      .updateTable("timeOff")
+      .set({ state })
+      .where("id", "=", result.value.id)
+      .execute();
+  }
+  return result.value;
+}
+
+/** The opened Time off, once it shows. */
+const opened = async () =>
+  within(await screen.findByRole("region", { name: "Opened time off" }));
+
+describe("?timeoff", () => {
+  it("opens the Worker's own Time off, with its Type, state, dates, count and History", async () => {
+    const requested = await held(sanne, "2026-11-02", "2026-11-04");
+
+    renderAt(`/my-time/2026?timeoff=${requested.id}`, data, ownerOf(sanne));
+
+    const shown = await opened();
+    expect(shown.getByRole("heading", { name: "Annual leave" })).toBeVisible();
+    expect(shown.getByText("Requested")).toBeVisible();
+    expect(shown.getByText(/2 Nov 2026 – 4 Nov 2026/)).toBeVisible();
+    expect(shown.getByText(/3 days/)).toBeVisible();
+    expect(
+      within(shown.getByRole("region", { name: "History" })).getByText(
+        /^Requested by Sanne Visser, \d+ \w+ \d{4}$/,
+      ),
+    ).toBeVisible();
+  });
+
+  it("drops an id the User may not see, quietly", async () => {
+    const theirs = await held(luka, "2026-11-09", "2026-11-09");
+
+    renderAt(`/my-time/2026?timeoff=${theirs.id}`, data, ownerOf(sanne));
+
+    await waitFor(() => expect(location()).toBe("/my-time/2026"));
+    expect(
+      screen.queryByRole("region", { name: "Opened time off" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("goes to the Leave year the Time off is in, including when the address gives none", async () => {
+    const next = await held(sanne, "2027-05-03", "2027-05-04");
+
+    renderAt(`/my-time?timeoff=${next.id}`, data, ownerOf(sanne));
+    await waitFor(() =>
+      expect(location()).toBe(`/my-time/2027?timeoff=${next.id}`),
+    );
+    await opened();
+  });
+
+  it("goes to that Leave year from another year's address", async () => {
+    const next = await held(sanne, "2027-05-10", "2027-05-10");
+
+    renderAt(`/my-time/2026?timeoff=${next.id}`, data, ownerOf(sanne));
+
+    await waitFor(() =>
+      expect(location()).toBe(`/my-time/2027?timeoff=${next.id}`),
+    );
+  });
+
+  it("opens Time off clicked on the calendar", async () => {
+    await held(sanne, "2026-11-16", "2026-11-17");
+    renderAt("/my-time/2026", data, ownerOf(sanne));
+    await months();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Monday 16 November 2026: Working day, Annual leave (Requested)",
+      }),
+    );
+
+    expect(
+      (await opened()).getByText(/16 Nov 2026 – 17 Nov 2026/),
+    ).toBeVisible();
+  });
+});
+
+describe("what a Worker does to their Time off", () => {
+  it("withdraws a Requested request, which then sits under Declined and cancelled", async () => {
+    const requested = await held(sanne, "2026-11-23", "2026-11-24");
+    renderAt(`/my-time/2026?timeoff=${requested.id}`, data, ownerOf(sanne));
+
+    fireEvent.click((await opened()).getByRole("button", { name: "Withdraw" }));
+
+    const shown = await opened();
+    expect(await shown.findByText("Cancelled")).toBeVisible();
+    expect(
+      shown.getByText(/^Withdrawn by Sanne Visser, \d+ \w+ \d{4}$/),
+    ).toBeVisible();
+    fireEvent.click(shown.getByRole("button", { name: "Close" }));
+    const list = await screen.findByRole("region", {
+      name: "Declined and cancelled",
+    });
+    expect(
+      within(list).getByRole("link", { name: /Annual leave, 23 Nov 2026/ }),
+    ).toBeVisible();
+  });
+
+  it("changes a Requested request's dates, and it stays Requested", async () => {
+    const requested = await held(sanne, "2026-11-30", "2026-12-02");
+    renderAt(`/my-time/2026?timeoff=${requested.id}`, data, ownerOf(sanne));
+
+    fireEvent.click(
+      (await opened()).getByRole("button", { name: "Change dates" }),
+    );
+    const changing = within(
+      await screen.findByRole("form", { name: "Change dates" }),
+    );
+    expect(changing.getByText(/It stays Requested/)).toBeVisible();
+    fireEvent.click(changing.getByLabelText("To midday"));
+    fireEvent.click(changing.getByRole("button", { name: "Save" }));
+
+    const shown = await opened();
+    expect(
+      await shown.findByText(
+        /^Changed to 30 Nov 2026 – 2 Dec 2026 \(morning\) by Sanne Visser/,
+      ),
+    ).toBeVisible();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("form", { name: "Change dates" }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(shown.getByText("Requested")).toBeVisible();
+    expect(shown.getByText(/2.5 days/)).toBeVisible();
+  });
+
+  it("only gives back days of begun Approved Leave, and can't cancel it", async () => {
+    const begun = await held(sanne, "2026-06-15", "2026-06-19", "approved");
+    renderAt(`/my-time/2026?timeoff=${begun.id}`, data, ownerOf(sanne));
+
+    const shown = await opened();
+    expect(shown.getByRole("button", { name: "Give back days" })).toBeVisible();
+    expect(
+      shown.queryByRole("button", { name: "Cancel time off" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("cancels Approved Leave that hasn't begun", async () => {
+    const booked = await held(sanne, "2026-12-07", "2026-12-08", "approved");
+    renderAt(`/my-time/2026?timeoff=${booked.id}`, data, ownerOf(sanne));
+
+    fireEvent.click(
+      (await opened()).getByRole("button", { name: "Cancel time off" }),
+    );
+
+    expect(await (await opened()).findByText("Cancelled")).toBeVisible();
+  });
+
+  it("says an Approver can, where the Worker may do nothing", async () => {
+    const over = await held(sanne, "2026-06-22", "2026-06-22", "approved");
+    renderAt(`/my-time/2026?timeoff=${over.id}`, data, {
+      ...ownerOf(sanne),
+      today: "2026-06-24",
+    });
+
+    expect(
+      (await opened()).getByText("You can’t change this now: an Approver can."),
+    ).toBeVisible();
+  });
+
+  it("refuses a change the Worker may not make, saying why", async () => {
+    const declined = await held(sanne, "2026-12-14", "2026-12-14", "declined");
+    renderAt(`/my-time/2026?timeoff=${declined.id}`, data, ownerOf(sanne));
+
+    const shown = await opened();
+    expect(
+      shown.queryByRole("button", { name: "Withdraw" }),
+    ).not.toBeInTheDocument();
+    expect(
+      shown.getByText(
+        "Nothing more can happen to this: ask again with a new request.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("lists the year's Declined Time off, opening it in the panel", async () => {
+    await held(sanne, "2026-12-15", "2026-12-15", "declined");
+    renderAt("/my-time/2026", data, ownerOf(sanne));
+
+    const list = await screen.findByRole("region", {
+      name: "Declined and cancelled",
+    });
+    fireEvent.click(
+      within(list).getByRole("link", { name: /Annual leave, 15 Dec 2026/ }),
+    );
+
+    expect(await (await opened()).findByText("Declined")).toBeVisible();
   });
 });
 
