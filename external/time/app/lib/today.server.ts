@@ -1,4 +1,4 @@
-import { currentRuntime, type Runtime } from "@poc/frame/isolation.server";
+import type { Runtime } from "@poc/frame/isolation.server";
 import { createContext } from "react-router";
 
 import { isIsoDate } from "./days.ts";
@@ -12,7 +12,7 @@ import { isIsoDate } from "./days.ts";
  * every function that depends on today takes it as an argument.
  */
 export function todayOf(
-  { env, dev }: Runtime = currentRuntime(),
+  { env, dev }: Runtime = runtime(),
   now: Date = new Date(),
 ): string {
   const fixed = dev ? env.TIME_TODAY : undefined;
@@ -22,6 +22,17 @@ export function todayOf(
     throw new Error(`TIME_TODAY is ${fixed}, which isn't a YYYY-MM-DD date`);
   }
   return fixed;
+}
+
+/**
+ * This process's {@link Runtime}, like `@poc/frame`'s `currentRuntime` but
+ * safe outside Vite: the subscriber's Lambda and the `tsx` scripts call
+ * `todayOf` too, through `receive`, and there `import.meta.env` is
+ * undefined, so they're never a dev server and take the clock's day.
+ */
+function runtime(): Runtime {
+  const vite = import.meta.env as ImportMetaEnv | undefined;
+  return { env: process.env, dev: vite?.DEV === true };
 }
 
 /**

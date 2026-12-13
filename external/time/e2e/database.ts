@@ -15,7 +15,13 @@ import { receive } from "../app/data/receive.server.ts";
 import { time } from "../db/local.ts";
 import { seededAccount } from "../db/seeded-accounts.ts";
 import type { DB } from "../db/types.ts";
-import { archivedWorker, e2eConnection, e2eDatabase, users } from "./config.ts";
+import {
+  archivedWorker,
+  e2eConnection,
+  e2eDatabase,
+  today,
+  users,
+} from "./config.ts";
 
 const connection = { ...appConnection(time.app, e2eDatabase), ssl: false };
 if (!isDeepStrictEqual(connection, e2eConnection)) {
@@ -35,31 +41,35 @@ await recreateDatabase(time, e2eDatabase);
 const db = createDb<DB>(connection);
 try {
   const by = { id: "alice", name: users.alice.name, email: users.alice.email };
-  await receive(db, {
-    source: workerSource,
-    detailType: workerDetailTypes.archived,
-    detail: {
-      id: "01KH0000000000000000000EE1",
-      by,
-      worker: {
-        id: archivedWorker.id,
-        name: archivedWorker.name,
-        role: "Plumber",
-        location: "Glasgow",
-        status: "Active",
-        email: "callumreid@recipher.co.uk",
-        country: "GB",
-        region: "GB-SCT",
-        startDate: "2023-10-16",
-        accountId: seededAccount("Brightside Homes"),
-        payGroupId: null,
-        archived: true,
-        version: 2,
-        updatedAt: "2026-12-05T10:00:00.000Z",
-        updatedBy: by,
+  await receive(
+    db,
+    {
+      source: workerSource,
+      detailType: workerDetailTypes.archived,
+      detail: {
+        id: "01KH0000000000000000000EE1",
+        by,
+        worker: {
+          id: archivedWorker.id,
+          name: archivedWorker.name,
+          role: "Plumber",
+          location: "Glasgow",
+          status: "Active",
+          email: "callumreid@recipher.co.uk",
+          country: "GB",
+          region: "GB-SCT",
+          startDate: "2023-10-16",
+          accountId: seededAccount("Brightside Homes"),
+          payGroupId: null,
+          archived: true,
+          version: 2,
+          updatedAt: "2026-12-05T10:00:00.000Z",
+          updatedBy: by,
+        },
       },
     },
-  });
+    today,
+  );
 } finally {
   await db.destroy();
 }
