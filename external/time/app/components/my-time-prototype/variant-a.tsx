@@ -122,6 +122,9 @@ export default function VariantA() {
                 </span>
               </span>
             </div>
+            <p className="-mt-1 pl-4.5 text-xs text-muted-foreground">
+              1 Jan – 31 Dec {year}
+            </p>
             <BalanceBar balance={balance} />
             <p className="text-xs text-muted-foreground">
               {balance.taken} taken · {balance.booked} booked
