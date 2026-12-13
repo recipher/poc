@@ -17,6 +17,8 @@ export default [
   route("my-time", "routes/my-time-prototype.tsx"),
   // PROTOTYPE (#660), throwaway: Team's variants.
   route("team", "routes/team-prototype.tsx"),
+  // PROTOTYPE (#662), throwaway: Policies' variants.
+  route("policies", "routes/policies-prototype.tsx"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;
