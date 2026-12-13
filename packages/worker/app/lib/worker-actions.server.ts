@@ -16,6 +16,26 @@ export const workerPageActions = [
 ] as const;
 
 /**
+ * What a Worker's edit form asks besides `workerPageActions`: whether the
+ * User is the Worker themself, its `owner`, for `datesEditable`.
+ */
+export const workerEditActions = [...workerPageActions, "owner"] as const;
+
+/**
+ * Whether the User may change a Worker's Start date and Leaving date, from
+ * what FGA answered on the Worker: whoever may change its email (its
+ * Account's Owner and Workforce managers, and Administrators), but never
+ * the Worker themself, though they're their Account's Owner too, as both
+ * dates decide their Entitlement in Time.
+ */
+export function datesEditable(may: {
+  can_change_email: boolean;
+  owner: boolean;
+}): boolean {
+  return may.can_change_email && !may.owner;
+}
+
+/**
  * Whether the request's User may add a Worker to the Account `id`, or move
  * one to it: `can_add_worker`, asked with `HIGHER_CONSISTENCY`, as only an
  * action asks it. Throws a 503 when FGA doesn't answer.

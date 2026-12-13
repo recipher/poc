@@ -37,6 +37,15 @@ export const workerInput = z
       .trim()
       .pipe(z.email({ error: messages.email })),
     startDate: z.iso.date({ error: messages.startDate }),
+    // Their last day employed: "" for none, or nothing to keep it as it is,
+    // as a form from before Leaving dates sends. Whether it may be before
+    // the Start date is the data's to say, as it knows which changed.
+    leavingDate: z
+      .string({ error: messages.leavingDate })
+      .trim()
+      .transform((date) => date || null)
+      .pipe(z.iso.date({ error: messages.leavingDate }).nullable())
+      .optional(),
     // The Account's id, or "" or nothing for none. Whether the Worker may work
     // for it is the data's to say, and whether the User may choose it, or
     // none, FGA's.

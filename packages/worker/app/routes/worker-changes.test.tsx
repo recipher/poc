@@ -206,6 +206,46 @@ describe("a Worker's Changes tab", () => {
     expect(within(header).getByText("2 Feb 2026")).toBeInTheDocument();
   });
 
+  it("shows the Leaving date beside the Start date in the header, when there is one", async () => {
+    const id = await add({
+      ...ines,
+      name: "Efua Asante",
+      email: "efua.asante@example.com",
+      leavingDate: "2027-03-31",
+    });
+    renderAt(`/workers/${id}/changes`);
+
+    await changes();
+    const header = pane()
+      .getByRole("heading", { name: "Efua Asante" })
+      .closest("header")!;
+    expect(
+      within(header)
+        .getAllByRole("term")
+        .map((term) => [
+          term.textContent,
+          term.nextElementSibling!.textContent,
+        ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ["Started", "2 Feb 2026"],
+        ["Leaving", "31 Mar 2027"],
+      ]),
+    );
+    expect(
+      within(header)
+        .getAllByRole("term")
+        .map((term) => term.textContent),
+    ).toEqual([
+      "Location",
+      "Country",
+      "Email",
+      "Started",
+      "Leaving",
+      "Pay group",
+    ]);
+  });
+
   it("marks Changes current with a trailing slash", async () => {
     renderAt(`/workers/${inesId}/changes/`);
 
@@ -237,6 +277,7 @@ describe("a Worker's Changes tab", () => {
       ["Region", "—"],
       ["Email", "ines.brandt@example.com"],
       ["Start date", "2 Feb 2026"],
+      ["Leaving date", "—"],
       ["Archived", "No"],
     ]);
   });
@@ -390,6 +431,26 @@ describe("how a Worker's Change shows its fields", () => {
     expect(
       country.querySelectorAll('[data-slot="country-with-flag"]'),
     ).toHaveLength(2);
+  });
+
+  it("shows setting, changing and clearing a Leaving date as dates", async () => {
+    const ama = {
+      ...ines,
+      name: "Ama Owusu",
+      email: "ama.owusu@example.com",
+    };
+    const id = await add(ama);
+    for (const leavingDate of ["2027-03-31", "2027-06-30", null]) {
+      await data.editWorker(id, { ...ama, leavingDate });
+    }
+    renderAt(`/workers/${id}/changes`);
+
+    const [cleared, changed, set] = await changes();
+    expect(fields(set)).toEqual([["Leaving date", "— → 31 Mar 2027"]]);
+    expect(fields(changed)).toEqual([
+      ["Leaving date", "31 Mar 2027 → 30 Jun 2027"],
+    ]);
+    expect(fields(cleared)).toEqual([["Leaving date", "30 Jun 2027 → —"]]);
   });
 
   it("shows a change of Account by each Account's current name, linked to it in Account through the Shell", async () => {

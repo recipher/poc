@@ -603,6 +603,28 @@ describe("a Worker's Pay group", () => {
   });
 });
 
+describe("a Worker's Leaving date", () => {
+  it("is carried as an ISO date, or null for none", () => {
+    expect(
+      workerRecord.parse({ ...worker, leavingDate: "2027-03-31" }),
+    ).toHaveProperty("leavingDate", "2027-03-31");
+    expect(workerRecord.parse({ ...worker, leavingDate: null })).toHaveProperty(
+      "leavingDate",
+      null,
+    );
+  });
+
+  it("may be missing, from a publisher before Workers had one", () => {
+    expect(workerRecord.parse(worker)).not.toHaveProperty("leavingDate");
+  });
+
+  it("must be a date", () => {
+    expect(
+      workerRecord.safeParse({ ...worker, leavingDate: "soon" }).success,
+    ).toBe(false);
+  });
+});
+
 describe("isOwningAppRecordEvent", () => {
   it("is true of an Account's and a Worker's record Events", () => {
     expect(
@@ -1328,6 +1350,7 @@ describe("the field labels", () => {
       ["region", "Region"],
       ["email", "Email"],
       ["startDate", "Start date"],
+      ["leavingDate", "Leaving date"],
     ]);
   });
 

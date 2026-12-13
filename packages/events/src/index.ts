@@ -124,6 +124,12 @@ export const workerRecord = z.object({
   country: z.string(),
   region,
   startDate: z.iso.date(),
+  /**
+   * The Worker's last day employed, if one is known: never before
+   * `startDate`. Missing from a publisher before Workers had one, which
+   * receivers read as none.
+   */
+  leavingDate: z.iso.date().nullish(),
   /** The Account the Worker works for, if any. */
   accountId: ulid.nullable(),
   /**
@@ -539,6 +545,7 @@ export const workerFields = {
   region: "Region",
   email: "Email",
   startDate: "Start date",
+  leavingDate: "Leaving date",
 } as const satisfies Record<Exclude<keyof WorkerRecord, Bookkeeping>, string>;
 
 /**

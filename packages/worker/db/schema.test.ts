@@ -166,6 +166,34 @@ describe("a Worker's Account", () => {
   });
 });
 
+describe("a Worker's Leaving date", () => {
+  it("starts a Worker with none, as the old server's inserts leave it", async () => {
+    await insert({ id: "01KH00000000000000000000VA", email: "va@example.com" });
+
+    const mia = await owner
+      .selectFrom("workers")
+      .select("leavingDate")
+      .where("id", "=", "01KH00000000000000000000VA")
+      .executeTakeFirstOrThrow();
+    expect(mia.leavingDate).toBeNull();
+  });
+
+  it("holds a date, read back as written", async () => {
+    await insert({
+      id: "01KH00000000000000000000VB",
+      email: "vb@example.com",
+      leavingDate: "2027-03-31",
+    });
+
+    const mia = await owner
+      .selectFrom("workers")
+      .select("leavingDate")
+      .where("id", "=", "01KH00000000000000000000VB")
+      .executeTakeFirstOrThrow();
+    expect(mia.leavingDate).toBe("2027-03-31");
+  });
+});
+
 describe("account_copies", () => {
   const copy = {
     id: "01KH00000000000000000000CA",

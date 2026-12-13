@@ -27,6 +27,7 @@ const mia: WorkerInput = {
   region: null,
   email: "mia.novak@example.com",
   startDate: "2026-02-02",
+  leavingDate: null,
   accountId: null,
   payGroupId: null,
 };

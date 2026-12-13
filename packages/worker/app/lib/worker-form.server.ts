@@ -11,12 +11,14 @@ import {
   type WorkerErrors,
 } from "../data/worker-input.server";
 import type {
+  DatesOutOfOrder,
   PayGroupMismatch,
   WorkerData,
   WorkerWithAccount,
 } from "../data/workers.server";
 import { isAdministrator, mayAddWorkerTo } from "./worker-actions.server";
 import {
+  datesMessages,
   noteFields,
   workerFields,
   workerMessages,
@@ -61,11 +63,31 @@ export function payGroupMismatch({
   return errors;
 }
 
+/** What the form shows when the Start date is moved past the Leaving date. */
+export const startAfterLeaving: WorkerErrors = {
+  startDate: datesMessages.startDate,
+};
+
+/** What the form shows when the Leaving date is set before the Start date. */
+export const leavingBeforeStart: WorkerErrors = {
+  leavingDate: datesMessages.leavingDate,
+};
+
 /** What the form shows for a write's expected failure. */
 export function failed(
-  failure: "emailTaken" | "accountUnavailable" | "payGroupUnavailable",
+  failure:
+    | "emailTaken"
+    | "accountUnavailable"
+    | "payGroupUnavailable"
+    | DatesOutOfOrder,
 ) {
-  return { emailTaken, accountUnavailable, payGroupUnavailable }[failure];
+  return {
+    emailTaken,
+    accountUnavailable,
+    payGroupUnavailable,
+    startAfterLeaving,
+    leavingBeforeStart,
+  }[failure];
 }
 
 /**
