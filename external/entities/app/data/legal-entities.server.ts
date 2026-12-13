@@ -643,7 +643,7 @@ export function createEntitiesData(
     ...createPayrollProviderUseData(db),
     ...milestoneSets,
     ...payGroupMilestoneSets,
-    ...createWorkingWeeksData(db, author),
+    ...createWorkingWeeksData(db, author, publisher),
     ...createOperationsTeamsData(db, author),
     ...createPartyHolidaysData(db, author),
     ...createWorkersData(db),

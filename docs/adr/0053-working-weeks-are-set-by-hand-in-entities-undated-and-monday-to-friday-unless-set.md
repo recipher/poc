@@ -12,4 +12,4 @@ Schedules needs each **Country**'s **Working days**: the days of its **Working w
 
 - If a Country changes its weekend, changing its Working week moves the dates Schedules works out for the weeks before the change as well.
 - A Working week is per Country, not per **Region**, because a **Party** is in a Country. When Parties gain Regions, this needs revisiting (_revisited by [0058](./0058-a-partys-working-days-follow-its-countrys-working-week-and-its-regions-holidays.md): Holidays apply per Region, and the Working week stays per Country_).
-- Working weeks announce no Events: nothing outside Entities reads them yet.
+- Working weeks announce no Events: nothing outside Entities reads them yet (_revisited by Time v2, [#667](https://github.com/recipher/poc/issues/667): Time keeps a Copy of each Country's Working week to count Working days, so Entities announces them as record Events through its outbox, `Working week added` and `Working week changed`, a removal a `changed` with `removed` true, and `npm run announce` sends `Working week announced` for each_).
