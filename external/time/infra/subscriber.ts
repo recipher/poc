@@ -61,6 +61,13 @@ const maximumConcurrency = 2;
  * migrations have run. It nudges nobody: Time's pages refetch on
  * navigation.
  *
+ * It's linked to `bus`, the platform's from `platformBus()`, with only
+ * `events:PutEvents`, as the platform's `declareSubscriber` is with
+ * `publishes`: its Recounts and the cancellations on Archiving a Worker
+ * write `Time off changed` to Time's outbox, which it drains once each
+ * Event is applied (ADR 0044), out through the platform's NAT on deployed
+ * stages. What it can't publish waits for `TimeOutboxSweep`.
+ *
  * It's buffered, as the platform's are (ADR 0048): its rule puts each Event
  * on `TimeEvents`, a standard queue kept 14 days, which feeds the Lambda
  * through `TimeEventSourceMapping`, in batches of up to 10 records, each
@@ -82,11 +89,14 @@ const maximumConcurrency = 2;
  */
 export function declareSubscriber({
   database,
+  bus,
   network,
   migration,
   maintenance,
 }: {
   database: sst.Linkable<object>;
+  /** The platform's Bus, `platformBus()`'s, to drain Time's outbox to. */
+  bus: sst.Linkable<object>;
   network?: TimeNetwork;
   migration?: $util.Input<string>;
   /** The read grant on the Maintenance switch: `platformMaintenance()`'s. */
@@ -130,7 +140,7 @@ export function declareSubscriber({
   const subscriber = new sst.aws.Function("TimeSubscriber", {
     handler: "db/subscriber.handler",
     vpc: network,
-    link: [database],
+    link: [database, bus],
     // A paused cluster takes about 15 s to resume.
     timeout: "30 seconds",
     environment: {
