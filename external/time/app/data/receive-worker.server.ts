@@ -59,6 +59,12 @@ function causeOf(was: Placed, is: Placed): RecountCause | undefined {
  * come (`recount`) with the cause. When it Archives them, it cancels their
  * Requested Time off (`cancelRequested`), before any Recount; restoring
  * brings nothing back. All in the one transaction.
+ *
+ * Before it applies a newer Event that changes the Leaving date, it writes
+ * the Worker's Open Absence up to `today`, stopping at the old Leaving date
+ * (`beforeCalendarChange`), so the days it counted stay counted. A changed
+ * Leaving date or Start date stores and recounts nothing else, and writes
+ * no Change and no Event: Entitlements and Balances follow when read.
  */
 export async function receiveWorker(
   db: Kysely<DB>,
@@ -66,10 +72,18 @@ export async function receiveWorker(
   today: string,
 ): Promise<void> {
   const { worker, before } = event.detail;
+  const leavingDate = worker.leavingDate ?? null;
   await db.transaction().execute(async (trx) => {
     const held = await trx
       .selectFrom("workerCopies")
-      .select(["country", "region", "accountId", "archived", "version"])
+      .select([
+        "country",
+        "region",
+        "accountId",
+        "archived",
+        "leavingDate",
+        "version",
+      ])
       .where("id", "=", worker.id)
       .forUpdate()
       .executeTakeFirst();
@@ -81,7 +95,11 @@ export async function receiveWorker(
           accountId: worker.accountId,
         })
       : undefined;
-    if (cause) await beforeCalendarChange(trx, [worker.id], today);
+    // A changed Leaving date moves where Open Absence stops counting, so it
+    // too is written up to today by the old one first.
+    if (cause || (newer && held.leavingDate !== leavingDate)) {
+      await beforeCalendarChange(trx, [worker.id], today);
+    }
     const applied = await applyToCopy<DB, "workerCopies">(trx, "workerCopies", {
       id: worker.id,
       name: worker.name,
@@ -94,6 +112,8 @@ export async function receiveWorker(
       // None from a publisher before Workers had a Region or Pay group.
       region: worker.region ?? null,
       startDate: worker.startDate,
+      // None from a publisher before Workers had a Leaving date.
+      leavingDate,
       accountId: worker.accountId,
       payGroupId: worker.payGroupId ?? null,
       archived: worker.archived,

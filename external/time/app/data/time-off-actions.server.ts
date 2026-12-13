@@ -29,6 +29,7 @@ import {
   type EndOpenAbsenceResult,
   type NewOpenAbsence,
   type NewTimeOff,
+  type OutsideEmploymentFailure,
   type OverlappingTimeOff,
 } from "./time-off.server";
 
@@ -146,6 +147,11 @@ const otherText = (other: OverlappingTimeOff, whose: Whose) => {
   return `${whose} ${other.typeName}, ${dates} (${stateNames[other.state]})`;
 };
 
+/** Days refused for falling outside the Worker's employment, in words. */
+export const outsideText = (result: OutsideEmploymentFailure) =>
+  result.failure === "beforeStartDate"
+    ? `The Start date is ${shortDayText(result.startDate)}: no Time off can fall before it`
+    : `The Leaving date is ${shortDayText(result.leavingDate)}: no Time off can fall after it`;
 /** Whom a refusal speaks of: the Worker to themself, or to an Approver. */
 type Whose = "your" | "their";
 
@@ -204,6 +210,9 @@ export function refusalText(
       };
     case "notASpan":
       return { lastDay: "The last day can’t be before the first" };
+    case "beforeStartDate":
+    case "afterLeavingDate":
+      return { form: outsideText(result) };
     case "notAllowed":
       return {
         form: own
@@ -246,6 +255,12 @@ export function endRefusalText(
       };
     case "notAllowed":
       return { form: "This has a last day already" };
+    case "afterLeavingDate":
+      return {
+        lastDay: `It can end no later than today or the Leaving date, ${shortDayText(result.leavingDate)}`,
+      };
+    case "beforeStartDate":
+      return { form: outsideText(result) };
     case "notFound":
       throw data(null, { status: 404 });
   }

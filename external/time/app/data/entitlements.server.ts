@@ -51,6 +51,8 @@ export interface EntitlementsWorker {
   accountArchived: boolean;
   /** Their first day employed, from which their Entitlements run. */
   startDate: string;
+  /** Their last day employed, if one is set: their Entitlements run to it. */
+  leavingDate: string | null;
 }
 
 /** An Adjustment as the list beneath the Entitlements tab shows it. */
@@ -229,6 +231,7 @@ export function createEntitlementsData(
           "workerCopies.country",
           "workerCopies.accountId",
           "workerCopies.startDate",
+          "workerCopies.leavingDate",
           "accountCopies.name as accountName",
           accountArchived(eb),
         ])
@@ -246,6 +249,7 @@ export function createEntitlementsData(
           accountName: worker.accountName,
           accountArchived: worker.accountArchived,
           startDate: worker.startDate,
+          leavingDate: worker.leavingDate,
         })),
         page: shown,
         pages,

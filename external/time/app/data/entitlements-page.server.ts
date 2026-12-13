@@ -99,6 +99,7 @@ export async function entitlementsOfWorkers(
     accountId: string | null;
     accountArchived: boolean;
     startDate: string;
+    leavingDate: string | null;
   }[],
   adjustments: readonly (Adjustment & { workerId: string })[],
   today: string,

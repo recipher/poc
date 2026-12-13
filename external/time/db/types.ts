@@ -175,6 +175,7 @@ export interface WorkerCopies {
   country: Country;
   email: string;
   id: string;
+  leavingDate: string | null;
   location: string;
   name: string;
   payGroupId: string | null;

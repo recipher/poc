@@ -38,7 +38,8 @@ export interface WorkerEntitlements {
 
 /**
  * The Entitlements of a Worker in `country`, of `accountId` (Archived or
- * not), who started on `startDate`, with their `adjustments`, under the
+ * not), employed from `startDate` to `leavingDate`, if any, with their
+ * `adjustments`, under the
  * Policies in use and the Types there are, on `today`.
  */
 export function workerEntitlements({
@@ -55,6 +56,7 @@ export function workerEntitlements({
     accountId: string | null;
     accountArchived: boolean;
     startDate: string;
+    leavingDate?: string | null;
   };
   adjustments: readonly Adjustment[];
   today: string;
@@ -75,16 +77,15 @@ export function workerEntitlements({
     entitlements: policy.types.flatMap(({ type, settings }) => {
       if (settings.allowance === null) return [];
       const own = adjustments.filter(({ typeId }) => typeId === type.id);
+      const employment = {
+        startDate: worker.startDate,
+        leavingDate: worker.leavingDate ?? null,
+      };
       return [
         {
           type: { id: type.id, name: type.name },
-          current: entitlementOf(
-            settings.allowance,
-            current,
-            worker.startDate,
-            own,
-          ),
-          next: entitlementOf(settings.allowance, next, worker.startDate, own),
+          current: entitlementOf(settings.allowance, current, employment, own),
+          next: entitlementOf(settings.allowance, next, employment, own),
         },
       ];
     }),

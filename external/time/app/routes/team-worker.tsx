@@ -24,6 +24,7 @@ import { data, Link, useLocation, useSearchParams } from "react-router";
 import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
+import { OutsideNotes } from "../components/outside-notes";
 import { TimeOffDetail } from "../components/time-off-detail";
 import { TimeOffForm, type TimeOffDraft } from "../components/time-off-form";
 import { workerIdentity } from "../components/worker-identity";
@@ -146,6 +147,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     keyTypes,
     declinedAndCancelled,
     opened,
+    employed,
+    outside,
     recordable,
     approverMay: may,
   } = loaderData;
@@ -256,6 +259,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       <BalancesStrip
         balances={balances.filter((balance) => balance.year === year)}
       />
+      <OutsideNotes notes={outside} />
       {requests.length > 0 && (
         <section aria-labelledby="to-decide" className="flex flex-col gap-3">
           <h2 id="to-decide" className="font-medium">
@@ -284,6 +288,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
         today={today}
         calendar={calendar}
         timeOff={timeOff}
+        employed={employed}
         picked={
           awaitingLast || recording
             ? draft.firstDay
@@ -366,6 +371,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
               calendar={calendar}
               today={today}
               balances={balances}
+              employed={employed}
               draft={draft}
               onDraftChange={setDraft}
               onDone={stopRecording}

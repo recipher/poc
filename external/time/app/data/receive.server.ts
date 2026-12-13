@@ -35,6 +35,10 @@ import { receiveWorker } from "./receive-worker.server.ts";
  * Time doesn't copy: `subscriberHandler` never hands it Notes Events or
  * `Sync finished`, and Settings' `Email changed` arrives as `Worker
  * changed` and `Account changed` too, so Time needs none of it.
+ *
+ * `today` is the day it's received on: by default the day it is in UTC
+ * (`todayOf` on a deployed stage, where nothing fixes it); tests give
+ * their own.
  */
 export async function receive(
   db: Kysely<DB>,

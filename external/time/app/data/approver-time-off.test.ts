@@ -603,3 +603,126 @@ describe("a Worker cancelling their Open Absence", () => {
     });
   });
 });
+
+describe("an Approver and the Start date and the Leaving date", () => {
+  /** Sets the Worker's dates in Time's Copy, as Worker's Events would. */
+  const employed = (
+    workerId: string,
+    dates: { startDate?: string; leavingDate?: string | null },
+  ) =>
+    owner
+      .updateTable("workerCopies")
+      .set(dates)
+      .where("id", "=", workerId)
+      .execute();
+
+  it("can't record Time off or Open Absence outside them, however far back", async () => {
+    const sita = worker("Sita Gurung");
+    await employed(sita.id, {
+      startDate: "2026-05-04",
+      leavingDate: "2026-06-30",
+    });
+
+    expect(
+      await data.addTimeOff(
+        timeOff(sita.id, annual.id, "2026-06-29", "2026-07-01"),
+        today,
+        { recording: true },
+      ),
+    ).toEqual({
+      ok: false,
+      failure: "afterLeavingDate",
+      leavingDate: "2026-06-30",
+    });
+    expect(
+      await data.addOpenAbsence(
+        {
+          workerId: sita.id,
+          typeId: sickness.id,
+          firstDay: "2026-05-01",
+          startsAfternoon: false,
+        },
+        today,
+        { recording: true },
+      ),
+    ).toEqual({
+      ok: false,
+      failure: "beforeStartDate",
+      startDate: "2026-05-04",
+    });
+    expect(
+      (await recorded(timeOff(sita.id, annual.id, "2026-05-04", "2026-05-05")))
+        .days,
+    ).toBe(2);
+  });
+
+  it("can't correct Time off to newly cover days outside them, but can keep or give back those it has", async () => {
+    const serah = worker("Serah Naupa");
+    const leave = await recorded(
+      timeOff(serah.id, annual.id, "2026-06-24", "2026-06-26"),
+    );
+    await employed(serah.id, { leavingDate: "2026-06-24" });
+    const correct = (firstDay: string, lastDay: string) =>
+      data.correctTimeOff(
+        { ...timeOff(serah.id, annual.id, firstDay, lastDay), id: leave.id },
+        today,
+      );
+
+    expect(await correct("2026-06-24", "2026-06-29")).toEqual({
+      ok: false,
+      failure: "afterLeavingDate",
+      leavingDate: "2026-06-24",
+    });
+    expect(await correct("2026-06-23", "2026-06-25")).toMatchObject({
+      ok: true,
+      value: { days: 3 },
+    });
+  });
+
+  it("gives back to Open Absence the days of Leave cut from it no further than the Leaving date", async () => {
+    const carolina = worker("Carolina Peña");
+    await written(
+      {
+        id: "01KH0000000000000000000S01",
+        workerId: carolina.id,
+        typeId: annual.id,
+        state: "approved",
+        firstDay: "2026-06-10",
+        lastDay: "2026-06-12",
+      },
+      [
+        ["2026-06-10", "1"],
+        ["2026-06-11", "1"],
+        ["2026-06-12", "1"],
+      ],
+    );
+    await written(
+      {
+        id: "01KH0000000000000000000S02",
+        workerId: carolina.id,
+        typeId: sickness.id,
+        state: "recorded",
+        firstDay: "2026-06-08",
+        lastDay: null,
+        countedTo: today,
+      },
+      [
+        ["2026-06-08", "1"],
+        ["2026-06-09", "1"],
+      ],
+    );
+    await employed(carolina.id, { leavingDate: "2026-06-11" });
+
+    await data.cancelTimeOff(
+      { id: "01KH0000000000000000000S01", workerId: carolina.id },
+      today,
+    );
+
+    expect(await daysOf("01KH0000000000000000000S02")).toEqual(
+      ["08", "09", "10", "11"].map((day) => ({
+        date: `2026-06-${day}`,
+        amount: "1.0",
+      })),
+    );
+  });
+});

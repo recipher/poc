@@ -5,7 +5,7 @@
  * worded. Pure and client-safe; today is always an argument.
  */
 import { addDays, dayNumber, isoOf, shortDayText } from "./days.ts";
-import type { Backdating } from "./policies.ts";
+import { type Backdating, daysText } from "./policies.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /** Time off's five states, as `time_off.state` stores them. */
@@ -165,6 +165,106 @@ export function spanProblem(span: TimeOffSpan) {
     return "One day can be all day, the morning or the afternoon";
   }
   return undefined;
+}
+
+/**
+ * A Worker's first and last days employed: their Start date, and their
+ * Leaving date when one is set.
+ */
+export interface EmployedDays {
+  startDate: string;
+  leavingDate: string | null;
+}
+
+/** Why days fall outside a Worker's employment, and the date they pass. */
+export type OutsideEmployment =
+  | { problem: "beforeStartDate"; startDate: string }
+  | { problem: "afterLeavingDate"; leavingDate: string };
+
+/**
+ * Why the days `firstDay` to `lastDay` are refused, for everyone: a day
+ * of them falls before the Start date or after the Leaving date of
+ * `employed`. For a correction, only days `was` didn't already cover are
+ * refused, so Time off standing outside the two stays as it is. Nothing
+ * when none does.
+ */
+export function outsideEmployment(
+  { firstDay, lastDay }: { firstDay: string; lastDay: string },
+  { startDate, leavingDate }: EmployedDays,
+  was?: { firstDay: string; lastDay: string },
+): OutsideEmployment | undefined {
+  // Whether the days `from` to `to` hold one `was` didn't cover.
+  const newly = (from: string, to: string) =>
+    from <= to &&
+    (was === undefined || from < was.firstDay || to > was.lastDay);
+  const dayBefore = addDays(startDate, -1);
+  if (newly(firstDay, lastDay < dayBefore ? lastDay : dayBefore)) {
+    return { problem: "beforeStartDate", startDate };
+  }
+  if (leavingDate !== null) {
+    const dayAfter = addDays(leavingDate, 1);
+    if (newly(firstDay > dayAfter ? firstDay : dayAfter, lastDay)) {
+      return { problem: "afterLeavingDate", leavingDate };
+    }
+  }
+  return undefined;
+}
+
+/** A counted day of Standing Time off, with its Type's name and state. */
+export interface NamedDay {
+  typeName: string;
+  state: (typeof standingStates)[number];
+  date: string;
+  /** 0.5 or 1. */
+  amount: number;
+}
+
+/**
+ * The counted days of Standing Time off standing outside the Worker's
+ * employment, in words, as My time and their page in Team both say it: a
+ * sentence for the days `before` the Start date and one for those `after`
+ * the Leaving date, each summing the days of each Type and state, in date
+ * order: "Leaving 31 Mar 2027: 3 days of Approved Annual leave fall after
+ * it." A Leaving date before `today` has gone ("Left"). Nothing for none.
+ */
+export function outsideNotes(
+  { startDate, leavingDate }: EmployedDays,
+  {
+    before,
+    after,
+  }: { before: readonly NamedDay[]; after: readonly NamedDay[] },
+  today: string,
+): string[] {
+  const summed = (days: readonly NamedDay[]) => {
+    const groups = new Map<string, number>();
+    for (const day of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
+      const key = `${stateNames[day.state]} ${day.typeName}`;
+      groups.set(key, (groups.get(key) ?? 0) + day.amount);
+    }
+    const parts = [...groups].map(
+      ([group, total]) => `${daysText(total)} of ${group}`,
+    );
+    const several = parts.length > 1 || [...groups.values()][0] !== 1;
+    return { parts, verb: several ? "fall" : "falls" };
+  };
+  const listed = (parts: string[]) =>
+    parts.length > 1
+      ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`
+      : parts[0];
+  const notes: string[] = [];
+  if (before.length > 0) {
+    const { parts, verb } = summed(before);
+    notes.push(
+      `Started ${shortDayText(startDate)}: ${listed(parts)} ${verb} before it.`,
+    );
+  }
+  if (leavingDate !== null && after.length > 0) {
+    const { parts, verb } = summed(after);
+    notes.push(
+      `${leavingDate < today ? "Left" : "Leaving"} ${shortDayText(leavingDate)}: ${listed(parts)} ${verb} after it.`,
+    );
+  }
+  return notes;
 }
 
 /**

@@ -1436,6 +1436,158 @@ describe("Open Absence", () => {
   });
 });
 
+describe("the Start date and the Leaving date", () => {
+  // Workers no other case gives Time off, in Countries Time holds no
+  // Holidays for: Monday to Friday.
+  const paolo = worker("Paolo Reyes");
+  const bikash = worker("Bikash Shrestha");
+  const rosa = worker("Rosa Tzul");
+  const robert = worker("Robert Fugui");
+  const juliana = worker("Juliana Ospina");
+
+  /** Sets the Worker's dates in Time's Copy, as Worker's Events would. */
+  const employed = (
+    workerId: string,
+    dates: { startDate?: string; leavingDate?: string | null },
+  ) =>
+    owner
+      .updateTable("workerCopies")
+      .set(dates)
+      .where("id", "=", workerId)
+      .execute();
+
+  const open = (workerId: string, firstDay: string): NewOpenAbsence => ({
+    workerId,
+    typeId: sickness.id,
+    firstDay,
+    startsAfternoon: false,
+  });
+
+  it("gives the Worker's Leaving date with their Effective Policy", async () => {
+    await employed(paolo.id, { leavingDate: "2026-06-30" });
+
+    expect(await data.workerPolicy(paolo.id)).toMatchObject({
+      worker: { id: paolo.id, leavingDate: "2026-06-30" },
+    });
+  });
+
+  it("refuses new Time off with any day after the Leaving date, for Leave and Absence alike", async () => {
+    await employed(paolo.id, { leavingDate: "2026-06-30" });
+
+    for (const typeId of [annual.id, sickness.id]) {
+      expect(
+        await addOn(timeOff(paolo.id, typeId, "2026-06-29", "2026-07-01")),
+      ).toEqual({
+        ok: false,
+        failure: "afterLeavingDate",
+        leavingDate: "2026-06-30",
+      });
+    }
+    expect(
+      (await addOn(timeOff(paolo.id, annual.id, "2026-06-29", "2026-06-30")))
+        .ok,
+    ).toBe(true);
+  });
+
+  it("refuses new Time off with any day before the Start date, and Open Absence from before it or after the Leaving date", async () => {
+    await employed(bikash.id, { startDate: "2026-06-12" });
+    await employed(robert.id, { leavingDate: "2026-06-12" });
+
+    expect(
+      await addOn(timeOff(bikash.id, sickness.id, "2026-06-11", "2026-06-12")),
+    ).toEqual({
+      ok: false,
+      failure: "beforeStartDate",
+      startDate: "2026-06-12",
+    });
+    expect(
+      await data.addOpenAbsence(open(bikash.id, "2026-06-11"), today),
+    ).toEqual({
+      ok: false,
+      failure: "beforeStartDate",
+      startDate: "2026-06-12",
+    });
+    expect(await data.addOpenAbsence(open(robert.id, today), today)).toEqual({
+      ok: false,
+      failure: "afterLeavingDate",
+      leavingDate: "2026-06-12",
+    });
+  });
+
+  it("keeps Time off standing past a Leaving date set since, counting it, but refuses a change that newly covers days past it", async () => {
+    const booked = await added(
+      timeOff(juliana.id, annual.id, "2026-06-22", "2026-06-24"),
+    );
+    await employed(juliana.id, { leavingDate: "2026-06-22" });
+
+    expect(
+      await data.standingDays(juliana.id, "2026-06-01", "2026-06-30", today),
+    ).toHaveLength(3);
+    const change = (firstDay: string, lastDay: string) =>
+      data.changeOwnTimeOff(
+        {
+          id: booked.id,
+          workerId: juliana.id,
+          firstDay,
+          lastDay,
+          startsAfternoon: false,
+          endsMorning: false,
+        },
+        today,
+      );
+    expect(await change("2026-06-22", "2026-06-25")).toEqual({
+      ok: false,
+      failure: "afterLeavingDate",
+      leavingDate: "2026-06-22",
+    });
+    expect(await change("2026-06-23", "2026-06-24")).toMatchObject({
+      ok: true,
+      value: { days: 2 },
+    });
+  });
+
+  it("counts Open Absence through the Leaving date and no further, and ends it past that only as far as today", async () => {
+    // Leaving on Thursday 11 June, off sick from Wednesday 10th.
+    await employed(rosa.id, { leavingDate: "2026-06-11" });
+    const result = await data.addOpenAbsence(
+      open(rosa.id, "2026-06-10"),
+      today,
+    );
+    const { id } = (result as { value: { id: string } }).value;
+
+    expect(await daysOf(id)).toEqual([
+      { date: "2026-06-10", amount: "1.0" },
+      { date: "2026-06-11", amount: "1.0" },
+    ]);
+    expect(
+      await data.standingDays(
+        rosa.id,
+        "2026-06-01",
+        "2026-06-30",
+        "2026-06-19",
+      ),
+    ).toHaveLength(2);
+    expect(await data.ownTimeOff(rosa.id, id, "2026-06-19")).toMatchObject({
+      open: { soFar: 2 },
+    });
+    const end = (lastDay: string) =>
+      data.endOpenAbsence(
+        { id, workerId: rosa.id, lastDay, endsMorning: false },
+        today,
+      );
+    expect(await end("2026-06-16")).toEqual({
+      ok: false,
+      failure: "afterLeavingDate",
+      leavingDate: "2026-06-11",
+    });
+    expect(await end("2026-06-12")).toMatchObject({
+      ok: true,
+      value: { lastDay: "2026-06-12", days: 2 },
+    });
+    expect(await daysOf(id)).toHaveLength(2);
+  });
+});
+
 describe("who's off among Workers", () => {
   const hector = worker("Héctor Cifuentes");
   const thandiwe = worker("Thandiwe Nkosi");

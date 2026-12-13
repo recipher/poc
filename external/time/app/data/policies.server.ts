@@ -124,6 +124,8 @@ export interface WorkerUnder {
   accountArchived: boolean;
   /** Their first day employed, from which their Entitlements run. */
   startDate: string;
+  /** Their last day employed, if one is set: their Entitlements run to it. */
+  leavingDate: string | null;
 }
 
 /** An Account a Policy may be added for, from the Copy. */
@@ -851,6 +853,7 @@ export function createPoliciesData(
           "workerCopies.country",
           "workerCopies.accountId",
           "workerCopies.startDate",
+          "workerCopies.leavingDate",
           "accountCopies.name as accountName",
           eb.fn
             .coalesce("accountCopies.archived", eb.val(false))

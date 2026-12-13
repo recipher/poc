@@ -201,6 +201,7 @@ describe("The Entitlements tab", () => {
       accountName: "Acme Construction",
       accountArchived: false,
       startDate: "2021-03-15",
+      leavingDate: null,
     });
 
     const byName = await data.searchWorkers("sanne", { page: 1 });

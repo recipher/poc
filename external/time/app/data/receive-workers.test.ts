@@ -6,16 +6,20 @@ import type {
   WorkerEvent,
   WorkerRecord,
 } from "@poc/events";
+import { memoryPublisher } from "@poc/events/server";
 import { listCache } from "@poc/fga/server";
+import { readHistory } from "@poc/history";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 
 // Time's Copy of Workers, filled from Worker's Events: the whole Worker but
 // its audit fields.
 
 const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
 
 const by = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 /** Acme Construction, seeded with its Owner and two members. */
@@ -83,11 +87,24 @@ describe("receiving Worker's Events into Time's Copy of Workers", () => {
       country: "GB",
       region: "GB-ENG",
       startDate: "2026-01-05",
+      leavingDate: null,
       accountId: acme,
       payGroupId: "01KH00000000000000000000P1",
       archived: false,
       version: 1,
     });
+  });
+
+  it("keeps the Leaving date, and none from a publisher before Workers had one", async () => {
+    const id = "01KH00000000000000000000W4";
+    await receive(db, event("Worker added", { id, leavingDate: "2027-03-31" }));
+    expect(await copyOf(id)).toMatchObject({ leavingDate: "2027-03-31" });
+
+    await receive(
+      db,
+      event("Worker changed", { id, leavingDate: undefined, version: 2 }),
+    );
+    expect(await copyOf(id)).toMatchObject({ leavingDate: null });
   });
 
   it.each([
@@ -278,5 +295,122 @@ describe("clearing Time's cached lists from Worker's Events", () => {
 
     expect(await copyOf(id)).toMatchObject({ email: "announced@time.test" });
     expect(await cleared("announced@time.test", ...acmeUsers)).toEqual([]);
+  });
+});
+
+describe("a Worker's Leaving date changing under Open Absence", () => {
+  const policies = createPoliciesData(db, by, memoryPublisher());
+  /** Wednesday 17 June 2026. */
+  const today = "2026-06-17";
+
+  /**
+   * A Worker leaving on Friday 12 June with Open Absence from Monday 8th,
+   * written through Wednesday 10th.
+   */
+  async function openAbsence(id: string, timeOffId: string) {
+    const added = await policies.addType({
+      name: `Sickness ${id.slice(-2)}`,
+      family: "absence",
+    });
+    if (!added.ok) throw new Error("The Type was refused");
+    await receive(
+      db,
+      event("Worker added", { id, leavingDate: "2026-06-12" }),
+      today,
+    );
+    await owner
+      .insertInto("timeOff")
+      .values({
+        id: timeOffId,
+        workerId: id,
+        typeId: added.value.id,
+        state: "recorded",
+        firstDay: "2026-06-08",
+        lastDay: null,
+        countedTo: "2026-06-10",
+        createdBy: by,
+        updatedBy: by,
+      })
+      .execute();
+    await owner
+      .insertInto("timeOffDays")
+      .values(
+        ["2026-06-08", "2026-06-09", "2026-06-10"].map((date) => ({
+          timeOffId,
+          date,
+          amount: "1",
+        })),
+      )
+      .execute();
+  }
+
+  const written = (timeOffId: string) =>
+    Promise.all([
+      db
+        .selectFrom("timeOffDays")
+        .select("date")
+        .where("timeOffId", "=", timeOffId)
+        .orderBy("date")
+        .execute()
+        .then((rows) => rows.map(({ date }) => date)),
+      db
+        .selectFrom("timeOff")
+        .select("countedTo")
+        .where("id", "=", timeOffId)
+        .executeTakeFirstOrThrow()
+        .then(({ countedTo }) => countedTo),
+    ]);
+
+  it("first writes it up to today, stopping at the old Leaving date, with no Change or Event", async () => {
+    const id = "01KH00000000000000000000L1";
+    const timeOffId = "01KH00000000000000000000T1";
+    await openAbsence(id, timeOffId);
+    const outbox = await db.selectFrom("outbox").select("id").execute();
+
+    await receive(
+      db,
+      event("Worker changed", { id, leavingDate: null, version: 2 }),
+      today,
+    );
+
+    expect(await written(timeOffId)).toEqual([
+      ["2026-06-08", "2026-06-09", "2026-06-10", "2026-06-11", "2026-06-12"],
+      today,
+    ]);
+    expect(await copyOf(id)).toMatchObject({ leavingDate: null });
+    const { changes } = await readHistory(db, {
+      records: [{ record: "time-off", id: timeOffId }],
+    });
+    expect(changes).toEqual([]);
+    expect(await db.selectFrom("outbox").select("id").execute()).toEqual(
+      outbox,
+    );
+  });
+
+  it("leaves it unwritten when the Leaving date doesn't change, or the Event is a repeat", async () => {
+    const id = "01KH00000000000000000000L2";
+    const timeOffId = "01KH00000000000000000000T2";
+    await openAbsence(id, timeOffId);
+
+    await receive(
+      db,
+      event("Worker changed", {
+        id,
+        name: "Ada King",
+        leavingDate: "2026-06-12",
+        version: 2,
+      }),
+      today,
+    );
+    await receive(
+      db,
+      event("Worker changed", { id, leavingDate: null, version: 1 }),
+      today,
+    );
+
+    expect(await written(timeOffId)).toEqual([
+      ["2026-06-08", "2026-06-09", "2026-06-10"],
+      "2026-06-10",
+    ]);
   });
 });

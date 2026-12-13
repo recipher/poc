@@ -511,6 +511,27 @@ describe("a Worker's year in Team", () => {
     ).toBeVisible();
   });
 
+  it("says in words of Time off standing after the Worker's Leaving date", async () => {
+    const leaving = worker("Nimal Perera");
+    await held(leaving, annual, "2026-11-02", "2026-11-03", "approved");
+    await owner
+      .updateTable("workerCopies")
+      .set({ leavingDate: "2026-10-30" })
+      .where("id", "=", leaving.id)
+      .execute();
+    renderAt(`/team/${leaving.id}/2026`, data, approverOf(leaving.id));
+
+    expect(
+      within(
+        await (
+          await year()
+        ).findByRole("region", { name: "Outside employment" }),
+      ).getByText(
+        "Leaving 30 Oct 2026: 2 days of Approved Annual leave fall after it.",
+      ),
+    ).toBeVisible();
+  });
+
   it("shows the Worker's Leave and Absence alike", async () => {
     await held(sanne, annual, "2026-11-02", "2026-11-03");
     await held(sanne, sickness, "2026-06-08", "2026-06-08");

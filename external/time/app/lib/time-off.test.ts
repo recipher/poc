@@ -8,6 +8,8 @@ import {
   earliestFirstDay,
   halvesOn,
   mayBeOpen,
+  outsideEmployment,
+  outsideNotes,
   passedOverText,
   spanProblem,
   spanText,
@@ -344,5 +346,98 @@ describe("whether Time off may have no last day", () => {
   it("may not for a Type needing approval, or starting after today", () => {
     expect(mayBeOpen(true, "2026-06-15", "2026-06-15")).toBe(false);
     expect(mayBeOpen(false, "2026-06-16", "2026-06-15")).toBe(false);
+  });
+});
+
+describe("Days outside the Start date and the Leaving date", () => {
+  const employed = { startDate: "2026-04-13", leavingDate: "2026-09-30" };
+  const days = (firstDay: string, lastDay: string) => ({ firstDay, lastDay });
+
+  it("refuses new Time off with any day before the Start date or after the Leaving date", () => {
+    expect(
+      outsideEmployment(days("2026-04-10", "2026-04-14"), employed),
+    ).toEqual({ problem: "beforeStartDate", startDate: "2026-04-13" });
+    expect(
+      outsideEmployment(days("2026-09-30", "2026-10-01"), employed),
+    ).toEqual({ problem: "afterLeavingDate", leavingDate: "2026-09-30" });
+    expect(
+      outsideEmployment(days("2026-04-13", "2026-09-30"), employed),
+    ).toBeUndefined();
+    expect(
+      outsideEmployment(days("2030-01-01", "2030-01-02"), {
+        startDate: "2026-04-13",
+        leavingDate: null,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("refuses a correction only the days outside it newly covers", () => {
+    const was = days("2026-09-28", "2026-10-02");
+    expect(
+      outsideEmployment(days("2026-09-29", "2026-10-02"), employed, was),
+    ).toBeUndefined();
+    expect(
+      outsideEmployment(days("2026-09-28", "2026-10-05"), employed, was),
+    ).toEqual({ problem: "afterLeavingDate", leavingDate: "2026-09-30" });
+    expect(
+      outsideEmployment(
+        days("2026-04-01", "2026-04-20"),
+        employed,
+        days("2026-04-08", "2026-04-20"),
+      ),
+    ).toEqual({ problem: "beforeStartDate", startDate: "2026-04-13" });
+  });
+});
+
+describe("Time off standing outside the Start date and the Leaving date, in words", () => {
+  const day = (
+    date: string,
+    typeName = "Annual leave",
+    state: "requested" | "approved" | "recorded" = "approved",
+    amount = 1,
+  ) => ({ typeName, state, date, amount });
+
+  it("says how many days of each Type and state fall after a Leaving date to come, or one gone", () => {
+    const after = [
+      day("2027-04-01"),
+      day("2027-04-02"),
+      day("2027-04-05", "Annual leave", "approved", 0.5),
+      day("2027-04-06", "Annual leave", "requested"),
+    ];
+    expect(
+      outsideNotes(
+        { startDate: "2019-09-02", leavingDate: "2027-03-31" },
+        { before: [], after },
+        "2026-06-15",
+      ),
+    ).toEqual([
+      "Leaving 31 Mar 2027: 2.5 days of Approved Annual leave and 1 day of Requested Annual leave fall after it.",
+    ]);
+    expect(
+      outsideNotes(
+        { startDate: "2019-09-02", leavingDate: "2027-03-31" },
+        { before: [], after: [day("2027-04-01", "Sickness", "recorded")] },
+        "2027-06-15",
+      ),
+    ).toEqual(["Left 31 Mar 2027: 1 day of Recorded Sickness falls after it."]);
+  });
+
+  it("says how many fall before the Start date, and nothing when none do", () => {
+    expect(
+      outsideNotes(
+        { startDate: "2026-04-13", leavingDate: null },
+        { before: [day("2026-04-10")], after: [] },
+        "2026-06-15",
+      ),
+    ).toEqual([
+      "Started 13 Apr 2026: 1 day of Approved Annual leave falls before it.",
+    ]);
+    expect(
+      outsideNotes(
+        { startDate: "2026-04-13", leavingDate: null },
+        { before: [], after: [] },
+        "2026-06-15",
+      ),
+    ).toEqual([]);
   });
 });
