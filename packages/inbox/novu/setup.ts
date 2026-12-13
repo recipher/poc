@@ -1,8 +1,8 @@
 // Sets a Novu environment up for Notifications (ADRs 0020, 0022, 0032): HMAC
 // on for its in-app integration, its email integration (SES on a stage
 // that sends email, SMTP to Mailpit locally), the
-// `holidays-sync-finished`, `worker-changed` and `account-changed`
-// workflows, and the critical `email-changed` and
+// `holidays-sync-finished`, `worker-changed`, `account-changed` and
+// `time-off` workflows, and the critical `email-changed` and
 // `email-change-confirmation` (ADR 0031) and `email-change-started` and
 // `email-change-refused` (ADR 0042). It deletes `record-changed`,
 // which they replaced (ADR 0032). Idempotent,
@@ -320,6 +320,42 @@ const syncFinishedWorkflow = {
   ],
 };
 
+/** The workflow Time's Time off Events are triggered on (ADR 0072). */
+export const timeOff = "time-off";
+
+/**
+ * `time-off`: an in-app step showing the subject and body `InboxSubscriber`
+ * composes for an Approver told of a request or a Worker told of what
+ * someone else did to their Time off, and the email step. As a record
+ * Event's, the in-app step maps the payload's `data` scalars through for
+ * the browser: `app` and `path` open the Time off in Time.
+ */
+const timeOffWorkflow = {
+  workflowId: timeOff,
+  name: "Time off",
+  active: true,
+  validatePayload: false,
+  preferences: defaultPreferences,
+  steps: [
+    {
+      stepId: "in-app",
+      name: "In-app",
+      type: "in_app",
+      controlValues: {
+        subject: "{{payload.subject}}",
+        body: "{{payload.body}}",
+        data: {
+          app: "{{payload.data.app}}",
+          path: "{{payload.data.path}}",
+          timeOffId: "{{payload.data.timeOffId}}",
+        },
+        disableOutputSanitization: true,
+      },
+    },
+    emailStep,
+  ],
+};
+
 /**
  * The workflow an Email change's confirmation triggers to the User's old
  * address (ADR 0031), telling them their email changed.
@@ -538,6 +574,7 @@ export async function setUpNovu({
   await putWorkflow(environment, syncFinishedWorkflow);
   await putWorkflow(environment, workerChangedWorkflow);
   await putWorkflow(environment, accountChangedWorkflow);
+  await putWorkflow(environment, timeOffWorkflow);
   await putWorkflow(environment, emailChangedWorkflow);
   await putWorkflow(environment, emailChangeConfirmationWorkflow);
   await putWorkflow(environment, emailChangeStartedWorkflow);

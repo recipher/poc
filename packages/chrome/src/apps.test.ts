@@ -53,15 +53,16 @@ describe("apps", () => {
     expect(notifyingApps).not.toContain(entities);
   });
 
-  it("shows Time after Worker, gated, with the clock icon and no Inbox folder", () => {
+  it("shows Time after Worker, gated, with the clock icon and an Inbox folder", () => {
     const time = findApp("time");
     expect(time).toEqual({
       slug: "time",
       label: "Time",
       icon: ClockIcon,
       gated: true,
+      notifies: true,
     });
-    expect(notifyingApps).not.toContain(time);
+    expect(notifyingApps).toContain(time);
   });
 
   it("reaches Settings from the header, with the user icon", () => {
@@ -96,6 +97,7 @@ describe("notifyingApps", () => {
   it("is the Apps Notifications come from, in sidebar order", () => {
     expect(notifyingApps.map((app) => app.slug)).toEqual([
       "worker",
+      "time",
       "account",
       "holidays",
     ]);
@@ -106,6 +108,7 @@ describe("notifyingApps", () => {
       notifyingApps.map((app) => [app.slug, notificationWorkflows[app.slug]]),
     ).toEqual([
       ["worker", "worker-changed"],
+      ["time", "time-off"],
       ["account", "account-changed"],
       ["holidays", "holidays-sync-finished"],
     ]);

@@ -4,13 +4,15 @@ import {
   holidaysDetailTypes,
   holidaysSource,
   settingsSource,
+  timeOffDetailTypes,
+  timeSource,
   workerSource,
 } from "@poc/events";
 
 import { authLinks } from "./auth";
 import { bus } from "./bus";
 import { devUrl, domain, hostUrl, shellUrl } from "./domain";
-import { fgaLinks } from "./fga";
+import { fgaLinks, inboxFgaLinks } from "./fga";
 import { maintenanceServer } from "./maintenance";
 import { novuLinks } from "./novu";
 import { declareBusSubscriber } from "./subscriber";
@@ -27,7 +29,11 @@ const shell = shellUrl();
  * are Entities' to copy, never reaches it (ADR 0055); and, from
  * Settings' `Email changed` (ADR 0031), moves a User's Novu subscriber to
  * their new email and tells the old one, and from Settings' `Email change
- * refused`, tells whoever asked for it why (ADR 0042). Failures are kept in
+ * refused`, tells whoever asked for it why (ADR 0042); and, from Time's
+ * `Time off added` and `Time off changed`, tells the Approvers of a request
+ * and the Worker of what others did to their Time off, finding them by
+ * FGA's ListUsers through its own reader, `InboxFga` (ADR 0072), so its
+ * rule never takes Time off announced or a Type's Events. Failures are kept in
  * `InboxFailedEvents` after its queue's retries (`infra/subscriber.ts`). Only on stages with the `Novu` link. One at a time,
  * so every stage sharing a Novu environment stays far below its 60
  * triggers a second, even when a reseed announces dozens of Changes.
@@ -35,10 +41,19 @@ const shell = shellUrl();
 if (novu.length > 0) {
   declareBusSubscriber("Inbox", {
     bus,
-    sources: [workerSource, accountSource, holidaysSource, settingsSource],
-    detailTypesOf: { [holidaysSource]: [holidaysDetailTypes.syncFinished] },
+    sources: [
+      workerSource,
+      accountSource,
+      holidaysSource,
+      settingsSource,
+      timeSource,
+    ],
+    detailTypesOf: {
+      [holidaysSource]: [holidaysDetailTypes.syncFinished],
+      [timeSource]: Object.values(timeOffDetailTypes),
+    },
     handler: "packages/inbox/subscriber/handler.handler",
-    link: novu,
+    link: [...novu, ...inboxFgaLinks()],
     // Each email links to the record's Shell URL there. A stage with Novu
     // always has a Shell URL (infra/novu.ts).
     environment: shell ? { SHELL_URL: shell } : {},

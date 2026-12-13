@@ -304,7 +304,9 @@ export const timeTypeDetail = z.object({
  * for a change to it, the changed fields' `before` (a decision or a
  * cancellation is a change whose `before` holds the old state, ADR 0019)
  * and the Change's `reason`, typed by whoever made it or System's cause,
- * when it has one.
+ * when it has one; and `typeName`, its Type's name at the write, which the
+ * Inbox words its Notifications with (ADR 0072), since it keeps no Copy of
+ * Types. A publisher from before it had one leaves it out.
  */
 export const timeOffDetail = z.object({
   id: ulid,
@@ -312,6 +314,7 @@ export const timeOffDetail = z.object({
   timeOff: timeOffRecord,
   before: before.optional(),
   reason: z.string().optional(),
+  typeName: z.string().optional(),
 });
 
 /**
