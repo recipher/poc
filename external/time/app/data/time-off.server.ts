@@ -17,7 +17,10 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import { dayNumber, partsOf } from "../lib/days.ts";
-import { effectivePolicy, type EffectivePolicy } from "../lib/effective-policy.ts";
+import {
+  effectivePolicy,
+  type EffectivePolicy,
+} from "../lib/effective-policy.ts";
 import type { Family } from "../lib/policies.ts";
 import {
   countTimeOff,
@@ -109,7 +112,11 @@ export interface TimeOffData {
    * The Worker with `workerId`'s Standing Time off touching `from` to `to`,
    * by first day, with its Type: Open Absence too.
    */
-  standingTimeOff(workerId: string, from: string, to: string): Promise<TimeOff[]>;
+  standingTimeOff(
+    workerId: string,
+    from: string,
+    to: string,
+  ): Promise<TimeOff[]>;
   /**
    * Adds Time off the Worker enters themself, on `today`, by the User, as
    * Requested when its Type needs approval and Recorded when it doesn't,

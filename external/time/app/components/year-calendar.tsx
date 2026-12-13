@@ -10,7 +10,93 @@ import {
   partsOf,
 } from "../lib/days";
 import type { LeaveYearBounds } from "../lib/leave-year";
+import { halvesOn, stateNames, type TimeOffState } from "../lib/time-off";
+import { typeColour } from "../lib/type-colours";
 import { dayOf, type Day, type WorkingCalendar } from "../lib/working-days";
+
+/** Standing Time off as the calendar draws it. */
+export interface CalendarTimeOff {
+  id: string;
+  typeName: string;
+  state: TimeOffState;
+  firstDay: string;
+  /** Its last day, or `null` while it has no end date: drawn to today. */
+  lastDay: string | null;
+  startsAfternoon: boolean;
+  endsMorning: boolean;
+  /** Its Type's place in the palette (`colourIndexes`). */
+  colour: number;
+}
+
+/** The days picked for new Time off: a first, and a last once clicked. */
+export interface PickedDays {
+  firstDay: string;
+  lastDay?: string;
+}
+
+/** What the calendar draws and does beyond the Working days. */
+interface CalendarTimeOffProps {
+  /** Standing Time off, drawn in its Type's colour. */
+  timeOff?: readonly CalendarTimeOff[];
+  /** The days picked for new Time off, marked. */
+  picked?: PickedDays;
+  /** Makes each day a button, clicked to pick it. */
+  onPickDay?: (date: string) => void;
+}
+
+/** The Time off holding each half of `date`, if any. */
+function heldOn(
+  timeOff: readonly CalendarTimeOff[],
+  date: string,
+  today: string,
+) {
+  let morning: CalendarTimeOff | undefined;
+  let afternoon: CalendarTimeOff | undefined;
+  for (const piece of timeOff) {
+    const lastDay =
+      piece.lastDay ?? (today < piece.firstDay ? piece.firstDay : today);
+    const halves = halvesOn({ ...piece, lastDay }, date);
+    if (halves.morning) morning ??= piece;
+    if (halves.afternoon) afternoon ??= piece;
+  }
+  return { morning, afternoon };
+}
+
+/** What Time off holds of a day, in words, for its label. */
+function heldWords({ morning, afternoon }: ReturnType<typeof heldOn>) {
+  const named = (piece: CalendarTimeOff) =>
+    `${piece.typeName} (${stateNames[piece.state]})`;
+  if (morning && morning === afternoon) return `, ${named(morning)}`;
+  return [
+    morning && `, ${named(morning)} in the morning`,
+    afternoon && `, ${named(afternoon)} in the afternoon`,
+  ]
+    .filter(Boolean)
+    .join("");
+}
+
+/** Half a day's cell, in the colour of the Time off holding it. */
+function Half({
+  piece,
+  side,
+}: {
+  piece: CalendarTimeOff;
+  side: "morning" | "afternoon";
+}) {
+  const colour = typeColour(piece.colour);
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "absolute inset-y-0 w-1/2",
+        side === "morning" ? "left-0" : "right-0",
+        piece.state === "requested"
+          ? cn(colour.pale, "border border-dashed")
+          : colour.solid,
+      )}
+    />
+  );
+}
 
 /** The weekdays' initials, Monday first, as each month heads its columns. */
 const initials = ["M", "T", "W", "T", "F", "S", "S"];
@@ -25,18 +111,22 @@ const hatched =
  * it: weekend days faint, a Holiday greyed with a mark, a Closure hatched,
  * a Worked Holiday as any Working day, and `today` ringed. Hovering a day
  * names it and what it is. The months reflow with the room they have, four
- * across down to one. Read-only, and Time's own, for My time and a
- * Worker's page in Team alike.
+ * across down to one. Time's own, for My time and a
+ * Worker's page in Team alike. Standing Time off fills its days in its
+ * Type's colour, solid when Approved or Recorded and pale with a dashed
+ * edge when Requested, a Half day half the cell. Given `onPickDay`, each
+ * day is a button that picks it.
  */
 export function YearCalendar({
   bounds,
   today,
   calendar,
+  ...timeOff
 }: {
   bounds: LeaveYearBounds;
   today: string;
   calendar: WorkingCalendar;
-}) {
+} & CalendarTimeOffProps) {
   return (
     <div className="@container min-w-0 flex-1">
       <div className="grid grid-cols-1 gap-x-6 gap-y-5 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
@@ -47,6 +137,7 @@ export function YearCalendar({
             bounds={bounds}
             today={today}
             calendar={calendar}
+            {...timeOff}
           />
         ))}
       </div>
@@ -99,12 +190,15 @@ function Month({
   bounds,
   today,
   calendar,
+  timeOff = [],
+  picked,
+  onPickDay,
 }: {
   first: string;
   bounds: LeaveYearBounds;
   today: string;
   calendar: WorkingCalendar;
-}) {
+} & CalendarTimeOffProps) {
   const { year, month } = partsOf(first);
   const last = isoFrom(year, month + 1, 0);
   const heading = monthText(first);
@@ -129,23 +223,22 @@ function Month({
             return <li key={date} aria-hidden style={style} className="h-8" />;
           }
           const day = dayOf(calendar, date);
-          const label = `${dayText(date)}: ${dayWords(day)}${date === today ? ", today" : ""}`;
-          return (
-            <li
-              key={date}
-              style={style}
-              aria-label={label}
-              aria-current={date === today ? "date" : undefined}
-              title={label}
-              className={cn(
-                "relative flex h-8 items-center justify-center",
-                day.kind === "weekend" && "text-muted-foreground/50",
-                day.kind === "holiday" && "bg-muted text-muted-foreground",
-                day.kind === "closure" && cn(hatched, "text-muted-foreground"),
+          const held = heldOn(timeOff, date, today);
+          const label = `${dayText(date)}: ${dayWords(day)}${heldWords(held)}${date === today ? ", today" : ""}`;
+          const isPicked =
+            picked !== undefined &&
+            date >= picked.firstDay &&
+            date <= (picked.lastDay ?? picked.firstDay);
+          const current = date === today ? ("date" as const) : undefined;
+          const content = (
+            <>
+              {held.morning && <Half piece={held.morning} side="morning" />}
+              {held.afternoon && (
+                <Half piece={held.afternoon} side="afternoon" />
               )}
-            >
               <span
                 className={cn(
+                  "relative",
                   date === today &&
                     "rounded-full px-1.5 py-0.5 font-medium ring-2 ring-primary",
                 )}
@@ -153,6 +246,37 @@ function Month({
                 {partsOf(date).day}
               </span>
               {day.kind === "holiday" && <HolidayMark />}
+            </>
+          );
+          return (
+            <li
+              key={date}
+              style={style}
+              aria-label={onPickDay ? undefined : label}
+              aria-current={onPickDay ? undefined : current}
+              title={label}
+              className={cn(
+                "relative flex h-8 items-center justify-center",
+                day.kind === "weekend" && "text-muted-foreground/50",
+                day.kind === "holiday" && "bg-muted text-muted-foreground",
+                day.kind === "closure" && cn(hatched, "text-muted-foreground"),
+                isPicked && "bg-primary/20",
+              )}
+            >
+              {onPickDay ? (
+                <button
+                  type="button"
+                  aria-label={label}
+                  aria-current={current}
+                  aria-pressed={isPicked}
+                  onClick={() => onPickDay(date)}
+                  className="flex size-full items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                >
+                  {content}
+                </button>
+              ) : (
+                content
+              )}
             </li>
           );
         })}
@@ -168,11 +292,43 @@ function HolidayMark() {
   );
 }
 
-/** What the calendar's marks mean. */
-export function CalendarKey() {
+/**
+ * What the calendar's marks mean: each of `types`, in its colour, and how
+ * Requested Time off and a Half day look, then the days.
+ */
+export function CalendarKey({
+  types = [],
+}: {
+  types?: readonly { id: string; name: string; colour: number }[];
+}) {
   return (
     <section aria-label="Key">
       <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
+        {types.map((type) => (
+          <li key={type.id} className="flex items-center gap-2">
+            <span
+              className={cn(
+                "h-3 w-4 rounded-sm",
+                typeColour(type.colour).solid,
+              )}
+            />
+            {type.name}
+          </li>
+        ))}
+        {types.length > 0 && (
+          <>
+            <li className="flex items-center gap-2">
+              <span
+                className={cn(
+                  "h-3 w-4 rounded-sm border border-dashed",
+                  typeColour(types[0]!.colour).pale,
+                )}
+              />
+              Requested: waiting for a decision
+            </li>
+            <li>Half days fill half a cell.</li>
+          </>
+        )}
         <li className="flex items-center gap-2">
           <span className="w-4 text-center text-muted-foreground/50">7</span>
           Weekend

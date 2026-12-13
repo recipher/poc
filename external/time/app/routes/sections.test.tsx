@@ -9,6 +9,7 @@ import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
+import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt as renderWith } from "../test/render";
 
@@ -21,9 +22,16 @@ const policies = createPoliciesData(
   memoryPublisher(),
 );
 
-/** Time's pages at `url`, with its Types and Policies. */
+/** Time off, which My time shows. */
+const timeOff = createTimeOffData(
+  db,
+  { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher(),
+);
+
+/** Time's pages at `url`, with its Types, Policies and Time off. */
 const renderAt = (...[url, data, options]: Parameters<typeof renderWith>) =>
-  renderWith(url, data, { policies, ...options });
+  renderWith(url, data, { policies, timeOff, ...options });
 
 const acme = seededAccount("Acme Construction");
 const brightside = seededAccount("Brightside Homes");

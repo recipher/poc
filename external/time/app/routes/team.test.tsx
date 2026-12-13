@@ -10,6 +10,7 @@ import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB, WorkerCopies } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
+import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt } from "../test/render";
 
@@ -367,8 +368,9 @@ describe("the old Worker addresses", () => {
         ...on(idsOf(acme), approving),
         ...on([sanne.id], [...approving, "owner"]),
       },
-      // My time reads the Leave year from the Policies.
+      // My time reads the Leave year from the Policies, and Time off.
       policies: createPoliciesData(db, SYSTEM, memoryPublisher()),
+      timeOff: createTimeOffData(db, SYSTEM, memoryPublisher()),
     });
 
     await waitFor(() => expect(location()).toBe("/my-time"));

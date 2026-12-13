@@ -44,13 +44,15 @@ export async function up(db: Kysely<any>): Promise<void> {
     // what no two Standing pieces of one Worker's Time off may share. No
     // upper bound while it has no end date.
     .addColumn("slots", "int4range", (col) =>
-      col.generatedAlwaysAs(
-        sql`int4range(
+      col
+        .generatedAlwaysAs(
+          sql`int4range(
           (first_day - date '1970-01-01') * 2 + starts_afternoon::int,
           (last_day - date '1970-01-01') * 2 + (not ends_morning)::int,
           '[]'
         )`,
-      ).stored(),
+        )
+        .stored(),
     )
     .addColumn("version", "integer", (col) => col.notNull().defaultTo(1))
     .addColumn("created_at", "timestamptz", (col) =>
