@@ -1,8 +1,10 @@
 import { PolicyPage } from "../components/policy-page";
+import { entitlementsDataContext } from "../data/entitlements.server";
 import { policyAction } from "../data/policy-actions.server";
 import { policiesDataContext } from "../data/policies.server";
 import { policyPageData, viewOf } from "../data/policy-page.server";
 import { requirePolicies } from "../lib/sections.server";
+import { todayContext } from "../lib/today.server";
 
 import type { Route } from "./+types/policies-default";
 
@@ -12,8 +14,10 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const policies = context.get(policiesDataContext);
   return policyPageData(
     policies,
+    context.get(entitlementsDataContext),
     await policies.defaultPolicy(),
     viewOf(request),
+    context.get(todayContext),
   );
 }
 

@@ -38,6 +38,7 @@ export const time: LocalApp = {
       "time_off.state": "TimeOffState",
       "time_off.created_by": "Author",
       "time_off.updated_by": "Author",
+      "adjustments.made_by": "Author",
     },
     imports: {
       Author: "@poc/db#Author",

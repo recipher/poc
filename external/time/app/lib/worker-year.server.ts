@@ -17,7 +17,8 @@ import { workingCalendarOf } from "./working-days";
  * Leave year `year`, a page's `:year`, starts in, or without it the one
  * today falls in; their Leave year's start from their Effective Policy,
  * their Working days in it, their Standing Time off in it, the Types they
- * may ask for, their Balances in it and the Leave years either side, its
+ * may ask for, their Balances in it and the Leave years either side, Adjustments
+ * included, its
  * Declined and Cancelled Time off, and the Time off `?timeoff=<id>` opens,
  * with its History. `path` is the page's address without its year.
  *
@@ -52,7 +53,7 @@ export async function workerYearOf(
   const opened =
     openedId === null
       ? undefined
-      : await timeOffData.ownTimeOff(workerId, openedId);
+      : await timeOffData.ownTimeOff(workerId, openedId, today);
   if (openedId !== null) {
     if (!opened) {
       url.searchParams.delete("timeoff");
@@ -72,17 +73,20 @@ export async function workerYearOf(
   ) {
     years.push(calendarYear);
   }
-  const [input, types, standing, settled, days] = await Promise.all([
-    context.get(timeDataContext).workingCalendarInput(workerId, years),
-    context.get(policiesDataContext).listTypes(),
-    timeOffData.standingTimeOff(workerId, bounds.start, bounds.end),
-    timeOffData.declinedAndCancelled(workerId, bounds.start, bounds.end),
-    timeOffData.standingDays(
-      workerId,
-      leaveYearBounds(policy.leaveYear, year - 1).start,
-      leaveYearBounds(policy.leaveYear, year + 1).end,
-    ),
-  ]);
+  const [input, types, standing, settled, days, adjustments] =
+    await Promise.all([
+      context.get(timeDataContext).workingCalendarInput(workerId, years),
+      context.get(policiesDataContext).listTypes(),
+      timeOffData.standingTimeOff(workerId, bounds.start, bounds.end),
+      timeOffData.declinedAndCancelled(workerId, bounds.start, bounds.end),
+      timeOffData.standingDays(
+        workerId,
+        leaveYearBounds(policy.leaveYear, year - 1).start,
+        leaveYearBounds(policy.leaveYear, year + 1).end,
+        today,
+      ),
+      timeOffData.adjustments(workerId),
+    ]);
   if (!input) throw data(null, { status: 404 });
   const colours = colourIndexes(types.map(({ id }) => id));
   const offered = policy.types.map(({ type, settings }): OfferedType => ({
@@ -104,6 +108,7 @@ export async function workerYearOf(
       startDate: worker.startDate,
       days,
       today,
+      adjustments,
     }).map((balance) => ({
       ...balance,
       colour: colours[balance.type.id] ?? 0,
@@ -123,6 +128,7 @@ export async function workerYearOf(
     declinedAndCancelled: settled,
     opened: opened && {
       ...opened.timeOff,
+      ...(opened.open ? { open: opened.open } : {}),
       colour: colours[opened.timeOff.typeId] ?? 0,
       history: historyLines(opened.history),
     },
@@ -131,6 +137,6 @@ export async function workerYearOf(
       .map(({ id, name }) => ({ id, name, colour: colours[id] ?? 0 })),
   };
   // The Effective Policy stays on the server, for what the page works out
-  // of it, with the Worker and each Type's colour.
-  return { policy, worker, colours, view };
+  // of it, with the Worker, each Type's colour and their Adjustments.
+  return { policy, worker, colours, adjustments, view };
 }

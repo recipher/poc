@@ -44,6 +44,17 @@ export interface AccountCopies {
   workedHolidays: ColumnType<string[], string | undefined, string>;
 }
 
+export interface Adjustments {
+  days: Numeric;
+  id: string;
+  leaveYearStart: string;
+  madeAt: Generated<Timestamp>;
+  madeBy: Author;
+  reason: string;
+  typeId: string;
+  workerId: string;
+}
+
 export interface History {
   after: Json;
   at: Generated<Timestamp>;
@@ -123,6 +134,7 @@ export interface PolicyTypes {
 }
 
 export interface TimeOff {
+  countedTo: string | null;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
   endsMorning: Generated<boolean>;
@@ -175,6 +187,7 @@ export interface WorkerCopies {
 
 export interface DB {
   accountCopies: AccountCopies;
+  adjustments: Adjustments;
   history: History;
   holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;

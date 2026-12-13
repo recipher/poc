@@ -9,6 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB, WorkerCopies } from "../../db/types.ts";
+import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
@@ -471,6 +472,39 @@ describe("a Worker's year in Team", () => {
     ).toBeVisible();
   });
 
+  it("adds the Worker's Adjustments to their Balances", async () => {
+    const adjusted = seededWorkers.find(
+      (w) => w.accountId === acme && w.id !== sanne.id,
+    )!;
+    await createEntitlementsData(
+      db,
+      { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+      memoryPublisher(),
+    ).addAdjustment(
+      {
+        workerId: adjusted.id,
+        typeId: annual.id,
+        days: 3,
+        reason: "Carried over from last year",
+        leaveYear: "this",
+      },
+      "2026-06-15",
+    );
+    renderAt(`/team/${adjusted.id}/2026`, data, approverOf(adjusted.id));
+
+    const strip = within(
+      await (await year()).findByRole("region", { name: "Balances" }),
+    );
+    expect(strip.getByText("28 days left")).toBeVisible();
+    fireEvent.click(strip.getByRole("button", { name: /Annual leave/ }));
+
+    expect(
+      await screen.findByText(
+        /^Alice added 3 days on \d+ \w+ \d{4}: “Carried over from last year”\.$/,
+      ),
+    ).toBeVisible();
+  });
+
   it("shows the Worker's Leave and Absence alike", async () => {
     await held(sanne, annual, "2026-11-02", "2026-11-03");
     await held(sanne, sickness, "2026-06-08", "2026-06-08");
@@ -813,7 +847,7 @@ describe("deciding requests", () => {
     expect(
       (await page()).queryByRole("region", { name: "To decide" }),
     ).not.toBeInTheDocument();
-    const decided = await timeOff.ownTimeOff(paolo.id, asked.id);
+    const decided = await timeOff.ownTimeOff(paolo.id, asked.id, "2026-06-15");
     expect(decided?.history[0]).toMatchObject({
       after: { state: "approved" },
     });
@@ -900,9 +934,10 @@ describe("deciding requests", () => {
         context: contextOf(data, { policies, timeOff, ...annaApprover }),
       } as unknown as Parameters<typeof teamWorkerAction>[0]),
     ).rejects.toMatchObject({ init: { status: 403 } });
-    expect((await timeOff.ownTimeOff(anna.id, own[0]!.id))?.timeOff.state).toBe(
-      "requested",
-    );
+    expect(
+      (await timeOff.ownTimeOff(anna.id, own[0]!.id, "2026-06-15"))?.timeOff
+        .state,
+    ).toBe("requested");
   });
 
   it("opens a request in the sheet with Approve and Decline", async () => {

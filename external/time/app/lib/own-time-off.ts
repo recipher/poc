@@ -35,11 +35,13 @@ export type OwnChange =
 
 /**
  * What a Worker may do to their own Time off: change its dates as
- * `change` says, and end it as `cancel` says, withdrawing a request or
- * cancelling what stands. Neither when it's an Approver's to do.
+ * `change` says, give Open Absence a last day (`end`), and take it back
+ * as `cancel` says, withdrawing a request or cancelling what stands. None
+ * when it's an Approver's to do.
  */
 export interface WorkerMay {
   change?: OwnChange;
+  end?: true;
   cancel?: "withdraw" | "cancel";
 }
 
@@ -70,13 +72,15 @@ export function workerMay(
       };
     }
     case "recorded": {
-      if (backdating === undefined) return {};
+      // Open Absence is the Worker's to end, however far back it began:
+      // ending it is its own action, not a change of dates.
+      const end = timeOff.lastDay === null ? { end: true as const } : {};
+      if (backdating === undefined) return end;
       const earliest = earliestFirstDay(backdating, today);
-      if (earliest !== undefined && timeOff.firstDay < earliest) return {};
+      if (earliest !== undefined && timeOff.firstDay < earliest) return end;
       return {
-        // Ending Open Absence is its own action, not a change of dates.
         ...(timeOff.lastDay === null
-          ? {}
+          ? end
           : { change: { kind: "dates", ...(earliest ? { earliest } : {}) } }),
         cancel: "cancel",
       };

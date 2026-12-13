@@ -4,7 +4,7 @@ import {
   timeOffDataContext,
   type TimeOffWorker,
 } from "../data/time-off.server";
-import { balancesOf, leavesOf, leavesText } from "./balances";
+import { type Adjustment, balancesOf, leavesOf, leavesText } from "./balances";
 import { clashOf, type Clash } from "./clash";
 import type { EffectivePolicy } from "./effective-policy";
 import { leaveYearBounds, leaveYearOn } from "./leave-year";
@@ -14,7 +14,8 @@ import { todayContext } from "./today.server";
  * A Worker's Requested requests as Team's cards show them, each with what
  * it leaves of its Type's Balances, a shortfall warned of, and the clash
  * it makes with the rest of the Worker's Account: none for an Unallocated
- * Worker. `colours` are each Type's place in the palette.
+ * Worker. `colours` are each Type's place in the palette, `adjustments`
+ * the Worker's Adjustments, which their Entitlements include.
  */
 export async function requestsToDecideOf(
   context: Readonly<RouterContextProvider>,
@@ -22,10 +23,12 @@ export async function requestsToDecideOf(
     worker,
     policy,
     colours,
+    adjustments,
   }: {
     worker: TimeOffWorker;
     policy: EffectivePolicy;
     colours: Record<string, number>;
+    adjustments: readonly Adjustment[];
   },
 ) {
   const today = context.get(todayContext);
@@ -47,6 +50,7 @@ export async function requestsToDecideOf(
           worker.id,
           leaveYearBounds(policy.leaveYear, sorted[0]!).start,
           leaveYearBounds(policy.leaveYear, sorted.at(-1)!).end,
+          today,
         );
   const balances = sorted.flatMap((year) =>
     balancesOf({
@@ -56,6 +60,7 @@ export async function requestsToDecideOf(
       startDate: worker.startDate,
       days,
       today,
+      adjustments,
     }),
   );
   return Promise.all(

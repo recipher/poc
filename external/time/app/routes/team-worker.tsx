@@ -223,6 +223,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
               key={opened.id}
               timeOff={opened}
               calendar={calendar}
+              today={today}
               onClose={() => open(undefined)}
             >
               {own ? (

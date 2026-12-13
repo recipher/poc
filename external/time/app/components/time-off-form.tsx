@@ -9,6 +9,7 @@ import { isIsoDate } from "../lib/days";
 import { daysText, families, familyNames } from "../lib/policies";
 import {
   countTimeOff,
+  mayBeOpen,
   passedOverText,
   spanProblem,
   type TimeOffSpan,
@@ -38,7 +39,9 @@ const selectClass =
  * what they pass over without counting, what it leaves of the Type's
  * Balance in each Leave year it falls in, warning (never refusing) when
  * it's more than is left, and whether it goes to an Approver or is
- * recorded straight away; its button follows the Type.
+ * recorded straight away; its button follows the Type. Absence needing no
+ * approval that has begun may be left with no last day ("I don't know
+ * when I'll be back"), counted so far to today.
  * Time's own, for My time and Team's recording dialog alike: it posts
  * `intent` `add-time-off` to the page's action, and `onDone` once saved.
  */
@@ -80,18 +83,31 @@ export function TimeOffForm({
   const [half, setHalf] = useState("all");
   const [from, setFrom] = useState("morning");
   const [to, setTo] = useState("end");
+  const [openChosen, setOpenChosen] = useState(false);
 
   const { firstDay, lastDay } = draft;
-  const datesGiven = isIsoDate(firstDay) && isIsoDate(lastDay);
-  const oneDay = datesGiven && firstDay === lastDay;
-  const span: TimeOffSpan | undefined = datesGiven
-    ? {
-        firstDay,
-        lastDay,
-        startsAfternoon: oneDay ? half === "afternoon" : from === "afternoon",
-        endsMorning: oneDay ? half === "morning" : to === "midday",
-      }
-    : undefined;
+  const openOffered =
+    type !== undefined &&
+    isIsoDate(firstDay) &&
+    mayBeOpen(type.approval, firstDay, today);
+  const open = openOffered && openChosen;
+  const datesGiven = isIsoDate(firstDay) && (open || isIsoDate(lastDay));
+  const oneDay = !open && datesGiven && firstDay === lastDay;
+  const span: TimeOffSpan | undefined = !datesGiven
+    ? undefined
+    : open
+      ? {
+          firstDay,
+          lastDay: today,
+          startsAfternoon: from === "afternoon",
+          endsMorning: false,
+        }
+      : {
+          firstDay,
+          lastDay,
+          startsAfternoon: oneDay ? half === "afternoon" : from === "afternoon",
+          endsMorning: oneDay ? half === "morning" : to === "midday",
+        };
   const problem = span && spanProblem(span);
   const counted = span && !problem ? countTimeOff(calendar, span) : undefined;
   const passedOver = counted && passedOverText(counted.passedOver);
@@ -133,19 +149,21 @@ export function TimeOffForm({
             aria-invalid={errors.firstDay ? true : undefined}
           />
         </Field>
-        <Field id={`${id}-last`} label="Last day" error={errors.lastDay}>
-          <DatePicker
-            id={`${id}-last`}
-            name="lastDay"
-            value={lastDay}
-            min={firstDay || undefined}
-            onValueChange={(value) =>
-              onDraftChange({ firstDay, lastDay: value })
-            }
-            required
-            aria-invalid={errors.lastDay ? true : undefined}
-          />
-        </Field>
+        {!open && (
+          <Field id={`${id}-last`} label="Last day" error={errors.lastDay}>
+            <DatePicker
+              id={`${id}-last`}
+              name="lastDay"
+              value={lastDay}
+              min={firstDay || undefined}
+              onValueChange={(value) =>
+                onDraftChange({ firstDay, lastDay: value })
+              }
+              required
+              aria-invalid={errors.lastDay ? true : undefined}
+            />
+          </Field>
+        )}
       </div>
       <Field id={`${id}-type`} label="Type" error={errors.typeId}>
         <select
@@ -170,7 +188,29 @@ export function TimeOffForm({
           })}
         </select>
       </Field>
-      {oneDay ? (
+      {openOffered && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            name="open"
+            checked={openChosen}
+            onChange={(event) => setOpenChosen(event.target.checked)}
+          />
+          I don’t know when I’ll be back
+        </label>
+      )}
+      {open ? (
+        <Choice
+          name="from"
+          legend="Starts"
+          value={from}
+          onChange={setFrom}
+          options={[
+            ["morning", "From the morning"],
+            ["afternoon", "From the afternoon"],
+          ]}
+        />
+      ) : oneDay ? (
         <Choice
           name="half"
           legend="Half days"
@@ -216,7 +256,9 @@ export function TimeOffForm({
           <>
             <p>
               Counts <strong>{daysText(counted.total)}</strong>
-              {counted.total === 0 && ": it has no Working days"}
+              {open
+                ? " so far, growing each Working day until you end it"
+                : counted.total === 0 && ": it has no Working days"}
             </p>
             {passedOver && (
               <p className="text-muted-foreground">Not counted: {passedOver}</p>

@@ -22,9 +22,13 @@ import { todayContext } from "../lib/today.server";
 import { formValues } from "./policy-actions.server";
 import {
   timeOffDataContext,
+  type AddOpenAbsenceResult,
   type AddTimeOffResult,
   type ChangeTimeOffResult,
+  type EndOpenAbsenceResult,
+  type NewOpenAbsence,
   type NewTimeOff,
+  type OverlappingTimeOff,
 } from "./time-off.server";
 
 type Errors = Partial<Record<TimeOffField, string>>;
@@ -79,6 +83,65 @@ export function timeOffInput(
   return { ok: true, value: { workerId, typeId, ...span.value } };
 }
 
+/**
+ * The Open Absence the form's `values` give for the Worker with
+ * `workerId`, sent with `open` checked: a Type and a first day, starting
+ * in the afternoon when `from` says so, and no last day. Or each wrong
+ * field's error.
+ */
+export function openAbsenceInput(
+  workerId: string,
+  values: Record<string, string>,
+): { ok: true; value: NewOpenAbsence } | { ok: false; errors: Errors } {
+  const { typeId = "", firstDay = "" } = values;
+  const errors: Errors = {};
+  if (!typeId) errors.typeId = timeOffMessages.typeId;
+  if (!isIsoDate(firstDay)) errors.firstDay = timeOffMessages.firstDay;
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    value: {
+      workerId,
+      typeId,
+      firstDay,
+      startsAfternoon:
+        oneOf(rangeStarts, values.from, "morning") === "afternoon",
+    },
+  };
+}
+
+/**
+ * The last day the end form's `values` give Open Absence: `lastDay`,
+ * ending at midday when `to` says so. Or the last day's error.
+ */
+export function endInput(values: Record<string, string>):
+  | { ok: true; value: { lastDay: string; endsMorning: boolean } }
+  | {
+      ok: false;
+      errors: Errors;
+    } {
+  const { lastDay = "" } = values;
+  if (!isIsoDate(lastDay)) {
+    return { ok: false, errors: { lastDay: timeOffMessages.lastDay } };
+  }
+  return {
+    ok: true,
+    value: {
+      lastDay,
+      endsMorning: oneOf(rangeEnds, values.to, "end") === "midday",
+    },
+  };
+}
+
+/** Other Time off, named with its dates and state, as refusals say it. */
+const otherText = (other: OverlappingTimeOff) => {
+  const dates =
+    other.lastDay === null
+      ? `from ${shortDayText(other.firstDay)}, with no last day yet`
+      : spanText({ ...other, lastDay: other.lastDay });
+  return `your ${other.typeName}, ${dates} (${stateNames[other.state]})`;
+};
+
 /** `value` if it's one of `options`, otherwise `fallback`. */
 function oneOf<T extends string>(
   options: readonly T[],
@@ -92,20 +155,23 @@ function oneOf<T extends string>(
 export function refusalText(
   result:
     | Exclude<AddTimeOffResult, { ok: true }>
+    | Exclude<AddOpenAbsenceResult, { ok: true }>
     | Exclude<ChangeTimeOffResult, { ok: true }>,
   typeName: string | undefined,
 ): Errors {
   switch (result.failure) {
-    case "overlaps": {
-      const { other } = result;
-      const dates =
-        other.lastDay === null
-          ? `from ${shortDayText(other.firstDay)}, with no last day yet`
-          : spanText({ ...other, lastDay: other.lastDay });
+    case "overlaps":
       return {
-        form: `It overlaps your ${other.typeName}, ${dates} (${stateNames[other.state]}): change or cancel that first`,
+        form: `It overlaps ${otherText(result.other)}: change or cancel that first`,
       };
-    }
+    case "notOpenable":
+      return {
+        form: "Only Absence that needs no approval, starting today or earlier, can be left without a last day",
+      };
+    case "alreadyOpen":
+      return {
+        form: "You have Absence with no last day already: end it first",
+      };
     case "noWorkingDays":
       return {
         form: "It has no Working days: every day of it is a weekend day, a Holiday or a Closure",
@@ -134,10 +200,33 @@ export function refusalText(
   }
 }
 
+/** Why ending Open Absence was refused, in words, for its form. */
+export function endRefusalText(
+  result: Exclude<EndOpenAbsenceResult, { ok: true }>,
+): Errors {
+  switch (result.failure) {
+    case "overlaps":
+      return {
+        form: `It can’t end inside or after ${otherText(result.other)}: end it before then, or ask an Approver to cancel or cut that.`,
+      };
+    case "notASpan":
+      return { lastDay: "The last day can’t be before the first" };
+    case "noWorkingDays":
+      return {
+        form: "It would have no Working days: every day of it is a weekend day, a Holiday or a Closure",
+      };
+    case "notAllowed":
+      return { form: "This has a last day already" };
+    case "notFound":
+      throw data(null, { status: 404 });
+  }
+}
+
 /**
  * Acts on the Worker `workerId`'s own Time off, as My time's forms send:
- * adds it (`add-time-off`), changes its dates (`change-time-off`), or
- * cancels or withdraws it (`cancel-time-off`). The User is asked afresh
+ * adds it (`add-time-off`, with no last day when `open` is sent), changes
+ * its dates (`change-time-off`), gives Open Absence its last day
+ * (`end-time-off`), or cancels or withdraws it (`cancel-time-off`). The User is asked afresh
  * whether they own the Worker, with `HIGHER_CONSISTENCY` (ADR 0036):
  * nobody acts on My time for someone else. A form that doesn't validate,
  * or that the data refuses, comes back with each wrong field's error and
@@ -168,6 +257,17 @@ export async function ownTimeOffAction(
 
   switch (intent) {
     case "add-time-off": {
+      if (values.open === "on") {
+        const input = openAbsenceInput(workerId, values);
+        if (!input.ok) return refused(input.errors);
+        const result = await timeOff.addOpenAbsence(input.value, today);
+        if (result.ok) return saved;
+        const typeName =
+          result.failure === "tooFarBack"
+            ? await typeNameOf(input.value.typeId)
+            : undefined;
+        return refused(refusalText(result, typeName));
+      }
       const input = timeOffInput(workerId, values);
       if (!input.ok) return refused(input.errors);
       const result = await timeOff.addTimeOff(input.value, today);
@@ -188,9 +288,19 @@ export async function ownTimeOffAction(
       if (result.ok) return saved;
       const typeName =
         result.failure === "tooFarBack"
-          ? (await timeOff.ownTimeOff(workerId, id))?.timeOff.typeName
+          ? (await timeOff.ownTimeOff(workerId, id, today))?.timeOff.typeName
           : undefined;
       return refused(refusalText(result, typeName));
+    }
+    case "end-time-off": {
+      const end = endInput(values);
+      if (!end.ok) return refused(end.errors);
+      const result = await timeOff.endOpenAbsence(
+        { ...end.value, id, workerId },
+        today,
+      );
+      if (result.ok) return saved;
+      return refused(endRefusalText(result));
     }
     case "cancel-time-off": {
       const result = await timeOff.cancelOwnTimeOff({ id, workerId }, today);
@@ -245,6 +355,7 @@ export async function approverTimeOffAction(
         decision === "approve"
           ? { id, workerId, decision: "approved" }
           : { id, workerId, decision: "declined", reason },
+        context.get(todayContext),
       );
       if (result.ok) return { intent, ok: true } satisfies TimeOffFormResult;
       if (result.failure === "notFound") throw data(null, { status: 404 });
