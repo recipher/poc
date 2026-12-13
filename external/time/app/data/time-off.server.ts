@@ -17,7 +17,7 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import type { StandingDay } from "../lib/balances.ts";
-import { partsOf } from "../lib/days.ts";
+import { addDays, dayNumber, partsOf } from "../lib/days.ts";
 import {
   effectivePolicy,
   type EffectivePolicy,
@@ -27,8 +27,11 @@ import type { Family } from "../lib/policies.ts";
 import type { TimeOffChange } from "../lib/time-off-history.ts";
 import {
   correctedDays,
+  countOpenAbsence,
   countTimeOff,
+  type CountedDay,
   earliestFirstDay,
+  mayBeOpen,
   slotsOf,
   spanProblem,
   standingStates,
@@ -98,6 +101,64 @@ export type AddTimeOffResult =
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff };
+
+/**
+ * Open Absence a Worker reports: theirs, of a Type, from a first day,
+ * perhaps its afternoon, with no last day yet.
+ */
+export interface NewOpenAbsence {
+  workerId: string;
+  typeId: string;
+  firstDay: string;
+  startsAfternoon: boolean;
+}
+
+/**
+ * What reporting Open Absence did: recorded it, with the Standing Time
+ * off it has run into so far (`runsInto`), whose days it doesn't count; or
+ * refused it as `AddTimeOffResult` does, or because its Type needs
+ * approval or it starts after today (`notOpenable`), or the Worker has
+ * Open Absence already (`alreadyOpen`). Only its first half day must be
+ * free (ADR 0067).
+ */
+export type AddOpenAbsenceResult =
+  | Result<
+      TimeOff & { runsInto: OverlappingTimeOff[] },
+      | "workerNotFound"
+      | "workerArchived"
+      | "typeNotOffered"
+      | "notOpenable"
+      | "alreadyOpen"
+    >
+  | { ok: false; failure: "tooFarBack"; earliest: string }
+  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff };
+
+/** The last day given to a Worker's Open Absence, perhaps at midday. */
+export interface OpenAbsenceEnd {
+  id: string;
+  workerId: string;
+  lastDay: string;
+  endsMorning: boolean;
+}
+
+/**
+ * What ending Open Absence did: gave it its last day, or refused, as the
+ * Worker has no such Time off (`notFound`); it isn't Open Absence
+ * (`notAllowed`); the last day isn't one for its first (`notASpan`); it
+ * would count no Working day (`noWorkingDays`); or it would end inside or
+ * past `other` Standing Time off (`overlaps`).
+ */
+export type EndOpenAbsenceResult =
+  | Result<TimeOff, "notFound" | "notAllowed" | "notASpan" | "noWorkingDays">
+  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff };
+
+/** Open Absence as it stands today: its days so far, and what it runs into. */
+export interface OpenSoFar {
+  /** The Working days it counts so far, through today. */
+  soFar: number;
+  /** The Standing Time off it runs into so far, whose days it doesn't count. */
+  runsInto: OverlappingTimeOff[];
+}
 
 /** A change a Worker makes to their own Time off's dates. */
 export interface OwnTimeOffChange extends TimeOffSpan {
@@ -169,12 +230,14 @@ export interface TimeOffData {
   /**
    * Each counted day, from `from` to `to`, of the Worker with `workerId`'s
    * Standing Time off, by date, with its Type and state: what their
-   * Balances are worked out from (ADR 0069).
+   * Balances are worked out from (ADR 0069). Open Absence's days since its
+   * last write, through `today`, are worked out now (ADR 0066).
    */
   standingDays(
     workerId: string,
     from: string,
     to: string,
+    today: string,
   ): Promise<StandingDay[]>;
   /**
    * Adds Time off the Worker enters themself, on `today`, by the User, as
@@ -185,13 +248,46 @@ export interface TimeOffData {
    */
   addTimeOff(input: NewTimeOff, today: string): Promise<AddTimeOffResult>;
   /**
+   * Records Open Absence the Worker reports themself, on `today`, by the
+   * User: Recorded at once, with a row per Working day it counts through
+   * today, less those of the Standing Time off it runs into, its Added
+   * Change and `Time off added` in the outbox, `days` null in both.
+   * Refused as `AddOpenAbsenceResult` says. Takes the Worker's advisory
+   * lock, under which it checks there's no other Open Absence and its
+   * first half day is free.
+   */
+  addOpenAbsence(
+    input: NewOpenAbsence,
+    today: string,
+  ): Promise<AddOpenAbsenceResult>;
+  /**
+   * Gives the Worker's Open Absence its last day, on `today`, by the User:
+   * its rows written through today are kept, the rest of its days counted
+   * now, and those past its last day deleted; with its Edited Change and
+   * `Time off changed` in the outbox. Refused as `EndOpenAbsenceResult`
+   * says. Takes the Worker's advisory lock.
+   */
+  endOpenAbsence(
+    input: OpenAbsenceEnd,
+    today: string,
+  ): Promise<EndOpenAbsenceResult>;
+  /**
    * The Worker with `workerId`'s Time off with `id`, in any state, with
    * its History newest first, or none when they have no such Time off.
    */
   ownTimeOff(
     workerId: string,
     id: string,
-  ): Promise<{ timeOff: TimeOff; history: TimeOffHistoryChange[] } | undefined>;
+    today: string,
+  ): Promise<
+    | {
+        timeOff: TimeOff;
+        history: TimeOffHistoryChange[];
+        /** For Standing Open Absence, how it stands today. */
+        open?: OpenSoFar;
+      }
+    | undefined
+  >;
   /**
    * The Worker with `workerId`'s Declined and Cancelled Time off touching
    * `from` to `to`, by first day.
@@ -318,6 +414,16 @@ const isOverlap = (error: unknown) =>
   "constraint" in error &&
   error.constraint === "time_off_no_overlap";
 
+/** Whether `error` is the partial unique index refusing a second Open Absence. */
+const isOpenTaken = (error: unknown) =>
+  error instanceof Error &&
+  "constraint" in error &&
+  error.constraint === "time_off_open_key";
+
+/** The half-day slot `firstDay` starts at, in its afternoon or not. */
+const firstSlotOf = (firstDay: string, startsAfternoon: boolean) =>
+  dayNumber(firstDay) * 2 + (startsAfternoon ? 1 : 0);
+
 /**
  * Time's Time off, read and written as `author`, whom writes record as
  * their Author. Each write adds its Change and its Event in its own
@@ -333,18 +439,17 @@ export function createTimeOffData(
   const timeData = createTimeData(db);
 
   /**
-   * The Standing Time off of `workerId` sharing a half day with `span`, in
-   * `trx`: with an end date, by its slots; an Open Absence, by its days to
-   * `today`, the days it holds so far.
+   * The Standing Time off of `workerId` sharing a half day with the slots
+   * `from` to `to` (`slotsOf`), in `trx`: with an end date, by its slots;
+   * an Open Absence, by its days to `today`, the days it holds so far.
    */
   const overlapping = (
     trx: Kysely<DB>,
     workerId: string,
-    span: TimeOffSpan,
+    { from, to }: { from: number; to: number },
     today: string,
     except?: string,
   ) => {
-    const { from, to } = slotsOf(span);
     const wanted = sql`int4range(${from}::int, ${to}::int, '[]')`;
     return trx
       .selectFrom("timeOff")
@@ -486,6 +591,99 @@ export function createTimeOffData(
     ).map(({ date, amount }) => ({ date, amount: Number(amount) }));
 
   /**
+   * The Worker's Standing Time off with an end date touching `from` to
+   * `to`, other than `except`, by first day: what Open Absence over those
+   * days runs into, and doesn't count.
+   */
+  const standingWithin = async (
+    on: Kysely<DB>,
+    workerId: string,
+    from: string,
+    to: string,
+    except?: string,
+  ): Promise<OverlappingTimeOff[]> => {
+    const rows = await on
+      .selectFrom("timeOff")
+      .innerJoin("types", "types.id", "timeOff.typeId")
+      .select([
+        "timeOff.id",
+        "types.name as typeName",
+        "timeOff.state",
+        "timeOff.firstDay",
+        "timeOff.lastDay",
+        "timeOff.startsAfternoon",
+        "timeOff.endsMorning",
+      ])
+      .where("timeOff.workerId", "=", workerId)
+      .where("timeOff.state", "in", standingStates)
+      .where("timeOff.lastDay", "is not", null)
+      .where("timeOff.firstDay", "<=", to)
+      .where("timeOff.lastDay", ">=", from)
+      .$if(except !== undefined, (query) =>
+        query.where("timeOff.id", "!=", except!),
+      )
+      .orderBy("timeOff.firstDay")
+      .execute();
+    return rows;
+  };
+
+  /** Spans of Time off that has an end date. */
+  const spansOf = (pieces: readonly OverlappingTimeOff[]): TimeOffSpan[] =>
+    pieces.flatMap((piece) =>
+      piece.lastDay === null ? [] : [{ ...piece, lastDay: piece.lastDay }],
+    );
+
+  /**
+   * The Worker's Standing Open Absence, if any, with the days it counts
+   * since its last write through `today`, by the calendar now, less those
+   * of the Time off it runs into (ADR 0066), and what it runs into so far.
+   */
+  const openSince = async (on: Kysely<DB>, workerId: string, today: string) => {
+    const open = await on
+      .selectFrom("timeOff")
+      .select([
+        "id",
+        "typeId",
+        "firstDay",
+        "startsAfternoon",
+        "countedTo",
+        (eb) =>
+          eb
+            .selectFrom("timeOffDays")
+            .select((days) => days.fn.max("date").as("lastCounted"))
+            .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
+            .as("lastCounted"),
+      ])
+      .where("workerId", "=", workerId)
+      .where("state", "=", "recorded")
+      .where("lastDay", "is", null)
+      .executeTakeFirst();
+    if (!open) return undefined;
+    const runsInto = await standingWithin(
+      on,
+      workerId,
+      open.firstDay,
+      today,
+      open.id,
+    );
+    const since = open.countedTo ?? open.lastCounted;
+    const from = since === null ? open.firstDay : addDays(since, 1);
+    let days: CountedDay[] = [];
+    if (from <= today) {
+      const calendar = await calendarFor(workerId, open.firstDay, today);
+      days = calendar
+        ? countOpenAbsence(
+            calendar,
+            open,
+            today,
+            spansOf(runsInto),
+          ).days.filter(({ date }) => date >= from)
+        : [];
+    }
+    return { open, runsInto, days };
+  };
+
+  /**
    * Adds the Edited Change a write made to Time off, from `before` to
    * `after`, and `Time off changed` in the outbox, whose `before` holds
    * what the Change's does (ADR 0019).
@@ -571,7 +769,7 @@ export function createTimeOffData(
       return timeOffTouching(workerId, from, to, ["declined", "cancelled"]);
     },
 
-    async ownTimeOff(workerId, id) {
+    async ownTimeOff(workerId, id, today) {
       if (!ulid.test(id)) return undefined;
       const row = await timeOffQuery(db)
         .where("timeOff.id", "=", id)
@@ -583,8 +781,21 @@ export function createTimeOffData(
         id,
         size: 100,
       });
+      const timeOff = timeOffOf(row);
+      const since =
+        timeOff.lastDay === null && timeOff.state === "recorded"
+          ? await openSince(db, workerId, today)
+          : undefined;
       return {
-        timeOff: timeOffOf(row),
+        timeOff,
+        ...(since && since.open.id === id
+          ? {
+              open: {
+                soFar: Number(row.days ?? 0) + totalOf(since.days),
+                runsInto: since.runsInto,
+              },
+            }
+          : {}),
         history: changes.map((change) => ({
           id: change.id,
           kind: change.kind,
@@ -599,7 +810,7 @@ export function createTimeOffData(
 
     async changeOwnTimeOff(input, today) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
-      const current = await data.ownTimeOff(input.workerId, input.id);
+      const current = await data.ownTimeOff(input.workerId, input.id, today);
       if (!current) return { ok: false, failure: "notFound" };
       const found = await data.workerPolicy(input.workerId);
       if (!found) return { ok: false, failure: "notFound" };
@@ -622,7 +833,7 @@ export function createTimeOffData(
         const other = await overlapping(
           trx,
           input.workerId,
-          input,
+          slotsOf(input),
           today,
           input.id,
         );
@@ -710,7 +921,7 @@ export function createTimeOffData(
     },
 
     async cancelOwnTimeOff(input, today) {
-      const current = await data.ownTimeOff(input.workerId, input.id);
+      const current = await data.ownTimeOff(input.workerId, input.id, today);
       if (!current) return { ok: false, failure: "notFound" };
       const found = await data.workerPolicy(input.workerId);
       if (!found) return { ok: false, failure: "notFound" };
@@ -753,29 +964,44 @@ export function createTimeOffData(
       return result;
     },
 
-    async standingDays(workerId, from, to) {
-      const rows = await db
-        .selectFrom("timeOffDays")
-        .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
-        .select([
-          "timeOff.typeId",
-          "timeOff.state",
-          "timeOffDays.date",
-          "timeOffDays.amount",
-        ])
-        .where("timeOff.workerId", "=", workerId)
-        .where("timeOff.state", "in", standingStates)
-        .where("timeOffDays.date", ">=", from)
-        .where("timeOffDays.date", "<=", to)
-        .orderBy("timeOffDays.date")
-        .orderBy("timeOff.id")
-        .execute();
-      return rows.map((row) => ({
+    async standingDays(workerId, from, to, today) {
+      const [rows, since] = await Promise.all([
+        db
+          .selectFrom("timeOffDays")
+          .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
+          .select([
+            "timeOff.typeId",
+            "timeOff.state",
+            "timeOffDays.date",
+            "timeOffDays.amount",
+          ])
+          .where("timeOff.workerId", "=", workerId)
+          .where("timeOff.state", "in", standingStates)
+          .where("timeOffDays.date", ">=", from)
+          .where("timeOffDays.date", "<=", to)
+          .orderBy("timeOffDays.date")
+          .orderBy("timeOff.id")
+          .execute(),
+        openSince(db, workerId, today),
+      ]);
+      const stored = rows.map((row) => ({
         typeId: row.typeId,
         state: row.state as StandingDay["state"],
         date: row.date,
         amount: Number(row.amount),
       }));
+      if (!since) return stored;
+      const workedOut = since.days
+        .filter(({ date }) => date >= from && date <= to)
+        .map(({ date, amount }) => ({
+          typeId: since.open.typeId,
+          state: "recorded" as const,
+          date,
+          amount,
+        }));
+      return [...stored, ...workedOut].sort((a, b) =>
+        a.date.localeCompare(b.date),
+      );
     },
 
     async addTimeOff(input, today) {
@@ -807,7 +1033,7 @@ export function createTimeOffData(
       if (counted.total === 0) return { ok: false, failure: "noWorkingDays" };
 
       const refusedOverlap = async (trx: Kysely<DB>) => {
-        const other = await overlapping(trx, worker.id, input, today);
+        const other = await overlapping(trx, worker.id, slotsOf(input), today);
         return other
           ? ({ ok: false, failure: "overlaps", other } as const)
           : undefined;
@@ -881,6 +1107,259 @@ export function createTimeOffData(
                 endsMorning: row.endsMorning,
                 days: counted.total,
               },
+            };
+          });
+      } catch (error) {
+        // The constraint backs up the check above: name what it clashed with.
+        if (!isOverlap(error)) throw error;
+        const overlap = await refusedOverlap(db);
+        if (!overlap) throw error;
+        return overlap;
+      }
+      if (announced) await drainAfterWrite(db, publisher);
+      return result;
+    },
+
+    async addOpenAbsence(input, today) {
+      const found = await data.workerPolicy(input.workerId);
+      if (!found) return { ok: false, failure: "workerNotFound" };
+      const { worker, policy } = found;
+      if (worker.archived) return { ok: false, failure: "workerArchived" };
+      const offered = policy.types.find(({ type }) => type.id === input.typeId);
+      if (!offered) return { ok: false, failure: "typeNotOffered" };
+      if (!mayBeOpen(offered.settings.approval, input.firstDay, today)) {
+        return { ok: false, failure: "notOpenable" };
+      }
+      const earliest = earliestFirstDay(offered.settings.backdating, today);
+      if (earliest !== undefined && input.firstDay < earliest) {
+        return { ok: false, failure: "tooFarBack", earliest };
+      }
+      const calendar = await calendarFor(worker.id, input.firstDay, today);
+      if (!calendar) return { ok: false, failure: "workerNotFound" };
+      const firstSlot = firstSlotOf(input.firstDay, input.startsAfternoon);
+
+      /** What refuses it now, in `trx`: another Open Absence, or its first half day held. */
+      const refused = async (trx: Kysely<DB>) => {
+        const already = await trx
+          .selectFrom("timeOff")
+          .select("id")
+          .where("workerId", "=", worker.id)
+          .where("state", "=", "recorded")
+          .where("lastDay", "is", null)
+          .executeTakeFirst();
+        if (already) return { ok: false, failure: "alreadyOpen" } as const;
+        const other = await overlapping(
+          trx,
+          worker.id,
+          { from: firstSlot, to: firstSlot },
+          today,
+        );
+        return other
+          ? ({ ok: false, failure: "overlaps", other } as const)
+          : undefined;
+      };
+
+      let announced = false;
+      let result: AddOpenAbsenceResult;
+      try {
+        result = await db
+          .transaction()
+          .execute(async (trx): Promise<AddOpenAbsenceResult> => {
+            await lockWorker(trx, worker.id);
+            const refusal = await refused(trx);
+            if (refusal) return refusal;
+            const runsInto = await standingWithin(
+              trx,
+              worker.id,
+              input.firstDay,
+              today,
+            );
+            const counted = countOpenAbsence(
+              calendar,
+              input,
+              today,
+              spansOf(runsInto),
+            );
+            const row = await trx
+              .insertInto("timeOff")
+              .values({
+                id: newId(),
+                workerId: worker.id,
+                typeId: input.typeId,
+                state: "recorded",
+                firstDay: input.firstDay,
+                lastDay: null,
+                startsAfternoon: input.startsAfternoon,
+                endsMorning: false,
+                countedTo: today,
+                createdBy: author,
+                updatedBy: author,
+              })
+              .returning(writtenColumns)
+              .executeTakeFirstOrThrow();
+            if (counted.days.length > 0) {
+              await trx
+                .insertInto("timeOffDays")
+                .values(
+                  counted.days.map(({ date, amount }) => ({
+                    timeOffId: row.id,
+                    date,
+                    amount: String(amount),
+                  })),
+                )
+                .execute();
+            }
+            await addChange(trx, {
+              record: "time-off",
+              kind: "added",
+              by: author,
+              before: null,
+              after: changeFields(row, null),
+            });
+            await addToOutbox(trx, {
+              source: timeSource,
+              detailType: timeOffDetailTypes.added,
+              detail: {
+                id: newId(),
+                by: author,
+                timeOff: timeOffRecordOf(row, null),
+                typeName: offered.type.name,
+              },
+            } satisfies TimeOffEvent);
+            announced = true;
+            return {
+              ok: true,
+              value: {
+                id: row.id,
+                workerId: row.workerId,
+                typeId: row.typeId,
+                typeName: offered.type.name,
+                family: offered.type.family,
+                state: row.state,
+                firstDay: row.firstDay,
+                lastDay: null,
+                startsAfternoon: row.startsAfternoon,
+                endsMorning: row.endsMorning,
+                days: null,
+                runsInto,
+              },
+            };
+          });
+      } catch (error) {
+        // The index backs up the check above.
+        if (!isOpenTaken(error)) throw error;
+        return { ok: false, failure: "alreadyOpen" };
+      }
+      if (announced) await drainAfterWrite(db, publisher);
+      return result;
+    },
+
+    async endOpenAbsence(input, today) {
+      const current = await data.ownTimeOff(input.workerId, input.id, today);
+      if (!current) return { ok: false, failure: "notFound" };
+      const was = current.timeOff;
+      if (was.lastDay !== null || was.state !== "recorded") {
+        return { ok: false, failure: "notAllowed" };
+      }
+      const after: TimeOffSpan = {
+        firstDay: was.firstDay,
+        lastDay: input.lastDay,
+        startsAfternoon: was.startsAfternoon,
+        endsMorning: input.endsMorning,
+      };
+      if (spanProblem(after)) return { ok: false, failure: "notASpan" };
+      const calendar = await calendarFor(
+        input.workerId,
+        was.firstDay,
+        input.lastDay > today ? input.lastDay : today,
+      );
+      if (!calendar) return { ok: false, failure: "notFound" };
+
+      const refusedOverlap = async (trx: Kysely<DB>) => {
+        const other = await overlapping(
+          trx,
+          input.workerId,
+          slotsOf(after),
+          today,
+          input.id,
+        );
+        return other
+          ? ({ ok: false, failure: "overlaps", other } as const)
+          : undefined;
+      };
+
+      let announced = false;
+      let result: EndOpenAbsenceResult;
+      try {
+        result = await db
+          .transaction()
+          .execute(async (trx): Promise<EndOpenAbsenceResult> => {
+            await lockWorker(trx, input.workerId);
+            const before = await lockedRow(trx, input);
+            if (!before) return { ok: false, failure: "notFound" };
+            if (before.lastDay !== null || before.state !== "recorded") {
+              return { ok: false, failure: "notAllowed" };
+            }
+            const overlap = await refusedOverlap(trx);
+            if (overlap) return overlap;
+            const { countedTo } = await trx
+              .selectFrom("timeOff")
+              .select("countedTo")
+              .where("id", "=", before.id)
+              .executeTakeFirstOrThrow();
+            const counted = await countedOf(trx, before.id);
+            // Rows written through its last write stay as they are; the
+            // days since are counted now, as a read would; those past its
+            // last day go (ADR 0066).
+            const writtenTo =
+              countedTo ?? counted.at(-1)?.date ?? addDays(before.firstDay, -1);
+            const corrected = correctedDays(
+              { ...after, lastDay: writtenTo, endsMorning: false },
+              counted,
+              after,
+              calendar,
+            );
+            if (corrected.total === 0) {
+              return { ok: false, failure: "noWorkingDays" };
+            }
+            const ended = await trx
+              .updateTable("timeOff")
+              .set({
+                lastDay: input.lastDay,
+                endsMorning: input.endsMorning,
+                countedTo: null,
+                version: sql<number>`version + 1`,
+                updatedAt: sql<Date>`now()`,
+                updatedBy: author,
+              })
+              .where("id", "=", before.id)
+              .returning(writtenColumns)
+              .executeTakeFirstOrThrow();
+            await trx
+              .deleteFrom("timeOffDays")
+              .where("timeOffId", "=", before.id)
+              .execute();
+            await trx
+              .insertInto("timeOffDays")
+              .values(
+                corrected.days.map(({ date, amount }) => ({
+                  timeOffId: before.id,
+                  date,
+                  amount: String(amount),
+                })),
+              )
+              .execute();
+            await changed(trx, {
+              before,
+              beforeDays: null,
+              after: ended,
+              afterDays: corrected.total,
+              typeName: was.typeName,
+            });
+            announced = true;
+            return {
+              ok: true,
+              value: { ...was, ...spanOf(ended), days: corrected.total },
             };
           });
       } catch (error) {

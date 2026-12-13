@@ -60,7 +60,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const opened =
     openedId === null
       ? undefined
-      : await timeOffData.ownTimeOff(myTime, openedId);
+      : await timeOffData.ownTimeOff(myTime, openedId, today);
   if (openedId !== null) {
     if (!opened) {
       url.searchParams.delete("timeoff");
@@ -89,6 +89,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
       myTime,
       leaveYearBounds(policy.leaveYear, year - 1).start,
       leaveYearBounds(policy.leaveYear, year + 1).end,
+      today,
     ),
   ]);
   if (!input) throw data(null, { status: 404 });
@@ -131,6 +132,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     declinedAndCancelled: settled,
     opened: opened && {
       ...opened.timeOff,
+      ...(opened.open ? { open: opened.open } : {}),
       colour: colours[opened.timeOff.typeId] ?? 0,
       history: historyLines(opened.history),
       may: workerMay(
@@ -275,6 +277,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       key={opened.id}
       timeOff={opened}
       calendar={calendar}
+      today={today}
       onClose={() => open(undefined)}
     />
   );

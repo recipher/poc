@@ -3,9 +3,11 @@ import { describe, expect, it } from "vitest";
 
 import {
   correctedDays,
+  countOpenAbsence,
   countTimeOff,
   earliestFirstDay,
   halvesOn,
+  mayBeOpen,
   passedOverText,
   spanProblem,
   spanText,
@@ -272,5 +274,70 @@ describe("the days a change of dates counts", () => {
       ],
       total: 1.5,
     });
+  });
+});
+
+describe("counting Open Absence", () => {
+  it("counts each Working day from its first through the day given", () => {
+    // Monday 14 December, starting in the afternoon, through Wednesday 16.
+    expect(
+      countOpenAbsence(
+        calendar,
+        { firstDay: "2026-12-14", startsAfternoon: true },
+        "2026-12-16",
+        [],
+      ),
+    ).toEqual({
+      days: [
+        { date: "2026-12-14", amount: 0.5 },
+        { date: "2026-12-15", amount: 1 },
+        { date: "2026-12-16", amount: 1 },
+      ],
+      total: 2.5,
+    });
+  });
+
+  it("leaves out the halves other Standing Time off holds: the Leave keeps them", () => {
+    const counted = countOpenAbsence(
+      calendar,
+      { firstDay: "2026-12-14", startsAfternoon: false },
+      "2026-12-18",
+      [
+        span("2026-12-15", "2026-12-16", { endsMorning: true }),
+        span("2026-12-18", "2026-12-18"),
+      ],
+    );
+
+    expect(counted).toEqual({
+      days: [
+        { date: "2026-12-14", amount: 1 },
+        { date: "2026-12-16", amount: 0.5 },
+        { date: "2026-12-17", amount: 1 },
+      ],
+      total: 2.5,
+    });
+  });
+
+  it("counts nothing through a day before its first", () => {
+    expect(
+      countOpenAbsence(
+        calendar,
+        { firstDay: "2026-12-14", startsAfternoon: false },
+        "2026-12-13",
+        [],
+      ),
+    ).toEqual({ days: [], total: 0 });
+  });
+});
+
+describe("whether Time off may have no last day", () => {
+  it("may for a Type needing no approval, starting today or earlier", () => {
+    expect(mayBeOpen(false, "2026-06-15", "2026-06-15")).toBe(true);
+    expect(mayBeOpen(false, "2026-06-01", "2026-06-15")).toBe(true);
+  });
+
+  it("may not for a Type needing approval, or starting after today", () => {
+    expect(mayBeOpen(true, "2026-06-15", "2026-06-15")).toBe(false);
+    expect(mayBeOpen(false, "2026-06-16", "2026-06-15")).toBe(false);
   });
 });

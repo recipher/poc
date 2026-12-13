@@ -241,3 +241,50 @@ export function correctedDays(
     total: days.reduce((total, { amount }) => total + amount, 0),
   };
 }
+
+/** Open Absence as its count reads it: where it starts. */
+export interface OpenStart {
+  firstDay: string;
+  startsAfternoon: boolean;
+}
+
+/**
+ * What Open Absence starting at `open` counts by `calendar` from its first
+ * day through `through` (ADRs 0066, 0067): each Working day's halves, less
+ * those `others`, the Worker's other Standing Time off, hold, as Leave it
+ * runs into keeps its days.
+ */
+export function countOpenAbsence(
+  calendar: WorkingCalendar,
+  open: OpenStart,
+  through: string,
+  others: readonly TimeOffSpan[],
+) {
+  const days: CountedDay[] = [];
+  if (through >= open.firstDay) {
+    const span = { ...open, lastDay: through, endsMorning: false };
+    for (const { date } of countTimeOff(calendar, span).days) {
+      const { morning, afternoon } = halvesOn(span, date);
+      const held = others.map((other) => halvesOn(other, date));
+      const free = (half: "morning" | "afternoon") =>
+        !held.some((halves) => halves[half]);
+      const amount =
+        (morning && free("morning") ? 0.5 : 0) +
+        (afternoon && free("afternoon") ? 0.5 : 0);
+      if (amount > 0) days.push({ date, amount });
+    }
+  }
+  return {
+    days,
+    total: days.reduce((total, { amount }) => total + amount, 0),
+  };
+}
+
+/**
+ * Whether Time off of a Type needing `approval`, starting on `firstDay`,
+ * may have no last day on `today`: only Absence needing no approval that
+ * has begun.
+ */
+export function mayBeOpen(approval: boolean, firstDay: string, today: string) {
+  return !approval && firstDay <= today;
+}

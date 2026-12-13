@@ -38,6 +38,19 @@ export interface OpenedTimeOff {
   history: HistoryLine[];
   /** What the User may do to it now. */
   may: WorkerMay;
+  /** For Open Absence, how it stands today. */
+  open?: {
+    soFar: number;
+    runsInto: {
+      id: string;
+      typeName: string;
+      state: TimeOffState;
+      firstDay: string;
+      lastDay: string | null;
+      startsAfternoon: boolean;
+      endsMorning: boolean;
+    }[];
+  };
 }
 
 /** Its dates in words, an Open one's from its first day. */
@@ -49,20 +62,24 @@ const datesText = (timeOff: OpenedTimeOff) =>
 /**
  * Opened Time off: its Type, state, dates, count and History, and only
  * what the User may do to it now: change its dates, give back days still
- * to come, withdraw or cancel it. Where they may do nothing, it says who
- * can. Time's own, for My time's panel and sheet.
+ * to come, end Open Absence, withdraw or cancel it. Open Absence says
+ * what it counts so far and the Leave it runs into. Where they may do
+ * nothing, it says who can. Time's own, for My time's panel and sheet.
  */
 export function TimeOffDetail({
   timeOff,
   calendar,
+  today,
   onClose,
 }: {
   timeOff: OpenedTimeOff;
   /** The Worker's Working days, to count changed dates before they're sent. */
   calendar: WorkingCalendar;
+  today: string;
   onClose: () => void;
 }) {
   const [changing, setChanging] = useState(false);
+  const [ending, setEnding] = useState(false);
   const { may } = timeOff;
   const standing = ["requested", "approved", "recorded"].includes(
     timeOff.state,
@@ -89,9 +106,23 @@ export function TimeOffDetail({
         {datesText(timeOff)}
         <span className="text-muted-foreground">
           {" · "}
-          {timeOff.days === null ? "counting so far" : daysText(timeOff.days)}
+          {timeOff.days !== null
+            ? daysText(timeOff.days)
+            : timeOff.open
+              ? `${daysText(timeOff.open.soFar)} so far`
+              : "counting so far"}
         </span>
       </p>
+      {timeOff.open?.runsInto.map((other) => (
+        <p key={other.id} className="text-muted-foreground">
+          It runs into your {other.typeName},{" "}
+          {other.lastDay === null
+            ? shortDayText(other.firstDay)
+            : spanText({ ...other, lastDay: other.lastDay })}{" "}
+          ({stateNames[other.state]}): those days stay {other.typeName} and
+          aren’t counted here.
+        </p>
+      ))}
       <section aria-label="History">
         <ol className="flex flex-col gap-1 border-l pl-3 text-xs text-muted-foreground">
           {timeOff.history.map((line) => (
@@ -104,7 +135,14 @@ export function TimeOffDetail({
           ))}
         </ol>
       </section>
-      {changing && may.change ? (
+      {ending && may.end ? (
+        <EndAbsence
+          timeOff={timeOff}
+          calendar={calendar}
+          today={today}
+          onDone={() => setEnding(false)}
+        />
+      ) : changing && may.change ? (
         <ChangeDates
           // A fresh editor each time it's opened, as the Time off now is.
           key={`${timeOff.firstDay}${timeOff.lastDay}`}
@@ -113,8 +151,13 @@ export function TimeOffDetail({
           calendar={calendar}
           onDone={() => setChanging(false)}
         />
-      ) : may.change || may.cancel ? (
+      ) : may.change || may.end || may.cancel ? (
         <div className="flex flex-wrap gap-2">
+          {may.end && (
+            <Button size="sm" variant="outline" onClick={() => setEnding(true)}>
+              End it
+            </Button>
+          )}
           {may.change && (
             <Button
               size="sm"
@@ -324,6 +367,101 @@ function ChangeDates({
       <div className="flex gap-2">
         <Button size="sm" type="submit" disabled={fetcher.state !== "idle"}>
           {giveBack ? "Give back" : "Save"}
+        </Button>
+        <Button size="sm" type="button" variant="ghost" onClick={onDone}>
+          Never mind
+        </Button>
+      </div>
+    </fetcher.Form>
+  );
+}
+
+/**
+ * Gives Open Absence its last day, perhaps ending at midday, today's
+ * unless changed. Says what it would count before it's sent.
+ */
+function EndAbsence({
+  timeOff,
+  calendar,
+  today,
+  onDone,
+}: {
+  timeOff: OpenedTimeOff;
+  calendar: WorkingCalendar;
+  today: string;
+  onDone: () => void;
+}) {
+  const id = useId();
+  const fetcher = useFetcher<TimeOffFormResult>();
+  const result = fetcher.state === "idle" ? fetcher.data : undefined;
+  const saved = result !== undefined && "ok" in result;
+  useEffect(() => {
+    if (saved) onDone();
+  }, [saved, onDone]);
+  const errors: Partial<Record<TimeOffField, string>> =
+    result && "errors" in result ? result.errors : {};
+
+  const [lastDay, setLastDay] = useState(
+    today < timeOff.firstDay ? timeOff.firstDay : today,
+  );
+  const [to, setTo] = useState("end");
+  const span: TimeOffSpan | undefined = isIsoDate(lastDay)
+    ? {
+        firstDay: timeOff.firstDay,
+        lastDay,
+        startsAfternoon: timeOff.startsAfternoon,
+        endsMorning: to === "midday",
+      }
+    : undefined;
+  const problem = span && spanProblem(span);
+  const counted = span && !problem ? countTimeOff(calendar, span) : undefined;
+
+  return (
+    <fetcher.Form
+      method="post"
+      noValidate
+      aria-label="End absence"
+      className="flex flex-col gap-3 rounded-md border bg-muted/40 p-3"
+    >
+      <input type="hidden" name="intent" value="end-time-off" />
+      <input type="hidden" name="id" value={timeOff.id} />
+      <Field id={`${id}-last`} label="Last day" error={errors.lastDay}>
+        <DatePicker
+          id={`${id}-last`}
+          name="lastDay"
+          value={lastDay}
+          min={timeOff.firstDay}
+          onValueChange={setLastDay}
+          required
+        />
+      </Field>
+      <Choice
+        name="to"
+        legend="Ends"
+        value={to}
+        onChange={setTo}
+        options={[
+          ["end", "To the end of the day"],
+          ["midday", "To midday"],
+        ]}
+      />
+      <p aria-live="polite">
+        {problem ? (
+          <span className="text-destructive">{problem}</span>
+        ) : counted ? (
+          <>
+            Counts <strong>{daysText(counted.total)}</strong>.
+          </>
+        ) : null}
+      </p>
+      {errors.form && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {errors.form}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button size="sm" type="submit" disabled={fetcher.state !== "idle"}>
+          Save
         </Button>
         <Button size="sm" type="button" variant="ghost" onClick={onDone}>
           Never mind

@@ -98,10 +98,19 @@ describe("what a Worker may do", () => {
     ).toEqual({});
   });
 
-  it("cancels, but doesn't change the dates of, Open Absence", () => {
+  it("ends or cancels, but doesn't change the dates of, Open Absence", () => {
     expect(
       workerMay(piece("recorded", "2026-06-12", null), "unlimited", today),
-    ).toEqual({ cancel: "cancel" });
+    ).toEqual({ end: true, cancel: "cancel" });
+  });
+
+  it("ends Open Absence however far back it began, or when its Type is no longer offered", () => {
+    expect(workerMay(piece("recorded", "2026-01-05", null), 7, today)).toEqual({
+      end: true,
+    });
+    expect(
+      workerMay(piece("recorded", "2026-06-12", null), undefined, today),
+    ).toEqual({ end: true });
   });
 
   it.each(["declined", "cancelled"] as const)(

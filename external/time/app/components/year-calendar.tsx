@@ -55,7 +55,13 @@ function heldOn(
 ) {
   let morning: CalendarTimeOff | undefined;
   let afternoon: CalendarTimeOff | undefined;
-  for (const piece of timeOff) {
+  // Time off with a last day first: Open Absence never takes a half that
+  // Leave it runs into holds (ADR 0067).
+  const ordered = [
+    ...timeOff.filter(({ lastDay }) => lastDay !== null),
+    ...timeOff.filter(({ lastDay }) => lastDay === null),
+  ];
+  for (const piece of ordered) {
     const lastDay =
       piece.lastDay ?? (today < piece.firstDay ? piece.firstDay : today);
     const halves = halvesOn({ ...piece, lastDay }, date);

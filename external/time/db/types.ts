@@ -123,6 +123,7 @@ export interface PolicyTypes {
 }
 
 export interface TimeOff {
+  countedTo: string | null;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
   endsMorning: Generated<boolean>;
