@@ -126,7 +126,7 @@ export interface Asker {
 }
 
 /** Why a request got no answer, safe to log: no tuple, so no email. */
-class NoAnswer extends Error {
+export class NoAnswer extends Error {
   readonly retry: boolean;
   constructor(reason: string, retry: boolean) {
     super(reason);
@@ -162,8 +162,11 @@ async function withTimeout<T>(request: () => Promise<T>): Promise<T> {
   }
 }
 
-/** `request`, asked again once if it fails or times out, unless throttled. */
-async function withRetry<T>(request: () => Promise<T>): Promise<T> {
+/**
+ * `request`, asked again once if it fails or times out, unless throttled:
+ * a failure the second time, or a throttle, rejects with a `NoAnswer`.
+ */
+export async function withRetry<T>(request: () => Promise<T>): Promise<T> {
   try {
     return await withTimeout(request);
   } catch (error) {

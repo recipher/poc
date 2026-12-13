@@ -1,11 +1,12 @@
 // FGA, which decides what a User may see and do (ADRs 0033, 0036, 0039).
 // Two links in the shape of `FgaLink`: `Fga`, with the `reader` client's
 // credentials, for every server that asks; and `FgaWriter`, with the
-// `writer` client's, for Worker, Account and Access, which write tuples.
-// `FgaDeploy`, the `deploy` client's, is linked to nothing: the deploy and
+// `writer` client's, for Worker, Account and Access, which write tuples;
+// and `InboxFga`, with the `inbox` client's, for `InboxSubscriber`'s
+// ListUsers alone (ADR 0072). `FgaDeploy`, the `deploy` client's, is linked to nothing: the deploy and
 // the hand-run scripts (through `sst shell`) use it.
 //
-// Under `sst dev`, and so in Isolation, both are a store of the local
+// Under `sst dev`, and so in Isolation, all three are a store of the local
 // OpenFGA, which needs no credentials. `qa` gets its own Auth0 FGA store,
 // and production one once it has a Shell; other deployed stages get none.
 
@@ -32,7 +33,7 @@ const cloudStages = ["qa", "production"];
 const writerApps = ["worker", "account", "access"];
 
 /** A client's credentials, from its two secrets (`Fga<Client>ClientId`, …). */
-function credentials(client: "Deploy" | "Writer" | "Reader") {
+function credentials(client: "Deploy" | "Writer" | "Reader" | "Inbox") {
   const id = new sst.Secret(`Fga${client}ClientId`);
   const secret = new sst.Secret(`Fga${client}ClientSecret`);
   return $util
@@ -68,6 +69,9 @@ function modelId(deploy: $util.Output<FgaDeployLink>) {
   });
 }
 
+/** The Inbox's reader link, which `InboxSubscriber` asks ListUsers through. */
+const inboxLinkName = "InboxFga";
+
 function declare() {
   if ($dev) {
     // From the keys file `npm run fga:dev` (`predev`) writes, having set the
@@ -76,6 +80,7 @@ function declare() {
     return {
       reader: new sst.Linkable(fgaLinkNames.reader, { properties }),
       writer: new sst.Linkable(fgaLinkNames.writer, { properties }),
+      inbox: new sst.Linkable(inboxLinkName, { properties }),
       published: undefined,
     };
   }
@@ -107,6 +112,11 @@ function declare() {
     writer: new sst.Linkable(fgaLinkNames.writer, {
       properties: link(credentials("Writer")),
     }),
+    // A reader of the Inbox's own, so it can be revoked or rotated without
+    // touching the platform's, as an External App's is (ADR 0072).
+    inbox: new sst.Linkable(inboxLinkName, {
+      properties: link(credentials("Inbox")),
+    }),
     published: {
       apiUrl: auth0Fga.apiUrl,
       issuer: auth0Fga.issuer,
@@ -126,6 +136,14 @@ const fga = declare();
 export function fgaLinks(app: string) {
   if (!fga) return [];
   return writerApps.includes(app) ? [fga.reader, fga.writer] : [fga.reader];
+}
+
+/**
+ * `InboxSubscriber`'s FGA link: `InboxFga`, a reader of its own, for
+ * ListUsers (ADR 0072). None on a stage without FGA.
+ */
+export function inboxFgaLinks() {
+  return fga ? [fga.inbox] : [];
 }
 
 /**

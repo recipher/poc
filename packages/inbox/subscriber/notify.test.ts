@@ -4,6 +4,7 @@ import {
   type MaintenanceSwitch,
   writerPaused,
 } from "@poc/auth/maintenance";
+import { FgaUnavailable, type UserLister } from "@poc/fga";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { setUpNovu } from "../novu/setup.ts";
@@ -141,6 +142,13 @@ function workerEvent(
   });
 }
 
+/** FGA, for the Events that never ask it: it fails the test if asked. */
+const noFga: UserLister = {
+  usersOf: (object, relation) => {
+    throw new Error(`FGA was asked for ${relation} on ${object}`);
+  },
+};
+
 /** The stage's Shell, which each email links into. */
 const shell = "https://platform.example";
 
@@ -151,11 +159,17 @@ const shell = "https://platform.example";
 const handler = ({
   sendsEmail = true,
   maintenance = {},
-}: { sendsEmail?: boolean; maintenance?: MaintenanceSwitch } = {}) =>
+  users = noFga,
+}: {
+  sendsEmail?: boolean;
+  maintenance?: MaintenanceSwitch;
+  users?: UserLister;
+} = {}) =>
   notificationsHandler({
     novu: () => novu,
     shellUrl: () => shell,
     sendsEmail: () => sendsEmail,
+    users: () => users,
     paused: writerPaused(
       "inbox",
       maintenanceReader({ fetch: async () => JSON.stringify(maintenance) }),
@@ -1177,6 +1191,166 @@ describe("Who InboxSubscriber tells about a Sync finished", () => {
   });
 });
 
+const timeOffEventId = "01KH0000000000000000000ET1";
+const timeOffId = "01KH00000000000000000000F1";
+
+/** A Time off Event from Time: Mia's Annual leave, by `by`, Jane unless said otherwise. */
+function timeOffEvent(
+  detailType: string,
+  {
+    by = jane,
+    timeOff = {},
+    before,
+  }: {
+    by?: Author;
+    timeOff?: Record<string, unknown>;
+    before?: Record<string, unknown>;
+  } = {},
+) {
+  return envelope(detailType, "poc.time", {
+    id: timeOffEventId,
+    by,
+    timeOff: {
+      id: timeOffId,
+      workerId,
+      typeId: "01KH00000000000000000000T1",
+      state: "requested",
+      firstDay: "2027-03-03",
+      lastDay: "2027-03-07",
+      startsAfternoon: false,
+      endsMorning: false,
+      days: 5,
+      version: 1,
+      updatedAt: "2027-02-01T10:00:00.000Z",
+      updatedBy: by,
+      ...timeOff,
+    },
+    typeName: "Annual leave",
+    ...(before ? { before } : {}),
+  });
+}
+
+/** FGA's ListUsers, from who holds each `relation object`. */
+function fga(holders: Record<string, string[]>): UserLister {
+  return {
+    usersOf: async (object, relation) => holders[`${relation} ${object}`] ?? [],
+  };
+}
+
+/** Mia is the Worker, and Tom her Account's Approver. */
+const miasTeam = fga({
+  [`owner worker:${workerId}`]: ["mia@example.com"],
+  [`account_approver worker:${workerId}`]: ["tom@example.com"],
+});
+
+describe("InboxSubscriber, on Time's Time off Events (ADR 0072)", () => {
+  it("tells the Approvers FGA names of a request, by time-off, opening it on the Worker's page in Team", async () => {
+    const fake = fakeNovu(novu);
+    const mia = {
+      id: "auth0|mia",
+      name: "Mia Novak",
+      email: "mia@example.com",
+    };
+
+    await handler({ users: miasTeam })(
+      timeOffEvent("Time off added", { by: mia }),
+    );
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "time-off",
+        to: { subscriberId: "tom@example.com", email: "tom@example.com" },
+        transactionId: `${timeOffEventId}:tom@example.com`,
+        payload: {
+          subject: "A request needs you",
+          body: "Mia Novak asks for Annual leave, 3–7 March (5 days).",
+          url: `https://platform.example/time/team/${workerId}?timeoff=${timeOffId}`,
+          data: {
+            app: "time",
+            path: `/team/${workerId}?timeoff=${timeOffId}`,
+            timeOffId,
+          },
+        },
+      },
+    ]);
+  });
+
+  it("tells the Worker what an Approver did, by time-off, opening it in My time", async () => {
+    const fake = fakeNovu(novu);
+
+    await handler({ users: miasTeam })(
+      timeOffEvent("Time off changed", {
+        timeOff: { state: "approved", version: 2 },
+        before: { state: "requested" },
+      }),
+    );
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "time-off",
+        to: { subscriberId: "mia@example.com", email: "mia@example.com" },
+        transactionId: `${timeOffEventId}:mia@example.com`,
+        payload: {
+          subject: "Your Annual leave",
+          body: "Jane Smith approved your Annual leave, 3–7 March.",
+          url: `https://platform.example/time/my-time?timeoff=${timeOffId}`,
+          data: {
+            app: "time",
+            path: `/my-time?timeoff=${timeOffId}`,
+            timeOffId,
+          },
+        },
+      },
+    ]);
+  });
+
+  it("fails the Event, for SQS to retry, when FGA doesn't answer", async () => {
+    fakeNovu(novu);
+    const down: UserLister = {
+      usersOf: () => Promise.reject(new FgaUnavailable("FGA is down")),
+    };
+
+    await expect(
+      failed(handler({ users: down })(timeOffEvent("Time off added"))),
+    ).rejects.toThrow(FgaUnavailable);
+  });
+
+  it("never hears Time off announced again, asking FGA nothing", async () => {
+    const fake = fakeNovu(novu);
+
+    expect(await handler()(timeOffEvent("Time off announced"))).toEqual(
+      acknowledged,
+    );
+    expect(fake.triggers).toEqual([]);
+  });
+
+  it.each(["Type added", "Type changed", "Type announced"])(
+    "never hears a %s, asking FGA nothing",
+    async (detailType) => {
+      const fake = fakeNovu(novu);
+
+      const response = await handler()(
+        envelope(detailType, "poc.time", {
+          id: timeOffEventId,
+          by: jane,
+          type: {
+            id: "01KH00000000000000000000T1",
+            name: "Annual leave",
+            family: "leave",
+            archived: false,
+            version: 1,
+            updatedAt: "2027-02-01T10:00:00.000Z",
+            updatedBy: jane,
+          },
+        }),
+      );
+
+      expect(response).toEqual(acknowledged);
+      expect(fake.triggers).toEqual([]);
+    },
+  );
+});
+
 describe("InboxSubscriber, when Novu fails", () => {
   const ownerChange = () =>
     accountEvent("changed", { before: { ownerEmail: "bob@example.com" } });
@@ -1301,6 +1475,7 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
       ["holidays-sync-finished", { in_app: false, email: true }],
       ["worker-changed", { in_app: true, email: true }],
       ["account-changed", { in_app: false, email: false }],
+      ["time-off", { in_app: false, email: false }],
     ]);
   });
 
@@ -1475,6 +1650,7 @@ describe("InboxSubscriber, on Settings' Email changed (ADR 0031)", () => {
       ["holidays-sync-finished", { in_app: true, email: false }],
       ["worker-changed", { in_app: true, email: false }],
       ["account-changed", { in_app: true, email: false }],
+      ["time-off", { in_app: true, email: false }],
     ]);
   });
 });

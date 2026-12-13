@@ -8,6 +8,7 @@ import {
   type EmailIntegration,
   holidaysSyncFinished,
   setUpNovu,
+  timeOff,
   workerChanged,
 } from "./setup.ts";
 
@@ -160,7 +161,39 @@ describe("setUpNovu", () => {
     },
   );
 
-  it.each(["worker-changed", "account-changed", "holidays-sync-finished"])(
+  it("creates time-off, active, with an in-app step of the payload's subject and body, mapping its app, path and timeOffId for the browser, and an email step", async () => {
+    const novu = fakeNovu({ apiUrl, secretKey });
+
+    await setUp();
+
+    const workflow = novu.workflows.find(
+      ({ workflowId }) => workflowId === "time-off",
+    );
+    expect(workflow).toMatchObject({ active: true });
+    expect(workflow?.steps).toEqual([
+      expect.objectContaining({
+        type: "in_app",
+        controlValues: {
+          subject: "{{payload.subject}}",
+          body: "{{payload.body}}",
+          data: {
+            app: "{{payload.data.app}}",
+            path: "{{payload.data.path}}",
+            timeOffId: "{{payload.data.timeOffId}}",
+          },
+          disableOutputSanitization: true,
+        },
+      }),
+      emailStep,
+    ]);
+  });
+
+  it.each([
+    "worker-changed",
+    "account-changed",
+    "holidays-sync-finished",
+    "time-off",
+  ])(
     "makes in-app on, and email off, %s's default preference",
     async (workflowId) => {
       const novu = fakeNovu({ apiUrl, secretKey });
@@ -483,6 +516,7 @@ describe("setUpNovu", () => {
       "email-change-started",
       "email-changed",
       "holidays-sync-finished",
+      "time-off",
       "worker-changed",
     ]);
   });
@@ -517,13 +551,14 @@ describe("setUpNovu", () => {
       "email-change-started",
       "email-changed",
       "holidays-sync-finished",
+      "time-off",
       "worker-changed",
     ]);
-    // The first run makes each of the seven (PUT, a 404, then POST), and
+    // The first run makes each of the eight (PUT, a 404, then POST), and
     // finds no record-changed to delete.
     const secondRun = novu.requests
       .filter((request) => request.includes("/v2/workflows"))
-      .slice(15);
+      .slice(17);
     expect(secondRun.sort()).toEqual([
       "DELETE /v2/workflows/record-changed",
       "PUT /v2/workflows/account-changed",
@@ -532,6 +567,7 @@ describe("setUpNovu", () => {
       "PUT /v2/workflows/email-change-started",
       "PUT /v2/workflows/email-changed",
       "PUT /v2/workflows/holidays-sync-finished",
+      "PUT /v2/workflows/time-off",
       "PUT /v2/workflows/worker-changed",
     ]);
   });
@@ -596,6 +632,7 @@ describe("the workflows, one per App", () => {
       worker: workerChanged,
       account: accountChanged,
       holidays: holidaysSyncFinished,
+      time: timeOff,
     });
   });
 });

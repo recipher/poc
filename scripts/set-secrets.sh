@@ -50,6 +50,8 @@ if [[ "$stage" == qa || "$stage" == production ]]; then
     FGA_WRITER_CLIENT_SECRET:FgaWriterClientSecret
     FGA_READER_CLIENT_ID:FgaReaderClientId
     FGA_READER_CLIENT_SECRET:FgaReaderClientSecret
+    FGA_INBOX_CLIENT_ID:FgaInboxClientId
+    FGA_INBOX_CLIENT_SECRET:FgaInboxClientSecret
   )
 fi
 # An existing SES identity's sending key and address, for a stage whose email

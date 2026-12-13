@@ -47,6 +47,12 @@ export {
   userObject,
 } from "./model.ts";
 export {
+  fgaUserLister,
+  type ListUsersClient,
+  unavailableUserLister,
+  type UserLister,
+} from "./users.ts";
+export {
   higherConsistency,
   ignoreConflicts,
   type ReadFilter,

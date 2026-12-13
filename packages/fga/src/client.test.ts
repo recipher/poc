@@ -18,6 +18,7 @@ import {
   fgaWriterLink,
 } from "./client.ts";
 import { tupleWriter, type WriteClient, fgaWriter } from "./server/writer.ts";
+import { fgaUserLister } from "./users.ts";
 
 const link: FgaLink = {
   apiUrl: "http://localhost:8089",
@@ -85,6 +86,7 @@ describe("the clients", () => {
     const never = () => {
       fgaAsker({ client: reader, email: "a@example.com" });
       administratorCheck(reader);
+      fgaUserLister({ client: reader });
       void reader.read(tuple);
       void reader.listObjects({ user: tuple.user, relation: "r", type: "o" });
       // @ts-expect-error: the reader doesn't write.
@@ -126,6 +128,8 @@ describe("the clients", () => {
       administratorCheck(writer);
       // @ts-expect-error: nor read.
       void writer.read(tuple);
+      // @ts-expect-error: nor list Users.
+      fgaUserLister({ client: writer });
       // @ts-expect-error: nor list.
       void writer.listObjects({ user: tuple.user, relation: "r", type: "o" });
     };

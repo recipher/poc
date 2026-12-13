@@ -145,6 +145,12 @@ declare module "sst" {
       "type": "sst.aws.Queue"
       "url": string
     }
+    "InboxFga": {
+      "apiUrl": string
+      "modelId": string
+      "storeId": string
+      "type": "sst.sst.Linkable"
+    }
     "Novu": {
       "apiUrl": string
       "applicationIdentifier": string
