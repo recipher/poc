@@ -202,6 +202,11 @@ describe("the state Time off starts in", () => {
     expect(startingState(true)).toBe("requested");
     expect(startingState(false)).toBe("recorded");
   });
+
+  it("is Approved for one that needs approval when an Approver records it", () => {
+    expect(startingState(true, true)).toBe("approved");
+    expect(startingState(false, true)).toBe("recorded");
+  });
 });
 
 describe("Time off's dates in words", () => {
