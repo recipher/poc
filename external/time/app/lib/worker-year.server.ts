@@ -4,9 +4,10 @@ import { policiesDataContext } from "../data/policies.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { timeDataContext } from "../data/workers.server";
 import { balancesOf } from "./balances";
-import { partsOf } from "./days";
+import { addDays, partsOf } from "./days";
 import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
 import type { OfferedType } from "./time-off-forms";
+import { type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
@@ -17,10 +18,11 @@ import { workingCalendarOf } from "./working-days";
  * Leave year `year`, a page's `:year`, starts in, or without it the one
  * today falls in; their Leave year's start from their Effective Policy,
  * their Working days in it, their Standing Time off in it, the Types they
- * may ask for, their Balances in it and the Leave years either side, Adjustments
- * included, its
- * Declined and Cancelled Time off, and the Time off `?timeoff=<id>` opens,
- * with its History. `path` is the page's address without its year.
+ * may ask for, their Balances in it and the Leave years either side,
+ * Adjustments included, its Declined and Cancelled Time off, the Time off
+ * `?timeoff=<id>` opens, with its History, their Start date and Leaving
+ * date (`employed`), and what of their Standing Time off falls outside the
+ * two, in words (`outside`), in any Leave year. `path` is the page's address without its year.
  *
  * Not found for a Worker Time doesn't hold or a `:year` that isn't a year.
  * An opened id the Worker has no Time off with drops the parameter
@@ -73,7 +75,9 @@ export async function workerYearOf(
   ) {
     years.push(calendarYear);
   }
-  const [input, types, standing, settled, days, adjustments] =
+  const { startDate, leavingDate } = worker;
+  // Days before the Start date or after the Leaving date, in any year.
+  const [input, types, standing, settled, days, adjustments, before, after] =
     await Promise.all([
       context.get(timeDataContext).workingCalendarInput(workerId, years),
       context.get(policiesDataContext).listTypes(),
@@ -86,9 +90,30 @@ export async function workerYearOf(
         today,
       ),
       timeOffData.adjustments(workerId),
+      timeOffData.standingDays(
+        workerId,
+        "0001-01-01",
+        addDays(startDate, -1),
+        today,
+      ),
+      leavingDate === null
+        ? []
+        : timeOffData.standingDays(
+            workerId,
+            addDays(leavingDate, 1),
+            "9999-12-31",
+            today,
+          ),
     ]);
   if (!input) throw data(null, { status: 404 });
   const colours = colourIndexes(types.map(({ id }) => id));
+  const typeNames = new Map(types.map(({ id, name }) => [id, name]));
+  const named = (pieces: typeof days): NamedDay[] =>
+    pieces.map(({ typeId, ...day }) => ({
+      ...day,
+      typeName: typeNames.get(typeId) ?? "Time off",
+    }));
+  const employed = { startDate, leavingDate };
   const offered = policy.types.map(({ type, settings }): OfferedType => ({
     id: type.id,
     name: type.name,
@@ -120,6 +145,12 @@ export async function workerYearOf(
     bounds,
     balances,
     today,
+    employed,
+    outside: outsideNotes(
+      employed,
+      { before: named(before), after: named(after) },
+      today,
+    ),
     calendar: workingCalendarOf(input),
     offered,
     timeOff: standing.map((piece) => ({

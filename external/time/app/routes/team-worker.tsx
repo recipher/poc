@@ -16,6 +16,7 @@ import { data, Link, useLocation, useSearchParams } from "react-router";
 import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
+import { OutsideNotes } from "../components/outside-notes";
 import { TimeOffDetail } from "../components/time-off-detail";
 import { workerIdentity } from "../components/worker-identity";
 import { CalendarKey, YearCalendar } from "../components/year-calendar";
@@ -84,6 +85,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     keyTypes,
     declinedAndCancelled,
     opened,
+    employed,
+    outside,
   } = loaderData;
   const search = keepTeamSearch(useLocation().search);
   const isMedium = useMatches(medium);
@@ -155,11 +158,13 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       <BalancesStrip
         balances={balances.filter((balance) => balance.year === year)}
       />
+      <OutsideNotes notes={outside} />
       <YearCalendar
         bounds={bounds}
         today={today}
         calendar={calendar}
         timeOff={timeOff}
+        employed={employed}
         onPickDay={(_, held) => {
           if (held) open(held);
         }}

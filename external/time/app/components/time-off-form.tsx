@@ -9,6 +9,7 @@ import { isIsoDate } from "../lib/days";
 import { daysText, families, familyNames } from "../lib/policies";
 import {
   countTimeOff,
+  type EmployedDays,
   mayBeOpen,
   passedOverText,
   spanProblem,
@@ -42,6 +43,8 @@ const selectClass =
  * recorded straight away; its button follows the Type. Absence needing no
  * approval that has begun may be left with no last day ("I don't know
  * when I'll be back"), counted so far to today.
+ * Given the Worker's Start date and Leaving date (`employed`), its
+ * pickers offer no day outside them.
  * Time's own, for My time and Team's recording dialog alike: it posts
  * `intent` `add-time-off` to the page's action, and `onDone` once saved.
  */
@@ -50,6 +53,7 @@ export function TimeOffForm({
   calendar,
   today,
   balances = [],
+  employed,
   draft,
   onDraftChange,
   onDone,
@@ -61,6 +65,8 @@ export function TimeOffForm({
   today: string;
   /** The Worker's Balances in the Leave years a request may fall in. */
   balances?: readonly Balance[];
+  /** The Worker's Start date and Leaving date, between which days are picked. */
+  employed?: EmployedDays;
   draft: TimeOffDraft;
   onDraftChange: (draft: TimeOffDraft) => void;
   onDone: () => void;
@@ -139,6 +145,8 @@ export function TimeOffForm({
             id={`${id}-first`}
             name="firstDay"
             value={firstDay}
+            min={employed?.startDate}
+            max={employed?.leavingDate ?? undefined}
             onValueChange={(value) =>
               onDraftChange({
                 firstDay: value,
@@ -155,7 +163,8 @@ export function TimeOffForm({
               id={`${id}-last`}
               name="lastDay"
               value={lastDay}
-              min={firstDay || undefined}
+              min={firstDay || employed?.startDate}
+              max={employed?.leavingDate ?? undefined}
               onValueChange={(value) =>
                 onDraftChange({ firstDay, lastDay: value })
               }

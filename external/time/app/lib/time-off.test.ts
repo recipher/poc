@@ -9,6 +9,7 @@ import {
   halvesOn,
   mayBeOpen,
   outsideEmployment,
+  outsideNotes,
   passedOverText,
   spanProblem,
   spanText,
@@ -380,5 +381,58 @@ describe("Days outside the Start date and the Leaving date", () => {
         days("2026-04-08", "2026-04-20"),
       ),
     ).toEqual({ problem: "beforeStartDate", startDate: "2026-04-13" });
+  });
+});
+
+describe("Time off standing outside the Start date and the Leaving date, in words", () => {
+  const day = (
+    date: string,
+    typeName = "Annual leave",
+    state: "requested" | "approved" | "recorded" = "approved",
+    amount = 1,
+  ) => ({ typeName, state, date, amount });
+
+  it("says how many days of each Type and state fall after a Leaving date to come, or one gone", () => {
+    const after = [
+      day("2027-04-01"),
+      day("2027-04-02"),
+      day("2027-04-05", "Annual leave", "approved", 0.5),
+      day("2027-04-06", "Annual leave", "requested"),
+    ];
+    expect(
+      outsideNotes(
+        { startDate: "2019-09-02", leavingDate: "2027-03-31" },
+        { before: [], after },
+        "2026-06-15",
+      ),
+    ).toEqual([
+      "Leaving 31 Mar 2027: 2.5 days of Approved Annual leave and 1 day of Requested Annual leave fall after it.",
+    ]);
+    expect(
+      outsideNotes(
+        { startDate: "2019-09-02", leavingDate: "2027-03-31" },
+        { before: [], after: [day("2027-04-01", "Sickness", "recorded")] },
+        "2027-06-15",
+      ),
+    ).toEqual(["Left 31 Mar 2027: 1 day of Recorded Sickness falls after it."]);
+  });
+
+  it("says how many fall before the Start date, and nothing when none do", () => {
+    expect(
+      outsideNotes(
+        { startDate: "2026-04-13", leavingDate: null },
+        { before: [day("2026-04-10")], after: [] },
+        "2026-06-15",
+      ),
+    ).toEqual([
+      "Started 13 Apr 2026: 1 day of Approved Annual leave falls before it.",
+    ]);
+    expect(
+      outsideNotes(
+        { startDate: "2026-04-13", leavingDate: null },
+        { before: [], after: [] },
+        "2026-06-15",
+      ),
+    ).toEqual([]);
   });
 });

@@ -946,3 +946,78 @@ describe("Open Absence", () => {
     ).toBeVisible();
   });
 });
+
+describe("the Start date and the Leaving date", () => {
+  it("can't pick days after the Leaving date, and says in words of Time off standing after it", async () => {
+    // Kenji leaves on 31 March 2027; Leave from before it was set stays.
+    const id = "01KH0000000000000000000K01";
+    await owner
+      .insertInto("timeOff")
+      .values({
+        id,
+        workerId: kenji.id,
+        typeId: annual.id,
+        state: "approved",
+        firstDay: "2027-04-05",
+        lastDay: "2027-04-07",
+        createdBy: tendaiUser,
+        updatedBy: tendaiUser,
+      })
+      .execute();
+    await owner
+      .insertInto("timeOffDays")
+      .values(
+        ["2027-04-05", "2027-04-06", "2027-04-07"].map((date) => ({
+          timeOffId: id,
+          date,
+          amount: "1",
+        })),
+      )
+      .execute();
+    renderAt("/my-time/2027", data, { ...ownerOf(kenji), today: "2026-06-15" });
+    await months();
+
+    expect(
+      within(
+        screen.getByRole("region", { name: "Outside employment" }),
+      ).getByText(
+        "Leaving 31 Mar 2027: 3 days of Approved Annual leave fall after it.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole("button", {
+        name: "Thursday 1 April 2027: Working day, after the Leaving date",
+      }),
+    ).toBeDisabled();
+    // Time off held whole still opens.
+    expect(dayButton("Monday 5 April 2027")).toBeEnabled();
+  });
+
+  it("can't pick days before the Start date, and pro-rates the Balance from it", async () => {
+    const moussa = worker("Moussa Ndiaye");
+    renderAt("/my-time/2026", data, {
+      ...ownerOf(moussa),
+      today: "2026-06-15",
+    });
+    await months();
+
+    expect(
+      screen.getByRole("button", {
+        name: "Friday 10 April 2026: Working day, before the Start date",
+      }),
+    ).toBeDisabled();
+    expect(dayButton("Monday 13 April 2026")).toBeEnabled();
+    expect(
+      screen.queryByRole("region", { name: "Outside employment" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "Balances" })).getByRole(
+        "button",
+        { name: /Annual leave/ },
+      ),
+    );
+    expect(
+      await screen.findByText(/^The Start date, 13 Apr 2026, leaves 263/),
+    ).toBeVisible();
+  });
+});

@@ -12,6 +12,7 @@ import { redirect, useSearchParams } from "react-router";
 import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
+import { OutsideNotes } from "../components/outside-notes";
 import { TimeOffDetail } from "../components/time-off-detail";
 import { TimeOffForm, type TimeOffDraft } from "../components/time-off-form";
 import { CalendarKey, YearCalendar } from "../components/year-calendar";
@@ -71,7 +72,8 @@ export function meta() {
 const noDays: TimeOffDraft = { firstDay: "", lastDay: "" };
 
 /**
- * My time: the Leave year's Balances, the Leave year as twelve months, a
+ * My time: the Leave year's Balances, what Time off stands outside the
+ * Start date and Leaving date in words, the Leave year as twelve months, a
  * switch to the year before or after, and a panel beside it with the key
  * under it, and the year's Declined and Cancelled Time off beneath.
  * Clicking a first and a last day, or "Request time off", opens the Time
@@ -91,6 +93,8 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     keyTypes,
     declinedAndCancelled,
     opened,
+    employed,
+    outside,
   } = loaderData;
   const isWide = useMatches(wide);
   const isMedium = useMatches(medium);
@@ -154,6 +158,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       calendar={calendar}
       today={today}
       balances={balances}
+      employed={employed}
       draft={draft}
       onDraftChange={changeDraft}
       onDone={close}
@@ -192,6 +197,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       <BalancesStrip
         balances={balances.filter((balance) => balance.year === year)}
       />
+      <OutsideNotes notes={outside} />
       <div className="flex flex-col gap-6 xl:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           <YearCalendar
@@ -199,6 +205,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
             today={today}
             calendar={calendar}
             timeOff={timeOff}
+            employed={employed}
             picked={
               composing && draft.firstDay
                 ? { firstDay: draft.firstDay, lastDay: draft.lastDay }

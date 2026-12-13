@@ -10,7 +10,12 @@ import {
   partsOf,
 } from "../lib/days";
 import type { LeaveYearBounds } from "../lib/leave-year";
-import { halvesOn, stateNames, type TimeOffState } from "../lib/time-off";
+import {
+  type EmployedDays,
+  halvesOn,
+  stateNames,
+  type TimeOffState,
+} from "../lib/time-off";
 import { typeColour } from "../lib/type-colours";
 import { dayOf, type Day, type WorkingCalendar } from "../lib/working-days";
 
@@ -45,6 +50,21 @@ interface CalendarTimeOffProps {
    * off holding both its halves, if any, to open instead.
    */
   onPickDay?: (date: string, held?: string) => void;
+  /**
+   * The Worker's Start date and Leaving date: a day outside them can't be
+   * picked, only opened when Time off holds it whole, and says so.
+   */
+  employed?: EmployedDays;
+}
+
+/** Where `date` falls outside `employed`, in words, if it does. */
+function outsideWords(employed: EmployedDays | undefined, date: string) {
+  if (!employed) return undefined;
+  if (date < employed.startDate) return "before the Start date";
+  if (employed.leavingDate !== null && date > employed.leavingDate) {
+    return "after the Leaving date";
+  }
+  return undefined;
 }
 
 /** The Time off holding each half of `date`, if any. */
@@ -124,7 +144,9 @@ const hatched =
  * Worker's page in Team alike. Standing Time off fills its days in its
  * Type's colour, solid when Approved or Recorded and pale with a dashed
  * edge when Requested, a Half day half the cell. Given `onPickDay`, each
- * day is a button that picks it, or opens the Time off holding it whole.
+ * day is a button that picks it, or opens the Time off holding it whole;
+ * given `employed`, a day before the Start date or after the Leaving date
+ * can't be picked, and is faint.
  */
 export function YearCalendar({
   bounds,
@@ -202,6 +224,7 @@ function Month({
   timeOff = [],
   picked,
   onPickDay,
+  employed,
 }: {
   first: string;
   bounds: LeaveYearBounds;
@@ -233,7 +256,9 @@ function Month({
           }
           const day = dayOf(calendar, date);
           const held = heldOn(timeOff, date, today);
-          const label = `${dayText(date)}: ${dayWords(day)}${heldWords(held)}${date === today ? ", today" : ""}`;
+          const outside = outsideWords(employed, date);
+          const label = `${dayText(date)}: ${dayWords(day)}${heldWords(held)}${outside ? `, ${outside}` : ""}${date === today ? ", today" : ""}`;
+          const heldWhole = held.morning && held.afternoon;
           const isPicked =
             picked !== undefined &&
             date >= picked.firstDay &&
@@ -270,6 +295,7 @@ function Month({
                 day.kind === "holiday" && "bg-muted text-muted-foreground",
                 day.kind === "closure" && cn(hatched, "text-muted-foreground"),
                 isPicked && "bg-primary/20",
+                outside && "text-muted-foreground/40 line-through",
               )}
             >
               {onPickDay ? (
@@ -278,15 +304,11 @@ function Month({
                   aria-label={label}
                   aria-current={current}
                   aria-pressed={isPicked}
+                  disabled={outside !== undefined && !heldWhole}
                   onClick={() =>
-                    onPickDay(
-                      date,
-                      held.morning && held.afternoon
-                        ? held.morning.id
-                        : undefined,
-                    )
+                    onPickDay(date, heldWhole ? held.morning?.id : undefined)
                   }
-                  className="flex size-full items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                  className="flex size-full items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none disabled:cursor-not-allowed"
                 >
                   {content}
                 </button>
