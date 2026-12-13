@@ -34,6 +34,9 @@ export const timeOffMessages = {
   lastDay: "Give a last day",
 } as const;
 
+/** The most an Approver's reason for a decision may say. */
+export const mostReasonCharacters = 500;
+
 /** A Type the form offers, with what its Effective Policy says of it. */
 export interface OfferedType {
   id: string;

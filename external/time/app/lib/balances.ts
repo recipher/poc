@@ -214,11 +214,15 @@ export interface Leaves {
  * What a request of the Type `typeId`, counting `counted` days, leaves of
  * each Leave year's Balance it falls in, in date order: nothing for a
  * Type with no Balance, nor for a Leave year without one in `balances`.
+ * With `awaiting`, the request is Requested already, so the Balances
+ * count it: what it leaves is each Balance as it stands, as its card says
+ * to the Approver deciding it.
  */
 export function leavesOf(
   balances: readonly Balance[],
   typeId: string,
   counted: readonly { date: string; amount: number }[],
+  { awaiting = false }: { awaiting?: boolean } = {},
 ): Leaves[] {
   const leaves: Leaves[] = [];
   for (const balance of balances) {
@@ -228,7 +232,7 @@ export function leavesOf(
       .filter(({ date }) => date >= start && date <= end)
       .reduce((total, { amount }) => total + amount, 0);
     if (days === 0) continue;
-    const left = balance.left - days;
+    const left = awaiting ? balance.left : balance.left - days;
     leaves.push({
       year: balance.year,
       bounds: balance.bounds,

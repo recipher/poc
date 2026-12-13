@@ -772,6 +772,157 @@ describe("a Worker cancelling their Time off", () => {
   });
 });
 
+describe("an Approver deciding a request", () => {
+  const tom = { id: "auth0|tom", name: "Tom Owner", email: "tom@example.com" };
+  /** Time off's data as tom writes it, announcing to a fresh publisher. */
+  const asTom = () => {
+    publisher = memoryPublisher<TimeEvent>();
+    return createTimeOffData(db, tom, publisher);
+  };
+
+  it("approves a Requested request, keeping its counted days, with an Edited Change and Time off changed whose before holds requested", async () => {
+    const requested = await added(
+      timeOff(sanne.id, annual.id, "2028-03-06", "2028-03-07"),
+    );
+
+    const result = await asTom().decideTimeOff(
+      {
+        id: requested.id,
+        workerId: sanne.id,
+        decision: "approved",
+      },
+      today,
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { id: requested.id, state: "approved", days: 2 },
+    });
+    expect(await daysOf(requested.id)).toHaveLength(2);
+    const { changes } = await readHistory(db, {
+      record: "time-off",
+      id: requested.id,
+    });
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      by: tom,
+      before: { state: "requested" },
+      after: { state: "approved" },
+    });
+    expect(changes[0]?.reason).toBeUndefined();
+    expect(publisher.published).toEqual([
+      expect.objectContaining({
+        detailType: "Time off changed",
+        detail: {
+          id: ulid,
+          by: tom,
+          before: { state: "requested" },
+          typeName: "Annual leave",
+          timeOff: expect.objectContaining({
+            id: requested.id,
+            state: "approved",
+            days: 2,
+            version: 2,
+          }),
+        },
+      }),
+    ]);
+  });
+
+  it("declines with an optional reason, kept in the History's reason and the Event", async () => {
+    const requested = await added(
+      timeOff(sanne.id, annual.id, "2028-03-13", "2028-03-13"),
+    );
+
+    const result = await asTom().decideTimeOff(
+      {
+        id: requested.id,
+        workerId: sanne.id,
+        decision: "declined",
+        reason: "We're short that week",
+      },
+      today,
+    );
+
+    expect(result).toMatchObject({ ok: true, value: { state: "declined" } });
+    const { changes } = await readHistory(db, {
+      record: "time-off",
+      id: requested.id,
+    });
+    expect(changes[0]).toMatchObject({
+      before: { state: "requested" },
+      after: { state: "declined" },
+      reason: "We're short that week",
+    });
+    expect(publisher.published[0]?.detail).toMatchObject({
+      before: { state: "requested" },
+      reason: "We're short that week",
+    });
+  });
+
+  it("decides a request once only", async () => {
+    const requested = await added(
+      timeOff(sanne.id, annual.id, "2028-03-20", "2028-03-20"),
+    );
+    await asTom().decideTimeOff(
+      {
+        id: requested.id,
+        workerId: sanne.id,
+        decision: "declined",
+      },
+      today,
+    );
+
+    const again = await asTom().decideTimeOff(
+      {
+        id: requested.id,
+        workerId: sanne.id,
+        decision: "approved",
+      },
+      today,
+    );
+
+    expect(again).toEqual({ ok: false, failure: "notRequested" });
+    expect(publisher.published).toEqual([]);
+  });
+
+  it("decides only Requested Time off", async () => {
+    const recorded = await added(
+      timeOff(another.id, sickness.id, "2026-06-11"),
+    );
+
+    expect(
+      await asTom().decideTimeOff(
+        {
+          id: recorded.id,
+          workerId: another.id,
+          decision: "approved",
+        },
+        today,
+      ),
+    ).toEqual({ ok: false, failure: "notRequested" });
+  });
+
+  it("finds nothing of someone else's, or an id that isn't one", async () => {
+    const theirs = await added(
+      timeOff(other.id, annual.id, "2028-03-27", "2028-03-27"),
+    );
+
+    for (const id of [theirs.id, "nope"]) {
+      expect(
+        await asTom().decideTimeOff(
+          {
+            id,
+            workerId: sanne.id,
+            decision: "approved",
+          },
+          today,
+        ),
+      ).toEqual({ ok: false, failure: "notFound" });
+    }
+  });
+});
+
 describe("opening a Worker's Time off", () => {
   it("gives the Worker's own Time off, in any state, with its History newest first", async () => {
     const requested = await added(
@@ -1281,6 +1432,154 @@ describe("Open Absence", () => {
     expect(await end({ id, workerId: sanne.id }, "2026-06-12")).toEqual({
       ok: false,
       failure: "notFound",
+    });
+  });
+});
+
+describe("who's off among Workers", () => {
+  const hector = worker("Héctor Cifuentes");
+  const thandiwe = worker("Thandiwe Nkosi");
+  const anna = worker("Anna Molisa");
+  const among = [hector.id, thandiwe.id, anna.id];
+
+  it("gives each day Standing Time off counts between the dates, by Worker, with its Type, state and half", async () => {
+    // Wednesday 1 July to the morning of Thursday 2 July.
+    const leave = await added(
+      timeOff(hector.id, annual.id, "2026-07-01", "2026-07-02", {
+        endsMorning: true,
+      }),
+    );
+    const sick = await added(
+      timeOff(thandiwe.id, sickness.id, "2026-06-30", "2026-07-01", {
+        startsAfternoon: true,
+      }),
+    );
+    // Declined Time off is nobody off.
+    const declined = await added(
+      timeOff(anna.id, annual.id, "2026-07-01", "2026-07-01"),
+    );
+    await owner
+      .updateTable("timeOff")
+      .set({ state: "declined" })
+      .where("id", "=", declined.id)
+      .execute();
+
+    expect(
+      await data.offAmong(among, "2026-07-01", "2026-07-03", today),
+    ).toEqual([
+      {
+        date: "2026-07-01",
+        workerId: hector.id,
+        workerName: hector.name,
+        timeOffId: leave.id,
+        typeId: annual.id,
+        typeName: "Annual leave",
+        state: "requested",
+        half: null,
+      },
+      {
+        date: "2026-07-01",
+        workerId: thandiwe.id,
+        workerName: thandiwe.name,
+        timeOffId: sick.id,
+        typeId: sickness.id,
+        typeName: "Sickness",
+        state: "recorded",
+        half: null,
+      },
+      {
+        date: "2026-07-02",
+        workerId: hector.id,
+        workerName: hector.name,
+        timeOffId: leave.id,
+        typeId: annual.id,
+        typeName: "Annual leave",
+        state: "requested",
+        half: "morning",
+      },
+    ]);
+    expect(
+      (await data.offAmong(among, "2026-06-30", "2026-06-30", today)).map(
+        ({ workerId, half }) => [workerId, half],
+      ),
+    ).toEqual([[thandiwe.id, "afternoon"]]);
+  });
+
+  it("leaves out Workers not among those given, and Archived Workers, but not for an Administrator's every Worker", async () => {
+    await added(timeOff(anna.id, annual.id, "2026-07-06", "2026-07-06"));
+
+    expect(
+      await data.offAmong([hector.id], "2026-07-06", "2026-07-06", today),
+    ).toEqual([]);
+    expect(
+      (await data.offAmong("all", "2026-07-06", "2026-07-06", today)).map(
+        ({ workerId }) => workerId,
+      ),
+    ).toContain(anna.id);
+
+    await owner
+      .updateTable("workerCopies")
+      .set({ archived: true })
+      .where("id", "=", anna.id)
+      .execute();
+    try {
+      expect(
+        (await data.offAmong("all", "2026-07-06", "2026-07-06", today)).map(
+          ({ workerId }) => workerId,
+        ),
+      ).not.toContain(anna.id);
+    } finally {
+      await owner
+        .updateTable("workerCopies")
+        .set({ archived: false })
+        .where("id", "=", anna.id)
+        .execute();
+    }
+  });
+
+  it("counts an Open Absence's Working days to today, beyond the days it has written", async () => {
+    await owner
+      .insertInto("timeOff")
+      .values({
+        id: "01KH00000000000000000000K1",
+        workerId: hector.id,
+        typeId: sickness.id,
+        state: "recorded",
+        // Thursday 11 June, written up to Friday 12 June.
+        firstDay: "2026-06-11",
+        lastDay: null,
+        createdBy: alice,
+        updatedBy: alice,
+      })
+      .execute();
+    await owner
+      .insertInto("timeOffDays")
+      .values(
+        ["2026-06-11", "2026-06-12"].map((date) => ({
+          timeOffId: "01KH00000000000000000000K1",
+          date,
+          amount: "1",
+        })),
+      )
+      .execute();
+
+    const off = await data.offAmong(
+      [hector.id],
+      "2026-06-12",
+      "2026-06-19",
+      "2026-06-16",
+    );
+
+    // The weekend passed over, and nothing after today.
+    expect(off.map(({ date, half }) => [date, half])).toEqual([
+      ["2026-06-12", null],
+      ["2026-06-15", null],
+      ["2026-06-16", null],
+    ]);
+    expect(off[0]).toMatchObject({
+      timeOffId: "01KH00000000000000000000K1",
+      typeName: "Sickness",
+      state: "recorded",
     });
   });
 });
