@@ -135,6 +135,12 @@ describe("Workers", () => {
     expect(screen.getByRole("link", { name: "All workers" })).toHaveAttribute(
       "href",
       "/?q=visser",
+    ); // On the name's line, as one row, not above the header.
+    expect(
+      screen.getByRole("link", { name: "All workers" }).parentElement,
+    ).toBe(
+      screen.getByRole("heading", { name: "Sanne Visser" }).parentElement
+        ?.parentElement,
     );
   });
 

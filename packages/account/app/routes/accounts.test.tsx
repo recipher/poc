@@ -126,6 +126,11 @@ describe("Accounts", () => {
     expect(screen.getByRole("link", { name: "All accounts" })).toHaveAttribute(
       "href",
       "/?q=acme",
+    ); // On the name's line, as one row, not above the header.
+    expect(
+      screen.getByRole("link", { name: "All accounts" }).parentElement,
+    ).toBe(
+      screen.getByRole("heading", { level: 2 }).parentElement?.parentElement,
     );
   });
 

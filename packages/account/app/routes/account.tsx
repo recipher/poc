@@ -168,14 +168,18 @@ export default function Account({ loaderData }: Route.ComponentProps) {
   }
   return (
     <article className="flex flex-col gap-4">
-      <Link
-        to={{ pathname: "/", search }}
-        aria-label="All accounts"
-        className="-ml-2 inline-flex size-9 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
-      >
-        <ArrowLeftIcon aria-hidden className="size-5" />
-      </Link>
-      <RecordHeader {...identity} />
+      <RecordHeader
+        {...identity}
+        back={
+          <Link
+            to={{ pathname: "/", search }}
+            aria-label="All accounts"
+            className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-muted md:hidden"
+          >
+            <ArrowLeftIcon aria-hidden className="size-5" />
+          </Link>
+        }
+      />
       {tabBar}
       <Outlet />
     </article>
