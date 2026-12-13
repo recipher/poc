@@ -1,0 +1,47 @@
+# Time
+
+The Leave and Absence of **Workers**, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how.
+
+Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **Account**, **Unallocated** and **Archived** from [Records](records.md), and **Country** and **Holiday** from [Holidays](holidays.md).
+
+## Language
+
+### Time off
+
+**Leave**:
+The **Family** of time off that is planned and asked for before it's taken, such as annual leave or parental leave.
+_Avoid_: Holiday (a public holiday), vacation, PTO
+
+**Absence**:
+The **Family** of time off that wasn't planned, reported during or after it, such as sickness.
+_Avoid_: Sick leave, unplanned leave
+
+**Family**:
+One of the two kinds of time off, **Leave** or **Absence**. Every **Type** belongs to one, for good.
+_Avoid_: Category, kind, class
+
+**Type**:
+A kind of time off **Workers** may take, such as Annual leave or Sickness, in one **Family** and the same in every **Country**. A **Type** is **Archived** rather than deleted.
+_Avoid_: Leave type, absence code, reason, category
+
+### Policies
+
+**Policy**:
+The **Types** a group of **Workers** may take, and each one's settings: whether it needs approval in advance, how far it may be backdated, and whether it counts against an Entitlement. It lists only the **Types** it adds to or sets differently from the **Policy** above it.
+_Avoid_: Plan, scheme, rule set, leave policy
+
+**Default Policy**:
+The one **Policy** at the top, which applies wherever no **Country Policy** or **Account Policy** says otherwise.
+_Avoid_: Global policy, base policy, fallback
+
+**Country Policy**:
+A **Policy** for the **Workers** of one **Country**, below the **Default Policy**. It may withdraw a **Type** the **Default Policy** offers.
+_Avoid_: Statutory policy, local policy
+
+**Account Policy**:
+A **Policy** for one **Account**'s **Workers** in one **Country**, below that **Country**'s **Country Policy**. It can't withdraw a **Type** the **Country Policy** offers.
+_Avoid_: Client policy, company policy, custom policy
+
+**Effective Policy**:
+What a **Worker** may take: their **Account Policy**, **Country Policy** and the **Default Policy** taken together, for the **Worker**'s own **Country**. An **Unallocated** **Worker**'s has no **Account Policy**.
+_Avoid_: Assigned policy, resolved policy, applicable policy
