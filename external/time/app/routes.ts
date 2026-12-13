@@ -13,6 +13,8 @@ export default [
     route("workers/:id", "routes/worker.tsx"),
   ]),
   route("workers", "routes/workers-redirect.tsx"),
+  // PROTOTYPE (#659), throwaway: My time's variants.
+  route("my-time", "routes/my-time-prototype.tsx"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;
