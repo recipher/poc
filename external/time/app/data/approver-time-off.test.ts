@@ -9,7 +9,8 @@ import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { TimeOffState } from "../lib/time-off.ts";
 import { createPoliciesData } from "./policies.server.ts";
-import { createTimeOffData, type NewTimeOff } from "./time-off.server.ts";
+import type { NewTimeOff } from "./own-time-off.server.ts";
+import { createTimeOffData } from "./time-off.server.ts";
 
 // An Approver records, corrects, cancels and ends Time off: each
 // write, each refusal, the correction's day rows, History and the outbox.

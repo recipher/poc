@@ -9,12 +9,10 @@ import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { TypeSettings } from "../lib/policies.ts";
 import type { TimeOffState } from "../lib/time-off.ts";
+import type { NewOpenAbsence } from "./open-absence.server.ts";
+import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
-import {
-  createTimeOffData,
-  type NewOpenAbsence,
-  type NewTimeOff,
-} from "./time-off.server.ts";
+import { createTimeOffData } from "./time-off.server.ts";
 
 // A Worker requests Leave and reports Absence: each write, each
 // refusal, the exclusion constraint, History and the outbox. Every case

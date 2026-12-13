@@ -20,19 +20,23 @@ import {
 } from "../lib/time-off-forms";
 import { todayContext } from "../lib/today.server";
 import { formValues } from "./policy-actions.server";
-import {
-  timeOffDataContext,
-  type AddOpenAbsenceResult,
-  type AddTimeOffResult,
-  type ChangeTimeOffResult,
-  type CorrectOpenAbsenceResult,
-  type CorrectTimeOffResult,
-  type EndOpenAbsenceResult,
-  type NewOpenAbsence,
-  type NewTimeOff,
-  type OutsideEmploymentFailure,
-  type OverlappingTimeOff,
-} from "./time-off.server";
+import type { CorrectTimeOffResult } from "./approver-time-off.server";
+import type {
+  AddOpenAbsenceResult,
+  CorrectOpenAbsenceResult,
+  EndOpenAbsenceResult,
+  NewOpenAbsence,
+} from "./open-absence.server";
+import type {
+  AddTimeOffResult,
+  ChangeTimeOffResult,
+  NewTimeOff,
+} from "./own-time-off.server";
+import type {
+  OutsideEmploymentFailure,
+  OverlappingTimeOff,
+} from "./time-off-core.server";
+import { timeOffDataContext } from "./time-off.server";
 
 type Errors = Partial<Record<TimeOffField, string>>;
 

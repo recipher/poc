@@ -1,9 +1,7 @@
 import type { RouterContextProvider } from "react-router";
 
-import {
-  timeOffDataContext,
-  type TimeOffWorker,
-} from "../data/time-off.server";
+import type { TimeOffWorker } from "../data/time-off-core.server";
+import { timeOffDataContext } from "../data/time-off.server";
 import { type Adjustment, balancesOf, leavesOf, leavesText } from "./balances";
 import { clashOf, type Clash } from "./clash";
 import type { EffectivePolicy } from "./effective-policy";

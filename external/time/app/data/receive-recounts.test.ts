@@ -15,7 +15,8 @@ import type { DB } from "../../db/types.ts";
 import type { TimeOffState } from "../lib/time-off.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
-import { createTimeOffData, type NewTimeOff } from "./time-off.server.ts";
+import type { NewTimeOff } from "./own-time-off.server.ts";
+import { createTimeOffData } from "./time-off.server.ts";
 
 // Recounts (ADR 0066): when what a Worker's Working days rest on
 // changes, the receiver applies the Copy and, in the same transaction,
