@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { FgaUnavailable } from "./asker.ts";
-import { fakeAsker, memoryListCache } from "./testing.ts";
+import { administratorGrants, fakeAsker, memoryListCache } from "./testing.ts";
 
 describe("fakeAsker", () => {
   const grants = {
@@ -126,5 +126,22 @@ describe("fakeAsker", () => {
 
   it("answers no for an object it has no grants on", async () => {
     expect(await fakeAsker().check("app:worker", "can_view")).toBe(false);
+  });
+});
+
+describe("administratorGrants", () => {
+  it("manages and decides every Worker's time, as an Administrator but not an Approver", async () => {
+    const fga = fakeAsker(administratorGrants());
+    expect(
+      await fga.can("worker:1", [
+        "can_manage_time",
+        "can_decide_time",
+        "account_approver",
+      ]),
+    ).toEqual({
+      can_manage_time: true,
+      can_decide_time: true,
+      account_approver: false,
+    });
   });
 });
