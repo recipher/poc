@@ -2,7 +2,7 @@
 import { testDb } from "@poc/db/testing";
 import { describe, expect, it } from "vitest";
 
-import { seed } from "./seed.ts";
+import { localSeed, seed } from "./seed.ts";
 import type { DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
@@ -190,8 +190,18 @@ describe("Time's seed", () => {
     });
     const before = await copies();
 
-    await seed(owner);
+    await localSeed(owner);
 
     expect(await copies()).toEqual(before);
+  });
+
+  it("leaves Legal Entities and Pay groups out of a deployed stage's seed, which Entities' announce fills instead", async () => {
+    await owner.deleteFrom("payGroupCopies").execute();
+    await owner.deleteFrom("legalEntityCopies").execute();
+
+    await seed(owner);
+
+    expect(await legalEntities()).toEqual([]);
+    expect(await payGroups()).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@ import type { LocalApp } from "@poc/db/local";
 import { fileURLToPath } from "node:url";
 
 import { migrations } from "./migrations/index.ts";
-import { seed } from "./seed.ts";
+import { localSeed } from "./seed.ts";
 
 /**
  * Time's database in the platform's shared `poc` container, for the `db:*`
@@ -12,7 +12,7 @@ import { seed } from "./seed.ts";
 export const time: LocalApp = {
   app: "time",
   migrations,
-  seed,
+  seed: localSeed,
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     // Worker and Account decide a Copy's values, and their Events carry

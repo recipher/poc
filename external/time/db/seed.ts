@@ -8,13 +8,16 @@ import { seededWorkers } from "./seeded-workers.ts";
 import type { DB } from "./types.ts";
 
 /**
- * Time's seed, which `db:seed`, `db:reset`, the test harness and the
- * migrator off production run: its Copies of the platform's seeded
- * Accounts, Workers, Legal Entities and Pay groups, at `version` 1 through
+ * Time's seed, which the migrator runs off production: its Copies of the
+ * platform's seeded Accounts and Workers, at `version` 1 through
  * `seedCopy`, and of Entities' seeded Country-years, at `version` 0 through
  * `applyCountryYear`, as `receive` applies a snapshot, so any real one
  * replaces them. Each adds what's missing and never rolls back what Events
  * moved on. Time owns no records, so there's nothing else to seed.
+ *
+ * It writes no Copy of Entities' Legal Entities or Pay groups: on a
+ * deployed stage Entities' `npm run announce` fills them from what Entities
+ * holds, which may not be its seed (`localSeed`).
  */
 export const seed: Seed<DB> = async (db) => {
   await seedCopy(
@@ -26,12 +29,24 @@ export const seed: Seed<DB> = async (db) => {
     })),
   );
   await seedCopy(db, "workerCopies", seededWorkers);
-  await seedCopy(db, "legalEntityCopies", seededLegalEntities);
-  await seedCopy(db, "payGroupCopies", seededPayGroups);
   for (const countryYear of seededCountryYears) {
     await applyCountryYear(db, "holidayCountryYears", {
       ...countryYear,
       version: 0,
     });
   }
+};
+
+/**
+ * `seed`, then Time's Copies of the Legal Entities and Pay groups Entities
+ * seeds, at `version` 1, for `db:seed`, `db:reset`, the test harness and
+ * Isolation, where no Entities runs beside Time to announce them, so a
+ * Worker's page can name their Pay group. Never on a deployed stage: there
+ * Entities may hold another Pay group of a seeded one's name, under another
+ * id, as one its Pay groups migration gave a Legal Entity.
+ */
+export const localSeed: Seed<DB> = async (db) => {
+  await seed(db);
+  await seedCopy(db, "legalEntityCopies", seededLegalEntities);
+  await seedCopy(db, "payGroupCopies", seededPayGroups);
 };

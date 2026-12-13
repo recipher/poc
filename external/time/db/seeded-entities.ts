@@ -8,7 +8,7 @@ type Seeded<T> = Omit<Insertable<T>, "archived" | "version">;
 /**
  * Time's hand-kept Copy of Worker's 12 seeded Legal Entities, Internal ones
  * included (with no Account), as Entities' Events would leave them, for
- * `seedCopy` to write at `version` 1, so a Worker's page can name their Pay
+ * `localSeed` to write at `version` 1, so a Worker's page can name their Pay
  * group in Isolation, tests and e2e. Worker's own seed
  * (`packages/worker/db/seeded-entities.ts`, `legalEntities`), itself a
  * copy of Entities' (`external/entities/db/seeded-legal-entities.ts`),
