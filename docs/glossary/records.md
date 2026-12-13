@@ -10,6 +10,14 @@ Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**
 A person who does the work, kept by the Worker **App**. Each has at most one **Account**, and is paid in at most one **Pay group**, which an **Administrator** assigns. That **Pay group**'s **Legal Entity** is registered in the Worker's **Country**, and is either an **Internal Legal Entity** or belongs to the Worker's **Account**.
 _Avoid_: Employee, staff, technician
 
+**Start date**:
+A **Worker**'s first day employed. Every **Worker** has one. Their **Account**'s **Owner** or an **Administrator** may change it, never the **Worker** themself.
+_Avoid_: Hire date, joining date, first day
+
+**Leaving date**:
+A **Worker**'s last day employed, if one is known, never before their **Start date**. Set and cleared as the **Start date** is changed. It does nothing to the **Worker**'s status and doesn't make them **Archived**.
+_Avoid_: End date, termination date, last day, leaver date
+
 **Unallocated**:
 A **Worker** with no **Account**, who can be paid only by an **Internal Legal Entity**.
 _Avoid_: Unassigned, freelance, bench, no account

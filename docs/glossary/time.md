@@ -2,7 +2,7 @@
 
 The Leave and Absence of **Workers**, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how.
 
-Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner** and **Workforce manager** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
+Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner** and **Workforce manager** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Start date**, **Leaving date**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
 
 ## Language
 
@@ -13,7 +13,7 @@ One stretch of **Leave** or **Absence** of one **Type**, from a first day to a l
 _Avoid_: Request (as the general term), booking, leave record, absence record
 
 **Leave**:
-The **Family** of time off that is planned and asked for before it's taken, such as annual leave or parental leave.
+The **Family** of time off that is planned and asked for before it's taken, such as annual leave or parental leave. A **Worker**'s status of On leave is not it: that is set by hand in the Worker **App**, and Time neither reads nor sets it.
 _Avoid_: Holiday (a public holiday), vacation, PTO
 
 **Absence**:
@@ -99,7 +99,7 @@ The days of a **Type** a **Policy** gives for a full **Leave year**, in whole an
 _Avoid_: Quota, allocation, accrual
 
 **Entitlement**:
-The days of a **Type** one **Worker** may take in one **Leave year**: the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their start date and their leaving date, with their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end lapses.
+The days of a **Type** one **Worker** may take in one **Leave year**: the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their **Start date** and their **Leaving date**, with their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end lapses.
 _Avoid_: Allowance (the **Policy**'s figure), accrual, quota
 
 **Adjustment**:
