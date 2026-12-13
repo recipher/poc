@@ -4,12 +4,13 @@
  * something of theirs awaits a decision. A Worker's page beside it is their
  * My time as their Approver has it: balances, what awaits a decision with
  * Approve and Decline on the card, and their year, where clicking time off
- * opens it and clicking days records for them. There's no team calendar:
+ * opens it and clicking a day records for them, in a dialog. There's no team calendar:
  * a clash is told in words on the request. With nobody chosen, the page is
  * this week, day by day. Several Accounts narrow by the search and group the
  * list. Nothing carries a reason.
  */
 import { Button } from "@poc/ui/components/button";
+import { Dialog, DialogContent, DialogTitle } from "@poc/ui/components/dialog";
 import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
@@ -242,15 +243,10 @@ function WorkerPage({ workerId }: { workerId: string }) {
     if (holder) {
       setOpenId(holder.id);
       setRange(null);
-    } else if (range && range.end === null) {
-      setRange(
-        day < range.start
-          ? { start: day, end: range.start }
-          : { ...range, end: day },
-      );
     } else {
       setOpenId(null);
-      setRange({ start: day, end: null });
+      // The dialog covers the calendar: its own dates stretch the day clicked.
+      setRange({ start: day, end: day });
     }
   };
 
@@ -306,25 +302,22 @@ function WorkerPage({ workerId }: { workerId: string }) {
           />
         </div>
       )}
-      {range && (
-        <div className="max-w-md rounded-lg border p-4">
-          {range.end === null && (
-            <p className="mb-2 text-xs text-muted-foreground">
-              Click a last day on the calendar for more than one day.
-            </p>
+      <Dialog open={range !== null} onOpenChange={() => setRange(null)}>
+        <DialogContent>
+          <DialogTitle className="sr-only">Record time off</DialogTitle>
+          {range && (
+            <RecordForm
+              workerId={workerId}
+              start={range.start}
+              end={range.end ?? range.start}
+              onDone={(recorded) => {
+                setRange(null);
+                if (recorded) setOpenId(recorded.id);
+              }}
+            />
           )}
-          <RecordForm
-            key={`${range.start}:${range.end}`}
-            workerId={workerId}
-            start={range.start}
-            end={range.end ?? range.start}
-            onDone={(recorded) => {
-              setRange(null);
-              if (recorded) setOpenId(recorded.id);
-            }}
-          />
-        </div>
-      )}
+        </DialogContent>
+      </Dialog>
 
       <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-6 gap-y-4">
         {Array.from({ length: 12 }, (_, month) => {
