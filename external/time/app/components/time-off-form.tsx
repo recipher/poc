@@ -331,7 +331,7 @@ export function TimeOffForm({
       )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
-          {recordingFor === undefined ? "Clear" : "Cancel"}
+          Cancel
         </Button>
         <Button type="submit" disabled={fetcher.state !== "idle"}>
           {recordingFor !== undefined

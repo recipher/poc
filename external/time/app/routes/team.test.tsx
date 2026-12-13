@@ -466,9 +466,14 @@ describe("a Worker's year in Team", () => {
       .getAllByRole("heading", { level: 2 })
       .map((heading) => heading.textContent)
       .filter((text) => /\d{4}$/.test(text ?? ""));
-  /** The opened Time off, once it shows. */
+  /** The opened Time off, once it shows in its dialog. */
   const opened = async () =>
-    within(await screen.findByRole("region", { name: "Opened time off" }));
+    within(
+      within(await screen.findByRole("dialog", { name: "Time off" })).getByRole(
+        "region",
+        { name: "Opened time off" },
+      ),
+    );
 
   it("shows the Worker's Leave year, switching years and keeping Team's query", async () => {
     renderAt(`/team/${sanne.id}?q=s&timeoff`, data, approverOf(sanne.id));
@@ -1004,15 +1009,16 @@ describe("deciding requests", () => {
     ).toBe("requested");
   });
 
-  it("opens a request in the sheet with Approve and Decline", async () => {
+  it("opens a request from its address in a dialog, with Approve and Decline", async () => {
     renderAt(
       `/team/${lotte.id}/2026?timeoff=${lotteFirst.id}`,
       data,
       cobaltApprover,
     );
 
+    const dialog = await screen.findByRole("dialog", { name: "Time off" });
     const opened = within(
-      await screen.findByRole("region", { name: "Opened time off" }),
+      within(dialog).getByRole("region", { name: "Opened time off" }),
     );
     expect(opened.getByRole("button", { name: "Approve" })).toBeVisible();
     expect(opened.getByRole("button", { name: "Decline" })).toBeVisible();
@@ -1224,9 +1230,14 @@ describe("recording, correcting, cancelling and ending", () => {
   /** The recording dialog's form, once it shows. */
   const recording = async () =>
     within(await screen.findByRole("form", { name: "Time off" }));
-  /** The opened Time off, once it shows. */
+  /** The opened Time off, once it shows in its dialog. */
   const opened = async () =>
-    within(await screen.findByRole("region", { name: "Opened time off" }));
+    within(
+      within(await screen.findByRole("dialog", { name: "Time off" })).getByRole(
+        "region",
+        { name: "Opened time off" },
+      ),
+    );
   /** Posts `values` to the Worker's page's action, as `as`. */
   const post = (
     workerId: string,

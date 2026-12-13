@@ -1,6 +1,13 @@
 import { useNudges } from "@poc/nudge/react-router";
 import { Button } from "@poc/ui/components/button";
 import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@poc/ui/components/dialog";
+import {
   Sheet,
   SheetContent,
   SheetDescription,
@@ -76,11 +83,11 @@ const noDays: TimeOffDraft = { firstDay: "", lastDay: "" };
 /**
  * My time: the Leave year's Balances, what Time off stands outside the
  * Start date and Leaving date in words, the Leave year as twelve months, a
- * switch to the year before or after, and a panel beside it with the key
+ * switch above it to the year before or after, and a panel beside it with the key
  * under it, and the year's Declined and Cancelled Time off beneath.
  * Clicking a first and a last day, or "Request time off", opens the Time
- * off form in the panel; clicking Time off, or one in the list, opens it
- * there (`?timeoff=<id>`). Below `xl` the panel is a sheet, and the key
+ * off form in a dialog; clicking Time off, or one in the list, opens it in
+ * the panel (`?timeoff=<id>`). Below `xl` the panel is a sheet, and the key
  * sits under the calendar. It refetches when a Nudge names the Worker
  * (ADR 0068): their request decided while they look.
  */
@@ -189,15 +196,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
             Leave year {shortDayText(bounds.start)} – {shortDayText(bounds.end)}
           </p>
         </div>
-        <div className="flex items-center gap-4">
-          <Button onClick={() => compose(noDays, false)}>
-            Request time off
-          </Button>
-          <LeaveYears
-            year={year}
-            pathOf={(to) => `${sectionPaths.myTime}/${to}`}
-          />
-        </div>
+        <Button onClick={() => compose(noDays, false)}>Request time off</Button>
       </header>
       <BalancesStrip
         balances={balances.filter((balance) => balance.year === year)}
@@ -205,6 +204,12 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       <OutsideNotes notes={outside} />
       <div className="flex flex-col gap-6 xl:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
+          <div className="-mb-3 flex">
+            <LeaveYears
+              year={year}
+              pathOf={(to) => `${sectionPaths.myTime}/${to}`}
+            />
+          </div>
           <YearCalendar
             bounds={bounds}
             today={today}
@@ -226,31 +231,23 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
               aria-label="Panel"
               className="flex min-h-40 flex-col gap-3 rounded-xl border p-4"
             >
-              {detail ??
-                (composing ? (
-                  <>
-                    <h2 className="font-medium">Time off</h2>
-                    {form}
-                  </>
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    Click a first and a last day on the calendar to ask for time
-                    off, or click your time off to open it.
-                  </p>
-                ))}
+              {detail ?? (
+                <p className="text-sm text-muted-foreground">
+                  {awaitingLast
+                    ? "Now click the last day."
+                    : "Click a first and a last day on the calendar to ask for time off, or click your time off to open it."}
+                </p>
+              )}
             </section>
           )}
           <CalendarKey types={keyTypes} />
         </aside>
       </div>
       {!isWide && (
-        // Opened once the last day is clicked, so the calendar can be.
         <Sheet
-          open={detail !== undefined || (composing && !awaitingLast)}
+          open={detail !== undefined}
           onOpenChange={(isOpen) => {
-            if (isOpen) return;
-            if (opened) open(undefined);
-            else close();
+            if (!isOpen) open(undefined);
           }}
         >
           <SheetContent
@@ -260,15 +257,31 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
             <SheetHeader className="p-0">
               <SheetTitle>Time off</SheetTitle>
               <SheetDescription>
-                {detail
-                  ? "What it is, what happened to it, and what you can do."
-                  : "Click a first and a last day on the calendar, or pick them here."}
+                What it is, what happened to it, and what you can do.
               </SheetDescription>
             </SheetHeader>
-            {detail ?? form}
+            {detail}
           </SheetContent>
         </Sheet>
       )}
+      <Dialog
+        // Opened once the last day is clicked, so the calendar can be.
+        open={composing && !awaitingLast}
+        onOpenChange={(isOpen) => {
+          if (!isOpen) close();
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Request time off</DialogTitle>
+            <DialogDescription>
+              Pick a Type and the days: the form says what they count and what
+              happens next.
+            </DialogDescription>
+          </DialogHeader>
+          {form}
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

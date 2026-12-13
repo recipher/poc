@@ -249,9 +249,13 @@ describe("the calendar", () => {
 const dayButton = (day: string) =>
   screen.getByLabelText(new RegExp(`^${day}:`));
 
-/** The Time off form, once it shows. */
+/** The Time off form, once it shows in its dialog. */
 const form = async () =>
-  within(await screen.findByRole("form", { name: "Time off" }));
+  within(
+    within(
+      await screen.findByRole("dialog", { name: "Request time off" }),
+    ).getByRole("form", { name: "Time off" }),
+  );
 
 /** Clicks a first and a last day on the calendar. */
 async function pick(first: string, last: string) {
@@ -316,7 +320,7 @@ describe("asking for time off", () => {
       asking.getByRole("region", { name: "What it counts" }),
     ).toHaveTextContent("Counts 2 days");
 
-    fireEvent.click(asking.getByRole("button", { name: "Clear" }));
+    fireEvent.click(asking.getByRole("button", { name: "Cancel" }));
     asking = await pick("Monday 21 September 2026", "Monday 21 September 2026");
     fireEvent.click(asking.getByLabelText("Afternoon"));
     expect(
@@ -768,7 +772,7 @@ describe("Balances", () => {
     expect(counts).toHaveTextContent("Leaves 15.5 days of Annual leave.");
     expect(counts).not.toHaveTextContent("more Annual leave than is left");
 
-    fireEvent.click(asking.getByRole("button", { name: "Clear" }));
+    fireEvent.click(asking.getByRole("button", { name: "Cancel" }));
     asking = await pick("Monday 2 November 2026", "Friday 4 December 2026");
     counts = asking.getByRole("region", { name: "What it counts" });
     expect(counts).toHaveTextContent("Leaves Annual leave 4.5 days over.");
@@ -869,7 +873,7 @@ describe("Open Absence", () => {
     expect(
       asking.queryByLabelText("I don’t know when I’ll be back"),
     ).not.toBeInTheDocument();
-    fireEvent.click(asking.getByRole("button", { name: "Clear" }));
+    fireEvent.click(asking.getByRole("button", { name: "Cancel" }));
 
     asking = await pick("Monday 8 June 2026", "Monday 8 June 2026");
     fireEvent.change(asking.getByLabelText("Type"), {

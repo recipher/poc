@@ -12,13 +12,6 @@ import {
   DialogTitle,
 } from "@poc/ui/components/dialog";
 import { RecordHeader } from "@poc/ui/components/record-header";
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from "@poc/ui/components/sheet";
 import { useCallback, useState } from "react";
 import { data, Link, useLocation, useSearchParams } from "react-router";
 
@@ -38,7 +31,6 @@ import { shortDayText } from "../lib/days";
 import { keepTeamSearch } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
-import { medium, useMatches } from "../lib/use-matches";
 import { workerLinks } from "../lib/worker-links.server";
 import { requestsToDecideOf } from "../lib/requests-to-decide.server";
 import { workerYearOf } from "../lib/worker-year.server";
@@ -119,11 +111,11 @@ export function meta({ loaderData }: Route.MetaArgs) {
 /**
  * The Worker's header, with a way back to Team's list keeping its search,
  * and Open in Worker; their Balances for the Leave year shown, the Leave
- * year as twelve months with a switch to the year before or after, the
+ * year as twelve months with a switch above it to the year before or after, the
  * key, and the year's Declined and Cancelled Time off beneath. Clicking
- * Time off, or one in the list, opens it in a sheet (`?timeoff=<id>`).
+ * Time off, or one in the list, opens it in a dialog (`?timeoff=<id>`).
  * Each Requested request is a card above the calendar, to approve or
- * decline there or in the sheet, where the Approver also corrects,
+ * decline there or in the dialog, where the Approver also corrects,
  * cancels or ends what's opened. "Record time off", or clicking a first
  * and a last free day on the calendar, records Time off for the Worker in
  * a dialog with My time's form. On the User's own page, it says it isn't
@@ -162,7 +154,6 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     setAwaitingLast(false);
   }, []);
   const search = keepTeamSearch(useLocation().search);
-  const isMedium = useMatches(medium);
   const [, setSearchParams] = useSearchParams();
   const open = useCallback(
     (id: string | undefined) =>
@@ -198,30 +189,30 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
 
   return (
     <article className="flex flex-col gap-6">
-      <div className="flex flex-col gap-4">
-        <Link
-          to={{ pathname: sectionPaths.team, search }}
-          aria-label="Back to Team"
-          className="-ml-2 inline-flex size-9 items-center justify-center self-start rounded-md hover:bg-muted"
-        >
-          <ArrowLeftIcon aria-hidden className="size-5" />
-        </Link>
-        <RecordHeader
-          {...workerIdentity(worker, links)}
-          // ADR 0013: a link into another App needs no Check; Worker's own
-          // gate answers.
-          actions={
-            <ShellLink
-              app="worker"
-              to={`/workers/${worker.id}`}
-              className="inline-flex shrink-0 items-center gap-1 text-sm underline"
-            >
-              Open in Worker
-              <ArrowTopRightOnSquareIcon aria-hidden className="size-4" />
-            </ShellLink>
-          }
-        />
-      </div>
+      <RecordHeader
+        {...workerIdentity(worker, links)}
+        back={
+          <Link
+            to={{ pathname: sectionPaths.team, search }}
+            aria-label="Back to Team"
+            className="-ml-2 inline-flex size-9 shrink-0 items-center justify-center rounded-md hover:bg-muted"
+          >
+            <ArrowLeftIcon aria-hidden className="size-5" />
+          </Link>
+        }
+        // ADR 0013: a link into another App needs no Check; Worker's own
+        // gate answers.
+        actions={
+          <ShellLink
+            app="worker"
+            to={`/workers/${worker.id}`}
+            className="inline-flex shrink-0 items-center gap-1 text-sm underline"
+          >
+            Open in Worker
+            <ArrowTopRightOnSquareIcon aria-hidden className="size-4" />
+          </ShellLink>
+        }
+      />
       {own && (
         <p className="rounded-md border bg-muted/40 p-3 text-sm">
           This is you. Your requests aren’t yours to decide, and your Leave
@@ -239,6 +230,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
         </p>
         {recordable.length > 0 && (
           <Button
+            className="ml-auto"
             onClick={() => {
               setDraft(noDays);
               setAwaitingLast(false);
@@ -248,13 +240,6 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
             Record time off
           </Button>
         )}
-        <LeaveYears
-          year={year}
-          pathOf={(to) => ({
-            pathname: `${sectionPaths.team}/${worker.id}/${to}`,
-            search,
-          })}
-        />
       </div>
       <BalancesStrip
         balances={balances.filter((balance) => balance.year === year)}
@@ -283,6 +268,15 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
           </Button>
         </p>
       )}
+      <div className="-mb-3 flex">
+        <LeaveYears
+          year={year}
+          pathOf={(to) => ({
+            pathname: `${sectionPaths.team}/${worker.id}/${to}`,
+            search,
+          })}
+        />
+      </div>
       <YearCalendar
         bounds={bounds}
         today={today}
@@ -300,22 +294,19 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       />
       <CalendarKey types={keyTypes} />
       <DeclinedAndCancelled timeOff={declinedAndCancelled} />
-      <Sheet
+      <Dialog
         open={opened !== undefined}
         onOpenChange={(isOpen) => {
           if (!isOpen) open(undefined);
         }}
       >
-        <SheetContent
-          side={isMedium ? "right" : "bottom"}
-          className="overflow-y-auto p-4"
-        >
-          <SheetHeader className="p-0">
-            <SheetTitle>Time off</SheetTitle>
-            <SheetDescription>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Time off</DialogTitle>
+            <DialogDescription>
               {worker.name}’s time off: what it is and what happened to it.
-            </SheetDescription>
-          </SheetHeader>
+            </DialogDescription>
+          </DialogHeader>
           {opened && (
             <TimeOffDetail
               key={opened.id}
@@ -349,8 +340,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
               )}
             </TimeOffDetail>
           )}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
       <Dialog
         open={recording}
         onOpenChange={(isOpen) => {
