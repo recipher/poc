@@ -27,7 +27,7 @@ _Avoid_: Leave type, absence code, reason, category
 ### Policies
 
 **Policy**:
-The **Types** a group of **Workers** may take, and each one's settings: whether it needs approval in advance, how far it may be backdated, and whether it counts against an Entitlement. It lists only the **Types** it adds to or sets differently from the **Policy** above it.
+The **Types** a group of **Workers** may take, and each one's settings: whether it needs approval in advance, how far it may be backdated, and whether it counts against an **Entitlement**, with what **Allowance**. It also sets when its **Workers**' **Leave year** starts. It lists only the **Types** it adds to or sets differently from the **Policy** above it.
 _Avoid_: Plan, scheme, rule set, leave policy
 
 **Default Policy**:
@@ -83,3 +83,25 @@ _Avoid_: Part day, AM/PM, half holiday
 **Recount**:
 Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, or the **Worker**'s own **Country**, **Region** or **Account** changes. Days already past keep the count they had.
 _Avoid_: Recalculation, adjustment, rebalance
+
+### Entitlements
+
+**Leave year**:
+The twelve months a **Worker**'s **Entitlements** run for, starting on the day and month their **Effective Policy** sets, the same for every **Type** they may take, **Absence** included. Each day of time off counts in the Leave year it falls in.
+_Avoid_: Holiday year, plan year, cycle, balance period
+
+**Allowance**:
+The days of a **Type** a **Policy** gives for a full **Leave year**, in whole and half days. Only a **Type** that counts against an **Entitlement** has one.
+_Avoid_: Quota, allocation, accrual
+
+**Entitlement**:
+The days of a **Type** one **Worker** may take in one **Leave year**: the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their start date and their leaving date, with their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end lapses.
+_Avoid_: Allowance (the **Policy**'s figure), accrual, quota
+
+**Adjustment**:
+Days an **Administrator** adds to or takes from one **Worker**'s **Entitlement** for one **Type** in one **Leave year**, with a reason the **Worker** can read. It is countered by another Adjustment, never changed or removed.
+_Avoid_: Override, correction, carry-over, manual entry
+
+**Balance**:
+What's left of an **Entitlement**: the **Entitlement** less the days taken, booked and awaiting a decision. It may fall below nothing, and nothing is refused for want of it.
+_Avoid_: Remaining, days left (as a term), accrued balance
