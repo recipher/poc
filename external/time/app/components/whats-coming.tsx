@@ -3,9 +3,8 @@ import { EmptyState } from "@poc/ui/components/empty-state";
 import { TabBar } from "@poc/ui/components/tab-bar";
 
 /**
- * What Time will hold for a Worker, under their header: a greyed Leave ·
- * Absence · Timesheets strip, whose tabs can't be followed and have no
- * routes yet, over an empty state.
+ * Leave, Absence and Timesheets under a Worker's header: a greyed strip of
+ * tabs that can't be followed and have no routes, over an empty state.
  */
 export function WhatsComing() {
   return (
@@ -14,10 +13,8 @@ export function WhatsComing() {
         label="Worker"
         tabs={["Leave", "Absence", "Timesheets"].map((label) => ({
           label,
-          disabled: true,
+          disabled: true as const,
         }))}
-        // No tab has a page yet, so none is ever a link.
-        renderLink={() => <></>}
       />
       <EmptyState icon={CalendarDaysIcon}>
         Leave, absence and timesheets will show here.
