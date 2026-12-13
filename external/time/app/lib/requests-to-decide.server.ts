@@ -1,0 +1,86 @@
+import type { RouterContextProvider } from "react-router";
+
+import {
+  timeOffDataContext,
+  type TimeOffWorker,
+} from "../data/time-off.server";
+import { balancesOf, leavesOf, leavesText } from "./balances";
+import { clashOf, type Clash } from "./clash";
+import type { EffectivePolicy } from "./effective-policy";
+import { leaveYearBounds, leaveYearOn } from "./leave-year";
+import { todayContext } from "./today.server";
+
+/**
+ * A Worker's Requested requests as Team's cards show them, each with what
+ * it leaves of its Type's Balances, a shortfall warned of, and the clash
+ * it makes with the rest of the Worker's Account: none for an Unallocated
+ * Worker. `colours` are each Type's place in the palette.
+ */
+export async function requestsToDecideOf(
+  context: Readonly<RouterContextProvider>,
+  {
+    worker,
+    policy,
+    colours,
+  }: {
+    worker: TimeOffWorker;
+    policy: EffectivePolicy;
+    colours: Record<string, number>;
+  },
+) {
+  const today = context.get(todayContext);
+  const timeOffData = context.get(timeOffDataContext);
+  const requests = await timeOffData.requestsToDecide(worker.id);
+  if (requests.length === 0) return [];
+  // Every Leave year the requests fall in, and its Balances as they stand.
+  const years = new Set<number>();
+  for (const request of requests) {
+    for (const { date } of request.counted) {
+      years.add(leaveYearOn(policy.leaveYear, date));
+    }
+  }
+  const sorted = [...years].sort((a, b) => a - b);
+  const days =
+    sorted.length === 0
+      ? []
+      : await timeOffData.standingDays(
+          worker.id,
+          leaveYearBounds(policy.leaveYear, sorted[0]!).start,
+          leaveYearBounds(policy.leaveYear, sorted.at(-1)!).end,
+        );
+  const balances = sorted.flatMap((year) =>
+    balancesOf({
+      leaveYear: policy.leaveYear,
+      types: policy.types,
+      year,
+      startDate: worker.startDate,
+      days,
+      today,
+    }),
+  );
+  return Promise.all(
+    requests.map(async ({ counted, ...request }) => {
+      const dates = counted.map(({ date }) => date);
+      const clashes = await timeOffData.accountClashes(worker.id, dates, today);
+      const clash: Clash | null = clashes
+        ? clashOf({ ...clashes, dates })
+        : null;
+      const counts = balances.some(({ type }) => type.id === request.typeId);
+      return {
+        ...request,
+        colour: colours[request.typeId] ?? 0,
+        counts,
+        ...leavesText(
+          request.typeName,
+          leavesOf(balances, request.typeId, counted, { awaiting: true }),
+        ),
+        clash,
+      };
+    }),
+  );
+}
+
+/** A request as its card shows it. */
+export type RequestToDecideView = Awaited<
+  ReturnType<typeof requestsToDecideOf>
+>[number];

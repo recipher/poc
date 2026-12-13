@@ -3,7 +3,7 @@ import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import { countryName } from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
 import { timeDataContext, type ListedWorker } from "../data/workers.server";
 import {
@@ -22,19 +22,23 @@ import type { Route } from "./+types/team";
  * Team, for a User who may manage another Worker's time, or an
  * Administrator: anyone else is Not permitted. Its list is the Workers
  * whose time the User may manage (`can_manage_time`'s list, their own
- * included), from Time's Copy, searched and paged; an Administrator's is
- * every Worker.
+ * included), from Time's Copy, searched and paged, each with how many
+ * requests they have to decide; an Administrator's is every Worker. With
+ * `decide`, only those with something to decide. How many there are to
+ * decide is across them all, whatever the search; the User's own Worker's
+ * aren't theirs to decide, so aren't counted.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
-  const { team, managed } = await sectionsOf(context);
+  const { team, managed, myTime } = await sectionsOf(context);
   if (!team) notPermitted();
-  const { query, archived, page } = listSearchOfRequest(request);
+  const { query, archived, decide, page } = listSearchOfRequest(request);
   return {
     query,
     archived,
+    decide,
     ...(await context
       .get(timeDataContext)
-      .searchTeam(query, { managed, archived, page })),
+      .searchTeam(query, { managed, archived, decide, own: myTime, page })),
   };
 }
 
@@ -46,8 +50,9 @@ export function meta() {
 function emptyMessage({
   query,
   archived,
-}: Pick<ListSearch, "query" | "archived">) {
-  const workers = archived ? "archived workers" : "workers";
+  decide,
+}: Pick<ListSearch, "query" | "archived" | "decide">) {
+  const workers = `${archived ? "archived workers" : "workers"}${decide ? " with something to decide" : ""}`;
   return query.trim() ? (
     <>
       No {workers} match{" "}
@@ -100,11 +105,12 @@ const filterLink =
  * `/team/…`.
  */
 export default function Team({ loaderData }: Route.ComponentProps) {
-  const { query, archived, workers, page, pages } = loaderData;
+  const { query, archived, decide, workers, waiting, page, pages } = loaderData;
   const { pathname, search } = useLocation();
+  const navigate = useNavigate();
   const selected = pathname !== sectionPaths.team;
   const onSearch = useSearch();
-  const list: ListSearch = { query, archived, page };
+  const list: ListSearch = { query, archived, decide, page };
   const kept = keepTeamSearch(search);
 
   return (
@@ -125,6 +131,26 @@ export default function Team({ loaderData }: Route.ComponentProps) {
           value={query}
           onSearch={onSearch}
         />
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={decide}
+            onChange={(event) =>
+              void navigate(
+                {
+                  pathname,
+                  search: searchFor({
+                    ...list,
+                    decide: event.target.checked,
+                    page: 1,
+                  }),
+                },
+                { preventScrollReset: true },
+              )
+            }
+          />
+          Only with something to decide ({waiting})
+        </label>
         {workers.length > 0 ? (
           <div className="flex flex-col gap-3">
             {groupsOf(workers).map((group) => (
@@ -154,7 +180,7 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                         country={worker.country}
                         className="h-4 w-auto shrink-0"
                       />
-                      <span className="flex min-w-0 flex-col">
+                      <span className="flex min-w-0 flex-1 flex-col">
                         <span className="truncate font-medium">
                           {worker.name}
                         </span>
@@ -162,6 +188,11 @@ export default function Team({ loaderData }: Route.ComponentProps) {
                           {worker.role} · {countryName(worker.country)}
                         </span>
                       </span>
+                      {worker.toDecide > 0 && (
+                        <span className="shrink-0 rounded-full bg-amber-500 px-1.5 text-xs text-white">
+                          {worker.toDecide} to decide
+                        </span>
+                      )}
                     </NavLink>
                   </li>
                 ))}

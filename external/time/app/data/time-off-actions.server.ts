@@ -10,6 +10,7 @@ import {
   type TimeOffSpan,
 } from "../lib/time-off";
 import {
+  mostReasonCharacters,
   oneDayHalves,
   rangeEnds,
   rangeStarts,
@@ -198,6 +199,56 @@ export async function ownTimeOffAction(
       return refused({
         form: "You can’t cancel this now: an Approver can",
       });
+    }
+    default:
+      throw data(null, { status: 400 });
+  }
+}
+
+/**
+ * Acts on the Worker `workerId`'s Time off as an Approver, as a Worker's
+ * page in Team sends: approves or declines a request (`decide-time-off`,
+ * with `id`, `decision` `approve` or `decline`, and a decline's optional
+ * `reason`). The User is asked afresh whether they may decide the
+ * Worker's time (`can_decide_time`, `HIGHER_CONSISTENCY`, ADR 0036 and
+ * ADR 0071): nobody decides their own. A request decided already comes
+ * back refused.
+ */
+export async function approverTimeOffAction(
+  request: Request,
+  context: Readonly<RouterContextProvider>,
+  workerId: string,
+) {
+  const decides = await askFga(context, (asker) =>
+    asker.check(`worker:${workerId}`, "can_decide_time", { mutation: true }),
+  );
+  if (!decides) notPermitted();
+  const values = await formValues(request);
+  const { intent = "", id = "", decision = "", reason = "" } = values;
+  const refused = (errors: Errors) =>
+    data({ intent, errors, values } satisfies TimeOffFormResult, {
+      status: 400,
+    });
+  const timeOff = context.get(timeOffDataContext);
+
+  switch (intent) {
+    case "decide-time-off": {
+      if (decision !== "approve" && decision !== "decline") {
+        throw data(null, { status: 400 });
+      }
+      if (reason.trim().length > mostReasonCharacters) {
+        return refused({
+          form: `Keep the reason to ${mostReasonCharacters} characters`,
+        });
+      }
+      const result = await timeOff.decideTimeOff(
+        decision === "approve"
+          ? { id, workerId, decision: "approved" }
+          : { id, workerId, decision: "declined", reason },
+      );
+      if (result.ok) return { intent, ok: true } satisfies TimeOffFormResult;
+      if (result.failure === "notFound") throw data(null, { status: 404 });
+      return refused({ form: "It’s been decided already" });
     }
     default:
       throw data(null, { status: 400 });
