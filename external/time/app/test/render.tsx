@@ -42,10 +42,55 @@ import Policy, {
 import Sections, { loader as sectionsLoader } from "../routes/sections";
 import Team, { loader as teamLoader } from "../routes/team";
 import TeamIndex from "../routes/team-index";
-import TeamWorker, { loader as teamWorkerLoader } from "../routes/team-worker";
+import TeamWorker, {
+  action as teamWorkerAction,
+  loader as teamWorkerLoader,
+} from "../routes/team-worker";
 import { loader as workerRedirectLoader } from "../routes/worker-redirect";
 import { loader as workersRedirectLoader } from "../routes/workers-redirect";
 import { TestRoot, TestRootError } from "./test-root";
+
+/** What `renderAt` and `contextOf` take besides Time's data. */
+export interface RenderOptions {
+  email?: string;
+  today?: string;
+  policies?: PoliciesData;
+  timeOff?: TimeOffData;
+  entitlements?: EntitlementsData;
+  grants?: Grants;
+  unavailable?: boolean;
+  asker?: Asker;
+  shellOrigin?: string;
+}
+
+/**
+ * The router context Time's root middleware leaves a request, with `data`,
+ * as `renderAt` says of its options: for calling a loader or action
+ * directly.
+ */
+export function contextOf(
+  data: TimeData,
+  {
+    grants = administratorGrants(),
+    unavailable = false,
+    asker = fakeAsker(grants, { unavailable }),
+    email = "someone@example.com",
+    policies,
+    timeOff,
+    entitlements,
+    today = "2026-06-15",
+  }: RenderOptions = {},
+) {
+  const context = new RouterContextProvider();
+  context.set(timeDataContext, data);
+  if (policies) context.set(policiesDataContext, policies);
+  if (timeOff) context.set(timeOffDataContext, timeOff);
+  if (entitlements) context.set(entitlementsDataContext, entitlements);
+  context.set(fgaContext, asker);
+  context.set(todayContext, today);
+  context.set(userContext, { id: "auth0|user", name: "A User", email });
+  return context;
+}
 
 /**
  * Renders Time's pages at `url`, as `app/routes.ts` lays them out, with
@@ -64,36 +109,10 @@ import { TestRoot, TestRootError } from "./test-root";
 export function renderAt(
   url: string,
   data: TimeData,
-  {
-    grants = administratorGrants(),
-    unavailable = false,
-    asker = fakeAsker(grants, { unavailable }),
-    shellOrigin,
-    email = "someone@example.com",
-    policies,
-    timeOff,
-    entitlements,
-    today = "2026-06-15",
-  }: {
-    email?: string;
-    today?: string;
-    policies?: PoliciesData;
-    timeOff?: TimeOffData;
-    entitlements?: EntitlementsData;
-    grants?: Grants;
-    unavailable?: boolean;
-    asker?: Asker;
-    shellOrigin?: string;
-  } = {},
+  options: RenderOptions = {},
 ) {
-  const context = new RouterContextProvider();
-  context.set(timeDataContext, data);
-  if (policies) context.set(policiesDataContext, policies);
-  if (timeOff) context.set(timeOffDataContext, timeOff);
-  if (entitlements) context.set(entitlementsDataContext, entitlements);
-  context.set(fgaContext, asker);
-  context.set(todayContext, today);
-  context.set(userContext, { id: "auth0|user", name: "A User", email });
+  const { shellOrigin } = options;
+  const context = contextOf(data, options);
   const Stub = createRoutesStub(
     [
       {
@@ -123,6 +142,7 @@ export function renderAt(
                     path: ":workerId/:year?",
                     Component: TeamWorker,
                     loader: teamWorkerLoader,
+                    action: teamWorkerAction,
                   },
                 ],
               },

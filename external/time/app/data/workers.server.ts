@@ -16,6 +16,10 @@ export interface TeamSearch {
   managed: Viewable;
   /** Only Archived Workers, rather than only those in use. */
   archived?: boolean;
+  /** Only Workers with a request to decide. */
+  decide?: boolean;
+  /** The User's own Worker, whose requests aren't theirs to decide. */
+  own?: string;
   page?: number;
   size?: number;
 }
@@ -94,15 +98,32 @@ export function createTimeData(db: Kysely<DB>) {
     /**
      * The page `page` (the last, if past it) of `size` Workers among
      * `managed` whose name, role or Account's name contains `query`, in use
-     * or, with `archived`, only Archived, and how many pages there are. By
-     * Account name, then name: a Worker whose Account the Copy doesn't hold
-     * yet after those it does, and the Unallocated last.
+     * or, with `archived`, only Archived, and, with `decide`, only those
+     * with a request to decide; and how many pages there are. By Account
+     * name, then name: a Worker whose Account the Copy doesn't hold yet
+     * after those it does, and the Unallocated last. Each Worker comes with
+     * how many requests they have to decide (`toDecide`), and `waiting` is
+     * how many there are among every Worker of `managed`, whatever the
+     * search: none of them the User's `own`.
      */
     async searchTeam(
       query: string,
-      { managed, archived = false, page = 1, size = pageSize }: TeamSearch,
+      {
+        managed,
+        archived = false,
+        decide = false,
+        own,
+        page = 1,
+        size = pageSize,
+      }: TeamSearch,
     ) {
       const pattern = contains(query);
+      const requested = db
+        .selectFrom("timeOff")
+        .where("timeOff.state", "=", "requested")
+        .$if(own !== undefined, (qb) =>
+          qb.where("timeOff.workerId", "!=", own!),
+        );
       const matching = db
         .selectFrom("workerCopies")
         .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
@@ -114,6 +135,15 @@ export function createTimeData(db: Kysely<DB>) {
           ),
         )
         .where("workerCopies.archived", "=", archived)
+        .$if(decide, (qb) =>
+          qb.where((eb) =>
+            eb.exists(
+              requested
+                .select("timeOff.id")
+                .where("timeOff.workerId", "=", eb.ref("workerCopies.id")),
+            ),
+          ),
+        )
         .$if(pattern !== undefined, (qb) =>
           qb.where((eb) =>
             eb.or([
@@ -129,18 +159,44 @@ export function createTimeData(db: Kysely<DB>) {
         .executeTakeFirstOrThrow();
       const pages = pagesOf(Number(count), size);
       const shown = shownPage(page, pages);
-      const workers = await matching
-        .select(columns)
-        .select("accountCopies.name as accountName")
-        .orderBy((eb) => eb("workerCopies.accountId", "is", null))
-        .orderBy("accountCopies.name", (ob) => ob.asc().nullsLast())
-        .orderBy("workerCopies.accountId")
-        .orderBy("workerCopies.name")
-        .orderBy("workerCopies.id")
-        .limit(size)
-        .offset(offsetOf(shown, size))
-        .execute();
-      return { workers, page: shown, pages };
+      const [workers, { waiting }] = await Promise.all([
+        matching
+          .select(columns)
+          .select("accountCopies.name as accountName")
+          .select((eb) =>
+            requested
+              .select((inner) => inner.fn.countAll<string>().as("count"))
+              .where("timeOff.workerId", "=", eb.ref("workerCopies.id"))
+              .as("toDecide"),
+          )
+          .orderBy((eb) => eb("workerCopies.accountId", "is", null))
+          .orderBy("accountCopies.name", (ob) => ob.asc().nullsLast())
+          .orderBy("workerCopies.accountId")
+          .orderBy("workerCopies.name")
+          .orderBy("workerCopies.id")
+          .limit(size)
+          .offset(offsetOf(shown, size))
+          .execute(),
+        requested
+          .$if(managed !== "all", (qb) =>
+            qb.where(
+              "timeOff.workerId",
+              "=",
+              sql<string>`any(${managed}::text[])`,
+            ),
+          )
+          .select((eb) => eb.fn.countAll<string>().as("waiting"))
+          .executeTakeFirstOrThrow(),
+      ]);
+      return {
+        workers: workers.map(({ toDecide, ...worker }) => ({
+          ...worker,
+          toDecide: Number(toDecide ?? 0),
+        })),
+        waiting: Number(waiting),
+        page: shown,
+        pages,
+      };
     },
 
     /**

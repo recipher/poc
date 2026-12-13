@@ -19,6 +19,8 @@ import { LeaveYears } from "../components/leave-years";
 import { TimeOffDetail } from "../components/time-off-detail";
 import { workerIdentity } from "../components/worker-identity";
 import { CalendarKey, YearCalendar } from "../components/year-calendar";
+import { Decide, type Decider, RequestCard } from "../components/request-card";
+import { approverTimeOffAction } from "../data/time-off-actions.server";
 import { timeDataContext } from "../data/workers.server";
 import { shortDayText } from "../lib/days";
 import { keepTeamSearch } from "../lib/search";
@@ -26,6 +28,7 @@ import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
 import { medium, useMatches } from "../lib/use-matches";
 import { workerLinks } from "../lib/worker-links.server";
+import { requestsToDecideOf } from "../lib/requests-to-decide.server";
 import { workerYearOf } from "../lib/worker-year.server";
 
 import type { Route } from "./+types/team-worker";
@@ -40,13 +43,16 @@ import type { Route } from "./+types/team-worker";
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { workerId } = params;
-  const manages = await askFga(context, (asker) =>
-    asker.check(`worker:${workerId}`, "can_manage_time"),
+  const [manages, decides] = await askFga(context, (asker) =>
+    Promise.all([
+      asker.check(`worker:${workerId}`, "can_manage_time"),
+      asker.check(`worker:${workerId}`, "can_decide_time"),
+    ]),
   );
   if (!manages) throw data(null, { status: 404 });
   const worker = await context.get(timeDataContext).findWorker(workerId);
   if (!worker) throw data(null, { status: 404 });
-  const [links, { view }, { myTime }] = await Promise.all([
+  const [links, year, { myTime }] = await Promise.all([
     workerLinks(context, worker),
     workerYearOf(context, request, {
       workerId,
@@ -55,7 +61,18 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     }),
     sectionsOf(context),
   ]);
-  return { worker, links, own: myTime === workerId, ...view };
+  const own = myTime === workerId;
+  const requests = await requestsToDecideOf(context, year);
+  const decider: Decider = own ? "own" : decides ? "decide" : "neither";
+  return { worker, links, own, decider, requests, ...year.view };
+}
+
+/**
+ * Decides a request of the Worker's, for a User who may decide their time
+ * (`can_decide_time`, asked afresh): nobody decides their own.
+ */
+export async function action({ request, params, context }: Route.ActionArgs) {
+  return approverTimeOffAction(request, context, params.workerId);
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -67,14 +84,18 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * and Open in Worker; their Balances for the Leave year shown, the Leave
  * year as twelve months with a switch to the year before or after, the
  * key, and the year's Declined and Cancelled Time off beneath. Clicking
- * Time off, or one in the list, opens it in a sheet (`?timeoff=<id>`). On
- * the User's own page, it says it isn't theirs to decide or record.
+ * Time off, or one in the list, opens it in a sheet (`?timeoff=<id>`).
+ * Each Requested request is a card above the calendar, to approve or
+ * decline there or in the sheet. On the User's own page, it says it isn't
+ * theirs to decide or record.
  */
 export default function TeamWorker({ loaderData }: Route.ComponentProps) {
   const {
     worker,
     links,
     own,
+    decider,
+    requests,
     year,
     bounds,
     balances,
@@ -155,6 +176,21 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       <BalancesStrip
         balances={balances.filter((balance) => balance.year === year)}
       />
+      {requests.length > 0 && (
+        <section aria-labelledby="to-decide" className="flex flex-col gap-3">
+          <h2 id="to-decide" className="font-medium">
+            To decide
+          </h2>
+          {requests.map((request) => (
+            <RequestCard
+              key={request.id}
+              request={request}
+              workerName={worker.name}
+              decider={decider}
+            />
+          ))}
+        </section>
+      )}
       <YearCalendar
         bounds={bounds}
         today={today}
@@ -190,7 +226,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
               today={today}
               onClose={() => open(undefined)}
             >
-              {own && (
+              {own ? (
                 <p className="text-xs text-muted-foreground">
                   It’s yours, so another Approver decides it. Open it on{" "}
                   <Link to={myTimeOf(opened.id)} className="underline">
@@ -198,6 +234,15 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                   </Link>
                   .
                 </p>
+              ) : (
+                opened.state === "requested" &&
+                decider === "decide" && (
+                  <Decide
+                    key={opened.id}
+                    id={opened.id}
+                    workerName={worker.name}
+                  />
+                )
               )}
             </TimeOffDetail>
           )}

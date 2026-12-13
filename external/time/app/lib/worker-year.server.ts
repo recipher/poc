@@ -137,6 +137,6 @@ export async function workerYearOf(
       .map(({ id, name }) => ({ id, name, colour: colours[id] ?? 0 })),
   };
   // The Effective Policy stays on the server, for what the page works out
-  // of it.
-  return { policy, view };
+  // of it, with the Worker, each Type's colour and their Adjustments.
+  return { policy, worker, colours, adjustments, view };
 }

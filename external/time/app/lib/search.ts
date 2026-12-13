@@ -5,23 +5,26 @@ import { useLocation, useNavigate } from "react-router";
 
 /**
  * What Team's list shows: page `page` of the Workers matching `query`, in
- * use or Archived.
+ * use or Archived, and only those with something to decide, or everyone.
  */
 export interface ListSearch {
   query: string;
   archived: boolean;
+  decide: boolean;
   page: number;
 }
 
 /**
- * The list's search: `?q=…` for a query, `archived` for the Archived
- * Workers and `page=N` for a page after the first, or nothing for the
- * first page of every Worker in use.
+ * The list's search: `?q=…` for a query, `decide=1` for only the Workers
+ * with something to decide, `archived` for the Archived Workers and
+ * `page=N` for a page after the first, or nothing for the first page of
+ * every Worker in use.
  */
-export function searchFor({ query, archived, page }: ListSearch) {
+export function searchFor({ query, archived, decide, page }: ListSearch) {
   const params = new URLSearchParams();
   const q = query.trim();
   if (q) params.set("q", q);
+  if (decide) params.set("decide", "1");
   if (archived) params.set("archived", "");
   if (page > 1) params.set("page", String(page));
   return searchOf(params);
@@ -33,6 +36,7 @@ export function listSearchOf(search: string): ListSearch {
   return {
     query: params.get("q") ?? "",
     archived: params.has("archived"),
+    decide: params.get("decide") === "1",
     page: pageOf(params.get("page")),
   };
 }
@@ -44,20 +48,21 @@ export function listSearchOfRequest(request: Request) {
 
 /**
  * Searches from the current page: keeps its path, so a selection stays open,
- * and whether the list shows Archived, starts again at the first page, and
- * replaces the history entry, so each search isn't a step back.
+ * and whether the list shows Archived or only those with something to
+ * decide, starts again at the first page, and replaces the history entry,
+ * so each search isn't a step back.
  */
 export function useSearch() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const { archived } = listSearchOf(search);
+  const { archived, decide } = listSearchOf(search);
   return useCallback(
     (query: string) =>
       void navigate(
-        { pathname, search: searchFor({ query, archived, page: 1 }) },
+        { pathname, search: searchFor({ query, archived, decide, page: 1 }) },
         { replace: true, preventScrollReset: true },
       ),
-    [navigate, pathname, archived],
+    [navigate, pathname, archived, decide],
   );
 }
 

@@ -772,6 +772,157 @@ describe("a Worker cancelling their Time off", () => {
   });
 });
 
+describe("an Approver deciding a request", () => {
+  const tom = { id: "auth0|tom", name: "Tom Owner", email: "tom@example.com" };
+  /** Time off's data as tom writes it, announcing to a fresh publisher. */
+  const asTom = () => {
+    publisher = memoryPublisher<TimeEvent>();
+    return createTimeOffData(db, tom, publisher);
+  };
+
+  it("approves a Requested request, keeping its counted days, with an Edited Change and Time off changed whose before holds requested", async () => {
+    const requested = await added(
+      timeOff(sanne.id, annual.id, "2028-03-06", "2028-03-07"),
+    );
+
+    const result = await asTom().decideTimeOff(
+      {
+        id: requested.id,
+        workerId: sanne.id,
+        decision: "approved",
+      },
+      today,
+    );
+
+    expect(result).toMatchObject({
+      ok: true,
+      value: { id: requested.id, state: "approved", days: 2 },
+    });
+    expect(await daysOf(requested.id)).toHaveLength(2);
+    const { changes } = await readHistory(db, {
+      record: "time-off",
+      id: requested.id,
+    });
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      by: tom,
+      before: { state: "requested" },
+      after: { state: "approved" },
+    });
+    expect(changes[0]?.reason).toBeUndefined();
+    expect(publisher.published).toEqual([
+      expect.objectContaining({
+        detailType: "Time off changed",
+        detail: {
+          id: ulid,
+          by: tom,
+          before: { state: "requested" },
+          typeName: "Annual leave",
+          timeOff: expect.objectContaining({
+            id: requested.id,
+            state: "approved",
+            days: 2,
+            version: 2,
+          }),
+        },
+      }),
+    ]);
+  });
+
+  it("declines with an optional reason, kept in the History's reason and the Event", async () => {
+    const requested = await added(
+      timeOff(sanne.id, annual.id, "2028-03-13", "2028-03-13"),
+    );
+
+    const result = await asTom().decideTimeOff(
+      {
+        id: requested.id,
+        workerId: sanne.id,
+        decision: "declined",
+        reason: "We're short that week",
+      },
+      today,
+    );
+
+    expect(result).toMatchObject({ ok: true, value: { state: "declined" } });
+    const { changes } = await readHistory(db, {
+      record: "time-off",
+      id: requested.id,
+    });
+    expect(changes[0]).toMatchObject({
+      before: { state: "requested" },
+      after: { state: "declined" },
+      reason: "We're short that week",
+    });
+    expect(publisher.published[0]?.detail).toMatchObject({
+      before: { state: "requested" },
+      reason: "We're short that week",
+    });
+  });
+
+  it("decides a request once only", async () => {
+    const requested = await added(
+      timeOff(sanne.id, annual.id, "2028-03-20", "2028-03-20"),
+    );
+    await asTom().decideTimeOff(
+      {
+        id: requested.id,
+        workerId: sanne.id,
+        decision: "declined",
+      },
+      today,
+    );
+
+    const again = await asTom().decideTimeOff(
+      {
+        id: requested.id,
+        workerId: sanne.id,
+        decision: "approved",
+      },
+      today,
+    );
+
+    expect(again).toEqual({ ok: false, failure: "notRequested" });
+    expect(publisher.published).toEqual([]);
+  });
+
+  it("decides only Requested Time off", async () => {
+    const recorded = await added(
+      timeOff(another.id, sickness.id, "2026-06-11"),
+    );
+
+    expect(
+      await asTom().decideTimeOff(
+        {
+          id: recorded.id,
+          workerId: another.id,
+          decision: "approved",
+        },
+        today,
+      ),
+    ).toEqual({ ok: false, failure: "notRequested" });
+  });
+
+  it("finds nothing of someone else's, or an id that isn't one", async () => {
+    const theirs = await added(
+      timeOff(other.id, annual.id, "2028-03-27", "2028-03-27"),
+    );
+
+    for (const id of [theirs.id, "nope"]) {
+      expect(
+        await asTom().decideTimeOff(
+          {
+            id,
+            workerId: sanne.id,
+            decision: "approved",
+          },
+          today,
+        ),
+      ).toEqual({ ok: false, failure: "notFound" });
+    }
+  });
+});
+
 describe("opening a Worker's Time off", () => {
   it("gives the Worker's own Time off, in any state, with its History newest first", async () => {
     const requested = await added(
