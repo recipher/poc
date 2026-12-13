@@ -1,4 +1,5 @@
 import { newId, type Author, type Result } from "@poc/db";
+import { offsetOf, pagesOf, pageSize, shownPage } from "@poc/db/paging";
 import {
   type TimeEvent,
   type TimeTypeEvent,
@@ -114,6 +115,14 @@ export interface ListedPolicy {
   workers: number;
 }
 
+/** A page of the Workers under a Policy, and how many there are. */
+export interface WorkersUnderPage {
+  workers: WorkerUnder[];
+  page: number;
+  pages: number;
+  total: number;
+}
+
 /** A Worker under a Policy, as its page lists them. */
 export interface WorkerUnder {
   id: string;
@@ -165,14 +174,16 @@ export interface PoliciesData {
    */
   listPolicies(): Promise<ListedPolicy[]>;
   /**
-   * The Workers, Archived ones aside, `policy` is a layer of, by name: every
-   * one for the Default, those in its Country for a Country Policy, and its
-   * Account's there for an Account Policy, none while the Account is
-   * Archived.
+   * Page `page` (`size` to a page) of the Workers, Archived ones aside,
+   * `policy` is a layer of, by name: every one for the Default, those in its
+   * Country for a Country Policy, and its Account's there for an Account
+   * Policy, none while the Account is Archived. A page past the end gives
+   * the last; `total` counts them all.
    */
   workersUnder(
     policy: Pick<Policy, "country" | "accountId">,
-  ): Promise<WorkerUnder[]>;
+    paging?: { page?: number; size?: number },
+  ): Promise<WorkersUnderPage>;
   /** Every Account Time holds a Copy of, by name, for adding a Policy. */
   listAccounts(): Promise<PolicyAccount[]>;
   /**
@@ -833,10 +844,29 @@ export function createPoliciesData(
       ];
     },
 
-    async workersUnder({ country, accountId }) {
-      let query = db
+    async workersUnder(
+      { country, accountId },
+      { page = 1, size = pageSize } = {},
+    ) {
+      let found = db
         .selectFrom("workerCopies")
         .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+        .where("workerCopies.archived", "=", false);
+      if (country !== null) {
+        found = found.where("workerCopies.country", "=", country);
+      }
+      if (accountId !== null) {
+        found = found
+          .where("workerCopies.accountId", "=", accountId)
+          .where("accountCopies.archived", "=", false);
+      }
+      const { count } = await found
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const total = Number(count);
+      const pages = pagesOf(total, size);
+      const shown = shownPage(page, pages);
+      const workers = await found
         .select((eb) => [
           "workerCopies.id",
           "workerCopies.name",
@@ -849,19 +879,12 @@ export function createPoliciesData(
             .coalesce("accountCopies.archived", eb.val(false))
             .as("accountArchived"),
         ])
-        .where("workerCopies.archived", "=", false);
-      if (country !== null) {
-        query = query.where("workerCopies.country", "=", country);
-      }
-      if (accountId !== null) {
-        query = query
-          .where("workerCopies.accountId", "=", accountId)
-          .where("accountCopies.archived", "=", false);
-      }
-      return query
         .orderBy(sql`lower(worker_copies.name)`)
         .orderBy("workerCopies.id")
+        .limit(size)
+        .offset(offsetOf(shown, size))
         .execute();
+      return { workers, page: shown, pages, total };
     },
 
     async listAccounts() {

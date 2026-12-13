@@ -7,6 +7,7 @@ import {
   yesNo,
   type ChangeField,
 } from "@poc/ui/components/changes-tab";
+import { Pager } from "@poc/ui/components/pager";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { Form, Link, useFetcher, useLocation } from "react-router";
@@ -134,12 +135,21 @@ function RemovePolicy({ name }: { name: string }) {
 /**
  * A Policy's page, at whichever layer: its heading, how many Workers it's
  * a layer of, then its grid, or its Changes, and under the grid a Country
- * Policy's Account Policies and the Workers under it, with their
- * Entitlements, each opening that Worker in Entitlements. An empty one can be
+ * Policy's Account Policies and the Workers under it, a page at a time, with
+ * their Entitlements, each opening that Worker in Entitlements. An empty one can be
  * removed.
  */
 export function PolicyPage({ data }: { data: PolicyPageData }) {
-  const { stack, types, workers, accounts, removable, view, changes } = data;
+  const {
+    stack,
+    types,
+    workers,
+    workersPaging,
+    accounts,
+    removable,
+    view,
+    changes,
+  } = data;
   const policy = stack.at(-1)!;
   const { pathname } = useLocation();
   const isDefault = policy.country === null;
@@ -151,7 +161,10 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
         <div>
           <h2 className="text-lg font-semibold">{policy.name}</h2>
           <p className="text-sm text-muted-foreground">
-            {workers.length === 1 ? "1 Worker" : `${workers.length} Workers`}.{" "}
+            {workersPaging.total === 1
+              ? "1 Worker"
+              : `${workersPaging.total} Workers`}
+            .{" "}
             {isDefault
               ? "Every Worker starts from this."
               : "Read left to right: each column is what a Type comes to once that Policy has had its say."}{" "}
@@ -260,6 +273,19 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
                   </li>
                 ))}
               </ul>
+            )}
+            {workersPaging.pages > 1 && (
+              <div className="mt-2 max-w-4xl">
+                <Pager
+                  label="Pages of Workers"
+                  page={workersPaging.page}
+                  pages={workersPaging.pages}
+                  href={(to) => `${pathname}?workers-page=${to}`}
+                  renderLink={({ href, ...props }) => (
+                    <Link to={href} preventScrollReset {...props} />
+                  )}
+                />
+              </div>
             )}
           </section>
         </>

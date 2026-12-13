@@ -1,3 +1,4 @@
+import { pageOf } from "@poc/db/paging";
 import type { ChangeEntry } from "@poc/ui/components/changes-tab";
 
 import type { GridLayer } from "../components/policy-grid";
@@ -30,6 +31,8 @@ export interface PolicyPageData {
       entitlement: Entitlement;
     }[];
   })[];
+  /** Which page of the Workers it lists, of how many, and how many in all. */
+  workersPaging: { page: number; pages: number; total: number };
   /** For a Country Policy, its Account Policies, named, with their addresses. */
   accounts: { id: string; name: string; href: string }[];
   /** Whether it's empty, so it can be removed. */
@@ -53,7 +56,11 @@ export function viewOf(request: Request) {
   const view: PolicyView =
     search.get("view") === "changes" ? "changes" : "settings";
   const page = Number(search.get("changes-page") ?? 1);
-  return { view, page: Number.isInteger(page) && page > 0 ? page : 1 };
+  return {
+    view,
+    page: Number.isInteger(page) && page > 0 ? page : 1,
+    workersPage: pageOf(search.get("workers-page")),
+  };
 }
 
 /**
@@ -96,22 +103,28 @@ function shownChange(
 
 /**
  * What `policy`'s page shows, in `view`: its stack from `inUse`, the
- * Policies in use as listed, every Type, the Workers under it with their
- * Entitlements on `today`, Adjustments from `entitlements` included, and
- * in the Changes view page `page` of its Changes.
+ * Policies in use as listed, every Type, page `workersPage` of the Workers
+ * under it with their Entitlements on `today`, Adjustments from
+ * `entitlements` included, and in the Changes view page `page` of its
+ * Changes.
  */
 export async function policyPageData(
   policies: PoliciesData,
   entitlements: Pick<EntitlementsData, "adjustmentsOf">,
   policy: Policy,
-  { view, page }: { view: PolicyView; page: number },
+  {
+    view,
+    page,
+    workersPage = 1,
+  }: { view: PolicyView; page: number; workersPage?: number },
   today: string,
 ): Promise<PolicyPageData> {
-  const [listed, types, under] = await Promise.all([
+  const [listed, types, underPage] = await Promise.all([
     policies.listPolicies(),
     policies.listTypes(),
-    policies.workersUnder(policy),
+    policies.workersUnder(policy, { page: workersPage }),
   ]);
+  const { workers: under, ...workersPaging } = underPage;
   const entitlementsOf = await entitlementsOfWorkers(
     policies,
     under,
@@ -175,6 +188,7 @@ export async function policyPageData(
     stack: [...above, policy].map(named),
     types,
     workers,
+    workersPaging,
     accounts,
     removable,
     view,

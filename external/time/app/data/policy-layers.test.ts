@@ -328,14 +328,28 @@ describe("the list of Policies", () => {
   it("lists the Workers under a Policy, by name", async () => {
     const policy = await addedPolicy("GB", acme);
 
-    expect((await data.workersUnder(policy)).map(({ name }) => name)).toEqual([
-      "Oliver Bennett",
-    ]);
     expect(
-      (await data.workersUnder((await data.policyAt("GB", null))!)).map(
+      (await data.workersUnder(policy)).workers.map(({ name }) => name),
+    ).toEqual(["Oliver Bennett"]);
+    expect(
+      (await data.workersUnder((await data.policyAt("GB", null))!)).workers.map(
         ({ name }) => name,
       ),
     ).toEqual(["Callum Reid", "Hannah Price", "Oliver Bennett"]);
+  });
+
+  it("gives the Workers under a Policy a page at a time, the last for a page past the end", async () => {
+    const policy = (await data.policyAt("GB", null))!;
+
+    const first = await data.workersUnder(policy, { size: 2 });
+    expect(first).toMatchObject({ page: 1, pages: 2, total: 3 });
+    expect(first.workers.map(({ name }) => name)).toEqual([
+      "Callum Reid",
+      "Hannah Price",
+    ]);
+    const past = await data.workersUnder(policy, { page: 5, size: 2 });
+    expect(past).toMatchObject({ page: 2, pages: 2, total: 3 });
+    expect(past.workers.map(({ name }) => name)).toEqual(["Oliver Bennett"]);
   });
 
   it("has nobody under an Account Policy while its Account is Archived", async () => {
@@ -344,7 +358,7 @@ describe("the list of Policies", () => {
       owner,
     );
     try {
-      expect(await data.workersUnder(policy)).toEqual([]);
+      expect((await data.workersUnder(policy)).workers).toEqual([]);
       const listed = (await data.listPolicies()).find(
         (entry) => entry.id === policy.id,
       );

@@ -381,3 +381,33 @@ describe("renaming, Archiving and restoring a Type", () => {
     ).toBeInTheDocument();
   });
 });
+
+describe("the Workers under the Default Policy", () => {
+  it("lists them a page at a time, counting them all", async () => {
+    const all = await policies.workersUnder(await policies.defaultPolicy(), {
+      size: 100,
+    });
+    expect(all.total).toBeGreaterThan(10);
+
+    open();
+    const list = await screen.findByRole("list", {
+      name: "Workers under this Policy",
+    });
+    const names = (scope: HTMLElement) =>
+      within(scope)
+        .getAllByRole("link")
+        .map((link) => link.textContent);
+    expect(names(list)).toEqual(all.workers.slice(0, 10).map((w) => w.name));
+    expect(
+      screen.getByText(new RegExp(`^${all.total} Workers\\.`)),
+    ).toBeVisible();
+
+    const pages = screen.getByRole("navigation", { name: "Pages of Workers" });
+    fireEvent.click(within(pages).getByRole("link", { name: "Next page" }));
+    await waitFor(() =>
+      expect(
+        names(screen.getByRole("list", { name: "Workers under this Policy" })),
+      ).toEqual(all.workers.slice(10, 20).map((w) => w.name)),
+    );
+  });
+});
