@@ -1,0 +1,203 @@
+// What a receiver does to Time off when what a Worker's Working days rest
+// on changes (ADR 0066): writes their Open Absence up to today by the
+// calendar as it was, then, once the Copy is applied, counts again the
+// days still to come of their Standing Time off, a Recount, all in the
+// receiver's own transaction. And what it does when a Worker is Archived:
+// cancels their Requested Time off. Each is by System, with a cause from
+// `systemCauses`.
+import { SYSTEM } from "@poc/db";
+import { sql, type Transaction } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import { addDays } from "../lib/days.ts";
+import { countTimeOff, standingStates } from "../lib/time-off.ts";
+import {
+  announceChanged,
+  calendarFor,
+  countedOf,
+  lockWorker,
+  writeOpenAbsence,
+  writtenColumns,
+} from "./time-off.server.ts";
+
+/**
+ * The causes System gives for what it does to Time off, as its Changes'
+ * and Events' `reason`: a fixed list, worded for the History.
+ */
+export const systemCauses = {
+  holidayChanged: "Holiday changed",
+  workingWeekChanged: "Working week changed",
+  closureChanged: "Closure changed",
+  workedHolidayChanged: "Worked Holiday changed",
+  accountArchived: "Account archived",
+  accountRestored: "Account restored",
+  countryChanged: "Country changed",
+  regionChanged: "Region changed",
+  accountChanged: "Account changed",
+  workerArchived: "Worker archived",
+} as const;
+
+/** A cause System gives. */
+export type SystemCause = (typeof systemCauses)[keyof typeof systemCauses];
+
+/** Each cause of a Recount: every System cause but an Archived Worker. */
+export type RecountCause = Exclude<SystemCause, "Worker archived">;
+
+/**
+ * Takes the lock on each of `workerIds`' Time off (`lockWorker`), in id
+ * order so two receivers never wait on each other, and writes each one's
+ * Open Absence up to `today` by the calendar as it stands: call it before
+ * applying a calendar change, so the change never reaches a day gone.
+ */
+export async function beforeCalendarChange(
+  trx: Transaction<DB>,
+  workerIds: readonly string[],
+  today: string,
+): Promise<void> {
+  for (const workerId of [...new Set(workerIds)].sort()) {
+    await lockWorker(trx, workerId);
+    await writeOpenAbsence(trx, workerId, today);
+  }
+}
+
+/**
+ * Recounts the Standing Time off of `workerIds` with days after `today`,
+ * by the calendar as it now stands in `trx`: rows of days up to today
+ * stay, those after are rewritten. Time off whose total changes gets
+ * its version bumped, an Edited Change by System with `cause`, and `Time
+ * off changed` in the outbox; one whose total doesn't gets neither. Its
+ * state stays, Time off left counting 0 too. Call it after
+ * `beforeCalendarChange` and applying the Copy, under the same locks.
+ * Resolves to how many it announced.
+ */
+export async function recount(
+  trx: Transaction<DB>,
+  workerIds: readonly string[],
+  today: string,
+  cause: RecountCause,
+): Promise<number> {
+  if (workerIds.length === 0) return 0;
+  const rows = await trx
+    .selectFrom("timeOff")
+    .innerJoin("types", "types.id", "timeOff.typeId")
+    .select(writtenColumns.map((column) => `timeOff.${column}` as const))
+    .select("types.name as typeName")
+    .where("timeOff.workerId", "in", [...workerIds])
+    .where("timeOff.state", "in", standingStates)
+    .where("timeOff.lastDay", ">", today)
+    .orderBy("timeOff.id")
+    .forUpdate()
+    .execute();
+  const tomorrow = addDays(today, 1);
+  let announced = 0;
+  for (const { typeName, ...before } of rows) {
+    const lastDay = before.lastDay!;
+    const calendar = await calendarFor(
+      trx,
+      before.workerId,
+      before.firstDay > tomorrow ? before.firstDay : tomorrow,
+      lastDay,
+    );
+    if (!calendar) continue;
+    const counted = await countedOf(trx, before.id);
+    const toCome = counted.filter(({ date }) => date > today);
+    const fresh = countTimeOff(calendar, { ...before, lastDay }).days.filter(
+      ({ date }) => date > today,
+    );
+    if (JSON.stringify(fresh) === JSON.stringify(toCome)) continue;
+    await trx
+      .deleteFrom("timeOffDays")
+      .where("timeOffId", "=", before.id)
+      .where("date", ">", today)
+      .execute();
+    if (fresh.length > 0) {
+      await trx
+        .insertInto("timeOffDays")
+        .values(
+          fresh.map(({ date, amount }) => ({
+            timeOffId: before.id,
+            date,
+            amount: String(amount),
+          })),
+        )
+        .execute();
+    }
+    const beforeDays = totalOf(counted);
+    const afterDays = beforeDays - totalOf(toCome) + totalOf(fresh);
+    // A day moved without changing the total leaves no Change.
+    if (afterDays === beforeDays) continue;
+    const after = await trx
+      .updateTable("timeOff")
+      .set({
+        version: sql<number>`version + 1`,
+        updatedAt: sql<Date>`now()`,
+        updatedBy: SYSTEM,
+      })
+      .where("id", "=", before.id)
+      .returning(writtenColumns)
+      .executeTakeFirstOrThrow();
+    await announceChanged(trx, SYSTEM, {
+      before,
+      beforeDays,
+      after,
+      afterDays,
+      typeName,
+      reason: cause,
+    });
+    announced += 1;
+  }
+  return announced;
+}
+
+/**
+ * Cancels the Requested Time off of the Worker with `workerId`, who has
+ * been Archived, in `trx`, by System with the cause `Worker archived`:
+ * its counted days stay, frozen, each with its Edited Change and `Time off
+ * changed` in the outbox, whose `before` holds its old state. Approved and
+ * Recorded Time off stays. Takes the Worker's lock. Resolves to how many it
+ * cancelled.
+ */
+export async function cancelRequested(
+  trx: Transaction<DB>,
+  workerId: string,
+): Promise<number> {
+  await lockWorker(trx, workerId);
+  const rows = await trx
+    .selectFrom("timeOff")
+    .innerJoin("types", "types.id", "timeOff.typeId")
+    .select(writtenColumns.map((column) => `timeOff.${column}` as const))
+    .select("types.name as typeName")
+    .where("timeOff.workerId", "=", workerId)
+    .where("timeOff.state", "=", "requested")
+    .orderBy("timeOff.id")
+    .forUpdate()
+    .execute();
+  for (const { typeName, ...before } of rows) {
+    const after = await trx
+      .updateTable("timeOff")
+      .set({
+        state: "cancelled",
+        version: sql<number>`version + 1`,
+        updatedAt: sql<Date>`now()`,
+        updatedBy: SYSTEM,
+      })
+      .where("id", "=", before.id)
+      .returning(writtenColumns)
+      .executeTakeFirstOrThrow();
+    // A Requested request always has a last day: only Recorded is Open.
+    const days = totalOf(await countedOf(trx, before.id));
+    await announceChanged(trx, SYSTEM, {
+      before,
+      beforeDays: days,
+      after,
+      afterDays: days,
+      typeName,
+      reason: systemCauses.workerArchived,
+    });
+  }
+  return rows.length;
+}
+
+/** The total of counted days. */
+const totalOf = (days: readonly { amount: number }[]) =>
+  days.reduce((total, { amount }) => total + amount, 0);

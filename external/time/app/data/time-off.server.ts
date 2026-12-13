@@ -423,7 +423,7 @@ export interface TimeOffData {
 export const timeOffDataContext = createContext<TimeOffData>();
 
 /** A `time_off` row's columns, as a write gives them back. */
-const writtenColumns = [
+export const writtenColumns = [
   "id",
   "workerId",
   "typeId",
@@ -438,7 +438,7 @@ const writtenColumns = [
 ] as const;
 
 /** A `time_off` row as a write gives it back. */
-interface WrittenTimeOff {
+export interface WrittenTimeOff {
   id: string;
   workerId: string;
   typeId: string;
@@ -522,6 +522,209 @@ const firstSlotOf = (firstDay: string, startsAfternoon: boolean) =>
   dayNumber(firstDay) * 2 + (startsAfternoon ? 1 : 0);
 
 /**
+ * The Worker's Working days over the calendar years `from` to `to` touch,
+ * read on `on`, or none when Time doesn't hold them.
+ */
+export async function calendarFor(
+  on: Kysely<DB>,
+  workerId: string,
+  from: string,
+  to: string,
+): Promise<WorkingCalendar | undefined> {
+  const years = [];
+  for (let year = partsOf(from).year; year <= partsOf(to).year; year++) {
+    years.push(year);
+  }
+  const input = await createTimeData(on).workingCalendarInput(workerId, years);
+  return input && workingCalendarOf(input);
+}
+
+/** The counted days of the Time off with `id`, as numbers. */
+export async function countedOf(
+  on: Kysely<DB>,
+  id: string,
+): Promise<CountedDay[]> {
+  return (
+    await on
+      .selectFrom("timeOffDays")
+      .select(["date", "amount"])
+      .where("timeOffId", "=", id)
+      .orderBy("date")
+      .execute()
+  ).map(({ date, amount }) => ({ date, amount: Number(amount) }));
+}
+
+/**
+ * The Worker's Standing Time off with an end date touching `from` to
+ * `to`, other than `except`, by first day: what Open Absence over those
+ * days runs into, and doesn't count.
+ */
+async function standingWithin(
+  on: Kysely<DB>,
+  workerId: string,
+  from: string,
+  to: string,
+  except?: string,
+): Promise<OverlappingTimeOff[]> {
+  return on
+    .selectFrom("timeOff")
+    .innerJoin("types", "types.id", "timeOff.typeId")
+    .select([
+      "timeOff.id",
+      "types.name as typeName",
+      "timeOff.state",
+      "timeOff.firstDay",
+      "timeOff.lastDay",
+      "timeOff.startsAfternoon",
+      "timeOff.endsMorning",
+    ])
+    .where("timeOff.workerId", "=", workerId)
+    .where("timeOff.state", "in", standingStates)
+    .where("timeOff.lastDay", "is not", null)
+    .where("timeOff.firstDay", "<=", to)
+    .where("timeOff.lastDay", ">=", from)
+    .$if(except !== undefined, (query) =>
+      query.where("timeOff.id", "!=", except!),
+    )
+    .orderBy("timeOff.firstDay")
+    .execute();
+}
+
+/** Spans of Time off that has an end date. */
+const spansOf = (pieces: readonly OverlappingTimeOff[]): TimeOffSpan[] =>
+  pieces.flatMap((piece) =>
+    piece.lastDay === null ? [] : [{ ...piece, lastDay: piece.lastDay }],
+  );
+
+/**
+ * The Worker's Standing Open Absence, if any, with the days it counts
+ * since its last write through `today`, by the calendar now, less those
+ * of the Time off it runs into (ADR 0066), and what it runs into so far.
+ */
+async function openSince(on: Kysely<DB>, workerId: string, today: string) {
+  const open = await on
+    .selectFrom("timeOff")
+    .select([
+      "id",
+      "typeId",
+      "firstDay",
+      "startsAfternoon",
+      "countedTo",
+      (eb) =>
+        eb
+          .selectFrom("timeOffDays")
+          .select((days) => days.fn.max("date").as("lastCounted"))
+          .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
+          .as("lastCounted"),
+    ])
+    .where("workerId", "=", workerId)
+    .where("state", "=", "recorded")
+    .where("lastDay", "is", null)
+    .executeTakeFirst();
+  if (!open) return undefined;
+  const runsInto = await standingWithin(
+    on,
+    workerId,
+    open.firstDay,
+    today,
+    open.id,
+  );
+  const since = open.countedTo ?? open.lastCounted;
+  const from = since === null ? open.firstDay : addDays(since, 1);
+  let days: CountedDay[] = [];
+  if (from <= today) {
+    const calendar = await calendarFor(on, workerId, open.firstDay, today);
+    days = calendar
+      ? countOpenAbsence(calendar, open, today, spansOf(runsInto)).days.filter(
+          ({ date }) => date >= from,
+        )
+      : [];
+  }
+  return { open, runsInto, days };
+}
+
+/**
+ * Writes the Worker's Standing Open Absence, if any, up to `today` in
+ * `trx`, by the calendar as it stands: its days since its last write get
+ * their rows, and it's counted to today (ADR 0066). No Change and no
+ * Event: it's what a read would have worked out. Call it under the
+ * Worker's lock (`lockWorker`), before a calendar change is applied.
+ */
+export async function writeOpenAbsence(
+  trx: Transaction<DB>,
+  workerId: string,
+  today: string,
+): Promise<void> {
+  const since = await openSince(trx, workerId, today);
+  if (!since) return;
+  if (since.days.length > 0) {
+    await trx
+      .insertInto("timeOffDays")
+      .values(
+        since.days.map(({ date, amount }) => ({
+          timeOffId: since.open.id,
+          date,
+          amount: String(amount),
+        })),
+      )
+      .execute();
+  }
+  if (since.open.countedTo === null || since.open.countedTo < today) {
+    await trx
+      .updateTable("timeOff")
+      .set({ countedTo: today })
+      .where("id", "=", since.open.id)
+      .execute();
+  }
+}
+
+/**
+ * Adds the Edited Change `by` made to Time off, from `before` to `after`,
+ * with its `reason`, if any, and `Time off changed` in the outbox, whose
+ * `before` holds what the Change's does (ADR 0019).
+ */
+export async function announceChanged(
+  trx: Transaction<DB>,
+  by: Author,
+  {
+    before,
+    beforeDays,
+    after,
+    afterDays,
+    typeName,
+    reason,
+  }: {
+    before: WrittenTimeOff;
+    beforeDays: number | null;
+    after: WrittenTimeOff;
+    afterDays: number | null;
+    typeName: string;
+    reason?: string;
+  },
+): Promise<void> {
+  const changedBefore = await addChange(trx, {
+    record: "time-off",
+    kind: "edited",
+    by,
+    ...(reason ? { reason } : {}),
+    before: changeFields(before, beforeDays),
+    after: changeFields(after, afterDays),
+  });
+  await addToOutbox(trx, {
+    source: timeSource,
+    detailType: timeOffDetailTypes.changed,
+    detail: {
+      id: newId(),
+      by,
+      timeOff: timeOffRecordOf(after, afterDays),
+      ...(changedBefore ? { before: changedBefore } : {}),
+      ...(reason ? { reason } : {}),
+      typeName,
+    },
+  } satisfies TimeOffEvent);
+}
+
+/**
  * Time's Time off, read and written as `author`, whom writes record as
  * their Author. Each write adds its Change and its Event in its own
  * transaction, and drains the outbox to `publisher` once it commits
@@ -533,7 +736,6 @@ export function createTimeOffData(
   publisher: Publisher<TimeEvent>,
 ): TimeOffData {
   const policies = createPoliciesData(db, author, publisher);
-  const timeData = createTimeData(db);
 
   /**
    * The Standing Time off of `workerId` sharing a half day with the slots
@@ -646,20 +848,6 @@ export function createTimeOffData(
     return rows.map(timeOffOf);
   };
 
-  /** The Worker's Working days over the calendar years `from` to `to` touch. */
-  const calendarFor = async (
-    workerId: string,
-    from: string,
-    to: string,
-  ): Promise<WorkingCalendar | undefined> => {
-    const years = [];
-    for (let year = partsOf(from).year; year <= partsOf(to).year; year++) {
-      years.push(year);
-    }
-    const input = await timeData.workingCalendarInput(workerId, years);
-    return input && workingCalendarOf(input);
-  };
-
   /**
    * The row of the Worker's Time off with `id`, locked until `trx` ends,
    * or none when they have no such Time off.
@@ -675,155 +863,6 @@ export function createTimeOffData(
       .where("workerId", "=", workerId)
       .forUpdate()
       .executeTakeFirst();
-
-  /** The counted days of the Time off with `id`, as numbers. */
-  const countedOf = async (trx: Transaction<DB>, id: string) =>
-    (
-      await trx
-        .selectFrom("timeOffDays")
-        .select(["date", "amount"])
-        .where("timeOffId", "=", id)
-        .orderBy("date")
-        .execute()
-    ).map(({ date, amount }) => ({ date, amount: Number(amount) }));
-
-  /**
-   * The Worker's Standing Time off with an end date touching `from` to
-   * `to`, other than `except`, by first day: what Open Absence over those
-   * days runs into, and doesn't count.
-   */
-  const standingWithin = async (
-    on: Kysely<DB>,
-    workerId: string,
-    from: string,
-    to: string,
-    except?: string,
-  ): Promise<OverlappingTimeOff[]> => {
-    const rows = await on
-      .selectFrom("timeOff")
-      .innerJoin("types", "types.id", "timeOff.typeId")
-      .select([
-        "timeOff.id",
-        "types.name as typeName",
-        "timeOff.state",
-        "timeOff.firstDay",
-        "timeOff.lastDay",
-        "timeOff.startsAfternoon",
-        "timeOff.endsMorning",
-      ])
-      .where("timeOff.workerId", "=", workerId)
-      .where("timeOff.state", "in", standingStates)
-      .where("timeOff.lastDay", "is not", null)
-      .where("timeOff.firstDay", "<=", to)
-      .where("timeOff.lastDay", ">=", from)
-      .$if(except !== undefined, (query) =>
-        query.where("timeOff.id", "!=", except!),
-      )
-      .orderBy("timeOff.firstDay")
-      .execute();
-    return rows;
-  };
-
-  /** Spans of Time off that has an end date. */
-  const spansOf = (pieces: readonly OverlappingTimeOff[]): TimeOffSpan[] =>
-    pieces.flatMap((piece) =>
-      piece.lastDay === null ? [] : [{ ...piece, lastDay: piece.lastDay }],
-    );
-
-  /**
-   * The Worker's Standing Open Absence, if any, with the days it counts
-   * since its last write through `today`, by the calendar now, less those
-   * of the Time off it runs into (ADR 0066), and what it runs into so far.
-   */
-  const openSince = async (on: Kysely<DB>, workerId: string, today: string) => {
-    const open = await on
-      .selectFrom("timeOff")
-      .select([
-        "id",
-        "typeId",
-        "firstDay",
-        "startsAfternoon",
-        "countedTo",
-        (eb) =>
-          eb
-            .selectFrom("timeOffDays")
-            .select((days) => days.fn.max("date").as("lastCounted"))
-            .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
-            .as("lastCounted"),
-      ])
-      .where("workerId", "=", workerId)
-      .where("state", "=", "recorded")
-      .where("lastDay", "is", null)
-      .executeTakeFirst();
-    if (!open) return undefined;
-    const runsInto = await standingWithin(
-      on,
-      workerId,
-      open.firstDay,
-      today,
-      open.id,
-    );
-    const since = open.countedTo ?? open.lastCounted;
-    const from = since === null ? open.firstDay : addDays(since, 1);
-    let days: CountedDay[] = [];
-    if (from <= today) {
-      const calendar = await calendarFor(workerId, open.firstDay, today);
-      days = calendar
-        ? countOpenAbsence(
-            calendar,
-            open,
-            today,
-            spansOf(runsInto),
-          ).days.filter(({ date }) => date >= from)
-        : [];
-    }
-    return { open, runsInto, days };
-  };
-
-  /**
-   * Adds the Edited Change a write made to Time off, from `before` to
-   * `after`, and `Time off changed` in the outbox, whose `before` holds
-   * what the Change's does (ADR 0019).
-   */
-  const changed = async (
-    trx: Transaction<DB>,
-    {
-      before,
-      beforeDays,
-      after,
-      afterDays,
-      typeName,
-      reason,
-    }: {
-      before: WrittenTimeOff;
-      beforeDays: number | null;
-      after: WrittenTimeOff;
-      afterDays: number | null;
-      typeName: string;
-      reason?: string;
-    },
-  ) => {
-    const changedBefore = await addChange(trx, {
-      record: "time-off",
-      kind: "edited",
-      by: author,
-      ...(reason ? { reason } : {}),
-      before: changeFields(before, beforeDays),
-      after: changeFields(after, afterDays),
-    });
-    await addToOutbox(trx, {
-      source: timeSource,
-      detailType: timeOffDetailTypes.changed,
-      detail: {
-        id: newId(),
-        by: author,
-        timeOff: timeOffRecordOf(after, afterDays),
-        ...(changedBefore ? { before: changedBefore } : {}),
-        ...(reason ? { reason } : {}),
-        typeName,
-      },
-    } satisfies TimeOffEvent);
-  };
 
   const data: TimeOffData = {
     async workerPolicy(workerId) {
@@ -920,6 +959,7 @@ export function createTimeOffData(
       if (problem) return { ok: false, failure: problem.problem };
       if (was.lastDay === null) return { ok: false, failure: "notAllowed" };
       const calendar = await calendarFor(
+        db,
         input.workerId,
         was.firstDay < input.firstDay ? was.firstDay : input.firstDay,
         was.lastDay > input.lastDay ? was.lastDay : input.lastDay,
@@ -993,7 +1033,7 @@ export function createTimeOffData(
                 })),
               )
               .execute();
-            await changed(trx, {
+            await announceChanged(trx, author, {
               before,
               beforeDays: totalOf(counted),
               after,
@@ -1047,7 +1087,7 @@ export function createTimeOffData(
             .executeTakeFirstOrThrow();
           // Its counted days stay, frozen: Cancelled Time off holds none.
           const days = before.lastDay === null ? null : was.days;
-          await changed(trx, {
+          await announceChanged(trx, author, {
             before,
             beforeDays: days,
             after,
@@ -1090,7 +1130,7 @@ export function createTimeOffData(
             .returning(writtenColumns)
             .executeTakeFirstOrThrow();
           // Its counted days stay: a Declined request's frozen.
-          await changed(trx, {
+          await announceChanged(trx, author, {
             before,
             beforeDays: was.days,
             after,
@@ -1370,7 +1410,7 @@ export function createTimeOffData(
       ) {
         years.push(year);
       }
-      const calendarInput = await timeData.workingCalendarInput(
+      const calendarInput = await createTimeData(db).workingCalendarInput(
         worker.id,
         years,
       );
@@ -1480,7 +1520,7 @@ export function createTimeOffData(
       if (earliest !== undefined && input.firstDay < earliest) {
         return { ok: false, failure: "tooFarBack", earliest };
       }
-      const calendar = await calendarFor(worker.id, input.firstDay, today);
+      const calendar = await calendarFor(db, worker.id, input.firstDay, today);
       if (!calendar) return { ok: false, failure: "workerNotFound" };
       const firstSlot = firstSlotOf(input.firstDay, input.startsAfternoon);
 
@@ -1615,6 +1655,7 @@ export function createTimeOffData(
       };
       if (spanProblem(after)) return { ok: false, failure: "notASpan" };
       const calendar = await calendarFor(
+        db,
         input.workerId,
         was.firstDay,
         input.lastDay > today ? input.lastDay : today,
@@ -1695,7 +1736,7 @@ export function createTimeOffData(
                 })),
               )
               .execute();
-            await changed(trx, {
+            await announceChanged(trx, author, {
               before,
               beforeDays: null,
               after: ended,
