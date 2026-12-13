@@ -1,0 +1,166 @@
+import { data, type RouterContextProvider } from "react-router";
+
+import {
+  leaveYearFields,
+  settingsFields,
+  typeFields,
+  typeNameTaken,
+} from "../lib/policies";
+import type { PolicyFormResult } from "../lib/policy-forms";
+import { requireAdministratorToWrite } from "../lib/sections.server";
+import { policiesDataContext, type PoliciesData } from "./policies.server";
+import {
+  addTypeInput,
+  fieldErrors,
+  leaveYearInput,
+  renameTypeInput,
+  typeSettingsInput,
+} from "./policy-input.server";
+
+/** Why a write that names a Type or the Policy is refused, for its form. */
+const refusals = {
+  notFound: "This Policy isn’t there any more",
+  typeNotFound: "That Type isn’t there any more",
+  typeArchived: "That Type is Archived: restore it first",
+  leaveYearRequired: "The Default Policy always has a Leave year",
+  notCountryPolicy: "Only a Country Policy can withdraw a Type",
+  notEmpty:
+    "Only an empty Policy can be removed: hand back its Types and Leave year, and remove its Account Policies, first",
+} as const;
+
+/** A form's answer, without its `intent`. */
+type Answer = { ok: true } | { errors: Partial<Record<string, string>> };
+
+/**
+ * What a form's `intent` writes, from what it submitted and the id of the
+ * Policy the page is of (none for one not in use): what the action answers,
+ * or `undefined` for a form that's malformed.
+ */
+type Write = (
+  policies: PoliciesData,
+  values: Record<string, string>,
+  policyId: string | undefined,
+) => Promise<Answer | undefined>;
+
+/** A refusal for the form as a whole, or `ok`. */
+const answerOf = (result: {
+  ok: boolean;
+  failure?: keyof typeof refusals;
+}): Answer =>
+  result.ok ? { ok: true } : { errors: { form: refusals[result.failure!] } };
+
+/** The answer for a write to a Policy that isn't in use. */
+const policyGone: Answer = { errors: { form: refusals.notFound } };
+
+/** Not found: a Type the form names that isn't there. */
+function notFound(): never {
+  throw data(null, { status: 404 });
+}
+
+/** What each of a Policy page's forms' `intent`s writes. */
+const writes: Record<string, Write> = {
+  async "add-type"(policies, values) {
+    const parsed = addTypeInput.safeParse(values);
+    if (!parsed.success) {
+      return { errors: fieldErrors(parsed.error, typeFields) };
+    }
+    const added = await policies.addType(parsed.data);
+    return added.ok
+      ? { ok: true }
+      : { errors: { typeName: typeNameTaken(added.holder) } };
+  },
+  async "rename-type"(policies, { typeId, ...values }) {
+    if (!typeId) return undefined;
+    const parsed = renameTypeInput.safeParse(values);
+    if (!parsed.success) {
+      return { errors: fieldErrors(parsed.error, typeFields) };
+    }
+    const renamed = await policies.renameType(typeId, parsed.data);
+    if (renamed.ok) return { ok: true };
+    return renamed.failure === "nameTaken"
+      ? { errors: { typeName: typeNameTaken(renamed.holder) } }
+      : { errors: { form: refusals.typeNotFound } };
+  },
+  async "archive-type"(policies, { typeId }) {
+    if (!typeId) return undefined;
+    const archived = await policies.setTypeArchived(typeId, true);
+    return archived.ok ? { ok: true } : notFound();
+  },
+  async "restore-type"(policies, { typeId }) {
+    if (!typeId) return undefined;
+    const restored = await policies.setTypeArchived(typeId, false);
+    return restored.ok ? { ok: true } : notFound();
+  },
+  async "set-type"(policies, { typeId, ...values }, policyId) {
+    if (!typeId) return undefined;
+    const parsed = typeSettingsInput.safeParse(values);
+    if (!parsed.success) {
+      return { errors: fieldErrors(parsed.error, settingsFields) };
+    }
+    if (!policyId) return policyGone;
+    return answerOf(
+      await policies.setPolicyType(policyId, typeId, parsed.data),
+    );
+  },
+  async "clear-type"(policies, { typeId }, policyId) {
+    if (!typeId) return undefined;
+    if (!policyId) return policyGone;
+    return answerOf(await policies.clearPolicyType(policyId, typeId));
+  },
+  async "withdraw-type"(policies, { typeId }, policyId) {
+    if (!typeId) return undefined;
+    if (!policyId) return policyGone;
+    return answerOf(await policies.withdrawPolicyType(policyId, typeId));
+  },
+  async "set-leave-year"(policies, values, policyId) {
+    const parsed = leaveYearInput.safeParse(values);
+    if (!parsed.success) {
+      return { errors: fieldErrors(parsed.error, leaveYearFields) };
+    }
+    if (!policyId) return policyGone;
+    return answerOf(await policies.setLeaveYear(policyId, parsed.data));
+  },
+  async "clear-leave-year"(policies, _values, policyId) {
+    if (!policyId) return policyGone;
+    return answerOf(await policies.setLeaveYear(policyId, null));
+  },
+  async "remove-policy"(policies, _values, policyId) {
+    if (!policyId) return policyGone;
+    return answerOf(await policies.removePolicy(policyId));
+  },
+};
+
+/**
+ * Writes what a Policy page's form's `intent` says, as an Administrator,
+ * asked afresh, to the Policy `policyOf` finds (none if it isn't in use).
+ * A form that
+ * doesn't validate, or that the data refuses, comes back with each wrong
+ * field's error, or one for the form, and what was typed.
+ */
+export async function policyAction(
+  request: Request,
+  context: Readonly<RouterContextProvider>,
+  policyOf: (policies: PoliciesData) => Promise<string | undefined>,
+) {
+  await requireAdministratorToWrite(context);
+  const values = await formValues(request);
+  const { intent = "" } = values;
+  const write = Object.hasOwn(writes, intent) ? writes[intent] : undefined;
+  const policies = context.get(policiesDataContext);
+  const answer = await write?.(policies, values, await policyOf(policies));
+  if (!answer) throw data(null, { status: 400 });
+  if ("ok" in answer) return { intent, ok: true } satisfies PolicyFormResult;
+  return data(
+    { intent, errors: answer.errors, values } satisfies PolicyFormResult,
+    { status: 400 },
+  );
+}
+
+/** A form's text fields, by name. */
+export async function formValues(request: Request) {
+  const values: Record<string, string> = {};
+  for (const [field, value] of await request.formData()) {
+    if (typeof value === "string") values[field] = value;
+  }
+  return values;
+}

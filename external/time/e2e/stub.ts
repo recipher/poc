@@ -1,7 +1,8 @@
 // Time's stand-in for Auth0 (ADR 0029): the vendored `@poc/stub`, with
-// Time's client and the suite's Users. It holds the sign-out record too.
-// Time in Isolation hears no Events and writes none: there's nothing more to
-// fake. Runs under `tsx`.
+// Time's client and the suite's Users. It holds the sign-out record too,
+// and stands in for the platform's Bus and Realtime, so Time's writes reach
+// its pages as Nudges (`nudges.ts`). Time in Isolation hears no Events:
+// there's nothing more to fake. Runs under `tsx`.
 
 import { createStub, serveStub } from "@poc/stub/stub";
 
@@ -14,6 +15,7 @@ import {
   timeUrl,
   users,
 } from "./config.ts";
+import { attachBroker, putEvents } from "./nudges.ts";
 
 const stub = createStub({
   url: stubUrl,
@@ -27,6 +29,10 @@ const stub = createStub({
     },
   ],
   users,
+  // Time's Events, at `AWS_ENDPOINT_URL_EVENTBRIDGE`.
+  answer: putEvents,
 });
 
-serveStub(stub, { port: stubPort, keyFile, certificateFile });
+const server = serveStub(stub, { port: stubPort, keyFile, certificateFile });
+// Browsers connect to the broker here, as to IoT.
+attachBroker(server);

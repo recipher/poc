@@ -3,6 +3,10 @@
  * Please do not edit it manually.
  */
 
+import type { IsoWeekday } from "../app/lib/days.ts";
+import type { BackdatingKind, Family } from "../app/lib/policies.ts";
+import type { TimeOffState } from "../app/lib/time-off.ts";
+import type { Author } from "@poc/db";
 import type { Closure, SnapshotHoliday } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
 import type { ColumnType } from "kysely";
@@ -11,6 +15,20 @@ export type Generated<T> =
   T extends ColumnType<infer S, infer I, infer U>
     ? ColumnType<S, I | undefined, U>
     : ColumnType<T, T | undefined, T>;
+
+export type Json = JsonValue;
+
+export type JsonArray = JsonValue[];
+
+export type JsonObject = {
+  [x: string]: JsonValue | undefined;
+};
+
+export type JsonPrimitive = boolean | number | string | null;
+
+export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
+
+export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type Timestamp = ColumnType<Date, Date | string, Date | string>;
 
@@ -25,6 +43,30 @@ export interface AccountCopies {
   region: string | null;
   version: number;
   workedHolidays: ColumnType<string[], string | undefined, string>;
+}
+
+export interface Adjustments {
+  days: Numeric;
+  id: string;
+  leaveYearStart: string;
+  madeAt: Generated<Timestamp>;
+  madeBy: Author;
+  reason: string;
+  typeId: string;
+  workerId: string;
+}
+
+export interface History {
+  after: Json;
+  at: Generated<Timestamp>;
+  author: Json;
+  before: Json | null;
+  id: string;
+  kind: string;
+  reason: string | null;
+  recordId: string;
+  recordKind: string;
+  version: number;
 }
 
 export interface HolidayCountryYears {
@@ -51,6 +93,14 @@ export interface ListCache {
   type: string;
 }
 
+export interface Outbox {
+  createdAt: Generated<Timestamp>;
+  detail: Json;
+  detailType: string;
+  id: string;
+  source: string;
+}
+
 export interface PayGroupCopies {
   archived: boolean;
   id: string;
@@ -59,12 +109,74 @@ export interface PayGroupCopies {
   version: number;
 }
 
+export interface Policies {
+  accountId: string | null;
+  country: Country | null;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  id: string;
+  leaveYearDay: number | null;
+  leaveYearMonth: number | null;
+  removed: Generated<boolean>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+}
+
+export interface PolicyTypes {
+  allowance: Numeric | null;
+  approval: boolean | null;
+  backdating: BackdatingKind | null;
+  backdatingDays: number | null;
+  counts: boolean | null;
+  policyId: string;
+  typeId: string;
+  withdrawn: Generated<boolean>;
+}
+
+export interface TimeOff {
+  countedTo: string | null;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  endsMorning: Generated<boolean>;
+  firstDay: string;
+  id: string;
+  lastDay: string | null;
+  slots: Generated<string | null>;
+  startsAfternoon: Generated<boolean>;
+  state: TimeOffState;
+  typeId: string;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+  workerId: string;
+}
+
+export interface TimeOffDays {
+  amount: Numeric;
+  date: string;
+  timeOffId: string;
+}
+
+export interface Types {
+  archived: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  family: Family;
+  id: string;
+  name: string;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+}
+
 export interface WorkerCopies {
   accountId: string | null;
   archived: boolean;
   country: Country;
   email: string;
   id: string;
+  leavingDate: string | null;
   location: string;
   name: string;
   payGroupId: string | null;
@@ -75,11 +187,28 @@ export interface WorkerCopies {
   version: number;
 }
 
+export interface WorkingWeekCopies {
+  country: string;
+  days: ColumnType<IsoWeekday[], number[], number[]>;
+  id: string;
+  removed: boolean;
+  version: number;
+}
+
 export interface DB {
   accountCopies: AccountCopies;
+  adjustments: Adjustments;
+  history: History;
   holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
+  outbox: Outbox;
   payGroupCopies: PayGroupCopies;
+  policies: Policies;
+  policyTypes: PolicyTypes;
+  timeOff: TimeOff;
+  timeOffDays: TimeOffDays;
+  types: Types;
   workerCopies: WorkerCopies;
+  workingWeekCopies: WorkingWeekCopies;
 }

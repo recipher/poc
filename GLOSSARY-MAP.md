@@ -6,11 +6,12 @@ One product made of separately built and deployed web apps, shown to the user in
 
 - [Platform](docs/glossary/platform.md): the **Shell**, the **Apps** it shows, and the addresses and navigation between them
 - [Identity](docs/glossary/identity.md): **Users**, their **Sessions**, **Administrators**, **Impersonation** and **Settings**
-- [Records](docs/glossary/records.md): **Workers** and **Accounts**, their **Notes**, the **History** of them, of **Holidays** and of **Legal Entities**, and the **Events**, **Copies** and **Nudges** that share them
+- [Records](docs/glossary/records.md): **Workers** and **Accounts**, their **Notes**, the **History** of them, of **Holidays**, of **Legal Entities** and of Time's records, and the **Events**, **Copies** and **Nudges** that share them
 - [Notifications](docs/glossary/notifications.md): the **Notifications** a **User** is sent, and reads
 - [Holidays](docs/glossary/holidays.md): the **Holidays** of every **Country** and **Region**, and the **Sync** that brings them in
 - [Entities](docs/glossary/entities.md): the **Legal Entities** that employ and pay **Workers**, ours and our **Accounts'**, the **Pay groups** each pays them in, the **Payroll providers** that run their payroll, the **Operations teams** that operate them, the **Milestone sets** of their **Pay periods**' work, and each **Country**'s **Working week**
 - [Assistant](docs/glossary/assistant.md): the **Assistant** a **User** talks to from the **Shell**, and their **Conversations** with it
+- [Time](docs/glossary/time.md): the **Leave** and **Absence** of **Workers**, their **Types**, and the **Policies** that decide them
 
 ## Relationships
 
@@ -29,3 +30,8 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Identity → Entities**: **Administrators** see all of the Entities **App**; an **Account Owner** or **Payroll manager** sees only their **Accounts**' **Legal Entities**, **Pay groups**, **Schedules** and **Workers** there, and the **Employer of record** of their **Accounts**' **EOR workers**
 - **Holidays → Entities**: every **Legal Entity** is registered in one **Country**, whose **Holidays** and **Working week** decide its **Pay dates**' **Working days**, and every **Payroll provider** and **Operations team** is in one **Country**; the **Countries** of a **Milestone**'s **Parties** decide its **Working days**
 - **Entities → Records**: every **Legal Entity** has a **History**, whose **Changes** are by an **Administrator** or **System**
+- **Records → Time**: a **Worker**'s **Effective Policy** comes from their **Account** and **Country**, and their **Entitlements** are cut down to the part of the **Leave year** between their **Start date** and **Leaving date**
+- **Identity → Time**: a **Worker**'s **Approvers** are their **Account**'s **Account Owner** and **Workforce managers**, and every **Administrator**; only **Administrators** set **Policies**
+- **Time → Notifications**: a request for **Leave** is told to the **Worker**'s **Account**'s **Approvers**, and what others do to a **Worker**'s **Time off** is told to the **Worker**
+- **Time → Records**: every **Time off**, **Type** and **Policy** has a **History**, and Time announces **Events** for **Time off** and **Types**; an **Adjustment** has neither
+- **Entities → Time**: a **Worker**'s **Leave** and **Absence** are counted in their own **Working days**, from their **Country**'s **Working week** and **Holidays** and their **Account**'s **Closures** and **Worked Holidays**

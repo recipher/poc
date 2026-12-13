@@ -1,0 +1,399 @@
+/**
+ * Time off as the pages and the data share it (ADRs 0066, 0067): its
+ * states, how its days are counted with Half days at its ends, what it
+ * passes over, how far back a Worker may enter it, and how its dates are
+ * worded. Pure and client-safe; today is always an argument.
+ */
+import { addDays, dayNumber, isoOf, shortDayText } from "./days.ts";
+import { type Backdating, daysText } from "./policies.ts";
+import { dayOf, type WorkingCalendar } from "./working-days.ts";
+
+/** Time off's five states, as `time_off.state` stores them. */
+export const timeOffStates = [
+  "requested",
+  "approved",
+  "declined",
+  "cancelled",
+  "recorded",
+] as const;
+
+/** A state of Time off. */
+export type TimeOffState = (typeof timeOffStates)[number];
+
+/** The states of Standing Time off, which holds its days. */
+export const standingStates = [
+  "requested",
+  "approved",
+  "recorded",
+] as const satisfies readonly TimeOffState[];
+
+/** A state of Standing Time off. */
+export type StandingState = (typeof standingStates)[number];
+
+/** Each state's name, as the pages say it. */
+export const stateNames = {
+  requested: "Requested",
+  approved: "Approved",
+  declined: "Declined",
+  cancelled: "Cancelled",
+  recorded: "Recorded",
+} as const satisfies Record<TimeOffState, string>;
+
+/**
+ * Time off's days: its first and last, and its Half days, which belong to
+ * its ends only: the first may start in the afternoon, the last may end
+ * after the morning, and one day may be either half.
+ */
+export interface TimeOffSpan {
+  firstDay: string;
+  lastDay: string;
+  startsAfternoon: boolean;
+  endsMorning: boolean;
+}
+
+/** One counted day: its date and 0.5 or 1. */
+export interface CountedDay {
+  date: string;
+  amount: number;
+}
+
+/** What Time off passes over without counting. */
+export interface PassedOver {
+  /** How many weekend days. */
+  weekend: number;
+  /** The Holidays, by name, in date order. */
+  holidays: string[];
+  /** The Closures, by name, `null` for one with none, in date order. */
+  closures: (string | null)[];
+}
+
+/**
+ * A span's half-day slots, as `time_off.slots` has them: two a day from
+ * 1970-01-01, the morning's even, `from` and `to` both inside it.
+ */
+export function slotsOf(span: TimeOffSpan) {
+  return {
+    from: dayNumber(span.firstDay) * 2 + (span.startsAfternoon ? 1 : 0),
+    to: dayNumber(span.lastDay) * 2 + (span.endsMorning ? 0 : 1),
+  };
+}
+
+/** The halves of `date` that `span` holds. */
+export function halvesOn(span: TimeOffSpan, date: string) {
+  if (date < span.firstDay || date > span.lastDay) {
+    return { morning: false, afternoon: false };
+  }
+  return {
+    morning: !(date === span.firstDay && span.startsAfternoon),
+    afternoon: !(date === span.lastDay && span.endsMorning),
+  };
+}
+
+/**
+ * What `span` counts by `calendar`: a row per Working day inside it, 1 for
+ * a whole day and 0.5 for a Half day, their total, and the days it passes
+ * over without counting.
+ */
+export function countTimeOff(calendar: WorkingCalendar, span: TimeOffSpan) {
+  const days: CountedDay[] = [];
+  const passedOver: PassedOver = { weekend: 0, holidays: [], closures: [] };
+  for (
+    let day = dayNumber(span.firstDay);
+    day <= dayNumber(span.lastDay);
+    day++
+  ) {
+    const date = isoOf(day);
+    const what = dayOf(calendar, date);
+    if (what.kind === "weekend") passedOver.weekend++;
+    else if (what.kind === "holiday") passedOver.holidays.push(what.name);
+    else if (what.kind === "closure") passedOver.closures.push(what.name);
+    else {
+      const { morning, afternoon } = halvesOn(span, date);
+      days.push({ date, amount: (morning ? 0.5 : 0) + (afternoon ? 0.5 : 0) });
+    }
+  }
+  return {
+    days,
+    total: days.reduce((total, { amount }) => total + amount, 0),
+    passedOver,
+  };
+}
+
+/** "a", "a and b", "a, b and c". */
+const listed = (items: readonly string[]) =>
+  items.length < 2
+    ? items.join("")
+    : `${items.slice(0, -1).join(", ")} and ${items.at(-1)}`;
+
+/**
+ * What Time off passes over, in words: "2 weekend days, Christmas Day
+ * (Holiday), Christmas shutdown (Closure)", or nothing when it passes over
+ * nothing.
+ */
+export function passedOverText({ weekend, holidays, closures }: PassedOver) {
+  const parts: string[] = [];
+  if (weekend > 0) {
+    parts.push(`${weekend} weekend ${weekend === 1 ? "day" : "days"}`);
+  }
+  if (holidays.length > 0) {
+    parts.push(
+      `${listed(holidays)} (${holidays.length === 1 ? "Holiday" : "Holidays"})`,
+    );
+  }
+  if (closures.length > 0) {
+    parts.push(
+      `${listed(closures.map((name) => name ?? "a Closure"))} (${closures.length === 1 ? "Closure" : "Closures"})`,
+    );
+  }
+  return parts.length > 0 ? parts.join(", ") : undefined;
+}
+
+/**
+ * What's wrong with `span` as dates, whatever its Type: a last day before
+ * the first, or one day both starting in the afternoon and ending at
+ * midday. Nothing when it's whole.
+ */
+export function spanProblem(span: TimeOffSpan) {
+  if (span.lastDay < span.firstDay) {
+    return "The last day can’t be before the first";
+  }
+  if (
+    span.firstDay === span.lastDay &&
+    span.startsAfternoon &&
+    span.endsMorning
+  ) {
+    return "One day can be all day, the morning or the afternoon";
+  }
+  return undefined;
+}
+
+/**
+ * A Worker's first and last days employed: their Start date, and their
+ * Leaving date when one is set.
+ */
+export interface EmployedDays {
+  startDate: string;
+  leavingDate: string | null;
+}
+
+/** Why days fall outside a Worker's employment, and the date they pass. */
+export type OutsideEmployment =
+  | { problem: "beforeStartDate"; startDate: string }
+  | { problem: "afterLeavingDate"; leavingDate: string };
+
+/**
+ * Why the days `firstDay` to `lastDay` are refused, for everyone: a day
+ * of them falls before the Start date or after the Leaving date of
+ * `employed`. For a correction, only days `was` didn't already cover are
+ * refused, so Time off standing outside the two stays as it is. Nothing
+ * when none does.
+ */
+export function outsideEmployment(
+  { firstDay, lastDay }: { firstDay: string; lastDay: string },
+  { startDate, leavingDate }: EmployedDays,
+  was?: { firstDay: string; lastDay: string },
+): OutsideEmployment | undefined {
+  // Whether the days `from` to `to` hold one `was` didn't cover.
+  const newly = (from: string, to: string) =>
+    from <= to &&
+    (was === undefined || from < was.firstDay || to > was.lastDay);
+  const dayBefore = addDays(startDate, -1);
+  if (newly(firstDay, lastDay < dayBefore ? lastDay : dayBefore)) {
+    return { problem: "beforeStartDate", startDate };
+  }
+  if (leavingDate !== null) {
+    const dayAfter = addDays(leavingDate, 1);
+    if (newly(firstDay > dayAfter ? firstDay : dayAfter, lastDay)) {
+      return { problem: "afterLeavingDate", leavingDate };
+    }
+  }
+  return undefined;
+}
+
+/** A counted day of Standing Time off, with its Type's name and state. */
+export interface NamedDay {
+  typeName: string;
+  state: (typeof standingStates)[number];
+  date: string;
+  /** 0.5 or 1. */
+  amount: number;
+}
+
+/**
+ * The counted days of Standing Time off standing outside the Worker's
+ * employment, in words, as My time off and their page in Team both say it: a
+ * sentence for the days `before` the Start date and one for those `after`
+ * the Leaving date, each summing the days of each Type and state, in date
+ * order: "Leaving 31 Mar 2027: 3 days of Approved Annual leave fall after
+ * it." A Leaving date before `today` has gone ("Left"). Nothing for none.
+ */
+export function outsideNotes(
+  { startDate, leavingDate }: EmployedDays,
+  {
+    before,
+    after,
+  }: { before: readonly NamedDay[]; after: readonly NamedDay[] },
+  today: string,
+): string[] {
+  const summed = (days: readonly NamedDay[]) => {
+    const groups = new Map<string, number>();
+    for (const day of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
+      const key = `${stateNames[day.state]} ${day.typeName}`;
+      groups.set(key, (groups.get(key) ?? 0) + day.amount);
+    }
+    const parts = [...groups].map(
+      ([group, total]) => `${daysText(total)} of ${group}`,
+    );
+    const several = parts.length > 1 || [...groups.values()][0] !== 1;
+    return { parts, verb: several ? "fall" : "falls" };
+  };
+  const listed = (parts: string[]) =>
+    parts.length > 1
+      ? `${parts.slice(0, -1).join(", ")} and ${parts.at(-1)}`
+      : parts[0];
+  const notes: string[] = [];
+  if (before.length > 0) {
+    const { parts, verb } = summed(before);
+    notes.push(
+      `Started ${shortDayText(startDate)}: ${listed(parts)} ${verb} before it.`,
+    );
+  }
+  if (leavingDate !== null && after.length > 0) {
+    const { parts, verb } = summed(after);
+    notes.push(
+      `${leavingDate < today ? "Left" : "Leaving"} ${shortDayText(leavingDate)}: ${listed(parts)} ${verb} after it.`,
+    );
+  }
+  return notes;
+}
+
+/**
+ * The earliest first day a Worker may give Time off of a Type backdated
+ * as `backdating`, today being `today`: today itself when it can't be
+ * backdated, as starting today isn't backdating; that many days back; or
+ * none when it's backdated without limit. It binds the Worker, not an
+ * Approver.
+ */
+export function earliestFirstDay(backdating: Backdating, today: string) {
+  if (backdating === "unlimited") return undefined;
+  return addDays(today, backdating === "none" ? 0 : -backdating);
+}
+
+/**
+ * The state new Time off starts in: for a Type that needs approval,
+ * Requested when its Worker asks, backdated or not, and Approved when an
+ * Approver records it (`recording`); Recorded for one that doesn't,
+ * whoever enters it.
+ */
+export function startingState(
+  approval: boolean,
+  recording = false,
+): TimeOffState {
+  if (!approval) return "recorded";
+  return recording ? "approved" : "requested";
+}
+
+/**
+ * Time off's dates in words: "15 Jun 2026", "15 Jun 2026 (morning)", or
+ * "15 Jun 2026 (afternoon) – 19 Jun 2026 (morning)".
+ */
+export function spanText(span: TimeOffSpan) {
+  if (span.firstDay === span.lastDay) {
+    const half = span.endsMorning
+      ? " (morning)"
+      : span.startsAfternoon
+        ? " (afternoon)"
+        : "";
+    return `${shortDayText(span.firstDay)}${half}`;
+  }
+  return `${shortDayText(span.firstDay)}${span.startsAfternoon ? " (afternoon)" : ""} – ${shortDayText(span.lastDay)}${span.endsMorning ? " (morning)" : ""}`;
+}
+
+/**
+ * The days Time off counts once its dates change from `before`, which
+ * counted `counted`, to `after` (ADR 0066): a day still covered, with the
+ * same halves, keeps its row (or its lack of one) as it was; a day newly
+ * covered, or whose halves change, is counted by `calendar` now; the rest
+ * are gone.
+ */
+export function correctedDays(
+  before: TimeOffSpan,
+  counted: readonly CountedDay[],
+  after: TimeOffSpan,
+  calendar: WorkingCalendar,
+) {
+  const kept = new Map(counted.map(({ date, amount }) => [date, amount]));
+  const fresh = new Map(
+    countTimeOff(calendar, after).days.map(({ date, amount }) => [
+      date,
+      amount,
+    ]),
+  );
+  const days: CountedDay[] = [];
+  for (
+    let day = dayNumber(after.firstDay);
+    day <= dayNumber(after.lastDay);
+    day++
+  ) {
+    const date = isoOf(day);
+    const was = halvesOn(before, date);
+    const is = halvesOn(after, date);
+    const stillCovered =
+      (was.morning || was.afternoon) &&
+      was.morning === is.morning &&
+      was.afternoon === is.afternoon;
+    const amount = stillCovered ? kept.get(date) : fresh.get(date);
+    if (amount !== undefined) days.push({ date, amount });
+  }
+  return {
+    days,
+    total: days.reduce((total, { amount }) => total + amount, 0),
+  };
+}
+
+/** Open Absence as its count reads it: where it starts. */
+export interface OpenStart {
+  firstDay: string;
+  startsAfternoon: boolean;
+}
+
+/**
+ * What Open Absence starting at `open` counts by `calendar` from its first
+ * day through `through` (ADRs 0066, 0067): each Working day's halves, less
+ * those `others`, the Worker's other Standing Time off, hold, as Leave it
+ * runs into keeps its days.
+ */
+export function countOpenAbsence(
+  calendar: WorkingCalendar,
+  open: OpenStart,
+  through: string,
+  others: readonly TimeOffSpan[],
+) {
+  const days: CountedDay[] = [];
+  if (through >= open.firstDay) {
+    const span = { ...open, lastDay: through, endsMorning: false };
+    for (const { date } of countTimeOff(calendar, span).days) {
+      const { morning, afternoon } = halvesOn(span, date);
+      const held = others.map((other) => halvesOn(other, date));
+      const free = (half: "morning" | "afternoon") =>
+        !held.some((halves) => halves[half]);
+      const amount =
+        (morning && free("morning") ? 0.5 : 0) +
+        (afternoon && free("afternoon") ? 0.5 : 0);
+      if (amount > 0) days.push({ date, amount });
+    }
+  }
+  return {
+    days,
+    total: days.reduce((total, { amount }) => total + amount, 0),
+  };
+}
+
+/**
+ * Whether Time off of a Type needing `approval`, starting on `firstDay`,
+ * may have no last day on `today`: only Absence needing no approval that
+ * has begun.
+ */
+export function mayBeOpen(approval: boolean, firstDay: string, today: string) {
+  return !approval && firstDay <= today;
+}

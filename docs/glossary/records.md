@@ -1,14 +1,22 @@
 # Records
 
-The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday** and of a **Legal Entity** is kept the same way, and **Legal Entities** are shared the same way.
+The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday**, of a **Legal Entity** and of Time's **Time off**, **Types** and **Policies** is kept the same way, and **Legal Entities**, **Time off** and **Types** are shared the same way.
 
-Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Account role**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), and **Legal Entity**, **Internal Legal Entity**, **Employer of record**, **Pay group**, **Closure** and **Worked Holiday** from [Entities](entities.md).
+Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Account role**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), and **Legal Entity**, **Internal Legal Entity**, **Employer of record**, **Pay group**, **Closure** and **Worked Holiday** from [Entities](entities.md), and **Time off**, **Type**, **Policy** and **Adjustment** from [Time](time.md).
 
 ## Language
 
 **Worker**:
 A person who does the work, kept by the Worker **App**. Each has at most one **Account**, and is paid in at most one **Pay group**, which an **Administrator** assigns. That **Pay group**'s **Legal Entity** is registered in the Worker's **Country**, and is either an **Internal Legal Entity** or belongs to the Worker's **Account**.
 _Avoid_: Employee, staff, technician
+
+**Start date**:
+A **Worker**'s first day employed. Every **Worker** has one. Their **Account**'s **Owner** or an **Administrator** may change it, never the **Worker** themself.
+_Avoid_: Hire date, joining date, first day
+
+**Leaving date**:
+A **Worker**'s last day employed, if one is known, never before their **Start date**. Set and cleared as the **Start date** is changed. It does nothing to the **Worker**'s status and doesn't make them **Archived**.
+_Avoid_: End date, termination date, last day, leaver date
 
 **Unallocated**:
 A **Worker** with no **Account**, who can be paid only by an **Internal Legal Entity**.
@@ -46,11 +54,11 @@ A **Worker**, **Account** or **Legal Entity** taken out of everyday use without 
 _Avoid_: Deleted, removed, inactive
 
 **Change**:
-One write to a **Worker**, **Account**, **Holiday** or **Legal Entity** that altered it, as kept by the **App** that owns it: by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**.
+One write to a **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type** or **Policy** that altered it, as kept by the **App** that owns it: by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**, and nor is making an **Adjustment**.
 _Avoid_: Audit entry, audit log, revision, version, Event
 
 **History**:
-Every **Change** to one **Worker**, **Account**, **Holiday** or **Legal Entity**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
+Every **Change** to one **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type** or **Policy**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
 _Avoid_: Audit log, audit trail, changelog
 
 **Copy**:
@@ -58,9 +66,9 @@ An **App**'s read-only record of another **App**'s **Worker**, **Account** or **
 _Avoid_: Replica, cache, mirror, projection
 
 **Event**:
-What an **App** announces so that other **Apps**, or its own open pages, can act on it: one of its **Workers**, **Accounts** or **Legal Entities** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; one of its **Accounts** announced again, so that a **Copy** can be filled; a **Note** added to one of its **Workers** or **Accounts**, so that its own open pages are nudged; a **Sync** finished, so that the **Administrator** who started it is told; an **Email change** asked for from a **Worker** or **Account**, so that **Settings** starts it, or refused, so that whoever asked is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
+What an **App** announces so that other **Apps**, or its own open pages, can act on it: one of its **Workers**, **Accounts**, **Legal Entities**, **Types** or **Time off** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; one of its **Accounts** announced again, so that a **Copy** can be filled; a **Country**'s **Working week** set, changed or removed, so that the Time **App** can count in it; a **Note** added to one of its **Workers** or **Accounts**, so that its own open pages are nudged; a **Sync** finished, so that the **Administrator** who started it is told; an **Email change** asked for from a **Worker** or **Account**, so that **Settings** starts it, or refused, so that whoever asked is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
 _Avoid_: Message, notification
 
 **Nudge**:
-An **App** telling its open pages that a **Worker**, **Account** or **Legal Entity** they may show has changed, so that they fetch it again. It carries no data. Unlike an **Event**, it goes from an **App** to its own pages, not between **Apps**, and one can be lost.
+An **App** telling its open pages that a **Worker**, **Account** or **Legal Entity** they may show has changed, or, in Time, that a **Worker**'s **Time off** has, so that they fetch it again. It carries no data. Unlike an **Event**, it goes from an **App** to its own pages, not between **Apps**, and one can be lost.
 _Avoid_: Notification, push, live update, message

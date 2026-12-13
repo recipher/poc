@@ -44,10 +44,21 @@ import { isolated } from "@poc/frame/isolation.server";
 import type { Route } from "./+types/root";
 import { Button } from "@poc/ui/components/button";
 import "@poc/ui/globals.css";
+import {
+  createEntitlementsData,
+  entitlementsDataContext,
+} from "./data/entitlements.server";
+import {
+  createPoliciesData,
+  policiesDataContext,
+} from "./data/policies.server";
+import { createTimeOffData, timeOffDataContext } from "./data/time-off.server";
 import { createTimeData, timeDataContext } from "./data/workers.server";
 import { auth } from "./lib/auth.server";
 import { timeDb } from "./lib/db.server";
 import { fgaContext, timeAsker } from "./lib/fga.server";
+import { publisher } from "./lib/publisher.server";
+import { todayContext, todayOf } from "./lib/today.server";
 
 /**
  * Time's slug in the Shell, and its own entry in the navigation. It's an
@@ -74,10 +85,38 @@ export const middleware: Route.MiddlewareFunction[] = [
   // Every page requires sign-in, before anything else runs but these: at
   // the top level before the bridge is served, silently when framed.
   auth.middleware,
-  // Loaders reach Time's database only through its data, which only reads.
+  // Loaders reach Time's database only through its data: its Copies,
+  // which only read, and its Types and Policies, written as the User, a
+  // Type's writes announcing it on the platform's Bus (ADR 0044).
   withUser((_, context) =>
     context.set(timeDataContext, createTimeData(timeDb())),
   ),
+  withUser((user, context) =>
+    context.set(
+      policiesDataContext,
+      createPoliciesData(timeDb(), user, publisher),
+    ),
+  ),
+  // Entitlements, and the Adjustments made there as the User, never
+  // announced.
+  withUser((user, context) =>
+    context.set(
+      entitlementsDataContext,
+      createEntitlementsData(timeDb(), user, publisher),
+    ),
+  ),
+  // Time off, written as the User, each write announcing it.
+  withUser((user, context) =>
+    context.set(
+      timeOffDataContext,
+      createTimeOffData(timeDb(), user, publisher),
+    ),
+  ),
+  // Today, read once a request: the clock's day in UTC, or `TIME_TODAY`
+  // on a dev server.
+  (({ context }) => {
+    context.set(todayContext, todayOf());
+  }) satisfies Route.MiddlewareFunction,
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).
   withUser((user, context) => context.set(fgaContext, timeAsker(user.email))),

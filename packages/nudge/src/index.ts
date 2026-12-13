@@ -36,8 +36,12 @@ export const kindBySource = {
   [workerSource]: "worker",
 } as const satisfies Record<Event["source"], NudgeKind & NudgingApp>;
 
-/** The Apps that nudge their pages, each on its own topic. */
-export const nudgingApps = ["worker", "account", "home"] as const;
+/**
+ * The Apps whose pages hear Nudges, each on its own topic. Time is an
+ * External App: the platform's forwarder nudges its pages from its Events,
+ * and it only subscribes (ADR 0068).
+ */
+export const nudgingApps = ["worker", "account", "home", "time"] as const;
 
 export type NudgingApp = (typeof nudgingApps)[number];
 

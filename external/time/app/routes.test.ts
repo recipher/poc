@@ -15,18 +15,79 @@ function filesAt(path: string) {
 
 describe("Time's routes", () => {
   it.each([
-    ["/", ["routes/workers.tsx", "routes/workers-index.tsx"]],
-    ["/workers/x", ["routes/workers.tsx", "routes/worker.tsx"]],
+    ["/", ["routes/home.tsx"]],
+    ["/my-time-off", ["routes/sections.tsx", "routes/my-time.tsx"]],
+    ["/my-time-off/2026", ["routes/sections.tsx", "routes/my-time.tsx"]],
+    [
+      "/team",
+      ["routes/sections.tsx", "routes/team.tsx", "routes/team-index.tsx"],
+    ],
+    [
+      "/team/x",
+      ["routes/sections.tsx", "routes/team.tsx", "routes/team-worker.tsx"],
+    ],
+    [
+      "/team/x/2026",
+      ["routes/sections.tsx", "routes/team.tsx", "routes/team-worker.tsx"],
+    ],
+    [
+      "/policies",
+      [
+        "routes/sections.tsx",
+        "routes/policies.tsx",
+        "routes/policies-list.tsx",
+        "routes/policies-index.tsx",
+      ],
+    ],
+    [
+      "/policies/default",
+      [
+        "routes/sections.tsx",
+        "routes/policies.tsx",
+        "routes/policies-list.tsx",
+        "routes/policies-default.tsx",
+      ],
+    ],
+    [
+      "/policies/NL",
+      [
+        "routes/sections.tsx",
+        "routes/policies.tsx",
+        "routes/policies-list.tsx",
+        "routes/policy.tsx",
+      ],
+    ],
+    [
+      "/policies/NL/x",
+      [
+        "routes/sections.tsx",
+        "routes/policies.tsx",
+        "routes/policies-list.tsx",
+        "routes/policy.tsx",
+      ],
+    ],
+    [
+      "/policies/entitlements",
+      [
+        "routes/sections.tsx",
+        "routes/policies.tsx",
+        "routes/policies-entitlements.tsx",
+      ],
+    ],
     ["/workers", ["routes/workers-redirect.tsx"]],
+    ["/workers/x", ["routes/worker-redirect.tsx"]],
+    ["/nudges/token", ["routes/nudge-token.ts"]],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);
   });
 
-  it.each(["/workers/x/edit", "/workers/x/changes", "/entities"])(
-    "have no page for %s, which is not found",
-    (path) => {
-      expect(filesAt(path)).toEqual(["routes/not-found.tsx"]);
-    },
-  );
+  it.each([
+    "/workers/x/edit",
+    "/team/x/2026/y",
+    "/policies/NL/x/y",
+    "/entities",
+  ])("have no page for %s, which is not found", (path) => {
+    expect(filesAt(path)).toEqual(["routes/not-found.tsx"]);
+  });
 });

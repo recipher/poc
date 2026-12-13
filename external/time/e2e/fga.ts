@@ -18,6 +18,8 @@ import { resetLocalStore, up } from "@poc/fga/local";
 import { seededWorkers } from "../db/seeded-workers.ts";
 import {
   accountOwnerOf,
+  administratorsWorker,
+  askingWorker,
   fgaFile,
   fgaStore,
   ownWorker,
@@ -30,11 +32,19 @@ import {
 await up();
 const link = await resetLocalStore(fgaStore, [users.alice.email]);
 
+const alice = `user:${users.alice.email}`;
 const paula = `user:${users.paula.email}`;
 const tom = `user:${users.tom.email}`;
 const sanne = `user:${users.sanne.email}`;
 const wendy = `user:${users.wendy.email}`;
+const kenji = `user:${users.kenji.email}`;
 const tuples = [
+  // alice, the Administrator, owns her own Worker too, on no Account.
+  {
+    user: alice,
+    relation: "owner",
+    object: `worker:${administratorsWorker.id}`,
+  },
   // paula's role on Acme, and Entities for her (ADR 0062). Neither lets her
   // view Worker, so neither lets her view Time.
   {
@@ -58,6 +68,10 @@ const tuples = [
   // it on one here, so she may view herself alone.
   { user: sanne, relation: "owner", object: `worker:${ownWorker.id}` },
   { user: sanne, relation: "member", object: "app:worker" },
+  // kenji owns his own Worker, which Worker's drain puts on tom's Account
+  // above, so he may view himself alone, and tom may decide his requests.
+  { user: kenji, relation: "owner", object: `worker:${askingWorker.id}` },
+  { user: kenji, relation: "member", object: "app:worker" },
   // wendy manages Acme's Workers, of whom FGA knows only one Time's Copy
   // doesn't hold.
   {
@@ -90,5 +104,5 @@ if (!written.ok) {
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
 console.log(
-  `FGA ${fgaStore}: reset, alice its only Administrator, with paula's, tom's, sanne's and wendy's tuples`,
+  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's and kenji's tuples`,
 );

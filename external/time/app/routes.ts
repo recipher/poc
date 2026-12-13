@@ -5,14 +5,34 @@ import {
   route,
 } from "@react-router/dev/routes";
 
-// Worker's routes with nothing that writes: no add or edit, no tabs, no
-// Nudges.
 export default [
-  layout("routes/workers.tsx", [
-    index("routes/workers-index.tsx"),
-    route("workers/:id", "routes/worker.tsx"),
+  // Opens the first section the User has.
+  index("routes/home.tsx"),
+  // The sections strip across the top of every section's pages.
+  layout("routes/sections.tsx", [
+    route("my-time-off/:year?", "routes/my-time.tsx"),
+    // Team's list, beside a Worker's page.
+    route("team", "routes/team.tsx", [
+      index("routes/team-index.tsx"),
+      route(":workerId/:year?", "routes/team-worker.tsx"),
+    ]),
+    // Policies and its tabs: a Policy, by its layer, beside the list of
+    // them, and Entitlements.
+    route("policies", "routes/policies.tsx", [
+      layout("routes/policies-list.tsx", [
+        index("routes/policies-index.tsx"),
+        route("default", "routes/policies-default.tsx"),
+        route(":country/:accountId?", "routes/policy.tsx"),
+      ]),
+      route("entitlements", "routes/policies-entitlements.tsx"),
+    ]),
   ]),
+  // The old Worker list and pages, now Team's.
   route("workers", "routes/workers-redirect.tsx"),
+  route("workers/:id", "routes/worker-redirect.tsx"),
+  // A token for a page to hear Time's Nudges: outside `/auth/`, so only a
+  // live Session reaches it.
+  route("nudges/token", "routes/nudge-token.ts"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

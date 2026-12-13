@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 import { countries, type Country } from "@poc/ui/lib/countries";
+import { formatDate } from "@poc/ui/lib/date";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import { useOwnerChange } from "@poc/ui/components/owner-change-dialog";
 import { useState, type FormEvent, type ReactNode } from "react";
@@ -56,6 +57,11 @@ type WorkerFormProps = {
   asksOwnerChange?: boolean;
   /** Whether the User may move it: its Account read-only, still submitted, if not. */
   accountEditable?: boolean;
+  /**
+   * Whether the User may change the Start date and Leaving date: both
+   * read-only, still submitted, if not.
+   */
+  datesEditable?: boolean;
   /** Whether an Account must be chosen, as for anyone but an Administrator. */
   accountRequired?: boolean;
   /** The Account a new Worker starts with, one of `accounts`. */
@@ -81,6 +87,7 @@ const hints: Partial<Record<Field, string>> = {
   accountId: "Optional: who they work for",
   payGroupId: "Optional: who pays them, and when",
   startDate: "Their first working day",
+  leavingDate: "Optional: their last working day",
 };
 
 /** The hint of a field only their Account’s Owner or an Administrator may change. */
@@ -138,6 +145,7 @@ export function WorkerForm({
   emailEditable = true,
   asksOwnerChange = false,
   accountEditable = true,
+  datesEditable = true,
   accountRequired = false,
   accountId: newAccountId,
   payGroups,
@@ -152,7 +160,15 @@ export function WorkerForm({
   const saving = useNavigation().state === "submitting";
   const checks = useInlineChecks({
     fields: workerFields,
-    check: (values) => checkWorker(values, { accountRequired }),
+    check: (values) =>
+      checkWorker(values, {
+        accountRequired,
+        // An edit's dates out of order are refused on the one changed.
+        saved: worker && {
+          startDate: worker.startDate,
+          leavingDate: worker.leavingDate,
+        },
+      }),
     idPrefix: "worker",
     server: invalid,
   });
@@ -201,6 +217,28 @@ export function WorkerForm({
       children={control}
     />
   );
+  /**
+   * A date the User may not change, as the Worker saved it, still
+   * submitted: "None" if there's none.
+   */
+  const readOnlyDate = (field: "startDate" | "leavingDate", label: string) => {
+    const saved = worker?.[field] ?? "";
+    return row(
+      field,
+      label,
+      (control) => (
+        <>
+          <input type="hidden" name={field} value={saved} />
+          <Input
+            {...control}
+            value={saved ? formatDate(saved) : "None"}
+            readOnly
+          />
+        </>
+      ),
+      notYours,
+    );
+  };
   /** The Account chosen, whose Legal Entities' Pay groups it offers. */
   const [accountId, setAccountId] = useState(
     () => value("accountId") ?? undefined,
@@ -366,15 +404,32 @@ export function WorkerForm({
                 ),
                 onlyAdministrators,
               )}
-          {row("startDate", "Start date", (control) => (
-            <DatePicker
-              {...control}
-              name="startDate"
-              defaultValue={value("startDate") ?? ""}
-              required
-              className="w-full"
-            />
-          ))}
+          {datesEditable ? (
+            <>
+              {row("startDate", "Start date", (control) => (
+                <DatePicker
+                  {...control}
+                  name="startDate"
+                  defaultValue={value("startDate") ?? ""}
+                  required
+                  className="w-full"
+                />
+              ))}
+              {row("leavingDate", "Leaving date", (control) => (
+                <DatePicker
+                  {...control}
+                  name="leavingDate"
+                  defaultValue={value("leavingDate") ?? ""}
+                  className="w-full"
+                />
+              ))}
+            </>
+          ) : (
+            <>
+              {readOnlyDate("startDate", "Start date")}
+              {readOnlyDate("leavingDate", "Leaving date")}
+            </>
+          )}
         </FormSection>
         <div className="flex gap-2">
           <Button type="submit" disabled={saving}>

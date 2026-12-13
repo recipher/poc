@@ -3,6 +3,9 @@ import {
   accountRecord,
   isNoteAddedEvent,
   isOwningAppAnnouncedEvent,
+  timeOffDetailTypes,
+  timeOffRecord,
+  timeSource,
   workerNoteAddedDetail,
   workerRecord,
 } from "@poc/events";
@@ -52,16 +55,42 @@ const notedRecordIds = {
 } satisfies Record<ForwardedKind, z.ZodType<string, unknown>>;
 
 /**
+ * The id of the Worker whose Time off a Time off Event announces, from its
+ * `detail`'s `timeOff`. Only the id is checked, as for the owning Apps'.
+ */
+const timeOffWorkerIds = z
+  .object({ timeOff: timeOffRecord.pick({ workerId: true }) })
+  .transform(({ timeOff }) => timeOff.workerId);
+
+/** `Time off added` and `Time off changed`: the Time off Events that change one. */
+const timeOffChanges: readonly string[] = Object.values(timeOffDetailTypes);
+
+/**
+ * The Nudge for Time's pages about a Time off Event (ADR 0068): named for
+ * the Worker, not the Time off, since Team's list and a Worker's page are
+ * keyed by Worker. A Type's Events, and `Time off announced`, which changes
+ * no Time off, nudge nobody.
+ */
+function timeNudge(detailType: string, detail: unknown): Nudged | undefined {
+  if (!timeOffChanges.includes(detailType)) return undefined;
+  const id = timeOffWorkerIds.safeParse(detail);
+  if (!id.success) return undefined;
+  return { app: "time", nudge: { kind: "worker", id: id.data } };
+}
+
+/**
  * The Nudge for the owning App's pages about the record an Event announces,
  * or a Note was added to, or `undefined` for an Event from no owning App,
  * one with no record id, or `Account announced` or `Worker announced`, which
- * change no record (ADR 0045), so no page need refetch.
+ * change no record (ADR 0045), so no page need refetch. Time's Time off
+ * Events nudge Time's pages about their Worker (ADR 0068).
  */
 export function forwardedNudge({
   source,
   "detail-type": detailType,
   detail,
 }: ForwardedEnvelope): Nudged | undefined {
+  if (source === timeSource) return timeNudge(detailType, detail);
   if (!Object.hasOwn(kindBySource, source)) return undefined;
   if (isOwningAppAnnouncedEvent({ source, detailType })) return undefined;
   const kind = kindBySource[source as keyof typeof kindBySource];
@@ -76,7 +105,8 @@ export function forwardedNudge({
 
 /**
  * The forwarder's Lambda handler, on the Bus filtered on the owning Apps'
- * sources: publishes each Event as a Nudge on the owning App's topic. An Event
+ * sources and Time's: publishes each Event as a Nudge on the topic of the
+ * App whose pages show its record. An Event
  * goes out only after its write commits, so the owning App's pages refetch
  * committed data. A failed publish is logged and swallowed, so EventBridge
  * doesn't retry it.

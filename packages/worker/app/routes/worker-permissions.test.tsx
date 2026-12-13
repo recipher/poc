@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
-import { both, ownerOf, workerSelf } from "../test/fga";
+import { both, ownerOf, workerSelf, workforceManagerOf } from "../test/fga";
 import { TestRoot } from "../test/test-root";
 import Worker, {
   action as workerAction,
@@ -523,6 +523,109 @@ describe("saving a Worker", () => {
     ).rejects.toMatchObject({ init: { status: 404 } });
 
     expect((await stored(rosa.id)).name).toBe(rosa.name);
+  });
+});
+
+describe("a Worker's dates", () => {
+  /** The Worker's dates, as stored. */
+  const datesOf = (id: string) =>
+    db
+      .selectFrom("workers")
+      .select(["startDate", "leavingDate"])
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+  const theirs = worker("Esther Maetala"); // Brightside's
+
+  it("are read-only to a Worker on their own form, who still saves the rest", async () => {
+    renderAt(`/workers/${sanne.id}/edit`, asWorker);
+    await screen.findByRole("heading", { name: `Edit ${sanne.name}` });
+
+    const notYours =
+      "Only their Account’s Owner or an Administrator can change it";
+    expect(field("Start date")).toHaveAttribute("readonly");
+    expect(field("Start date")).toHaveValue("15 Mar 2021");
+    expect(field("Start date")).toHaveAccessibleDescription(notYours);
+    expect(field("Leaving date")).toHaveAttribute("readonly");
+    expect(field("Leaving date")).toHaveValue("None");
+    expect(field("Leaving date")).toHaveAccessibleDescription(notYours);
+
+    fireEvent.change(field("Location"), { target: { value: "Amersfoort" } });
+    fireEvent.click(within(pane()).getByRole("button", { name: /^Save/ }));
+
+    expect(await screen.findByText("Amersfoort")).toBeInTheDocument();
+    expect(await datesOf(sanne.id)).toEqual({
+      startDate: sanne.startDate,
+      leavingDate: null,
+    });
+  });
+
+  it("refuse a Worker's change of their own Start date or Leaving date", async () => {
+    await expect(
+      editWith(sanne, { startDate: "2021-04-01" }, asWorker),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    await expect(
+      editWith(sanne, { leavingDate: "2027-03-31" }, asWorker),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+
+    expect(await datesOf(sanne.id)).toEqual({
+      startDate: sanne.startDate,
+      leavingDate: null,
+    });
+  });
+
+  it("are the Worker's own to no User who is both, though they may change their email", async () => {
+    renderAt(`/workers/${robert.id}/edit`, asBoth);
+    await screen.findByRole("heading", { name: `Edit ${robert.name}` });
+
+    expect(field("Email")).not.toHaveAttribute("readonly");
+    expect(field("Start date")).toHaveAttribute("readonly");
+    expect(field("Leaving date")).toHaveAttribute("readonly");
+    await expect(
+      editWith(robert, { leavingDate: "2027-03-31" }, asBoth),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+  });
+
+  it.each([
+    ["an Account Owner", asOwner],
+    ["an Administrator", asAdministrator],
+  ])("are set, changed and cleared by %s", async (_, asking) => {
+    for (const [startDate, leavingDate] of [
+      ["2024-02-01", "2027-03-31"],
+      ["2024-01-15", "2024-01-15"],
+      ["2024-01-15", ""],
+    ]) {
+      await expect(
+        editWith(theirs, { startDate, leavingDate }, asking),
+      ).resolves.toMatchObject({ status: 302 });
+      expect(await datesOf(theirs.id)).toEqual({
+        startDate,
+        leavingDate: leavingDate || null,
+      });
+    }
+  });
+
+  it("are read-only to a Workforce manager, who still changes the email", async () => {
+    const asManager = { grants: workforceManagerOf([brightside.id]) };
+    renderAt(`/workers/${luka.id}/edit`, asManager);
+    await screen.findByRole("heading", { name: `Edit ${luka.name}` });
+
+    expect(field("Email")).not.toHaveAttribute("readonly");
+    expect(field("Start date")).toHaveAttribute("readonly");
+    expect(field("Leaving date")).toHaveAttribute("readonly");
+    await expect(
+      editWith(theirs, { startDate: "2024-02-01" }, asManager),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    await expect(
+      editWith(theirs, { leavingDate: "2027-03-31" }, asManager),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+  });
+
+  it("are editable on an Account Owner's form", async () => {
+    renderAt(`/workers/${luka.id}/edit`, asOwner);
+    await screen.findByRole("heading", { name: `Edit ${luka.name}` });
+
+    expect(field("Start date")).not.toHaveAttribute("readonly");
+    expect(field("Leaving date")).not.toHaveAttribute("readonly");
   });
 });
 

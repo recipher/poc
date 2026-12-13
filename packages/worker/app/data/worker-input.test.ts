@@ -103,4 +103,28 @@ describe("a Worker's input", () => {
       });
     }
   });
+
+  it("takes an optional Leaving date: none for blank, and nothing to keep it as it is", () => {
+    expect(
+      workerInput.parse({ ...valid, leavingDate: " 2027-03-31 " }).leavingDate,
+    ).toBe("2027-03-31");
+    expect(
+      workerInput.parse({ ...valid, leavingDate: "" }).leavingDate,
+    ).toBeNull();
+    expect(workerInput.parse(valid)).not.toHaveProperty("leavingDate");
+  });
+
+  it("requires a Leaving date, if there is one, to be a real date", () => {
+    for (const leavingDate of ["2026-02-30", "soon", "31/3/2027"]) {
+      expect(errorsFor({ ...valid, leavingDate })).toEqual({
+        leavingDate: "Choose a date, or leave it blank",
+      });
+    }
+  });
+
+  it("leaves whether the Leaving date is before the Start date to the data, which knows which changed", () => {
+    expect(
+      workerInput.parse({ ...valid, leavingDate: "2024-02-28" }).leavingDate,
+    ).toBe("2024-02-28");
+  });
 });

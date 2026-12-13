@@ -28,8 +28,11 @@ import {
  * what the platform publishes under `/poc/<stage>/platform/…`: `Auth0`,
  * `SignOutRecord`, and off `qa` `ImpersonationRecord` and
  * `ImpersonationLookup`, named and shaped as the platform's, so `@poc/auth`
- * reads them unchanged. The records grant only `dynamodb:GetItem`. Link them
- * all to the App's site.
+ * reads them unchanged. The records grant only `dynamodb:GetItem`. With
+ * `nudges`, for an App whose pages hear Nudges, also `Realtime`, `Nudges`
+ * and `NudgesSecret`, the server-side Nudge links its token route reads,
+ * granting nothing: never `iot:Publish` (ADR 0068). Link them all to the
+ * App's site.
  *
  * The deploy fails when the platform's stage hasn't published its values, or
  * when the vendored Contract level is below its Contract floor (ADR 0024).
@@ -39,9 +42,11 @@ import {
 export function platformLinks({
   stage,
   slug,
+  nudges = false,
 }: {
   stage: string;
   slug: string;
+  nudges?: boolean;
 }): sst.Linkable<Record<string, unknown>>[] {
   const names = platformParameters(stage);
   const published = aws.ssm.getParametersByPathOutput({
@@ -55,6 +60,7 @@ export function platformLinks({
         stage,
         level: contract,
         parameters: names.map((name, i) => ({ name, value: values[i] })),
+        nudges,
       });
     } catch (error) {
       // Thrown inside `apply`, the error reaches the CLI wrapped in Pulumi's
@@ -71,29 +77,31 @@ export function platformLinks({
     value: properties.apply(() => String(contract)),
   });
 
-  return Object.entries(platformLinkGrants(stage)).map(([key, actions]) => {
-    const name = key as PlatformLinkName;
-    const link = properties.apply((all) => all[name]!);
-    // The keys are known before the values resolve: they're the parameters'.
-    const shape = Object.fromEntries(
-      Object.keys(names[name]).map((property) => [
-        property,
-        link.apply((values) => values[property]),
-      ]),
-    );
-    const grant =
-      actions.length > 0
-        ? [
-            sst.aws.permission({
-              actions,
-              resources: [
-                aws.dynamodb.getTableOutput({ name: shape.name }).arn,
-              ],
-            }),
-          ]
-        : [];
-    return new sst.Linkable(name, { properties: shape, include: grant });
-  });
+  return Object.entries(platformLinkGrants(stage, { nudges })).map(
+    ([key, actions]) => {
+      const name = key as PlatformLinkName;
+      const link = properties.apply((all) => all[name]!);
+      // The keys are known before the values resolve: they're the parameters'.
+      const shape = Object.fromEntries(
+        Object.keys(names[name]).map((property) => [
+          property,
+          link.apply((values) => values[property]),
+        ]),
+      );
+      const grant =
+        actions.length > 0
+          ? [
+              sst.aws.permission({
+                actions,
+                resources: [
+                  aws.dynamodb.getTableOutput({ name: shape.name }).arn,
+                ],
+              }),
+            ]
+          : [];
+      return new sst.Linkable(name, { properties: shape, include: grant });
+    },
+  );
 }
 
 /**

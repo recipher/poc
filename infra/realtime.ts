@@ -1,10 +1,10 @@
 // Nudges (ADR 0016): the stage's one `Realtime` (AWS IoT Core over
 // WebSockets), which open pages subscribe to, each on its App's topic,
-// `poc/<stage>/<app>`, and the forwarder that nudges owning Apps' pages off the
-// Bus. The authoriser and forwarder are `dev: false`: they run in AWS even
+// `poc/<stage>/<app>`, and the forwarder that nudges owning Apps' pages, and
+// Time's (ADR 0068), off the Bus. The authoriser and forwarder are `dev: false`: they run in AWS even
 // under `sst dev`, so changing them means redeploying the personal stage.
 
-import { accountSource, workerSource } from "@poc/events";
+import { accountSource, timeSource, workerSource } from "@poc/events";
 
 import { bus } from "./bus";
 import { maintenanceServer } from "./maintenance";
@@ -57,8 +57,21 @@ export const nudgeLinks = {
 };
 
 /**
+ * The server-side Nudge links' properties, for the platform to publish to
+ * SSM (`infra/platform.ts`), so an External App whose pages hear Nudges
+ * rebuilds them with `platformLinks({ nudges: true })` (ADR 0068): as
+ * plain links, without `Realtime`'s `iot:Publish`.
+ */
+export const nudgeServerLinkProperties = {
+  Realtime: { endpoint: realtime.endpoint, authorizer: realtime.authorizer },
+  Nudges: { topicPrefix: $output(nudges.properties.topicPrefix) },
+  NudgesSecret: nudgesSecret.properties,
+};
+
+/**
  * `NudgeForwarder`: publishes each Worker and Account Event as a Nudge on
- * its owning App's topic. A failed publish is logged and dropped, never retried.
+ * its owning App's topic, and each of Time's Time off Events as a Nudge
+ * about its Worker on Time's (ADR 0068). A failed publish is logged and dropped, never retried.
  * Outside the VPC: it needs no database. While the whole suite is under
  * Maintenance (ADR 0048), it drops every Event, reading the switch.
  */
@@ -73,5 +86,5 @@ bus.subscribe(
     permissions: maintenanceServer.permissions,
     environment: { ...maintenanceServer.environment },
   },
-  { pattern: { source: [accountSource, workerSource] } },
+  { pattern: { source: [accountSource, workerSource, timeSource] } },
 );

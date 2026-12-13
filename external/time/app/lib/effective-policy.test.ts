@@ -1,0 +1,286 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+
+import {
+  effectivePolicy,
+  resolveLeaveYear,
+  resolveType,
+  type PolicyLayer,
+} from "./effective-policy.ts";
+import type { Type, TypeSettings } from "./policies.ts";
+
+// The Effective Policy: Default, then the Worker's Country, then
+// their Account in that Country, Type by Type.
+
+const annual: Type = {
+  id: "annual",
+  name: "Annual leave",
+  family: "leave",
+  archived: false,
+};
+const sickness: Type = {
+  id: "sickness",
+  name: "Sickness",
+  family: "absence",
+  archived: false,
+};
+const lieu: Type = {
+  id: "lieu",
+  name: "Time off in lieu",
+  family: "leave",
+  archived: false,
+};
+const retired: Type = {
+  id: "retired",
+  name: "Old leave",
+  family: "leave",
+  archived: true,
+};
+const types = [annual, sickness, lieu, retired];
+
+const days = (allowance: number): TypeSettings => ({
+  approval: true,
+  backdating: "none",
+  allowance,
+});
+const sick: TypeSettings = {
+  approval: false,
+  backdating: "unlimited",
+  allowance: null,
+};
+
+const defaultPolicy: PolicyLayer = {
+  id: "default",
+  country: null,
+  accountId: null,
+  leaveYear: { day: 1, month: 1 },
+  entries: {
+    annual: days(25),
+    sickness: sick,
+    lieu: days(0),
+    retired: days(3),
+  },
+};
+const japan: PolicyLayer = {
+  id: "jp",
+  country: "JP",
+  accountId: null,
+  leaveYear: { day: 1, month: 4 },
+  entries: { annual: days(10) },
+};
+const guatemala: PolicyLayer = {
+  id: "gt",
+  country: "GT",
+  accountId: null,
+  leaveYear: null,
+  entries: { lieu: "withdrawn" },
+};
+const netherlands: PolicyLayer = {
+  id: "nl",
+  country: "NL",
+  accountId: null,
+  leaveYear: null,
+  entries: {},
+};
+const acmeInNetherlands: PolicyLayer = {
+  id: "acme-nl",
+  country: "NL",
+  accountId: "acme",
+  leaveYear: { day: 6, month: 4 },
+  entries: {
+    annual: days(27),
+    sickness: { ...sick, backdating: 7 },
+  },
+};
+const acmeInGuatemala: PolicyLayer = {
+  id: "acme-gt",
+  country: "GT",
+  accountId: "acme",
+  leaveYear: null,
+  entries: { lieu: days(2) },
+};
+const policies = [
+  defaultPolicy,
+  japan,
+  guatemala,
+  netherlands,
+  acmeInNetherlands,
+  acmeInGuatemala,
+];
+
+/** What the Effective Policy offers, by Type id, and from which layer. */
+function offered(policy: ReturnType<typeof effectivePolicy>) {
+  return Object.fromEntries(
+    policy.types.map(({ type, settings, from }) => [
+      type.id,
+      { settings, from: from.id },
+    ]),
+  );
+}
+
+describe("a Worker's Effective Policy", () => {
+  it("is the Default's alone in a Country with no Policy", () => {
+    const policy = effectivePolicy({
+      policies,
+      types,
+      worker: { country: "FR", accountId: "acme" },
+      accountArchived: false,
+    });
+
+    expect(policy.stack.map(({ id }) => id)).toEqual(["default"]);
+    expect(policy.leaveYear).toEqual({ day: 1, month: 1 });
+    expect(offered(policy)).toEqual({
+      annual: { settings: days(25), from: "default" },
+      sickness: { settings: sick, from: "default" },
+      lieu: { settings: days(0), from: "default" },
+    });
+  });
+
+  it("takes their Country's settings for a Type in place of the Default's, wholly", () => {
+    const policy = effectivePolicy({
+      policies,
+      types,
+      worker: { country: "JP", accountId: null },
+      accountArchived: false,
+    });
+
+    expect(policy.stack.map(({ id }) => id)).toEqual(["default", "jp"]);
+    expect(offered(policy).annual).toEqual({
+      settings: days(10),
+      from: "jp",
+    });
+    expect(offered(policy).sickness.from).toBe("default");
+    expect(policy.leaveYear).toEqual({ day: 1, month: 4 });
+  });
+
+  it("stacks their Account in their own Country on top, with its Leave year", () => {
+    const policy = effectivePolicy({
+      policies,
+      types,
+      worker: { country: "NL", accountId: "acme" },
+      accountArchived: false,
+    });
+
+    expect(policy.stack.map(({ id }) => id)).toEqual([
+      "default",
+      "nl",
+      "acme-nl",
+    ]);
+    expect(offered(policy)).toEqual({
+      annual: { settings: days(27), from: "acme-nl" },
+      sickness: { settings: { ...sick, backdating: 7 }, from: "acme-nl" },
+      lieu: { settings: days(0), from: "default" },
+    });
+    expect(policy.leaveYear).toEqual({ day: 6, month: 4 });
+  });
+
+  it("follows the Worker's own Country, not their Account's elsewhere", () => {
+    const policy = effectivePolicy({
+      policies,
+      types,
+      worker: { country: "JP", accountId: "acme" },
+      accountArchived: false,
+    });
+
+    expect(policy.stack.map(({ id }) => id)).toEqual(["default", "jp"]);
+  });
+
+  it("has no Account layer for an Unallocated Worker", () => {
+    const policy = effectivePolicy({
+      policies,
+      types,
+      worker: { country: "NL", accountId: null },
+      accountArchived: false,
+    });
+
+    expect(policy.stack.map(({ id }) => id)).toEqual(["default", "nl"]);
+    expect(policy.leaveYear).toEqual({ day: 1, month: 1 });
+  });
+
+  it("has no Account layer while the Account is Archived", () => {
+    const policy = effectivePolicy({
+      policies,
+      types,
+      worker: { country: "NL", accountId: "acme" },
+      accountArchived: true,
+    });
+
+    expect(policy.stack.map(({ id }) => id)).toEqual(["default", "nl"]);
+    expect(offered(policy).annual.settings).toEqual(days(25));
+  });
+
+  it("drops a Type their Country withdraws", () => {
+    const policy = effectivePolicy({
+      policies,
+      types,
+      worker: { country: "GT", accountId: null },
+      accountArchived: false,
+    });
+
+    expect(Object.keys(offered(policy))).toEqual(["annual", "sickness"]);
+  });
+
+  it("offers a withdrawn Type again where their Account sets it", () => {
+    const policy = effectivePolicy({
+      policies,
+      types,
+      worker: { country: "GT", accountId: "acme" },
+      accountArchived: false,
+    });
+
+    expect(offered(policy).lieu).toEqual({
+      settings: days(2),
+      from: "acme-gt",
+    });
+  });
+
+  it("offers no Archived Type, whatever a Policy says of it", () => {
+    const policy = effectivePolicy({
+      policies,
+      types,
+      worker: { country: "FR", accountId: null },
+      accountArchived: false,
+    });
+
+    expect(offered(policy)).not.toHaveProperty("retired");
+  });
+});
+
+describe("resolving a Type down a stack", () => {
+  it("is not offered where no layer sets it", () => {
+    expect(resolveType([netherlands], "annual")).toBeUndefined();
+  });
+
+  it("falls back to the layer above once a layer hands it back", () => {
+    const handedBack = { ...japan, entries: {} };
+
+    expect(resolveType([defaultPolicy, handedBack], "annual")).toEqual({
+      settings: days(25),
+      from: defaultPolicy,
+    });
+  });
+
+  it("stays withdrawn when the Default stops offering it", () => {
+    const notOffered = { ...defaultPolicy, entries: {} };
+
+    expect(resolveType([notOffered, guatemala], "lieu")).toBeUndefined();
+    // And when the Default offers it again, the Country still withdraws it.
+    expect(resolveType([defaultPolicy, guatemala], "lieu")).toBeUndefined();
+  });
+});
+
+describe("resolving the Leave year down a stack", () => {
+  it("is the nearest layer's that sets one", () => {
+    expect(resolveLeaveYear([defaultPolicy, japan, acmeInGuatemala])).toEqual({
+      leaveYear: { day: 1, month: 4 },
+      from: japan,
+    });
+  });
+
+  it("is the Default's when nothing below sets one", () => {
+    expect(resolveLeaveYear([defaultPolicy, guatemala])).toEqual({
+      leaveYear: { day: 1, month: 1 },
+      from: defaultPolicy,
+    });
+  });
+});

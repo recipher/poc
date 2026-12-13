@@ -1,0 +1,1620 @@
+import { testDb } from "@poc/db/testing";
+import { SYSTEM } from "@poc/db";
+import { memoryPublisher } from "@poc/events/server";
+import { type Grants } from "@poc/fga/testing";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
+import type { Insertable } from "kysely";
+import { useNudges } from "@poc/nudge/react-router";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { seededAccount } from "../../db/seeded-accounts.ts";
+import { seededWorkers } from "../../db/seeded-workers.ts";
+import type { DB, WorkerCopies } from "../../db/types.ts";
+import { createEntitlementsData } from "../data/entitlements.server";
+import { createPoliciesData } from "../data/policies.server";
+import { createTimeOffData } from "../data/time-off.server";
+import { createTimeData } from "../data/workers.server";
+import { contextOf, location, renderAt as renderPage } from "../test/render";
+import { chooseOption } from "../test/select";
+import { action as teamWorkerAction } from "./team-worker";
+
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+const data = createTimeData(db);
+const policies = createPoliciesData(
+  db,
+  { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher(),
+);
+const timeOff = createTimeOffData(
+  db,
+  { id: "auth0|tom", name: "Tom Owner", email: "tom@example.com" },
+  memoryPublisher(),
+);
+
+/** Renders the page at `url`, with Time's Types, Policies and Time off. */
+const renderAt = (...[url, data, options]: Parameters<typeof renderPage>) =>
+  renderPage(url, data, { policies, timeOff, ...options });
+
+const acme = seededAccount("Acme Construction");
+const brightside = seededAccount("Brightside Homes");
+const worker = (name: string) =>
+  seededWorkers.find((worker) => worker.name === name)!;
+const sanne = worker("Sanne Visser");
+const sione = worker("Sione Taufa");
+/** The first of Brightside's seeded Workers. */
+const brightOne = seededWorkers.find((w) => w.accountId === brightside)!;
+const idsOf = (accountId: string | null) =>
+  seededWorkers.filter((w) => w.accountId === accountId).map(({ id }) => id);
+/** The seeded Workers of the Account with `id`, by name. */
+const namesOf = (id: string | null) =>
+  seededWorkers
+    .filter((worker) => worker.accountId === id)
+    .map((worker) => worker.name)
+    .sort((a, b) => a.localeCompare(b));
+
+/** Each of `ids` granted `relations`. */
+const on = (ids: readonly string[], relations: readonly string[]): Grants =>
+  Object.fromEntries(ids.map((id) => [`worker:${id}`, relations]));
+/** What an Account Owner or Workforce manager holds on their Account's Workers. */
+const approving = [
+  "can_view",
+  "account_approver",
+  "can_manage_time",
+  "can_decide_time",
+];
+/** An Approver of the Workers with `ids`, and of nobody else. */
+const approverOf = (...ids: string[]) => ({
+  email: "approver@example.com",
+  grants: on(ids, approving),
+});
+/** tom, the Owner of Brightside Homes, who is no Worker. */
+const tom = approverOf(...idsOf(brightside));
+
+/** A Worker on Brightside the seed lacks, Archived. */
+const archived = {
+  id: "01KZ0000000000000000000AR1",
+  name: "Arlo Archer",
+  role: "Roofer",
+  location: "Austin",
+  status: "Inactive",
+  email: "arloarcher@example.com",
+  country: "US",
+  region: "US-TX",
+  startDate: "2020-01-06",
+  accountId: brightside,
+  payGroupId: null,
+  archived: true,
+  version: 2,
+} satisfies Insertable<WorkerCopies>;
+/** A Worker on an Account Time's Copy doesn't hold yet. */
+const elsewhere = {
+  ...archived,
+  id: "01KZ0000000000000000000EL1",
+  name: "Elsie Elsewhere",
+  role: "Painter",
+  status: "Active",
+  accountId: "01KZ0000000000000000000AC1",
+  archived: false,
+};
+/** A Worker FGA knows of, whom Time's Copy doesn't hold yet. */
+const lagging = "01KZ0000000000000000000LG1";
+
+let annual: { id: string };
+let sickness: { id: string };
+
+beforeAll(async () => {
+  await owner
+    .insertInto("workerCopies")
+    .values([archived, elsewhere])
+    .execute();
+  // Annual leave needs approval and counts; Sickness needs none.
+  const { id: defaultId } = await policies.defaultPolicy();
+  for (const [name, family, settings] of [
+    [
+      "Annual leave",
+      "leave",
+      { approval: true, backdating: "none", allowance: 25 },
+    ],
+    [
+      "Sickness",
+      "absence",
+      { approval: false, backdating: "unlimited", allowance: null },
+    ],
+  ] as const) {
+    const added = await policies.addType({ name, family });
+    if (!added.ok) throw new Error(`${name} was refused`);
+    await policies.setPolicyType(defaultId, added.value.id, settings);
+    if (name === "Annual leave") annual = added.value;
+    else sickness = added.value;
+  }
+});
+
+/**
+ * Adds Time off of `type` for `worker`, as the Worker enters it on 15 June
+ * 2026, in `state` once decided.
+ */
+async function held(
+  worker: { id: string },
+  type: { id: string },
+  firstDay: string,
+  lastDay: string,
+  state?: "approved" | "declined" | "cancelled",
+) {
+  const result = await timeOff.addTimeOff(
+    {
+      workerId: worker.id,
+      typeId: type.id,
+      firstDay,
+      lastDay,
+      startsAfternoon: false,
+      endsMorning: false,
+    },
+    "2026-06-15",
+  );
+  if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+  if (state) {
+    await owner
+      .updateTable("timeOff")
+      .set({ state })
+      .where("id", "=", result.value.id)
+      .execute();
+  }
+  return result.value;
+}
+
+/** The list's region, once it shows. */
+const shown = async () =>
+  within(await screen.findByRole("region", { name: "Team" }));
+/** Each group's heading and its Workers' names, once they show. */
+const groups = async () => {
+  const list = await shown();
+  const lists = await list.findAllByRole("list");
+  return lists.map((group) => [
+    group.getAttribute("aria-label"),
+    within(group)
+      .getAllByRole("link")
+      .map((row) => row.querySelector(".font-medium")!.textContent),
+  ]);
+};
+/** The listed Worker `name`'s row. */
+const row = async (name: string) =>
+  (await shown()).findByRole("link", { name: new RegExp(name) });
+
+describe("Team's list", () => {
+  it("lists an Approver's Workers under their Account, by name", async () => {
+    renderAt("/team", data, tom);
+
+    expect(await groups()).toEqual([["Brightside Homes", namesOf(brightside)]]);
+  });
+
+  it("still lists an Approver's one Worker", async () => {
+    renderAt("/team", data, approverOf(sanne.id));
+
+    expect(await groups()).toEqual([["Acme Construction", [sanne.name]]]);
+    expect(location()).toBe("/team");
+  });
+
+  it("shows each Worker's role and Country", async () => {
+    renderAt("/team", data, approverOf(sanne.id));
+
+    const sanneRow = within(await row(sanne.name));
+    expect(sanneRow.getByText("Site supervisor · Netherlands")).toBeVisible();
+    expect(sanneRow.getByRole("img", { name: "Netherlands" })).toBeVisible();
+  });
+
+  it("groups by Account name, Unallocated last, an Account the Copy doesn't hold as Unknown account", async () => {
+    renderAt("/team", data, {
+      email: "approver@example.com",
+      grants: on(
+        [sione.id, elsewhere.id, sanne.id, brightOne.id],
+        ["can_manage_time"],
+      ),
+    });
+
+    expect(await groups()).toEqual([
+      ["Acme Construction", [sanne.name]],
+      ["Brightside Homes", [brightOne.name]],
+      ["Unknown account", [elsewhere.name]],
+      ["Unallocated", [sione.name]],
+    ]);
+  });
+
+  it("lists nobody but a Worker FGA knows and the Copy doesn't hold yet", async () => {
+    renderAt("/team", data, approverOf(lagging));
+
+    expect(await (await shown()).findByText("No workers.")).toBeVisible();
+  });
+});
+
+describe("Team's Nudges", () => {
+  beforeEach(() => {
+    vi.mocked(useNudges).mockClear();
+  });
+
+  // Any Worker's Time off may move the counts and who's off.
+  it("refetches the list when a Nudge names any Worker", async () => {
+    renderAt("/team", data, tom);
+
+    await groups();
+    expect(useNudges).toHaveBeenCalledWith({ kinds: ["worker"] });
+  });
+
+  it("refetches a Worker's page when a Nudge names them", async () => {
+    renderAt(`/team/${sanne.id}`, data, approverOf(sanne.id));
+
+    await screen.findByRole("region", { name: "Selected worker" });
+    expect(useNudges).toHaveBeenCalledWith({
+      kinds: ["worker"],
+      id: sanne.id,
+    });
+  });
+});
+
+describe("Team's list, for an Administrator", () => {
+  it("lists every Worker in use, ten to a page, by Account name", async () => {
+    renderAt("/team", data, { email: "alice@example.com" });
+
+    // Acme Construction has seven, Brightside Homes six.
+    expect(await groups()).toEqual([
+      ["Acme Construction", namesOf(acme)],
+      ["Brightside Homes", namesOf(brightside).slice(0, 3)],
+    ]);
+    expect((await shown()).getByText("Page 1 of 6")).toBeInTheDocument();
+  });
+
+  it("repeats an Account's heading where a page continues it", async () => {
+    renderAt("/team?page=2", data, { email: "alice@example.com" });
+
+    const [first] = await groups();
+    expect(first).toEqual(["Brightside Homes", namesOf(brightside).slice(3)]);
+  });
+
+  it("ends with the Unallocated Workers", async () => {
+    renderAt("/team?page=6", data, { email: "alice@example.com" });
+
+    const all = await groups();
+    expect(all.at(-1)).toEqual(["Unallocated", namesOf(null).slice(-5)]);
+  });
+});
+
+describe("searching and paging Team's list", () => {
+  it("searches by name, role or Account name, from the first page", async () => {
+    renderAt("/team?page=2", data, { email: "alice@example.com" });
+    await groups();
+
+    fireEvent.change((await shown()).getByRole("searchbox"), {
+      target: { value: "brightside" },
+    });
+    fireEvent.submit((await shown()).getByRole("search"));
+
+    await waitFor(() => expect(location()).toBe("/team?q=brightside"));
+    expect(await groups()).toEqual([["Brightside Homes", namesOf(brightside)]]);
+  });
+
+  it("matches a role", async () => {
+    renderAt("/team?q=site%20supervisor", data, approverOf(sanne.id));
+
+    expect(await groups()).toEqual([["Acme Construction", [sanne.name]]]);
+  });
+
+  it("says when nothing matches", async () => {
+    renderAt("/team?q=zzz", data, tom);
+
+    expect(await (await shown()).findByText(/No workers match/)).toBeVisible();
+  });
+
+  it("pages, keeping the search", async () => {
+    renderAt("/team?q=a", data, { email: "alice@example.com" });
+    await groups();
+
+    fireEvent.click((await shown()).getByRole("link", { name: "Next page" }));
+
+    await waitFor(() => expect(location()).toBe("/team?q=a&page=2"));
+    expect((await shown()).getByText(/Page 2 of/)).toBeInTheDocument();
+  });
+});
+
+describe("Show archived", () => {
+  it("hides Archived Workers until asked, then shows only them", async () => {
+    renderAt("/team", data, approverOf(sanne.id, archived.id));
+    expect(await groups()).toEqual([["Acme Construction", [sanne.name]]]);
+
+    fireEvent.click(
+      (await shown()).getByRole("link", { name: "Show archived" }),
+    );
+
+    await waitFor(() => expect(location()).toBe("/team?archived"));
+    expect(await groups()).toEqual([["Brightside Homes", [archived.name]]]);
+    expect(
+      (await shown()).getByRole("link", { name: "Hide archived" }),
+    ).toHaveAttribute("href", "/team");
+  });
+
+  it("keeps q, archived and page on a Worker's link, and nothing else", async () => {
+    renderAt("/team?q=arlo&archived&timeoff=x", data, {
+      email: "alice@example.com",
+    });
+
+    expect(await row(archived.name)).toHaveAttribute(
+      "href",
+      `/team/${archived.id}?q=arlo&archived`,
+    );
+  });
+});
+
+describe("a Worker's page in Team", () => {
+  /** The selected Worker's region, once it shows. */
+  const page = async () =>
+    within(await screen.findByRole("region", { name: "Selected worker" }));
+
+  it("shows beside the list, with name, role, Country, Account and status, and no Pay group", async () => {
+    renderAt(`/team/${sanne.id}`, data, approverOf(sanne.id));
+
+    const header = await page();
+    expect(
+      await header.findByRole("heading", { level: 2, name: sanne.name }),
+    ).toBeVisible();
+    expect(header.getByText("Site supervisor")).toBeVisible();
+    expect(header.getByText("Active")).toBeVisible();
+    expect(header.getByText("Acme Construction")).toBeVisible();
+    expect(
+      header.getByText("Country", { selector: "dt" }).nextElementSibling,
+    ).toHaveTextContent("Utrecht, Netherlands");
+    expect(header.queryByText("Pay group")).toBeNull();
+    expect(await shown()).toBeTruthy();
+  });
+
+  /** The header's detail labelled `label`, if it has one. */
+  const detail = (header: ReturnType<typeof within>, label: string) =>
+    header.queryByText(label, { selector: "dt" })?.nextElementSibling;
+
+  it("says when the Worker started, and nothing of leaving without a Leaving date", async () => {
+    renderAt(`/team/${sanne.id}`, data, approverOf(sanne.id));
+
+    const header = await page();
+    expect(
+      await header.findByText("Started", { selector: "dt" }),
+    ).toBeVisible();
+    expect(detail(header, "Started")).toHaveTextContent("15 Mar 2021");
+    expect(detail(header, "Leaving")).toBeUndefined();
+  });
+
+  it("says when the Worker leaves, once they have a Leaving date", async () => {
+    const leaving = worker("Sione Taufa");
+    await owner
+      .updateTable("workerCopies")
+      .set({ leavingDate: "2026-12-31" })
+      .where("id", "=", leaving.id)
+      .execute();
+    try {
+      renderAt(`/team/${leaving.id}`, data, approverOf(leaving.id));
+
+      const header = await page();
+      expect(
+        await header.findByText("Leaving", { selector: "dt" }),
+      ).toBeVisible();
+      expect(detail(header, "Leaving")).toHaveTextContent("31 Dec 2026");
+    } finally {
+      await owner
+        .updateTable("workerCopies")
+        .set({ leavingDate: null })
+        .where("id", "=", leaving.id)
+        .execute();
+    }
+  });
+
+  it("takes a year", async () => {
+    renderAt(`/team/${sanne.id}/2026`, data, approverOf(sanne.id));
+
+    expect(
+      await (await page()).findByRole("heading", { name: sanne.name }),
+    ).toBeVisible();
+  });
+
+  it("goes back to the list, keeping its search", async () => {
+    renderAt(`/team/${sanne.id}?q=s&page=2&timeoff=x`, data, {
+      email: "alice@example.com",
+    });
+
+    fireEvent.click(
+      await (await page()).findByRole("link", { name: "Back to Team" }),
+    );
+
+    await waitFor(() => expect(location()).toBe("/team?q=s&page=2"));
+  });
+
+  it("opens for an Archived Worker", async () => {
+    renderAt(`/team/${archived.id}?archived`, data, approverOf(archived.id));
+
+    expect(
+      await (await page()).findByRole("heading", { name: archived.name }),
+    ).toBeVisible();
+  });
+
+  it("shows an Approver's own Worker", async () => {
+    renderAt(`/team/${sanne.id}`, data, {
+      email: sanne.email,
+      grants: {
+        ...on(idsOf(acme), approving),
+        ...on([sanne.id], [...approving, "owner"]),
+      },
+    });
+
+    expect(
+      await (await page()).findByRole("heading", { name: sanne.name }),
+    ).toBeVisible();
+    expect(await row(sanne.name)).toBeVisible();
+  });
+
+  it("is Not found for a Worker the User can't manage", async () => {
+    renderAt(`/team/${sanne.id}`, data, tom);
+
+    expect(
+      await screen.findByRole("heading", { name: "Not found" }),
+    ).toBeVisible();
+  });
+
+  it("is Not found for a Worker the User may only view", async () => {
+    renderAt(`/team/${sanne.id}`, data, {
+      email: "approver@example.com",
+      grants: { ...tom.grants, ...on([sanne.id], ["can_view"]) },
+    });
+
+    expect(
+      await screen.findByRole("heading", { name: "Not found" }),
+    ).toBeVisible();
+  });
+
+  it("is Not found for a Worker the Copy doesn't hold", async () => {
+    renderAt(`/team/${lagging}`, data, {
+      email: "alice@example.com",
+    });
+
+    expect(
+      await screen.findByRole("heading", { name: "Not found" }),
+    ).toBeVisible();
+  });
+
+  it("falls to the error boundary when FGA doesn't answer", async () => {
+    renderAt(`/team/${sanne.id}`, data, { unavailable: true });
+
+    expect(
+      await screen.findByRole("heading", { name: "Error page" }),
+    ).toBeVisible();
+  });
+});
+
+describe("a Worker's year in Team", () => {
+  /** The selected Worker's region, once their year shows. */
+  const year = async () => {
+    const shown = within(
+      await screen.findByRole("region", { name: "Selected worker" }),
+    );
+    await shown.findByRole("navigation", { name: "Leave years" });
+    return shown;
+  };
+  /** The months the page shows, by their headings. */
+  const months = async () =>
+    (await year())
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent)
+      .filter((text) => /\d{4}$/.test(text ?? ""));
+  /** The opened Time off, once it shows in its dialog. */
+  const opened = async () =>
+    within(
+      within(await screen.findByRole("dialog", { name: "Time off" })).getByRole(
+        "region",
+        { name: "Opened time off" },
+      ),
+    );
+
+  it("shows the Worker's Leave year, switching years and keeping Team's query", async () => {
+    renderAt(`/team/${sanne.id}?q=s&timeoff`, data, approverOf(sanne.id));
+
+    expect(await months()).toHaveLength(12);
+    const shown = await year();
+    expect(
+      shown.getByText("Leave year 1 Jan 2026 – 31 Dec 2026"),
+    ).toBeVisible();
+    const years = shown.getByRole("navigation", { name: "Leave years" });
+    expect(
+      within(years).getByRole("link", { name: "Previous Leave year" }),
+    ).toHaveAttribute("href", `/team/${sanne.id}/2025?q=s`);
+    expect(
+      within(years).getByRole("link", { name: "Next Leave year" }),
+    ).toHaveAttribute("href", `/team/${sanne.id}/2027?q=s`);
+  });
+
+  it("shows the Worker's Balances, each opening to how its Entitlement is made up", async () => {
+    renderAt(`/team/${sanne.id}/2026`, data, approverOf(sanne.id));
+
+    const strip = within(
+      await (await year()).findByRole("region", { name: "Balances" }),
+    );
+    expect(strip.getByText("25 days left")).toBeVisible();
+    fireEvent.click(strip.getByRole("button", { name: /Annual leave/ }));
+
+    expect(
+      await screen.findByText(
+        "The Policy gives 25 days of Annual leave a Leave year.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("adds the Worker's Adjustments to their Balances", async () => {
+    const adjusted = seededWorkers.find(
+      (w) => w.accountId === acme && w.id !== sanne.id,
+    )!;
+    await createEntitlementsData(
+      db,
+      { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+      memoryPublisher(),
+    ).addAdjustment(
+      {
+        workerId: adjusted.id,
+        typeId: annual.id,
+        days: 3,
+        reason: "Carried over from last year",
+        leaveYear: "this",
+      },
+      "2026-06-15",
+    );
+    renderAt(`/team/${adjusted.id}/2026`, data, approverOf(adjusted.id));
+
+    const strip = within(
+      await (await year()).findByRole("region", { name: "Balances" }),
+    );
+    expect(strip.getByText("28 days left")).toBeVisible();
+    fireEvent.click(strip.getByRole("button", { name: /Annual leave/ }));
+
+    expect(
+      await screen.findByText(
+        /^Alice added 3 days on \d+ \w+ \d{4}: “Carried over from last year”\.$/,
+      ),
+    ).toBeVisible();
+  });
+
+  it("says in words of Time off standing after the Worker's Leaving date", async () => {
+    const leaving = worker("Nimal Perera");
+    await held(leaving, annual, "2026-11-02", "2026-11-03", "approved");
+    await owner
+      .updateTable("workerCopies")
+      .set({ leavingDate: "2026-10-30" })
+      .where("id", "=", leaving.id)
+      .execute();
+    renderAt(`/team/${leaving.id}/2026`, data, approverOf(leaving.id));
+
+    expect(
+      within(
+        await (
+          await year()
+        ).findByRole("region", { name: "Outside employment" }),
+      ).getByText(
+        "Leaving 30 Oct 2026: 2 days of Approved Annual leave fall after it.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("shows the Worker's Leave and Absence alike", async () => {
+    await held(sanne, annual, "2026-11-02", "2026-11-03");
+    await held(sanne, sickness, "2026-06-08", "2026-06-08");
+
+    renderAt(`/team/${sanne.id}/2026`, data, approverOf(sanne.id));
+    await months();
+
+    expect(
+      screen.getByLabelText(
+        "Monday 2 November 2026: Working day, Annual leave (Requested)",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(
+        "Monday 8 June 2026: Working day, Sickness (Recorded)",
+      ),
+    ).toBeInTheDocument();
+    const key = screen.getByRole("region", { name: "Key" });
+    expect(within(key).getByText("Sickness")).toBeVisible();
+  });
+
+  it("opens Time off clicked on the calendar, with its History", async () => {
+    await held(sanne, sickness, "2026-06-10", "2026-06-11");
+    renderAt(`/team/${sanne.id}/2026?q=s`, data, approverOf(sanne.id));
+    await months();
+
+    fireEvent.click(
+      screen.getByLabelText(
+        "Wednesday 10 June 2026: Working day, Sickness (Recorded)",
+      ),
+    );
+
+    const shown = await opened();
+    expect(shown.getByRole("heading", { name: "Sickness" })).toBeVisible();
+    expect(shown.getByText("Recorded")).toBeVisible();
+    expect(
+      within(shown.getByRole("region", { name: "History" })).getByText(
+        /^Recorded by Tom Owner, \d+ \w+ \d{4}$/,
+      ),
+    ).toBeVisible();
+    expect(location()).toMatch(
+      new RegExp(`^/team/${sanne.id}/2026\\?q=s&timeoff=\\w+$`),
+    );
+  });
+
+  it("drops an id the Worker has no Time off with, quietly", async () => {
+    const theirs = await held(brightOne, annual, "2026-11-09", "2026-11-09");
+
+    renderAt(
+      `/team/${sanne.id}/2026?q=s&timeoff=${theirs.id}`,
+      data,
+      approverOf(sanne.id, brightOne.id),
+    );
+
+    await waitFor(() => expect(location()).toBe(`/team/${sanne.id}/2026?q=s`));
+  });
+
+  it("goes to the Leave year the Time off is in, including when the address gives none", async () => {
+    const next = await held(sanne, annual, "2027-05-03", "2027-05-04");
+
+    renderAt(
+      `/team/${sanne.id}?q=s&timeoff=${next.id}`,
+      data,
+      approverOf(sanne.id),
+    );
+
+    await waitFor(() =>
+      expect(location()).toBe(`/team/${sanne.id}/2027?q=s&timeoff=${next.id}`),
+    );
+    expect((await opened()).getByText(/3 May 2027 – 4 May 2027/)).toBeVisible();
+  });
+
+  it("lists the year's Declined and Cancelled Time off, opening it", async () => {
+    await held(sanne, annual, "2026-12-14", "2026-12-14", "declined");
+    await held(sanne, annual, "2026-12-15", "2026-12-15", "cancelled");
+    renderAt(`/team/${sanne.id}/2026`, data, approverOf(sanne.id));
+
+    const list = within(
+      await (
+        await year()
+      ).findByRole("region", {
+        name: "Declined and cancelled",
+      }),
+    );
+    expect(
+      list.getByRole("link", { name: /Annual leave, 15 Dec 2026/ }),
+    ).toBeVisible();
+    fireEvent.click(
+      list.getByRole("link", { name: /Annual leave, 14 Dec 2026/ }),
+    );
+
+    expect(await (await opened()).findByText("Declined")).toBeVisible();
+  });
+
+  it("shows an Archived Worker's existing Time off", async () => {
+    const id = "01KZ0000000000000000000TA1";
+    await owner
+      .insertInto("timeOff")
+      .values({
+        id,
+        workerId: archived.id,
+        typeId: annual.id,
+        state: "approved",
+        firstDay: "2026-03-02",
+        lastDay: "2026-03-02",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await owner
+      .insertInto("timeOffDays")
+      .values({ timeOffId: id, date: "2026-03-02", amount: "1" })
+      .execute();
+
+    renderAt(
+      `/team/${archived.id}/2026?archived`,
+      data,
+      approverOf(archived.id),
+    );
+    await months();
+
+    expect(
+      screen.getByLabelText(
+        "Monday 2 March 2026: Working day, Annual leave (Approved)",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("tells an Approver on their own page that it isn't theirs to decide or record, pointing to My time off", async () => {
+    renderAt(`/team/${sanne.id}/2026`, data, {
+      email: sanne.email,
+      grants: {
+        ...on(idsOf(acme), approving),
+        ...on([sanne.id], [...approving, "owner"]),
+      },
+    });
+
+    const shown = await year();
+    expect(
+      shown.getByText(
+        /Your requests aren’t yours to decide, and your Leave isn’t yours to record/,
+      ),
+    ).toBeVisible();
+    expect(shown.getByRole("link", { name: "My time off" })).toHaveAttribute(
+      "href",
+      "/my-time-off/2026",
+    );
+  });
+
+  it("points an Approver's own opened Time off to My time off", async () => {
+    const own = await held(sanne, annual, "2026-12-21", "2026-12-21");
+    renderAt(`/team/${sanne.id}/2026?timeoff=${own.id}`, data, {
+      email: sanne.email,
+      grants: {
+        ...on(idsOf(acme), approving),
+        ...on([sanne.id], [...approving, "owner"]),
+      },
+    });
+
+    const shown = await opened();
+    expect(shown.getByText(/another Approver decides it/)).toBeVisible();
+    expect(shown.getByRole("link", { name: "My time off" })).toHaveAttribute(
+      "href",
+      `/my-time-off/2026?timeoff=${own.id}`,
+    );
+  });
+
+  it("opens any Worker's year for an Administrator", async () => {
+    renderAt(`/team/${sione.id}/2026`, data, { email: "alice@example.com" });
+
+    expect(await months()).toHaveLength(12);
+    expect(
+      (await year()).queryByText(/aren’t yours to decide/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says nothing of that on another Worker's page", async () => {
+    renderAt(`/team/${sanne.id}/2026`, data, approverOf(sanne.id));
+
+    const shown = await year();
+    expect(shown.queryByText(/aren’t yours to decide/)).not.toBeInTheDocument();
+  });
+});
+
+describe("deciding requests", () => {
+  const cobalt = seededAccount("Cobalt Facilities");
+  const lotte = worker("Lotte Peeters");
+  const sofia = worker("Sofía Morales");
+  const neema = worker("Neema Mushi");
+  const anna = worker("Anna Molisa");
+  const paolo = worker("Paolo Reyes");
+  /** An Approver of Cobalt Facilities' five Workers. */
+  const cobaltApprover = approverOf(...idsOf(cobalt));
+  /** Anna, an Approver of Cobalt who is its Worker too: not her own decider. */
+  const annaApprover = {
+    email: anna.email,
+    grants: {
+      ...on(
+        idsOf(cobalt).filter((id) => id !== anna.id),
+        approving,
+      ),
+      ...on([anna.id], ["can_view", "can_manage_time", "owner"]),
+    },
+  };
+  /** The selected Worker's region, once it shows. */
+  const page = async () =>
+    within(await screen.findByRole("region", { name: "Selected worker" }));
+  /** The cards of requests to decide, once they show. */
+  const cards = async () =>
+    within(
+      await (await page()).findByRole("region", { name: "To decide" }),
+    ).getAllByRole("article");
+
+  let lotteFirst: { id: string };
+  let lotteShort: { id: string };
+
+  beforeAll(async () => {
+    // Lotte asks for Mon 24 – Wed 26 August, and 30 days she hasn't got.
+    lotteFirst = await held(lotte, annual, "2026-08-24", "2026-08-26");
+    lotteShort = await held(lotte, annual, "2026-09-28", "2026-11-06");
+    // Sofía is off on the 25th and 26th, Neema asks for the 26th.
+    await held(sofia, annual, "2026-08-25", "2026-08-26", "approved");
+    await held(neema, sickness, "2026-08-26", "2026-08-26");
+    // Anna, the Approver, asks for some of her own.
+    await held(anna, annual, "2026-10-05", "2026-10-05");
+  });
+
+  it("says how many each Worker has to decide, and how many in all, but not the User's own", async () => {
+    renderAt("/team", data, annaApprover);
+
+    expect(
+      within(await row(lotte.name)).getByText("2 to decide"),
+    ).toBeVisible();
+    expect(
+      within(await row(sofia.name)).queryByText(/to decide/),
+    ).not.toBeInTheDocument();
+    expect(
+      within(await row(anna.name)).queryByText(/to decide/),
+    ).not.toBeInTheDocument();
+    expect(
+      (await shown()).getByRole("checkbox", {
+        name: "Only with something to decide (2)",
+      }),
+    ).not.toBeChecked();
+  });
+
+  it("works the queue out across every Worker, not the page shown", async () => {
+    renderAt(`/team?q=${encodeURIComponent(paolo.name)}`, data, cobaltApprover);
+
+    expect(
+      (await shown()).getByRole("checkbox", {
+        name: "Only with something to decide (3)",
+      }),
+    ).toBeVisible();
+  });
+
+  it("narrows to the queue with decide=1, kept while moving between Workers", async () => {
+    renderAt("/team", data, cobaltApprover);
+
+    fireEvent.click(
+      (await shown()).getByRole("checkbox", {
+        name: /Only with something to decide/,
+      }),
+    );
+
+    await waitFor(() => expect(location()).toBe("/team?decide=1"));
+    expect(await groups()).toEqual([
+      ["Cobalt Facilities", [anna.name, lotte.name]],
+    ]);
+    expect(await row(lotte.name)).toHaveAttribute(
+      "href",
+      `/team/${lotte.id}?decide=1`,
+    );
+    expect(
+      (await shown()).getByRole("checkbox", {
+        name: /Only with something to decide/,
+      }),
+    ).toBeChecked();
+  });
+
+  it("shows each Requested request as a card saying what it leaves of the Balance, a shortfall included", async () => {
+    renderAt(`/team/${lotte.id}/2026`, data, cobaltApprover);
+
+    const [first, short] = await cards();
+    expect(within(first!).getByText("24 Aug 2026 – 26 Aug 2026")).toBeVisible();
+    // 25 less her 3 days and 30 days awaiting a decision.
+    expect(
+      within(first!).getByText("Leaves Annual leave 8 days over."),
+    ).toBeVisible();
+    expect(within(short!).getByText(/30 days/)).toBeVisible();
+    expect(
+      within(short!).getByText("That’s 8 days more Annual leave than is left."),
+    ).toBeVisible();
+  });
+
+  it("says what a leaving Worker's request leaves of their pro-rated Balance", async () => {
+    // Kenji leaves on 31 March 2027: 90 of 2027's 365 days of 25 is 6.5.
+    const kenji = worker("Kenji Watanabe");
+    await held(kenji, annual, "2027-02-15", "2027-02-16");
+    renderAt(`/team/${kenji.id}/2027`, data, approverOf(kenji.id));
+
+    const [card] = await cards();
+    expect(
+      within(card!).getByText("Leaves 4.5 days of Annual leave."),
+    ).toBeVisible();
+  });
+
+  it("says who else of the Account is off then, Requested included, tinted at half the Account", async () => {
+    renderAt(`/team/${lotte.id}/2026`, data, cobaltApprover);
+
+    const [first] = await cards();
+    const clash = within(first!).getByText(
+      "With this, 3 of Cobalt Facilities’s 5 are off on Wed 26 Aug.",
+    );
+    expect(clash).toBeVisible();
+    expect(clash).toHaveClass("text-amber-700");
+    expect(
+      within(first!).getByText(
+        `${sofia.name}: Annual leave (Approved), 2 days in common`,
+      ),
+    ).toBeVisible();
+    expect(
+      within(first!).getByText(
+        `${neema.name}: Sickness (Recorded), 1 day in common`,
+      ),
+    ).toBeVisible();
+    const [, short] = await cards();
+    // Anna's own request, still awaiting a decision, falls inside it.
+    const shortClash = within(short!).getByText(
+      "With this, 2 of Cobalt Facilities’s 5 are off on Mon 5 Oct.",
+    );
+    expect(shortClash).not.toHaveClass("text-amber-700");
+    expect(
+      within(short!).getByText(
+        `${anna.name}: Annual leave (Requested), 1 day in common`,
+      ),
+    ).toBeVisible();
+  });
+
+  it("approves a request on its card, which then leaves the queue", async () => {
+    const asked = await held(paolo, annual, "2026-07-06", "2026-07-06");
+    renderAt(`/team/${paolo.id}/2026`, data, cobaltApprover);
+
+    const [card] = await cards();
+    fireEvent.click(within(card!).getByRole("button", { name: "Approve" }));
+
+    expect(
+      await screen.findByLabelText(
+        "Monday 6 July 2026: Working day, Annual leave (Approved)",
+      ),
+    ).toBeInTheDocument();
+    expect(
+      (await page()).queryByRole("region", { name: "To decide" }),
+    ).not.toBeInTheDocument();
+    const decided = await timeOff.ownTimeOff(paolo.id, asked.id, "2026-06-15");
+    expect(decided?.history[0]).toMatchObject({
+      after: { state: "approved" },
+    });
+    expect(decided?.history[0]?.reason).toBeUndefined();
+  });
+
+  it("declines a request with an optional reason, shown in its History", async () => {
+    await held(paolo, annual, "2026-07-13", "2026-07-13");
+    renderAt(`/team/${paolo.id}/2026`, data, cobaltApprover);
+
+    const [card] = await cards();
+    fireEvent.click(within(card!).getByRole("button", { name: "Decline" }));
+    fireEvent.change(
+      within(card!).getByRole("textbox", {
+        name: `Why, for ${paolo.name} to read`,
+      }),
+      { target: { value: "We're short that week" } },
+    );
+    fireEvent.click(within(card!).getByRole("button", { name: "Decline it" }));
+
+    const list = within(
+      await (
+        await page()
+      ).findByRole("region", { name: "Declined and cancelled" }),
+    );
+    fireEvent.click(
+      await list.findByRole("link", { name: /Annual leave, 13 Jul 2026/ }),
+    );
+    const opened = within(
+      await screen.findByRole("region", { name: "Opened time off" }),
+    );
+    expect(opened.getByText(/^Declined by Tom Owner/)).toBeVisible();
+    expect(opened.getByText("“We're short that week”")).toBeVisible();
+  });
+
+  it("decides a request whose dates have passed", async () => {
+    await held(paolo, annual, "2026-06-22", "2026-06-22");
+    renderAt(`/team/${paolo.id}/2026`, data, {
+      ...cobaltApprover,
+      today: "2026-07-01",
+    });
+
+    const [card] = await cards();
+    fireEvent.click(within(card!).getByRole("button", { name: "Approve" }));
+
+    expect(
+      await screen.findByLabelText(
+        "Monday 22 June 2026: Working day, Annual leave (Approved)",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("says on an Approver's own card that another Approver decides it", async () => {
+    renderAt(`/team/${anna.id}/2026`, data, annaApprover);
+
+    const [card] = await cards();
+    expect(
+      within(card!).getByText(/It’s yours, so another Approver decides it/),
+    ).toBeVisible();
+    expect(
+      within(card!).queryByRole("button", { name: "Approve" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("refuses a decision from a User without can_decide_time on the Worker", async () => {
+    const own = await timeOff.standingTimeOff(
+      anna.id,
+      "2026-10-05",
+      "2026-10-05",
+    );
+    const body = new URLSearchParams({
+      intent: "decide-time-off",
+      id: own[0]!.id,
+      decision: "approved",
+    });
+
+    await expect(
+      teamWorkerAction({
+        request: new Request(`http://time.test/team/${anna.id}`, {
+          method: "POST",
+          body,
+        }),
+        params: { workerId: anna.id },
+        context: contextOf(data, { policies, timeOff, ...annaApprover }),
+      } as unknown as Parameters<typeof teamWorkerAction>[0]),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    expect(
+      (await timeOff.ownTimeOff(anna.id, own[0]!.id, "2026-06-15"))?.timeOff
+        .state,
+    ).toBe("requested");
+  });
+
+  it("opens a request from its address in a dialog, with Approve and Decline", async () => {
+    renderAt(
+      `/team/${lotte.id}/2026?timeoff=${lotteFirst.id}`,
+      data,
+      cobaltApprover,
+    );
+
+    const dialog = await screen.findByRole("dialog", { name: "Time off" });
+    const opened = within(
+      within(dialog).getByRole("region", { name: "Opened time off" }),
+    );
+    expect(opened.getByRole("button", { name: "Approve" })).toBeVisible();
+    expect(opened.getByRole("button", { name: "Decline" })).toBeVisible();
+    expect(lotteShort).toBeTruthy();
+  });
+});
+
+describe("the old Worker addresses", () => {
+  it("/workers goes to Team, keeping the query", async () => {
+    renderAt("/workers?q=ann&archived", data, tom);
+
+    await waitFor(() => expect(location()).toBe("/team?q=ann&archived"));
+  });
+
+  it("/workers/:id goes to the Worker's page in Team", async () => {
+    renderAt(`/workers/${sanne.id}`, data, approverOf(sanne.id));
+
+    await waitFor(() => expect(location()).toBe(`/team/${sanne.id}`));
+  });
+
+  it("/workers/:id goes to My time off for the User's own Worker", async () => {
+    renderAt(`/workers/${sanne.id}`, data, {
+      email: sanne.email,
+      grants: {
+        ...on(idsOf(acme), approving),
+        ...on([sanne.id], [...approving, "owner"]),
+      },
+    });
+
+    await waitFor(() => expect(location()).toBe("/my-time-off"));
+  });
+});
+
+describe("who's off", () => {
+  // Monday 15 June 2026 is today.
+  const kenji = worker("Kenji Watanabe");
+  const nimal = worker("Nimal Perera");
+  const esther = worker("Esther Maetala");
+  const catalina = worker("Catalina Muñoz");
+  /** An Approver of both Acme Construction and Brightside Homes. */
+  const ofBoth = approverOf(...idsOf(acme), ...idsOf(brightside));
+
+  beforeAll(async () => {
+    // Brightside's: Kenji's Approved Leave today and tomorrow, Nimal's
+    // request today, Esther's next Tuesday; Acme's: Catalina's Sickness.
+    await held(kenji, annual, "2026-06-15", "2026-06-16", "approved");
+    await held(nimal, annual, "2026-06-15", "2026-06-15");
+    await held(esther, annual, "2026-06-23", "2026-06-23");
+    await held(catalina, sickness, "2026-06-15", "2026-06-15");
+  });
+
+  /** Upcoming time off beside the list, once it shows. */
+  const weeks = async () =>
+    within(
+      within(
+        await screen.findByRole("region", { name: "Selected worker" }),
+      ).getByRole("region", { name: "Upcoming time off" }),
+    );
+  /** The Workers off on the day headed `day`, by their links' names. */
+  const offOn = async (day: string) => {
+    const column = (await weeks()).getByRole("list", { name: day });
+    return within(column)
+      .queryAllByRole("link")
+      .map((link) => link.getAttribute("aria-label"));
+  };
+
+  it("marks a Worker off today for Approved or Recorded Time off, not Requested", async () => {
+    renderAt("/team", data, tom);
+
+    expect(within(await row(kenji.name)).getByText("Off today")).toBeVisible();
+    expect(
+      within(await row(kenji.name)).getByText("Off today"),
+    ).toHaveAttribute("title", "Annual leave");
+    expect(
+      within(await row(nimal.name)).queryByText("Off today"),
+    ).not.toBeInTheDocument();
+    expect(
+      within(await row(esther.name)).queryByText("Off today"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("shows an Approver of one Account last week to the week after next, day by day, Requested told apart", async () => {
+    renderAt("/team?q=s", data, tom);
+
+    const shown = await weeks();
+    expect(
+      shown.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
+    ).toEqual(["Last week", "This week", "Next week", "The week after next"]);
+    expect(await offOn("Mon 15 Jun")).toEqual([
+      `${kenji.name}: Annual leave (Approved)`,
+      `${nimal.name}: Annual leave (Requested)`,
+    ]);
+    expect(await offOn("Tue 16 Jun")).toEqual([
+      `${kenji.name}: Annual leave (Approved)`,
+    ]);
+    expect(await offOn("Tue 23 Jun")).toEqual([
+      `${esther.name}: Annual leave (Requested)`,
+    ]);
+    expect(await offOn("Fri 26 Jun")).toEqual([]);
+    expect(
+      within(shown.getByRole("list", { name: "Fri 26 Jun" })).getByText(
+        "Everyone’s in",
+      ),
+    ).toBeVisible();
+    expect(
+      within(shown.getByRole("list", { name: "Mon 15 Jun" })).getByRole(
+        "link",
+        { name: `${kenji.name}: Annual leave (Approved)` },
+      ),
+    ).toHaveAttribute("href", `/team/${kenji.id}?q=s`);
+  });
+
+  it("opens the Worker named", async () => {
+    renderAt("/team", data, tom);
+
+    fireEvent.click(
+      (await weeks()).getByRole("link", {
+        name: `${esther.name}: Annual leave (Requested)`,
+      }),
+    );
+
+    await waitFor(() => expect(location()).toBe(`/team/${esther.id}`));
+  });
+
+  it("works both out across every Worker of an Approver of several Accounts, not the page shown", async () => {
+    renderAt(`/team?q=${encodeURIComponent(kenji.name)}`, data, ofBoth);
+
+    expect(await groups()).toEqual([["Brightside Homes", [kenji.name]]]);
+    expect(within(await row(kenji.name)).getByText("Off today")).toBeVisible();
+    expect(await offOn("Mon 15 Jun")).toEqual([
+      `${catalina.name}: Sickness (Recorded)`,
+      `${kenji.name}: Annual leave (Approved)`,
+      `${nimal.name}: Annual leave (Requested)`,
+    ]);
+  });
+
+  it("works both out across every Worker for an Administrator", async () => {
+    renderAt("/team?page=6", data, { email: "alice@example.com" });
+
+    expect(await offOn("Mon 15 Jun")).toEqual([
+      `${catalina.name}: Sickness (Recorded)`,
+      `${kenji.name}: Annual leave (Approved)`,
+      `${nimal.name}: Annual leave (Requested)`,
+    ]);
+    expect(await offOn("Tue 23 Jun")).toEqual([
+      `${esther.name}: Annual leave (Requested)`,
+    ]);
+  });
+
+  it("marks an Approver's and an Administrator's Workers of any Account off today", async () => {
+    renderAt("/team", data, ofBoth);
+    expect(
+      within(await row(catalina.name)).getByText("Off today"),
+    ).toBeVisible();
+
+    cleanup();
+    renderAt("/team", data, { email: "alice@example.com" });
+
+    expect(
+      within(await row(catalina.name)).getByText("Off today"),
+    ).toBeVisible();
+  });
+
+  it("folds who's off above the list below md, closed, with how many are off", async () => {
+    renderAt("/team", data, tom);
+
+    const folded = await screen.findByRole("group", {
+      name: "Upcoming time off · 3 off",
+    });
+    expect(folded).not.toHaveAttribute("open");
+    expect(folded).toHaveClass("md:hidden");
+    expect(
+      within(folded).getAllByRole("link", {
+        name: `${kenji.name}: Annual leave (Approved)`,
+      }),
+    ).toHaveLength(2);
+  });
+
+  it("isn't beside a Worker's page", async () => {
+    renderAt(`/team/${kenji.id}`, data, tom);
+
+    expect(
+      await screen.findByRole("heading", { level: 2, name: kenji.name }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole("group", { name: /^Upcoming time off/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("region", { name: "Upcoming time off" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("recording, correcting, cancelling and ending", () => {
+  const jimmy = worker("Jimmy Kalsakau");
+  const carolina = worker("Carolina Peña");
+  const rodrigo = worker("Rodrigo Benítez");
+  const brice = worker("Brice Ngono");
+  const hector = worker("Héctor Cifuentes");
+  /** The selected Worker's region, once its calendar shows. */
+  const page = async () => {
+    const shown = within(
+      await screen.findByRole("region", { name: "Selected worker" }),
+    );
+    await shown.findAllByRole("heading", { name: /\w+ 2026$/ });
+    return shown;
+  };
+  const dayButton = (day: string) =>
+    screen.getByLabelText(new RegExp(`^${day}:`));
+  /** The recording dialog's form, once it shows. */
+  const recording = async () =>
+    within(await screen.findByRole("form", { name: "Time off" }));
+  /** The opened Time off, once it shows in its dialog. */
+  const opened = async () =>
+    within(
+      within(await screen.findByRole("dialog", { name: "Time off" })).getByRole(
+        "region",
+        { name: "Opened time off" },
+      ),
+    );
+  /** Posts `values` to the Worker's page's action, as `as`. */
+  const post = (
+    workerId: string,
+    values: Record<string, string>,
+    as: { email: string; grants: Grants },
+  ) =>
+    teamWorkerAction({
+      request: new Request(`http://time.test/team/${workerId}`, {
+        method: "POST",
+        body: new URLSearchParams(values),
+      }),
+      params: { workerId },
+      context: contextOf(data, { policies, timeOff, ...as }),
+    } as unknown as Parameters<typeof teamWorkerAction>[0]);
+
+  it("records Leave clicked on the calendar, Approved, warning where the Worker couldn't have entered it", async () => {
+    renderAt(`/team/${jimmy.id}/2026`, data, approverOf(jimmy.id));
+    await page();
+
+    fireEvent.click(dayButton("Monday 1 June 2026"));
+    fireEvent.click(dayButton("Tuesday 2 June 2026"));
+    const form = await recording();
+    expect(form.getByRole("combobox", { name: "Type" })).toHaveTextContent(
+      "Sickness",
+    );
+    await chooseOption(form, "Type", "Annual leave");
+    const counts = form.getByRole("region", { name: "What it counts" });
+    expect(counts).toHaveTextContent("Counts 2 days");
+    expect(counts).toHaveTextContent(
+      `${jimmy.name} couldn’t have entered this themself: Annual leave can’t start before 15 Jun 2026.`,
+    );
+    expect(counts).toHaveTextContent("Approved as recorded.");
+    fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+
+    expect(
+      await screen.findByLabelText(
+        "Monday 1 June 2026: Working day, Annual leave (Approved)",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("records Absence from the button, warning when it's more than the Balance has left", async () => {
+    renderAt(`/team/${carolina.id}/2026`, data, approverOf(carolina.id));
+    await page();
+
+    fireEvent.click(
+      screen.getByText("Record time off", { selector: "button" }),
+    );
+    const form = await recording();
+    expect(form.getByLabelText("First day")).toBeInTheDocument();
+    fireEvent.click(form.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("form", { name: "Time off" }),
+      ).not.toBeInTheDocument(),
+    );
+
+    fireEvent.click(dayButton("Monday 6 July 2026"));
+    fireEvent.click(dayButton("Friday 28 August 2026"));
+    const leave = await recording();
+    expect(leave.getByRole("combobox", { name: "Type" })).toHaveTextContent(
+      "Annual leave",
+    );
+    expect(
+      leave.getByRole("region", { name: "What it counts" }),
+    ).toHaveTextContent(/more Annual leave than is left/);
+  });
+
+  it("records Open Absence for a Worker who rings in sick", async () => {
+    renderAt(`/team/${rodrigo.id}/2026`, data, approverOf(rodrigo.id));
+    await page();
+
+    fireEvent.click(dayButton("Friday 12 June 2026"));
+    fireEvent.click(dayButton("Friday 12 June 2026"));
+    const form = await recording();
+    fireEvent.click(
+      form.getByLabelText("They don’t know when they’ll be back"),
+    );
+    fireEvent.click(form.getByRole("button", { name: "Record absence" }));
+
+    expect(
+      await screen.findByLabelText(
+        "Monday 15 June 2026: Working day, Sickness (Recorded), today",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("corrects the dates of Approved Leave gone by, its state staying", async () => {
+    const leave = await held(
+      brice,
+      annual,
+      "2026-06-15",
+      "2026-06-17",
+      "approved",
+    );
+    renderAt(
+      `/team/${brice.id}/2026?timeoff=${leave.id}`,
+      data,
+      approverOf(brice.id),
+    );
+
+    fireEvent.click(
+      (await opened()).getByRole("button", { name: "Correct dates" }),
+    );
+    const correcting = within(
+      await screen.findByRole("form", { name: "Change dates" }),
+    );
+    expect(correcting.getByText(/It stays Approved/)).toBeVisible();
+    fireEvent.click(correcting.getByLabelText("To midday"));
+    fireEvent.click(correcting.getByRole("button", { name: "Save" }));
+
+    const shown = await opened();
+    expect(
+      await shown.findByText(
+        /^Changed to 15 Jun 2026 – 17 Jun 2026 \(morning\) by Tom Owner/,
+      ),
+    ).toBeVisible();
+    expect(shown.getByText("Approved")).toBeVisible();
+  });
+
+  it("cancels Approved Leave with a reason, shown in its History", async () => {
+    const leave = await held(
+      hector,
+      annual,
+      "2026-07-20",
+      "2026-07-20",
+      "approved",
+    );
+    renderAt(
+      `/team/${hector.id}/2026?timeoff=${leave.id}`,
+      data,
+      approverOf(hector.id),
+    );
+
+    const shown = await opened();
+    fireEvent.click(shown.getByRole("button", { name: "Cancel time off" }));
+    fireEvent.change(
+      shown.getByRole("textbox", { name: `Why, for ${hector.name} to read` }),
+      { target: { value: "Booked in error" } },
+    );
+    fireEvent.click(shown.getByRole("button", { name: "Cancel it" }));
+
+    expect(await shown.findByText(/^Cancelled by Tom Owner/)).toBeVisible();
+    expect(shown.getByText("“Booked in error”")).toBeVisible();
+  });
+
+  it("ends Open Absence, and points to the Leave it runs into", async () => {
+    const leave = await held(
+      jimmy,
+      annual,
+      "2026-06-17",
+      "2026-06-17",
+      "approved",
+    );
+    const absence = await timeOff.addOpenAbsence(
+      {
+        workerId: jimmy.id,
+        typeId: sickness.id,
+        firstDay: "2026-06-08",
+        startsAfternoon: false,
+      },
+      "2026-06-18",
+    );
+    const { id } = (absence as { value: { id: string } }).value;
+    renderAt(`/team/${jimmy.id}/2026?timeoff=${id}`, data, {
+      ...approverOf(jimmy.id),
+      today: "2026-06-18",
+    });
+
+    const shown = await opened();
+    expect(
+      shown.getByRole("button", { name: /Annual leave, 17 Jun 2026/ }),
+    ).toBeVisible();
+    fireEvent.click(shown.getByRole("button", { name: "End it" }));
+    const ending = within(
+      await screen.findByRole("form", { name: "End absence" }),
+    );
+    fireEvent.click(ending.getByRole("button", { name: "Save" }));
+    expect(await ending.findByText(/cancel or cut that first/)).toBeVisible();
+    expect(leave).toBeTruthy();
+  });
+
+  it("offers no recording on an Archived Worker's page, but correcting, only to cut, and cancelling", async () => {
+    const id = "01KZ0000000000000000000TA2";
+    await owner
+      .insertInto("timeOff")
+      .values({
+        id,
+        workerId: archived.id,
+        typeId: annual.id,
+        state: "approved",
+        firstDay: "2026-03-03",
+        lastDay: "2026-03-03",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    renderAt(
+      `/team/${archived.id}/2026?archived&timeoff=${id}`,
+      data,
+      approverOf(archived.id),
+    );
+
+    const shown = await opened();
+    expect(
+      shown.getByRole("button", { name: "Cancel time off" }),
+    ).toBeVisible();
+    expect(shown.getByRole("button", { name: "Correct dates" })).toBeVisible();
+    expect(
+      screen.queryByText("Record time off", { selector: "button" }),
+    ).not.toBeInTheDocument();
+    expect(
+      await post(
+        archived.id,
+        {
+          intent: "change-time-off",
+          id,
+          firstDay: "2026-03-03",
+          lastDay: "2026-03-04",
+        },
+        approverOf(archived.id),
+      ),
+    ).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: {
+          form: "They’re Archived, so a correction can only take days off",
+        },
+      },
+    });
+  });
+
+  it("corrects Open Absence's first day, keeping it open", async () => {
+    const ines = worker("Inês Carvalho");
+    const absence = await timeOff.addOpenAbsence(
+      {
+        workerId: ines.id,
+        typeId: sickness.id,
+        firstDay: "2026-06-10",
+        startsAfternoon: false,
+      },
+      "2026-06-15",
+    );
+    const { id } = (absence as { value: { id: string } }).value;
+    renderAt(`/team/${ines.id}/2026?timeoff=${id}`, data, approverOf(ines.id));
+
+    fireEvent.click(
+      (await opened()).getByRole("button", { name: "Correct dates" }),
+    );
+    const correcting = within(
+      await screen.findByRole("form", { name: "Correct first day" }),
+    );
+    expect(
+      correcting.getByText(/It stays Recorded, with no last day/),
+    ).toBeVisible();
+    fireEvent.click(correcting.getByLabelText("From the afternoon"));
+    fireEvent.click(correcting.getByRole("button", { name: "Save" }));
+
+    expect(
+      await (
+        await opened()
+      ).findByText(/^Changed to start 10 Jun 2026 \(afternoon\) by Tom Owner/),
+    ).toBeVisible();
+  });
+
+  it("offers no recording on the User's own page", async () => {
+    renderAt(`/team/${sanne.id}/2026`, data, {
+      email: sanne.email,
+      grants: {
+        ...on(idsOf(acme), approving),
+        ...on([sanne.id], ["can_view", "can_manage_time", "owner"]),
+      },
+    });
+    await page();
+
+    expect(
+      screen.queryByText("Record time off", { selector: "button" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lets can_manage_time record Absence, but not Leave, nor correct or cancel", async () => {
+    const managing = {
+      email: "manager@example.com",
+      grants: on([hector.id], ["can_view", "can_manage_time"]),
+    };
+    const day = (date: string) => ({
+      firstDay: date,
+      lastDay: date,
+    });
+
+    expect(
+      await post(
+        hector.id,
+        { intent: "add-time-off", typeId: sickness.id, ...day("2026-06-02") },
+        managing,
+      ),
+    ).toEqual({ intent: "add-time-off", ok: true });
+    await expect(
+      post(
+        hector.id,
+        { intent: "add-time-off", typeId: annual.id, ...day("2026-06-03") },
+        managing,
+      ),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    const [recorded] = await timeOff.standingTimeOff(
+      hector.id,
+      "2026-06-02",
+      "2026-06-02",
+    );
+    for (const values of [
+      { intent: "change-time-off", id: recorded!.id, ...day("2026-06-04") },
+      { intent: "cancel-time-off", id: recorded!.id },
+    ]) {
+      await expect(post(hector.id, values, managing)).rejects.toMatchObject({
+        init: { status: 403 },
+      });
+    }
+  });
+
+  it("refuses new Time off for an Archived Worker, saying why", async () => {
+    const result = await post(
+      archived.id,
+      {
+        intent: "add-time-off",
+        typeId: annual.id,
+        firstDay: "2026-07-01",
+        lastDay: "2026-07-01",
+      },
+      approverOf(archived.id),
+    );
+
+    expect(result).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: { form: "They’re Archived, so no new Time off can be added" },
+      },
+    });
+  });
+});

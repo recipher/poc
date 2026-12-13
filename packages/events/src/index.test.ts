@@ -25,6 +25,7 @@ import {
   isOwningAppRecordEvent,
   isPayGroupEvent,
   isRecordEvent,
+  isWorkingWeekEvent,
   legalEntityRecord,
   legalEntityDetail,
   legalEntityDetailTypes,
@@ -41,12 +42,25 @@ import {
   shellDetailTypes,
   shellSource,
   syncFinishedDetail,
+  timeOffAnnouncedDetailType,
+  timeOffDetail,
+  timeOffDetailTypes,
+  timeOffRecord,
+  timeSource,
+  timeTypeAnnouncedDetailType,
+  timeTypeDetail,
+  timeTypeDetailTypes,
+  timeTypeRecord,
   workerAnnouncedDetailType,
   workerDetail,
   workerDetailTypes,
   workerFields,
   workerRecord,
   workerSource,
+  workingWeekAnnouncedDetailType,
+  workingWeekDetail,
+  workingWeekDetailTypes,
+  workingWeekRecord,
 } from "./index.ts";
 
 const by = { id: "auth0|alice", name: "Alice Admin", email: "alice@x.test" };
@@ -455,6 +469,259 @@ describe("telling Entities' Events apart", () => {
   });
 });
 
+const workingWeek = {
+  id: "01KH00000000000000000000K1",
+  country: "AE",
+  days: [1, 2, 3, 4, 5],
+  removed: false,
+  version: 2,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+describe("a Working week Event's detail", () => {
+  const detail = { id: "01KH00000000000000000000E8", by, workingWeek };
+
+  it("accepts the whole Working week with its id and Author, with or without the changed fields' before", () => {
+    expect(workingWeekDetail.parse(detail)).toEqual(detail);
+    const changed = { ...detail, before: { days: [1, 2, 3, 4, 7] } };
+    expect(workingWeekDetail.parse(changed)).toEqual(changed);
+  });
+
+  it("accepts a removed Working week", () => {
+    const removed = {
+      ...detail,
+      workingWeek: { ...workingWeek, removed: true },
+    };
+    expect(workingWeekDetail.parse(removed)).toEqual(removed);
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(workingWeekRecord.parse({ ...workingWeek, createdBy: by })).toEqual(
+      workingWeek,
+    );
+  });
+
+  it("refuses days that aren't ISO weekdays, and a Working week with none", () => {
+    for (const days of [[0, 1], [1, 8], [1.5], []]) {
+      expect(
+        workingWeekDetail.safeParse({
+          ...detail,
+          workingWeek: { ...workingWeek, days },
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("names two from Entities, and Working week announced, each with a Working week's schema", () => {
+    expect(Object.values(workingWeekDetailTypes)).toEqual([
+      "Working week added",
+      "Working week changed",
+    ]);
+    expect(workingWeekAnnouncedDetailType).toBe("Working week announced");
+    for (const detailType of [
+      ...Object.values(workingWeekDetailTypes),
+      workingWeekAnnouncedDetailType,
+    ] as const) {
+      expect(detailSchemas[detailType]).toEqual({
+        source: "poc.entities",
+        schema: workingWeekDetail,
+      });
+    }
+  });
+
+  it.each(Object.values(workingWeekDetailTypes))(
+    "is about a record that a Copy is kept of, but not an owning App's: %s",
+    (detailType) => {
+      const event = { source: entitiesSource, detailType, detail } as const;
+      expect(isRecordEvent(event)).toBe(true);
+      expect(isOwningAppRecordEvent(event)).toBe(false);
+    },
+  );
+
+  it("isn't a record Event when announced again", () => {
+    expect(
+      isRecordEvent({
+        source: entitiesSource,
+        detailType: workingWeekAnnouncedDetailType,
+        detail,
+      }),
+    ).toBe(false);
+  });
+
+  it("is told apart from Entities' others: each of the three, and nothing else", () => {
+    for (const detailType of [
+      ...Object.values(workingWeekDetailTypes),
+      workingWeekAnnouncedDetailType,
+    ]) {
+      const event = { source: entitiesSource, detailType, detail } as BusEvent;
+      expect(isWorkingWeekEvent(event)).toBe(true);
+      expect(isLegalEntityEvent(event)).toBe(false);
+      expect(isPayGroupEvent(event)).toBe(false);
+    }
+    expect(
+      isWorkingWeekEvent({
+        source: entitiesSource,
+        detailType: payGroupDetailTypes.added,
+        detail: { id: "01KH00000000000000000000E9", by, payGroup },
+      }),
+    ).toBe(false);
+  });
+});
+
+const timeType = {
+  id: "01KH00000000000000000000T1",
+  name: "Annual leave",
+  family: "leave",
+  archived: false,
+  version: 2,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+describe("a Type Event's detail", () => {
+  const detail = { id: "01KH00000000000000000000E1", by, type: timeType };
+
+  it("accepts the whole Type with its id and Author, with or without the changed fields' before", () => {
+    expect(timeTypeDetail.parse(detail)).toEqual(detail);
+    const changed = { ...detail, before: { name: "Holiday" } };
+    expect(timeTypeDetail.parse(changed)).toEqual(changed);
+  });
+
+  it("takes a Family Time adds later, as a plain string", () => {
+    const type = { ...timeType, family: "sabbatical" };
+    expect(timeTypeRecord.parse(type)).toEqual(type);
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(timeTypeRecord.parse({ ...timeType, createdBy: by })).toEqual(
+      timeType,
+    );
+  });
+
+  it("names four from Time, and Type announced, each with a Type's schema", () => {
+    expect(timeSource).toBe("poc.time");
+    expect(Object.values(timeTypeDetailTypes)).toEqual([
+      "Type added",
+      "Type changed",
+      "Type archived",
+      "Type restored",
+    ]);
+    expect(timeTypeAnnouncedDetailType).toBe("Type announced");
+    for (const detailType of [
+      ...Object.values(timeTypeDetailTypes),
+      timeTypeAnnouncedDetailType,
+    ] as const) {
+      expect(detailSchemas[detailType]).toEqual({
+        source: "poc.time",
+        schema: timeTypeDetail,
+      });
+    }
+  });
+
+  it.each([...Object.values(timeTypeDetailTypes), timeTypeAnnouncedDetailType])(
+    "isn't a record Event a Copy is kept of: %s",
+    (detailType) => {
+      const event = { source: timeSource, detailType, detail } as BusEvent;
+      expect(isRecordEvent(event)).toBe(false);
+      expect(isOwningAppRecordEvent(event)).toBe(false);
+    },
+  );
+});
+
+const timeOff = {
+  id: "01KH00000000000000000000F1",
+  workerId: "01KH00000000000000000000W1",
+  typeId: timeType.id,
+  state: "requested",
+  firstDay: "2027-01-04",
+  lastDay: "2027-01-08",
+  startsAfternoon: false,
+  endsMorning: true,
+  days: 4.5,
+  version: 1,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+describe("a Time off Event's detail", () => {
+  const detail = { id: "01KH00000000000000000000E2", by, timeOff };
+
+  it("accepts the whole Time off, its days included, with its id and Author", () => {
+    expect(timeOffDetail.parse(detail)).toEqual(detail);
+  });
+
+  it("accepts a change's before and its reason", () => {
+    const declined = {
+      ...detail,
+      timeOff: { ...timeOff, state: "declined", version: 2 },
+      before: { state: "requested" },
+      reason: "We're short that week",
+    };
+    expect(timeOffDetail.parse(declined)).toEqual(declined);
+  });
+
+  it("accepts the Type's name, which the Inbox words its Notifications with", () => {
+    const named = { ...detail, typeName: "Annual leave" };
+    expect(timeOffDetail.parse(named)).toEqual(named);
+  });
+
+  it("accepts Open Absence: no last day, and no days counted", () => {
+    const open = {
+      ...detail,
+      timeOff: {
+        ...timeOff,
+        state: "recorded",
+        lastDay: null,
+        endsMorning: false,
+        days: null,
+      },
+    };
+    expect(timeOffDetail.parse(open)).toEqual(open);
+  });
+
+  it("takes a state Time adds later, as a plain string", () => {
+    const record = { ...timeOff, state: "withdrawn" };
+    expect(timeOffRecord.parse(record)).toEqual(record);
+  });
+
+  it("refuses days that aren't whole or half days", () => {
+    for (const days of [-1, 0.25, 1.3]) {
+      expect(timeOffRecord.safeParse({ ...timeOff, days }).success).toBe(false);
+    }
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(timeOffRecord.parse({ ...timeOff, createdBy: by })).toEqual(timeOff);
+  });
+
+  it("names two from Time, and Time off announced, each with Time off's schema", () => {
+    expect(Object.values(timeOffDetailTypes)).toEqual([
+      "Time off added",
+      "Time off changed",
+    ]);
+    expect(timeOffAnnouncedDetailType).toBe("Time off announced");
+    for (const detailType of [
+      ...Object.values(timeOffDetailTypes),
+      timeOffAnnouncedDetailType,
+    ] as const) {
+      expect(detailSchemas[detailType]).toEqual({
+        source: "poc.time",
+        schema: timeOffDetail,
+      });
+    }
+  });
+
+  it.each([...Object.values(timeOffDetailTypes), timeOffAnnouncedDetailType])(
+    "isn't a record Event a Copy is kept of: %s",
+    (detailType) => {
+      const event = { source: timeSource, detailType, detail } as BusEvent;
+      expect(isRecordEvent(event)).toBe(false);
+      expect(isOwningAppRecordEvent(event)).toBe(false);
+    },
+  );
+});
+
 describe("a record's Region", () => {
   const cases = [
     { parse: accountRecord.parse, record: account },
@@ -495,6 +762,28 @@ describe("a Worker's Pay group", () => {
 
   it("may be missing, from a publisher before Workers had one", () => {
     expect(workerRecord.parse(worker)).not.toHaveProperty("payGroupId");
+  });
+});
+
+describe("a Worker's Leaving date", () => {
+  it("is carried as an ISO date, or null for none", () => {
+    expect(
+      workerRecord.parse({ ...worker, leavingDate: "2027-03-31" }),
+    ).toHaveProperty("leavingDate", "2027-03-31");
+    expect(workerRecord.parse({ ...worker, leavingDate: null })).toHaveProperty(
+      "leavingDate",
+      null,
+    );
+  });
+
+  it("may be missing, from a publisher before Workers had one", () => {
+    expect(workerRecord.parse(worker)).not.toHaveProperty("leavingDate");
+  });
+
+  it("must be a date", () => {
+    expect(
+      workerRecord.safeParse({ ...worker, leavingDate: "soon" }).success,
+    ).toBe(false);
   });
 });
 
@@ -1013,7 +1302,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(30);
+    expect(Object.keys(detailSchemas)).toHaveLength(41);
   });
 });
 
@@ -1223,6 +1512,7 @@ describe("the field labels", () => {
       ["region", "Region"],
       ["email", "Email"],
       ["startDate", "Start date"],
+      ["leavingDate", "Leaving date"],
     ]);
   });
 

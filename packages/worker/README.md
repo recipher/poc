@@ -52,6 +52,16 @@ A Worker is paid in at most one Pay group, kept on the Worker with no foreign ke
 - **A Misassigned Worker's edit form** keeps their Pay group chosen, marked Archived where it is, so an Administrator saves other fields without moving them: the server allows a kept Pay group while the Country and Account stay as they are. A Pay group the Copies don't know yet is kept the same way, as "Unknown pay group".
 - **Each change** is a Change in the History, shown by the Copies' current names, and goes out on `Worker changed`, so the Inbox tells the Owners.
 
+## Start date and Leaving date
+
+A Worker's **Start date** is their first day employed, and their optional **Leaving date** their last, inclusive. Time pro-rates their Entitlement between them and refuses Time off outside them; nothing else follows from either in Worker: no status change, no Archive when the Leaving date passes.
+
+- **Who may change them**: their Account's Owner or an Administrator (`can_change_account`, which a Workforce manager lacks), but never the Worker themself (`owner` on the Worker), even one who is also their Account's Owner (`datesEditable` in `app/lib/worker-actions.server.ts`). Anyone else's form shows both read-only, still submitted, and a changed one from them is a 403. A new Worker's are the adder's to set.
+- **Validation**: the Leaving date is optional, past or future, and clearable. It can't be before the Start date: the refusal sits on the field being changed (`datesOutOfOrder` in `app/lib/worker-checks.ts`), the Start date if only it moved, otherwise the Leaving date. Dates already out of order that a save doesn't change aren't refused. `editWorker` and `addWorker` say so as they save (`startAfterLeaving`, `leavingBeforeStart`), the browser beforehand. No database check pairs them, so the server one deploy behind, which knows no Leaving date, can still move the Start date (ADR 0012).
+- **A form without `leavingDate`**, as one from before Leaving dates sends, keeps the Worker's.
+- **Where it shows**: on the form straight after Start date; on the Worker's page as "Leaving", beside "Started", only when set; never in the list. Each change is an ordinary `edited` Change, and `Worker changed` carries it as `leavingDate` (`@poc/events`' `workerRecord`), so the Inbox tells the Owners.
+- **The seed** gives Kenji Watanabe a Leaving date to come (2027-03-31) and José Alvarado one gone (2026-03-31), and starts Moussa Ndiaye in 2026 (2026-04-13), for Time; Time's hand-kept Copy (`external/time/db/seeded-workers.ts`) should match.
+
 ## Notes
 
 A Worker's Notes tab (`app/routes/worker-notes.tsx`, at the Worker's own address) lists its **Notes** newest first, paged by `notes-page` as the Changes tab is by `changes-page`, with a form above them for a User who may add one.

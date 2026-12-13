@@ -34,6 +34,24 @@ describe("time_app", () => {
     );
   });
 
+  it("can add to the outbox and delete from it, once published, after the role step runs again", async () => {
+    await grantAppRole(owner, "time", "time_app");
+    const id = "01KH00000000000000000000TO";
+
+    await app
+      .insertInto("outbox")
+      .values({
+        id,
+        source: "poc.time",
+        detailType: "Type added",
+        detail: JSON.stringify({ id }),
+      })
+      .execute();
+    await app.deleteFrom("outbox").where("id", "=", id).execute();
+
+    expect(await app.selectFrom("outbox").select("id").execute()).toEqual([]);
+  });
+
   it("can read, add to and change its Copies of Workers, Accounts, Legal Entities, Pay groups and Country-years and its cached lists, but never delete from them", async () => {
     await grantAppRole(owner, "time", "time_app");
     const id = "01KH00000000000000000000TA";
@@ -136,13 +154,46 @@ describe("time_app", () => {
     }
   });
 
-  it("has no outbox, as Time publishes nothing", async () => {
-    const {
-      rows: [{ outbox }],
-    } = await sql<{
-      outbox: string | null;
-    }>`select to_regclass('outbox')::text as outbox`.execute(owner);
-    expect(outbox).toBeNull();
+  it("can add to and change Types and Policies but never delete them, and delete only a Policy's say on a Type", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<{
+      table: string;
+      deletes: boolean;
+      updates: boolean;
+    }>`
+      select t as table,
+        has_table_privilege('time_app', t, 'delete') as deletes,
+        has_table_privilege('time_app', t, 'update') as updates
+      from unnest(array['types', 'policies', 'policy_types', 'history']) as t
+      order by t
+    `.execute(owner);
+    expect(rows).toEqual([
+      { table: "history", deletes: false, updates: false },
+      { table: "policies", deletes: false, updates: true },
+      { table: "policy_types", deletes: true, updates: true },
+      { table: "types", deletes: false, updates: true },
+    ]);
+  });
+
+  it("can add to and change Time off but never delete it, and delete only its counted days", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<{
+      table: string;
+      deletes: boolean;
+      updates: boolean;
+    }>`
+      select t as table,
+        has_table_privilege('time_app', t, 'delete') as deletes,
+        has_table_privilege('time_app', t, 'update') as updates
+      from unnest(array['time_off', 'time_off_days']) as t
+      order by t
+    `.execute(owner);
+    expect(rows).toEqual([
+      { table: "time_off", deletes: false, updates: true },
+      { table: "time_off_days", deletes: true, updates: true },
+    ]);
   });
 
   it("can't create tables, after the role step runs again", async () => {

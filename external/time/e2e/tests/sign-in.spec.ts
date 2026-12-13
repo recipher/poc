@@ -6,9 +6,10 @@ test("an Administrator, as FGA says, signs in and sees Time", async ({
 }) => {
   await page.goto(timeUrl);
 
-  await expect(page).toHaveURL(`${timeUrl}/`);
+  // alice owns a Worker, so lands on My time off, the first section.
+  await expect(page).toHaveURL(`${timeUrl}/my-time-off`);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Workers" }),
+    page.getByRole("heading", { level: 1, name: "My time off" }),
   ).toBeVisible();
   // In Isolation, Time draws the header itself, with the User's name.
   await expect(page.getByText(users.alice.name)).toBeVisible();

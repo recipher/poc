@@ -114,6 +114,7 @@ export interface Workers {
   createdBy: Author;
   email: string;
   id: string;
+  leavingDate: string | null;
   location: string;
   name: string;
   payGroupId: string | null;

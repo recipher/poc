@@ -32,7 +32,7 @@ export default $config({
   },
   async run() {
     const { impersonationEnvironment } = await import("@poc/auth/infra");
-    const { platformLinks, platformMaintenance } =
+    const { platformBus, platformLinks, platformMaintenance } =
       await import("@poc/auth/platform-links");
     const { timeAuth } = await import("./infra/auth");
     const { timeFga } = await import("./infra/fga");
@@ -40,6 +40,7 @@ export default $config({
       declareDatabase,
       declareLocalDatabase,
       declareNetwork,
+      declareOutboxSweep,
       withRdsCertificates,
     } = await import("./infra/database");
     const { devUrl, domain, hostUrl } = await import("./infra/domain");
@@ -56,19 +57,27 @@ export default $config({
     // Under `sst dev`, Time's database in the platform's local container; on
     // deployed stages, its own cluster in the platform's private subnets,
     // behind its own security group (ADR 0026), migrated on every deploy
-    // (ADR 0012). Time publishes nothing, so it needs no Bus of its own.
+    // (ADR 0012).
     if ($dev) declareLocalDatabase();
     const network = $dev ? undefined : declareNetwork();
-    const { database, migration } = declareDatabase(network);
 
-    // The platform's Maintenance switch (ADR 0048), which the server and the
-    // subscriber read, with `ssm:GetParameter` on it alone.
+    // The platform's Bus, with only `events:PutEvents` on it, linked to
+    // what drains Time's outbox and nothing else: the site, after each
+    // write; the subscriber, after each Event; the migrator, after the
+    // seed; and the sweep (ADR 0044).
+    const bus = platformBus({ stage: $app.stage });
+    const { database, migration } = declareDatabase(bus, network);
+
+    // The platform's Maintenance switch (ADR 0048), which the server, the
+    // sweep and the subscriber read, with `ssm:GetParameter` on it alone.
     const maintenance = platformMaintenance({ stage: $app.stage });
+    declareOutboxSweep({ database, bus, network, maintenance });
 
     // Hears Worker's and Account's Events by a rule on the platform's Bus,
     // through `TimeEvents`, keeping Time's Copies (ADR 0043), retrying into
-    // `TimeFailedEvents`, and paused by Maintenance (ADR 0048).
-    declareSubscriber({ database, network, migration, maintenance });
+    // `TimeFailedEvents`, and paused by Maintenance (ADR 0048). Linked to
+    // the Bus, to drain what its Recounts leave in the outbox.
+    declareSubscriber({ database, bus, network, migration, maintenance });
 
     const time = new sst.aws.React("Time", {
       path: ".",
@@ -77,14 +86,20 @@ export default $config({
       domain: domain(),
       link: [
         timeAuth(url),
-        // Its Copies and cached lists, as `time_app`.
+        // Its Copies, cached lists and own records, as `time_app`.
         database,
+        // Where its writes announce their Events, through the platform's
+        // NAT on deployed stages.
+        bus,
         // Where it asks FGA who may see it, as its own read-only client.
         timeFga(),
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and
         // `ImpersonationLookup`: the platform's, rebuilt from SSM, reading
         // only. Time grants itself nothing else on the platform's tables.
-        ...platformLinks({ stage: $app.stage, slug: "time" }),
+        // With `nudges`, `Realtime`, `Nudges` and `NudgesSecret`, for its
+        // token route to hand pages a token to hear Time's Nudges, granting
+        // nothing: the platform's forwarder publishes them (ADR 0068).
+        ...platformLinks({ stage: $app.stage, slug: "time", nudges: true }),
       ],
       environment: {
         // Impersonation (ADR 0015), honoured under `sst dev` only.

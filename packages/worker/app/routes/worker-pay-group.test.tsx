@@ -519,9 +519,18 @@ async function offered() {
   return options;
 }
 
+/**
+ * Lets a list just closed hand focus back to its trigger, a tick later,
+ * before another opens: landing outside the new one, it would close it.
+ */
+const settled = () => new Promise((resolve) => setTimeout(resolve));
+
 async function pick(name: string) {
+  await settled();
   fireEvent.click(picker());
-  fireEvent.click(await screen.findByRole("option", { name }));
+  fireEvent.click(
+    within(await screen.findByRole("listbox")).getByRole("option", { name }),
+  );
 }
 
 const save = () =>
@@ -595,14 +604,22 @@ describe("the Pay group picker", () => {
     await editCatalina();
 
     fireEvent.click(within(pane()).getByRole("combobox", { name: "Country" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Ireland" }));
+    fireEvent.click(
+      within(await screen.findByRole("listbox")).getByRole("option", {
+        name: "Ireland",
+      }),
+    );
     expect(await offered()).toEqual([
       "None",
       "Weekly, Acme Construction Ireland Ltd",
     ]);
 
     fireEvent.click(within(pane()).getByRole("combobox", { name: "Account" }));
-    fireEvent.click(await screen.findByRole("option", { name: "No account" }));
+    fireEvent.click(
+      within(await screen.findByRole("listbox")).getByRole("option", {
+        name: "No account",
+      }),
+    );
     expect(await offered()).toEqual(["None"]);
   });
 
@@ -646,7 +663,11 @@ describe("the Pay group picker", () => {
     await editCatalina();
 
     fireEvent.click(within(pane()).getByRole("combobox", { name: "Country" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Ireland" }));
+    fireEvent.click(
+      within(await screen.findByRole("listbox")).getByRole("option", {
+        name: "Ireland",
+      }),
+    );
 
     expect(picker()).toHaveTextContent(
       "Monthly, Acme Construction Ltd (doesn’t fit)Archived",
@@ -838,7 +859,11 @@ describe("a Country or Account edit that would break the Pay group", () => {
     await editCatalina();
 
     fireEvent.click(within(pane()).getByRole("combobox", { name: "Country" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Ireland" }));
+    fireEvent.click(
+      within(await screen.findByRole("listbox")).getByRole("option", {
+        name: "Ireland",
+      }),
+    );
     save();
 
     const country = () =>
@@ -871,7 +896,11 @@ describe("a Country or Account edit that would break the Pay group", () => {
     await editCatalina();
 
     fireEvent.click(within(pane()).getByRole("combobox", { name: "Country" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Ireland" }));
+    fireEvent.click(
+      within(await screen.findByRole("listbox")).getByRole("option", {
+        name: "Ireland",
+      }),
+    );
     await pick("Weekly, Acme Construction Ireland Ltd");
     save();
 
@@ -887,7 +916,11 @@ describe("a Country or Account edit that would break the Pay group", () => {
     await editCatalina(ownerOf([acme.id]));
 
     fireEvent.click(within(pane()).getByRole("combobox", { name: "Country" }));
-    fireEvent.click(await screen.findByRole("option", { name: "Ireland" }));
+    fireEvent.click(
+      within(await screen.findByRole("listbox")).getByRole("option", {
+        name: "Ireland",
+      }),
+    );
     save();
 
     const country = () =>

@@ -1,0 +1,45 @@
+import { timeUrl, users } from "../config.ts";
+import { expect, test } from "../test.ts";
+
+// Which sections each User has is FGA's answer from the suite's store,
+// where `e2e/fga.ts` wrote the tuples the platform's drains would: the
+// Time relations on `worker` follow from them (ADR 0071). sanne owns her
+// Worker alone, tom owns an Account, and alice is an Administrator who owns
+// a Worker too.
+
+const cases = [
+  {
+    user: "sanne",
+    lands: "/my-time-off",
+    heading: "My time off",
+    sections: [],
+  },
+  { user: "tom", lands: "/team", heading: "Team", sections: [] },
+  {
+    user: "alice",
+    lands: "/my-time-off",
+    heading: "My time off",
+    sections: ["My time off", "Team", "Policies"],
+  },
+] as const;
+
+for (const { user, lands, heading, sections } of cases) {
+  test.describe(users[user].name, () => {
+    test.use({ user });
+
+    test(`lands on ${heading}`, async ({ page }) => {
+      await page.goto(timeUrl);
+
+      await expect(page).toHaveURL(`${timeUrl}${lands}`);
+      await expect(
+        page.getByRole("heading", { level: 1, name: heading }),
+      ).toBeVisible();
+      const strip = page.getByRole("navigation", { name: "Sections" });
+      if (sections.length === 0) {
+        await expect(strip).toHaveCount(0);
+      } else {
+        await expect(strip.getByRole("link")).toHaveText([...sections]);
+      }
+    });
+  });
+}

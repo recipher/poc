@@ -23,6 +23,11 @@ declare module "sst" {
       "type": "sst.sst.Secret"
       "value": string
     }
+    "Bus": {
+      "arn": string
+      "name": string
+      "type": "sst.sst.Linkable"
+    }
     "ImpersonationLookup": {
       "clientId": string
       "clientSecret": string

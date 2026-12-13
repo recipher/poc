@@ -8,9 +8,13 @@ export interface Runtime {
   dev: boolean;
 }
 
-/** This server's {@link Runtime}. */
+/**
+ * This server's {@link Runtime}. Outside Vite, as in a Lambda bundled
+ * without it (Holidays' Sync, a sweep), there's no `import.meta.env`, so
+ * it's no dev server.
+ */
 export function currentRuntime(): Runtime {
-  return { env: process.env, dev: import.meta.env.DEV };
+  return { env: process.env, dev: import.meta.env?.DEV === true };
 }
 
 /**

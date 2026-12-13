@@ -3,7 +3,7 @@ import { createDb } from "@poc/db";
 import { appConnection, ownerConnection } from "@poc/db/local/constants";
 import { testDb } from "@poc/db/testing";
 import { sql } from "kysely";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { handler } from "./migrator.ts";
 import type { DB } from "./types.ts";
@@ -34,7 +34,7 @@ beforeAll(async () => {
 describe("Time's migrator", () => {
   it("migrates Time's database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121304_create_holiday_country_years",
+      migration: "2026123100_create_working_week_copies",
     });
   });
 
@@ -52,5 +52,52 @@ describe("Time's migrator", () => {
     } finally {
       await app.destroy();
     }
+  });
+
+  it("leaves production, which it doesn't seed, only the migrations' Default Policy", async () => {
+    await handler();
+
+    expect(await owner.selectFrom("types").selectAll().execute()).toEqual([]);
+    expect(
+      await owner
+        .selectFrom("policies")
+        .select(["country", "accountId"])
+        .execute(),
+    ).toEqual([{ country: null, accountId: null }]);
+    expect(await owner.selectFrom("timeOff").selectAll().execute()).toEqual([]);
+  });
+
+  it("publishes what's in the outbox once it's seeded, and keeps it there, and succeeds, when it can't", async () => {
+    await owner
+      .insertInto("outbox")
+      .values({
+        id: "01KH00000000000000000000EM",
+        source: "poc.time",
+        detailType: "Type added",
+        detail: JSON.stringify({ id: "01KH00000000000000000000EM" }),
+      })
+      .execute();
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    process.env.SEED = "true";
+    try {
+      // No Bus is linked here, so publishing fails.
+      await handler();
+    } finally {
+      delete process.env.SEED;
+    }
+
+    expect(logged).toHaveBeenCalledWith(
+      expect.stringContaining("publish"),
+      expect.anything(),
+    );
+    logged.mockRestore();
+    // The seed's own records, whose Events it never sends.
+    expect(await owner.selectFrom("types").select("id").execute()).toHaveLength(
+      5,
+    );
+    expect(
+      await owner.selectFrom("outbox").select("detailType").execute(),
+    ).toEqual([{ detailType: "Type added" }]);
   });
 });

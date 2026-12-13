@@ -1,0 +1,91 @@
+/**
+ * ISO `YYYY-MM-DD` dates as whole days, in UTC, with no time zone and no
+ * dependency: Entities' Schedule arithmetic (`app/lib/schedules/days.ts`
+ * there), and how Time's pages word a day. Client-safe.
+ */
+
+/** An ISO weekday: Monday 1 to Sunday 7. */
+export type IsoWeekday = 1 | 2 | 3 | 4 | 5 | 6 | 7;
+
+/**
+ * The Working week of a Country Time holds no Working week Copy of
+ * (ADR 0053): Monday to Friday.
+ */
+export const mondayToFriday: readonly IsoWeekday[] = [1, 2, 3, 4, 5];
+
+const msPerDay = 24 * 60 * 60 * 1000;
+
+/** `iso` as days since 1970-01-01. */
+export const dayNumber = (iso: string) =>
+  Math.round(Date.parse(`${iso}T00:00:00Z`) / msPerDay);
+
+/** Days since 1970-01-01 as an ISO date. */
+export const isoOf = (day: number) =>
+  new Date(day * msPerDay).toISOString().slice(0, 10);
+
+/** `iso` moved by `days`, back for a negative number. */
+export const addDays = (iso: string, days: number) =>
+  isoOf(dayNumber(iso) + days);
+
+/** `iso`'s ISO weekday, Monday 1 to Sunday 7. */
+export const isoWeekdayOf = (iso: string) =>
+  (((((dayNumber(iso) + 3) % 7) + 7) % 7) + 1) as IsoWeekday;
+
+/** The year, month (1 to 12) and day of `iso`. */
+export const partsOf = (iso: string) => {
+  const [year, month, day] = iso.split("-").map(Number) as [
+    number,
+    number,
+    number,
+  ];
+  return { year, month, day };
+};
+
+/**
+ * The ISO date of `day` in `month` (1 to 12, 13 the next January) of
+ * `year`; day 0 is the last of the month before.
+ */
+export const isoFrom = (year: number, month: number, day: number) =>
+  new Date(Date.UTC(year, month - 1, day)).toISOString().slice(0, 10);
+
+/** Whether `value` is a real ISO `YYYY-MM-DD` date. */
+export const isIsoDate = (value: string) =>
+  /^\d{4}-\d{2}-\d{2}$/.test(value) &&
+  !Number.isNaN(Date.parse(`${value}T00:00:00Z`)) &&
+  isoOf(dayNumber(value)) === value;
+
+const formatted = (options: Intl.DateTimeFormatOptions) => {
+  const format = new Intl.DateTimeFormat("en-GB", {
+    ...options,
+    timeZone: "UTC",
+  });
+  return (iso: string) => format.format(Date.parse(`${iso}T00:00:00Z`));
+};
+
+const weekdayText = formatted({ weekday: "long" });
+const longDayText = formatted({
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+});
+
+/** A day as the pages say it in full: "Friday 25 December 2026". */
+export const dayText = (iso: string) =>
+  `${weekdayText(iso)} ${longDayText(iso)}`;
+
+/** A month and its year, as a calendar heads it: "December 2026". */
+export const monthText = formatted({ month: "long", year: "numeric" });
+
+/** A day in short: "25 Dec 2026". */
+export const shortDayText = formatted({
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+});
+
+const shortWeekdayText = formatted({ weekday: "short" });
+const dayMonthText = formatted({ day: "numeric", month: "short" });
+
+/** A day with its weekday, in short and without its year: "Wed 26 Aug". */
+export const weekdayShortText = (iso: string) =>
+  `${shortWeekdayText(iso)} ${dayMonthText(iso)}`;

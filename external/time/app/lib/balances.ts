@@ -1,0 +1,364 @@
+/**
+ * Entitlements and Balances (ADR 0069): worked out when read from the
+ * Worker's Effective Policy as it stands today, their Start date and their
+ * counted days of Standing Time off, for any Leave year. Nothing here is
+ * stored. Pure and client-safe; today is always an argument.
+ */
+import { dayNumber, shortDayText } from "./days.ts";
+import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
+import {
+  daysText,
+  type LeaveYear,
+  type Type,
+  type TypeSettings,
+} from "./policies.ts";
+
+/**
+ * A Worker's first and last days employed: the Start date, and the Leaving
+ * date when one is set. Their Entitlements run between them, inclusive.
+ */
+export interface Employment {
+  startDate: string;
+  leavingDate?: string | null;
+}
+
+/**
+ * How an Entitlement was pro-rated: from which day, to which, and how many
+ * of the year's days that leaves.
+ */
+export interface ProRating {
+  /** The day it runs from, when the Start date cuts the Leave year's start. */
+  from?: string;
+  /** The day it runs to, when the Leaving date cuts the Leave year's end. */
+  to?: string;
+  /** The calendar days of the Leave year from `from` to `to`, or none. */
+  days: number;
+  /** The calendar days in the whole Leave year. */
+  of: number;
+}
+
+/**
+ * An Adjustment (ADR 0069): signed days in halves, never 0, an
+ * Administrator made to a Worker's Entitlement of a Type, with a reason,
+ * anchored to the start of the Leave year it was made for. It counts in
+ * whichever Leave year contains that day, wherever Leave years start now.
+ */
+export interface Adjustment {
+  id: string;
+  typeId: string;
+  days: number;
+  reason: string;
+  /** The first day of the Leave year it was made for. */
+  leaveYearStart: string;
+  /** When it was made, an ISO timestamp. */
+  madeAt: string;
+  /** The Administrator who made it. */
+  madeBy: { name: string };
+}
+
+/**
+ * An Entitlement: the Allowance a Leave year, and the days it comes to,
+ * with how it was pro-rated when the Start date or the Leaving date cuts
+ * the year short, and
+ * the Adjustments added to it, when there are any.
+ */
+export interface Entitlement {
+  allowance: number;
+  days: number;
+  proRated?: ProRating;
+  adjustments?: Adjustment[];
+}
+
+/** Whether `adjustment` counts in the Leave year `bounds`. */
+const anchoredIn = (
+  { leaveYearStart }: Pick<Adjustment, "leaveYearStart">,
+  bounds: LeaveYearBounds,
+) => leaveYearStart >= bounds.start && leaveYearStart <= bounds.end;
+
+/** The days `adjustments` add up to. */
+const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
+  adjustments.reduce((total, { days }) => total + days, 0);
+
+/**
+ * The Entitlement an `allowance` a Leave year comes to in the Leave year
+ * `bounds`, for a Worker employed from their Start date to their Leaving
+ * date, if any (`employment`), with their `adjustments` of the Type: the
+ * whole Allowance when they're employed the whole year, otherwise
+ * pro-rated by the calendar days from the Start date (or the year's start)
+ * to the Leaving date (or the year's end), inclusive, rounded up to the
+ * nearest half day, and none for a year wholly outside the two; plus each
+ * Adjustment anchored in the year.
+ */
+export function entitlementOf(
+  allowance: number,
+  bounds: LeaveYearBounds,
+  employment: Employment,
+  adjustments: readonly Adjustment[] = [],
+): Entitlement {
+  const made = adjustments.filter((adjustment) =>
+    anchoredIn(adjustment, bounds),
+  );
+  const proRated = proRatedOf(allowance, bounds, employment);
+  if (made.length === 0) return proRated;
+  return {
+    ...proRated,
+    days: proRated.days + sumOf(made),
+    adjustments: made,
+  };
+}
+
+/** An Allowance pro-rated to the days employed, as `entitlementOf` says. */
+function proRatedOf(
+  allowance: number,
+  bounds: LeaveYearBounds,
+  { startDate, leavingDate }: Employment,
+): Entitlement {
+  const from = startDate > bounds.start ? startDate : undefined;
+  const to =
+    leavingDate != null && leavingDate < bounds.end ? leavingDate : undefined;
+  if (from === undefined && to === undefined) {
+    return { allowance, days: allowance };
+  }
+  const of = dayNumber(bounds.end) - dayNumber(bounds.start) + 1;
+  const days = Math.max(
+    0,
+    dayNumber(to ?? bounds.end) - dayNumber(from ?? bounds.start) + 1,
+  );
+  // Rounded up in half days, whole numbers, so nothing else is rounded.
+  const halves = Math.ceil((allowance * 2 * days) / of);
+  return {
+    allowance,
+    days: halves / 2,
+    proRated: {
+      ...(from !== undefined ? { from } : {}),
+      ...(to !== undefined ? { to } : {}),
+      days,
+      of,
+    },
+  };
+}
+
+/** One counted day of Standing Time off, as `time_off_days` holds it. */
+export interface StandingDay {
+  typeId: string;
+  state: "requested" | "approved" | "recorded";
+  date: string;
+  /** 0.5 or 1. */
+  amount: number;
+}
+
+/**
+ * What's left of one Type's Entitlement in one Leave year: the days taken
+ * (gone, of Approved or Recorded Time off), booked (still to come of
+ * them) and awaiting a decision (Requested), and what's left once they're
+ * all taken, below nothing when overdrawn.
+ */
+export interface Balance {
+  type: Pick<Type, "id" | "name" | "family">;
+  /** The calendar year the Leave year starts in. */
+  year: number;
+  bounds: LeaveYearBounds;
+  entitlement: Entitlement;
+  taken: number;
+  booked: number;
+  awaiting: number;
+  left: number;
+}
+
+/**
+ * A Worker's Balances in the Leave year starting in `year`, one per Type
+ * of their Effective Policy (its `leaveYear` and `types`) that counts
+ * against an Entitlement, in its order: each Entitlement from the Start
+ * date `startDate` to the Leaving date `leavingDate`, if any, less the Standing `days` falling in that Leave year,
+ * a day gone once it's before `today`.
+ */
+export function balancesOf({
+  leaveYear,
+  types,
+  year,
+  startDate,
+  leavingDate = null,
+  days,
+  today,
+  adjustments = [],
+}: {
+  leaveYear: LeaveYear;
+  types: readonly {
+    type: Pick<Type, "id" | "name" | "family">;
+    settings: TypeSettings;
+  }[];
+  year: number;
+  startDate: string;
+  /** Their last day employed, if one is set. */
+  leavingDate?: string | null;
+  days: readonly StandingDay[];
+  today: string;
+  /** The Worker's Adjustments, of any Type and Leave year. */
+  adjustments?: readonly Adjustment[];
+}): Balance[] {
+  const bounds = leaveYearBounds(leaveYear, year);
+  return types.flatMap(({ type, settings }) => {
+    if (settings.allowance === null) return [];
+    const entitlement = entitlementOf(
+      settings.allowance,
+      bounds,
+      { startDate, leavingDate },
+      adjustments.filter(({ typeId }) => typeId === type.id),
+    );
+    let taken = 0;
+    let booked = 0;
+    let awaiting = 0;
+    for (const day of days) {
+      if (day.typeId !== type.id) continue;
+      if (day.date < bounds.start || day.date > bounds.end) continue;
+      if (day.state === "requested") awaiting += day.amount;
+      else if (day.date < today) taken += day.amount;
+      else booked += day.amount;
+    }
+    return [
+      {
+        type: { id: type.id, name: type.name, family: type.family },
+        year,
+        bounds,
+        entitlement,
+        taken,
+        booked,
+        awaiting,
+        left: entitlement.days - taken - booked - awaiting,
+      },
+    ];
+  });
+}
+
+/** What a request leaves of one Leave year's Balance. */
+export interface Leaves {
+  year: number;
+  bounds: LeaveYearBounds;
+  /** The days it counts in that Leave year. */
+  days: number;
+  /** What the Balance comes to with them, below nothing when overdrawn. */
+  left: number;
+  /** How many of its days are more than was left, or 0. */
+  more: number;
+}
+
+/**
+ * What a request of the Type `typeId`, counting `counted` days, leaves of
+ * each Leave year's Balance it falls in, in date order: nothing for a
+ * Type with no Balance, nor for a Leave year without one in `balances`.
+ * With `awaiting`, the request is Requested already, so the Balances
+ * count it: what it leaves is each Balance as it stands, as its card says
+ * to the Approver deciding it.
+ */
+export function leavesOf(
+  balances: readonly Balance[],
+  typeId: string,
+  counted: readonly { date: string; amount: number }[],
+  { awaiting = false }: { awaiting?: boolean } = {},
+): Leaves[] {
+  const leaves: Leaves[] = [];
+  for (const balance of balances) {
+    if (balance.type.id !== typeId) continue;
+    const { start, end } = balance.bounds;
+    const days = counted
+      .filter(({ date }) => date >= start && date <= end)
+      .reduce((total, { amount }) => total + amount, 0);
+    if (days === 0) continue;
+    const left = awaiting ? balance.left : balance.left - days;
+    leaves.push({
+      year: balance.year,
+      bounds: balance.bounds,
+      days,
+      left,
+      more: Math.min(days, Math.max(0, -left)),
+    });
+  }
+  return leaves.sort((a, b) => a.year - b.year);
+}
+
+/** A Balance's days left as the pages say them: "3 days left", "2 days over". */
+export const leftText = (left: number) =>
+  left < 0 ? `${daysText(-left)} over` : `${daysText(left)} left`;
+
+/** Signed days as a sum shows them: "+3", "−2" (a real minus sign). */
+export const signedText = (days: number) =>
+  days < 0 ? `−${-days}` : `+${days}`;
+
+/**
+ * An Entitlement's sum, where it isn't simply the Allowance: the
+ * Allowance, what pro-rating brings it to, then each Adjustment, signed:
+ * "30 → 27.5 pro-rated +3". Nothing when it's the Allowance alone.
+ */
+export function sumText(entitlement: Entitlement): string | undefined {
+  const { allowance, days, proRated, adjustments = [] } = entitlement;
+  if (!proRated && adjustments.length === 0) return undefined;
+  const parts = [String(allowance)];
+  if (proRated) parts.push(`→ ${days - sumOf(adjustments)} pro-rated`);
+  parts.push(...adjustments.map(({ days }) => signedText(days)));
+  return parts.join(" ");
+}
+
+/** When an Adjustment was made, as its sentence says it: "2 Mar 2026". */
+const madeAtText = (madeAt: string) => shortDayText(madeAt.slice(0, 10));
+
+/** One Adjustment in a sentence: who added or took away what, when and why. */
+const adjustmentText = (adjustment: Adjustment) =>
+  `${adjustment.madeBy.name} ${adjustment.days < 0 ? "took away" : "added"} ${daysText(Math.abs(adjustment.days))} on ${madeAtText(adjustment.madeAt)}: “${adjustment.reason}”.`;
+
+/**
+ * How `entitlement` of the Type `typeName` is made up, in sentences: the
+ * Allowance a Leave year, where the Start date or the Leaving date
+ * pro-rates it what it comes to and why, and each Adjustment with its days, reason, who and when.
+ * Worded alike for the Worker and their Approver.
+ */
+export function madeUpText(typeName: string, entitlement: Entitlement) {
+  const { allowance, proRated, adjustments = [] } = entitlement;
+  const days = entitlement.days - sumOf(adjustments);
+  const sentences = [
+    allowance === 0
+      ? `The Policy gives no ${typeName} a Leave year.`
+      : `The Policy gives ${daysText(allowance)} of ${typeName} a Leave year.`,
+  ];
+  if (proRated && allowance > 0) sentences.push(proRatedText(proRated, days));
+  sentences.push(...adjustments.map(adjustmentText));
+  return sentences;
+}
+
+/** Why pro-rating brought an Allowance to `days`, in a sentence. */
+function proRatedText({ from, to, days: of_, of }: ProRating, days: number) {
+  const start = from && `the Start date, ${shortDayText(from)}`;
+  const leaving = to && `the Leaving date, ${shortDayText(to)}`;
+  if (of_ === 0) {
+    return start
+      ? `The Start date, ${shortDayText(from!)}, is after this Leave year, so there’s none of it.`
+      : `The Leaving date, ${shortDayText(to!)}, is before this Leave year, so there’s none of it.`;
+  }
+  const cause = [start, leaving].filter(Boolean).join(", and ");
+  const leaves = start && leaving ? "leave" : "leaves";
+  return `${cause[0]!.toUpperCase()}${cause.slice(1)}, ${leaves} ${of_} of the Leave year’s ${of} days, so it’s pro-rated to ${daysText(days)}, rounded up to the nearest half day.`;
+}
+
+/**
+ * What a request leaves of a Type's Balances (`leavesOf`), in sentences,
+ * and a warning for each Leave year it takes more of than is left, naming
+ * the Leave year only when it crosses one. A warning, never a refusal.
+ */
+export function leavesText(typeName: string, leaves: readonly Leaves[]) {
+  const inYear = (entry: Leaves) =>
+    leaves.length > 1
+      ? ` in the Leave year to ${shortDayText(entry.bounds.end)}`
+      : "";
+  return {
+    leaves: leaves.map((entry) =>
+      entry.left < 0
+        ? `Leaves ${typeName} ${daysText(-entry.left)} over${inYear(entry)}.`
+        : `Leaves ${daysText(entry.left)} of ${typeName}${inYear(entry)}.`,
+    ),
+    warnings: leaves
+      .filter(({ more }) => more > 0)
+      .map(
+        (entry) =>
+          `That’s ${daysText(entry.more)} more ${typeName} than is left${inYear(entry)}.`,
+      ),
+  };
+}

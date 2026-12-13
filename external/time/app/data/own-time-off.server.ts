@@ -1,0 +1,336 @@
+/**
+ * A Worker's own writes to their Time off: entering it (and an Approver
+ * recording it for them), changing its dates and cancelling it, as
+ * `workerMay` (`app/lib/own-time-off.ts`) lets them.
+ */
+import { newId, type Author, type Result } from "@poc/db";
+import {
+  type TimeEvent,
+  type TimeOffEvent,
+  timeOffDetailTypes,
+  timeSource,
+} from "@poc/events";
+import {
+  addToOutbox,
+  drainAfterWrite,
+  type Publisher,
+} from "@poc/events/server";
+import { addChange } from "@poc/history";
+import type { Kysely } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import { partsOf } from "../lib/days.ts";
+import { ownChangeProblem, workerMay } from "../lib/own-time-off.ts";
+import {
+  countTimeOff,
+  earliestFirstDay,
+  outsideEmployment,
+  slotsOf,
+  spanProblem,
+  startingState,
+  type TimeOffSpan,
+} from "../lib/time-off.ts";
+import { workingCalendarOf } from "../lib/working-days.ts";
+import { violates } from "./constraints.server.ts";
+import {
+  type TimeOff,
+  type OverlappingTimeOff,
+  type OutsideEmploymentFailure,
+  type RecordingOptions,
+  writtenColumns,
+  timeOffRecordOf,
+  changeFields,
+  backdatingOf,
+  outsideFailure,
+  noOverlap,
+  calendarFor,
+  overlapping,
+  lockWorker,
+} from "./time-off-core.server.ts";
+import type { TimeOffReads } from "./time-off-reads.server.ts";
+import {
+  type OwnTimeOffChange,
+  type CancelTimeOffResult,
+  createTimeOffRewrites,
+} from "./time-off-rewrites.server.ts";
+import { createTimeData } from "./workers.server.ts";
+
+/** Time off a Worker asks for: theirs, of a Type, over a span. */
+export interface NewTimeOff extends TimeOffSpan {
+  workerId: string;
+  typeId: string;
+}
+
+/**
+ * What adding Time off did: gave it, or refused it, because Time holds no
+ * such Worker (`workerNotFound`) or they're Archived (`workerArchived`);
+ * their Effective Policy doesn't offer the Type (`typeNotOffered`); the
+ * dates aren't a span (`notASpan`); it starts before the `earliest` day
+ * its Type may be backdated to (`tooFarBack`); it counts no Working day
+ * (`noWorkingDays`); it shares a half day with `other` Standing Time off
+ * (`overlaps`); or a day of it falls before the Worker's Start date
+ * (`beforeStartDate`) or after their Leaving date (`afterLeavingDate`).
+ */
+export type AddTimeOffResult =
+  | Result<
+      TimeOff,
+      | "workerNotFound"
+      | "workerArchived"
+      | "typeNotOffered"
+      | "notASpan"
+      | "noWorkingDays"
+    >
+  | { ok: false; failure: "tooFarBack"; earliest: string }
+  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
+  | OutsideEmploymentFailure;
+
+/**
+ * What a Worker's change to their own Time off did: changed it, or
+ * refused it, because the Worker has no such Time off (`notFound`); they
+ * may not change it (`notAllowed`); the dates aren't a span
+ * (`notASpan`); they change nothing (`unchanged`); they add or move days
+ * of Approved Leave, or give back days gone (`notGivingBack`); it would
+ * start before the `earliest` day they could have entered it
+ * (`tooFarBack`); it would count no Working day (`noWorkingDays`); it
+ * would share a half day with `other` Standing Time off (`overlaps`); or
+ * it would newly cover a day before the Start date or after the Leaving
+ * date (`beforeStartDate`, `afterLeavingDate`).
+ */
+export type ChangeTimeOffResult =
+  | Result<
+      TimeOff,
+      | "notFound"
+      | "notAllowed"
+      | "notASpan"
+      | "unchanged"
+      | "notGivingBack"
+      | "noWorkingDays"
+    >
+  | { ok: false; failure: "tooFarBack"; earliest: string }
+  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
+  | OutsideEmploymentFailure;
+
+/** What `createTimeOffData` writes of a Worker's own Time off. */
+export interface OwnTimeOffWrites {
+  /**
+   * Adds Time off the Worker enters themself, on `today`, by the User, as
+   * Requested when its Type needs approval and Recorded when it doesn't,
+   * with a row per Working day it counts, its Added Change and `Time off
+   * added` in the outbox, drained once it commits. Refused as
+   * `AddTimeOffResult` says. Takes the Worker's advisory lock.
+   */
+  addTimeOff(
+    input: NewTimeOff,
+    today: string,
+    options?: RecordingOptions,
+  ): Promise<AddTimeOffResult>;
+  /**
+   * Changes the dates of Time off the Worker changes themself, on `today`,
+   * by the User, as `workerMay` lets them: its state stays, its counted
+   * days are rewritten (`correctedDays`), with its Edited Change and `Time
+   * off changed` in the outbox, whose `before` holds what it was. Refused
+   * as `ChangeTimeOffResult` says. Takes the Worker's advisory lock.
+   */
+  changeOwnTimeOff(
+    input: OwnTimeOffChange,
+    today: string,
+  ): Promise<ChangeTimeOffResult>;
+  /**
+   * Cancels, or withdraws, Time off the Worker cancels themself, on
+   * `today`, by the User, as `workerMay` lets them: its counted days stay,
+   * frozen, and its days are free again (Open Absence ends today, its
+   * days written through today first); with its Edited Change and `Time
+   * off changed` in the outbox, whose `before` holds its old state.
+   * Refused as `CancelTimeOffResult` says. Takes the Worker's advisory
+   * lock.
+   */
+  cancelOwnTimeOff(
+    input: { id: string; workerId: string },
+    today: string,
+  ): Promise<CancelTimeOffResult>;
+}
+
+/**
+ * A Worker's own writes, as `author`, reading through `reads`, each
+ * draining the outbox to `publisher` once it commits.
+ */
+export function createOwnTimeOffWrites(
+  db: Kysely<DB>,
+  author: Author,
+  publisher: Publisher<TimeEvent>,
+  reads: TimeOffReads,
+): OwnTimeOffWrites {
+  const { rewriteDates, writeCancel } = createTimeOffRewrites(
+    db,
+    author,
+    publisher,
+  );
+  return {
+    async addTimeOff(input, today, { recording = false } = {}) {
+      if (spanProblem(input)) return { ok: false, failure: "notASpan" };
+      const found = await reads.workerPolicy(input.workerId);
+      if (!found) return { ok: false, failure: "workerNotFound" };
+      const { worker, policy } = found;
+      if (worker.archived) return { ok: false, failure: "workerArchived" };
+      const offered = policy.types.find(({ type }) => type.id === input.typeId);
+      if (!offered) return { ok: false, failure: "typeNotOffered" };
+      const outside = outsideEmployment(input, worker);
+      if (outside) return outsideFailure(outside);
+      const earliest = earliestFirstDay(offered.settings.backdating, today);
+      if (!recording && earliest !== undefined && input.firstDay < earliest) {
+        return { ok: false, failure: "tooFarBack", earliest };
+      }
+      const years = [];
+      for (
+        let year = partsOf(input.firstDay).year;
+        year <= partsOf(input.lastDay).year;
+        year++
+      ) {
+        years.push(year);
+      }
+      const calendarInput = await createTimeData(db).workingCalendarInput(
+        worker.id,
+        years,
+      );
+      if (!calendarInput) return { ok: false, failure: "workerNotFound" };
+      const counted = countTimeOff(workingCalendarOf(calendarInput), input);
+      if (counted.total === 0) return { ok: false, failure: "noWorkingDays" };
+
+      const refusedOverlap = async (trx: Kysely<DB>) => {
+        const other = await overlapping(trx, worker.id, slotsOf(input), today);
+        return other
+          ? ({ ok: false, failure: "overlaps", other } as const)
+          : undefined;
+      };
+
+      let announced = false;
+      let result: AddTimeOffResult;
+      try {
+        result = await db
+          .transaction()
+          .execute(async (trx): Promise<AddTimeOffResult> => {
+            await lockWorker(trx, worker.id);
+            const overlap = await refusedOverlap(trx);
+            if (overlap) return overlap;
+            const row = await trx
+              .insertInto("timeOff")
+              .values({
+                id: newId(),
+                workerId: worker.id,
+                typeId: input.typeId,
+                state: startingState(offered.settings.approval, recording),
+                firstDay: input.firstDay,
+                lastDay: input.lastDay,
+                startsAfternoon: input.startsAfternoon,
+                endsMorning: input.endsMorning,
+                createdBy: author,
+                updatedBy: author,
+              })
+              .returning(writtenColumns)
+              .executeTakeFirstOrThrow();
+            await trx
+              .insertInto("timeOffDays")
+              .values(
+                counted.days.map(({ date, amount }) => ({
+                  timeOffId: row.id,
+                  date,
+                  amount: String(amount),
+                })),
+              )
+              .execute();
+            await addChange(trx, {
+              record: "time-off",
+              kind: "added",
+              by: author,
+              before: null,
+              after: changeFields(row, counted.total),
+            });
+            await addToOutbox(trx, {
+              source: timeSource,
+              detailType: timeOffDetailTypes.added,
+              detail: {
+                id: newId(),
+                by: author,
+                timeOff: timeOffRecordOf(row, counted.total),
+                typeName: offered.type.name,
+              },
+            } satisfies TimeOffEvent);
+            announced = true;
+            return {
+              ok: true,
+              value: {
+                id: row.id,
+                workerId: row.workerId,
+                typeId: row.typeId,
+                typeName: offered.type.name,
+                family: offered.type.family,
+                state: row.state,
+                firstDay: row.firstDay,
+                lastDay: row.lastDay,
+                startsAfternoon: row.startsAfternoon,
+                endsMorning: row.endsMorning,
+                days: counted.total,
+              },
+            };
+          });
+      } catch (error) {
+        // The constraint backs up the check above: name what it clashed with.
+        if (!violates(error, noOverlap)) throw error;
+        const overlap = await refusedOverlap(db);
+        if (!overlap) throw error;
+        return overlap;
+      }
+      if (announced) await drainAfterWrite(db, publisher);
+      return result;
+    },
+
+    async changeOwnTimeOff(input, today) {
+      if (spanProblem(input)) return { ok: false, failure: "notASpan" };
+      const current = await reads.ownTimeOff(input.workerId, input.id, today);
+      if (!current) return { ok: false, failure: "notFound" };
+      const found = await reads.workerPolicy(input.workerId);
+      if (!found) return { ok: false, failure: "notFound" };
+      const was = current.timeOff;
+      const backdating = backdatingOf(found.policy, was.typeId);
+      const problem = ownChangeProblem(was, input, backdating, today);
+      if (problem?.problem === "tooFarBack") {
+        return { ok: false, failure: "tooFarBack", earliest: problem.earliest };
+      }
+      if (problem) return { ok: false, failure: problem.problem };
+      if (was.lastDay === null) return { ok: false, failure: "notAllowed" };
+      const outside = outsideEmployment(input, found.worker, {
+        firstDay: was.firstDay,
+        lastDay: was.lastDay,
+      });
+      if (outside) return outsideFailure(outside);
+      const calendar = await calendarFor(
+        db,
+        input.workerId,
+        was.firstDay < input.firstDay ? was.firstDay : input.firstDay,
+        was.lastDay > input.lastDay ? was.lastDay : input.lastDay,
+      );
+      if (!calendar) return { ok: false, failure: "notFound" };
+
+      return rewriteDates(input, today, was, calendar, (before) =>
+        ownChangeProblem(before, input, backdating, today) ||
+        before.lastDay === null
+          ? "notAllowed"
+          : undefined,
+      );
+    },
+
+    async cancelOwnTimeOff(input, today) {
+      const current = await reads.ownTimeOff(input.workerId, input.id, today);
+      if (!current) return { ok: false, failure: "notFound" };
+      const found = await reads.workerPolicy(input.workerId);
+      if (!found) return { ok: false, failure: "notFound" };
+      const backdating = backdatingOf(found.policy, current.timeOff.typeId);
+      return writeCancel(
+        input,
+        today,
+        current.timeOff,
+        (before) => workerMay(before, backdating, today).cancel !== undefined,
+      );
+    },
+  };
+}

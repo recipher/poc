@@ -394,6 +394,37 @@ describe("a subscriber's handler", () => {
   );
 
   it.each([
+    "Working week added",
+    "Working week changed",
+    "Working week announced",
+  ])(
+    "hands receive Entities' %s, for Time's Copy of Working weeks",
+    async (detailType) => {
+      const { received, receive } = recording();
+      const handler = subscriberHandler({ ...open, connection, receive });
+      const detail = {
+        id: "01KH00000000000000000000N6",
+        by,
+        workingWeek: {
+          id: "01KH00000000000000000000K1",
+          country: "AE",
+          days: [1, 2, 3, 4, 5],
+          removed: false,
+          version: 2,
+          updatedAt: "2026-12-05T10:00:00.000Z",
+          updatedBy: by,
+        },
+      };
+
+      await handler(batch(envelope(detailType, detail, "poc.entities")));
+
+      expect(received.map(({ event }) => event)).toEqual([
+        { source: "poc.entities", detailType, detail },
+      ]);
+    },
+  );
+
+  it.each([
     [
       "Worker note added",
       "poc.worker",

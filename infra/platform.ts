@@ -6,7 +6,8 @@
 // network under `/poc/<stage>/platform/network/…`, which `platformNetwork()`
 // reads; and on stages with Auth0 FGA, its store under
 // `/poc/<stage>/platform/fga/…`. The names, and the links' shape, come from
-// `@poc/auth/infra`.
+// `@poc/auth/infra`. With the shared links go the server-side Nudge links,
+// which an External App whose pages hear Nudges rebuilds (ADR 0068).
 
 import {
   appsParameterPath,
@@ -23,6 +24,7 @@ import {
 import { sharedLinkProperties } from "./auth";
 import { bus } from "./bus";
 import { fgaPublished } from "./fga";
+import { nudgeServerLinkProperties } from "./realtime";
 import { sharedNetwork } from "./vpc";
 
 /**
@@ -38,10 +40,10 @@ function publish() {
   if (!shared) return;
   const names = platformParameters($app.stage);
 
-  for (const { id, ...parameter } of platformParameterValues(
-    $app.stage,
-    shared,
-  )) {
+  for (const { id, ...parameter } of platformParameterValues($app.stage, {
+    ...shared,
+    ...nudgeServerLinkProperties,
+  })) {
     new aws.ssm.Parameter(`Platform${id}`, parameter);
   }
 

@@ -21,10 +21,11 @@ import {
 } from "../lib/submission-toast";
 import { workerPath } from "../lib/worker-path";
 import {
+  datesEditable,
   isAdministrator,
   workerAccountViewable,
+  workerEditActions,
   workerPayGroupViewable,
-  workerPageActions,
 } from "../lib/worker-actions.server";
 import {
   accountOptions,
@@ -47,13 +48,14 @@ import type { Route } from "./+types/worker-edit";
  * without `can_change_account`; anyone but an Administrator who may
  * change it must choose one. One who may not keeps it as it is, none
  * included. Only an Administrator may change the Pay group, so only they
- * get the Pay groups to choose among.
+ * get the Pay groups to choose among. The Start date and Leaving date are
+ * read-only unless the User may change them (`datesEditable`).
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
   const may = await recordActions(
     context,
     `worker:${params.id}`,
-    workerPageActions,
+    workerEditActions,
   );
   const workers = context.get(workerDataContext);
   const worker = await workers.findWorker(params.id);
@@ -69,6 +71,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     asksOwnerChange:
       may.can_change_email === true && emailChangeOffered(worker.email),
     accountEditable: may.can_change_account,
+    datesEditable: datesEditable(may),
     accountRequired: may.can_change_account && !administrator,
     accounts: may.can_change_account
       ? await accountOptions(context, workers, worker)
@@ -85,13 +88,15 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
  * email needs the User's Owner change (ADR 0042): a New Owner saves it;
  * the Same person keeps it, asking Settings to change the Owner's email.
  * Elsewhere, it makes a New Owner, whatever was chosen. Only an
- * Administrator's save changes the Pay group: anyone else's keeps it.
+ * Administrator's save changes the Pay group: anyone else's keeps it. A
+ * changed Start date or Leaving date needs `datesEditable`, and dates out
+ * of order are refused on the field changed.
  */
 export async function action({ request, params, context }: Route.ActionArgs) {
   const may = await recordActions(
     context,
     `worker:${params.id}`,
-    ["can_edit", "can_change_email", "can_change_account"],
+    ["can_edit", "can_change_email", "can_change_account", "owner"],
     { mutation: true },
   );
   if (!may.can_edit) throw data(null, { status: 403 });
@@ -104,7 +109,11 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const workers = context.get(workerDataContext);
   const current = await workers.findWorker(params.id);
   if (!current) throw data(null, { status: 404 });
-  const { email, accountId } = submitted.input;
+  const { email, accountId, startDate, leavingDate } = submitted.input;
+  const datesChanged =
+    startDate !== current.startDate ||
+    (leavingDate !== undefined && leavingDate !== current.leavingDate);
+  if (datesChanged && !datesEditable(may)) throw data(null, { status: 403 });
   const emailChanged = toEmailKey(email) !== toEmailKey(current.email);
   if (emailChanged && !may.can_change_email) throw data(null, { status: 403 });
   const asking = emailChanged && emailChangeOffered(current.email);
@@ -122,7 +131,9 @@ export async function action({ request, params, context }: Route.ActionArgs) {
     if (
       edited.failure === "emailTaken" ||
       edited.failure === "accountUnavailable" ||
-      edited.failure === "payGroupUnavailable"
+      edited.failure === "payGroupUnavailable" ||
+      edited.failure === "startAfterLeaving" ||
+      edited.failure === "leavingBeforeStart"
     ) {
       return invalid(failed(edited.failure), submitted.values);
     }
@@ -180,6 +191,7 @@ export default function WorkerEdit({
     emailEditable,
     asksOwnerChange,
     accountEditable,
+    datesEditable,
     accountRequired,
     payGroups,
   } = loaderData;
@@ -195,6 +207,7 @@ export default function WorkerEdit({
       emailEditable={emailEditable}
       asksOwnerChange={asksOwnerChange}
       accountEditable={accountEditable}
+      datesEditable={datesEditable}
       accountRequired={accountRequired}
       payGroups={payGroups}
       invalid={invalidIn(actionData)}

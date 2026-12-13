@@ -127,7 +127,10 @@ const pane = () => screen.getByRole("region", { name: "Selected worker" });
  */
 async function summary(name: string) {
   const heading = await screen.findByRole("heading", { name });
-  return within(heading.parentElement!.nextElementSibling as HTMLElement);
+  // The name's line: the name and badges, or with the back arrow, their row.
+  const title = heading.parentElement!;
+  const line = title.nextElementSibling ? title : title.parentElement!;
+  return within(line.nextElementSibling as HTMLElement);
 }
 
 const picker = () => within(pane()).getByRole("combobox", { name: "Account" });

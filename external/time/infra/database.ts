@@ -1,5 +1,5 @@
-// Time's database (ADR 0026), copied from Entities', without its outbox
-// sweep or Bus, and so from the platform's `infra/database.ts`
+// Time's database (ADR 0026), copied from Entities', and so from the
+// platform's `infra/database.ts`
 // (`declareAppDatabase`, `withRdsCertificates`), which is the reference: when the platform changes how it declares an App's
 // database, change this to match. Under `sst dev`, only `TimeDatabase`,
 // to Time's database in the platform's shared local container. On
@@ -7,7 +7,10 @@
 // platform's private subnets, behind Time's own security group, migrated
 // on every deploy (ADR 0012).
 
-import { platformNetwork } from "@poc/auth/platform-links";
+import {
+  platformNetwork,
+  type platformMaintenance,
+} from "@poc/auth/platform-links";
 import { appConnection, appRole } from "@poc/db/local/constants";
 
 /**
@@ -38,6 +41,16 @@ const production = $app.stage === "production";
  * when production goes live**, as the platform's.
  */
 const minCapacity = "0 ACU";
+
+/**
+ * How often `TimeOutboxSweep` runs, as the platform's sweeps: daily while
+ * the cluster can pause, since sweeping every minute would keep it awake,
+ * and every minute once it can't, so raising `minCapacity` is go-live's
+ * only edit. A write's own drain publishes its Event at once; the sweep
+ * only publishes what a drain left.
+ */
+const outboxSweepSchedule =
+  minCapacity === "0 ACU" ? "rate(1 day)" : "rate(1 minute)";
 
 /**
  * Where Lambda keeps the RDS certificates, so `pg` can verify the cluster's
@@ -115,8 +128,14 @@ export function declareNetwork(): TimeNetwork {
  * (`undefined` under `sst dev`). Give it to Time's server as
  * `TIME_DATABASE_MIGRATION`, so the server waits for the migrator and
  * updates only when the schema changes.
+ *
+ * The migrator links `bus`, the platform's from `platformBus()`, to publish
+ * what's in the outbox once it's migrated and seeded (ADR 0044).
  */
-export function declareDatabase(network?: TimeNetwork) {
+export function declareDatabase(
+  bus: sst.Linkable<object>,
+  network?: TimeNetwork,
+) {
   if (!network) {
     const database = new sst.Linkable("TimeDatabase", {
       properties: { ...appConnection(app), ssl: false },
@@ -149,9 +168,9 @@ export function declareDatabase(network?: TimeNetwork) {
     handler: "db/migrator.handler",
     vpc: network,
     timeout: "5 minutes",
-    // The master user (the cluster) and the password `time_app` gets. No
-    // Bus: Time publishes nothing.
-    link: [cluster, database],
+    // The master user (the cluster), the password `time_app` gets, and
+    // the platform's Bus, for what's in the outbox.
+    link: [cluster, database, bus],
     environment: migratorEnvironment,
   });
 
@@ -164,6 +183,47 @@ export function declareDatabase(network?: TimeNetwork) {
   });
 
   return { database, migration: latestMigration(invocation) };
+}
+
+/**
+ * `TimeOutboxSweep`, as the platform's `declareOutboxSweep`: a `CronV2` on
+ * `outboxSweepSchedule` that publishes whatever Time's writes left in its
+ * outbox to the platform's Bus, as `time_app` (`db/sweep.handler`), linked
+ * to `bus` with only `events:PutEvents` (ADR 0044). In Time's network on
+ * deployed stages, out to the Bus through the platform's NAT; under `sst
+ * dev` (no `network`) it runs on the laptop against the local container.
+ * It skips its runs while Time, or the suite, is under Maintenance (ADR
+ * 0048).
+ */
+export function declareOutboxSweep({
+  database,
+  bus,
+  network,
+  maintenance,
+}: {
+  database: sst.Linkable<object>;
+  bus: sst.Linkable<object>;
+  network?: TimeNetwork;
+  /** The read grant on the Maintenance switch: `platformMaintenance()`'s. */
+  maintenance: ReturnType<typeof platformMaintenance>;
+}) {
+  return new sst.aws.CronV2("TimeOutboxSweep", {
+    schedule: outboxSweepSchedule,
+    function: {
+      handler: "db/sweep.handler",
+      vpc: network,
+      link: [database, bus],
+      // A paused cluster takes about 15 s to resume.
+      timeout: "30 seconds",
+      // Reads the Maintenance switch, to skip its runs while Time is under
+      // Maintenance (ADR 0048).
+      permissions: maintenance.permissions,
+      environment: {
+        ...(network ? rdsCertificates : {}),
+        ...maintenance.environment,
+      },
+    },
+  });
 }
 
 /**

@@ -4,6 +4,17 @@ import * as createAccountCopies from "./2026121301_create_account_copies.ts";
 import * as createListCache from "./2026121302_create_list_cache.ts";
 import * as createLegalEntityAndPayGroupCopies from "./2026121303_create_legal_entity_and_pay_group_copies.ts";
 import * as createHolidayCountryYears from "./2026121304_create_holiday_country_years.ts";
+import * as indexWorkerCopiesByEmail from "./2026121310_index_worker_copies_by_email.ts";
+import * as createHistory from "./2026121500_create_history.ts";
+import * as addHistoryReason from "./2026121501_add_history_reason.ts";
+import * as createTypesAndPolicies from "./2026121502_create_types_and_policies.ts";
+import * as seedDefaultPolicy from "./2026121503_seed_default_policy.ts";
+import * as createOutbox from "./2026121700_create_outbox.ts";
+import * as createTimeOff from "./2026121900_create_time_off.ts";
+import * as createAdjustments from "./2026122200_create_adjustments.ts";
+import * as addTimeOffCountedTo from "./2026122300_add_time_off_counted_to.ts";
+import * as addWorkerCopiesLeavingDate from "./2026122900_add_worker_copies_leaving_date.ts";
+import * as createWorkingWeekCopies from "./2026123100_create_working_week_copies.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -13,4 +24,15 @@ export const migrations: Migrations = {
   "2026121303_create_legal_entity_and_pay_group_copies":
     createLegalEntityAndPayGroupCopies,
   "2026121304_create_holiday_country_years": createHolidayCountryYears,
+  "2026121310_index_worker_copies_by_email": indexWorkerCopiesByEmail,
+  "2026121500_create_history": createHistory,
+  "2026121501_add_history_reason": addHistoryReason,
+  "2026121502_create_types_and_policies": createTypesAndPolicies,
+  "2026121503_seed_default_policy": seedDefaultPolicy,
+  "2026121700_create_outbox": createOutbox,
+  "2026121900_create_time_off": createTimeOff,
+  "2026122200_create_adjustments": createAdjustments,
+  "2026122300_add_time_off_counted_to": addTimeOffCountedTo,
+  "2026122900_add_worker_copies_leaving_date": addWorkerCopiesLeavingDate,
+  "2026123100_create_working_week_copies": createWorkingWeekCopies,
 };

@@ -1,44 +1,118 @@
+import { userContext } from "@poc/auth/react-router.server";
 import { fgaContext } from "@poc/fga/react-router.server";
 import type { Asker } from "@poc/fga";
 import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
 import { render, screen } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 
+import {
+  entitlementsDataContext,
+  type EntitlementsData,
+} from "../data/entitlements.server";
+import {
+  policiesDataContext,
+  type PoliciesData,
+} from "../data/policies.server";
+import { timeOffDataContext, type TimeOffData } from "../data/time-off.server";
 import { timeDataContext, type TimeData } from "../data/workers.server";
+import { todayContext } from "../lib/today.server";
+import Home, { loader as homeLoader } from "../routes/home";
+import MyTime, {
+  action as myTimeAction,
+  loader as myTimeLoader,
+} from "../routes/my-time";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
-import Worker, { loader as workerLoader } from "../routes/worker";
-import Workers, { loader as workersLoader, meta } from "../routes/workers";
-import WorkersIndex from "../routes/workers-index";
+import Policies, { loader as policiesLoader } from "../routes/policies";
+import DefaultPolicy, {
+  action as defaultPolicyAction,
+  loader as defaultPolicyLoader,
+} from "../routes/policies-default";
+import Entitlements, {
+  action as entitlementsAction,
+  loader as entitlementsLoader,
+} from "../routes/policies-entitlements";
+import PoliciesIndex from "../routes/policies-index";
+import PoliciesList, {
+  loader as policiesListLoader,
+} from "../routes/policies-list";
+import Policy, {
+  action as policyAction,
+  loader as policyLoader,
+} from "../routes/policy";
+import Sections, { loader as sectionsLoader } from "../routes/sections";
+import Team, { loader as teamLoader } from "../routes/team";
+import TeamIndex from "../routes/team-index";
+import TeamWorker, {
+  action as teamWorkerAction,
+  loader as teamWorkerLoader,
+} from "../routes/team-worker";
+import { loader as workerRedirectLoader } from "../routes/worker-redirect";
 import { loader as workersRedirectLoader } from "../routes/workers-redirect";
 import { TestRoot, TestRootError } from "./test-root";
 
+/** What `renderAt` and `contextOf` take besides Time's data. */
+export interface RenderOptions {
+  email?: string;
+  today?: string;
+  policies?: PoliciesData;
+  timeOff?: TimeOffData;
+  entitlements?: EntitlementsData;
+  grants?: Grants;
+  unavailable?: boolean;
+  asker?: Asker;
+  shellOrigin?: string;
+}
+
 /**
- * Renders Time's pages at `url`, as `app/routes.ts` lays them out, with
- * `data` in the router context as the root middleware leaves it. `grants`
- * are what FGA grants the User, who is past the App gate: an
- * Administrator's unless given. With `unavailable`, FGA doesn't answer.
- * `asker`, if given, answers in their place, to watch what's asked.
- * `shellOrigin`, if given, is the Shell's origin, as the root loader gives
- * it when framed; without it, the page is as in Isolation.
+ * The router context Time's root middleware leaves a request, with `data`,
+ * as `renderAt` says of its options: for calling a loader or action
+ * directly.
  */
-export function renderAt(
-  url: string,
+export function contextOf(
   data: TimeData,
   {
     grants = administratorGrants(),
     unavailable = false,
     asker = fakeAsker(grants, { unavailable }),
-    shellOrigin,
-  }: {
-    grants?: Grants;
-    unavailable?: boolean;
-    asker?: Asker;
-    shellOrigin?: string;
-  } = {},
+    email = "someone@example.com",
+    policies,
+    timeOff,
+    entitlements,
+    today = "2026-06-15",
+  }: RenderOptions = {},
 ) {
   const context = new RouterContextProvider();
   context.set(timeDataContext, data);
+  if (policies) context.set(policiesDataContext, policies);
+  if (timeOff) context.set(timeOffDataContext, timeOff);
+  if (entitlements) context.set(entitlementsDataContext, entitlements);
   context.set(fgaContext, asker);
+  context.set(todayContext, today);
+  context.set(userContext, { id: "auth0|user", name: "A User", email });
+  return context;
+}
+
+/**
+ * Renders Time's pages at `url`, as `app/routes.ts` lays them out, with
+ * `data` in the router context as the root middleware leaves it. `grants`
+ * are what FGA grants the User, who is past the App gate: an
+ * Administrator's unless given, signed in with `email`. With `unavailable`, FGA doesn't answer.
+ * `asker`, if given, answers in their place, to watch what's asked.
+ * `shellOrigin`, if given, is the Shell's origin, as the root loader gives
+ * it when framed; without it, the page is as in Isolation. `policies` are
+ * Time's Types and Policies, as the User writes them: none unless given.
+ * `timeOff` is Time off, as the User writes it: none unless given.
+ * `entitlements` is the Entitlements tab's, as the User adjusts them: none
+ * unless given. `today`
+ * is the day the request is on.
+ */
+export function renderAt(
+  url: string,
+  data: TimeData,
+  options: RenderOptions = {},
+) {
+  const { shellOrigin } = options;
+  const context = contextOf(data, options);
   const Stub = createRoutesStub(
     [
       {
@@ -47,20 +121,67 @@ export function renderAt(
         Component: TestRoot,
         ErrorBoundary: TestRootError,
         children: [
+          { index: true, Component: Home, loader: homeLoader },
           {
-            Component: Workers,
-            loader: workersLoader,
-            meta,
+            Component: Sections,
+            loader: sectionsLoader,
             children: [
-              { index: true, Component: WorkersIndex },
               {
-                path: "workers/:id",
-                Component: Worker,
-                loader: workerLoader,
+                path: "my-time-off/:year?",
+                Component: MyTime,
+                loader: myTimeLoader,
+                action: myTimeAction,
+              },
+              {
+                path: "team",
+                Component: Team,
+                loader: teamLoader,
+                children: [
+                  { index: true, Component: TeamIndex },
+                  {
+                    path: ":workerId/:year?",
+                    Component: TeamWorker,
+                    loader: teamWorkerLoader,
+                    action: teamWorkerAction,
+                  },
+                ],
+              },
+              {
+                path: "policies",
+                Component: Policies,
+                loader: policiesLoader,
+                children: [
+                  {
+                    Component: PoliciesList,
+                    loader: policiesListLoader,
+                    children: [
+                      { index: true, Component: PoliciesIndex },
+                      {
+                        path: "default",
+                        Component: DefaultPolicy,
+                        loader: defaultPolicyLoader,
+                        action: defaultPolicyAction,
+                      },
+                      {
+                        path: ":country/:accountId?",
+                        Component: Policy,
+                        loader: policyLoader,
+                        action: policyAction,
+                      },
+                    ],
+                  },
+                  {
+                    path: "entitlements",
+                    Component: Entitlements,
+                    loader: entitlementsLoader,
+                    action: entitlementsAction,
+                  },
+                ],
               },
             ],
           },
           { path: "workers", loader: workersRedirectLoader },
+          { path: "workers/:id", loader: workerRedirectLoader },
           { path: "*", Component: NotFound, loader: notFoundLoader },
         ],
       },

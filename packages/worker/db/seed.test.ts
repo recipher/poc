@@ -27,6 +27,7 @@ const sanne: Selectable<Workers> = {
   region: "NL-UT",
   email: "sannevisser@recipher.co.uk",
   startDate: "2021-03-15",
+  leavingDate: null,
   // Acme Construction.
   accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
   payGroupId: null,
@@ -96,6 +97,7 @@ const sanneAdded = {
     region: "NL-UT",
     email: "sannevisser@recipher.co.uk",
     startDate: "2021-03-15",
+    leavingDate: null,
     accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
     payGroupId: null,
     archived: false,
@@ -216,6 +218,27 @@ describe("Worker's seed", () => {
     );
   });
 
+  it("gives two Workers a Leaving date, one gone and one to come, and one a Start date in 2026, for Time", async () => {
+    const workers = await everyone();
+    const dated = (worker: Selectable<Workers>) => [
+      worker.name,
+      worker.startDate,
+      worker.leavingDate,
+    ];
+
+    expect(
+      workers.filter(({ leavingDate }) => leavingDate !== null).map(dated),
+    ).toEqual([
+      ["Kenji Watanabe", "2019-09-02", "2027-03-31"],
+      ["José Alvarado", "2018-08-20", "2026-03-31"],
+    ]);
+    expect(
+      workers
+        .filter(({ startDate }) => startDate.startsWith("2026-"))
+        .map(dated),
+    ).toEqual([["Moussa Ndiaye", "2026-04-13", null]]);
+  });
+
   it("is empty of Events when freshly seeded", async () => {
     expect(await outbox()).toEqual([]);
   });
@@ -270,6 +293,7 @@ describe("Worker's seed", () => {
             region: "NL-UT",
             email: "sannevisser@recipher.co.uk",
             startDate: "2021-03-15",
+            leavingDate: null,
             accountId: "01KH2DJ200SHCYE5YWRWCEN6CD",
             payGroupId: null,
             archived: false,

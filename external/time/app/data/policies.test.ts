@@ -1,0 +1,475 @@
+// @vitest-environment node
+import { SYSTEM } from "@poc/db";
+import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import { readHistory } from "@poc/history";
+import { sql } from "kysely";
+import { describe, expect, it } from "vitest";
+
+import type { DB } from "../../db/types.ts";
+import type { TypeSettings } from "../lib/policies.ts";
+import { createPoliciesData } from "./policies.server.ts";
+
+// Types and the Default Policy: each write, each refusal and its
+// History. Each case names its own Types, so none clashes with another's.
+
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const data = createPoliciesData(db, alice, memoryPublisher());
+
+/** A well-formed id nothing has. */
+const unknown = "01KZ00000000000000000000ZZ";
+
+/** Annual leave as most Policies set it. */
+const annual: TypeSettings = {
+  approval: true,
+  backdating: "none",
+  allowance: 25,
+};
+
+/** Adds a Type, failing the case if it's refused. */
+async function added(name: string, family: "leave" | "absence" = "leave") {
+  const result = await data.addType({ name, family });
+  if (!result.ok) throw new Error(`${name} was refused`);
+  return result.value;
+}
+
+const typeHistory = async (id: string) =>
+  (await readHistory(db, { record: "type", id })).changes;
+const policyHistory = async (id: string) =>
+  (await readHistory(db, { record: "policy", id })).changes;
+
+describe("the Default Policy", () => {
+  it("is seeded, starting its Leave year on 1 January, setting no Type, by System", async () => {
+    const policy = await data.defaultPolicy();
+
+    expect(policy).toMatchObject({
+      leaveYear: { day: 1, month: 1 },
+      entries: {},
+      version: 1,
+    });
+    const [change] = await policyHistory(policy.id);
+    expect(change).toMatchObject({
+      kind: "added",
+      version: 1,
+      by: SYSTEM,
+      before: null,
+      after: {
+        country: null,
+        accountId: null,
+        leaveYearMonth: 1,
+        leaveYearDay: 1,
+        removed: false,
+      },
+    });
+  });
+
+  it("can't be had twice, by the partial unique index", async () => {
+    await expect(
+      sql`insert into policies (id, leave_year_month, leave_year_day, created_by, updated_by)
+        values ('01KZ0000000000000000000DF2', 1, 1, ${JSON.stringify(SYSTEM)}, ${JSON.stringify(SYSTEM)})`.execute(
+        owner,
+      ),
+    ).rejects.toThrow(/policies_default_key/);
+  });
+
+  it("never loses its Leave year, by the check", async () => {
+    await expect(
+      sql`update policies set leave_year_month = null, leave_year_day = null where country is null`.execute(
+        owner,
+      ),
+    ).rejects.toThrow(/policies_default_check/);
+  });
+});
+
+describe("adding a Type", () => {
+  it("adds it in its Family, with an Added Change, offered by no Policy", async () => {
+    const type = await added("Compassionate leave");
+
+    expect(type).toMatchObject({
+      name: "Compassionate leave",
+      family: "leave",
+      archived: false,
+    });
+    expect(await data.listTypes()).toContainEqual(type);
+    expect((await data.defaultPolicy()).entries).not.toHaveProperty(type.id);
+    const [change] = await typeHistory(type.id);
+    expect(change).toMatchObject({
+      kind: "added",
+      version: 1,
+      by: alice,
+      after: { name: "Compassionate leave", family: "leave", archived: false },
+    });
+  });
+
+  it("refuses a name another Type has, ignoring case, naming it", async () => {
+    await added("Jury service", "absence");
+
+    expect(
+      await data.addType({ name: "JURY SERVICE", family: "leave" }),
+    ).toEqual({
+      ok: false,
+      failure: "nameTaken",
+      holder: { name: "Jury service", archived: false },
+    });
+  });
+
+  it("refuses an Archived Type's name, saying it's Archived", async () => {
+    const type = await added("Garden leave");
+    await data.setTypeArchived(type.id, true);
+
+    expect(
+      await data.addType({ name: "garden leave", family: "leave" }),
+    ).toMatchObject({
+      ok: false,
+      holder: { name: "Garden leave", archived: true },
+    });
+  });
+
+  it("lists Types by Family, Leave first, then by name ignoring case", async () => {
+    await added("zebra leave");
+    await added("Aardvark leave");
+    await added("Bereavement", "absence");
+
+    const names = (await data.listTypes()).map(({ name, family }) => [
+      family,
+      name,
+    ]);
+    const leave = names.filter(([family]) => family === "leave");
+    expect(names.slice(0, leave.length)).toEqual(leave);
+    expect(leave.map(([, name]) => name)).toEqual(
+      leave
+        .map(([, name]) => name)
+        .sort((a, b) => a.toLowerCase().localeCompare(b.toLowerCase())),
+    );
+  });
+});
+
+describe("renaming a Type", () => {
+  it("renames it, with an Edited Change of its name alone", async () => {
+    const type = await added("Study day");
+
+    const renamed = await data.renameType(type.id, "Study leave day");
+
+    expect(renamed).toEqual({
+      ok: true,
+      value: { ...type, name: "Study leave day" },
+    });
+    const [change] = await typeHistory(type.id);
+    expect(change).toMatchObject({
+      kind: "edited",
+      version: 2,
+      before: { name: "Study day" },
+      after: { name: "Study leave day" },
+    });
+  });
+
+  it("writes nothing for the name it has", async () => {
+    const type = await added("Moving day");
+
+    expect(await data.renameType(type.id, "Moving day")).toEqual({
+      ok: true,
+      value: type,
+    });
+    expect(await typeHistory(type.id)).toHaveLength(1);
+  });
+
+  it("refuses another Type's name, and an unknown or malformed id", async () => {
+    await added("Sabbatical");
+    const type = await added("Career break");
+
+    expect(await data.renameType(type.id, "sabbatical")).toMatchObject({
+      ok: false,
+      failure: "nameTaken",
+    });
+    expect(await data.renameType(unknown, "Anything")).toEqual({
+      ok: false,
+      failure: "notFound",
+    });
+    expect(await data.renameType("nope", "Anything")).toEqual({
+      ok: false,
+      failure: "notFound",
+    });
+  });
+
+  it("never changes a Type's Family, by the trigger", async () => {
+    const type = await added("Volunteering");
+
+    await expect(
+      owner
+        .updateTable("types")
+        .set({ family: "absence" })
+        .where("id", "=", type.id)
+        .execute(),
+    ).rejects.toThrow(/Family never changes/);
+  });
+});
+
+describe("Archiving and restoring a Type", () => {
+  it("Archives it, then restores it, each with its Change", async () => {
+    const type = await added("Unpaid leave");
+
+    expect(await data.setTypeArchived(type.id, true)).toEqual({
+      ok: true,
+      value: { ...type, archived: true },
+    });
+    expect(await data.setTypeArchived(type.id, false)).toEqual({
+      ok: true,
+      value: type,
+    });
+    const changes = await typeHistory(type.id);
+    expect(changes.map(({ kind, version }) => [kind, version])).toEqual([
+      ["restored", 3],
+      ["archived", 2],
+      ["added", 1],
+    ]);
+  });
+
+  it("writes nothing for a Type already as asked", async () => {
+    const type = await added("Training");
+
+    await data.setTypeArchived(type.id, false);
+
+    expect(await typeHistory(type.id)).toHaveLength(1);
+  });
+
+  it("keeps an Archived Type's settings in the Default, for when it's restored", async () => {
+    const type = await added("Paternity leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, annual);
+
+    await data.setTypeArchived(type.id, true);
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(annual);
+  });
+
+  it("refuses an unknown Type", async () => {
+    expect(await data.setTypeArchived(unknown, true)).toEqual({
+      ok: false,
+      failure: "notFound",
+    });
+  });
+
+  it("never deletes a Type", async () => {
+    const type = await added("Doomed leave");
+
+    await expect(
+      db.deleteFrom("types").where("id", "=", type.id).execute(),
+    ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("setting a Type in the Default", () => {
+  it("sets all of its settings, as one Edited Change on the Policy, a version on", async () => {
+    const type = await added("Annual leave plus");
+    const before = await data.defaultPolicy();
+
+    const result = await data.setPolicyType(before.id, type.id, annual);
+
+    expect(result.ok).toBe(true);
+    const after = await data.defaultPolicy();
+    expect(after.version).toBe(before.version + 1);
+    expect(after.entries[type.id]).toEqual(annual);
+    const [change] = await policyHistory(before.id);
+    expect(change).toMatchObject({
+      kind: "edited",
+      version: after.version,
+      by: alice,
+      before: { [type.id]: null },
+      after: {
+        [type.id]: {
+          approval: true,
+          backdating: "none",
+          backdatingDays: null,
+          counts: true,
+          allowance: 25,
+        },
+      },
+    });
+  });
+
+  it("replaces every setting at once, keeping backdating days and a half day Allowance", async () => {
+    const type = await added("Flexi leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, annual);
+
+    const flexi = { approval: false, backdating: 7, allowance: 2.5 };
+    await data.setPolicyType(id, type.id, flexi);
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(flexi);
+    const [change] = await policyHistory(id);
+    expect(change.before).toEqual({
+      [type.id]: {
+        approval: true,
+        backdating: "none",
+        backdatingDays: null,
+        counts: true,
+        allowance: 25,
+      },
+    });
+    expect(change.after).toEqual({
+      [type.id]: {
+        approval: false,
+        backdating: "days",
+        backdatingDays: 7,
+        counts: true,
+        allowance: 2.5,
+      },
+    });
+  });
+
+  it("sets a Type that doesn't count, and an Allowance of none", async () => {
+    const sick = await added("Sick day", "absence");
+    const lieu = await added("Lieu day");
+    const { id } = await data.defaultPolicy();
+
+    const notCounted = {
+      approval: false,
+      backdating: "unlimited",
+      allowance: null,
+    } as const;
+    await data.setPolicyType(id, sick.id, notCounted);
+    await data.setPolicyType(id, lieu.id, { ...annual, allowance: 0 });
+
+    const { entries } = await data.defaultPolicy();
+    expect(entries[sick.id]).toEqual(notCounted);
+    expect(entries[lieu.id]).toEqual({ ...annual, allowance: 0 });
+  });
+
+  it("writes nothing for the settings it has", async () => {
+    const type = await added("Same leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, annual);
+    const { version } = await data.defaultPolicy();
+
+    await data.setPolicyType(id, type.id, { ...annual });
+
+    expect((await data.defaultPolicy()).version).toBe(version);
+  });
+
+  it("refuses an unknown Policy or Type, and an Archived Type", async () => {
+    const type = await added("Old leave");
+    await data.setTypeArchived(type.id, true);
+    const { id } = await data.defaultPolicy();
+
+    expect(await data.setPolicyType(unknown, type.id, annual)).toEqual({
+      ok: false,
+      failure: "notFound",
+    });
+    expect(await data.setPolicyType(id, unknown, annual)).toEqual({
+      ok: false,
+      failure: "typeNotFound",
+    });
+    expect(await data.setPolicyType(id, type.id, annual)).toEqual({
+      ok: false,
+      failure: "typeArchived",
+    });
+  });
+
+  it("keeps a set whole, by the check", async () => {
+    const type = await added("Half set leave");
+    const { id } = await data.defaultPolicy();
+
+    await expect(
+      owner
+        .insertInto("policyTypes")
+        .values({ policyId: id, typeId: type.id, approval: true })
+        .execute(),
+    ).rejects.toThrow(/policy_types_whole_check/);
+    await expect(
+      owner
+        .insertInto("policyTypes")
+        .values({
+          policyId: id,
+          typeId: type.id,
+          approval: true,
+          backdating: "days",
+          counts: false,
+        })
+        .execute(),
+    ).rejects.toThrow(/policy_types_whole_check/);
+    await expect(
+      owner
+        .insertInto("policyTypes")
+        .values({
+          policyId: id,
+          typeId: type.id,
+          approval: true,
+          backdating: "none",
+          counts: true,
+          allowance: 2.25,
+        })
+        .execute(),
+    ).rejects.toThrow(/policy_types_allowance_check/);
+  });
+});
+
+describe("the Default no longer offering a Type", () => {
+  it("deletes its row, as one Edited Change on the Policy", async () => {
+    const type = await added("Gone leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, annual);
+
+    const result = await data.clearPolicyType(id, type.id);
+
+    expect(result.ok).toBe(true);
+    const policy = await data.defaultPolicy();
+    expect(policy.entries).not.toHaveProperty(type.id);
+    const [change] = await policyHistory(id);
+    expect(change).toMatchObject({
+      kind: "edited",
+      version: policy.version,
+      after: { [type.id]: null },
+    });
+  });
+
+  it("writes nothing for a Type it doesn't offer", async () => {
+    const type = await added("Never leave");
+    const { id, version } = await data.defaultPolicy();
+
+    await data.clearPolicyType(id, type.id);
+
+    expect((await data.defaultPolicy()).version).toBe(version);
+  });
+});
+
+describe("setting the Default's Leave year", () => {
+  it("sets it, as one Edited Change on the Policy, a version on", async () => {
+    const { id, version } = await data.defaultPolicy();
+
+    await data.setLeaveYear(id, { day: 6, month: 4 });
+
+    const policy = await data.defaultPolicy();
+    expect(policy.leaveYear).toEqual({ day: 6, month: 4 });
+    expect(policy.version).toBe(version + 1);
+    const [change] = await policyHistory(id);
+    expect(change).toMatchObject({
+      kind: "edited",
+      before: { leaveYearMonth: 1, leaveYearDay: 1 },
+      after: { leaveYearMonth: 4, leaveYearDay: 6 },
+    });
+    await data.setLeaveYear(id, { day: 1, month: 1 });
+  });
+
+  it("never unsets it", async () => {
+    const { id } = await data.defaultPolicy();
+
+    expect(await data.setLeaveYear(id, null)).toEqual({
+      ok: false,
+      failure: "leaveYearRequired",
+    });
+    expect((await data.defaultPolicy()).leaveYear).toEqual({
+      day: 1,
+      month: 1,
+    });
+  });
+
+  it("writes nothing for the Leave year it has", async () => {
+    const { id, version } = await data.defaultPolicy();
+
+    await data.setLeaveYear(id, { day: 1, month: 1 });
+
+    expect((await data.defaultPolicy()).version).toBe(version);
+  });
+});

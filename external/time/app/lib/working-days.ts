@@ -1,0 +1,136 @@
+/**
+ * A Worker's Working days (ADR 0066): their Country's Working week, less
+ * their Country's and Region's Holidays and their Account's Closures
+ * (wherever the Account is), plus their Account's Worked Holidays only when
+ * the Account's Country is the Worker's. None of the Account's for an
+ * Unallocated Worker or while the Account is Archived. A year with no
+ * Country-year held goes by the Working week and Closures alone.
+ *
+ * Pure and client-safe: a loader builds a Worker's `WorkingCalendar` from
+ * the Copies, which is plain data, and the pages read each day of it with
+ * `dayOf`.
+ */
+import type { Closure, SnapshotHoliday } from "@poc/events";
+
+import { isoWeekdayOf, mondayToFriday, type IsoWeekday } from "./days.ts";
+
+/** What a Worker's Working days are made from, as Time's Copies hold it. */
+export interface WorkingCalendarInput {
+  worker: { country: string; region: string | null };
+  /** Their Account, from the Copy, or `null` when Unallocated or not held. */
+  account: {
+    country: string;
+    archived: boolean;
+    closures: readonly Closure[];
+    /** The dates of the Holidays it works. */
+    workedHolidays: readonly string[];
+  } | null;
+  /** Their Country's Working week (`heldWorkingWeek`). */
+  workingWeek: readonly IsoWeekday[];
+  /** The Country-years held for the years wanted, of any Country. */
+  countryYears: readonly {
+    country: string;
+    year: number;
+    holidays: readonly SnapshotHoliday[];
+  }[];
+}
+
+/** A Worker's Working days, as plain data a loader can send. */
+export interface WorkingCalendar {
+  workingWeek: IsoWeekday[];
+  /** Their Holidays' names, by the date each is observed on. */
+  holidays: Record<string, string>;
+  /** Their Account's Closures' names, if any, by date. */
+  closures: Record<string, string | null>;
+  /** The Holidays their Account works, by date: Working days after all. */
+  workedHolidays: Record<string, string>;
+}
+
+/** What a day is for a Worker. */
+export type Day =
+  | {
+      kind: "working";
+      /** The Holiday it is, which the Worker's Account works. */
+      workedHoliday?: string;
+    }
+  | { kind: "weekend" }
+  | { kind: "holiday"; name: string }
+  | { kind: "closure"; name: string | null };
+
+/**
+ * A Country's Working week from Time's Copies of it (ADR 0053): the `days`
+ * of the one at the highest `version`, removed or not, else Monday to
+ * Friday. Entities holds one per Country, so a second is only the local
+ * seed's, at version 0, which Entities' own outranks; ties go to the
+ * highest id, so the answer never hangs on the order read.
+ */
+export function heldWorkingWeek(
+  copies: readonly {
+    id: string;
+    days: readonly IsoWeekday[];
+    version: number;
+  }[],
+): readonly IsoWeekday[] {
+  const [held] = [...copies].sort(
+    (a, b) => b.version - a.version || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+  );
+  return held ? held.days : mondayToFriday;
+}
+
+/** The Worker's Working days from what the Copies hold of them. */
+export function workingCalendarOf({
+  worker,
+  account,
+  workingWeek,
+  countryYears,
+}: WorkingCalendarInput): WorkingCalendar {
+  const holidays: Record<string, string> = {};
+  for (const countryYear of countryYears) {
+    if (countryYear.country !== worker.country) continue;
+    for (const holiday of countryYear.holidays) {
+      const applies =
+        holiday.regions.length === 0 ||
+        (worker.region !== null && holiday.regions.includes(worker.region));
+      if (!applies) continue;
+      const date = holiday.observed ?? holiday.date;
+      holidays[date] = holidays[date]
+        ? `${holidays[date]}, ${holiday.name}`
+        : holiday.name;
+    }
+  }
+  const inUse = account && !account.archived ? account : undefined;
+  const closures = Object.fromEntries(
+    (inUse?.closures ?? []).map(({ date, name }) => [date, name ?? null]),
+  );
+  const workedHolidays: Record<string, string> = {};
+  if (inUse && inUse.country === worker.country) {
+    for (const date of inUse.workedHolidays) {
+      const name = holidays[date];
+      if (name === undefined) continue;
+      workedHolidays[date] = name;
+      delete holidays[date];
+    }
+  }
+  return { workingWeek: [...workingWeek], holidays, closures, workedHolidays };
+}
+
+/**
+ * What `date` is in `calendar`: a day outside the Working week is a
+ * weekend day whatever else falls on it; then a Closure, even on a Holiday
+ * the Account works; then a Holiday; otherwise a Working day, saying so
+ * when it's a Holiday the Account works.
+ */
+export function dayOf(calendar: WorkingCalendar, date: string): Day {
+  if (!calendar.workingWeek.includes(isoWeekdayOf(date))) {
+    return { kind: "weekend" };
+  }
+  if (date in calendar.closures) {
+    return { kind: "closure", name: calendar.closures[date] ?? null };
+  }
+  const holiday = calendar.holidays[date];
+  if (holiday !== undefined) return { kind: "holiday", name: holiday };
+  const worked = calendar.workedHolidays[date];
+  return worked === undefined
+    ? { kind: "working" }
+    : { kind: "working", workedHoliday: worked };
+}

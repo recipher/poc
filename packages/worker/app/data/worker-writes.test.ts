@@ -37,6 +37,7 @@ const mia: WorkerInput = {
   region: null,
   email: "mia.novak@example.com",
   startDate: "2026-02-02",
+  leavingDate: null,
   accountId: null,
   payGroupId: null,
 };
@@ -201,6 +202,116 @@ describe("editing a Worker", () => {
     expect(await data.editWorker("nope", sanneInput)).toEqual({
       ok: false,
       failure: "notFound",
+    });
+  });
+});
+
+describe("a Worker's Leaving date", () => {
+  /** A new Worker, added with `changes`, by id. */
+  const added = async (email: string, changes: Partial<WorkerInput> = {}) => {
+    const result = await data.addWorker({ ...mia, email, ...changes });
+    return (result as { value: { id: string } }).value.id;
+  };
+  /** The Worker's dates, as `findWorker` reads them. */
+  const dates = async (id: string) => {
+    const { startDate, leavingDate } = (await data.findWorker(id))!;
+    return { startDate, leavingDate };
+  };
+
+  it("starts a new Worker with one, or none", async () => {
+    const leaving = await added("leaving.1@example.com", {
+      leavingDate: "2027-03-31",
+    });
+    const staying = await added("staying.1@example.com");
+
+    expect(await dates(leaving)).toEqual({
+      startDate: "2026-02-02",
+      leavingDate: "2027-03-31",
+    });
+    expect(await dates(staying)).toEqual({
+      startDate: "2026-02-02",
+      leavingDate: null,
+    });
+  });
+
+  it("refuses a new Worker leaving before they start, adding nothing", async () => {
+    expect(
+      await data.addWorker({
+        ...mia,
+        email: "early.1@example.com",
+        leavingDate: "2026-02-01",
+      }),
+    ).toEqual({ ok: false, failure: "leavingBeforeStart" });
+    expect(await listed("mia novak")).not.toContainEqual(
+      expect.objectContaining({ email: "early.1@example.com" }),
+    );
+  });
+
+  it("is set, changed and cleared by an edit, past or future, on or after the Start date", async () => {
+    const id = await added("edited.1@example.com");
+    const edit = (leavingDate: string | null) =>
+      data.editWorker(id, {
+        ...mia,
+        email: "edited.1@example.com",
+        leavingDate,
+      });
+
+    for (const leavingDate of ["2026-02-02", "2031-01-01", null]) {
+      expect(await edit(leavingDate)).toMatchObject({
+        ok: true,
+        value: { leavingDate },
+      });
+      expect(await dates(id)).toEqual({ startDate: "2026-02-02", leavingDate });
+    }
+  });
+
+  it("is kept by an edit that doesn't send one", async () => {
+    const id = await added("kept.1@example.com", { leavingDate: "2027-03-31" });
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const { leavingDate, ...withoutIt } = mia;
+
+    await data.editWorker(id, {
+      ...withoutIt,
+      email: "kept.1@example.com",
+      role: "Decorator",
+    });
+
+    expect(await dates(id)).toEqual({
+      startDate: "2026-02-02",
+      leavingDate: "2027-03-31",
+    });
+  });
+
+  it("refuses moving it before the Start date, changing nothing", async () => {
+    const id = await added("before.1@example.com");
+    const was = await audit(id);
+
+    expect(
+      await data.editWorker(id, {
+        ...mia,
+        email: "before.1@example.com",
+        leavingDate: "2026-02-01",
+      }),
+    ).toEqual({ ok: false, failure: "leavingBeforeStart" });
+    expect(await audit(id)).toEqual(was);
+  });
+
+  it("refuses moving the Start date past it, as `startAfterLeaving`", async () => {
+    const id = await added("after.1@example.com", {
+      leavingDate: "2026-06-30",
+    });
+
+    expect(
+      await data.editWorker(id, {
+        ...mia,
+        email: "after.1@example.com",
+        startDate: "2026-07-01",
+        leavingDate: "2026-06-30",
+      }),
+    ).toEqual({ ok: false, failure: "startAfterLeaving" });
+    expect(await dates(id)).toEqual({
+      startDate: "2026-02-02",
+      leavingDate: "2026-06-30",
     });
   });
 });

@@ -1,0 +1,222 @@
+// @vitest-environment node
+import type { SnapshotHoliday } from "@poc/events";
+import { describe, expect, it } from "vitest";
+
+import { mondayToFriday } from "./days.ts";
+import {
+  dayOf,
+  workingCalendarOf,
+  type WorkingCalendarInput,
+} from "./working-days.ts";
+
+// A Worker's Working days (ADR 0066): their Country's Working week,
+// less their Country's and Region's Holidays and their Account's Closures,
+// plus their Account's Worked Holidays only when the Account is in their
+// Country.
+
+const christmas: SnapshotHoliday = {
+  name: "Christmas Day",
+  date: "2026-12-25",
+  regions: [],
+};
+const boxingDay: SnapshotHoliday = {
+  name: "Boxing Day",
+  date: "2026-12-26",
+  observed: "2026-12-28",
+  regions: [],
+};
+const stAndrews: SnapshotHoliday = {
+  name: "St Andrew's Day",
+  date: "2026-11-30",
+  regions: ["GB-SCT"],
+};
+
+/** A Worker in England on an Account in Great Britain, and its calendar. */
+const input = (
+  overrides: Partial<WorkingCalendarInput> = {},
+): WorkingCalendarInput => ({
+  worker: { country: "GB", region: "GB-ENG" },
+  account: {
+    country: "GB",
+    archived: false,
+    closures: [],
+    workedHolidays: [],
+  },
+  workingWeek: mondayToFriday,
+  countryYears: [
+    { country: "GB", year: 2026, holidays: [christmas, boxingDay, stAndrews] },
+  ],
+  ...overrides,
+});
+
+const dayIn = (overrides: Partial<WorkingCalendarInput>, date: string) =>
+  dayOf(workingCalendarOf(input(overrides)), date);
+
+describe("A Worker's day", () => {
+  it("is a Working day inside their Working week", () => {
+    expect(dayIn({}, "2026-12-23")).toEqual({ kind: "working" });
+  });
+
+  it("is a weekend day outside it", () => {
+    expect(dayIn({}, "2026-12-27")).toEqual({ kind: "weekend" });
+  });
+
+  it("follows their Country's Working week, not Monday to Friday", () => {
+    const sundayToThursday = { workingWeek: [7, 1, 2, 3, 4] as const };
+    expect(dayIn(sundayToThursday, "2026-12-27")).toEqual({ kind: "working" });
+    expect(dayIn(sundayToThursday, "2026-12-18")).toEqual({ kind: "weekend" });
+  });
+
+  it("is a Holiday, by name, on a Holiday of their whole Country", () => {
+    expect(dayIn({}, "2026-12-25")).toEqual({
+      kind: "holiday",
+      name: "Christmas Day",
+    });
+  });
+
+  it("is a Holiday on its Observed date, not its own", () => {
+    expect(dayIn({}, "2026-12-28")).toEqual({
+      kind: "holiday",
+      name: "Boxing Day",
+    });
+    expect(dayIn({}, "2026-12-26")).toEqual({ kind: "weekend" });
+  });
+
+  it("is a Holiday of their own Region, and not of another", () => {
+    expect(
+      dayIn({ worker: { country: "GB", region: "GB-SCT" } }, "2026-11-30"),
+    ).toEqual({ kind: "holiday", name: "St Andrew's Day" });
+    expect(dayIn({}, "2026-11-30")).toEqual({ kind: "working" });
+  });
+
+  it("is a Working day on another Country's Holiday", () => {
+    expect(
+      dayIn(
+        {
+          worker: { country: "NL", region: null },
+          countryYears: [
+            { country: "GB", year: 2026, holidays: [christmas] },
+            { country: "NL", year: 2026, holidays: [] },
+          ],
+        },
+        "2026-12-25",
+      ),
+    ).toEqual({ kind: "working" });
+  });
+
+  it("goes by the Working week alone in a year with no Country-year held", () => {
+    const none = { countryYears: [] };
+    expect(dayIn(none, "2026-12-25")).toEqual({ kind: "working" });
+    expect(dayIn(none, "2026-12-26")).toEqual({ kind: "weekend" });
+  });
+
+  it("is a Closure, by name, on their Account's Closure", () => {
+    const account = {
+      country: "GB" as const,
+      archived: false,
+      closures: [
+        { date: "2026-12-24", name: "Christmas shutdown" },
+        { date: "2026-12-29", name: null },
+      ],
+      workedHolidays: [],
+    };
+    expect(dayIn({ account }, "2026-12-24")).toEqual({
+      kind: "closure",
+      name: "Christmas shutdown",
+    });
+    expect(dayIn({ account }, "2026-12-29")).toEqual({
+      kind: "closure",
+      name: null,
+    });
+  });
+
+  it("is a Closure of their Account wherever the Account is", () => {
+    expect(
+      dayIn(
+        {
+          worker: { country: "NL", region: null },
+          countryYears: [],
+          account: {
+            country: "GB",
+            archived: false,
+            closures: [{ date: "2026-12-24", name: "Christmas shutdown" }],
+            workedHolidays: [],
+          },
+        },
+        "2026-12-24",
+      ),
+    ).toEqual({ kind: "closure", name: "Christmas shutdown" });
+  });
+
+  it("is a Closure even on a Holiday, and on a Worked Holiday", () => {
+    const account = {
+      country: "GB" as const,
+      archived: false,
+      closures: [{ date: "2026-12-25", name: "Christmas shutdown" }],
+      workedHolidays: ["2026-12-25"],
+    };
+    expect(dayIn({ account }, "2026-12-25")).toEqual({
+      kind: "closure",
+      name: "Christmas shutdown",
+    });
+  });
+
+  it("is a weekend day even on a Closure", () => {
+    const account = {
+      country: "GB" as const,
+      archived: false,
+      closures: [{ date: "2026-12-27", name: "Christmas shutdown" }],
+      workedHolidays: [],
+    };
+    expect(dayIn({ account }, "2026-12-27")).toEqual({ kind: "weekend" });
+  });
+
+  it("is a Working day, saying why, on a Holiday their Account in their Country works", () => {
+    const account = {
+      country: "GB" as const,
+      archived: false,
+      closures: [],
+      workedHolidays: ["2026-12-28"],
+    };
+    expect(dayIn({ account }, "2026-12-28")).toEqual({
+      kind: "working",
+      workedHoliday: "Boxing Day",
+    });
+  });
+
+  it("is still a Holiday when their Account works it from another Country", () => {
+    expect(
+      dayIn(
+        {
+          account: {
+            country: "NL",
+            archived: false,
+            closures: [],
+            workedHolidays: ["2026-12-25"],
+          },
+        },
+        "2026-12-25",
+      ),
+    ).toEqual({ kind: "holiday", name: "Christmas Day" });
+  });
+
+  it("has none of the Account's while it's Archived", () => {
+    const account = {
+      country: "GB" as const,
+      archived: true,
+      closures: [{ date: "2026-12-24", name: "Christmas shutdown" }],
+      workedHolidays: ["2026-12-25"],
+    };
+    expect(dayIn({ account }, "2026-12-24")).toEqual({ kind: "working" });
+    expect(dayIn({ account }, "2026-12-25")).toEqual({
+      kind: "holiday",
+      name: "Christmas Day",
+    });
+  });
+
+  it("has no Account's when Unallocated", () => {
+    expect(dayIn({ account: null }, "2026-12-24")).toEqual({
+      kind: "working",
+    });
+  });
+});

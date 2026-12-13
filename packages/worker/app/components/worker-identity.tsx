@@ -65,6 +65,9 @@ export function workerIdentity(
         ),
       },
       { label: "Started", value: formatDate(worker.startDate) },
+      ...(worker.leavingDate
+        ? [{ label: "Leaving", value: formatDate(worker.leavingDate) }]
+        : []),
       {
         label: "Pay group",
         value: (

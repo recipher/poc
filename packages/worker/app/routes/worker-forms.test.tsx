@@ -17,7 +17,7 @@ import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
 import { createWorkerData, workerDataContext } from "../data/workers.server";
 import { TestRoot } from "../test/test-root";
-import { expectNoToast } from "../test/toasts";
+import { expectNoToast, findToast, queryToast } from "../test/toasts";
 import Worker, { loader as workerLoader } from "./worker";
 import {
   networkFailure,
@@ -119,20 +119,36 @@ function type(label: string, value: string) {
 }
 
 /**
+ * Lets a list just closed hand focus back to its trigger, a tick later,
+ * before another opens: landing outside the new one, it would close it.
+ */
+const settled = () => new Promise((resolve) => setTimeout(resolve));
+
+/**
  * Picks `option` from the Select or Combobox labelled `label`: a Combobox
  * opens on a click, a Select on Enter.
  */
 async function choose(label: string, option: string) {
+  await settled();
   const control = within(pane()).getByRole("combobox", { name: label });
   fireEvent.click(control);
   fireEvent.keyDown(control, { key: "Enter" });
-  fireEvent.click(await screen.findByRole("option", { name: option }));
+  fireEvent.click(
+    within(await screen.findByRole("listbox")).getByRole("option", {
+      name: option,
+    }),
+  );
 }
 
 /** Picks `option` from the Combobox labelled `label`. */
 async function pick(label: string, option: string) {
+  await settled();
   fireEvent.click(within(pane()).getByRole("combobox", { name: label }));
-  fireEvent.click(await screen.findByRole("option", { name: option }));
+  fireEvent.click(
+    within(await screen.findByRole("listbox")).getByRole("option", {
+      name: option,
+    }),
+  );
 }
 
 /** Moves focus out of the field labelled `label`, as tabbing away does. */
@@ -203,9 +219,7 @@ describe("adding a Worker", () => {
     expect(listed.getAttribute("href")).toMatch(
       /^\/workers\/[0-9A-Z]{26}\?q=mia$/,
     );
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Saved Mia Novak",
-    );
+    expect(await findToast("status")).toHaveTextContent("Saved Mia Novak");
   });
 
   it("asks for a Region once a country is chosen, in its word, and clears it for a new country", async () => {
@@ -344,7 +358,9 @@ describe("the form's inline errors", () => {
 
     status.focus();
     fireEvent.keyDown(status, { key: "Enter" });
-    await screen.findByRole("option", { name: "On leave" });
+    within(await screen.findByRole("listbox")).getByRole("option", {
+      name: "On leave",
+    });
 
     expect(status).not.toHaveAttribute("aria-invalid");
   });
@@ -389,6 +405,61 @@ describe("the form's inline errors", () => {
   });
 });
 
+describe("a Worker's Leaving date on the form", () => {
+  it("is offered, optional, straight after the Start date, with its hint", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    expect(field("Leaving date")).toHaveTextContent("Pick a date");
+    expect(field("Leaving date")).toHaveAccessibleDescription(
+      "Optional: their last working day",
+    );
+    const labels = [...pane().querySelectorAll("label")].map(
+      (label) => label.textContent,
+    );
+    expect(labels.indexOf("Leaving date")).toBe(
+      labels.indexOf("Start date") + 1,
+    );
+  });
+
+  it("is saved with a new Worker, and shown beside the Start date", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    type("Name", "Mia Leaving");
+    type("Role", "Painter");
+    type("Location", "York");
+    await choose("Status", "Active");
+    await choose("Country", "United Kingdom");
+    type("Email", "mia.leaving@example.com");
+    await pickDate(field("Start date"), "2026-02-02");
+    await pickDate(field("Leaving date"), "2027-03-31");
+    save();
+
+    expect(
+      await screen.findByRole("heading", { name: "Mia Leaving" }),
+    ).toBeInTheDocument();
+    expect(within(pane()).getByText("31 Mar 2027")).toBeInTheDocument();
+  });
+
+  it("refuses, before it's sent, moving the Start date past the Leaving date, on the Start date", async () => {
+    const kenji = byName("Kenji Watanabe");
+    renderAt(`/workers/${kenji.id}/edit`);
+    await screen.findByRole("heading", { name: "Edit Kenji Watanabe" });
+
+    expect(field("Leaving date")).toHaveTextContent("31 Mar 2027");
+    await pickDate(field("Start date"), "2027-04-01");
+    save();
+
+    expect(field("Start date")).toHaveAccessibleDescription(
+      "Choose a date on or before their leaving date",
+    );
+    expect(field("Leaving date")).toHaveAccessibleDescription(
+      "Optional: their last working day",
+    );
+  });
+});
+
 describe("editing a Worker", () => {
   it("opens a filled form from the detail page's Edit, keeping the search", async () => {
     renderAt(`/workers/${luka.id}?q=lu`);
@@ -430,9 +501,7 @@ describe("editing a Worker", () => {
     expect(
       await screen.findByRole("heading", { name: "Sanne Visser" }),
     ).toBeInTheDocument();
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Saved Sanne Visser",
-    );
+    expect(await findToast("status")).toHaveTextContent("Saved Sanne Visser");
     expect(within(pane()).getByText("Site manager")).toBeInTheDocument();
     expect(within(pane()).getByText("Inactive")).toBeInTheDocument();
     expect(
@@ -459,9 +528,7 @@ describe("editing a Worker", () => {
     expect(
       await screen.findByRole("heading", { name: "Lotte Peeters" }),
     ).toBeInTheDocument();
-    expect(await screen.findByRole("status")).toHaveTextContent(
-      "Saved Lotte Peeters",
-    );
+    expect(await findToast("status")).toHaveTextContent("Saved Lotte Peeters");
     expect(within(pane()).getByText("Site lead")).toBeInTheDocument();
   });
 
@@ -509,10 +576,10 @@ describe("a save that fails unexpectedly", () => {
       type("Location", "Zagreb");
       save();
 
-      expect(await screen.findByRole("alert")).toHaveTextContent(
+      expect(await findToast("alert")).toHaveTextContent(
         "Couldn't save Luka K.: something went wrong. Try again.",
       );
-      expect(screen.queryByRole("status")).not.toBeInTheDocument();
+      expect(queryToast("status")).not.toBeInTheDocument();
       expect(
         screen.getByRole("heading", { name: "Edit Luka Kovačević" }),
       ).toBeInTheDocument();
@@ -536,7 +603,7 @@ describe("a save that fails unexpectedly", () => {
     await pickDate(field("Start date"), "2026-02-02");
     save();
 
-    expect(await screen.findByRole("alert")).toHaveTextContent(
+    expect(await findToast("alert")).toHaveTextContent(
       "Couldn't save Mia Novak: something went wrong. Try again.",
     );
     expect(screen.getByRole("heading", { name: "New worker" })).toBeVisible();
@@ -641,6 +708,45 @@ describe("the new and edit actions", () => {
     expect(response.headers.get("Location")).toMatch(
       /^\/workers\/[0-9A-Z]{26}\?q=x$/,
     );
+  });
+
+  it("refuses a new Worker's Leaving date before their Start date, on the Leaving date", async () => {
+    const fields = {
+      ...valid,
+      email: "early.leaver@example.org",
+      leavingDate: "2026-02-01",
+    };
+
+    expect(await add(fields)).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: { leavingDate: "Choose a date on or after their start date" },
+        values: fields,
+      },
+    });
+  });
+
+  it("refuses moving a Worker's Start date past their Leaving date, on the Start date", async () => {
+    const response = (await add({
+      ...valid,
+      email: "leaving.soon@example.org",
+      leavingDate: "2026-06-30",
+    })) as Response;
+    const id = response.headers.get("Location")!.split(/[/?]/)[2]!;
+    const fields = {
+      ...valid,
+      email: "leaving.soon@example.org",
+      startDate: "2026-07-01",
+      leavingDate: "2026-06-30",
+    };
+
+    expect(await edit(id, fields)).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: { startDate: "Choose a date on or before their leaving date" },
+        values: fields,
+      },
+    });
   });
 
   it("responds 404 for an unknown Worker", async () => {
