@@ -40,8 +40,11 @@ interface CalendarTimeOffProps {
   timeOff?: readonly CalendarTimeOff[];
   /** The days picked for new Time off, marked. */
   picked?: PickedDays;
-  /** Makes each day a button, clicked to pick it. */
-  onPickDay?: (date: string) => void;
+  /**
+   * Makes each day a button, clicked to pick it, given the id of the Time
+   * off holding both its halves, if any, to open instead.
+   */
+  onPickDay?: (date: string, held?: string) => void;
 }
 
 /** The Time off holding each half of `date`, if any. */
@@ -115,7 +118,7 @@ const hatched =
  * Worker's page in Team alike. Standing Time off fills its days in its
  * Type's colour, solid when Approved or Recorded and pale with a dashed
  * edge when Requested, a Half day half the cell. Given `onPickDay`, each
- * day is a button that picks it.
+ * day is a button that picks it, or opens the Time off holding it whole.
  */
 export function YearCalendar({
   bounds,
@@ -269,7 +272,14 @@ function Month({
                   aria-label={label}
                   aria-current={current}
                   aria-pressed={isPicked}
-                  onClick={() => onPickDay(date)}
+                  onClick={() =>
+                    onPickDay(
+                      date,
+                      held.morning && held.afternoon
+                        ? held.morning.id
+                        : undefined,
+                    )
+                  }
                   className="flex size-full items-center justify-center rounded-sm focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
                 >
                   {content}

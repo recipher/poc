@@ -3,7 +3,12 @@ import { data, type RouterContextProvider } from "react-router";
 
 import { isIsoDate, shortDayText } from "../lib/days";
 import { notPermitted } from "../lib/sections.server";
-import { spanProblem, spanText, stateNames } from "../lib/time-off";
+import {
+  spanProblem,
+  spanText,
+  stateNames,
+  type TimeOffSpan,
+} from "../lib/time-off";
 import {
   oneDayHalves,
   rangeEnds,
@@ -17,23 +22,21 @@ import { formValues } from "./policy-actions.server";
 import {
   timeOffDataContext,
   type AddTimeOffResult,
+  type ChangeTimeOffResult,
   type NewTimeOff,
 } from "./time-off.server";
 
 type Errors = Partial<Record<TimeOffField, string>>;
 
 /**
- * The Time off the form's `values` give for the Worker with `workerId`,
- * or each wrong field's error. One day's Half days come in `half`; a
- * range's in `from` and `to`.
+ * The days the form's `values` give, or each wrong field's error. One
+ * day's Half days come in `half`; a range's in `from` and `to`.
  */
-export function timeOffInput(
-  workerId: string,
+export function spanInput(
   values: Record<string, string>,
-): { ok: true; value: NewTimeOff } | { ok: false; errors: Errors } {
+): { ok: true; value: TimeOffSpan } | { ok: false; errors: Errors } {
   const errors: Errors = {};
-  const { typeId = "", firstDay = "", lastDay = "" } = values;
-  if (!typeId) errors.typeId = timeOffMessages.typeId;
+  const { firstDay = "", lastDay = "" } = values;
   if (!isIsoDate(firstDay)) errors.firstDay = timeOffMessages.firstDay;
   if (!isIsoDate(lastDay)) errors.lastDay = timeOffMessages.lastDay;
   if (Object.keys(errors).length > 0) return { ok: false, errors };
@@ -41,9 +44,7 @@ export function timeOffInput(
   const half = oneDay ? oneOf(oneDayHalves, values.half, "all") : "all";
   const from = oneDay ? "morning" : oneOf(rangeStarts, values.from, "morning");
   const to = oneDay ? "end" : oneOf(rangeEnds, values.to, "end");
-  const value: NewTimeOff = {
-    workerId,
-    typeId,
+  const value: TimeOffSpan = {
     firstDay,
     lastDay,
     startsAfternoon: half === "afternoon" || from === "afternoon",
@@ -52,6 +53,29 @@ export function timeOffInput(
   const problem = spanProblem(value);
   if (problem) return { ok: false, errors: { lastDay: problem } };
   return { ok: true, value };
+}
+
+/**
+ * The Time off the form's `values` give for the Worker with `workerId`,
+ * or each wrong field's error, its days as `spanInput` reads them.
+ */
+export function timeOffInput(
+  workerId: string,
+  values: Record<string, string>,
+): { ok: true; value: NewTimeOff } | { ok: false; errors: Errors } {
+  const { typeId = "" } = values;
+  const span = spanInput(values);
+  if (!typeId) {
+    return {
+      ok: false,
+      errors: {
+        typeId: timeOffMessages.typeId,
+        ...(span.ok ? {} : span.errors),
+      },
+    };
+  }
+  if (!span.ok) return span;
+  return { ok: true, value: { workerId, typeId, ...span.value } };
 }
 
 /** `value` if it's one of `options`, otherwise `fallback`. */
@@ -63,9 +87,11 @@ function oneOf<T extends string>(
   return options.includes(value as T) ? (value as T) : fallback;
 }
 
-/** Why adding Time off was refused, in words, for the form. */
+/** Why adding or changing Time off was refused, in words, for the form. */
 export function refusalText(
-  result: Exclude<AddTimeOffResult, { ok: true }>,
+  result:
+    | Exclude<AddTimeOffResult, { ok: true }>
+    | Exclude<ChangeTimeOffResult, { ok: true }>,
   typeName: string | undefined,
 ): Errors {
   switch (result.failure) {
@@ -93,19 +119,30 @@ export function refusalText(
       return { form: "You’re Archived, so no new Time off can be added" };
     case "notASpan":
       return { lastDay: "The last day can’t be before the first" };
+    case "notAllowed":
+      return { form: "You can’t change this now: an Approver can" };
+    case "unchanged":
+      return { form: "Those are the dates it has already" };
+    case "notGivingBack":
+      return {
+        form: "Only days still to come can be given back: adding or moving days is a new request",
+      };
     case "workerNotFound":
+    case "notFound":
       throw data(null, { status: 404 });
   }
 }
 
 /**
- * Adds the Time off My time's form sends, for the request's User's own
- * Worker `workerId`, asked afresh as their owner with `HIGHER_CONSISTENCY`
- * (ADR 0036): nobody acts on My time for someone else. A form that
- * doesn't validate, or that the data refuses, comes back with each wrong
- * field's error and what was sent.
+ * Acts on the Worker `workerId`'s own Time off, as My time's forms send:
+ * adds it (`add-time-off`), changes its dates (`change-time-off`), or
+ * cancels or withdraws it (`cancel-time-off`). The User is asked afresh
+ * whether they own the Worker, with `HIGHER_CONSISTENCY` (ADR 0036):
+ * nobody acts on My time for someone else. A form that doesn't validate,
+ * or that the data refuses, comes back with each wrong field's error and
+ * what was sent.
  */
-export async function addOwnTimeOff(
+export async function ownTimeOffAction(
   request: Request,
   context: Readonly<RouterContextProvider>,
   workerId: string,
@@ -115,25 +152,54 @@ export async function addOwnTimeOff(
   );
   if (!owns) notPermitted();
   const values = await formValues(request);
-  const { intent = "" } = values;
-  if (intent !== "add-time-off") throw data(null, { status: 400 });
+  const { intent = "", id = "" } = values;
   const refused = (errors: Errors) =>
     data({ intent, errors, values } satisfies TimeOffFormResult, {
       status: 400,
     });
-  const input = timeOffInput(workerId, values);
-  if (!input.ok) return refused(input.errors);
+  const saved = { intent, ok: true } satisfies TimeOffFormResult;
   const timeOff = context.get(timeOffDataContext);
-  const result = await timeOff.addTimeOff(
-    input.value,
-    context.get(todayContext),
-  );
-  if (result.ok) return { intent, ok: true } satisfies TimeOffFormResult;
-  const typeName =
-    result.failure === "tooFarBack"
-      ? (await timeOff.workerPolicy(workerId))?.policy.types.find(
-          ({ type }) => type.id === input.value.typeId,
-        )?.type.name
-      : undefined;
-  return refused(refusalText(result, typeName));
+  const today = context.get(todayContext);
+  const typeNameOf = async (typeId: string) =>
+    (await timeOff.workerPolicy(workerId))?.policy.types.find(
+      ({ type }) => type.id === typeId,
+    )?.type.name;
+
+  switch (intent) {
+    case "add-time-off": {
+      const input = timeOffInput(workerId, values);
+      if (!input.ok) return refused(input.errors);
+      const result = await timeOff.addTimeOff(input.value, today);
+      if (result.ok) return saved;
+      const typeName =
+        result.failure === "tooFarBack"
+          ? await typeNameOf(input.value.typeId)
+          : undefined;
+      return refused(refusalText(result, typeName));
+    }
+    case "change-time-off": {
+      const span = spanInput(values);
+      if (!span.ok) return refused(span.errors);
+      const result = await timeOff.changeOwnTimeOff(
+        { ...span.value, id, workerId },
+        today,
+      );
+      if (result.ok) return saved;
+      const typeName =
+        result.failure === "tooFarBack"
+          ? (await timeOff.ownTimeOff(workerId, id))?.timeOff.typeName
+          : undefined;
+      return refused(refusalText(result, typeName));
+    }
+    case "cancel-time-off": {
+      const result = await timeOff.cancelOwnTimeOff({ id, workerId }, today);
+      if (result.ok) return saved;
+      if (result.failure === "notFound") throw data(null, { status: 404 });
+      return refused({
+        form: "You can’t cancel this now: an Approver can",
+      });
+    }
+    default:
+      throw data(null, { status: 400 });
+  }
 }

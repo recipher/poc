@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  correctedDays,
   countTimeOff,
   earliestFirstDay,
   halvesOn,
@@ -222,5 +223,54 @@ describe("Time off's dates in words", () => {
         }),
       ),
     ).toBe("15 Jun 2026 (afternoon) – 19 Jun 2026 (morning)");
+  });
+});
+
+describe("the days a change of dates counts", () => {
+  it("keeps the rows of days still covered as they were, and counts days newly covered by the calendar now", () => {
+    // Counted when Christmas Eve was a Working day; it's a Closure now.
+    const before = span("2026-12-21", "2026-12-23");
+    const counted = [
+      { date: "2026-12-21", amount: 1 },
+      { date: "2026-12-22", amount: 1 },
+      { date: "2026-12-23", amount: 1 },
+    ];
+
+    const corrected = correctedDays(
+      before,
+      counted,
+      span("2026-12-22", "2026-12-29"),
+      calendar,
+    );
+
+    expect(corrected).toEqual({
+      days: [
+        { date: "2026-12-22", amount: 1 },
+        { date: "2026-12-23", amount: 1 },
+        { date: "2026-12-29", amount: 1 },
+      ],
+      total: 3,
+    });
+  });
+
+  it("counts a day afresh when its Half days change", () => {
+    const corrected = correctedDays(
+      span("2026-12-21", "2026-12-23"),
+      [
+        { date: "2026-12-21", amount: 1 },
+        { date: "2026-12-22", amount: 1 },
+        { date: "2026-12-23", amount: 1 },
+      ],
+      span("2026-12-21", "2026-12-22", { endsMorning: true }),
+      calendar,
+    );
+
+    expect(corrected).toEqual({
+      days: [
+        { date: "2026-12-21", amount: 1 },
+        { date: "2026-12-22", amount: 0.5 },
+      ],
+      total: 1.5,
+    });
   });
 });

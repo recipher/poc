@@ -64,6 +64,17 @@ export interface PassedOver {
   closures: (string | null)[];
 }
 
+/**
+ * A span's half-day slots, as `time_off.slots` has them: two a day from
+ * 1970-01-01, the morning's even, `from` and `to` both inside it.
+ */
+export function slotsOf(span: TimeOffSpan) {
+  return {
+    from: dayNumber(span.firstDay) * 2 + (span.startsAfternoon ? 1 : 0),
+    to: dayNumber(span.lastDay) * 2 + (span.endsMorning ? 0 : 1),
+  };
+}
+
 /** The halves of `date` that `span` holds. */
 export function halvesOn(span: TimeOffSpan, date: string) {
   if (date < span.firstDay || date > span.lastDay) {
@@ -187,4 +198,46 @@ export function spanText(span: TimeOffSpan) {
     return `${shortDayText(span.firstDay)}${half}`;
   }
   return `${shortDayText(span.firstDay)}${span.startsAfternoon ? " (afternoon)" : ""} – ${shortDayText(span.lastDay)}${span.endsMorning ? " (morning)" : ""}`;
+}
+
+/**
+ * The days Time off counts once its dates change from `before`, which
+ * counted `counted`, to `after` (ADR 0066): a day still covered, with the
+ * same halves, keeps its row (or its lack of one) as it was; a day newly
+ * covered, or whose halves change, is counted by `calendar` now; the rest
+ * are gone.
+ */
+export function correctedDays(
+  before: TimeOffSpan,
+  counted: readonly CountedDay[],
+  after: TimeOffSpan,
+  calendar: WorkingCalendar,
+) {
+  const kept = new Map(counted.map(({ date, amount }) => [date, amount]));
+  const fresh = new Map(
+    countTimeOff(calendar, after).days.map(({ date, amount }) => [
+      date,
+      amount,
+    ]),
+  );
+  const days: CountedDay[] = [];
+  for (
+    let day = dayNumber(after.firstDay);
+    day <= dayNumber(after.lastDay);
+    day++
+  ) {
+    const date = isoOf(day);
+    const was = halvesOn(before, date);
+    const is = halvesOn(after, date);
+    const stillCovered =
+      (was.morning || was.afternoon) &&
+      was.morning === is.morning &&
+      was.afternoon === is.afternoon;
+    const amount = stillCovered ? kept.get(date) : fresh.get(date);
+    if (amount !== undefined) days.push({ date, amount });
+  }
+  return {
+    days,
+    total: days.reduce((total, { amount }) => total + amount, 0),
+  };
 }
