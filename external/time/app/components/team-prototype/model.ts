@@ -300,10 +300,11 @@ export function balanceOf(
   type: Type,
   all: TimeOff[],
   today: Iso,
+  year = 2026,
 ): Balance {
   const balance: Balance = {
     type,
-    year: 2026,
+    year,
     entitlement: type.entitlement ?? 0,
     taken: 0,
     booked: 0,
@@ -313,7 +314,7 @@ export function balanceOf(
   for (const t of all) {
     if (t.workerId !== workerId || t.typeId !== type.id || !isLive(t)) continue;
     for (const { day, amount } of countedDays(t, all, today)) {
-      if (yearOf(day) !== 2026) continue;
+      if (yearOf(day) !== year) continue;
       if (t.state === "Requested") balance.pending += amount;
       else if (day < today) balance.taken += amount;
       else balance.booked += amount;
@@ -323,10 +324,15 @@ export function balanceOf(
     balance.entitlement - balance.taken - balance.booked - balance.pending;
   return balance;
 }
-export const balancesOf = (workerId: string, all: TimeOff[], today: Iso) =>
+export const balancesOf = (
+  workerId: string,
+  all: TimeOff[],
+  today: Iso,
+  year = 2026,
+) =>
   types
     .filter((type) => type.entitlement !== undefined)
-    .map((type) => balanceOf(workerId, type, all, today));
+    .map((type) => balanceOf(workerId, type, all, today, year));
 
 /**
  * Who else in the Worker's group is off while this is: the clash an Approver

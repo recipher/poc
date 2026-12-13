@@ -9,6 +9,7 @@
  * this week, day by day. Several Accounts narrow by the search and group the
  * list. Nothing carries a reason.
  */
+import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { Dialog, DialogContent, DialogTitle } from "@poc/ui/components/dialog";
@@ -24,6 +25,7 @@ import {
   fmtMonth,
   typeOf,
   weekdayOf,
+  yearOf,
 } from "../my-time-prototype/model";
 import { StateBadge, TypeDot } from "../my-time-prototype/shared";
 import {
@@ -241,6 +243,7 @@ function WorkerPage({
   const worker = workerOf(workerId);
   const holders = held(workerId, all, today);
   const [openId, setOpenId] = useState<string | null>(null);
+  const [year, setYear] = useState(yearOf(today));
   const [range, setRange] = useState<{ start: Iso; end: Iso | null } | null>(
     null,
   );
@@ -279,7 +282,7 @@ function WorkerPage({
           </h2>
           <p className="text-sm text-muted-foreground">
             {worker.role} · {accountName(worker.accountId)} · {worker.country} ·
-            leave year 1 Jan – 31 Dec 2026
+            leave year 1 Jan – 31 Dec {year}
           </p>
         </div>
         <Button
@@ -293,7 +296,7 @@ function WorkerPage({
         </Button>
       </header>
 
-      <Balances workerId={workerId} />
+      <Balances workerId={workerId} year={year} />
 
       {pending.map((t) => (
         <div
@@ -341,12 +344,42 @@ function WorkerPage({
         </DialogContent>
       </Dialog>
 
+      <div className="-mb-2 flex items-center gap-1">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Previous year"
+          onClick={() => setYear(year - 1)}
+        >
+          <ChevronLeftIcon />
+        </Button>
+        <span className="w-12 text-center font-medium tabular-nums">
+          {year}
+        </span>
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          aria-label="Next year"
+          onClick={() => setYear(year + 1)}
+        >
+          <ChevronRightIcon />
+        </Button>
+        {year !== yearOf(today) && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setYear(yearOf(today))}
+          >
+            This year
+          </Button>
+        )}
+      </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-x-6 gap-y-4">
         {Array.from({ length: 12 }, (_, month) => {
           const pad = (n: number) => String(n).padStart(2, "0");
-          const first = `2026-${pad(month + 1)}-01`;
+          const first = `${year}-${pad(month + 1)}-01`;
           const last = addDays(
-            month === 11 ? "2027-01-01" : `2026-${pad(month + 2)}-01`,
+            month === 11 ? `${year + 1}-01-01` : `${year}-${pad(month + 2)}-01`,
             -1,
           );
           return (

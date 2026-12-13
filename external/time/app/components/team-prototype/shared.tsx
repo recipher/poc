@@ -352,15 +352,18 @@ export function ClashNote({
 /** A Worker's balances, as My time shows them, for the Approver to weigh. */
 export function Balances({
   workerId,
+  year,
   className,
 }: {
   workerId: string;
+  /** The leave year, a calendar year for now: 2026 unless said. */
+  year?: number;
   className?: string;
 }) {
   const { all, today } = useTeam();
   return (
     <div className={cn("flex flex-wrap gap-x-8 gap-y-3", className)}>
-      {balancesOf(workerId, all, today).map((balance) => (
+      {balancesOf(workerId, all, today, year).map((balance) => (
         <div key={balance.type.id} className="flex w-56 flex-col gap-1">
           <div className="flex items-baseline justify-between gap-2 text-sm">
             <span className="flex items-center gap-2 font-medium">
