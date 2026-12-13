@@ -371,6 +371,45 @@ describe("a Worker's page in Team", () => {
     expect(await shown()).toBeTruthy();
   });
 
+  /** The header's detail labelled `label`, if it has one. */
+  const detail = (header: ReturnType<typeof within>, label: string) =>
+    header.queryByText(label, { selector: "dt" })?.nextElementSibling;
+
+  it("says when the Worker started, and nothing of leaving without a Leaving date", async () => {
+    renderAt(`/team/${sanne.id}`, data, approverOf(sanne.id));
+
+    const header = await page();
+    expect(
+      await header.findByText("Started", { selector: "dt" }),
+    ).toBeVisible();
+    expect(detail(header, "Started")).toHaveTextContent("15 Mar 2021");
+    expect(detail(header, "Leaving")).toBeUndefined();
+  });
+
+  it("says when the Worker leaves, once they have a Leaving date", async () => {
+    const leaving = worker("Sione Taufa");
+    await owner
+      .updateTable("workerCopies")
+      .set({ leavingDate: "2026-12-31" })
+      .where("id", "=", leaving.id)
+      .execute();
+    try {
+      renderAt(`/team/${leaving.id}`, data, approverOf(leaving.id));
+
+      const header = await page();
+      expect(
+        await header.findByText("Leaving", { selector: "dt" }),
+      ).toBeVisible();
+      expect(detail(header, "Leaving")).toHaveTextContent("31 Dec 2026");
+    } finally {
+      await owner
+        .updateTable("workerCopies")
+        .set({ leavingDate: null })
+        .where("id", "=", leaving.id)
+        .execute();
+    }
+  });
+
   it("takes a year", async () => {
     renderAt(`/team/${sanne.id}/2026`, data, approverOf(sanne.id));
 

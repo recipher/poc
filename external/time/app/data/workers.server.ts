@@ -247,6 +247,7 @@ export function createTimeData(db: Kysely<DB>) {
       return db
         .selectFrom("workerCopies")
         .select(columns)
+        .select(["workerCopies.startDate", "workerCopies.leavingDate"])
         .select(account)
         .where("id", "=", id)
         .executeTakeFirst();

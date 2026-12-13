@@ -2,6 +2,7 @@ import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { CountryAndRegion } from "@poc/ui/components/country-and-region";
 import type { RecordIdentity } from "@poc/ui/components/record-header";
 import { WorkerStatusBadge } from "@poc/ui/components/worker-status-badge";
+import { formatDate } from "@poc/ui/lib/date";
 
 import type { FoundWorker } from "../data/workers.server";
 import { WorkerAccount } from "./worker-account";
@@ -14,7 +15,8 @@ export interface WorkerLinks {
 
 /**
  * The Worker as their page in Team shows them (`RecordHeader`): the name,
- * role, status, Account and Country, read-only. The Account links to
+ * role, status, Account, Country, when they started and, once they have a
+ * Leaving date, when they leave, read-only, as Worker's header shows them. The Account links to
  * Account only where `links` allows; otherwise its name shows as text. The
  * page adds Open in Worker.
  */
@@ -45,6 +47,10 @@ export function workerIdentity(
           <CountryAndRegion country={worker.country} region={worker.region} />
         ),
       },
+      { label: "Started", value: formatDate(worker.startDate) },
+      ...(worker.leavingDate
+        ? [{ label: "Leaving", value: formatDate(worker.leavingDate) }]
+        : []),
     ],
   };
 }
