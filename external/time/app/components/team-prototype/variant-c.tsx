@@ -7,7 +7,7 @@
  * opens it and clicking a day records for them, in a dialog. There's no team calendar:
  * a clash is told in words on the request. With nobody chosen, the page is
  * this week, day by day. Several Accounts narrow by the search and group the
- * list. Nothing carries a reason.
+ * list. A reason is optional on declining and cancelling.
  */
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
@@ -311,7 +311,7 @@ function WorkerPage({
           )}
           <BalanceEffect timeOff={t} />
           <ClashNote timeOff={t} />
-          <Decision timeOff={t} reason="none" />
+          <Decision timeOff={t} reason="optional" />
         </div>
       ))}
 
@@ -322,7 +322,7 @@ function WorkerPage({
           <Decision
             key={open.id + open.state}
             timeOff={open}
-            reason="none"
+            reason="optional"
             onDone={() => setOpenId(null)}
           />
         </div>
