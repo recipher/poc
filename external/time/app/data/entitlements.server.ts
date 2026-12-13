@@ -1,0 +1,341 @@
+import { contains, newId, type Author, type Result } from "@poc/db";
+import { offsetOf, pagesOf, pageSize, shownPage } from "@poc/db/paging";
+import type { TimeEvent } from "@poc/events";
+import type { Publisher } from "@poc/events/server";
+import { countries, countryName, type Country } from "@poc/ui/lib/countries";
+import {
+  sql,
+  type ExpressionBuilder,
+  type Kysely,
+  type SelectQueryBuilder,
+} from "kysely";
+import { createContext } from "react-router";
+
+import type { DB } from "../../db/types.ts";
+import type { Adjustment } from "../lib/balances.ts";
+import { effectivePolicy } from "../lib/effective-policy.ts";
+import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
+import { ulid } from "../lib/ulid.ts";
+import { createPoliciesData } from "./policies.server.ts";
+
+/** An Adjustment to make: whose, of which Type, and for which Leave year. */
+export interface NewAdjustment {
+  workerId: string;
+  typeId: string;
+  /** Signed days, in halves, never 0. */
+  days: number;
+  reason: string;
+  /** The Leave year today falls in, or the one after. */
+  leaveYear: "this" | "next";
+}
+
+/**
+ * What making an Adjustment did: made it, or refused it, because its days
+ * aren't a non-zero number of halves (`notHalves`), it has no reason
+ * (`noReason`), Time holds no such Worker in use (`workerNotFound`), or the
+ * Type doesn't count against an Entitlement in their Effective Policy
+ * (`typeNotCounted`).
+ */
+export type AddAdjustmentResult = Result<
+  Adjustment & { workerId: string; madeBy: Author },
+  "notHalves" | "noReason" | "workerNotFound" | "typeNotCounted"
+>;
+
+/** A Worker as the Entitlements tab lists them. */
+export interface EntitlementsWorker {
+  id: string;
+  name: string;
+  country: Country;
+  accountId: string | null;
+  accountName: string | null;
+  accountArchived: boolean;
+  /** Their first day employed, from which their Entitlements run. */
+  startDate: string;
+}
+
+/** An Adjustment as the list beneath the Entitlements tab shows it. */
+export interface MadeAdjustment extends Adjustment {
+  workerId: string;
+  workerName: string;
+  typeName: string;
+}
+
+/** What the Entitlements tab reads, and the Adjustments it makes. */
+export interface EntitlementsData {
+  /**
+   * Page `page` (the last, if past it) of `size` Workers in use whose name,
+   * Account's name or Country's name contains `query`, by name, and how
+   * many pages there are.
+   */
+  searchWorkers(
+    query: string,
+    options: { page: number; size?: number },
+  ): Promise<{ workers: EntitlementsWorker[]; page: number; pages: number }>;
+  /** Every Adjustment of the Workers with `workerIds`, oldest first. */
+  adjustmentsOf(
+    workerIds: readonly string[],
+  ): Promise<(Adjustment & { workerId: string })[]>;
+  /**
+   * The newest `limit` Adjustments, newest first: the Worker with
+   * `workerId`'s, or else those of the Workers in use `query` matches as
+   * `searchWorkers` does; and whether there are more.
+   */
+  madeAdjustments(options: {
+    workerId?: string;
+    query?: string;
+    limit: number;
+  }): Promise<{ adjustments: MadeAdjustment[]; more: boolean }>;
+  /**
+   * Makes an Adjustment, by the User, anchored to the first day of the
+   * Leave year it's for, by the Worker's Effective Policy on `today`.
+   * Refused as `AddAdjustmentResult` says. Insert-only: no Change, no
+   * Event.
+   */
+  addAdjustment(
+    input: NewAdjustment,
+    today: string,
+  ): Promise<AddAdjustmentResult>;
+}
+
+/** Each route's `EntitlementsData`, which the root middleware sets for the request. */
+export const entitlementsDataContext = createContext<EntitlementsData>();
+
+/** The Countries whose name contains `query`, ignoring case. */
+function countriesMatching(query: string): Country[] {
+  const needle = query.trim().toLowerCase();
+  if (needle === "") return [];
+  return countries.filter((country) =>
+    countryName(country).toLowerCase().includes(needle),
+  );
+}
+
+/** The columns an Adjustment is read with. */
+const adjustmentColumns = [
+  "adjustments.id",
+  "adjustments.workerId",
+  "adjustments.typeId",
+  "adjustments.days",
+  "adjustments.reason",
+  "adjustments.leaveYearStart",
+  "adjustments.madeAt",
+  "adjustments.madeBy",
+] as const;
+
+/** An Adjustment from its row. */
+const adjustmentOf = (row: {
+  id: string;
+  workerId: string;
+  typeId: string;
+  days: string;
+  reason: string;
+  leaveYearStart: string;
+  madeAt: Date;
+  madeBy: Author;
+}) => ({
+  id: row.id,
+  workerId: row.workerId,
+  typeId: row.typeId,
+  days: Number(row.days),
+  reason: row.reason,
+  leaveYearStart: row.leaveYearStart,
+  madeAt: row.madeAt.toISOString(),
+  madeBy: row.madeBy,
+});
+
+/**
+ * Every Adjustment of the Workers with `workerIds` on `db`, oldest first:
+ * what their Entitlements add up, wherever one is explained.
+ */
+export async function readAdjustments(
+  db: Kysely<DB>,
+  workerIds: readonly string[],
+) {
+  if (workerIds.length === 0) return [];
+  const rows = await db
+    .selectFrom("adjustments")
+    .select(adjustmentColumns)
+    .where("workerId", "=", sql<string>`any(${[...workerIds]}::text[])`)
+    .orderBy("madeAt")
+    .orderBy("id")
+    .execute();
+  return rows.map(adjustmentOf);
+}
+
+/**
+ * Time's Entitlements tab on `db`, its Adjustments made as `author`.
+ * `publisher` is never used: Adjustments are never announced.
+ */
+export function createEntitlementsData(
+  db: Kysely<DB>,
+  author: Author,
+  publisher: Publisher<TimeEvent>,
+): EntitlementsData {
+  const policies = createPoliciesData(db, author, publisher);
+
+  /** Narrows `qb` to the Workers in use `query` matches. */
+  function matching<O>(
+    qb: SelectQueryBuilder<
+      DB & { accountCopies: DB["accountCopies"] },
+      "workerCopies" | "accountCopies",
+      O
+    >,
+    query: string,
+  ) {
+    const pattern = contains(query);
+    const inCountries = countriesMatching(query);
+    return qb
+      .where("workerCopies.archived", "=", false)
+      .$if(pattern !== undefined, (qb) =>
+        qb.where((eb) =>
+          eb.or([
+            eb("workerCopies.name", "ilike", pattern!),
+            eb("accountCopies.name", "ilike", pattern!),
+            ...(inCountries.length > 0
+              ? [eb("workerCopies.country", "in", inCountries)]
+              : []),
+          ]),
+        ),
+      );
+  }
+
+  const accountArchived = (
+    eb: ExpressionBuilder<DB, "workerCopies" | "accountCopies">,
+  ) =>
+    eb.fn
+      .coalesce("accountCopies.archived", eb.val(false))
+      .as("accountArchived");
+
+  return {
+    async searchWorkers(query, { page, size = pageSize }) {
+      const found = matching(
+        db
+          .selectFrom("workerCopies")
+          .leftJoin(
+            "accountCopies",
+            "accountCopies.id",
+            "workerCopies.accountId",
+          ),
+        query,
+      );
+      const { count } = await found
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(count), size);
+      const shown = shownPage(page, pages);
+      const workers = await found
+        .select((eb) => [
+          "workerCopies.id",
+          "workerCopies.name",
+          "workerCopies.country",
+          "workerCopies.accountId",
+          "workerCopies.startDate",
+          "accountCopies.name as accountName",
+          accountArchived(eb),
+        ])
+        .orderBy(sql`lower(worker_copies.name)`)
+        .orderBy("workerCopies.id")
+        .limit(size)
+        .offset(offsetOf(shown, size))
+        .execute();
+      return {
+        workers: workers.map((worker) => ({
+          id: worker.id,
+          name: worker.name,
+          country: worker.country,
+          accountId: worker.accountId,
+          accountName: worker.accountName,
+          accountArchived: worker.accountArchived,
+          startDate: worker.startDate,
+        })),
+        page: shown,
+        pages,
+      };
+    },
+
+    adjustmentsOf(workerIds) {
+      return readAdjustments(db, workerIds);
+    },
+
+    async madeAdjustments({ workerId, query = "", limit }) {
+      let read = db
+        .selectFrom("adjustments")
+        .innerJoin("workerCopies", "workerCopies.id", "adjustments.workerId")
+        .innerJoin("types", "types.id", "adjustments.typeId")
+        .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+        .select(adjustmentColumns)
+        .select(["workerCopies.name as workerName", "types.name as typeName"]);
+      read =
+        workerId !== undefined
+          ? read.where("adjustments.workerId", "=", workerId)
+          : matching(read, query);
+      const rows = await read
+        .orderBy("adjustments.madeAt", "desc")
+        .orderBy("adjustments.id", "desc")
+        .limit(limit + 1)
+        .execute();
+      return {
+        adjustments: rows.slice(0, limit).map((row) => ({
+          ...adjustmentOf(row),
+          workerName: row.workerName,
+          typeName: row.typeName,
+        })),
+        more: rows.length > limit,
+      };
+    },
+
+    async addAdjustment(input, today) {
+      const { days } = input;
+      if (!Number.isFinite(days) || days === 0 || !Number.isInteger(days * 2)) {
+        return { ok: false, failure: "notHalves" };
+      }
+      const reason = input.reason.trim();
+      if (reason === "") return { ok: false, failure: "noReason" };
+      if (!ulid.test(input.workerId)) {
+        return { ok: false, failure: "workerNotFound" };
+      }
+      const worker = await db
+        .selectFrom("workerCopies")
+        .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+        .select((eb) => [
+          "workerCopies.country",
+          "workerCopies.accountId",
+          accountArchived(eb),
+        ])
+        .where("workerCopies.id", "=", input.workerId)
+        .where("workerCopies.archived", "=", false)
+        .executeTakeFirst();
+      if (!worker) return { ok: false, failure: "workerNotFound" };
+      const [inUse, types] = await Promise.all([
+        policies.policiesInUse(),
+        policies.listTypes(),
+      ]);
+      const policy = effectivePolicy({
+        policies: inUse,
+        types,
+        worker,
+        accountArchived: worker.accountArchived,
+      });
+      const offered = policy.types.find(({ type }) => type.id === input.typeId);
+      if (offered?.settings.allowance == null) {
+        return { ok: false, failure: "typeNotCounted" };
+      }
+      const year =
+        leaveYearOn(policy.leaveYear, today) +
+        (input.leaveYear === "next" ? 1 : 0);
+      const row = await db
+        .insertInto("adjustments")
+        .values({
+          id: newId(),
+          workerId: input.workerId,
+          typeId: input.typeId,
+          days,
+          reason,
+          leaveYearStart: leaveYearBounds(policy.leaveYear, year).start,
+          madeBy: author,
+        })
+        .returning(adjustmentColumns)
+        .executeTakeFirstOrThrow();
+      return { ok: true, value: adjustmentOf(row) };
+    },
+  };
+}

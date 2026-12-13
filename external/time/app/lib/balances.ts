@@ -24,23 +24,75 @@ export interface ProRating {
 }
 
 /**
+ * An Adjustment (ADR 0069): signed days in halves, never 0, an
+ * Administrator made to a Worker's Entitlement of a Type, with a reason,
+ * anchored to the start of the Leave year it was made for. It counts in
+ * whichever Leave year contains that day, wherever Leave years start now.
+ */
+export interface Adjustment {
+  id: string;
+  typeId: string;
+  days: number;
+  reason: string;
+  /** The first day of the Leave year it was made for. */
+  leaveYearStart: string;
+  /** When it was made, an ISO timestamp. */
+  madeAt: string;
+  /** The Administrator who made it. */
+  madeBy: { name: string };
+}
+
+/**
  * An Entitlement: the Allowance a Leave year, and the days it comes to,
- * with how it was pro-rated when the Start date cuts the year short.
+ * with how it was pro-rated when the Start date cuts the year short, and
+ * the Adjustments added to it, when there are any.
  */
 export interface Entitlement {
   allowance: number;
   days: number;
   proRated?: ProRating;
+  adjustments?: Adjustment[];
 }
+
+/** Whether `adjustment` counts in the Leave year `bounds`. */
+const anchoredIn = (
+  { leaveYearStart }: Pick<Adjustment, "leaveYearStart">,
+  bounds: LeaveYearBounds,
+) => leaveYearStart >= bounds.start && leaveYearStart <= bounds.end;
+
+/** The days `adjustments` add up to. */
+const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
+  adjustments.reduce((total, { days }) => total + days, 0);
 
 /**
  * The Entitlement an `allowance` a Leave year comes to in the Leave year
- * `bounds`, for a Worker who started on `startDate`: the whole of it when
- * they started before the year, otherwise pro-rated by the calendar days
- * from the Start date to the year's end, rounded up to the nearest half
- * day, and none when the year ended before they started.
+ * `bounds`, for a Worker who started on `startDate`, with their
+ * `adjustments` of the Type: the whole Allowance when they started before
+ * the year, otherwise pro-rated by the calendar days from the Start date
+ * to the year's end, rounded up to the nearest half day, and none when the
+ * year ended before they started; plus each Adjustment anchored in the
+ * year.
  */
 export function entitlementOf(
+  allowance: number,
+  bounds: LeaveYearBounds,
+  startDate: string,
+  adjustments: readonly Adjustment[] = [],
+): Entitlement {
+  const made = adjustments.filter((adjustment) =>
+    anchoredIn(adjustment, bounds),
+  );
+  const proRated = proRatedOf(allowance, bounds, startDate);
+  if (made.length === 0) return proRated;
+  return {
+    ...proRated,
+    days: proRated.days + sumOf(made),
+    adjustments: made,
+  };
+}
+
+/** An Allowance pro-rated from the Start date, as `entitlementOf` says. */
+function proRatedOf(
   allowance: number,
   bounds: LeaveYearBounds,
   startDate: string,
@@ -98,6 +150,7 @@ export function balancesOf({
   startDate,
   days,
   today,
+  adjustments = [],
 }: {
   leaveYear: LeaveYear;
   types: readonly {
@@ -108,11 +161,18 @@ export function balancesOf({
   startDate: string;
   days: readonly StandingDay[];
   today: string;
+  /** The Worker's Adjustments, of any Type and Leave year. */
+  adjustments?: readonly Adjustment[];
 }): Balance[] {
   const bounds = leaveYearBounds(leaveYear, year);
   return types.flatMap(({ type, settings }) => {
     if (settings.allowance === null) return [];
-    const entitlement = entitlementOf(settings.allowance, bounds, startDate);
+    const entitlement = entitlementOf(
+      settings.allowance,
+      bounds,
+      startDate,
+      adjustments.filter(({ typeId }) => typeId === type.id),
+    );
     let taken = 0;
     let booked = 0;
     let awaiting = 0;
@@ -184,13 +244,40 @@ export function leavesOf(
 export const leftText = (left: number) =>
   left < 0 ? `${daysText(-left)} over` : `${daysText(left)} left`;
 
+/** Signed days as a sum shows them: "+3", "−2" (a real minus sign). */
+export const signedText = (days: number) =>
+  days < 0 ? `−${-days}` : `+${days}`;
+
+/**
+ * An Entitlement's sum, where it isn't simply the Allowance: the
+ * Allowance, what pro-rating brings it to, then each Adjustment, signed:
+ * "30 → 27.5 pro-rated +3". Nothing when it's the Allowance alone.
+ */
+export function sumText(entitlement: Entitlement): string | undefined {
+  const { allowance, days, proRated, adjustments = [] } = entitlement;
+  if (!proRated && adjustments.length === 0) return undefined;
+  const parts = [String(allowance)];
+  if (proRated) parts.push(`→ ${days - sumOf(adjustments)} pro-rated`);
+  parts.push(...adjustments.map(({ days }) => signedText(days)));
+  return parts.join(" ");
+}
+
+/** When an Adjustment was made, as its sentence says it: "2 Mar 2026". */
+const madeAtText = (madeAt: string) => shortDayText(madeAt.slice(0, 10));
+
+/** One Adjustment in a sentence: who added or took away what, when and why. */
+const adjustmentText = (adjustment: Adjustment) =>
+  `${adjustment.madeBy.name} ${adjustment.days < 0 ? "took away" : "added"} ${daysText(Math.abs(adjustment.days))} on ${madeAtText(adjustment.madeAt)}: “${adjustment.reason}”.`;
+
 /**
  * How `entitlement` of the Type `typeName` is made up, in sentences: the
- * Allowance a Leave year and, where the Start date pro-rates it, what it
- * comes to and why. Worded alike for the Worker and their Approver.
+ * Allowance a Leave year, where the Start date pro-rates it what it comes
+ * to and why, and each Adjustment with its days, reason, who and when.
+ * Worded alike for the Worker and their Approver.
  */
 export function madeUpText(typeName: string, entitlement: Entitlement) {
-  const { allowance, days, proRated } = entitlement;
+  const { allowance, proRated, adjustments = [] } = entitlement;
+  const days = entitlement.days - sumOf(adjustments);
   const sentences = [
     allowance === 0
       ? `The Policy gives no ${typeName} a Leave year.`
@@ -204,6 +291,7 @@ export function madeUpText(typeName: string, entitlement: Entitlement) {
         : `The Start date, ${from}, leaves ${proRated.days} of the Leave year’s ${proRated.of} days, so it’s pro-rated to ${daysText(days)}, rounded up to the nearest half day.`,
     );
   }
+  sentences.push(...adjustments.map(adjustmentText));
   return sentences;
 }
 

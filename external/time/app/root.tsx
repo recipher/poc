@@ -45,6 +45,10 @@ import type { Route } from "./+types/root";
 import { Button } from "@poc/ui/components/button";
 import "@poc/ui/globals.css";
 import {
+  createEntitlementsData,
+  entitlementsDataContext,
+} from "./data/entitlements.server";
+import {
   createPoliciesData,
   policiesDataContext,
 } from "./data/policies.server";
@@ -91,6 +95,14 @@ export const middleware: Route.MiddlewareFunction[] = [
     context.set(
       policiesDataContext,
       createPoliciesData(timeDb(), user, publisher),
+    ),
+  ),
+  // Entitlements, and the Adjustments made there as the User, never
+  // announced.
+  withUser((user, context) =>
+    context.set(
+      entitlementsDataContext,
+      createEntitlementsData(timeDb(), user, publisher),
     ),
   ),
   // Time off, written as the User, each write announcing it.

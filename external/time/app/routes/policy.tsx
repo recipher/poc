@@ -2,6 +2,7 @@ import { isCountry, type Country } from "@poc/ui/lib/countries";
 import { data, redirect } from "react-router";
 
 import { NoPolicy, PolicyPage } from "../components/policy-page";
+import { entitlementsDataContext } from "../data/entitlements.server";
 import { policyAction } from "../data/policy-actions.server";
 import {
   policiesDataContext,
@@ -13,6 +14,7 @@ import {
   requireAdministratorToWrite,
   requirePolicies,
 } from "../lib/sections.server";
+import { todayContext } from "../lib/today.server";
 
 import type { Route } from "./+types/policy";
 
@@ -61,7 +63,13 @@ export async function loader({ request, context, params }: Route.LoaderArgs) {
   if (!policy) return { name, page: undefined };
   return {
     name,
-    page: await policyPageData(policies, policy, viewOf(request)),
+    page: await policyPageData(
+      policies,
+      context.get(entitlementsDataContext),
+      policy,
+      viewOf(request),
+      context.get(todayContext),
+    ),
   };
 }
 

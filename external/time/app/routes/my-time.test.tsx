@@ -13,6 +13,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
@@ -704,6 +705,36 @@ describe("Balances", () => {
     expect(
       await screen.findByText(
         "The Policy gives 25 days of Annual leave a Leave year.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("adds the Worker's Adjustments, each with its days, reason, who and when", async () => {
+    const lotte = worker("Lotte Peeters");
+    const alice = {
+      id: "auth0|alice",
+      name: "Alice",
+      email: "alice@example.com",
+    };
+    await createEntitlementsData(db, alice, memoryPublisher()).addAdjustment(
+      {
+        workerId: lotte.id,
+        typeId: annual.id,
+        days: 3,
+        reason: "Carried over from last year",
+        leaveYear: "this",
+      },
+      "2026-06-15",
+    );
+    renderAt("/my-time/2026", data, ownerOf(lotte));
+
+    const balance = await strip();
+    expect(balance.getByText("of 28 days")).toBeVisible();
+    fireEvent.click(balance.getByRole("button", { name: /Annual leave/ }));
+
+    expect(
+      await screen.findByText(
+        /^Alice added 3 days on \d+ \w+ \d{4}: “Carried over from last year”\.$/,
       ),
     ).toBeVisible();
   });
