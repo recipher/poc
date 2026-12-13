@@ -1,3 +1,4 @@
+import { useNudges } from "@poc/nudge/react-router";
 import { Button } from "@poc/ui/components/button";
 import {
   Sheet,
@@ -42,6 +43,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const { opened } = view;
   return {
     ...view,
+    workerId: myTime,
     opened: opened && {
       ...opened,
       may: workerMay(
@@ -77,10 +79,12 @@ const noDays: TimeOffDraft = { firstDay: "", lastDay: "" };
  * Clicking a first and a last day, or "Request time off", opens the Time
  * off form in the panel; clicking Time off, or one in the list, opens it
  * there (`?timeoff=<id>`). Below `xl` the panel is a sheet, and the key
- * sits under the calendar.
+ * sits under the calendar. It refetches when a Nudge names the Worker
+ * (ADR 0068): their request decided while they look.
  */
 export default function MyTime({ loaderData }: Route.ComponentProps) {
   const {
+    workerId,
     year,
     bounds,
     balances,
@@ -92,6 +96,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     declinedAndCancelled,
     opened,
   } = loaderData;
+  useNudges({ kinds: ["worker"], id: workerId });
   const isWide = useMatches(wide);
   const isMedium = useMatches(medium);
   const [, setSearchParams] = useSearchParams();

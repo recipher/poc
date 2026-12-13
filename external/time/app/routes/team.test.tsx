@@ -10,7 +10,8 @@ import {
   within,
 } from "@testing-library/react";
 import type { Insertable } from "kysely";
-import { beforeAll, describe, expect, it } from "vitest";
+import { useNudges } from "@poc/nudge/react-router";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
@@ -228,6 +229,30 @@ describe("Team's list", () => {
     renderAt("/team", data, approverOf(lagging));
 
     expect(await (await shown()).findByText("No workers.")).toBeVisible();
+  });
+});
+
+describe("Team's Nudges", () => {
+  beforeEach(() => {
+    vi.mocked(useNudges).mockClear();
+  });
+
+  // Any Worker's Time off may move the counts and who's off.
+  it("refetches the list when a Nudge names any Worker", async () => {
+    renderAt("/team", data, tom);
+
+    await groups();
+    expect(useNudges).toHaveBeenCalledWith({ kinds: ["worker"] });
+  });
+
+  it("refetches a Worker's page when a Nudge names them", async () => {
+    renderAt(`/team/${sanne.id}`, data, approverOf(sanne.id));
+
+    await screen.findByRole("region", { name: "Selected worker" });
+    expect(useNudges).toHaveBeenCalledWith({
+      kinds: ["worker"],
+      id: sanne.id,
+    });
   });
 });
 

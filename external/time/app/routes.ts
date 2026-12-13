@@ -30,6 +30,9 @@ export default [
   // The old Worker list and pages, now Team's.
   route("workers", "routes/workers-redirect.tsx"),
   route("workers/:id", "routes/worker-redirect.tsx"),
+  // A token for a page to hear Time's Nudges: outside `/auth/`, so only a
+  // live Session reaches it.
+  route("nudges/token", "routes/nudge-token.ts"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

@@ -2,6 +2,7 @@ import { ArrowTopRightOnSquareIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { askFga } from "@poc/fga/react-router.server";
 import { ShellLink } from "@poc/frame/react-router";
+import { useNudges } from "@poc/nudge/react-router";
 import { RecordHeader } from "@poc/ui/components/record-header";
 import {
   Sheet,
@@ -106,6 +107,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     declinedAndCancelled,
     opened,
   } = loaderData;
+  // Their request arriving, or decided elsewhere (ADR 0068).
+  useNudges({ kinds: ["worker"], id: worker.id });
   const search = keepTeamSearch(useLocation().search);
   const isMedium = useMatches(medium);
   const [, setSearchParams] = useSearchParams();

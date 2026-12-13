@@ -94,7 +94,10 @@ export default $config({
         // `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and
         // `ImpersonationLookup`: the platform's, rebuilt from SSM, reading
         // only. Time grants itself nothing else on the platform's tables.
-        ...platformLinks({ stage: $app.stage, slug: "time" }),
+        // With `nudges`, `Realtime`, `Nudges` and `NudgesSecret`, for its
+        // token route to hand pages a token to hear Time's Nudges, granting
+        // nothing: the platform's forwarder publishes them (ADR 0068).
+        ...platformLinks({ stage: $app.stage, slug: "time", nudges: true }),
       ],
       environment: {
         // Impersonation (ADR 0015), honoured under `sst dev` only.
