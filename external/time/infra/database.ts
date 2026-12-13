@@ -10,8 +10,19 @@
 import { platformNetwork } from "@poc/auth/platform-links";
 import { appConnection, appRole } from "@poc/db/local/constants";
 
-/** Time's name for `@poc/db`: its owner role's, database's and `<app>_app`'s. */
+/**
+ * Time's name for `@poc/db`: its owner role's, local database's and
+ * `<app>_app`'s.
+ */
 const app = "time";
+
+/**
+ * The database's name in `TimeCluster`. Not `app`: Aurora reserves `time` as
+ * a word of the engine and refuses it as a database name. The migrator and
+ * the server read it from the cluster and `TimeDatabase`, so nothing else
+ * names it.
+ */
+const clusterDatabase = "timedb";
 
 /** What joins Time's network: an `sst.aws.Function`'s or `React`'s `vpc`. */
 export interface TimeNetwork {
@@ -164,7 +175,7 @@ function clusterArgs(network: TimeNetwork): sst.aws.AuroraArgs {
   return {
     engine: "postgres",
     version: "17",
-    database: app,
+    database: clusterDatabase,
     vpc: {
       subnets: network.privateSubnets,
       securityGroups: network.securityGroups,
