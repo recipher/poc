@@ -105,7 +105,7 @@ export function createTimeData(db: Kysely<DB>) {
      * Which of the Workers with `ids` Time's Copy holds, Archived included:
      * FGA may know a Worker before the Copy does.
      */
-    async heldWorkers(ids: readonly string[]) {
+    async heldWorkerIds(ids: readonly string[]) {
       if (ids.length === 0) return [];
       const held = await db
         .selectFrom("workerCopies")

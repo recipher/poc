@@ -14,7 +14,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { accountUsers } from "./account-users.server.ts";
+import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
 
 /**
  * Applies an Account Event to `account_copies` with `applyToCopy`: a higher
@@ -39,7 +39,7 @@ export async function receiveAccount(
 ): Promise<void> {
   const { account, before } = event.detail;
   await db.transaction().execute(async (trx) => {
-    const was = await accountUsers(trx, [account.id]);
+    const emailKeysBefore = await accountEmailKeys(trx, [account.id]);
     const applied = await applyToCopy<DB, "accountCopies">(
       trx,
       "accountCopies",
@@ -68,11 +68,12 @@ export async function receiveAccount(
       },
     );
     if (!applied || event.detailType === accountAnnouncedDetailType) return;
-    const owners = [account.ownerEmail, before?.ownerEmail].flatMap((email) =>
-      typeof email === "string" ? [toEmailKey(email)] : [],
-    );
     await listCache<DB>(trx).clear([
-      ...new Set([...was, ...owners, ...accountMemberEmails(event.detail)]),
+      ...new Set([
+        ...emailKeysBefore,
+        ...emailKeys(account.ownerEmail, before?.ownerEmail),
+        ...accountMemberEmails(event.detail),
+      ]),
     ]);
   });
 }
