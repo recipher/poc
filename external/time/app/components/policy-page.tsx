@@ -1,0 +1,265 @@
+import { ChevronLeftIcon, PlusIcon } from "@heroicons/react/16/solid";
+import { Button } from "@poc/ui/components/button";
+import {
+  ChangesTab,
+  countryValue,
+  rawValue,
+  yesNo,
+  type ChangeField,
+} from "@poc/ui/components/changes-tab";
+import { TabBar } from "@poc/ui/components/tab-bar";
+import { countryName, isCountry } from "@poc/ui/lib/countries";
+import { Form, Link, useFetcher, useLocation } from "react-router";
+
+import type { PolicyPageData } from "../data/policy-page.server";
+import {
+  entrySummary,
+  familyNames,
+  isFamily,
+  monthNames,
+} from "../lib/policies";
+import type { PolicyFormResult } from "../lib/policy-forms";
+import { PolicyGrid } from "./policy-grid";
+
+/** Below `md`, a way back from a Policy to the list of them. */
+export function BackToPolicies() {
+  return (
+    <Link
+      to="/policies"
+      className="flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground md:hidden"
+    >
+      <ChevronLeftIcon aria-hidden className="size-4" />
+      All Policies
+    </Link>
+  );
+}
+
+/**
+ * What a Policy Change holds of a Type, as the Changes view says it: its
+ * settings, "Withdrawn", or "Not set here" once handed back.
+ */
+function typeChangeValue(value: unknown) {
+  if (value === null) return "Not set here";
+  if (value === "withdrawn") return "Withdrawn";
+  if (typeof value !== "object") return rawValue(value);
+  const { approval, backdating, backdatingDays, counts, allowance } =
+    value as Record<string, unknown>;
+  if (
+    typeof approval !== "boolean" ||
+    typeof counts !== "boolean" ||
+    !["none", "days", "unlimited"].includes(backdating as string)
+  ) {
+    return rawValue(value);
+  }
+  return entrySummary({
+    approval,
+    backdating:
+      backdating === "days"
+        ? Number(backdatingDays)
+        : (backdating as "none" | "unlimited"),
+    allowance: counts ? Number(allowance) : null,
+  });
+}
+
+/** How the Changes view shows each field of a Policy's and a Type's Changes. */
+function fieldsOf({
+  typeNames,
+  accountNames,
+}: {
+  typeNames: Record<string, string>;
+  accountNames: Record<string, string>;
+}): Record<string, ChangeField> {
+  return {
+    country: { label: "Country", format: countryValue },
+    accountId: {
+      label: "Account",
+      format: (value) =>
+        typeof value === "string"
+          ? (accountNames[value] ?? value)
+          : rawValue(value),
+    },
+    leaveYearDay: { label: "Leave year starts on day" },
+    leaveYearMonth: {
+      label: "Leave year starts in",
+      format: (value) =>
+        typeof value === "number" && monthNames[value - 1]
+          ? monthNames[value - 1]
+          : rawValue(value),
+    },
+    name: { label: "Name" },
+    family: {
+      label: "Family",
+      format: (value) =>
+        isFamily(value) ? familyNames[value] : rawValue(value),
+    },
+    archived: { label: "Archived", format: yesNo },
+    ...Object.fromEntries(
+      Object.entries(typeNames).map(([id, name]) => [
+        id,
+        { label: name, format: typeChangeValue },
+      ]),
+    ),
+  };
+}
+
+/** Removes an empty Policy, which adding it again revives. */
+function RemovePolicy({ name }: { name: string }) {
+  const fetcher = useFetcher<PolicyFormResult>();
+  const refused =
+    fetcher.state === "idle" && fetcher.data && "errors" in fetcher.data
+      ? fetcher.data.errors.form
+      : undefined;
+  return (
+    <fetcher.Form method="post" className="flex flex-col items-start gap-1">
+      <input type="hidden" name="intent" value="remove-policy" />
+      <Button
+        type="submit"
+        variant="outline"
+        size="sm"
+        disabled={fetcher.state !== "idle"}
+        aria-label={`Remove ${name}’s Policy`}
+      >
+        Remove
+      </Button>
+      {refused && (
+        <p role="alert" className="text-sm text-destructive">
+          {refused}
+        </p>
+      )}
+    </fetcher.Form>
+  );
+}
+
+/**
+ * A Policy's page, at whichever layer: its heading, how many Workers it's
+ * a layer of, then its grid, or its Changes, and under the grid a Country
+ * Policy's Account Policies and the Workers under it. An empty one can be
+ * removed.
+ */
+export function PolicyPage({ data }: { data: PolicyPageData }) {
+  const { stack, types, workers, accounts, removable, view, changes } = data;
+  const policy = stack.at(-1)!;
+  const { pathname } = useLocation();
+  const isDefault = policy.country === null;
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <BackToPolicies />
+      <header className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 className="text-lg font-semibold">{policy.name}</h2>
+          <p className="text-sm text-muted-foreground">
+            {workers.length === 1 ? "1 Worker" : `${workers.length} Workers`}.{" "}
+            {isDefault
+              ? "Every Worker starts from this."
+              : "Read left to right: each column is what a Type comes to once that Policy has had its say."}{" "}
+            A change applies from now on, to new requests only.
+          </p>
+        </div>
+        {removable && <RemovePolicy name={policy.name} />}
+      </header>
+      <TabBar
+        label="This Policy"
+        tabs={[
+          { label: "Settings", href: pathname, current: view === "settings" },
+          {
+            label: "Changes",
+            href: `${pathname}?view=changes`,
+            current: view === "changes",
+          },
+        ]}
+        renderLink={({ href, ...props }) => (
+          <Link to={href} preventScrollReset {...props} />
+        )}
+      />
+      {changes ? (
+        <ChangesTab
+          changes={changes.changes}
+          page={changes.page}
+          pages={changes.pages}
+          fields={fieldsOf(changes)}
+          showArchiveFields
+          href={(to) => `${pathname}?view=changes&changes-page=${to}`}
+          renderLink={({ href, ...props }) => (
+            <Link to={href} preventScrollReset {...props} />
+          )}
+        />
+      ) : (
+        <>
+          <PolicyGrid stack={stack} types={types} />
+          {accounts.length > 0 && (
+            <section aria-labelledby="accounts-here">
+              <h3 id="accounts-here" className="mb-1 text-sm font-medium">
+                Accounts with a Policy of their own here
+              </h3>
+              <ul className="flex flex-wrap gap-2">
+                {accounts.map((account) => (
+                  <li key={account.id}>
+                    <Button asChild variant="outline" size="sm">
+                      <Link to={account.href}>{account.name}</Link>
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          <section aria-labelledby="workers-under">
+            <h3 id="workers-under" className="mb-1 text-sm font-medium">
+              Workers under this Policy
+            </h3>
+            {workers.length === 0 ? (
+              <p className="text-sm text-muted-foreground">Nobody yet.</p>
+            ) : (
+              <ul
+                aria-labelledby="workers-under"
+                className="max-w-4xl divide-y text-sm"
+              >
+                {workers.map((worker) => (
+                  <li
+                    key={worker.id}
+                    className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2"
+                  >
+                    <span className="w-48 font-medium">{worker.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {worker.accountId
+                        ? (worker.accountName ?? "Unknown account")
+                        : "Unallocated"}{" "}
+                      ·{" "}
+                      {isCountry(worker.country)
+                        ? countryName(worker.country)
+                        : worker.country}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
+
+/**
+ * A layer with no Policy: says so, with Add, which adds it (an Account's
+ * with its Country's, if need be), or revives a removed one.
+ */
+export function NoPolicy({ name }: { name: string }) {
+  return (
+    <div className="flex flex-col items-start gap-3">
+      <BackToPolicies />
+      <h2 className="text-lg font-semibold">No Policy for {name} yet</h2>
+      <p className="text-sm text-muted-foreground">
+        A new Policy starts empty and changes nothing until it sets a Type or a
+        Leave year.
+      </p>
+      <Form method="post">
+        <input type="hidden" name="intent" value="add-policy" />
+        <Button type="submit" size="sm">
+          <PlusIcon aria-hidden className="size-4" />
+          Add
+        </Button>
+      </Form>
+    </div>
+  );
+}

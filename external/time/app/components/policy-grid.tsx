@@ -3,9 +3,14 @@ import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
-import { useFetcher, useSearchParams } from "react-router";
+import { Link, useFetcher, useSearchParams } from "react-router";
 
 import type { Policy } from "../data/policies.server";
+import {
+  resolveLeaveYear,
+  resolveType,
+  type Resolved,
+} from "../lib/effective-policy";
 import {
   allowanceText,
   approvalText,
@@ -14,8 +19,7 @@ import {
   familyNames,
   families,
   leaveYearText,
-  type LeaveYear,
-  type PolicyEntry,
+  policyHref,
   type Type,
 } from "../lib/policies";
 import {
@@ -27,22 +31,57 @@ import {
 /** The query parameter "Show archived Types" sets. */
 const archivedParam = "archived";
 
-/** What a cell shows of what its Policy says of a Type. */
-function EntryCell({ entry }: { entry: PolicyEntry | undefined }) {
-  if (entry === undefined) return <span aria-hidden>–</span>;
-  if (entry === "withdrawn") {
-    return <span className="font-medium line-through">Withdrawn</span>;
+/** One column of a Policy's stack: a Policy and its name. */
+export type GridLayer = Policy & { name: string };
+
+/**
+ * What a cell shows: what its Type comes to once its layer has had its
+ * say, bold where the layer sets it and faint where it comes from the
+ * left; "Withdrawn" struck through where the layer withdraws it; a dash
+ * where it isn't offered.
+ */
+function EntryCell({
+  resolved,
+  setHere,
+  withdrawn,
+}: {
+  resolved: Resolved | undefined;
+  setHere: boolean;
+  withdrawn: boolean;
+}) {
+  if (resolved === undefined) {
+    if (withdrawn) {
+      return <span className="font-medium line-through">Withdrawn</span>;
+    }
+    return <span aria-hidden>–</span>;
   }
   return (
-    <>
-      <span className="block font-medium text-foreground">
-        {allowanceText(entry)}
+    <span className={cn("block", !setHere && "text-muted-foreground/70")}>
+      <span className={cn("block", setHere && "font-medium text-foreground")}>
+        {allowanceText(resolved.settings)}
       </span>
-      <span className="block text-xs text-muted-foreground">
-        {approvalText(entry)} · {backdatingText(entry).toLowerCase()}
+      <span className={cn("block text-xs", setHere && "text-muted-foreground")}>
+        {approvalText(resolved.settings)} ·{" "}
+        {backdatingText(resolved.settings).toLowerCase()}
       </span>
-    </>
+    </span>
   );
+}
+
+/**
+ * What a cell says to a screen reader: what its Type comes to, and the
+ * Policy it comes from when that isn't the cell's own.
+ */
+function entryLabel(
+  layer: GridLayer,
+  resolved: Resolved<GridLayer> | undefined,
+  withdrawn: boolean,
+) {
+  if (resolved === undefined) return withdrawn ? "Withdrawn" : "Not offered";
+  const summary = entrySummary(resolved.settings);
+  return resolved.from.id === layer.id
+    ? summary
+    : `${summary}, from ${resolved.from.name}`;
 }
 
 /** A Type's row heading: its name, Rename, and Archive or Restore. */
@@ -52,7 +91,7 @@ function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
   return (
     <th
       scope="row"
-      className="border-b py-2 pr-3 text-left align-top font-medium"
+      className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left align-top font-medium"
     >
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={cn(type.archived && "text-muted-foreground")}>
@@ -99,18 +138,21 @@ type Open =
   | undefined;
 
 /**
- * The Default Policy's grid: one column, its rows the Leave year's start
- * and then the Types by Family, a cell opening the dialog that sets all of
- * its Type's settings. Archived Types show only with "Show archived
- * Types", which the address keeps. Under it, Add a Type.
+ * A Policy's grid of its own stack (Default, its Country, itself): a
+ * column per layer, its rows the Leave year's start and then the Types by
+ * Family. Each cell is what the row comes to once that layer has had its
+ * say. Only the Policy's own column, the last, is edited, a cell opening
+ * the dialog that sets it; another column's heading opens that Policy.
+ * Archived Types show only with "Show archived Types", which the address
+ * keeps. Under it, Add a Type. Narrow, it scrolls sideways, the Type column
+ * pinned.
  */
-export function DefaultPolicyGrid({
-  policy,
-  leaveYear,
+export function PolicyGrid({
+  stack,
   types,
 }: {
-  policy: Policy;
-  leaveYear: LeaveYear;
+  /** The Policy's stack, the Default first and the Policy itself last. */
+  stack: GridLayer[];
   types: Type[];
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -120,94 +162,160 @@ export function DefaultPolicyGrid({
     if (!isOpen) setOpen(undefined);
   };
   const shown = types.filter((type) => showArchived || !type.archived);
-  const cell = "block w-full rounded px-2 py-1.5 text-left hover:bg-muted";
+  const policy = stack.at(-1)!;
+  const above = stack.slice(0, -1);
+  const isDefault = policy.country === null;
+  const own = (layer: GridLayer) => layer.id === policy.id;
+  const column = (layer: GridLayer) => (own(layer) ? "bg-primary/5" : "");
+  const cell = "block w-full rounded px-2 py-1.5 text-left";
+  const leaveYearAbove = above.length > 0 ? resolveLeaveYear(above) : undefined;
 
   return (
     <div className="flex flex-col gap-4">
       <div className="overflow-x-auto">
         <table
-          aria-label="Default Policy"
-          className="w-full max-w-2xl border-separate border-spacing-0 text-sm"
+          aria-label={`${policy.name} Policy`}
+          className="w-full max-w-4xl border-separate border-spacing-0 text-sm"
         >
           <thead>
             <tr>
-              <th className="w-64">
+              <th className="sticky left-0 z-10 w-56 min-w-44 bg-background">
                 <span className="sr-only">Setting</span>
               </th>
-              <th
-                scope="col"
-                className="border-b border-l bg-primary/5 px-3 py-2 text-left align-bottom font-medium"
-              >
-                Default
-                <span className="block text-xs font-normal text-muted-foreground">
-                  This Policy: click a cell to change it
-                </span>
-              </th>
+              {stack.map((layer) => (
+                <th
+                  key={layer.id}
+                  scope="col"
+                  className={cn(
+                    "min-w-48 border-b border-l px-3 py-2 text-left align-bottom font-medium",
+                    column(layer),
+                  )}
+                >
+                  {own(layer) ? (
+                    <>
+                      {layer.name}
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        This Policy: click a cell to change it
+                      </span>
+                    </>
+                  ) : (
+                    <Link
+                      to={policyHref(layer)}
+                      className="block hover:underline"
+                    >
+                      {layer.name}
+                      <span className="block text-xs font-normal text-muted-foreground">
+                        Open to change
+                      </span>
+                    </Link>
+                  )}
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody>
             <tr>
               <th
                 scope="row"
-                className="border-b py-2 pr-3 text-left font-medium"
+                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left font-medium"
               >
                 Leave year starts
               </th>
-              <td className="border-b border-l bg-primary/5 p-0.5">
-                <button
-                  type="button"
-                  className={cn(cell, "font-medium")}
-                  aria-label={`Leave year starts: ${leaveYearText(leaveYear)}`}
-                  onClick={() => setOpen({ dialog: "leave-year" })}
-                >
-                  {leaveYearText(leaveYear)}
-                </button>
-              </td>
+              {stack.map((layer, index) => {
+                const resolved = resolveLeaveYear(stack.slice(0, index + 1));
+                const text = leaveYearText(resolved.leaveYear);
+                const style = cn(
+                  cell,
+                  layer.leaveYear ? "font-medium" : "text-muted-foreground/70",
+                );
+                return (
+                  <td
+                    key={layer.id}
+                    className={cn("border-b border-l p-0.5", column(layer))}
+                  >
+                    {own(layer) ? (
+                      <button
+                        type="button"
+                        className={cn(style, "hover:bg-muted")}
+                        aria-label={`Leave year starts: ${text}${
+                          layer.leaveYear ? "" : `, from ${resolved.from.name}`
+                        }`}
+                        onClick={() => setOpen({ dialog: "leave-year" })}
+                      >
+                        {text}
+                      </button>
+                    ) : (
+                      <span className={style}>{text}</span>
+                    )}
+                  </td>
+                );
+              })}
             </tr>
             {families.flatMap((family) => [
               <tr key={family}>
                 <th
-                  colSpan={2}
+                  colSpan={stack.length + 1}
                   scope="rowgroup"
                   className="pt-4 pb-1 text-left text-xs font-medium text-muted-foreground"
                 >
-                  {familyNames[family]}
+                  <span className="sticky left-0">{familyNames[family]}</span>
                 </th>
               </tr>,
               ...shown
                 .filter((type) => type.family === family)
-                .map((type) => {
-                  const entry = policy.entries[type.id];
-                  return (
-                    <tr key={type.id}>
-                      <TypeHeading
-                        type={type}
-                        onRename={() => setOpen({ dialog: "rename", type })}
-                      />
-                      <td className="border-b border-l bg-primary/5 p-0.5 align-top">
-                        {type.archived ? (
-                          <span
-                            className={cn(cell, "hover:bg-transparent")}
-                            aria-label={`${type.name}: ${entrySummary(entry)}`}
-                          >
-                            <EntryCell entry={entry} />
-                          </span>
-                        ) : (
-                          <button
-                            type="button"
-                            className={cell}
-                            aria-label={`${type.name}: ${entrySummary(entry)}`}
-                            onClick={() =>
-                              setOpen({ dialog: "settings", type })
-                            }
-                          >
-                            <EntryCell entry={entry} />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                }),
+                .map((type) => (
+                  <tr key={type.id}>
+                    <TypeHeading
+                      type={type}
+                      onRename={() => setOpen({ dialog: "rename", type })}
+                    />
+                    {stack.map((layer, index) => {
+                      const entry = layer.entries[type.id];
+                      const resolved = resolveType(
+                        stack.slice(0, index + 1),
+                        type.id,
+                      );
+                      const content = (
+                        <EntryCell
+                          resolved={resolved}
+                          setHere={entry !== undefined}
+                          withdrawn={entry === "withdrawn"}
+                        />
+                      );
+                      const label = `${type.name}: ${entryLabel(
+                        layer,
+                        resolved,
+                        entry === "withdrawn",
+                      )}`;
+                      return (
+                        <td
+                          key={layer.id}
+                          className={cn(
+                            "border-b border-l p-0.5 align-top",
+                            column(layer),
+                          )}
+                        >
+                          {own(layer) && !type.archived ? (
+                            <button
+                              type="button"
+                              className={cn(cell, "hover:bg-muted")}
+                              aria-label={label}
+                              onClick={() =>
+                                setOpen({ dialog: "settings", type })
+                              }
+                            >
+                              {content}
+                            </button>
+                          ) : (
+                            <span className={cell} aria-label={label}>
+                              {content}
+                            </span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                )),
             ])}
           </tbody>
         </table>
@@ -240,8 +348,14 @@ export function DefaultPolicyGrid({
           Show archived Types
         </label>
         <span className="text-xs text-muted-foreground">
-          “–” isn’t offered. A new Type is offered nowhere until a Policy sets
-          it.
+          {isDefault ? (
+            "“–” isn’t offered. A new Type is offered nowhere until a Policy sets it."
+          ) : (
+            <>
+              <strong className="text-foreground">Bold</strong> is set in that
+              Policy; faint comes from the left; “–” isn’t offered.
+            </>
+          )}
         </span>
       </div>
 
@@ -255,14 +369,19 @@ export function DefaultPolicyGrid({
           />
           <TypeSettingsDialog
             type={open.type}
+            policy={policy}
             entry={policy.entries[open.type.id]}
+            above={
+              above.length > 0 ? resolveType(above, open.type.id) : undefined
+            }
             open={open.dialog === "settings"}
             onOpenChange={closing}
           />
         </>
       )}
       <LeaveYearDialog
-        leaveYear={leaveYear}
+        policy={policy}
+        above={leaveYearAbove}
         open={open?.dialog === "leave-year"}
         onOpenChange={closing}
       />

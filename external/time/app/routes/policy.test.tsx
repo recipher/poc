@@ -1,0 +1,410 @@
+import { testDb } from "@poc/db/testing";
+import type { Country } from "@poc/ui/lib/countries";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { seededAccount } from "../../db/seeded-accounts.ts";
+import type { DB } from "../../db/types.ts";
+import { createPoliciesData } from "../data/policies.server";
+import { createTimeData } from "../data/workers.server";
+import type { TypeSettings } from "../lib/policies";
+import { location, renderAt } from "../test/render";
+
+// Country and Account Policies' pages (#681). Each case uses its own
+// Countries and Types, so none clashes with another's.
+
+const db = await testDb<DB>();
+const data = createTimeData(db);
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const policies = createPoliciesData(db, alice);
+
+const acme = seededAccount("Acme Construction");
+const cobalt = seededAccount("Cobalt Facilities");
+
+const annual: TypeSettings = {
+  approval: true,
+  backdating: "none",
+  allowance: 25,
+};
+
+/** Opens `url` as alice, an Administrator. */
+function open(url: string) {
+  renderAt(url, data, { email: alice.email, policies });
+}
+
+/** Adds a Type offered in the Default as `settings`. */
+async function offered(name: string, settings: TypeSettings = annual) {
+  const added = await policies.addType({ name, family: "leave" });
+  if (!added.ok) throw new Error(`${name} was refused`);
+  const { id } = await policies.defaultPolicy();
+  await policies.setPolicyType(id, added.value.id, settings);
+  return added.value;
+}
+
+/** Adds the Policy at a layer. */
+async function addedPolicy(country: Country, accountId: string | null = null) {
+  const added = await policies.addPolicy(country, accountId);
+  if (!added.ok) throw new Error(`${country} was refused`);
+  return added.value;
+}
+
+/** The grid named `name`, once it shows. */
+const grid = async (name: string) =>
+  within(await screen.findByRole("table", { name: `${name} Policy` }));
+
+/** The open dialog. */
+const dialog = async () => within(await screen.findByRole("dialog"));
+
+describe("the list of Policies", () => {
+  it("lists the Default, then each Country with its Accounts under it, with their Workers", async () => {
+    await addedPolicy("BE", cobalt);
+    open("/policies/default");
+
+    const list = within(
+      await screen.findByRole("navigation", { name: "Policies list" }),
+    );
+    const links = (await list.findAllByRole("link")).map(
+      (link) => link.getAttribute("aria-label") ?? "",
+    );
+    expect(links[0]).toBe("Default, 54 Workers");
+    // Lotte Peeters is Cobalt's in Belgium; Thomas Dubois is Granite's.
+    const belgium = links.indexOf("Belgium, 2 Workers");
+    expect(links[belgium + 1]).toBe("Cobalt Facilities, 1 Worker");
+    expect(
+      list.getByRole("link", { name: "Cobalt Facilities, 1 Worker" }),
+    ).toHaveAttribute("href", `/policies/BE/${cobalt}`);
+  });
+
+  it("searches by Account name, keeping its Country", async () => {
+    await addedPolicy("PT", acme);
+    await addedPolicy("ES");
+    open("/policies/default");
+
+    fireEvent.change(
+      await screen.findByRole("searchbox", { name: "Search Policies" }),
+      { target: { value: "acme" } },
+    );
+
+    const list = within(
+      screen.getByRole("navigation", { name: "Policies list" }),
+    );
+    await waitFor(() =>
+      expect(list.queryByRole("link", { name: /^Spain/ })).toBeNull(),
+    );
+    expect(list.getByRole("link", { name: /^Portugal/ })).toBeInTheDocument();
+    expect(
+      list.getAllByRole("link", { name: /^Acme Construction/ }).length,
+    ).toBeGreaterThan(0);
+  });
+
+  it("adds a Policy for a Country and an Account, and opens it", async () => {
+    open("/policies/default");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add a Policy" }),
+    );
+    const form = await dialog();
+    fireEvent.change(form.getByRole("combobox", { name: "Country" }), {
+      target: { value: "CL" },
+    });
+    fireEvent.change(form.getByRole("combobox", { name: "Account" }), {
+      target: { value: acme },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Add" }));
+
+    await waitFor(() => expect(location()).toBe(`/policies/CL/${acme}`));
+    const table = await grid("Acme Construction in Chile");
+    expect(
+      table.getAllByRole("columnheader").map((cell) => cell.textContent),
+    ).toEqual([
+      "Setting",
+      "DefaultOpen to change",
+      "ChileOpen to change",
+      "Acme Construction in ChileThis Policy: click a cell to change it",
+    ]);
+    // Catalina Muñoz is Acme's in Chile.
+    expect(
+      screen.getByRole("list", { name: "Workers under this Policy" }),
+    ).toHaveTextContent("Catalina Muñoz");
+  });
+});
+
+describe("who may open a Policy", () => {
+  it("is Not permitted to anyone but an Administrator", async () => {
+    await addedPolicy("KZ");
+    renderAt("/policies/KZ", data, {
+      email: "tomhughes@recipher.co.uk",
+      grants: {},
+      policies,
+    });
+
+    expect(
+      await screen.findByRole("heading", { name: /not permitted/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+  });
+});
+
+describe("a layer with no Policy", () => {
+  it("says so, and Add starts one, empty", async () => {
+    await offered("Unchanged leave");
+    open("/policies/FR");
+
+    expect(
+      await screen.findByRole("heading", { name: "No Policy for France yet" }),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Add" }));
+
+    const table = await grid("France");
+    expect(
+      table.getByRole("button", { name: /^Unchanged leave: / }),
+    ).toHaveAccessibleName(
+      "Unchanged leave: 25 days a year, approval in advance, no backdating, from Default",
+    );
+    expect(
+      table.getByRole("button", { name: /^Leave year starts/ }),
+    ).toHaveAccessibleName("Leave year starts: 1 January, from Default");
+  });
+
+  it("goes to a Country's address in capitals, and finds no Country or Account that isn't one", async () => {
+    await addedPolicy("IS");
+    open("/policies/is");
+    await waitFor(() => expect(location()).toBe("/policies/IS"));
+    expect(await grid("Iceland")).toBeTruthy();
+  });
+
+  it.each(["/policies/XX", "/policies/IS/01KZ00000000000000000000ZZ"])(
+    "finds no Policy at %s",
+    async (url) => {
+      open(url);
+
+      expect(
+        await screen.findByRole("heading", { name: /not found/i }),
+      ).toBeInTheDocument();
+    },
+  );
+});
+
+describe("a Policy's grid", () => {
+  it("shows each layer's say, editing only its own column, another's heading opening it", async () => {
+    const type = await offered("Stacked leave");
+    const country = await addedPolicy("UY");
+    await policies.setPolicyType(country.id, type.id, {
+      ...annual,
+      allowance: 20,
+    });
+    await addedPolicy("UY", acme);
+    open(`/policies/UY/${acme}`);
+
+    const table = await grid("Acme Construction in Uruguay");
+    const row = within(
+      table.getByRole("rowheader", { name: /^Stacked leave/ }).closest("tr")!,
+    );
+    const cells = row.getAllByRole("cell");
+    expect(cells[0]).toHaveTextContent("25 days a year");
+    expect(cells[1]).toHaveTextContent("20 days a year");
+    expect(
+      within(cells[2]).getByRole("button", { name: /^Stacked leave: / }),
+    ).toHaveAccessibleName(
+      "Stacked leave: 20 days a year, approval in advance, no backdating, from Uruguay",
+    );
+    // Only the Policy's own column has buttons.
+    expect(within(cells[1]).queryByRole("button")).toBeNull();
+    expect(table.getByRole("link", { name: /^Uruguay/ })).toHaveAttribute(
+      "href",
+      "/policies/UY",
+    );
+  });
+
+  it("sets a Type in its own column, saying what the layer above gives, and hands it back", async () => {
+    await offered("Handed leave");
+    await addedPolicy("PH");
+    open("/policies/PH");
+
+    fireEvent.click(
+      await (
+        await grid("Philippines")
+      ).findByRole("button", {
+        name: /^Handed leave: /,
+      }),
+    );
+    const form = await dialog();
+    expect(
+      screen.getByText(/^Default gives: 25 days a year, approval in advance/),
+    ).toBeVisible();
+    fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "30" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    const set = await (
+      await grid("Philippines")
+    ).findByRole("button", {
+      name: "Handed leave: 30 days a year, approval in advance, no backdating",
+    });
+    fireEvent.click(set);
+    fireEvent.click(
+      (await dialog()).getByRole("button", { name: "Use Default’s" }),
+    );
+
+    expect(
+      await (
+        await grid("Philippines")
+      ).findByRole("button", {
+        name: "Handed leave: 25 days a year, approval in advance, no backdating, from Default",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("withdraws a Type in a Country Policy, struck through", async () => {
+    await offered("Dropped leave");
+    await addedPolicy("HR");
+    open("/policies/HR");
+
+    fireEvent.click(
+      await (
+        await grid("Croatia")
+      ).findByRole("button", {
+        name: /^Dropped leave: /,
+      }),
+    );
+    fireEvent.click(
+      (await dialog()).getByRole("button", { name: "Withdraw in Croatia" }),
+    );
+
+    const withdrawn = await (
+      await grid("Croatia")
+    ).findByRole("button", { name: "Dropped leave: Withdrawn" });
+    expect(within(withdrawn).getByText("Withdrawn")).toHaveClass(
+      "line-through",
+    );
+  });
+
+  it("offers no withdrawing in an Account Policy", async () => {
+    await offered("Firm leave");
+    await addedPolicy("EG", acme);
+    open(`/policies/EG/${acme}`);
+
+    fireEvent.click(
+      await (
+        await grid("Acme Construction in Egypt")
+      ).findByRole("button", { name: /^Firm leave: / }),
+    );
+
+    const form = await dialog();
+    expect(form.getByRole("button", { name: "Save" })).toBeInTheDocument();
+    expect(form.queryByRole("button", { name: /^Withdraw/ })).toBeNull();
+  });
+
+  it("sets its Leave year, or leaves it to the layer above", async () => {
+    await addedPolicy("NP");
+    open("/policies/NP");
+
+    fireEvent.click(
+      await (
+        await grid("Nepal")
+      ).findByRole("button", {
+        name: /^Leave year starts/,
+      }),
+    );
+    let form = await dialog();
+    fireEvent.change(form.getByRole("combobox", { name: "Month" }), {
+      target: { value: "4" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    const set = await (
+      await grid("Nepal")
+    ).findByRole("button", { name: "Leave year starts: 1 April" });
+
+    fireEvent.click(set);
+    form = await dialog();
+    fireEvent.click(form.getByRole("button", { name: "Use Default’s" }));
+
+    expect(
+      await (
+        await grid("Nepal")
+      ).findByRole("button", {
+        name: "Leave year starts: 1 January, from Default",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("lists a Country's Account Policies under its grid", async () => {
+    await addedPolicy("SN", acme);
+    open("/policies/SN");
+
+    const accounts = within(
+      (
+        await screen.findByRole("heading", {
+          name: "Accounts with a Policy of their own here",
+        })
+      ).closest("section")!,
+    );
+    expect(
+      accounts.getByRole("link", { name: "Acme Construction" }),
+    ).toHaveAttribute("href", `/policies/SN/${acme}`);
+  });
+});
+
+describe("a Policy's Changes", () => {
+  it("lists its own and every Type's, a cell's by its Type's name", async () => {
+    const type = await offered("Chronicled leave");
+    const policy = await addedPolicy("SB");
+    await policies.setPolicyType(policy.id, type.id, {
+      ...annual,
+      allowance: 12.5,
+    });
+    open("/policies/SB?view=changes");
+
+    const changes = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    );
+    const [edited] = changes.getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      "Chronicled leaveNot set here → 12.5 days a year, approval in advance, no backdating",
+    );
+    expect(
+      changes.getByText("Type Chronicled leave", { exact: false }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("removing a Policy", () => {
+  it("removes an empty one, adds it again, and shows both in its Changes", async () => {
+    const policy = await addedPolicy("ZW");
+    open("/policies/ZW");
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Remove Zimbabwe’s Policy" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add" }, { timeout: 3000 }),
+    );
+    await grid("Zimbabwe");
+    expect((await policies.policyAt("ZW", null))?.id).toBe(policy.id);
+
+    fireEvent.click(screen.getByRole("link", { name: "Changes" }));
+
+    const changes = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    );
+    const kinds = changes
+      .getAllByRole("listitem")
+      .map((item) => item.querySelector("header")?.textContent ?? "");
+    expect(kinds.slice(0, 3)).toEqual([
+      "Added againAlice",
+      "RemovedAlice",
+      "AddedAlice",
+    ]);
+  });
+
+  it("offers no Remove for a Policy that sets something", async () => {
+    await addedPolicy("TO");
+    const policy = (await policies.policyAt("TO", null))!;
+    await policies.setLeaveYear(policy.id, { day: 1, month: 7 });
+    open("/policies/TO");
+
+    await grid("Tonga");
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+  });
+});

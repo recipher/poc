@@ -19,9 +19,14 @@ import DefaultPolicy, {
   loader as defaultPolicyLoader,
 } from "../routes/policies-default";
 import Entitlements from "../routes/policies-entitlements";
-import PoliciesIndex, {
-  loader as policiesIndexLoader,
-} from "../routes/policies-index";
+import PoliciesIndex from "../routes/policies-index";
+import PoliciesList, {
+  loader as policiesListLoader,
+} from "../routes/policies-list";
+import Policy, {
+  action as policyAction,
+  loader as policyLoader,
+} from "../routes/policy";
 import Sections, { loader as sectionsLoader } from "../routes/sections";
 import Team, { loader as teamLoader } from "../routes/team";
 import TeamIndex from "../routes/team-index";
@@ -101,15 +106,23 @@ export function renderAt(
                 loader: policiesLoader,
                 children: [
                   {
-                    index: true,
-                    Component: PoliciesIndex,
-                    loader: policiesIndexLoader,
-                  },
-                  {
-                    path: "default",
-                    Component: DefaultPolicy,
-                    loader: defaultPolicyLoader,
-                    action: defaultPolicyAction,
+                    Component: PoliciesList,
+                    loader: policiesListLoader,
+                    children: [
+                      { index: true, Component: PoliciesIndex },
+                      {
+                        path: "default",
+                        Component: DefaultPolicy,
+                        loader: defaultPolicyLoader,
+                        action: defaultPolicyAction,
+                      },
+                      {
+                        path: ":country/:accountId?",
+                        Component: Policy,
+                        loader: policyLoader,
+                        action: policyAction,
+                      },
+                    ],
                   },
                   { path: "entitlements", Component: Entitlements },
                 ],

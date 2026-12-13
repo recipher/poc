@@ -1,14 +1,20 @@
-import { redirect } from "react-router";
+import { useEffect } from "react";
+import { useNavigate } from "react-router";
 
-/** Policies opens at the Default Policy. */
-export function loader() {
-  return redirect("/policies/default");
-}
+/** From `md` up, where the list has room beside a Policy. */
+const wide = "(min-width: 48rem)";
 
 /**
- * Never drawn, as the loader always redirects, but it makes `/policies` a
- * page, not a resource route, so a refusal shows the root's error boundary.
+ * Policies opens at the Default Policy, beside the list. Below `md`, where
+ * the list and a Policy don't both fit, it's the list alone.
  */
 export default function PoliciesIndex() {
+  const navigate = useNavigate();
+  useEffect(() => {
+    // Where the width can't be told, as in tests, it's wide.
+    if (window.matchMedia?.(wide).matches ?? true) {
+      void navigate("/policies/default", { replace: true });
+    }
+  }, [navigate]);
   return null;
 }
