@@ -11,13 +11,14 @@ import {
   drainAfterWrite,
   type Publisher,
 } from "@poc/events/server";
+import type { Viewable } from "@poc/fga";
 import { addChange, readHistory } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import type { StandingDay } from "../lib/balances.ts";
-import { partsOf } from "../lib/days.ts";
+import { addDays, partsOf } from "../lib/days.ts";
 import {
   effectivePolicy,
   type EffectivePolicy,
@@ -31,6 +32,7 @@ import {
   earliestFirstDay,
   slotsOf,
   spanProblem,
+  type StandingState,
   standingStates,
   startingState,
   type TimeOffSpan,
@@ -148,6 +150,21 @@ export interface TimeOffWorker {
   startDate: string;
 }
 
+/**
+ * A Worker off on a day: a day their Standing Time off counts, and which
+ * half, `null` for all day.
+ */
+export interface DayOff {
+  date: string;
+  workerId: string;
+  workerName: string;
+  timeOffId: string;
+  typeId: string;
+  typeName: string;
+  state: StandingState;
+  half: "morning" | "afternoon" | null;
+}
+
 /** What Time's pages read and write of Time off. */
 export interface TimeOffData {
   /**
@@ -176,6 +193,19 @@ export interface TimeOffData {
     from: string,
     to: string,
   ): Promise<StandingDay[]>;
+  /**
+   * Each day from `from` to `to` that Standing Time off of a Worker in use
+   * among `managed` (`"all"` for every Worker) counts, by date then the
+   * Worker's name: the days it has counted, and an Open Absence's Working
+   * days after those up to `today`, except a day the Worker's other Time
+   * off holds.
+   */
+  offAmong(
+    managed: Viewable,
+    from: string,
+    to: string,
+    today: string,
+  ): Promise<DayOff[]>;
   /**
    * Adds Time off the Worker enters themself, on `today`, by the User, as
    * Requested when its Type needs approval and Recorded when it doesn't,
@@ -776,6 +806,109 @@ export function createTimeOffData(
         date: row.date,
         amount: Number(row.amount),
       }));
+    },
+
+    async offAmong(managed, from, to, today) {
+      /** Standing Time off of a Worker in use among `managed`. */
+      const standing = db
+        .selectFrom("timeOff")
+        .innerJoin("types", "types.id", "timeOff.typeId")
+        .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
+        .where("timeOff.state", "in", standingStates)
+        .where("workerCopies.archived", "=", false)
+        .$if(managed !== "all", (query) =>
+          query.where(
+            "timeOff.workerId",
+            "=",
+            sql<string>`any(${managed}::text[])`,
+          ),
+        )
+        .select([
+          "timeOff.id as timeOffId",
+          "timeOff.workerId",
+          "workerCopies.name as workerName",
+          "timeOff.typeId",
+          "types.name as typeName",
+          "timeOff.state",
+          "timeOff.firstDay",
+          "timeOff.startsAfternoon",
+        ]);
+      const [counted, open] = await Promise.all([
+        standing
+          .innerJoin("timeOffDays", "timeOffDays.timeOffId", "timeOff.id")
+          .select(["timeOffDays.date", "timeOffDays.amount"])
+          .where("timeOffDays.date", ">=", from)
+          .where("timeOffDays.date", "<=", to)
+          .execute(),
+        // Open Absence holds days to today, counted only as far as written.
+        standing
+          .where("timeOff.lastDay", "is", null)
+          .where("timeOff.firstDay", "<=", to < today ? to : today)
+          .select((eb) =>
+            eb
+              .selectFrom("timeOffDays")
+              .select((days) => days.fn.max("date").as("written"))
+              .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
+              .as("written"),
+          )
+          .execute(),
+      ]);
+      const off: DayOff[] = counted.map((row) => ({
+        date: row.date,
+        workerId: row.workerId,
+        workerName: row.workerName,
+        timeOffId: row.timeOffId,
+        typeId: row.typeId,
+        typeName: row.typeName,
+        state: row.state as StandingState,
+        half:
+          Number(row.amount) === 1
+            ? null
+            : row.date === row.firstDay && row.startsAfternoon
+              ? "afternoon"
+              : "morning",
+      }));
+      const held = new Set(
+        off.map(({ workerId, date }) => `${workerId}:${date}`),
+      );
+      for (const absence of open) {
+        const after = absence.written ? addDays(absence.written, 1) : null;
+        const first = [absence.firstDay, after, from]
+          .filter((day): day is string => day !== null)
+          .reduce((latest, day) => (day > latest ? day : latest));
+        const last = to < today ? to : today;
+        if (first > last) continue;
+        const calendar = await calendarFor(absence.workerId, first, last);
+        if (!calendar) continue;
+        const startsAfternoon =
+          first === absence.firstDay && absence.startsAfternoon;
+        const { days } = countTimeOff(calendar, {
+          firstDay: first,
+          lastDay: last,
+          startsAfternoon,
+          endsMorning: false,
+        });
+        for (const { date, amount } of days) {
+          if (held.has(`${absence.workerId}:${date}`)) continue;
+          off.push({
+            date,
+            workerId: absence.workerId,
+            workerName: absence.workerName,
+            timeOffId: absence.timeOffId,
+            typeId: absence.typeId,
+            typeName: absence.typeName,
+            state: absence.state as StandingState,
+            half: amount === 1 ? null : "afternoon",
+          });
+        }
+      }
+      return off.sort(
+        (a, b) =>
+          a.date.localeCompare(b.date) ||
+          a.workerName.localeCompare(b.workerName) ||
+          a.workerId.localeCompare(b.workerId) ||
+          (a.half === "afternoon" ? 1 : 0) - (b.half === "afternoon" ? 1 : 0),
+      );
     },
 
     async addTimeOff(input, today) {
