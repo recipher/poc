@@ -28,6 +28,16 @@ _Avoid_: Category, kind, class
 A kind of time off **Workers** may take, such as Annual leave or Sickness, in one **Family** and the same in every **Country**. A **Type** is **Archived** rather than deleted.
 _Avoid_: Leave type, absence code, reason, category
 
+### Sections
+
+**My time**:
+The section of the Time **App** where a **User** who is a **Worker** sees their own **Time off**, calendar and **Balances**, asks for **Leave** and reports **Absence**. Nobody else acts there for them.
+_Avoid_: My leave, self-service, dashboard
+
+**Team**:
+The section of the Time **App** where a **User** sees the **Workers** they are an **Approver** of, with their **Time off** and **Balances**, decides their requests and records for them. Nobody sets a Team: it is whoever the **User** is an **Approver** of at that moment, and is not a group of **Workers**.
+_Avoid_: Team (as a group of **Workers**), department, direct reports, my people
+
 ### Policies
 
 **Policy**:
@@ -78,6 +88,14 @@ _Avoid_: Withdrawn, revoked, deleted, retracted
 The state of time off whose **Type** needs no approval, such as sickness, from the moment it's entered, by the **Worker** or for them. Nobody decides it.
 _Avoid_: Reported (what a **Worker** does, not the state), logged, auto-approved
 
+**Standing**:
+**Time off** that is **Requested**, **Approved** or **Recorded**: it holds its days, so nothing else of the **Worker**'s may overlap it, and it is what a **Balance** and a **Recount** count. **Declined** and **Cancelled** Time off is not.
+_Avoid_: Live (a **Schedule**'s state), active, current, open
+
+**Open**:
+**Absence** with no end date yet, which grows by a day at a time until someone gives it one. Being Open is not a state: Open **Absence** is **Recorded**. A **Worker** has at most one.
+_Avoid_: Ongoing, indefinite, unending
+
 ### Counting
 
 **Half day**:
@@ -107,5 +125,5 @@ Days an **Administrator** adds to or takes from one **Worker**'s **Entitlement**
 _Avoid_: Override, correction, carry-over, manual entry
 
 **Balance**:
-What's left of an **Entitlement**: the **Entitlement** less the days taken, booked and awaiting a decision. It may fall below nothing, and nothing is refused for want of it.
+What's left of an **Entitlement**: the **Entitlement** less the days of **Standing** Time off: those taken, which are days gone of **Approved** or **Recorded** Time off, those booked, which are its days still to come, and those awaiting a decision, which are **Requested**. It may fall below nothing, and nothing is refused for want of it.
 _Avoid_: Remaining, days left (as a term), accrued balance

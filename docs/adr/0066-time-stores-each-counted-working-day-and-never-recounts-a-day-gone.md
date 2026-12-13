@@ -6,7 +6,7 @@ A day of **Leave** or **Absence** counts by the **Worker**'s **Working days** as
 - **Only counted days have rows.** Time off left counting nothing has none.
 - **Open Absence.** Absence with no end date grows a day at a time. Its rows run to its last write, and the days since are worked out when read, by the calendar as it stands. Before Time applies any change to a calendar it first writes every open Absence's rows up to today, by the calendar as it was, so the days worked out on read are always ones no change has touched.
 - **A correction** to the dates of time off keeps the rows of the days it still covers, counts only the days it newly covers, by the calendar then, and deletes the rows of days it no longer covers.
-- **Declined and Cancelled** time off keeps its rows as they were when it closed, never recounted. A Balance sums live time off only.
+- **Declined and Cancelled** time off keeps its rows as they were when it closed, never recounted. A Balance sums **Standing** time off only.
 
 ## Considered Options
 
@@ -18,5 +18,6 @@ A day of **Leave** or **Absence** counts by the **Worker**'s **Working days** as
 
 - `time_app` may delete from `time_off_days`, for a Recount and a correction: an exception to it never deleting.
 - Every path that applies a calendar change (a Holiday Country-year, a Working week, an Account's Closures and Worked Holidays, a Worker's Country, Region or Account) must write open Absence up to today first, then recount the days to come, in one transaction. One that skips the first step lets the change reach days gone.
+- That transaction is the receiver's own, the one that applies the Event to Time's Copy, and an `announced` Event that changes a Copy recounts as a `changed` one does. A retried Event is skipped whole by the Copy's `version` check, so a Recount is never half done.
 - A day is gone once its date is over in UTC, wherever the Worker is.
 - A past Leave year's Balance can still read differently after a Policy change, since the Entitlement isn't stored. Only the days taken are fixed.
