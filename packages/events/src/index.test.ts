@@ -25,6 +25,7 @@ import {
   isOwningAppRecordEvent,
   isPayGroupEvent,
   isRecordEvent,
+  isWorkingWeekEvent,
   legalEntityRecord,
   legalEntityDetail,
   legalEntityDetailTypes,
@@ -47,6 +48,10 @@ import {
   workerFields,
   workerRecord,
   workerSource,
+  workingWeekAnnouncedDetailType,
+  workingWeekDetail,
+  workingWeekDetailTypes,
+  workingWeekRecord,
 } from "./index.ts";
 
 const by = { id: "auth0|alice", name: "Alice Admin", email: "alice@x.test" };
@@ -450,6 +455,106 @@ describe("telling Entities' Events apart", () => {
         source: accountSource,
         detailType: accountDetailTypes.added,
         detail: { id: "01KH00000000000000000000E7", by, account },
+      }),
+    ).toBe(false);
+  });
+});
+
+const workingWeek = {
+  id: "01KH00000000000000000000K1",
+  country: "AE",
+  days: [1, 2, 3, 4, 5],
+  removed: false,
+  version: 2,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+describe("a Working week Event's detail", () => {
+  const detail = { id: "01KH00000000000000000000E8", by, workingWeek };
+
+  it("accepts the whole Working week with its id and Author, with or without the changed fields' before", () => {
+    expect(workingWeekDetail.parse(detail)).toEqual(detail);
+    const changed = { ...detail, before: { days: [1, 2, 3, 4, 7] } };
+    expect(workingWeekDetail.parse(changed)).toEqual(changed);
+  });
+
+  it("accepts a removed Working week", () => {
+    const removed = {
+      ...detail,
+      workingWeek: { ...workingWeek, removed: true },
+    };
+    expect(workingWeekDetail.parse(removed)).toEqual(removed);
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(workingWeekRecord.parse({ ...workingWeek, createdBy: by })).toEqual(
+      workingWeek,
+    );
+  });
+
+  it("refuses days that aren't ISO weekdays, and a Working week with none", () => {
+    for (const days of [[0, 1], [1, 8], [1.5], []]) {
+      expect(
+        workingWeekDetail.safeParse({
+          ...detail,
+          workingWeek: { ...workingWeek, days },
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("names two from Entities, and Working week announced, each with a Working week's schema", () => {
+    expect(Object.values(workingWeekDetailTypes)).toEqual([
+      "Working week added",
+      "Working week changed",
+    ]);
+    expect(workingWeekAnnouncedDetailType).toBe("Working week announced");
+    for (const detailType of [
+      ...Object.values(workingWeekDetailTypes),
+      workingWeekAnnouncedDetailType,
+    ] as const) {
+      expect(detailSchemas[detailType]).toEqual({
+        source: "poc.entities",
+        schema: workingWeekDetail,
+      });
+    }
+  });
+
+  it.each(Object.values(workingWeekDetailTypes))(
+    "is about a record that a Copy is kept of, but not an owning App's: %s",
+    (detailType) => {
+      const event = { source: entitiesSource, detailType, detail } as const;
+      expect(isRecordEvent(event)).toBe(true);
+      expect(isOwningAppRecordEvent(event)).toBe(false);
+    },
+  );
+
+  it("isn't a record Event when announced again", () => {
+    expect(
+      isRecordEvent({
+        source: entitiesSource,
+        detailType: workingWeekAnnouncedDetailType,
+        detail,
+      }),
+    ).toBe(false);
+  });
+
+  it("is told apart from Entities' others: each of the three, and nothing else", () => {
+    for (const detailType of [
+      ...Object.values(workingWeekDetailTypes),
+      workingWeekAnnouncedDetailType,
+    ]) {
+      const event = { source: entitiesSource, detailType, detail } as BusEvent;
+      expect(isWorkingWeekEvent(event)).toBe(true);
+      expect(isLegalEntityEvent(event)).toBe(false);
+      expect(isPayGroupEvent(event)).toBe(false);
+    }
+    expect(
+      isWorkingWeekEvent({
+        source: entitiesSource,
+        detailType: payGroupDetailTypes.added,
+        detail: { id: "01KH00000000000000000000E9", by, payGroup },
       }),
     ).toBe(false);
   });
@@ -1013,7 +1118,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(30);
+    expect(Object.keys(detailSchemas)).toHaveLength(33);
   });
 });
 

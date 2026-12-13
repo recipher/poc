@@ -157,7 +157,11 @@ describe("EntitiesOutboxSweep", () => {
     );
     expect(
       details.map((detail) =>
-        "legalEntity" in detail ? detail.legalEntity : detail.payGroup,
+        "legalEntity" in detail
+          ? detail.legalEntity
+          : "payGroup" in detail
+            ? detail.payGroup
+            : detail.workingWeek,
       ),
     ).toEqual([
       expect.objectContaining({ id, archived: false, version: 1 }),
