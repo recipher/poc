@@ -5,12 +5,19 @@ import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
 import { render, screen } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 
+import {
+  policiesDataContext,
+  type PoliciesData,
+} from "../data/policies.server";
 import { timeDataContext, type TimeData } from "../data/workers.server";
 import Home, { loader as homeLoader } from "../routes/home";
 import MyTime, { loader as myTimeLoader } from "../routes/my-time";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
 import Policies, { loader as policiesLoader } from "../routes/policies";
-import DefaultPolicy from "../routes/policies-default";
+import DefaultPolicy, {
+  action as defaultPolicyAction,
+  loader as defaultPolicyLoader,
+} from "../routes/policies-default";
 import Entitlements from "../routes/policies-entitlements";
 import PoliciesIndex, {
   loader as policiesIndexLoader,
@@ -29,7 +36,8 @@ import { TestRoot, TestRootError } from "./test-root";
  * Administrator's unless given, signed in with `email`. With `unavailable`, FGA doesn't answer.
  * `asker`, if given, answers in their place, to watch what's asked.
  * `shellOrigin`, if given, is the Shell's origin, as the root loader gives
- * it when framed; without it, the page is as in Isolation.
+ * it when framed; without it, the page is as in Isolation. `policies` are
+ * Time's Types and Policies, as the User writes them: none unless given.
  */
 export function renderAt(
   url: string,
@@ -40,8 +48,10 @@ export function renderAt(
     asker = fakeAsker(grants, { unavailable }),
     shellOrigin,
     email = "someone@example.com",
+    policies,
   }: {
     email?: string;
+    policies?: PoliciesData;
     grants?: Grants;
     unavailable?: boolean;
     asker?: Asker;
@@ -50,6 +60,7 @@ export function renderAt(
 ) {
   const context = new RouterContextProvider();
   context.set(timeDataContext, data);
+  if (policies) context.set(policiesDataContext, policies);
   context.set(fgaContext, asker);
   context.set(userContext, { id: "auth0|user", name: "A User", email });
   const Stub = createRoutesStub(
@@ -81,7 +92,12 @@ export function renderAt(
                     Component: PoliciesIndex,
                     loader: policiesIndexLoader,
                   },
-                  { path: "default", Component: DefaultPolicy },
+                  {
+                    path: "default",
+                    Component: DefaultPolicy,
+                    loader: defaultPolicyLoader,
+                    action: defaultPolicyAction,
+                  },
                   { path: "entitlements", Component: Entitlements },
                 ],
               },

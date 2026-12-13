@@ -5,6 +5,10 @@ import * as createListCache from "./2026121302_create_list_cache.ts";
 import * as createLegalEntityAndPayGroupCopies from "./2026121303_create_legal_entity_and_pay_group_copies.ts";
 import * as createHolidayCountryYears from "./2026121304_create_holiday_country_years.ts";
 import * as indexWorkerCopiesByEmail from "./2026121310_index_worker_copies_by_email.ts";
+import * as createHistory from "./2026121500_create_history.ts";
+import * as addHistoryReason from "./2026121501_add_history_reason.ts";
+import * as createTypesAndPolicies from "./2026121502_create_types_and_policies.ts";
+import * as seedDefaultPolicy from "./2026121503_seed_default_policy.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -15,4 +19,8 @@ export const migrations: Migrations = {
     createLegalEntityAndPayGroupCopies,
   "2026121304_create_holiday_country_years": createHolidayCountryYears,
   "2026121310_index_worker_copies_by_email": indexWorkerCopiesByEmail,
+  "2026121500_create_history": createHistory,
+  "2026121501_add_history_reason": addHistoryReason,
+  "2026121502_create_types_and_policies": createTypesAndPolicies,
+  "2026121503_seed_default_policy": seedDefaultPolicy,
 };
