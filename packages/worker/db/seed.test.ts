@@ -10,7 +10,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { createWorkerData } from "../app/data/workers.server.ts";
 import { removeNotes } from "../app/test/notes.ts";
-import { seed } from "./seed.ts";
+import { localSeed, seed } from "./seed.ts";
 import type { DB, Workers } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
@@ -114,7 +114,7 @@ afterEach(async () => {
     .where("recordId", "=", sanne.id)
     .execute();
   await owner.deleteFrom("workers").where("id", "=", sanne.id).execute();
-  await runSeed(owner, seed);
+  await runSeed(owner, localSeed);
   await owner.deleteFrom("outbox").execute();
 });
 
@@ -625,10 +625,20 @@ describe("Worker's seeded Copies of Entities' Legal Entities and Pay groups", ()
       .where("id", "=", payGroup.id)
       .execute();
 
-    await runSeed(owner, seed);
+    await runSeed(owner, localSeed);
 
     expect(await legalEntities()).toContainEqual(movedLegalEntity);
     expect(await payGroups()).toContainEqual(movedPayGroup);
+  });
+
+  it("are left out of a deployed stage's seed, which Entities' announce fills instead", async () => {
+    await owner.deleteFrom("payGroupCopies").execute();
+    await owner.deleteFrom("legalEntityCopies").execute();
+
+    await runSeed(owner, seed);
+
+    expect(await legalEntities()).toEqual([]);
+    expect(await payGroups()).toEqual([]);
   });
 });
 

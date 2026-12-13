@@ -718,8 +718,11 @@ const notes = workers.flatMap(({ id, accountId }, index) => {
  * the seed or is Archived, bumping its `version` and announcing it, and
  * leaves the others exactly as they are. Then the seeded Notes missing,
  * which, as every Note, are never changed. Then Worker's Copy of Account's
- * seeded Accounts, and its Copies of Entities' seeded Legal Entities and
- * Pay groups.
+ * seeded Accounts.
+ *
+ * It writes no Copy of Entities' Legal Entities or Pay groups: on a
+ * deployed stage Entities' `npm run announce` fills them from what Entities
+ * holds, which may not be its seed (`localSeed`).
  */
 export const seed: Seed<DB> = async (db) => {
   await reseed(db, { table: "workers", rows: workers, seededAt });
@@ -743,7 +746,19 @@ export const seed: Seed<DB> = async (db) => {
         .map(({ email }) => email),
     })),
   );
-  // Worker's Copies of the Legal Entities and Pay groups Entities seeds.
+};
+
+/**
+ * `seed`, then Worker's Copies of the Legal Entities and Pay groups
+ * Entities seeds, for a local database and the tests, where no Entities
+ * runs beside Worker to announce them, so a Worker's Pay group can be
+ * chosen. Never on a deployed stage: there Entities may hold another Pay
+ * group of a seeded one's name, under another id, as one its Pay groups
+ * migration gave a Legal Entity, and a seeded Copy of it would offer that
+ * Pay group twice.
+ */
+export const localSeed: Seed<DB> = async (db) => {
+  await seed(db);
   await seedCopy(db, "legalEntityCopies", legalEntities);
   await seedCopy(db, "payGroupCopies", payGroups);
 };

@@ -15,8 +15,8 @@ type Seeded<T> = Omit<Insertable<T>, "archived" | "version">;
 /**
  * Worker's hand-kept Copy of Entities' 12 seeded Legal Entities, Internal
  * ones included, as Entities' Events would leave them, for `seedCopy` to
- * write at `version` 1, so a Worker's Pay group can be chosen locally and
- * on `qa`. Entities' own seed (`external/entities/db/seeded-legal-entities.ts`)
+ * write at `version` 1, so a Worker's Pay group can be chosen locally
+ * (`localSeed`). Entities' own seed (`external/entities/db/seeded-legal-entities.ts`)
  * holds the same ids, legal names, Countries and Accounts: change one list,
  * change the other. Neither App imports the other's, and drift is harmless,
  * since an Event at a higher `version` overwrites a Copy, and Entities'
