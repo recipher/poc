@@ -9,6 +9,7 @@
  * this week, day by day. Several Accounts narrow by the search and group the
  * list. Nothing carries a reason.
  */
+import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { Dialog, DialogContent, DialogTitle } from "@poc/ui/components/dialog";
 import { Input } from "@poc/ui/components/input";
@@ -144,7 +145,11 @@ export default function VariantC() {
 
       <section className="min-w-0 flex-1">
         {workerId ? (
-          <WorkerPage key={workerId} workerId={workerId} />
+          <WorkerPage
+            key={workerId}
+            workerId={workerId}
+            onBack={() => setChosen(null)}
+          />
         ) : (
           <ThisWeek onWorker={setChosen} />
         )}
@@ -225,7 +230,13 @@ function ThisWeek({ onWorker }: { onWorker: (id: string) => void }) {
   );
 }
 
-function WorkerPage({ workerId }: { workerId: string }) {
+function WorkerPage({
+  workerId,
+  onBack,
+}: {
+  workerId: string;
+  onBack: () => void;
+}) {
   const { all, today, waiting } = useTeam();
   const worker = workerOf(workerId);
   const holders = held(workerId, all, today);
@@ -254,7 +265,18 @@ function WorkerPage({ workerId }: { workerId: string }) {
     <div className="flex flex-col gap-6">
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <h2 className="text-lg font-semibold">{worker.name}</h2>
+          <h2 className="flex items-center gap-1 text-lg font-semibold">
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              aria-label="Back to the team"
+              className="-ml-2"
+              onClick={onBack}
+            >
+              <ArrowLeftIcon className="size-5" />
+            </Button>
+            {worker.name}
+          </h2>
           <p className="text-sm text-muted-foreground">
             {worker.role} · {accountName(worker.accountId)} · {worker.country} ·
             leave year 1 Jan – 31 Dec 2026
