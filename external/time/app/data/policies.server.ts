@@ -139,6 +139,11 @@ export interface PoliciesData {
   /** The Default Policy, which always exists. */
   defaultPolicy(): Promise<Policy>;
   /**
+   * Every Policy in use, the Default among them: what a Worker's Effective
+   * Policy is resolved from, on every read.
+   */
+  policiesInUse(): Promise<Policy[]>;
+  /**
    * The Policy in use at a layer: `country`'s, or with `accountId` that
    * Account's in it. None for a layer with no Policy, or a removed one.
    */
@@ -406,6 +411,23 @@ const policyChangeFields = ({
   removed,
 });
 
+/** A Policy as its page shows it, from its row and its `policy_types` rows. */
+function policyOf(row: PolicyRow, types: readonly PolicyTypeRow[]): Policy {
+  return {
+    id: row.id,
+    version: row.version,
+    country: row.country as Country | null,
+    accountId: row.accountId,
+    leaveYear:
+      row.leaveYearMonth === null || row.leaveYearDay === null
+        ? null
+        : { day: row.leaveYearDay, month: row.leaveYearMonth },
+    entries: Object.fromEntries(
+      types.map((type) => [type.typeId, entryOf(type)]),
+    ),
+  };
+}
+
 /** Whether `error` is a clash on the unique index `index`. */
 function isUniqueClash(error: unknown, index: string) {
   return (
@@ -447,19 +469,7 @@ export function createPoliciesData(
       .selectAll()
       .where("policyId", "=", id)
       .execute();
-    return {
-      id: row.id,
-      version: row.version,
-      country: row.country as Country | null,
-      accountId: row.accountId,
-      leaveYear:
-        row.leaveYearMonth === null || row.leaveYearDay === null
-          ? null
-          : { day: row.leaveYearDay, month: row.leaveYearMonth },
-      entries: Object.fromEntries(
-        types.map((type) => [type.typeId, entryOf(type)]),
-      ),
-    };
+    return policyOf(row, types);
   }
 
   /**
@@ -723,6 +733,28 @@ export function createPoliciesData(
         .where("country", "is", null)
         .executeTakeFirstOrThrow();
       return readPolicy(db, id);
+    },
+
+    async policiesInUse() {
+      const [rows, types] = await Promise.all([
+        db
+          .selectFrom("policies")
+          .select(policyColumns)
+          .where("removed", "=", false)
+          .execute(),
+        db
+          .selectFrom("policyTypes")
+          .innerJoin("policies", "policies.id", "policyTypes.policyId")
+          .selectAll("policyTypes")
+          .where("policies.removed", "=", false)
+          .execute(),
+      ]);
+      return rows.map((row) =>
+        policyOf(
+          row,
+          types.filter(({ policyId }) => policyId === row.id),
+        ),
+      );
     },
 
     async policyAt(country, accountId) {
