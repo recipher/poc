@@ -54,6 +54,19 @@ describe("Time's migrator", () => {
     }
   });
 
+  it("leaves production, which it doesn't seed, only the migrations' Default Policy", async () => {
+    await handler();
+
+    expect(await owner.selectFrom("types").selectAll().execute()).toEqual([]);
+    expect(
+      await owner
+        .selectFrom("policies")
+        .select(["country", "accountId"])
+        .execute(),
+    ).toEqual([{ country: null, accountId: null }]);
+    expect(await owner.selectFrom("timeOff").selectAll().execute()).toEqual([]);
+  });
+
   it("publishes what's in the outbox once it's seeded, and keeps it there, and succeeds, when it can't", async () => {
     await owner
       .insertInto("outbox")
@@ -79,6 +92,10 @@ describe("Time's migrator", () => {
       expect.anything(),
     );
     logged.mockRestore();
+    // The seed's own records, whose Events it never sends.
+    expect(await owner.selectFrom("types").select("id").execute()).toHaveLength(
+      5,
+    );
     expect(
       await owner.selectFrom("outbox").select("detailType").execute(),
     ).toEqual([{ detailType: "Type added" }]);

@@ -1,5 +1,5 @@
 // Makes the suite's database afresh, migrated and seeded with Time's Copies
-// of the platform's seeded Workers and Accounts, then Archives one seeded
+// of the platform's seeded Workers and Accounts and its own records, then Archives one seeded
 // Worker's Copy through `receive`: run by the global setup, under `tsx`,
 // since it imports the vendored `@poc/db`.
 //
@@ -13,6 +13,7 @@ import { workerDetailTypes, workerSource } from "@poc/events";
 
 import { receive } from "../app/data/receive.server.ts";
 import { time } from "../db/local.ts";
+import { localSeedOn } from "../db/seed.ts";
 import { seededAccount } from "../db/seeded-accounts.ts";
 import type { DB } from "../db/types.ts";
 import {
@@ -31,9 +32,10 @@ if (!isDeepStrictEqual(connection, e2eConnection)) {
 }
 
 // Brings the local container up, then drops `time_e2e` (closing a reused
-// server's connections), creates, migrates and seeds it.
+// server's connections), creates, migrates and seeds it, Time's own
+// records dated from the suite's fixed today, as its server reads it.
 await up();
-await recreateDatabase(time, e2eDatabase);
+await recreateDatabase({ ...time, seed: localSeedOn(today) }, e2eDatabase);
 
 // Archives Callum Reid's Copy as Worker's Event would, by passing a
 // hand-made `Worker archived` through `receive`, so every run starts with
