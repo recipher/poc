@@ -1,0 +1,226 @@
+// @vitest-environment node
+import { describe, expect, it } from "vitest";
+
+import {
+  countTimeOff,
+  earliestFirstDay,
+  halvesOn,
+  passedOverText,
+  spanProblem,
+  spanText,
+  startingState,
+  type TimeOffSpan,
+} from "./time-off.ts";
+import type { WorkingCalendar } from "./working-days.ts";
+
+// Counting Time off (ADR 0066, #684): the Working days inside it, a Half
+// day at either end counting 0.5, and what it passes over without counting.
+
+/** Christmas 2026 in England, with Acme's shutdown on Christmas Eve. */
+const calendar: WorkingCalendar = {
+  workingWeek: [1, 2, 3, 4, 5],
+  holidays: { "2026-12-25": "Christmas Day", "2026-12-28": "Boxing Day" },
+  closures: { "2026-12-24": "Christmas shutdown", "2026-12-31": null },
+  workedHolidays: {},
+};
+
+const span = (
+  firstDay: string,
+  lastDay: string,
+  halves: Partial<Pick<TimeOffSpan, "startsAfternoon" | "endsMorning">> = {},
+): TimeOffSpan => ({
+  firstDay,
+  lastDay,
+  startsAfternoon: false,
+  endsMorning: false,
+  ...halves,
+});
+
+describe("counting Time off", () => {
+  it("counts each Working day inside it as a whole day", () => {
+    // Monday 14 to Friday 18 December.
+    const counted = countTimeOff(calendar, span("2026-12-14", "2026-12-18"));
+
+    expect(counted.total).toBe(5);
+    expect(counted.days).toEqual([
+      { date: "2026-12-14", amount: 1 },
+      { date: "2026-12-15", amount: 1 },
+      { date: "2026-12-16", amount: 1 },
+      { date: "2026-12-17", amount: 1 },
+      { date: "2026-12-18", amount: 1 },
+    ]);
+  });
+
+  it("passes over weekend days, Holidays and Closures, naming them", () => {
+    // Wednesday 23 December to Thursday 31 December.
+    const counted = countTimeOff(calendar, span("2026-12-23", "2026-12-31"));
+
+    expect(counted.days.map(({ date }) => date)).toEqual([
+      "2026-12-23",
+      "2026-12-29",
+      "2026-12-30",
+    ]);
+    expect(counted.total).toBe(3);
+    expect(passedOverText(counted.passedOver)).toBe(
+      "2 weekend days, Christmas Day and Boxing Day (Holidays), Christmas shutdown and a Closure (Closures)",
+    );
+  });
+
+  it("counts an afternoon start and a midday end as half days", () => {
+    const counted = countTimeOff(
+      calendar,
+      span("2026-12-14", "2026-12-16", {
+        startsAfternoon: true,
+        endsMorning: true,
+      }),
+    );
+
+    expect(counted.days).toEqual([
+      { date: "2026-12-14", amount: 0.5 },
+      { date: "2026-12-15", amount: 1 },
+      { date: "2026-12-16", amount: 0.5 },
+    ]);
+    expect(counted.total).toBe(2);
+  });
+
+  it.each([
+    ["morning", { endsMorning: true }],
+    ["afternoon", { startsAfternoon: true }],
+  ])("counts the %s of one day as half a day", (_, halves) => {
+    const counted = countTimeOff(
+      calendar,
+      span("2026-12-15", "2026-12-15", halves),
+    );
+
+    expect(counted.days).toEqual([{ date: "2026-12-15", amount: 0.5 }]);
+  });
+
+  it("counts a Half day on a day that isn't a Working day as nothing", () => {
+    const counted = countTimeOff(
+      calendar,
+      span("2026-12-24", "2026-12-24", { startsAfternoon: true }),
+    );
+
+    expect(counted.total).toBe(0);
+    expect(counted.days).toEqual([]);
+    expect(passedOverText(counted.passedOver)).toBe(
+      "Christmas shutdown (Closure)",
+    );
+  });
+
+  it("passes over nothing on Working days alone", () => {
+    const counted = countTimeOff(calendar, span("2026-12-14", "2026-12-14"));
+
+    expect(passedOverText(counted.passedOver)).toBeUndefined();
+  });
+
+  it("names one weekend day as one", () => {
+    const counted = countTimeOff(calendar, span("2026-12-18", "2026-12-19"));
+
+    expect(passedOverText(counted.passedOver)).toBe("1 weekend day");
+  });
+});
+
+describe("the halves Time off holds on a day", () => {
+  it("holds both halves inside it and the halves its ends say", () => {
+    const held = span("2026-12-14", "2026-12-16", {
+      startsAfternoon: true,
+      endsMorning: true,
+    });
+
+    expect(halvesOn(held, "2026-12-14")).toEqual({
+      morning: false,
+      afternoon: true,
+    });
+    expect(halvesOn(held, "2026-12-15")).toEqual({
+      morning: true,
+      afternoon: true,
+    });
+    expect(halvesOn(held, "2026-12-16")).toEqual({
+      morning: true,
+      afternoon: false,
+    });
+    expect(halvesOn(held, "2026-12-17")).toEqual({
+      morning: false,
+      afternoon: false,
+    });
+  });
+});
+
+describe("a span's problem", () => {
+  it("is none for a day or a range", () => {
+    expect(spanProblem(span("2026-12-14", "2026-12-14"))).toBeUndefined();
+    expect(
+      spanProblem(
+        span("2026-12-14", "2026-12-15", {
+          startsAfternoon: true,
+          endsMorning: true,
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("is a last day before the first", () => {
+    expect(spanProblem(span("2026-12-15", "2026-12-14"))).toBe(
+      "The last day can’t be before the first",
+    );
+  });
+
+  it("is one day off in the afternoon and to midday at once", () => {
+    expect(
+      spanProblem(
+        span("2026-12-15", "2026-12-15", {
+          startsAfternoon: true,
+          endsMorning: true,
+        }),
+      ),
+    ).toBe("One day can be all day, the morning or the afternoon");
+  });
+});
+
+describe("the earliest first day a Worker may give", () => {
+  it("is today when the Type can't be backdated: starting today isn't backdating", () => {
+    expect(earliestFirstDay("none", "2026-06-15")).toBe("2026-06-15");
+  });
+
+  it("is that many days back for a Type backdated up to some days", () => {
+    expect(earliestFirstDay(7, "2026-06-15")).toBe("2026-06-08");
+  });
+
+  it("is none for a Type backdated without limit", () => {
+    expect(earliestFirstDay("unlimited", "2026-06-15")).toBeUndefined();
+  });
+});
+
+describe("the state Time off starts in", () => {
+  it("is Requested for a Type that needs approval, and Recorded for one that doesn't", () => {
+    expect(startingState(true)).toBe("requested");
+    expect(startingState(false)).toBe("recorded");
+  });
+});
+
+describe("Time off's dates in words", () => {
+  it("names one day, and which half", () => {
+    expect(spanText(span("2026-06-15", "2026-06-15"))).toBe("15 Jun 2026");
+    expect(
+      spanText(span("2026-06-15", "2026-06-15", { endsMorning: true })),
+    ).toBe("15 Jun 2026 (morning)");
+    expect(
+      spanText(span("2026-06-15", "2026-06-15", { startsAfternoon: true })),
+    ).toBe("15 Jun 2026 (afternoon)");
+  });
+
+  it("names a range and its Half days", () => {
+    expect(spanText(span("2026-06-15", "2026-06-19"))).toBe(
+      "15 Jun 2026 – 19 Jun 2026",
+    );
+    expect(
+      spanText(
+        span("2026-06-15", "2026-06-19", {
+          startsAfternoon: true,
+          endsMorning: true,
+        }),
+      ),
+    ).toBe("15 Jun 2026 (afternoon) – 19 Jun 2026 (morning)");
+  });
+});
