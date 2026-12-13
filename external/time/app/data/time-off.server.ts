@@ -1130,7 +1130,7 @@ export function createTimeOffData(
             .returning(writtenColumns)
             .executeTakeFirstOrThrow();
           // Its counted days stay: a Declined request's frozen.
-          await changed(trx, {
+          await announceChanged(trx, author, {
             before,
             beforeDays: was.days,
             after,
