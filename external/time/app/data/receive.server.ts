@@ -3,12 +3,13 @@
 // (`receive-worker.server.ts`), Account's to its Copy of Accounts
 // (`receive-account.server.ts`), each clearing the cached lists of whoever
 // the change moves, in the same transaction. Entities' go to its Copies of
-// Legal Entities and Pay groups (`receive-entities.server.ts`), Holidays'
-// to its Copy of Country-years (`receive-holidays.server.ts`), clearing
-// nothing. A change to what a Worker's Working days rest on Recounts their
-// Time off to come, and Archiving a Worker cancels their Requested Time off
-// (`recount.server.ts`), in the receiver's transaction, leaving `Time off
-// changed` in the outbox for the caller to drain. `TimeSubscriber`'s handler
+// Legal Entities, Pay groups and Working weeks
+// (`receive-entities.server.ts`), Holidays' to its Copy of Country-years
+// (`receive-holidays.server.ts`), clearing nothing. A change to what a
+// Worker's Working days rest on Recounts their Time off to come, and
+// Archiving a Worker cancels their Requested Time off (`recount.server.ts`),
+// in the receiver's transaction, leaving `Time off changed` in the outbox
+// for the caller to drain. `TimeSubscriber`'s handler
 // (`db/subscriber.ts`) calls it, as `time_app`, and the e2e setup calls it
 // with a hand-made Event.
 import {
@@ -51,7 +52,7 @@ export async function receive(
     case accountSource:
       return receiveAccount(db, event, today);
     case entitiesSource:
-      return receiveEntities(db, event);
+      return receiveEntities(db, event, today);
     case holidaysSource:
       return receiveHolidays(db, event, today);
   }

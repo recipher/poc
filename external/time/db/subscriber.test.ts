@@ -196,6 +196,46 @@ describe("TimeSubscriber", () => {
     ).toMatchObject({ id, archived: true, version: 2 });
   });
 
+  it("applies a Working week Event from its queue to Time's Copy of Working weeks", async () => {
+    const id = "01KH0000000000000000000WW9";
+
+    await expect(
+      handler(
+        batch(
+          "Working week announced",
+          {
+            id: "01KH0000000000000000000EA6",
+            by,
+            workingWeek: {
+              id,
+              country: "SA",
+              days: [1, 2, 3, 4, 7],
+              removed: false,
+              version: 1,
+              updatedAt: "2026-12-05T10:00:00.000Z",
+              updatedBy: by,
+            },
+          },
+          "poc.entities",
+        ),
+      ),
+    ).resolves.toEqual({ batchItemFailures: [] });
+
+    expect(
+      await db
+        .selectFrom("workingWeekCopies")
+        .selectAll()
+        .where("id", "=", id)
+        .executeTakeFirst(),
+    ).toEqual({
+      id,
+      country: "SA",
+      days: [1, 2, 3, 4, 7],
+      removed: false,
+      version: 1,
+    });
+  });
+
   it("applies a Holidays snapshot from its queue to Time's Copy of Country-years", async () => {
     const holidays = [
       { name: "Christmas Day", date: "2041-12-25", regions: [] },

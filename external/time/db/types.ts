@@ -3,6 +3,7 @@
  * Please do not edit it manually.
  */
 
+import type { IsoWeekday } from "../app/lib/days.ts";
 import type { BackdatingKind, Family } from "../app/lib/policies.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Author } from "@poc/db";
@@ -186,6 +187,14 @@ export interface WorkerCopies {
   version: number;
 }
 
+export interface WorkingWeekCopies {
+  country: string;
+  days: ColumnType<IsoWeekday[], number[], number[]>;
+  id: string;
+  removed: boolean;
+  version: number;
+}
+
 export interface DB {
   accountCopies: AccountCopies;
   adjustments: Adjustments;
@@ -201,4 +210,5 @@ export interface DB {
   timeOffDays: TimeOffDays;
   types: Types;
   workerCopies: WorkerCopies;
+  workingWeekCopies: WorkingWeekCopies;
 }
