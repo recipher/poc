@@ -53,7 +53,8 @@ export const shellClientId = "poc-e2e-shell";
  * and the Isolated navigation, from the tuples `e2e/fga.ts` writes as
  * Worker's and Account's drains would:
  *
- * - alice, an Administrator, the suite's only one, sees every Worker.
+ * - alice, an Administrator, the suite's only one, sees every Worker, and
+ *   is a Worker too (`administratorsWorker`), so has all three sections.
  * - bob has no tuples.
  * - paula is a Payroll manager of Acme Construction (`payrollManagerOf`),
  *   who may use Entities but not Worker, so not Time.
@@ -64,9 +65,12 @@ export const shellClientId = "poc-e2e-shell";
  * - wendy is a Workforce manager of Acme Construction, managing only a
  *   Worker Time's Copy doesn't hold (`unheldWorker`), so sees an empty
  *   list in Team.
+ * - kenji is a seeded Worker on tom's Account (`askingWorker`), the Owner
+ *   of his own Worker alone, so has only My time: he asks while tom
+ *   listens for Nudges.
  *
- * tom's, sanne's and wendy's emails are those Account's and Worker's seeds
- * give them.
+ * tom's, sanne's, wendy's and kenji's emails are those Account's and
+ * Worker's seeds give them.
  */
 export const users = {
   alice: { name: "Alice Martin", email: "alice@example.com" },
@@ -75,6 +79,7 @@ export const users = {
   tom: { name: "Tom Hughes", email: "tomhughes@recipher.co.uk" },
   sanne: { name: "Sanne Visser", email: "sannevisser@recipher.co.uk" },
   wendy: { name: "Wendy Cole", email: "wendycole@recipher.co.uk" },
+  kenji: { name: "Kenji Watanabe", email: "kenjiwatanabe@recipher.co.uk" },
 } as const;
 
 export type UserName = keyof typeof users;
@@ -105,12 +110,32 @@ export const ownWorker = {
 };
 
 /**
+ * The seeded Worker on Brightside Homes kenji is, and owns, in Japan: he
+ * asks for Leave in the Nudge test, while tom's Team listens.
+ */
+export const askingWorker = {
+  id: "01KH2DJ200ANPDR339BN0RCDS5",
+  name: "Kenji Watanabe",
+};
+
+/**
  * The Account wendy is a Workforce manager of, and the one Worker on it
  * the suite's FGA store knows of: an id Time's Copy doesn't hold, as when
  * FGA hears of a Worker before Time does.
  */
 export const workforceManagerOf = payrollManagerOf;
 export const unheldWorker = "01KH0000000000000000000W01";
+
+/**
+ * alice's own Worker, Unallocated in the United Kingdom, which no seed
+ * holds: the suite's database setup adds its Copy by a hand-made `Worker
+ * added` through `receive` (`database.ts`), and `fga.ts` makes alice its
+ * Owner, as Worker's drain would, so the Administrator has My time too.
+ */
+export const administratorsWorker = {
+  id: "01KH0000000000000000000A01",
+  name: users.alice.name,
+};
 
 /**
  * The seeded Worker whose Copy the suite's database setup Archives, by a
@@ -122,6 +147,12 @@ export const archivedWorker = {
   id: "01KW360H0040WBB0H0W32RDJE3",
   name: "Callum Reid",
 };
+
+/**
+ * The topic prefix Time's Nudges go under at the stub's broker, as
+ * `poc/<stage>`, in the `Nudges` link Playwright's config hands Time.
+ */
+export const nudgesTopicPrefix = "poc/time-e2e";
 
 /** The suite's own database, beside Time's dev one. */
 export const e2eDatabase = "time_e2e";

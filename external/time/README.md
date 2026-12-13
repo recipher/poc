@@ -1,8 +1,20 @@
 # Time
 
-Time is the third **External App**: a React Router App the Shell frames at `/time`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md) and [Entities](../entities/README.md) are. It frames **Workers**, read-only, as the place their leave, absence and timesheets show. Its Users are exactly Worker's: a **Worker** themself, an **Account Owner**, a **Workforce manager** and an **Administrator**, but not a **Payroll manager** ([ADR 0065](../../docs/adr/0065-an-app-can-share-another-apps-viewers-through-a-fixed-tuple.md)). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks.
+Time is the third **External App**: a React Router App the Shell frames at `/time`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md) and [Entities](../entities/README.md) are. It's where **Workers'** Leave and Absence live: a Worker asks for Time off and sees their Balances, an Approver decides, records and corrects it, and an Administrator sets the Policies it's counted by. Its Users are exactly Worker's: a **Worker** themself, an **Account Owner**, a **Workforce manager** and an **Administrator**, but not a **Payroll manager** ([ADR 0065](../../docs/adr/0065-an-app-can-share-another-apps-viewers-through-a-fixed-tuple.md)). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks.
 
-So far it has sign-in, the App gate, Shell mode and Isolation, [its sections](#sections) (My time a Leave year's calendar where a Worker asks for Time off), [Team's list](#teams-list) and [a Worker's page in Team](#a-workers-page-in-team), read from its own [Copies](#the-database) of the platform's Workers, Accounts, Legal Entities and Pay groups, and it keeps them, and its Copies of Holidays and Working weeks, up to date by [hearing Worker's, Account's, Entities' and Holidays' Events](#hearing-events). Its records of its own are [Types and Policies](#types-and-policies), which an Administrator edits in Policies, and [Time off](#time-off), which a Worker asks for on My time.
+**Three sections** ([Sections](#sections)), each shown only to a User who has it:
+
+- **My time**, for a User who owns a Worker: their Leave year as a calendar, their [Balances](#balances), and [Time off](#time-off) they ask for, report, change, withdraw and cancel themselves, Open Absence included ([My time](#my-time)).
+- **Team**, for an Approver (an Account Owner or Workforce manager) or an Administrator: the Workers whose time they manage, who's off this week and next, and on [a Worker's page](#a-workers-page-in-team) their requests to decide, with the clash, and Time off to record, correct, cancel or end ([Team's list](#teams-list)).
+- **Policies**, for an Administrator: the Types and the Policies that stack over them ([Types and Policies](#types-and-policies)), and the Entitlements, where an Adjustment is made ([Entitlements and Adjustments](#entitlements-and-adjustments)).
+
+**What Time owns**, in [its own database](#the-database): Types, Policies, Adjustments and Time off with its counted days, each with its History. Balances and Entitlements are never stored, but worked out on every read ([ADR 0069](../../docs/adr/0069-entitlements-and-balances-are-worked-out-from-todays-policy-and-nothing-is-versioned.md)), on a **today** that the e2e run fixes ([My time](#my-time)).
+
+**What it announces** ([Time's Events](#times-events)): Types, and every write of Time off, as `poc.time`, through an outbox. The platform's `NudgeForwarder` turns each Time off Event into a Nudge to Time's open pages ([Nudges](#nudges)), and the Inbox tells Approvers of a request and Workers of what others did to theirs, finding them in FGA ([ADR 0072](../../docs/adr/0072-the-inbox-finds-an-apps-recipients-by-asking-fgas-listusers.md)). Policies and Adjustments are never announced.
+
+**What it hears** ([Hearing Events](#hearing-events)): Worker's Workers (Start and Leaving dates included), Account's Accounts (Closures and Worked Holidays included), Entities' Legal Entities, Pay groups and Working weeks, and Holidays' Country-years, kept as **Copies**. A change to what a Worker's Working days rest on [Recounts](#recounts) their Time off still to come.
+
+**Its seed** writes the Copies, and, off production, its own records once, only while it holds no Type ([The database](#the-database)). **Deploying** goes in an order across Apps ([Per stage](#per-stage)), and what only a deployed stage can show is [checked by hand on `qa`](#checking-qa-by-hand).
 
 ## Setup
 
@@ -207,12 +219,18 @@ It runs Time alone, without the Shell and with no platform process running ([ADR
 
 `sst shell` hands out the links your stage had when `npm run dev` last deployed it, so on a new stage, or whenever a change adds a link, run `npm run dev` until it's up, then stop it, before `npm run dev:isolated`. Otherwise it fails on its first request with `"TimeFga" is not linked in your sst.config.ts`, naming whichever link is missing.
 
-What Isolation shows:
+What Isolation shows, needing nothing beyond the platform's `npm run dev` having run since its FGA model last changed:
 
-- **The list is filtered for real**: Time asks the platform's local `dev` FGA store, the one `npm run dev` in the platform's checkout sets up and seeds ([FGA](#fga)), so whom it shows is FGA's answer, as on a stage.
-- **Who you see as**: an Administrator sees every Worker. Impersonating a seeded Account Owner shows only that Account's Workers in Team, and Impersonating a seeded Worker shows only My time. Only the emails in `.env`'s `POC_IMPERSONATE` can be Impersonated.
-- **The Copies are only the seed's**: an Isolated App receives no Events, so Time's Copies hold what its seed wrote and nothing changes them. A Worker added or renamed in Worker doesn't show.
-- **The header's links into other Apps are disabled**, with no Shell to follow them through: the Account and Open in Worker show as text.
+- **Every section, filtered for real**: Time asks the platform's local `dev` FGA store, the one `npm run dev` in the platform's checkout sets up and seeds ([FGA](#fga)), so who has which section, and whom Team lists, is FGA's answer, as on a stage.
+- **Who you see as**: an Administrator has Team and Policies, and sees every Worker. Impersonating a seeded Account Owner shows only that Account's Workers in Team, and Impersonating a seeded Worker shows only My time. Only the emails in `.env`'s `POC_IMPERSONATE` can be Impersonated.
+- **Time's own records**: the seed's Types, Policies, Adjustments and Time off ([The database](#the-database)), and every write to them, with its History.
+- **Nudges from your own writes**: they announce on your personal stage's Bus, whose deployed forwarder nudges Time's topic ([Nudges](#nudges)).
+
+What Isolation **can't** show is anything arriving from another App, since an Isolated App receives no Events:
+
+- **The Copies are only the seed's.** A Worker added or renamed in Worker, a Leaving date set there, an Account's Closures, a Working week changed in Entities or a Holiday in Holidays doesn't show, and nothing is [Recounted](#recounts). The receivers are tested with hand-made Events instead (`app/data/receive-*.test.ts`).
+- **No Notification.** The Inbox hears Time's Events only on a stage, so the Inbox's tests and [`qa`](#checking-qa-by-hand) cover them.
+- **No framing.** The header's links into other Apps are disabled, with no Shell to follow them through: a Worker's Account and Open in Worker show as text.
 
 ### Recounts
 
@@ -259,7 +277,7 @@ Time announces its own records on the platform's Bus as `poc.time`, in `@poc/eve
 - **The `Bus` link**, `platformBus()`'s, grants only `events:PutEvents` on the platform's Bus, and only these four have it: the site, the migrator, the sweep and `TimeSubscriber`, which drains what its [Recounts](#recounts) leave in the outbox after each Event. Delivery is at least once, so a receiver applies a repeat or a late, older `version` as nothing.
 - **`time_app`** may delete from the outbox, so a drain can remove what it published: the role step grants it once the table exists.
 
-In Isolation (`dev:isolated`, under `sst shell`), the writes publish to your personal stage's Bus. The e2e suite links no Bus, so its writes' Events stay in `time_e2e`'s outbox, and each write logs that it couldn't publish.
+In Isolation (`dev:isolated`, under `sst shell`), the writes publish to your personal stage's Bus. The e2e suite links a `Bus` at its stub, which accepts every Event and forwards Time off Events as Nudges, as the platform's forwarder does, and keeps nothing ([e2e](#e2e)).
 
 ## Nudges
 
@@ -268,7 +286,7 @@ My time and Team update while open, so an Approver sees a request arrive and a W
 - **The token route**, `/nudges/token` (`app/routes/nudge-token.ts`, `nudgeTokenLoader("time")`), hands a page with a live Session a token to subscribe. It reads `Realtime`, `Nudges` and `NudgesSecret`, which `platformLinks({ nudges: true })` rebuilds from what the platform publishes to SSM, granting nothing: Time never holds `iot:Publish`. Without them it answers 404, and the page carries on without Nudges.
 - **Who listens**: My time, `useNudges({ kinds: ["worker"], id })` for the User's own Worker; Team's list, `useNudges({ kinds: ["worker"] })`, since any Worker's Time off may move how many there are to decide and who's off, revalidating the Worker's page beside it too; and a Worker's page in Team, for that Worker. Policies and Entitlements don't listen.
 - **A Nudge follows the Event**, a second or two after the write, and nothing replays a lost one: the page is stale until the next Nudge, reconnect or navigation. The platform's forwarder must be deployed with `poc.time` in its rule first.
-- **In Isolation**, the writes announce on your personal stage's Bus, whose forwarder nudges Time's topic, so the pages hear Nudges from your own writes. The e2e suite links no Bus and no Nudge links, so its pages hear none.
+- **In Isolation**, the writes announce on your personal stage's Bus, whose forwarder nudges Time's topic, so the pages hear Nudges from your own writes. The e2e suite stands in for the Bus, the forwarder and IoT with its stub and a local MQTT broker, so its pages hear Nudges too ([e2e](#e2e)).
 
 ## Refilling Copies of Types
 
@@ -295,19 +313,33 @@ It ends by saying how many Types it announced, and on which Bus.
 
 ## Per stage
 
-Each stage, `qa` and production included, comes up in this order, all by hand:
+Every step is by hand: nothing deploys or announces for you, and each announce is safe to run again. Each App deploys from its own checkout, the platform with `npm run deploy:qa` at the repo root on `qa`, and Entities and Time with theirs from `external/entities/` and `external/time/` (`npm run dev` on a personal stage).
 
-1. **The platform first**, from a commit with Time's Admission (its navigation entry, the FGA model's `viewers_of` and the fixed tuples) and `Worker announced`. That publishes the values Time rebuilds its links from, under `/poc/<stage>/platform/…`.
-2. **Then Time**, from `external/time/`: `npm run dev` on a personal stage, `npm run deploy:qa` on `qa`. Its deploy makes its rule on the platform's Bus, so from then on it hears every Worker and Account Event.
-3. **Then the announces**, in any order, each from its own App, so Time's Copies hold what existed before its rule: Worker's `npm run announce` (`packages/worker`), Account's (`packages/account`), Entities' (`external/entities`) and Holidays' (`external/holidays`). Nothing runs them for you, and each is safe to run again.
+### Before the first deploy
 
-**Working weeks** come from Entities alone, and only by its announce on a stage: Entities' seeded Working weeks are never announced by a write. So the order is **Entities deploys** (from a commit with its Working week Events and their announce), **then Time deploys** (its rule hears `poc.entities`), **then `npm run announce` in Entities** (`external/entities`). Until Time hears of a Country's Working week, that Country counts Monday to Friday; when it does, the Time off still to come of its Workers is [Recounted](#recounts).
+On `qa` and production, the hand-made clients first, since the deploys read their secrets:
+
+1. **Time's own**: `poc-time-deploy` in the stage's Auth0 tenant ([The deploy client](#the-deploy-client)) and the `time` client in the stage's Auth0 FGA store ([FGA](#fga)), their five secrets set for the stage ([`qa`](#qa)).
+2. **The Inbox's**, for its Notifications of Time off: the `inbox` client in the stage's Auth0 FGA store (Settings → Authorized Clients), with only the "Read and query" permission, for `InboxSubscriber`'s ListUsers ([ADR 0072](../../docs/adr/0072-the-inbox-finds-an-apps-recipients-by-asking-fgas-listusers.md)). Put its id and secret in the platform's `.env.<stage>` as `FGA_INBOX_CLIENT_ID` and `FGA_INBOX_CLIENT_SECRET`, and set them from the repo root with `npm run secrets:set -- --stage <stage>`, which sets them as `FgaInboxClientId` and `FgaInboxClientSecret` ([docs/development.md](../../docs/development.md), "A stage's FGA" and "Secrets"). The platform's deploy links them to `InboxSubscriber` as `InboxFga`, so set them before it.
+
+Personal stages need none of these: they use the dev tenant's fallback secrets and the local OpenFGA.
+
+### The deploy order
+
+1. **The platform**, from a commit with all of Time's platform side. It brings the FGA model's `account_approver`, `can_manage_time` and `can_decide_time` on `worker` ([ADR 0071](../../docs/adr/0071-time-asks-two-derived-relations-on-the-worker-and-nobody-decides-their-own-request.md)), which its deploy writes to the store; Worker's Leaving date and its Event field; `NudgeForwarder`'s rule widened to `poc.time`, and the server-side Nudge links published to SSM under `/poc/<stage>/platform/realtime/…`, `…/nudges/…` and `…/nudges-secret/…` for Time's `platformLinks({ nudges: true })` ([Nudges](#nudges)); and the Inbox hearing `poc.time`, with its `InboxFga` link, the `time-off` workflow, which the deploy sets up in Novu, and Time's folder. It also publishes everything else Time rebuilds its links from, under `/poc/<stage>/platform/…`, so Time's deploy fails before it.
+2. **Entities**, from a commit with its Working week Events and their announce.
+3. **Time**. Its migrator migrates and, off production, [seeds](#the-database) its own records, once, only while it holds no Type; its deploy makes or updates its rule on the platform's Bus, hearing `poc.worker`, `poc.account`, `poc.entities` and `poc.holidays`.
+4. **Then the announces**, each from its own App, so Time's Copies hold what existed before its rule heard it:
+   - **Entities' `npm run announce`** (`external/entities`), after Time's deploy, which is what makes Time keep Working weeks: a Time from before v2 drops `Working week announced`. Entities' seeded Working weeks are never announced by a write, so until this runs every Country counts Monday to Friday; once Time hears a Country's, the Time off still to come of its Workers is [Recounted](#recounts).
+   - On a new stage, also Worker's (`packages/worker`), Account's (`packages/account`) and Holidays' (`external/holidays`), in any order. On a stage where Time already ran, its Copies hold them, and Worker's Leaving dates arrive as they're set.
+
+Time's own `npm run announce`, of its Types ([Refilling Copies of Types](#refilling-copies-of-types)), needn't run: no App keeps a Copy of them yet.
 
 **Removing a stage** goes the other way: remove Time's stage (`npx sst remove --stage <stage>` here) before the platform's, since its rule sits on the platform's Bus and its cluster in the platform's subnets.
 
 ## `qa`
 
-On `qa`, Time runs at `https://time.poc.qa.testglobal.net`, framed by the Shell at `https://platform.poc.qa.testglobal.net/time`. Its site declares that hostname on the `qa` zone (`poc.qa.testglobal.net`), with its own certificate, DNS record and CloudFront distribution, which SST creates and removes with Time's stage. On `qa` its Auth0 client has no logout URL, since only the Shell signs out there, and has `initiateLoginUri`. It links no Impersonation records: Impersonation is dev-only.
+On `qa`, Time runs at `https://time.poc.qa.testglobal.net`, framed by the Shell at `https://platform.poc.qa.testglobal.net/time`. Its site declares that hostname on the `qa` zone (`poc.qa.testglobal.net`), with its own certificate, DNS record and CloudFront distribution, which SST creates and removes with Time's stage. On `qa` its Auth0 client has no logout URL, since only the Shell signs out there, and has `initiateLoginUri`. It links no Impersonation records: Impersonation is dev-only, so the checks below sign in as each User.
 
 1. **The secrets**: create `poc-time-deploy` on the `qa` tenant, with the scopes [above](#the-deploy-client), and the `time` FGA client on `qa`'s store ([FGA](#fga)), then set their five secrets for `qa` alone, by hand or from `.env.qa` with `npm run secrets:set -- --stage qa`:
 
@@ -319,18 +351,45 @@ On `qa`, Time runs at `https://time.poc.qa.testglobal.net`, framed by the Shell 
    npx sst secret set FgaTimeClientSecret <client secret> --stage qa
    ```
 
-2. **Deploy in the [order above](#per-stage)**: the platform (`npm run deploy:qa` in its checkout), then Time (`npm run deploy:qa` here), then the announces.
+   And the Inbox's `inbox` FGA client, in the platform's checkout ([Before the first deploy](#before-the-first-deploy)).
+
+2. **Deploy in the [order above](#the-deploy-order)**: the platform (`npm run deploy:qa` at the repo root), Entities (`npm run deploy:qa` in `external/entities`), Time (`npm run deploy:qa` here), then Entities' `npm run announce` through Session Manager, as its README shows.
 
 ### Checking `qa` by hand
 
-After each deploy that changes how Time fits with the platform, check on `qa` what no automated test crosses:
+The e2e suite runs Time alone ([e2e](#e2e)), and Isolation can't show anything arriving from another App ([Isolation](#isolation)), so after a deploy that changes how Time fits with the platform, and after Time v2's first, check on `qa`, signed in as each User, with a Worker, an Approver of their Account (an Account Owner or Workforce manager) and an Administrator to hand:
 
-- [ ] Time shows in the Shell's sidebar and opens framed at `/time`.
-- [ ] After the deploy, the four announces fill Time's Copies, and an Administrator sees every Worker in its list.
-- [ ] Impersonating a Worker goes straight to their page. Impersonating an Account Owner shows only that Account's Workers.
-- [ ] A Payroll manager who isn't also a Worker, Account Owner or Workforce manager doesn't see Time in the navigation.
-- [ ] Renaming a Worker in Worker shows the new name in Time after navigating.
-- [ ] A new Worker added in Worker appears in Time's list for its Account's Owner.
+**Framing in the Shell**
+
+- [ ] Time shows in the Shell's sidebar for the Worker, the Approver and the Administrator, and opens framed at `/time`; Time's own URL, opened directly, goes back into the Shell.
+- [ ] The Worker has only My time, with no strip; the Approver has Team (and My time if they're a Worker too), listing only their Account's Workers; the Administrator has Team and Policies, Team listing every Worker.
+- [ ] A Payroll manager who isn't also a Worker, Account Owner or Workforce manager doesn't see Time in the navigation, and `/time` says Not permitted.
+- [ ] On a Worker's page in Team, the Account and Open in Worker go through the Shell to Account's and Worker's pages.
+- [ ] Signing out of the Shell signs out of Time; the theme follows the Shell's.
+
+**Copies, from the announces**
+
+- [ ] Renaming a Worker in Worker shows the new name in Team after navigating, and a new Worker appears in Team for its Account's Approver.
+
+**A Leaving date reaching Time**
+
+- [ ] Set a Leaving date this Leave year on a Worker with Annual leave booked after it, in Worker. After navigating, their page in Team and their My time show the days after it faint and unpickable, the Balance's Entitlement pro-rated and saying why, and "Leaving …: N days of Approved Annual leave fall after it."
+- [ ] Clear it in Worker: the Entitlement is whole again.
+
+**A Working week reaching Time**
+
+- [ ] After Entities' announce, a Worker in a Country with one of Entities' seeded Working weeks (Sunday to Thursday in Saudi Arabia, say) shows that week on their calendar, not Monday to Friday.
+- [ ] Change a Country's Working week in Entities' Settings, for a Country with a Worker who has Time off to come: after navigating, their calendar follows it, and Time off whose total changed says "Recounted to N days by System" in its History, with the cause "Working week changed". Change it back.
+
+**A Notification reaching the Inbox**
+
+- [ ] The Worker asks for Annual leave on My time: each Approver of their Account, not the Worker, gets "<Worker> asks for Annual leave, <dates> (<days>)" in the Inbox, and its link opens the request on the Worker's page in Team. For a Worker whose Account has no Approver (or an Unallocated one), every Administrator gets it instead.
+- [ ] The Approver declines it with a reason, or approves it: the Worker gets "<Approver> declined your Annual leave, <dates>" with the reason, and its link opens it on My time. The Worker withdrawing their own request tells nobody.
+- [ ] The Inbox has a Time folder with one preference row, its email off until the User chooses it.
+
+**Nudges**
+
+- [ ] With the Approver's Team open in one browser and the Worker's My time in another, the Worker's request shows on Team as "1 to decide" within a few seconds, with no reload, and the Approver's decision shows on My time the same way.
 
 ## The database
 
@@ -403,7 +462,7 @@ Run these from `external/time/` before calling work done. The platform's root ch
 
 ### e2e
 
-A small Playwright suite of Time's own, in Isolation, against the vendored `@poc/stub` standing in for Auth0 and the sign-out record ([ADR 0029](../../docs/adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), as Entities' is. It needs no AWS and no Auth0, but it needs Docker, for the local OpenFGA and Postgres. Run it on demand:
+A small Playwright suite of Time's own, in Isolation, against the vendored `@poc/stub` standing in for Auth0 and the sign-out record ([ADR 0029](../../docs/adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), as Entities' is: one journey per section, on a fixed today, and none across Apps. It needs no AWS and no Auth0, but it needs Docker, for the local OpenFGA and Postgres. Run it on demand, one run per machine:
 
 ```sh
 npx playwright install chromium   # first time
@@ -411,10 +470,18 @@ npm run e2e
 ```
 
 - **Its servers** (`playwright.config.ts`, with ports, URLs, the client and Users in `e2e/config.ts`): the stub at `https://localhost:5385` (`e2e/stub.ts`), with a self-signed certificate `npm run e2e` makes first, and Time as `dev:isolated` runs it at `http://time.poc.localhost:5384`. Ports of their own, so it runs alongside `npm run dev`, the platform's e2e, Holidays' and Entities'.
-- **Its database** is `time_e2e`, in the local container beside Time's dev one: the global setup (`e2e/global-setup.ts`, running `e2e/database.ts`) drops, creates, migrates and seeds it on every run, Time's own records dated from the fixed today, then Archives Callum Reid's Copy, one of Brightside Homes' Workers, by passing a hand-made `Worker archived` through `receive` (`archivedWorker` in `e2e/config.ts`), and Playwright hands it to Time as `TimeDatabase` (`e2eConnection` in `e2e/config.ts`), with `TIME_TODAY` the suite's fixed today, 15 June 2026.
-- **Its FGA store** is `time-e2e`, in the local OpenFGA beside the platform's, Holidays' and Entities'. `npm run e2e` runs `e2e/fga.ts` first, which makes it up to date with the platform's model and fixed tuples, empties it and seeds it with alice its only Administrator, then writes the other Users' tuples (below), then writes its ids to git-ignored `e2e/.fga.json`. Run the suite through `npm run e2e`: Playwright alone fails without that file.
-- **Its Users** (`users` in `e2e/config.ts`), whose tuples `e2e/fga.ts` writes as Worker's and Account's drains would: `alice`, an Administrator, signs in by default; the others with `test.use({ user: … })`. `bob` has no tuples; `paula` is a Payroll manager of Acme Construction; `tom` owns Brightside Homes, with its six Workers on it; `sanne` is a seeded Worker, the Owner of her own Worker alone; and `wendy` is a Workforce manager of Acme Construction, managing only a Worker id Time's Copy doesn't hold.
-- **Its specs** (`e2e/tests/`): `sign-in.spec.ts`, alice gets in, to Team, and signs out back to the stub's sign-in, and bob and paula see Not permitted with Worker's reason; `sections.spec.ts`, sanne lands on My time and tom on Team, neither with a strip, and alice on Team with Team and Policies in the strip; `team.spec.ts`, tom's Team lists only Brightside Homes' Workers, under its name, with search and Show archived, his search travels onto a Worker's page and back when narrow, a Worker's page shows the header beside the list, and an old `/workers/:id` link lands in Team; sanne's old link to her own page lands on My time; and wendy sees an empty list; `my-time.spec.ts`, sanne's My time on the suite's today shows its Leave year with today and a Holiday marked, and moves to the next.
+- **Its today** is fixed: `TIME_TODAY` is `today` in `e2e/config.ts`, Monday 15 June 2026, mid-way through a Leave year the seeded Country-years cover, which Time's server honours on a dev server alone, and which the seed dates its records from.
+- **Its database** is `time_e2e`, in the local container beside Time's dev one: the global setup (`e2e/global-setup.ts`, running `e2e/database.ts`) drops, creates, migrates and seeds it on every run, Copies and Time's own records (`localSeedOn(today)`), then passes two hand-made Worker Events through `receive`: `Worker archived` for Callum Reid, one of Brightside Homes' Workers (`archivedWorker`), and `Worker added` for alice's own Worker (`administratorsWorker`). Playwright hands it to Time as `TimeDatabase` (`e2eConnection`).
+- **Its FGA store** is `time-e2e`, in the local OpenFGA beside the platform's, Holidays' and Entities'. `npm run e2e` runs `e2e/fga.ts` first, which makes it up to date with the platform's model (from the vendored `@poc/fga`) and fixed tuples, empties it and seeds it with alice its only Administrator, then writes the other Users' tuples (below), then writes its ids to git-ignored `e2e/.fga.json`. Time's own relations follow from those tuples alone ([ADR 0071](../../docs/adr/0071-time-asks-two-derived-relations-on-the-worker-and-nobody-decides-their-own-request.md)). Run the suite through `npm run e2e`: Playwright alone fails without that file.
+- **Its Bus and Nudges** (`e2e/nudges.ts`): Time's `Bus` link points EventBridge at the stub, which accepts every `PutEvents` and hands each Event to the vendored forwarder's `forwardedNudge`, publishing the Nudge on Time's topic (`poc/time-e2e/time`) on a local MQTT broker (aedes) on the stub's server at `/mqtt`, where IoT has its own. The `Realtime`, `Nudges` and `NudgesSecret` links point there, so the pages connect as on a stage. Nothing else hears the Events.
+- **Its Users** (`users` in `e2e/config.ts`), whose tuples `e2e/fga.ts` writes as Worker's and Account's drains would: `alice`, an Administrator who owns a Worker too, so has all three sections, signs in by default; the others with `test.use({ user: … })`. `bob` has no tuples; `paula` is a Payroll manager of Acme Construction; `tom` owns Brightside Homes, with its six Workers on it; `sanne` is a seeded Worker on Acme Construction, in the Netherlands, the Owner of her own Worker alone; `kenji` is a seeded Worker on Brightside Homes, the Owner of his own; and `wendy` is a Workforce manager of Acme Construction, managing only a Worker id Time's Copy doesn't hold.
+- **Its specs** (`e2e/tests/`), each test using records no other test changes, so they run in parallel:
+  - `sign-in.spec.ts`: alice gets in, to My time, and signs out back to the stub's sign-in; bob and paula see Not permitted with Worker's reason.
+  - `sections.spec.ts`: sanne has only My time, tom only Team, neither with a strip, and alice all three.
+  - `my-time.spec.ts`: sanne's Leave year with today and a Holiday marked; she requests Annual leave in September, which shows Requested with her Balance down from 19.5 to 14.5 days, then reports Sickness from today with no end date.
+  - `team.spec.ts`: tom's Team lists only Brightside Homes' Workers, with search, Show archived, the search kept onto a Worker's page and back when narrow, and a Worker's header beside the list; he approves Luka Kovačević's seeded request and records Annual leave for Esther Maetala, Approved as recorded; the old `/workers/:id` links land in Team, or on My time for sanne's own; and wendy sees an empty list.
+  - `policies.spec.ts`: alice changes the United Kingdom's Annual leave from 28 days to 30, then adjusts Hannah Price's Entitlement under it by 2 days, with a reason.
+  - `nudges.spec.ts`: tom's Team, listening, shows "1 to decide" on Kenji Watanabe's row as soon as kenji, in another browser, asks for Leave, without a reload.
 
 ## The vendored `@poc/*` packages
 

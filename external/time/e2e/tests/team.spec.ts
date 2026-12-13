@@ -1,3 +1,5 @@
+import type { Page } from "@playwright/test";
+
 import {
   accountOwnerOf,
   archivedWorker,
@@ -9,7 +11,17 @@ import { expect, open, test } from "../test.ts";
 
 // Whose time each User may manage is FGA's answer from the suite's store,
 // where `e2e/fga.ts` wrote each User's tuples as Worker's and Account's
-// drains would, filtering Time's Copy in `time_e2e`.
+// drains would, filtering Time's Copy in `time_e2e`. On the suite's fixed
+// today, Luka Kovačević, on tom's Account, has the seed's Requested Annual
+// leave, 29 June to 1 July 2026, for tom to decide.
+
+/** Brightside Homes' Workers whose time tom decides and records. */
+const luka = { id: "01KEDEEB00QN9NMTWKHRHS5RQ9", name: "Luka Kovačević" };
+const esther = { id: "01KK073A004WPDE1EXJYQ35EFR", name: "Esther Maetala" };
+
+/** The day on the calendar whose label starts with `day`. */
+const day = (page: Page, name: string) =>
+  page.getByRole("button", { name: new RegExp(`^${name}:`) });
 
 test.describe(`${users.tom.name}, an Account Owner`, () => {
   test.use({ user: "tom" });
@@ -79,7 +91,9 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     ).toBeVisible();
     await expect(selected.getByText("Electrician").first()).toBeVisible();
     await expect(selected.getByText("Active")).toBeVisible();
-    await expect(selected.getByText(accountOwnerOf.name)).toBeVisible();
+    await expect(
+      selected.getByRole("link", { name: accountOwnerOf.name }),
+    ).toBeVisible();
     await expect(selected.getByText("Pay group")).toHaveCount(0);
     // In Isolation there's no Shell to follow a link through.
     await expect(selected.getByText("Open in Worker")).toHaveAttribute(
@@ -87,6 +101,55 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
       "true",
     );
     await expect(page.getByRole("region", { name: "Team" })).toBeVisible();
+  });
+
+  test("sees Luka's request to decide, and approves it", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, `${timeUrl}/team`);
+
+    const row = page
+      .getByRole("region", { name: "Team" })
+      .getByRole("link", { name: new RegExp(luka.name) });
+    await expect(row.getByText("1 to decide")).toBeVisible();
+    await row.click();
+    await expect(page).toHaveURL(`${timeUrl}/team/${luka.id}`);
+
+    const selected = page.getByRole("region", { name: "Selected worker" });
+    const toDecide = selected.getByRole("region", { name: "To decide" });
+    const request = toDecide.getByRole("article");
+    await expect(request).toHaveCount(1);
+    await expect(request).toContainText("Annual leave");
+    await expect(request).toContainText("3 days");
+    await request.getByRole("button", { name: "Approve" }).click();
+
+    await expect(
+      selected.getByRole("button", {
+        name: "Monday 29 June 2026: Working day, Annual leave (Approved)",
+      }),
+    ).toBeVisible();
+    await expect(toDecide).toHaveCount(0);
+    await expect(row.getByText(/to decide/)).toHaveCount(0);
+  });
+
+  test("records Leave for Esther, Approved as recorded", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, `${timeUrl}/team/${esther.id}`);
+
+    const selected = page.getByRole("region", { name: "Selected worker" });
+    await day(page, "Tuesday 4 August 2026").click();
+    await day(page, "Wednesday 5 August 2026").click();
+    const recording = page.getByRole("form", { name: "Time off" });
+    await recording.getByLabel("Type").selectOption({ label: "Annual leave" });
+    const counts = recording.getByRole("region", { name: "What it counts" });
+    await expect(counts).toContainText("Counts 2 days");
+    await expect(counts).toContainText("Approved as recorded.");
+    await recording.getByRole("button", { name: "Record leave" }).click();
+
+    await expect(
+      selected.getByRole("button", {
+        name: "Tuesday 4 August 2026: Working day, Annual leave (Approved)",
+      }),
+    ).toBeVisible();
   });
 
   test("follows an old Worker link to Team", async ({ page }) => {

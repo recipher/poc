@@ -1,7 +1,8 @@
 // Makes the suite's database afresh, migrated and seeded with Time's Copies
-// of the platform's seeded Workers and Accounts and its own records, then Archives one seeded
-// Worker's Copy through `receive`: run by the global setup, under `tsx`,
-// since it imports the vendored `@poc/db`.
+// of the platform's seeded Workers and Accounts and its own records, then
+// Archives one seeded Worker's Copy and adds alice's own through `receive`:
+// run by the global setup, under `tsx`, since it imports the vendored
+// `@poc/db`.
 //
 //   tsx e2e/database.ts
 
@@ -17,6 +18,7 @@ import { localSeedOn } from "../db/seed.ts";
 import { seededAccount } from "../db/seeded-accounts.ts";
 import type { DB } from "../db/types.ts";
 import {
+  administratorsWorker,
   archivedWorker,
   e2eConnection,
   e2eDatabase,
@@ -37,12 +39,33 @@ if (!isDeepStrictEqual(connection, e2eConnection)) {
 await up();
 await recreateDatabase({ ...time, seed: localSeedOn(today) }, e2eDatabase);
 
-// Archives Callum Reid's Copy as Worker's Event would, by passing a
-// hand-made `Worker archived` through `receive`, so every run starts with
-// one Archived Worker. Nothing about Events goes further in this suite.
+// Passes two hand-made Worker Events through `receive`, as Worker's would
+// arrive: Callum Reid's Copy Archived, so every run starts with one
+// Archived Worker, and alice's own Worker added, so the Administrator has
+// My time too. Time's Events go no further here: they wait in the outbox
+// until a write's drain publishes them to the stub.
+const by = { id: "alice", name: users.alice.name, email: users.alice.email };
+const worker = (fields: {
+  id: string;
+  name: string;
+  role: string;
+  location: string;
+  email: string;
+  startDate: string;
+  accountId: string | null;
+  archived: boolean;
+  version: number;
+}) => ({
+  status: "Active",
+  country: "GB",
+  region: "GB-SCT",
+  payGroupId: null,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+  ...fields,
+});
 const db = createDb<DB>(connection);
 try {
-  const by = { id: "alice", name: users.alice.name, email: users.alice.email };
   await receive(
     db,
     {
@@ -51,23 +74,40 @@ try {
       detail: {
         id: "01KH0000000000000000000EE1",
         by,
-        worker: {
+        worker: worker({
           id: archivedWorker.id,
           name: archivedWorker.name,
           role: "Plumber",
           location: "Glasgow",
-          status: "Active",
           email: "callumreid@recipher.co.uk",
-          country: "GB",
-          region: "GB-SCT",
           startDate: "2023-10-16",
           accountId: seededAccount("Brightside Homes"),
-          payGroupId: null,
           archived: true,
           version: 2,
-          updatedAt: "2026-12-05T10:00:00.000Z",
-          updatedBy: by,
-        },
+        }),
+      },
+    },
+    today,
+  );
+  await receive(
+    db,
+    {
+      source: workerSource,
+      detailType: workerDetailTypes.added,
+      detail: {
+        id: "01KH0000000000000000000EE2",
+        by,
+        worker: worker({
+          id: administratorsWorker.id,
+          name: administratorsWorker.name,
+          role: "Administrator",
+          location: "Edinburgh",
+          email: users.alice.email,
+          startDate: "2024-01-08",
+          accountId: null,
+          archived: false,
+          version: 1,
+        }),
       },
     },
     today,
