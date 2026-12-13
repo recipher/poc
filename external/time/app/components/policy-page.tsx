@@ -12,6 +12,7 @@ import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { Form, Link, useFetcher, useLocation } from "react-router";
 
 import type { PolicyPageData } from "../data/policy-page.server";
+import { sumText } from "../lib/balances";
 import {
   entrySummary,
   familyNames,
@@ -133,7 +134,8 @@ function RemovePolicy({ name }: { name: string }) {
 /**
  * A Policy's page, at whichever layer: its heading, how many Workers it's
  * a layer of, then its grid, or its Changes, and under the grid a Country
- * Policy's Account Policies and the Workers under it. An empty one can be
+ * Policy's Account Policies and the Workers under it, with their
+ * Entitlements, each opening that Worker in Entitlements. An empty one can be
  * removed.
  */
 export function PolicyPage({ data }: { data: PolicyPageData }) {
@@ -219,7 +221,12 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
                     key={worker.id}
                     className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2"
                   >
-                    <span className="w-48 font-medium">{worker.name}</span>
+                    <Link
+                      to={`/policies/entitlements?worker=${worker.id}`}
+                      className="w-48 font-medium hover:underline"
+                    >
+                      {worker.name}
+                    </Link>
                     <span className="text-xs text-muted-foreground">
                       {worker.accountId
                         ? (worker.accountName ?? "Unknown account")
@@ -229,6 +236,27 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
                         ? countryName(worker.country)
                         : worker.country}
                     </span>
+                    {worker.entitlements.length > 0 && (
+                      <span className="flex flex-wrap gap-x-3 text-xs">
+                        {worker.entitlements.map(({ type, entitlement }) => {
+                          const sum = sumText(entitlement);
+                          return (
+                            <span key={type.id}>
+                              {type.name}{" "}
+                              <strong className="font-medium tabular-nums">
+                                {entitlement.days}
+                              </strong>
+                              {sum && (
+                                <span className="text-muted-foreground">
+                                  {" "}
+                                  ({sum})
+                                </span>
+                              )}
+                            </span>
+                          );
+                        })}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>

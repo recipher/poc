@@ -17,7 +17,8 @@ import { workingCalendarOf } from "./working-days";
  * Leave year `year`, a page's `:year`, starts in, or without it the one
  * today falls in; their Leave year's start from their Effective Policy,
  * their Working days in it, their Standing Time off in it, the Types they
- * may ask for, their Balances in it and the Leave years either side, its
+ * may ask for, their Balances in it and the Leave years either side, Adjustments
+ * included, its
  * Declined and Cancelled Time off, and the Time off `?timeoff=<id>` opens,
  * with its History. `path` is the page's address without its year.
  *
@@ -72,17 +73,19 @@ export async function workerYearOf(
   ) {
     years.push(calendarYear);
   }
-  const [input, types, standing, settled, days] = await Promise.all([
-    context.get(timeDataContext).workingCalendarInput(workerId, years),
-    context.get(policiesDataContext).listTypes(),
-    timeOffData.standingTimeOff(workerId, bounds.start, bounds.end),
-    timeOffData.declinedAndCancelled(workerId, bounds.start, bounds.end),
-    timeOffData.standingDays(
-      workerId,
-      leaveYearBounds(policy.leaveYear, year - 1).start,
-      leaveYearBounds(policy.leaveYear, year + 1).end,
-    ),
-  ]);
+  const [input, types, standing, settled, days, adjustments] =
+    await Promise.all([
+      context.get(timeDataContext).workingCalendarInput(workerId, years),
+      context.get(policiesDataContext).listTypes(),
+      timeOffData.standingTimeOff(workerId, bounds.start, bounds.end),
+      timeOffData.declinedAndCancelled(workerId, bounds.start, bounds.end),
+      timeOffData.standingDays(
+        workerId,
+        leaveYearBounds(policy.leaveYear, year - 1).start,
+        leaveYearBounds(policy.leaveYear, year + 1).end,
+      ),
+      timeOffData.adjustments(workerId),
+    ]);
   if (!input) throw data(null, { status: 404 });
   const colours = colourIndexes(types.map(({ id }) => id));
   const offered = policy.types.map(({ type, settings }): OfferedType => ({
@@ -104,6 +107,7 @@ export async function workerYearOf(
       startDate: worker.startDate,
       days,
       today,
+      adjustments,
     }).map((balance) => ({
       ...balance,
       colour: colours[balance.type.id] ?? 0,

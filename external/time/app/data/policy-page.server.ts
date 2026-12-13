@@ -1,8 +1,16 @@
 import type { ChangeEntry } from "@poc/ui/components/changes-tab";
 
 import type { GridLayer } from "../components/policy-grid";
+import type { Entitlement } from "../lib/balances";
 import { policyHref, policyName, type Type } from "../lib/policies";
-import type { ListedPolicy, PoliciesData, Policy } from "./policies.server";
+import { entitlementsOfWorkers } from "./entitlements-page.server";
+import type { EntitlementsData } from "./entitlements.server";
+import type {
+  ListedPolicy,
+  PoliciesData,
+  Policy,
+  WorkerUnder,
+} from "./policies.server";
 
 /** Which of a Policy page's views shows: its grid, or its Changes. */
 export type PolicyView = "settings" | "changes";
@@ -12,8 +20,16 @@ export interface PolicyPageData {
   /** Its stack, the Default first and the Policy itself last, each named. */
   stack: GridLayer[];
   types: Type[];
-  /** The Workers it's a layer of, Archived ones aside. */
-  workers: Awaited<ReturnType<PoliciesData["workersUnder"]>>;
+  /**
+   * The Workers it's a layer of, Archived ones aside, each with their
+   * Entitlements in the Leave year they're in.
+   */
+  workers: (WorkerUnder & {
+    entitlements: {
+      type: Pick<Type, "id" | "name">;
+      entitlement: Entitlement;
+    }[];
+  })[];
   /** For a Country Policy, its Account Policies, named, with their addresses. */
   accounts: { id: string; name: string; href: string }[];
   /** Whether it's empty, so it can be removed. */
@@ -80,19 +96,32 @@ function shownChange(
 
 /**
  * What `policy`'s page shows, in `view`: its stack from `inUse`, the
- * Policies in use as listed, every Type, the Workers under it, and in the
- * Changes view page `page` of its Changes.
+ * Policies in use as listed, every Type, the Workers under it with their
+ * Entitlements on `today`, Adjustments from `entitlements` included, and
+ * in the Changes view page `page` of its Changes.
  */
 export async function policyPageData(
   policies: PoliciesData,
+  entitlements: Pick<EntitlementsData, "adjustmentsOf">,
   policy: Policy,
   { view, page }: { view: PolicyView; page: number },
+  today: string,
 ): Promise<PolicyPageData> {
-  const [listed, types, workers] = await Promise.all([
+  const [listed, types, under] = await Promise.all([
     policies.listPolicies(),
     policies.listTypes(),
     policies.workersUnder(policy),
   ]);
+  const entitlementsOf = await entitlementsOfWorkers(
+    policies,
+    under,
+    await entitlements.adjustmentsOf(under.map(({ id }) => id)),
+    today,
+  );
+  const workers = under.map((worker) => ({
+    ...worker,
+    entitlements: entitlementsOf.get(worker.id) ?? [],
+  }));
   const named = (layer: Policy): GridLayer => ({
     ...layer,
     name: policyName(layer, listedOf(listed, layer)?.accountName),

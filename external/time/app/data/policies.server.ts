@@ -120,6 +120,10 @@ export interface WorkerUnder {
   country: Country;
   accountId: string | null;
   accountName: string | null;
+  /** Whether their Account is Archived, so plays no part in their Effective Policy. */
+  accountArchived: boolean;
+  /** Their first day employed, from which their Entitlements run. */
+  startDate: string;
 }
 
 /** An Account a Policy may be added for, from the Copy. */
@@ -841,12 +845,16 @@ export function createPoliciesData(
       let query = db
         .selectFrom("workerCopies")
         .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-        .select([
+        .select((eb) => [
           "workerCopies.id",
           "workerCopies.name",
           "workerCopies.country",
           "workerCopies.accountId",
+          "workerCopies.startDate",
           "accountCopies.name as accountName",
+          eb.fn
+            .coalesce("accountCopies.archived", eb.val(false))
+            .as("accountArchived"),
         ])
         .where("workerCopies.archived", "=", false);
       if (country !== null) {

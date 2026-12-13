@@ -6,6 +6,10 @@ import { render, screen } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 
 import {
+  entitlementsDataContext,
+  type EntitlementsData,
+} from "../data/entitlements.server";
+import {
   policiesDataContext,
   type PoliciesData,
 } from "../data/policies.server";
@@ -23,7 +27,10 @@ import DefaultPolicy, {
   action as defaultPolicyAction,
   loader as defaultPolicyLoader,
 } from "../routes/policies-default";
-import Entitlements from "../routes/policies-entitlements";
+import Entitlements, {
+  action as entitlementsAction,
+  loader as entitlementsLoader,
+} from "../routes/policies-entitlements";
 import PoliciesIndex from "../routes/policies-index";
 import PoliciesList, {
   loader as policiesListLoader,
@@ -49,7 +56,9 @@ import { TestRoot, TestRootError } from "./test-root";
  * `shellOrigin`, if given, is the Shell's origin, as the root loader gives
  * it when framed; without it, the page is as in Isolation. `policies` are
  * Time's Types and Policies, as the User writes them: none unless given.
- * `timeOff` is Time off, as the User writes it: none unless given. `today`
+ * `timeOff` is Time off, as the User writes it: none unless given.
+ * `entitlements` is the Entitlements tab's, as the User adjusts them: none
+ * unless given. `today`
  * is the day the request is on.
  */
 export function renderAt(
@@ -63,12 +72,14 @@ export function renderAt(
     email = "someone@example.com",
     policies,
     timeOff,
+    entitlements,
     today = "2026-06-15",
   }: {
     email?: string;
     today?: string;
     policies?: PoliciesData;
     timeOff?: TimeOffData;
+    entitlements?: EntitlementsData;
     grants?: Grants;
     unavailable?: boolean;
     asker?: Asker;
@@ -79,6 +90,7 @@ export function renderAt(
   context.set(timeDataContext, data);
   if (policies) context.set(policiesDataContext, policies);
   if (timeOff) context.set(timeOffDataContext, timeOff);
+  if (entitlements) context.set(entitlementsDataContext, entitlements);
   context.set(fgaContext, asker);
   context.set(todayContext, today);
   context.set(userContext, { id: "auth0|user", name: "A User", email });
@@ -138,7 +150,12 @@ export function renderAt(
                       },
                     ],
                   },
-                  { path: "entitlements", Component: Entitlements },
+                  {
+                    path: "entitlements",
+                    Component: Entitlements,
+                    loader: entitlementsLoader,
+                    action: entitlementsAction,
+                  },
                 ],
               },
             ],

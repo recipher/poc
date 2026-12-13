@@ -1,8 +1,284 @@
+import { Pager } from "@poc/ui/components/pager";
+import { SearchInput } from "@poc/ui/components/search-input";
+import { countryName } from "@poc/ui/lib/countries";
+import { cn } from "@poc/ui/lib/utils";
+import { useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router";
+
+import {
+  AdjustmentDialog,
+  type AdjustedCell,
+} from "../components/adjustment-dialog";
+import { adjustmentAction } from "../data/adjustment-actions.server";
+import { entitlementsPageData } from "../data/entitlements-page.server";
+import { entitlementsDataContext } from "../data/entitlements.server";
+import { policiesDataContext } from "../data/policies.server";
+import { timeDataContext } from "../data/workers.server";
+import { signedText, sumText } from "../lib/balances";
+import { shortDayText } from "../lib/days";
+import {
+  adjustmentsShown,
+  type EntitlementsSearch,
+  entitlementsSearchFor,
+  entitlementsSearchOf,
+} from "../lib/search";
+import { requirePolicies } from "../lib/sections.server";
+import { todayContext } from "../lib/today.server";
+
+import type { Route } from "./+types/policies-entitlements";
+
+/**
+ * The Entitlements tab, an Administrator's alone: a page of the Workers in
+ * use matching the search, by name, each with their Entitlements in the
+ * Leave year they're in; and the Adjustments made, the chosen Worker's
+ * alone or the newest among the Workers matched.
+ */
+export async function loader({ request, context }: Route.LoaderArgs) {
+  await requirePolicies(context);
+  const search = entitlementsSearchOf(new URL(request.url).search);
+  const page = await entitlementsPageData(
+    context.get(entitlementsDataContext),
+    context.get(policiesDataContext),
+    search,
+    context.get(todayContext),
+  );
+  const chosen = search.worker
+    ? await context.get(timeDataContext).findWorker(search.worker)
+    : undefined;
+  return {
+    ...search,
+    ...page,
+    chosen: chosen && { id: chosen.id, name: chosen.name },
+  };
+}
+
+/** Makes an Adjustment, for an Administrator alone, asked afresh. */
+export async function action({ request, context }: Route.ActionArgs) {
+  return adjustmentAction(request, context);
+}
+
 export function meta() {
   return [{ title: "Entitlements" }];
 }
 
-/** The Entitlements tab: for now, empty. */
-export default function Entitlements() {
-  return <h2 className="sr-only">Entitlements</h2>;
+/** A day's count, signed, with its unit: "+3 days", "−0.5 days", "+1 day". */
+const signedDays = (days: number) =>
+  `${signedText(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
+
+/**
+ * The Entitlements tab: the search, the table of Workers by the Types
+ * that count, which scrolls sideways with the Worker column pinned, each
+ * cell the Entitlement and its sum where it differs from the Allowance,
+ * opening the Adjustment dialog; and the Adjustments made beneath.
+ */
+export default function Entitlements({ loaderData }: Route.ComponentProps) {
+  const { query, page, pages, worker, adjustments, types, rows, made, chosen } =
+    loaderData;
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+  const [cell, setCell] = useState<AdjustedCell>();
+  const search: EntitlementsSearch = {
+    query,
+    page,
+    worker,
+    adjustments: adjustmentsShown,
+  };
+  const href = (changes: Partial<EntitlementsSearch>) =>
+    pathname + entitlementsSearchFor({ ...search, ...changes });
+
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <h2 className="sr-only">Entitlements</h2>
+      <SearchInput
+        label="Search workers"
+        placeholder="Name, account or country"
+        className="max-w-sm"
+        value={query}
+        onSearch={(typed) =>
+          void navigate(href({ query: typed, page: 1 }), {
+            replace: true,
+            preventScrollReset: true,
+          })
+        }
+      />
+      {rows.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {query.trim() ? (
+            <>
+              No workers match{" "}
+              <strong className="font-semibold text-foreground">{query}</strong>
+              .
+            </>
+          ) : (
+            "No workers."
+          )}
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table aria-label="Entitlements" className="text-sm">
+            <thead>
+              <tr className="border-b text-left">
+                <th className="sticky left-0 z-10 min-w-48 bg-background py-2 pr-4 font-medium">
+                  Worker
+                </th>
+                <th className="py-2 pr-4 font-medium whitespace-nowrap">
+                  Leave year
+                </th>
+                {types.map((type) => (
+                  <th
+                    key={type.id}
+                    className="py-2 pr-4 font-medium whitespace-nowrap"
+                  >
+                    {type.name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y">
+              {rows.map((row) => (
+                <tr
+                  key={row.id}
+                  className={cn(row.id === worker && "bg-muted/50")}
+                >
+                  <th
+                    scope="row"
+                    className={cn(
+                      "sticky left-0 z-10 bg-background py-2 pr-4 text-left font-normal",
+                      row.id === worker && "bg-muted",
+                    )}
+                  >
+                    <Link
+                      to={href({ worker: row.id })}
+                      preventScrollReset
+                      aria-current={row.id === worker ? "true" : undefined}
+                      className="block font-medium hover:underline"
+                    >
+                      {row.name}
+                    </Link>
+                    <span className="block text-xs whitespace-nowrap text-muted-foreground">
+                      {row.accountId
+                        ? (row.accountName ?? "Unknown account")
+                        : "Unallocated"}{" "}
+                      · {countryName(row.country)}
+                    </span>
+                  </th>
+                  <td className="py-2 pr-4 text-xs whitespace-nowrap text-muted-foreground">
+                    {shortDayText(row.current.start)} –<br />
+                    {shortDayText(row.current.end)}
+                  </td>
+                  {types.map((type) => {
+                    const entitlement = row.entitlements.find(
+                      (entry) => entry.type.id === type.id,
+                    );
+                    if (!entitlement) {
+                      return (
+                        <td
+                          key={type.id}
+                          className="py-2 pr-4 text-muted-foreground"
+                        >
+                          –
+                        </td>
+                      );
+                    }
+                    const sum = sumText(entitlement.current);
+                    return (
+                      <td key={type.id} className="p-0.5 pr-4 align-top">
+                        <button
+                          type="button"
+                          aria-label={`Adjust ${row.name}’s ${type.name}`}
+                          className="block w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                          onClick={() =>
+                            setCell({
+                              worker: { id: row.id, name: row.name },
+                              entitlement,
+                              current: row.current,
+                              next: row.next,
+                            })
+                          }
+                        >
+                          <span className="block font-medium tabular-nums">
+                            {entitlement.current.days}
+                          </span>
+                          {sum && (
+                            <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                              {sum}
+                            </span>
+                          )}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <Pager
+        page={page}
+        pages={pages}
+        href={(to) => href({ page: to })}
+        renderLink={({ href, ...props }) => (
+          <Link to={href} preventScrollReset {...props} />
+        )}
+      />
+      <p className="text-xs text-muted-foreground">
+        Each Worker’s Entitlement for the Leave year they’re in. Click one to
+        adjust it.
+      </p>
+      <section
+        aria-labelledby="adjustments-made"
+        className="flex flex-col gap-1"
+      >
+        <div className="flex flex-wrap items-baseline gap-x-4">
+          <h3 id="adjustments-made" className="text-sm font-medium">
+            {chosen ? `${chosen.name}’s Adjustments` : "Adjustments made"}
+          </h3>
+          {worker && (
+            <Link
+              to={href({ worker: undefined })}
+              preventScrollReset
+              className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+            >
+              Everyone’s
+            </Link>
+          )}
+        </div>
+        {made.adjustments.length === 0 ? (
+          <p className="text-sm text-muted-foreground">None yet.</p>
+        ) : (
+          <ul className="max-w-3xl divide-y text-sm">
+            {made.adjustments.map((adjustment) => (
+              <li
+                key={adjustment.id}
+                className="flex items-baseline gap-3 py-2"
+              >
+                <span className="w-20 shrink-0 font-medium tabular-nums">
+                  {signedDays(adjustment.days)}
+                </span>
+                <span className="flex-1">
+                  {adjustment.workerName}, {adjustment.typeName}, Leave year
+                  from {shortDayText(adjustment.leaveYearStart)}
+                  <span className="block text-xs text-muted-foreground">
+                    “{adjustment.reason}”, {adjustment.madeBy.name},{" "}
+                    {shortDayText(adjustment.madeAt.slice(0, 10))}
+                  </span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+        {made.more && (
+          <Link
+            to={href({ adjustments: adjustments + adjustmentsShown })}
+            preventScrollReset
+            className="self-start text-sm underline-offset-4 hover:underline"
+          >
+            Show more
+          </Link>
+        )}
+      </section>
+      <AdjustmentDialog cell={cell} onClose={() => setCell(undefined)} />
+    </div>
+  );
 }
