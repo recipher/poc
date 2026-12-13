@@ -51,6 +51,7 @@ import {
   workingCalendarOf,
   type WorkingCalendar,
 } from "../lib/working-days.ts";
+import { violates } from "./constraints.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeData } from "./workers.server.ts";
@@ -676,17 +677,11 @@ const outsideFailure = (
         leavingDate: outside.leavingDate,
       };
 
-/** Whether `error` is the exclusion constraint refusing an overlap. */
-const isOverlap = (error: unknown) =>
-  error instanceof Error &&
-  "constraint" in error &&
-  error.constraint === "time_off_no_overlap";
+/** The exclusion constraint refusing Standing Time off that overlaps. */
+const noOverlap = "time_off_no_overlap";
 
-/** Whether `error` is the partial unique index refusing a second Open Absence. */
-const isOpenTaken = (error: unknown) =>
-  error instanceof Error &&
-  "constraint" in error &&
-  error.constraint === "time_off_open_key";
+/** The partial unique index refusing a second Open Absence. */
+const oneOpen = "time_off_open_key";
 
 /** The half-day slot `firstDay` starts at, in its afternoon or not. */
 const firstSlotOf = (firstDay: string, startsAfternoon: boolean) =>
@@ -1244,7 +1239,7 @@ export function createTimeOffData(
         });
     } catch (error) {
       // The constraint backs up the check above: name what it clashed with.
-      if (!isOverlap(error)) throw error;
+      if (!violates(error, noOverlap)) throw error;
       const overlap = await refusedOverlap(db);
       if (!overlap) throw error;
       return overlap;
@@ -2058,7 +2053,7 @@ export function createTimeOffData(
           });
       } catch (error) {
         // The constraint backs up the check above: name what it clashed with.
-        if (!isOverlap(error)) throw error;
+        if (!violates(error, noOverlap)) throw error;
         const overlap = await refusedOverlap(db);
         if (!overlap) throw error;
         return overlap;
@@ -2201,7 +2196,7 @@ export function createTimeOffData(
           });
       } catch (error) {
         // The index backs up the check above.
-        if (!isOpenTaken(error)) throw error;
+        if (!violates(error, oneOpen)) throw error;
         return { ok: false, failure: "alreadyOpen" };
       }
       if (announced) await drainAfterWrite(db, publisher);
@@ -2339,7 +2334,7 @@ export function createTimeOffData(
           });
       } catch (error) {
         // The constraint backs up the check above: name what it clashed with.
-        if (!isOverlap(error)) throw error;
+        if (!violates(error, noOverlap)) throw error;
         const overlap = await refusedOverlap(db);
         if (!overlap) throw error;
         return overlap;

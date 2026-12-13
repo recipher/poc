@@ -25,6 +25,7 @@ import type {
   TypeSettings,
 } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
+import { violates } from "./constraints.server.ts";
 
 /** A refusal because `holder`, Archived or not, already has the name. */
 export interface NameTaken {
@@ -434,17 +435,6 @@ function policyOf(row: PolicyRow, types: readonly PolicyTypeRow[]): Policy {
   };
 }
 
-/** Whether `error` is a clash on the unique index `index`. */
-function isUniqueClash(error: unknown, index: string) {
-  return (
-    error instanceof Error &&
-    "code" in error &&
-    error.code === "23505" &&
-    "constraint" in error &&
-    error.constraint === index
-  );
-}
-
 /**
  * Time's Types and Policies, read and written as `author`, whom writes
  * record as their Author. Each write to a Type adds its Event to the
@@ -550,7 +540,7 @@ export function createPoliciesData(
     try {
       return await write();
     } catch (error) {
-      if (!isUniqueClash(error, "types_name_key")) throw error;
+      if (!violates(error, "types_name_key")) throw error;
       const holder = await db
         .selectFrom("types")
         .select(["name", "archived"])
