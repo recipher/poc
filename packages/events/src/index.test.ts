@@ -42,6 +42,15 @@ import {
   shellDetailTypes,
   shellSource,
   syncFinishedDetail,
+  timeOffAnnouncedDetailType,
+  timeOffDetail,
+  timeOffDetailTypes,
+  timeOffRecord,
+  timeSource,
+  timeTypeAnnouncedDetailType,
+  timeTypeDetail,
+  timeTypeDetailTypes,
+  timeTypeRecord,
   workerAnnouncedDetailType,
   workerDetail,
   workerDetailTypes,
@@ -558,6 +567,154 @@ describe("a Working week Event's detail", () => {
       }),
     ).toBe(false);
   });
+});
+
+const timeType = {
+  id: "01KH00000000000000000000T1",
+  name: "Annual leave",
+  family: "leave",
+  archived: false,
+  version: 2,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+describe("a Type Event's detail", () => {
+  const detail = { id: "01KH00000000000000000000E1", by, type: timeType };
+
+  it("accepts the whole Type with its id and Author, with or without the changed fields' before", () => {
+    expect(timeTypeDetail.parse(detail)).toEqual(detail);
+    const changed = { ...detail, before: { name: "Holiday" } };
+    expect(timeTypeDetail.parse(changed)).toEqual(changed);
+  });
+
+  it("takes a Family Time adds later, as a plain string", () => {
+    const type = { ...timeType, family: "sabbatical" };
+    expect(timeTypeRecord.parse(type)).toEqual(type);
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(timeTypeRecord.parse({ ...timeType, createdBy: by })).toEqual(
+      timeType,
+    );
+  });
+
+  it("names four from Time, and Type announced, each with a Type's schema", () => {
+    expect(timeSource).toBe("poc.time");
+    expect(Object.values(timeTypeDetailTypes)).toEqual([
+      "Type added",
+      "Type changed",
+      "Type archived",
+      "Type restored",
+    ]);
+    expect(timeTypeAnnouncedDetailType).toBe("Type announced");
+    for (const detailType of [
+      ...Object.values(timeTypeDetailTypes),
+      timeTypeAnnouncedDetailType,
+    ] as const) {
+      expect(detailSchemas[detailType]).toEqual({
+        source: "poc.time",
+        schema: timeTypeDetail,
+      });
+    }
+  });
+
+  it.each([...Object.values(timeTypeDetailTypes), timeTypeAnnouncedDetailType])(
+    "isn't a record Event a Copy is kept of: %s",
+    (detailType) => {
+      const event = { source: timeSource, detailType, detail } as BusEvent;
+      expect(isRecordEvent(event)).toBe(false);
+      expect(isOwningAppRecordEvent(event)).toBe(false);
+    },
+  );
+});
+
+const timeOff = {
+  id: "01KH00000000000000000000F1",
+  workerId: "01KH00000000000000000000W1",
+  typeId: timeType.id,
+  state: "requested",
+  firstDay: "2027-01-04",
+  lastDay: "2027-01-08",
+  startsAfternoon: false,
+  endsMorning: true,
+  days: 4.5,
+  version: 1,
+  updatedAt: "2026-12-05T10:00:00.000Z",
+  updatedBy: by,
+};
+
+describe("a Time off Event's detail", () => {
+  const detail = { id: "01KH00000000000000000000E2", by, timeOff };
+
+  it("accepts the whole Time off, its days included, with its id and Author", () => {
+    expect(timeOffDetail.parse(detail)).toEqual(detail);
+  });
+
+  it("accepts a change's before and its reason", () => {
+    const declined = {
+      ...detail,
+      timeOff: { ...timeOff, state: "declined", version: 2 },
+      before: { state: "requested" },
+      reason: "We're short that week",
+    };
+    expect(timeOffDetail.parse(declined)).toEqual(declined);
+  });
+
+  it("accepts Open Absence: no last day, and no days counted", () => {
+    const open = {
+      ...detail,
+      timeOff: {
+        ...timeOff,
+        state: "recorded",
+        lastDay: null,
+        endsMorning: false,
+        days: null,
+      },
+    };
+    expect(timeOffDetail.parse(open)).toEqual(open);
+  });
+
+  it("takes a state Time adds later, as a plain string", () => {
+    const record = { ...timeOff, state: "withdrawn" };
+    expect(timeOffRecord.parse(record)).toEqual(record);
+  });
+
+  it("refuses days that aren't whole or half days", () => {
+    for (const days of [-1, 0.25, 1.3]) {
+      expect(timeOffRecord.safeParse({ ...timeOff, days }).success).toBe(false);
+    }
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(timeOffRecord.parse({ ...timeOff, createdBy: by })).toEqual(timeOff);
+  });
+
+  it("names two from Time, and Time off announced, each with Time off's schema", () => {
+    expect(Object.values(timeOffDetailTypes)).toEqual([
+      "Time off added",
+      "Time off changed",
+    ]);
+    expect(timeOffAnnouncedDetailType).toBe("Time off announced");
+    for (const detailType of [
+      ...Object.values(timeOffDetailTypes),
+      timeOffAnnouncedDetailType,
+    ] as const) {
+      expect(detailSchemas[detailType]).toEqual({
+        source: "poc.time",
+        schema: timeOffDetail,
+      });
+    }
+  });
+
+  it.each([...Object.values(timeOffDetailTypes), timeOffAnnouncedDetailType])(
+    "isn't a record Event a Copy is kept of: %s",
+    (detailType) => {
+      const event = { source: timeSource, detailType, detail } as BusEvent;
+      expect(isRecordEvent(event)).toBe(false);
+      expect(isOwningAppRecordEvent(event)).toBe(false);
+    },
+  );
 });
 
 describe("a record's Region", () => {
@@ -1140,7 +1297,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(33);
+    expect(Object.keys(detailSchemas)).toHaveLength(41);
   });
 });
 

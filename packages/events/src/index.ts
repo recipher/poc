@@ -7,8 +7,9 @@
 // (ADR 0044) or again to refill a Copy (ADR 0045), what Worker and Account
 // announce to ask Settings for an Email change (ADR 0042), what Settings
 // announces when a User's Email change is confirmed (ADR 0031) or when it
-// can't start one it was asked for (ADR 0042), and what the Shell
-// announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
+// can't start one it was asked for (ADR 0042), what Time, another
+// External App, announces when a Type or Time off changes (ADR 0044), and
+// what the Shell announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
 // publishing is in `@poc/events/server`.
 //
 // A shape changes only by adding fields, which receivers treat as optional;
@@ -186,6 +187,44 @@ export const workingWeekRecord = z.object({
 });
 
 /**
+ * A Type of Time off after the write (ADR 0070), as Time keeps it: its
+ * name, its Family (`leave` or `absence`, a plain string, as a fixed set of
+ * values is here), and whether it's Archived.
+ */
+export const timeTypeRecord = z.object({
+  id: ulid,
+  name: z.string(),
+  family: z.string(),
+  ...audited,
+});
+
+/**
+ * Time off after the write, as Time keeps it: the Worker's, of a Type, in
+ * a state (a plain string: `requested`, `approved`, `declined`,
+ * `cancelled` or `recorded`), from its first day to its last, null for one
+ * with no end date (Open Absence), with its Half days at its ends, and the
+ * Working days it counts, in whole and half days, null while it's Open. It
+ * has no `archived`: it's never Archived.
+ */
+export const timeOffRecord = z.object({
+  id: ulid,
+  workerId: ulid,
+  typeId: ulid,
+  state: z.string(),
+  firstDay: z.iso.date(),
+  lastDay: z.iso.date().nullable(),
+  /** Whether its first day starts in the afternoon. */
+  startsAfternoon: z.boolean(),
+  /** Whether its last day ends after the morning. */
+  endsMorning: z.boolean(),
+  days: z.number().nonnegative().multipleOf(0.5).nullable(),
+  /** Bumped by every real change; receivers apply only a higher one. */
+  version: z.int().positive(),
+  updatedAt: z.iso.datetime(),
+  updatedBy: author,
+});
+
+/**
  * The fields a write changed, with their values before it, keyed as the
  * record's fields, exactly as its Change's `before` holds them (ADR 0019).
  * An `added` Event has none, nor has one from a publisher a deploy behind
@@ -247,6 +286,32 @@ export const workingWeekDetail = z.object({
   by: author,
   workingWeek: workingWeekRecord,
   before: before.optional(),
+});
+
+/**
+ * A Type Event's `detail`: its own id, its Author, the Type, and, for a
+ * change to one, the changed fields' `before`.
+ */
+export const timeTypeDetail = z.object({
+  id: ulid,
+  by: author,
+  type: timeTypeRecord,
+  before: before.optional(),
+});
+
+/**
+ * A Time off Event's `detail`: its own id, its Author, the Time off, and,
+ * for a change to it, the changed fields' `before` (a decision or a
+ * cancellation is a change whose `before` holds the old state, ADR 0019)
+ * and the Change's `reason`, typed by whoever made it or System's cause,
+ * when it has one.
+ */
+export const timeOffDetail = z.object({
+  id: ulid,
+  by: author,
+  timeOff: timeOffRecord,
+  before: before.optional(),
+  reason: z.string().optional(),
 });
 
 /**
@@ -504,6 +569,10 @@ export type LegalEntityDetail = z.infer<typeof legalEntityDetail>;
 export type PayGroupDetail = z.infer<typeof payGroupDetail>;
 export type WorkingWeekRecord = z.infer<typeof workingWeekRecord>;
 export type WorkingWeekDetail = z.infer<typeof workingWeekDetail>;
+export type TimeTypeRecord = z.infer<typeof timeTypeRecord>;
+export type TimeTypeDetail = z.infer<typeof timeTypeDetail>;
+export type TimeOffRecord = z.infer<typeof timeOffRecord>;
+export type TimeOffDetail = z.infer<typeof timeOffDetail>;
 export type WorkerNoteAddedDetail = z.infer<typeof workerNoteAddedDetail>;
 export type AccountNoteAddedDetail = z.infer<typeof accountNoteAddedDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
@@ -579,6 +648,8 @@ export const workerSource = "poc.worker";
 export const holidaysSource = "poc.holidays";
 /** Entities' Events' `source` (ADR 0044). */
 export const entitiesSource = "poc.entities";
+/** Time's Events' `source` (ADR 0044). */
+export const timeSource = "poc.time";
 /** Settings' Events' `source`. */
 export const settingsSource = "poc.settings";
 /** The Shell's Events' `source`, which Service's subscriber hears (ADR 0037). */
@@ -647,6 +718,35 @@ export const workingWeekDetailTypes = {
  * Entities' `npm run announce`, as `Legal Entity announced` is (ADR 0045).
  */
 export const workingWeekAnnouncedDetailType = "Working week announced";
+
+/** Time's Events about a Type of Time off, by kind of Event. */
+export const timeTypeDetailTypes = {
+  added: "Type added",
+  changed: "Type changed",
+  archived: "Type archived",
+  restored: "Type restored",
+} as const satisfies Record<EventKind, string>;
+
+/**
+ * A Type announced again, whole, at its current `version`, by Time's `npm
+ * run announce`, as `Legal Entity announced` is (ADR 0045).
+ */
+export const timeTypeAnnouncedDetailType = "Type announced";
+
+/**
+ * Time's Events about Time off, by kind of Event. Time off is never
+ * Archived: deciding, cancelling or correcting it is a change.
+ */
+export const timeOffDetailTypes = {
+  added: "Time off added",
+  changed: "Time off changed",
+} as const satisfies Partial<Record<EventKind, string>>;
+
+/**
+ * Time off announced again, whole, at its current `version`, as `Legal
+ * Entity announced` is (ADR 0045).
+ */
+export const timeOffAnnouncedDetailType = "Time off announced";
 
 /** Worker's Events' `detail-type`s, by kind of Event. */
 export const workerDetailTypes = {
@@ -726,6 +826,10 @@ export type PayGroupDetailType =
   (typeof payGroupDetailTypes)[keyof typeof payGroupDetailTypes];
 export type WorkingWeekDetailType =
   (typeof workingWeekDetailTypes)[keyof typeof workingWeekDetailTypes];
+export type TimeTypeDetailType =
+  (typeof timeTypeDetailTypes)[keyof typeof timeTypeDetailTypes];
+export type TimeOffDetailType =
+  (typeof timeOffDetailTypes)[keyof typeof timeOffDetailTypes];
 
 /** An Event Account announces. */
 export type AccountEvent = {
@@ -782,6 +886,42 @@ export type WorkingWeekAnnouncedEvent = {
   detailType: typeof workingWeekAnnouncedDetailType;
   detail: WorkingWeekDetail;
 };
+
+/** An Event Time announces about a Type of Time off (ADR 0044). */
+export type TimeTypeEvent = {
+  source: typeof timeSource;
+  detailType: TimeTypeDetailType;
+  detail: TimeTypeDetail;
+};
+
+/** The Event Time's `npm run announce` publishes for each Type. */
+export type TimeTypeAnnouncedEvent = {
+  source: typeof timeSource;
+  detailType: typeof timeTypeAnnouncedDetailType;
+  detail: TimeTypeDetail;
+};
+
+/** An Event Time announces about Time off (ADR 0044). */
+export type TimeOffEvent = {
+  source: typeof timeSource;
+  detailType: TimeOffDetailType;
+  detail: TimeOffDetail;
+};
+
+/** The Event Time publishes for Time off announced again (ADR 0045). */
+export type TimeOffAnnouncedEvent = {
+  source: typeof timeSource;
+  detailType: typeof timeOffAnnouncedDetailType;
+  detail: TimeOffDetail;
+};
+
+/**
+ * Every Event Time announces: about a Type or Time off, or one announced
+ * again. None is a record Event (`isRecordEvent`): no App keeps a Copy of
+ * them yet.
+ */
+export type TimeEvent =
+  TimeTypeEvent | TimeTypeAnnouncedEvent | TimeOffEvent | TimeOffAnnouncedEvent;
 
 /** An Event Worker announces. */
 export type WorkerEvent = {
@@ -941,6 +1081,7 @@ export type BusEvent =
   | PayGroupAnnouncedEvent
   | WorkingWeekEvent
   | WorkingWeekAnnouncedEvent
+  | TimeEvent
   | NoteAddedEvent
   | HolidaysEvent
   | CountryYearSnapshotEvent
@@ -1122,6 +1263,16 @@ export const detailSchemas = {
     source: entitiesSource,
     schema: workingWeekDetail,
   },
+  ...forEach(timeTypeDetailTypes, timeSource, timeTypeDetail),
+  [timeTypeAnnouncedDetailType]: {
+    source: timeSource,
+    schema: timeTypeDetail,
+  },
+  ...forEach(timeOffDetailTypes, timeSource, timeOffDetail),
+  [timeOffAnnouncedDetailType]: {
+    source: timeSource,
+    schema: timeOffDetail,
+  },
   [noteDetailTypes.workerNoteAdded]: {
     source: workerSource,
     schema: workerNoteAddedDetail,
@@ -1186,6 +1337,16 @@ export const detailSchemas = {
   [T in WorkingWeekDetailType | typeof workingWeekAnnouncedDetailType]: {
     source: typeof entitiesSource;
     schema: typeof workingWeekDetail;
+  };
+} & {
+  [T in TimeTypeDetailType | typeof timeTypeAnnouncedDetailType]: {
+    source: typeof timeSource;
+    schema: typeof timeTypeDetail;
+  };
+} & {
+  [T in TimeOffDetailType | typeof timeOffAnnouncedDetailType]: {
+    source: typeof timeSource;
+    schema: typeof timeOffDetail;
   };
 } & {
   [T in typeof noteDetailTypes.workerNoteAdded]: {
