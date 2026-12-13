@@ -15,9 +15,36 @@ function filesAt(path: string) {
 
 describe("Time's routes", () => {
   it.each([
-    ["/", ["routes/workers.tsx", "routes/workers-index.tsx"]],
+    ["/", ["routes/home.tsx"]],
+    ["/my-time", ["routes/sections.tsx", "routes/my-time.tsx"]],
+    ["/my-time/2026", ["routes/sections.tsx", "routes/my-time.tsx"]],
+    ["/team", ["routes/sections.tsx", "routes/team.tsx"]],
+    [
+      "/policies",
+      [
+        "routes/sections.tsx",
+        "routes/policies.tsx",
+        "routes/policies-index.tsx",
+      ],
+    ],
+    [
+      "/policies/default",
+      [
+        "routes/sections.tsx",
+        "routes/policies.tsx",
+        "routes/policies-default.tsx",
+      ],
+    ],
+    [
+      "/policies/entitlements",
+      [
+        "routes/sections.tsx",
+        "routes/policies.tsx",
+        "routes/policies-entitlements.tsx",
+      ],
+    ],
+    ["/workers", ["routes/workers.tsx", "routes/workers-index.tsx"]],
     ["/workers/x", ["routes/workers.tsx", "routes/worker.tsx"]],
-    ["/workers", ["routes/workers-redirect.tsx"]],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);

@@ -66,7 +66,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     // there's no list beside it.
     const [only] = held;
     if (held.length === 1) {
-      if (new URL(request.url).pathname === "/") {
+      if (new URL(request.url).pathname === "/workers") {
         throw redirect(`/workers/${only}`);
       }
       return { view: "one" as const };
@@ -123,7 +123,7 @@ function Unavailable() {
 
 /**
  * The list of workers beside the one selected, if any. Narrow, it shows
- * only one of them: the list at `/`, a Worker at `/workers/…`. With one
+ * only one of them: the list at `/workers`, a Worker at `/workers/…`. With one
  * Worker, only them, in the profile split; with none, an empty state.
  */
 export default function Workers({ loaderData }: Route.ComponentProps) {
@@ -136,12 +136,12 @@ export default function Workers({ loaderData }: Route.ComponentProps) {
 
 /**
  * The App when the User may view no Worker Time holds, as an Account Owner
- * whose Accounts have none: an empty state at `/`. Elsewhere, the page,
+ * whose Accounts have none: an empty state at `/workers`. Elsewhere, the page,
  * which is then Not found.
  */
 function NoWorkers() {
   const { pathname } = useLocation();
-  if (pathname !== "/") {
+  if (pathname !== "/workers") {
     return (
       <main className="flex min-h-svh flex-col p-6">
         <Outlet />
@@ -171,7 +171,7 @@ function WorkersList({
   pages,
 }: Extract<Route.ComponentProps["loaderData"], { view: "list" }>) {
   const { pathname, search } = useLocation();
-  const selected = pathname !== "/";
+  const selected = pathname !== "/workers";
   const onSearch = useSearch();
   const list: ListSearch = { query, archived, page, size };
 
@@ -248,7 +248,7 @@ function WorkersList({
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           <Link
             to={{
-              pathname: "/",
+              pathname: "/workers",
               search: searchFor({ ...list, archived: !archived, page: 1 }),
             }}
             className={filterLink}

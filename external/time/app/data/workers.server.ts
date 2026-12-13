@@ -102,6 +102,36 @@ export function createTimeData(db: Kysely<DB>) {
     },
 
     /**
+     * The Workers FGA says the User `asker` asks for may manage the time of
+     * (`can_manage_time`), cached per User in Time's database for 5 minutes
+     * (ADR 0035). An Administrator manages every Worker's, so ask only
+     * someone else. Throws `FgaUnavailable` when FGA doesn't answer and
+     * nothing is cached.
+     */
+    async managedWorkers(asker: Asker) {
+      return asker.listViewable("worker", listCache(db), {
+        relation: "can_manage_time",
+      });
+    },
+
+    /**
+     * The ids of the Workers in Time's Copy whose email is `email`, ignoring
+     * case, the ones in use first: a Worker's email is its Owner's
+     * (`packages/worker/README.md`). Copies lag, so FGA decides whether
+     * the User owns one.
+     */
+    async workerIdsByEmail(email: string) {
+      const workers = await db
+        .selectFrom("workerCopies")
+        .select("id")
+        .where(sql<string>`lower(email)`, "=", email.toLowerCase())
+        .orderBy("archived")
+        .orderBy("id")
+        .execute();
+      return workers.map(({ id }) => id);
+    },
+
+    /**
      * Which of the Workers with `ids` Time's Copy holds, Archived included:
      * FGA may know a Worker before the Copy does.
      */

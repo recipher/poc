@@ -1,3 +1,4 @@
+import { userContext } from "@poc/auth/react-router.server";
 import { fgaContext } from "@poc/fga/react-router.server";
 import type { Asker } from "@poc/fga";
 import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
@@ -5,18 +6,27 @@ import { render, screen } from "@testing-library/react";
 import { createRoutesStub, RouterContextProvider } from "react-router";
 
 import { timeDataContext, type TimeData } from "../data/workers.server";
+import Home, { loader as homeLoader } from "../routes/home";
+import MyTime, { loader as myTimeLoader } from "../routes/my-time";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
+import Policies, { loader as policiesLoader } from "../routes/policies";
+import DefaultPolicy from "../routes/policies-default";
+import Entitlements from "../routes/policies-entitlements";
+import PoliciesIndex, {
+  loader as policiesIndexLoader,
+} from "../routes/policies-index";
+import Sections, { loader as sectionsLoader } from "../routes/sections";
+import Team, { loader as teamLoader } from "../routes/team";
 import Worker, { loader as workerLoader } from "../routes/worker";
 import Workers, { loader as workersLoader, meta } from "../routes/workers";
 import WorkersIndex from "../routes/workers-index";
-import { loader as workersRedirectLoader } from "../routes/workers-redirect";
 import { TestRoot, TestRootError } from "./test-root";
 
 /**
  * Renders Time's pages at `url`, as `app/routes.ts` lays them out, with
  * `data` in the router context as the root middleware leaves it. `grants`
  * are what FGA grants the User, who is past the App gate: an
- * Administrator's unless given. With `unavailable`, FGA doesn't answer.
+ * Administrator's unless given, signed in with `email`. With `unavailable`, FGA doesn't answer.
  * `asker`, if given, answers in their place, to watch what's asked.
  * `shellOrigin`, if given, is the Shell's origin, as the root loader gives
  * it when framed; without it, the page is as in Isolation.
@@ -29,7 +39,9 @@ export function renderAt(
     unavailable = false,
     asker = fakeAsker(grants, { unavailable }),
     shellOrigin,
+    email = "someone@example.com",
   }: {
+    email?: string;
     grants?: Grants;
     unavailable?: boolean;
     asker?: Asker;
@@ -39,6 +51,7 @@ export function renderAt(
   const context = new RouterContextProvider();
   context.set(timeDataContext, data);
   context.set(fgaContext, asker);
+  context.set(userContext, { id: "auth0|user", name: "A User", email });
   const Stub = createRoutesStub(
     [
       {
@@ -47,20 +60,43 @@ export function renderAt(
         Component: TestRoot,
         ErrorBoundary: TestRootError,
         children: [
+          { index: true, Component: Home, loader: homeLoader },
           {
+            Component: Sections,
+            loader: sectionsLoader,
+            children: [
+              {
+                path: "my-time/:year?",
+                Component: MyTime,
+                loader: myTimeLoader,
+              },
+              { path: "team", Component: Team, loader: teamLoader },
+              {
+                path: "policies",
+                Component: Policies,
+                loader: policiesLoader,
+                children: [
+                  {
+                    index: true,
+                    Component: PoliciesIndex,
+                    loader: policiesIndexLoader,
+                  },
+                  { path: "default", Component: DefaultPolicy },
+                  { path: "entitlements", Component: Entitlements },
+                ],
+              },
+            ],
+          },
+          {
+            path: "workers",
             Component: Workers,
             loader: workersLoader,
             meta,
             children: [
               { index: true, Component: WorkersIndex },
-              {
-                path: "workers/:id",
-                Component: Worker,
-                loader: workerLoader,
-              },
+              { path: ":id", Component: Worker, loader: workerLoader },
             ],
           },
-          { path: "workers", loader: workersRedirectLoader },
           { path: "*", Component: NotFound, loader: notFoundLoader },
         ],
       },

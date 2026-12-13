@@ -89,7 +89,7 @@ const row = async (name: string) =>
 
 describe("the Workers list, for an Administrator", () => {
   it("lists every Worker in use, by name, ten to a page", async () => {
-    renderAt("/", data);
+    renderAt("/workers", data);
 
     expect(await screen.findByText("Select a worker")).toBeInTheDocument();
     const all = [...seededWorkers, elsewhere]
@@ -100,7 +100,7 @@ describe("the Workers list, for an Administrator", () => {
   });
 
   it("shows each Worker's Country flag, name, role and Account, and status", async () => {
-    renderAt(`/?q=${encodeURIComponent(sanne.name)}`, data);
+    renderAt(`/workers?q=${encodeURIComponent(sanne.name)}`, data);
 
     const sanneRow = within(await row(sanne.name));
     expect(
@@ -113,7 +113,7 @@ describe("the Workers list, for an Administrator", () => {
   });
 
   it("shows only the role of a Worker with no Account, and Unknown account for one the Copy doesn't hold", async () => {
-    renderAt("/?size=100", data);
+    renderAt("/workers?size=100", data);
 
     expect(
       within(await row(sione.name)).getByText(sione.role, { exact: true }),
@@ -126,7 +126,7 @@ describe("the Workers list, for an Administrator", () => {
 
 describe("the Workers list, for an Account Owner", () => {
   it("lists only the Workers FGA lets them view, on one page", async () => {
-    renderAt("/", data, { grants: ownerOf(brightside) });
+    renderAt("/workers", data, { grants: ownerOf(brightside) });
 
     expect(await names()).toEqual(workersOf(brightside));
     expect((await shown()).getByText("Page 1 of 1")).toBeInTheDocument();
@@ -135,7 +135,7 @@ describe("the Workers list, for an Account Owner", () => {
 
 describe("searching, paging and sizing the list", () => {
   it("searches by name or role, keeping Show archived and the size, from the first page", async () => {
-    renderAt("/?size=5&page=2", data);
+    renderAt("/workers?size=5&page=2", data);
     await names();
 
     fireEvent.change((await shown()).getByRole("searchbox"), {
@@ -143,7 +143,9 @@ describe("searching, paging and sizing the list", () => {
     });
     fireEvent.submit((await shown()).getByRole("search"));
 
-    await waitFor(() => expect(location()).toBe("/?q=electrician&size=5"));
+    await waitFor(() =>
+      expect(location()).toBe("/workers?q=electrician&size=5"),
+    );
     expect(await names()).toEqual(
       seededWorkers
         .filter(({ role }) => role === "Electrician")
@@ -154,19 +156,19 @@ describe("searching, paging and sizing the list", () => {
   });
 
   it("says when nothing matches", async () => {
-    renderAt("/?q=zzz", data);
+    renderAt("/workers?q=zzz", data);
 
     expect(await (await shown()).findByText(/No workers match/)).toBeVisible();
   });
 
   it("pages, keeping the size", async () => {
-    renderAt("/?size=2", data, { grants: ownerOf(brightside) });
+    renderAt("/workers?size=2", data, { grants: ownerOf(brightside) });
     const workers = workersOf(brightside);
     expect(await names()).toEqual(workers.slice(0, 2));
 
     fireEvent.click((await shown()).getByRole("link", { name: "Next page" }));
 
-    await waitFor(() => expect(location()).toBe("/?page=2&size=2"));
+    await waitFor(() => expect(location()).toBe("/workers?page=2&size=2"));
     expect(await names()).toEqual(workers.slice(2, 4));
     expect(
       (await shown()).getByText(`Page 2 of ${Math.ceil(workers.length / 2)}`),
@@ -176,22 +178,22 @@ describe("searching, paging and sizing the list", () => {
 
 describe("Show archived", () => {
   it("hides Archived Workers until ticked, then shows only them", async () => {
-    renderAt("/", data, { grants: viewerOf(sanne.id, archived.id) });
+    renderAt("/workers", data, { grants: viewerOf(sanne.id, archived.id) });
     expect(await names()).toEqual([sanne.name]);
 
     fireEvent.click(
       (await shown()).getByRole("link", { name: "Show archived" }),
     );
 
-    await waitFor(() => expect(location()).toBe("/?archived"));
+    await waitFor(() => expect(location()).toBe("/workers?archived"));
     expect(await names()).toEqual([archived.name]);
     expect(
       (await shown()).getByRole("link", { name: "Hide archived" }),
-    ).toHaveAttribute("href", "/");
+    ).toHaveAttribute("href", "/workers");
   });
 
   it("keeps the list's search on a Worker's link", async () => {
-    renderAt("/?archived&size=5", data, {
+    renderAt("/workers?archived&size=5", data, {
       grants: viewerOf(sanne.id, archived.id),
     });
 
@@ -204,7 +206,7 @@ describe("Show archived", () => {
 
 describe("a User who may view one Worker", () => {
   it("goes straight to that Worker's page, in the profile split, with no list", async () => {
-    renderAt("/", data, { grants: viewerOf(sanne.id) });
+    renderAt("/workers", data, { grants: viewerOf(sanne.id) });
 
     await waitFor(() => expect(location()).toBe(`/workers/${sanne.id}`));
     const profile = within(
@@ -217,13 +219,13 @@ describe("a User who may view one Worker", () => {
   });
 
   it("counts one when FGA knows another the Copy doesn't hold yet", async () => {
-    renderAt("/", data, { grants: viewerOf(sanne.id, lagging) });
+    renderAt("/workers", data, { grants: viewerOf(sanne.id, lagging) });
 
     await waitFor(() => expect(location()).toBe(`/workers/${sanne.id}`));
   });
 
   it("counts an Archived Worker as their one", async () => {
-    renderAt("/", data, { grants: viewerOf(archived.id) });
+    renderAt("/workers", data, { grants: viewerOf(archived.id) });
 
     await waitFor(() => expect(location()).toBe(`/workers/${archived.id}`));
     expect(
@@ -234,7 +236,7 @@ describe("a User who may view one Worker", () => {
 
 describe("a User who may view no Worker", () => {
   it("sees the empty state, not a refusal", async () => {
-    renderAt("/", data, { grants: {} });
+    renderAt("/workers", data, { grants: {} });
 
     expect(
       await screen.findByText("No workers on your accounts yet."),
@@ -246,18 +248,18 @@ describe("a User who may view no Worker", () => {
   });
 
   it("sees the empty state, not Not found, when FGA knows only a Worker the Copy doesn't hold yet", async () => {
-    renderAt("/", data, { grants: viewerOf(lagging) });
+    renderAt("/workers", data, { grants: viewerOf(lagging) });
 
     expect(
       await screen.findByText("No workers on your accounts yet."),
     ).toBeVisible();
-    expect(location()).toBe("/");
+    expect(location()).toBe("/workers");
   });
 });
 
 describe("the list while FGA doesn't answer", () => {
   it("lists nothing, and offers a retry", async () => {
-    renderAt("/", data, { unavailable: true });
+    renderAt("/workers", data, { unavailable: true });
 
     const list = await shown();
     expect(
@@ -267,13 +269,5 @@ describe("the list while FGA doesn't answer", () => {
     ).toBeVisible();
     expect(list.getByRole("button", { name: "Try again" })).toBeVisible();
     expect(list.queryByRole("list")).toBeNull();
-  });
-});
-
-describe("/workers", () => {
-  it("goes to the list, keeping the query", async () => {
-    renderAt("/workers?q=sanne&archived", data);
-
-    await waitFor(() => expect(location()).toBe("/?q=sanne&archived"));
   });
 });

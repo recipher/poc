@@ -1,0 +1,286 @@
+import { testDb } from "@poc/db/testing";
+import type { Asker } from "@poc/fga";
+import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
+import { screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { seededAccount } from "../../db/seeded-accounts.ts";
+import { seededWorkers } from "../../db/seeded-workers.ts";
+import type { DB } from "../../db/types.ts";
+import { createTimeData } from "../data/workers.server";
+import { location, renderAt } from "../test/render";
+
+const db = await testDb<DB>();
+const data = createTimeData(db);
+
+const acme = seededAccount("Acme Construction");
+const brightside = seededAccount("Brightside Homes");
+const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
+const idsOf = (accountId: string) =>
+  seededWorkers.filter((w) => w.accountId === accountId).map(({ id }) => id);
+
+/** A Worker FGA knows of, whom Time's Copy doesn't hold yet. */
+const lagging = "01KZ0000000000000000000LG1";
+
+/** Each of `ids` granted `relations`. */
+const on = (ids: readonly string[], relations: readonly string[]): Grants =>
+  Object.fromEntries(ids.map((id) => [`worker:${id}`, relations]));
+
+/** What an Account Owner or Workforce manager holds on their Account's Workers. */
+const approver = [
+  "can_view",
+  "account_approver",
+  "can_manage_time",
+  "can_decide_time",
+];
+
+/** sanne, a Worker: the Owner of her own Worker alone. */
+const worker = {
+  email: sanne.email,
+  grants: on([sanne.id], ["can_view", "owner"]),
+};
+/** tom, the Owner of Brightside Homes, who is no Worker. */
+const tom = {
+  email: "tom@example.com",
+  grants: on(idsOf(brightside), approver),
+};
+/** sanne as a Workforce manager of her own Account, Acme Construction. */
+const approvingWorker = {
+  email: sanne.email,
+  grants: {
+    ...on(idsOf(acme), approver),
+    ...on(
+      [sanne.id],
+      ["can_view", "owner", "account_approver", "can_manage_time"],
+    ),
+  },
+};
+/** alice, an Administrator, who is no Worker. */
+const alice = { email: "alice@example.com", grants: administratorGrants() };
+/** paula, a Payroll manager of Acme Construction: she may view its Workers. */
+const paula = {
+  email: "paula@example.com",
+  grants: on(idsOf(acme), ["can_view"]),
+};
+
+/** The sections strip, if it shows. */
+const strip = () => screen.queryByRole("navigation", { name: "Sections" });
+/** The strip's links' names, once the page shows `heading`. */
+async function sectionsShown(heading: string) {
+  await screen.findByRole("heading", { name: heading, level: 1 });
+  const nav = strip();
+  return nav
+    ? within(nav)
+        .getAllByRole("link")
+        .map((link) => link.textContent)
+    : [];
+}
+
+describe("which sections each User has, and where / lands", () => {
+  it.each([
+    ["a Worker", worker, "/my-time", "My time", []],
+    ["an Approver", tom, "/team", "Team", []],
+    [
+      "an Approver who is also a Worker",
+      approvingWorker,
+      "/my-time",
+      "My time",
+      ["My time", "Team"],
+    ],
+    ["an Administrator", alice, "/team", "Team", ["Team", "Policies"]],
+  ])("%s lands on %s", async (_, user, landing, heading, sections) => {
+    renderAt("/", data, user);
+
+    await waitFor(() => expect(location()).toBe(landing));
+    expect(await sectionsShown(heading)).toEqual(sections);
+  });
+
+  it("gives a Payroll manager no section, so / shows the empty state", async () => {
+    renderAt("/", data, paula);
+
+    expect(
+      await screen.findByText("No workers on your accounts yet."),
+    ).toBeVisible();
+    expect(location()).toBe("/");
+    expect(strip()).not.toBeInTheDocument();
+  });
+
+  it("gives an Administrator who owns a Worker every section", async () => {
+    const grants = administratorGrants();
+    const asker = fakeAsker(grants);
+    // The fake gives an Administrator no Worker of their own: sanne's is.
+    const check = asker.check.bind(asker);
+    asker.check = (object, relation, options) =>
+      relation === "owner"
+        ? Promise.resolve(object === `worker:${sanne.id}`)
+        : check(object, relation, options);
+    renderAt("/", data, { email: sanne.email, asker });
+
+    await waitFor(() => expect(location()).toBe("/my-time"));
+    expect(await sectionsShown("My time")).toEqual([
+      "My time",
+      "Team",
+      "Policies",
+    ]);
+  });
+
+  it("finds the User's own Worker by their email, whatever its case", async () => {
+    renderAt("/", data, {
+      ...worker,
+      email: sanne.email.toUpperCase(),
+    });
+
+    await waitFor(() => expect(location()).toBe("/my-time"));
+  });
+
+  it("gives no My time to a User whose Worker FGA doesn't say they own", async () => {
+    renderAt("/", data, { email: sanne.email, grants: tom.grants });
+
+    await waitFor(() => expect(location()).toBe("/team"));
+    expect(await sectionsShown("Team")).toEqual([]);
+  });
+
+  it("gives no Team to an Approver whose only Worker is their own", async () => {
+    renderAt("/", data, {
+      email: sanne.email,
+      grants: on(
+        [sanne.id],
+        ["can_view", "owner", "account_approver", "can_manage_time"],
+      ),
+    });
+
+    await waitFor(() => expect(location()).toBe("/my-time"));
+    expect(await sectionsShown("My time")).toEqual([]);
+  });
+
+  it("gives Team to an Approver of a Worker Time's Copy doesn't hold yet", async () => {
+    renderAt("/", data, {
+      email: "wendy@example.com",
+      grants: on([lagging], approver),
+    });
+
+    await waitFor(() => expect(location()).toBe("/team"));
+  });
+});
+
+describe("Team's membership", () => {
+  /** `grants`' fake asker, recording each `listViewable` relation asked. */
+  function watched(grants: Grants) {
+    const asker: Asker = fakeAsker(grants);
+    const asked: (string | undefined)[] = [];
+    const list = asker.listViewable.bind(asker);
+    asker.listViewable = (type, cache, options) => {
+      asked.push(`${type}#${options?.relation ?? "can_view"}`);
+      return list(type, cache, options);
+    };
+    return { asker, asked };
+  }
+
+  it("is ListObjects on can_manage_time on worker", async () => {
+    const { asker, asked } = watched(tom.grants);
+    renderAt("/team", data, { email: tom.email, asker });
+
+    await screen.findByRole("heading", { name: "Team", level: 1 });
+    expect(new Set(asked)).toEqual(new Set(["worker#can_manage_time"]));
+  });
+
+  it("isn't asked for an Administrator", async () => {
+    const { asker, asked } = watched(administratorGrants());
+    renderAt("/team", data, { email: alice.email, asker });
+
+    await screen.findByRole("heading", { name: "Team", level: 1 });
+    expect(asked).toEqual([]);
+  });
+});
+
+describe("a section that isn't the User's", () => {
+  it.each([
+    ["/policies", "an Approver", tom],
+    ["/policies/default", "an Approver", tom],
+    ["/policies/entitlements", "a Worker", worker],
+    ["/team", "a Worker", worker],
+    ["/team", "a Payroll manager", paula],
+  ])("%s is Not permitted for %s", async (url, _, user) => {
+    renderAt(url, data, user);
+
+    expect(
+      await screen.findByRole("heading", { name: /permitted/i }),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ["an Approver", tom],
+    ["a Payroll manager", paula],
+  ])("/my-time redirects %s, who owns no Worker, to /", async (_, user) => {
+    renderAt("/my-time", data, user);
+
+    await waitFor(() => expect(location()).not.toBe("/my-time"));
+    expect(location()).toBe(user === tom ? "/team" : "/");
+  });
+});
+
+describe("the sections strip", () => {
+  it("keeps only the current section's own search in its link", async () => {
+    renderAt("/team?q=ann&decide&archived&page=2&timeoff=x", data, alice);
+
+    const nav = await screen.findByRole("navigation", { name: "Sections" });
+    expect(within(nav).getByRole("link", { name: "Team" })).toHaveAttribute(
+      "href",
+      "/team?q=ann&decide&archived&page=2",
+    );
+    expect(within(nav).getByRole("link", { name: "Policies" })).toHaveAttribute(
+      "href",
+      "/policies",
+    );
+  });
+
+  it("keeps no other section's search", async () => {
+    renderAt("/my-time/2026?q=ann", data, approvingWorker);
+
+    const nav = await screen.findByRole("navigation", { name: "Sections" });
+    expect(within(nav).getByRole("link", { name: "Team" })).toHaveAttribute(
+      "href",
+      "/team",
+    );
+    expect(within(nav).getByRole("link", { name: "My time" })).toHaveAttribute(
+      "href",
+      "/my-time",
+    );
+  });
+});
+
+describe("Policies", () => {
+  it("opens at the Default Policy", async () => {
+    renderAt("/policies", data, alice);
+
+    await waitFor(() => expect(location()).toBe("/policies/default"));
+    const tabs = await screen.findByRole("navigation", { name: "Policies" });
+    expect(
+      within(tabs).getByRole("link", { name: "Policies" }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("has Entitlements as its second tab", async () => {
+    renderAt("/policies/entitlements", data, alice);
+
+    const tabs = await screen.findByRole("navigation", { name: "Policies" });
+    expect(
+      within(tabs)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(["Policies", "Entitlements"]);
+    expect(
+      within(tabs).getByRole("link", { name: "Entitlements" }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+});
+
+describe("today's Worker list", () => {
+  it("stays reachable from Team until Team lists the Workers", async () => {
+    renderAt("/team", data, tom);
+
+    expect(
+      await screen.findByRole("link", { name: /workers/i }),
+    ).toHaveAttribute("href", "/workers");
+  });
+});
