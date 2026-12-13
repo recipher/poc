@@ -6,7 +6,7 @@ One product made of separately built and deployed web apps, shown to the user in
 
 - [Platform](docs/glossary/platform.md): the **Shell**, the **Apps** it shows, and the addresses and navigation between them
 - [Identity](docs/glossary/identity.md): **Users**, their **Sessions**, **Administrators**, **Impersonation** and **Settings**
-- [Records](docs/glossary/records.md): **Workers** and **Accounts**, their **Notes**, the **History** of them, of **Holidays** and of **Legal Entities**, and the **Events**, **Copies** and **Nudges** that share them
+- [Records](docs/glossary/records.md): **Workers** and **Accounts**, their **Notes**, the **History** of them, of **Holidays**, of **Legal Entities** and of Time's records, and the **Events**, **Copies** and **Nudges** that share them
 - [Notifications](docs/glossary/notifications.md): the **Notifications** a **User** is sent, and reads
 - [Holidays](docs/glossary/holidays.md): the **Holidays** of every **Country** and **Region**, and the **Sync** that brings them in
 - [Entities](docs/glossary/entities.md): the **Legal Entities** that employ and pay **Workers**, ours and our **Accounts'**, the **Pay groups** each pays them in, the **Payroll providers** that run their payroll, the **Operations teams** that operate them, the **Milestone sets** of their **Pay periods**' work, and each **Country**'s **Working week**
@@ -31,4 +31,5 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Holidays → Entities**: every **Legal Entity** is registered in one **Country**, whose **Holidays** and **Working week** decide its **Pay dates**' **Working days**, and every **Payroll provider** and **Operations team** is in one **Country**; the **Countries** of a **Milestone**'s **Parties** decide its **Working days**
 - **Entities → Records**: every **Legal Entity** has a **History**, whose **Changes** are by an **Administrator** or **System**
 - **Records → Time**: a **Worker**'s **Effective Policy** comes from their **Account** and **Country**; only **Administrators** set **Policies**
+- **Time → Records**: every **Time off**, **Type** and **Policy** has a **History**, and Time announces **Events** for **Time off** and **Types**; an **Adjustment** has neither
 - **Entities → Time**: a **Worker**'s **Leave** and **Absence** are counted in their own **Working days**, from their **Country**'s **Working week** and **Holidays** and their **Account**'s **Closures** and **Worked Holidays**

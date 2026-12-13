@@ -2,11 +2,15 @@
 
 The Leave and Absence of **Workers**, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how.
 
-Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner** and **Workforce manager** from [Identity](identity.md), **Worker**, **Account**, **Unallocated** and **Archived** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
+Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner** and **Workforce manager** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
 
 ## Language
 
 ### Time off
+
+**Time off**:
+One stretch of **Leave** or **Absence** of one **Type**, from a first day to a last, that a **Worker** asked for or that was recorded for them. A request is Time off that is **Requested**, not Time off in general.
+_Avoid_: Request (as the general term), booking, leave record, absence record
 
 **Leave**:
 The **Family** of time off that is planned and asked for before it's taken, such as annual leave or parental leave.
@@ -99,7 +103,7 @@ The days of a **Type** one **Worker** may take in one **Leave year**: the **Allo
 _Avoid_: Allowance (the **Policy**'s figure), accrual, quota
 
 **Adjustment**:
-Days an **Administrator** adds to or takes from one **Worker**'s **Entitlement** for one **Type** in one **Leave year**, with a reason the **Worker** can read. It is countered by another Adjustment, never changed or removed.
+Days an **Administrator** adds to or takes from one **Worker**'s **Entitlement** for one **Type** in one **Leave year**, with a reason the **Worker** can read. It is countered by another Adjustment, never changed or removed, and making one is not a **Change**: it names its own **Author**.
 _Avoid_: Override, correction, carry-over, manual entry
 
 **Balance**:
