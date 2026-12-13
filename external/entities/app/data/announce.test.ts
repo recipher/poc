@@ -10,8 +10,8 @@ import type { DB } from "../../db/types.ts";
 import { announceEntities } from "./announce.server.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 
-// Its own database, so the Legal Entities, Pay groups and versions here are
-// the only ones.
+// Its own database, so the Legal Entities, Pay groups, Working weeks and
+// versions here are the only ones.
 const db = await testDb<DB>();
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -29,10 +29,14 @@ const recipherPayGroup = seededPayGroups.find(
   ({ legalEntityId }) => legalEntityId === recipherLtd.id,
 )!;
 
+/** The Working weeks the migration seeds, one per Country. */
+const seededWorkingWeeks = 13;
+
 /** The announced Events of `detailType`, by the id of what they carry. */
 function announced(
   bus: ReturnType<typeof memoryPublisher<EntitiesEvent>>,
-  detailType: "Legal Entity announced" | "Pay group announced",
+  detailType:
+    "Legal Entity announced" | "Pay group announced" | "Working week announced",
 ) {
   return bus.published.filter((event) => event.detailType === detailType);
 }
@@ -47,6 +51,10 @@ function archivedVersion(
   if (!event || !("payGroup" in event.detail)) throw new Error("None");
   return event.detail.payGroup.version;
 }
+
+/** Everything `npm run announce` reads: one of each kind. */
+const everything =
+  seededLegalEntities.length + seededPayGroups.length + seededWorkingWeeks;
 
 describe("npm run announce", () => {
   it("puts one Legal Entity announced per Legal Entity and one Pay group announced per Pay group on the Bus, Archived ones included, whole and at its current version", async () => {
@@ -65,7 +73,7 @@ describe("npm run announce", () => {
 
     const legalEntities = announced(bus, "Legal Entity announced");
     const payGroups = announced(bus, "Pay group announced");
-    expect(count).toBe(seededLegalEntities.length + seededPayGroups.length);
+    expect(count).toBe(everything);
     expect(bus.published).toHaveLength(count);
     expect(bus.published.every(({ source }) => source === "poc.entities")).toBe(
       true,
@@ -134,6 +142,53 @@ describe("npm run announce", () => {
     });
   });
 
+  it("puts one Working week announced per Working week on the Bus, removed ones included, whole and at its current version", async () => {
+    const data = createEntitiesData(db, alice, memoryPublisher());
+    const removed = await data.removeWorkingWeek("NP");
+    if (!removed.ok) throw new Error("Couldn't remove");
+    const bus = memoryPublisher<EntitiesEvent>();
+
+    await announceEntities(db, bus);
+
+    const workingWeeks = announced(bus, "Working week announced");
+    const ids = await db.selectFrom("workingWeeks").select("id").execute();
+    expect(workingWeeks).toHaveLength(seededWorkingWeeks);
+    expect(
+      new Set(
+        workingWeeks.map(({ detail }) =>
+          "workingWeek" in detail ? detail.workingWeek.id : undefined,
+        ),
+      ),
+    ).toEqual(new Set(ids.map(({ id }) => id)));
+    const workingWeekOf = (country: string) =>
+      workingWeeks.find(
+        ({ detail }) =>
+          "workingWeek" in detail && detail.workingWeek.country === country,
+      )!.detail;
+    expect(workingWeekOf("IR")).toEqual({
+      id: ulid,
+      by: system,
+      workingWeek: {
+        id: expect.any(String),
+        country: "IR",
+        days: [1, 2, 3, 4, 6, 7],
+        removed: false,
+        version: 1,
+        updatedAt: iso,
+        updatedBy: system,
+      },
+    });
+    expect(workingWeekOf("NP")).toMatchObject({
+      workingWeek: {
+        country: "NP",
+        days: [1, 2, 3, 4, 5],
+        removed: true,
+        version: 2,
+        updatedBy: alice,
+      },
+    });
+  });
+
   it("announces them again, unchanged but each with a new Event id, when run again, so the Copies change nothing", async () => {
     const first = memoryPublisher<EntitiesEvent>();
     const second = memoryPublisher<EntitiesEvent>();
@@ -158,7 +213,7 @@ describe("npm run announce", () => {
 
     await announceEntities(db, bus);
 
-    expect(bus.batches.map((batch) => batch.length)).toEqual([10, 10, 7]);
+    expect(bus.batches.map((batch) => batch.length)).toEqual([10, 10, 10, 10]);
   });
 
   it("goes on past a refused batch, then throws naming those it couldn't announce", async () => {
@@ -169,9 +224,7 @@ describe("npm run announce", () => {
 
     await expect(announceEntities(db, bus)).rejects.toThrow(PublishError);
 
-    expect(bus.published).toHaveLength(
-      seededLegalEntities.length + seededPayGroups.length - 1,
-    );
+    expect(bus.published).toHaveLength(everything - 1);
   });
 
   it("writes nothing: no version, Change or outbox row", async () => {
@@ -183,6 +236,11 @@ describe("npm run announce", () => {
         .execute(),
       payGroups: await db
         .selectFrom("payGroups")
+        .select(["id", "version"])
+        .orderBy("id")
+        .execute(),
+      workingWeeks: await db
+        .selectFrom("workingWeeks")
         .select(["id", "version"])
         .orderBy("id")
         .execute(),

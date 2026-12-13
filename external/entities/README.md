@@ -176,7 +176,7 @@ An **Operations team** is one of our own teams that operates Legal Entities, in 
 
 Every **Legal Entity** is operated by one Operations team, which all its Pay groups follow: unlike a Payroll provider ([ADR 0050](../../docs/adr/0050-a-pay-group-follows-its-legal-entitys-payroll-provider-unless-it-names-its-own.md)), a Pay group can't name its own. The Legal Entity Event doesn't carry it. Changing a team's Country or Region on Details warns how many Legal Entities it operates, "UK Payroll Team operates 8 legal entities, whose schedules follow its country and region", and still saves. **Archive** asks first, then writes the team and its Archived Change; the list badges it, and the Legal Entity form's picker leaves it out. It's refused while the team operates any Legal Entity, Archived ones included: the button is disabled, its tooltip saying "It operates 8 legal entities", and a Legal Entity given the team since the page opened gets "Couldn’t archive UK Payroll Team: it operates 1 legal entity" (the team's row is locked, and a Legal Entity newly choosing it reads it under a share lock, so of the two, the second sees the first).
 
-A **Working week** is the days of the week a Country works, at least one of them. Entities keeps them, set by hand and undated, and any Country not listed works Monday to Friday ([ADR 0053](../../docs/adr/0053-working-weeks-are-set-by-hand-in-entities-undated-and-monday-to-friday-unless-set.md)): `workingWeekOf` in the data factory (`app/data/working-weeks.server.ts`) is the one place that rule is kept, for Schedules. Working weeks announce no Events and have no Copy elsewhere.
+A **Working week** is the days of the week a Country works, at least one of them. Entities keeps them, set by hand and undated, and any Country not listed works Monday to Friday ([ADR 0053](../../docs/adr/0053-working-weeks-are-set-by-hand-in-entities-undated-and-monday-to-friday-unless-set.md)): `workingWeekOf` in the data factory (`app/data/working-weeks.server.ts`) is the one place that rule is kept, for Schedules. Each Add, Remove and day set announces the Working week, for Time's Copy ([Working week Events](#working-week-events)).
 
 **The Working weeks tab** is a grid of the Countries listed, by name, a column for each day, each Working day ticked. It starts with the Countries timeanddate.com lists with other weeks, which a migration seeds on every stage (`db/migrations/2026121016_seed_working_weeks.ts`), each with an Added Change by System. The UAE, which it lists as Monday to Friday, isn't seeded.
 
@@ -316,7 +316,7 @@ Each stage, `qa` included, comes up in this order:
 1. **The platform first**, from a commit with Entities' Admission and Account's side of Entities: its Copy of Legal Entities, its Legal Entities tab and `npm run announce`. That publishes the values Entities rebuilds its links from, under `/poc/<stage>/platform/…`, its FGA store's and network's included, and gives the Shell Entities' URL, for its navigation and `frame-ancestors`.
 2. **Then Entities**, from `external/entities/`: `npm run dev` on a personal stage, `npm run deploy:qa` on `qa`. Its deploy fails when the platform's stage hasn't published its values, when it has no FGA or network there, or when the vendored Contract level is below the platform's floor ([How stages fail](#how-stages-fail)). Otherwise it publishes its level (2) at `/poc/<stage>/apps/entities/contract`.
 3. **Then `npm run announce`**, Account's, after Entities' deploy has made its rule on the Bus, so Entities' Copy of Accounts holds the Accounts that existed before it (see Account's README). It's safe to run again.
-4. **Then Entities' own `npm run announce`**, once the platform's Worker App keeps its Copies of Legal Entities and Pay groups, so they hold those that existed before them ([Refilling Copies of Legal Entities and Pay groups](#refilling-copies-of-legal-entities-and-pay-groups)). It's safe to run again.
+4. **Then Entities' own `npm run announce`**, once the platform's Worker App keeps its Copies of Legal Entities and Pay groups, so they hold those that existed before them ([Refilling Copies of Legal Entities, Pay groups and Working weeks](#refilling-copies-of-legal-entities-pay-groups-and-working-weeks)). It's safe to run again.
 5. **Then the Worker App's `npm run announce`**, after Entities' deploy has made its rule hearing `poc.worker`, so Entities' Copy of Workers holds the Workers that existed before it, and Legal Entities' Workers tabs list them (see Worker's README, "Refilling Copies of Workers"). It's safe to run again.
 
 **Removing a stage** goes the other way: remove Entities' stage (`npx sst remove --stage <stage>` here) before the platform's, since its rule sits on the platform's Bus and its cluster in the platform's subnets.
@@ -410,13 +410,20 @@ Entities announces every Pay group add, edit, Archive and restore the same way, 
 - **Adding a Legal Entity** announces its first Pay group's `Pay group added` after its own `Legal Entity added`, in the same transaction.
 - **The seed** announces none of its Pay group writes: a seeded Pay group's Event-carried fields never change, and Worker's seed puts the same Pay groups in its Copy.
 
-## Refilling Copies of Legal Entities and Pay groups
+## Working week Events
 
-A **Copy** fills only from the Events announced after its subscriber exists, so an App that starts keeping one on a stage where Legal Entities and Pay groups already exist (Worker, [ADR 0061](../../docs/adr/0061-a-workers-pay-group-is-kept-by-worker-and-entities-changes-that-break-it-make-them-misassigned.md)), or a Copy left stale by an Event in a failure queue, needs them all announced again. `npm run announce` does that ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)): `announceEntities` (`app/data/announce.server.ts`, run by `db/announce-script.ts`) reads every Legal Entity and Pay group as `entities_app`, at one moment, Archived ones included, and puts on the stage's Bus one `Legal Entity announced` for each Legal Entity, then one `Pay group announced` for each Pay group, each whole as its Events carry it, at its current `version`, by System, 10 at a time. It writes nothing: no `version`, Change or outbox row.
+Entities announces every Working week write the same way, through the same outbox, drain and sweep, as `poc.entities` `Working week added` or `Working week changed`, for Time's Copy of them, which counts Working days by them. Each carries the Working week (its id, Country, `days` as ISO weekdays, `removed`, `version`, `updatedAt` and `updatedBy`), its Author, and, for a change, the changed fields' `before`, as its Change holds them, in `@poc/events`' shapes.
 
-- **Who acts on it**: Worker applies both to its Copies of Legal Entities and Pay groups, and Account applies `Legal Entity announced` to its Copy of Legal Entities and ignores `Pay group announced`, each with `applyToCopy`, as `@poc/events`' shapes say.
+- **Each write** (`announcing` in `app/data/working-weeks.server.ts`) adds its Change and its Event to the outbox in the transaction that writes the row, then drains the outbox once it commits, as a Legal Entity write does. Add announces `Working week added`, and so does adding back a removed Country, the same record a version on; a day set announces `Working week changed`; and Remove announces `Working week changed` with `removed` true and its days back to Monday to Friday. A refused write, or a day set as it already was, announces nothing.
+- **The migration's seeded Working weeks** announce nothing: `npm run announce` fills a Copy with them.
+
+## Refilling Copies of Legal Entities, Pay groups and Working weeks
+
+A **Copy** fills only from the Events announced after its subscriber exists, so an App that starts keeping one on a stage where Legal Entities, Pay groups or Working weeks already exist (Worker, [ADR 0061](../../docs/adr/0061-a-workers-pay-group-is-kept-by-worker-and-entities-changes-that-break-it-make-them-misassigned.md); Time), or a Copy left stale by an Event in a failure queue, needs them all announced again. `npm run announce` does that ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)): `announceEntities` (`app/data/announce.server.ts`, run by `db/announce-script.ts`) reads every Legal Entity, Pay group and Working week as `entities_app`, at one moment, Archived and removed ones included, and puts on the stage's Bus one `Legal Entity announced` for each Legal Entity, then one `Pay group announced` for each Pay group, then one `Working week announced` for each Working week, each whole as its Events carry it, at its current `version`, by System, 10 at a time. It writes nothing: no `version`, Change or outbox row.
+
+- **Who acts on it**: Worker applies the first two to its Copies of Legal Entities and Pay groups, Account applies `Legal Entity announced` to its Copy of Legal Entities, and Time applies all three, each with `applyToCopy`, as `@poc/events`' shapes say. Each ignores the rest.
 - **It's safe to run again.** A Copy already holding a `version` keeps it, so a second run changes nothing. If PutEvents refuses some, it carries on, then says how many it couldn't announce and exits non-zero: run it again.
-- **When to run it**: once on each stage after the deploys below, and whenever a Copy of Legal Entities or Pay groups is stale (an Entities Event in `WorkerFailedEvents` or `AccountFailedEvents`). It also brings Worker's seeded Copy of Pay groups, at version 1, up to the version Entities' seed left each at.
+- **When to run it**: once on each stage after the deploys below, again once Time keeps its Copy of Working weeks (Entities deploys, then Time, then announce), and whenever a Copy of Legal Entities, Pay groups or Working weeks is stale (an Entities Event in `WorkerFailedEvents`, `AccountFailedEvents` or `TimeFailedEvents`). It also brings Worker's seeded Copy of Pay groups, at version 1, up to the version Entities' seed left each at.
 - **The order on each stage**:
   1. deploy the platform with the Worker App, which creates Worker's Copies and widens its subscriber's rule to hear `poc.entities`;
   2. deploy Entities, re-vendored (`npm run vendor`, [Re-vendoring](#re-vendoring)), so it announces Pay group Events;
@@ -435,7 +442,7 @@ It runs under `sst shell`, from `external/entities/`:
    ```
 
 2. **On `qa` and production**, through Session Manager, since the cluster is private ([On deployed stages](#on-deployed-stages)):
-   1. Read Entities' connection: `npx sst shell --stage <stage> -- printenv SST_RESOURCE_EntitiesDatabase` (its `host`; it connects as `entities_app`, which may read Legal Entities and Pay groups).
+   1. Read Entities' connection: `npx sst shell --stage <stage> -- printenv SST_RESOURCE_EntitiesDatabase` (its `host`; it connects as `entities_app`, which may read Legal Entities, Pay groups and Working weeks).
    2. Forward a local port to that host through the platform's NAT instance, as [docs/development.md](../../docs/development.md) shows, and leave it running.
    3. Announce through it. `PGHOST` and `PGPORT` point it at the forward, keeping the link's user and password; the certificate names the cluster's host, not `localhost`, so TLS isn't verified:
 
@@ -443,7 +450,7 @@ It runs under `sst shell`, from `external/entities/`:
       npx sst shell --stage <stage> -- env PGHOST=localhost PGPORT=15432 npm run announce
       ```
 
-It ends by saying how many Legal Entities and Pay groups it announced, and on which Bus.
+It ends by saying how many Legal Entities, Pay groups and Working weeks it announced, and on which Bus.
 
 ## Account's Events
 

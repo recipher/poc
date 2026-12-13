@@ -1,6 +1,6 @@
-// What `npm run announce` does (ADR 0045): announces every Legal Entity and
-// Pay group again, so a Copy of them made after one last changed, such as
-// Worker's, can be filled. The script, `db/announce-script.ts`, connects and
+// What `npm run announce` does (ADR 0045): announces every Legal Entity,
+// Pay group and Working week again, so a Copy of them made after one last
+// changed, such as Worker's or Time's, can be filled. The script, `db/announce-script.ts`, connects and
 // finds the Bus.
 import { newId, SYSTEM } from "@poc/db";
 import {
@@ -9,6 +9,8 @@ import {
   payGroupAnnouncedDetailType,
   type LegalEntityAnnouncedEvent,
   type PayGroupAnnouncedEvent,
+  workingWeekAnnouncedDetailType,
+  type WorkingWeekAnnouncedEvent,
 } from "@poc/events";
 import { PublishError, type Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
@@ -19,17 +21,25 @@ import {
   payGroupRecordOf,
   writtenPayGroupColumns,
 } from "./pay-groups.server.ts";
+import {
+  workingWeekChangeColumns,
+  workingWeekRecordOf,
+} from "./working-weeks.server.ts";
 
 /** At most this many Events to a `publish`, as PutEvents takes. */
 const batchSize = 10;
 
 /** An Event `npm run announce` publishes. */
-type AnnouncedEvent = LegalEntityAnnouncedEvent | PayGroupAnnouncedEvent;
+type AnnouncedEvent =
+  | LegalEntityAnnouncedEvent
+  | PayGroupAnnouncedEvent
+  | WorkingWeekAnnouncedEvent;
 
 /**
  * Publishes to `publisher` one `Legal Entity announced` for each Legal
  * Entity, then one `Pay group announced` for each Pay group, Archived ones
- * included, each whole as its Events carry it and at its current `version`,
+ * included, then one `Working week announced` for each Working week,
+ * removed ones included, each whole as its Events carry it and at its current `version`,
  * by System, with a new Event id. It reads them all at one moment, and
  * writes nothing: no `version`, Change or outbox row. The Apps that keep a
  * Copy apply them with `applyToCopy`, so it's safe to run again.
@@ -44,7 +54,7 @@ export async function announceEntities(
   db: Kysely<DB>,
   publisher: Publisher<AnnouncedEvent>,
 ): Promise<number> {
-  const { legalEntities, payGroups } = await db
+  const { legalEntities, payGroups, workingWeeks } = await db
     .transaction()
     .setIsolationLevel("repeatable read")
     .execute(async (trx) => ({
@@ -58,6 +68,11 @@ export async function announceEntities(
         .select(writtenPayGroupColumns)
         .orderBy("id")
         .execute(),
+      workingWeeks: await trx
+        .selectFrom("workingWeeks")
+        .select(workingWeekChangeColumns)
+        .orderBy("id")
+        .execute(),
     }));
   const events: AnnouncedEvent[] = [
     ...legalEntities.map((row): LegalEntityAnnouncedEvent => ({
@@ -69,6 +84,15 @@ export async function announceEntities(
       source: entitiesSource,
       detailType: payGroupAnnouncedDetailType,
       detail: { id: newId(), by: SYSTEM, payGroup: payGroupRecordOf(row) },
+    })),
+    ...workingWeeks.map((row): WorkingWeekAnnouncedEvent => ({
+      source: entitiesSource,
+      detailType: workingWeekAnnouncedDetailType,
+      detail: {
+        id: newId(),
+        by: SYSTEM,
+        workingWeek: workingWeekRecordOf(row),
+      },
     })),
   ];
   const refused: string[] = [];
