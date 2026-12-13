@@ -1,0 +1,136 @@
+import { data, redirect, type RouterContextProvider } from "react-router";
+
+import { policiesDataContext } from "../data/policies.server";
+import { timeOffDataContext } from "../data/time-off.server";
+import { timeDataContext } from "../data/workers.server";
+import { balancesOf } from "./balances";
+import { partsOf } from "./days";
+import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
+import type { OfferedType } from "./time-off-forms";
+import { historyLines } from "./time-off-history";
+import { todayContext } from "./today.server";
+import { colourIndexes } from "./type-colours";
+import { workingCalendarOf } from "./working-days";
+
+/**
+ * A Worker's Leave year as My time and their page in Team show it: in the
+ * Leave year `year`, a page's `:year`, starts in, or without it the one
+ * today falls in; their Leave year's start from their Effective Policy,
+ * their Working days in it, their Standing Time off in it, the Types they
+ * may ask for, their Balances in it and the Leave years either side, its
+ * Declined and Cancelled Time off, and the Time off `?timeoff=<id>` opens,
+ * with its History. `path` is the page's address without its year.
+ *
+ * Not found for a Worker Time doesn't hold or a `:year` that isn't a year.
+ * An opened id the Worker has no Time off with drops the parameter
+ * quietly; one in another Leave year, or with no `:year`, goes to that
+ * Leave year's address, keeping the query.
+ */
+export async function workerYearOf(
+  context: Readonly<RouterContextProvider>,
+  request: Request,
+  {
+    workerId,
+    year: param,
+    path,
+  }: {
+    workerId: string;
+    year: string | undefined;
+    path: string;
+  },
+) {
+  const today = context.get(todayContext);
+  const timeOffData = context.get(timeOffDataContext);
+  const found = await timeOffData.workerPolicy(workerId);
+  if (!found) throw data(null, { status: 404 });
+  const { worker, policy } = found;
+  const year = yearOf(param, policy.leaveYear, today);
+  if (year === undefined) throw data(null, { status: 404 });
+  const bounds = leaveYearBounds(policy.leaveYear, year);
+  const url = new URL(request.url);
+  const openedId = url.searchParams.get("timeoff");
+  const opened =
+    openedId === null
+      ? undefined
+      : await timeOffData.ownTimeOff(workerId, openedId);
+  if (openedId !== null) {
+    if (!opened) {
+      url.searchParams.delete("timeoff");
+      throw redirect(`${url.pathname}${url.search}`);
+    }
+    const itsYear = leaveYearOn(policy.leaveYear, opened.timeOff.firstDay);
+    if (itsYear !== year || param === undefined) {
+      throw redirect(`${path}/${itsYear}${url.search}`);
+    }
+  }
+  // The year after too, so the form counts days picked past the Leave year.
+  const years = [];
+  for (
+    let calendarYear = partsOf(bounds.start).year;
+    calendarYear <= partsOf(bounds.end).year + 1;
+    calendarYear++
+  ) {
+    years.push(calendarYear);
+  }
+  const [input, types, standing, settled, days] = await Promise.all([
+    context.get(timeDataContext).workingCalendarInput(workerId, years),
+    context.get(policiesDataContext).listTypes(),
+    timeOffData.standingTimeOff(workerId, bounds.start, bounds.end),
+    timeOffData.declinedAndCancelled(workerId, bounds.start, bounds.end),
+    timeOffData.standingDays(
+      workerId,
+      leaveYearBounds(policy.leaveYear, year - 1).start,
+      leaveYearBounds(policy.leaveYear, year + 1).end,
+    ),
+  ]);
+  if (!input) throw data(null, { status: 404 });
+  const colours = colourIndexes(types.map(({ id }) => id));
+  const offered = policy.types.map(({ type, settings }): OfferedType => ({
+    id: type.id,
+    name: type.name,
+    family: type.family,
+    approval: settings.approval,
+    backdating: settings.backdating,
+  }));
+  const shownTypes = new Set([
+    ...offered.map(({ id }) => id),
+    ...standing.map(({ typeId }) => typeId),
+  ]);
+  const balances = [year - 1, year, year + 1].flatMap((leaveYear) =>
+    balancesOf({
+      leaveYear: policy.leaveYear,
+      types: policy.types,
+      year: leaveYear,
+      startDate: worker.startDate,
+      days,
+      today,
+    }).map((balance) => ({
+      ...balance,
+      colour: colours[balance.type.id] ?? 0,
+    })),
+  );
+  const view = {
+    year,
+    bounds,
+    balances,
+    today,
+    calendar: workingCalendarOf(input),
+    offered,
+    timeOff: standing.map((piece) => ({
+      ...piece,
+      colour: colours[piece.typeId] ?? 0,
+    })),
+    declinedAndCancelled: settled,
+    opened: opened && {
+      ...opened.timeOff,
+      colour: colours[opened.timeOff.typeId] ?? 0,
+      history: historyLines(opened.history),
+    },
+    keyTypes: types
+      .filter(({ id }) => shownTypes.has(id))
+      .map(({ id, name }) => ({ id, name, colour: colours[id] ?? 0 })),
+  };
+  // The Effective Policy stays on the server, for what the page works out
+  // of it.
+  return { policy, view };
+}
