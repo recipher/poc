@@ -1,37 +1,203 @@
-import { Link } from "react-router";
+import { Flag } from "@poc/ui/components/flag";
+import { Pager } from "@poc/ui/components/pager";
+import { SearchInput } from "@poc/ui/components/search-input";
+import { countryName } from "@poc/ui/lib/countries";
+import { cn } from "@poc/ui/lib/utils";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 
+import { timeDataContext, type ListedWorker } from "../data/workers.server";
+import {
+  keepTeamSearch,
+  type ListSearch,
+  listSearchOfRequest,
+  searchFor,
+  useSearch,
+} from "../lib/search";
+import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
 
 import type { Route } from "./+types/team";
 
 /**
  * Team, for a User who may manage another Worker's time, or an
- * Administrator: anyone else is Not permitted.
+ * Administrator: anyone else is Not permitted. Its list is the Workers
+ * whose time the User may manage (`can_manage_time`'s list, their own
+ * included), from Time's Copy, searched and paged; an Administrator's is
+ * every Worker.
  */
-export async function loader({ context }: Route.LoaderArgs) {
-  if (!(await sectionsOf(context)).team) notPermitted();
-  return null;
+export async function loader({ request, context }: Route.LoaderArgs) {
+  const { team, managed } = await sectionsOf(context);
+  if (!team) notPermitted();
+  const { query, archived, page } = listSearchOfRequest(request);
+  return {
+    query,
+    archived,
+    ...(await context
+      .get(timeDataContext)
+      .searchTeam(query, { managed, archived, page })),
+  };
 }
 
 export function meta() {
   return [{ title: "Team" }];
 }
 
+/** What the list says when it lists nothing. */
+function emptyMessage({
+  query,
+  archived,
+}: Pick<ListSearch, "query" | "archived">) {
+  const workers = archived ? "archived workers" : "workers";
+  return query.trim() ? (
+    <>
+      No {workers} match{" "}
+      <strong className="font-semibold text-foreground">{query}</strong>.
+    </>
+  ) : (
+    `No ${workers}.`
+  );
+}
+
+/** A run of the page's Workers of one Account, or of none. */
+interface Group {
+  key: string;
+  name: string;
+  workers: ListedWorker[];
+}
+
 /**
- * Team: for now, its heading, and a way to today's Worker list until
- * Team's own list replaces it.
+ * The page's Workers in runs of one Account each, named for it: "Unknown
+ * account" when the Copy doesn't hold it yet, "Unallocated" for none. A
+ * page that continues an Account's run starts with its heading again.
  */
-export default function Team() {
+function groupsOf(workers: readonly ListedWorker[]) {
+  const groups: Group[] = [];
+  for (const worker of workers) {
+    const key = worker.accountId ?? "";
+    let group = groups.at(-1);
+    if (group?.key !== key) {
+      group = {
+        key,
+        name: worker.accountId
+          ? (worker.accountName ?? "Unknown account")
+          : "Unallocated",
+        workers: [],
+      };
+      groups.push(group);
+    }
+    group.workers.push(worker);
+  }
+  return groups;
+}
+
+/** How a link under the list that filters it looks. */
+const filterLink =
+  "text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline";
+
+/**
+ * Team's list beside the Worker chosen, if any, split by a line. Below
+ * `md` it shows one of them: the list at `/team`, a Worker's page at
+ * `/team/…`.
+ */
+export default function Team({ loaderData }: Route.ComponentProps) {
+  const { query, archived, workers, page, pages } = loaderData;
+  const { pathname, search } = useLocation();
+  const selected = pathname !== sectionPaths.team;
+  const onSearch = useSearch();
+  const list: ListSearch = { query, archived, page };
+  const kept = keepTeamSearch(search);
+
   return (
-    <main className="flex flex-1 flex-col gap-4 p-6">
-      <h1 className="text-2xl font-semibold">Team</h1>
-      <p className="text-sm text-muted-foreground">
-        For now, your Workers are in{" "}
-        <Link to="/workers" className="underline underline-offset-4">
-          Workers
-        </Link>
-        .
-      </p>
+    <main className="flex flex-1 flex-col gap-6 p-6 md:flex-row">
+      <section
+        aria-labelledby="team-heading"
+        className={cn(
+          "flex flex-col gap-4 md:flex md:w-80 md:shrink-0 md:border-r md:pr-6",
+          selected && "hidden",
+        )}
+      >
+        <h1 id="team-heading" className="text-2xl font-semibold">
+          Team
+        </h1>
+        <SearchInput
+          label="Search workers"
+          placeholder="Name, role or account"
+          value={query}
+          onSearch={onSearch}
+        />
+        {workers.length > 0 ? (
+          <div className="flex flex-col gap-3">
+            {groupsOf(workers).map((group) => (
+              <ul
+                key={group.key}
+                aria-label={group.name}
+                className="flex flex-col gap-1"
+              >
+                <li
+                  aria-hidden
+                  className="px-3 text-xs font-medium text-muted-foreground"
+                >
+                  {group.name}
+                </li>
+                {group.workers.map((worker) => (
+                  <li key={worker.id}>
+                    <NavLink
+                      to={{ pathname: `/team/${worker.id}`, search: kept }}
+                      className={({ isActive }) =>
+                        cn(
+                          "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",
+                          isActive && "bg-muted",
+                        )
+                      }
+                    >
+                      <Flag
+                        country={worker.country}
+                        className="h-4 w-auto shrink-0"
+                      />
+                      <span className="flex min-w-0 flex-col">
+                        <span className="truncate font-medium">
+                          {worker.name}
+                        </span>
+                        <span className="truncate text-sm text-muted-foreground">
+                          {worker.role} · {countryName(worker.country)}
+                        </span>
+                      </span>
+                    </NavLink>
+                  </li>
+                ))}
+              </ul>
+            ))}
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{emptyMessage(list)}</p>
+        )}
+        {/* Previous and Next keep the path, so the selection stays open. */}
+        <Pager
+          page={page}
+          pages={pages}
+          href={(to) => pathname + searchFor({ ...list, page: to })}
+          renderLink={({ href, ...props }) => (
+            <Link to={href} preventScrollReset {...props} />
+          )}
+        />
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <Link
+            to={{
+              pathname: sectionPaths.team,
+              search: searchFor({ ...list, archived: !archived, page: 1 }),
+            }}
+            className={filterLink}
+          >
+            {archived ? "Hide archived" : "Show archived"}
+          </Link>
+        </div>
+      </section>
+      <section
+        aria-label="Selected worker"
+        className={cn("min-w-0 flex-1 md:block", !selected && "hidden")}
+      >
+        <Outlet />
+      </section>
     </main>
   );
 }

@@ -11,7 +11,11 @@ export default [
   // The sections strip across the top of every section's pages.
   layout("routes/sections.tsx", [
     route("my-time/:year?", "routes/my-time.tsx"),
-    route("team", "routes/team.tsx"),
+    // Team's list, beside a Worker's page.
+    route("team", "routes/team.tsx", [
+      index("routes/team-index.tsx"),
+      route(":workerId/:year?", "routes/team-worker.tsx"),
+    ]),
     // Policies and its tabs: a Policy, by its layer, and Entitlements.
     route("policies", "routes/policies.tsx", [
       index("routes/policies-index.tsx"),
@@ -19,12 +23,9 @@ export default [
       route("entitlements", "routes/policies-entitlements.tsx"),
     ]),
   ]),
-  // Worker's routes with nothing that writes, until Team's list replaces
-  // them: no add or edit, no tabs, no Nudges.
-  route("workers", "routes/workers.tsx", [
-    index("routes/workers-index.tsx"),
-    route(":id", "routes/worker.tsx"),
-  ]),
+  // The old Worker list and pages, now Team's.
+  route("workers", "routes/workers-redirect.tsx"),
+  route("workers/:id", "routes/worker-redirect.tsx"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;
