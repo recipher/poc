@@ -36,8 +36,11 @@ export interface OpenedTimeOff {
   colour: number;
   /** Its History, newest first. */
   history: HistoryLine[];
-  /** What the User may do to it now. */
-  may: WorkerMay;
+  /**
+   * What the User, its Worker, may do to it now: none on a Worker's page
+   * in Team, where the page gives its own actions.
+   */
+  may?: WorkerMay;
 }
 
 /** Its dates in words, an Open one's from its first day. */
@@ -50,17 +53,20 @@ const datesText = (timeOff: OpenedTimeOff) =>
  * Opened Time off: its Type, state, dates, count and History, and only
  * what the User may do to it now: change its dates, give back days still
  * to come, withdraw or cancel it. Where they may do nothing, it says who
- * can. Time's own, for My time's panel and sheet.
+ * can. Time's own, for My time's panel and sheet; on a Worker's page in
+ * Team, with no `may`, `children` stand in for the Worker's actions.
  */
 export function TimeOffDetail({
   timeOff,
   calendar,
   onClose,
+  children,
 }: {
   timeOff: OpenedTimeOff;
   /** The Worker's Working days, to count changed dates before they're sent. */
   calendar: WorkingCalendar;
   onClose: () => void;
+  children?: React.ReactNode;
 }) {
   const [changing, setChanging] = useState(false);
   const { may } = timeOff;
@@ -104,7 +110,9 @@ export function TimeOffDetail({
           ))}
         </ol>
       </section>
-      {changing && may.change ? (
+      {!may ? (
+        children
+      ) : changing && may.change ? (
         <ChangeDates
           // A fresh editor each time it's opened, as the Time off now is.
           key={`${timeOff.firstDay}${timeOff.lastDay}`}
