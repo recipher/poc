@@ -55,11 +55,11 @@ export type PolicyEntry = TypeSettings | "withdrawn";
 
 /**
  * A new Type's first settings, by its Family: Leave needs approval, can't
- * be backdated and counts, with no Allowance until one is typed; Absence
- * needs none, is backdated without limit and doesn't count.
+ * be backdated and counts, with an Allowance of 20 days; Absence needs
+ * none, is backdated without limit and doesn't count.
  */
 export const familyDefaults = {
-  leave: { approval: true, backdating: "none", allowance: 0 },
+  leave: { approval: true, backdating: "none", allowance: 20 },
   absence: { approval: false, backdating: "unlimited", allowance: null },
 } as const satisfies Record<Family, TypeSettings>;
 
