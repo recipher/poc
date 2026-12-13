@@ -320,9 +320,9 @@ function Grid() {
 }
 
 /** Workers by the Types that count: each cell an Entitlement, adjusted there. */
-function Entitlements() {
+export function Entitlements({ initialQ = "" }: { initialQ?: string }) {
   const { policies, adjustments, types, typeOf } = usePolicies();
-  const [q, setQ] = useState("");
+  const [q, setQ] = useState(initialQ);
   const [cell, setCell] = useState<{ worker: Worker; typeId: string } | null>(
     null,
   );

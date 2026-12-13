@@ -6,8 +6,9 @@
  * Each cell is what the Type comes to at that layer: bold where the layer
  * sets it, faint where it comes from the left. Only the Policy's own column
  * is edited here; a column's heading opens that Policy. Types are the rows,
- * added and Archived in place. No Adjustment here: that's assumed made on
- * the Worker's page in Team (see C).
+ * added and Archived in place. B's Entitlements is a second tab beside
+ * Policies: Workers by the Types that count, where an Adjustment is made;
+ * a Worker's name under a Policy opens it there.
  */
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
@@ -35,6 +36,7 @@ import {
   stackOf,
   workersUnder,
 } from "./model";
+import { Entitlements } from "./variant-b";
 import {
   AddPolicyForm,
   AddTypeForm,
@@ -47,6 +49,48 @@ import {
 const families: Family[] = ["Leave", "Absence"];
 
 export default function VariantD() {
+  const [tab, setTab] = useState<"Policies" | "Entitlements">("Policies");
+  const [find, setFind] = useState("");
+  return (
+    <div className="flex min-h-svh flex-1 flex-col">
+      <header className="flex items-end gap-6 border-b px-6 pt-6">
+        <h1 className="pb-2 text-2xl font-semibold">Policies</h1>
+        {(["Policies", "Entitlements"] as const).map((name) => (
+          <button
+            key={name}
+            type="button"
+            onClick={() => {
+              setFind("");
+              setTab(name);
+            }}
+            className={cn(
+              "-mb-px border-b-2 px-1 pb-2 text-sm",
+              tab === name
+                ? "border-primary font-medium"
+                : "border-transparent text-muted-foreground",
+            )}
+          >
+            {name}
+          </button>
+        ))}
+      </header>
+      {tab === "Policies" ? (
+        <PoliciesTab
+          onWorker={(name) => {
+            setFind(name);
+            setTab("Entitlements");
+          }}
+        />
+      ) : (
+        <div className="p-6">
+          <Entitlements key={find} initialQ={find} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+function PoliciesTab({ onWorker }: { onWorker: (name: string) => void }) {
   const { policies, policyOf } = usePolicies();
   const [chosen, setChosen] = useState("acme:GB");
   const [q, setQ] = useState("");
@@ -75,9 +119,8 @@ export default function VariantD() {
     </li>
   );
   return (
-    <main className="flex min-h-svh flex-1 flex-col gap-6 p-6 md:flex-row">
+    <main className="flex flex-1 flex-col gap-6 p-6 md:flex-row">
       <nav className="flex flex-col gap-3 md:w-72 md:shrink-0 md:border-r md:pr-6">
-        <h1 className="text-2xl font-semibold">Policies</h1>
         <Input
           type="search"
           placeholder="Search by country or account"
@@ -113,7 +156,12 @@ export default function VariantD() {
         </Button>
       </nav>
       <section className="min-w-0 flex-1">
-        <PolicyPage key={policy.id} policy={policy} onOpen={setChosen} />
+        <PolicyPage
+          key={policy.id}
+          policy={policy}
+          onOpen={setChosen}
+          onWorker={onWorker}
+        />
       </section>
       <Dialog open={adding} onOpenChange={setAdding}>
         <DialogContent>
@@ -133,9 +181,11 @@ export default function VariantD() {
 function PolicyPage({
   policy,
   onOpen,
+  onWorker,
 }: {
   policy: Policy;
   onOpen: (policyId: string) => void;
+  onWorker: (name: string) => void;
 }) {
   const { policies, adjustments, types, archiveType } = usePolicies();
   const [editing, setEditing] = useState<Type | null>(null);
@@ -368,6 +418,10 @@ function PolicyPage({
 
       <div>
         <h3 className="mb-1 text-sm font-medium">Workers under this Policy</h3>
+        <p className="mb-1 text-xs text-muted-foreground">
+          Their Entitlements this Leave year. A name opens them in Entitlements,
+          where one is adjusted.
+        </p>
         {under.length === 0 ? (
           <p className="text-sm text-muted-foreground">Nobody yet.</p>
         ) : (
@@ -383,7 +437,14 @@ function PolicyPage({
                   key={worker.id}
                   className="flex flex-wrap items-baseline gap-x-4 gap-y-1 py-2"
                 >
-                  <span className="w-40 font-medium">{worker.name}</span>
+                  <button
+                    type="button"
+                    className="w-40 text-left font-medium hover:underline"
+                    title="Their Entitlements"
+                    onClick={() => onWorker(worker.name)}
+                  >
+                    {worker.name}
+                  </button>
                   <span className="w-64 text-xs text-muted-foreground">
                     {accountName(worker.accountId)} ·{" "}
                     {countries[worker.country]}
