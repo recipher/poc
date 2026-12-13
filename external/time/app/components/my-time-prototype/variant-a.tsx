@@ -241,7 +241,7 @@ function Month({
                       )
                     : typeColour[t.typeId]!.solid,
                   kind.kind !== "working" && "opacity-30",
-                  t.id === selectedId && "ring-2 ring-foreground",
+                  t.id === selectedId && "shadow-[inset_0_-3px_0_var(--color-foreground)]",
                 )}
               />
             );
