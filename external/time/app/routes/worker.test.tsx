@@ -287,7 +287,7 @@ describe("a Worker's page", () => {
 
     fireEvent.click(screen.getByRole("link", { name: "All workers" }));
 
-    await waitFor(() => expect(location()).toBe("/?q=s&size=5"));
+    await waitFor(() => expect(location()).toBe("/workers?q=s&size=5"));
   });
 
   it("opens for an Archived Worker, marked Archived", async () => {

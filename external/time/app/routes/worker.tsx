@@ -67,7 +67,7 @@ export default function Worker({ loaderData }: Route.ComponentProps) {
   return (
     <article className="flex flex-col gap-4">
       <Link
-        to={{ pathname: "/", search }}
+        to={{ pathname: "/workers", search }}
         aria-label="All workers"
         className="-ml-2 inline-flex size-9 items-center justify-center self-start rounded-md hover:bg-muted md:hidden"
       >

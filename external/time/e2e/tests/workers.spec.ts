@@ -9,13 +9,14 @@ import { expect, open, test } from "../test.ts";
 
 // Who sees which Workers is FGA's answer from the suite's store, where
 // `e2e/fga.ts` wrote each User's tuples as Worker's and Account's drains
-// would, filtering Time's Copy in `time_e2e`.
+// would, filtering Time's Copy in `time_e2e`. Today's list is at
+// `/workers` until Team's list replaces it.
 
 test.describe(`${users.tom.name}, an Account Owner`, () => {
   test.use({ user: "tom" });
 
   test("sees only his Account's Workers", async ({ page }) => {
-    await open(page, timeUrl);
+    await open(page, `${timeUrl}/workers`);
 
     const list = page.getByRole("region", { name: "Workers" });
     // Brightside Homes' six, less the one Archived, and no one else.
@@ -30,24 +31,24 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
   });
 
   test("searches, pages and shows the Archived", async ({ page }) => {
-    await open(page, `${timeUrl}/?size=2`);
+    await open(page, `${timeUrl}/workers?size=2`);
 
     const list = page.getByRole("region", { name: "Workers" });
     await expect(list.getByText("Page 1 of 3")).toBeVisible();
     await list.getByRole("link", { name: "Next page" }).click();
-    await expect(page).toHaveURL(`${timeUrl}/?page=2&size=2`);
+    await expect(page).toHaveURL(`${timeUrl}/workers?page=2&size=2`);
     await expect(list.getByText("Page 2 of 3")).toBeVisible();
 
     await list
       .getByRole("searchbox", { name: "Search workers" })
       .fill("Electrician");
-    await expect(page).toHaveURL(`${timeUrl}/?q=Electrician&size=2`);
+    await expect(page).toHaveURL(`${timeUrl}/workers?q=Electrician&size=2`);
     await expect(list.getByText("Page 1 of 2")).toBeVisible();
     await expect(list.getByText("Esther Maetala")).toHaveCount(0);
 
-    await open(page, timeUrl);
+    await open(page, `${timeUrl}/workers`);
     await list.getByRole("link", { name: "Show archived" }).click();
-    await expect(page).toHaveURL(`${timeUrl}/?archived`);
+    await expect(page).toHaveURL(`${timeUrl}/workers?archived`);
     await expect(
       list.getByRole("link", { name: /Brightside Homes/ }),
     ).toHaveCount(1);
@@ -59,7 +60,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
   }) => {
     // Narrow, where a Worker's page shows alone, with a link back.
     await page.setViewportSize({ width: 390, height: 844 });
-    await open(page, `${timeUrl}/?q=Electrician&size=2`);
+    await open(page, `${timeUrl}/workers?q=Electrician&size=2`);
 
     await page.getByRole("link", { name: /Kenji Watanabe/ }).click();
     await expect(page).toHaveURL(
@@ -70,7 +71,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     ).toBeVisible();
 
     await page.getByRole("link", { name: "All workers" }).click();
-    await expect(page).toHaveURL(`${timeUrl}/?q=Electrician&size=2`);
+    await expect(page).toHaveURL(`${timeUrl}/workers?q=Electrician&size=2`);
     await expect(
       page.getByRole("searchbox", { name: "Search workers" }),
     ).toHaveValue("Electrician");
@@ -78,7 +79,7 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
 
   test("sees a Worker's header over the greyed strip", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await open(page, timeUrl);
+    await open(page, `${timeUrl}/workers`);
 
     await page.getByRole("link", { name: /Kenji Watanabe/ }).click();
     const selected = page.getByRole("region", { name: "Selected worker" });
@@ -113,7 +114,7 @@ test.describe(`${users.sanne.name}, a Worker who may view only herself`, () => {
 
   test("goes straight to her own page, with no list", async ({ page }) => {
     await page.setViewportSize({ width: 1280, height: 800 });
-    await page.goto(timeUrl);
+    await page.goto(`${timeUrl}/workers`);
 
     await expect(page).toHaveURL(`${timeUrl}/workers/${ownWorker.id}`);
     await expect(
@@ -129,9 +130,9 @@ test.describe(`${users.wendy.name}, a Workforce manager of a Worker Time doesn't
   test.use({ user: "wendy" });
 
   test("sees the empty state", async ({ page }) => {
-    await page.goto(timeUrl);
+    await page.goto(`${timeUrl}/workers`);
 
-    await expect(page).toHaveURL(`${timeUrl}/`);
+    await expect(page).toHaveURL(`${timeUrl}/workers`);
     await expect(
       page.getByRole("heading", { level: 1, name: "Workers" }),
     ).toBeVisible();

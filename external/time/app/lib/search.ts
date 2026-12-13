@@ -73,3 +73,18 @@ export function useSearch() {
     [navigate, pathname, archived, size],
   );
 }
+
+/** The query Team's list keeps while moving between Workers. */
+const teamParams = ["q", "decide", "archived", "page"];
+
+/**
+ * Only Team's own query from `search`, in its order: what the sections
+ * strip's Team link keeps from a page in Team.
+ */
+export function keepTeamSearch(search: string) {
+  const kept = new URLSearchParams();
+  for (const [name, value] of new URLSearchParams(search)) {
+    if (teamParams.includes(name)) kept.append(name, value);
+  }
+  return searchOf(kept);
+}
