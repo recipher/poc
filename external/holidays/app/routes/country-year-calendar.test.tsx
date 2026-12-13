@@ -163,6 +163,20 @@ describe("a Country's year's calendar", () => {
     expect(marked()).toEqual(["2026-01-01", "2026-11-30"]);
   });
 
+  it("marks as regional the days whose Holidays are all only of some Regions", async () => {
+    await added("New Year's Day", "2026-01-01");
+    await added("St David's Day", "2026-03-01", ["GB-WLS"]);
+    await added("St Andrew's Day", "2026-11-30", ["GB-SCT"]);
+    await added("Christmas Day", "2026-12-25");
+    await added("Christmas in Scotland", "2026-12-25", ["GB-SCT"]);
+    await shown("/countries/gb/2026");
+
+    const regional = [...calendar().querySelectorAll("[data-regional]")].map(
+      (day) => day.getAttribute("data-day"),
+    );
+    expect(regional).toEqual(["2026-03-01", "2026-11-30"]);
+  });
+
   it("doesn't mark Removed and Dropped Holidays' days", async () => {
     await addRemovedAndDropped();
     await shown("/countries/gb/2026");

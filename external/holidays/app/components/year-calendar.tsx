@@ -26,9 +26,11 @@ import { localDate } from "../lib/dates";
 import { highlightWhileOn, type Highlight } from "../lib/highlight";
 
 /**
- * A calendar of `year`, January to December, marking each day one of
- * `holidays` falls on (never its Observed date). A day whose Holidays are
- * all Removed or Dropped is muted. Hovering a marked day names its
+ * A calendar of `year`, January to December, as small months, marking each
+ * day one of `holidays` falls on (never its Observed date) as a chip:
+ * emerald for a Holiday of the whole Country, violet for one only of some
+ * Regions, and muted when the day's Holidays are all Removed or Dropped.
+ * Weekends are greyed. Hovering a marked day names its
  * Holidays. A day with one Holiday links to it, and a day with several opens
  * a popover of links to them, each keeping `search`, the lists' search, as
  * the list's rows do. The highlighted day gets a ring on top of its
@@ -57,13 +59,18 @@ export function YearCalendar({
   const modifiers = useMemo(() => {
     const marked: Date[] = [];
     const muted: Date[] = [];
+    const regional: Date[] = [];
     for (const [date, onDate] of holidaysByDate) {
       marked.push(localDate(date));
-      if (onDate.every(({ removed, dropped }) => removed || dropped)) {
-        muted.push(localDate(date));
+      const kept = onDate.filter(
+        ({ removed, dropped }) => !removed && !dropped,
+      );
+      if (kept.length === 0) muted.push(localDate(date));
+      else if (kept.every(({ regions }) => regions.length > 0)) {
+        regional.push(localDate(date));
       }
     }
-    return { marked, muted };
+    return { marked, muted, regional, weekend: { dayOfWeek: [0, 6] } };
   }, [holidaysByDate]);
   const context = useMemo(
     () => ({ holidaysByDate, search, highlight }),
@@ -71,26 +78,35 @@ export function YearCalendar({
   );
 
   return (
-    <CalendarContext value={context}>
-      <Calendar
-        month={new Date(year, 0, 1)}
-        numberOfMonths={12}
-        disableNavigation
-        hideNavigation
-        showOutsideDays={false}
-        weekStartsOn={1}
-        modifiers={modifiers}
-        className="w-full p-0"
-        classNames={{
-          months: "grid gap-6 @lg:grid-cols-2 @3xl:grid-cols-3",
-          month: "flex w-56 flex-col gap-4",
-          // Not the cell's `bg-muted`, which would look like a muted day's
-          // marking: `CalendarDay` marks today with a dot.
-          today: "",
-        }}
-        components={{ Day: CalendarDay }}
-      />
-    </CalendarContext>
+    <div className="flex flex-col gap-4">
+      <CalendarContext value={context}>
+        <Calendar
+          month={new Date(year, 0, 1)}
+          numberOfMonths={12}
+          disableNavigation
+          hideNavigation
+          showOutsideDays={false}
+          weekStartsOn={1}
+          modifiers={modifiers}
+          className="w-full p-0.5 [--cell-size:--spacing(6)]"
+          classNames={{
+            root: "w-full",
+            months:
+              "grid grid-cols-2 gap-x-6 gap-y-5 @xl:grid-cols-3 @4xl:grid-cols-4",
+            month: "flex flex-col gap-1",
+            month_caption: "flex h-6 items-center",
+            weekday: "flex-1 text-[11px] font-normal text-muted-foreground",
+            week: "mt-px flex w-full gap-px",
+            day: "relative flex-1 p-0 text-center",
+            // Not the cell's `bg-muted`, which would look like a muted day's
+            // marking: `CalendarDay` marks today with a dot.
+            today: "",
+          }}
+          components={{ Day: CalendarDay }}
+        />
+      </CalendarContext>
+      <CalendarKey />
+    </div>
   );
 }
 
@@ -130,14 +146,20 @@ function CalendarDay({
   // A day outside its month is hidden, but still rendered, so not marked.
   const marked = Boolean(modifiers.marked) && !day.outside;
   const muted = marked && Boolean(modifiers.muted);
+  const regional = marked && Boolean(modifiers.regional);
+  const weekend = Boolean(modifiers.weekend) && !day.outside;
   const holidays = marked ? (holidaysByDate.get(day.isoDate) ?? []) : [];
   const highlighted = marked && day.isoDate === highlight.date;
   const classes = cn(
-    "relative mx-auto flex size-7 items-center justify-center rounded-(--cell-radius) text-sm",
+    "relative flex h-6 w-full items-center justify-center rounded-sm text-[11px]",
+    weekend && !marked && "bg-muted/60 text-muted-foreground",
     marked &&
-      (muted
-        ? "bg-muted text-muted-foreground line-through"
-        : "bg-primary/60 font-medium text-primary-foreground"),
+      cn(
+        "border",
+        muted
+          ? looks.muted
+          : cn("font-semibold", regional ? looks.regional : looks.country),
+      ),
     modifiers.today &&
       "font-semibold after:absolute after:bottom-0.5 after:size-1 after:rounded-full after:bg-current",
     highlighted && "ring-2 ring-ring",
@@ -150,6 +172,7 @@ function CalendarDay({
       className={cn(className, highlighted && "z-10")}
       data-marked={marked || undefined}
       data-muted={muted || undefined}
+      data-regional={regional || undefined}
       data-highlighted={highlighted || undefined}
       {...(marked && highlightWhileOn(day.isoDate, highlight))}
     >
@@ -239,5 +262,41 @@ function DayHolidays({
         </PopoverContent>
       </Popover>
     </TooltipProvider>
+  );
+}
+
+/**
+ * A marked day's chip: emerald for a Holiday of the whole Country, violet
+ * for one only of some Regions, a dashed grey struck through for one whose
+ * Holidays are all Removed or Dropped. The Schedules calendars' chip style.
+ */
+const looks = {
+  country: "border-emerald-500 bg-emerald-50 text-emerald-900",
+  regional: "border-violet-500 bg-violet-50 text-violet-900",
+  muted:
+    "border-dashed border-muted-foreground/50 text-muted-foreground line-through",
+};
+
+/** What the calendar's chips and greys mean. */
+function CalendarKey() {
+  return (
+    <p className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+      {(
+        [
+          [looks.country, "Whole Country"],
+          [looks.regional, "Some Regions"],
+          [looks.muted, "Removed or Dropped"],
+          ["border-transparent bg-muted/60", "Weekend"],
+        ] as const
+      ).map(([look, label]) => (
+        <span key={label} className="flex items-center gap-1">
+          <span
+            aria-hidden
+            className={cn("inline-block h-3 w-4 rounded-sm border", look)}
+          />
+          {label}
+        </span>
+      ))}
+    </p>
   );
 }
