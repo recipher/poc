@@ -21,7 +21,7 @@ import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
 import { colourIndexes } from "../lib/type-colours";
-import { twoWeeksOf, type WhosOff, whosOffOf } from "../lib/whos-off";
+import { fourWeeksOf, type WhosOff, whosOffOf } from "../lib/whos-off";
 
 import type { Route } from "./+types/team";
 
@@ -34,7 +34,7 @@ import type { Route } from "./+types/team";
  * `decide`, only those with something to decide. How many there are to
  * decide is across them all, whatever the search; the User's own Worker's
  * aren't theirs to decide, so aren't counted. Who's off, each Worker "Off
- * today" and this week and next, is worked out across every Worker in use
+ * today" and who's off from last week to the week after next, is worked out across every Worker in use
  * the User manages, not only the page shown.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
@@ -42,14 +42,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   if (!team) notPermitted();
   const { query, archived, decide, page } = listSearchOfRequest(request);
   const today = context.get(todayContext);
-  const [thisWeek, nextWeek] = twoWeeksOf(today);
+  const weeks = fourWeeksOf(today);
   const [listed, off, types] = await Promise.all([
     context
       .get(timeDataContext)
       .searchTeam(query, { managed, archived, decide, own: myTime, page }),
     context
       .get(timeOffDataContext)
-      .offAmong(managed, thisWeek![0]!, nextWeek!.at(-1)!, today),
+      .offAmong(managed, weeks[0]![0]!, weeks.at(-1)!.at(-1)!, today),
     context.get(policiesDataContext).listTypes(),
   ]);
   const { whosOff, offToday } = whosOffOf(

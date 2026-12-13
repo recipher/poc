@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { twoWeeksOf, whosOffOf, type DayOffInput } from "./whos-off";
+import { fourWeeksOf, whosOffOf, type DayOffInput } from "./whos-off";
 
 const day = (overrides: Partial<DayOffInput>): DayOffInput => ({
   date: "2026-06-15",
@@ -13,17 +13,19 @@ const day = (overrides: Partial<DayOffInput>): DayOffInput => ({
   ...overrides,
 });
 
-describe("twoWeeksOf", () => {
-  it("gives Monday to Friday of today's week and the next", () => {
-    expect(twoWeeksOf("2026-06-17")).toEqual([
+describe("fourWeeksOf", () => {
+  it("gives Monday to Friday of last week, today's week, and the two after", () => {
+    expect(fourWeeksOf("2026-06-17")).toEqual([
+      ["2026-06-08", "2026-06-09", "2026-06-10", "2026-06-11", "2026-06-12"],
       ["2026-06-15", "2026-06-16", "2026-06-17", "2026-06-18", "2026-06-19"],
       ["2026-06-22", "2026-06-23", "2026-06-24", "2026-06-25", "2026-06-26"],
+      ["2026-06-29", "2026-06-30", "2026-07-01", "2026-07-02", "2026-07-03"],
     ]);
   });
 
   it("takes a weekend day's week as the one it ends", () => {
-    expect(twoWeeksOf("2026-06-21")[0]![0]).toBe("2026-06-15");
-    expect(twoWeeksOf("2026-06-20")[1]![4]).toBe("2026-06-26");
+    expect(fourWeeksOf("2026-06-21")[1]![0]).toBe("2026-06-15");
+    expect(fourWeeksOf("2026-06-20")[2]![4]).toBe("2026-06-26");
   });
 });
 
@@ -47,8 +49,8 @@ describe("whosOffOf", () => {
     );
 
     expect(whosOff.workers).toBe(2);
-    expect(whosOff.weeks[0]![0]).toEqual({ date: "2026-06-15", off: [] });
-    expect(whosOff.weeks[0]![1]!.off).toEqual([
+    expect(whosOff.weeks[1]![0]).toEqual({ date: "2026-06-15", off: [] });
+    expect(whosOff.weeks[1]![1]!.off).toEqual([
       {
         workerId: "w1",
         workerName: "Sanne Visser",
@@ -58,7 +60,7 @@ describe("whosOffOf", () => {
         half: null,
       },
     ]);
-    expect(whosOff.weeks[1]![2]!.off).toMatchObject([
+    expect(whosOff.weeks[2]![2]!.off).toMatchObject([
       { workerId: "w2", colour: 3, state: "requested", half: "morning" },
     ]);
   });

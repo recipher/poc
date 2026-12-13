@@ -1080,12 +1080,12 @@ describe("who's off", () => {
     await held(catalina, sickness, "2026-06-15", "2026-06-15");
   });
 
-  /** This week and next beside the list, once it shows. */
+  /** Upcoming time off beside the list, once it shows. */
   const weeks = async () =>
     within(
       within(
         await screen.findByRole("region", { name: "Selected worker" }),
-      ).getByRole("region", { name: "This week and next" }),
+      ).getByRole("region", { name: "Upcoming time off" }),
     );
   /** The Workers off on the day headed `day`, by their links' names. */
   const offOn = async (day: string) => {
@@ -1110,12 +1110,13 @@ describe("who's off", () => {
     ).not.toBeInTheDocument();
   });
 
-  it("shows an Approver of one Account this week and next, day by day, Requested told apart", async () => {
+  it("shows an Approver of one Account last week to the week after next, day by day, Requested told apart", async () => {
     renderAt("/team?q=s", data, tom);
 
     const shown = await weeks();
-    expect(shown.getByRole("heading", { name: "This week" })).toBeVisible();
-    expect(shown.getByRole("heading", { name: "Next week" })).toBeVisible();
+    expect(
+      shown.getAllByRole("heading", { level: 3 }).map((h) => h.textContent),
+    ).toEqual(["Last week", "This week", "Next week", "The week after next"]);
     expect(await offOn("Mon 15 Jun")).toEqual([
       `${kenji.name}: Annual leave (Approved)`,
       `${nimal.name}: Annual leave (Requested)`,
@@ -1191,11 +1192,11 @@ describe("who's off", () => {
     ).toBeVisible();
   });
 
-  it("folds this week and next above the list below md, closed, with how many are off", async () => {
+  it("folds who's off above the list below md, closed, with how many are off", async () => {
     renderAt("/team", data, tom);
 
     const folded = await screen.findByRole("group", {
-      name: "This week and next · 3 off",
+      name: "Upcoming time off · 3 off",
     });
     expect(folded).not.toHaveAttribute("open");
     expect(folded).toHaveClass("md:hidden");
@@ -1213,10 +1214,10 @@ describe("who's off", () => {
       await screen.findByRole("heading", { level: 2, name: kenji.name }),
     ).toBeVisible();
     expect(
-      screen.queryByRole("group", { name: /^This week and next/ }),
+      screen.queryByRole("group", { name: /^Upcoming time off/ }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("region", { name: "This week and next" }),
+      screen.queryByRole("region", { name: "Upcoming time off" }),
     ).not.toBeInTheDocument();
   });
 });

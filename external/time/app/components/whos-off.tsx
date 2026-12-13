@@ -74,13 +74,13 @@ function Week({
 }) {
   return (
     <div className="flex flex-col gap-3">
-      <h2 className="font-semibold">{title}</h2>
+      <h3 className="font-semibold">{title}</h3>
       <div className="grid grid-cols-1 gap-4 @xl:grid-cols-5">
         {days.map(({ date, off }) => {
           const text = weekdayShortText(date);
           return (
             <div key={date} className="flex min-w-0 flex-col gap-1.5">
-              <h3
+              <h4
                 aria-current={date === today ? "date" : undefined}
                 className={cn(
                   "border-b pb-1 text-sm font-medium",
@@ -88,7 +88,7 @@ function Week({
                 )}
               >
                 {text}
-              </h3>
+              </h4>
               <ul aria-label={text} className="flex flex-col gap-1">
                 {off.length === 0 ? (
                   <li className="text-xs text-muted-foreground">
@@ -112,10 +112,18 @@ function Week({
   );
 }
 
+/** Each week's heading, in `WhosOff`'s order. */
+const weekTitles = [
+  "Last week",
+  "This week",
+  "Next week",
+  "The week after next",
+];
+
 /**
- * This week and next, Monday to Friday, day by day: who's off, each name
- * opening their page in Team with Team's `search`, Requested in italic
- * with a "?".
+ * Last week to the week after next, Monday to Friday, day by day: who's
+ * off, each name opening their page in Team with Team's `search`,
+ * Requested in italic with a "?".
  */
 export function WhosOffWeeks({
   whosOff,
@@ -124,21 +132,17 @@ export function WhosOffWeeks({
   whosOff: WhosOff;
   search: string;
 }) {
-  const [thisWeek, nextWeek] = whosOff.weeks;
   return (
     <div className="@container flex flex-col gap-6">
-      <Week
-        title="This week"
-        days={thisWeek!}
-        today={whosOff.today}
-        search={search}
-      />
-      <Week
-        title="Next week"
-        days={nextWeek!}
-        today={whosOff.today}
-        search={search}
-      />
+      {whosOff.weeks.map((days, index) => (
+        <Week
+          key={days[0]!.date}
+          title={weekTitles[index]!}
+          days={days}
+          today={whosOff.today}
+          search={search}
+        />
+      ))}
       <p className="text-sm text-muted-foreground">
         Italic with a “?” is Requested.
       </p>
@@ -146,17 +150,21 @@ export function WhosOffWeeks({
   );
 }
 
-/** This week and next, as a region of its own beside Team's list. */
+/** Upcoming time off, as a region of its own beside Team's list. */
 export function WhosOffRegion(props: { whosOff: WhosOff; search: string }) {
+  const id = useId();
   return (
-    <section aria-label="This week and next">
+    <section aria-labelledby={id} className="flex flex-col gap-4">
+      <h2 id={id} className="text-lg font-semibold">
+        Upcoming time off
+      </h2>
       <WhosOffWeeks {...props} />
     </section>
   );
 }
 
 /**
- * This week and next folded into a closed disclosure, for above Team's
+ * Upcoming time off folded into a closed disclosure, for above Team's
  * list below `md`, its summary saying how many are off.
  */
 export function WhosOffFolded({
@@ -175,7 +183,7 @@ export function WhosOffFolded({
       className={cn("rounded-md border px-3 py-2", className)}
     >
       <summary id={id} className="cursor-pointer text-sm font-medium">
-        This week and next ·{" "}
+        Upcoming time off ·{" "}
         {whosOff.workers === 0 ? "nobody off" : `${whosOff.workers} off`}
       </summary>
       <div className="pt-3">

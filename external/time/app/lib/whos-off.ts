@@ -1,6 +1,6 @@
 /**
- * Who's off, as Team shows it: each Worker "Off today", and this week and
- * next, Monday to Friday, day by day. Pure and client-safe; today is
+ * Who's off, as Team shows it: each Worker "Off today", and last week to the
+ * week after next, Monday to Friday, day by day. Pure and client-safe; today is
  * always an argument.
  */
 import { addDays, isoWeekdayOf } from "./days.ts";
@@ -33,7 +33,10 @@ export interface OffToday {
   colour: number;
 }
 
-/** This week and next, Monday to Friday, and who's off each day. */
+/**
+ * Last week, this week, next week and the week after next, Monday to
+ * Friday, and who's off each day.
+ */
 export interface WhosOff {
   today: string;
   weeks: { date: string; off: ShownDayOff[] }[][];
@@ -42,18 +45,18 @@ export interface WhosOff {
 }
 
 /**
- * The Monday to Friday of the week `today` falls in, and of the week after,
- * a week of dates each.
+ * The Monday to Friday of the week before the one `today` falls in, of that
+ * week, and of the two after it, a week of dates each.
  */
-export function twoWeeksOf(today: string) {
+export function fourWeeksOf(today: string) {
   const monday = addDays(today, 1 - isoWeekdayOf(today));
-  return [0, 7].map((start) =>
+  return [-7, 0, 7, 14].map((start) =>
     [0, 1, 2, 3, 4].map((day) => addDays(monday, start + day)),
   );
 }
 
 /**
- * Who's off on each day of `twoWeeksOf(today)`, from `off`, each in its
+ * Who's off on each day of `fourWeeksOf(today)`, from `off`, each in its
  * Type's colour from `colours`; and who's off today, by Worker id, as Time
  * off Approved or Recorded alone marks them, not Requested.
  */
@@ -70,7 +73,7 @@ export function whosOffOf(
     state: day.state,
     half: day.half,
   });
-  const weeks = twoWeeksOf(today).map((week) =>
+  const weeks = fourWeeksOf(today).map((week) =>
     week.map((date) => ({
       date,
       off: off.filter((day) => day.date === date).map(shown),
