@@ -852,6 +852,18 @@ describe("deciding requests", () => {
     ).toBeVisible();
   });
 
+  it("says what a leaving Worker's request leaves of their pro-rated Balance", async () => {
+    // Kenji leaves on 31 March 2027: 90 of 2027's 365 days of 25 is 6.5.
+    const kenji = worker("Kenji Watanabe");
+    await held(kenji, annual, "2027-02-15", "2027-02-16");
+    renderAt(`/team/${kenji.id}/2027`, data, approverOf(kenji.id));
+
+    const [card] = await cards();
+    expect(
+      within(card!).getByText("Leaves 4.5 days of Annual leave."),
+    ).toBeVisible();
+  });
+
   it("says who else of the Account is off then, Requested included, tinted at half the Account", async () => {
     renderAt(`/team/${lotte.id}/2026`, data, cobaltApprover);
 

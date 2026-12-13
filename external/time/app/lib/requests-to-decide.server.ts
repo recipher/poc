@@ -58,6 +58,7 @@ export async function requestsToDecideOf(
       types: policy.types,
       year,
       startDate: worker.startDate,
+      leavingDate: worker.leavingDate,
       days,
       today,
       adjustments,
