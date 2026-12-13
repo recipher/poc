@@ -13,7 +13,7 @@ type worker
 - **`can_manage_time`** is being an Approver: seeing the Worker's Time off, Absence **Types** included, and recording Absence for them. Team's list is ListObjects on it, cached per User ([0035](./0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md)), and skipped for an Administrator.
 - **`can_decide_time`** is approving or declining, recording Leave, correcting and cancelling. `but not owner` makes it "not your own", so the rule lives in the model, and every check, list and ListUsers answers it.
 - **`account_approver`** is the Approvers the Account gives, Administrators left out, so the Inbox can ask ListUsers who to tell of a new request and fall back to the Administrators only when the Account gives nobody.
-- `owner` on the Worker is My time, and `administrator` on the platform is Policies.
+- `owner` on the Worker is My time off, and `administrator` on the platform is Policies.
 
 Checks are live, and no Approver is stored on Time off: whoever holds the relation when they act may act. Archiving a Worker touches no tuples, so Time's own code refuses new Time off for an **Archived** Worker.
 

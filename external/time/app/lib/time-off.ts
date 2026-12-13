@@ -221,7 +221,7 @@ export interface NamedDay {
 
 /**
  * The counted days of Standing Time off standing outside the Worker's
- * employment, in words, as My time and their page in Team both say it: a
+ * employment, in words, as My time off and their page in Team both say it: a
  * sentence for the days `before` the Start date and one for those `after`
  * the Leaving date, each summing the days of each Type and state, in date
  * order: "Leaving 31 Mar 2027: 3 days of Approved Annual leave fall after

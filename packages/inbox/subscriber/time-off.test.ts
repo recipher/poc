@@ -103,7 +103,7 @@ const forApprover = {
 };
 const forWorker = {
   app: "time",
-  path: `/my-time?timeoff=${timeOffId}`,
+  path: `/my-time-off?timeoff=${timeOffId}`,
   timeOffId,
 };
 
@@ -250,7 +250,7 @@ describe("what another User does to a Worker's Time off", () => {
       "Priya Shah ended your Annual leave, 3–6 March (4 days).",
     ],
   ])(
-    "tells the Worker (the owner) when an Approver %s it, opening it in My time",
+    "tells the Worker (the owner) when an Approver %s it, opening it in My time off",
     async (_, timeOff, before, body) => {
       const { users, asked } = fga(team);
 

@@ -16,8 +16,8 @@ function filesAt(path: string) {
 describe("Time's routes", () => {
   it.each([
     ["/", ["routes/home.tsx"]],
-    ["/my-time", ["routes/sections.tsx", "routes/my-time.tsx"]],
-    ["/my-time/2026", ["routes/sections.tsx", "routes/my-time.tsx"]],
+    ["/my-time-off", ["routes/sections.tsx", "routes/my-time.tsx"]],
+    ["/my-time-off/2026", ["routes/sections.tsx", "routes/my-time.tsx"]],
     [
       "/team",
       ["routes/sections.tsx", "routes/team.tsx", "routes/team-index.tsx"],

@@ -42,7 +42,7 @@ await recreateDatabase({ ...time, seed: localSeedOn(today) }, e2eDatabase);
 // Passes two hand-made Worker Events through `receive`, as Worker's would
 // arrive: Callum Reid's Copy Archived, so every run starts with one
 // Archived Worker, and alice's own Worker added, so the Administrator has
-// My time too. Time's Events go no further here: they wait in the outbox
+// My time off too. Time's Events go no further here: they wait in the outbox
 // until a write's drain publishes them to the stub.
 const by = { id: "alice", name: users.alice.name, email: users.alice.email };
 const worker = (fields: {

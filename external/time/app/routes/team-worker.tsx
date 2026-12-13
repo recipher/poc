@@ -118,7 +118,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * decline there or in the dialog, where the Approver also corrects,
  * cancels or ends what's opened. "Record time off", or clicking a first
  * and a last free day on the calendar, records Time off for the Worker in
- * a dialog with My time's form. On the User's own page, it says it isn't
+ * a dialog with My time off's form. On the User's own page, it says it isn't
  * theirs to decide or record, and an Archived Worker gets no new Time off.
  */
 export default function TeamWorker({ loaderData }: Route.ComponentProps) {
@@ -219,7 +219,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
           isn’t yours to record: another Approver does that. Ask for your own
           time off on{" "}
           <Link to={myTimeOf()} className="font-medium underline">
-            My time
+            My time off
           </Link>
           .
         </p>
@@ -324,7 +324,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                 <p className="text-xs text-muted-foreground">
                   It’s yours, so another Approver decides it. Open it on{" "}
                   <Link to={myTimeOf(opened.id)} className="underline">
-                    My time
+                    My time off
                   </Link>
                   .
                 </p>

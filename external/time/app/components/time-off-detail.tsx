@@ -73,7 +73,7 @@ const datesText = (timeOff: OpenedTimeOff) =>
  * what the User may do to it now: change its dates, give back days still
  * to come, end Open Absence, withdraw or cancel it. Open Absence says
  * what it counts so far and the Leave it runs into. Where they may do
- * nothing, it says who can. Time's own, for My time's dialog, and for the
+ * nothing, it says who can. Time's own, for My time off's dialog, and for the
  * dialog on a Worker's page in Team, with no `may`, `approver` gives what the
  * Approver may do (correct its dates, or Open Absence's first day, cancel
  * it with a reason, end Open Absence), and `children` follow it; the Time off Open Absence runs into

@@ -74,7 +74,7 @@ const ownerOf = (worker: { id: string; email: string }) => ({
 
 /** The months the page shows, by their headings. */
 const months = async () => {
-  await screen.findByRole("heading", { name: "My time", level: 1 });
+  await screen.findByRole("heading", { name: "My time off", level: 1 });
   return screen
     .getAllByRole("heading", { level: 2 })
     .map((heading) => heading.textContent)
@@ -135,9 +135,9 @@ beforeAll(async () => {
     .execute();
 });
 
-describe("/my-time", () => {
+describe("/my-time-off", () => {
   it("shows the Leave year today falls in", async () => {
-    renderAt("/my-time", data, { ...ownerOf(sanne), today: "2026-06-15" });
+    renderAt("/my-time-off", data, { ...ownerOf(sanne), today: "2026-06-15" });
 
     expect(await months()).toEqual(calendarYear(2026));
     expect(
@@ -146,7 +146,7 @@ describe("/my-time", () => {
   });
 
   it("follows the Leave year the Worker's Effective Policy starts", async () => {
-    renderAt("/my-time", data, { ...ownerOf(kenji), today: "2026-02-01" });
+    renderAt("/my-time-off", data, { ...ownerOf(kenji), today: "2026-02-01" });
 
     expect(await months()).toEqual([
       ...calendarYear(2025).slice(3),
@@ -158,7 +158,7 @@ describe("/my-time", () => {
   });
 
   it("goes to / for a User who owns no Worker", async () => {
-    renderAt("/my-time/2026", data, {
+    renderAt("/my-time-off/2026", data, {
       email: "tom@example.com",
       grants: {},
       policies,
@@ -168,13 +168,13 @@ describe("/my-time", () => {
   });
 });
 
-describe("My time's Nudges", () => {
+describe("My time off's Nudges", () => {
   beforeEach(() => {
     vi.mocked(useNudges).mockClear();
   });
 
   it("refetches when a Nudge names the User's own Worker", async () => {
-    renderAt("/my-time", data, { ...ownerOf(sanne), today: "2026-06-15" });
+    renderAt("/my-time-off", data, { ...ownerOf(sanne), today: "2026-06-15" });
 
     await months();
     expect(useNudges).toHaveBeenCalledWith({
@@ -184,29 +184,32 @@ describe("My time's Nudges", () => {
   });
 });
 
-describe("/my-time/:year", () => {
+describe("/my-time-off/:year", () => {
   it("shows the Leave year starting in :year, whatever today is", async () => {
-    renderAt("/my-time/2028", data, { ...ownerOf(sanne), today: "2026-06-15" });
+    renderAt("/my-time-off/2028", data, {
+      ...ownerOf(sanne),
+      today: "2026-06-15",
+    });
 
     expect(await months()).toEqual(calendarYear(2028));
   });
 
   it("switches to the Leave year before or after", async () => {
-    renderAt("/my-time/2028", data, ownerOf(sanne));
+    renderAt("/my-time-off/2028", data, ownerOf(sanne));
 
     const years = await screen.findByRole("navigation", {
       name: "Leave years",
     });
     expect(
       within(years).getByRole("link", { name: "Previous Leave year" }),
-    ).toHaveAttribute("href", "/my-time/2027");
+    ).toHaveAttribute("href", "/my-time-off/2027");
     expect(
       within(years).getByRole("link", { name: "Next Leave year" }),
-    ).toHaveAttribute("href", "/my-time/2029");
+    ).toHaveAttribute("href", "/my-time-off/2029");
   });
 
   it.each(["26", "next", "2026x"])("is Not found for %s", async (year) => {
-    renderAt(`/my-time/${year}`, data, ownerOf(sanne));
+    renderAt(`/my-time-off/${year}`, data, ownerOf(sanne));
 
     expect(
       await screen.findByRole("heading", { name: /not found/i }),
@@ -216,7 +219,10 @@ describe("/my-time/:year", () => {
 
 describe("the calendar", () => {
   it("marks the Worker's days, their Account's Closures and today", async () => {
-    renderAt("/my-time/2026", data, { ...ownerOf(sanne), today: "2026-12-23" });
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(sanne),
+      today: "2026-12-23",
+    });
     await months();
 
     for (const label of [
@@ -234,7 +240,7 @@ describe("the calendar", () => {
   });
 
   it("shows a year with no Country-year held from the Working week and Closures", async () => {
-    renderAt("/my-time/2030", data, ownerOf(sanne));
+    renderAt("/my-time-off/2030", data, ownerOf(sanne));
     await months();
 
     expect(
@@ -246,7 +252,7 @@ describe("the calendar", () => {
   });
 
   it("has a key", async () => {
-    renderAt("/my-time", data, ownerOf(sanne));
+    renderAt("/my-time-off", data, ownerOf(sanne));
 
     const key = await screen.findByRole("region", { name: "Key" });
     for (const mark of ["Weekend", "Holiday", "Closure", "Today"]) {
@@ -277,7 +283,7 @@ async function pick(first: string, last: string) {
 
 describe("asking for time off", () => {
   it("counts the days clicked, says it goes to an Approver, and requests Leave", async () => {
-    renderAt("/my-time/2026", data, ownerOf(sanne));
+    renderAt("/my-time-off/2026", data, ownerOf(sanne));
 
     const asking = await pick(
       "Monday 7 September 2026",
@@ -307,7 +313,7 @@ describe("asking for time off", () => {
   });
 
   it("names the Holidays and Closures it passes over", async () => {
-    renderAt("/my-time/2026", data, ownerOf(sanne));
+    renderAt("/my-time-off/2026", data, ownerOf(sanne));
 
     const asking = await pick(
       "Wednesday 23 December 2026",
@@ -320,7 +326,7 @@ describe("asking for time off", () => {
   });
 
   it("offers Half days: one day's morning or afternoon, a range's afternoon start and midday end", async () => {
-    renderAt("/my-time/2026", data, ownerOf(sanne));
+    renderAt("/my-time-off/2026", data, ownerOf(sanne));
 
     let asking = await pick(
       "Monday 14 September 2026",
@@ -348,7 +354,10 @@ describe("asking for time off", () => {
   });
 
   it("defaults days gone to an Absence Type, recorded straight away", async () => {
-    renderAt("/my-time/2026", data, { ...ownerOf(sanne), today: "2026-06-15" });
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(sanne),
+      today: "2026-06-15",
+    });
 
     const asking = await pick(
       "Wednesday 10 June 2026",
@@ -371,7 +380,7 @@ describe("asking for time off", () => {
   });
 
   it("opens the same form from the button, with date pickers", async () => {
-    renderAt("/my-time/2026", data, ownerOf(sanne));
+    renderAt("/my-time-off/2026", data, ownerOf(sanne));
     await months();
 
     fireEvent.click(
@@ -389,7 +398,10 @@ describe("asking for time off", () => {
 
 describe("refusing time off", () => {
   it("says why Leave can't start before today", async () => {
-    renderAt("/my-time/2026", data, { ...ownerOf(sanne), today: "2026-06-15" });
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(sanne),
+      today: "2026-06-15",
+    });
 
     const asking = await pick("Monday 1 June 2026", "Monday 1 June 2026");
     await chooseType(asking, "Annual leave");
@@ -401,7 +413,7 @@ describe("refusing time off", () => {
   });
 
   it("says what other Time off it overlaps, naming it", async () => {
-    renderAt("/my-time/2026", data, ownerOf(sanne));
+    renderAt("/my-time-off/2026", data, ownerOf(sanne));
 
     let asking = await pick("Monday 5 October 2026", "Tuesday 6 October 2026");
     fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
@@ -418,7 +430,7 @@ describe("refusing time off", () => {
   });
 
   it("says when it has no Working days", async () => {
-    renderAt("/my-time/2026", data, ownerOf(sanne));
+    renderAt("/my-time-off/2026", data, ownerOf(sanne));
 
     const asking = await pick(
       "Saturday 10 October 2026",
@@ -437,7 +449,7 @@ describe("refusing time off", () => {
 
 describe("Time off on the calendar", () => {
   it("shows Standing Time off in the key's Types, with Requested's mark", async () => {
-    renderAt("/my-time", data, ownerOf(sanne));
+    renderAt("/my-time-off", data, ownerOf(sanne));
 
     const key = await screen.findByRole("region", { name: "Key" });
     expect(within(key).getByText("Annual leave")).toBeVisible();
@@ -490,7 +502,7 @@ describe("?timeoff", () => {
   it("opens the Worker's own Time off, with its Type, state, dates, count and History", async () => {
     const requested = await held(sanne, "2026-11-02", "2026-11-04");
 
-    renderAt(`/my-time/2026?timeoff=${requested.id}`, data, ownerOf(sanne));
+    renderAt(`/my-time-off/2026?timeoff=${requested.id}`, data, ownerOf(sanne));
 
     const shown = await opened();
     expect(shown.getByRole("heading", { name: "Annual leave" })).toBeVisible();
@@ -507,9 +519,9 @@ describe("?timeoff", () => {
   it("drops an id the User may not see, quietly", async () => {
     const theirs = await held(luka, "2026-11-09", "2026-11-09");
 
-    renderAt(`/my-time/2026?timeoff=${theirs.id}`, data, ownerOf(sanne));
+    renderAt(`/my-time-off/2026?timeoff=${theirs.id}`, data, ownerOf(sanne));
 
-    await waitFor(() => expect(location()).toBe("/my-time/2026"));
+    await waitFor(() => expect(location()).toBe("/my-time-off/2026"));
     expect(
       screen.queryByRole("region", { name: "Opened time off" }),
     ).not.toBeInTheDocument();
@@ -518,9 +530,9 @@ describe("?timeoff", () => {
   it("goes to the Leave year the Time off is in, including when the address gives none", async () => {
     const next = await held(sanne, "2027-05-03", "2027-05-04");
 
-    renderAt(`/my-time?timeoff=${next.id}`, data, ownerOf(sanne));
+    renderAt(`/my-time-off?timeoff=${next.id}`, data, ownerOf(sanne));
     await waitFor(() =>
-      expect(location()).toBe(`/my-time/2027?timeoff=${next.id}`),
+      expect(location()).toBe(`/my-time-off/2027?timeoff=${next.id}`),
     );
     await opened();
   });
@@ -528,16 +540,16 @@ describe("?timeoff", () => {
   it("goes to that Leave year from another year's address", async () => {
     const next = await held(sanne, "2027-05-10", "2027-05-10");
 
-    renderAt(`/my-time/2026?timeoff=${next.id}`, data, ownerOf(sanne));
+    renderAt(`/my-time-off/2026?timeoff=${next.id}`, data, ownerOf(sanne));
 
     await waitFor(() =>
-      expect(location()).toBe(`/my-time/2027?timeoff=${next.id}`),
+      expect(location()).toBe(`/my-time-off/2027?timeoff=${next.id}`),
     );
   });
 
   it("opens Time off clicked on the calendar", async () => {
     await held(sanne, "2026-11-16", "2026-11-17");
-    renderAt("/my-time/2026", data, ownerOf(sanne));
+    renderAt("/my-time-off/2026", data, ownerOf(sanne));
     await months();
 
     fireEvent.click(
@@ -555,7 +567,7 @@ describe("?timeoff", () => {
 describe("what a Worker does to their Time off", () => {
   it("withdraws a Requested request, which then sits under Declined and cancelled", async () => {
     const requested = await held(sanne, "2026-11-23", "2026-11-24");
-    renderAt(`/my-time/2026?timeoff=${requested.id}`, data, ownerOf(sanne));
+    renderAt(`/my-time-off/2026?timeoff=${requested.id}`, data, ownerOf(sanne));
 
     fireEvent.click((await opened()).getByRole("button", { name: "Withdraw" }));
 
@@ -575,7 +587,7 @@ describe("what a Worker does to their Time off", () => {
 
   it("changes a Requested request's dates, and it stays Requested", async () => {
     const requested = await held(sanne, "2026-11-30", "2026-12-02");
-    renderAt(`/my-time/2026?timeoff=${requested.id}`, data, ownerOf(sanne));
+    renderAt(`/my-time-off/2026?timeoff=${requested.id}`, data, ownerOf(sanne));
 
     fireEvent.click(
       (await opened()).getByRole("button", { name: "Change dates" }),
@@ -604,7 +616,7 @@ describe("what a Worker does to their Time off", () => {
 
   it("only gives back days of begun Approved Leave, and can't cancel it", async () => {
     const begun = await held(sanne, "2026-06-15", "2026-06-19", "approved");
-    renderAt(`/my-time/2026?timeoff=${begun.id}`, data, ownerOf(sanne));
+    renderAt(`/my-time-off/2026?timeoff=${begun.id}`, data, ownerOf(sanne));
 
     const shown = await opened();
     expect(shown.getByRole("button", { name: "Give back days" })).toBeVisible();
@@ -615,7 +627,7 @@ describe("what a Worker does to their Time off", () => {
 
   it("cancels Approved Leave that hasn't begun", async () => {
     const booked = await held(sanne, "2026-12-07", "2026-12-08", "approved");
-    renderAt(`/my-time/2026?timeoff=${booked.id}`, data, ownerOf(sanne));
+    renderAt(`/my-time-off/2026?timeoff=${booked.id}`, data, ownerOf(sanne));
 
     fireEvent.click(
       (await opened()).getByRole("button", { name: "Cancel time off" }),
@@ -626,7 +638,7 @@ describe("what a Worker does to their Time off", () => {
 
   it("says an Approver can, where the Worker may do nothing", async () => {
     const over = await held(sanne, "2026-06-22", "2026-06-22", "approved");
-    renderAt(`/my-time/2026?timeoff=${over.id}`, data, {
+    renderAt(`/my-time-off/2026?timeoff=${over.id}`, data, {
       ...ownerOf(sanne),
       today: "2026-06-24",
     });
@@ -638,7 +650,7 @@ describe("what a Worker does to their Time off", () => {
 
   it("refuses a change the Worker may not make, saying why", async () => {
     const declined = await held(sanne, "2026-12-14", "2026-12-14", "declined");
-    renderAt(`/my-time/2026?timeoff=${declined.id}`, data, ownerOf(sanne));
+    renderAt(`/my-time-off/2026?timeoff=${declined.id}`, data, ownerOf(sanne));
 
     const shown = await opened();
     expect(
@@ -653,7 +665,7 @@ describe("what a Worker does to their Time off", () => {
 
   it("lists the year's Declined Time off, opening it in a dialog", async () => {
     await held(sanne, "2026-12-15", "2026-12-15", "declined");
-    renderAt("/my-time/2026", data, ownerOf(sanne));
+    renderAt("/my-time-off/2026", data, ownerOf(sanne));
 
     const list = await screen.findByRole("region", {
       name: "Declined and cancelled",
@@ -720,7 +732,7 @@ describe("Balances", () => {
     );
     expect(asked.ok).toBe(true);
 
-    renderAt("/my-time/2026", data, {
+    renderAt("/my-time-off/2026", data, {
       ...ownerOf(tendai),
       today: "2026-06-15",
     });
@@ -738,7 +750,7 @@ describe("Balances", () => {
   });
 
   it("opens to say how the Entitlement is made up", async () => {
-    renderAt("/my-time/2026", data, ownerOf(tendai));
+    renderAt("/my-time-off/2026", data, ownerOf(tendai));
 
     fireEvent.click(
       (await strip()).getByRole("button", { name: /Annual leave/ }),
@@ -768,7 +780,7 @@ describe("Balances", () => {
       },
       "2026-06-15",
     );
-    renderAt("/my-time/2026", data, ownerOf(lotte));
+    renderAt("/my-time-off/2026", data, ownerOf(lotte));
 
     const balance = await strip();
     expect(balance.getByText("of 28 days")).toBeVisible();
@@ -782,7 +794,7 @@ describe("Balances", () => {
   });
 
   it("says what a request leaves, and warns when it's more than is left", async () => {
-    renderAt("/my-time/2026", data, ownerOf(tendai));
+    renderAt("/my-time-off/2026", data, ownerOf(tendai));
 
     let asking = await pick("Monday 2 November 2026", "Friday 6 November 2026");
     let counts = asking.getByRole("region", { name: "What it counts" });
@@ -815,7 +827,7 @@ describe("Balances following the Policy", () => {
     });
     await policies.setLeaveYear(bolivia.value.id, { day: 1, month: 4 });
 
-    renderAt("/my-time/2026", data, ownerOf(mariana));
+    renderAt("/my-time-off/2026", data, ownerOf(mariana));
     const balances = within(
       await screen.findByRole("region", { name: "Balances" }),
     );
@@ -824,7 +836,7 @@ describe("Balances following the Policy", () => {
     cleanup();
 
     await policies.withdrawPolicyType(bolivia.value.id, annual.id);
-    renderAt("/my-time/2026", data, ownerOf(mariana));
+    renderAt("/my-time-off/2026", data, ownerOf(mariana));
     await months();
     expect(
       screen.queryByRole("region", { name: "Balances" }),
@@ -856,7 +868,7 @@ describe("Open Absence", () => {
   }
 
   it("is reported with “I don’t know when I’ll be back”, counting to today, and runs to today on the calendar", async () => {
-    renderAt("/my-time/2026", data, ownerOf(aminata));
+    renderAt("/my-time-off/2026", data, ownerOf(aminata));
 
     const asking = await pick(
       "Wednesday 10 June 2026",
@@ -881,7 +893,7 @@ describe("Open Absence", () => {
   });
 
   it("isn't offered for a Type that needs approval, or starting after today", async () => {
-    renderAt("/my-time/2026", data, ownerOf(aminata));
+    renderAt("/my-time-off/2026", data, ownerOf(aminata));
 
     let asking = await pick("Monday 22 June 2026", "Monday 22 June 2026");
     await chooseType(asking, "Sickness");
@@ -912,7 +924,7 @@ describe("Open Absence", () => {
       })
       .execute();
     const absence = await openFor(grace, "2026-06-09");
-    renderAt(`/my-time/2026?timeoff=${absence.id}`, data, ownerOf(grace));
+    renderAt(`/my-time-off/2026?timeoff=${absence.id}`, data, ownerOf(grace));
 
     const shown = await opened();
     expect(
@@ -934,7 +946,7 @@ describe("Open Absence", () => {
 
   it("is ended from its dialog by giving it a last day", async () => {
     const absence = await openFor(sione, "2026-06-10");
-    renderAt(`/my-time/2026?timeoff=${absence.id}`, data, ownerOf(sione));
+    renderAt(`/my-time-off/2026?timeoff=${absence.id}`, data, ownerOf(sione));
 
     fireEvent.click((await opened()).getByRole("button", { name: "End it" }));
     const endForm = await screen.findByRole("form", { name: "End absence" });
@@ -969,7 +981,7 @@ describe("Open Absence", () => {
       })
       .execute();
     const absence = await openFor(inigo, "2026-06-10");
-    renderAt(`/my-time/2026?timeoff=${absence.id}`, data, ownerOf(inigo));
+    renderAt(`/my-time-off/2026?timeoff=${absence.id}`, data, ownerOf(inigo));
 
     fireEvent.click((await opened()).getByRole("button", { name: "End it" }));
     const ending = within(
@@ -1012,7 +1024,10 @@ describe("the Start date and the Leaving date", () => {
         })),
       )
       .execute();
-    renderAt("/my-time/2027", data, { ...ownerOf(kenji), today: "2026-06-15" });
+    renderAt("/my-time-off/2027", data, {
+      ...ownerOf(kenji),
+      today: "2026-06-15",
+    });
     await months();
 
     expect(
@@ -1033,7 +1048,7 @@ describe("the Start date and the Leaving date", () => {
 
   it("can't pick days before the Start date, and pro-rates the Balance from it", async () => {
     const moussa = worker("Moussa Ndiaye");
-    renderAt("/my-time/2026", data, {
+    renderAt("/my-time-off/2026", data, {
       ...ownerOf(moussa),
       today: "2026-06-15",
     });

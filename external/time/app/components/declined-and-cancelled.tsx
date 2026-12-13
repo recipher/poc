@@ -6,7 +6,7 @@ import { spanText, stateNames } from "../lib/time-off";
 
 /**
  * The Leave year's Declined and Cancelled Time off, each opening as Time
- * off on the calendar does, keeping the rest of the query. Time's own, for My time and a
+ * off on the calendar does, keeping the rest of the query. Time's own, for My time off and a
  * Worker's page in Team.
  */
 export function DeclinedAndCancelled({

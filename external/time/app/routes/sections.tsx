@@ -17,7 +17,7 @@ const noSearch = () => "";
  */
 const sections = [
   {
-    label: "My time",
+    label: "My time off",
     path: sectionPaths.myTime,
     keep: noSearch,
     has: "myTime",

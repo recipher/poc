@@ -18,7 +18,7 @@ export type ShownBalance = Balance & { colour: number };
  * screens: the Type, the Leave year's dates, the days left ("N days over"
  * below nothing), one bar split into taken, booked and awaiting a
  * decision, and the same three as numbers. Each opens to say how its
- * Entitlement is made up. Time's own, for My time and a Worker's page in
+ * Entitlement is made up. Time's own, for My time off and a Worker's page in
  * Team alike; nothing when no Type counts.
  */
 export function BalancesStrip({

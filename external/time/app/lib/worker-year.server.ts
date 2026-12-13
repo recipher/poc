@@ -14,7 +14,7 @@ import { colourIndexes } from "./type-colours";
 import { workingCalendarOf } from "./working-days";
 
 /**
- * A Worker's Leave year as My time and their page in Team show it: in the
+ * A Worker's Leave year as My time off and their page in Team show it: in the
  * Leave year `year`, a page's `:year`, starts in, or without it the one
  * today falls in; their Leave year's start from their Effective Policy,
  * their Working days in it, their Standing Time off in it, the Types they

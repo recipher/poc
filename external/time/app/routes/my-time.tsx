@@ -28,9 +28,9 @@ import { workerYearOf } from "../lib/worker-year.server";
 import type { Route } from "./+types/my-time";
 
 /**
- * My time, for the User's own Worker: their Leave year as `workerYearOf`
+ * My time off, for the User's own Worker: their Leave year as `workerYearOf`
  * reads it, and what they may do to the Time off opened (`workerMay`). A
- * User who owns no Worker has no My time, so goes to `/`, which opens the
+ * User who owns no Worker has no My time off, so goes to `/`, which opens the
  * section they do have.
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
@@ -58,8 +58,8 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
 }
 
 /**
- * Adds the Time off My time's form sends, for the User's own Worker alone:
- * nobody acts on My time for someone else.
+ * Adds the Time off My time off's form sends, for the User's own Worker alone:
+ * nobody acts on My time off for someone else.
  */
 export async function action({ request, context }: Route.ActionArgs) {
   const { myTime } = await sectionsOf(context);
@@ -68,13 +68,13 @@ export async function action({ request, context }: Route.ActionArgs) {
 }
 
 export function meta() {
-  return [{ title: "My time" }];
+  return [{ title: "My time off" }];
 }
 
 const noDays: TimeOffDraft = { firstDay: "", lastDay: "" };
 
 /**
- * My time: the Leave year's Balances, what Time off stands outside the
+ * My time off: the Leave year's Balances, what Time off stands outside the
  * Start date and Leaving date in words, the Leave year as twelve months, a
  * switch above it to the year before or after, and a panel beside it, from
  * `xl` up, with a hint and the key under it, and the year's Declined and
@@ -183,7 +183,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     <main className="flex flex-1 flex-col gap-6 p-6">
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex flex-col gap-1">
-          <h1 className="text-2xl font-semibold">My time</h1>
+          <h1 className="text-2xl font-semibold">My time off</h1>
           <p className="text-sm text-muted-foreground">
             Leave year {shortDayText(bounds.start)} – {shortDayText(bounds.end)}
           </p>

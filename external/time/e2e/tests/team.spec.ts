@@ -163,10 +163,12 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
 test.describe(`${users.sanne.name}, a Worker`, () => {
   test.use({ user: "sanne" });
 
-  test("follows an old link to her own page to My time", async ({ page }) => {
+  test("follows an old link to her own page to My time off", async ({
+    page,
+  }) => {
     await page.goto(`${timeUrl}/workers/${ownWorker.id}`);
 
-    await expect(page).toHaveURL(`${timeUrl}/my-time`);
+    await expect(page).toHaveURL(`${timeUrl}/my-time-off`);
   });
 });
 

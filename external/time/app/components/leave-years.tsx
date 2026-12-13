@@ -3,7 +3,7 @@ import { Link, type To } from "react-router";
 
 /**
  * The Leave year shown, starting in `year`, between links to the one
- * before and after, at `pathOf` their years. Time's own, for My time and a
+ * before and after, at `pathOf` their years. Time's own, for My time off and a
  * Worker's page in Team.
  */
 export function LeaveYears({

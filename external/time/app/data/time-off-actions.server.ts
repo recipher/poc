@@ -300,12 +300,12 @@ export function endRefusalText(
 }
 
 /**
- * Acts on the Worker `workerId`'s own Time off, as My time's forms send:
+ * Acts on the Worker `workerId`'s own Time off, as My time off's forms send:
  * adds it (`add-time-off`, with no last day when `open` is sent), changes
  * its dates (`change-time-off`), gives Open Absence its last day
  * (`end-time-off`), or cancels or withdraws it (`cancel-time-off`). The User is asked afresh
  * whether they own the Worker, with `HIGHER_CONSISTENCY` (ADR 0036):
- * nobody acts on My time for someone else. A form that doesn't validate,
+ * nobody acts on My time off for someone else. A form that doesn't validate,
  * or that the data refuses, comes back with each wrong field's error and
  * what was sent.
  */

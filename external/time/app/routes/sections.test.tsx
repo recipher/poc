@@ -16,14 +16,14 @@ import { location, renderAt as renderWith } from "../test/render";
 
 const db = await testDb<DB>();
 const data = createTimeData(db);
-/** Time's Types and Policies, which My time reads its Leave year from. */
+/** Time's Types and Policies, which My time off reads its Leave year from. */
 const policies = createPoliciesData(
   db,
   { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
   memoryPublisher(),
 );
 
-/** Time off, which My time shows. */
+/** Time off, which My time off shows. */
 const timeOff = createTimeOffData(
   db,
   { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
@@ -106,14 +106,14 @@ async function sectionsShown(heading: string) {
 
 describe("which sections each User has, and where / lands", () => {
   it.each([
-    ["a Worker", worker, "/my-time", "My time", []],
+    ["a Worker", worker, "/my-time-off", "My time off", []],
     ["an Approver", tom, "/team", "Team", []],
     [
       "an Approver who is also a Worker",
       approvingWorker,
-      "/my-time",
-      "My time",
-      ["My time", "Team"],
+      "/my-time-off",
+      "My time off",
+      ["My time off", "Team"],
     ],
     ["an Administrator", alice, "/team", "Team", ["Team", "Policies"]],
   ])("%s lands on %s", async (_, user, landing, heading, sections) => {
@@ -144,9 +144,9 @@ describe("which sections each User has, and where / lands", () => {
         : check(object, relation, options);
     renderAt("/", data, { email: sanne.email, asker });
 
-    await waitFor(() => expect(location()).toBe("/my-time"));
-    expect(await sectionsShown("My time")).toEqual([
-      "My time",
+    await waitFor(() => expect(location()).toBe("/my-time-off"));
+    expect(await sectionsShown("My time off")).toEqual([
+      "My time off",
       "Team",
       "Policies",
     ]);
@@ -158,10 +158,10 @@ describe("which sections each User has, and where / lands", () => {
       email: sanne.email.toUpperCase(),
     });
 
-    await waitFor(() => expect(location()).toBe("/my-time"));
+    await waitFor(() => expect(location()).toBe("/my-time-off"));
   });
 
-  it("gives no My time to a User whose Worker FGA doesn't say they own", async () => {
+  it("gives no My time off to a User whose Worker FGA doesn't say they own", async () => {
     renderAt("/", data, { email: sanne.email, grants: tom.grants });
 
     await waitFor(() => expect(location()).toBe("/team"));
@@ -177,8 +177,8 @@ describe("which sections each User has, and where / lands", () => {
       ),
     });
 
-    await waitFor(() => expect(location()).toBe("/my-time"));
-    expect(await sectionsShown("My time")).toEqual([]);
+    await waitFor(() => expect(location()).toBe("/my-time-off"));
+    expect(await sectionsShown("My time off")).toEqual([]);
   });
 
   it("gives Team to an Approver of a Worker Time's Copy doesn't hold yet", async () => {
@@ -239,10 +239,10 @@ describe("a section that isn't the User's", () => {
   it.each([
     ["an Approver", tom],
     ["a Payroll manager", paula],
-  ])("/my-time redirects %s, who owns no Worker, to /", async (_, user) => {
-    renderAt("/my-time", data, user);
+  ])("/my-time-off redirects %s, who owns no Worker, to /", async (_, user) => {
+    renderAt("/my-time-off", data, user);
 
-    await waitFor(() => expect(location()).not.toBe("/my-time"));
+    await waitFor(() => expect(location()).not.toBe("/my-time-off"));
     expect(location()).toBe(user === tom ? "/team" : "/");
   });
 });
@@ -263,17 +263,16 @@ describe("the sections strip", () => {
   });
 
   it("keeps no other section's search", async () => {
-    renderAt("/my-time/2026?q=ann", data, approvingWorker);
+    renderAt("/my-time-off/2026?q=ann", data, approvingWorker);
 
     const nav = await screen.findByRole("navigation", { name: "Sections" });
     expect(within(nav).getByRole("link", { name: "Team" })).toHaveAttribute(
       "href",
       "/team",
     );
-    expect(within(nav).getByRole("link", { name: "My time" })).toHaveAttribute(
-      "href",
-      "/my-time",
-    );
+    expect(
+      within(nav).getByRole("link", { name: "My time off" }),
+    ).toHaveAttribute("href", "/my-time-off");
   });
 });
 

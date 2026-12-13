@@ -8,7 +8,7 @@ import { sectionsOf } from "../lib/sections.server";
 import type { Route } from "./+types/home";
 
 /**
- * `/` opens the first section the User has, in the strip's order: My time,
+ * `/` opens the first section the User has, in the strip's order: My time off,
  * Team, Policies. A User with none, such as a Payroll manager, stays, to
  * the empty state.
  */

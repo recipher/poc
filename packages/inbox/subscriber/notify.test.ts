@@ -1275,7 +1275,7 @@ describe("InboxSubscriber, on Time's Time off Events (ADR 0072)", () => {
     ]);
   });
 
-  it("tells the Worker what an Approver did, by time-off, opening it in My time", async () => {
+  it("tells the Worker what an Approver did, by time-off, opening it in My time off", async () => {
     const fake = fakeNovu(novu);
 
     await handler({ users: miasTeam })(
@@ -1293,10 +1293,10 @@ describe("InboxSubscriber, on Time's Time off Events (ADR 0072)", () => {
         payload: {
           subject: "Your Annual leave",
           body: "Jane Smith approved your Annual leave, 3–7 March.",
-          url: `https://platform.example/time/my-time?timeoff=${timeOffId}`,
+          url: `https://platform.example/time/my-time-off?timeoff=${timeOffId}`,
           data: {
             app: "time",
-            path: `/my-time?timeoff=${timeOffId}`,
+            path: `/my-time-off?timeoff=${timeOffId}`,
             timeOffId,
           },
         },

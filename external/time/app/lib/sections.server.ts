@@ -11,7 +11,7 @@ import { timeDataContext } from "../data/workers.server";
 
 /** Which of Time's sections the request's User has. */
 export interface Sections {
-  /** The id of the User's own Worker, whose time is My time, if they own one. */
+  /** The id of the User's own Worker, whose time is My time off, if they own one. */
   myTime: string | undefined;
   /** Whether they may manage another Worker's time, or are an Administrator. */
   team: boolean;
@@ -32,7 +32,7 @@ const asked = new WeakMap<object, Promise<Sections>>();
  * Which of Time's sections the request's User has (ADR 0071), asked of FGA
  * once a request:
  *
- * - **My time**: the Worker in Time's Copy with the User's email that FGA
+ * - **My time off**: the Worker in Time's Copy with the User's email that FGA
  *   says they're `owner` of. An Administrator's Worker is found the same
  *   way, as their lists aren't asked.
  * - **Team**: an Administrator, or a User whose `can_manage_time` list

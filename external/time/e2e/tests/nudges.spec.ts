@@ -35,7 +35,7 @@ test("tom's Team shows Kenji's request to decide as soon as he asks, without a r
   // Kenji, in Japan, asks for Monday 7 to Wednesday 9 September.
   const kenji = await pageAs(browser, "kenji");
   try {
-    await open(kenji.page, `${timeUrl}/my-time`);
+    await open(kenji.page, `${timeUrl}/my-time-off`);
     const day = (name: string) =>
       kenji.page.getByRole("button", { name: new RegExp(`^${name}:`) });
     await day("Monday 7 September 2026").click();

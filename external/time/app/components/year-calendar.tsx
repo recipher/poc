@@ -140,7 +140,7 @@ const hatched =
  * it: weekend days faint, a Holiday greyed with a mark, a Closure hatched,
  * a Worked Holiday as any Working day, and `today` ringed. Hovering a day
  * names it and what it is. The months reflow with the room they have, four
- * across down to one. Time's own, for My time and a
+ * across down to one. Time's own, for My time off and a
  * Worker's page in Team alike. Standing Time off fills its days in its
  * Type's colour, solid when Approved or Recorded and pale with a dashed
  * edge when Requested, a Half day half the cell. Given `onPickDay`, each

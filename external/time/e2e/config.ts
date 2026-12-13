@@ -61,12 +61,12 @@ export const shellClientId = "poc-e2e-shell";
  * - tom is the Owner of Brightside Homes (`accountOwnerOf`), so sees its
  *   Workers alone in Team.
  * - sanne is a seeded Worker (`ownWorker`), the Owner of her own Worker
- *   alone, so has only My time.
+ *   alone, so has only My time off.
  * - wendy is a Workforce manager of Acme Construction, managing only a
  *   Worker Time's Copy doesn't hold (`unheldWorker`), so sees an empty
  *   list in Team.
  * - kenji is a seeded Worker on tom's Account (`askingWorker`), the Owner
- *   of his own Worker alone, so has only My time: he asks while tom
+ *   of his own Worker alone, so has only My time off: he asks while tom
  *   listens for Nudges.
  *
  * tom's, sanne's, wendy's and kenji's emails are those Account's and
@@ -130,7 +130,7 @@ export const unheldWorker = "01KH0000000000000000000W01";
  * alice's own Worker, Unallocated in the United Kingdom, which no seed
  * holds: the suite's database setup adds its Copy by a hand-made `Worker
  * added` through `receive` (`database.ts`), and `fga.ts` makes alice its
- * Owner, as Worker's drain would, so the Administrator has My time too.
+ * Owner, as Worker's drain would, so the Administrator has My time off too.
  */
 export const administratorsWorker = {
   id: "01KH0000000000000000000A01",

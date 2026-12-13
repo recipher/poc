@@ -1,7 +1,7 @@
 /**
  * A Worker's Leave year (ADR 0069): where it starts and ends, and which one
  * a day falls in. A Leave year is named by the calendar year it starts in,
- * as `/my-time/:year` addresses it. Pure and client-safe; today is always
+ * as `/my-time-off/:year` addresses it. Pure and client-safe; today is always
  * an argument.
  */
 import { addDays, isoFrom, partsOf } from "./days.ts";

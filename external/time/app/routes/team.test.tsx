@@ -700,7 +700,7 @@ describe("a Worker's year in Team", () => {
     ).toBeInTheDocument();
   });
 
-  it("tells an Approver on their own page that it isn't theirs to decide or record, pointing to My time", async () => {
+  it("tells an Approver on their own page that it isn't theirs to decide or record, pointing to My time off", async () => {
     renderAt(`/team/${sanne.id}/2026`, data, {
       email: sanne.email,
       grants: {
@@ -715,13 +715,13 @@ describe("a Worker's year in Team", () => {
         /Your requests aren’t yours to decide, and your Leave isn’t yours to record/,
       ),
     ).toBeVisible();
-    expect(shown.getByRole("link", { name: "My time" })).toHaveAttribute(
+    expect(shown.getByRole("link", { name: "My time off" })).toHaveAttribute(
       "href",
-      "/my-time/2026",
+      "/my-time-off/2026",
     );
   });
 
-  it("points an Approver's own opened Time off to My time", async () => {
+  it("points an Approver's own opened Time off to My time off", async () => {
     const own = await held(sanne, annual, "2026-12-21", "2026-12-21");
     renderAt(`/team/${sanne.id}/2026?timeoff=${own.id}`, data, {
       email: sanne.email,
@@ -733,9 +733,9 @@ describe("a Worker's year in Team", () => {
 
     const shown = await opened();
     expect(shown.getByText(/another Approver decides it/)).toBeVisible();
-    expect(shown.getByRole("link", { name: "My time" })).toHaveAttribute(
+    expect(shown.getByRole("link", { name: "My time off" })).toHaveAttribute(
       "href",
-      `/my-time/2026?timeoff=${own.id}`,
+      `/my-time-off/2026?timeoff=${own.id}`,
     );
   });
 
@@ -1049,7 +1049,7 @@ describe("the old Worker addresses", () => {
     await waitFor(() => expect(location()).toBe(`/team/${sanne.id}`));
   });
 
-  it("/workers/:id goes to My time for the User's own Worker", async () => {
+  it("/workers/:id goes to My time off for the User's own Worker", async () => {
     renderAt(`/workers/${sanne.id}`, data, {
       email: sanne.email,
       grants: {
@@ -1058,7 +1058,7 @@ describe("the old Worker addresses", () => {
       },
     });
 
-    await waitFor(() => expect(location()).toBe("/my-time"));
+    await waitFor(() => expect(location()).toBe("/my-time-off"));
   });
 });
 

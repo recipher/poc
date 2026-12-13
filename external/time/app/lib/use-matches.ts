@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 
-/** From `xl` up, where My time's panel sits beside the calendar. */
+/** From `xl` up, where My time off's panel sits beside the calendar. */
 export const wide = "(min-width: 80rem)";
 
 /** Whether `query` matches: true where it can't be told, as in tests. */

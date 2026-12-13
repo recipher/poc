@@ -8,13 +8,18 @@ import { expect, test } from "../test.ts";
 // a Worker too.
 
 const cases = [
-  { user: "sanne", lands: "/my-time", heading: "My time", sections: [] },
+  {
+    user: "sanne",
+    lands: "/my-time-off",
+    heading: "My time off",
+    sections: [],
+  },
   { user: "tom", lands: "/team", heading: "Team", sections: [] },
   {
     user: "alice",
-    lands: "/my-time",
-    heading: "My time",
-    sections: ["My time", "Team", "Policies"],
+    lands: "/my-time-off",
+    heading: "My time off",
+    sections: ["My time off", "Team", "Policies"],
   },
 ] as const;
 

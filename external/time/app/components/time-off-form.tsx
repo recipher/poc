@@ -51,7 +51,7 @@ export interface TimeOffDraft {
  * when I'll be back"), counted so far to today.
  * Given the Worker's Start date and Leaving date (`employed`), its
  * pickers offer no day outside them.
- * Time's own, for My time and Team's recording dialog alike: it posts
+ * Time's own, for My time off and Team's recording dialog alike: it posts
  * `intent` `add-time-off` to the page's action, and `onDone` once saved.
  * Recording for the Worker `recordingFor` names, as an Approver, Leave is
  * Approved as recorded, and it warns where the Worker couldn't have

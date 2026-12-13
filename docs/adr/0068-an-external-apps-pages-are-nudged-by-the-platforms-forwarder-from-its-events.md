@@ -3,7 +3,7 @@
 An **Approver** should see a request arrive, and a **Worker** see theirs decided, without reloading, so Time is the first **External App** whose pages hear **Nudges** ([0016](./0016-pages-hear-nudges-over-realtime-each-app-nudging-its-own.md)). The platform's `NudgeForwarder` hears `poc.time` as it hears `poc.worker` and `poc.account`, and turns each **Time off** **Event** into a Nudge on Time's topic. Time only subscribes: `time` joins `nudgingApps`, the platform publishes the server-side Nudge links for `platformLinks()` to rebuild, and `@poc/nudge` joins the vendored packages and `@poc/frame`'s contract list, all additively ([0024](./0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)). So no External App ever holds the right to publish to `Realtime`.
 
 - **A Nudge names the Worker, not the Time off**: `{ kind: "worker", id }`, the id read from the Event's `timeOff`, because Team's list and a Worker's page are keyed by Worker. **Type** Events nudge nobody.
-- **Team and My time listen.** Policies and Entitlements don't.
+- **Team and My time off listen.** Policies and Entitlements don't.
 - **Changes to Time's Copies nudge nobody** (a Worker renamed, a calendar changed), unless they make a Time off Event, such as the cancellations when a Worker is **Archived** or a **Recount** that changes a count. Those pages refetch on navigation, as before.
 
 ## Considered Options

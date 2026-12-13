@@ -127,7 +127,7 @@ export function renderAt(
             loader: sectionsLoader,
             children: [
               {
-                path: "my-time/:year?",
+                path: "my-time-off/:year?",
                 Component: MyTime,
                 loader: myTimeLoader,
                 action: myTimeAction,

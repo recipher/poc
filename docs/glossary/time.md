@@ -30,7 +30,7 @@ _Avoid_: Leave type, absence code, reason, category
 
 ### Sections
 
-**My time**:
+**My time off**:
 The section of the Time **App** where a **User** who is a **Worker** sees their own **Time off**, calendar and **Balances**, asks for **Leave** and reports **Absence**. Nobody else acts there for them.
 _Avoid_: My leave, self-service, dashboard
 

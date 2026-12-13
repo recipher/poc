@@ -3,7 +3,7 @@ import type { Page } from "@playwright/test";
 import { timeUrl } from "../config.ts";
 import { expect, open, test } from "../test.ts";
 
-// sanne's My time on the suite's fixed today (`TIME_TODAY`, Monday 15 June
+// sanne's My time off on the suite's fixed today (`TIME_TODAY`, Monday 15 June
 // 2026), from the seeded Copies and records: she's Acme's in the
 // Netherlands, on the Default Policy's Leave year, with 30 days of Annual
 // leave (Acme's 27, +3 by an Adjustment), 5 taken in May and 5.5 booked
@@ -25,7 +25,7 @@ const balance = (page: Page, type: string) =>
 test("shows the Leave year today falls in, with today and Holidays marked", async ({
   page,
 }) => {
-  await page.goto(`${timeUrl}/my-time`);
+  await page.goto(`${timeUrl}/my-time-off`);
 
   await expect(
     page.getByText("Leave year 1 Jan 2026 – 31 Dec 2026"),
@@ -38,7 +38,7 @@ test("shows the Leave year today falls in, with today and Holidays marked", asyn
   ).toBeVisible();
 
   await page.getByRole("link", { name: "Next Leave year" }).click();
-  await expect(page).toHaveURL(`${timeUrl}/my-time/2027`);
+  await expect(page).toHaveURL(`${timeUrl}/my-time-off/2027`);
   await expect(
     page.getByText("Leave year 1 Jan 2027 – 31 Dec 2027"),
   ).toBeVisible();
@@ -47,7 +47,7 @@ test("shows the Leave year today falls in, with today and Holidays marked", asyn
 test("requests Annual leave, Requested with her Balance reduced, then reports Sickness with no end date", async ({
   page,
 }) => {
-  await open(page, `${timeUrl}/my-time`);
+  await open(page, `${timeUrl}/my-time-off`);
   const annual = balance(page, "Annual leave");
   await expect(annual.getByText("19.5 days left")).toBeVisible();
 

@@ -14,7 +14,7 @@ import { subscriberId } from "@poc/notifications/server";
 /** What `time-off` carries in its payload's `data`. */
 export interface TimeOffNotificationData {
   app: "time";
-  /** Where it opens in Time: the Worker's page in Team, or My time. */
+  /** Where it opens in Time: the Worker's page in Team, or My time off. */
   path: string;
   timeOffId: string;
 }
@@ -210,7 +210,7 @@ export async function timeOffNotifications(
         body,
         data: {
           app: "time",
-          path: `/my-time?timeoff=${timeOff.id}`,
+          path: `/my-time-off?timeoff=${timeOff.id}`,
           timeOffId: timeOff.id,
         },
       });
