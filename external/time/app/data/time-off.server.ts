@@ -16,6 +16,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
+import type { StandingDay } from "../lib/balances.ts";
 import { partsOf } from "../lib/days.ts";
 import {
   effectivePolicy,
@@ -143,6 +144,8 @@ export interface TimeOffWorker {
   country: string;
   accountId: string | null;
   archived: boolean;
+  /** Their first day employed, from which their Entitlements run. */
+  startDate: string;
 }
 
 /** What Time's pages read and write of Time off. */
@@ -163,6 +166,16 @@ export interface TimeOffData {
     from: string,
     to: string,
   ): Promise<TimeOff[]>;
+  /**
+   * Each counted day, from `from` to `to`, of the Worker with `workerId`'s
+   * Standing Time off, by date, with its Type and state: what their
+   * Balances are worked out from (ADR 0069).
+   */
+  standingDays(
+    workerId: string,
+    from: string,
+    to: string,
+  ): Promise<StandingDay[]>;
   /**
    * Adds Time off the Worker enters themself, on `today`, by the User, as
    * Requested when its Type needs approval and Recorded when it doesn't,
@@ -528,6 +541,7 @@ export function createTimeOffData(
           "workerCopies.country",
           "workerCopies.accountId",
           "workerCopies.archived",
+          "workerCopies.startDate",
           "accountCopies.archived as accountArchived",
         ])
         .where("workerCopies.id", "=", workerId)
@@ -737,6 +751,31 @@ export function createTimeOffData(
         });
       if (announced) await drainAfterWrite(db, publisher);
       return result;
+    },
+
+    async standingDays(workerId, from, to) {
+      const rows = await db
+        .selectFrom("timeOffDays")
+        .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
+        .select([
+          "timeOff.typeId",
+          "timeOff.state",
+          "timeOffDays.date",
+          "timeOffDays.amount",
+        ])
+        .where("timeOff.workerId", "=", workerId)
+        .where("timeOff.state", "in", standingStates)
+        .where("timeOffDays.date", ">=", from)
+        .where("timeOffDays.date", "<=", to)
+        .orderBy("timeOffDays.date")
+        .orderBy("timeOff.id")
+        .execute();
+      return rows.map((row) => ({
+        typeId: row.typeId,
+        state: row.state as StandingDay["state"],
+        date: row.date,
+        amount: Number(row.amount),
+      }));
     },
 
     async addTimeOff(input, today) {

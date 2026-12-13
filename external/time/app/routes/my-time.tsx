@@ -10,6 +10,7 @@ import {
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { data, Link, redirect, useSearchParams } from "react-router";
 
+import { BalancesStrip } from "../components/balances-strip";
 import { TimeOffDetail } from "../components/time-off-detail";
 import { TimeOffForm, type TimeOffDraft } from "../components/time-off-form";
 import { CalendarKey, YearCalendar } from "../components/year-calendar";
@@ -17,6 +18,7 @@ import { policiesDataContext } from "../data/policies.server";
 import { ownTimeOffAction } from "../data/time-off-actions.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { timeDataContext } from "../data/workers.server";
+import { balancesOf } from "../lib/balances";
 import { partsOf, shortDayText } from "../lib/days";
 import { leaveYearBounds, leaveYearOn, yearOf } from "../lib/leave-year";
 import { workerMay } from "../lib/own-time-off";
@@ -35,7 +37,8 @@ import type { Route } from "./+types/my-time";
  * My time, for the User's own Worker, in the Leave year `:year` starts in,
  * or without it the one today falls in: their Leave year's start from their
  * Effective Policy, their Working days in it, their Standing Time off in
- * it, and the Types they may ask for. A User who owns no Worker has no My
+ * it, the Types they may ask for, and their Balances in it and the Leave
+ * years either side, which the form says what a request leaves of. A User who owns no Worker has no My
  * time, so goes to `/`, which opens the section they do have. A `:year`
  * that isn't a year is Not found.
  */
@@ -46,7 +49,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   const timeOffData = context.get(timeOffDataContext);
   const found = await timeOffData.workerPolicy(myTime);
   if (!found) throw data(null, { status: 404 });
-  const { policy } = found;
+  const { worker, policy } = found;
   const year = yearOf(params.year, policy.leaveYear, today);
   if (year === undefined) throw data(null, { status: 404 });
   const bounds = leaveYearBounds(policy.leaveYear, year);
@@ -77,11 +80,16 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   ) {
     years.push(calendarYear);
   }
-  const [input, types, standing, settled] = await Promise.all([
+  const [input, types, standing, settled, days] = await Promise.all([
     context.get(timeDataContext).workingCalendarInput(myTime, years),
     context.get(policiesDataContext).listTypes(),
     timeOffData.standingTimeOff(myTime, bounds.start, bounds.end),
     timeOffData.declinedAndCancelled(myTime, bounds.start, bounds.end),
+    timeOffData.standingDays(
+      myTime,
+      leaveYearBounds(policy.leaveYear, year - 1).start,
+      leaveYearBounds(policy.leaveYear, year + 1).end,
+    ),
   ]);
   if (!input) throw data(null, { status: 404 });
   const colours = colourIndexes(types.map(({ id }) => id));
@@ -96,9 +104,23 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     ...offered.map(({ id }) => id),
     ...standing.map(({ typeId }) => typeId),
   ]);
+  const balances = [year - 1, year, year + 1].flatMap((leaveYear) =>
+    balancesOf({
+      leaveYear: policy.leaveYear,
+      types: policy.types,
+      year: leaveYear,
+      startDate: worker.startDate,
+      days,
+      today,
+    }).map((balance) => ({
+      ...balance,
+      colour: colours[balance.type.id] ?? 0,
+    })),
+  );
   return {
     year,
     bounds,
+    balances,
     today,
     calendar: workingCalendarOf(input),
     offered,
@@ -159,18 +181,19 @@ function useMatches(query: string) {
 const noDays: TimeOffDraft = { firstDay: "", lastDay: "" };
 
 /**
- * My time: the Leave year as twelve months, a switch to the year before or
- * after, and a panel beside it with the key under it, and the year's
- * Declined and Cancelled Time off beneath. Clicking a first and a last
- * day, or "Request time off", opens the Time off form in the panel;
- * clicking Time off, or one in the list, opens it there
- * (`?timeoff=<id>`). Below `xl` the panel is a sheet, and the key sits
- * under the calendar.
+ * My time: the Leave year's Balances, the Leave year as twelve months, a
+ * switch to the year before or after, and a panel beside it with the key
+ * under it, and the year's Declined and Cancelled Time off beneath.
+ * Clicking a first and a last day, or "Request time off", opens the Time
+ * off form in the panel; clicking Time off, or one in the list, opens it
+ * there (`?timeoff=<id>`). Below `xl` the panel is a sheet, and the key
+ * sits under the calendar.
  */
 export default function MyTime({ loaderData }: Route.ComponentProps) {
   const {
     year,
     bounds,
+    balances,
     today,
     calendar,
     offered,
@@ -240,6 +263,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       types={offered}
       calendar={calendar}
       today={today}
+      balances={balances}
       draft={draft}
       onDraftChange={changeDraft}
       onDone={close}
@@ -281,6 +305,9 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
           </nav>
         </div>
       </header>
+      <BalancesStrip
+        balances={balances.filter((balance) => balance.year === year)}
+      />
       <div className="flex flex-col gap-6 xl:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           <YearCalendar

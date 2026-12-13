@@ -35,7 +35,9 @@ const kenji = worker("Kenji Watanabe");
 const luka = seededWorkers[1]!;
 // Workers no other case gives Time off.
 const [other, another] = seededWorkers.filter(
-  (worker) => ![sanne.id, kenji.id, luka.id].includes(worker.id),
+  (worker) =>
+    ![sanne.id, kenji.id, luka.id].includes(worker.id) &&
+    worker.name !== "Lotte Peeters",
 ) as [typeof sanne, typeof sanne];
 
 const policies = createPoliciesData(db, alice, memoryPublisher());
@@ -818,5 +820,56 @@ describe("opening a Worker's Time off", () => {
 
     expect(listed.map(({ id }) => id)).toContain(declined.id);
     expect(listed.map(({ id }) => id)).not.toContain(standing.id);
+  });
+});
+
+describe("Counted days for Balances", () => {
+  const lotte = worker("Lotte Peeters");
+
+  it("gives the Worker's Start date with their Effective Policy", async () => {
+    expect(await data.workerPolicy(lotte.id)).toMatchObject({
+      worker: { id: lotte.id, startDate: "2020-11-23" },
+    });
+  });
+
+  it("lists each counted day of a Worker's Standing Time off between the dates, with its Type and state", async () => {
+    const asked = await added(
+      timeOff(lotte.id, annual.id, "2026-12-30", "2027-01-04"),
+    );
+    await owner
+      .insertInto("timeOff")
+      .values({
+        id: "01KH00000000000000000000E1",
+        workerId: lotte.id,
+        typeId: annual.id,
+        state: "cancelled",
+        firstDay: "2026-12-29",
+        lastDay: "2026-12-29",
+        createdBy: alice,
+        updatedBy: alice,
+      })
+      .execute();
+    await owner
+      .insertInto("timeOffDays")
+      .values({
+        timeOffId: "01KH00000000000000000000E1",
+        date: "2026-12-29",
+        amount: "1",
+      })
+      .execute();
+
+    expect(
+      await data.standingDays(lotte.id, "2026-01-01", "2026-12-31"),
+    ).toEqual([
+      { typeId: annual.id, state: "requested", date: "2026-12-30", amount: 1 },
+      { typeId: annual.id, state: "requested", date: "2026-12-31", amount: 1 },
+    ]);
+    expect(
+      await data.standingDays(lotte.id, "2027-01-01", "2027-12-31"),
+    ).toEqual([
+      { typeId: annual.id, state: "requested", date: "2027-01-01", amount: 1 },
+      { typeId: annual.id, state: "requested", date: "2027-01-04", amount: 1 },
+    ]);
+    expect(asked.days).toBe(4);
   });
 });
