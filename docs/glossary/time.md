@@ -52,6 +52,28 @@ _Avoid_: Assigned policy, resolved policy, applicable policy
 A **User** who may decide a **Worker**'s **Leave** and record **Leave** or **Absence** for them: the **Account Owner** of the **Worker**'s **Account**, a **Workforce manager** of it, or an **Administrator**. An **Unallocated** **Worker**'s only Approvers are **Administrators**. Nobody is their own Approver: a **Worker** who is also an **Account Owner**, a **Workforce manager** or an **Administrator** has their **Leave** decided by another. A **User** is an Approver of a **Worker**, never an Approver in general.
 _Avoid_: Manager, line manager, team manager, authoriser, reviewer
 
+### States
+
+**Requested**:
+The state of **Leave** a **Worker** has asked for and no **Approver** has decided yet. It holds its days: nothing else of the **Worker**'s may overlap it.
+_Avoid_: Pending, submitted, awaiting approval
+
+**Approved**:
+The state of time off an **Approver** has agreed to, or recorded for the **Worker** themself.
+_Avoid_: Accepted, authorised, confirmed
+
+**Declined**:
+The state of a request an **Approver** refused. It is final: the **Worker** asks again with a new one.
+_Avoid_: Rejected, refused, denied
+
+**Cancelled**:
+The state of time off that was **Requested**, **Approved** or **Recorded** and then called off, by the **Worker**, an **Approver** or the System. It is final.
+_Avoid_: Withdrawn, revoked, deleted, retracted
+
+**Recorded**:
+The state of time off whose **Type** needs no approval, such as sickness, from the moment it's entered, by the **Worker** or for them. Nobody decides it.
+_Avoid_: Reported (what a **Worker** does, not the state), logged, auto-approved
+
 ### Counting
 
 **Half day**:
