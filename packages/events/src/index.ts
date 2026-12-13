@@ -3,8 +3,8 @@
 // again to refill a Copy (ADR 0045), what Holidays, an External App,
 // announces when a Sync finishes (ADR 0028) and of each Country-year it
 // holds, as a snapshot (ADR 0055), what Entities, another,
-// announces when a Legal Entity or a Pay group changes (ADR 0044) or
-// again to refill a Copy (ADR 0045), what Worker and Account
+// announces when a Legal Entity, a Pay group or a Working week changes
+// (ADR 0044) or again to refill a Copy (ADR 0045), what Worker and Account
 // announce to ask Settings for an Email change (ADR 0042), what Settings
 // announces when a User's Email change is confirmed (ADR 0031) or when it
 // can't start one it was asked for (ADR 0042), and what the Shell
@@ -163,6 +163,23 @@ export const payGroupRecord = z.object({
 });
 
 /**
+ * A Country's Working week after the write (ADR 0053): its days, by ISO
+ * weekday (Monday 1 to Sunday 7), and whether it's been removed from
+ * Entities' list, when its days are Monday to Friday. It has no
+ * `archived`: a removed one is `removed`.
+ */
+export const workingWeekRecord = z.object({
+  id: ulid,
+  country: z.string(),
+  days: z.array(z.int().min(1).max(7)).min(1),
+  removed: z.boolean(),
+  /** Bumped by every real change; receivers apply only a higher one. */
+  version: z.int().positive(),
+  updatedAt: z.iso.datetime(),
+  updatedBy: author,
+});
+
+/**
  * The fields a write changed, with their values before it, keyed as the
  * record's fields, exactly as its Change's `before` holds them (ADR 0019).
  * An `added` Event has none, nor has one from a publisher a deploy behind
@@ -212,6 +229,17 @@ export const payGroupDetail = z.object({
   id: ulid,
   by: author,
   payGroup: payGroupRecord,
+  before: before.optional(),
+});
+
+/**
+ * A Working week Event's `detail`: its own id, its Author, the Working
+ * week, and, for a change to one, the changed fields' `before`.
+ */
+export const workingWeekDetail = z.object({
+  id: ulid,
+  by: author,
+  workingWeek: workingWeekRecord,
   before: before.optional(),
 });
 
@@ -468,6 +496,8 @@ export type AccountDetail = z.infer<typeof accountDetail>;
 export type WorkerDetail = z.infer<typeof workerDetail>;
 export type LegalEntityDetail = z.infer<typeof legalEntityDetail>;
 export type PayGroupDetail = z.infer<typeof payGroupDetail>;
+export type WorkingWeekRecord = z.infer<typeof workingWeekRecord>;
+export type WorkingWeekDetail = z.infer<typeof workingWeekDetail>;
 export type WorkerNoteAddedDetail = z.infer<typeof workerNoteAddedDetail>;
 export type AccountNoteAddedDetail = z.infer<typeof accountNoteAddedDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
@@ -595,6 +625,22 @@ export const payGroupDetailTypes = {
  */
 export const payGroupAnnouncedDetailType = "Pay group announced";
 
+/**
+ * Entities' Events about a Country's Working week, by kind of Event. A
+ * Working week is never Archived: removing one is a change that sets
+ * `removed`, and adding it back another.
+ */
+export const workingWeekDetailTypes = {
+  added: "Working week added",
+  changed: "Working week changed",
+} as const satisfies Partial<Record<EventKind, string>>;
+
+/**
+ * A Working week announced again, whole, at its current `version`, by
+ * Entities' `npm run announce`, as `Legal Entity announced` is (ADR 0045).
+ */
+export const workingWeekAnnouncedDetailType = "Working week announced";
+
 /** Worker's Events' `detail-type`s, by kind of Event. */
 export const workerDetailTypes = {
   added: "Worker added",
@@ -671,6 +717,8 @@ export type LegalEntityDetailType =
   (typeof legalEntityDetailTypes)[keyof typeof legalEntityDetailTypes];
 export type PayGroupDetailType =
   (typeof payGroupDetailTypes)[keyof typeof payGroupDetailTypes];
+export type WorkingWeekDetailType =
+  (typeof workingWeekDetailTypes)[keyof typeof workingWeekDetailTypes];
 
 /** An Event Account announces. */
 export type AccountEvent = {
@@ -712,6 +760,20 @@ export type PayGroupAnnouncedEvent = {
   source: typeof entitiesSource;
   detailType: typeof payGroupAnnouncedDetailType;
   detail: PayGroupDetail;
+};
+
+/** An Event Entities announces about a Working week. */
+export type WorkingWeekEvent = {
+  source: typeof entitiesSource;
+  detailType: WorkingWeekDetailType;
+  detail: WorkingWeekDetail;
+};
+
+/** The Event Entities' `npm run announce` publishes for each Working week. */
+export type WorkingWeekAnnouncedEvent = {
+  source: typeof entitiesSource;
+  detailType: typeof workingWeekAnnouncedDetailType;
+  detail: WorkingWeekDetail;
 };
 
 /** An Event Worker announces. */
@@ -836,20 +898,23 @@ export type Event = AccountEvent | WorkerEvent;
 /**
  * Every Event about a record that a Copy is kept of: an owning App's, and
  * Entities' about a Legal Entity, which Account and Worker keep Copies of
- * (ADR 0044), or a Pay group, which Worker keeps a Copy of, but which tell
- * nobody.
+ * (ADR 0044), a Pay group, which Worker keeps a Copy of, or a Working
+ * week, which Time keeps a Copy of, but which tell nobody.
  */
-export type RecordEvent = Event | LegalEntityEvent | PayGroupEvent;
+export type RecordEvent =
+  Event | LegalEntityEvent | PayGroupEvent | WorkingWeekEvent;
 
 /**
- * Every Event Entities announces: about a Legal Entity or a Pay group, or
- * either announced again.
+ * Every Event Entities announces: about a Legal Entity, a Pay group or a
+ * Working week, or one announced again.
  */
 export type EntitiesEvent =
   | LegalEntityEvent
   | LegalEntityAnnouncedEvent
   | PayGroupEvent
-  | PayGroupAnnouncedEvent;
+  | PayGroupAnnouncedEvent
+  | WorkingWeekEvent
+  | WorkingWeekAnnouncedEvent;
 
 /**
  * Every Event an owning App, Worker or Account, announces: about its
@@ -867,6 +932,8 @@ export type BusEvent =
   | LegalEntityAnnouncedEvent
   | PayGroupEvent
   | PayGroupAnnouncedEvent
+  | WorkingWeekEvent
+  | WorkingWeekAnnouncedEvent
   | NoteAddedEvent
   | HolidaysEvent
   | CountryYearSnapshotEvent
@@ -885,25 +952,30 @@ export function eventKind(event: Event): EventKind {
 }
 
 /**
- * Each record `source`'s `detail-type`s, four for each kind of record it
- * announces: Entities announces two, Legal Entities and Pay groups.
+ * Each record `source`'s `detail-type`s, one set for each kind of record
+ * it announces: Entities announces three, Legal Entities, Pay groups and
+ * Working weeks, which have no `archived` or `restored`.
  */
 const recordDetailTypes: Record<
   RecordEvent["source"],
-  Record<EventKind, string>[]
+  Partial<Record<EventKind, string>>[]
 > = {
   [accountSource]: [accountDetailTypes],
   [workerSource]: [workerDetailTypes],
-  [entitiesSource]: [legalEntityDetailTypes, payGroupDetailTypes],
+  [entitiesSource]: [
+    legalEntityDetailTypes,
+    payGroupDetailTypes,
+    workingWeekDetailTypes,
+  ],
 };
 
 /**
- * Whether `event` is about a record, an Account, a Worker, a Legal Entity
- * or a Pay group: not Holidays' or Settings', nor about a record's Note,
- * nor a record announced again.
+ * Whether `event` is about a record, an Account, a Worker, a Legal Entity,
+ * a Pay group or a Working week: not Holidays' or Settings', nor about a
+ * record's Note, nor a record announced again.
  */
 export function isRecordEvent(event: BusEvent): event is RecordEvent {
-  const detailTypes: Record<EventKind, string>[] = Object.hasOwn(
+  const detailTypes: Partial<Record<EventKind, string>>[] = Object.hasOwn(
     recordDetailTypes,
     event.source,
   )
@@ -968,8 +1040,22 @@ export function isPayGroupEvent(
 }
 
 /**
- * Whether `event` is Entities' and has one of a record's four
- * `detailTypes` or its `announced` one.
+ * Whether `event` is one of Entities' three about a Working week: its two
+ * record Events, or `Working week announced`.
+ */
+export function isWorkingWeekEvent(
+  event: BusEvent,
+): event is WorkingWeekEvent | WorkingWeekAnnouncedEvent {
+  return isEntitiesEventOf(
+    event,
+    workingWeekDetailTypes,
+    workingWeekAnnouncedDetailType,
+  );
+}
+
+/**
+ * Whether `event` is Entities' and has one of a record's `detailTypes` or
+ * its `announced` one.
  */
 function isEntitiesEventOf(
   event: BusEvent,
@@ -1008,6 +1094,7 @@ export const detailSchemas = {
   ...forEach(workerDetailTypes, workerSource, workerDetail),
   ...forEach(legalEntityDetailTypes, entitiesSource, legalEntityDetail),
   ...forEach(payGroupDetailTypes, entitiesSource, payGroupDetail),
+  ...forEach(workingWeekDetailTypes, entitiesSource, workingWeekDetail),
   [accountAnnouncedDetailType]: {
     source: accountSource,
     schema: accountDetail,
@@ -1023,6 +1110,10 @@ export const detailSchemas = {
   [payGroupAnnouncedDetailType]: {
     source: entitiesSource,
     schema: payGroupDetail,
+  },
+  [workingWeekAnnouncedDetailType]: {
+    source: entitiesSource,
+    schema: workingWeekDetail,
   },
   [noteDetailTypes.workerNoteAdded]: {
     source: workerSource,
@@ -1085,6 +1176,11 @@ export const detailSchemas = {
     schema: typeof payGroupDetail;
   };
 } & {
+  [T in WorkingWeekDetailType | typeof workingWeekAnnouncedDetailType]: {
+    source: typeof entitiesSource;
+    schema: typeof workingWeekDetail;
+  };
+} & {
   [T in typeof noteDetailTypes.workerNoteAdded]: {
     source: typeof workerSource;
     schema: typeof workerNoteAddedDetail;
@@ -1142,7 +1238,7 @@ export const detailSchemas = {
 };
 
 function forEach<Source extends string, Schema>(
-  detailTypes: Record<EventKind, string>,
+  detailTypes: Partial<Record<EventKind, string>>,
   source: Source,
   schema: Schema,
 ) {
