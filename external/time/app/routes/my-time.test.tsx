@@ -8,7 +8,8 @@ import {
   waitFor,
   within,
 } from "@testing-library/react";
-import { beforeAll, describe, expect, it } from "vitest";
+import { useNudges } from "@poc/nudge/react-router";
+import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
@@ -154,6 +155,22 @@ describe("/my-time", () => {
     });
 
     await waitFor(() => expect(location()).toBe("/"));
+  });
+});
+
+describe("My time's Nudges", () => {
+  beforeEach(() => {
+    vi.mocked(useNudges).mockClear();
+  });
+
+  it("refetches when a Nudge names the User's own Worker", async () => {
+    renderAt("/my-time", data, { ...ownerOf(sanne), today: "2026-06-15" });
+
+    await months();
+    expect(useNudges).toHaveBeenCalledWith({
+      kinds: ["worker"],
+      id: sanne.id,
+    });
   });
 });
 

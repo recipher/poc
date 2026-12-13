@@ -1,3 +1,4 @@
+import { useNudges } from "@poc/nudge/react-router";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
@@ -146,6 +147,10 @@ export default function Team({ loaderData }: Route.ComponentProps) {
   const onSearch = useSearch();
   const list: ListSearch = { query, archived, decide, page };
   const kept = keepTeamSearch(search);
+  // Any Worker's Time off may move how many there are to decide and who's
+  // off, so the list hears every Worker's Nudge (ADR 0068). Revalidating
+  // reruns the Worker's page beside it too.
+  useNudges({ kinds: ["worker"] });
 
   return (
     <main className="flex flex-1 flex-col gap-6 p-6 md:flex-row">

@@ -15,18 +15,19 @@ Nudges: what an App tells its open pages when a Worker, Account, Legal Entity or
 
 1. An App new to Nudges goes in `nudgingApps`: a token for any other App is refused.
 2. Give the App a token route, `route("nudges/token", "routes/nudge-token.ts")` exporting `nudgeTokenLoader("<app>")` as its loader, as Account's does. Keep it out of `/auth/`, which the auth middleware lets through signed out: the root's middleware runs for resource routes too, so only a live Session reaches the loader.
-3. Link `nudgeLinks.server` (from `infra/realtime.ts`) to the App's server.
+3. Link `nudgeLinks.server` (from `infra/realtime.ts`) to the App's server. An External App links `platformLinks({ stage, slug, nudges: true })` instead, which rebuilds `Realtime`, `Nudges` and `NudgesSecret` from what the platform publishes to SSM, granting nothing ([ADR 0068](../../docs/adr/0068-an-external-apps-pages-are-nudged-by-the-platforms-forwarder-from-its-events.md)), and vendors `@poc/nudge`.
 4. Call `useNudges({ kinds: ["account"] })` in the page. A detail page names its record, `useNudges({ kinds: ["account"], id: account.id })`, and passes by Nudges for others. `revalidate()` reruns every active loader, so a list in a layout revalidates the page open beside it too.
 
 ## Who nudges
 
 - **Owning Apps' pages**: `NudgeForwarder`, a Lambda on the Bus filtered on `poc.worker` and `poc.account`, publishes each Event as a Nudge on the owning App's topic: a record's Events, and its Notes' (`Worker note added`, `Account note added`), for the record they name by id. An Event goes out only after its write commits, so the page refetches committed data, and writes don't publish Nudges themselves, so their latency is unchanged.
+- **External Apps' pages** (Time's): the same forwarder, its rule widened to `poc.time`, publishes each `Time off added` and `Time off changed` as a Nudge about the Worker its `timeOff` names, on Time's topic ([ADR 0068](../../docs/adr/0068-an-external-apps-pages-are-nudged-by-the-platforms-forwarder-from-its-events.md)). Type Events and `Time off announced` nudge nobody. An External App only subscribes: it never holds `iot:Publish` or the publisher links, and its Copy changes nudge nobody.
 - **Receivers' pages** (Copies in Worker, Account and Home): the App's `<App>Subscriber` nudges its own topic once `applyToCopy` has changed a row, so a page never refetches before its Copy has the change (see [`@poc/events`](../events/README.md#how-an-app-receives-events)). A page that lists records whose membership depends on another kind (an Account's Workers and Legal Entities tabs) hears every Nudge of that kind, not just its own record's.
 - **The authoriser and the forwarder are `dev: false`**: they run in AWS even on a personal stage under `sst dev`, so changing them means redeploying it.
 
 ## Infra
 
-`infra/realtime.ts` declares `Nudges` (the topic prefix), `NudgesSecret` (the generated per-stage token secret), `Realtime` with its authoriser, `NudgeForwarder`, and `nudgeLinks`: `server` for each App's server, and `publisher` (never the secret) for the forwarder and the subscribers. IoT has one endpoint per account and Region, shared by every stage, so the prefix is what keeps stages apart.
+`infra/realtime.ts` declares `Nudges` (the topic prefix), `NudgesSecret` (the generated per-stage token secret), `Realtime` with its authoriser, `NudgeForwarder`, and `nudgeLinks`: `server` for each App's server, and `publisher` (never the secret) for the forwarder and the subscribers. `infra/platform.ts` publishes the server links' properties (`nudgeServerLinkProperties`) under `/poc/<stage>/platform/…`, the secret a `SecureString`, for an External App to rebuild. IoT has one endpoint per account and Region, shared by every stage, so the prefix is what keeps stages apart.
 
 ## Things the code won't tell you
 

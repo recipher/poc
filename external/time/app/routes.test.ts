@@ -76,6 +76,7 @@ describe("Time's routes", () => {
     ],
     ["/workers", ["routes/workers-redirect.tsx"]],
     ["/workers/x", ["routes/worker-redirect.tsx"]],
+    ["/nudges/token", ["routes/nudge-token.ts"]],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);

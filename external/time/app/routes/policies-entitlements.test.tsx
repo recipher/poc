@@ -5,7 +5,8 @@ import { fgaContext } from "@poc/fga/react-router.server";
 import { administratorGrants, fakeAsker } from "@poc/fga/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { RouterContextProvider } from "react-router";
-import { beforeAll, describe, expect, it } from "vitest";
+import { useNudges } from "@poc/nudge/react-router";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
@@ -102,6 +103,14 @@ const listed = async () =>
     .map((item) => item.textContent);
 
 describe("the Entitlements tab", () => {
+  it("listens for no Nudges", async () => {
+    vi.mocked(useNudges).mockClear();
+    open("/policies/entitlements");
+
+    await workerNames();
+    expect(useNudges).not.toHaveBeenCalled();
+  });
+
   it("lists Workers by name, with the Types that count for the Leave year each is in", async () => {
     open("/policies/entitlements");
 

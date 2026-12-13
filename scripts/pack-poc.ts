@@ -29,6 +29,7 @@ const PACKAGES = [
   "events",
   "fga",
   "stub",
+  "nudge",
 ];
 
 /** The dependency fields a `@poc/*` specifier can appear in. */

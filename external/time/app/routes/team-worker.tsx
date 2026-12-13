@@ -2,6 +2,7 @@ import { ArrowTopRightOnSquareIcon } from "@heroicons/react/16/solid";
 import { ArrowLeftIcon } from "@heroicons/react/20/solid";
 import { askFga } from "@poc/fga/react-router.server";
 import { ShellLink } from "@poc/frame/react-router";
+import { useNudges } from "@poc/nudge/react-router";
 import { Button } from "@poc/ui/components/button";
 import {
   Dialog,
@@ -152,6 +153,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     recordable,
     approverMay: may,
   } = loaderData;
+  // Their request arriving, or decided elsewhere (ADR 0068).
+  useNudges({ kinds: ["worker"], id: worker.id });
   const [recording, setRecording] = useState(false);
   const [draft, setDraft] = useState<TimeOffDraft>(noDays);
   // Whether the next click on the calendar gives the last day.

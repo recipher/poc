@@ -5,7 +5,8 @@ import { administratorGrants, fakeAsker } from "@poc/fga/testing";
 import { userContext } from "@poc/auth/react-router.server";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { RouterContextProvider } from "react-router";
-import { describe, expect, it } from "vitest";
+import { useNudges } from "@poc/nudge/react-router";
+import { describe, expect, it, vi } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
@@ -67,6 +68,14 @@ describe("who may open the Default Policy", () => {
     expect(await cell("Leave year starts")).toHaveTextContent("1 January");
     const rows = (await grid()).getAllByRole("rowheader");
     expect(rows[0]).toHaveTextContent("Leave year starts");
+  });
+
+  it("listens for no Nudges", async () => {
+    vi.mocked(useNudges).mockClear();
+    open();
+
+    await cell("Leave year starts");
+    expect(useNudges).not.toHaveBeenCalled();
   });
 
   it("is Not permitted to anyone else, a Worker included", async () => {
