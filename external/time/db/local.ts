@@ -17,7 +17,7 @@ export const time: LocalApp = {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     // Worker and Account decide a Copy's values, and their Events carry
     // only Countries they know. A Country-year holds Holidays' snapshot list.
-    // Time's own records keep their Family, backdating and Authors as the
+    // Time's own records keep their Family, backdating, state and Authors as the
     // App types them.
     columns: {
       "worker_copies.country": "Country",
@@ -35,6 +35,9 @@ export const time: LocalApp = {
       "policies.created_by": "Author",
       "policies.updated_by": "Author",
       "policy_types.backdating": "BackdatingKind | null",
+      "time_off.state": "TimeOffState",
+      "time_off.created_by": "Author",
+      "time_off.updated_by": "Author",
     },
     imports: {
       Author: "@poc/db#Author",
@@ -43,6 +46,7 @@ export const time: LocalApp = {
       Closure: "@poc/events#Closure",
       Country: "@poc/ui/lib/countries#Country",
       SnapshotHoliday: "@poc/events#SnapshotHoliday",
+      TimeOffState: "../app/lib/time-off.ts#TimeOffState",
     },
   },
 };

@@ -10,6 +10,7 @@ import * as addHistoryReason from "./2026121501_add_history_reason.ts";
 import * as createTypesAndPolicies from "./2026121502_create_types_and_policies.ts";
 import * as seedDefaultPolicy from "./2026121503_seed_default_policy.ts";
 import * as createOutbox from "./2026121700_create_outbox.ts";
+import * as createTimeOff from "./2026121900_create_time_off.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -25,4 +26,5 @@ export const migrations: Migrations = {
   "2026121502_create_types_and_policies": createTypesAndPolicies,
   "2026121503_seed_default_policy": seedDefaultPolicy,
   "2026121700_create_outbox": createOutbox,
+  "2026121900_create_time_off": createTimeOff,
 };

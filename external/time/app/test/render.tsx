@@ -9,10 +9,14 @@ import {
   policiesDataContext,
   type PoliciesData,
 } from "../data/policies.server";
+import { timeOffDataContext, type TimeOffData } from "../data/time-off.server";
 import { timeDataContext, type TimeData } from "../data/workers.server";
 import { todayContext } from "../lib/today.server";
 import Home, { loader as homeLoader } from "../routes/home";
-import MyTime, { loader as myTimeLoader } from "../routes/my-time";
+import MyTime, {
+  action as myTimeAction,
+  loader as myTimeLoader,
+} from "../routes/my-time";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
 import Policies, { loader as policiesLoader } from "../routes/policies";
 import DefaultPolicy, {
@@ -45,7 +49,8 @@ import { TestRoot, TestRootError } from "./test-root";
  * `shellOrigin`, if given, is the Shell's origin, as the root loader gives
  * it when framed; without it, the page is as in Isolation. `policies` are
  * Time's Types and Policies, as the User writes them: none unless given.
- * `today` is the day the request is on.
+ * `timeOff` is Time off, as the User writes it: none unless given. `today`
+ * is the day the request is on.
  */
 export function renderAt(
   url: string,
@@ -57,11 +62,13 @@ export function renderAt(
     shellOrigin,
     email = "someone@example.com",
     policies,
+    timeOff,
     today = "2026-06-15",
   }: {
     email?: string;
     today?: string;
     policies?: PoliciesData;
+    timeOff?: TimeOffData;
     grants?: Grants;
     unavailable?: boolean;
     asker?: Asker;
@@ -71,6 +78,7 @@ export function renderAt(
   const context = new RouterContextProvider();
   context.set(timeDataContext, data);
   if (policies) context.set(policiesDataContext, policies);
+  if (timeOff) context.set(timeOffDataContext, timeOff);
   context.set(fgaContext, asker);
   context.set(todayContext, today);
   context.set(userContext, { id: "auth0|user", name: "A User", email });
@@ -91,6 +99,7 @@ export function renderAt(
                 path: "my-time/:year?",
                 Component: MyTime,
                 loader: myTimeLoader,
+                action: myTimeAction,
               },
               {
                 path: "team",

@@ -1,13 +1,14 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
-import { screen, waitFor, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
+import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt } from "../test/render";
 
@@ -17,6 +18,15 @@ const data = createTimeData(db);
 const policies = createPoliciesData(
   db,
   { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher(),
+);
+const timeOff = createTimeOffData(
+  db,
+  {
+    id: "auth0|sanne",
+    name: "Sanne Visser",
+    email: "sannevisser@recipher.co.uk",
+  },
   memoryPublisher(),
 );
 
@@ -31,6 +41,7 @@ const ownerOf = (worker: { id: string; email: string }) => ({
   email: worker.email,
   grants: { [`worker:${worker.id}`]: ["can_view", "owner"] } as Grants,
   policies,
+  timeOff,
 });
 
 /** The months the page shows, by their headings. */
@@ -57,7 +68,29 @@ const calendarYear = (year: number) =>
     "December",
   ].map((month) => `${month} ${year}`);
 
+let annual: { id: string };
+
 beforeAll(async () => {
+  // Annual leave needs approval and can't be backdated; Sickness needs
+  // none and is backdated without limit.
+  const { id: defaultId } = await policies.defaultPolicy();
+  for (const [name, family, settings] of [
+    [
+      "Annual leave",
+      "leave",
+      { approval: true, backdating: "none", allowance: 25 },
+    ],
+    [
+      "Sickness",
+      "absence",
+      { approval: false, backdating: "unlimited", allowance: null },
+    ],
+  ] as const) {
+    const added = await policies.addType({ name, family });
+    if (!added.ok) throw new Error(`${name} was refused`);
+    await policies.setPolicyType(defaultId, added.value.id, settings);
+    if (name === "Annual leave") annual = added.value;
+  }
   // Japan's Leave year starts on 1 April; Acme closes for Christmas Eve.
   const japan = await policies.addPolicy("JP", null);
   if (!japan.ok) throw new Error("Japan's Policy wasn't added");
@@ -174,5 +207,187 @@ describe("the calendar", () => {
     for (const mark of ["Weekend", "Holiday", "Closure", "Today"]) {
       expect(within(key).getByText(mark)).toBeVisible();
     }
+  });
+});
+
+/** The day on the calendar whose label starts with `day`. */
+const dayButton = (day: string) =>
+  screen.getByRole("button", { name: new RegExp(`^${day}:`) });
+
+/** The Time off form, once it shows. */
+const form = async () =>
+  within(await screen.findByRole("form", { name: "Time off" }));
+
+/** Clicks a first and a last day on the calendar. */
+async function pick(first: string, last: string) {
+  await months();
+  fireEvent.click(dayButton(first));
+  fireEvent.click(dayButton(last));
+  return form();
+}
+
+describe("asking for time off", () => {
+  it("counts the days clicked, says it goes to an Approver, and requests Leave", async () => {
+    renderAt("/my-time/2026", data, ownerOf(sanne));
+
+    const asking = await pick(
+      "Monday 7 September 2026",
+      "Sunday 13 September 2026",
+    );
+    expect(asking.getByLabelText("Type")).toHaveDisplayValue("Annual leave");
+    const counts = asking.getByRole("region", { name: "What it counts" });
+    expect(counts).toHaveTextContent("Counts 5 days");
+    expect(counts).toHaveTextContent("Not counted: 2 weekend days");
+    expect(counts).toHaveTextContent(
+      "Goes to an Approver to approve or decline.",
+    );
+    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Monday 7 September 2026: Working day, Annual leave (Requested)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("form", { name: "Time off" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("names the Holidays and Closures it passes over", async () => {
+    renderAt("/my-time/2026", data, ownerOf(sanne));
+
+    const asking = await pick(
+      "Wednesday 23 December 2026",
+      "Thursday 24 December 2026",
+    );
+
+    expect(
+      asking.getByRole("region", { name: "What it counts" }),
+    ).toHaveTextContent("Not counted: Christmas shutdown (Closure)");
+  });
+
+  it("offers Half days: one day's morning or afternoon, a range's afternoon start and midday end", async () => {
+    renderAt("/my-time/2026", data, ownerOf(sanne));
+
+    let asking = await pick(
+      "Monday 14 September 2026",
+      "Wednesday 16 September 2026",
+    );
+    fireEvent.click(asking.getByLabelText("From the afternoon"));
+    fireEvent.click(asking.getByLabelText("To midday"));
+    expect(
+      asking.getByRole("region", { name: "What it counts" }),
+    ).toHaveTextContent("Counts 2 days");
+
+    fireEvent.click(asking.getByRole("button", { name: "Clear" }));
+    asking = await pick("Monday 21 September 2026", "Monday 21 September 2026");
+    fireEvent.click(asking.getByLabelText("Afternoon"));
+    expect(
+      asking.getByRole("region", { name: "What it counts" }),
+    ).toHaveTextContent("Counts 0.5 days");
+    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Monday 21 September 2026: Working day, Annual leave (Requested) in the afternoon",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("defaults days gone to an Absence Type, recorded straight away", async () => {
+    renderAt("/my-time/2026", data, { ...ownerOf(sanne), today: "2026-06-15" });
+
+    const asking = await pick(
+      "Wednesday 10 June 2026",
+      "Thursday 11 June 2026",
+    );
+
+    expect(asking.getByLabelText("Type")).toHaveDisplayValue("Sickness");
+    expect(
+      asking.getByRole("region", { name: "What it counts" }),
+    ).toHaveTextContent("Recorded straight away: nobody needs to approve it.");
+    fireEvent.click(asking.getByRole("button", { name: "Report absence" }));
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Wednesday 10 June 2026: Working day, Sickness (Recorded)",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("opens the same form from the button, with date pickers", async () => {
+    renderAt("/my-time/2026", data, ownerOf(sanne));
+    await months();
+
+    fireEvent.click(screen.getByRole("button", { name: "Request time off" }));
+
+    const asking = await form();
+    expect(asking.getByLabelText("First day")).toBeInTheDocument();
+    expect(asking.getByLabelText("Last day")).toBeInTheDocument();
+    expect(
+      asking.getByRole("region", { name: "What it counts" }),
+    ).toHaveTextContent("Click a first and a last day on the calendar");
+  });
+});
+
+describe("refusing time off", () => {
+  it("says why Leave can't start before today", async () => {
+    renderAt("/my-time/2026", data, { ...ownerOf(sanne), today: "2026-06-15" });
+
+    const asking = await pick("Monday 1 June 2026", "Monday 1 June 2026");
+    fireEvent.change(asking.getByLabelText("Type"), {
+      target: { value: annual.id },
+    });
+    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+
+    expect(
+      await asking.findByText("Annual leave can’t start before 15 Jun 2026"),
+    ).toBeVisible();
+  });
+
+  it("says what other Time off it overlaps, naming it", async () => {
+    renderAt("/my-time/2026", data, ownerOf(sanne));
+
+    let asking = await pick("Monday 5 October 2026", "Tuesday 6 October 2026");
+    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+    await screen.findByRole("button", {
+      name: "Monday 5 October 2026: Working day, Annual leave (Requested)",
+    });
+    asking = await pick("Tuesday 6 October 2026", "Wednesday 7 October 2026");
+    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+
+    expect(await asking.findByRole("alert")).toHaveTextContent(
+      "It overlaps your Annual leave, 5 Oct 2026 – 6 Oct 2026 (Requested): change or cancel that first",
+    );
+  });
+
+  it("says when it has no Working days", async () => {
+    renderAt("/my-time/2026", data, ownerOf(sanne));
+
+    const asking = await pick(
+      "Saturday 10 October 2026",
+      "Sunday 11 October 2026",
+    );
+    expect(
+      asking.getByRole("region", { name: "What it counts" }),
+    ).toHaveTextContent("Counts 0 days: it has no Working days");
+    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+
+    expect(await asking.findByRole("alert")).toHaveTextContent(
+      "It has no Working days",
+    );
+  });
+});
+
+describe("Time off on the calendar", () => {
+  it("shows Standing Time off in the key's Types, with Requested's mark", async () => {
+    renderAt("/my-time", data, ownerOf(sanne));
+
+    const key = await screen.findByRole("region", { name: "Key" });
+    expect(within(key).getByText("Annual leave")).toBeVisible();
+    expect(within(key).getByText("Sickness")).toBeVisible();
+    expect(
+      within(key).getByText("Requested: waiting for a decision"),
+    ).toBeVisible();
   });
 });
