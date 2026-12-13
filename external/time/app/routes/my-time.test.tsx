@@ -19,16 +19,7 @@ import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt } from "../test/render";
-
-/** Chooses the Type named `name` in a Time off form's Type select. */
-async function chooseType(form: ReturnType<typeof within>, name: string) {
-  const control = form.getByRole("combobox", { name: "Type" });
-  fireEvent.click(control);
-  fireEvent.keyDown(control, { key: "Enter" });
-  fireEvent.click(
-    within(await screen.findByRole("listbox")).getByRole("option", { name }),
-  );
-}
+import { chooseOption } from "../test/select";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -404,7 +395,7 @@ describe("refusing time off", () => {
     });
 
     const asking = await pick("Monday 1 June 2026", "Monday 1 June 2026");
-    await chooseType(asking, "Annual leave");
+    await chooseOption(asking, "Type", "Annual leave");
     fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
 
     expect(
@@ -896,14 +887,14 @@ describe("Open Absence", () => {
     renderAt("/my-time-off/2026", data, ownerOf(aminata));
 
     let asking = await pick("Monday 22 June 2026", "Monday 22 June 2026");
-    await chooseType(asking, "Sickness");
+    await chooseOption(asking, "Type", "Sickness");
     expect(
       asking.queryByLabelText("I don’t know when I’ll be back"),
     ).not.toBeInTheDocument();
     fireEvent.click(asking.getByRole("button", { name: "Cancel" }));
 
     asking = await pick("Monday 8 June 2026", "Monday 8 June 2026");
-    await chooseType(asking, "Annual leave");
+    await chooseOption(asking, "Type", "Annual leave");
     expect(
       asking.queryByLabelText("I don’t know when I’ll be back"),
     ).not.toBeInTheDocument();

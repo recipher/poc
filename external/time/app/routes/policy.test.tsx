@@ -11,6 +11,7 @@ import { createEntitlementsData } from "../data/entitlements.server";
 import { createTimeData } from "../data/workers.server";
 import type { TypeSettings } from "../lib/policies";
 import { location, renderAt } from "../test/render";
+import { chooseOption } from "../test/select";
 
 // Country and Account Policies' pages. Each case uses its own
 // Countries and Types, so none clashes with another's.
@@ -107,12 +108,9 @@ describe("the list of Policies", () => {
       await screen.findByRole("button", { name: "Add a Policy" }),
     );
     const form = await dialog();
-    fireEvent.change(form.getByRole("combobox", { name: "Country" }), {
-      target: { value: "CL" },
-    });
-    fireEvent.change(form.getByRole("combobox", { name: "Account" }), {
-      target: { value: acme },
-    });
+    fireEvent.click(form.getByRole("combobox", { name: "Country" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Chile" }));
+    await chooseOption(form, "Account", "Acme Construction");
     fireEvent.click(form.getByRole("button", { name: "Add" }));
 
     await waitFor(() => expect(location()).toBe(`/policies/CL/${acme}`));
@@ -311,9 +309,7 @@ describe("a Policy's grid", () => {
       }),
     );
     let form = await dialog();
-    fireEvent.change(form.getByRole("combobox", { name: "Month" }), {
-      target: { value: "4" },
-    });
+    await chooseOption(form, "Month", "April");
     fireEvent.click(form.getByRole("button", { name: "Save" }));
     const set = await (
       await grid("Nepal")

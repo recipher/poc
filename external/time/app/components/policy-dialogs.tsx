@@ -9,7 +9,13 @@ import {
 } from "@poc/ui/components/dialog";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
-import { cn } from "@poc/ui/lib/utils";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@poc/ui/components/select";
 import { useId, useState, type ReactNode } from "react";
 
 import type { Resolved } from "../lib/effective-policy";
@@ -29,9 +35,6 @@ import {
 import { tickClass, useDialogForm } from "../lib/dialog-form";
 import type { GridLayer } from "./policy-grid";
 
-/** A native select, styled as the inputs are. */
-const selectClass =
-  "h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs aria-invalid:border-destructive";
 /** A refusal that belongs to no one field, above the form's buttons. */
 export function FormError({ children }: { children?: string }) {
   return children ? (
@@ -336,17 +339,17 @@ function TypeSettingsForm({
           <label htmlFor={`${id}-backdating`} className="text-sm font-medium">
             Backdating
           </label>
-          <select
-            id={`${id}-backdating`}
-            name="backdating"
-            className={selectClass}
-            value={backdating}
-            onChange={(event) => setBackdating(event.target.value)}
-          >
-            <option value="none">Not allowed</option>
-            <option value="days">Allowed up to some days</option>
-            <option value="unlimited">Allowed, with no limit</option>
-          </select>
+          <input type="hidden" name="backdating" value={backdating} />
+          <Select value={backdating} onValueChange={setBackdating}>
+            <SelectTrigger id={`${id}-backdating`}>
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="none">Not allowed</SelectItem>
+              <SelectItem value="days">Allowed up to some days</SelectItem>
+              <SelectItem value="unlimited">Allowed, with no limit</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         {backdating === "days" && (
           <FormField
@@ -502,6 +505,7 @@ function LeaveYearForm({
 }) {
   const id = useId();
   const { fetcher, saving, errors, values } = useDialogForm(close);
+  const [month, setMonth] = useState(String(values?.month ?? leaveYear.month));
   return (
     <fetcher.Form
       method="post"
@@ -538,18 +542,21 @@ function LeaveYearForm({
           error={errors.month}
         >
           {(control) => (
-            <select
-              {...control}
-              name="month"
-              className={cn(selectClass, "w-40")}
-              defaultValue={values?.month ?? leaveYear.month}
-            >
-              {monthNames.map((name, index) => (
-                <option key={name} value={index + 1}>
-                  {name}
-                </option>
-              ))}
-            </select>
+            <>
+              <input type="hidden" name="month" value={month} />
+              <Select value={month} onValueChange={setMonth}>
+                <SelectTrigger {...control} className="w-40">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {monthNames.map((name, index) => (
+                    <SelectItem key={name} value={String(index + 1)}>
+                      {name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
           )}
         </FormField>
       </div>

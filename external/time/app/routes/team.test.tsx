@@ -21,17 +21,8 @@ import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
+import { chooseOption } from "../test/select";
 import { action as teamWorkerAction } from "./team-worker";
-
-/** Chooses the Type named `name` in a Time off form's Type select. */
-async function chooseType(form: ReturnType<typeof within>, name: string) {
-  const control = form.getByRole("combobox", { name: "Type" });
-  fireEvent.click(control);
-  fireEvent.keyDown(control, { key: "Enter" });
-  fireEvent.click(
-    within(await screen.findByRole("listbox")).getByRole("option", { name }),
-  );
-}
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -1274,7 +1265,7 @@ describe("recording, correcting, cancelling and ending", () => {
     expect(form.getByRole("combobox", { name: "Type" })).toHaveTextContent(
       "Sickness",
     );
-    await chooseType(form, "Annual leave");
+    await chooseOption(form, "Type", "Annual leave");
     const counts = form.getByRole("region", { name: "What it counts" });
     expect(counts).toHaveTextContent("Counts 2 days");
     expect(counts).toHaveTextContent(

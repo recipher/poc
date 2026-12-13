@@ -8,13 +8,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@poc/ui/components/dialog";
+import { CountrySelect } from "@poc/ui/components/country-select";
 import { SearchInput } from "@poc/ui/components/search-input";
 import {
-  byCountryName,
-  countries,
-  countryName,
-  isCountry,
-} from "@poc/ui/lib/countries";
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@poc/ui/components/select";
+import { countryName, isCountry } from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 import { NavLink, Outlet, useLocation, useSubmit } from "react-router";
@@ -55,9 +58,8 @@ function matches(policy: ListedPolicy, query: string) {
   return name.toLowerCase().includes(wanted);
 }
 
-/** A native select, styled as the inputs are. */
-const selectClass =
-  "h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm shadow-xs";
+/** The Account select's value for no Account: a Select item can't be empty. */
+const everyAccount = "every";
 
 /**
  * Picks a Country and, optionally, an Account, and adds the Policy there,
@@ -76,7 +78,6 @@ function AddPolicyDialog({
   const submit = useSubmit();
   const [country, setCountry] = useState("");
   const [accountId, setAccountId] = useState("");
-  const sorted = [...countries].sort(byCountryName);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -108,42 +109,39 @@ function AddPolicyDialog({
             <label htmlFor={`${id}-country`} className="text-sm font-medium">
               Country
             </label>
-            <select
+            <CountrySelect
               id={`${id}-country`}
-              className={selectClass}
+              name="country"
+              defaultValue={isCountry(country) ? country : undefined}
               required
-              value={country}
-              onChange={(event) => setCountry(event.target.value)}
-            >
-              <option value="" disabled>
-                Choose a Country
-              </option>
-              {sorted.map((code) => (
-                <option key={code} value={code}>
-                  {countryName(code)}
-                </option>
-              ))}
-            </select>
+              className="w-full"
+              onValueChange={setCountry}
+            />
           </div>
           <div className="flex flex-col gap-1.5">
             <label htmlFor={`${id}-account`} className="text-sm font-medium">
               Account
             </label>
-            <select
-              id={`${id}-account`}
-              className={selectClass}
-              value={accountId}
-              onChange={(event) => setAccountId(event.target.value)}
+            <Select
+              value={accountId || everyAccount}
+              onValueChange={(value) =>
+                setAccountId(value === everyAccount ? "" : value)
+              }
             >
-              <option value="">Every Account</option>
-              {accounts
-                .filter((account) => !account.archived)
-                .map((account) => (
-                  <option key={account.id} value={account.id}>
-                    {account.name}
-                  </option>
-                ))}
-            </select>
+              <SelectTrigger id={`${id}-account`} className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={everyAccount}>Every Account</SelectItem>
+                {accounts
+                  .filter((account) => !account.archived)
+                  .map((account) => (
+                    <SelectItem key={account.id} value={account.id}>
+                      {account.name}
+                    </SelectItem>
+                  ))}
+              </SelectContent>
+            </Select>
           </div>
           <DialogFooter>
             <Button

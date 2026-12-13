@@ -17,6 +17,7 @@ import {
 import { createEntitlementsData } from "../data/entitlements.server";
 import { createTimeData, timeDataContext } from "../data/workers.server";
 import { renderAt } from "../test/render";
+import { chooseOption } from "../test/select";
 import { action } from "./policies-default";
 
 const db = await testDb<DB>();
@@ -167,9 +168,9 @@ describe("setting a Type in the Default", () => {
     expect(
       form.getByRole("checkbox", { name: "Needs approval in advance" }),
     ).toBeChecked();
-    expect(form.getByRole("combobox", { name: "Backdating" })).toHaveValue(
-      "none",
-    );
+    expect(
+      form.getByRole("combobox", { name: "Backdating" }),
+    ).toHaveTextContent("Not allowed");
     expect(
       form.getByRole("checkbox", { name: "Counts against an Entitlement" }),
     ).toBeChecked();
@@ -194,9 +195,9 @@ describe("setting a Type in the Default", () => {
     expect(
       form.getByRole("checkbox", { name: "Needs approval in advance" }),
     ).not.toBeChecked();
-    expect(form.getByRole("combobox", { name: "Backdating" })).toHaveValue(
-      "unlimited",
-    );
+    expect(
+      form.getByRole("combobox", { name: "Backdating" }),
+    ).toHaveTextContent("Allowed, with no limit");
     expect(
       form.getByRole("checkbox", { name: "Counts against an Entitlement" }),
     ).not.toBeChecked();
@@ -217,9 +218,7 @@ describe("setting a Type in the Default", () => {
 
     fireEvent.click(await cell("Lieu time"));
     const form = await dialog();
-    fireEvent.change(form.getByRole("combobox", { name: "Backdating" }), {
-      target: { value: "days" },
-    });
+    await chooseOption(form, "Backdating", "Allowed up to some days");
     fireEvent.change(form.getByRole("spinbutton", { name: "Days back" }), {
       target: { value: "14" },
     });
@@ -246,9 +245,7 @@ describe("setting a Type in the Default", () => {
     fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
       target: { value: "2.25" },
     });
-    fireEvent.change(form.getByRole("combobox", { name: "Backdating" }), {
-      target: { value: "days" },
-    });
+    await chooseOption(form, "Backdating", "Allowed up to some days");
     fireEvent.change(form.getByRole("spinbutton", { name: "Days back" }), {
       target: { value: "0" },
     });
@@ -304,9 +301,7 @@ describe("setting the Leave year", () => {
     fireEvent.change(form.getByRole("spinbutton", { name: "Day" }), {
       target: { value: "6" },
     });
-    fireEvent.change(form.getByRole("combobox", { name: "Month" }), {
-      target: { value: "4" },
-    });
+    await chooseOption(form, "Month", "April");
     await save();
 
     expect(
