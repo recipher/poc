@@ -2,7 +2,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId } from "react";
 import { Link } from "react-router";
 
-import { weekDayText } from "../lib/days";
+import { weekdayShortText } from "../lib/days";
 import { stateNames } from "../lib/time-off";
 import { typeColour } from "../lib/type-colours";
 import type { OffToday, ShownDayOff, WhosOff } from "../lib/whos-off";
@@ -77,7 +77,7 @@ function Week({
       <h2 className="font-semibold">{title}</h2>
       <div className="grid grid-cols-1 gap-4 @xl:grid-cols-5">
         {days.map(({ date, off }) => {
-          const text = weekDayText(date);
+          const text = weekdayShortText(date);
           return (
             <div key={date} className="flex min-w-0 flex-col gap-1.5">
               <h3
