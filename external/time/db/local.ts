@@ -16,7 +16,8 @@ export const time: LocalApp = {
   types: {
     outFile: fileURLToPath(new URL("./types.ts", import.meta.url)),
     // Worker and Account decide a Copy's values, and their Events carry
-    // only Countries they know. A Country-year holds Holidays' snapshot list.
+    // only Countries they know. A Country-year holds Holidays' snapshot list,
+    // and a Working week Entities' ISO weekdays.
     // Time's own records keep their Family, backdating, state and Authors as the
     // App types them.
     columns: {
@@ -39,11 +40,14 @@ export const time: LocalApp = {
       "time_off.created_by": "Author",
       "time_off.updated_by": "Author",
       "adjustments.made_by": "Author",
+      "working_week_copies.days":
+        "ColumnType<IsoWeekday[], number[], number[]>",
     },
     imports: {
       Author: "@poc/db#Author",
       BackdatingKind: "../app/lib/policies.ts#BackdatingKind",
       Family: "../app/lib/policies.ts#Family",
+      IsoWeekday: "../app/lib/days.ts#IsoWeekday",
       Closure: "@poc/events#Closure",
       Country: "@poc/ui/lib/countries#Country",
       SnapshotHoliday: "@poc/events#SnapshotHoliday",

@@ -12,7 +12,7 @@
  */
 import type { Closure, SnapshotHoliday } from "@poc/events";
 
-import { isoWeekdayOf, type IsoWeekday } from "./days.ts";
+import { isoWeekdayOf, mondayToFriday, type IsoWeekday } from "./days.ts";
 
 /** What a Worker's Working days are made from, as Time's Copies hold it. */
 export interface WorkingCalendarInput {
@@ -25,7 +25,7 @@ export interface WorkingCalendarInput {
     /** The dates of the Holidays it works. */
     workedHolidays: readonly string[];
   } | null;
-  /** Their Country's Working week: Monday to Friday until Time holds one. */
+  /** Their Country's Working week (`heldWorkingWeek`). */
   workingWeek: readonly IsoWeekday[];
   /** The Country-years held for the years wanted, of any Country. */
   countryYears: readonly {
@@ -56,6 +56,26 @@ export type Day =
   | { kind: "weekend" }
   | { kind: "holiday"; name: string }
   | { kind: "closure"; name: string | null };
+
+/**
+ * A Country's Working week from Time's Copies of it (ADR 0053): the `days`
+ * of the one at the highest `version`, removed or not, else Monday to
+ * Friday. Entities holds one per Country, so a second is only the local
+ * seed's, at version 0, which Entities' own outranks; ties go to the
+ * highest id, so the answer never hangs on the order read.
+ */
+export function heldWorkingWeek(
+  copies: readonly {
+    id: string;
+    days: readonly IsoWeekday[];
+    version: number;
+  }[],
+): readonly IsoWeekday[] {
+  const [held] = [...copies].sort(
+    (a, b) => b.version - a.version || (a.id < b.id ? 1 : a.id > b.id ? -1 : 0),
+  );
+  return held ? held.days : mondayToFriday;
+}
 
 /** The Worker's Working days from what the Copies hold of them. */
 export function workingCalendarOf({

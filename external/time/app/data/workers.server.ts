@@ -7,8 +7,8 @@ import { jsonObjectFrom } from "kysely/helpers/postgres";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
-import { mondayToFriday } from "../lib/days.ts";
 import type { WorkingCalendarInput } from "../lib/working-days.ts";
+import { workingWeekOf } from "./working-weeks.server.ts";
 
 /** Which page of which Workers Team's list shows. */
 export interface TeamSearch {
@@ -203,8 +203,8 @@ export function createTimeData(db: Kysely<DB>) {
      * What the Worker with `id`'s Working days are made from in the calendar
      * `years` (ADR 0066), from the Copies: their Country and Region, their
      * Account's Country, Closures and Worked Holidays if the Copy holds it,
-     * and their Country's Country-years held among `years`. Their Working
-     * week is Monday to Friday until Time holds Working week Copies.
+     * their Country's Country-years held among `years`, and their Country's
+     * Working week (`workingWeekOf`).
      * `undefined` when the Copy doesn't hold the Worker.
      */
     async workingCalendarInput(
@@ -234,7 +234,7 @@ export function createTimeData(db: Kysely<DB>) {
       return {
         worker: { country: worker.country, region: worker.region },
         account: worker.account,
-        workingWeek: mondayToFriday,
+        workingWeek: await workingWeekOf(db, worker.country),
         countryYears,
       };
     },

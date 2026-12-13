@@ -17,6 +17,12 @@ const legalEntities = () =>
   owner.selectFrom("legalEntityCopies").selectAll().orderBy("id").execute();
 const payGroups = () =>
   owner.selectFrom("payGroupCopies").selectAll().orderBy("id").execute();
+const workingWeeks = () =>
+  owner
+    .selectFrom("workingWeekCopies")
+    .selectAll()
+    .orderBy("country")
+    .execute();
 const countryYears = () =>
   owner
     .selectFrom("holidayCountryYears")
@@ -164,6 +170,35 @@ describe("Time's seed", () => {
     for (const countryYear of held) expect(countryYear.version).toBe(0);
   });
 
+  it("holds Entities' 13 seeded Working weeks, at version 0, for Entities' own to outrank", async () => {
+    const held = await workingWeeks();
+
+    expect(held.map(({ country }) => country)).toEqual([
+      "BD",
+      "BH",
+      "BN",
+      "EG",
+      "IL",
+      "IR",
+      "JO",
+      "KW",
+      "NP",
+      "OM",
+      "QA",
+      "SA",
+      "SY",
+    ]);
+    expect(held.find(({ country }) => country === "SA")).toMatchObject({
+      days: [1, 2, 3, 4, 7],
+      removed: false,
+      version: 0,
+    });
+    expect(held.find(({ country }) => country === "IR")?.days).toEqual([
+      1, 2, 3, 4, 6, 7,
+    ]);
+    for (const week of held) expect(week).toMatchObject({ version: 0 });
+  });
+
   it("changes nothing when run again, and never rolls back what Events moved on", async () => {
     await owner
       .updateTable("workerCopies")
@@ -181,12 +216,18 @@ describe("Time's seed", () => {
       .where("country", "=", "GB")
       .where("year", "=", 2027)
       .execute();
+    await owner
+      .updateTable("workingWeekCopies")
+      .set({ days: [1, 2, 3, 4, 5], removed: true, version: 2 })
+      .where("country", "=", "SA")
+      .execute();
     const copies = async () => ({
       workers: await workers(),
       accounts: await accounts(),
       legalEntities: await legalEntities(),
       payGroups: await payGroups(),
       countryYears: await countryYears(),
+      workingWeeks: await workingWeeks(),
     });
     const before = await copies();
 
@@ -195,13 +236,15 @@ describe("Time's seed", () => {
     expect(await copies()).toEqual(before);
   });
 
-  it("leaves Legal Entities and Pay groups out of a deployed stage's seed, which Entities' announce fills instead", async () => {
+  it("leaves Legal Entities, Pay groups and Working weeks out of a deployed stage's seed, which Entities' announce fills instead", async () => {
     await owner.deleteFrom("payGroupCopies").execute();
     await owner.deleteFrom("legalEntityCopies").execute();
+    await owner.deleteFrom("workingWeekCopies").execute();
 
     await seed(owner);
 
     expect(await legalEntities()).toEqual([]);
     expect(await payGroups()).toEqual([]);
+    expect(await workingWeeks()).toEqual([]);
   });
 });

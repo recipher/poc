@@ -13,6 +13,7 @@ import * as createOutbox from "./2026121700_create_outbox.ts";
 import * as createTimeOff from "./2026121900_create_time_off.ts";
 import * as createAdjustments from "./2026122200_create_adjustments.ts";
 import * as addTimeOffCountedTo from "./2026122300_add_time_off_counted_to.ts";
+import * as createWorkingWeekCopies from "./2026123100_create_working_week_copies.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -31,4 +32,5 @@ export const migrations: Migrations = {
   "2026121900_create_time_off": createTimeOff,
   "2026122200_create_adjustments": createAdjustments,
   "2026122300_add_time_off_counted_to": addTimeOffCountedTo,
+  "2026123100_create_working_week_copies": createWorkingWeekCopies,
 };
