@@ -177,11 +177,17 @@ export function earliestFirstDay(backdating: Backdating, today: string) {
 }
 
 /**
- * The state Time off a Worker enters starts in: Requested for a Type that
- * needs approval, backdated or not, and Recorded for one that doesn't.
+ * The state new Time off starts in: for a Type that needs approval,
+ * Requested when its Worker asks, backdated or not, and Approved when an
+ * Approver records it (`recording`); Recorded for one that doesn't,
+ * whoever enters it.
  */
-export function startingState(approval: boolean): TimeOffState {
-  return approval ? "requested" : "recorded";
+export function startingState(
+  approval: boolean,
+  recording = false,
+): TimeOffState {
+  if (!approval) return "recorded";
+  return recording ? "approved" : "requested";
 }
 
 /**
