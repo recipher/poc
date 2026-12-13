@@ -27,6 +27,9 @@ export const standingStates = [
   "recorded",
 ] as const satisfies readonly TimeOffState[];
 
+/** A state of Standing Time off. */
+export type StandingState = (typeof standingStates)[number];
+
 /** Each state's name, as the pages say it. */
 export const stateNames = {
   requested: "Requested",

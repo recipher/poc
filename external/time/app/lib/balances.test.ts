@@ -422,6 +422,31 @@ describe("What a request leaves", () => {
     ]);
   });
 
+  it("is each Balance as it stands for a request already awaiting a decision in it", () => {
+    // `lieu` has an Entitlement of 0: a Requested day already leaves 1 over.
+    const awaiting = [2026].flatMap((year) =>
+      balancesOf({
+        leaveYear: { day: 1, month: 1 },
+        types,
+        year,
+        startDate: "2020-03-01",
+        days: [
+          ...days,
+          { typeId: "lieu", state: "requested", date: "2026-12-29", amount: 1 },
+        ],
+        today: "2026-06-15",
+      }),
+    );
+
+    expect(
+      leavesOf(awaiting, "lieu", [{ date: "2026-12-29", amount: 1 }], {
+        awaiting: true,
+      }),
+    ).toEqual([
+      { year: 2026, bounds: awaiting[1]!.bounds, days: 1, left: -1, more: 1 },
+    ]);
+  });
+
   it("is nothing for a Type that doesn't count, or a Leave year without its Balance", () => {
     expect(
       leavesOf(balances, "sickness", [{ date: "2026-12-29", amount: 1 }]),

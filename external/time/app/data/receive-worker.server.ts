@@ -1,5 +1,7 @@
 // Time's side of receiving Worker's Events: applies them to Time's Copy of
-// Workers, and clears the cached lists of whoever the change moves.
+// Workers, and clears the cached lists of whoever the change moves. A move
+// Recounts the Worker's Time off to come, and Archiving them cancels their
+// Requested Time off.
 // `receive` (`receive.server.ts`) hands it Worker's Events.
 import {
   type WorkerAnnouncedEvent,
@@ -13,7 +15,28 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
-import { writeOpenAbsence } from "./time-off.server.ts";
+import {
+  beforeCalendarChange,
+  cancelRequested,
+  type RecountCause,
+  recount,
+  systemCauses,
+} from "./recount.server.ts";
+
+/** What a Worker's Working days rest on, of their own. */
+interface Placed {
+  country: string;
+  region: string | null;
+  accountId: string | null;
+}
+
+/** Why a move from `was` to `is` Recounts, or `undefined` for none. */
+function causeOf(was: Placed, is: Placed): RecountCause | undefined {
+  if (was.country !== is.country) return systemCauses.countryChanged;
+  if (was.region !== is.region) return systemCauses.regionChanged;
+  if (was.accountId !== is.accountId) return systemCauses.accountChanged;
+  return undefined;
+}
 
 /**
  * Applies a Worker Event to `worker_copies` with `applyToCopy`: the whole
@@ -30,9 +53,16 @@ import { writeOpenAbsence } from "./time-off.server.ts";
  * FGA already has the change. `Worker announced` clears nothing: it changes
  * no record, only fills the Copy.
  *
+ * When a newer version moves the Worker's Country, Region or Account,
+ * announced or not, it first writes their Open Absence up to `today` by
+ * where they were, then applies the Event and Recounts their Time off to
+ * come (`recount`) with the cause. When it Archives them, it cancels their
+ * Requested Time off (`cancelRequested`), before any Recount; restoring
+ * brings nothing back. All in the one transaction.
+ *
  * Before it applies a newer Event that changes the Leaving date, it writes
  * the Worker's Open Absence up to `today`, stopping at the old Leaving date
- * (`writeOpenAbsence`), so the days it counted stay counted. A changed
+ * (`beforeCalendarChange`), so the days it counted stay counted. A changed
  * Leaving date or Start date stores and recounts nothing else, and writes
  * no Change and no Event: Entitlements and Balances follow when read.
  */
@@ -44,18 +74,31 @@ export async function receiveWorker(
   const { worker, before } = event.detail;
   const leavingDate = worker.leavingDate ?? null;
   await db.transaction().execute(async (trx) => {
-    const copy = await trx
+    const held = await trx
       .selectFrom("workerCopies")
-      .select(["leavingDate", "version"])
+      .select([
+        "country",
+        "region",
+        "accountId",
+        "archived",
+        "leavingDate",
+        "version",
+      ])
       .where("id", "=", worker.id)
       .forUpdate()
       .executeTakeFirst();
-    if (
-      copy &&
-      worker.version > copy.version &&
-      copy.leavingDate !== leavingDate
-    ) {
-      await writeOpenAbsence(trx, worker.id, today);
+    const newer = held !== undefined && held.version < worker.version;
+    const cause = newer
+      ? causeOf(held, {
+          country: worker.country,
+          region: worker.region ?? null,
+          accountId: worker.accountId,
+        })
+      : undefined;
+    // A changed Leaving date moves where Open Absence stops counting, so it
+    // too is written up to today by the old one first.
+    if (cause || (newer && held.leavingDate !== leavingDate)) {
+      await beforeCalendarChange(trx, [worker.id], today);
     }
     const applied = await applyToCopy<DB, "workerCopies">(trx, "workerCopies", {
       id: worker.id,
@@ -76,6 +119,10 @@ export async function receiveWorker(
       archived: worker.archived,
       version: worker.version,
     });
+    if (applied && newer && worker.archived && !held.archived) {
+      await cancelRequested(trx, worker.id);
+    }
+    if (applied && cause) await recount(trx, [worker.id], today, cause);
     if (!applied || event.detailType === workerAnnouncedDetailType) return;
     const accounts = [worker.accountId, before?.accountId].filter(
       (id) => typeof id === "string",
