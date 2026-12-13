@@ -13,6 +13,9 @@
 # - Pam is a Payroll manager on Acme, and Wes a Workforce manager on Acme.
 # - Max is an Account member of two Accounts: a Payroll manager on Acme and
 #   a Workforce manager on Globex.
+# - Una owns Umbrella and is a Worker on it, as are Wynn, its Workforce
+#   manager, and Uma, who is only a Worker.
+# - Ada is a Worker with no Account too.
 name: poc
 model_file: ./model.fga
 
@@ -44,6 +47,8 @@ tuples:
   - { user: user:olive@example.com, relation: owner, object: account:globex }
   - { user: platform:poc, relation: platform, object: account:initech }
   - { user: user:bea@example.com, relation: owner, object: account:initech }
+  - { user: platform:poc, relation: platform, object: account:umbrella }
+  - { user: user:una@example.com, relation: owner, object: account:umbrella }
 
   # Workers.
   - { user: platform:poc, relation: platform, object: worker:will }
@@ -57,6 +62,17 @@ tuples:
   - { user: user:carl@example.com, relation: owner, object: worker:carl }
   - { user: platform:poc, relation: platform, object: worker:zed }
   - { user: user:zed@example.com, relation: owner, object: worker:zed }
+  - { user: platform:poc, relation: platform, object: worker:ada }
+  - { user: user:ada@example.com, relation: owner, object: worker:ada }
+  - { user: platform:poc, relation: platform, object: worker:una }
+  - { user: account:umbrella, relation: account, object: worker:una }
+  - { user: user:una@example.com, relation: owner, object: worker:una }
+  - { user: platform:poc, relation: platform, object: worker:wynn }
+  - { user: account:umbrella, relation: account, object: worker:wynn }
+  - { user: user:wynn@example.com, relation: owner, object: worker:wynn }
+  - { user: platform:poc, relation: platform, object: worker:uma }
+  - { user: account:umbrella, relation: account, object: worker:uma }
+  - { user: user:uma@example.com, relation: owner, object: worker:uma }
 
   # App membership, kept by the tuple writer while each User owns any record
   # of the type.
@@ -67,6 +83,11 @@ tuples:
   - { user: user:bea@example.com, relation: member, object: app:worker }
   - { user: user:carl@example.com, relation: member, object: app:worker }
   - { user: user:zed@example.com, relation: member, object: app:worker }
+  - { user: user:una@example.com, relation: member, object: app:account }
+  - { user: user:ada@example.com, relation: member, object: app:worker }
+  - { user: user:una@example.com, relation: member, object: app:worker }
+  - { user: user:wynn@example.com, relation: member, object: app:worker }
+  - { user: user:uma@example.com, relation: member, object: app:worker }
 
   # Account members and their Account roles (ADR 0062).
   - {
@@ -89,6 +110,11 @@ tuples:
       relation: workforce_manager,
       object: account:globex,
     }
+  - {
+      user: user:wynn@example.com,
+      relation: workforce_manager,
+      object: account:umbrella,
+    }
 
   # Membership of the Account App, kept by the Account App's tuple writer
   # while each User is an Account member of any Account.
@@ -104,6 +130,11 @@ tuples:
     }
   - {
       user: user:max@example.com,
+      relation: account_member,
+      object: app:account,
+    }
+  - {
+      user: user:wynn@example.com,
       relation: account_member,
       object: app:account,
     }
@@ -140,6 +171,11 @@ tuples:
     }
   - {
       user: user:max@example.com,
+      relation: workforce_manager,
+      object: app:worker,
+    }
+  - {
+      user: user:wynn@example.com,
       relation: workforce_manager,
       object: app:worker,
     }
@@ -204,16 +240,27 @@ tests:
       - user: user:ada@example.com
         type: account
         assertions:
-          can_view: [account:acme, account:globex, account:initech]
+          can_view:
+            [account:acme, account:globex, account:initech, account:umbrella]
       - user: user:ada@example.com
         type: worker
         assertions:
-          can_view: [worker:will, worker:bea, worker:carl, worker:zed]
+          can_view:
+            [
+              worker:will,
+              worker:bea,
+              worker:carl,
+              worker:zed,
+              worker:ada,
+              worker:una,
+              worker:wynn,
+              worker:uma,
+            ]
       - user: user:ada@example.com
         type: account
         assertions:
           can_view_legal_entities:
-            [account:acme, account:globex, account:initech]
+            [account:acme, account:globex, account:initech, account:umbrella]
 
   - name: An Account Owner with Workers sees and works on their Account and its Workers, and sees its Legal Entities
     check:
@@ -831,3 +878,256 @@ tests:
                 user:bea@example.com,
                 user:carl@example.com,
               ]
+
+  # Time asks the three relations on the Worker (ADR 0071): an Approver is an
+  # Account Owner or Workforce manager of the Worker's Account; who manages
+  # their time is an Approver or an Administrator; who decides it is anyone
+  # who manages it, but never the Worker themself.
+  - name: An Account's Owner and Workforce managers are its Workers' Approvers, and they and Administrators manage and decide their time
+    check:
+      - user: user:owen@example.com
+        object: worker:will
+        assertions:
+          account_approver: true
+          can_manage_time: true
+          can_decide_time: true
+      - user: user:wes@example.com
+        object: worker:will
+        assertions:
+          account_approver: true
+          can_manage_time: true
+          can_decide_time: true
+      - user: user:ada@example.com
+        object: worker:will
+        assertions:
+          account_approver: false
+          can_manage_time: true
+          can_decide_time: true
+      - user: user:bea@example.com
+        object: worker:carl
+        assertions:
+          account_approver: true
+          can_manage_time: true
+          can_decide_time: true
+      - user: user:una@example.com
+        object: worker:uma
+        assertions:
+          account_approver: true
+          can_manage_time: true
+          can_decide_time: true
+      - user: user:wynn@example.com
+        object: worker:una
+        assertions:
+          account_approver: true
+          can_manage_time: true
+          can_decide_time: true
+      - user: user:owen@example.com
+        object: worker:carl
+        assertions:
+          account_approver: false
+          can_manage_time: false
+          can_decide_time: false
+    list_objects:
+      - user: user:owen@example.com
+        type: worker
+        assertions:
+          account_approver: [worker:will, worker:bea]
+          can_manage_time: [worker:will, worker:bea]
+          can_decide_time: [worker:will, worker:bea]
+      - user: user:wes@example.com
+        type: worker
+        assertions:
+          can_manage_time: [worker:will, worker:bea]
+          can_decide_time: [worker:will, worker:bea]
+
+  - name: Nobody decides their own time, though an Approver or Administrator still manages it
+    check:
+      - user: user:una@example.com
+        object: worker:una
+        assertions:
+          account_approver: true
+          can_manage_time: true
+          can_decide_time: false
+      - user: user:wynn@example.com
+        object: worker:wynn
+        assertions:
+          account_approver: true
+          can_manage_time: true
+          can_decide_time: false
+      - user: user:ada@example.com
+        object: worker:ada
+        assertions:
+          account_approver: false
+          can_manage_time: true
+          can_decide_time: false
+      - user: user:will@example.com
+        object: worker:will
+        assertions:
+          account_approver: false
+          can_manage_time: false
+          can_decide_time: false
+      - user: user:bea@example.com
+        object: worker:bea
+        assertions:
+          account_approver: false
+          can_manage_time: false
+          can_decide_time: false
+      - user: user:uma@example.com
+        object: worker:uma
+        assertions:
+          account_approver: false
+          can_manage_time: false
+          can_decide_time: false
+    list_objects:
+      - user: user:una@example.com
+        type: worker
+        assertions:
+          can_manage_time: [worker:una, worker:wynn, worker:uma]
+          can_decide_time: [worker:wynn, worker:uma]
+      - user: user:wynn@example.com
+        type: worker
+        assertions:
+          can_manage_time: [worker:una, worker:wynn, worker:uma]
+          can_decide_time: [worker:una, worker:uma]
+      - user: user:will@example.com
+        type: worker
+        assertions:
+          can_manage_time: []
+          can_decide_time: []
+
+  - name: A Payroll manager neither manages nor decides any Worker's time
+    check:
+      - user: user:pam@example.com
+        object: worker:will
+        assertions:
+          account_approver: false
+          can_manage_time: false
+          can_decide_time: false
+      - user: user:max@example.com
+        object: worker:will
+        assertions:
+          account_approver: false
+          can_manage_time: false
+          can_decide_time: false
+      - user: user:nora@example.com
+        object: worker:will
+        assertions:
+          account_approver: false
+          can_manage_time: false
+          can_decide_time: false
+    list_objects:
+      - user: user:pam@example.com
+        type: worker
+        assertions:
+          account_approver: []
+          can_manage_time: []
+          can_decide_time: []
+      - user: user:max@example.com
+        type: worker
+        assertions:
+          account_approver: []
+          can_manage_time: []
+          can_decide_time: []
+
+  # Each Worker's deciders are among their managers, their managers among
+  # their viewers, and their Approvers are their managers less the
+  # Administrators.
+  - name: Who decides a Worker's time manages it, and who manages it views the Worker
+    list_users:
+      - object: worker:will
+        user_filter:
+          - type: user
+        assertions:
+          can_view:
+            users:
+              [
+                user:ada@example.com,
+                user:owen@example.com,
+                user:wes@example.com,
+                user:will@example.com,
+              ]
+          can_manage_time:
+            users:
+              [
+                user:ada@example.com,
+                user:owen@example.com,
+                user:wes@example.com,
+              ]
+          can_decide_time:
+            users:
+              [
+                user:ada@example.com,
+                user:owen@example.com,
+                user:wes@example.com,
+              ]
+          account_approver:
+            users: [user:owen@example.com, user:wes@example.com]
+      - object: worker:una
+        user_filter:
+          - type: user
+        assertions:
+          can_view:
+            users:
+              [
+                user:ada@example.com,
+                user:una@example.com,
+                user:wynn@example.com,
+              ]
+          can_manage_time:
+            users:
+              [
+                user:ada@example.com,
+                user:una@example.com,
+                user:wynn@example.com,
+              ]
+          can_decide_time:
+            users: [user:ada@example.com, user:wynn@example.com]
+          account_approver:
+            users: [user:una@example.com, user:wynn@example.com]
+      - object: worker:carl
+        user_filter:
+          - type: user
+        assertions:
+          can_view:
+            users:
+              [
+                user:ada@example.com,
+                user:bea@example.com,
+                user:carl@example.com,
+              ]
+          can_manage_time:
+            users: [user:ada@example.com, user:bea@example.com]
+          can_decide_time:
+            users: [user:ada@example.com, user:bea@example.com]
+          account_approver:
+            users: [user:bea@example.com]
+
+  - name: An Unallocated Worker's time is managed and decided by Administrators alone
+    check:
+      - user: user:zed@example.com
+        object: worker:zed
+        assertions:
+          account_approver: false
+          can_manage_time: false
+          can_decide_time: false
+    list_users:
+      - object: worker:zed
+        user_filter:
+          - type: user
+        assertions:
+          account_approver:
+            users: []
+          can_manage_time:
+            users: [user:ada@example.com]
+          can_decide_time:
+            users: [user:ada@example.com]
+      - object: worker:ada
+        user_filter:
+          - type: user
+        assertions:
+          account_approver:
+            users: []
+          can_manage_time:
+            users: [user:ada@example.com]
+          can_decide_time:
+            users: []
