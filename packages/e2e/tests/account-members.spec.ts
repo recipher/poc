@@ -54,10 +54,14 @@ async function addAccount(page: Page, name: string, owner: string) {
   return page.url();
 }
 
-/** Adds `email` as a member with `role` on the Account members tab open in `app`. */
+/**
+ * Adds `email` as a member with `role` on the Account members tab open in
+ * `app`. It turns `role`'s switch on rather than flipping it, as a refused add
+ * keeps the roles chosen.
+ */
 async function addMember(app: FrameLocator, email: string, role: string) {
   await app.getByRole("textbox", { name: "Add an Account member" }).fill(email);
-  await app.getByRole("switch", { name: role }).first().click();
+  await app.getByRole("switch", { name: role }).first().check();
   await app.getByRole("button", { name: "Add member" }).click();
 }
 
