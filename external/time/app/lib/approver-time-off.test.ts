@@ -7,7 +7,7 @@ const piece = (state: TimeOffState, lastDay: string | null = "2026-06-03") => ({
   state,
   lastDay,
 });
-const deciding = { decides: true, archived: false };
+const deciding = { decides: true };
 
 describe("what an Approver may do to a Worker's Time off", () => {
   it("corrects and cancels Approved and Recorded Time off, days gone or not", () => {
@@ -32,9 +32,16 @@ describe("what an Approver may do to a Worker's Time off", () => {
       end: true,
       cancel: true,
     });
-    expect(
-      approverMay(piece("recorded", null), { decides: false, archived: false }),
-    ).toEqual({ end: true });
+    expect(approverMay(piece("recorded", null), { decides: false })).toEqual({
+      end: true,
+    });
+  });
+
+  it("corrects and cancels an Archived Worker's Time off, the data refusing all but cutting", () => {
+    expect(approverMay(piece("approved"), deciding)).toEqual({
+      correct: true,
+      cancel: true,
+    });
   });
 
   it("does nothing more to Declined or Cancelled Time off", () => {
@@ -42,15 +49,7 @@ describe("what an Approver may do to a Worker's Time off", () => {
     expect(approverMay(piece("cancelled"), deciding)).toEqual({});
   });
 
-  it("only cancels an Archived Worker's Time off", () => {
-    expect(
-      approverMay(piece("approved"), { decides: true, archived: true }),
-    ).toEqual({ cancel: true });
-  });
-
   it("neither corrects nor cancels without deciding", () => {
-    expect(
-      approverMay(piece("approved"), { decides: false, archived: false }),
-    ).toEqual({});
+    expect(approverMay(piece("approved"), { decides: false })).toEqual({});
   });
 });

@@ -361,6 +361,38 @@ describe("an Approver correcting Time off's dates", () => {
   });
 });
 
+describe("an Approver correcting an Archived Worker's Time off", () => {
+  it("cuts their Time off, but newly covers no day", async () => {
+    const aoife = worker("Aoife Byrne");
+    const leave = await recorded(
+      timeOff(aoife.id, annual.id, "2026-07-06", "2026-07-08"),
+    );
+    await owner
+      .updateTable("workerCopies")
+      .set({ archived: true })
+      .where("id", "=", aoife.id)
+      .execute();
+    const correct = (firstDay: string, lastDay: string) =>
+      data.correctTimeOff(
+        { ...timeOff(aoife.id, annual.id, firstDay, lastDay), id: leave.id },
+        today,
+      );
+
+    expect(await correct("2026-07-06", "2026-07-09")).toEqual({
+      ok: false,
+      failure: "onlyCutting",
+    });
+    expect(await correct("2026-07-03", "2026-07-07")).toEqual({
+      ok: false,
+      failure: "onlyCutting",
+    });
+    expect(await correct("2026-07-06", "2026-07-07")).toMatchObject({
+      ok: true,
+      value: { days: 2 },
+    });
+  });
+});
+
 describe("an Approver cancelling Time off", () => {
   it("cancels Approved Leave at any time, with a reason, its counted days frozen, announcing its old state", async () => {
     const robert = worker("Robert Fugui");

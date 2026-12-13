@@ -188,6 +188,10 @@ export function refusalText(
       return {
         form: "Only Absence that needs no approval, starting today or earlier, can be left without a last day",
       };
+    case "onlyCutting":
+      return {
+        form: "They’re Archived, so a correction can only take days off",
+      };
     case "alreadyOpen":
       return {
         form: `${own ? "You have" : "They have"} Absence with no last day already: end it first`,

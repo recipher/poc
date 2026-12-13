@@ -1405,7 +1405,7 @@ describe("recording, correcting, cancelling and ending", () => {
     expect(leave).toBeTruthy();
   });
 
-  it("offers no recording, nor correcting, on an Archived Worker's page, but cancelling", async () => {
+  it("offers no recording on an Archived Worker's page, but correcting, only to cut, and cancelling", async () => {
     const id = "01KZ0000000000000000000TA2";
     await owner
       .insertInto("timeOff")
@@ -1430,12 +1430,29 @@ describe("recording, correcting, cancelling and ending", () => {
     expect(
       shown.getByRole("button", { name: "Cancel time off" }),
     ).toBeVisible();
-    expect(
-      shown.queryByRole("button", { name: "Correct dates" }),
-    ).not.toBeInTheDocument();
+    expect(shown.getByRole("button", { name: "Correct dates" })).toBeVisible();
     expect(
       screen.queryByRole("button", { name: "Record time off" }),
     ).not.toBeInTheDocument();
+    expect(
+      await post(
+        archived.id,
+        {
+          intent: "change-time-off",
+          id,
+          firstDay: "2026-03-03",
+          lastDay: "2026-03-04",
+        },
+        approverOf(archived.id),
+      ),
+    ).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: {
+          form: "They’re Archived, so a correction can only take days off",
+        },
+      },
+    });
   });
 
   it("offers no recording on the User's own page", async () => {

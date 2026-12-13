@@ -98,10 +98,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
           ),
     approverMay:
       opened && !own
-        ? approverMay(opened, {
-            decides: decider === "decide",
-            archived: worker.archived,
-          })
+        ? approverMay(opened, { decides: decider === "decide" })
         : undefined,
   };
 }

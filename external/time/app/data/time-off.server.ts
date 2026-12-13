@@ -216,17 +216,19 @@ export type ChangeTimeOffResult =
 /**
  * What an Approver's correction of a Worker's Time off did: changed its
  * dates, its state staying, or refused it, because the Worker has no such
- * Time off (`notFound`), or is Archived (`workerArchived`); it isn't
- * Standing Time off with a last day (`notAllowed`: Open Absence is ended
- * instead); the dates aren't a span (`notASpan`); they change nothing
- * (`unchanged`); it would count no Working day (`noWorkingDays`); or it
- * would share a half day with `other` Standing Time off (`overlaps`).
+ * Time off (`notFound`); they're Archived and it would newly cover a day
+ * (`onlyCutting`); it isn't Standing Time off with a last day
+ * (`notAllowed`: Open Absence is ended instead); the dates aren't a span (`notASpan`); they change nothing
+ * (`unchanged`); it would count no Working day (`noWorkingDays`); it
+ * would share a half day with `other` Standing Time off (`overlaps`); or
+ * it would newly cover a day before the Start date or after the Leaving
+ * date (`beforeStartDate`, `afterLeavingDate`).
  */
 export type CorrectTimeOffResult =
   | Result<
       TimeOff,
       | "notFound"
-      | "workerArchived"
+      | "onlyCutting"
       | "notAllowed"
       | "notASpan"
       | "unchanged"
@@ -1413,12 +1415,17 @@ export function createTimeOffData(
       if (!current) return { ok: false, failure: "notFound" };
       const found = await data.workerPolicy(input.workerId);
       if (!found) return { ok: false, failure: "notFound" };
-      if (found.worker.archived) {
-        return { ok: false, failure: "workerArchived" };
-      }
       const was = current.timeOff;
       const problem = correctionProblem(was, input);
       if (problem) return { ok: false, failure: problem };
+      // An Archived Worker's Time off may be cut, never newly cover a day.
+      if (found.worker.archived && was.lastDay !== null) {
+        const before = slotsOf({ ...was, lastDay: was.lastDay });
+        const after = slotsOf(input);
+        if (after.from < before.from || after.to > before.to) {
+          return { ok: false, failure: "onlyCutting" };
+        }
+      }
       // Days it already covers outside the Worker's dates stay; it can't
       // newly cover any.
       const outside = outsideEmployment(input, found.worker, {
