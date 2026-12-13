@@ -472,7 +472,8 @@ export interface TimeOffData {
   /**
    * Cancels, or withdraws, Time off the Worker cancels themself, on
    * `today`, by the User, as `workerMay` lets them: its counted days stay,
-   * frozen, and its days are free again; with its Edited Change and `Time
+   * frozen, and its days are free again (Open Absence ends today, its
+   * days written through today first); with its Edited Change and `Time
    * off changed` in the outbox, whose `before` holds its old state.
    * Refused as `CancelTimeOffResult` says. Takes the Worker's advisory
    * lock.

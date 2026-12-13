@@ -44,7 +44,11 @@ beforeAll(async () => {
       "leave",
       { approval: true, backdating: "none", allowance: 25 },
     ],
-    ["Sickness", "absence", { approval: false, backdating: 7, allowance: null }],
+    [
+      "Sickness",
+      "absence",
+      { approval: false, backdating: 7, allowance: null },
+    ],
   ] as const) {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`${name} was refused`);
@@ -248,7 +252,10 @@ describe("an Approver correcting Time off's dates", () => {
     data = createTimeOffData(db, tom, publisher);
 
     await data.correctTimeOff(
-      { ...timeOff(rosa.id, annual.id, "2026-07-06", "2026-07-08"), id: leave.id },
+      {
+        ...timeOff(rosa.id, annual.id, "2026-07-06", "2026-07-08"),
+        id: leave.id,
+      },
       today,
     );
 
