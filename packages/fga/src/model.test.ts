@@ -11,13 +11,14 @@ describe("gated", () => {
       "service",
       "holidays",
       "entities",
+      "time",
       "payroll",
     ]);
   });
 });
 
 describe("fixedTuples", () => {
-  it("links each gated App and Unmigrated Application to the platform, and the Account App to the Worker App, Payroll and Entities", () => {
+  it("links each gated App and Unmigrated Application to the platform, the Account App to the Worker App, Payroll and Entities, and the Worker App's viewers to Time", () => {
     expect(fixedTuples).toEqual(
       expect.arrayContaining([
         { user: "platform:poc", relation: "platform", object: "app:worker" },
@@ -26,6 +27,7 @@ describe("fixedTuples", () => {
         { user: "platform:poc", relation: "platform", object: "app:service" },
         { user: "platform:poc", relation: "platform", object: "app:holidays" },
         { user: "platform:poc", relation: "platform", object: "app:entities" },
+        { user: "platform:poc", relation: "platform", object: "app:time" },
         { user: "platform:poc", relation: "platform", object: "app:payroll" },
         { user: "app:account", relation: "account_app", object: "app:worker" },
         { user: "app:account", relation: "account_app", object: "app:payroll" },
@@ -34,9 +36,10 @@ describe("fixedTuples", () => {
           relation: "viewer_app",
           object: "app:entities",
         },
+        { user: "app:worker", relation: "viewers_of", object: "app:time" },
       ]),
     );
-    expect(fixedTuples).toHaveLength(10);
+    expect(fixedTuples).toHaveLength(12);
   });
 });
 

@@ -1,0 +1,207 @@
+// @vitest-environment node
+import { testDb } from "@poc/db/testing";
+import { describe, expect, it } from "vitest";
+
+import { localSeed, seed } from "./seed.ts";
+import type { DB } from "./types.ts";
+
+const owner = await testDb<DB>({ owner: true });
+
+const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
+
+const workers = () =>
+  owner.selectFrom("workerCopies").selectAll().orderBy("id").execute();
+const accounts = () =>
+  owner.selectFrom("accountCopies").selectAll().orderBy("id").execute();
+const legalEntities = () =>
+  owner.selectFrom("legalEntityCopies").selectAll().orderBy("id").execute();
+const payGroups = () =>
+  owner.selectFrom("payGroupCopies").selectAll().orderBy("id").execute();
+const countryYears = () =>
+  owner
+    .selectFrom("holidayCountryYears")
+    .selectAll()
+    .orderBy("country")
+    .orderBy("year")
+    .execute();
+
+describe("Time's seed", () => {
+  it("holds a Copy of the platform's 54 seeded Workers, 45 of them on its 8 seeded Accounts, at version 1, none Archived", async () => {
+    const held = await workers();
+    const accountIds = new Set((await accounts()).map(({ id }) => id));
+
+    expect(held).toHaveLength(54);
+    expect(
+      held.filter(({ accountId }) => accountId && accountIds.has(accountId)),
+    ).toHaveLength(45);
+    expect(held.filter(({ accountId }) => accountId === null)).toHaveLength(9);
+    for (const worker of held) {
+      expect(worker).toMatchObject({ archived: false, version: 1 });
+    }
+  });
+
+  it("copies each Worker's whole record, as Worker seeds it", async () => {
+    const sanne = (await workers()).find(
+      ({ id }) => id === "01KE5Q8600QHD3G5NVDNREMKPT",
+    );
+
+    expect(sanne).toEqual({
+      id: "01KE5Q8600QHD3G5NVDNREMKPT",
+      name: "Sanne Visser",
+      role: "Site supervisor",
+      status: "Active",
+      location: "Utrecht",
+      country: "NL",
+      region: "NL-UT",
+      email: "sannevisser@recipher.co.uk",
+      startDate: "2021-03-15",
+      accountId: acme,
+      payGroupId: null,
+      archived: false,
+      version: 1,
+    });
+  });
+
+  it("holds a Copy of the platform's 8 seeded Accounts, with their Owners, Regions and members, and no Closures or Worked Holidays", async () => {
+    const held = await accounts();
+
+    expect(held).toHaveLength(8);
+    expect(held.find(({ id }) => id === acme)).toEqual({
+      id: acme,
+      name: "Acme Construction",
+      country: "GB",
+      region: "GB-ENG",
+      ownerEmail: "priyashah@recipher.co.uk",
+      memberEmails: ["paulagrant@recipher.co.uk", "wendycole@recipher.co.uk"],
+      closures: [],
+      workedHolidays: [],
+      archived: false,
+      version: 1,
+    });
+    expect(held.find(({ name }) => name === "Granite & Co")?.region).toBeNull();
+    for (const account of held) {
+      expect(account.ownerEmail).toMatch(/@recipher\.co\.uk$/);
+      expect(account).toMatchObject({ archived: false, version: 1 });
+    }
+    expect(
+      held
+        .filter(({ id }) => id !== acme)
+        .map(({ memberEmails }) => memberEmails),
+    ).toEqual(Array(7).fill([]));
+  });
+
+  it("holds a Copy of Worker's 12 seeded Legal Entities, Internal ones on no Account, at version 1, none Archived", async () => {
+    const held = await legalEntities();
+    const accountIds = new Set((await accounts()).map(({ id }) => id));
+
+    expect(held).toHaveLength(12);
+    expect(held.find(({ id }) => id === "01KJNQKN5K5CZ3Z8HHS8STQ9GN")).toEqual({
+      id: "01KJNQKN5K5CZ3Z8HHS8STQ9GN",
+      legalName: "Acme Construction Ltd",
+      country: "GB",
+      accountId: acme,
+      archived: false,
+      version: 1,
+    });
+    expect(
+      held
+        .filter(({ accountId }) => accountId === null)
+        .map(({ legalName }) => legalName),
+    ).toEqual(["Recipher Ltd", "Recipher B.V."]);
+    for (const legalEntity of held) {
+      if (legalEntity.accountId) {
+        expect(accountIds).toContain(legalEntity.accountId);
+      }
+      expect(legalEntity).toMatchObject({ archived: false, version: 1 });
+    }
+  });
+
+  it("holds a Copy of Worker's 15 seeded Pay groups, each on a held Legal Entity, at version 1, none Archived", async () => {
+    const held = await payGroups();
+    const legalEntityIds = new Set((await legalEntities()).map(({ id }) => id));
+
+    expect(held).toHaveLength(15);
+    expect(held.find(({ id }) => id === "01KJ4M8Z2B3W5Q6R7T8V9PG005")).toEqual({
+      id: "01KJ4M8Z2B3W5Q6R7T8V9PG005",
+      name: "Fortnightly site staff",
+      legalEntityId: "01KJNQKN5K5CZ3Z8HHS8STQ9GN",
+      archived: false,
+      version: 1,
+    });
+    for (const payGroup of held) {
+      expect(legalEntityIds).toContain(payGroup.legalEntityId);
+      expect(payGroup).toMatchObject({ archived: false, version: 1 });
+    }
+  });
+
+  it("holds Entities' 33 seeded Country-years, 11 Countries from 2026 to 2028, at version 0, for any real snapshot to replace", async () => {
+    const held = await countryYears();
+
+    expect(held).toHaveLength(33);
+    expect(new Set(held.map(({ country }) => country))).toEqual(
+      new Set([
+        "AU",
+        "BR",
+        "DE",
+        "GB",
+        "IE",
+        "IN",
+        "JP",
+        "NL",
+        "PT",
+        "US",
+        "ZA",
+      ]),
+    );
+    expect(
+      held.find(({ country, year }) => country === "GB" && year === 2026),
+    ).toMatchObject({
+      version: 0,
+      holidays: expect.arrayContaining([
+        { name: "Christmas Day", date: "2026-12-25", regions: [] },
+      ]),
+    });
+    for (const countryYear of held) expect(countryYear.version).toBe(0);
+  });
+
+  it("changes nothing when run again, and never rolls back what Events moved on", async () => {
+    await owner
+      .updateTable("workerCopies")
+      .set({ name: "Sanne de Vries", archived: true, version: 3 })
+      .where("id", "=", "01KE5Q8600QHD3G5NVDNREMKPT")
+      .execute();
+    await owner
+      .updateTable("payGroupCopies")
+      .set({ name: "Biweekly site staff", archived: true, version: 2 })
+      .where("id", "=", "01KJ4M8Z2B3W5Q6R7T8V9PG005")
+      .execute();
+    await owner
+      .updateTable("holidayCountryYears")
+      .set({ version: 1, holidays: JSON.stringify([]) })
+      .where("country", "=", "GB")
+      .where("year", "=", 2027)
+      .execute();
+    const copies = async () => ({
+      workers: await workers(),
+      accounts: await accounts(),
+      legalEntities: await legalEntities(),
+      payGroups: await payGroups(),
+      countryYears: await countryYears(),
+    });
+    const before = await copies();
+
+    await localSeed(owner);
+
+    expect(await copies()).toEqual(before);
+  });
+
+  it("leaves Legal Entities and Pay groups out of a deployed stage's seed, which Entities' announce fills instead", async () => {
+    await owner.deleteFrom("payGroupCopies").execute();
+    await owner.deleteFrom("legalEntityCopies").execute();
+
+    await seed(owner);
+
+    expect(await legalEntities()).toEqual([]);
+    expect(await payGroups()).toEqual([]);
+  });
+});

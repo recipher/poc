@@ -75,4 +75,9 @@ export const writers = {
     jobs: ["EntitiesOutboxSweep"],
     external: true,
   },
+  time: {
+    subscribers: [{ name: "TimeSubscriber", buffered: true }],
+    jobs: [],
+    external: true,
+  },
 } as const satisfies Record<WriterOwner, Writers>;

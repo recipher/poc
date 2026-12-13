@@ -24,10 +24,12 @@ tuples:
   - { user: platform:poc, relation: platform, object: app:service }
   - { user: platform:poc, relation: platform, object: app:holidays }
   - { user: platform:poc, relation: platform, object: app:entities }
+  - { user: platform:poc, relation: platform, object: app:time }
   - { user: platform:poc, relation: platform, object: app:payroll }
   - { user: app:account, relation: account_app, object: app:worker }
   - { user: app:account, relation: account_app, object: app:payroll }
   - { user: app:account, relation: viewer_app, object: app:entities }
+  - { user: app:worker, relation: viewers_of, object: app:time }
 
   - {
       user: user:ada@example.com,
@@ -673,6 +675,65 @@ tests:
         type: worker
         assertions:
           can_view: []
+
+  # Time's viewers are the Worker App's, by the fixed tuple (ADR 0065): each
+  # kind of User gets the same answer on app:time as on app:worker.
+  - name: Whoever may view the Worker App may view Time, and no one else
+    check:
+      - user: user:ada@example.com
+        object: app:worker
+        assertions: { can_view: true }
+      - user: user:ada@example.com
+        object: app:time
+        assertions: { can_view: true }
+      - user: user:owen@example.com
+        object: app:worker
+        assertions: { can_view: true }
+      - user: user:owen@example.com
+        object: app:time
+        assertions: { can_view: true }
+      - user: user:olive@example.com
+        object: app:worker
+        assertions: { can_view: true }
+      - user: user:olive@example.com
+        object: app:time
+        assertions: { can_view: true }
+      - user: user:will@example.com
+        object: app:worker
+        assertions: { can_view: true }
+      - user: user:will@example.com
+        object: app:time
+        assertions: { can_view: true }
+      - user: user:zed@example.com
+        object: app:worker
+        assertions: { can_view: true }
+      - user: user:zed@example.com
+        object: app:time
+        assertions: { can_view: true }
+      - user: user:wes@example.com
+        object: app:worker
+        assertions: { can_view: true }
+      - user: user:wes@example.com
+        object: app:time
+        assertions: { can_view: true }
+      - user: user:max@example.com
+        object: app:worker
+        assertions: { can_view: true }
+      - user: user:max@example.com
+        object: app:time
+        assertions: { can_view: true }
+      - user: user:pam@example.com
+        object: app:worker
+        assertions: { can_view: false }
+      - user: user:pam@example.com
+        object: app:time
+        assertions: { can_view: false }
+      - user: user:nora@example.com
+        object: app:worker
+        assertions: { can_view: false }
+      - user: user:nora@example.com
+        object: app:time
+        assertions: { can_view: false }
 
   - name: Whoever may view an Account's Workers may view every one of them
     check:

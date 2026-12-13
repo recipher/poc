@@ -1,5 +1,6 @@
 import {
   CalendarIcon,
+  ClockIcon,
   CurrencyDollarIcon,
   GlobeEuropeAfricaIcon,
   UserCircleIcon,
@@ -26,6 +27,7 @@ describe("apps", () => {
     expect(apps.map((app) => app.label)).toEqual([
       "Home",
       "Worker",
+      "Time",
       "Account",
       "Holidays",
       "Legal Entities",
@@ -51,6 +53,17 @@ describe("apps", () => {
     expect(notifyingApps).not.toContain(entities);
   });
 
+  it("shows Time after Worker, gated, with the clock icon and no Inbox folder", () => {
+    const time = findApp("time");
+    expect(time).toEqual({
+      slug: "time",
+      label: "Time",
+      icon: ClockIcon,
+      gated: true,
+    });
+    expect(notifyingApps).not.toContain(time);
+  });
+
   it("reaches Settings from the header, with the user icon", () => {
     const settings = findApp("settings");
     expect(settings).toMatchObject({
@@ -67,6 +80,7 @@ describe("appSlugs", () => {
     expect(appSlugs).toEqual([
       "home",
       "worker",
+      "time",
       "account",
       "holidays",
       "entities",
@@ -168,11 +182,12 @@ describe("unmigratedApplications", () => {
 });
 
 describe("gated Apps", () => {
-  it("are those FGA decides: Worker, Account, Holidays, Entities, Access and Service", () => {
+  it("are those FGA decides: Worker, Time, Account, Holidays, Entities, Access and Service", () => {
     expect(
       apps.filter((app) => "gated" in app && app.gated).map((app) => app.slug),
     ).toEqual([
       "worker",
+      "time",
       "account",
       "holidays",
       "entities",

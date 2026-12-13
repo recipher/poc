@@ -13,12 +13,13 @@ import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
 // FGA decides which Apps a User sees (ADR 0036): the Shell's sidebar shows
-// the gated Apps (Worker, Account, Holidays, Entities, Access and Service) a User may
+// the gated Apps (Worker, Account, Holidays, Entities, Time, Access and Service) a User may
 // view (`can_view` on `app:<slug>`), and Home, Inbox and Settings always.
 // Each gated App checks the same in its root: "Not permitted" on a no, and
 // the Shell answers 404 for it. alice is an Administrator, by the tuple
 // global setup writes; tom owns the seeded Account Brightside Homes; sanne
-// is a seeded Worker; lucy owns nothing. Their records' tuples come from
+// is a seeded Worker; paula is a Payroll manager of Acme Construction; lucy
+// owns nothing. Time's viewers are the Worker App's (ADR 0065). Their records' tuples come from
 // the e2e databases' rebuild, which drains them to the `e2e` store.
 
 /** The sidebar's entries, as their names, in order. */
@@ -51,6 +52,7 @@ test.describe("an Administrator", () => {
     expect(await sidebarOf(page)).toEqual([
       "Home",
       "Worker",
+      "Time",
       "Account",
       "Payroll",
       "Holidays",
@@ -146,8 +148,8 @@ test.describe("an Account Owner", () => {
   test.use({ user: "tom" });
 
   // Every Account Owner sees Entities, read-only for their Accounts' Legal
-  // Entities (ADR 0062).
-  test("sees Account, Worker, Payroll and Entities, and not Holidays, Access or Service", async ({
+  // Entities (ADR 0062), and Time, as they see Worker (ADR 0065).
+  test("sees Account, Worker, Payroll, Entities and Time, and not Holidays, Access or Service", async ({
     page,
   }) => {
     await page.goto(`${urls.shell}/home`);
@@ -155,6 +157,7 @@ test.describe("an Account Owner", () => {
     expect(await sidebarOf(page)).toEqual([
       "Home",
       "Worker",
+      "Time",
       "Account",
       "Payroll",
       "Legal Entities",
@@ -350,10 +353,10 @@ const workerProfileOf = (page: Page) =>
 test.describe("a Worker", () => {
   test.use({ user: "sanne" });
 
-  test("sees Worker, and no other gated App", async ({ page }) => {
+  test("sees Worker and Time, and no other gated App", async ({ page }) => {
     await page.goto(`${urls.shell}/home`);
 
-    expect(await sidebarOf(page)).toEqual(["Home", "Worker"]);
+    expect(await sidebarOf(page)).toEqual(["Home", "Worker", "Time"]);
   });
 
   // With exactly one Worker to see, their own, the Worker list goes
@@ -441,7 +444,7 @@ test.describe("a Worker", () => {
     await expectNotFound(page, "/account");
   });
 
-  test("sees only Home and Worker in an Isolated App's navigation", async ({
+  test("sees only Home, Worker and Time in an Isolated App's navigation", async ({
     page,
   }) => {
     await page.goto(`${isolatedWorkerUrl}/`);
@@ -451,6 +454,23 @@ test.describe("a Worker", () => {
     expect(await nav.getByRole("link").allTextContents()).toEqual([
       "Home",
       "Worker",
+      "Time",
+    ]);
+  });
+});
+
+// A Payroll manager sees no Worker, so no Time either (ADR 0065).
+test.describe("a Payroll manager", () => {
+  test.use({ user: "paula" });
+
+  test("sees neither Worker nor Time", async ({ page }) => {
+    await page.goto(`${urls.shell}/home`);
+
+    expect(await sidebarOf(page)).toEqual([
+      "Home",
+      "Account",
+      "Payroll",
+      "Legal Entities",
     ]);
   });
 });

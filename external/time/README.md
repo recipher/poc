@@ -1,0 +1,288 @@
+# Time
+
+Time is the third **External App**: a React Router App the Shell frames at `/time`, built, checked and deployed on its own, as another team's App would be ([ADR 0025](../../docs/adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)), as [Holidays](../holidays/README.md) and [Entities](../entities/README.md) are. It frames **Workers**, read-only, as the place their leave, absence and timesheets show. Its Users are exactly Worker's: a **Worker** themself, an **Account Owner**, a **Workforce manager** and an **Administrator**, but not a **Payroll manager** ([ADR 0065](../../docs/adr/0065-an-app-can-share-another-apps-viewers-through-a-fixed-tuple.md)). It lives outside the platform's npm workspaces, with its own `package.json`, lockfile and checks.
+
+So far it has sign-in, the App gate, Shell mode and Isolation, the [Worker list](#the-worker-list) and [a Worker's page](#a-workers-page), read from its own [Copies](#the-database) of the platform's Workers, Accounts, Legal Entities and Pay groups, and it keeps them, and its Copy of Holidays, up to date by [hearing Worker's, Account's, Entities' and Holidays' Events](#hearing-events). Nothing in Time is editable, and Time owns no records of its own.
+
+## Setup
+
+From a clean checkout, with Node 24 (`.nvmrc`) and AWS credentials for the platform's account:
+
+```sh
+cd external/time
+# Its postinstall runs `sst install`: SST's platform types and providers,
+# which `npm run typecheck` needs. It deploys nothing.
+npm ci
+cp .env.example .env
+```
+
+Then, once per tenant, set the secrets (below), and run the platform's stage first ([Shell mode](#shell-mode)).
+
+Time has its own SST app, `poc-time`, in `sst.config.ts` and `infra/`: the platform's AWS account, `eu-west-2`, Auth0 tenants and stage names, with its own pinned `sst` version. It declares Time's site, `Time`, its own Auth0 client, linked as `TimeAuth`, where it asks FGA, linked as `TimeFga` ([FGA](#fga)), and its database, linked as `TimeDatabase` ([The database](#the-database)), and it links the platform's `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM. The site gets `SHELL_URL` and `APP_URL` from the platform's hostname convention, repeated in `infra/domain.ts` (label `time`, dev port 5183), `POC_IMPERSONATE` from `impersonationEnvironment()`, and the Maintenance switch's name and read grant from `platformMaintenance()` ([Maintenance](#maintenance)).
+
+The AWS resources a deploy creates are Time's server (the `Time` site's Lambda and its assets, in the platform's private subnets), its database (`TimeSecurityGroup`, `TimeCluster`, `TimeMigrator` and its invocation, `TimeMigration`: [On deployed stages](#on-deployed-stages)), its subscriber (`TimeSubscriber`, its queue `TimeEvents`, `TimeFailedEvents`, `TimeEventSourceMapping`, the queues' policies and the rule on the platform's Bus: [Hearing Events](#hearing-events)) and, on `qa`, its certificate, DNS record and CloudFront distribution. In Auth0 it creates Time's client, its credentials and its enablement on the database connection.
+
+### The deploy client
+
+Time's Auth0 client is deployed by its own `poc-time-deploy` machine-to-machine client on each tenant, which deploys Time's Auth0 client and nothing else.
+
+| Secret              | Value                                       |
+| ------------------- | ------------------------------------------- |
+| `Auth0Domain`       | the tenant's canonical `*.auth0.com` domain |
+| `Auth0ClientId`     | `poc-time-deploy`'s client id               |
+| `Auth0ClientSecret` | `poc-time-deploy`'s client secret           |
+
+Create `poc-time-deploy` in the tenant's dashboard (Applications → Create Application → Machine to Machine), authorized for the Auth0 Management API with only these scopes, as `poc-entities-deploy` is:
+
+- `read:clients`, `create:clients`, `update:clients`, `delete:clients`
+- `read:client_keys`, `update:client_keys` (reading the client's secret back, and setting how it authenticates)
+- `read:connections`, `update:connections` (looking `Global` up, and enabling the client on it)
+
+Set the secrets for every personal stage with `--fallback`:
+
+```sh
+npx sst secret set Auth0Domain <tenant>.auth0.com --fallback
+npx sst secret set Auth0ClientId <client id> --fallback
+npx sst secret set Auth0ClientSecret <client secret> --fallback
+```
+
+Time's client, in `infra/auth.ts`, is declared as the platform declares a Platform App's in its `infra/auth.ts`, and as Entities declares its own: `regular_web`, named `poc-<stage>-time`, RS256 pinned, `/auth/callback`, a logout URL back to its own `/` everywhere but `qa` ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)), `initiateLoginUri` on `qa`, `ClientCredentials`, a random cookie secret, and one `ConnectionClient` on the database connection. When the platform changes how it declares its Apps' clients, change Time's to match.
+
+### FGA
+
+Time asks FGA itself, with its own `time` client, read-only on the platform's store, so it can be revoked or rotated without touching anyone else's. `infra/fga.ts` links it to the site as `TimeFga`, in `@poc/fga`'s `FgaLink` shape, and `app/lib/fga.server.ts` builds an asker from it for each request, as the request's User, the Impersonated one while an Impersonation runs ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)):
+
+- **Under `sst dev`** (Shell mode and Isolation), it asks the local OpenFGA's `dev` store, with no credentials, reading the store's ids from the platform's `.fga-keys.json` at the repo root, which the platform's `npm run dev` writes. Without that file, `npm run dev` stops and says so.
+- **On `qa` and production**, it asks the stage's Auth0 FGA store, reading what the platform publishes under `/poc/<stage>/platform/fga/…`, as the `time` client, from two secrets:
+
+| Secret                | Value                      |
+| --------------------- | -------------------------- |
+| `FgaTimeClientId`     | the `time` client's id     |
+| `FgaTimeClientSecret` | the `time` client's secret |
+
+**Stage setup.** On each stage with FGA, make the `time` client by hand in Auth0 FGA's dashboard (Settings → Authorized Clients), with only the "Read and query" permission, beside the platform's `deploy`, `writer` and `reader`, Holidays' `holidays` and Entities' `entities` (the platform's docs/development.md, "A stage's FGA"). Set its secrets for the stage alone:
+
+```sh
+npx sst secret set FgaTimeClientId <client id> --stage qa
+npx sst secret set FgaTimeClientSecret <client secret> --stage qa
+```
+
+Personal stages need neither.
+
+**The gate.** The root's last middleware, the vendored `appGate`, checks `can_view` on `app:time`. The platform's model gives `app:time` the viewers of `app:worker` through one fixed tuple, `app:time#viewers_of@app:worker` ([ADR 0065](../../docs/adr/0065-an-app-can-share-another-apps-viewers-through-a-fixed-tuple.md)), so whoever may use Worker may use Time. Anyone else sees Not permitted with Worker's reason, "There are no workers here for you to see.", and when FGA doesn't answer, Time answers 503 with "Time couldn't check your access" and Try again, never a refusal. `/auth/*` goes through without asking.
+
+### Setting them from `.env`
+
+`npm run secrets:set` sets them from `.env` (`scripts/set-secrets.sh`), each from its upper-case variable, listed in `.env.example`: the deploy client's three on every stage, and the `time` FGA client's two only with `--stage qa` or `--stage production`:
+
+| Variable                 | Secret                |
+| ------------------------ | --------------------- |
+| `AUTH0_DOMAIN`           | `Auth0Domain`         |
+| `AUTH0_CLIENT_ID`        | `Auth0ClientId`       |
+| `AUTH0_CLIENT_SECRET`    | `Auth0ClientSecret`   |
+| `FGA_TIME_CLIENT_ID`     | `FgaTimeClientId`     |
+| `FGA_TIME_CLIENT_SECRET` | `FgaTimeClientSecret` |
+
+It fails, setting none, if any it needs is missing or empty, and passes its arguments on to `sst secret set`, so `npm run secrets:set -- --fallback` sets every personal stage's. With `--stage <stage>` it reads `.env.<stage>` instead of `.env`, if that exists.
+
+### `.env`
+
+`.env` (gitignored, from `.env.example`) holds the secrets' values for `npm run secrets:set`, and `POC_IMPERSONATE`, the emails an Administrator may impersonate ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). Who is an Administrator, and so may start one in Isolation, FGA says, through `TimeFga` (`timeAdministratorCheck` in `app/lib/fga.server.ts`). In Shell mode, list the same emails as the platform's `.env`, so Time honours the Impersonations the Shell starts.
+
+## The Worker list
+
+Time's `/` is Worker's list, read-only, from Time's own Copies ([ADR 0065](../../docs/adr/0065-an-app-can-share-another-apps-viewers-through-a-fixed-tuple.md), [ADR 0035](../../docs/adr/0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md)):
+
+- **Who's on it**: the Workers FGA lets the User view, `listViewable("worker", …)` from the vendored `@poc/fga`, which an Administrator skips after one `administrator` Check on `platform:poc`. The answer is cached in Time's own `list_cache` (`@poc/fga/server`'s `listCache`) for 5 minutes, a miss asks with higher consistency, and when FGA doesn't answer and nothing is cached, the list shows Worker's Unavailable alert with Try again: it fails closed.
+- **Each row**: the Country flag, the name, "role · Account name" ("Unknown account" when the Copy doesn't hold it yet) and the Worker status badge, linking to `/workers/<id>` with the list's search.
+- **Search, pager and size, and Show archived**, as Worker's list carries them (`?q=`, `page`, `size`, `archived`): a search matches the name or role, and Show archived shows only the Archived Workers. There's no Show misassigned, EOR filter, Add or edit. `/workers` redirects to `/`, keeping the query.
+- **One or none**, counted from the FGA ids Time's Worker Copy holds, Archived included: one goes straight to that Worker's page, shown in the profile split with no list; none shows "No workers on your accounts yet.", including when FGA knows a Worker the Copy doesn't hold yet.
+- **A Worker's page**, `/workers/:id`, shows beside the list ([below](#a-workers-page)).
+
+## A Worker's page
+
+`/workers/:id` shows Worker's identity block, read-only, without its actions ([ADR 0065](../../docs/adr/0065-an-app-can-share-another-apps-viewers-through-a-fixed-tuple.md)): the name, Archived badge, role, status badge and Account (flag and name, or "Not allocated"), with Country (flag, and Region where there is one) and Pay group ("Pay group, Legal Entity", "None", or "Unknown pay group" when the Copy doesn't hold it yet) as details. There's no Email, Location, Started date or Misassigned warning.
+
+- **Links**, each a vendored `ShellLink` through the Shell, from one BatchCheck per page (`app/lib/worker-links.server.ts`), accepting FGA's lag, since the target App's own gate answers a stale one. The Account links to Account with `can_view` on `account:<id>`. The Pay group and its Legal Entity link to Entities with `can_view_legal_entities` on the Legal Entity's Account, which may not be the Worker's, or for an Administrator, who alone may follow an Internal Legal Entity's. Open in Worker links to the Worker in Worker with no Check ([ADR 0013](../../docs/adr/0013-how-an-app-links-to-another-apps-location.md)). Without permission, the name shows as text. In Isolation, with no Shell, every link is disabled.
+- **Leave, Absence and Timesheets**: under the header, a greyed Leave · Absence · Timesheets strip, `TabBar`'s `disabled` tabs, with no routes, over the empty state "Leave, absence and timesheets will show here."
+- **States**: Not found for a Worker the User may not view (`can_view` on `worker:<id>`) or that the Copy doesn't hold. An Archived Worker's page opens by its link. When FGA doesn't answer, the page falls to the error boundary. Below `md`, the page shows alone, with a link back to the list, keeping its search. For a User who may view only this Worker, it shows in the profile split.
+
+Loaders read only through `createTimeData(db)` (`app/data/workers.server.ts`), which the root's middleware puts on the router context, and which never writes.
+
+## Shell mode
+
+Time framed by the Shell at `http://platform.poc.localhost:5173/time`, with each on your personal stage. Both default to the same stage name, so they find each other with no configuration.
+
+1. In the platform's checkout, `npm run dev`, as usual. Its first run on a stage publishes the values Time rebuilds its links from, and it sets the local OpenFGA up and writes `.fga-keys.json`. Who may use Time is then whoever may use Worker in FGA's `dev` store.
+2. In **its own terminal** (a new window or tab, not a pane of the platform's `sst dev` multiplexer), from `external/time/`:
+
+   ```sh
+   npm run dev
+   ```
+
+   It runs `sst dev`, which deploys Time's Auth0 client and links, then runs `react-router dev` at `http://time.poc.localhost:5183`, on a strict port.
+
+Sign-in, sign-out, the theme, navigation and Impersonation then work as for Entities. Time's own URL, opened directly, puts you back in the Shell through its Bridge.
+
+## Isolation
+
+```sh
+npm run dev:isolated
+```
+
+It runs Time alone, without the Shell and with no platform process running ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)): `sst shell --target Time` hands it its links, then `react-router dev` runs with `POC_ISOLATED=1`. It draws the navigation and header itself, its sidebar showing the Apps FGA says the User sees, and signs itself in and out. It uses the same port as `npm run dev`, so it can't run alongside it.
+
+`sst shell` hands out the links your stage had when `npm run dev` last deployed it, so on a new stage, or whenever a change adds a link, run `npm run dev` until it's up, then stop it, before `npm run dev:isolated`. Otherwise it fails on its first request with `"TimeFga" is not linked in your sst.config.ts`, naming whichever link is missing.
+
+What Isolation shows:
+
+- **The list is filtered for real**: Time asks the platform's local `dev` FGA store, the one `npm run dev` in the platform's checkout sets up and seeds ([FGA](#fga)), so whom it shows is FGA's answer, as on a stage.
+- **Who you see as**: an Administrator sees every Worker. Impersonating a seeded Account Owner shows only that Account's Workers, and Impersonating a seeded Worker goes straight to their page. Only the emails in `.env`'s `POC_IMPERSONATE` can be Impersonated.
+- **The Copies are only the seed's**: an Isolated App receives no Events, so Time's Copies hold what its seed wrote and nothing changes them. A Worker added or renamed in Worker doesn't show.
+- **The header's links into other Apps are disabled**, with no Shell to follow them through: the Account, the Pay group and Open in Worker show as text.
+
+## Hearing Events
+
+Time keeps its Copies of Workers, Accounts, Legal Entities, Pay groups and Country-years up to date from the platform's Bus, by a rule in its own SST app ([ADR 0043](../../docs/adr/0043-an-external-app-hears-the-platforms-bus-by-a-rule-in-its-own-sst-app.md)), as Entities does. It publishes nothing, and nudges nobody: its pages refetch on navigation, and, throttled, when the tab becomes visible again, so a sign-out in another tab is noticed.
+
+- **`TimeSubscriber`** (`infra/subscriber.ts`): the rule hears `poc.worker`, `poc.account`, `poc.entities` and `poc.holidays` and puts each Event on `TimeEvents`, a queue kept 14 days, which feeds the Lambda (`db/subscriber.ts`) through `TimeEventSourceMapping`, at most two at once, as `time_app`. An Event that fails 5 times, or that EventBridge can't put on the queue, goes to `TimeFailedEvents`, kept 14 days for inspection. It doesn't hear `poc.settings`: an Email change arrives as `Worker changed` and `Account changed`.
+- **Maintenance** ([ADR 0048](../../docs/adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)) pauses it: `npm run maintenance` disables its mapping, found by its tags, and Events wait on `TimeEvents`. A batch that reaches it all the same is handed back, 15 minutes off ([Maintenance](#maintenance)).
+- **`receive`** (`app/data/receive.server.ts`) routes each Event by its `source`: Worker's to `worker_copies` (`receive-worker.server.ts`), Account's to `account_copies` (`receive-account.server.ts`), Entities' Legal Entity and Pay group Events to `legal_entity_copies` and `pay_group_copies` (`receive-entities.server.ts`), and Holidays' Country-year snapshots to `holiday_country_years` (`receive-holidays.server.ts`). Record Events and the `… announced` ones apply alike, with `@poc/events`' `applyToCopy`: a higher `version` wins, so an older version or a repeat changes nothing, Archived rows stay, and nothing is deleted. A snapshot (`Holidays changed` or `Holidays announced`) replaces its Country-year whole, by version, with `applyCountryYear`, and no Country-year is ever pruned ([ADR 0055](../../docs/adr/0055-holidays-announces-each-country-year-as-a-snapshot-that-replaces-entities-copy-of-it.md)). So a Legal Entity or Pay group renamed or Archived in Entities shows on a Worker's page after navigating. It ignores everything else: Notes Events and `Sync finished` never reach it, and other sources it drops.
+- **Clearing the cache**, in the same transaction as the Copy, and only when the Copy changed, so who may see whom follows by the User's next request ([ADR 0035](../../docs/adr/0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md)). Worker drains its tuples before it publishes, so FGA already has the change.
+  - On a Worker Event, the Worker's email before and after, and the Owners and Account members of their Account before and after, read from Time's Copy of Accounts.
+  - On an Account Event, the Owner and members before (from the Copy, and the Event's `before`) and after.
+  - `… announced` Events clear nothing: they change no record, only fill a Copy.
+  - Entities' and Holidays' Events clear nothing: who may see a Worker hangs on neither.
+
+Under `sst dev` the handler runs on your laptop, hearing your personal stage's Bus, against the local container.
+
+## Per stage
+
+Each stage, `qa` and production included, comes up in this order, all by hand:
+
+1. **The platform first**, from a commit with Time's Admission (its navigation entry, the FGA model's `viewers_of` and the fixed tuples) and `Worker announced`. That publishes the values Time rebuilds its links from, under `/poc/<stage>/platform/…`.
+2. **Then Time**, from `external/time/`: `npm run dev` on a personal stage, `npm run deploy:qa` on `qa`. Its deploy makes its rule on the platform's Bus, so from then on it hears every Worker and Account Event.
+3. **Then the announces**, in any order, each from its own App, so Time's Copies hold what existed before its rule: Worker's `npm run announce` (`packages/worker`), Account's (`packages/account`), Entities' (`external/entities`) and Holidays' (`external/holidays`). Nothing runs them for you, and each is safe to run again.
+
+**Removing a stage** goes the other way: remove Time's stage (`npx sst remove --stage <stage>` here) before the platform's, since its rule sits on the platform's Bus and its cluster in the platform's subnets.
+
+## `qa`
+
+On `qa`, Time runs at `https://time.poc.qa.testglobal.net`, framed by the Shell at `https://platform.poc.qa.testglobal.net/time`. Its site declares that hostname on the `qa` zone (`poc.qa.testglobal.net`), with its own certificate, DNS record and CloudFront distribution, which SST creates and removes with Time's stage. On `qa` its Auth0 client has no logout URL, since only the Shell signs out there, and has `initiateLoginUri`. It links no Impersonation records: Impersonation is dev-only.
+
+1. **The secrets**: create `poc-time-deploy` on the `qa` tenant, with the scopes [above](#the-deploy-client), and the `time` FGA client on `qa`'s store ([FGA](#fga)), then set their five secrets for `qa` alone, by hand or from `.env.qa` with `npm run secrets:set -- --stage qa`:
+
+   ```sh
+   npx sst secret set Auth0Domain <qa tenant>.auth0.com --stage qa
+   npx sst secret set Auth0ClientId <client id> --stage qa
+   npx sst secret set Auth0ClientSecret <client secret> --stage qa
+   npx sst secret set FgaTimeClientId <client id> --stage qa
+   npx sst secret set FgaTimeClientSecret <client secret> --stage qa
+   ```
+
+2. **Deploy in the [order above](#per-stage)**: the platform (`npm run deploy:qa` in its checkout), then Time (`npm run deploy:qa` here), then the announces.
+
+### Checking `qa` by hand
+
+After each deploy that changes how Time fits with the platform, check on `qa` what no automated test crosses:
+
+- [ ] Time shows in the Shell's sidebar and opens framed at `/time`.
+- [ ] After the deploy, the four announces fill Time's Copies, and an Administrator sees every Worker in its list.
+- [ ] Impersonating a Worker goes straight to their page. Impersonating an Account Owner shows only that Account's Workers.
+- [ ] A Payroll manager who isn't also a Worker, Account Owner or Workforce manager doesn't see Time in the navigation.
+- [ ] Renaming a Worker in Worker shows the new name in Time after navigating.
+- [ ] A new Worker added in Worker appears in Time's list for its Account's Owner.
+
+## The database
+
+Time owns a Postgres database, as each App does ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0026](../../docs/adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)), reached through Kysely and `pg` with the vendored `@poc/db`, laid out as the platform's per-App pattern ([`@poc/db`'s README](../../packages/db/README.md#the-per-app-pattern)): `db/` holds its migrations (`migrations/index.ts` lists them), its seed, its generated `types.ts`, `local.ts`, `scripts.ts` and `migrator.ts`. It holds only Copies, which Time never writes but to apply what it hears and to seed, and has no outbox, History or tuple outbox:
+
+- **The Copies**: `worker_copies`, `account_copies`, `legal_entity_copies` and `pay_group_copies`, each holding what Time hears of the record with its `archived` and `version`, and `holiday_country_years`, exactly Entities' Copy of Holidays, one row per Country-year, which no page shows. Their columns are in the migrations and `db/types.ts`.
+- **`list_cache`**: each User's cached ListObjects answer ([The Worker list](#the-worker-list)).
+
+The Copies have no foreign keys between them and keep Archived rows: nothing is ever deleted, so Events may arrive in any order. Time connects as `time_app`, which reads, inserts and updates, but never deletes or creates a table (`db/roles.test.ts`).
+
+Its seed (`db/seed.ts`) writes Time's hand-kept Copies of the platform's 8 seeded Accounts (`db/seeded-accounts.ts`, with their Owners, Regions and Acme's two members, and no Closures or Worked Holidays, as Account seeds none) all 54 seeded Workers (`db/seeded-workers.ts`, 45 on those Accounts and 9 on none, none with a Pay group), through `@poc/events`' `seedCopy`, at version 1, and Entities' 33 seeded Country-years (`db/seeded-holiday-country-years.ts`, 11 Countries from 2026 to 2028) through `applyCountryYear`, at version 0, so any real snapshot replaces them. Locally (`db:seed`, `db:reset`, the test harness and Isolation), `localSeed` also writes Worker's 12 seeded Legal Entities and 15 Pay groups (`db/seeded-entities.ts`) at version 1, since no Entities runs beside Time to announce them. The migrator's seed on a deployed stage leaves them out: Entities' `npm run announce` fills them from what Entities holds, which may hold a seeded Pay group's name under another id. A reseed adds what's missing and never rolls back what Events moved on. Each list names its source in its header (Account's `packages/account/db/seeded-accounts.ts`, Worker's `packages/worker/db/seed.ts` and `packages/worker/db/seeded-entities.ts`, Entities' `external/entities/db/seeded-holiday-country-years.ts`): Time never imports the platform's seed, so change one list, change the other. Drift is harmless, since an Event at a higher version overwrites a Copy.
+
+### Locally
+
+Time's database is `time` in the platform's one local Postgres, the `poc` Docker container, started from the vendored `@poc/db/local`. Its owner role is `time` (password `time`), which migrates and seeds, and Time connects as `time_app` (password `time_app`).
+
+| Script                    | Runs                                                                        |
+| ------------------------- | --------------------------------------------------------------------------- |
+| `npm run db:dev`          | `db:up`, `db:migrate`, then `db:seed`: what `npm run dev`'s `Database` runs |
+| `npm run db:up`           | starts the shared container and provisions Time's roles and database        |
+| `npm run db:down`         | stops the shared container, every App's (`-- -v` deletes its data too)      |
+| `npm run db:migrate`      | runs the role step, then every pending migration                            |
+| `npm run db:migrate:down` | reverts the latest migration                                                |
+| `npm run db:seed`         | reseeds                                                                     |
+| `npm run db:reset`        | drops `time`, then creates, migrates and seeds it again                     |
+| `npm run db:types`        | regenerates `db/types.ts` from the migrations, without Docker               |
+
+To add a migration, add a timestamp-prefixed file to `db/migrations/`, list it in `index.ts`, run `npm run db:migrate`, then `npm run db:types`, and commit `db/types.ts`: `npm run typecheck` fails until you do. Each migration stays backwards-compatible with the code one deploy behind, and an applied one is never edited ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)).
+
+Tests get their own copies: `vitest.global-setup.ts` builds a migrated, seeded `time_test_…` template each run, and each test file's `testDb()` copies it. So `npm test` needs Docker running.
+
+### On deployed stages
+
+`infra/database.ts` copies Entities', without its outbox sweep or Bus, and so the platform's `declareAppDatabase` and `withRdsCertificates`, which are the reference. On a deployed stage it declares:
+
+- **Time's network**: the platform's two private subnets, from `platformNetwork()`, and `TimeSecurityGroup`, Time's own, which lets in Postgres from itself and from the platform's NAT instance's group, for Session Manager. It never joins the platform's `StageSecurityGroup`, Holidays' or Entities'.
+- **`TimeCluster`**, an Aurora Serverless v2 cluster (Postgres 17, 0 to 2 ACU, pausing after 30 minutes idle), with production's protections as the platform's.
+- **`TimeDatabase`**, the link the site reads, as `time_app` with a `RandomPassword` (bump its `rotation` keeper to rotate it), over verified TLS.
+- **`TimeMigrator`**, run on every deploy by `TimeMigration`, before the site updates. As the cluster's master user, it runs the role step, setting `time_app`'s password, then the migrations, then, off production, the seed, so every non-production stage, `qa` included, starts from it, and production starts empty. A failed migration fails the deploy. It returns the latest migration's name, which the site gets as `TIME_DATABASE_MIGRATION`, so the site updates after its migrations.
+
+The site joins the same subnets and security group, with a 30-second timeout, as a paused cluster takes about 15 s to resume. Under `sst dev` there's no cluster: `TimeDatabase` points at the local container, and a `Database` dev command runs `npm run db:dev`.
+
+## Maintenance
+
+Time honours **Maintenance** ([ADR 0048](../../docs/adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)) through the vendored `@poc/auth`. The platform's `npm run maintenance -- on time --stage <stage>`, or `on suite`, shuts it, and `off` reopens it: the root's maintenance middleware, first in its chain, answers every request, `/auth/*` included, with a 503 and the maintenance page, before Isolation and sign-in, framed, at its Own URL and in Isolation. The site reads the switch, `/poc/<stage>/platform/maintenance`, with `ssm:GetParameter` on it alone, from the vendored `platformMaintenance()` (`infra/maintenance.test.ts` holds it to that). In Isolation and tests, set `POC_MAINTENANCE` to the switch's JSON instead. **Planned Maintenance** ([ADR 0054](../../docs/adr/0054-planned-maintenance-is-announced-in-the-switch-under-its-own-key-and-never-starts-by-itself.md)) shuts nothing: in Isolation the root loader hands `plannedFor("time")` to `isolationData`, so the vendored chrome shows the suite's banner and Time's own above the page. Its one background writer, `TimeSubscriber`, is paused with it ([Hearing Events](#hearing-events)), and reads the switch too: its row in the platform's `infra/writers.ts` names it, and the platform's `writers.test.ts` holds that row to `infra/`.
+
+## Checks
+
+Run these from `external/time/` before calling work done. The platform's root checks don't cover `external/`; CI runs them in its `time` job.
+
+| Script                 | Runs                                                           |
+| ---------------------- | -------------------------------------------------------------- |
+| `npm run typecheck`    | `react-router typegen && tsc`, twice, then `db:types --verify` |
+| `npm run lint`         | `eslint .`                                                     |
+| `npm test`             | `vitest run`                                                   |
+| `npm run format`       | `prettier --write .`                                           |
+| `npm run format:check` | `prettier --check .`                                           |
+| `npm run vendor`       | re-vendors `@poc/*`, then runs the rest                        |
+| `npm run e2e`          | the Playwright suite, in Isolation ([e2e](#e2e))               |
+
+- TypeScript and its strictness match the platform's (`~6.0.3`, `strict`, `verbatimModuleSyntax`, `isolatedModules`), because `tsc` type-checks the vendored `@poc/*` source as well as Time's own. The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, which needs `.sst/platform`: `npm ci`'s postinstall installs it with `sst install`.
+- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code: `app/root.test.tsx` the root gate (a User FGA lets in sees the page, anyone else Not permitted with Worker's reason and no page's loader run, FGA not answering a 503 with Try again, `/auth/*` let through) and the Isolated sidebar's Apps; `app/routes.test.ts` which paths `app/routes.ts` serves; `app/routes/workers.test.tsx` the Worker list (filtered, an Administrator's, search, pager and size, Show archived, one, none, a lagging Copy, FGA unavailable, `/workers`) on the seeded Copies; `app/routes/worker.test.tsx` a Worker's page (the header, each link per BatchCheck answer, Isolation, the strip, Not found, an Archived Worker, FGA unavailable), through `app/test/render.tsx`'s `renderAt`; `db/roles.test.ts` what `time_app` may do; `db/migrator.test.ts` the migrator; `db/seed.test.ts` the seeded Copies; `db/migrations.test.ts` that `migrations/index.ts` lists every migration; `app/maintenance.test.ts` the maintenance page with a 503 under Time's entry or the suite's, framed, at its Own URL and in Isolation, `/auth/*` included; `infra/maintenance.test.ts` that the site and the subscriber can read the switch; `app/data/receive-workers.test.ts`, `receive-accounts.test.ts`, `receive-entities.test.ts` and `receive-holidays.test.ts` `receive`, with hand-made Events (each kind and announced, an older version, a repeat, Archived, and the cache cleared or not); `db/subscriber.test.ts` the subscriber's handler, from each source, Notes Events and `Sync finished` acknowledged, and Maintenance; `infra/subscriber.test.ts` its rule's sources and concurrency; `app/lib/fga.server.test.ts` the Administrator check; `infra/fga-link.test.ts` the `TimeFga` link's properties; and `app/routes/not-found.test.ts` that any other path is a 404.
+
+### e2e
+
+A small Playwright suite of Time's own, in Isolation, against the vendored `@poc/stub` standing in for Auth0 and the sign-out record ([ADR 0029](../../docs/adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), as Entities' is. It needs no AWS and no Auth0, but it needs Docker, for the local OpenFGA and Postgres. Run it on demand:
+
+```sh
+npx playwright install chromium   # first time
+npm run e2e
+```
+
+- **Its servers** (`playwright.config.ts`, with ports, URLs, the client and Users in `e2e/config.ts`): the stub at `https://localhost:5385` (`e2e/stub.ts`), with a self-signed certificate `npm run e2e` makes first, and Time as `dev:isolated` runs it at `http://time.poc.localhost:5384`. Ports of their own, so it runs alongside `npm run dev`, the platform's e2e, Holidays' and Entities'.
+- **Its database** is `time_e2e`, in the local container beside Time's dev one: the global setup (`e2e/global-setup.ts`, running `e2e/database.ts`) drops, creates, migrates and seeds it on every run, then Archives Callum Reid's Copy, one of Brightside Homes' Workers, by passing a hand-made `Worker archived` through `receive` (`archivedWorker` in `e2e/config.ts`), and Playwright hands it to Time as `TimeDatabase` (`e2eConnection` in `e2e/config.ts`).
+- **Its FGA store** is `time-e2e`, in the local OpenFGA beside the platform's, Holidays' and Entities'. `npm run e2e` runs `e2e/fga.ts` first, which makes it up to date with the platform's model and fixed tuples, empties it and seeds it with alice its only Administrator, then writes the other Users' tuples (below), then writes its ids to git-ignored `e2e/.fga.json`. Run the suite through `npm run e2e`: Playwright alone fails without that file.
+- **Its Users** (`users` in `e2e/config.ts`), whose tuples `e2e/fga.ts` writes as Worker's and Account's drains would: `alice`, an Administrator, signs in by default; the others with `test.use({ user: … })`. `bob` has no tuples; `paula` is a Payroll manager of Acme Construction; `tom` owns Brightside Homes, with its six Workers on it; `sanne` is a seeded Worker, the Owner of her own Worker alone; and `wendy` is a Workforce manager of Acme Construction, managing only a Worker id Time's Copy doesn't hold.
+- **Its specs** (`e2e/tests/`): `sign-in.spec.ts`, alice gets in and signs out back to the stub's sign-in, and bob and paula see Not permitted with Worker's reason; `workers.spec.ts`, tom's list shows only Brightside Homes' Workers, with search, the pager and Show archived, his search travels onto a Worker's page and back, a Worker's page shows the header over the greyed strip, sanne goes straight to her own page, and wendy sees the empty state.
+
+## The vendored `@poc/*` packages
+
+Time depends on `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history`, `@poc/events` and `@poc/fga`, and, as a dev dependency, `@poc/stub`, as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`, all from one platform commit that admits Time, whose full sha is in their names. They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
+
+- **Never edit `vendor/` by hand**, and never install a `@poc/*` package another way. Re-vendor instead.
+- **Styles:** the root imports `@poc/ui/globals.css`, whose `@source` lines find the classes in the vendored `@poc/ui` and `@poc/chrome` as well as Time's own.
+
+### Re-vendoring
+
+```sh
+npm run vendor
+```
+
+It runs the platform's `npm run pack:poc` in the platform checkout (`POC_PLATFORM`, by default `../..`), which refuses a dirty tree, so commit there first; replaces the tarballs in `vendor/`; rewrites the `file:vendor/…` specifiers in `package.json`; then runs `npm install`, `typecheck`, `lint`, `test` and `format:check`. Commit `vendor/`, `package.json` and `package-lock.json` together.
+
+Re-vendor when the platform raises the Contract floor above the Contract level you vendored, or when you want a newer `@poc/*`. The Shell–App contract changes only additively or by expand and contract ([ADR 0024](../../docs/adr/0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)), so a snapshot keeps working with the live Shell until then.

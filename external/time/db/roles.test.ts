@@ -1,0 +1,155 @@
+// @vitest-environment node
+import { grantAppRole } from "@poc/db";
+import { testDb } from "@poc/db/testing";
+import { sql } from "kysely";
+import { describe, expect, it } from "vitest";
+
+import type { DB } from "./types.ts";
+
+const owner = await testDb<DB>({ owner: true });
+const app = await testDb<DB>();
+
+describe("time_app", () => {
+  it("can read, insert into and update a table the owner creates later, but never delete from it", async () => {
+    // A table as a later migration creates one, after the role step ran.
+    await owner.schema
+      .createTable("things")
+      .addColumn("id", "text", (column) => column.primaryKey())
+      .addColumn("name", "text", (column) => column.notNull())
+      .execute();
+
+    await sql`insert into things (id, name) values ('1', 'Recipher Ltd')`.execute(
+      app,
+    );
+    await sql`update things set name = 'Recipher B.V.' where id = '1'`.execute(
+      app,
+    );
+    const { rows } = await sql<{
+      name: string;
+    }>`select name from things`.execute(app);
+    expect(rows).toEqual([{ name: "Recipher B.V." }]);
+
+    await expect(sql`delete from things`.execute(app)).rejects.toThrow(
+      /permission denied/,
+    );
+  });
+
+  it("can read, add to and change its Copies of Workers, Accounts, Legal Entities, Pay groups and Country-years and its cached lists, but never delete from them", async () => {
+    await grantAppRole(owner, "time", "time_app");
+    const id = "01KH00000000000000000000TA";
+
+    await app
+      .insertInto("workerCopies")
+      .values({
+        id,
+        name: "Tess Tester",
+        role: "Electrician",
+        location: "Leeds",
+        status: "Active",
+        email: "tess@example.com",
+        country: "GB",
+        region: "GB-ENG",
+        startDate: "2024-01-02",
+        accountId: null,
+        payGroupId: null,
+        archived: false,
+        version: 1,
+      })
+      .execute();
+    await app
+      .updateTable("workerCopies")
+      .set({ name: "Tess Testing", version: 2 })
+      .where("id", "=", id)
+      .execute();
+    await app
+      .insertInto("accountCopies")
+      .values({
+        id,
+        name: "Tested Ltd",
+        country: "GB",
+        region: null,
+        ownerEmail: null,
+        archived: false,
+        version: 1,
+      })
+      .execute();
+    await app
+      .insertInto("legalEntityCopies")
+      .values({
+        id,
+        legalName: "Tested Ltd",
+        country: "GB",
+        accountId: null,
+        archived: false,
+        version: 1,
+      })
+      .execute();
+    await app
+      .insertInto("payGroupCopies")
+      .values({
+        id,
+        name: "Monthly",
+        legalEntityId: id,
+        archived: false,
+        version: 1,
+      })
+      .execute();
+    await app
+      .insertInto("holidayCountryYears")
+      .values({ country: "GB", year: 2041, version: 1, holidays: "[]" })
+      .execute();
+    await app
+      .updateTable("holidayCountryYears")
+      .set({ version: 2 })
+      .where("country", "=", "GB")
+      .where("year", "=", 2041)
+      .execute();
+    await app
+      .insertInto("listCache")
+      .values({
+        email: "tess@example.com",
+        relation: "can_view",
+        type: "worker",
+        ids: [id],
+        fetchedAt: new Date(),
+      })
+      .execute();
+
+    expect(
+      await app
+        .selectFrom("workerCopies")
+        .select("name")
+        .where("id", "=", id)
+        .execute(),
+    ).toEqual([{ name: "Tess Testing" }]);
+    for (const table of [
+      "workerCopies",
+      "accountCopies",
+      "legalEntityCopies",
+      "payGroupCopies",
+      "holidayCountryYears",
+      "listCache",
+    ] as const) {
+      await expect(app.deleteFrom(table).execute()).rejects.toThrow(
+        /permission denied/,
+      );
+    }
+  });
+
+  it("has no outbox, as Time publishes nothing", async () => {
+    const {
+      rows: [{ outbox }],
+    } = await sql<{
+      outbox: string | null;
+    }>`select to_regclass('outbox')::text as outbox`.execute(owner);
+    expect(outbox).toBeNull();
+  });
+
+  it("can't create tables, after the role step runs again", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    await expect(
+      app.schema.createTable("others").addColumn("id", "text").execute(),
+    ).rejects.toThrow(/permission denied/);
+  });
+});

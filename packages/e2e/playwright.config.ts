@@ -205,11 +205,12 @@ const shellEnv = {
   SST_RESOURCE_Home: resource(urls.home),
   SST_RESOURCE_Worker: resource(urls.worker),
   SST_RESOURCE_Account: resource(urls.account),
-  // Holidays and Entities are External Apps, which the suite doesn't
-  // run: with no URL, the Shell leaves them out, as on a stage without
-  // a domain.
+  // Holidays, Entities and Time are External Apps, which the suite
+  // doesn't run: with no URL, the Shell leaves them out, as on a stage
+  // without a domain.
   SST_RESOURCE_Holidays: resource(""),
   SST_RESOURCE_Entities: resource(""),
+  SST_RESOURCE_Time: resource(""),
   SST_RESOURCE_Access: resource(urls.access),
   SST_RESOURCE_Service: resource(urls.service),
   SST_RESOURCE_Inbox: resource(urls.inbox),
