@@ -1,0 +1,447 @@
+/**
+ * What every part of Time's Time off (`createTimeOffData`) shares: the
+ * record as the pages show it, a written row and its Change and Event
+ * fields, the calendar and the counted days, overlaps, and the Worker's
+ * advisory lock.
+ */
+import { newId, type Author } from "@poc/db";
+import {
+  type TimeOffEvent,
+  type TimeOffRecord,
+  timeOffDetailTypes,
+  timeSource,
+} from "@poc/events";
+import { addToOutbox } from "@poc/events/server";
+import { addChange } from "@poc/history";
+import { sql, type Kysely, type Transaction } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import { dayNumber, partsOf } from "../lib/days.ts";
+import type { EffectivePolicy } from "../lib/effective-policy.ts";
+import type { Family } from "../lib/policies.ts";
+import {
+  type CountedDay,
+  type OutsideEmployment,
+  standingStates,
+  type TimeOffSpan,
+  type TimeOffState,
+} from "../lib/time-off.ts";
+import {
+  workingCalendarOf,
+  type WorkingCalendar,
+} from "../lib/working-days.ts";
+import { createTimeData } from "./workers.server.ts";
+
+/** Time off as the pages show it, with its Type's name and Family. */
+export interface TimeOff {
+  id: string;
+  workerId: string;
+  typeId: string;
+  typeName: string;
+  family: Family;
+  state: TimeOffState;
+  firstDay: string;
+  /** Its last day, or `null` while it has no end date. */
+  lastDay: string | null;
+  startsAfternoon: boolean;
+  endsMorning: boolean;
+  /** The Working days it counts, or `null` while it has no end date. */
+  days: number | null;
+}
+
+/** The other Time off new Time off would share a half day with. */
+export interface OverlappingTimeOff {
+  id: string;
+  typeName: string;
+  state: TimeOffState;
+  firstDay: string;
+  lastDay: string | null;
+  startsAfternoon: boolean;
+  endsMorning: boolean;
+}
+
+/**
+ * Days refused, for everyone, as they fall before the Worker's Start date
+ * or after their Leaving date (`outsideEmployment`).
+ */
+export type OutsideEmploymentFailure =
+  | { ok: false; failure: "beforeStartDate"; startDate: string }
+  | { ok: false; failure: "afterLeavingDate"; leavingDate: string };
+
+/** A Worker as Time off's writes and pages need them. */
+export interface TimeOffWorker {
+  id: string;
+  country: string;
+  accountId: string | null;
+  archived: boolean;
+  /** Their first day employed, from which their Entitlements run. */
+  startDate: string;
+  /** Their last day employed, if one is set: their Entitlements run to it. */
+  leavingDate: string | null;
+}
+
+/**
+ * How new Time off is entered: by its Worker, or, `recording`, by an
+ * Approver for them, unbound by the Type's backdating limit, and Leave
+ * needing approval Approved as recorded.
+ */
+export interface RecordingOptions {
+  recording?: boolean;
+}
+
+/** A `time_off` row's columns, as a write gives them back. */
+export const writtenColumns = [
+  "id",
+  "workerId",
+  "typeId",
+  "state",
+  "firstDay",
+  "lastDay",
+  "startsAfternoon",
+  "endsMorning",
+  "version",
+  "updatedAt",
+  "updatedBy",
+] as const;
+
+/** A `time_off` row as a write gives it back. */
+export interface WrittenTimeOff {
+  id: string;
+  workerId: string;
+  typeId: string;
+  state: TimeOffState;
+  firstDay: string;
+  lastDay: string | null;
+  startsAfternoon: boolean;
+  endsMorning: boolean;
+  version: number;
+  updatedAt: Date;
+  updatedBy: Author;
+}
+
+/** Time off as its Events carry it, whole, with the days it counts. */
+export function timeOffRecordOf(
+  row: WrittenTimeOff,
+  days: number | null,
+): TimeOffRecord {
+  return {
+    id: row.id,
+    workerId: row.workerId,
+    typeId: row.typeId,
+    state: row.state,
+    firstDay: row.firstDay,
+    lastDay: row.lastDay,
+    startsAfternoon: row.startsAfternoon,
+    endsMorning: row.endsMorning,
+    days,
+    version: row.version,
+    updatedAt: row.updatedAt.toISOString(),
+    updatedBy: row.updatedBy,
+  };
+}
+
+/** The fields Time off's Changes hold: Type, state, dates, Half days and days. */
+export const changeFields = (row: WrittenTimeOff, days: number | null) => ({
+  id: row.id,
+  version: row.version,
+  typeId: row.typeId,
+  state: row.state,
+  firstDay: row.firstDay,
+  lastDay: row.lastDay,
+  startsAfternoon: row.startsAfternoon,
+  endsMorning: row.endsMorning,
+  days,
+});
+
+/** A written row's span, its dates and Half days. */
+export const spanOf = ({
+  firstDay,
+  lastDay,
+  startsAfternoon,
+  endsMorning,
+}: WrittenTimeOff) => ({ firstDay, lastDay, startsAfternoon, endsMorning });
+
+/** The total of counted days. */
+export const totalOf = (days: readonly { amount: number }[]) =>
+  days.reduce((total, { amount }) => total + amount, 0);
+
+/**
+ * How the Worker's Effective Policy backdates the Type with `typeId`, or
+ * `undefined` when it doesn't offer it any more.
+ */
+export const backdatingOf = (policy: EffectivePolicy, typeId: string) =>
+  policy.types.find(({ type }) => type.id === typeId)?.settings.backdating;
+
+/** `outsideEmployment`'s problem as a write's failure. */
+export const outsideFailure = (
+  outside: OutsideEmployment,
+): OutsideEmploymentFailure =>
+  outside.problem === "beforeStartDate"
+    ? { ok: false, failure: "beforeStartDate", startDate: outside.startDate }
+    : {
+        ok: false,
+        failure: "afterLeavingDate",
+        leavingDate: outside.leavingDate,
+      };
+
+/** The exclusion constraint refusing Standing Time off that overlaps. */
+export const noOverlap = "time_off_no_overlap";
+
+/** The partial unique index refusing a second Open Absence. */
+export const oneOpen = "time_off_open_key";
+
+/** The half-day slot `firstDay` starts at, in its afternoon or not. */
+export const firstSlotOf = (firstDay: string, startsAfternoon: boolean) =>
+  dayNumber(firstDay) * 2 + (startsAfternoon ? 1 : 0);
+
+/**
+ * The Worker's Working days over the calendar years `from` to `to` touch,
+ * read on `on`, or none when Time doesn't hold them.
+ */
+export async function calendarFor(
+  on: Kysely<DB>,
+  workerId: string,
+  from: string,
+  to: string,
+): Promise<WorkingCalendar | undefined> {
+  const years = [];
+  for (let year = partsOf(from).year; year <= partsOf(to).year; year++) {
+    years.push(year);
+  }
+  const input = await createTimeData(on).workingCalendarInput(workerId, years);
+  return input && workingCalendarOf(input);
+}
+
+/** The counted days of the Time off with `id`, as numbers. */
+export async function countedOf(
+  on: Kysely<DB>,
+  id: string,
+): Promise<CountedDay[]> {
+  return (
+    await on
+      .selectFrom("timeOffDays")
+      .select(["date", "amount"])
+      .where("timeOffId", "=", id)
+      .orderBy("date")
+      .execute()
+  ).map(({ date, amount }) => ({ date, amount: Number(amount) }));
+}
+
+/**
+ * The Worker's Standing Time off with an end date touching `from` to
+ * `to`, other than `except`, by first day: what Open Absence over those
+ * days runs into, and doesn't count.
+ */
+export async function standingWithin(
+  on: Kysely<DB>,
+  workerId: string,
+  from: string,
+  to: string,
+  except?: string,
+): Promise<OverlappingTimeOff[]> {
+  return on
+    .selectFrom("timeOff")
+    .innerJoin("types", "types.id", "timeOff.typeId")
+    .select([
+      "timeOff.id",
+      "types.name as typeName",
+      "timeOff.state",
+      "timeOff.firstDay",
+      "timeOff.lastDay",
+      "timeOff.startsAfternoon",
+      "timeOff.endsMorning",
+    ])
+    .where("timeOff.workerId", "=", workerId)
+    .where("timeOff.state", "in", standingStates)
+    .where("timeOff.lastDay", "is not", null)
+    .where("timeOff.firstDay", "<=", to)
+    .where("timeOff.lastDay", ">=", from)
+    .$if(except !== undefined, (query) =>
+      query.where("timeOff.id", "!=", except!),
+    )
+    .orderBy("timeOff.firstDay")
+    .execute();
+}
+
+/** Spans of Time off that has an end date. */
+export const spansOf = (pieces: readonly OverlappingTimeOff[]): TimeOffSpan[] =>
+  pieces.flatMap((piece) =>
+    piece.lastDay === null ? [] : [{ ...piece, lastDay: piece.lastDay }],
+  );
+
+/**
+ * The Standing Time off of `workerId` sharing a half day with the slots
+ * `from` to `to` (`slotsOf`), in `trx`: with an end date, by its slots;
+ * an Open Absence, by its days to `today`, the days it holds so far.
+ */
+export const overlapping = (
+  trx: Kysely<DB>,
+  workerId: string,
+  { from, to }: { from: number; to: number },
+  today: string,
+  except?: string,
+  held?: { from: number; to: number },
+) => {
+  const wanted = sql`int4range(${from}::int, ${to}::int, '[]')`;
+  // Open Absence may have run into the slots `except` held already: only
+  // those newly covered must be free of it.
+  const fresh = (
+    held
+      ? [
+          { from, to: Math.min(to, held.from - 1) },
+          { from: Math.max(from, held.to + 1), to },
+        ]
+      : [{ from, to }]
+  ).filter((piece) => piece.from <= piece.to);
+  return trx
+    .selectFrom("timeOff")
+    .innerJoin("types", "types.id", "timeOff.typeId")
+    .select([
+      "timeOff.id",
+      "types.name as typeName",
+      "timeOff.state",
+      "timeOff.firstDay",
+      "timeOff.lastDay",
+      "timeOff.startsAfternoon",
+      "timeOff.endsMorning",
+    ])
+    .where("timeOff.workerId", "=", workerId)
+    .where("timeOff.state", "in", standingStates)
+    .$if(except !== undefined, (query) =>
+      query.where("timeOff.id", "!=", except!),
+    )
+    .where((eb) =>
+      eb.or([
+        eb.and([
+          eb("timeOff.lastDay", "is not", null),
+          eb(sql`time_off.slots`, "&&", wanted),
+        ]),
+        eb.and([
+          eb("timeOff.lastDay", "is", null),
+          eb.or(
+            fresh.map((piece) =>
+              eb(
+                sql`int4range(
+                  (time_off.first_day - date '1970-01-01') * 2 + time_off.starts_afternoon::int,
+                  (${today}::date - date '1970-01-01') * 2 + 1,
+                  '[]'
+                )`,
+                "&&",
+                sql`int4range(${piece.from}::int, ${piece.to}::int, '[]')`,
+              ),
+            ),
+          ),
+        ]),
+      ]),
+    )
+    .orderBy("timeOff.firstDay")
+    .executeTakeFirst();
+};
+
+/** Time off as the pages show it, with its Type and counted days. */
+export const timeOffQuery = (on: Kysely<DB>) =>
+  on
+    .selectFrom("timeOff")
+    .innerJoin("types", "types.id", "timeOff.typeId")
+    .select((eb) => [
+      "timeOff.id",
+      "timeOff.workerId",
+      "timeOff.typeId",
+      "types.name as typeName",
+      "types.family",
+      "timeOff.state",
+      "timeOff.firstDay",
+      "timeOff.lastDay",
+      "timeOff.startsAfternoon",
+      "timeOff.endsMorning",
+      eb
+        .selectFrom("timeOffDays")
+        .select((days) => days.fn.sum<string>("amount").as("days"))
+        .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
+        .as("days"),
+    ]);
+
+/** A row of `timeOffQuery` as a `TimeOff`. */
+export const timeOffOf = ({
+  days,
+  ...row
+}: {
+  days: string | null;
+} & Omit<TimeOff, "days">): TimeOff => ({
+  ...row,
+  days: row.lastDay === null ? null : Number(days ?? 0),
+});
+
+/**
+ * The row of the Worker's Time off with `id`, locked until `trx` ends,
+ * or none when they have no such Time off.
+ */
+export const lockedRow = (
+  trx: Transaction<DB>,
+  { id, workerId }: { id: string; workerId: string },
+) =>
+  trx
+    .selectFrom("timeOff")
+    .select(writtenColumns)
+    .where("id", "=", id)
+    .where("workerId", "=", workerId)
+    .forUpdate()
+    .executeTakeFirst();
+
+/**
+ * Adds the Edited Change `by` made to Time off, from `before` to `after`,
+ * with its `reason`, if any, and `Time off changed` in the outbox, whose
+ * `before` holds what the Change's does (ADR 0019).
+ */
+export async function announceChanged(
+  trx: Transaction<DB>,
+  by: Author,
+  {
+    before,
+    beforeDays,
+    after,
+    afterDays,
+    typeName,
+    reason,
+  }: {
+    before: WrittenTimeOff;
+    beforeDays: number | null;
+    after: WrittenTimeOff;
+    afterDays: number | null;
+    typeName: string;
+    reason?: string;
+  },
+): Promise<void> {
+  const changedBefore = await addChange(trx, {
+    record: "time-off",
+    kind: "edited",
+    by,
+    ...(reason ? { reason } : {}),
+    before: changeFields(before, beforeDays),
+    after: changeFields(after, afterDays),
+  });
+  await addToOutbox(trx, {
+    source: timeSource,
+    detailType: timeOffDetailTypes.changed,
+    detail: {
+      id: newId(),
+      by,
+      timeOff: timeOffRecordOf(after, afterDays),
+      ...(changedBefore ? { before: changedBefore } : {}),
+      ...(reason ? { reason } : {}),
+      typeName,
+    },
+  } satisfies TimeOffEvent);
+}
+
+/**
+ * Takes the advisory lock on the Worker with `workerId`'s Time off until
+ * `trx` ends: every write to a Worker's Time off takes it (ADR 0067), so
+ * Open Absence, which the constraint leaves out, is checked by one write
+ * at a time.
+ */
+export async function lockWorker(trx: Transaction<DB>, workerId: string) {
+  await sql`select pg_advisory_xact_lock(hashtext(${`time_off:${workerId}`}))`.execute(
+    trx,
+  );
+}

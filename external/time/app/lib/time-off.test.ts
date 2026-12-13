@@ -18,7 +18,7 @@ import {
 } from "./time-off.ts";
 import type { WorkingCalendar } from "./working-days.ts";
 
-// Counting Time off (ADR 0066, #684): the Working days inside it, a Half
+// Counting Time off (ADR 0066): the Working days inside it, a Half
 // day at either end counting 0.5, and what it passes over without counting.
 
 /** Christmas 2026 in England, with Acme's shutdown on Christmas Eve. */

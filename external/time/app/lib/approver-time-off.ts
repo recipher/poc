@@ -1,12 +1,12 @@
 /**
- * What an Approver may do to a Worker's Time off on their page in Team
- * (#690): correct the dates of any Standing Time off with a last day, days
- * gone included; cancel anything Approved or Recorded, at any time; and
- * end Open Absence. A Requested request is declined, not cancelled
- * (`Decide`). Correcting and cancelling are deciding (`can_decide_time`),
- * so never on one's own; ending is recording Absence (`can_manage_time`).
- * An Archived Worker's Time off may only be cancelled or ended. Pure and
- * client-safe.
+ * What an Approver may do to a Worker's Time off on their page in Team:
+ * correct the dates of any Standing Time off, days gone included, Open
+ * Absence's first day among them; cancel anything Approved or Recorded, at
+ * any time; and end Open Absence. A Requested request is declined, not
+ * cancelled (`Decide`). Correcting and cancelling are deciding
+ * (`can_decide_time`), so never on one's own; ending is recording Absence
+ * (`can_manage_time`). An Archived Worker's Time off may be corrected only
+ * to cut it, which the data says when it refuses. Pure and client-safe.
  */
 import type { TimeOffState } from "./time-off.ts";
 
@@ -19,20 +19,18 @@ export interface ApproverMay {
 
 /**
  * What an Approver may do to `timeOff`: `decides` when they hold
- * `can_decide_time` on its Worker, who is `archived` or not.
+ * `can_decide_time` on its Worker.
  */
 export function approverMay(
   timeOff: { state: TimeOffState; lastDay: string | null },
-  { decides, archived }: { decides: boolean; archived: boolean },
+  { decides }: { decides: boolean },
 ): ApproverMay {
   const open = timeOff.state === "recorded" && timeOff.lastDay === null;
   const standing = ["requested", "approved", "recorded"].includes(
     timeOff.state,
   );
   return {
-    ...(decides && !archived && standing && !open
-      ? { correct: true as const }
-      : {}),
+    ...(decides && standing ? { correct: true as const } : {}),
     ...(decides &&
     (timeOff.state === "approved" || timeOff.state === "recorded")
       ? { cancel: true as const }

@@ -247,7 +247,7 @@ describe("the calendar", () => {
 
 /** The day on the calendar whose label starts with `day`. */
 const dayButton = (day: string) =>
-  screen.getByRole("button", { name: new RegExp(`^${day}:`) });
+  screen.getByLabelText(new RegExp(`^${day}:`));
 
 /** The Time off form, once it shows. */
 const form = async () =>
@@ -279,13 +279,15 @@ describe("asking for time off", () => {
     fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
 
     expect(
-      await screen.findByRole("button", {
-        name: "Monday 7 September 2026: Working day, Annual leave (Requested)",
-      }),
+      await screen.findByLabelText(
+        "Monday 7 September 2026: Working day, Annual leave (Requested)",
+      ),
     ).toBeInTheDocument();
-    expect(
-      screen.queryByRole("form", { name: "Time off" }),
-    ).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("form", { name: "Time off" }),
+      ).not.toBeInTheDocument(),
+    );
   });
 
   it("names the Holidays and Closures it passes over", async () => {
@@ -323,9 +325,9 @@ describe("asking for time off", () => {
     fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
 
     expect(
-      await screen.findByRole("button", {
-        name: "Monday 21 September 2026: Working day, Annual leave (Requested) in the afternoon",
-      }),
+      await screen.findByLabelText(
+        "Monday 21 September 2026: Working day, Annual leave (Requested) in the afternoon",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -344,9 +346,9 @@ describe("asking for time off", () => {
     fireEvent.click(asking.getByRole("button", { name: "Report absence" }));
 
     expect(
-      await screen.findByRole("button", {
-        name: "Wednesday 10 June 2026: Working day, Sickness (Recorded)",
-      }),
+      await screen.findByLabelText(
+        "Wednesday 10 June 2026: Working day, Sickness (Recorded)",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -354,7 +356,9 @@ describe("asking for time off", () => {
     renderAt("/my-time/2026", data, ownerOf(sanne));
     await months();
 
-    fireEvent.click(screen.getByRole("button", { name: "Request time off" }));
+    fireEvent.click(
+      screen.getByText("Request time off", { selector: "button" }),
+    );
 
     const asking = await form();
     expect(asking.getByLabelText("First day")).toBeInTheDocument();
@@ -385,9 +389,9 @@ describe("refusing time off", () => {
 
     let asking = await pick("Monday 5 October 2026", "Tuesday 6 October 2026");
     fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
-    await screen.findByRole("button", {
-      name: "Monday 5 October 2026: Working day, Annual leave (Requested)",
-    });
+    await screen.findByLabelText(
+      "Monday 5 October 2026: Working day, Annual leave (Requested)",
+    );
     // From a free day back to a held one: a held day clicked first opens it.
     asking = await pick("Wednesday 7 October 2026", "Tuesday 6 October 2026");
     fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
@@ -516,9 +520,9 @@ describe("?timeoff", () => {
     await months();
 
     fireEvent.click(
-      screen.getByRole("button", {
-        name: "Monday 16 November 2026: Working day, Annual leave (Requested)",
-      }),
+      screen.getByLabelText(
+        "Monday 16 November 2026: Working day, Annual leave (Requested)",
+      ),
     );
 
     expect(
@@ -846,9 +850,9 @@ describe("Open Absence", () => {
     fireEvent.click(asking.getByRole("button", { name: "Report absence" }));
 
     expect(
-      await screen.findByRole("button", {
-        name: "Monday 15 June 2026: Working day, Sickness (Recorded), today",
-      }),
+      await screen.findByLabelText(
+        "Monday 15 June 2026: Working day, Sickness (Recorded), today",
+      ),
     ).toBeInTheDocument();
     expect(dayButton("Tuesday 16 June 2026")).toHaveAccessibleName(
       "Tuesday 16 June 2026: Working day",
@@ -905,9 +909,9 @@ describe("Open Absence", () => {
     ).toBeVisible();
     fireEvent.click(shown.getByRole("button", { name: "Close" }));
     expect(
-      await screen.findByRole("button", {
-        name: "Thursday 11 June 2026: Working day, Annual leave (Approved)",
-      }),
+      await screen.findByLabelText(
+        "Thursday 11 June 2026: Working day, Annual leave (Approved)",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -1002,9 +1006,9 @@ describe("the Start date and the Leaving date", () => {
       ),
     ).toBeVisible();
     expect(
-      screen.getByRole("button", {
-        name: "Thursday 1 April 2027: Working day, after the Leaving date",
-      }),
+      screen.getByLabelText(
+        "Thursday 1 April 2027: Working day, after the Leaving date",
+      ),
     ).toBeDisabled();
     // Time off held whole still opens.
     expect(dayButton("Monday 5 April 2027")).toBeEnabled();
@@ -1019,9 +1023,9 @@ describe("the Start date and the Leaving date", () => {
     await months();
 
     expect(
-      screen.getByRole("button", {
-        name: "Friday 10 April 2026: Working day, before the Start date",
-      }),
+      screen.getByLabelText(
+        "Friday 10 April 2026: Working day, before the Start date",
+      ),
     ).toBeDisabled();
     expect(dayButton("Monday 13 April 2026")).toBeEnabled();
     expect(

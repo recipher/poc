@@ -16,12 +16,12 @@ import { seededWorkers } from "./seeded-workers.ts";
 import type { DB } from "./types.ts";
 
 /**
- * Time's own records off production (#698): Types, Policies, Adjustments
- * and Time off in every state, written through Time's own data functions,
- * so each has its History and counted days, by the seeded Users who would
- * have acted: each Worker for their own Time off, their Account's Owner
- * for its decisions, and System for an Administrator's writes, since no
- * seeded User is one. Dated relative to `today`, the day it runs (or the
+ * Time's own records off production: Types, Policies, Adjustments and Time
+ * off in every state, written through Time's own data functions, so each
+ * has its History and counted days, by the seeded Users who would have
+ * acted: each Worker for their own Time off, their Account's Owner for its
+ * decisions, and System for an Administrator's writes (`administrator`).
+ * Dated relative to `today`, the day it runs (or the
  * e2e run's fixed today).
  *
  * It writes only when Time holds no Type at all, so a second deploy, or a
@@ -129,6 +129,15 @@ function seededWorker(name: string) {
   return { id: worker.id, author: seededUser(worker.name, worker.email) };
 }
 
+/**
+ * The Author of what an Administrator would have done: System, since no
+ * seeded User is one. A stage's Administrators are made by hand
+ * (`npm run fga:administrator`), and locally from `POC_ADMINISTRATORS`, so
+ * the seed can't know who they are; alice is one only in the e2e suite's
+ * own store, never on a stage.
+ */
+const administrator: Author = SYSTEM;
+
 /** The seeded Account Owners, who decide their Workers' requests. */
 const priya = seededUser("Priya Shah", "priyashah@recipher.co.uk");
 const tom = seededUser("Tom Hughes", "tomhughes@recipher.co.uk");
@@ -147,13 +156,13 @@ const leave = (allowance: number | null): TypeSettings => ({
 
 /**
  * The Types, Study leave Archived, then the Policies: the Default's Types,
- * and the Country and Account Policies over it, by System.
+ * and the Country and Account Policies over it, by `administrator`.
  */
 async function seedTypesAndPolicies(
   db: Kysely<DB>,
   publisher: Publisher<TimeEvent>,
 ): Promise<SeededTypes> {
-  const policies = createPoliciesData(db, SYSTEM, publisher);
+  const policies = createPoliciesData(db, administrator, publisher);
   const type = async (name: string, family: Family) => {
     const added = await policies.addType({ name, family });
     if (!added.ok) throw new Error(`Time's seed couldn't add ${name}`);
@@ -224,14 +233,14 @@ async function seedTypesAndPolicies(
   return types;
 }
 
-/** The Adjustments, for this Leave year, by System. */
+/** The Adjustments, for this Leave year, by `administrator`. */
 async function seedAdjustments(
   db: Kysely<DB>,
   publisher: Publisher<TimeEvent>,
   types: SeededTypes,
   today: string,
 ) {
-  const entitlements = createEntitlementsData(db, SYSTEM, publisher);
+  const entitlements = createEntitlementsData(db, administrator, publisher);
   const adjust = async (
     worker: string,
     typeId: string,

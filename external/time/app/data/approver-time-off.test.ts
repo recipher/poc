@@ -9,9 +9,10 @@ import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import type { TimeOffState } from "../lib/time-off.ts";
 import { createPoliciesData } from "./policies.server.ts";
-import { createTimeOffData, type NewTimeOff } from "./time-off.server.ts";
+import type { NewTimeOff } from "./own-time-off.server.ts";
+import { createTimeOffData } from "./time-off.server.ts";
 
-// An Approver records, corrects, cancels and ends Time off (#690): each
+// An Approver records, corrects, cancels and ends Time off: each
 // write, each refusal, the correction's day rows, History and the outbox.
 // Every case takes its own Worker, so none clashes with another's.
 
@@ -358,6 +359,187 @@ describe("an Approver correcting Time off's dates", () => {
         today,
       ),
     ).toEqual({ ok: false, failure: "notFound" });
+  });
+});
+
+describe("an Approver correcting Open Absence's first day", () => {
+  /** Reports Open Absence of Sickness for `workerId` from `firstDay`. */
+  async function opened(workerId: string, firstDay: string) {
+    const result = await data.addOpenAbsence(
+      { workerId, typeId: sickness.id, firstDay, startsAfternoon: false },
+      today,
+      { recording: true },
+    );
+    if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+    return result.value;
+  }
+  /** Moves the Open Absence `id` of `workerId` to start on `firstDay`. */
+  const move = (
+    workerId: string,
+    id: string,
+    firstDay: string,
+    startsAfternoon = false,
+  ) =>
+    data.correctOpenAbsence({ id, workerId, firstDay, startsAfternoon }, today);
+
+  it("moves it earlier or later, keeping it open, counting days newly covered and dropping the rest", async () => {
+    const callum = worker("Callum Reid");
+    // Wednesday 10 June to today, Monday 15th, a Holiday in Scotland, where
+    // Callum works: 3 Working days so far.
+    const absence = await opened(callum.id, "2026-06-10");
+
+    expect(await move(callum.id, absence.id, "2026-06-08")).toMatchObject({
+      ok: true,
+      value: {
+        state: "recorded",
+        firstDay: "2026-06-08",
+        lastDay: null,
+        days: null,
+      },
+    });
+    expect((await daysOf(absence.id)).map(({ date }) => date)).toEqual(
+      ["08", "09", "10", "11", "12"].map((day) => `2026-06-${day}`),
+    );
+
+    expect(await move(callum.id, absence.id, "2026-06-11", true)).toMatchObject(
+      {
+        ok: true,
+        value: { firstDay: "2026-06-11", startsAfternoon: true, lastDay: null },
+      },
+    );
+    expect(await daysOf(absence.id)).toEqual([
+      { date: "2026-06-11", amount: "0.5" },
+      { date: "2026-06-12", amount: "1.0" },
+    ]);
+    expect(
+      (await data.ownTimeOff(callum.id, absence.id, today))?.open?.soFar,
+    ).toBe(1.5);
+  });
+
+  it("adds an Edited Change by the Approver and announces Time off changed", async () => {
+    const oliver = worker("Oliver Bennett");
+    const absence = await opened(oliver.id, "2026-06-10");
+    publisher = memoryPublisher<TimeEvent>();
+    data = createTimeOffData(db, tom, publisher);
+
+    await move(oliver.id, absence.id, "2026-06-09");
+
+    const { changes } = await readHistory(db, {
+      records: [{ record: "time-off", id: absence.id }],
+    });
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      by: tom,
+      before: { firstDay: "2026-06-10" },
+      after: { firstDay: "2026-06-09" },
+    });
+    expect(publisher.published).toEqual([
+      expect.objectContaining({
+        detailType: "Time off changed",
+        detail: expect.objectContaining({
+          by: tom,
+          timeOff: expect.objectContaining({
+            firstDay: "2026-06-09",
+            lastDay: null,
+            days: null,
+          }),
+        }),
+      }),
+    ]);
+  });
+
+  it("refuses a first day after today, the same one, one another's first half day holds, one before the Start date, and Time off with a last day", async () => {
+    const juliana = worker("Juliana Ospina");
+    const leave = await recorded(timeOff(juliana.id, annual.id, "2026-06-03"));
+    const absence = await opened(juliana.id, "2026-06-09");
+    await owner
+      .updateTable("workerCopies")
+      .set({ startDate: "2026-06-02" })
+      .where("id", "=", juliana.id)
+      .execute();
+
+    expect(await move(juliana.id, absence.id, "2026-06-16")).toEqual({
+      ok: false,
+      failure: "notOpenable",
+    });
+    expect(await move(juliana.id, absence.id, "2026-06-09")).toEqual({
+      ok: false,
+      failure: "unchanged",
+    });
+    expect(await move(juliana.id, absence.id, "2026-06-03")).toMatchObject({
+      ok: false,
+      failure: "overlaps",
+      other: { id: leave.id },
+    });
+    expect(await move(juliana.id, absence.id, "2026-06-01")).toEqual({
+      ok: false,
+      failure: "beforeStartDate",
+      startDate: "2026-06-02",
+    });
+    expect(await move(juliana.id, leave.id, "2026-06-02")).toEqual({
+      ok: false,
+      failure: "notAllowed",
+    });
+    // Starting on the 4th, it runs into nothing.
+    expect(await move(juliana.id, absence.id, "2026-06-04")).toMatchObject({
+      ok: true,
+    });
+  });
+});
+
+describe("an Approver correcting an Archived Worker's Time off", () => {
+  it("cuts their Time off, Open Absence included, but newly covers no day", async () => {
+    const aoife = worker("Aoife Byrne");
+    const leave = await recorded(
+      timeOff(aoife.id, annual.id, "2026-07-06", "2026-07-08"),
+    );
+    const open = await data.addOpenAbsence(
+      {
+        workerId: aoife.id,
+        typeId: sickness.id,
+        firstDay: "2026-06-10",
+        startsAfternoon: false,
+      },
+      today,
+      { recording: true },
+    );
+    const { id: absence } = (open as { value: { id: string } }).value;
+    await owner
+      .updateTable("workerCopies")
+      .set({ archived: true })
+      .where("id", "=", aoife.id)
+      .execute();
+    const correct = (firstDay: string, lastDay: string) =>
+      data.correctTimeOff(
+        { ...timeOff(aoife.id, annual.id, firstDay, lastDay), id: leave.id },
+        today,
+      );
+    const move = (firstDay: string) =>
+      data.correctOpenAbsence(
+        { id: absence, workerId: aoife.id, firstDay, startsAfternoon: false },
+        today,
+      );
+
+    expect(await correct("2026-07-06", "2026-07-09")).toEqual({
+      ok: false,
+      failure: "onlyCutting",
+    });
+    expect(await correct("2026-07-03", "2026-07-07")).toEqual({
+      ok: false,
+      failure: "onlyCutting",
+    });
+    expect(await correct("2026-07-06", "2026-07-07")).toMatchObject({
+      ok: true,
+      value: { days: 2 },
+    });
+    expect(await move("2026-06-09")).toEqual({
+      ok: false,
+      failure: "onlyCutting",
+    });
+    expect(await move("2026-06-11")).toMatchObject({
+      ok: true,
+      value: { firstDay: "2026-06-11" },
+    });
   });
 });
 

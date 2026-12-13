@@ -20,7 +20,7 @@ import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
 import { action } from "./policies-entitlements";
 
-// The Entitlements tab and its Adjustments (#692). Each case uses its own
+// The Entitlements tab and its Adjustments. Each case uses its own
 // Workers, so none clashes with another's.
 
 const db = await testDb<DB>();

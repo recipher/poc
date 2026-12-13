@@ -565,14 +565,14 @@ describe("a Worker's year in Team", () => {
     await months();
 
     expect(
-      screen.getByRole("button", {
-        name: "Monday 2 November 2026: Working day, Annual leave (Requested)",
-      }),
+      screen.getByLabelText(
+        "Monday 2 November 2026: Working day, Annual leave (Requested)",
+      ),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole("button", {
-        name: "Monday 8 June 2026: Working day, Sickness (Recorded)",
-      }),
+      screen.getByLabelText(
+        "Monday 8 June 2026: Working day, Sickness (Recorded)",
+      ),
     ).toBeInTheDocument();
     const key = screen.getByRole("region", { name: "Key" });
     expect(within(key).getByText("Sickness")).toBeVisible();
@@ -584,9 +584,9 @@ describe("a Worker's year in Team", () => {
     await months();
 
     fireEvent.click(
-      screen.getByRole("button", {
-        name: "Wednesday 10 June 2026: Working day, Sickness (Recorded)",
-      }),
+      screen.getByLabelText(
+        "Wednesday 10 June 2026: Working day, Sickness (Recorded)",
+      ),
     );
 
     const shown = await opened();
@@ -679,9 +679,9 @@ describe("a Worker's year in Team", () => {
     await months();
 
     expect(
-      screen.getByRole("button", {
-        name: "Monday 2 March 2026: Working day, Annual leave (Approved)",
-      }),
+      screen.getByLabelText(
+        "Monday 2 March 2026: Working day, Annual leave (Approved)",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -852,6 +852,18 @@ describe("deciding requests", () => {
     ).toBeVisible();
   });
 
+  it("says what a leaving Worker's request leaves of their pro-rated Balance", async () => {
+    // Kenji leaves on 31 March 2027: 90 of 2027's 365 days of 25 is 6.5.
+    const kenji = worker("Kenji Watanabe");
+    await held(kenji, annual, "2027-02-15", "2027-02-16");
+    renderAt(`/team/${kenji.id}/2027`, data, approverOf(kenji.id));
+
+    const [card] = await cards();
+    expect(
+      within(card!).getByText("Leaves 4.5 days of Annual leave."),
+    ).toBeVisible();
+  });
+
   it("says who else of the Account is off then, Requested included, tinted at half the Account", async () => {
     renderAt(`/team/${lotte.id}/2026`, data, cobaltApprover);
 
@@ -892,9 +904,9 @@ describe("deciding requests", () => {
     fireEvent.click(within(card!).getByRole("button", { name: "Approve" }));
 
     expect(
-      await screen.findByRole("button", {
-        name: "Monday 6 July 2026: Working day, Annual leave (Approved)",
-      }),
+      await screen.findByLabelText(
+        "Monday 6 July 2026: Working day, Annual leave (Approved)",
+      ),
     ).toBeInTheDocument();
     expect(
       (await page()).queryByRole("region", { name: "To decide" }),
@@ -946,9 +958,9 @@ describe("deciding requests", () => {
     fireEvent.click(within(card!).getByRole("button", { name: "Approve" }));
 
     expect(
-      await screen.findByRole("button", {
-        name: "Monday 22 June 2026: Working day, Annual leave (Approved)",
-      }),
+      await screen.findByLabelText(
+        "Monday 22 June 2026: Working day, Annual leave (Approved)",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -1208,7 +1220,7 @@ describe("recording, correcting, cancelling and ending", () => {
     return shown;
   };
   const dayButton = (day: string) =>
-    screen.getByRole("button", { name: new RegExp(`^${day}:`) });
+    screen.getByLabelText(new RegExp(`^${day}:`));
   /** The recording dialog's form, once it shows. */
   const recording = async () =>
     within(await screen.findByRole("form", { name: "Time off" }));
@@ -1250,9 +1262,9 @@ describe("recording, correcting, cancelling and ending", () => {
     fireEvent.click(form.getByRole("button", { name: "Record leave" }));
 
     expect(
-      await screen.findByRole("button", {
-        name: "Monday 1 June 2026: Working day, Annual leave (Approved)",
-      }),
+      await screen.findByLabelText(
+        "Monday 1 June 2026: Working day, Annual leave (Approved)",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -1260,10 +1272,12 @@ describe("recording, correcting, cancelling and ending", () => {
     renderAt(`/team/${carolina.id}/2026`, data, approverOf(carolina.id));
     await page();
 
-    fireEvent.click(screen.getByRole("button", { name: "Record time off" }));
+    fireEvent.click(
+      screen.getByText("Record time off", { selector: "button" }),
+    );
     const form = await recording();
     expect(form.getByLabelText("First day")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(form.getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
       expect(
         screen.queryByRole("form", { name: "Time off" }),
@@ -1292,9 +1306,9 @@ describe("recording, correcting, cancelling and ending", () => {
     fireEvent.click(form.getByRole("button", { name: "Record absence" }));
 
     expect(
-      await screen.findByRole("button", {
-        name: "Monday 15 June 2026: Working day, Sickness (Recorded), today",
-      }),
+      await screen.findByLabelText(
+        "Monday 15 June 2026: Working day, Sickness (Recorded), today",
+      ),
     ).toBeInTheDocument();
   });
 
@@ -1393,7 +1407,7 @@ describe("recording, correcting, cancelling and ending", () => {
     expect(leave).toBeTruthy();
   });
 
-  it("offers no recording, nor correcting, on an Archived Worker's page, but cancelling", async () => {
+  it("offers no recording on an Archived Worker's page, but correcting, only to cut, and cancelling", async () => {
     const id = "01KZ0000000000000000000TA2";
     await owner
       .insertInto("timeOff")
@@ -1418,12 +1432,62 @@ describe("recording, correcting, cancelling and ending", () => {
     expect(
       shown.getByRole("button", { name: "Cancel time off" }),
     ).toBeVisible();
+    expect(shown.getByRole("button", { name: "Correct dates" })).toBeVisible();
     expect(
-      shown.queryByRole("button", { name: "Correct dates" }),
+      screen.queryByText("Record time off", { selector: "button" }),
     ).not.toBeInTheDocument();
     expect(
-      screen.queryByRole("button", { name: "Record time off" }),
-    ).not.toBeInTheDocument();
+      await post(
+        archived.id,
+        {
+          intent: "change-time-off",
+          id,
+          firstDay: "2026-03-03",
+          lastDay: "2026-03-04",
+        },
+        approverOf(archived.id),
+      ),
+    ).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: {
+          form: "They’re Archived, so a correction can only take days off",
+        },
+      },
+    });
+  });
+
+  it("corrects Open Absence's first day, keeping it open", async () => {
+    const ines = worker("Inês Carvalho");
+    const absence = await timeOff.addOpenAbsence(
+      {
+        workerId: ines.id,
+        typeId: sickness.id,
+        firstDay: "2026-06-10",
+        startsAfternoon: false,
+      },
+      "2026-06-15",
+    );
+    const { id } = (absence as { value: { id: string } }).value;
+    renderAt(`/team/${ines.id}/2026?timeoff=${id}`, data, approverOf(ines.id));
+
+    fireEvent.click(
+      (await opened()).getByRole("button", { name: "Correct dates" }),
+    );
+    const correcting = within(
+      await screen.findByRole("form", { name: "Correct first day" }),
+    );
+    expect(
+      correcting.getByText(/It stays Recorded, with no last day/),
+    ).toBeVisible();
+    fireEvent.click(correcting.getByLabelText("From the afternoon"));
+    fireEvent.click(correcting.getByRole("button", { name: "Save" }));
+
+    expect(
+      await (
+        await opened()
+      ).findByText(/^Changed to start 10 Jun 2026 \(afternoon\) by Tom Owner/),
+    ).toBeVisible();
   });
 
   it("offers no recording on the User's own page", async () => {
@@ -1437,7 +1501,7 @@ describe("recording, correcting, cancelling and ending", () => {
     await page();
 
     expect(
-      screen.queryByRole("button", { name: "Record time off" }),
+      screen.queryByText("Record time off", { selector: "button" }),
     ).not.toBeInTheDocument();
   });
 

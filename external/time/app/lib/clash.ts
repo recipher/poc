@@ -1,5 +1,5 @@
 /**
- * Who else of a Worker's Account is off while their request is (#689):
+ * Who else of a Worker's Account is off while their request is:
  * the clash sentence an Approver reads on a request's card. It never
  * stops them deciding. Pure and client-safe.
  */

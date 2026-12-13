@@ -20,18 +20,23 @@ import {
 } from "../lib/time-off-forms";
 import { todayContext } from "../lib/today.server";
 import { formValues } from "./policy-actions.server";
-import {
-  timeOffDataContext,
-  type AddOpenAbsenceResult,
-  type AddTimeOffResult,
-  type ChangeTimeOffResult,
-  type CorrectTimeOffResult,
-  type EndOpenAbsenceResult,
-  type NewOpenAbsence,
-  type NewTimeOff,
-  type OutsideEmploymentFailure,
-  type OverlappingTimeOff,
-} from "./time-off.server";
+import type { CorrectTimeOffResult } from "./approver-time-off.server";
+import type {
+  AddOpenAbsenceResult,
+  CorrectOpenAbsenceResult,
+  EndOpenAbsenceResult,
+  NewOpenAbsence,
+} from "./open-absence.server";
+import type {
+  AddTimeOffResult,
+  ChangeTimeOffResult,
+  NewTimeOff,
+} from "./own-time-off.server";
+import type {
+  OutsideEmploymentFailure,
+  OverlappingTimeOff,
+} from "./time-off-core.server";
+import { timeOffDataContext } from "./time-off.server";
 
 type Errors = Partial<Record<TimeOffField, string>>;
 
@@ -113,6 +118,29 @@ export function openAbsenceInput(
 }
 
 /**
+ * The first day the correcting form's `values` give Open Absence,
+ * starting in the afternoon when `from` says so. Or the first day's error.
+ */
+export function openStartInput(
+  values: Record<string, string>,
+):
+  | { ok: true; value: { firstDay: string; startsAfternoon: boolean } }
+  | { ok: false; errors: Errors } {
+  const { firstDay = "" } = values;
+  if (!isIsoDate(firstDay)) {
+    return { ok: false, errors: { firstDay: timeOffMessages.firstDay } };
+  }
+  return {
+    ok: true,
+    value: {
+      firstDay,
+      startsAfternoon:
+        oneOf(rangeStarts, values.from, "morning") === "afternoon",
+    },
+  };
+}
+
+/**
  * The last day the end form's `values` give Open Absence: `lastDay`,
  * ending at midday when `to` says so. Or the last day's error.
  */
@@ -174,7 +202,8 @@ export function refusalText(
     | Exclude<AddTimeOffResult, { ok: true }>
     | Exclude<AddOpenAbsenceResult, { ok: true }>
     | Exclude<ChangeTimeOffResult, { ok: true }>
-    | Exclude<CorrectTimeOffResult, { ok: true }>,
+    | Exclude<CorrectTimeOffResult, { ok: true }>
+    | Exclude<CorrectOpenAbsenceResult, { ok: true }>,
   typeName: string | undefined,
   whose: Whose = "your",
 ): Errors {
@@ -187,6 +216,10 @@ export function refusalText(
     case "notOpenable":
       return {
         form: "Only Absence that needs no approval, starting today or earlier, can be left without a last day",
+      };
+    case "onlyCutting":
+      return {
+        form: "They’re Archived, so a correction can only take days off",
       };
     case "alreadyOpen":
       return {
@@ -217,7 +250,7 @@ export function refusalText(
       return {
         form: own
           ? "You can’t change this now: an Approver can"
-          : "Only Requested, Approved or Recorded Time off with a last day can be corrected",
+          : "Only Requested, Approved or Recorded Time off can be corrected",
       };
     case "unchanged":
       return { form: "Those are the dates it has already" };
@@ -364,7 +397,8 @@ export async function ownTimeOffAction(
  * in Team sends: records it (`add-time-off`, with no last day when `open`
  * is sent), unbound by the Type's backdating limit and Leave Approved as
  * recorded; decides a request (`decide-time-off`); corrects its dates
- * (`change-time-off`); cancels it with an optional reason
+ * (`change-time-off`, only the first day of Open Absence, sent with
+ * `open`); cancels it with an optional reason
  * (`cancel-time-off`); or gives Open Absence its last day
  * (`end-time-off`). Each intent asks FGA afresh, with `HIGHER_CONSISTENCY`
  * (ADR 0036, ADR 0071): recording Absence needing no approval and ending
@@ -450,6 +484,16 @@ export async function approverTimeOffAction(
     }
     case "change-time-off": {
       await may("can_decide_time");
+      if (values.open === "on") {
+        const start = openStartInput(values);
+        if (!start.ok) return refused(start.errors);
+        const result = await timeOff.correctOpenAbsence(
+          { ...start.value, id, workerId },
+          today,
+        );
+        if (result.ok) return saved;
+        return refused(refusalText(result, undefined, "their"));
+      }
       const span = spanInput(values);
       if (!span.ok) return refused(span.errors);
       const result = await timeOff.correctTimeOff(

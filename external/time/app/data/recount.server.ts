@@ -11,14 +11,14 @@ import { sql, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { addDays } from "../lib/days.ts";
 import { countTimeOff, standingStates } from "../lib/time-off.ts";
+import { writeOpenAbsence } from "./open-absence.server.ts";
 import {
   announceChanged,
   calendarFor,
   countedOf,
   lockWorker,
-  writeOpenAbsence,
   writtenColumns,
-} from "./time-off.server.ts";
+} from "./time-off-core.server.ts";
 
 /**
  * The causes System gives for what it does to Time off, as its Changes'

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { todayOf } from "./today.server.ts";
 
-// Time's today (#683): the clock's day in UTC, or a fixed one from
+// Time's today: the clock's day in UTC, or a fixed one from
 // `TIME_TODAY` on a dev server, as the e2e run sets it.
 
 const now = new Date("2026-12-13T23:30:00-05:00");

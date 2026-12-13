@@ -75,8 +75,8 @@ const datesText = (timeOff: OpenedTimeOff) =>
  * what it counts so far and the Leave it runs into. Where they may do
  * nothing, it says who can. Time's own, for My time's panel and sheet; on
  * a Worker's page in Team, with no `may`, `approver` gives what the
- * Approver may do (correct its dates, cancel it with a reason, end Open
- * Absence), and `children` follow it; the Time off Open Absence runs into
+ * Approver may do (correct its dates, or Open Absence's first day, cancel
+ * it with a reason, end Open Absence), and `children` follow it; the Time off Open Absence runs into
  * opens with `approver.onOpen`.
  */
 export function TimeOffDetail({
@@ -181,6 +181,12 @@ export function TimeOffDetail({
                 calendar={calendar}
                 today={today}
                 onDone={() => setEnding(false)}
+              />
+            ) : changing && approver.may.correct && timeOff.lastDay === null ? (
+              <CorrectOpenStart
+                timeOff={timeOff}
+                today={today}
+                onDone={() => setChanging(false)}
               />
             ) : changing && approver.may.correct ? (
               <ChangeDates
@@ -528,6 +534,81 @@ function ChangeDates({
       <div className="flex gap-2">
         <Button size="sm" type="submit" disabled={fetcher.state !== "idle"}>
           {giveBack ? "Give back" : "Save"}
+        </Button>
+        <Button size="sm" type="button" variant="ghost" onClick={onDone}>
+          Never mind
+        </Button>
+      </div>
+    </fetcher.Form>
+  );
+}
+
+/**
+ * An Approver's correction of Open Absence's first day, perhaps its
+ * afternoon, up to today: it stays Recorded, with no last day.
+ */
+function CorrectOpenStart({
+  timeOff,
+  today,
+  onDone,
+}: {
+  timeOff: OpenedTimeOff;
+  today: string;
+  onDone: () => void;
+}) {
+  const id = useId();
+  const fetcher = useFetcher<TimeOffFormResult>();
+  const result = fetcher.state === "idle" ? fetcher.data : undefined;
+  const saved = result !== undefined && "ok" in result;
+  useEffect(() => {
+    if (saved) onDone();
+  }, [saved, onDone]);
+  const errors: Partial<Record<TimeOffField, string>> =
+    result && "errors" in result ? result.errors : {};
+  const [firstDay, setFirstDay] = useState(timeOff.firstDay);
+  const [from, setFrom] = useState(
+    timeOff.startsAfternoon ? "afternoon" : "morning",
+  );
+
+  return (
+    <fetcher.Form
+      method="post"
+      noValidate
+      aria-label="Correct first day"
+      className="flex flex-col gap-3 rounded-md border bg-muted/40 p-3"
+    >
+      <input type="hidden" name="intent" value="change-time-off" />
+      <input type="hidden" name="id" value={timeOff.id} />
+      <input type="hidden" name="open" value="on" />
+      <Field id={`${id}-first`} label="First day" error={errors.firstDay}>
+        <DatePicker
+          id={`${id}-first`}
+          name="firstDay"
+          value={firstDay}
+          max={today}
+          onValueChange={setFirstDay}
+          required
+        />
+      </Field>
+      <Choice
+        name="from"
+        legend="Starts"
+        value={from}
+        onChange={setFrom}
+        options={[
+          ["morning", "From the morning"],
+          ["afternoon", "From the afternoon"],
+        ]}
+      />
+      <p>It stays {stateNames[timeOff.state]}, with no last day.</p>
+      {errors.form && (
+        <p role="alert" className="text-sm font-medium text-destructive">
+          {errors.form}
+        </p>
+      )}
+      <div className="flex gap-2">
+        <Button size="sm" type="submit" disabled={fetcher.state !== "idle"}>
+          Save
         </Button>
         <Button size="sm" type="button" variant="ghost" onClick={onDone}>
           Never mind

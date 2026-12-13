@@ -11,7 +11,7 @@ import type { DB } from "../../db/types.ts";
 import type { TypeSettings } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
-// Country and Account Policies (#681): adding, removing and reviving them,
+// Country and Account Policies: adding, removing and reviving them,
 // withdrawing, their list and the Workers under them. Each case uses its
 // own Countries and Types, so none clashes with another's.
 

@@ -7,7 +7,7 @@ import {
   type TimeOffChange,
 } from "./time-off-history.ts";
 
-// A Time off's History in words (#685): who did what and when, worded from
+// A Time off's History in words: who did what and when, worded from
 // the state it changed, with any reason.
 
 const sanne = { id: "auth0|sanne", name: "Sanne Visser", email: "s@x.com" };
@@ -109,6 +109,27 @@ describe("a Time off's History in words", () => {
         { ...fields, firstDay: "2026-06-10", lastDay: "2026-06-12" },
       ),
     ).toBe("Ended on 12 Jun 2026 by Sanne Visser, 15 Jun 2026");
+  });
+
+  it("words Open Absence moved to another first day with where it starts", () => {
+    expect(
+      historyWords(
+        change(
+          "edited",
+          sanne,
+          { firstDay: "2026-06-10", startsAfternoon: false },
+          { firstDay: "2026-06-08", startsAfternoon: true },
+        ),
+        {
+          ...fields,
+          firstDay: "2026-06-08",
+          lastDay: null,
+          startsAfternoon: true,
+        },
+      ),
+    ).toBe(
+      "Changed to start 8 Jun 2026 (afternoon) by Sanne Visser, 15 Jun 2026",
+    );
   });
 
   it("words a change of count alone as a Recount", () => {

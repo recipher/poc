@@ -1,5 +1,5 @@
 /**
- * A Worker's Effective Policy (ADR 0070, #681): the Default Policy, their
+ * A Worker's Effective Policy (ADR 0070): the Default Policy, their
  * own Country's Policy and their Account's Policy in that Country, taken
  * together Type by Type. Pure and client-safe: the Policy pages draw each
  * column of a stack with it, and later pages resolve a Worker's with it on

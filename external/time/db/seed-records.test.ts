@@ -9,7 +9,7 @@ import { seededAccount } from "./seeded-accounts.ts";
 import { seedRecords } from "./seed-records.ts";
 import type { DB } from "./types.ts";
 
-// Time's own records off production (#698): its Types, Policies,
+// Time's own records off production: its Types, Policies,
 // Adjustments and Time off, seeded through its data functions on the
 // suite's fixed today, as the e2e run seeds them.
 

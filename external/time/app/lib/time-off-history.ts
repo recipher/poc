@@ -1,5 +1,5 @@
 /**
- * A Time off's History in words (#666, #685): who did what and when, each
+ * A Time off's History in words: who did what and when, each
  * Change worded from the state it changed, as Time off's Changes are only
  * `added` and `edited`. Pure and client-safe.
  */
@@ -64,7 +64,12 @@ function whatOf(change: TimeOffChange, whole: Record<string, unknown>) {
     )
   ) {
     const { firstDay, lastDay, startsAfternoon, endsMorning } = whole;
-    return typeof firstDay === "string" && typeof lastDay === "string"
+    if (typeof firstDay !== "string") return "Changed";
+    // Open Absence, moved to another first day.
+    if (lastDay === null) {
+      return `Changed to start ${shortDayText(firstDay)}${startsAfternoon === true ? " (afternoon)" : ""}`;
+    }
+    return typeof lastDay === "string"
       ? `Changed to ${spanText({
           firstDay,
           lastDay,
