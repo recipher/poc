@@ -111,6 +111,27 @@ describe("a Time off's History in words", () => {
     ).toBe("Ended on 12 Jun 2026 by Sanne Visser, 15 Jun 2026");
   });
 
+  it("words Open Absence moved to another first day with where it starts", () => {
+    expect(
+      historyWords(
+        change(
+          "edited",
+          sanne,
+          { firstDay: "2026-06-10", startsAfternoon: false },
+          { firstDay: "2026-06-08", startsAfternoon: true },
+        ),
+        {
+          ...fields,
+          firstDay: "2026-06-08",
+          lastDay: null,
+          startsAfternoon: true,
+        },
+      ),
+    ).toBe(
+      "Changed to start 8 Jun 2026 (afternoon) by Sanne Visser, 15 Jun 2026",
+    );
+  });
+
   it("words a change of count alone as a Recount", () => {
     expect(
       historyWords(

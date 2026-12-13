@@ -18,7 +18,7 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
-import { addDays, dayNumber, partsOf } from "../lib/days.ts";
+import { addDays, dayNumber, isoOf, partsOf } from "../lib/days.ts";
 import {
   effectivePolicy,
   type EffectivePolicy,
@@ -35,6 +35,7 @@ import {
   earliestFirstDay,
   halvesOn,
   mayBeOpen,
+  type OpenStart,
   outsideEmployment,
   type OutsideEmployment,
   slotsOf,
@@ -218,7 +219,8 @@ export type ChangeTimeOffResult =
  * dates, its state staying, or refused it, because the Worker has no such
  * Time off (`notFound`); they're Archived and it would newly cover a day
  * (`onlyCutting`); it isn't Standing Time off with a last day
- * (`notAllowed`: Open Absence is ended instead); the dates aren't a span (`notASpan`); they change nothing
+ * (`notAllowed`: Open Absence is ended, or its first day corrected,
+ * instead); the dates aren't a span (`notASpan`); they change nothing
  * (`unchanged`); it would count no Working day (`noWorkingDays`); it
  * would share a half day with `other` Standing Time off (`overlaps`); or
  * it would newly cover a day before the Start date or after the Leaving
@@ -233,6 +235,32 @@ export type CorrectTimeOffResult =
       | "notASpan"
       | "unchanged"
       | "noWorkingDays"
+    >
+  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
+  | OutsideEmploymentFailure;
+
+/** A new first day an Approver gives a Worker's Open Absence. */
+export interface OpenAbsenceStart {
+  id: string;
+  workerId: string;
+  firstDay: string;
+  startsAfternoon: boolean;
+}
+
+/**
+ * What an Approver's correction of Open Absence's first day did: moved
+ * it, still with no last day, or refused it, because the Worker has no
+ * such Time off (`notFound`); it isn't Open Absence (`notAllowed`); it
+ * would start after today (`notOpenable`); it starts there already
+ * (`unchanged`); the Worker is Archived and it would newly cover a day
+ * (`onlyCutting`); its new first half day is `other` Standing Time off's
+ * (`overlaps`); or it would newly cover a day before the Start date
+ * (`beforeStartDate`).
+ */
+export type CorrectOpenAbsenceResult =
+  | Result<
+      TimeOff,
+      "notFound" | "notAllowed" | "notOpenable" | "unchanged" | "onlyCutting"
     >
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
   | OutsideEmploymentFailure;
@@ -481,6 +509,20 @@ export interface TimeOffData {
     input: OwnTimeOffChange,
     today: string,
   ): Promise<CorrectTimeOffResult>;
+  /**
+   * Moves the first day of the Worker's Open Absence, as an Approver, on
+   * `today`, by the User, days gone included: it stays Recorded with no
+   * last day; rows of days still covered are kept, days newly covered
+   * through its last write counted by the calendar now, less those of the
+   * Time off it runs into, and the rest deleted; with its Edited Change and
+   * `Time off changed` in the outbox. Only its new first half day must be
+   * free (ADR 0067). Refused as `CorrectOpenAbsenceResult` says. Takes the
+   * Worker's advisory lock.
+   */
+  correctOpenAbsence(
+    input: OpenAbsenceStart,
+    today: string,
+  ): Promise<CorrectOpenAbsenceResult>;
   /**
    * Cancels the Worker's Approved or Recorded Time off, as an Approver, at
    * any time, on `today`, by the User, with an optional `reason`, kept in
@@ -1443,6 +1485,153 @@ export function createTimeOffData(
       return rewriteDates(input, today, was, calendar, (before) =>
         correctionProblem(before, input),
       );
+    },
+
+    async correctOpenAbsence(input, today) {
+      const current = await data.ownTimeOff(input.workerId, input.id, today);
+      if (!current) return { ok: false, failure: "notFound" };
+      const found = await data.workerPolicy(input.workerId);
+      if (!found) return { ok: false, failure: "notFound" };
+      const { worker } = found;
+      const was = current.timeOff;
+      const isOpen = (row: { state: TimeOffState; lastDay: string | null }) =>
+        row.state === "recorded" && row.lastDay === null;
+      if (!isOpen(was)) return { ok: false, failure: "notAllowed" };
+      if (input.firstDay > today) return { ok: false, failure: "notOpenable" };
+      const firstSlot = firstSlotOf(input.firstDay, input.startsAfternoon);
+      const wasSlot = firstSlotOf(was.firstDay, was.startsAfternoon);
+      if (firstSlot === wasSlot) return { ok: false, failure: "unchanged" };
+      // An Archived Worker's may be cut, never newly cover a day.
+      if (worker.archived && firstSlot < wasSlot) {
+        return { ok: false, failure: "onlyCutting" };
+      }
+      // It has covered its days to today so far: only days before its old
+      // first day are newly covered.
+      const outside = outsideEmployment(
+        { firstDay: input.firstDay, lastDay: input.firstDay },
+        worker,
+        { firstDay: was.firstDay, lastDay: today },
+      );
+      if (outside) return outsideFailure(outside);
+      const from =
+        input.firstDay < was.firstDay ? input.firstDay : was.firstDay;
+      const calendar = await calendarFor(db, worker.id, from, today);
+      if (!calendar) return { ok: false, failure: "notFound" };
+
+      let announced = false;
+      const result = await db
+        .transaction()
+        .execute(async (trx): Promise<CorrectOpenAbsenceResult> => {
+          await lockWorker(trx, worker.id);
+          const before = await lockedRow(trx, input);
+          if (!before) return { ok: false, failure: "notFound" };
+          // What it was may have changed since it was read: ask again.
+          if (!isOpen(before)) return { ok: false, failure: "notAllowed" };
+          const other = await overlapping(
+            trx,
+            worker.id,
+            { from: firstSlot, to: firstSlot },
+            today,
+            before.id,
+          );
+          if (other) return { ok: false, failure: "overlaps", other };
+          const { countedTo } = await trx
+            .selectFrom("timeOff")
+            .select("countedTo")
+            .where("id", "=", before.id)
+            .executeTakeFirstOrThrow();
+          const counted = await countedOf(trx, before.id);
+          // Rows are written through its last write; days since are
+          // worked out on read, so only days up to it are rewritten: those
+          // still covered with the same halves kept, those newly covered
+          // counted now, less the Time off it runs into, the rest gone
+          // (ADR 0066). It counts nothing after the Leaving date.
+          const writtenTo = countedTo ?? counted.at(-1)?.date;
+          const days: CountedDay[] = [];
+          if (writtenTo !== undefined && writtenTo >= input.firstDay) {
+            const through = countedThrough(writtenTo, worker.leavingDate);
+            const runsInto = await standingWithin(
+              trx,
+              worker.id,
+              input.firstDay,
+              writtenTo,
+              before.id,
+            );
+            const fresh = new Map(
+              countOpenAbsence(
+                calendar,
+                input,
+                through,
+                spansOf(runsInto),
+              ).days.map(({ date, amount }) => [date, amount]),
+            );
+            const kept = new Map(
+              counted.map(({ date, amount }) => [date, amount]),
+            );
+            const span = (start: OpenStart): TimeOffSpan => ({
+              ...start,
+              lastDay: writtenTo,
+              endsMorning: false,
+            });
+            for (
+              let day = dayNumber(input.firstDay);
+              day <= dayNumber(writtenTo);
+              day++
+            ) {
+              const date = isoOf(day);
+              const wasHalves =
+                date >= before.firstDay
+                  ? halvesOn(span(before), date)
+                  : { morning: false, afternoon: false };
+              const isHalves = halvesOn(span(input), date);
+              const stillCovered =
+                (wasHalves.morning || wasHalves.afternoon) &&
+                wasHalves.morning === isHalves.morning &&
+                wasHalves.afternoon === isHalves.afternoon;
+              const amount = stillCovered ? kept.get(date) : fresh.get(date);
+              if (amount !== undefined) days.push({ date, amount });
+            }
+          }
+          const after = await trx
+            .updateTable("timeOff")
+            .set({
+              firstDay: input.firstDay,
+              startsAfternoon: input.startsAfternoon,
+              version: sql<number>`version + 1`,
+              updatedAt: sql<Date>`now()`,
+              updatedBy: author,
+            })
+            .where("id", "=", before.id)
+            .returning(writtenColumns)
+            .executeTakeFirstOrThrow();
+          await trx
+            .deleteFrom("timeOffDays")
+            .where("timeOffId", "=", before.id)
+            .execute();
+          if (days.length > 0) {
+            await trx
+              .insertInto("timeOffDays")
+              .values(
+                days.map(({ date, amount }) => ({
+                  timeOffId: before.id,
+                  date,
+                  amount: String(amount),
+                })),
+              )
+              .execute();
+          }
+          await announceChanged(trx, author, {
+            before,
+            beforeDays: null,
+            after,
+            afterDays: null,
+            typeName: was.typeName,
+          });
+          announced = true;
+          return { ok: true, value: { ...was, ...spanOf(after), days: null } };
+        });
+      if (announced) await drainAfterWrite(db, publisher);
+      return result;
     },
 
     async cancelOwnTimeOff(input, today) {

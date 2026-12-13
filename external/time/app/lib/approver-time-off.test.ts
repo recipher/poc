@@ -27,20 +27,14 @@ describe("what an Approver may do to a Worker's Time off", () => {
     });
   });
 
-  it("ends and cancels Open Absence, ending it even without deciding", () => {
+  it("ends, corrects and cancels Open Absence, ending it even without deciding", () => {
     expect(approverMay(piece("recorded", null), deciding)).toEqual({
+      correct: true,
       end: true,
       cancel: true,
     });
     expect(approverMay(piece("recorded", null), { decides: false })).toEqual({
       end: true,
-    });
-  });
-
-  it("corrects and cancels an Archived Worker's Time off, the data refusing all but cutting", () => {
-    expect(approverMay(piece("approved"), deciding)).toEqual({
-      correct: true,
-      cancel: true,
     });
   });
 

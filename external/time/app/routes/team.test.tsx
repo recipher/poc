@@ -1455,6 +1455,39 @@ describe("recording, correcting, cancelling and ending", () => {
     });
   });
 
+  it("corrects Open Absence's first day, keeping it open", async () => {
+    const ines = worker("Inês Carvalho");
+    const absence = await timeOff.addOpenAbsence(
+      {
+        workerId: ines.id,
+        typeId: sickness.id,
+        firstDay: "2026-06-10",
+        startsAfternoon: false,
+      },
+      "2026-06-15",
+    );
+    const { id } = (absence as { value: { id: string } }).value;
+    renderAt(`/team/${ines.id}/2026?timeoff=${id}`, data, approverOf(ines.id));
+
+    fireEvent.click(
+      (await opened()).getByRole("button", { name: "Correct dates" }),
+    );
+    const correcting = within(
+      await screen.findByRole("form", { name: "Correct first day" }),
+    );
+    expect(
+      correcting.getByText(/It stays Recorded, with no last day/),
+    ).toBeVisible();
+    fireEvent.click(correcting.getByLabelText("From the afternoon"));
+    fireEvent.click(correcting.getByRole("button", { name: "Save" }));
+
+    expect(
+      await (
+        await opened()
+      ).findByText(/^Changed to start 10 Jun 2026 \(afternoon\) by Tom Owner/),
+    ).toBeVisible();
+  });
+
   it("offers no recording on the User's own page", async () => {
     renderAt(`/team/${sanne.id}/2026`, data, {
       email: sanne.email,

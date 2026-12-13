@@ -1,7 +1,7 @@
 /**
  * What an Approver may do to a Worker's Time off on their page in Team:
- * correct the dates of any Standing Time off with a last day, days gone
- * included; cancel anything Approved or Recorded, at
+ * correct the dates of any Standing Time off, days gone included, Open
+ * Absence's first day among them; cancel anything Approved or Recorded, at
  * any time; and end Open Absence. A Requested request is declined, not
  * cancelled (`Decide`). Correcting and cancelling are deciding
  * (`can_decide_time`), so never on one's own; ending is recording Absence
@@ -30,7 +30,7 @@ export function approverMay(
     timeOff.state,
   );
   return {
-    ...(decides && standing && !open ? { correct: true as const } : {}),
+    ...(decides && standing ? { correct: true as const } : {}),
     ...(decides &&
     (timeOff.state === "approved" || timeOff.state === "recorded")
       ? { cancel: true as const }
