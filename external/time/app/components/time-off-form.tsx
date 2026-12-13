@@ -5,10 +5,11 @@ import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
 import { type Balance, leavesOf, leavesText } from "../lib/balances";
-import { isIsoDate } from "../lib/days";
+import { isIsoDate, shortDayText } from "../lib/days";
 import { daysText, families, familyNames } from "../lib/policies";
 import {
   countTimeOff,
+  earliestFirstDay,
   mayBeOpen,
   passedOverText,
   spanProblem,
@@ -44,6 +45,9 @@ const selectClass =
  * when I'll be back"), counted so far to today.
  * Time's own, for My time and Team's recording dialog alike: it posts
  * `intent` `add-time-off` to the page's action, and `onDone` once saved.
+ * Recording for the Worker `recordingFor` names, as an Approver, Leave is
+ * Approved as recorded, and it warns where the Worker couldn't have
+ * entered it themself, further back than the Type's backdating limit.
  */
 export function TimeOffForm({
   types,
@@ -54,6 +58,7 @@ export function TimeOffForm({
   onDraftChange,
   onDone,
   onCancel,
+  recordingFor,
 }: {
   types: readonly OfferedType[];
   /** The Worker's Working days, to count the days before they're sent. */
@@ -65,6 +70,8 @@ export function TimeOffForm({
   onDraftChange: (draft: TimeOffDraft) => void;
   onDone: () => void;
   onCancel: () => void;
+  /** The Worker's name, when an Approver records Time off for them. */
+  recordingFor?: string;
 }) {
   const id = useId();
   const fetcher = useFetcher<TimeOffFormResult>();
@@ -115,11 +122,20 @@ export function TimeOffForm({
     counted && type
       ? leavesText(type.name, leavesOf(balances, type.id, counted.days))
       : undefined;
+  const earliest =
+    recordingFor !== undefined && type
+      ? earliestFirstDay(type.backdating, today)
+      : undefined;
+  const backdated =
+    earliest !== undefined && isIsoDate(firstDay) && firstDay < earliest
+      ? `${recordingFor} couldn’t have entered this themself: ${type!.name} can’t start before ${shortDayText(earliest)}.`
+      : undefined;
 
   if (types.length === 0) {
     return (
       <p className="text-sm text-muted-foreground">
-        Your Policy offers no Types of time off yet.
+        {recordingFor === undefined ? "Your" : "Their"} Policy offers no Types
+        of time off yet.
       </p>
     );
   }
@@ -196,7 +212,9 @@ export function TimeOffForm({
             checked={openChosen}
             onChange={(event) => setOpenChosen(event.target.checked)}
           />
-          I don’t know when I’ll be back
+          {recordingFor === undefined
+            ? "I don’t know when I’ll be back"
+            : "They don’t know when they’ll be back"}
         </label>
       )}
       {open ? (
@@ -257,7 +275,7 @@ export function TimeOffForm({
             <p>
               Counts <strong>{daysText(counted.total)}</strong>
               {open
-                ? " so far, growing each Working day until you end it"
+                ? ` so far, growing each Working day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
                 : counted.total === 0 && ": it has no Working days"}
             </p>
             {passedOver && (
@@ -268,7 +286,10 @@ export function TimeOffForm({
                 {sentence}
               </p>
             ))}
-            {leaves?.warnings.map((warning) => (
+            {[
+              ...(backdated ? [backdated] : []),
+              ...(leaves?.warnings ?? []),
+            ].map((warning) => (
               <p
                 key={warning}
                 className="font-medium text-amber-700 dark:text-amber-400"
@@ -284,9 +305,13 @@ export function TimeOffForm({
         )}
         {type && (
           <p className="text-muted-foreground">
-            {type.approval
-              ? "Goes to an Approver to approve or decline."
-              : "Recorded straight away: nobody needs to approve it."}
+            {recordingFor !== undefined
+              ? type.approval
+                ? "Approved as recorded."
+                : "Recorded straight away."
+              : type.approval
+                ? "Goes to an Approver to approve or decline."
+                : "Recorded straight away: nobody needs to approve it."}
           </p>
         )}
       </section>
@@ -297,10 +322,16 @@ export function TimeOffForm({
       )}
       <div className="flex justify-end gap-2">
         <Button type="button" variant="ghost" onClick={onCancel}>
-          Clear
+          {recordingFor === undefined ? "Clear" : "Cancel"}
         </Button>
         <Button type="submit" disabled={fetcher.state !== "idle"}>
-          {type?.approval === false ? "Report absence" : "Request leave"}
+          {recordingFor !== undefined
+            ? type?.family === "absence"
+              ? "Record absence"
+              : "Record leave"
+            : type?.approval === false
+              ? "Report absence"
+              : "Request leave"}
         </Button>
       </div>
     </fetcher.Form>
