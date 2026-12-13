@@ -282,13 +282,3 @@ describe("Policies", () => {
     ).toHaveAttribute("aria-current", "page");
   });
 });
-
-describe("today's Worker list", () => {
-  it("stays reachable from Team until Team lists the Workers", async () => {
-    renderAt("/team", data, tom);
-
-    expect(
-      await screen.findByRole("link", { name: /workers/i }),
-    ).toHaveAttribute("href", "/workers");
-  });
-});

@@ -8,10 +8,10 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 
-/** Which page of which Workers the list shows. */
-export interface WorkerSearch {
-  /** The Worker ids FGA lets the User view, or `"all"` for an Administrator. */
-  visible: Viewable;
+/** Which page of which Workers Team's list shows. */
+export interface TeamSearch {
+  /** The Worker ids the User may manage the time of, or `"all"` for an Administrator. */
+  managed: Viewable;
   /** Only Archived Workers, rather than only those in use. */
   archived?: boolean;
   page?: number;
@@ -21,9 +21,9 @@ export interface WorkerSearch {
 /** What Time's loaders read, from its Copies, as `time_app`. Nothing writes. */
 export type TimeData = ReturnType<typeof createTimeData>;
 
-/** A Worker as the list shows them, with their Account from the Copy, if it holds it. */
+/** A Worker as Team's list shows them, with their Account's name from the Copy, if it holds it. */
 export type ListedWorker = Awaited<
-  ReturnType<TimeData["searchWorkers"]>
+  ReturnType<TimeData["searchTeam"]>
 >["workers"][number];
 
 /** A Worker as their page shows them. */
@@ -34,7 +34,7 @@ export type FoundWorker = NonNullable<
 /** Each route's `TimeData`, which the root middleware sets for the request. */
 export const timeDataContext = createContext<TimeData>();
 
-/** The columns of a Worker the list and their page read. */
+/** The columns of a Worker Team's list and their page read. */
 const columns = [
   "workerCopies.id",
   "workerCopies.name",
@@ -43,7 +43,6 @@ const columns = [
   "workerCopies.country",
   "workerCopies.region",
   "workerCopies.accountId",
-  "workerCopies.payGroupId",
   "workerCopies.archived",
 ] as const;
 
@@ -57,50 +56,9 @@ function account(eb: ExpressionBuilder<DB, "workerCopies">) {
   ).as("account");
 }
 
-/**
- * A Worker's Pay group from the Copies, with its Legal Entity, or `null`
- * when they have none or the Copy doesn't hold it; its Legal Entity is
- * `null` when the Copy doesn't hold that.
- */
-function payGroup(eb: ExpressionBuilder<DB, "workerCopies">) {
-  return jsonObjectFrom(
-    eb
-      .selectFrom("payGroupCopies")
-      .select([
-        "payGroupCopies.id",
-        "payGroupCopies.name",
-        "payGroupCopies.legalEntityId",
-        "payGroupCopies.archived",
-      ])
-      .select((eb) =>
-        jsonObjectFrom(
-          eb
-            .selectFrom("legalEntityCopies")
-            .select(["legalName", "accountId", "archived"])
-            .whereRef(
-              "legalEntityCopies.id",
-              "=",
-              "payGroupCopies.legalEntityId",
-            ),
-        ).as("legalEntity"),
-      )
-      .whereRef("payGroupCopies.id", "=", "workerCopies.payGroupId"),
-  ).as("payGroup");
-}
-
 /** Time's `TimeData` on `db`, as `time_app`. */
 export function createTimeData(db: Kysely<DB>) {
   return {
-    /**
-     * The Workers FGA lets the User `asker` asks for view (ADR 0035):
-     * `"all"` for an Administrator, after one Check, else their ids, cached
-     * in Time's database for 5 minutes. Throws `FgaUnavailable` when FGA
-     * doesn't answer and nothing is cached: it fails closed.
-     */
-    async viewableWorkers(asker: Asker) {
-      return asker.listViewable("worker", listCache(db));
-    },
-
     /**
      * The Workers FGA says the User `asker` asks for may manage the time of
      * (`can_manage_time`), cached per User in Time's database for 5 minutes
@@ -132,41 +90,34 @@ export function createTimeData(db: Kysely<DB>) {
     },
 
     /**
-     * Which of the Workers with `ids` Time's Copy holds, Archived included:
-     * FGA may know a Worker before the Copy does.
-     */
-    async heldWorkerIds(ids: readonly string[]) {
-      if (ids.length === 0) return [];
-      const held = await db
-        .selectFrom("workerCopies")
-        .select("id")
-        .where("id", "=", sql<string>`any(${ids}::text[])`)
-        .orderBy("id")
-        .execute();
-      return held.map(({ id }) => id);
-    },
-
-    /**
      * The page `page` (the last, if past it) of `size` Workers among
-     * `visible` whose name or role contains `query`, by name, in use or,
-     * with `archived`, only Archived, and how many pages there are.
+     * `managed` whose name, role or Account's name contains `query`, in use
+     * or, with `archived`, only Archived, and how many pages there are. By
+     * Account name, then name: a Worker whose Account the Copy doesn't hold
+     * yet after those it does, and the Unallocated last.
      */
-    async searchWorkers(
+    async searchTeam(
       query: string,
-      { visible, archived = false, page = 1, size = pageSize }: WorkerSearch,
+      { managed, archived = false, page = 1, size = pageSize }: TeamSearch,
     ) {
       const pattern = contains(query);
       const matching = db
         .selectFrom("workerCopies")
-        .$if(visible !== "all", (qb) =>
-          qb.where("id", "=", sql<string>`any(${visible}::text[])`),
+        .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+        .$if(managed !== "all", (qb) =>
+          qb.where(
+            "workerCopies.id",
+            "=",
+            sql<string>`any(${managed}::text[])`,
+          ),
         )
-        .where("archived", "=", archived)
+        .where("workerCopies.archived", "=", archived)
         .$if(pattern !== undefined, (qb) =>
           qb.where((eb) =>
             eb.or([
-              eb("name", "ilike", pattern!),
-              eb("role", "ilike", pattern!),
+              eb("workerCopies.name", "ilike", pattern!),
+              eb("workerCopies.role", "ilike", pattern!),
+              eb("accountCopies.name", "ilike", pattern!),
             ]),
           ),
         );
@@ -178,9 +129,12 @@ export function createTimeData(db: Kysely<DB>) {
       const shown = shownPage(page, pages);
       const workers = await matching
         .select(columns)
-        .select(account)
-        .orderBy("name")
-        .orderBy("id")
+        .select("accountCopies.name as accountName")
+        .orderBy((eb) => eb("workerCopies.accountId", "is", null))
+        .orderBy("accountCopies.name", (ob) => ob.asc().nullsLast())
+        .orderBy("workerCopies.accountId")
+        .orderBy("workerCopies.name")
+        .orderBy("workerCopies.id")
         .limit(size)
         .offset(offsetOf(shown, size))
         .execute();
@@ -188,15 +142,14 @@ export function createTimeData(db: Kysely<DB>) {
     },
 
     /**
-     * The Worker with `id`, with their Account and Pay group from the
-     * Copies, or `undefined` when the Copy doesn't hold them.
+     * The Worker with `id`, with their Account from the Copy, or
+     * `undefined` when the Copy doesn't hold them.
      */
     async findWorker(id: string) {
       return db
         .selectFrom("workerCopies")
         .select(columns)
         .select(account)
-        .select(payGroup)
         .where("id", "=", id)
         .executeTakeFirst();
     },

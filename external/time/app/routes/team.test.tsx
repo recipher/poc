@@ -1,0 +1,371 @@
+import { testDb } from "@poc/db/testing";
+import { type Grants } from "@poc/fga/testing";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import type { Insertable } from "kysely";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { seededAccount } from "../../db/seeded-accounts.ts";
+import { seededWorkers } from "../../db/seeded-workers.ts";
+import type { DB, WorkerCopies } from "../../db/types.ts";
+import { createTimeData } from "../data/workers.server";
+import { location, renderAt } from "../test/render";
+
+const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
+const data = createTimeData(db);
+
+const acme = seededAccount("Acme Construction");
+const brightside = seededAccount("Brightside Homes");
+const worker = (name: string) =>
+  seededWorkers.find((worker) => worker.name === name)!;
+const sanne = worker("Sanne Visser");
+const sione = worker("Sione Taufa");
+/** The first of Brightside's seeded Workers. */
+const brightOne = seededWorkers.find((w) => w.accountId === brightside)!;
+const idsOf = (accountId: string | null) =>
+  seededWorkers.filter((w) => w.accountId === accountId).map(({ id }) => id);
+/** The seeded Workers of the Account with `id`, by name. */
+const namesOf = (id: string | null) =>
+  seededWorkers
+    .filter((worker) => worker.accountId === id)
+    .map((worker) => worker.name)
+    .sort((a, b) => a.localeCompare(b));
+
+/** Each of `ids` granted `relations`. */
+const on = (ids: readonly string[], relations: readonly string[]): Grants =>
+  Object.fromEntries(ids.map((id) => [`worker:${id}`, relations]));
+/** What an Account Owner or Workforce manager holds on their Account's Workers. */
+const approving = [
+  "can_view",
+  "account_approver",
+  "can_manage_time",
+  "can_decide_time",
+];
+/** An Approver of the Workers with `ids`, and of nobody else. */
+const approverOf = (...ids: string[]) => ({
+  email: "approver@example.com",
+  grants: on(ids, approving),
+});
+/** tom, the Owner of Brightside Homes, who is no Worker. */
+const tom = approverOf(...idsOf(brightside));
+
+/** A Worker on Brightside the seed lacks, Archived. */
+const archived = {
+  id: "01KZ0000000000000000000AR1",
+  name: "Arlo Archer",
+  role: "Roofer",
+  location: "Austin",
+  status: "Inactive",
+  email: "arloarcher@example.com",
+  country: "US",
+  region: "US-TX",
+  startDate: "2020-01-06",
+  accountId: brightside,
+  payGroupId: null,
+  archived: true,
+  version: 2,
+} satisfies Insertable<WorkerCopies>;
+/** A Worker on an Account Time's Copy doesn't hold yet. */
+const elsewhere = {
+  ...archived,
+  id: "01KZ0000000000000000000EL1",
+  name: "Elsie Elsewhere",
+  role: "Painter",
+  status: "Active",
+  accountId: "01KZ0000000000000000000AC1",
+  archived: false,
+};
+/** A Worker FGA knows of, whom Time's Copy doesn't hold yet. */
+const lagging = "01KZ0000000000000000000LG1";
+
+beforeAll(async () => {
+  await owner
+    .insertInto("workerCopies")
+    .values([archived, elsewhere])
+    .execute();
+});
+
+/** The list's region, once it shows. */
+const shown = async () =>
+  within(await screen.findByRole("region", { name: "Team" }));
+/** Each group's heading and its Workers' names, once they show. */
+const groups = async () => {
+  const list = await shown();
+  const lists = await list.findAllByRole("list");
+  return lists.map((group) => [
+    group.getAttribute("aria-label"),
+    within(group)
+      .getAllByRole("link")
+      .map((row) => row.querySelector(".font-medium")!.textContent),
+  ]);
+};
+/** The listed Worker `name`'s row. */
+const row = async (name: string) =>
+  (await shown()).findByRole("link", { name: new RegExp(name) });
+
+describe("Team's list", () => {
+  it("lists an Approver's Workers under their Account, by name", async () => {
+    renderAt("/team", data, tom);
+
+    expect(await groups()).toEqual([["Brightside Homes", namesOf(brightside)]]);
+  });
+
+  it("still lists an Approver's one Worker", async () => {
+    renderAt("/team", data, approverOf(sanne.id));
+
+    expect(await groups()).toEqual([["Acme Construction", [sanne.name]]]);
+    expect(location()).toBe("/team");
+  });
+
+  it("shows each Worker's role and Country", async () => {
+    renderAt("/team", data, approverOf(sanne.id));
+
+    const sanneRow = within(await row(sanne.name));
+    expect(sanneRow.getByText("Site supervisor · Netherlands")).toBeVisible();
+    expect(sanneRow.getByRole("img", { name: "Netherlands" })).toBeVisible();
+  });
+
+  it("groups by Account name, Unallocated last, an Account the Copy doesn't hold as Unknown account", async () => {
+    renderAt("/team", data, {
+      email: "approver@example.com",
+      grants: on(
+        [sione.id, elsewhere.id, sanne.id, brightOne.id],
+        ["can_manage_time"],
+      ),
+    });
+
+    expect(await groups()).toEqual([
+      ["Acme Construction", [sanne.name]],
+      ["Brightside Homes", [brightOne.name]],
+      ["Unknown account", [elsewhere.name]],
+      ["Unallocated", [sione.name]],
+    ]);
+  });
+
+  it("lists nobody but a Worker FGA knows and the Copy doesn't hold yet", async () => {
+    renderAt("/team", data, approverOf(lagging));
+
+    expect(await (await shown()).findByText("No workers.")).toBeVisible();
+  });
+});
+
+describe("Team's list, for an Administrator", () => {
+  it("lists every Worker in use, ten to a page, by Account name", async () => {
+    renderAt("/team", data, { email: "alice@example.com" });
+
+    // Acme Construction has seven, Brightside Homes six.
+    expect(await groups()).toEqual([
+      ["Acme Construction", namesOf(acme)],
+      ["Brightside Homes", namesOf(brightside).slice(0, 3)],
+    ]);
+    expect((await shown()).getByText("Page 1 of 6")).toBeInTheDocument();
+  });
+
+  it("repeats an Account's heading where a page continues it", async () => {
+    renderAt("/team?page=2", data, { email: "alice@example.com" });
+
+    const [first] = await groups();
+    expect(first).toEqual(["Brightside Homes", namesOf(brightside).slice(3)]);
+  });
+
+  it("ends with the Unallocated Workers", async () => {
+    renderAt("/team?page=6", data, { email: "alice@example.com" });
+
+    const all = await groups();
+    expect(all.at(-1)).toEqual(["Unallocated", namesOf(null).slice(-5)]);
+  });
+});
+
+describe("searching and paging Team's list", () => {
+  it("searches by name, role or Account name, from the first page", async () => {
+    renderAt("/team?page=2", data, { email: "alice@example.com" });
+    await groups();
+
+    fireEvent.change((await shown()).getByRole("searchbox"), {
+      target: { value: "brightside" },
+    });
+    fireEvent.submit((await shown()).getByRole("search"));
+
+    await waitFor(() => expect(location()).toBe("/team?q=brightside"));
+    expect(await groups()).toEqual([["Brightside Homes", namesOf(brightside)]]);
+  });
+
+  it("matches a role", async () => {
+    renderAt("/team?q=site%20supervisor", data, approverOf(sanne.id));
+
+    expect(await groups()).toEqual([["Acme Construction", [sanne.name]]]);
+  });
+
+  it("says when nothing matches", async () => {
+    renderAt("/team?q=zzz", data, tom);
+
+    expect(await (await shown()).findByText(/No workers match/)).toBeVisible();
+  });
+
+  it("pages, keeping the search", async () => {
+    renderAt("/team?q=a", data, { email: "alice@example.com" });
+    await groups();
+
+    fireEvent.click((await shown()).getByRole("link", { name: "Next page" }));
+
+    await waitFor(() => expect(location()).toBe("/team?q=a&page=2"));
+    expect((await shown()).getByText(/Page 2 of/)).toBeInTheDocument();
+  });
+});
+
+describe("Show archived", () => {
+  it("hides Archived Workers until asked, then shows only them", async () => {
+    renderAt("/team", data, approverOf(sanne.id, archived.id));
+    expect(await groups()).toEqual([["Acme Construction", [sanne.name]]]);
+
+    fireEvent.click(
+      (await shown()).getByRole("link", { name: "Show archived" }),
+    );
+
+    await waitFor(() => expect(location()).toBe("/team?archived"));
+    expect(await groups()).toEqual([["Brightside Homes", [archived.name]]]);
+    expect(
+      (await shown()).getByRole("link", { name: "Hide archived" }),
+    ).toHaveAttribute("href", "/team");
+  });
+
+  it("keeps q, archived and page on a Worker's link, and nothing else", async () => {
+    renderAt("/team?q=arlo&archived&timeoff=x", data, {
+      email: "alice@example.com",
+    });
+
+    expect(await row(archived.name)).toHaveAttribute(
+      "href",
+      `/team/${archived.id}?q=arlo&archived`,
+    );
+  });
+});
+
+describe("a Worker's page in Team", () => {
+  /** The selected Worker's region, once it shows. */
+  const page = async () =>
+    within(await screen.findByRole("region", { name: "Selected worker" }));
+
+  it("shows beside the list, with name, role, Country, Account and status, and no Pay group", async () => {
+    renderAt(`/team/${sanne.id}`, data, approverOf(sanne.id));
+
+    const header = await page();
+    expect(
+      await header.findByRole("heading", { level: 2, name: sanne.name }),
+    ).toBeVisible();
+    expect(header.getByText("Site supervisor")).toBeVisible();
+    expect(header.getByText("Active")).toBeVisible();
+    expect(header.getByText("Acme Construction")).toBeVisible();
+    expect(
+      header.getByText("Country", { selector: "dt" }).nextElementSibling,
+    ).toHaveTextContent("Utrecht, Netherlands");
+    expect(header.queryByText("Pay group")).toBeNull();
+    expect(await shown()).toBeTruthy();
+  });
+
+  it("takes a year", async () => {
+    renderAt(`/team/${sanne.id}/2026`, data, approverOf(sanne.id));
+
+    expect(
+      await (await page()).findByRole("heading", { name: sanne.name }),
+    ).toBeVisible();
+  });
+
+  it("goes back to the list, keeping its search", async () => {
+    renderAt(`/team/${sanne.id}?q=s&page=2&timeoff=x`, data, {
+      email: "alice@example.com",
+    });
+
+    fireEvent.click(
+      await (await page()).findByRole("link", { name: "Back to Team" }),
+    );
+
+    await waitFor(() => expect(location()).toBe("/team?q=s&page=2"));
+  });
+
+  it("opens for an Archived Worker", async () => {
+    renderAt(`/team/${archived.id}?archived`, data, approverOf(archived.id));
+
+    expect(
+      await (await page()).findByRole("heading", { name: archived.name }),
+    ).toBeVisible();
+  });
+
+  it("shows an Approver's own Worker", async () => {
+    renderAt(`/team/${sanne.id}`, data, {
+      email: sanne.email,
+      grants: {
+        ...on(idsOf(acme), approving),
+        ...on([sanne.id], [...approving, "owner"]),
+      },
+    });
+
+    expect(
+      await (await page()).findByRole("heading", { name: sanne.name }),
+    ).toBeVisible();
+    expect(await row(sanne.name)).toBeVisible();
+  });
+
+  it("is Not found for a Worker the User can't manage", async () => {
+    renderAt(`/team/${sanne.id}`, data, tom);
+
+    expect(
+      await screen.findByRole("heading", { name: "Not found" }),
+    ).toBeVisible();
+  });
+
+  it("is Not found for a Worker the User may only view", async () => {
+    renderAt(`/team/${sanne.id}`, data, {
+      email: "approver@example.com",
+      grants: { ...tom.grants, ...on([sanne.id], ["can_view"]) },
+    });
+
+    expect(
+      await screen.findByRole("heading", { name: "Not found" }),
+    ).toBeVisible();
+  });
+
+  it("is Not found for a Worker the Copy doesn't hold", async () => {
+    renderAt(`/team/${lagging}`, data, {
+      email: "alice@example.com",
+    });
+
+    expect(
+      await screen.findByRole("heading", { name: "Not found" }),
+    ).toBeVisible();
+  });
+
+  it("falls to the error boundary when FGA doesn't answer", async () => {
+    renderAt(`/team/${sanne.id}`, data, { unavailable: true });
+
+    expect(
+      await screen.findByRole("heading", { name: "Error page" }),
+    ).toBeVisible();
+  });
+});
+
+describe("the old Worker addresses", () => {
+  it("/workers goes to Team, keeping the query", async () => {
+    renderAt("/workers?q=ann&archived", data, tom);
+
+    await waitFor(() => expect(location()).toBe("/team?q=ann&archived"));
+  });
+
+  it("/workers/:id goes to the Worker's page in Team", async () => {
+    renderAt(`/workers/${sanne.id}`, data, approverOf(sanne.id));
+
+    await waitFor(() => expect(location()).toBe(`/team/${sanne.id}`));
+  });
+
+  it("/workers/:id goes to My time for the User's own Worker", async () => {
+    renderAt(`/workers/${sanne.id}`, data, {
+      email: sanne.email,
+      grants: {
+        ...on(idsOf(acme), approving),
+        ...on([sanne.id], [...approving, "owner"]),
+      },
+    });
+
+    await waitFor(() => expect(location()).toBe("/my-time"));
+  });
+});
