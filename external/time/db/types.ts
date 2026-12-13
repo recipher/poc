@@ -4,6 +4,7 @@
  */
 
 import type { BackdatingKind, Family } from "../app/lib/policies.ts";
+import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Author } from "@poc/db";
 import type { Closure, SnapshotHoliday } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
@@ -121,6 +122,29 @@ export interface PolicyTypes {
   withdrawn: Generated<boolean>;
 }
 
+export interface TimeOff {
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  endsMorning: Generated<boolean>;
+  firstDay: string;
+  id: string;
+  lastDay: string | null;
+  slots: Generated<string | null>;
+  startsAfternoon: Generated<boolean>;
+  state: TimeOffState;
+  typeId: string;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+  workerId: string;
+}
+
+export interface TimeOffDays {
+  amount: Numeric;
+  date: string;
+  timeOffId: string;
+}
+
 export interface Types {
   archived: Generated<boolean>;
   createdAt: Generated<Timestamp>;
@@ -159,6 +183,8 @@ export interface DB {
   payGroupCopies: PayGroupCopies;
   policies: Policies;
   policyTypes: PolicyTypes;
+  timeOff: TimeOff;
+  timeOffDays: TimeOffDays;
   types: Types;
   workerCopies: WorkerCopies;
 }

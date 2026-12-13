@@ -176,6 +176,26 @@ describe("time_app", () => {
     ]);
   });
 
+  it("can add to and change Time off but never delete it, and delete only its counted days", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<{
+      table: string;
+      deletes: boolean;
+      updates: boolean;
+    }>`
+      select t as table,
+        has_table_privilege('time_app', t, 'delete') as deletes,
+        has_table_privilege('time_app', t, 'update') as updates
+      from unnest(array['time_off', 'time_off_days']) as t
+      order by t
+    `.execute(owner);
+    expect(rows).toEqual([
+      { table: "time_off", deletes: false, updates: true },
+      { table: "time_off_days", deletes: true, updates: true },
+    ]);
+  });
+
   it("can't create tables, after the role step runs again", async () => {
     await grantAppRole(owner, "time", "time_app");
 
