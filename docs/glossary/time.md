@@ -2,7 +2,7 @@
 
 The Leave and Absence of **Workers**, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how.
 
-Uses **App** from [Platform](platform.md), **Administrator** from [Identity](identity.md), **Worker**, **Account**, **Unallocated** and **Archived** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
+Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner** and **Workforce manager** from [Identity](identity.md), **Worker**, **Account**, **Unallocated** and **Archived** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
 
 ## Language
 
@@ -45,6 +45,12 @@ _Avoid_: Client policy, company policy, custom policy
 **Effective Policy**:
 What a **Worker** may take: their **Account Policy**, **Country Policy** and the **Default Policy** taken together, for the **Worker**'s own **Country**. An **Unallocated** **Worker**'s has no **Account Policy**.
 _Avoid_: Assigned policy, resolved policy, applicable policy
+
+### Deciding
+
+**Approver**:
+A **User** who may decide a **Worker**'s **Leave** and record **Leave** or **Absence** for them: the **Account Owner** of the **Worker**'s **Account**, a **Workforce manager** of it, or an **Administrator**. An **Unallocated** **Worker**'s only Approvers are **Administrators**. Nobody is their own Approver: a **Worker** who is also an **Account Owner**, a **Workforce manager** or an **Administrator** has their **Leave** decided by another. A **User** is an Approver of a **Worker**, never an Approver in general.
+_Avoid_: Manager, line manager, team manager, authoriser, reviewer
 
 ### Counting
 
