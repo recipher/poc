@@ -70,7 +70,7 @@
           <li>Time off across the end of a leave year is one request with one decision. Each day counts against the leave year it falls in.</li>
           <li>Balance: Requested days are <i>pending</i>, Approved or Recorded days to come are <i>booked</i>, days gone are <i>taken</i>. All three reduce what remains. Declined and Cancelled count for nothing.</li>
           <li>A request left Requested after its dates pass stays Requested: nothing expires.</li>
-          <li>An Archived Worker's pending requests stay. They can be declined or cancelled, not approved, until the Worker is restored.</li>
+          <li>Archiving a Worker cancels their requests awaiting a decision, by the System. Approved and Recorded time off stays, for an Approver to cancel. Restoring the Worker brings nothing back: they ask again.</li>
         </ol>
         <p class="muted">Fake for the demo: Monday to Friday Working week; Holidays on 25 and 28 December 2026 and 1 January 2027; the leave year is the calendar year; 25 days of Annual leave and 5 of Study leave. The Entitlement itself is another ticket's question.</p>
       </details>
@@ -240,7 +240,14 @@
               return done(`Time passes: it's now ${state.today}.`);
             case "archive":
               state.archived = !state.archived;
-              return done(state.archived ? "The Worker is Archived." : "The Worker is restored.");
+              if (!state.archived) return done("The Worker is restored.");
+              // Archiving cancels what's awaiting a decision. Approved and Recorded time off stays.
+              const pending = state.requests.filter((r) => r.state === "Requested");
+              for (const r of pending) {
+                r.state = "Cancelled";
+                r.history.push(`${state.today}: Cancelled by the System, because the Worker was Archived.`);
+              }
+              return done(`The Worker is Archived.${pending.length ? ` The System cancels ${pending.length === 1 ? "their request" : `their ${pending.length} requests`} awaiting a decision.` : ""}`);
             case "new": {
               const type = TYPES[action.type];
               const r = { id: state.nextId, type: action.type, start: action.start, startHalf: action.startHalf ?? "am", end: action.end ?? null, endHalf: action.endHalf ?? "pm", by, history: [] };
@@ -259,7 +266,6 @@
               const name = TYPES[r.type].name;
               const what = `An Approver ${action.kind}s ${name} ${span(r)}`;
               if (r.state !== "Requested") return refuse(what, `It is ${r.state}, not awaiting a decision.`);
-              if (action.kind === "approve" && state.archived) return refuse(what, "The Worker is Archived. It can be declined, or wait until they're restored.");
               r.state = action.kind === "approve" ? "Approved" : "Declined";
               return done(`${what}.`, r);
             }
@@ -421,14 +427,15 @@
         },
         {
           name: "An Archived Worker",
-          text: "Archiving a Worker with a request awaiting a decision. Proposed: nothing happens by itself. The request stays, can be declined or withdrawn but not approved, and can be approved again once the Worker is restored. Approved Leave to come stays too, for an Approver to cancel.",
+          text: "Archiving a Worker cancels their requests awaiting a decision, by the System. Leave already Approved stays, for an Approver to cancel. Restoring the Worker brings nothing back.",
           steps: [
             ["The Worker requests Annual leave, 21 to 23 December", { kind: "new", by: "worker", type: "annual", start: "2026-12-21", end: "2026-12-23" }],
+            ["An Approver records Annual leave for them, 29 to 30 December", { kind: "new", by: "approver", type: "annual", start: "2026-12-29", end: "2026-12-30" }],
             ["The Worker is Archived", { kind: "archive" }],
-            ["An Approver tries to approve the request", { kind: "approve", id: 1 }],
             ["An Approver tries to record Sickness for them", { kind: "new", by: "approver", type: "sickness", start: "2026-12-14", end: "2026-12-14" }],
+            ["An Approver cancels the Approved Leave", { kind: "cancel", by: "approver", id: 2 }],
             ["The Worker is restored", { kind: "archive" }],
-            ["An Approver approves the request", { kind: "approve", id: 1 }],
+            ["The Worker requests 21 to 23 December again", { kind: "new", by: "worker", type: "annual", start: "2026-12-21", end: "2026-12-23" }],
           ],
         },
       ];
