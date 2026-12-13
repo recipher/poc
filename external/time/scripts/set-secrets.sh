@@ -9,7 +9,7 @@
 #   npm run secrets:set                     your personal stage only
 #   npm run secrets:set -- --stage qa       qa, from .env.qa
 #
-# Any arguments go on to `sst secret set`. With --stage <stage>, it reads
+# Its arguments (--stage or --fallback) go on to `sst secret set`. With --stage <stage>, it reads
 # .env.<stage> instead of .env, if that exists, so a deployed stage's values
 # never mix with the dev tenant's. Values go to sst on stdin, so they don't
 # show in the process list.
@@ -18,11 +18,37 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 stage=""
+# Without `--`, npm keeps flags such as --stage for itself
+# (`npm run secrets:set --stage qa` passes this script only `qa`), and sst
+# would then set every secret to that stray word. So refuse what npm kept,
+# and anything else but --stage and --fallback.
+usage="Usage: npm run secrets:set [-- --stage <stage> | -- --fallback]"
+for kept in "${npm_config_stage:-}" "${npm_config_fallback:-}"; do
+  if [[ -n "$kept" ]]; then
+    echo "npm kept --stage or --fallback for itself. Put -- before them." >&2
+    echo "$usage" >&2
+    exit 1
+  fi
+done
 args=("$@")
 for ((i = 0; i < ${#args[@]}; i++)); do
   case "${args[i]}" in
-    --stage) stage="${args[i + 1]:-}" ;;
+    --stage)
+      stage="${args[i + 1]:-}"
+      if [[ -z "$stage" || "$stage" == -* ]]; then
+        echo "--stage needs a stage name." >&2
+        echo "$usage" >&2
+        exit 1
+      fi
+      i=$((i + 1))
+      ;;
     --stage=*) stage="${args[i]#--stage=}" ;;
+    --fallback) ;;
+    *)
+      echo "Unexpected argument: ${args[i]}" >&2
+      echo "$usage" >&2
+      exit 1
+      ;;
   esac
 done
 
