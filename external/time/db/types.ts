@@ -80,6 +80,14 @@ export interface ListCache {
   type: string;
 }
 
+export interface Outbox {
+  createdAt: Generated<Timestamp>;
+  detail: Json;
+  detailType: string;
+  id: string;
+  source: string;
+}
+
 export interface PayGroupCopies {
   archived: boolean;
   id: string;
@@ -147,6 +155,7 @@ export interface DB {
   holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;
   listCache: ListCache;
+  outbox: Outbox;
   payGroupCopies: PayGroupCopies;
   policies: Policies;
   policyTypes: PolicyTypes;

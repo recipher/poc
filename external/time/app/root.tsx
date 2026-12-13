@@ -52,6 +52,7 @@ import { createTimeData, timeDataContext } from "./data/workers.server";
 import { auth } from "./lib/auth.server";
 import { timeDb } from "./lib/db.server";
 import { fgaContext, timeAsker } from "./lib/fga.server";
+import { publisher } from "./lib/publisher.server";
 
 /**
  * Time's slug in the Shell, and its own entry in the navigation. It's an
@@ -79,12 +80,16 @@ export const middleware: Route.MiddlewareFunction[] = [
   // the top level before the bridge is served, silently when framed.
   auth.middleware,
   // Loaders reach Time's database only through its data: its Copies,
-  // which only read, and its Types and Policies, written as the User.
+  // which only read, and its Types and Policies, written as the User, a
+  // Type's writes announcing it on the platform's Bus (ADR 0044).
   withUser((_, context) =>
     context.set(timeDataContext, createTimeData(timeDb())),
   ),
   withUser((user, context) =>
-    context.set(policiesDataContext, createPoliciesData(timeDb(), user)),
+    context.set(
+      policiesDataContext,
+      createPoliciesData(timeDb(), user, publisher),
+    ),
   ),
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).

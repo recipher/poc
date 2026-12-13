@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
 import { readHistory } from "@poc/history";
 import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
@@ -15,7 +16,7 @@ import { createPoliciesData } from "./policies.server.ts";
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const data = createPoliciesData(db, alice);
+const data = createPoliciesData(db, alice, memoryPublisher());
 
 /** A well-formed id nothing has. */
 const unknown = "01KZ00000000000000000000ZZ";
