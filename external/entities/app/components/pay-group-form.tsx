@@ -1,4 +1,5 @@
 import { Button } from "@poc/ui/components/button";
+import { FormSection } from "@poc/ui/components/form-section";
 import { useInlineChecks } from "@poc/ui/hooks/use-inline-checks";
 import type { Country } from "@poc/ui/lib/countries";
 import { Form, Link, useNavigation } from "react-router";
@@ -87,16 +88,18 @@ export function PayGroupForm({
     >
       <h2 className="text-xl font-semibold">{title}</h2>
       {!payGroup && <input type="hidden" name="intent" value="add" />}
-      <PayGroupFields
-        field={checks.field}
-        payGroup={payGroup}
-        values={invalid?.values}
-        payrollProviders={payrollProviders}
-        country={country}
-        milestoneSets={milestoneSets}
-        milestoneSetKind={milestoneSetKind}
-        structure={structure}
-      />
+      <FormSection title="The pay group">
+        <PayGroupFields
+          field={checks.field}
+          payGroup={payGroup}
+          values={invalid?.values}
+          payrollProviders={payrollProviders}
+          country={country}
+          milestoneSets={milestoneSets}
+          milestoneSetKind={milestoneSetKind}
+          structure={structure}
+        />
+      </FormSection>
       <div className="flex gap-2">
         <Button type="submit" disabled={saving}>
           {checks.toFix ? `Save (${checks.toFix} to fix)` : "Save"}
