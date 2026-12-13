@@ -195,6 +195,59 @@ export type ChangeTimeOffResult =
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff };
 
 /**
+ * What an Approver's correction of a Worker's Time off did: changed its
+ * dates, its state staying, or refused it, because the Worker has no such
+ * Time off (`notFound`), or is Archived (`workerArchived`); it isn't
+ * Standing Time off with a last day (`notAllowed`: Open Absence is ended
+ * instead); the dates aren't a span (`notASpan`); they change nothing
+ * (`unchanged`); it would count no Working day (`noWorkingDays`); or it
+ * would share a half day with `other` Standing Time off (`overlaps`).
+ */
+export type CorrectTimeOffResult =
+  | Result<
+      TimeOff,
+      | "notFound"
+      | "workerArchived"
+      | "notAllowed"
+      | "notASpan"
+      | "unchanged"
+      | "noWorkingDays"
+    >
+  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff };
+
+/** What rewriting Time off's dates did, as both kinds of change share it. */
+type DatesResult =
+  | Result<TimeOff, "notFound" | "notAllowed" | "unchanged" | "noWorkingDays">
+  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff };
+
+/**
+ * Why an Approver can't correct `timeOff` to `span`: it isn't Standing
+ * with a last day (`notAllowed`), or the dates are its own (`unchanged`).
+ */
+function correctionProblem(
+  timeOff: {
+    state: TimeOffState;
+    firstDay: string;
+    lastDay: string | null;
+    startsAfternoon: boolean;
+    endsMorning: boolean;
+  },
+  span: TimeOffSpan,
+) {
+  if (
+    timeOff.lastDay === null ||
+    !(standingStates as readonly string[]).includes(timeOff.state)
+  ) {
+    return "notAllowed" as const;
+  }
+  const before = slotsOf({ ...timeOff, lastDay: timeOff.lastDay });
+  const after = slotsOf(span);
+  return before.from === after.from && before.to === after.to
+    ? ("unchanged" as const)
+    : undefined;
+}
+
+/**
  * What a Worker cancelling their own Time off did: cancelled it, or
  * refused, as they have no such Time off (`notFound`) or may not cancel
  * it (`notAllowed`).
@@ -243,6 +296,15 @@ export interface TimeOffWorker {
   archived: boolean;
   /** Their first day employed, from which their Entitlements run. */
   startDate: string;
+}
+
+/**
+ * How new Time off is entered: by its Worker, or, `recording`, by an
+ * Approver for them, unbound by the Type's backdating limit, and Leave
+ * needing approval Approved as recorded.
+ */
+export interface RecordingOptions {
+  recording?: boolean;
 }
 
 /**
@@ -315,7 +377,11 @@ export interface TimeOffData {
    * added` in the outbox, drained once it commits. Refused as
    * `AddTimeOffResult` says. Takes the Worker's advisory lock.
    */
-  addTimeOff(input: NewTimeOff, today: string): Promise<AddTimeOffResult>;
+  addTimeOff(
+    input: NewTimeOff,
+    today: string,
+    options?: RecordingOptions,
+  ): Promise<AddTimeOffResult>;
   /**
    * Records Open Absence the Worker reports themself, on `today`, by the
    * User: Recorded at once, with a row per Working day it counts through
@@ -328,6 +394,7 @@ export interface TimeOffData {
   addOpenAbsence(
     input: NewOpenAbsence,
     today: string,
+    options?: RecordingOptions,
   ): Promise<AddOpenAbsenceResult>;
   /**
    * Gives the Worker's Open Absence its last day, on `today`, by the User:
@@ -378,9 +445,35 @@ export interface TimeOffData {
     today: string,
   ): Promise<ChangeTimeOffResult>;
   /**
+   * Corrects the dates of the Worker's Standing Time off, as an Approver,
+   * on `today`, by the User, days gone included: its state stays, rows of
+   * days still covered are kept, days newly covered counted by the
+   * calendar now and the rest deleted (`correctedDays`), with its Edited
+   * Change and `Time off changed` in the outbox, whose `before` holds what
+   * it was. Refused as `CorrectTimeOffResult` says. Takes the Worker's
+   * advisory lock.
+   */
+  correctTimeOff(
+    input: OwnTimeOffChange,
+    today: string,
+  ): Promise<CorrectTimeOffResult>;
+  /**
+   * Cancels the Worker's Approved or Recorded Time off, as an Approver, at
+   * any time, on `today`, by the User, with an optional `reason`, kept in
+   * its History and its Event: as `cancelOwnTimeOff` does, whatever the
+   * Type's backdating. A Requested request is declined, not cancelled
+   * (`notAllowed`). An Archived Worker's may be cancelled. Takes the
+   * Worker's advisory lock.
+   */
+  cancelTimeOff(
+    input: { id: string; workerId: string; reason?: string },
+    today: string,
+  ): Promise<CancelTimeOffResult>;
+  /**
    * Cancels, or withdraws, Time off the Worker cancels themself, on
    * `today`, by the User, as `workerMay` lets them: its counted days stay,
-   * frozen, and its days are free again; with its Edited Change and `Time
+   * frozen, and its days are free again (Open Absence ends today, its
+   * days written through today first); with its Edited Change and `Time
    * off changed` in the outbox, whose `before` holds its old state.
    * Refused as `CancelTimeOffResult` says. Takes the Worker's advisory
    * lock.
@@ -423,7 +516,7 @@ export interface TimeOffData {
 export const timeOffDataContext = createContext<TimeOffData>();
 
 /** A `time_off` row's columns, as a write gives them back. */
-const writtenColumns = [
+export const writtenColumns = [
   "id",
   "workerId",
   "typeId",
@@ -438,7 +531,7 @@ const writtenColumns = [
 ] as const;
 
 /** A `time_off` row as a write gives it back. */
-interface WrittenTimeOff {
+export interface WrittenTimeOff {
   id: string;
   workerId: string;
   typeId: string;
@@ -522,6 +615,209 @@ const firstSlotOf = (firstDay: string, startsAfternoon: boolean) =>
   dayNumber(firstDay) * 2 + (startsAfternoon ? 1 : 0);
 
 /**
+ * The Worker's Working days over the calendar years `from` to `to` touch,
+ * read on `on`, or none when Time doesn't hold them.
+ */
+export async function calendarFor(
+  on: Kysely<DB>,
+  workerId: string,
+  from: string,
+  to: string,
+): Promise<WorkingCalendar | undefined> {
+  const years = [];
+  for (let year = partsOf(from).year; year <= partsOf(to).year; year++) {
+    years.push(year);
+  }
+  const input = await createTimeData(on).workingCalendarInput(workerId, years);
+  return input && workingCalendarOf(input);
+}
+
+/** The counted days of the Time off with `id`, as numbers. */
+export async function countedOf(
+  on: Kysely<DB>,
+  id: string,
+): Promise<CountedDay[]> {
+  return (
+    await on
+      .selectFrom("timeOffDays")
+      .select(["date", "amount"])
+      .where("timeOffId", "=", id)
+      .orderBy("date")
+      .execute()
+  ).map(({ date, amount }) => ({ date, amount: Number(amount) }));
+}
+
+/**
+ * The Worker's Standing Time off with an end date touching `from` to
+ * `to`, other than `except`, by first day: what Open Absence over those
+ * days runs into, and doesn't count.
+ */
+async function standingWithin(
+  on: Kysely<DB>,
+  workerId: string,
+  from: string,
+  to: string,
+  except?: string,
+): Promise<OverlappingTimeOff[]> {
+  return on
+    .selectFrom("timeOff")
+    .innerJoin("types", "types.id", "timeOff.typeId")
+    .select([
+      "timeOff.id",
+      "types.name as typeName",
+      "timeOff.state",
+      "timeOff.firstDay",
+      "timeOff.lastDay",
+      "timeOff.startsAfternoon",
+      "timeOff.endsMorning",
+    ])
+    .where("timeOff.workerId", "=", workerId)
+    .where("timeOff.state", "in", standingStates)
+    .where("timeOff.lastDay", "is not", null)
+    .where("timeOff.firstDay", "<=", to)
+    .where("timeOff.lastDay", ">=", from)
+    .$if(except !== undefined, (query) =>
+      query.where("timeOff.id", "!=", except!),
+    )
+    .orderBy("timeOff.firstDay")
+    .execute();
+}
+
+/** Spans of Time off that has an end date. */
+const spansOf = (pieces: readonly OverlappingTimeOff[]): TimeOffSpan[] =>
+  pieces.flatMap((piece) =>
+    piece.lastDay === null ? [] : [{ ...piece, lastDay: piece.lastDay }],
+  );
+
+/**
+ * The Worker's Standing Open Absence, if any, with the days it counts
+ * since its last write through `today`, by the calendar now, less those
+ * of the Time off it runs into (ADR 0066), and what it runs into so far.
+ */
+async function openSince(on: Kysely<DB>, workerId: string, today: string) {
+  const open = await on
+    .selectFrom("timeOff")
+    .select([
+      "id",
+      "typeId",
+      "firstDay",
+      "startsAfternoon",
+      "countedTo",
+      (eb) =>
+        eb
+          .selectFrom("timeOffDays")
+          .select((days) => days.fn.max("date").as("lastCounted"))
+          .whereRef("timeOffDays.timeOffId", "=", "timeOff.id")
+          .as("lastCounted"),
+    ])
+    .where("workerId", "=", workerId)
+    .where("state", "=", "recorded")
+    .where("lastDay", "is", null)
+    .executeTakeFirst();
+  if (!open) return undefined;
+  const runsInto = await standingWithin(
+    on,
+    workerId,
+    open.firstDay,
+    today,
+    open.id,
+  );
+  const since = open.countedTo ?? open.lastCounted;
+  const from = since === null ? open.firstDay : addDays(since, 1);
+  let days: CountedDay[] = [];
+  if (from <= today) {
+    const calendar = await calendarFor(on, workerId, open.firstDay, today);
+    days = calendar
+      ? countOpenAbsence(calendar, open, today, spansOf(runsInto)).days.filter(
+          ({ date }) => date >= from,
+        )
+      : [];
+  }
+  return { open, runsInto, days };
+}
+
+/**
+ * Writes the Worker's Standing Open Absence, if any, up to `today` in
+ * `trx`, by the calendar as it stands: its days since its last write get
+ * their rows, and it's counted to today (ADR 0066). No Change and no
+ * Event: it's what a read would have worked out. Call it under the
+ * Worker's lock (`lockWorker`), before a calendar change is applied.
+ */
+export async function writeOpenAbsence(
+  trx: Transaction<DB>,
+  workerId: string,
+  today: string,
+): Promise<void> {
+  const since = await openSince(trx, workerId, today);
+  if (!since) return;
+  if (since.days.length > 0) {
+    await trx
+      .insertInto("timeOffDays")
+      .values(
+        since.days.map(({ date, amount }) => ({
+          timeOffId: since.open.id,
+          date,
+          amount: String(amount),
+        })),
+      )
+      .execute();
+  }
+  if (since.open.countedTo === null || since.open.countedTo < today) {
+    await trx
+      .updateTable("timeOff")
+      .set({ countedTo: today })
+      .where("id", "=", since.open.id)
+      .execute();
+  }
+}
+
+/**
+ * Adds the Edited Change `by` made to Time off, from `before` to `after`,
+ * with its `reason`, if any, and `Time off changed` in the outbox, whose
+ * `before` holds what the Change's does (ADR 0019).
+ */
+export async function announceChanged(
+  trx: Transaction<DB>,
+  by: Author,
+  {
+    before,
+    beforeDays,
+    after,
+    afterDays,
+    typeName,
+    reason,
+  }: {
+    before: WrittenTimeOff;
+    beforeDays: number | null;
+    after: WrittenTimeOff;
+    afterDays: number | null;
+    typeName: string;
+    reason?: string;
+  },
+): Promise<void> {
+  const changedBefore = await addChange(trx, {
+    record: "time-off",
+    kind: "edited",
+    by,
+    ...(reason ? { reason } : {}),
+    before: changeFields(before, beforeDays),
+    after: changeFields(after, afterDays),
+  });
+  await addToOutbox(trx, {
+    source: timeSource,
+    detailType: timeOffDetailTypes.changed,
+    detail: {
+      id: newId(),
+      by,
+      timeOff: timeOffRecordOf(after, afterDays),
+      ...(changedBefore ? { before: changedBefore } : {}),
+      ...(reason ? { reason } : {}),
+      typeName,
+    },
+  } satisfies TimeOffEvent);
+}
+
+/**
  * Time's Time off, read and written as `author`, whom writes record as
  * their Author. Each write adds its Change and its Event in its own
  * transaction, and drains the outbox to `publisher` once it commits
@@ -533,7 +829,6 @@ export function createTimeOffData(
   publisher: Publisher<TimeEvent>,
 ): TimeOffData {
   const policies = createPoliciesData(db, author, publisher);
-  const timeData = createTimeData(db);
 
   /**
    * The Standing Time off of `workerId` sharing a half day with the slots
@@ -546,8 +841,19 @@ export function createTimeOffData(
     { from, to }: { from: number; to: number },
     today: string,
     except?: string,
+    held?: { from: number; to: number },
   ) => {
     const wanted = sql`int4range(${from}::int, ${to}::int, '[]')`;
+    // Open Absence may have run into the slots `except` held already: only
+    // those newly covered must be free of it.
+    const fresh = (
+      held
+        ? [
+            { from, to: Math.min(to, held.from - 1) },
+            { from: Math.max(from, held.to + 1), to },
+          ]
+        : [{ from, to }]
+    ).filter((piece) => piece.from <= piece.to);
     return trx
       .selectFrom("timeOff")
       .innerJoin("types", "types.id", "timeOff.typeId")
@@ -573,14 +879,18 @@ export function createTimeOffData(
           ]),
           eb.and([
             eb("timeOff.lastDay", "is", null),
-            eb(
-              sql`int4range(
-                (time_off.first_day - date '1970-01-01') * 2 + time_off.starts_afternoon::int,
-                (${today}::date - date '1970-01-01') * 2 + 1,
-                '[]'
-              )`,
-              "&&",
-              wanted,
+            eb.or(
+              fresh.map((piece) =>
+                eb(
+                  sql`int4range(
+                    (time_off.first_day - date '1970-01-01') * 2 + time_off.starts_afternoon::int,
+                    (${today}::date - date '1970-01-01') * 2 + 1,
+                    '[]'
+                  )`,
+                  "&&",
+                  sql`int4range(${piece.from}::int, ${piece.to}::int, '[]')`,
+                ),
+              ),
             ),
           ]),
         ]),
@@ -646,20 +956,6 @@ export function createTimeOffData(
     return rows.map(timeOffOf);
   };
 
-  /** The Worker's Working days over the calendar years `from` to `to` touch. */
-  const calendarFor = async (
-    workerId: string,
-    from: string,
-    to: string,
-  ): Promise<WorkingCalendar | undefined> => {
-    const years = [];
-    for (let year = partsOf(from).year; year <= partsOf(to).year; year++) {
-      years.push(year);
-    }
-    const input = await timeData.workingCalendarInput(workerId, years);
-    return input && workingCalendarOf(input);
-  };
-
   /**
    * The row of the Worker's Time off with `id`, locked until `trx` ends,
    * or none when they have no such Time off.
@@ -676,71 +972,22 @@ export function createTimeOffData(
       .forUpdate()
       .executeTakeFirst();
 
-  /** The counted days of the Time off with `id`, as numbers. */
-  const countedOf = async (trx: Transaction<DB>, id: string) =>
-    (
-      await trx
-        .selectFrom("timeOffDays")
-        .select(["date", "amount"])
-        .where("timeOffId", "=", id)
-        .orderBy("date")
-        .execute()
-    ).map(({ date, amount }) => ({ date, amount: Number(amount) }));
-
   /**
-   * The Worker's Standing Time off with an end date touching `from` to
-   * `to`, other than `except`, by first day: what Open Absence over those
-   * days runs into, and doesn't count.
+   * Counts into the Worker's Open Absence, if any, the days of `freed`
+   * through its last write that other Time off no longer holds, by the
+   * calendar now, once that Time off is cut or cancelled in `trx`: days it
+   * ran into and didn't count, which are its own again (ADR 0067). Days
+   * since its last write are worked out on read already.
    */
-  const standingWithin = async (
-    on: Kysely<DB>,
+  const giveBackToOpen = async (
+    trx: Transaction<DB>,
     workerId: string,
-    from: string,
-    to: string,
-    except?: string,
-  ): Promise<OverlappingTimeOff[]> => {
-    const rows = await on
-      .selectFrom("timeOff")
-      .innerJoin("types", "types.id", "timeOff.typeId")
-      .select([
-        "timeOff.id",
-        "types.name as typeName",
-        "timeOff.state",
-        "timeOff.firstDay",
-        "timeOff.lastDay",
-        "timeOff.startsAfternoon",
-        "timeOff.endsMorning",
-      ])
-      .where("timeOff.workerId", "=", workerId)
-      .where("timeOff.state", "in", standingStates)
-      .where("timeOff.lastDay", "is not", null)
-      .where("timeOff.firstDay", "<=", to)
-      .where("timeOff.lastDay", ">=", from)
-      .$if(except !== undefined, (query) =>
-        query.where("timeOff.id", "!=", except!),
-      )
-      .orderBy("timeOff.firstDay")
-      .execute();
-    return rows;
-  };
-
-  /** Spans of Time off that has an end date. */
-  const spansOf = (pieces: readonly OverlappingTimeOff[]): TimeOffSpan[] =>
-    pieces.flatMap((piece) =>
-      piece.lastDay === null ? [] : [{ ...piece, lastDay: piece.lastDay }],
-    );
-
-  /**
-   * The Worker's Standing Open Absence, if any, with the days it counts
-   * since its last write through `today`, by the calendar now, less those
-   * of the Time off it runs into (ADR 0066), and what it runs into so far.
-   */
-  const openSince = async (on: Kysely<DB>, workerId: string, today: string) => {
-    const open = await on
+    freed: TimeOffSpan,
+  ) => {
+    const open = await trx
       .selectFrom("timeOff")
       .select([
         "id",
-        "typeId",
         "firstDay",
         "startsAfternoon",
         "countedTo",
@@ -755,74 +1002,239 @@ export function createTimeOffData(
       .where("state", "=", "recorded")
       .where("lastDay", "is", null)
       .executeTakeFirst();
-    if (!open) return undefined;
-    const runsInto = await standingWithin(
-      on,
+    const writtenTo = open && (open.countedTo ?? open.lastCounted);
+    if (!open || !writtenTo) return;
+    const from =
+      freed.firstDay > open.firstDay ? freed.firstDay : open.firstDay;
+    const to = freed.lastDay < writtenTo ? freed.lastDay : writtenTo;
+    if (from > to) return;
+    const calendar = await calendarFor(trx, workerId, open.firstDay, writtenTo);
+    if (!calendar) return;
+    const others = await standingWithin(
+      trx,
       workerId,
       open.firstDay,
-      today,
+      writtenTo,
       open.id,
     );
-    const since = open.countedTo ?? open.lastCounted;
-    const from = since === null ? open.firstDay : addDays(since, 1);
-    let days: CountedDay[] = [];
-    if (from <= today) {
-      const calendar = await calendarFor(workerId, open.firstDay, today);
-      days = calendar
-        ? countOpenAbsence(
-            calendar,
-            open,
-            today,
-            spansOf(runsInto),
-          ).days.filter(({ date }) => date >= from)
-        : [];
+    const counted = new Map(
+      (await countedOf(trx, open.id)).map(({ date, amount }) => [date, amount]),
+    );
+    const owed = countOpenAbsence(
+      calendar,
+      open,
+      writtenTo,
+      spansOf(others),
+    ).days.filter(
+      ({ date, amount }) =>
+        date >= from && date <= to && (counted.get(date) ?? 0) < amount,
+    );
+    for (const { date, amount } of owed) {
+      await trx
+        .insertInto("timeOffDays")
+        .values({ timeOffId: open.id, date, amount: String(amount) })
+        .onConflict((oc) =>
+          oc
+            .columns(["timeOffId", "date"])
+            .doUpdateSet({ amount: String(amount) }),
+        )
+        .execute();
     }
-    return { open, runsInto, days };
   };
 
   /**
-   * Adds the Edited Change a write made to Time off, from `before` to
-   * `after`, and `Time off changed` in the outbox, whose `before` holds
-   * what the Change's does (ADR 0019).
+   * Gives the Worker's Time off `was` the dates of `input`, on `today`,
+   * when `refusal`, asked of its row once locked, has none: its state
+   * stays, its counted days are rewritten (`correctedDays`), with its
+   * Edited Change and `Time off changed` in the outbox. Takes the Worker's
+   * advisory lock.
    */
-  const changed = async (
-    trx: Transaction<DB>,
-    {
-      before,
-      beforeDays,
-      after,
-      afterDays,
-      typeName,
-      reason,
-    }: {
-      before: WrittenTimeOff;
-      beforeDays: number | null;
-      after: WrittenTimeOff;
-      afterDays: number | null;
-      typeName: string;
-      reason?: string;
-    },
-  ) => {
-    const changedBefore = await addChange(trx, {
-      record: "time-off",
-      kind: "edited",
-      by: author,
-      ...(reason ? { reason } : {}),
-      before: changeFields(before, beforeDays),
-      after: changeFields(after, afterDays),
-    });
-    await addToOutbox(trx, {
-      source: timeSource,
-      detailType: timeOffDetailTypes.changed,
-      detail: {
-        id: newId(),
-        by: author,
-        timeOff: timeOffRecordOf(after, afterDays),
-        ...(changedBefore ? { before: changedBefore } : {}),
-        ...(reason ? { reason } : {}),
-        typeName,
-      },
-    } satisfies TimeOffEvent);
+  const rewriteDates = async (
+    input: OwnTimeOffChange,
+    today: string,
+    was: TimeOff,
+    calendar: WorkingCalendar,
+    refusal: (before: WrittenTimeOff) => "notAllowed" | "unchanged" | undefined,
+  ): Promise<DatesResult> => {
+    const refusedOverlap = async (trx: Kysely<DB>) => {
+      const other = await overlapping(
+        trx,
+        input.workerId,
+        slotsOf(input),
+        today,
+        input.id,
+        was.lastDay === null
+          ? undefined
+          : slotsOf({ ...was, lastDay: was.lastDay }),
+      );
+      return other
+        ? ({ ok: false, failure: "overlaps", other } as const)
+        : undefined;
+    };
+
+    let announced = false;
+    let result: DatesResult;
+    try {
+      result = await db
+        .transaction()
+        .execute(async (trx): Promise<DatesResult> => {
+          await lockWorker(trx, input.workerId);
+          const before = await lockedRow(trx, input);
+          if (!before) return { ok: false, failure: "notFound" };
+          // What it was may have changed since it was read: ask again.
+          const refused = refusal(before);
+          if (refused) return { ok: false, failure: refused };
+          if (before.lastDay === null) {
+            return { ok: false, failure: "notAllowed" };
+          }
+          const overlap = await refusedOverlap(trx);
+          if (overlap) return overlap;
+          const counted = await countedOf(trx, before.id);
+          const corrected = correctedDays(
+            { ...before, lastDay: before.lastDay },
+            counted,
+            input,
+            calendar,
+          );
+          if (corrected.total === 0) {
+            return { ok: false, failure: "noWorkingDays" };
+          }
+          const after = await trx
+            .updateTable("timeOff")
+            .set({
+              firstDay: input.firstDay,
+              lastDay: input.lastDay,
+              startsAfternoon: input.startsAfternoon,
+              endsMorning: input.endsMorning,
+              version: sql<number>`version + 1`,
+              updatedAt: sql<Date>`now()`,
+              updatedBy: author,
+            })
+            .where("id", "=", before.id)
+            .returning(writtenColumns)
+            .executeTakeFirstOrThrow();
+          await trx
+            .deleteFrom("timeOffDays")
+            .where("timeOffId", "=", before.id)
+            .execute();
+          await trx
+            .insertInto("timeOffDays")
+            .values(
+              corrected.days.map(({ date, amount }) => ({
+                timeOffId: before.id,
+                date,
+                amount: String(amount),
+              })),
+            )
+            .execute();
+          await giveBackToOpen(trx, input.workerId, {
+            ...before,
+            lastDay: before.lastDay,
+          });
+          await announceChanged(trx, author, {
+            before,
+            beforeDays: totalOf(counted),
+            after,
+            afterDays: corrected.total,
+            typeName: was.typeName,
+          });
+          announced = true;
+          return {
+            ok: true,
+            value: { ...was, ...spanOf(after), days: corrected.total },
+          };
+        });
+    } catch (error) {
+      // The constraint backs up the check above: name what it clashed with.
+      if (!isOverlap(error)) throw error;
+      const overlap = await refusedOverlap(db);
+      if (!overlap) throw error;
+      return overlap;
+    }
+    if (announced) await drainAfterWrite(db, publisher);
+    return result;
+  };
+
+  /**
+   * Cancels the Worker's Time off `was`, on `today`, by the User, with
+   * `reason` if given, when `allowed`, asked of its row once locked: its
+   * counted days stay, frozen, and its days are free again. Open Absence
+   * is given today as its last day, its days written through today first.
+   * With its Edited Change and `Time off changed` in the outbox, whose
+   * `before` holds its old state. Takes the Worker's advisory lock.
+   */
+  const writeCancel = async (
+    input: { id: string; workerId: string },
+    today: string,
+    was: TimeOff,
+    allowed: (before: WrittenTimeOff) => boolean,
+    reason?: string,
+  ): Promise<CancelTimeOffResult> => {
+    let announced = false;
+    const result = await db
+      .transaction()
+      .execute(async (trx): Promise<CancelTimeOffResult> => {
+        await lockWorker(trx, input.workerId);
+        const before = await lockedRow(trx, input);
+        if (!before) return { ok: false, failure: "notFound" };
+        if (!allowed(before)) return { ok: false, failure: "notAllowed" };
+        let days = was.days;
+        let lastDay = before.lastDay;
+        if (before.lastDay === null) {
+          // Open Absence can't stand Cancelled with no last day: it ends
+          // today, its days written through today, then frozen.
+          const since = await openSince(trx, input.workerId, today);
+          const fresh = since?.open.id === before.id ? since.days : [];
+          if (fresh.length > 0) {
+            await trx
+              .insertInto("timeOffDays")
+              .values(
+                fresh.map(({ date, amount }) => ({
+                  timeOffId: before.id,
+                  date,
+                  amount: String(amount),
+                })),
+              )
+              .execute();
+          }
+          days = totalOf(await countedOf(trx, before.id));
+          lastDay = today < before.firstDay ? before.firstDay : today;
+        }
+        const after = await trx
+          .updateTable("timeOff")
+          .set({
+            state: "cancelled",
+            lastDay,
+            countedTo: null,
+            version: sql<number>`version + 1`,
+            updatedAt: sql<Date>`now()`,
+            updatedBy: author,
+          })
+          .where("id", "=", before.id)
+          .returning(writtenColumns)
+          .executeTakeFirstOrThrow();
+        if (before.lastDay !== null) {
+          await giveBackToOpen(trx, input.workerId, {
+            ...before,
+            lastDay: before.lastDay,
+          });
+        }
+        await announceChanged(trx, author, {
+          before,
+          beforeDays: before.lastDay === null ? null : days,
+          after,
+          afterDays: days,
+          typeName: was.typeName,
+          ...(reason ? { reason } : {}),
+        });
+        announced = true;
+        return {
+          ok: true,
+          value: { ...was, ...spanOf(after), state: after.state, days },
+        };
+      });
+    if (announced) await drainAfterWrite(db, publisher);
+    return result;
   };
 
   const data: TimeOffData = {
@@ -920,101 +1332,43 @@ export function createTimeOffData(
       if (problem) return { ok: false, failure: problem.problem };
       if (was.lastDay === null) return { ok: false, failure: "notAllowed" };
       const calendar = await calendarFor(
+        db,
         input.workerId,
         was.firstDay < input.firstDay ? was.firstDay : input.firstDay,
         was.lastDay > input.lastDay ? was.lastDay : input.lastDay,
       );
       if (!calendar) return { ok: false, failure: "notFound" };
 
-      const refusedOverlap = async (trx: Kysely<DB>) => {
-        const other = await overlapping(
-          trx,
-          input.workerId,
-          slotsOf(input),
-          today,
-          input.id,
-        );
-        return other
-          ? ({ ok: false, failure: "overlaps", other } as const)
-          : undefined;
-      };
+      return rewriteDates(input, today, was, calendar, (before) =>
+        ownChangeProblem(before, input, backdating, today) ||
+        before.lastDay === null
+          ? "notAllowed"
+          : undefined,
+      );
+    },
 
-      let announced = false;
-      let result: ChangeTimeOffResult;
-      try {
-        result = await db
-          .transaction()
-          .execute(async (trx): Promise<ChangeTimeOffResult> => {
-            await lockWorker(trx, input.workerId);
-            const before = await lockedRow(trx, input);
-            if (!before) return { ok: false, failure: "notFound" };
-            // What it was may have changed since it was read: ask again.
-            const again = ownChangeProblem(before, input, backdating, today);
-            if (again || before.lastDay === null) {
-              return { ok: false, failure: "notAllowed" };
-            }
-            const overlap = await refusedOverlap(trx);
-            if (overlap) return overlap;
-            const counted = await countedOf(trx, before.id);
-            const corrected = correctedDays(
-              { ...before, lastDay: before.lastDay },
-              counted,
-              input,
-              calendar,
-            );
-            if (corrected.total === 0) {
-              return { ok: false, failure: "noWorkingDays" };
-            }
-            const after = await trx
-              .updateTable("timeOff")
-              .set({
-                firstDay: input.firstDay,
-                lastDay: input.lastDay,
-                startsAfternoon: input.startsAfternoon,
-                endsMorning: input.endsMorning,
-                version: sql<number>`version + 1`,
-                updatedAt: sql<Date>`now()`,
-                updatedBy: author,
-              })
-              .where("id", "=", before.id)
-              .returning(writtenColumns)
-              .executeTakeFirstOrThrow();
-            await trx
-              .deleteFrom("timeOffDays")
-              .where("timeOffId", "=", before.id)
-              .execute();
-            await trx
-              .insertInto("timeOffDays")
-              .values(
-                corrected.days.map(({ date, amount }) => ({
-                  timeOffId: before.id,
-                  date,
-                  amount: String(amount),
-                })),
-              )
-              .execute();
-            await changed(trx, {
-              before,
-              beforeDays: totalOf(counted),
-              after,
-              afterDays: corrected.total,
-              typeName: was.typeName,
-            });
-            announced = true;
-            return {
-              ok: true,
-              value: { ...was, ...spanOf(after), days: corrected.total },
-            };
-          });
-      } catch (error) {
-        // The constraint backs up the check above: name what it clashed with.
-        if (!isOverlap(error)) throw error;
-        const overlap = await refusedOverlap(db);
-        if (!overlap) throw error;
-        return overlap;
+    async correctTimeOff(input, today) {
+      if (spanProblem(input)) return { ok: false, failure: "notASpan" };
+      const current = await data.ownTimeOff(input.workerId, input.id, today);
+      if (!current) return { ok: false, failure: "notFound" };
+      const found = await data.workerPolicy(input.workerId);
+      if (!found) return { ok: false, failure: "notFound" };
+      if (found.worker.archived) {
+        return { ok: false, failure: "workerArchived" };
       }
-      if (announced) await drainAfterWrite(db, publisher);
-      return result;
+      const was = current.timeOff;
+      const problem = correctionProblem(was, input);
+      if (problem) return { ok: false, failure: problem };
+      const calendar = await calendarFor(
+        db,
+        input.workerId,
+        was.firstDay < input.firstDay ? was.firstDay : input.firstDay,
+        was.lastDay! > input.lastDay ? was.lastDay! : input.lastDay,
+      );
+      if (!calendar) return { ok: false, failure: "notFound" };
+      return rewriteDates(input, today, was, calendar, (before) =>
+        correctionProblem(before, input),
+      );
     },
 
     async cancelOwnTimeOff(input, today) {
@@ -1022,43 +1376,25 @@ export function createTimeOffData(
       if (!current) return { ok: false, failure: "notFound" };
       const found = await data.workerPolicy(input.workerId);
       if (!found) return { ok: false, failure: "notFound" };
-      const was = current.timeOff;
-      const backdating = backdatingOf(found.policy, was.typeId);
-      let announced = false;
-      const result = await db
-        .transaction()
-        .execute(async (trx): Promise<CancelTimeOffResult> => {
-          await lockWorker(trx, input.workerId);
-          const before = await lockedRow(trx, input);
-          if (!before) return { ok: false, failure: "notFound" };
-          if (!workerMay(before, backdating, today).cancel) {
-            return { ok: false, failure: "notAllowed" };
-          }
-          const after = await trx
-            .updateTable("timeOff")
-            .set({
-              state: "cancelled",
-              version: sql<number>`version + 1`,
-              updatedAt: sql<Date>`now()`,
-              updatedBy: author,
-            })
-            .where("id", "=", before.id)
-            .returning(writtenColumns)
-            .executeTakeFirstOrThrow();
-          // Its counted days stay, frozen: Cancelled Time off holds none.
-          const days = before.lastDay === null ? null : was.days;
-          await changed(trx, {
-            before,
-            beforeDays: days,
-            after,
-            afterDays: days,
-            typeName: was.typeName,
-          });
-          announced = true;
-          return { ok: true, value: { ...was, state: after.state } };
-        });
-      if (announced) await drainAfterWrite(db, publisher);
-      return result;
+      const backdating = backdatingOf(found.policy, current.timeOff.typeId);
+      return writeCancel(
+        input,
+        today,
+        current.timeOff,
+        (before) => workerMay(before, backdating, today).cancel !== undefined,
+      );
+    },
+
+    async cancelTimeOff({ reason, ...input }, today) {
+      const current = await data.ownTimeOff(input.workerId, input.id, today);
+      if (!current) return { ok: false, failure: "notFound" };
+      return writeCancel(
+        input,
+        today,
+        current.timeOff,
+        ({ state }) => state === "approved" || state === "recorded",
+        reason?.trim() || undefined,
+      );
     },
 
     async decideTimeOff(input, today) {
@@ -1090,7 +1426,7 @@ export function createTimeOffData(
             .returning(writtenColumns)
             .executeTakeFirstOrThrow();
           // Its counted days stay: a Declined request's frozen.
-          await changed(trx, {
+          await announceChanged(trx, author, {
             before,
             beforeDays: was.days,
             after,
@@ -1350,7 +1686,7 @@ export function createTimeOffData(
       return readAdjustments(db, [workerId]);
     },
 
-    async addTimeOff(input, today) {
+    async addTimeOff(input, today, { recording = false } = {}) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const found = await data.workerPolicy(input.workerId);
       if (!found) return { ok: false, failure: "workerNotFound" };
@@ -1359,7 +1695,7 @@ export function createTimeOffData(
       const offered = policy.types.find(({ type }) => type.id === input.typeId);
       if (!offered) return { ok: false, failure: "typeNotOffered" };
       const earliest = earliestFirstDay(offered.settings.backdating, today);
-      if (earliest !== undefined && input.firstDay < earliest) {
+      if (!recording && earliest !== undefined && input.firstDay < earliest) {
         return { ok: false, failure: "tooFarBack", earliest };
       }
       const years = [];
@@ -1370,7 +1706,7 @@ export function createTimeOffData(
       ) {
         years.push(year);
       }
-      const calendarInput = await timeData.workingCalendarInput(
+      const calendarInput = await createTimeData(db).workingCalendarInput(
         worker.id,
         years,
       );
@@ -1400,7 +1736,7 @@ export function createTimeOffData(
                 id: newId(),
                 workerId: worker.id,
                 typeId: input.typeId,
-                state: startingState(offered.settings.approval),
+                state: startingState(offered.settings.approval, recording),
                 firstDay: input.firstDay,
                 lastDay: input.lastDay,
                 startsAfternoon: input.startsAfternoon,
@@ -1466,7 +1802,7 @@ export function createTimeOffData(
       return result;
     },
 
-    async addOpenAbsence(input, today) {
+    async addOpenAbsence(input, today, { recording = false } = {}) {
       const found = await data.workerPolicy(input.workerId);
       if (!found) return { ok: false, failure: "workerNotFound" };
       const { worker, policy } = found;
@@ -1477,10 +1813,10 @@ export function createTimeOffData(
         return { ok: false, failure: "notOpenable" };
       }
       const earliest = earliestFirstDay(offered.settings.backdating, today);
-      if (earliest !== undefined && input.firstDay < earliest) {
+      if (!recording && earliest !== undefined && input.firstDay < earliest) {
         return { ok: false, failure: "tooFarBack", earliest };
       }
-      const calendar = await calendarFor(worker.id, input.firstDay, today);
+      const calendar = await calendarFor(db, worker.id, input.firstDay, today);
       if (!calendar) return { ok: false, failure: "workerNotFound" };
       const firstSlot = firstSlotOf(input.firstDay, input.startsAfternoon);
 
@@ -1615,6 +1951,7 @@ export function createTimeOffData(
       };
       if (spanProblem(after)) return { ok: false, failure: "notASpan" };
       const calendar = await calendarFor(
+        db,
         input.workerId,
         was.firstDay,
         input.lastDay > today ? input.lastDay : today,
@@ -1695,7 +2032,7 @@ export function createTimeOffData(
                 })),
               )
               .execute();
-            await changed(trx, {
+            await announceChanged(trx, author, {
               before,
               beforeDays: null,
               after: ended,

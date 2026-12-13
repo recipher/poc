@@ -1,10 +1,12 @@
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
+import { Textarea } from "@poc/ui/components/textarea";
 import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
+import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
 import type { WorkerMay } from "../lib/own-time-off";
 import { daysText } from "../lib/policies";
@@ -17,7 +19,11 @@ import {
   type TimeOffState,
 } from "../lib/time-off";
 import type { HistoryLine } from "../lib/time-off-history";
-import type { TimeOffField, TimeOffFormResult } from "../lib/time-off-forms";
+import {
+  mostReasonCharacters,
+  type TimeOffField,
+  type TimeOffFormResult,
+} from "../lib/time-off-forms";
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
 import { Choice, Field } from "./time-off-form";
@@ -68,14 +74,17 @@ const datesText = (timeOff: OpenedTimeOff) =>
  * to come, end Open Absence, withdraw or cancel it. Open Absence says
  * what it counts so far and the Leave it runs into. Where they may do
  * nothing, it says who can. Time's own, for My time's panel and sheet; on
- * a Worker's page in Team, with no `may`, `children` stand in for the
- * Worker's actions.
+ * a Worker's page in Team, with no `may`, `approver` gives what the
+ * Approver may do (correct its dates, cancel it with a reason, end Open
+ * Absence), and `children` follow it; the Time off Open Absence runs into
+ * opens with `approver.onOpen`.
  */
 export function TimeOffDetail({
   timeOff,
   calendar,
   today,
   onClose,
+  approver,
   children,
 }: {
   timeOff: OpenedTimeOff;
@@ -83,6 +92,12 @@ export function TimeOffDetail({
   calendar: WorkingCalendar;
   today: string;
   onClose: () => void;
+  /** On a Worker's page in Team: what the Approver may do, and to whom. */
+  approver?: {
+    may: ApproverMay;
+    workerName: string;
+    onOpen: (id: string) => void;
+  };
   children?: React.ReactNode;
 }) {
   const [changing, setChanging] = useState(false);
@@ -120,16 +135,31 @@ export function TimeOffDetail({
               : "counting so far"}
         </span>
       </p>
-      {timeOff.open?.runsInto.map((other) => (
-        <p key={other.id} className="text-muted-foreground">
-          It runs into your {other.typeName},{" "}
-          {other.lastDay === null
+      {timeOff.open?.runsInto.map((other) => {
+        const what = `${other.typeName}, ${
+          other.lastDay === null
             ? shortDayText(other.firstDay)
-            : spanText({ ...other, lastDay: other.lastDay })}{" "}
-          ({stateNames[other.state]}): those days stay {other.typeName} and
-          aren’t counted here.
-        </p>
-      ))}
+            : spanText({ ...other, lastDay: other.lastDay })
+        } (${stateNames[other.state]})`;
+        return (
+          <p key={other.id} className="text-muted-foreground">
+            It runs into {approver ? "their" : "your"}{" "}
+            {approver ? (
+              <button
+                type="button"
+                className="underline"
+                onClick={() => approver.onOpen(other.id)}
+              >
+                {what}
+              </button>
+            ) : (
+              what
+            )}
+            : those days stay {other.typeName} and aren’t counted here
+            {approver ? ". Cut or cancel it to end this inside it." : "."}
+          </p>
+        );
+      })}
       <section aria-label="History">
         <ol className="flex flex-col gap-1 border-l pl-3 text-xs text-muted-foreground">
           {timeOff.history.map((line) => (
@@ -143,7 +173,56 @@ export function TimeOffDetail({
         </ol>
       </section>
       {!may ? (
-        children
+        <>
+          {approver &&
+            (ending && approver.may.end ? (
+              <EndAbsence
+                timeOff={timeOff}
+                calendar={calendar}
+                today={today}
+                onDone={() => setEnding(false)}
+              />
+            ) : changing && approver.may.correct ? (
+              <ChangeDates
+                key={`${timeOff.firstDay}${timeOff.lastDay}`}
+                timeOff={timeOff}
+                giveBack={false}
+                correcting
+                calendar={calendar}
+                onDone={() => setChanging(false)}
+              />
+            ) : approver.may.end ||
+              approver.may.correct ||
+              approver.may.cancel ? (
+              <div className="flex flex-wrap gap-2">
+                {approver.may.end && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setEnding(true)}
+                  >
+                    End it
+                  </Button>
+                )}
+                {approver.may.correct && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setChanging(true)}
+                  >
+                    Correct dates
+                  </Button>
+                )}
+                {approver.may.cancel && (
+                  <CancelWithReason
+                    id={timeOff.id}
+                    workerName={approver.workerName}
+                  />
+                )}
+              </div>
+            ) : null)}
+          {children}
+        </>
       ) : ending && may.end ? (
         <EndAbsence
           timeOff={timeOff}
@@ -229,17 +308,90 @@ function CancelButton({
 }
 
 /**
+ * An Approver's cancelling, with an optional reason for the Worker, kept
+ * in the History: one click to ask why, one to cancel.
+ */
+function CancelWithReason({
+  id,
+  workerName,
+}: {
+  id: string;
+  workerName: string;
+}) {
+  const fieldId = useId();
+  const fetcher = useFetcher<TimeOffFormResult>();
+  const [asking, setAsking] = useState(false);
+  const result = fetcher.state === "idle" ? fetcher.data : undefined;
+  const error = result && "errors" in result ? result.errors.form : undefined;
+  if (!asking) {
+    return (
+      <Button size="sm" variant="destructive" onClick={() => setAsking(true)}>
+        Cancel time off
+      </Button>
+    );
+  }
+  return (
+    <fetcher.Form
+      method="post"
+      className="flex w-full flex-col gap-2 rounded-md border bg-muted/40 p-3"
+    >
+      <input type="hidden" name="intent" value="cancel-time-off" />
+      <input type="hidden" name="id" value={id} />
+      <label htmlFor={fieldId} className="text-sm font-medium">
+        Why, for {workerName} to read
+      </label>
+      <p className="text-xs text-muted-foreground">
+        Optional. It shows in the History.
+      </p>
+      <Textarea
+        id={fieldId}
+        name="reason"
+        rows={2}
+        maxLength={mostReasonCharacters}
+        autoFocus
+      />
+      <div className="flex gap-2">
+        <Button
+          size="sm"
+          variant="destructive"
+          type="submit"
+          disabled={fetcher.state !== "idle"}
+        >
+          Cancel it
+        </Button>
+        <Button
+          size="sm"
+          type="button"
+          variant="ghost"
+          onClick={() => setAsking(false)}
+        >
+          Never mind
+        </Button>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          {error}
+        </p>
+      )}
+    </fetcher.Form>
+  );
+}
+
+/**
  * Changes opened Time off's dates and Half days, or, giving back, only
  * takes days off it. Says what the new dates count before they're sent.
  */
 function ChangeDates({
   timeOff,
   giveBack,
+  correcting = false,
   calendar,
   onDone,
 }: {
   timeOff: OpenedTimeOff;
   giveBack: boolean;
+  /** An Approver's correction: any dates, its state staying. */
+  correcting?: boolean;
   calendar: WorkingCalendar;
   onDone: () => void;
 }) {
@@ -362,8 +514,8 @@ function ChangeDates({
             Counts <strong>{daysText(counted.total)}</strong>
             {giveBack
               ? ". Giving days back needs no approval."
-              : timeOff.state === "requested"
-                ? ". It stays Requested."
+              : correcting || timeOff.state === "requested"
+                ? `. It stays ${stateNames[timeOff.state]}.`
                 : "."}
           </>
         ) : null}

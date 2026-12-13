@@ -63,7 +63,8 @@ export default $config({
 
     // The platform's Bus, with only `events:PutEvents` on it, linked to
     // what drains Time's outbox and nothing else: the site, after each
-    // write; the migrator, after the seed; and the sweep (ADR 0044).
+    // write; the subscriber, after each Event; the migrator, after the
+    // seed; and the sweep (ADR 0044).
     const bus = platformBus({ stage: $app.stage });
     const { database, migration } = declareDatabase(bus, network);
 
@@ -74,8 +75,9 @@ export default $config({
 
     // Hears Worker's and Account's Events by a rule on the platform's Bus,
     // through `TimeEvents`, keeping Time's Copies (ADR 0043), retrying into
-    // `TimeFailedEvents`, and paused by Maintenance (ADR 0048).
-    declareSubscriber({ database, network, migration, maintenance });
+    // `TimeFailedEvents`, and paused by Maintenance (ADR 0048). Linked to
+    // the Bus, to drain what its Recounts leave in the outbox.
+    declareSubscriber({ database, bus, network, migration, maintenance });
 
     const time = new sst.aws.React("Time", {
       path: ".",
