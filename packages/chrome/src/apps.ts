@@ -38,6 +38,12 @@ export const apps = [
     notifies: true,
   },
   {
+    slug: "time",
+    label: "Time",
+    icon: ClockIcon,
+    gated: true,
+  },
+  {
     slug: "account",
     label: "Account",
     icon: IdentificationIcon,
@@ -56,12 +62,6 @@ export const apps = [
     slug: "entities",
     label: "Legal Entities",
     icon: CalendarIcon,
-    gated: true,
-  },
-  {
-    slug: "time",
-    label: "Time",
-    icon: ClockIcon,
     gated: true,
   },
   {

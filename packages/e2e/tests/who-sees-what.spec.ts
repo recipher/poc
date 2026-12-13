@@ -52,11 +52,11 @@ test.describe("an Administrator", () => {
     expect(await sidebarOf(page)).toEqual([
       "Home",
       "Worker",
+      "Time",
       "Account",
       "Payroll",
       "Holidays",
       "Legal Entities",
-      "Time",
       "Access",
       "Service",
     ]);
@@ -157,10 +157,10 @@ test.describe("an Account Owner", () => {
     expect(await sidebarOf(page)).toEqual([
       "Home",
       "Worker",
+      "Time",
       "Account",
       "Payroll",
       "Legal Entities",
-      "Time",
     ]);
   });
 

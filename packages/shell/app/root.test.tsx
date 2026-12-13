@@ -198,7 +198,7 @@ describe("the root middleware", () => {
     )) as Response;
 
     expect(response.headers.get("Content-Security-Policy")).toBe(
-      "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-account.example https://poc-holidays.example https://poc-entities.example https://poc-time.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
+      "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-time.example https://poc-account.example https://poc-holidays.example https://poc-entities.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
     );
   });
 
@@ -213,7 +213,7 @@ describe("the root middleware", () => {
       )) as Response;
 
       expect(response.headers.get("Content-Security-Policy")).toBe(
-        "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-account.example https://poc-entities.example https://poc-time.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
+        "frame-ancestors 'self' https://poc-home.example https://poc-worker.example https://poc-time.example https://poc-account.example https://poc-entities.example https://poc-access.example https://poc-service.example https://poc-inbox.example https://poc-settings.example",
       );
     } finally {
       resource.Holidays = holidays;

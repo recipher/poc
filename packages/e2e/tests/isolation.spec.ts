@@ -55,10 +55,10 @@ const isolatedApps = [
 const appNames = [
   "Home",
   "Worker",
+  "Time",
   "Account",
   "Holidays",
   "Legal Entities",
-  "Time",
   "Access",
   "Service",
 ];

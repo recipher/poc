@@ -27,10 +27,10 @@ describe("apps", () => {
     expect(apps.map((app) => app.label)).toEqual([
       "Home",
       "Worker",
+      "Time",
       "Account",
       "Holidays",
       "Legal Entities",
-      "Time",
       "Access",
       "Service",
       "Inbox",
@@ -53,7 +53,7 @@ describe("apps", () => {
     expect(notifyingApps).not.toContain(entities);
   });
 
-  it("shows Time after Legal Entities, gated, with the clock icon and no Inbox folder", () => {
+  it("shows Time after Worker, gated, with the clock icon and no Inbox folder", () => {
     const time = findApp("time");
     expect(time).toEqual({
       slug: "time",
@@ -80,10 +80,10 @@ describe("appSlugs", () => {
     expect(appSlugs).toEqual([
       "home",
       "worker",
+      "time",
       "account",
       "holidays",
       "entities",
-      "time",
       "access",
       "service",
       "inbox",
@@ -182,15 +182,15 @@ describe("unmigratedApplications", () => {
 });
 
 describe("gated Apps", () => {
-  it("are those FGA decides: Worker, Account, Holidays, Entities, Time, Access and Service", () => {
+  it("are those FGA decides: Worker, Time, Account, Holidays, Entities, Access and Service", () => {
     expect(
       apps.filter((app) => "gated" in app && app.gated).map((app) => app.slug),
     ).toEqual([
       "worker",
+      "time",
       "account",
       "holidays",
       "entities",
-      "time",
       "access",
       "service",
     ]);
