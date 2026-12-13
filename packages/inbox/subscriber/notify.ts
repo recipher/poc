@@ -9,7 +9,10 @@
  * the User's subscriber and tells their old email (ADR 0031,
  * `email-change.ts`); and Settings' `Email change refused`, for which it
  * triggers `email-change-refused` for whoever asked (ADR 0042, worded by
- * `email-change-refused.ts`).
+ * `email-change-refused.ts`); and Time's `Time off added` and `Time off
+ * changed`, for which it triggers `time-off` for the Approvers of a request
+ * and the Worker whose Time off someone else changed, found by FGA's
+ * ListUsers (ADR 0072, `time-off.ts`).
  */
 
 import { writerPaused } from "@poc/auth/maintenance";
@@ -24,6 +27,9 @@ import {
   settingsDetailTypes,
   settingsSource,
   shellSource,
+  timeOffDetailTypes,
+  type TimeOffEvent,
+  timeSource,
 } from "@poc/events";
 import {
   bufferedHandler,
@@ -32,6 +38,7 @@ import {
   type SqsBatch,
   type SqsBatchResponse,
 } from "@poc/events/server";
+import type { UserLister } from "@poc/fga";
 import { shellHref } from "@poc/frame/shell";
 
 import type { NovuEnvironment } from "../novu/api.ts";
@@ -39,12 +46,14 @@ import {
   accountChanged,
   emailChangeRefused,
   holidaysSyncFinished,
+  timeOff,
   workerChanged,
 } from "../novu/setup.ts";
 import { type Trigger, trigger } from "../novu/trigger.ts";
 import { emailChangedTrigger, moveSubscriber } from "./email-change.ts";
 import { emailChangeRefusedNotification } from "./email-change-refused.ts";
 import { syncNotification } from "./sync.ts";
+import { timeOffNotifications } from "./time-off.ts";
 import { notificationsAbout } from "./wording.ts";
 
 export interface NotificationsHandlerOptions extends Partial<BufferedOptions> {
@@ -61,6 +70,11 @@ export interface NotificationsHandlerOptions extends Partial<BufferedOptions> {
    * isn't told: there's nothing to email it with.
    */
   sendsEmail: () => boolean;
+  /**
+   * FGA's ListUsers, through the Inbox's own read-only client, read when
+   * the first Time off Event arrives: who to tell of Time off (ADR 0072).
+   */
+  users: () => UserLister;
 }
 
 /** A Notification's subject and body, and where it opens. */
@@ -115,6 +129,13 @@ function notificationTriggers(
   ];
 }
 
+/** Whether a Time Event is Time off added or changed. */
+function isTimeOffChange(event: { detailType: string }): event is TimeOffEvent {
+  return (Object.values(timeOffDetailTypes) as string[]).includes(
+    event.detailType,
+  );
+}
+
 /**
  * `InboxSubscriber`'s Lambda handler: takes a batch from its queue
  * (`bufferedHandler`, ADR 0048), validates each record's EventBridge
@@ -132,6 +153,7 @@ export function notificationsHandler({
   novu,
   shellUrl,
   sendsEmail,
+  users,
   paused = writerPaused("inbox"),
   sqs,
   queueUrl,
@@ -165,6 +187,23 @@ export function notificationsHandler({
           transactionId: event.detail.id,
           payload: notificationPayload(shellUrl(), told),
         });
+        return;
+      }
+      // Time's: a request to its Approvers and what others do to Time off
+      // to its Worker, never Time off announced again nor a Type's Events,
+      // which the Inbox's rule doesn't name, so only a misrouted one gets
+      // here (ADR 0072).
+      if (event.source === timeSource) {
+        if (!isTimeOffChange(event)) return;
+        const notifications = await timeOffNotifications(event, users());
+        for (const { to, ...told } of notifications) {
+          await trigger(novu(), {
+            workflow: timeOff,
+            to,
+            transactionId: `${event.detail.id}:${to}`,
+            payload: notificationPayload(shellUrl(), told),
+          });
+        }
         return;
       }
       if (event.source === settingsSource) {

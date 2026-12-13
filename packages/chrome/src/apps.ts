@@ -42,6 +42,7 @@ export const apps = [
     label: "Time",
     icon: ClockIcon,
     gated: true,
+    notifies: true,
   },
   {
     slug: "account",
@@ -155,6 +156,7 @@ export const notificationWorkflows = {
   worker: "worker-changed",
   account: "account-changed",
   holidays: "holidays-sync-finished",
+  time: "time-off",
 } as const satisfies Record<NotifyingAppSlug, string>;
 
 export function findApp(slug: string | undefined): App | undefined {

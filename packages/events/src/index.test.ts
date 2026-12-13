@@ -661,6 +661,11 @@ describe("a Time off Event's detail", () => {
     expect(timeOffDetail.parse(declined)).toEqual(declined);
   });
 
+  it("accepts the Type's name, which the Inbox words its Notifications with", () => {
+    const named = { ...detail, typeName: "Annual leave" };
+    expect(timeOffDetail.parse(named)).toEqual(named);
+  });
+
   it("accepts Open Absence: no last day, and no days counted", () => {
     const open = {
       ...detail,
