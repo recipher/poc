@@ -50,12 +50,12 @@ export const shellClientId = "poc-e2e-shell";
  * - paula is a Payroll manager of Acme Construction (`payrollManagerOf`),
  *   who may use Entities but not Worker, so not Time.
  * - tom is the Owner of Brightside Homes (`accountOwnerOf`), so sees its
- *   Workers alone.
+ *   Workers alone in Team.
  * - sanne is a seeded Worker (`ownWorker`), the Owner of her own Worker
- *   alone, so goes straight to her page.
+ *   alone, so has only My time.
  * - wendy is a Workforce manager of Acme Construction, managing only a
- *   Worker Time's Copy doesn't hold (`unheldWorker`), so sees the empty
- *   state.
+ *   Worker Time's Copy doesn't hold (`unheldWorker`), so sees an empty
+ *   list in Team.
  *
  * tom's, sanne's and wendy's emails are those Account's and Worker's seeds
  * give them.

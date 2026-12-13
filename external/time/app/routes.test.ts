@@ -18,7 +18,18 @@ describe("Time's routes", () => {
     ["/", ["routes/home.tsx"]],
     ["/my-time", ["routes/sections.tsx", "routes/my-time.tsx"]],
     ["/my-time/2026", ["routes/sections.tsx", "routes/my-time.tsx"]],
-    ["/team", ["routes/sections.tsx", "routes/team.tsx"]],
+    [
+      "/team",
+      ["routes/sections.tsx", "routes/team.tsx", "routes/team-index.tsx"],
+    ],
+    [
+      "/team/x",
+      ["routes/sections.tsx", "routes/team.tsx", "routes/team-worker.tsx"],
+    ],
+    [
+      "/team/x/2026",
+      ["routes/sections.tsx", "routes/team.tsx", "routes/team-worker.tsx"],
+    ],
     [
       "/policies",
       [
@@ -43,14 +54,14 @@ describe("Time's routes", () => {
         "routes/policies-entitlements.tsx",
       ],
     ],
-    ["/workers", ["routes/workers.tsx", "routes/workers-index.tsx"]],
-    ["/workers/x", ["routes/workers.tsx", "routes/worker.tsx"]],
+    ["/workers", ["routes/workers-redirect.tsx"]],
+    ["/workers/x", ["routes/worker-redirect.tsx"]],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
     expect(filesAt(path)).toEqual(files);
   });
 
-  it.each(["/workers/x/edit", "/workers/x/changes", "/entities"])(
+  it.each(["/workers/x/edit", "/team/x/2026/y", "/entities"])(
     "have no page for %s, which is not found",
     (path) => {
       expect(filesAt(path)).toEqual(["routes/not-found.tsx"]);

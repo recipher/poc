@@ -17,9 +17,10 @@ import PoliciesIndex, {
 } from "../routes/policies-index";
 import Sections, { loader as sectionsLoader } from "../routes/sections";
 import Team, { loader as teamLoader } from "../routes/team";
-import Worker, { loader as workerLoader } from "../routes/worker";
-import Workers, { loader as workersLoader, meta } from "../routes/workers";
-import WorkersIndex from "../routes/workers-index";
+import TeamIndex from "../routes/team-index";
+import TeamWorker, { loader as teamWorkerLoader } from "../routes/team-worker";
+import { loader as workerRedirectLoader } from "../routes/worker-redirect";
+import { loader as workersRedirectLoader } from "../routes/workers-redirect";
 import { TestRoot, TestRootError } from "./test-root";
 
 /**
@@ -70,7 +71,19 @@ export function renderAt(
                 Component: MyTime,
                 loader: myTimeLoader,
               },
-              { path: "team", Component: Team, loader: teamLoader },
+              {
+                path: "team",
+                Component: Team,
+                loader: teamLoader,
+                children: [
+                  { index: true, Component: TeamIndex },
+                  {
+                    path: ":workerId/:year?",
+                    Component: TeamWorker,
+                    loader: teamWorkerLoader,
+                  },
+                ],
+              },
               {
                 path: "policies",
                 Component: Policies,
@@ -87,16 +100,8 @@ export function renderAt(
               },
             ],
           },
-          {
-            path: "workers",
-            Component: Workers,
-            loader: workersLoader,
-            meta,
-            children: [
-              { index: true, Component: WorkersIndex },
-              { path: ":id", Component: Worker, loader: workerLoader },
-            ],
-          },
+          { path: "workers", loader: workersRedirectLoader },
+          { path: "workers/:id", loader: workerRedirectLoader },
           { path: "*", Component: NotFound, loader: notFoundLoader },
         ],
       },

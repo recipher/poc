@@ -1,5 +1,5 @@
 import { getUser } from "@poc/auth/react-router.server";
-import { platform } from "@poc/fga";
+import { platform, type Viewable } from "@poc/fga";
 import {
   askFga,
   notPermittedStatus,
@@ -17,6 +17,12 @@ export interface Sections {
   team: boolean;
   /** Whether they're an Administrator. */
   policies: boolean;
+  /**
+   * The Workers whose time they may manage, their own included, from
+   * `can_manage_time`'s list: `"all"` for an Administrator, whose isn't
+   * asked.
+   */
+  managed: Viewable;
 }
 
 /** Each request's sections, asked once however many loaders want them. */
@@ -59,11 +65,16 @@ async function ask(
       ownedOf(candidates, (id) => asker.check(`worker:${id}`, "owner")),
     ]);
     if (administrator) {
-      return { myTime: owned[0], team: true, policies: true };
+      return {
+        myTime: owned[0],
+        team: true,
+        policies: true,
+        managed: "all" as const,
+      };
     }
     const managed = await timeData.managedWorkers(asker);
     const team = managed === "all" || managed.some((id) => !owned.includes(id));
-    return { myTime: owned[0], team, policies: false };
+    return { myTime: owned[0], team, policies: false, managed };
   });
 }
 
