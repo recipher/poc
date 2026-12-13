@@ -60,11 +60,14 @@ export function workforceManagerOf(ids: string[]): Grants {
   };
 }
 
-/** The grants of the Worker `id` themselves, its Owner: viewing and editing it. */
+/**
+ * The grants of the Worker `id` themselves, its Owner: viewing and editing
+ * it, and `owner`, as the model gives them.
+ */
 export function workerSelf(id: string): Grants {
   return {
     "app:worker": ["can_view"],
-    [`worker:${id}`]: ["can_view", "can_edit"],
+    [`worker:${id}`]: ["owner", "can_view", "can_edit"],
   };
 }
 

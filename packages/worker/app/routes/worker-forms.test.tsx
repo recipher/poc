@@ -389,6 +389,61 @@ describe("the form's inline errors", () => {
   });
 });
 
+describe("a Worker's Leaving date on the form", () => {
+  it("is offered, optional, straight after the Start date, with its hint", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    expect(field("Leaving date")).toHaveTextContent("Pick a date");
+    expect(field("Leaving date")).toHaveAccessibleDescription(
+      "Optional: their last working day",
+    );
+    const labels = [...pane().querySelectorAll("label")].map(
+      (label) => label.textContent,
+    );
+    expect(labels.indexOf("Leaving date")).toBe(
+      labels.indexOf("Start date") + 1,
+    );
+  });
+
+  it("is saved with a new Worker, and shown beside the Start date", async () => {
+    renderAt("/workers/new");
+    await screen.findByRole("heading", { name: "New worker" });
+
+    type("Name", "Mia Leaving");
+    type("Role", "Painter");
+    type("Location", "York");
+    await choose("Status", "Active");
+    await choose("Country", "United Kingdom");
+    type("Email", "mia.leaving@example.com");
+    await pickDate(field("Start date"), "2026-02-02");
+    await pickDate(field("Leaving date"), "2027-03-31");
+    save();
+
+    expect(
+      await screen.findByRole("heading", { name: "Mia Leaving" }),
+    ).toBeInTheDocument();
+    expect(within(pane()).getByText("31 Mar 2027")).toBeInTheDocument();
+  });
+
+  it("refuses, before it's sent, moving the Start date past the Leaving date, on the Start date", async () => {
+    const kenji = byName("Kenji Watanabe");
+    renderAt(`/workers/${kenji.id}/edit`);
+    await screen.findByRole("heading", { name: "Edit Kenji Watanabe" });
+
+    expect(field("Leaving date")).toHaveTextContent("31 Mar 2027");
+    await pickDate(field("Start date"), "2027-04-01");
+    save();
+
+    expect(field("Start date")).toHaveAccessibleDescription(
+      "Choose a date on or before their leaving date",
+    );
+    expect(field("Leaving date")).toHaveAccessibleDescription(
+      "Optional: their last working day",
+    );
+  });
+});
+
 describe("editing a Worker", () => {
   it("opens a filled form from the detail page's Edit, keeping the search", async () => {
     renderAt(`/workers/${luka.id}?q=lu`);
@@ -641,6 +696,45 @@ describe("the new and edit actions", () => {
     expect(response.headers.get("Location")).toMatch(
       /^\/workers\/[0-9A-Z]{26}\?q=x$/,
     );
+  });
+
+  it("refuses a new Worker's Leaving date before their Start date, on the Leaving date", async () => {
+    const fields = {
+      ...valid,
+      email: "early.leaver@example.org",
+      leavingDate: "2026-02-01",
+    };
+
+    expect(await add(fields)).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: { leavingDate: "Choose a date on or after their start date" },
+        values: fields,
+      },
+    });
+  });
+
+  it("refuses moving a Worker's Start date past their Leaving date, on the Start date", async () => {
+    const response = (await add({
+      ...valid,
+      email: "leaving.soon@example.org",
+      leavingDate: "2026-06-30",
+    })) as Response;
+    const id = response.headers.get("Location")!.split(/[/?]/)[2]!;
+    const fields = {
+      ...valid,
+      email: "leaving.soon@example.org",
+      startDate: "2026-07-01",
+      leavingDate: "2026-06-30",
+    };
+
+    expect(await edit(id, fields)).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: { startDate: "Choose a date on or before their leaving date" },
+        values: fields,
+      },
+    });
   });
 
   it("responds 404 for an unknown Worker", async () => {

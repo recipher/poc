@@ -43,7 +43,7 @@ afterEach(() => {
 describe("Worker's migrator", () => {
   it("migrates Worker's database and returns its latest migration", async () => {
     expect(await handler()).toEqual({
-      migration: "2026122600_remove_seeded_pay_group_copies_entities_lacks",
+      migration: "2026122700_add_worker_leaving_date",
     });
   });
 
@@ -95,7 +95,7 @@ describe("Worker's migrator", () => {
 
     // FGA doesn't answer here, so the drain fails.
     expect(await handler()).toEqual({
-      migration: "2026122600_remove_seeded_pay_group_copies_entities_lacks",
+      migration: "2026122700_add_worker_leaving_date",
     });
 
     expect(logged).toHaveBeenCalledWith(

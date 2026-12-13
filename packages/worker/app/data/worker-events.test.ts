@@ -38,6 +38,7 @@ const mia: WorkerInput = {
   region: null,
   email: "mia.novak@example.com",
   startDate: "2026-02-02",
+  leavingDate: null,
   accountId: accountId("Dunmore Estates"),
   payGroupId: null,
 };
@@ -117,6 +118,30 @@ describe("Worker's writes announce Events", () => {
       changes[0]!.before,
     );
     expect(await outbox()).toEqual([]);
+  });
+
+  it("announces a changed Leaving date as an ordinary change, with what it was", async () => {
+    const { data, publisher } = writer();
+    const { id, input } = byName("Kenji Watanabe");
+
+    await data.editWorker(id, { ...input, leavingDate: "2027-06-30" });
+
+    expect(publisher.published).toEqual([
+      {
+        source: "poc.worker",
+        detailType: "Worker changed",
+        detail: announced(
+          {
+            id,
+            ...input,
+            leavingDate: "2027-06-30",
+            archived: false,
+            version: 2,
+          },
+          { leavingDate: "2027-03-31" },
+        ),
+      },
+    ]);
   });
 
   it("announces Archiving, then restoring, each with the next version and what it was", async () => {
