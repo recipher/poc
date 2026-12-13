@@ -789,3 +789,160 @@ describe("Balances following the Policy", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("Open Absence", () => {
+  // Workers in Countries Time holds no Holidays for: Monday to Friday.
+  const aminata = worker("Aminata Diop");
+  const grace = worker("Grace Nakato");
+  const sione = worker("Sione Taufa");
+  const sickness = async () =>
+    (await policies.listTypes()).find(({ name }) => name === "Sickness")!;
+
+  /** Open Sickness for `worker` from `firstDay`, reported on 15 June. */
+  async function openFor(worker: { id: string }, firstDay: string) {
+    const result = await timeOff.addOpenAbsence(
+      {
+        workerId: worker.id,
+        typeId: (await sickness()).id,
+        firstDay,
+        startsAfternoon: false,
+      },
+      "2026-06-15",
+    );
+    if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+    return result.value;
+  }
+
+  it("is reported with “I don’t know when I’ll be back”, counting to today, and runs to today on the calendar", async () => {
+    renderAt("/my-time/2026", data, ownerOf(aminata));
+
+    const asking = await pick(
+      "Wednesday 10 June 2026",
+      "Wednesday 10 June 2026",
+    );
+    fireEvent.click(asking.getByLabelText("I don’t know when I’ll be back"));
+    expect(
+      asking.getByRole("region", { name: "What it counts" }),
+    ).toHaveTextContent(
+      "Counts 4 days so far, growing each Working day until you end it",
+    );
+    fireEvent.click(asking.getByRole("button", { name: "Report absence" }));
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Monday 15 June 2026: Working day, Sickness (Recorded), today",
+      }),
+    ).toBeInTheDocument();
+    expect(dayButton("Tuesday 16 June 2026")).toHaveAccessibleName(
+      "Tuesday 16 June 2026: Working day",
+    );
+  });
+
+  it("isn't offered for a Type that needs approval, or starting after today", async () => {
+    renderAt("/my-time/2026", data, ownerOf(aminata));
+
+    let asking = await pick("Monday 22 June 2026", "Monday 22 June 2026");
+    fireEvent.change(asking.getByLabelText("Type"), {
+      target: { value: (await sickness()).id },
+    });
+    expect(
+      asking.queryByLabelText("I don’t know when I’ll be back"),
+    ).not.toBeInTheDocument();
+    fireEvent.click(asking.getByRole("button", { name: "Clear" }));
+
+    asking = await pick("Monday 8 June 2026", "Monday 8 June 2026");
+    fireEvent.change(asking.getByLabelText("Type"), {
+      target: { value: annual.id },
+    });
+    expect(
+      asking.queryByLabelText("I don’t know when I’ll be back"),
+    ).not.toBeInTheDocument();
+  });
+
+  it("opens counting so far, says what Leave it runs into, and can't end past it", async () => {
+    await owner
+      .insertInto("timeOff")
+      .values({
+        id: "01KH00000000000000000000K1",
+        workerId: grace.id,
+        typeId: annual.id,
+        state: "approved",
+        firstDay: "2026-06-11",
+        lastDay: "2026-06-11",
+        createdBy: { id: "auth0|alice", name: "Alice", email: "a@b.c" },
+        updatedBy: { id: "auth0|alice", name: "Alice", email: "a@b.c" },
+      })
+      .execute();
+    const absence = await openFor(grace, "2026-06-09");
+    renderAt(`/my-time/2026?timeoff=${absence.id}`, data, ownerOf(grace));
+
+    const shown = await opened();
+    expect(
+      shown.getByText(/From 9 Jun 2026, with no last day yet/),
+    ).toBeVisible();
+    expect(shown.getByText(/4 days so far/)).toBeVisible();
+    expect(
+      shown.getByText(
+        "It runs into your Annual leave, 11 Jun 2026 (Approved): those days stay Annual leave and aren’t counted here.",
+      ),
+    ).toBeVisible();
+    fireEvent.click(shown.getByRole("button", { name: "Close" }));
+    expect(
+      await screen.findByRole("button", {
+        name: "Thursday 11 June 2026: Working day, Annual leave (Approved)",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("is ended from the panel by giving it a last day", async () => {
+    const absence = await openFor(sione, "2026-06-10");
+    renderAt(`/my-time/2026?timeoff=${absence.id}`, data, ownerOf(sione));
+
+    fireEvent.click((await opened()).getByRole("button", { name: "End it" }));
+    const endForm = await screen.findByRole("form", { name: "End absence" });
+    const ending = within(endForm);
+    fireEvent.click(ending.getByLabelText("To midday"));
+    expect(endForm).toHaveTextContent("Counts 3.5 days");
+    fireEvent.click(ending.getByRole("button", { name: "Save" }));
+
+    const shown = await opened();
+    expect(
+      await shown.findByText(/^Ended on 15 Jun 2026 by Sanne Visser/),
+    ).toBeVisible();
+    expect(
+      shown.getByText(/10 Jun 2026 – 15 Jun 2026 \(morning\)/),
+    ).toBeVisible();
+    expect(shown.getByText(/3.5 days/)).toBeVisible();
+  });
+
+  it("can't be ended inside or past Leave it runs into, saying why", async () => {
+    const inigo = worker("Íñigo Fernández");
+    await owner
+      .insertInto("timeOff")
+      .values({
+        id: "01KH00000000000000000000K2",
+        workerId: inigo.id,
+        typeId: annual.id,
+        state: "approved",
+        firstDay: "2026-06-12",
+        lastDay: "2026-06-12",
+        createdBy: { id: "auth0|alice", name: "Alice", email: "a@b.c" },
+        updatedBy: { id: "auth0|alice", name: "Alice", email: "a@b.c" },
+      })
+      .execute();
+    const absence = await openFor(inigo, "2026-06-10");
+    renderAt(`/my-time/2026?timeoff=${absence.id}`, data, ownerOf(inigo));
+
+    fireEvent.click((await opened()).getByRole("button", { name: "End it" }));
+    const ending = within(
+      await screen.findByRole("form", { name: "End absence" }),
+    );
+    fireEvent.click(ending.getByRole("button", { name: "Save" }));
+
+    expect(
+      await ending.findByText(
+        "It can’t end inside or after your Annual leave, 12 Jun 2026 (Approved): end it before then, or ask an Approver to cancel or cut that.",
+      ),
+    ).toBeVisible();
+  });
+});

@@ -53,7 +53,7 @@ export async function workerYearOf(
   const opened =
     openedId === null
       ? undefined
-      : await timeOffData.ownTimeOff(workerId, openedId);
+      : await timeOffData.ownTimeOff(workerId, openedId, today);
   if (openedId !== null) {
     if (!opened) {
       url.searchParams.delete("timeoff");
@@ -83,6 +83,7 @@ export async function workerYearOf(
         workerId,
         leaveYearBounds(policy.leaveYear, year - 1).start,
         leaveYearBounds(policy.leaveYear, year + 1).end,
+        today,
       ),
       timeOffData.adjustments(workerId),
     ]);
@@ -127,6 +128,7 @@ export async function workerYearOf(
     declinedAndCancelled: settled,
     opened: opened && {
       ...opened.timeOff,
+      ...(opened.open ? { open: opened.open } : {}),
       colour: colours[opened.timeOff.typeId] ?? 0,
       history: historyLines(opened.history),
     },
