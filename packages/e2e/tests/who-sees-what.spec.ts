@@ -444,7 +444,7 @@ test.describe("a Worker", () => {
     await expectNotFound(page, "/account");
   });
 
-  test("sees only Home and Worker in an Isolated App's navigation", async ({
+  test("sees only Home, Worker and Time in an Isolated App's navigation", async ({
     page,
   }) => {
     await page.goto(`${isolatedWorkerUrl}/`);
@@ -454,6 +454,7 @@ test.describe("a Worker", () => {
     expect(await nav.getByRole("link").allTextContents()).toEqual([
       "Home",
       "Worker",
+      "Time",
     ]);
   });
 });
