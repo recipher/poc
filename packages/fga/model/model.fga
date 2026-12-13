@@ -60,3 +60,9 @@ type worker
     define can_change_email: owner from account or workforce_manager from account or administrator from platform
     define can_change_account: owner from account or administrator from platform
     define can_archive: owner from account or workforce_manager from account or administrator from platform
+    # Time's (ADR 0071): an Approver is an Owner or Workforce manager of the
+    # Worker's Account; who manages a Worker's time is an Approver or an
+    # Administrator; who decides it is anyone who manages it but the Worker.
+    define account_approver: owner from account or workforce_manager from account
+    define can_manage_time: account_approver or administrator from platform
+    define can_decide_time: can_manage_time but not owner

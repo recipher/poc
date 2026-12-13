@@ -15,7 +15,7 @@ A **User** who may see and do anything: every **App**, and every **Worker** and 
 _Avoid_: admin, Access (that's the **App**), superuser, staff, role
 
 **Account Owner**:
-A **User** who is the **Owner** of at least one **Account**. They see and change those **Accounts** and their **Workers**, manage their **Account members**, and may do whatever any **Account role** allows on them, but nothing of any other **Account**.
+A **User** who is the **Owner** of at least one **Account**. They see and change those **Accounts** and their **Workers**, manage their **Account members**, and may do whatever any **Account role** allows on them, but nothing of any other **Account**. In the Time **App** they are an **Approver** of those **Accounts**' **Workers**.
 _Avoid_: Customer, client admin, Owner (of one record)
 
 **Account member**:
@@ -31,7 +31,7 @@ An **Account role** that sees the **Account**'s **Legal Entities**, their **Pay 
 _Avoid_: Payroll admin, payroll contact
 
 **Workforce manager**:
-An **Account role** that sees and changes every **Worker** of the **Account** as its **Owner** can, adds **Workers** to it, and **Archives** and restores them, but can't move a **Worker** to another **Account** or into a **Pay group**. They see a **Worker**'s **Pay group** by name, but nothing of it in the Entities **App**.
+An **Account role** that sees and changes every **Worker** of the **Account** as its **Owner** can, adds **Workers** to it, and **Archives** and restores them, but can't move a **Worker** to another **Account** or into a **Pay group**. They see a **Worker**'s **Pay group** by name, but nothing of it in the Entities **App**. In the Time **App** they are an **Approver** of the **Account**'s **Workers**.
 _Avoid_: Team manager (an **Operations team** is ours, not an **Account**'s), people manager, HR
 
 **Session**:

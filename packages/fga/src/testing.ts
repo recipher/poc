@@ -220,7 +220,11 @@ export function memoryListCache(): MemoryListCache {
 const same = (a: Tuple, b: Tuple) =>
   a.user === b.user && a.relation === b.relation && a.object === b.object;
 
-/** Every relation the model gives on each kind of record, by type. */
+/**
+ * Every relation the model gives an Administrator on each kind of record, by
+ * type: all but `account_approver` on a Worker, which they hold only as an
+ * Account Owner or Workforce manager.
+ */
 export const recordRelations = {
   worker: [
     "can_view",
@@ -228,6 +232,8 @@ export const recordRelations = {
     "can_change_email",
     "can_change_account",
     "can_archive",
+    "can_manage_time",
+    "can_decide_time",
   ],
   account: [
     "can_view",
