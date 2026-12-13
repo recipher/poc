@@ -59,8 +59,8 @@ export default function VariantC() {
     (!toDecide || waiting.some((t) => t.workerId === worker.id));
 
   return (
-    <main className="flex flex-1 flex-col gap-5 p-6 lg:flex-row">
-      <nav className="flex flex-col gap-3 lg:w-80 lg:shrink-0">
+    <main className="flex min-h-svh flex-1 flex-col gap-6 p-6 md:flex-row">
+      <nav className="flex flex-col gap-3 md:w-80 md:shrink-0 md:border-r md:pr-6">
         <h1 className="text-2xl font-semibold">
           <button type="button" onClick={() => setChosen(null)}>
             Team
@@ -141,7 +141,7 @@ export default function VariantC() {
         })}
       </nav>
 
-      <section className="min-w-0 flex-1 rounded-xl border p-5">
+      <section className="min-w-0 flex-1">
         {workerId ? (
           <WorkerPage key={workerId} workerId={workerId} />
         ) : (
