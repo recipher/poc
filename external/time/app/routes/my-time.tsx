@@ -34,7 +34,7 @@ import type { Route } from "./+types/my-time";
  * or without it the one today falls in: their Leave year's start from their
  * Effective Policy, their Working days in it, their Standing Time off in
  * it, the Types they may ask for, and their Balances in it and the Leave
- * years either side, which the form says what a request leaves of. A User who owns no Worker has no My
+ * years either side, Adjustments included, which the form says what a request leaves of. A User who owns no Worker has no My
  * time, so goes to `/`, which opens the section they do have. A `:year`
  * that isn't a year is Not found.
  */
@@ -58,7 +58,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   ) {
     years.push(calendarYear);
   }
-  const [input, types, standing, days] = await Promise.all([
+  const [input, types, standing, days, adjustments] = await Promise.all([
     context.get(timeDataContext).workingCalendarInput(myTime, years),
     context.get(policiesDataContext).listTypes(),
     timeOffData.standingTimeOff(myTime, bounds.start, bounds.end),
@@ -67,6 +67,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       leaveYearBounds(policy.leaveYear, year - 1).start,
       leaveYearBounds(policy.leaveYear, year + 1).end,
     ),
+    timeOffData.adjustments(myTime),
   ]);
   if (!input) throw data(null, { status: 404 });
   const colours = colourIndexes(types.map(({ id }) => id));
@@ -89,6 +90,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       startDate: worker.startDate,
       days,
       today,
+      adjustments,
     }).map((balance) => ({
       ...balance,
       colour: colours[balance.type.id] ?? 0,

@@ -8,6 +8,8 @@ import {
   leavesText,
   leftText,
   madeUpText,
+  sumText,
+  type Adjustment,
 } from "./balances.ts";
 import { leaveYearBounds } from "./leave-year.ts";
 
@@ -82,6 +84,82 @@ describe("An Entitlement", () => {
   });
 });
 
+/** An Adjustment of `days` Annual leave anchored to `leaveYearStart`. */
+const adjustment = (
+  days: number,
+  leaveYearStart: string,
+  reason = "Carried over from last year",
+): Adjustment => ({
+  id: `${days}-${leaveYearStart}`,
+  typeId: "annual",
+  days,
+  reason,
+  leaveYearStart,
+  madeAt: "2026-03-02T10:00:00.000Z",
+  madeBy: { name: "Alice" },
+});
+
+describe("An Entitlement with Adjustments", () => {
+  it("adds each Adjustment anchored in the Leave year, of either sign", () => {
+    const plus = adjustment(3, "2026-01-01");
+    const minus = adjustment(-1.5, "2026-01-01", "Taken in advance");
+    expect(entitlementOf(25, year2026, "2020-03-01", [plus, minus])).toEqual({
+      allowance: 25,
+      days: 26.5,
+      adjustments: [plus, minus],
+    });
+  });
+
+  it("adds them to the pro-rated Allowance", () => {
+    expect(
+      entitlementOf(25, year2026, "2026-04-13", [adjustment(3, "2026-01-01")])
+        .days,
+    ).toBe(21.5);
+  });
+
+  it("leaves out an Adjustment anchored in another Leave year", () => {
+    expect(
+      entitlementOf(25, year2026, "2020-03-01", [adjustment(3, "2027-01-01")]),
+    ).toEqual({ allowance: 25, days: 25 });
+  });
+
+  it("counts an Adjustment in whichever Leave year contains its anchor when the start moves", () => {
+    // Made for the Leave year from 1 January 2026; the start moves to 1 April.
+    const made = adjustment(3, "2026-01-01");
+    const april = (year: number) => leaveYearBounds({ day: 1, month: 4 }, year);
+    expect(entitlementOf(25, april(2025), "2020-03-01", [made]).days).toBe(28);
+    expect(entitlementOf(25, april(2026), "2020-03-01", [made]).days).toBe(25);
+  });
+});
+
+describe("An Entitlement's sum", () => {
+  it("is nothing where it's the Allowance", () => {
+    expect(sumText(entitlementOf(25, year2026, "2020-03-01"))).toBeUndefined();
+  });
+
+  it("shows pro-rating and each Adjustment, signed", () => {
+    // 1 April to 31 December is 275 of 365 days: 30 × 275 / 365 = 22.6.
+    expect(
+      sumText(
+        entitlementOf(30, year2026, "2026-04-01", [
+          adjustment(3, "2026-01-01"),
+        ]),
+      ),
+    ).toBe("30 → 23 pro-rated +3");
+    expect(sumText(entitlementOf(30, year2026, "2026-04-01"))).toBe(
+      "30 → 23 pro-rated",
+    );
+    expect(
+      sumText(
+        entitlementOf(25, year2026, "2020-03-01", [
+          adjustment(2, "2026-01-01"),
+          adjustment(-2, "2026-01-01"),
+        ]),
+      ),
+    ).toBe("25 +2 −2");
+  });
+});
+
 const annual = { id: "annual", name: "Annual leave", family: "leave" } as const;
 const lieu = { id: "lieu", name: "Time off in lieu", family: "leave" } as const;
 const sickness = {
@@ -116,6 +194,26 @@ const days = [
   { typeId: "annual", state: "requested", date: "2027-01-04", amount: 1 },
   { typeId: "sickness", state: "recorded", date: "2026-06-01", amount: 1 },
 ] as const;
+
+describe("A Worker's Balances with Adjustments", () => {
+  it("add the Type's Adjustments anchored in the Leave year to its Entitlement", () => {
+    const made = adjustment(3, "2026-01-01");
+    const [annual2026, lieu2026] = balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types,
+      year: 2026,
+      startDate: "2020-03-01",
+      days,
+      today: "2026-06-15",
+      adjustments: [made, { ...made, id: "lieu", typeId: "lieu", days: 1.5 }],
+    });
+    expect(annual2026).toMatchObject({
+      entitlement: { days: 28, adjustments: [made] },
+      left: 23.5,
+    });
+    expect(lieu2026).toMatchObject({ entitlement: { days: 1.5 }, left: 1.5 });
+  });
+});
 
 describe("A Worker's Balances", () => {
   const balances = (leaveYear: { day: number; month: number }, year: number) =>
@@ -276,6 +374,22 @@ describe("How an Entitlement is made up", () => {
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
       "The Start date, 13 Apr 2026, leaves 263 of the Leave year’s 365 days, so it’s pro-rated to 18.5 days, rounded up to the nearest half day.",
+    ]);
+  });
+
+  it("lists each Adjustment with its days, reason, who and when", () => {
+    expect(
+      madeUpText(
+        "Annual leave",
+        entitlementOf(25, year2026, "2020-03-01", [
+          adjustment(3, "2026-01-01"),
+          adjustment(-0.5, "2026-01-01", "Booked in error"),
+        ]),
+      ),
+    ).toEqual([
+      "The Policy gives 25 days of Annual leave a Leave year.",
+      "Alice added 3 days on 2 Mar 2026: “Carried over from last year”.",
+      "Alice took away 0.5 days on 2 Mar 2026: “Booked in error”.",
     ]);
   });
 

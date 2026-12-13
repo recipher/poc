@@ -10,8 +10,7 @@ import {
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
-import { useEffect, useId, useState, type ReactNode } from "react";
-import { useFetcher } from "react-router";
+import { useId, useState, type ReactNode } from "react";
 
 import type { Resolved } from "../lib/effective-policy";
 import {
@@ -27,38 +26,14 @@ import {
   type PolicyEntry,
   type Type,
 } from "../lib/policies";
-import type { PolicyFormResult } from "../lib/policy-forms";
+import { tickClass, useDialogForm } from "../lib/dialog-form";
 import type { GridLayer } from "./policy-grid";
 
 /** A native select, styled as the inputs are. */
 const selectClass =
   "h-9 rounded-md border border-input bg-transparent px-2 text-sm shadow-xs aria-invalid:border-destructive";
-/** A native checkbox or radio, styled for the theme. */
-const tickClass = "size-4 accent-primary";
-
-/**
- * A fetcher for one of the Policy page's forms, closing its dialog with
- * `close` once the action says it saved. Its errors and what was typed, if
- * the action refused it, are `invalid`.
- */
-function useDialogForm(close: () => void) {
-  const fetcher = useFetcher<PolicyFormResult>();
-  const result = fetcher.state === "idle" ? fetcher.data : undefined;
-  const saved = result !== undefined && "ok" in result;
-  useEffect(() => {
-    if (saved) close();
-  }, [saved, close]);
-  const invalid = result && "errors" in result ? result : undefined;
-  return {
-    fetcher,
-    saving: fetcher.state !== "idle",
-    errors: invalid?.errors ?? {},
-    values: invalid?.values,
-  };
-}
-
 /** A refusal that belongs to no one field, above the form's buttons. */
-function FormError({ children }: { children?: string }) {
+export function FormError({ children }: { children?: string }) {
   return children ? (
     <p role="alert" className="text-sm font-medium text-destructive">
       {children}
@@ -67,7 +42,7 @@ function FormError({ children }: { children?: string }) {
 }
 
 /** A dialog of one of the Policy page's forms. */
-function FormDialog({
+export function FormDialog({
   open,
   onOpenChange,
   title,
@@ -94,7 +69,7 @@ function FormDialog({
 }
 
 /** Save and Cancel, at the foot of a dialog's form. */
-function Buttons({
+export function Buttons({
   saving,
   label = "Save",
   onCancel,

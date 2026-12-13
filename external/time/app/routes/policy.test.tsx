@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
+import { createEntitlementsData } from "../data/entitlements.server";
 import { createTimeData } from "../data/workers.server";
 import type { TypeSettings } from "../lib/policies";
 import { location, renderAt } from "../test/render";
@@ -18,6 +19,7 @@ const db = await testDb<DB>();
 const data = createTimeData(db);
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
+const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 
 const acme = seededAccount("Acme Construction");
 const cobalt = seededAccount("Cobalt Facilities");
@@ -30,7 +32,7 @@ const annual: TypeSettings = {
 
 /** Opens `url` as alice, an Administrator. */
 function open(url: string) {
-  renderAt(url, data, { email: alice.email, policies });
+  renderAt(url, data, { email: alice.email, policies, entitlements });
 }
 
 /** Adds a Type offered in the Default as `settings`. */
