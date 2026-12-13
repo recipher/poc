@@ -97,3 +97,27 @@ export function notPermitted(): never {
     statusText: notPermittedStatusText,
   });
 }
+
+/**
+ * Throws {@link notPermitted} unless the request's User has Policies, an
+ * Administrator's alone: for every loader under it, by its address too.
+ */
+export async function requirePolicies(
+  context: Readonly<RouterContextProvider>,
+): Promise<void> {
+  if (!(await sectionsOf(context)).policies) notPermitted();
+}
+
+/**
+ * The same, for an action that writes Types or Policies: asked afresh with
+ * `HIGHER_CONSISTENCY` (ADR 0036), so a former Administrator can't act
+ * while FGA's reads lag. Throws a 503 when FGA doesn't answer.
+ */
+export async function requireAdministratorToWrite(
+  context: Readonly<RouterContextProvider>,
+): Promise<void> {
+  const administrator = await askFga(context, (asker) =>
+    asker.check(platform, "administrator", { mutation: true }),
+  );
+  if (!administrator) notPermitted();
+}

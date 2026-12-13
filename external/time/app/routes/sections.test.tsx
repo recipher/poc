@@ -7,6 +7,7 @@ import { describe, expect, it } from "vitest";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { createPoliciesData } from "../data/policies.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt } from "../test/render";
 
@@ -251,7 +252,14 @@ describe("the sections strip", () => {
 
 describe("Policies", () => {
   it("opens at the Default Policy", async () => {
-    renderAt("/policies", data, alice);
+    renderAt("/policies", data, {
+      ...alice,
+      policies: createPoliciesData(db, {
+        id: "auth0|alice",
+        name: "Alice",
+        email: alice.email,
+      }),
+    });
 
     await waitFor(() => expect(location()).toBe("/policies/default"));
     const tabs = await screen.findByRole("navigation", { name: "Policies" });

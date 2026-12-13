@@ -1,13 +1,13 @@
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { Link, Outlet, useLocation } from "react-router";
 
-import { notPermitted, sectionsOf } from "../lib/sections.server";
+import { requirePolicies } from "../lib/sections.server";
 
 import type { Route } from "./+types/policies";
 
 /** Policies is an Administrator's alone: anyone else is Not permitted. */
 export async function loader({ context }: Route.LoaderArgs) {
-  if (!(await sectionsOf(context)).policies) notPermitted();
+  await requirePolicies(context);
   return null;
 }
 
