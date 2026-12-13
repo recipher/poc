@@ -243,7 +243,7 @@ export function TimeOffForm({
 }
 
 /** A labelled field with its error beneath. */
-function Field({
+export function Field({
   id,
   label,
   error,
@@ -270,7 +270,7 @@ function Field({
 }
 
 /** A choice of one, as radio buttons drawn as a segmented control. */
-function Choice({
+export function Choice({
   name,
   legend,
   value,
