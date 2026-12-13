@@ -1,5 +1,5 @@
-import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { SYSTEM } from "@poc/db";
 import { memoryPublisher } from "@poc/events/server";
 import { type Grants } from "@poc/fga/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
@@ -9,14 +9,29 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB, WorkerCopies } from "../../db/types.ts";
+import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
-import { location, renderAt } from "../test/render";
+import { location, renderAt as renderPage } from "../test/render";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const data = createTimeData(db);
+const policies = createPoliciesData(
+  db,
+  { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher(),
+);
+const timeOff = createTimeOffData(
+  db,
+  { id: "auth0|tom", name: "Tom Owner", email: "tom@example.com" },
+  memoryPublisher(),
+);
+
+/** Renders the page at `url`, with Time's Types, Policies and Time off. */
+const renderAt = (...[url, data, options]: Parameters<typeof renderPage>) =>
+  renderPage(url, data, { policies, timeOff, ...options });
 
 const acme = seededAccount("Acme Construction");
 const brightside = seededAccount("Brightside Homes");
@@ -82,12 +97,68 @@ const elsewhere = {
 /** A Worker FGA knows of, whom Time's Copy doesn't hold yet. */
 const lagging = "01KZ0000000000000000000LG1";
 
+let annual: { id: string };
+let sickness: { id: string };
+
 beforeAll(async () => {
   await owner
     .insertInto("workerCopies")
     .values([archived, elsewhere])
     .execute();
+  // Annual leave needs approval and counts; Sickness needs none.
+  const { id: defaultId } = await policies.defaultPolicy();
+  for (const [name, family, settings] of [
+    [
+      "Annual leave",
+      "leave",
+      { approval: true, backdating: "none", allowance: 25 },
+    ],
+    [
+      "Sickness",
+      "absence",
+      { approval: false, backdating: "unlimited", allowance: null },
+    ],
+  ] as const) {
+    const added = await policies.addType({ name, family });
+    if (!added.ok) throw new Error(`${name} was refused`);
+    await policies.setPolicyType(defaultId, added.value.id, settings);
+    if (name === "Annual leave") annual = added.value;
+    else sickness = added.value;
+  }
 });
+
+/**
+ * Adds Time off of `type` for `worker`, as the Worker enters it on 15 June
+ * 2026, in `state` once decided.
+ */
+async function held(
+  worker: { id: string },
+  type: { id: string },
+  firstDay: string,
+  lastDay: string,
+  state?: "approved" | "declined" | "cancelled",
+) {
+  const result = await timeOff.addTimeOff(
+    {
+      workerId: worker.id,
+      typeId: type.id,
+      firstDay,
+      lastDay,
+      startsAfternoon: false,
+      endsMorning: false,
+    },
+    "2026-06-15",
+  );
+  if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+  if (state) {
+    await owner
+      .updateTable("timeOff")
+      .set({ state })
+      .where("id", "=", result.value.id)
+      .execute();
+  }
+  return result.value;
+}
 
 /** The list's region, once it shows. */
 const shown = async () =>
@@ -348,6 +419,275 @@ describe("a Worker's page in Team", () => {
   });
 });
 
+describe("a Worker's year in Team", () => {
+  /** The selected Worker's region, once their year shows. */
+  const year = async () => {
+    const shown = within(
+      await screen.findByRole("region", { name: "Selected worker" }),
+    );
+    await shown.findByRole("navigation", { name: "Leave years" });
+    return shown;
+  };
+  /** The months the page shows, by their headings. */
+  const months = async () =>
+    (await year())
+      .getAllByRole("heading", { level: 2 })
+      .map((heading) => heading.textContent)
+      .filter((text) => /\d{4}$/.test(text ?? ""));
+  /** The opened Time off, once it shows. */
+  const opened = async () =>
+    within(await screen.findByRole("region", { name: "Opened time off" }));
+
+  it("shows the Worker's Leave year, switching years and keeping Team's query", async () => {
+    renderAt(`/team/${sanne.id}?q=s&timeoff`, data, approverOf(sanne.id));
+
+    expect(await months()).toHaveLength(12);
+    const shown = await year();
+    expect(
+      shown.getByText("Leave year 1 Jan 2026 – 31 Dec 2026"),
+    ).toBeVisible();
+    const years = shown.getByRole("navigation", { name: "Leave years" });
+    expect(
+      within(years).getByRole("link", { name: "Previous Leave year" }),
+    ).toHaveAttribute("href", `/team/${sanne.id}/2025?q=s`);
+    expect(
+      within(years).getByRole("link", { name: "Next Leave year" }),
+    ).toHaveAttribute("href", `/team/${sanne.id}/2027?q=s`);
+  });
+
+  it("shows the Worker's Balances, each opening to how its Entitlement is made up", async () => {
+    renderAt(`/team/${sanne.id}/2026`, data, approverOf(sanne.id));
+
+    const strip = within(
+      await (await year()).findByRole("region", { name: "Balances" }),
+    );
+    expect(strip.getByText("25 days left")).toBeVisible();
+    fireEvent.click(strip.getByRole("button", { name: /Annual leave/ }));
+
+    expect(
+      await screen.findByText(
+        "The Policy gives 25 days of Annual leave a Leave year.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("adds the Worker's Adjustments to their Balances", async () => {
+    const adjusted = seededWorkers.find(
+      (w) => w.accountId === acme && w.id !== sanne.id,
+    )!;
+    await createEntitlementsData(
+      db,
+      { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+      memoryPublisher(),
+    ).addAdjustment(
+      {
+        workerId: adjusted.id,
+        typeId: annual.id,
+        days: 3,
+        reason: "Carried over from last year",
+        leaveYear: "this",
+      },
+      "2026-06-15",
+    );
+    renderAt(`/team/${adjusted.id}/2026`, data, approverOf(adjusted.id));
+
+    const strip = within(
+      await (await year()).findByRole("region", { name: "Balances" }),
+    );
+    expect(strip.getByText("28 days left")).toBeVisible();
+    fireEvent.click(strip.getByRole("button", { name: /Annual leave/ }));
+
+    expect(
+      await screen.findByText(
+        /^Alice added 3 days on \d+ \w+ \d{4}: “Carried over from last year”\.$/,
+      ),
+    ).toBeVisible();
+  });
+
+  it("shows the Worker's Leave and Absence alike", async () => {
+    await held(sanne, annual, "2026-11-02", "2026-11-03");
+    await held(sanne, sickness, "2026-06-08", "2026-06-08");
+
+    renderAt(`/team/${sanne.id}/2026`, data, approverOf(sanne.id));
+    await months();
+
+    expect(
+      screen.getByRole("button", {
+        name: "Monday 2 November 2026: Working day, Annual leave (Requested)",
+      }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", {
+        name: "Monday 8 June 2026: Working day, Sickness (Recorded)",
+      }),
+    ).toBeInTheDocument();
+    const key = screen.getByRole("region", { name: "Key" });
+    expect(within(key).getByText("Sickness")).toBeVisible();
+  });
+
+  it("opens Time off clicked on the calendar, with its History", async () => {
+    await held(sanne, sickness, "2026-06-10", "2026-06-11");
+    renderAt(`/team/${sanne.id}/2026?q=s`, data, approverOf(sanne.id));
+    await months();
+
+    fireEvent.click(
+      screen.getByRole("button", {
+        name: "Wednesday 10 June 2026: Working day, Sickness (Recorded)",
+      }),
+    );
+
+    const shown = await opened();
+    expect(shown.getByRole("heading", { name: "Sickness" })).toBeVisible();
+    expect(shown.getByText("Recorded")).toBeVisible();
+    expect(
+      within(shown.getByRole("region", { name: "History" })).getByText(
+        /^Recorded by Tom Owner, \d+ \w+ \d{4}$/,
+      ),
+    ).toBeVisible();
+    expect(location()).toMatch(
+      new RegExp(`^/team/${sanne.id}/2026\\?q=s&timeoff=\\w+$`),
+    );
+  });
+
+  it("drops an id the Worker has no Time off with, quietly", async () => {
+    const theirs = await held(brightOne, annual, "2026-11-09", "2026-11-09");
+
+    renderAt(
+      `/team/${sanne.id}/2026?q=s&timeoff=${theirs.id}`,
+      data,
+      approverOf(sanne.id, brightOne.id),
+    );
+
+    await waitFor(() => expect(location()).toBe(`/team/${sanne.id}/2026?q=s`));
+  });
+
+  it("goes to the Leave year the Time off is in, including when the address gives none", async () => {
+    const next = await held(sanne, annual, "2027-05-03", "2027-05-04");
+
+    renderAt(
+      `/team/${sanne.id}?q=s&timeoff=${next.id}`,
+      data,
+      approverOf(sanne.id),
+    );
+
+    await waitFor(() =>
+      expect(location()).toBe(`/team/${sanne.id}/2027?q=s&timeoff=${next.id}`),
+    );
+    expect((await opened()).getByText(/3 May 2027 – 4 May 2027/)).toBeVisible();
+  });
+
+  it("lists the year's Declined and Cancelled Time off, opening it", async () => {
+    await held(sanne, annual, "2026-12-14", "2026-12-14", "declined");
+    await held(sanne, annual, "2026-12-15", "2026-12-15", "cancelled");
+    renderAt(`/team/${sanne.id}/2026`, data, approverOf(sanne.id));
+
+    const list = within(
+      await (
+        await year()
+      ).findByRole("region", {
+        name: "Declined and cancelled",
+      }),
+    );
+    expect(
+      list.getByRole("link", { name: /Annual leave, 15 Dec 2026/ }),
+    ).toBeVisible();
+    fireEvent.click(
+      list.getByRole("link", { name: /Annual leave, 14 Dec 2026/ }),
+    );
+
+    expect(await (await opened()).findByText("Declined")).toBeVisible();
+  });
+
+  it("shows an Archived Worker's existing Time off", async () => {
+    const id = "01KZ0000000000000000000TA1";
+    await owner
+      .insertInto("timeOff")
+      .values({
+        id,
+        workerId: archived.id,
+        typeId: annual.id,
+        state: "approved",
+        firstDay: "2026-03-02",
+        lastDay: "2026-03-02",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await owner
+      .insertInto("timeOffDays")
+      .values({ timeOffId: id, date: "2026-03-02", amount: "1" })
+      .execute();
+
+    renderAt(
+      `/team/${archived.id}/2026?archived`,
+      data,
+      approverOf(archived.id),
+    );
+    await months();
+
+    expect(
+      screen.getByRole("button", {
+        name: "Monday 2 March 2026: Working day, Annual leave (Approved)",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("tells an Approver on their own page that it isn't theirs to decide or record, pointing to My time", async () => {
+    renderAt(`/team/${sanne.id}/2026`, data, {
+      email: sanne.email,
+      grants: {
+        ...on(idsOf(acme), approving),
+        ...on([sanne.id], [...approving, "owner"]),
+      },
+    });
+
+    const shown = await year();
+    expect(
+      shown.getByText(
+        /Your requests aren’t yours to decide, and your Leave isn’t yours to record/,
+      ),
+    ).toBeVisible();
+    expect(shown.getByRole("link", { name: "My time" })).toHaveAttribute(
+      "href",
+      "/my-time/2026",
+    );
+  });
+
+  it("points an Approver's own opened Time off to My time", async () => {
+    const own = await held(sanne, annual, "2026-12-21", "2026-12-21");
+    renderAt(`/team/${sanne.id}/2026?timeoff=${own.id}`, data, {
+      email: sanne.email,
+      grants: {
+        ...on(idsOf(acme), approving),
+        ...on([sanne.id], [...approving, "owner"]),
+      },
+    });
+
+    const shown = await opened();
+    expect(shown.getByText(/another Approver decides it/)).toBeVisible();
+    expect(shown.getByRole("link", { name: "My time" })).toHaveAttribute(
+      "href",
+      `/my-time/2026?timeoff=${own.id}`,
+    );
+  });
+
+  it("opens any Worker's year for an Administrator", async () => {
+    renderAt(`/team/${sione.id}/2026`, data, { email: "alice@example.com" });
+
+    expect(await months()).toHaveLength(12);
+    expect(
+      (await year()).queryByText(/aren’t yours to decide/),
+    ).not.toBeInTheDocument();
+  });
+
+  it("says nothing of that on another Worker's page", async () => {
+    renderAt(`/team/${sanne.id}/2026`, data, approverOf(sanne.id));
+
+    const shown = await year();
+    expect(shown.queryByText(/aren’t yours to decide/)).not.toBeInTheDocument();
+  });
+});
+
 describe("the old Worker addresses", () => {
   it("/workers goes to Team, keeping the query", async () => {
     renderAt("/workers?q=ann&archived", data, tom);
@@ -368,9 +708,6 @@ describe("the old Worker addresses", () => {
         ...on(idsOf(acme), approving),
         ...on([sanne.id], [...approving, "owner"]),
       },
-      // My time reads the Leave year from the Policies, and Time off.
-      policies: createPoliciesData(db, SYSTEM, memoryPublisher()),
-      timeOff: createTimeOffData(db, SYSTEM, memoryPublisher()),
     });
 
     await waitFor(() => expect(location()).toBe("/my-time"));

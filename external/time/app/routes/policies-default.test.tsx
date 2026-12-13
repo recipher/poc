@@ -13,6 +13,7 @@ import {
   createPoliciesData,
   policiesDataContext,
 } from "../data/policies.server";
+import { createEntitlementsData } from "../data/entitlements.server";
 import { createTimeData, timeDataContext } from "../data/workers.server";
 import { renderAt } from "../test/render";
 import { action } from "./policies-default";
@@ -21,12 +22,13 @@ const db = await testDb<DB>();
 const data = createTimeData(db);
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
+const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 
 const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
 
 /** Opens the Default Policy as alice, an Administrator. */
 function open(url = "/policies/default") {
-  renderAt(url, data, { email: alice.email, policies });
+  renderAt(url, data, { email: alice.email, policies, entitlements });
 }
 
 /** The grid, once it shows. */

@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { createEntitlementsData } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
@@ -29,9 +30,16 @@ const timeOff = createTimeOffData(
   memoryPublisher(),
 );
 
-/** Time's pages at `url`, with its Types, Policies and Time off. */
+/** The Entitlements tab's reads. */
+const entitlements = createEntitlementsData(
+  db,
+  { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher(),
+);
+
+/** Time's pages at `url`, with its Types, Policies, Time off and Entitlements. */
 const renderAt = (...[url, data, options]: Parameters<typeof renderWith>) =>
-  renderWith(url, data, { policies, timeOff, ...options });
+  renderWith(url, data, { policies, timeOff, entitlements, ...options });
 
 const acme = seededAccount("Acme Construction");
 const brightside = seededAccount("Brightside Homes");

@@ -36,8 +36,11 @@ export interface OpenedTimeOff {
   colour: number;
   /** Its History, newest first. */
   history: HistoryLine[];
-  /** What the User may do to it now. */
-  may: WorkerMay;
+  /**
+   * What the User, its Worker, may do to it now: none on a Worker's page
+   * in Team, where the page gives its own actions.
+   */
+  may?: WorkerMay;
   /** For Open Absence, how it stands today. */
   open?: {
     soFar: number;
@@ -64,19 +67,23 @@ const datesText = (timeOff: OpenedTimeOff) =>
  * what the User may do to it now: change its dates, give back days still
  * to come, end Open Absence, withdraw or cancel it. Open Absence says
  * what it counts so far and the Leave it runs into. Where they may do
- * nothing, it says who can. Time's own, for My time's panel and sheet.
+ * nothing, it says who can. Time's own, for My time's panel and sheet; on
+ * a Worker's page in Team, with no `may`, `children` stand in for the
+ * Worker's actions.
  */
 export function TimeOffDetail({
   timeOff,
   calendar,
   today,
   onClose,
+  children,
 }: {
   timeOff: OpenedTimeOff;
   /** The Worker's Working days, to count changed dates before they're sent. */
   calendar: WorkingCalendar;
   today: string;
   onClose: () => void;
+  children?: React.ReactNode;
 }) {
   const [changing, setChanging] = useState(false);
   const [ending, setEnding] = useState(false);
@@ -135,7 +142,9 @@ export function TimeOffDetail({
           ))}
         </ol>
       </section>
-      {ending && may.end ? (
+      {!may ? (
+        children
+      ) : ending && may.end ? (
         <EndAbsence
           timeOff={timeOff}
           calendar={calendar}

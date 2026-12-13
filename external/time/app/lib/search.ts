@@ -75,3 +75,54 @@ export function keepTeamSearch(search: string) {
   }
   return searchOf(kept);
 }
+
+/** How many Adjustments the Entitlements tab lists at first, and more each time. */
+export const adjustmentsShown = 20;
+
+/**
+ * What the Entitlements tab shows: page `page` of the Workers matching
+ * `query`, the Worker chosen, if any, and how many Adjustments it lists.
+ */
+export interface EntitlementsSearch {
+  query: string;
+  page: number;
+  worker?: string;
+  adjustments: number;
+}
+
+/** The Entitlements tab's search in a URL's search string. */
+export function entitlementsSearchOf(search: string): EntitlementsSearch {
+  const params = new URLSearchParams(search);
+  const shown = Number(params.get("adjustments"));
+  return {
+    query: params.get("q") ?? "",
+    page: pageOf(params.get("page")),
+    worker: params.get("worker") || undefined,
+    adjustments:
+      Number.isInteger(shown) && shown > adjustmentsShown
+        ? Math.min(shown, 1000)
+        : adjustmentsShown,
+  };
+}
+
+/**
+ * The Entitlements tab's search: `?q=…`, `page=N` after the first,
+ * `worker=<id>` for the Worker chosen and `adjustments=N` for more than
+ * the first Adjustments.
+ */
+export function entitlementsSearchFor({
+  query,
+  page,
+  worker,
+  adjustments,
+}: EntitlementsSearch) {
+  const params = new URLSearchParams();
+  const q = query.trim();
+  if (q) params.set("q", q);
+  if (page > 1) params.set("page", String(page));
+  if (worker) params.set("worker", worker);
+  if (adjustments > adjustmentsShown) {
+    params.set("adjustments", String(adjustments));
+  }
+  return searchOf(params);
+}

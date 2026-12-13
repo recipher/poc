@@ -16,7 +16,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
-import type { StandingDay } from "../lib/balances.ts";
+import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import { addDays, dayNumber, partsOf } from "../lib/days.ts";
 import {
   effectivePolicy,
@@ -44,6 +44,7 @@ import {
   workingCalendarOf,
   type WorkingCalendar,
 } from "../lib/working-days.ts";
+import { readAdjustments } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
@@ -239,6 +240,11 @@ export interface TimeOffData {
     to: string,
     today: string,
   ): Promise<StandingDay[]>;
+  /**
+   * Every Adjustment to the Worker with `workerId`'s Entitlements, of every
+   * Type and Leave year, oldest first: what their Balances add up.
+   */
+  adjustments(workerId: string): Promise<Adjustment[]>;
   /**
    * Adds Time off the Worker enters themself, on `today`, by the User, as
    * Requested when its Type needs approval and Recorded when it doesn't,
@@ -1002,6 +1008,10 @@ export function createTimeOffData(
       return [...stored, ...workedOut].sort((a, b) =>
         a.date.localeCompare(b.date),
       );
+    },
+
+    async adjustments(workerId) {
+      return readAdjustments(db, [workerId]);
     },
 
     async addTimeOff(input, today) {
