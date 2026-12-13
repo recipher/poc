@@ -1,4 +1,16 @@
 import { newId, type Author, type Result } from "@poc/db";
+import {
+  type TimeEvent,
+  type TimeTypeEvent,
+  type TimeTypeRecord,
+  timeSource,
+  timeTypeDetailTypes,
+} from "@poc/events";
+import {
+  addToOutbox,
+  drainAfterWrite,
+  type Publisher,
+} from "@poc/events/server";
 import { addChange } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { createContext } from "react-router";
@@ -130,6 +142,59 @@ export const policiesDataContext = createContext<PoliciesData>();
 /** A Type's columns, as the pages show them. */
 const typeColumns = ["id", "name", "family", "archived"] as const;
 
+/** A Type's columns, as a write gives them back and its Events carry them. */
+export const writtenTypeColumns = [
+  ...typeColumns,
+  "version",
+  "updatedAt",
+  "updatedBy",
+] as const;
+
+/** A Type's row as a write gives it back. */
+type WrittenType = Type & {
+  version: number;
+  updatedAt: Date;
+  updatedBy: Author;
+};
+
+/** A Type as its Events carry it, whole, from its written row. */
+export function typeRecordOf({
+  id,
+  name,
+  family,
+  archived,
+  version,
+  updatedAt,
+  updatedBy,
+}: WrittenType): TimeTypeRecord {
+  return {
+    id,
+    name,
+    family,
+    archived,
+    version,
+    updatedAt: updatedAt.toISOString(),
+    updatedBy,
+  };
+}
+
+/** A Type's fields its Changes hold. */
+const typeChangeFields = ({
+  id,
+  name,
+  family,
+  archived,
+  version,
+}: WrittenType) => ({ id, name, family, archived, version });
+
+/** The kind of Event each kind of Change to a Type is announced as. */
+const typeEventKinds = {
+  added: "added",
+  edited: "changed",
+  archived: "archived",
+  restored: "restored",
+} as const;
+
 /** A `policy_types` row as the database gives it. */
 interface PolicyTypeRow {
   typeId: string;
@@ -235,11 +300,15 @@ function isUniqueClash(error: unknown, index: string) {
 
 /**
  * Time's Types and Policies, read and written as `author`, whom writes
- * record as their Author.
+ * record as their Author. Each write to a Type adds its Event to the
+ * outbox in its own transaction, and drains the outbox to `publisher` once
+ * it commits (ADR 0044): an Event it can't publish stays for the next drain
+ * or `TimeOutboxSweep`. Policies are never announced.
  */
 export function createPoliciesData(
   db: Kysely<DB>,
   author: Author,
+  publisher: Publisher<TimeEvent>,
 ): PoliciesData {
   const updatedBy = {
     updatedAt: sql<Date>`now()`,
@@ -349,10 +418,55 @@ export function createPoliciesData(
   const lockedType = (trx: Transaction<DB>, id: string) =>
     trx
       .selectFrom("types")
-      .select([...typeColumns, "version"])
+      .select(writtenTypeColumns)
       .where("id", "=", id)
       .forUpdate()
       .executeTakeFirst();
+
+  /**
+   * Runs `write` in one transaction, in which its `record` adds a Type's
+   * Change to the History and its Event to the outbox, carrying the whole
+   * Type and the Change's `before` (ADR 0044); then, if it recorded one,
+   * drains the outbox to `publisher` once it commits (`drainAfterWrite`,
+   * which never throws). A write that changes nothing, or is refused,
+   * records nothing, and one that rolls back takes its Event with it.
+   */
+  async function announcingType<R>(
+    write: (
+      trx: Transaction<DB>,
+      record: (
+        kind: keyof typeof typeEventKinds,
+        before: WrittenType | null,
+        after: WrittenType,
+      ) => Promise<void>,
+    ) => Promise<R>,
+  ): Promise<R> {
+    let announced = false;
+    const result = await db.transaction().execute((trx) =>
+      write(trx, async (kind, before, after) => {
+        const changed = await addChange(trx, {
+          record: "type",
+          kind,
+          by: author,
+          before: before && typeChangeFields(before),
+          after: typeChangeFields(after),
+        });
+        await addToOutbox(trx, {
+          source: timeSource,
+          detailType: timeTypeDetailTypes[typeEventKinds[kind]],
+          detail: {
+            id: newId(),
+            by: author,
+            type: typeRecordOf(after),
+            ...(changed && { before: changed }),
+          },
+        } satisfies TimeTypeEvent);
+        announced = true;
+      }),
+    );
+    if (announced) await drainAfterWrite(db, publisher);
+    return result;
+  }
 
   const typeOf = ({ id, name, family, archived }: Type): Type => ({
     id,
@@ -383,7 +497,7 @@ export function createPoliciesData(
 
     addType({ name, family }) {
       return refusingTakenName(name, () =>
-        db.transaction().execute(async (trx) => {
+        announcingType(async (trx, record) => {
           const row = await trx
             .insertInto("types")
             .values({
@@ -393,15 +507,9 @@ export function createPoliciesData(
               createdBy: author,
               updatedBy: author,
             })
-            .returning([...typeColumns, "version"])
+            .returning(writtenTypeColumns)
             .executeTakeFirstOrThrow();
-          await addChange(trx, {
-            record: "type",
-            kind: "added",
-            by: author,
-            before: null,
-            after: row,
-          });
+          await record("added", null, row);
           return { ok: true as const, value: typeOf(row) };
         }),
       );
@@ -410,7 +518,7 @@ export function createPoliciesData(
     async renameType(id, name) {
       if (!ulid.test(id)) return { ok: false, failure: "notFound" };
       return refusingTakenName(name, () =>
-        db.transaction().execute(async (trx): Promise<RenameTypeResult> => {
+        announcingType(async (trx, record): Promise<RenameTypeResult> => {
           const current = await lockedType(trx, id);
           if (!current) return { ok: false, failure: "notFound" };
           if (current.name === name) {
@@ -420,15 +528,9 @@ export function createPoliciesData(
             .updateTable("types")
             .set({ name, ...updatedBy })
             .where("id", "=", id)
-            .returning([...typeColumns, "version"])
+            .returning(writtenTypeColumns)
             .executeTakeFirstOrThrow();
-          await addChange(trx, {
-            record: "type",
-            kind: "edited",
-            by: author,
-            before: current,
-            after: row,
-          });
+          await record("edited", current, row);
           return { ok: true, value: typeOf(row) };
         }),
       );
@@ -436,29 +538,21 @@ export function createPoliciesData(
 
     async setTypeArchived(id, archived) {
       if (!ulid.test(id)) return { ok: false, failure: "notFound" };
-      return db
-        .transaction()
-        .execute(async (trx): Promise<ArchiveTypeResult> => {
-          const current = await lockedType(trx, id);
-          if (!current) return { ok: false, failure: "notFound" };
-          if (current.archived === archived) {
-            return { ok: true, value: typeOf(current) };
-          }
-          const row = await trx
-            .updateTable("types")
-            .set({ archived, ...updatedBy })
-            .where("id", "=", id)
-            .returning([...typeColumns, "version"])
-            .executeTakeFirstOrThrow();
-          await addChange(trx, {
-            record: "type",
-            kind: archived ? "archived" : "restored",
-            by: author,
-            before: current,
-            after: row,
-          });
-          return { ok: true, value: typeOf(row) };
-        });
+      return announcingType(async (trx, record): Promise<ArchiveTypeResult> => {
+        const current = await lockedType(trx, id);
+        if (!current) return { ok: false, failure: "notFound" };
+        if (current.archived === archived) {
+          return { ok: true, value: typeOf(current) };
+        }
+        const row = await trx
+          .updateTable("types")
+          .set({ archived, ...updatedBy })
+          .where("id", "=", id)
+          .returning(writtenTypeColumns)
+          .executeTakeFirstOrThrow();
+        await record(archived ? "archived" : "restored", current, row);
+        return { ok: true, value: typeOf(row) };
+      });
     },
 
     setPolicyType(policyId, typeId, settings) {

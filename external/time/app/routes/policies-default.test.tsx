@@ -1,4 +1,5 @@
 import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { administratorGrants, fakeAsker } from "@poc/fga/testing";
 import { userContext } from "@poc/auth/react-router.server";
@@ -19,7 +20,7 @@ import { action } from "./policies-default";
 const db = await testDb<DB>();
 const data = createTimeData(db);
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const policies = createPoliciesData(db, alice);
+const policies = createPoliciesData(db, alice, memoryPublisher());
 
 const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
 

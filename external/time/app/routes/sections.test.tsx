@@ -1,4 +1,5 @@
 import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
 import type { Asker } from "@poc/fga";
 import { administratorGrants, fakeAsker, type Grants } from "@poc/fga/testing";
 import { screen, waitFor, within } from "@testing-library/react";
@@ -254,11 +255,15 @@ describe("Policies", () => {
   it("opens at the Default Policy", async () => {
     renderAt("/policies", data, {
       ...alice,
-      policies: createPoliciesData(db, {
-        id: "auth0|alice",
-        name: "Alice",
-        email: alice.email,
-      }),
+      policies: createPoliciesData(
+        db,
+        {
+          id: "auth0|alice",
+          name: "Alice",
+          email: alice.email,
+        },
+        memoryPublisher(),
+      ),
     });
 
     await waitFor(() => expect(location()).toBe("/policies/default"));

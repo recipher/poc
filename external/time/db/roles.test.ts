@@ -34,6 +34,24 @@ describe("time_app", () => {
     );
   });
 
+  it("can add to the outbox and delete from it, once published, after the role step runs again", async () => {
+    await grantAppRole(owner, "time", "time_app");
+    const id = "01KH00000000000000000000TO";
+
+    await app
+      .insertInto("outbox")
+      .values({
+        id,
+        source: "poc.time",
+        detailType: "Type added",
+        detail: JSON.stringify({ id }),
+      })
+      .execute();
+    await app.deleteFrom("outbox").where("id", "=", id).execute();
+
+    expect(await app.selectFrom("outbox").select("id").execute()).toEqual([]);
+  });
+
   it("can read, add to and change its Copies of Workers, Accounts, Legal Entities, Pay groups and Country-years and its cached lists, but never delete from them", async () => {
     await grantAppRole(owner, "time", "time_app");
     const id = "01KH00000000000000000000TA";
@@ -156,15 +174,6 @@ describe("time_app", () => {
       { table: "policy_types", deletes: true, updates: true },
       { table: "types", deletes: false, updates: true },
     ]);
-  });
-
-  it("has no outbox, as Time publishes nothing", async () => {
-    const {
-      rows: [{ outbox }],
-    } = await sql<{
-      outbox: string | null;
-    }>`select to_regclass('outbox')::text as outbox`.execute(owner);
-    expect(outbox).toBeNull();
   });
 
   it("can't create tables, after the role step runs again", async () => {
