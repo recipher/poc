@@ -14,6 +14,7 @@ import {
   timePort,
   timeReadyUrl,
   timeUrl,
+  today,
 } from "./e2e/config.ts";
 
 /** Stands in for an `sst.Linkable`'s link: `Resource.<Name>` reads this. */
@@ -68,6 +69,8 @@ export default defineConfig({
       env: {
         POC_ISOLATED: "1",
         APP_URL: timeUrl,
+        // The suite's fixed today, honoured on a dev server alone.
+        TIME_TODAY: today,
         SST_RESOURCE_Auth0: link({ domain: stubHost, shellClientId }),
         SST_RESOURCE_TimeAuth: link(timeClient),
         SST_RESOURCE_SignOutRecord: link({ name: "poc-e2e-SignOutRecord" }),

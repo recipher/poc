@@ -10,10 +10,20 @@ import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createTimeData } from "../data/workers.server";
-import { location, renderAt } from "../test/render";
+import { location, renderAt as renderWith } from "../test/render";
 
 const db = await testDb<DB>();
 const data = createTimeData(db);
+/** Time's Types and Policies, which My time reads its Leave year from. */
+const policies = createPoliciesData(
+  db,
+  { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+  memoryPublisher(),
+);
+
+/** Time's pages at `url`, with its Types and Policies. */
+const renderAt = (...[url, data, options]: Parameters<typeof renderWith>) =>
+  renderWith(url, data, { policies, ...options });
 
 const acme = seededAccount("Acme Construction");
 const brightside = seededAccount("Brightside Homes");
@@ -253,18 +263,7 @@ describe("the sections strip", () => {
 
 describe("Policies", () => {
   it("opens at the Default Policy", async () => {
-    renderAt("/policies", data, {
-      ...alice,
-      policies: createPoliciesData(
-        db,
-        {
-          id: "auth0|alice",
-          name: "Alice",
-          email: alice.email,
-        },
-        memoryPublisher(),
-      ),
-    });
+    renderAt("/policies", data, alice);
 
     await waitFor(() => expect(location()).toBe("/policies/default"));
     const tabs = await screen.findByRole("navigation", { name: "Policies" });

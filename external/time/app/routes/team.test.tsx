@@ -1,4 +1,6 @@
+import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
 import { type Grants } from "@poc/fga/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import type { Insertable } from "kysely";
@@ -7,6 +9,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB, WorkerCopies } from "../../db/types.ts";
+import { createPoliciesData } from "../data/policies.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt } from "../test/render";
 
@@ -364,6 +367,8 @@ describe("the old Worker addresses", () => {
         ...on(idsOf(acme), approving),
         ...on([sanne.id], [...approving, "owner"]),
       },
+      // My time reads the Leave year from the Policies.
+      policies: createPoliciesData(db, SYSTEM, memoryPublisher()),
     });
 
     await waitFor(() => expect(location()).toBe("/my-time"));

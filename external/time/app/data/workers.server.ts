@@ -7,6 +7,8 @@ import { jsonObjectFrom } from "kysely/helpers/postgres";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
+import { mondayToFriday } from "../lib/days.ts";
+import type { WorkingCalendarInput } from "../lib/working-days.ts";
 
 /** Which page of which Workers Team's list shows. */
 export interface TeamSearch {
@@ -139,6 +141,46 @@ export function createTimeData(db: Kysely<DB>) {
         .offset(offsetOf(shown, size))
         .execute();
       return { workers, page: shown, pages };
+    },
+
+    /**
+     * What the Worker with `id`'s Working days are made from in the calendar
+     * `years` (ADR 0066), from the Copies: their Country and Region, their
+     * Account's Country, Closures and Worked Holidays if the Copy holds it,
+     * and their Country's Country-years held among `years`. Their Working
+     * week is Monday to Friday until Time holds Working week Copies.
+     * `undefined` when the Copy doesn't hold the Worker.
+     */
+    async workingCalendarInput(
+      id: string,
+      years: readonly number[],
+    ): Promise<WorkingCalendarInput | undefined> {
+      const worker = await db
+        .selectFrom("workerCopies")
+        .select(["country", "region"])
+        .select((eb) =>
+          jsonObjectFrom(
+            eb
+              .selectFrom("accountCopies")
+              .select(["country", "archived", "closures", "workedHolidays"])
+              .whereRef("accountCopies.id", "=", "workerCopies.accountId"),
+          ).as("account"),
+        )
+        .where("id", "=", id)
+        .executeTakeFirst();
+      if (!worker) return undefined;
+      const countryYears = await db
+        .selectFrom("holidayCountryYears")
+        .select(["country", "year", "holidays"])
+        .where("country", "=", worker.country)
+        .where("year", "=", sql<number>`any(${[...years]}::int[])`)
+        .execute();
+      return {
+        worker: { country: worker.country, region: worker.region },
+        account: worker.account,
+        workingWeek: mondayToFriday,
+        countryYears,
+      };
     },
 
     /**

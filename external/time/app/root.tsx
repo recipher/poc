@@ -53,6 +53,7 @@ import { auth } from "./lib/auth.server";
 import { timeDb } from "./lib/db.server";
 import { fgaContext, timeAsker } from "./lib/fga.server";
 import { publisher } from "./lib/publisher.server";
+import { todayContext, todayOf } from "./lib/today.server";
 
 /**
  * Time's slug in the Shell, and its own entry in the navigation. It's an
@@ -91,6 +92,11 @@ export const middleware: Route.MiddlewareFunction[] = [
       createPoliciesData(timeDb(), user, publisher),
     ),
   ),
+  // Today, read once a request: the clock's day in UTC, or `TIME_TODAY`
+  // on a dev server.
+  (({ context }) => {
+    context.set(todayContext, todayOf());
+  }) satisfies Route.MiddlewareFunction,
   // Asks FGA as the request's User: the Impersonated one, while an
   // Impersonation runs (ADR 0036).
   withUser((user, context) => context.set(fgaContext, timeAsker(user.email))),

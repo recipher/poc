@@ -25,6 +25,14 @@ export const stubPort = 5385;
 export const timeUrl = `http://time.poc.localhost:${timePort}`;
 export const timeReadyUrl = `http://localhost:${timePort}/favicon.ico`;
 
+/**
+ * The suite's today, which Time's server reads from `TIME_TODAY`, so what
+ * the pages show doesn't move with the clock: a Monday in 2026 after the
+ * seed's Start date in this Leave year (13 April) and its past Leaving date
+ * (31 March), before its Leaving date to come (31 March 2027).
+ */
+export const today = "2026-06-15";
+
 /** The stub, standing in for Auth0's domain. */
 export const stubHost = `localhost:${stubPort}`;
 export const stubUrl = `https://${stubHost}`;

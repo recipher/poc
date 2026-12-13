@@ -10,6 +10,7 @@ import {
   type PoliciesData,
 } from "../data/policies.server";
 import { timeDataContext, type TimeData } from "../data/workers.server";
+import { todayContext } from "../lib/today.server";
 import Home, { loader as homeLoader } from "../routes/home";
 import MyTime, { loader as myTimeLoader } from "../routes/my-time";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
@@ -44,6 +45,7 @@ import { TestRoot, TestRootError } from "./test-root";
  * `shellOrigin`, if given, is the Shell's origin, as the root loader gives
  * it when framed; without it, the page is as in Isolation. `policies` are
  * Time's Types and Policies, as the User writes them: none unless given.
+ * `today` is the day the request is on.
  */
 export function renderAt(
   url: string,
@@ -55,8 +57,10 @@ export function renderAt(
     shellOrigin,
     email = "someone@example.com",
     policies,
+    today = "2026-06-15",
   }: {
     email?: string;
+    today?: string;
     policies?: PoliciesData;
     grants?: Grants;
     unavailable?: boolean;
@@ -68,6 +72,7 @@ export function renderAt(
   context.set(timeDataContext, data);
   if (policies) context.set(policiesDataContext, policies);
   context.set(fgaContext, asker);
+  context.set(todayContext, today);
   context.set(userContext, { id: "auth0|user", name: "A User", email });
   const Stub = createRoutesStub(
     [
