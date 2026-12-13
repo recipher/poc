@@ -17,7 +17,7 @@ import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-// Time's Copy of Entities' Working weeks (#694, ADR 0053): kept by
+// Time's Copy of Entities' Working weeks (ADR 0053): kept by
 // `Working week added`, `changed` and `announced` by version, read as the
 // Country's `days` whether or not removed, else Monday to Friday. A change
 // Recounts the Standing Time off of the Country's Workers (ADR 0066). Each

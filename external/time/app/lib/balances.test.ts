@@ -13,7 +13,7 @@ import {
 } from "./balances.ts";
 import { leaveYearBounds } from "./leave-year.ts";
 
-// Entitlements and Balances (#687, ADR 0069): worked out from today's
+// Entitlements and Balances (ADR 0069): worked out from today's
 // Policy, nothing stored.
 
 const year2026 = leaveYearBounds({ day: 1, month: 1 }, 2026);

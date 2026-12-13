@@ -9,7 +9,7 @@ import {
   type WorkingCalendarInput,
 } from "./working-days.ts";
 
-// A Worker's Working days (ADR 0066, #683): their Country's Working week,
+// A Worker's Working days (ADR 0066): their Country's Working week,
 // less their Country's and Region's Holidays and their Account's Closures,
 // plus their Account's Worked Holidays only when the Account is in their
 // Country.

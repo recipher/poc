@@ -11,7 +11,7 @@ import type { TimeOffState } from "../lib/time-off.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData, type NewTimeOff } from "./time-off.server.ts";
 
-// An Approver records, corrects, cancels and ends Time off (#690): each
+// An Approver records, corrects, cancels and ends Time off: each
 // write, each refusal, the correction's day rows, History and the outbox.
 // Every case takes its own Worker, so none clashes with another's.
 

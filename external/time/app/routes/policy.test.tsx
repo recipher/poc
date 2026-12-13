@@ -12,7 +12,7 @@ import { createTimeData } from "../data/workers.server";
 import type { TypeSettings } from "../lib/policies";
 import { location, renderAt } from "../test/render";
 
-// Country and Account Policies' pages (#681). Each case uses its own
+// Country and Account Policies' pages. Each case uses its own
 // Countries and Types, so none clashes with another's.
 
 const db = await testDb<DB>();

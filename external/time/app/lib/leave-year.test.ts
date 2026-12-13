@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year.ts";
 
-// A Leave year's bounds and `:year` (#683): `:year` is the calendar year a
+// A Leave year's bounds and `:year`: `:year` is the calendar year a
 // Leave year starts in.
 
 const january = { day: 1, month: 1 };

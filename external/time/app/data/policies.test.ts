@@ -10,7 +10,7 @@ import type { DB } from "../../db/types.ts";
 import type { TypeSettings } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
-// Types and the Default Policy (#680): each write, each refusal and its
+// Types and the Default Policy: each write, each refusal and its
 // History. Each case names its own Types, so none clashes with another's.
 
 const db = await testDb<DB>();

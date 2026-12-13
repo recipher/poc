@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { clashOf, type ClashingTimeOff } from "./clash.ts";
 
-// Who else of the Worker's Account is off while a request is (#689): the
+// Who else of the Worker's Account is off while a request is: the
 // clash sentence an Approver reads on its card.
 
 /** A request on Monday 24 to Wednesday 26 August 2026. */

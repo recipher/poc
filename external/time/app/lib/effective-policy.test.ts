@@ -9,7 +9,7 @@ import {
 } from "./effective-policy.ts";
 import type { Type, TypeSettings } from "./policies.ts";
 
-// The Effective Policy (#681): Default, then the Worker's Country, then
+// The Effective Policy: Default, then the Worker's Country, then
 // their Account in that Country, Type by Type.
 
 const annual: Type = {

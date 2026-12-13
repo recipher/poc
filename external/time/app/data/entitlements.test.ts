@@ -11,7 +11,7 @@ import { createEntitlementsData } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 
-// Entitlements and Adjustments (#692): making an Adjustment, each
+// Entitlements and Adjustments: making an Adjustment, each
 // refusal, the insert-only trigger, and what the Entitlements tab reads.
 
 const db = await testDb<DB>();

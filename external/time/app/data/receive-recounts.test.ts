@@ -17,7 +17,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData, type NewTimeOff } from "./time-off.server.ts";
 
-// Recounts (#693, ADR 0066): when what a Worker's Working days rest on
+// Recounts (ADR 0066): when what a Worker's Working days rest on
 // changes, the receiver applies the Copy and, in the same transaction,
 // counts again the days still to come of their Standing Time off, writing
 // their Open Absence up to today first. Each case takes its own Country,

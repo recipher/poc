@@ -1,5 +1,5 @@
 /**
- * A Time off's History in words (#666, #685): who did what and when, each
+ * A Time off's History in words: who did what and when, each
  * Change worded from the state it changed, as Time off's Changes are only
  * `added` and `edited`. Pure and client-safe.
  */

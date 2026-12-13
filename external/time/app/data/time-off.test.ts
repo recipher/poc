@@ -16,7 +16,7 @@ import {
   type NewTimeOff,
 } from "./time-off.server.ts";
 
-// A Worker requests Leave and reports Absence (#684): each write, each
+// A Worker requests Leave and reports Absence: each write, each
 // refusal, the exclusion constraint, History and the outbox. Every case
 // takes its own Worker or weeks, so none clashes with another's.
 

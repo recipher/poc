@@ -1,5 +1,5 @@
 /**
- * What a Worker may do to their own Time off, by its state (#658): change
+ * What a Worker may do to their own Time off, by its state: change
  * a Requested request's dates freely within what they could ask fresh, or
  * withdraw it; cancel Approved Leave that hasn't begun, and otherwise only
  * give back its days still to come; change or cancel Recorded Time off as
