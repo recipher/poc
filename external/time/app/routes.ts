@@ -16,10 +16,14 @@ export default [
       index("routes/team-index.tsx"),
       route(":workerId/:year?", "routes/team-worker.tsx"),
     ]),
-    // Policies and its tabs: a Policy, by its layer, and Entitlements.
+    // Policies and its tabs: a Policy, by its layer, beside the list of
+    // them, and Entitlements.
     route("policies", "routes/policies.tsx", [
-      index("routes/policies-index.tsx"),
-      route("default", "routes/policies-default.tsx"),
+      layout("routes/policies-list.tsx", [
+        index("routes/policies-index.tsx"),
+        route("default", "routes/policies-default.tsx"),
+        route(":country/:accountId?", "routes/policy.tsx"),
+      ]),
       route("entitlements", "routes/policies-entitlements.tsx"),
     ]),
   ]),

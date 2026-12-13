@@ -13,18 +13,22 @@ import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 
+import type { Resolved } from "../lib/effective-policy";
 import {
+  entrySummary,
   familyDefaults,
   familyNames,
   families,
   mostBackdatingDays,
   monthNames,
+  leaveYearText,
   type Family,
   type LeaveYear,
   type PolicyEntry,
   type Type,
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
+import type { GridLayer } from "./policy-grid";
 
 /** A native select, styled as the inputs are. */
 const selectClass =
@@ -219,54 +223,105 @@ function TypeNameForm({ type, close }: { type?: Type; close: () => void }) {
   );
 }
 
+/** The Policy a dialog writes to, named. */
+type NamedPolicy = GridLayer;
+
+/** A Policy's name as a dialog's title says it: "the Default Policy", "Netherlands". */
+const titleName = (policy: NamedPolicy) =>
+  policy.country === null ? "the Default Policy" : policy.name;
+
 /**
- * Sets all of `type`'s settings in the Default Policy together: approval
- * in advance, backdating and whether it counts, with its Allowance. A Type
- * it doesn't offer yet starts from its Family's settings. One it offers
- * can stop being offered.
+ * Sets all of `type`'s settings in `policy` together: approval in
+ * advance, backdating and whether it counts, with its Allowance. It starts
+ * from what the Policy sets, or else what the layer above gives, or else
+ * the Type's Family's settings, and says what the layer above gives. A Type
+ * the Policy lists can be handed back to the layer above (in the Default,
+ * no longer offered); a Country Policy can withdraw one the layer above
+ * offers.
  */
 export function TypeSettingsDialog({
   type,
+  policy,
   entry,
+  above,
   open,
   onOpenChange,
 }: {
   type: Type;
+  policy: NamedPolicy;
   /** What the Policy says of it now, if anything. */
   entry: PolicyEntry | undefined;
+  /** What the layers above give, and which Policy that comes from. */
+  above: Resolved<NamedPolicy> | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const close = () => onOpenChange(false);
+  const isDefault = policy.country === null;
+  const description = isDefault
+    ? entry === undefined
+      ? `Not offered yet: it starts from ${familyNames[type.family]}’s settings. Saving offers it to every Worker no other Policy withdraws it from.`
+      : "Setting it replaces all of its settings. Applies from now on, to new requests only."
+    : `${
+        above
+          ? `${above.from.name} gives: ${entrySummary(above.settings).toLowerCase()}.`
+          : "Not offered by the layers above: setting it here adds it."
+      } Setting it here replaces all of its settings. Applies from now on, to new requests only.`;
   return (
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title={`${type.name} in the Default Policy`}
-      description={
-        entry === undefined
-          ? `Not offered yet: it starts from ${familyNames[type.family]}’s settings. Saving offers it to every Worker no other Policy withdraws it from.`
-          : "Setting it replaces all of its settings. Applies from now on, to new requests only."
-      }
+      title={`${type.name} in ${titleName(policy)}`}
+      description={description}
     >
-      {open && <TypeSettingsForm type={type} entry={entry} close={close} />}
+      {open && (
+        <TypeSettingsForm
+          type={type}
+          policy={policy}
+          entry={entry}
+          above={above}
+          close={close}
+        />
+      )}
     </FormDialog>
   );
 }
 
+/** What the button that hands a Type back to the layer above says. */
+function handBackLabel(
+  policy: NamedPolicy,
+  entry: PolicyEntry,
+  above: Resolved<NamedPolicy> | undefined,
+) {
+  if (policy.country === null) return "Stop offering";
+  if (above) return `Use ${above.from.name}’s`;
+  return entry === "withdrawn" ? "Stop withdrawing" : "Stop offering here";
+}
+
 function TypeSettingsForm({
   type,
+  policy,
   entry,
+  above,
   close,
 }: {
   type: Type;
+  policy: NamedPolicy;
   entry: PolicyEntry | undefined;
+  above: Resolved<NamedPolicy> | undefined;
   close: () => void;
 }) {
   const id = useId();
   const { fetcher, saving, errors, values } = useDialogForm(close);
   const initial =
-    entry && entry !== "withdrawn" ? entry : familyDefaults[type.family];
+    entry && entry !== "withdrawn"
+      ? entry
+      : (above?.settings ?? familyDefaults[type.family]);
+  const withdraws =
+    policy.country !== null &&
+    policy.accountId === null &&
+    above !== undefined &&
+    entry !== "withdrawn";
   const [backdating, setBackdating] = useState(
     values?.backdating ??
       (typeof initial.backdating === "number" ? "days" : initial.backdating),
@@ -392,7 +447,22 @@ function TypeSettingsForm({
               )
             }
           >
-            Stop offering
+            {handBackLabel(policy, entry, above)}
+          </Button>
+        )}
+        {withdraws && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={() =>
+              void fetcher.submit(
+                { intent: "withdraw-type", typeId: type.id },
+                { method: "post" },
+              )
+            }
+          >
+            Withdraw in {policy.name}
           </Button>
         )}
       </Buttons>
@@ -400,34 +470,59 @@ function TypeSettingsForm({
   );
 }
 
-/** Sets when the Default Policy's Leave year starts: a day and a month. */
+/**
+ * Sets when `policy`'s Leave year starts: a day and a month. Below the
+ * Default, it says what the layer above gives, and one the Policy sets can
+ * be left to the layer above again.
+ */
 export function LeaveYearDialog({
-  leaveYear,
+  policy,
+  above,
   open,
   onOpenChange,
 }: {
-  leaveYear: LeaveYear;
+  policy: NamedPolicy;
+  /** When the layers above start it, and which Policy says so. */
+  above: { leaveYear: LeaveYear; from: NamedPolicy } | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const close = () => onOpenChange(false);
+  const moving =
+    "Moving it moves every Leave year’s ends, past ones too: each day of time off counts in the year it now falls in.";
   return (
     <FormDialog
       open={open}
       onOpenChange={onOpenChange}
-      title="Leave year in the Default Policy"
-      description="Moving it moves every Leave year’s ends, past ones too: each day of time off counts in the year it now falls in."
+      title={`Leave year in ${titleName(policy)}`}
+      description={
+        above
+          ? `${above.from.name} starts it on ${leaveYearText(above.leaveYear)}. ${moving}`
+          : moving
+      }
     >
-      {open && <LeaveYearForm leaveYear={leaveYear} close={close} />}
+      {open && (
+        <LeaveYearForm
+          // The Default always has one; below it, the layer above's to start from.
+          leaveYear={policy.leaveYear ?? above!.leaveYear}
+          handBack={
+            policy.leaveYear && above ? `Use ${above.from.name}’s` : undefined
+          }
+          close={close}
+        />
+      )}
     </FormDialog>
   );
 }
 
 function LeaveYearForm({
   leaveYear,
+  handBack,
   close,
 }: {
   leaveYear: LeaveYear;
+  /** What the button that leaves it to the layer above says, if it shows. */
+  handBack: string | undefined;
   close: () => void;
 }) {
   const id = useId();
@@ -484,7 +579,23 @@ function LeaveYearForm({
         </FormField>
       </div>
       <FormError>{errors.form}</FormError>
-      <Buttons saving={saving} onCancel={close} />
+      <Buttons saving={saving} onCancel={close}>
+        {handBack && (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={() =>
+              void fetcher.submit(
+                { intent: "clear-leave-year" },
+                { method: "post" },
+              )
+            }
+          >
+            {handBack}
+          </Button>
+        )}
+      </Buttons>
     </fetcher.Form>
   );
 }

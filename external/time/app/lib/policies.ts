@@ -3,6 +3,7 @@
  * Families, a Type's settings in a Policy, a Leave year's start, and how
  * each is worded. Client-safe: no server code.
  */
+import { countryName, isCountry } from "@poc/ui/lib/countries";
 
 /** The two Families of time off, as `types.family` stores them. */
 export const families = ["leave", "absence"] as const;
@@ -164,3 +165,34 @@ export const typeNameTaken = ({
   archived
     ? `An Archived Type is already called ${name}`
     : `Another Type is already called ${name}`;
+
+/** A Policy's layer: the Default, a Country's, or an Account's in a Country. */
+export interface PolicyAddress {
+  country: string | null;
+  accountId: string | null;
+}
+
+/**
+ * A Policy's address, by its layer: `/policies/default`,
+ * `/policies/<country>` or `/policies/<country>/<account id>`.
+ */
+export const policyHref = ({ country, accountId }: PolicyAddress) =>
+  country === null
+    ? "/policies/default"
+    : accountId === null
+      ? `/policies/${country}`
+      : `/policies/${country}/${accountId}`;
+
+/**
+ * A Policy's name, as its layer gives it, Policies having none of their
+ * own: "Default", the Country's name, or "Acme in Netherlands".
+ */
+export function policyName(
+  { country, accountId }: PolicyAddress,
+  accountName?: string | null,
+) {
+  if (country === null) return "Default";
+  const place = isCountry(country) ? countryName(country) : country;
+  if (accountId === null) return place;
+  return `${accountName ?? "Unknown account"} in ${place}`;
+}
