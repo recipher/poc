@@ -1146,3 +1146,311 @@ describe("who's off", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("recording, correcting, cancelling and ending", () => {
+  const jimmy = worker("Jimmy Kalsakau");
+  const carolina = worker("Carolina Peña");
+  const rodrigo = worker("Rodrigo Benítez");
+  const brice = worker("Brice Ngono");
+  const hector = worker("Héctor Cifuentes");
+  /** The selected Worker's region, once its calendar shows. */
+  const page = async () => {
+    const shown = within(
+      await screen.findByRole("region", { name: "Selected worker" }),
+    );
+    await shown.findAllByRole("heading", { name: /\w+ 2026$/ });
+    return shown;
+  };
+  const dayButton = (day: string) =>
+    screen.getByRole("button", { name: new RegExp(`^${day}:`) });
+  /** The recording dialog's form, once it shows. */
+  const recording = async () =>
+    within(await screen.findByRole("form", { name: "Time off" }));
+  /** The opened Time off, once it shows. */
+  const opened = async () =>
+    within(await screen.findByRole("region", { name: "Opened time off" }));
+  /** Posts `values` to the Worker's page's action, as `as`. */
+  const post = (
+    workerId: string,
+    values: Record<string, string>,
+    as: { email: string; grants: Grants },
+  ) =>
+    teamWorkerAction({
+      request: new Request(`http://time.test/team/${workerId}`, {
+        method: "POST",
+        body: new URLSearchParams(values),
+      }),
+      params: { workerId },
+      context: contextOf(data, { policies, timeOff, ...as }),
+    } as unknown as Parameters<typeof teamWorkerAction>[0]);
+
+  it("records Leave clicked on the calendar, Approved, warning where the Worker couldn't have entered it", async () => {
+    renderAt(`/team/${jimmy.id}/2026`, data, approverOf(jimmy.id));
+    await page();
+
+    fireEvent.click(dayButton("Monday 1 June 2026"));
+    fireEvent.click(dayButton("Tuesday 2 June 2026"));
+    const form = await recording();
+    expect(form.getByLabelText("Type")).toHaveDisplayValue("Sickness");
+    fireEvent.change(form.getByLabelText("Type"), {
+      target: { value: annual.id },
+    });
+    const counts = form.getByRole("region", { name: "What it counts" });
+    expect(counts).toHaveTextContent("Counts 2 days");
+    expect(counts).toHaveTextContent(
+      `${jimmy.name} couldn’t have entered this themself: Annual leave can’t start before 15 Jun 2026.`,
+    );
+    expect(counts).toHaveTextContent("Approved as recorded.");
+    fireEvent.click(form.getByRole("button", { name: "Record leave" }));
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Monday 1 June 2026: Working day, Annual leave (Approved)",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("records Absence from the button, warning when it's more than the Balance has left", async () => {
+    renderAt(`/team/${carolina.id}/2026`, data, approverOf(carolina.id));
+    await page();
+
+    fireEvent.click(screen.getByRole("button", { name: "Record time off" }));
+    const form = await recording();
+    expect(form.getByLabelText("First day")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("form", { name: "Time off" }),
+      ).not.toBeInTheDocument(),
+    );
+
+    fireEvent.click(dayButton("Monday 6 July 2026"));
+    fireEvent.click(dayButton("Friday 28 August 2026"));
+    const leave = await recording();
+    expect(leave.getByLabelText("Type")).toHaveDisplayValue("Annual leave");
+    expect(
+      leave.getByRole("region", { name: "What it counts" }),
+    ).toHaveTextContent(/more Annual leave than is left/);
+  });
+
+  it("records Open Absence for a Worker who rings in sick", async () => {
+    renderAt(`/team/${rodrigo.id}/2026`, data, approverOf(rodrigo.id));
+    await page();
+
+    fireEvent.click(dayButton("Friday 12 June 2026"));
+    fireEvent.click(dayButton("Friday 12 June 2026"));
+    const form = await recording();
+    fireEvent.click(
+      form.getByLabelText("They don’t know when they’ll be back"),
+    );
+    fireEvent.click(form.getByRole("button", { name: "Record absence" }));
+
+    expect(
+      await screen.findByRole("button", {
+        name: "Monday 15 June 2026: Working day, Sickness (Recorded), today",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("corrects the dates of Approved Leave gone by, its state staying", async () => {
+    const leave = await held(
+      brice,
+      annual,
+      "2026-06-15",
+      "2026-06-17",
+      "approved",
+    );
+    renderAt(
+      `/team/${brice.id}/2026?timeoff=${leave.id}`,
+      data,
+      approverOf(brice.id),
+    );
+
+    fireEvent.click(
+      (await opened()).getByRole("button", { name: "Correct dates" }),
+    );
+    const correcting = within(
+      await screen.findByRole("form", { name: "Change dates" }),
+    );
+    expect(correcting.getByText(/It stays Approved/)).toBeVisible();
+    fireEvent.click(correcting.getByLabelText("To midday"));
+    fireEvent.click(correcting.getByRole("button", { name: "Save" }));
+
+    const shown = await opened();
+    expect(
+      await shown.findByText(
+        /^Changed to 15 Jun 2026 – 17 Jun 2026 \(morning\) by Tom Owner/,
+      ),
+    ).toBeVisible();
+    expect(shown.getByText("Approved")).toBeVisible();
+  });
+
+  it("cancels Approved Leave with a reason, shown in its History", async () => {
+    const leave = await held(
+      hector,
+      annual,
+      "2026-07-20",
+      "2026-07-20",
+      "approved",
+    );
+    renderAt(
+      `/team/${hector.id}/2026?timeoff=${leave.id}`,
+      data,
+      approverOf(hector.id),
+    );
+
+    const shown = await opened();
+    fireEvent.click(shown.getByRole("button", { name: "Cancel time off" }));
+    fireEvent.change(
+      shown.getByRole("textbox", { name: `Why, for ${hector.name} to read` }),
+      { target: { value: "Booked in error" } },
+    );
+    fireEvent.click(shown.getByRole("button", { name: "Cancel it" }));
+
+    expect(await shown.findByText(/^Cancelled by Tom Owner/)).toBeVisible();
+    expect(shown.getByText("“Booked in error”")).toBeVisible();
+  });
+
+  it("ends Open Absence, and points to the Leave it runs into", async () => {
+    const leave = await held(
+      jimmy,
+      annual,
+      "2026-06-17",
+      "2026-06-17",
+      "approved",
+    );
+    const absence = await timeOff.addOpenAbsence(
+      {
+        workerId: jimmy.id,
+        typeId: sickness.id,
+        firstDay: "2026-06-08",
+        startsAfternoon: false,
+      },
+      "2026-06-18",
+    );
+    const { id } = (absence as { value: { id: string } }).value;
+    renderAt(`/team/${jimmy.id}/2026?timeoff=${id}`, data, {
+      ...approverOf(jimmy.id),
+      today: "2026-06-18",
+    });
+
+    const shown = await opened();
+    expect(
+      shown.getByRole("button", { name: /Annual leave, 17 Jun 2026/ }),
+    ).toBeVisible();
+    fireEvent.click(shown.getByRole("button", { name: "End it" }));
+    const ending = within(
+      await screen.findByRole("form", { name: "End absence" }),
+    );
+    fireEvent.click(ending.getByRole("button", { name: "Save" }));
+    expect(await ending.findByText(/cancel or cut that first/)).toBeVisible();
+    expect(leave).toBeTruthy();
+  });
+
+  it("offers no recording, nor correcting, on an Archived Worker's page, but cancelling", async () => {
+    const id = "01KZ0000000000000000000TA2";
+    await owner
+      .insertInto("timeOff")
+      .values({
+        id,
+        workerId: archived.id,
+        typeId: annual.id,
+        state: "approved",
+        firstDay: "2026-03-03",
+        lastDay: "2026-03-03",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    renderAt(
+      `/team/${archived.id}/2026?archived&timeoff=${id}`,
+      data,
+      approverOf(archived.id),
+    );
+
+    const shown = await opened();
+    expect(
+      shown.getByRole("button", { name: "Cancel time off" }),
+    ).toBeVisible();
+    expect(
+      shown.queryByRole("button", { name: "Correct dates" }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Record time off" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("offers no recording on the User's own page", async () => {
+    renderAt(`/team/${sanne.id}/2026`, data, {
+      email: sanne.email,
+      grants: {
+        ...on(idsOf(acme), approving),
+        ...on([sanne.id], ["can_view", "can_manage_time", "owner"]),
+      },
+    });
+    await page();
+
+    expect(
+      screen.queryByRole("button", { name: "Record time off" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("lets can_manage_time record Absence, but not Leave, nor correct or cancel", async () => {
+    const managing = {
+      email: "manager@example.com",
+      grants: on([hector.id], ["can_view", "can_manage_time"]),
+    };
+    const day = (date: string) => ({
+      firstDay: date,
+      lastDay: date,
+    });
+
+    expect(
+      await post(
+        hector.id,
+        { intent: "add-time-off", typeId: sickness.id, ...day("2026-06-02") },
+        managing,
+      ),
+    ).toEqual({ intent: "add-time-off", ok: true });
+    await expect(
+      post(
+        hector.id,
+        { intent: "add-time-off", typeId: annual.id, ...day("2026-06-03") },
+        managing,
+      ),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    const [recorded] = await timeOff.standingTimeOff(
+      hector.id,
+      "2026-06-02",
+      "2026-06-02",
+    );
+    for (const values of [
+      { intent: "change-time-off", id: recorded!.id, ...day("2026-06-04") },
+      { intent: "cancel-time-off", id: recorded!.id },
+    ]) {
+      await expect(post(hector.id, values, managing)).rejects.toMatchObject({
+        init: { status: 403 },
+      });
+    }
+  });
+
+  it("refuses new Time off for an Archived Worker, saying why", async () => {
+    const result = await post(
+      archived.id,
+      {
+        intent: "add-time-off",
+        typeId: annual.id,
+        firstDay: "2026-07-01",
+        lastDay: "2026-07-01",
+      },
+      approverOf(archived.id),
+    );
+
+    expect(result).toMatchObject({
+      init: { status: 400 },
+      data: {
+        errors: { form: "They’re Archived, so no new Time off can be added" },
+      },
+    });
+  });
+});

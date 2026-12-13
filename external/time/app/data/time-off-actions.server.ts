@@ -25,6 +25,7 @@ import {
   type AddOpenAbsenceResult,
   type AddTimeOffResult,
   type ChangeTimeOffResult,
+  type CorrectTimeOffResult,
   type EndOpenAbsenceResult,
   type NewOpenAbsence,
   type NewTimeOff,
@@ -133,14 +134,20 @@ export function endInput(values: Record<string, string>):
   };
 }
 
-/** Other Time off, named with its dates and state, as refusals say it. */
-const otherText = (other: OverlappingTimeOff) => {
+/**
+ * Other Time off, named with its dates and state, as refusals say it:
+ * `whose` is "your" to the Worker, "their" to an Approver.
+ */
+const otherText = (other: OverlappingTimeOff, whose: Whose) => {
   const dates =
     other.lastDay === null
       ? `from ${shortDayText(other.firstDay)}, with no last day yet`
       : spanText({ ...other, lastDay: other.lastDay });
-  return `your ${other.typeName}, ${dates} (${stateNames[other.state]})`;
+  return `${whose} ${other.typeName}, ${dates} (${stateNames[other.state]})`;
 };
+
+/** Whom a refusal speaks of: the Worker to themself, or to an Approver. */
+type Whose = "your" | "their";
 
 /** `value` if it's one of `options`, otherwise `fallback`. */
 function oneOf<T extends string>(
@@ -151,18 +158,25 @@ function oneOf<T extends string>(
   return options.includes(value as T) ? (value as T) : fallback;
 }
 
-/** Why adding or changing Time off was refused, in words, for the form. */
+/**
+ * Why adding or changing Time off was refused, in words, for the form: to
+ * the Worker (`whose` "your"), or to an Approver recording or correcting
+ * it for them ("their").
+ */
 export function refusalText(
   result:
     | Exclude<AddTimeOffResult, { ok: true }>
     | Exclude<AddOpenAbsenceResult, { ok: true }>
-    | Exclude<ChangeTimeOffResult, { ok: true }>,
+    | Exclude<ChangeTimeOffResult, { ok: true }>
+    | Exclude<CorrectTimeOffResult, { ok: true }>,
   typeName: string | undefined,
+  whose: Whose = "your",
 ): Errors {
+  const own = whose === "your";
   switch (result.failure) {
     case "overlaps":
       return {
-        form: `It overlaps ${otherText(result.other)}: change or cancel that first`,
+        form: `It overlaps ${otherText(result.other, whose)}: change or cancel that first`,
       };
     case "notOpenable":
       return {
@@ -170,7 +184,7 @@ export function refusalText(
       };
     case "alreadyOpen":
       return {
-        form: "You have Absence with no last day already: end it first",
+        form: `${own ? "You have" : "They have"} Absence with no last day already: end it first`,
       };
     case "noWorkingDays":
       return {
@@ -181,13 +195,21 @@ export function refusalText(
         firstDay: `${typeName ?? "That Type"} can’t start before ${shortDayText(result.earliest)}`,
       };
     case "typeNotOffered":
-      return { typeId: "That Type isn’t offered to you any more" };
+      return {
+        typeId: `That Type isn’t offered to ${own ? "you" : "them"} any more`,
+      };
     case "workerArchived":
-      return { form: "You’re Archived, so no new Time off can be added" };
+      return {
+        form: `${own ? "You’re" : "They’re"} Archived, so no new Time off can be added`,
+      };
     case "notASpan":
       return { lastDay: "The last day can’t be before the first" };
     case "notAllowed":
-      return { form: "You can’t change this now: an Approver can" };
+      return {
+        form: own
+          ? "You can’t change this now: an Approver can"
+          : "Only Requested, Approved or Recorded Time off with a last day can be corrected",
+      };
     case "unchanged":
       return { form: "Those are the dates it has already" };
     case "notGivingBack":
@@ -200,14 +222,21 @@ export function refusalText(
   }
 }
 
-/** Why ending Open Absence was refused, in words, for its form. */
+/**
+ * Why ending Open Absence was refused, in words, for its form, to the
+ * Worker (`whose` "your") or an Approver ("their").
+ */
 export function endRefusalText(
   result: Exclude<EndOpenAbsenceResult, { ok: true }>,
+  whose: Whose = "your",
 ): Errors {
   switch (result.failure) {
     case "overlaps":
       return {
-        form: `It can’t end inside or after ${otherText(result.other)}: end it before then, or ask an Approver to cancel or cut that.`,
+        form:
+          whose === "your"
+            ? `It can’t end inside or after ${otherText(result.other, whose)}: end it before then, or ask an Approver to cancel or cut that.`
+            : `It can’t end inside or after ${otherText(result.other, whose)}: end it before then, or cancel or cut that first.`,
       };
     case "notASpan":
       return { lastDay: "The last day can’t be before the first" };
@@ -316,50 +345,129 @@ export async function ownTimeOffAction(
 }
 
 /**
- * Acts on the Worker `workerId`'s Time off as an Approver, as a Worker's
- * page in Team sends: approves or declines a request (`decide-time-off`,
- * with `id`, `decision` `approve` or `decline`, and a decline's optional
- * `reason`). The User is asked afresh whether they may decide the
- * Worker's time (`can_decide_time`, `HIGHER_CONSISTENCY`, ADR 0036 and
- * ADR 0071): nobody decides their own. A request decided already comes
- * back refused.
+ * Acts, as an Approver, on the Worker `workerId`'s Time off, as their page
+ * in Team sends: records it (`add-time-off`, with no last day when `open`
+ * is sent), unbound by the Type's backdating limit and Leave Approved as
+ * recorded; decides a request (`decide-time-off`); corrects its dates
+ * (`change-time-off`); cancels it with an optional reason
+ * (`cancel-time-off`); or gives Open Absence its last day
+ * (`end-time-off`). Each intent asks FGA afresh, with `HIGHER_CONSISTENCY`
+ * (ADR 0036, ADR 0071): recording Absence needing no approval and ending
+ * Open Absence need `can_manage_time`; recording anything else, deciding,
+ * correcting and cancelling need `can_decide_time`, so nobody does them to
+ * their own. A form that doesn't validate, or that the data refuses, comes
+ * back with each wrong field's error and what was sent.
  */
 export async function approverTimeOffAction(
   request: Request,
   context: Readonly<RouterContextProvider>,
   workerId: string,
 ) {
-  const decides = await askFga(context, (asker) =>
-    asker.check(`worker:${workerId}`, "can_decide_time", { mutation: true }),
-  );
-  if (!decides) notPermitted();
+  const may = async (relation: "can_manage_time" | "can_decide_time") => {
+    const allowed = await askFga(context, (asker) =>
+      asker.check(`worker:${workerId}`, relation, { mutation: true }),
+    );
+    if (!allowed) notPermitted();
+  };
   const values = await formValues(request);
   const { intent = "", id = "", decision = "", reason = "" } = values;
   const refused = (errors: Errors) =>
     data({ intent, errors, values } satisfies TimeOffFormResult, {
       status: 400,
     });
+  const saved = { intent, ok: true } satisfies TimeOffFormResult;
   const timeOff = context.get(timeOffDataContext);
+  const today = context.get(todayContext);
+  const tooLong = () =>
+    reason.trim().length > mostReasonCharacters
+      ? refused({
+          form: `Keep the reason to ${mostReasonCharacters} characters`,
+        })
+      : undefined;
 
   switch (intent) {
+    case "add-time-off": {
+      const offered = (await timeOff.workerPolicy(workerId))?.policy.types.find(
+        ({ type }) => type.id === values.typeId,
+      );
+      // Absence recorded straight away is managing a Worker's time; Leave,
+      // or anything needing approval, is deciding it.
+      await may(
+        offered &&
+          offered.type.family === "absence" &&
+          !offered.settings.approval
+          ? "can_manage_time"
+          : "can_decide_time",
+      );
+      if (values.open === "on") {
+        const input = openAbsenceInput(workerId, values);
+        if (!input.ok) return refused(input.errors);
+        const result = await timeOff.addOpenAbsence(input.value, today, {
+          recording: true,
+        });
+        if (result.ok) return saved;
+        return refused(refusalText(result, offered?.type.name, "their"));
+      }
+      const input = timeOffInput(workerId, values);
+      if (!input.ok) return refused(input.errors);
+      const result = await timeOff.addTimeOff(input.value, today, {
+        recording: true,
+      });
+      if (result.ok) return saved;
+      return refused(refusalText(result, offered?.type.name, "their"));
+    }
     case "decide-time-off": {
+      await may("can_decide_time");
       if (decision !== "approve" && decision !== "decline") {
         throw data(null, { status: 400 });
       }
-      if (reason.trim().length > mostReasonCharacters) {
-        return refused({
-          form: `Keep the reason to ${mostReasonCharacters} characters`,
-        });
-      }
+      const long = tooLong();
+      if (long) return long;
       const result = await timeOff.decideTimeOff(
         decision === "approve"
           ? { id, workerId, decision: "approved" }
           : { id, workerId, decision: "declined", reason },
-        context.get(todayContext),
+        today,
       );
-      if (result.ok) return { intent, ok: true } satisfies TimeOffFormResult;
+      if (result.ok) return saved;
       if (result.failure === "notFound") throw data(null, { status: 404 });
       return refused({ form: "It’s been decided already" });
+    }
+    case "change-time-off": {
+      await may("can_decide_time");
+      const span = spanInput(values);
+      if (!span.ok) return refused(span.errors);
+      const result = await timeOff.correctTimeOff(
+        { ...span.value, id, workerId },
+        today,
+      );
+      if (result.ok) return saved;
+      return refused(refusalText(result, undefined, "their"));
+    }
+    case "cancel-time-off": {
+      await may("can_decide_time");
+      const long = tooLong();
+      if (long) return long;
+      const result = await timeOff.cancelTimeOff(
+        { id, workerId, reason },
+        today,
+      );
+      if (result.ok) return saved;
+      if (result.failure === "notFound") throw data(null, { status: 404 });
+      return refused({
+        form: "Only Approved or Recorded Time off can be cancelled: decline a request",
+      });
+    }
+    case "end-time-off": {
+      await may("can_manage_time");
+      const end = endInput(values);
+      if (!end.ok) return refused(end.errors);
+      const result = await timeOff.endOpenAbsence(
+        { ...end.value, id, workerId },
+        today,
+      );
+      if (result.ok) return saved;
+      return refused(endRefusalText(result, "their"));
     }
     default:
       throw data(null, { status: 400 });
