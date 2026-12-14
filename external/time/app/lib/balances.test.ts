@@ -11,6 +11,7 @@ import {
   sumText,
   type Adjustment,
 } from "./balances.ts";
+import type { CarryOver } from "./carry-overs.ts";
 import { leaveYearBounds } from "./leave-year.ts";
 import { noCarryOver } from "./policies.ts";
 
@@ -295,6 +296,84 @@ describe("A Worker's Balances with Adjustments", () => {
       left: 23.5,
     });
     expect(lieu2026).toMatchObject({ entitlement: { days: 1.5 }, left: 1.5 });
+  });
+});
+
+/** A Carry-over of Annual leave out of 2025 into 2026, as stored. */
+const carryOver = (days: number, allowance = 25): CarryOver => ({
+  id: `carried-${days}`,
+  typeId: "annual",
+  yearFirstDay: "2025-01-01",
+  yearLastDay: "2025-12-31",
+  anchor: "2026-01-01",
+  rule: { cap: 5, expiryMonths: 3, deficitCarries: true },
+  allowance,
+  leftOver: days,
+  days,
+});
+
+describe("A Worker's Balances with Carry-overs", () => {
+  const balances = (year: number, carryOvers: readonly CarryOver[]) =>
+    balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types,
+      year,
+      startDate: "2020-03-01",
+      days,
+      today: "2026-06-15",
+      carryOvers,
+    });
+
+  it("add the days carried into the Leave year the anchor falls in", () => {
+    const carried = carryOver(3);
+    const [annual2026, lieu2026] = balances(2026, [carried]);
+    expect(annual2026).toMatchObject({
+      entitlement: { allowance: 25, days: 28, carryOvers: [carried] },
+      left: 23.5,
+    });
+    // It's Annual leave's alone.
+    expect(lieu2026!.entitlement).toEqual({ allowance: 0, days: 0 });
+    // Nor does it count in the Leave year after.
+    expect(balances(2027, [carried])[0]!.entitlement).toEqual({
+      allowance: 25,
+      days: 25,
+    });
+  });
+
+  it("take a deficit carried off the Leave year, as days below nothing", () => {
+    expect(balances(2026, [carryOver(-2)])[0]).toMatchObject({
+      entitlement: { days: 23 },
+      left: 18.5,
+    });
+  });
+
+  it("read a closed Leave year's Allowance from its Carry-over, whatever the Policy says now", () => {
+    // The Policy says 25 now; 2025 ended with an Allowance of 20.
+    const [annual2025, lieu2025] = balances(2025, [carryOver(3, 20)]);
+    expect(annual2025!.entitlement).toEqual({ allowance: 20, days: 20 });
+    // A Type with no Carry-over out of the year reads today's Policy.
+    expect(lieu2025!.entitlement).toEqual({ allowance: 0, days: 0 });
+    expect(balances(2025, [])[0]!.entitlement).toEqual({
+      allowance: 25,
+      days: 25,
+    });
+  });
+
+  it("pro-rate a closed Leave year's stored Allowance", () => {
+    // Started 1 July 2025: 184 of 365 days, 20 × 184 / 365 = 10.08.
+    const [annual2025] = balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types,
+      year: 2025,
+      startDate: "2025-07-01",
+      days: [],
+      today: "2026-06-15",
+      carryOvers: [carryOver(3, 20)],
+    });
+    expect(annual2025!.entitlement).toMatchObject({
+      allowance: 20,
+      days: 10.5,
+    });
   });
 });
 

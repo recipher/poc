@@ -21,6 +21,7 @@
     "format:check": "prettier --check .",
     "vendor": "node scripts/vendor.ts",
     "announce": "tsx db/announce-script.ts",
+    "carry-over": "tsx db/carry-over-script.ts",
     "e2e": "tsx e2e/certificate.ts && tsx e2e/fga.ts && playwright test",
     "db:dev": "npm run db:up && npm run db:migrate && npm run db:seed",
     "db:up": "tsx db/scripts.ts up",

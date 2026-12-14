@@ -2,8 +2,11 @@
  * Entitlements and Balances (ADR 0069): worked out when read from the
  * Worker's Effective Policy as it stands today, their Start date and their
  * counted days of Standing Time off, for any Leave year. Nothing here is
- * stored. Pure and client-safe; today is always an argument.
+ * stored but the Carry-overs they add, and a closed Leave year's Allowance
+ * its Carry-over holds (ADR 0073). Pure and client-safe; today is always
+ * an argument.
  */
+import type { CarryOver } from "./carry-overs.ts";
 import { dayNumber, shortDayText } from "./days.ts";
 import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
 import {
@@ -59,14 +62,16 @@ export interface Adjustment {
 /**
  * An Entitlement: the Allowance a Leave year, and the days it comes to,
  * with how it was pro-rated when the Start date or the Leaving date cuts
- * the year short, and
- * the Adjustments added to it, when there are any.
+ * the year short, and the Adjustments and Carry-overs added to it, when
+ * there are any.
  */
 export interface Entitlement {
   allowance: number;
   days: number;
   proRated?: ProRating;
   adjustments?: Adjustment[];
+  /** The Carry-overs into the Leave year, their days below nothing for a deficit. */
+  carryOvers?: CarryOver[];
 }
 
 /** Whether `adjustment` counts in the Leave year `bounds`. */
@@ -74,6 +79,17 @@ const anchoredIn = (
   { leaveYearStart }: Pick<Adjustment, "leaveYearStart">,
   bounds: LeaveYearBounds,
 ) => leaveYearStart >= bounds.start && leaveYearStart <= bounds.end;
+
+/** Whether `carryOver` counts in the Leave year `bounds`, by its anchor. */
+const carriedInto = ({ anchor }: CarryOver, bounds: LeaveYearBounds) =>
+  anchor >= bounds.start && anchor <= bounds.end;
+
+/** The Carry-over of the Leave year `bounds` itself, made when it ended. */
+const closing = (carryOvers: readonly CarryOver[], bounds: LeaveYearBounds) =>
+  carryOvers.find(
+    ({ yearFirstDay, yearLastDay }) =>
+      yearFirstDay === bounds.start && yearLastDay === bounds.end,
+  );
 
 /** The days `adjustments` add up to. */
 const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
@@ -87,23 +103,34 @@ const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
  * pro-rated by the calendar days from the Start date (or the year's start)
  * to the Leaving date (or the year's end), inclusive, rounded up to the
  * nearest half day, and none for a year wholly outside the two; plus each
- * Adjustment anchored in the year.
+ * Adjustment and each of their `carryOvers` of the Type anchored in the
+ * year. A closed Leave year with a Carry-over out of it reads that
+ * Carry-over's Allowance instead of `allowance` (ADR 0073).
  */
 export function entitlementOf(
   allowance: number,
   bounds: LeaveYearBounds,
   employment: Employment,
   adjustments: readonly Adjustment[] = [],
+  carryOvers: readonly CarryOver[] = [],
 ): Entitlement {
   const made = adjustments.filter((adjustment) =>
     anchoredIn(adjustment, bounds),
   );
-  const proRated = proRatedOf(allowance, bounds, employment);
-  if (made.length === 0) return proRated;
+  const carried = carryOvers.filter((carryOver) =>
+    carriedInto(carryOver, bounds),
+  );
+  const proRated = proRatedOf(
+    closing(carryOvers, bounds)?.allowance ?? allowance,
+    bounds,
+    employment,
+  );
+  if (made.length === 0 && carried.length === 0) return proRated;
   return {
     ...proRated,
-    days: proRated.days + sumOf(made),
-    adjustments: made,
+    days: proRated.days + sumOf(made) + sumOf(carried),
+    ...(made.length > 0 ? { adjustments: made } : {}),
+    ...(carried.length > 0 ? { carryOvers: carried } : {}),
   };
 }
 
@@ -181,6 +208,7 @@ export function balancesOf({
   days,
   today,
   adjustments = [],
+  carryOvers = [],
 }: {
   leaveYear: LeaveYear;
   types: readonly {
@@ -195,6 +223,8 @@ export function balancesOf({
   today: string;
   /** The Worker's Adjustments, of any Type and Leave year. */
   adjustments?: readonly Adjustment[];
+  /** The Worker's Carry-overs, of any Type and Leave year. */
+  carryOvers?: readonly CarryOver[];
 }): Balance[] {
   const bounds = leaveYearBounds(leaveYear, year);
   return types.flatMap(({ type, settings }) => {
@@ -204,6 +234,7 @@ export function balancesOf({
       bounds,
       { startDate, leavingDate },
       adjustments.filter(({ typeId }) => typeId === type.id),
+      carryOvers.filter(({ typeId }) => typeId === type.id),
     );
     let taken = 0;
     let booked = 0;

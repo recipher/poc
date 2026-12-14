@@ -1,6 +1,7 @@
 import type { Country } from "@poc/ui/lib/countries";
 
 import type { Adjustment } from "../lib/balances.ts";
+import type { CarryOver } from "../lib/carry-overs.ts";
 import {
   workerEntitlements,
   type WorkerEntitlements,
@@ -55,9 +56,11 @@ export async function entitlementsPageData(
       limit: search.adjustments,
     }),
   ]);
-  const adjustments = await entitlements.adjustmentsOf(
-    found.workers.map(({ id }) => id),
-  );
+  const workerIds = found.workers.map(({ id }) => id);
+  const [adjustments, carryOvers] = await Promise.all([
+    entitlements.adjustmentsOf(workerIds),
+    entitlements.carryOversOf(workerIds),
+  ]);
   const rows = found.workers.map((worker) => ({
     id: worker.id,
     name: worker.name,
@@ -69,6 +72,7 @@ export async function entitlementsPageData(
       types,
       worker,
       adjustments: adjustments.filter(({ workerId }) => workerId === worker.id),
+      carryOvers: carryOvers.filter(({ workerId }) => workerId === worker.id),
       today,
     }),
   }));
@@ -89,7 +93,7 @@ export async function entitlementsPageData(
 /**
  * The Entitlements, in the Leave year today falls in, of each of
  * `workers` under a Policy, from the Policies in use and their
- * `adjustments`.
+ * `adjustments` and `carryOvers`.
  */
 export async function entitlementsOfWorkers(
   policies: PoliciesData,
@@ -102,6 +106,7 @@ export async function entitlementsOfWorkers(
     leavingDate: string | null;
   }[],
   adjustments: readonly (Adjustment & { workerId: string })[],
+  carryOvers: readonly (CarryOver & { workerId: string })[],
   today: string,
 ) {
   const [inUse, types] = await Promise.all([
@@ -118,6 +123,7 @@ export async function entitlementsOfWorkers(
         adjustments: adjustments.filter(
           ({ workerId }) => workerId === worker.id,
         ),
+        carryOvers: carryOvers.filter(({ workerId }) => workerId === worker.id),
         today,
       }).entitlements.map(({ type, current }) => ({
         type,

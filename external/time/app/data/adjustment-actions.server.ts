@@ -12,6 +12,8 @@ export const adjustmentMessages = {
   reason: "Say why: the Worker reads it",
   workerNotFound: "That Worker isn’t there any more",
   typeNotCounted: "That Type no longer counts against their Entitlement",
+  yearClosed:
+    "That Leave year has ended and its Carry-over is fixed: it takes no Adjustments",
 } as const;
 
 /** Signed days in halves, never 0, as typed, or nothing. */

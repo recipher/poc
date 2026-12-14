@@ -34,7 +34,7 @@ beforeAll(async () => {
 describe("Time's migrator", () => {
   it("migrates Time's database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026123101_add_policy_types_carry_over",
+      migration: "2026123102_create_carry_overs",
     });
   });
 
