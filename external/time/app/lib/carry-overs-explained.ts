@@ -1,0 +1,284 @@
+/**
+ * What the Entitlements tab says of a Carry-over (ADR 0073): the status
+ * line of a cell, the Carry-over's entry in the Adjustment dialog, why a
+ * Worker has none, and the Adjustments that put one right. Nothing of a
+ * Carry-over is editable: an Adjustment in the Leave year the Worker is
+ * in is how one is put right. Pure and client-safe.
+ */
+import type { CarriedUse, CarryOver } from "./carry-overs.ts";
+import { addDays, dayMonthText, shortDayText } from "./days.ts";
+import type { LeaveYearBounds } from "./leave-year.ts";
+import { carryOverText, daysText, type CarryOverRule } from "./policies.ts";
+
+/**
+ * A Carry-over's fixing again, as its History holds it: when, the cause
+ * System gave, and its figures before that changed.
+ */
+export interface CarryOverFixing {
+  /** An ISO timestamp. */
+  at: string;
+  cause: string;
+  before: { leftOver?: number; days?: number };
+}
+
+/** When a Carry-over was made, and each fixing again, newest first. */
+export interface CarryOverHistory {
+  carryOverId: string;
+  /** An ISO timestamp. */
+  madeAt: string;
+  fixings: CarryOverFixing[];
+}
+
+/** What a Carry-over's days that didn't carry over came to, by kind. */
+function missedOf({ leftOver, days }: CarryOver) {
+  return {
+    /** Days left over the cap (all of them, with none), that lapsed. */
+    cappedOff: leftOver > 0 ? leftOver - days : 0,
+    /** A deficit that didn't carry, written off. */
+    writtenOff: leftOver < 0 && days === 0 ? -leftOver : 0,
+  };
+}
+
+/** The Leave year a Carry-over closed, as its sentences say it. */
+const closedText = ({ yearLastDay }: CarryOver) =>
+  `the Leave year to ${shortDayText(yearLastDay)}`;
+
+/** A cell's status line: the one thing most worth knowing, amber when it wants a look. */
+export interface CarryOverStatus {
+  text: string;
+  amber: boolean;
+}
+
+/**
+ * The one thing most worth knowing of `carryOver`, used as `use` says:
+ * days lapsed or unused before the expiry date, amber, as wanting a look;
+ * else what didn't carry over, a deficit carried, or that the days carried
+ * are all in use. Nothing where nothing was left or carried.
+ */
+export function carryOverStatusOf(
+  carryOver: CarryOver,
+  use: CarriedUse | undefined,
+): CarryOverStatus | undefined {
+  const { cappedOff, writtenOff } = missedOf(carryOver);
+  if (use && use.lapse > 0 && use.expiryDate !== null) {
+    return {
+      text: `${daysText(use.lapse)} lapsed ${dayMonthText(use.expiryDate)}`,
+      amber: true,
+    };
+  }
+  if (use && use.unused > 0 && use.expiryDate !== null && !use.expired) {
+    return {
+      text: `${use.unused} unused, use by ${dayMonthText(use.expiryDate)}`,
+      amber: true,
+    };
+  }
+  if (cappedOff > 0) {
+    return {
+      text:
+        carryOver.days > 0
+          ? `${daysText(cappedOff)} over the cap lapsed`
+          : `${daysText(cappedOff)} left lapsed`,
+      amber: false,
+    };
+  }
+  if (writtenOff > 0) {
+    return { text: `${daysText(writtenOff)} over, written off`, amber: false };
+  }
+  if (carryOver.days < 0) {
+    return { text: `${daysText(-carryOver.days)} over, carried`, amber: false };
+  }
+  if (carryOver.days > 0 && use) {
+    if (use.expiryDate === null) {
+      return {
+        text:
+          use.unused > 0 ? `${use.unused} unused, never expire` : "all in use",
+        amber: false,
+      };
+    }
+    return {
+      text: use.expired
+        ? `all used by ${dayMonthText(use.expiryDate)}`
+        : "all in use",
+      amber: false,
+    };
+  }
+  return undefined;
+}
+
+/** An Adjustment the dialog offers to fill in, to put a Carry-over right. */
+export interface CarryOverFix {
+  /** What its button says. */
+  label: string;
+  /** Signed days, in halves. */
+  days: number;
+  /** The reason it fills in, which the Worker reads. */
+  reason: string;
+}
+
+/**
+ * The Adjustments that put `carryOver` right, used as `use` says, in the
+ * Leave year it counts in: give back the days that didn't carry over, give
+ * back the days that lapsed, take off the days written off, or write off
+ * the days carried as a deficit. The first is the one most offered.
+ */
+export function carryOverFixesOf(
+  carryOver: CarryOver,
+  use: CarriedUse | undefined,
+): CarryOverFix[] {
+  const { cappedOff, writtenOff } = missedOf(carryOver);
+  const year = closedText(carryOver);
+  const fixes: CarryOverFix[] = [];
+  if (cappedOff > 0) {
+    fixes.push({
+      label: `Give back the ${daysText(cappedOff)} that didn’t carry over`,
+      days: cappedOff,
+      reason: `${daysText(cappedOff)} left in ${year} that didn’t carry over, given back.`,
+    });
+  }
+  if (use && use.lapse > 0 && use.expiryDate !== null) {
+    fixes.push({
+      label: `Give back the ${daysText(use.lapse)} that lapsed on ${dayMonthText(use.expiryDate)}`,
+      days: use.lapse,
+      reason: `${daysText(use.lapse)} carried over from ${year} that lapsed on ${shortDayText(use.expiryDate)}, given back.`,
+    });
+  }
+  if (writtenOff > 0) {
+    fixes.push({
+      label: `Take off the ${daysText(writtenOff)} written off`,
+      days: -writtenOff,
+      reason: `${daysText(writtenOff)} over in ${year}, taken off this year’s.`,
+    });
+  }
+  if (carryOver.days < 0) {
+    fixes.push({
+      label: `Write off the ${daysText(-carryOver.days)} carried over as a deficit`,
+      days: -carryOver.days,
+      reason: `${daysText(-carryOver.days)} over in ${year}, written off.`,
+    });
+  }
+  return fixes;
+}
+
+/** "was" or "were", for `days`. */
+const were = (days: number) => (days === 1 ? "was" : "were");
+
+/**
+ * `carryOver`'s entry in the Adjustment dialog, in sentences: what was
+ * left, what carried and what didn't (`what`); what's been used and by
+ * when (`use`); the rule and Allowance it was fixed by and when
+ * (`fixedBy`); each fixing again, why and what it was before, from its
+ * `history`; and, where today's `rule` differs from the stored one, what
+ * the Policy now says and that it applies from the next Carry-over.
+ */
+export function carryOverEntryText(
+  carryOver: CarryOver,
+  use: CarriedUse | undefined,
+  rule: CarryOverRule,
+  history?: CarryOverHistory,
+): string[] {
+  const { leftOver, days, allowance } = carryOver;
+  const { cappedOff, writtenOff } = missedOf(carryOver);
+  const year = closedText(carryOver);
+  const sentences: string[] = [];
+  if (leftOver < 0) {
+    sentences.push(
+      days < 0
+        ? `${daysText(-leftOver)} over in ${year}: carried over, and taken off this year’s.`
+        : `${daysText(writtenOff)} over in ${year}: written off.`,
+    );
+  } else if (leftOver === 0) {
+    sentences.push(`Nothing was left in ${year}.`);
+  } else {
+    const carried =
+      cappedOff === 0
+        ? "all carried over"
+        : days === 0
+          ? carryOver.rule.cap === null
+            ? "none carried over, so they lapsed"
+            : "none carried over, as they weren’t employed the day after it ended, so they lapsed"
+          : `${daysText(days)} carried over, and ${daysText(cappedOff)} over the cap lapsed`;
+    sentences.push(
+      `${daysText(leftOver)} ${were(leftOver)} left in ${year}: ${carried}.`,
+    );
+  }
+  if (days > 0 && use) {
+    const { expiryDate, used, unused, expired, lapse } = use;
+    if (expiryDate === null) {
+      sentences.push(
+        `${daysText(used)} used or booked so far. They never expire.`,
+      );
+    } else if (expired) {
+      sentences.push(
+        lapse > 0
+          ? `${daysText(used)} used by ${shortDayText(expiryDate)}; ${daysText(lapse)} lapsed.`
+          : `All used by ${shortDayText(expiryDate)}.`,
+      );
+    } else {
+      sentences.push(
+        unused > 0
+          ? `${daysText(used)} used or booked so far; ${daysText(unused)} more to use by ${shortDayText(expiryDate)}, or they lapse.`
+          : `All used or booked by ${shortDayText(expiryDate)}.`,
+      );
+    }
+  }
+  const when = history
+    ? ` on ${shortDayText(history.madeAt.slice(0, 10))}`
+    : "";
+  sentences.push(
+    `Fixed${when} by: ${carryOverText(carryOver.rule, ", ")}; an Allowance of ${daysText(allowance)}.`,
+  );
+  for (const fixing of history?.fixings ?? []) {
+    const was = [
+      ...(fixing.before.leftOver !== undefined
+        ? [
+            `${daysText(fixing.before.leftOver)} ${were(fixing.before.leftOver)} left`,
+          ]
+        : []),
+      ...(fixing.before.days !== undefined
+        ? [`${daysText(fixing.before.days)} carried over`]
+        : []),
+    ];
+    sentences.push(
+      `Fixed again on ${shortDayText(fixing.at.slice(0, 10))}: ${fixing.cause}.${was.length > 0 ? ` Before, ${was.join(" and ")}.` : ""}`,
+    );
+  }
+  if (!sameRule(carryOver.rule, rule)) {
+    sentences.push(
+      `The Policy now says: ${carryOverText(rule, ", ")}. That applies from the next Carry-over.`,
+    );
+  }
+  return sentences;
+}
+
+/** Whether two rules are the same. */
+const sameRule = (a: CarryOverRule, b: CarryOverRule) =>
+  a.cap === b.cap &&
+  a.expiryMonths === b.expiryMonths &&
+  a.deficitCarries === b.deficitCarries;
+
+/**
+ * Why a Worker employed from `startDate` to `leavingDate` has no
+ * Carry-over into the Leave year `bounds`, carry-over having gone live on
+ * `goLive`: they started after the year before ended, or left before it
+ * did, or it ended before go-live; else the System hasn't made it yet.
+ */
+export function noCarryOverText(
+  bounds: LeaveYearBounds,
+  {
+    startDate,
+    leavingDate,
+  }: { startDate: string; leavingDate?: string | null },
+  goLive: string,
+): string {
+  if (startDate > bounds.start) {
+    return `None: started on ${shortDayText(startDate)}, after the Leave year before had ended.`;
+  }
+  if (leavingDate != null && leavingDate < bounds.start) {
+    return `None: left on ${shortDayText(leavingDate)}, before the Leave year before had ended.`;
+  }
+  const lastDay = addDays(bounds.start, -1);
+  if (lastDay < goLive) {
+    return `None: the Leave year before ended on ${shortDayText(lastDay)}, before carry-over began on ${shortDayText(goLive)}.`;
+  }
+  return "None yet: the System makes one the day after the Leave year before ends.";
+}

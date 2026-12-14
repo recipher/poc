@@ -12,13 +12,15 @@ import {
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
-import type { Adjustment } from "../lib/balances.ts";
+import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import type { CarryOver } from "../lib/carry-overs.ts";
+import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
 import { ulid } from "../lib/ulid.ts";
-import { readCarryOvers } from "./carry-overs.server.ts";
+import { carryOverRecord, readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
+import { createTimeOffReads } from "./time-off-reads.server.ts";
 
 /** An Adjustment to make: whose, of which Type, and for which Leave year. */
 export interface NewAdjustment {
@@ -85,6 +87,23 @@ export interface EntitlementsData {
   carryOversOf(
     workerIds: readonly string[],
   ): Promise<(CarryOver & { workerId: string })[]>;
+  /**
+   * When each Carry-over with `ids` was made, and each time it was fixed
+   * again, newest first, from its History (ADR 0073).
+   */
+  carryOverHistories(ids: readonly string[]): Promise<CarryOverHistory[]>;
+  /** The day carry-over went live: no Leave year that ended before it has a Carry-over. */
+  carryOverGoLive(): Promise<string>;
+  /**
+   * Each day from `from` to `to` that Standing Time off of the Workers
+   * with `workerIds` counts, as a Balance counts them on `today`.
+   */
+  standingDaysOf(
+    workerIds: readonly string[],
+    from: string,
+    to: string,
+    today: string,
+  ): Promise<(StandingDay & { workerId: string })[]>;
   /**
    * The newest `limit` Adjustments, newest first: the Worker with
    * `workerId`'s, or else those of the Workers in use `query` matches as
@@ -271,6 +290,68 @@ export function createEntitlementsData(
 
     carryOversOf(workerIds) {
       return readCarryOvers(db, workerIds);
+    },
+
+    async carryOverHistories(ids) {
+      if (ids.length === 0) return [];
+      const [made, fixings] = await Promise.all([
+        db
+          .selectFrom("carryOvers")
+          .select(["id", "madeAt"])
+          .where("id", "=", sql<string>`any(${[...ids]}::text[])`)
+          .execute(),
+        db
+          .selectFrom("history")
+          .select(["recordId", "at", "reason", "before"])
+          .where("recordKind", "=", carryOverRecord)
+          .where("kind", "=", "edited")
+          .where("recordId", "=", sql<string>`any(${[...ids]}::text[])`)
+          .orderBy("version", "desc")
+          .execute(),
+      ]);
+      return made.map(({ id, madeAt }) => ({
+        carryOverId: id,
+        madeAt: madeAt.toISOString(),
+        fixings: fixings
+          .filter(({ recordId }) => recordId === id)
+          .map(({ at, reason, before }) => {
+            const was = (before ?? {}) as {
+              leftOver?: unknown;
+              days?: unknown;
+            };
+            return {
+              at: at.toISOString(),
+              cause: reason ?? "",
+              before: {
+                ...(was.leftOver != null
+                  ? { leftOver: Number(was.leftOver) }
+                  : {}),
+                ...(was.days != null ? { days: Number(was.days) } : {}),
+              },
+            };
+          }),
+      }));
+    },
+
+    async carryOverGoLive() {
+      const { goLive } = await db
+        .selectFrom("carryOverGoLive")
+        .select("goLive")
+        .executeTakeFirstOrThrow();
+      return goLive;
+    },
+
+    async standingDaysOf(workerIds, from, to, today) {
+      const reads = createTimeOffReads(db, author, publisher);
+      const each = await Promise.all(
+        workerIds.map(async (workerId) =>
+          (await reads.standingDays(workerId, from, to, today)).map((day) => ({
+            ...day,
+            workerId,
+          })),
+        ),
+      );
+      return each.flat();
     },
 
     async madeAdjustments({ workerId, query = "", limit }) {

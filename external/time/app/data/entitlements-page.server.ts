@@ -2,6 +2,8 @@ import type { Country } from "@poc/ui/lib/countries";
 
 import type { Adjustment } from "../lib/balances.ts";
 import type { CarryOver } from "../lib/carry-overs.ts";
+import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
+import { addDays } from "../lib/days.ts";
 import {
   workerEntitlements,
   type WorkerEntitlements,
@@ -21,6 +23,8 @@ export interface EntitlementsRow extends WorkerEntitlements {
   country: Country;
   accountId: string | null;
   accountName: string | null;
+  /** The Histories of the Carry-overs into the Leave year they're in. */
+  histories: CarryOverHistory[];
 }
 
 /** What the Entitlements tab shows. */
@@ -37,8 +41,10 @@ export interface EntitlementsPageData {
 /**
  * What the Entitlements tab shows for `search` on `today`: page `page` of
  * the Workers in use matching it, each with their Entitlements in the
- * Leave year they're in and the next, and the newest Adjustments, the
- * chosen Worker's alone or else those among the Workers matched.
+ * Leave year they're in and the next, Carry-overs and their Lapses
+ * included, with the Histories of the Carry-overs into it, and the newest
+ * Adjustments, the chosen Worker's alone or else those among the Workers
+ * matched.
  */
 export async function entitlementsPageData(
   entitlements: EntitlementsData,
@@ -57,25 +63,54 @@ export async function entitlementsPageData(
     }),
   ]);
   const workerIds = found.workers.map(({ id }) => id);
-  const [adjustments, carryOvers] = await Promise.all([
+  // The Leave year today falls in, whenever it starts, is within a year of it.
+  const [adjustments, carryOvers, days, goLive] = await Promise.all([
     entitlements.adjustmentsOf(workerIds),
     entitlements.carryOversOf(workerIds),
+    entitlements.standingDaysOf(
+      workerIds,
+      addDays(today, -366),
+      addDays(today, 366),
+      today,
+    ),
+    entitlements.carryOverGoLive(),
   ]);
-  const rows = found.workers.map((worker) => ({
-    id: worker.id,
-    name: worker.name,
-    country: worker.country,
-    accountId: worker.accountId,
-    accountName: worker.accountName,
+  const shown = found.workers.map((worker) => ({
+    worker,
     ...workerEntitlements({
       policies: inUse,
       types,
       worker,
       adjustments: adjustments.filter(({ workerId }) => workerId === worker.id),
       carryOvers: carryOvers.filter(({ workerId }) => workerId === worker.id),
+      days: days.filter(({ workerId }) => workerId === worker.id),
+      goLive,
       today,
     }),
   }));
+  const histories = await entitlements.carryOverHistories(
+    shown.flatMap(({ entitlements }) =>
+      entitlements.flatMap(({ current }) =>
+        (current.carryOvers ?? []).map(({ id }) => id),
+      ),
+    ),
+  );
+  const rows = shown.map(({ worker, ...entitled }) => {
+    const ids = new Set(
+      entitled.entitlements.flatMap(({ current }) =>
+        (current.carryOvers ?? []).map(({ id }) => id),
+      ),
+    );
+    return {
+      id: worker.id,
+      name: worker.name,
+      country: worker.country,
+      accountId: worker.accountId,
+      accountName: worker.accountName,
+      ...entitled,
+      histories: histories.filter(({ carryOverId }) => ids.has(carryOverId)),
+    };
+  });
   const counting = new Set(
     rows.flatMap((row) => row.entitlements.map(({ type }) => type.id)),
   );
