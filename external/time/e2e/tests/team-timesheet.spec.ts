@@ -16,7 +16,9 @@ import { expect, open, pageAs, test } from "../test.ts";
 // Kenji's My timesheet, open in another browser, which shows the
 // Correction without a reload. Brightside Homes' Policy in Japan, which
 // the global setup adds, makes Kenji's Timesheet Required; no other spec
-// touches his Timesheet.
+// touches his Timesheet. Before it, tom's list says how many of Kenji's
+// days are Missing, the one Worker of his who has any: the Working days
+// from 1 June to the last one gone but the 2nd, which he recorded.
 
 test.use({ user: "tom" });
 
@@ -51,6 +53,17 @@ test("tom corrects Kenji's day from Team's Timesheet tab, announced at the Bus, 
     });
     const kenjisDay = dayRow(kenji.page);
     await expect(kenjisDay).toContainText("09:00–17:00");
+
+    await open(page, `${timeUrl}/team`);
+    const list = page.getByRole("region", { name: "Team" });
+    const row = list.getByRole("link", { name: new RegExp(askingWorker.name) });
+    await expect(row.getByText("9 missing")).toBeVisible();
+    await list
+      .getByRole("checkbox", { name: "Only with missing days (9)" })
+      .click();
+    await expect(page).toHaveURL(`${timeUrl}/team?missing=1`);
+    await expect(list.getByRole("link", { name: /missing/ })).toHaveCount(1);
+    await expect(row).toHaveAttribute("href", `/team/${id}?missing=1`);
 
     await open(page, `${timeUrl}/team/${id}`);
     await page

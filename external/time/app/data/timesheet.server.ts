@@ -18,11 +18,13 @@ import {
   drainAfterWrite,
   type Publisher,
 } from "@poc/events/server";
+import type { Viewable } from "@poc/fga";
 import { sql, type Kysely } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import { addDays, isIsoDate } from "../lib/days.ts";
+import { resolveTimesheet, stackOf } from "../lib/effective-policy.ts";
 import { daysThatMayBeMissing, missingDays } from "../lib/missing-days.ts";
 import type { Timesheet } from "../lib/policies.ts";
 import { halvesOn, type StandingState } from "../lib/time-off.ts";
@@ -36,6 +38,7 @@ import {
 } from "../lib/timesheet.ts";
 import { ulid } from "../lib/ulid.ts";
 import { dayOf, type Day } from "../lib/working-days.ts";
+import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { calendarFor } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 
@@ -165,10 +168,21 @@ export interface TimesheetData {
    */
   days(workerId: string, from: string, to: string): Promise<TimesheetDay[]>;
   /**
-   * The Worker with `workerId`'s Missing days at `now`, oldest first
-   * (`missingDays`, ADR 0076): none when Time doesn't hold them.
+   * The Worker with `workerId`'s Missing days at `now`, oldest first, those
+   * from `since` on alone when it's given (`missingDays`, ADR 0076): none
+   * when Time doesn't hold them.
    */
-  missingDays(workerId: string, now?: Date): Promise<string[]>;
+  missingDays(workerId: string, now?: Date, since?: string): Promise<string[]>;
+  /**
+   * How many Missing days at `now`, from `since` on, each Worker in use
+   * among `managed` (`"all"` for every Worker) has, by Worker id: only
+   * those with any, and never the User's `own` Worker. Team's list's "N
+   * missing", the same rule as `missingDays`.
+   */
+  missingCounts(
+    managed: Viewable,
+    counting: { since: string; own?: string | undefined; now?: Date },
+  ): Promise<Record<string, number>>;
   /**
    * Saves a day whole, by the User, at `now`: its Stretches in order of
    * their starts, or Not worked, or neither, emptying it. A save that
@@ -321,6 +335,47 @@ export function createTimesheetData(
     return byDay;
   };
 
+  /**
+   * The Missing days at `now` of `worker`, whose Timesheet is `timesheet`,
+   * from `since` on when it's given.
+   */
+  const missingOf = async (
+    worker: {
+      id: string;
+      startDate: string;
+      leavingDate: string | null;
+      timesheet: Timesheet;
+    },
+    now: Date,
+    since?: string,
+  ) => {
+    const { id, startDate, leavingDate, timesheet } = worker;
+    const days = daysThatMayBeMissing({
+      timesheet,
+      startDate,
+      leavingDate,
+      now,
+      since,
+    });
+    if (!days) return [];
+    const [recorded, calendar, standing] = await Promise.all([
+      rowsOf(db, id, days.from, days.to),
+      calendarFor(db, id, days.from, days.to),
+      timeOff.standingTimeOff(id, days.from, days.to),
+    ]);
+    if (!calendar) return [];
+    return missingDays({
+      timesheet,
+      startDate,
+      leavingDate,
+      calendar,
+      timeOff: standing,
+      recorded,
+      now,
+      since,
+    });
+  };
+
   const timesheet: TimesheetData = {
     async access(workerId) {
       return (await access(workerId))?.access;
@@ -377,33 +432,69 @@ export function createTimesheetData(
       return days;
     },
 
-    async missingDays(workerId, now = new Date()) {
+    async missingDays(workerId, now = new Date(), since) {
       const found = await timeOff.workerPolicy(workerId);
       if (!found) return [];
-      const { startDate, leavingDate } = found.worker;
-      const { timesheet } = found.policy.timesheet;
-      const days = daysThatMayBeMissing({
-        timesheet,
-        startDate,
-        leavingDate,
+      return missingOf(
+        {
+          ...found.worker,
+          timesheet: found.policy.timesheet.timesheet,
+        },
         now,
-      });
-      if (!days) return [];
-      const [recorded, calendar, standing] = await Promise.all([
-        rowsOf(db, workerId, days.from, days.to),
-        calendarFor(db, workerId, days.from, days.to),
-        timeOff.standingTimeOff(workerId, days.from, days.to),
+        since,
+      );
+    },
+
+    async missingCounts(managed, { since, own, now = new Date() }) {
+      if (managed !== "all" && managed.length === 0) return {};
+      const [workers, inUse] = await Promise.all([
+        db
+          .selectFrom("workerCopies")
+          .leftJoin(
+            "accountCopies",
+            "accountCopies.id",
+            "workerCopies.accountId",
+          )
+          .select([
+            "workerCopies.id",
+            "workerCopies.country",
+            "workerCopies.accountId",
+            "workerCopies.startDate",
+            "workerCopies.leavingDate",
+            "accountCopies.archived as accountArchived",
+          ])
+          .where("workerCopies.archived", "=", false)
+          .$if(managed !== "all", (qb) =>
+            qb.where(
+              "workerCopies.id",
+              "=",
+              sql<string>`any(${managed}::text[])`,
+            ),
+          )
+          .$if(own !== undefined, (qb) =>
+            qb.where("workerCopies.id", "!=", own!),
+          )
+          .execute(),
+        readPoliciesInUse(db),
       ]);
-      if (!calendar) return [];
-      return missingDays({
-        timesheet,
-        startDate,
-        leavingDate,
-        calendar,
-        timeOff: standing,
-        recorded,
-        now,
+      // Only a Required Timesheet has Missing days: the others aren't read.
+      const required = workers.flatMap((worker) => {
+        const { timesheet } = resolveTimesheet(
+          stackOf(inUse, {
+            country: worker.country,
+            accountId: worker.accountId,
+            accountArchived: worker.accountArchived ?? false,
+          }),
+        );
+        return timesheet.state === "required" ? [{ ...worker, timesheet }] : [];
       });
+      const counts = await Promise.all(
+        required.map(
+          async (worker) =>
+            [worker.id, (await missingOf(worker, now, since)).length] as const,
+        ),
+      );
+      return Object.fromEntries(counts.filter(([, count]) => count > 0));
     },
 
     async saveDay(day, now = new Date()) {

@@ -188,3 +188,33 @@ test.describe(`${users.wendy.name}, a Workforce manager of a Worker Time doesn't
     ).toBeVisible();
   });
 });
+
+test.describe(`${users.alice.name}, an Administrator`, () => {
+  // The seed makes Spain's Timesheet Required from four Mondays before
+  // today, leaving Íñigo Fernández three Missing days in the last 4 weeks:
+  // two in the last 7 and one older. No spec records his days.
+  const inigo = { id: "01KFVSK900D2X72RNEB6CCWT4Q", name: "Íñigo Fernández" };
+
+  test("sees Íñigo's Missing days, and narrows to Workers with any", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await open(page, `${timeUrl}/team?q=Fern%C3%A1ndez`);
+
+    const list = page.getByRole("region", { name: "Team" });
+    const row = list.getByRole("link", { name: new RegExp(inigo.name) });
+    await expect(row.getByText("3 missing")).toBeVisible();
+    const filter = list.getByRole("checkbox", {
+      name: /^Only with missing days \(\d+\)$/,
+    });
+    await expect(filter).not.toBeChecked();
+
+    await filter.click();
+    await expect(page).toHaveURL(`${timeUrl}/team?q=Fern%C3%A1ndez&missing=1`);
+    await expect(filter).toBeChecked();
+    await expect(row).toHaveAttribute(
+      "href",
+      `/team/${inigo.id}?q=Fern%C3%A1ndez&missing=1`,
+    );
+  });
+});

@@ -68,6 +68,12 @@ describe("a Worker's Missing days", () => {
     );
   });
 
+  it("start no earlier than `since`, when asked only for those since a day", () => {
+    expect(missingDays(input({ since: "2026-06-18" }))).toEqual(week.slice(3));
+    expect(missingDays(input({ since: "2026-06-01" }))).toEqual(week);
+    expect(missingDays(input({ since: "2026-06-22" }))).toEqual([]);
+  });
+
   it("are none while the Timesheet is Optional or Off, or Required from a date to come", () => {
     expect(missingDays(input({ timesheet: { state: "optional" } }))).toEqual(
       [],
