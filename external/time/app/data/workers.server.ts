@@ -220,7 +220,7 @@ export function createTimeData(db: Kysely<DB>) {
      * What the Worker with `id`'s Working days are made from in the calendar
      * `years` (ADR 0066), from the Copies: their Country and Region, the
      * Country, Closures and Worked Holidays of the Legal Entity of their Pay
-     * group (ADR 0082) if the Copies hold both, Archived if either is,
+     * group (ADR 0082) if the Copies hold both and neither is Archived,
      * their Country's Country-years held among `years`, their Country's
      * Working week (`workingWeekOf`), and whether their Effective Policy
      * makes their Holidays Floating (`holidaysFloat`), which their Account
@@ -247,19 +247,14 @@ export function createTimeData(db: Kysely<DB>) {
                 "legalEntityCopies.id",
                 "payGroupCopies.legalEntityId",
               )
-              .select((le) => [
+              .select([
                 "legalEntityCopies.country",
                 "legalEntityCopies.closures",
                 "legalEntityCopies.workedHolidays",
-                le
-                  .or([
-                    le("payGroupCopies.archived", "=", true),
-                    le("legalEntityCopies.archived", "=", true),
-                  ])
-                  .$castTo<boolean>()
-                  .as("archived"),
               ])
-              .whereRef("payGroupCopies.id", "=", "workerCopies.payGroupId"),
+              .whereRef("payGroupCopies.id", "=", "workerCopies.payGroupId")
+              .where("payGroupCopies.archived", "=", false)
+              .where("legalEntityCopies.archived", "=", false),
           ).as("legalEntity"),
         ])
         .where("id", "=", id)

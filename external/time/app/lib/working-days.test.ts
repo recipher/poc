@@ -38,7 +38,6 @@ const input = (
   worker: { country: "GB", region: "GB-ENG" },
   legalEntity: {
     country: "GB",
-    archived: false,
     closures: [],
     workedHolidays: [],
   },
@@ -114,7 +113,6 @@ describe("A Worker's day", () => {
   it("is a Closure, by name, on their Legal Entity's Closure", () => {
     const legalEntity = {
       country: "GB" as const,
-      archived: false,
       closures: [
         { date: "2026-12-24", name: "Christmas shutdown" },
         { date: "2026-12-29", name: null },
@@ -139,7 +137,6 @@ describe("A Worker's day", () => {
           countryYears: [],
           legalEntity: {
             country: "GB",
-            archived: false,
             closures: [{ date: "2026-12-24", name: "Christmas shutdown" }],
             workedHolidays: [],
           },
@@ -152,7 +149,6 @@ describe("A Worker's day", () => {
   it("is a Closure even on a Holiday, and on a Worked Holiday", () => {
     const legalEntity = {
       country: "GB" as const,
-      archived: false,
       closures: [{ date: "2026-12-25", name: "Christmas shutdown" }],
       workedHolidays: ["2026-12-25"],
     };
@@ -165,7 +161,6 @@ describe("A Worker's day", () => {
   it("is a weekend day even on a Closure", () => {
     const legalEntity = {
       country: "GB" as const,
-      archived: false,
       closures: [{ date: "2026-12-27", name: "Christmas shutdown" }],
       workedHolidays: [],
     };
@@ -175,7 +170,6 @@ describe("A Worker's day", () => {
   it("is a Working day, saying why, on a Holiday their Legal Entity in their Country works", () => {
     const legalEntity = {
       country: "GB" as const,
-      archived: false,
       closures: [],
       workedHolidays: ["2026-12-28"],
     };
@@ -191,7 +185,6 @@ describe("A Worker's day", () => {
         {
           legalEntity: {
             country: "NL",
-            archived: false,
             closures: [],
             workedHolidays: ["2026-12-25"],
           },
@@ -201,21 +194,7 @@ describe("A Worker's day", () => {
     ).toEqual({ kind: "holiday", name: "Christmas Day" });
   });
 
-  it("has none of the Legal Entity's while it or their Pay group is Archived", () => {
-    const legalEntity = {
-      country: "GB" as const,
-      archived: true,
-      closures: [{ date: "2026-12-24", name: "Christmas shutdown" }],
-      workedHolidays: ["2026-12-25"],
-    };
-    expect(dayIn({ legalEntity }, "2026-12-24")).toEqual({ kind: "working" });
-    expect(dayIn({ legalEntity }, "2026-12-25")).toEqual({
-      kind: "holiday",
-      name: "Christmas Day",
-    });
-  });
-
-  it("has no Legal Entity's in no Pay group, or one Time doesn't hold", () => {
+  it("has no Legal Entity's in no Pay group, or one Time doesn't hold or is Archived", () => {
     expect(dayIn({ legalEntity: null }, "2026-12-24")).toEqual({
       kind: "working",
     });
@@ -256,7 +235,6 @@ describe("A Worker's day when their Holidays float", () => {
   it("is still a Closure on a Holiday their Legal Entity closes", () => {
     const legalEntity = {
       country: "GB" as const,
-      archived: false,
       closures: [{ date: "2026-12-25", name: "Christmas shutdown" }],
       workedHolidays: [],
     };
@@ -269,7 +247,6 @@ describe("A Worker's day when their Holidays float", () => {
   it("is the same Floating Holiday whether their Legal Entity works it or not", () => {
     const legalEntity = {
       country: "GB" as const,
-      archived: false,
       closures: [],
       workedHolidays: ["2026-12-25"],
     };
