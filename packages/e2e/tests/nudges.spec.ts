@@ -6,6 +6,7 @@ import { isolatedWorkerUrl, urls } from "../playwright.config";
 import { choose, chooseCountry, pickDate } from "./forms";
 import { appIn } from "./frames";
 import { expect, test } from "./test";
+import { within } from "./timeouts.ts";
 
 // Nudges end to end, with no AWS (ADR 0016): an owning App's write (Account's or
 // Worker's) publishes its Event to the stub, whose forwarder step publishes
@@ -17,7 +18,7 @@ import { expect, test } from "./test";
 type AppScope = FrameLocator | Page;
 
 /** How long a write may take to show on the other page. */
-const nudged = { timeout: 10_000 };
+const nudged = within(10_000);
 
 const accountApp = /account\.poc\.localhost/;
 const workerApp = /worker\.poc\.localhost/;

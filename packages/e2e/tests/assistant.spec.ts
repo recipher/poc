@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { isolatedWorkerUrl, urls } from "../playwright.config";
 import { apps, appIn, open } from "./frames";
 import { expect, test } from "./test";
+import { within } from "./timeouts.ts";
 
 // The Shell's Assistant runs on DynamoDB Local and the fake model, whose
 // canned reply streams a word every 150 ms (`playwright.config.ts`).
@@ -54,9 +55,9 @@ test.describe("the Assistant", () => {
     await apps(page).getByRole("link", { name: "Account" }).click();
     await expect(page).toHaveURL(/\/account/);
     await expect(panel).toBeVisible();
-    await expect(panel.getByText(/Ask another question/)).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect(panel.getByText(/Ask another question/)).toBeVisible(
+      within(20_000),
+    );
   });
 
   test("ends a reply scrolled right to the bottom, padding and all", async ({
@@ -68,9 +69,9 @@ test.describe("the Assistant", () => {
 
     await message.fill("How do I add a Worker?");
     await message.press("Enter");
-    await expect(panel.getByText(/Ask another question/)).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect(panel.getByText(/Ask another question/)).toBeVisible(
+      within(20_000),
+    );
     await expect(panel.getByTestId("cursor")).toHaveCount(0);
 
     const transcript = panel.getByTestId("transcript");
@@ -121,9 +122,9 @@ test.describe("the Assistant", () => {
     await expect(panel.getByText("What is a Worker?").first()).toBeVisible();
     await expect(panel.getByText("Replying…")).toBeVisible();
     await expect(panel.getByRole("button", { name: "Stop" })).toBeVisible();
-    await expect(panel.getByText(/Ask another question/)).toBeVisible({
-      timeout: 20_000,
-    });
+    await expect(panel.getByText(/Ask another question/)).toBeVisible(
+      within(20_000),
+    );
     await expect(panel.getByText("Replying…")).toBeHidden();
   });
 

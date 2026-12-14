@@ -41,6 +41,7 @@ import { databaseLink } from "./stub/databases.ts";
 import { fgaLink, fgaWriterLink } from "./stub/fga.ts";
 import { impersonationLinks } from "./stub/impersonation.ts";
 import { novuLink } from "./stub/novu.ts";
+import { slow } from "./tests/timeouts.ts";
 
 export {
   isolatedAccessUrl,
@@ -138,6 +139,13 @@ const writers: readonly Package[] = ["worker", "account", "settings"];
  */
 const apps = ["home", "worker", "account", "service", "settings"] as const;
 
+/**
+ * How long the stub and each dev server may take to answer: Playwright's
+ * default 60 s, which every server starting at once on CI's 4 vCPUs comes
+ * close to.
+ */
+const serverTimeout = 60_000 * slow;
+
 /** Starts a package's dev server on its port for the suite. */
 function server(
   name: Package,
@@ -156,6 +164,7 @@ function server(
     url,
     // Only ever the suite's own servers, left up by an earlier run.
     reuseExistingServer: true,
+    timeout: serverTimeout,
     // Trusts the stub's self-signed certificate. Impersonation is on in
     // every server, as under `sst dev` with `POC_IMPERSONATE` set.
     env: {
@@ -321,6 +330,9 @@ export default defineConfig({
   // A test that fails is run once more, so one flake doesn't fail the run;
   // one that then passes is reported as flaky, by name, in the summary.
   retries: 1,
+  // Playwright's default 30 s, and the waits below, doubled on CI
+  // (tests/timeouts.ts).
+  timeout: 30_000 * slow,
   reporter: "list",
   // The stub's certificate is self-signed. Every failed attempt keeps its
   // trace, a flaky test's first one too, which is the one that explains it.
@@ -329,7 +341,7 @@ export default defineConfig({
   // modules, and a framed page loads a Shell and an App (and a Bridge, at
   // an Own URL) afresh: on a busy machine a frame can take more than
   // Playwright's default 5 s to show.
-  expect: { timeout: 10_000 },
+  expect: { timeout: 10_000 * slow },
   projects: [
     {
       name: "chromium",
@@ -356,6 +368,7 @@ export default defineConfig({
       url: `${stubUrl}/.well-known/openid-configuration`,
       ignoreHTTPSErrors: true,
       reuseExistingServer: true,
+      timeout: serverTimeout,
     },
     server("shell", shellEnv),
     ...apps.map((app) => server(app, appEnv(app))),

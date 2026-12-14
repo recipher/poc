@@ -11,6 +11,7 @@ import { appIn } from "./frames";
 import { emailsTo } from "./mailpit.ts";
 import { choosePreferences, preferencesOf } from "./novu.ts";
 import { expect, test } from "./test";
+import { delivery } from "./timeouts.ts";
 
 // Settings' `Email changed` end to end, with no AWS (ADR 0031): a hand-made
 // one on the stub's Bus reaches Worker's, Account's, the Inbox's and
@@ -21,9 +22,6 @@ import { expect, test } from "./test";
 // itself, for seeded records and Accounts no stub User can confirm a change
 // for; `settings.spec.ts` confirms a whole Email change, which Settings
 // announces.
-
-/** How long the Event may take to move the records. */
-const delivery = { timeout: 10_000 };
 
 /**
  * A seeded Worker who is also a seeded Account's Owner (Worker's and

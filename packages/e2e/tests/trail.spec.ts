@@ -3,6 +3,7 @@ import { devPayrollUrl } from "../../../infra/unmigrated.ts";
 import { users } from "../stub/config.ts";
 import { appIn, apps } from "./frames";
 import { expect, signInAtStub, test } from "./test";
+import { delivery } from "./timeouts.ts";
 
 // Trails end to end (ADR 0037): the Shell records a Page view from each
 // Location report, beacons them to its own server on `pagehide`, which puts
@@ -11,9 +12,6 @@ import { expect, signInAtStub, test } from "./test";
 // reading a Trail records Page views into the reader's. bob, who records,
 // Owns nothing, so FGA lets him see only Home, the Inbox and Settings (ADR
 // 0036): his Page views are Settings'.
-
-/** How long a Page view may take to reach the Trail. */
-const delivery = { timeout: 10_000 };
 
 test("a Page view in one Session shows on its Trail to an Administrator", async ({
   page,

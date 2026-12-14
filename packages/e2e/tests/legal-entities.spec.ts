@@ -7,15 +7,13 @@ import { urls } from "../playwright.config";
 import { stubUrl } from "../stub/config.ts";
 import { appIn } from "./frames";
 import { expect, test } from "./test";
+import { delivery } from "./timeouts.ts";
 
 // Account's Legal Entities tab, from Entities' Events: Entities doesn't run
 // in this suite, so each test puts hand-made `poc.entities` Events on the
 // stub's Bus, which routes them to Account's real subscriber, as the stage's
 // rule does, and whose Nudges the open tab hears (ADR 0016). Each test
 // makes its own Legal Entity, so it runs beside the others.
-
-/** How long an Event may take to reach Account's Copy and the open tab. */
-const delivery = { timeout: 10_000 };
 
 /** Brightside Homes, a seeded Account (Account's `db/seeded-accounts.ts`), which tom Owns. */
 const brightside = "01KHA4R700G65WGGBC6TEJW7C0";

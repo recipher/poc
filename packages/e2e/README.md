@@ -14,7 +14,7 @@ npm run e2e -- tests/trail.spec.ts -g "search"   # Playwright's own arguments go
 
 It needs Docker (Postgres, the local Novu, the local OpenFGA) and ports 3000, 3002 and 8025 for Novu and Mailpit, and no AWS or Auth0. `playwright.config.ts` starts every server (the Shell, the Apps, five of them again in Isolation, and the stub), each with the links and env it gets; ports and URLs are in `stub/config.ts`. It reuses a server already up, so it runs beside `npm run dev`.
 
-**CI runs it nightly** (`.github/workflows/e2e.yml`, and on demand from the Actions tab's "Run workflow"), as `npm run e2e -- --workers=2` on `ubuntu-latest`, with no secrets; a failed run keeps the HTML report and traces as its `playwright-report` artifact. Pull requests don't wait for it.
+**CI runs it nightly** (`.github/workflows/e2e.yml`, and on demand from the Actions tab's "Run workflow"), as `npm run e2e -- --workers=2` on `ubuntu-latest`, with no secrets. There, with `CI` set, the suite's timeouts double (`tests/timeouts.ts`): the test's, `expect`'s, each server's start and every wait for an Event or Notification. A failed run keeps the HTML report and traces as its `playwright-report` artifact. Pull requests don't wait for it.
 
 **`npm run e2e` sets up before Playwright reads its config**: it makes the stub's self-signed certificate (trusted through `NODE_EXTRA_CA_CERTS`), then sets the local Novu up as `npm run novu:dev` does (writing `.novu-keys.json`; a minute or so from cold), then the local OpenFGA as `npm run fga:dev` does (writing `.fga-keys.json`). The servers read those keys as they start, so a bare `npx playwright test` after a fresh `novu:down -- -v` fails on the missing file.
 

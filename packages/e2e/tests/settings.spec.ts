@@ -18,6 +18,7 @@ import {
   preferencesOf,
 } from "./novu";
 import { expect, signInAtStub, test, user } from "./test";
+import { novuDelivery, within } from "./timeouts.ts";
 
 const alice = user("alice");
 const large = { width: 1280, height: 800 };
@@ -206,9 +207,6 @@ test.describe("Settings in Isolation", () => {
   });
 });
 
-/** How long a Change may take to reach Novu. */
-const delivery = { timeout: 15_000 };
-
 /** A name no seeded or other test's record has. */
 function unique(name: string) {
   return `${name} ${randomBytes(4).toString("hex")}`;
@@ -256,7 +254,7 @@ async function addWorkerFor(
         await alices.goto(`${urls.shell}/worker/workers/new`);
         await form.getByRole("combobox", { name: "Account" }).click();
         await expect(option).toBeVisible({ timeout: 1000 });
-      }).toPass(delivery);
+      }).toPass(novuDelivery);
       await option.click();
     } else {
       await alices.goto(`${urls.shell}/worker/workers/new`);
@@ -312,7 +310,7 @@ async function openNotificationsTab(page: Page) {
     await expect(
       appIn(page).getByRole("switch", { name: "Worker: In-app" }),
     ).toBeVisible({ timeout: 2000 });
-  }).toPass({ timeout: 20_000 });
+  }).toPass(within(20_000));
 }
 
 /** Changes the Worker at `workerUrl`'s Role to `role`, as alice. */
@@ -364,7 +362,7 @@ test.describe("Email Notifications", () => {
 
     // Email is off until she chooses, In-app on.
     await openNotificationsTab(page);
-    await expect(worker).toBeEnabled(delivery);
+    await expect(worker).toBeEnabled(novuDelivery);
     await expect(worker).not.toBeChecked();
     await expect(
       app.getByRole("switch", { name: "Worker: In-app" }),
@@ -388,11 +386,11 @@ test.describe("Email Notifications", () => {
           links: expect.arrayContaining([workerUrl]),
         }),
       ]);
-    }).toPass(delivery);
+    }).toPass(novuDelivery);
 
     // Still on after a reload: it's saved in Novu. Erin turns it off.
     await page.reload();
-    await expect(worker).toBeEnabled(delivery);
+    await expect(worker).toBeEnabled(novuDelivery);
     await expect(worker).toBeChecked();
     await worker.click();
     await expect(saved).toHaveText("Saved");
@@ -411,7 +409,7 @@ test.describe("Email Notifications", () => {
         }),
         expect.objectContaining({ status: "completed" }),
       ]);
-    }).toPass(delivery);
+    }).toPass(novuDelivery);
     expect(await emails()).toHaveLength(1);
   });
 });
@@ -437,7 +435,7 @@ test.describe("Notification preferences", () => {
     // until she chooses.
     await addAccountFor(browser, unique("Dana's Ltd"), dana.email);
     await openNotificationsTab(page);
-    await expect(worker).toBeEnabled(delivery);
+    await expect(worker).toBeEnabled(novuDelivery);
     await expect(worker).toBeChecked();
     await expect(
       app.getByRole("switch", { name: "Account: In-app" }),
@@ -467,7 +465,7 @@ test.describe("Notification preferences", () => {
           ]),
         }),
       ]);
-    }).toPass(delivery);
+    }).toPass(novuDelivery);
     expect(
       (await notificationsFor(dana.email)).filter(
         (message) => message.subject === name,
@@ -476,7 +474,7 @@ test.describe("Notification preferences", () => {
 
     // Still off after a reload: it's saved in Novu. Dana turns it on again.
     await page.reload();
-    await expect(worker).toBeEnabled(delivery);
+    await expect(worker).toBeEnabled(novuDelivery);
     await expect(worker).not.toBeChecked();
     await worker.click();
     await expect(saved).toHaveText("Saved");
@@ -494,7 +492,7 @@ test.describe("Notification preferences", () => {
           content: expect.stringMatching(/^Alice Martin changed your /),
         }),
       ]);
-    }).toPass(delivery);
+    }).toPass(novuDelivery);
   });
 });
 
@@ -555,7 +553,7 @@ test.describe("the Email change", () => {
           ),
         ),
       );
-    }).toPass(delivery);
+    }).toPass(novuDelivery);
   });
 });
 
@@ -593,7 +591,7 @@ async function confirmationLink(newEmail: string) {
       each.startsWith(`${urls.shell}/settings/info/confirm-email?token=`),
     );
     expect(link).toBeDefined();
-  }).toPass(delivery);
+  }).toPass(novuDelivery);
   return link!;
 }
 
@@ -686,14 +684,14 @@ test.describe("confirming an Email change", () => {
         await expect(change.getByRole("definition")).toHaveText(
           `${gina.email} → ${newEmail}`,
         );
-      }).toPass(delivery);
+      }).toPass(novuDelivery);
 
       // Her Notification preferences moved with her.
       await expect(async () => {
         expect(await preferencesOf(newEmail)).toMatchObject({
           "worker-changed": { in_app: false, email: true },
         });
-      }).toPass(delivery);
+      }).toPass(novuDelivery);
 
       // And her old address was told.
       await expect(async () => {
@@ -703,7 +701,7 @@ test.describe("confirming an Email change", () => {
             text.includes(`to ${newEmail}`),
         );
         expect(told).toBeDefined();
-      }).toPass(delivery);
+      }).toPass(novuDelivery);
       await context.close();
     } finally {
       await deleteSubscribers(e2eNovu(), [newEmail]);
@@ -733,7 +731,7 @@ async function expectMovedBySystem(
       { timeout: 1000 },
     );
     await expect(change.getByRole("definition")).toHaveText(`${from} → ${to}`);
-  }).toPass(delivery);
+  }).toPass(novuDelivery);
 }
 
 /**
@@ -755,7 +753,7 @@ async function changeOwnerEmail(
   await expect(async () => {
     await page.goto(`${url}/edit`);
     await expect(textbox).toBeEditable({ timeout: 1000 });
-  }).toPass(delivery);
+  }).toPass(novuDelivery);
   await textbox.fill(email);
   await app.getByRole("button", { name: "Save" }).click();
   await app
@@ -835,7 +833,7 @@ test.describe("an Email change someone asked for", () => {
             text.includes(newEmail),
         );
         expect(told?.text).toContain(`${alice.name} asked to change`);
-      }).toPass(delivery);
+      }).toPass(novuDelivery);
 
       // Ivy's Settings shows the pending change, and who asked.
       await page.goto(`${urls.shell}/settings/info`);
@@ -900,7 +898,7 @@ test.describe("an Email change Settings refuses", () => {
         app: "account",
         path: `/accounts/${accountUrl.split("/").at(-1)}`,
       });
-    }).toPass(delivery);
+    }).toPass(novuDelivery);
 
     // Lena has no pending change, and her email is her own.
     await page.goto(`${urls.shell}/settings/info`);

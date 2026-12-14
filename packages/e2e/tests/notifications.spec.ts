@@ -17,15 +17,13 @@ import {
   triggerRecordChanged,
 } from "./novu";
 import { expect, signInAtStub, test, user } from "./test";
+import { novuDelivery, within } from "./timeouts.ts";
 
 // Notifications end to end, against the real local Novu's e2e organisation:
 // a write's Event goes through the stub's EventBridge to the Inbox's real
 // subscriber handler, which triggers the App's workflow in Novu
 // (`worker-changed` or `account-changed`). Global setup
 // deletes the stub's Users' subscribers, so each run starts with none.
-
-/** How long a Notification may take to reach Novu. */
-const delivery = { timeout: 15_000 };
 
 /** A name no seeded or other test's record has. */
 function unique(name: string) {
@@ -86,7 +84,7 @@ test.describe("a Change to another User's Worker", () => {
           },
         }),
       ]);
-    }).toPass(delivery);
+    }).toPass(novuDelivery);
   });
 });
 
@@ -104,7 +102,7 @@ test.describe("the bell", () => {
 
     // Alice has the Shell open, with the bell connected and nothing unread.
     await page.goto(`${urls.shell}/home`);
-    await expect(bell).toHaveAttribute("data-connected", "true", delivery);
+    await expect(bell).toHaveAttribute("data-connected", "true", novuDelivery);
     await expect(bell).toHaveAccessibleName("Notifications, 0 unread");
 
     // Tom, an Account Owner, whom FGA lets use Worker and Account (ADR
@@ -132,7 +130,7 @@ test.describe("the bell", () => {
     // Alice's count rises without a reload, and a toast tells her.
     await expect(bell).toHaveAccessibleName(
       "Notifications, 1 unread",
-      delivery,
+      novuDelivery,
     );
     await expect(
       page.getByRole("status").getByRole("link", { name: new RegExp(name) }),
@@ -156,7 +154,7 @@ test.describe("the bell", () => {
     ).toBeVisible();
     await expect(bell).toHaveAccessibleName(
       "Notifications, 0 unread",
-      delivery,
+      novuDelivery,
     );
 
     // With the Inbox open, the next one shows no toast: the bell counts it,
@@ -166,7 +164,7 @@ test.describe("the bell", () => {
     await expect(
       appIn(page).getByRole("heading", { name: "Inbox" }),
     ).toBeVisible();
-    await expect(bell).toHaveAttribute("data-connected", "true", delivery);
+    await expect(bell).toHaveAttribute("data-connected", "true", novuDelivery);
     // Tom, who may edit the Worker but create no Account (ADR 0036),
     // changes its Role.
     await app.getByRole("link", { name: "Edit" }).click();
@@ -175,7 +173,7 @@ test.describe("the bell", () => {
     await toms.close();
     await expect(bell).toHaveAccessibleName(
       "Notifications, 1 unread",
-      delivery,
+      novuDelivery,
     );
     await page.waitForTimeout(1000);
     await expect(page.getByRole("status")).toHaveCount(0);
@@ -240,7 +238,7 @@ test.describe("the Inbox", () => {
     }
     await expect(
       inbox.getByRole("region", { name: "Notifications" }),
-    ).toHaveAttribute("data-connected", "true", delivery);
+    ).toHaveAttribute("data-connected", "true", novuDelivery);
 
     const accountId = await addAccountFor(
       browser,
@@ -253,7 +251,7 @@ test.describe("the Inbox", () => {
     const row = inbox
       .getByRole("list", { name: "Notifications" })
       .getByRole("link", { name: new RegExp(name) });
-    await expect(row).toBeVisible(delivery);
+    await expect(row).toBeVisible(novuDelivery);
     await expect(row).toContainText(
       `Alice Martin added ${name}, and you own it.`,
     );
@@ -267,7 +265,7 @@ test.describe("the Inbox", () => {
       await expect(rail.getByRole("link", { name: /^Account/ })).toBeVisible({
         timeout: 2000,
       });
-    }).toPass({ timeout: 20_000 });
+    }).toPass(within(20_000));
 
     // Account's folder has it, unread too, and a reload keeps the folder;
     // Worker's doesn't.
@@ -304,7 +302,7 @@ test.describe("the Inbox", () => {
     const inbox = appIn(page);
     await expect(
       inbox.getByRole("region", { name: "Notifications" }),
-    ).toHaveAttribute("data-connected", "true", delivery);
+    ).toHaveAttribute("data-connected", "true", novuDelivery);
     await addAccountFor(browser, "alice", name, user("bob").email);
 
     const row = inbox
@@ -323,7 +321,7 @@ test.describe("the Inbox", () => {
     }
 
     // Unread, it's in Unread; read, it leaves.
-    await expect(row).toBeVisible(delivery);
+    await expect(row).toBeVisible(novuDelivery);
     await act("Mark read");
     await expect(row).toBeHidden();
 
@@ -362,14 +360,14 @@ test.describe("the Inbox", () => {
     await page.goto(`${isolatedInboxUrl}/`);
     await expect(
       page.getByRole("region", { name: "Notifications" }),
-    ).toHaveAttribute("data-connected", "true", delivery);
+    ).toHaveAttribute("data-connected", "true", novuDelivery);
     await addAccountFor(browser, "alice", name, user("bob").email);
 
     // It arrives without a reload.
     const row = page
       .getByRole("list", { name: "Notifications" })
       .getByRole("link", { name: new RegExp(name) });
-    await expect(row).toBeVisible(delivery);
+    await expect(row).toBeVisible(novuDelivery);
     await expect(row).toHaveAttribute("aria-disabled", "true");
     await expect(row).not.toHaveAttribute("href");
   });
@@ -403,7 +401,7 @@ test.describe("the Inbox", () => {
         expect(
           (await notificationsFor(bob)).map(({ subject }) => subject),
         ).toContain(name);
-      }).toPass(delivery);
+      }).toPass(novuDelivery);
     } finally {
       await deleteRecordChanged();
     }
@@ -416,11 +414,11 @@ test.describe("the Inbox", () => {
       await expect(rail.getByRole("link", { name: /^Worker/ })).toBeVisible({
         timeout: 2000,
       });
-    }).toPass({ timeout: 20_000 });
+    }).toPass(within(20_000));
     const row = inbox
       .getByRole("list", { name: "Notifications" })
       .getByRole("link", { name: new RegExp(name) });
-    await expect(row).toBeVisible(delivery);
+    await expect(row).toBeVisible(novuDelivery);
     await expect(row).toContainText(
       `Alice Martin added ${name}, and you own it.`,
     );
@@ -533,6 +531,6 @@ test.describe("a Sync finished", () => {
           })),
         ),
       );
-    }).toPass(delivery);
+    }).toPass(novuDelivery);
   });
 });
