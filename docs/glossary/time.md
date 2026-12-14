@@ -78,6 +78,14 @@ _Avoid_: Shift (a planned pattern), entry, punch, clock-in, session
 The gap between one **Stretch**'s end and the next's start on the same day. It is worked out from the **Stretches**, never recorded on its own.
 _Avoid_: Rest, pause, lunch
 
+**Not worked**:
+What a **Worker** marks a day of their **Timesheet** with no **Stretches** that they didn't work, though it needed a record. It is the day's record, kept as **Stretches** are.
+_Avoid_: Day off, absent, zero hours, Time off
+
+**Missing**:
+A day gone of a **Worker**'s **Timesheet** that needs a record and has none: a **Working day** from the date their **Timesheet** became Required, and not before their **Start date**, up to their **Leaving date**, without **Standing** Time off on both of its **Half days**, and with no **Stretch** and not marked **Not worked**. A day covered by Time off that is later **Declined** or **Cancelled** may turn Missing. Days outside a **Worker**'s employment can't be recorded, and days that aren't **Working days** never need a record, though a **Worker** may record them, as they may a day of Time off.
+_Avoid_: Gap, outstanding, overdue, unrecorded
+
 ### Deciding
 
 **Approver**:
