@@ -45,7 +45,7 @@ _Avoid_: Team (as a group of **Workers**), department, direct reports, my people
 ### Policies
 
 **Policy**:
-The **Types** a group of **Workers** may take, and each one's settings: whether it needs approval in advance, how far it may be backdated, and whether it counts against an **Entitlement**, with what **Allowance**, and for one that counts, how much a **Carry-over** may hold, when it expires, and whether a deficit carries over too. It also sets when its **Workers**' **Leave year** starts, and their **Timesheet**. It lists only the **Types** it adds to or sets differently from the **Policy** above it. One that lists none and sets no **Leave year** or **Timesheet** changes nothing for its **Workers**, and an **Administrator** may remove it; the **Default Policy** is never removed.
+The **Types** a group of **Workers** may take, and each one's settings: whether it needs approval in advance, how far it may be backdated, and whether it counts against an **Entitlement**, with what **Allowance**, and for one that counts, how much a **Carry-over** may hold, when it expires, and whether a deficit carries over too. It also sets when its **Workers**' **Leave year** starts, whether their **Holidays** are **Fixed** or **Floating**, and their **Timesheet**. It lists only the **Types** it adds to or sets differently from the **Policy** above it. One that lists none and sets no **Leave year**, **Holidays** or **Timesheet** changes nothing for its **Workers**, and an **Administrator** may remove it; the **Default Policy** is never removed.
 _Avoid_: Plan, scheme, rule set, leave policy
 
 **Default Policy**:
@@ -129,7 +129,7 @@ The morning or the afternoon of a **Working day**, as **Leave** or **Absence** m
 _Avoid_: Part day, AM/PM, half holiday
 
 **Recount**:
-Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, or the **Worker**'s own **Country**, **Region** or **Account** changes. Days already past keep the count they had.
+Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, or the **Worker**'s own **Country**, **Region** or **Account** changes, or whether their **Holidays** are **Floating**. Days already past keep the count they had.
 _Avoid_: Recalculation, adjustment, rebalance
 
 ### Entitlements
@@ -139,11 +139,19 @@ The twelve months a **Worker**'s **Entitlements** run for, starting on the day a
 _Avoid_: Holiday year, plan year, cycle, balance period
 
 **Allowance**:
-The days of a **Type** a **Policy** gives for a full **Leave year**, in whole and half days. Only a **Type** that counts against an **Entitlement** has one, and it may be none at all, leaving the **Entitlement** to **Adjustments**. It never includes the **Worker**'s **Holidays**: they aren't **Working days**, so a **Policy** giving 28 days a year with the UK's 8 bank holidays among them sets an Allowance of 20.
+The days of a **Type** a **Policy** gives for a full **Leave year**, in whole and half days. Only a **Type** that counts against an **Entitlement** has one, and it may be none at all, leaving the **Entitlement** to **Adjustments**. It never includes the **Worker**'s **Holidays**: they aren't **Working days**, so a **Policy** giving 28 days a year with the UK's 8 bank holidays among them sets an Allowance of 20. Where they are **Floating**, they are added to an **Entitlement** beside it, not to it.
 _Avoid_: Quota, allocation, accrual
 
+**Fixed Holidays**:
+A **Worker**'s **Holidays** when their **Effective Policy** makes them days off on their dates: they aren't **Working days**, nothing counts them, and they are no part of any **Entitlement**. Holidays are Fixed unless a **Policy** makes them **Floating**.
+_Avoid_: Mandatory holidays, statutory days off
+
+**Floating Holidays**:
+A **Worker**'s **Holidays** when their **Effective Policy** makes them days to take whenever they like: each is a **Working day**, and as many days as they have Holidays in a **Leave year** are added to the **Entitlement** of one **Type** the **Policy** names. They count every one of their **Country**'s and **Region**'s Holidays observed on a day of their **Working week** between their **Start date** and **Leaving date**, whether their **Account** works it or not, cut down by nothing else. Their **Account**'s **Closures** stay days off either way. Holidays are Floating for all of their dates or none.
+_Avoid_: Lieu days, bank holiday allowance, PH entitlement, floating days
+
 **Entitlement**:
-The days of a **Type** one **Worker** may take in one **Leave year**: the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their **Start date** and their **Leaving date**, with their **Carry-over** from the year before, less its **Lapse** once it has expired, and their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end is a **Lapse**, apart from what its **Policy** lets carry over.
+The days of a **Type** one **Worker** may take in one **Leave year**: the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their **Start date** and their **Leaving date**, with their **Floating Holidays** where this is the **Type** they're added to, their **Carry-over** from the year before, less its **Lapse** once it has expired, and their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end is a **Lapse**, apart from what its **Policy** lets carry over.
 _Avoid_: Allowance (the **Policy**'s figure), accrual, quota
 
 **Adjustment**:
