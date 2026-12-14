@@ -1,0 +1,338 @@
+import { Button } from "@poc/ui/components/button";
+import { cn } from "@poc/ui/lib/utils";
+import { useId } from "react";
+import { Link } from "react-router";
+
+import { signedText } from "../lib/balances";
+import type { CarriedUse } from "../lib/carry-overs";
+import { missedOf } from "../lib/carry-overs-explained";
+import {
+  type CarryOverFilter,
+  carryOverFilters,
+  type CarryOverRow,
+  type ComingYearEnd,
+} from "../lib/carry-overs-view";
+import { dayMonthText, shortDayText } from "../lib/days";
+import { carryOverText } from "../lib/policies";
+import type { AdjustedCell } from "./adjustment-dialog";
+
+const th = "py-2 pr-4 font-medium whitespace-nowrap";
+const td = "py-2 pr-4 align-top tabular-nums";
+const amber = "text-amber-700 dark:text-amber-400";
+
+/** Days as a column shows them: "7.5", "1.5 over". */
+const leftCell = (left: number) => (left < 0 ? `${-left} over` : String(left));
+
+/** What became of the days carried, by the use-by date: "3 unused", "all used". */
+function usedText({ lapse, unused, expired }: CarriedUse) {
+  if (lapse > 0) return `${lapse} lapsed`;
+  if (unused > 0) return `${unused} unused`;
+  return expired ? "all used" : "all in use";
+}
+
+/** The use-by column: the expiry date and what's unused, lapsed or all used. */
+function UseBy({ row }: { row: CarryOverRow }) {
+  const { carryOver, use } = row;
+  if (carryOver.days <= 0 || !use) return <>–</>;
+  const wants = use.lapse > 0 || (use.unused > 0 && use.expiryDate !== null);
+  return (
+    <>
+      {use.expiryDate === null ? "never expire" : dayMonthText(use.expiryDate)}
+      <span
+        className={cn("block text-xs", wants ? amber : "text-muted-foreground")}
+      >
+        {usedText(use)}
+      </span>
+    </>
+  );
+}
+
+/**
+ * The Carry-overs view: its filters, each with its count, a row per Worker
+ * and Type with a Carry-over grouped by Worker, each with Adjust, which
+ * opens the Adjustment dialog with the first fix filled in; and beneath,
+ * the Leave years ending in the next three months.
+ */
+export function CarryOversView({
+  rows,
+  coming,
+  filter,
+  filterHref,
+  adjust,
+}: {
+  rows: CarryOverRow[];
+  coming: ComingYearEnd[];
+  filter?: CarryOverFilter;
+  /** Where a filter (or none, for All) takes the view. */
+  filterHref: (filter: CarryOverFilter | undefined) => string;
+  adjust: (cell: AdjustedCell) => void;
+}) {
+  const test = carryOverFilters.find(({ key }) => key === filter)?.test;
+  const shown = test ? rows.filter(test) : rows;
+  const chip = (current: boolean) =>
+    cn(
+      "rounded-full border px-3 py-0.5",
+      current
+        ? "border-foreground bg-foreground text-background"
+        : "text-muted-foreground hover:text-foreground",
+    );
+  return (
+    <div className="flex min-w-0 flex-col gap-4">
+      <div
+        role="group"
+        aria-label="Filters"
+        className="flex flex-wrap gap-2 text-sm"
+      >
+        <Link
+          to={filterHref(undefined)}
+          preventScrollReset
+          replace
+          aria-current={filter === undefined ? "true" : undefined}
+          className={chip(filter === undefined)}
+        >
+          All <span className="tabular-nums">{rows.length}</span>
+        </Link>
+        {carryOverFilters.map(({ key, name, test }) => (
+          <Link
+            key={key}
+            to={filterHref(key)}
+            preventScrollReset
+            replace
+            aria-current={filter === key ? "true" : undefined}
+            className={chip(filter === key)}
+          >
+            {name}{" "}
+            <span className="tabular-nums">{rows.filter(test).length}</span>
+          </Link>
+        ))}
+      </div>
+      {shown.length === 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {rows.length === 0 ? "No Carry-overs." : "None."}
+        </p>
+      ) : (
+        <div className="overflow-x-auto">
+          <table aria-label="Carry-overs" className="text-sm">
+            <thead>
+              <tr className="border-b text-left">
+                <th className={cn(th, "min-w-48")}>Worker</th>
+                <th className={th}>Type</th>
+                <th className={th}>Year ended</th>
+                <th className={th}>Left</th>
+                <th className={th}>Carried</th>
+                <th className={th}>Didn’t carry</th>
+                <th className={th}>Use by</th>
+                <th className={th}>Fixed by</th>
+                <th className={th}>Adjusted since</th>
+                <th>
+                  <span className="sr-only">Adjust</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {shown.map((row, index) => (
+                <CarryOverTableRow
+                  key={`${row.worker.id}-${row.entitlement.type.id}`}
+                  row={row}
+                  span={
+                    shown[index - 1]?.worker.id === row.worker.id
+                      ? 0
+                      : shown.filter(
+                          ({ worker }) => worker.id === row.worker.id,
+                        ).length
+                  }
+                  adjust={adjust}
+                />
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <p className="text-xs text-muted-foreground">
+        The System fixed each of these when the Leave year ended. To give a
+        Worker more or less than carried over, adjust the Leave year they’re in.
+      </p>
+      <ComingYearEnds coming={coming} />
+    </div>
+  );
+}
+
+/**
+ * One Worker's Carry-over of one Type: the Worker named on their first
+ * row, spanning `span` rows, none on the rest.
+ */
+function CarryOverTableRow({
+  row,
+  span,
+  adjust,
+}: {
+  row: CarryOverRow;
+  span: number;
+  adjust: (cell: AdjustedCell) => void;
+}) {
+  const { worker, entitlement, carryOver, history } = row;
+  const { cappedOff, writtenOff } = missedOf(carryOver);
+  const fixing = history?.fixings[0];
+  const before = fixing?.before;
+  const wasText =
+    before?.days !== undefined
+      ? `${signedText(before.days)} carried`
+      : before?.leftOver !== undefined
+        ? before.leftOver < 0
+          ? `${-before.leftOver} over`
+          : `${before.leftOver} left`
+        : undefined;
+  return (
+    <tr
+      aria-label={`${worker.name}, ${entitlement.type.name}`}
+      className={
+        span > 0 ? "border-t" : "border-t border-dashed border-border/60"
+      }
+    >
+      {span > 0 && (
+        <th
+          scope="row"
+          rowSpan={span}
+          className="py-2 pr-4 text-left align-top font-medium"
+        >
+          {worker.name}
+        </th>
+      )}
+      <td className={cn(td, "whitespace-nowrap")}>{entitlement.type.name}</td>
+      <td className={cn(td, "whitespace-nowrap")}>
+        {shortDayText(carryOver.yearLastDay)}
+        {fixing && (
+          <span className="block text-xs text-muted-foreground">
+            fixed again {shortDayText(fixing.at.slice(0, 10))}
+            {wasText && `, from ${wasText}`}
+          </span>
+        )}
+      </td>
+      <td className={td}>{leftCell(carryOver.leftOver)}</td>
+      <td className={cn(td, "font-medium")}>
+        {carryOver.days === 0 ? "0" : signedText(carryOver.days)}
+      </td>
+      <td className={cn(td, "whitespace-nowrap")}>
+        {cappedOff > 0
+          ? `${cappedOff} lapsed`
+          : writtenOff > 0
+            ? `${writtenOff} written off`
+            : "–"}
+      </td>
+      <td className={cn(td, "whitespace-nowrap")}>
+        <UseBy row={row} />
+      </td>
+      <td className="max-w-56 py-2 pr-4 align-top text-xs text-muted-foreground">
+        {carryOverText(carryOver.rule, ", ")}
+        {row.policyChanged && (
+          <span className={cn("block", amber)}>
+            The Policy has changed since
+          </span>
+        )}
+      </td>
+      <td className="max-w-64 py-2 pr-4 align-top">
+        {row.adjustedSince.length === 0
+          ? "–"
+          : row.adjustedSince.map((made) => (
+              <span key={made.id} className="block">
+                <span className="font-medium tabular-nums">
+                  {signedText(made.days)}
+                </span>{" "}
+                <span className="text-xs text-muted-foreground">
+                  “{made.reason}”, {made.madeBy.name}
+                </span>
+              </span>
+            ))}
+      </td>
+      <td className="py-2 align-top">
+        <Button
+          size="sm"
+          variant="outline"
+          aria-label={`Adjust ${worker.name}’s ${entitlement.type.name}`}
+          onClick={() =>
+            adjust({
+              worker,
+              entitlement,
+              current: row.current,
+              next: row.next,
+              histories: row.histories,
+              ...(row.fix ? { fix: row.fix } : {}),
+            })
+          }
+        >
+          Adjust
+        </Button>
+      </td>
+    </tr>
+  );
+}
+
+/**
+ * The Leave years ending in the next three months: what's left, what
+ * would carry over and what wouldn't, as the Policy stands.
+ */
+function ComingYearEnds({ coming }: { coming: ComingYearEnd[] }) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-1">
+      <h3 id={id} className="text-sm font-medium">
+        Ending in the next three months
+      </h3>
+      {coming.length === 0 ? (
+        <p className="text-sm text-muted-foreground">None.</p>
+      ) : (
+        <>
+          <div className="overflow-x-auto">
+            <table aria-labelledby={id} className="text-sm">
+              <thead>
+                <tr className="border-b text-left">
+                  <th className={cn(th, "min-w-48")}>Worker</th>
+                  <th className={th}>Type</th>
+                  <th className={th}>Year ends</th>
+                  <th className={th}>Left</th>
+                  <th className={th}>Would carry over</th>
+                  <th className={th}>Wouldn’t carry</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {coming.map(({ worker, type, forecast }) => (
+                  <tr
+                    key={`${worker.id}-${type.id}`}
+                    aria-label={`${worker.name}, ${type.name}`}
+                  >
+                    <th
+                      scope="row"
+                      className="py-2 pr-4 text-left align-top font-medium"
+                    >
+                      {worker.name}
+                    </th>
+                    <td className={cn(td, "whitespace-nowrap")}>{type.name}</td>
+                    <td className={cn(td, "whitespace-nowrap")}>
+                      {shortDayText(forecast.lastDay)}
+                    </td>
+                    <td className={td}>{leftCell(forecast.left)}</td>
+                    <td className={cn(td, "font-medium")}>
+                      {forecast.carried === 0
+                        ? "0"
+                        : signedText(forecast.carried)}
+                    </td>
+                    <td className={cn(td, "whitespace-nowrap")}>
+                      {forecast.lapse > 0
+                        ? `${forecast.lapse} would lapse`
+                        : forecast.left < 0 && forecast.carried === 0
+                          ? `${-forecast.left} written off`
+                          : "–"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            As the Policy stands today.
+          </p>
+        </>
+      )}
+    </section>
+  );
+}

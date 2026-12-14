@@ -30,7 +30,7 @@ export interface CarryOverHistory {
 }
 
 /** What a Carry-over's days that didn't carry over came to, by kind. */
-function missedOf({ leftOver, days }: CarryOver) {
+export function missedOf({ leftOver, days }: CarryOver) {
   return {
     /** Days left over the cap (all of them, with none), that lapsed. */
     cappedOff: leftOver > 0 ? leftOver - days : 0,
@@ -38,6 +38,14 @@ function missedOf({ leftOver, days }: CarryOver) {
     writtenOff: leftOver < 0 && days === 0 ? -leftOver : 0,
   };
 }
+
+/**
+ * Whether `carryOver` carried nothing of what was left under a cap that
+ * would have carried some, as the Worker wasn't employed on its anchor
+ * day (ADR 0073): nothing to give back, as nothing was owed.
+ */
+const notEmployedOnAnchor = ({ leftOver, days, rule }: CarryOver) =>
+  leftOver > 0 && days === 0 && rule.cap !== null && rule.cap > 0;
 
 /** The Leave year a Carry-over closed, as its sentences say it. */
 const closedText = ({ yearLastDay }: CarryOver) =>
@@ -117,9 +125,10 @@ export interface CarryOverFix {
 
 /**
  * The Adjustments that put `carryOver` right, used as `use` says, in the
- * Leave year it counts in: give back the days that didn't carry over, give
- * back the days that lapsed, take off the days written off, or write off
- * the days carried as a deficit. The first is the one most offered.
+ * Leave year it counts in: give back the days that didn't carry over
+ * (unless the Worker wasn't employed on its anchor day), give back the
+ * days that lapsed, take off the days written off, or write off the days
+ * carried as a deficit. The first is the one most offered.
  */
 export function carryOverFixesOf(
   carryOver: CarryOver,
@@ -128,7 +137,7 @@ export function carryOverFixesOf(
   const { cappedOff, writtenOff } = missedOf(carryOver);
   const year = closedText(carryOver);
   const fixes: CarryOverFix[] = [];
-  if (cappedOff > 0) {
+  if (cappedOff > 0 && !notEmployedOnAnchor(carryOver)) {
     fixes.push({
       label: `Give back the ${daysText(cappedOff)} that didn’t carry over`,
       days: cappedOff,
@@ -193,9 +202,9 @@ export function carryOverEntryText(
       cappedOff === 0
         ? "all carried over"
         : days === 0
-          ? carryOver.rule.cap === null
-            ? "none carried over, so they lapsed"
-            : "none carried over, as they weren’t employed the day after it ended, so they lapsed"
+          ? notEmployedOnAnchor(carryOver)
+            ? "none carried over, as they weren’t employed the day after it ended, so they lapsed"
+            : "none carried over, so they lapsed"
           : `${daysText(days)} carried over, and ${daysText(cappedOff)} over the cap lapsed`;
     sentences.push(
       `${daysText(leftOver)} ${were(leftOver)} left in ${year}: ${carried}.`,
@@ -251,7 +260,7 @@ export function carryOverEntryText(
 }
 
 /** Whether two rules are the same. */
-const sameRule = (a: CarryOverRule, b: CarryOverRule) =>
+export const sameRule = (a: CarryOverRule, b: CarryOverRule) =>
   a.cap === b.cap &&
   a.expiryMonths === b.expiryMonths &&
   a.deficitCarries === b.deficitCarries;
