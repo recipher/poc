@@ -1,3 +1,4 @@
+import { AdjustmentsHorizontalIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { Pager } from "@poc/ui/components/pager";
 import { cn } from "@poc/ui/lib/utils";
@@ -181,7 +182,9 @@ export function CarryOversView({
 
 /**
  * One Worker's Carry-over of one Type: the Worker named on their first
- * row, spanning `span` rows, none on the rest.
+ * row, spanning `span` rows, none on the rest. The row is highlighted
+ * while hovered, and its Adjust, an icon alone named by its label, shows
+ * while the row is hovered or focused.
  */
 function CarryOverTableRow({
   row,
@@ -193,6 +196,7 @@ function CarryOverTableRow({
   adjust: (cell: AdjustedCell) => void;
 }) {
   const { worker, entitlement, carryOver, history } = row;
+  const adjustLabel = `Adjust ${worker.name}’s ${entitlement.type.name}`;
   const { cappedOff, writtenOff, notCarried } = missedOf(carryOver);
   const fixing = history?.fixings[0];
   const before = fixing?.before;
@@ -207,9 +211,10 @@ function CarryOverTableRow({
   return (
     <tr
       aria-label={`${worker.name}, ${entitlement.type.name}`}
-      className={
-        span > 0 ? "border-t" : "border-t border-dashed border-border/60"
-      }
+      className={cn(
+        "group hover:bg-muted/50",
+        span > 0 ? "border-t" : "border-t border-dashed border-border/60",
+      )}
     >
       {span > 0 && (
         <th
@@ -271,9 +276,11 @@ function CarryOverTableRow({
       </td>
       <td className="py-2 align-top">
         <Button
-          size="sm"
-          variant="outline"
-          aria-label={`Adjust ${worker.name}’s ${entitlement.type.name}`}
+          variant="ghost"
+          size="icon-sm"
+          className="text-muted-foreground opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+          aria-label={adjustLabel}
+          title={adjustLabel}
           onClick={() =>
             adjust({
               worker,
@@ -285,7 +292,7 @@ function CarryOverTableRow({
             })
           }
         >
-          Adjust
+          <AdjustmentsHorizontalIcon aria-hidden className="size-4" />
         </Button>
       </td>
     </tr>

@@ -836,7 +836,6 @@ describe("the Carry-overs view", () => {
         "31 Mar4 unused",
         "Up to 5 days carry over, for 3 monthsThe Policy has changed since",
         "–",
-        "Adjust",
       ].join(""),
     );
   });
@@ -912,9 +911,24 @@ describe("the Carry-overs view", () => {
         "–",
         "Up to 5 days carry over, for 3 monthsThe Policy has changed since",
         "−1.5 “Over last year”, Alice",
-        "Adjust",
       ].join(""),
     );
+  });
+
+  it("adjusts from an icon, named for the Worker and Type, shown while its row is hovered or focused", async () => {
+    open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-02-09");
+
+    const adjust = (await carryOvers()).getByRole("button", {
+      name: "Adjust Jimmy Kalsakau’s Annual leave",
+    });
+    expect(adjust).toHaveTextContent("");
+    expect(adjust).toHaveAttribute(
+      "title",
+      "Adjust Jimmy Kalsakau’s Annual leave",
+    );
+    expect(adjust.querySelector("svg")).not.toBeNull();
+    expect(adjust).toHaveClass("opacity-0", "group-hover:opacity-100");
+    expect(adjust.closest("tr")).toHaveClass("group", "hover:bg-muted/50");
   });
 
   it("opens the Adjustment dialog from Adjust, with the first fix filled in", async () => {
