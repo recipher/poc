@@ -1,0 +1,34 @@
+# A Leave year is fixed when it ends: its Carry-over stores the Allowance and rule it was made by
+
+[0069](./0069-entitlements-and-balances-are-worked-out-from-todays-policy-and-nothing-is-versioned.md) works every **Entitlement** and **Balance** out when read, from today's **Policy**, and is safe only because nothing crosses a **Leave year**'s end. A **Carry-over** crosses it, so a later year's figure now rests on an earlier year's. **Time stores the figures that cross, and works out every other.** When a **Leave year** ends, the System makes one Carry-over per **Worker** and **Type** that counts, holding the year's first and last days, the first day of the next (its anchor), the **Allowance** and the carry-over rule (cap, expiry in months, whether a deficit carries) of the Worker's **Effective Policy** that day, what was left, and the days carried. From then on that year's Entitlement and Balance read the stored Allowance, and no **Policy** edit reaches the year or its Carry-over. Within a Leave year that hasn't ended, 0069 holds as written.
+
+## How it works
+
+- **Made by a daily job**, just after midnight UTC, for each Worker's most recently ended Leave year where one is missing, provided the year ended on or after the go-live date recorded when this shipped: so a missed run, a Worker copy that arrives late and a Type that starts counting late are all made good, by the Policy of the day they're made, and no year before go-live is ever fixed.
+- **For a Worker employed on the anchor day** only, and for every Type that counts that day, even when nothing carries: a Carry-over of no days still holds the rule it would be fixed again by. A part-year Worker carries like any other, the cap not pro-rated.
+- **What was left** is the year's Balance as a Balance is defined: **Requested** Leave counts as used.
+- **Fixed again**, by the stored Allowance and rule, when the closed year's **Standing** Time off changes, or the Worker's **Start date** or **Leaving date** does (the stored Allowance pro-rated afresh; a Worker no longer employed on the anchor day carries nothing). It happens in the transaction of the write that caused it, under the per-Worker lock ([0067](./0067-no-overlap-is-kept-by-an-exclusion-constraint-and-open-absence-by-a-per-worker-lock.md)) or in the subscriber, and runs on down the chain: a year that has itself closed is fixed again by its own stored rule when the days carried into it change, until nothing changes. The job only ever makes a missing one, and reminds a Worker before one expires ([0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)); it never fixes one again.
+- **Every Change is by System.** A Carry-over keeps a **History** ([0018](./0018-each-app-keeps-an-insert-only-history-written-in-the-writes-transaction.md)), under a record kind of its own ([0027](./0027-history-is-a-package-of-its-own-with-an-open-record-kind.md)): one **Change** when it's made and one each time it's fixed again, with what it was before and the cause as its reason (Time off in the year changed, the Start date or Leaving date changed, or the Carry-over into the year changed). Its **Author** is System even when a **User**'s write caused it: that write has its own Change, on the record the User changed, and nobody chose the Carry-over's new figure.
+- **When it was made, fixed again and reminded** are kept with it too. They record what Time did, and are not figures: nothing is worked out from them.
+- **Nothing else fixes it again.** A closed year takes no new **Adjustments**; a Worker's move of **Country** or **Account**, a Type that stops counting and a moved Leave year start all leave it as it is. A Carry-over whose Type no longer counts adds to nothing, and counts again if the Type does.
+- **Anchored to a date**, like an Adjustment: it counts in whichever Leave year its anchor falls in, and may be used up to and including the day before the anchor plus its expiry's months (clamped to a shorter month's last day).
+- **The Lapse is worked out when read**, never stored: the days carried less the Standing days of the Type dated from the anchor to the last day before expiry, never below nothing. The whole Carry-over is in the Entitlement until the expiry passes, and the Entitlement is less the Lapse after. A deficit is a Carry-over below nothing, with no cap, expiry or Lapse.
+- **A closed year with no Carry-over** (ended before go-live, or the Worker wasn't employed past it) reads from today's Policy, as 0069 has it.
+
+## Considered Options
+
+- **Working the Carry-over out when read**, as everything else is: each year's would rest on every year before it and on today's Policy, so an Allowance or cap edit would silently change what Workers carried years ago, and have already used.
+- **Storing it as an Adjustment** the System makes: an Adjustment is an Administrator's, countered and never changed, with a reason; a Carry-over is nobody's, is fixed again, and has an expiry.
+- **Effective-dated or versioned Policies**: rejected in 0069, and still more than this needs. The Carry-over keeps the only part of the Policy a closed year depends on.
+- **Freezing only the rule, and leaving the closed year's Allowance to today's Policy**: the closed year's Balance on screen would stop agreeing with what its Carry-over says was left.
+- **Storing the Lapse**, by a second job on each expiry date: a second stored figure to fix again whenever Time off before the expiry changed.
+- **Fixing again in the daily job** rather than in the write: for up to a day a closed year and its Carry-over would disagree on screen.
+
+## Consequences
+
+- A Policy set wrongly at a year's end is put right for a Worker with an Adjustment in the new year, not by editing the Policy: the edit doesn't reach back.
+- The rule and Allowance are those of the Effective Policy on the day the Carry-over is made, because Time holds only a Worker's Country and Account as they are now. A Worker who moves just before the year ends carries by the new Policy; one who moves just after keeps what the old one gave.
+- After a Leave year start moves, or a Worker moves to a Country whose Leave year starts elsewhere, a Carry-over keeps its own bounds and anchor, so some days can count both in a closed year's Carry-over and in a redrawn year's Balance. An Adjustment is the remedy.
+- For the minutes between a year's end and the job's run, the new year reads without its Carry-over.
+- Days carried can change after a Worker has seen them, and after the expiry: late or cancelled Time off in the closed year fixes the Carry-over again, and Time off before the expiry moves the Lapse.
+- A later, protected rule (days untaken because of extended leave) adds its own rule, days and expiry beside these: a Carry-over's days are those carried under the ordinary rule alone, and one made before then reads as having no protected part.

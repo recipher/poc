@@ -117,17 +117,21 @@ The days of a **Type** a **Policy** gives for a full **Leave year**, in whole an
 _Avoid_: Quota, allocation, accrual
 
 **Entitlement**:
-The days of a **Type** one **Worker** may take in one **Leave year**: the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their **Start date** and their **Leaving date**, with their **Carry-over** from the year before and their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end lapses, apart from what its **Policy** lets carry over.
+The days of a **Type** one **Worker** may take in one **Leave year**: the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their **Start date** and their **Leaving date**, with their **Carry-over** from the year before, less its **Lapse** once it has expired, and their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end is a **Lapse**, apart from what its **Policy** lets carry over.
 _Avoid_: Allowance (the **Policy**'s figure), accrual, quota
 
 **Adjustment**:
-Days an **Administrator** adds to or takes from one **Worker**'s **Entitlement** for one **Type** in one **Leave year**, with a reason the **Worker** can read. It is countered by another Adjustment, never changed or removed, and making one is not a **Change**: it names its own **Author**.
+Days an **Administrator** adds to or takes from one **Worker**'s **Entitlement** for one **Type** in one **Leave year**, with a reason the **Worker** can read. A **Leave year** that has ended and has a **Carry-over** takes no new ones: what the **Worker** has is put right in the year they are in. It is countered by another Adjustment, never changed or removed, and making one is not a **Change**: it names its own **Author**.
 _Avoid_: Override, correction, carry-over, manual entry
 
 **Carry-over**:
-What's left of one **Worker**'s **Balance** for one **Type** when a **Leave year** ends, taken into the next, as far as their **Effective Policy** allows: up to its cap, lapsing when it expires, and a deficit only where the **Policy** carries one. It's fixed by the System when the **Leave year** ends, and fixed again by the same rule if that year's **Standing** Time off changes, so a later change to the **Policy** never reaches it. Carried-over days are used before the new year's own. It is not an **Adjustment**: nobody makes it, and an **Administrator** changes what a **Worker** has only with an **Adjustment**.
+What's left of one **Worker**'s **Balance** for one **Type** when a **Leave year** ends, taken into the next, as far as their **Effective Policy** allows on the day it's fixed: up to its cap, usable until it expires, and a deficit only where the **Policy** carries one. It expires on a date, the last day its days may be used. The System fixes it when the **Leave year** ends, for a **Worker** still employed the day after, and fixes it again by the same rule and **Allowance** if that year's **Standing** Time off or the **Worker**'s **Start date** or **Leaving date** changes, so a later change to the **Policy** never reaches it or the year it closed. Carried-over days are used before the new year's own. It is not an **Adjustment**: nobody makes it, and an **Administrator** changes what a **Worker** has only with an **Adjustment**.
 _Avoid_: Rollover, carry-forward, banked leave, Adjustment
 
+**Lapse**:
+Days a **Worker** loses unused: what's left of an **Entitlement** when its **Leave year** ends and doesn't carry over, or what's left of a **Carry-over** when it expires, counting every day of **Standing** Time off up to and including the day it expires as use of it. A **Carry-over** expires on a date; its unused days are the Lapse, from the day after.
+_Avoid_: Forfeit, lost days, expired days, write-off (what happens to a deficit that doesn't carry)
+
 **Balance**:
-What's left of an **Entitlement**: the **Entitlement** less the days of **Standing** Time off: those taken, which are days gone of **Approved** or **Recorded** Time off, those booked, which are its days still to come, and those awaiting a decision, which are **Requested**. It may fall below nothing, and nothing is refused for want of it.
-_Avoid_: Remaining, days left (as a term), accrued balance
+What's left of an **Entitlement**: the **Entitlement** less the days of **Standing** Time off: those taken, which are days gone of **Approved** or **Recorded** Time off, those booked, which are its days still to come, and those awaiting a decision, which are **Requested**. It may fall below nothing, and nothing is refused for want of it. One below nothing is a deficit.
+_Avoid_: Remaining, days left (as a term), accrued balance, overdrawn, negative balance

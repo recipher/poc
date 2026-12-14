@@ -14,4 +14,4 @@ This keeps a **Policy** to one grid an **Administrator** can read, with nothing 
 
 - A past **Leave year**'s **Balance** can read differently after a **Policy** changes, and after a **Worker** moves **Country** or **Account**, when they get the new **Policy**'s **Allowance** for the whole year. The **History** of the **Policy** says what changed and when.
 - A changed **Leave year** start moves every year's boundaries, and each counted day falls in the year it now belongs to. An **Adjustment** is anchored to a date for the same reason.
-- Carry-over or accrual, if they come, need a stored figure per **Worker** and **Leave year**, and this decision revisited.
+- Carry-over or accrual, if they come, need a stored figure per **Worker** and **Leave year**, and this decision revisited. Carry-over came: [0073](./0073-a-leave-year-is-fixed-when-it-ends-its-carry-over-stores-the-allowance-and-rule-it-was-made-by.md) fixes a **Leave year** when it ends, and this decision holds within one that hasn't.
