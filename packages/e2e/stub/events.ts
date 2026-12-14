@@ -29,24 +29,9 @@ import {
 } from "./config.ts";
 import { databaseLink } from "./databases.ts";
 import { fgaLink, fgaWriterLink } from "./fga.ts";
+import type { Receiver } from "./handlers.ts";
 import { novuLink } from "./novu.ts";
 import { forward } from "./nudges.ts";
-
-/** The Apps that receive Events, each with its subscriber. */
-const receivers = [
-  "worker",
-  "account",
-  "home",
-  "inbox",
-  "service",
-  "access",
-  "settings",
-] as const;
-type Receiver = (typeof receivers)[number];
-
-export function isReceiver(app: unknown): app is Receiver {
-  return receivers.includes(app as Receiver);
-}
 
 /**
  * Who receives each `source`, as `infra/` subscribes them: Worker takes

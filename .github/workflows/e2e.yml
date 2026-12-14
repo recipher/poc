@@ -1,0 +1,85 @@
+# The e2e suite (packages/e2e/README.md), nightly and on demand, as
+# `npm run e2e` runs it locally: the local Postgres, DynamoDB Local, Novu and
+# OpenFGA in Docker, the stub standing in for Auth0 and AWS, and every dev
+# server Playwright starts. No AWS credentials or Auth0, and no secrets.
+name: E2E
+
+on:
+  schedule:
+    # Nightly, off the hour, when GitHub's scheduler is busiest.
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+# One run at a time: a second waits rather than cancelling the first.
+concurrency:
+  group: e2e
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    # Setup takes several minutes from cold (images, browsers, Novu's
+    # organisations), then the suite on 4 vCPUs.
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # A head start for the suite's Docker images, in the background while
+      # npm ci runs, as ci.yml does for `npm test`'s: Postgres and DynamoDB
+      # Local, the local Novu (about 1.2 GB) and OpenFGA. Host ports don't
+      # matter to a pull. A failed pull only loses the head start: setup
+      # pulls what's missing.
+      - name: Pull the suite's Docker images
+        run: |
+          (POC_DB_PORT=5433 POC_DYNAMODB_PORT=8100 docker compose -f packages/db/compose.yaml pull --quiet
+           docker compose -f packages/inbox/compose.yaml pull --quiet
+           POC_DB_PORT=5433 docker compose -f packages/fga/compose.yaml pull --quiet) > /dev/null 2>&1 &
+      # Its postinstall runs `sst install`: providers only, nothing deployed.
+      - run: npm ci
+      # The packages' `*.poc.localhost` hostnames, as `npm run dev:hosts`
+      # adds them on a Mac (its macOS-only cache flush aside), for whichever
+      # browser doesn't resolve `*.localhost` itself.
+      - name: Point the packages' hostnames at loopback
+        run: |
+          names=$(sed -n 's/^names="\(.*\)"$/\1/p' scripts/dev-hosts.sh)
+          test -n "$names"
+          printf '127.0.0.1 %s\n::1 %s\n' "$names" "$names" | sudo tee -a /etc/hosts
+      - name: Find Playwright's version
+        id: playwright
+        run: echo "version=$(jq -r .version node_modules/@playwright/test/package.json)" >> "$GITHUB_OUTPUT"
+      # The browsers the projects in playwright.config.ts use, cached by
+      # Playwright's version; their system libraries are installed either way.
+      - uses: actions/cache@v4
+        id: browsers
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}
+      - if: steps.browsers.outputs.cache-hit != 'true'
+        run: npx playwright install --with-deps chromium firefox webkit
+      - if: steps.browsers.outputs.cache-hit == 'true'
+        run: npx playwright install-deps chromium firefox webkit
+      # The stub's certificate, the local Novu and OpenFGA set up, then
+      # Playwright, which starts the stub and the servers. Two workers on
+      # 4 vCPUs, which also run every dev server and container.
+      - name: Run the suite
+        run: npm run e2e -- --workers=2 --reporter=list,html
+        env:
+          PLAYWRIGHT_HTML_OPEN: never
+      # On a failure or a timeout: the HTML report (written at the end, so
+      # missing after a timeout) and each failed attempt's trace, opened with
+      # `npx playwright show-report` or `npx playwright show-trace`.
+      - if: failure() || cancelled()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            packages/e2e/playwright-report/
+            packages/e2e/test-results/
+          if-no-files-found: ignore
+          retention-days: 14

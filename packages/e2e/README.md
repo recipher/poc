@@ -14,6 +14,8 @@ npm run e2e -- tests/trail.spec.ts -g "search"   # Playwright's own arguments go
 
 It needs Docker (Postgres, the local Novu, the local OpenFGA) and ports 3000, 3002 and 8025 for Novu and Mailpit, and no AWS or Auth0. `playwright.config.ts` starts every server (the Shell, the Apps, five of them again in Isolation, and the stub), each with the links and env it gets; ports and URLs are in `stub/config.ts`. It reuses a server already up, so it runs beside `npm run dev`.
 
+**CI runs it nightly** (`.github/workflows/e2e.yml`, and on demand from the Actions tab's "Run workflow"), as `npm run e2e -- --workers=2` on `ubuntu-latest`, with no secrets; a failed run keeps the HTML report and traces as its `playwright-report` artifact. Pull requests don't wait for it.
+
 **`npm run e2e` sets up before Playwright reads its config**: it makes the stub's self-signed certificate (trusted through `NODE_EXTRA_CA_CERTS`), then sets the local Novu up as `npm run novu:dev` does (writing `.novu-keys.json`; a minute or so from cold), then the local OpenFGA as `npm run fga:dev` does (writing `.fga-keys.json`). The servers read those keys as they start, so a bare `npx playwright test` after a fresh `novu:down -- -v` fails on the missing file.
 
 **Global setup** (`global-setup.ts`) then, on every run, resets the `e2e` FGA store, recreates each App's e2e database from its seed, and deletes the stub's Users' Novu subscribers, so each run starts clean and never touches dev data.
@@ -84,6 +86,7 @@ The stub stands for the shared dev tenant, where Settings' Email change is off; 
 The stub fakes EventBridge (`stub/events.ts`), so an Event goes end to end with no AWS. It answers `PutEvents`, then routes each Event by `source` to its subscribers (the table in `stub/events.ts`, as `infra/` subscribes them, except that Access doesn't hear Worker's and Account's Events), each a real subscriber handler forked into a process of its own (`stub/subscriber.ts`) and kept, like a Lambda container. A buffered subscriber gets each Event as a batch of one SQS record, as from its queue, and Service's as the Event itself, as from its rule.
 
 - **Nothing retries, and no sweep runs.** A handler's error is logged in the stub's output and the Event dropped; an Event whose drain fails stays in the outbox.
+- **They run under plain Node**, which only strips types, so a module they import needs its relative imports' `.ts` extensions, `import type` for types, and no enums. Vitest doesn't mind, so `npm test` loads each handler, every `node <file>.ts` script and the stub in Node itself (`scripts/node-loads.test.ts`, at the root).
 - **Holidays doesn't run here**, so a test puts a hand-made Event on the stub's `PutEvents` itself, as `notifications.spec.ts` (`Sync finished`) and `email-changed.spec.ts` (`Email changed`) do.
 - **A rule that names `detail-type`s** is honoured too: Settings' subscriber hears only `Email change requested`, and is linked to the stub's Bus, to announce `Email change refused`. It gets `POC_EMAIL_CHANGE_FOR`, as Worker's and Account's servers do, and runs outside Lambda, where it honours it, so it starts the Email changes they ask for.
 
