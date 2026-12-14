@@ -1,7 +1,7 @@
 // `TimeCarryOverJob`'s Lambda handler, as `time_app`, at five past
 // midnight UTC every day (ADR 0073): makes the missing Carry-overs by
-// `makeCarryOvers`, the function `npm run carry-over` runs, then drains
-// the outbox. While Time, or the suite, is under Maintenance (ADR 0048), it
+// `makeCarryOvers`, the function `npm run carry-over` runs, sends the
+// reminders due by `remindCarryOvers` (ADR 0074), then drains the outbox. While Time, or the suite, is under Maintenance (ADR 0048), it
 // skips its run, and the next day's run makes them. Separate from
 // `TimeOutboxSweep`, the platform's vendored handler.
 import { writerPaused } from "@poc/auth/maintenance";
@@ -10,6 +10,7 @@ import type { TimeEvent } from "@poc/events";
 import { drainOutbox, type Publisher } from "@poc/events/server";
 import { Resource } from "sst";
 
+import { remindCarryOvers } from "../app/data/carry-over-reminders.server.ts";
 import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
 import { publisher } from "../app/lib/publisher.server.ts";
 import { todayOf } from "../app/lib/today.server.ts";
@@ -27,8 +28,9 @@ export interface CarryOverJobOptions {
 
 /**
  * The job's run: unless paused, makes the missing Carry-overs on today,
- * then drains the outbox, even when some Worker's failed, and then fails
- * with their failure, so that the run shows as failed. A drain that fails
+ * then sends the reminders due, then drains the outbox, each even when an
+ * earlier step failed for some Worker or Carry-over, and then fails with
+ * the first failure, so that the run shows as failed. A drain that fails
  * fails the run too, leaving the rest for the sweep.
  */
 export function carryOverJob({
@@ -55,6 +57,12 @@ export function carryOverJob({
         console.log(`Made ${made} Carry-overs on ${today}.`);
       } catch (error) {
         failure = error;
+      }
+      try {
+        const reminded = await remindCarryOvers(db, today);
+        console.log(`Reminded ${reminded} Carry-overs on ${today}.`);
+      } catch (error) {
+        failure ??= error;
       }
       await drainOutbox(db, publisher);
       if (failure !== undefined) throw failure;
