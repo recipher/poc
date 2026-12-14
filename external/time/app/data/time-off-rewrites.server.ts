@@ -10,6 +10,7 @@ import { sql, type Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { correctedDays, slotsOf, type TimeOffSpan } from "../lib/time-off.ts";
 import type { WorkingCalendar } from "../lib/working-days.ts";
+import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
 import { violates } from "./constraints.server.ts";
 import { openSince, giveBackToOpen } from "./open-absence.server.ts";
 import {
@@ -143,6 +144,16 @@ export function createTimeOffRewrites(
             ...before,
             lastDay: before.lastDay,
           });
+          await fixCarryOversAgain(trx, {
+            workerId: input.workerId,
+            from:
+              before.firstDay < input.firstDay
+                ? before.firstDay
+                : input.firstDay,
+            to: before.lastDay > input.lastDay ? before.lastDay : input.lastDay,
+            cause: carryOverCauses.timeOffChanged,
+            today,
+          });
           await announceChanged(trx, author, {
             before,
             beforeDays: totalOf(counted),
@@ -231,6 +242,13 @@ export function createTimeOffRewrites(
             lastDay: before.lastDay,
           });
         }
+        await fixCarryOversAgain(trx, {
+          workerId: input.workerId,
+          from: before.firstDay,
+          to: before.lastDay ?? today,
+          cause: carryOverCauses.timeOffChanged,
+          today,
+        });
         await announceChanged(trx, author, {
           before,
           beforeDays: before.lastDay === null ? null : days,
