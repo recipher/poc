@@ -8,6 +8,7 @@ import type {
   BackdatingKind,
   Family,
   HolidaysKind,
+  TimesheetState,
 } from "../app/lib/policies.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Author } from "@poc/db";
@@ -148,6 +149,8 @@ export interface Policies {
   leaveYearDay: number | null;
   leaveYearMonth: number | null;
   removed: Generated<boolean>;
+  timesheet: TimesheetState | null;
+  timesheetFrom: string | null;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
   version: Generated<number>;

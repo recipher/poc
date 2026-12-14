@@ -12,6 +12,7 @@ import {
   floatingHolidaysTrouble,
   resolveHolidays,
   resolveLeaveYear,
+  resolveTimesheet,
   resolveType,
   type Resolved,
 } from "../lib/effective-policy";
@@ -26,6 +27,7 @@ import {
   floatingHolidaysWarning,
   holidaysText,
   leaveYearText,
+  timesheetText,
   policyHref,
   type Type,
 } from "../lib/policies";
@@ -33,6 +35,7 @@ import {
   FormError,
   HolidaysDialog,
   LeaveYearDialog,
+  TimesheetDialog,
   TypeNameDialog,
   TypeSettingsDialog,
 } from "./policy-dialogs";
@@ -159,13 +162,13 @@ function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
 /** Which of the grid's dialogs is open, and for which Type. */
 type Open =
   | { dialog: "settings" | "rename"; type: Type }
-  | { dialog: "add" | "leave-year" | "holidays" }
+  | { dialog: "add" | "leave-year" | "holidays" | "timesheet" }
   | undefined;
 
 /**
  * A Policy's grid of its own stack (Default, its Country, itself): a
- * column per layer, its rows the Leave year's start, its Holidays, and
- * then the Types by Family. Each cell is what the row comes to once that layer has had its
+ * column per layer, its rows the Leave year's start, its Holidays, its
+ * Timesheet, and then the Types by Family. Each cell is what the row comes to once that layer has had its
  * say. Only the Policy's own column, the last, is edited, a cell opening
  * the dialog that sets it; another column's heading opens that Policy.
  * Archived Types show only with "Show archived Types", which the address
@@ -175,10 +178,13 @@ type Open =
 export function PolicyGrid({
   stack,
   types,
+  today,
 }: {
   /** The Policy's stack, the Default first and the Policy itself last. */
   stack: GridLayer[];
   types: Type[];
+  /** Today, which a Required Timesheet's date starts from. */
+  today: string;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const showArchived = searchParams.get(archivedParam) === "true";
@@ -311,6 +317,52 @@ export function PolicyGrid({
                         className={cn(style, "hover:bg-muted")}
                         aria-label={label}
                         onClick={() => setOpen({ dialog: "holidays" })}
+                      >
+                        {text}
+                      </button>
+                    ) : (
+                      <span className={style} aria-label={label}>
+                        {text}
+                      </span>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+            <tr>
+              <th
+                scope="row"
+                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left font-medium"
+              >
+                Timesheet
+              </th>
+              {stack.map((layer, index) => {
+                const resolved = resolveTimesheet(stack.slice(0, index + 1));
+                const text = timesheetText(resolved.timesheet);
+                // An Account Policy lower than its Country is lifted to it.
+                const sets = resolved.from?.id === layer.id;
+                const label = `Timesheet: ${text}${
+                  sets
+                    ? ""
+                    : resolved.from
+                      ? `, from ${resolved.from.name}`
+                      : ", as no Policy sets it"
+                }`;
+                const style = cn(
+                  cell,
+                  sets ? "font-medium" : "text-muted-foreground/70",
+                );
+                return (
+                  <td
+                    key={layer.id}
+                    className={cn("border-b border-l p-0.5", column(layer))}
+                  >
+                    {own(layer) ? (
+                      <button
+                        type="button"
+                        className={cn(style, "hover:bg-muted")}
+                        aria-label={label}
+                        onClick={() => setOpen({ dialog: "timesheet" })}
                       >
                         {text}
                       </button>
@@ -470,6 +522,13 @@ export function PolicyGrid({
         )}
         typeName={typeName}
         open={open?.dialog === "holidays"}
+        onOpenChange={closing}
+      />
+      <TimesheetDialog
+        policy={policy}
+        above={above.length > 0 ? resolveTimesheet(above) : undefined}
+        today={today}
+        open={open?.dialog === "timesheet"}
         onOpenChange={closing}
       />
       <LeaveYearDialog

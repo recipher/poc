@@ -8,9 +8,12 @@ import {
   mostTypeNameCharacters,
   noCarryOver,
   policyMessages as messages,
+  timesheetStates,
   type Holidays,
+  type Timesheet,
   type TypeSettings,
 } from "../lib/policies";
+import { isIsoDate } from "../lib/days";
 
 /** Each wrong field's first error, by field, of `fields`. */
 export type FieldErrors<F extends string> = Partial<Record<F, string>>;
@@ -213,4 +216,29 @@ export const holidaysInput = z
     holidays === "fixed"
       ? { kind: "fixed" }
       : { kind: "floating", typeId: holidaysTypeId! },
+  );
+
+/**
+ * What an Administrator submits to set a Policy's Timesheet: `off`,
+ * `optional`, or `required` with the date it applies from, which may be in
+ * the future.
+ */
+export const timesheetInput = z
+  .object({
+    timesheet: z.enum(timesheetStates, { error: messages.timesheet }),
+    timesheetFrom: z.string().optional(),
+  })
+  .superRefine(({ timesheet, timesheetFrom }, ctx) => {
+    if (timesheet === "required" && !isIsoDate(timesheetFrom ?? "")) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["timesheetFrom"],
+        message: messages.timesheetFrom,
+      });
+    }
+  })
+  .transform(({ timesheet, timesheetFrom }): Timesheet =>
+    timesheet === "required"
+      ? { state: "required", from: timesheetFrom! }
+      : { state: timesheet },
   );

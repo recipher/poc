@@ -5,7 +5,13 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { Holidays, HolidaysKind, PolicyEntry } from "../lib/policies.ts";
+import type {
+  Holidays,
+  HolidaysKind,
+  PolicyEntry,
+  Timesheet,
+  TimesheetState,
+} from "../lib/policies.ts";
 import type { Policy } from "./policies.server.ts";
 
 /** A `policy_types` row as the database gives it. */
@@ -48,6 +54,8 @@ export const policyColumns = [
   "leaveYearDay",
   "holidays",
   "holidaysTypeId",
+  "timesheet",
+  "timesheetFrom",
   "removed",
 ] as const;
 
@@ -60,6 +68,8 @@ export type PolicyRow = {
   leaveYearDay: number | null;
   holidays: HolidaysKind | null;
   holidaysTypeId: string | null;
+  timesheet: TimesheetState | null;
+  timesheetFrom: string | null;
   removed: boolean;
 };
 
@@ -72,6 +82,17 @@ export function holidaysOf({
   return holidays === "floating"
     ? { kind: "floating", typeId: holidaysTypeId! }
     : { kind: "fixed" };
+}
+
+/** A Policy's Timesheet, from its row: `null` when it leaves it blank. */
+export function timesheetOf({
+  timesheet,
+  timesheetFrom,
+}: Pick<PolicyRow, "timesheet" | "timesheetFrom">): Timesheet | null {
+  if (timesheet === null) return null;
+  return timesheet === "required"
+    ? { state: "required", from: timesheetFrom! }
+    : { state: timesheet };
 }
 
 /** A Policy as its page shows it, from its row and its `policy_types` rows. */
@@ -92,6 +113,7 @@ export function policyOf(
       types.map((type) => [type.typeId, entryOf(type)]),
     ),
     holidays: holidaysOf(row),
+    timesheet: timesheetOf(row),
   };
 }
 

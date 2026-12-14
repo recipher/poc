@@ -2,6 +2,7 @@ import { data, type RouterContextProvider } from "react-router";
 
 import {
   holidaysFields,
+  timesheetFields,
   leaveYearFields,
   settingsFields,
   typeFields,
@@ -15,6 +16,7 @@ import {
   addTypeInput,
   fieldErrors,
   holidaysInput,
+  timesheetInput,
   leaveYearInput,
   renameTypeInput,
   typeSettingsInput,
@@ -29,10 +31,13 @@ const refusals = {
   typeNotCounting:
     "That Type doesn’t count against an Entitlement in this Policy",
   notCountryPolicy: "Only a Country Policy can withdraw a Type",
+  timesheetRequired: "The Default Policy always has a Timesheet",
+  belowCountry:
+    "An Account Policy may raise its Country’s Timesheet, never lower it",
   holidaysFloatInto:
     "A Policy’s Holidays float into that Type: make them Fixed, or float them into another Type, first",
   notEmpty:
-    "Only an empty Policy can be removed: hand back its Types, Leave year and Holidays, and remove its Account Policies, first",
+    "Only an empty Policy can be removed: hand back its Types, Leave year, Holidays and Timesheet, and remove its Account Policies, first",
 } as const;
 
 /** A form's answer, without its `intent`. */
@@ -144,6 +149,18 @@ const writes: Record<string, Write> = {
   async "clear-holidays"(policies, _values, policyId, today) {
     if (!policyId) return policyGone;
     return answerOf(await policies.setHolidays(policyId, null, today));
+  },
+  async "set-timesheet"(policies, values, policyId) {
+    const parsed = timesheetInput.safeParse(values);
+    if (!parsed.success) {
+      return { errors: fieldErrors(parsed.error, timesheetFields) };
+    }
+    if (!policyId) return policyGone;
+    return answerOf(await policies.setTimesheet(policyId, parsed.data));
+  },
+  async "clear-timesheet"(policies, _values, policyId) {
+    if (!policyId) return policyGone;
+    return answerOf(await policies.setTimesheet(policyId, null));
   },
   async "remove-policy"(policies, _values, policyId) {
     if (!policyId) return policyGone;

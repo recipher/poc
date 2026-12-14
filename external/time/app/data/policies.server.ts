@@ -21,18 +21,22 @@ import type { DB } from "../../db/types.ts";
 import {
   countsIn,
   holidaysFloatBy,
+  resolveTimesheet,
   stackOf,
   type PolicyLayer,
   type StackWorker,
 } from "../lib/effective-policy.ts";
-import type {
-  Family,
-  Holidays,
-  HolidaysKind,
-  LeaveYear,
-  PolicyEntry,
-  Type,
-  TypeSettings,
+import {
+  timesheetLower,
+  type Family,
+  type Holidays,
+  type HolidaysKind,
+  type LeaveYear,
+  type PolicyEntry,
+  type Timesheet,
+  type TimesheetState,
+  type Type,
+  type TypeSettings,
 } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import { violates } from "./constraints.server.ts";
@@ -47,6 +51,7 @@ import {
   policyColumns,
   policyOf,
   readPoliciesInUse,
+  timesheetOf,
   type PolicyRow,
 } from "./policies-in-use.server.ts";
 
@@ -108,6 +113,18 @@ export type SetHolidaysResult = Result<
 >;
 
 /**
+ * What setting a Policy's Timesheet did: gave the Policy as it is now, or
+ * refused it because there's no such Policy (`notFound`), because it would
+ * leave the Default Policy's blank (`timesheetRequired`), or for an Account
+ * Policy, because it's lower than what its Country Policy comes to
+ * (`belowCountry`).
+ */
+export type SetTimesheetResult = Result<
+  Policy,
+  "notFound" | "timesheetRequired" | "belowCountry"
+>;
+
+/**
  * What withdrawing a Type in a Policy did: as setting one does, or refused
  * because only a Country Policy withdraws a Type (`notCountryPolicy`).
  */
@@ -123,7 +140,7 @@ export type AddPolicyResult = Result<Policy, "accountNotFound">;
 /**
  * What removing a Policy did, or why it refused: there's no such Policy in
  * use (`notFound`), or it isn't empty (`notEmpty`): it sets a Type, a
- * Leave year or its Holidays, has Account Policies under it, or is the
+ * Leave year, its Holidays or its Timesheet, has Account Policies under it, or is the
  * Default.
  */
 export type RemovePolicyResult = Result<undefined, "notFound" | "notEmpty">;
@@ -142,6 +159,8 @@ export interface Policy {
   entries: Record<string, PolicyEntry>;
   /** What it makes Holidays, or `null` to leave them to the layer above. */
   holidays: Holidays | null;
+  /** What it makes the Timesheet, or `null` to leave it to the layer above. */
+  timesheet: Timesheet | null;
 }
 
 /** A Policy as the list of Policies shows it. */
@@ -331,6 +350,18 @@ export interface PoliciesData {
     holidays: Holidays | null,
     today: string,
   ): Promise<SetHolidaysResult>;
+  /**
+   * Makes the Policy with `policyId`'s Timesheet Off, Optional or Required
+   * from a date, or with `null` leaves it to the layer above, by the User:
+   * one Edited Change on the Policy, its `timesheet` field, and the Policy
+   * a version on (ADR 0075). The Default's is never left blank. An Account
+   * Policy's is refused lower than what its Country Policy comes to. The
+   * Timesheet it has already writes nothing.
+   */
+  setTimesheet(
+    policyId: string,
+    timesheet: Timesheet | null,
+  ): Promise<SetTimesheetResult>;
 }
 
 /** Each route's `PoliciesData`, which the root middleware sets for the request. */
@@ -464,6 +495,8 @@ const policyChangeFields = ({
   leaveYearDay,
   holidays,
   holidaysTypeId,
+  timesheet,
+  timesheetFrom,
   removed,
 }: PolicyRow) => ({
   id,
@@ -473,6 +506,7 @@ const policyChangeFields = ({
   leaveYearMonth,
   leaveYearDay,
   holidays: holidaysOf({ holidays, holidaysTypeId }),
+  timesheet: timesheetOf({ timesheet, timesheetFrom }),
   removed,
 });
 
@@ -554,6 +588,8 @@ export function createPoliciesData(
       leaveYearDay?: number | null;
       holidays?: HolidaysKind | null;
       holidaysTypeId?: string | null;
+      timesheet?: TimesheetState | null;
+      timesheetFrom?: string | null;
       removed?: boolean;
     } = {},
   ) {
@@ -1031,6 +1067,7 @@ export function createPoliciesData(
             current.country === null ||
             current.leaveYearMonth !== null ||
             current.holidays !== null ||
+            current.timesheet !== null ||
             setsType ||
             accountsUnder
           ) {
@@ -1219,6 +1256,39 @@ export function createPoliciesData(
         });
       if (recounted > 0) await drainAfterWrite(db, publisher);
       return result;
+    },
+
+    setTimesheet(policyId, timesheet) {
+      return db
+        .transaction()
+        .execute(async (trx): Promise<SetTimesheetResult> => {
+          const current = await lockedPolicy(trx, policyId);
+          if (!current) return { ok: false, failure: "notFound" };
+          if (timesheet === null && current.country === null) {
+            return { ok: false, failure: "timesheetRequired" };
+          }
+          if (timesheet !== null && current.accountId !== null) {
+            const above = stackOf(
+              await readPoliciesInUse(trx, current.country as Country),
+              { country: current.country!, accountId: null },
+            );
+            if (timesheetLower(timesheet, resolveTimesheet(above).timesheet)) {
+              return { ok: false, failure: "belowCountry" };
+            }
+          }
+          const set = {
+            timesheet: timesheet?.state ?? null,
+            timesheetFrom:
+              timesheet?.state === "required" ? timesheet.from : null,
+          };
+          if (
+            set.timesheet !== current.timesheet ||
+            set.timesheetFrom !== current.timesheetFrom
+          ) {
+            await recordPolicyEdit(trx, current, {}, {}, set);
+          }
+          return { ok: true, value: await readPolicy(trx, policyId) };
+        });
     },
   };
 }
