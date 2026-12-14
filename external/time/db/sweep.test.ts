@@ -98,6 +98,8 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
  * stay in the outbox for the sweep.
  */
 async function leftInTheOutbox(name: string) {
+  // Each write's publish fails, logged: the sweep publishes what's left.
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
   const data = createPoliciesData(
     db,
     alice,
@@ -106,6 +108,11 @@ async function leftInTheOutbox(name: string) {
   const added = await data.addType({ name, family: "leave" });
   if (!added.ok) throw new Error(added.failure);
   await data.setTypeArchived(added.value.id, true);
+  expect(error).toHaveBeenCalledWith(
+    "Couldn't publish the outbox after a write; the sweep will.",
+    new Error("unreachable"),
+  );
+  error.mockRestore();
   return added.value.id;
 }
 

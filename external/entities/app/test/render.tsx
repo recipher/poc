@@ -1,7 +1,12 @@
 import { withFga } from "@poc/fga/react-router.testing";
 import type { Grants } from "@poc/fga/testing";
 import { render, screen } from "@testing-library/react";
-import { createRoutesStub, RouterContextProvider } from "react-router";
+import {
+  createRoutesStub,
+  isRouteErrorResponse,
+  RouterContextProvider,
+} from "react-router";
+import { vi } from "vitest";
 
 import {
   entitiesDataContext,
@@ -189,6 +194,12 @@ import { overTheNetwork, withServer } from "./server-action";
 import { TestRoot, TestRootError } from "./test-root";
 
 /**
+ * A route that only redirects. React Router renders a route before its
+ * loader runs, and warns of an empty page at one without a Component.
+ */
+const redirects = () => null;
+
+/**
  * Renders Entities' pages at `url`, as `app/routes.ts` lays them out, with
  * `data` in the router context as the root middleware leaves it. `server`,
  * if given, answers the forms' server actions in place of the real ones.
@@ -212,12 +223,13 @@ export function renderAt(
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         id: "root",
         loader: () => ({ shellOrigin }),
         Component: TestRoot,
         ErrorBoundary: TestRootError,
         children: [
-          { index: true, loader: homeLoader },
+          { index: true, loader: homeLoader, Component: redirects },
           {
             Component: Sections,
             loader: sectionsLoader,
@@ -548,6 +560,13 @@ export function renderAt(
     ] as Parameters<typeof createRoutesStub>[0],
     context,
   );
+  // A page's error boundary rethrows a response that isn't its own (a 403,
+  // say) for the root's to show, and React and React Router log each
+  // rethrow. Any other error still fails the test.
+  const error = console.error;
+  vi.spyOn(console, "error").mockImplementation((...data) => {
+    if (!data.some(isRouteErrorResponse)) error(...data);
+  });
   render(<Stub initialEntries={[url]} />);
 }
 

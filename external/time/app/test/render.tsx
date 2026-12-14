@@ -93,6 +93,12 @@ export function contextOf(
 }
 
 /**
+ * A route that only redirects. React Router renders a route before its
+ * loader runs, and warns of an empty page at one without a Component.
+ */
+const redirects = () => null;
+
+/**
  * Renders Time's pages at `url`, as `app/routes.ts` lays them out, with
  * `data` in the router context as the root middleware leaves it. `grants`
  * are what FGA grants the User, who is past the App gate: an
@@ -116,6 +122,7 @@ export function renderAt(
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         id: "root",
         loader: () => ({ shellOrigin }),
         Component: TestRoot,
@@ -180,8 +187,16 @@ export function renderAt(
               },
             ],
           },
-          { path: "workers", loader: workersRedirectLoader },
-          { path: "workers/:id", loader: workerRedirectLoader },
+          {
+            path: "workers",
+            loader: workersRedirectLoader,
+            Component: redirects,
+          },
+          {
+            path: "workers/:id",
+            loader: workerRedirectLoader,
+            Component: redirects,
+          },
           { path: "*", Component: NotFound, loader: notFoundLoader },
         ],
       },

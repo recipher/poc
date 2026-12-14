@@ -292,10 +292,16 @@ describe("TimeSubscriber", () => {
   ])(
     "acknowledges %s, which Time doesn't copy",
     async (detailType, source, detail) => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
       await expect(handler(batch(detailType, detail, source))).resolves.toEqual(
         {
           batchItemFailures: [],
         },
+      );
+
+      expect(warn).toHaveBeenCalledWith(
+        `Acknowledged "${detailType}" from ${source}: no Copy is kept of it`,
       );
     },
   );

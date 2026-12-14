@@ -2,7 +2,7 @@
 import { testDb } from "@poc/db/testing";
 import type { EntitiesEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
@@ -210,6 +210,7 @@ describe("announcing Legal Entities", () => {
   });
 
   it("keeps an Event the Bus refuses in the outbox, and the write stands", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const refusing = memoryPublisher<EntitiesEvent>({
       throws: new Error("The Bus is down"),
     });
@@ -250,6 +251,10 @@ describe("announcing Legal Entities", () => {
       "Legal Entity archived",
     ]);
     expect(await outbox()).toEqual([]);
+    expect(error).toHaveBeenCalledWith(
+      "Couldn't publish the outbox after a write; the sweep will.",
+      new Error("The Bus is down"),
+    );
   });
 
   it("announces nothing for a write it refuses", async () => {
