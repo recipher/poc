@@ -924,6 +924,7 @@ describe("Balances with a Carry-over", () => {
     expect(balance.getByText("use by 31 Mar")).toHaveClass("text-amber-700");
     expect(balance.getByText("This year’s")).toBeVisible();
     expect(balance.getByText("25 of 25 left")).toBeVisible();
+    expect(screen.queryByText(/Only an Administrator/)).toBeNull();
   });
 
   it("gives the days to go in the last fortnight", async () => {
