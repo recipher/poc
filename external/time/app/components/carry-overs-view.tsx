@@ -1,4 +1,4 @@
-import { AdjustmentsHorizontalIcon } from "@heroicons/react/16/solid";
+import { PencilIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { Pager } from "@poc/ui/components/pager";
 import { cn } from "@poc/ui/lib/utils";
@@ -292,7 +292,7 @@ function CarryOverTableRow({
             })
           }
         >
-          <AdjustmentsHorizontalIcon aria-hidden className="size-4" />
+          <PencilIcon aria-hidden className="size-4" />
         </Button>
       </td>
     </tr>
