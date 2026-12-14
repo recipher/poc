@@ -11,10 +11,11 @@ import {
 import { applyToCopy } from "@poc/events/server";
 import { listCache } from "@poc/fga/server";
 import type { Country } from "@poc/ui/lib/countries";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
+import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
 import {
   beforeCalendarChange,
   cancelRequested,
@@ -22,6 +23,7 @@ import {
   recount,
   systemCauses,
 } from "./recount.server.ts";
+import { lockWorker } from "./time-off-core.server.ts";
 
 /** What a Worker's Working days rest on, of their own. */
 interface Placed {
@@ -62,9 +64,15 @@ function causeOf(was: Placed, is: Placed): RecountCause | undefined {
  *
  * Before it applies a newer Event that changes the Leaving date, it writes
  * the Worker's Open Absence up to `today`, stopping at the old Leaving date
- * (`beforeCalendarChange`), so the days it counted stay counted. A changed
- * Leaving date or Start date stores and recounts nothing else, and writes
- * no Change and no Event: Entitlements and Balances follow when read.
+ * (`beforeCalendarChange`), so the days it counted stay counted. A newer
+ * Event that changes the Start date or Leaving date fixes the Worker's
+ * Carry-overs again (`fixCarryOversAgain`), under their lock (ADR 0067):
+ * those of the closed Leave years between the old date and the new, their
+ * stored Allowance pro-rated to the new dates, carrying nothing where the
+ * Worker is no longer employed on the anchor day, then on down the chain,
+ * each one changed with its Change by System, "Start date changed" or
+ * "Leaving date changed". It recounts nothing and announces nothing:
+ * Entitlements and Balances of open Leave years follow when read.
  */
 export async function receiveWorker(
   db: Kysely<DB>,
@@ -81,6 +89,7 @@ export async function receiveWorker(
         "region",
         "accountId",
         "archived",
+        "startDate",
         "leavingDate",
         "version",
       ])
@@ -123,6 +132,12 @@ export async function receiveWorker(
       await cancelRequested(trx, worker.id, today);
     }
     if (applied && cause) await recount(trx, [worker.id], today, cause);
+    if (applied && newer) {
+      await fixForEmployment(trx, worker.id, today, {
+        startDate: [held.startDate, worker.startDate],
+        leavingDate: [held.leavingDate, leavingDate],
+      });
+    }
     if (!applied || event.detailType === workerAnnouncedDetailType) return;
     const accounts = [worker.accountId, before?.accountId].filter(
       (id) => typeof id === "string",
@@ -134,4 +149,47 @@ export async function receiveWorker(
       ]),
     ]);
   });
+}
+
+/** The last day there is, for a Leaving date there isn't. */
+const never = "9999-12-31";
+
+/**
+ * Fixes the Worker's Carry-overs again, in `trx` under their lock, for a
+ * Start date or Leaving date that changed from the first of each pair to
+ * the second: those whose closed Leave year lies between the two, then on
+ * down the chain (`fixCarryOversAgain`), the Start date's first.
+ */
+async function fixForEmployment(
+  trx: Transaction<DB>,
+  workerId: string,
+  today: string,
+  changed: {
+    startDate: [string, string];
+    leavingDate: [string | null, string | null];
+  },
+): Promise<void> {
+  const [wasStart, isStart] = changed.startDate;
+  const [wasLeaving, isLeaving] = changed.leavingDate.map(
+    (date) => date ?? never,
+  ) as [string, string];
+  const fixes = [
+    { was: wasStart, is: isStart, cause: carryOverCauses.startDateChanged },
+    {
+      was: wasLeaving,
+      is: isLeaving,
+      cause: carryOverCauses.leavingDateChanged,
+    },
+  ].filter(({ was, is }) => was !== is);
+  if (fixes.length === 0) return;
+  await lockWorker(trx, workerId);
+  for (const { was, is, cause } of fixes) {
+    await fixCarryOversAgain(trx, {
+      workerId,
+      from: was < is ? was : is,
+      to: was < is ? is : was,
+      cause,
+      today,
+    });
+  }
 }
