@@ -3,6 +3,8 @@ import { searchOf } from "@poc/ui/lib/search-string";
 import { useCallback } from "react";
 import { useLocation, useNavigate } from "react-router";
 
+import { type CarryOverFilter, isCarryOverFilter } from "./carry-overs-view.ts";
+
 /**
  * What Team's list shows: page `page` of the Workers matching `query`, in
  * use or Archived, and only those with something to decide, or everyone.
@@ -84,21 +86,29 @@ export function keepTeamSearch(search: string) {
 /** How many Adjustments the Entitlements tab lists at first, and more each time. */
 export const adjustmentsShown = 20;
 
+/** The Entitlements tab's two views, under one Worker search. */
+export type EntitlementsView = "entitlements" | "carry-overs";
+
 /**
  * What the Entitlements tab shows: page `page` of the Workers matching
- * `query`, the Worker chosen, if any, and how many Adjustments it lists.
+ * `query`, the Worker chosen, if any, and how many Adjustments it lists;
+ * or, in the Carry-overs `view`, the Carry-overs of every Worker matching
+ * `query`, narrowed by `filter`, if any.
  */
 export interface EntitlementsSearch {
   query: string;
   page: number;
   worker?: string;
   adjustments: number;
+  view: EntitlementsView;
+  filter?: CarryOverFilter;
 }
 
 /** The Entitlements tab's search in a URL's search string. */
 export function entitlementsSearchOf(search: string): EntitlementsSearch {
   const params = new URLSearchParams(search);
   const shown = Number(params.get("adjustments"));
+  const filter = params.get("filter");
   return {
     query: params.get("q") ?? "",
     page: pageOf(params.get("page")),
@@ -107,19 +117,24 @@ export function entitlementsSearchOf(search: string): EntitlementsSearch {
       Number.isInteger(shown) && shown > adjustmentsShown
         ? Math.min(shown, 1000)
         : adjustmentsShown,
+    view: params.get("view") === "carry-overs" ? "carry-overs" : "entitlements",
+    ...(isCarryOverFilter(filter) ? { filter } : {}),
   };
 }
 
 /**
  * The Entitlements tab's search: `?q=…`, `page=N` after the first,
  * `worker=<id>` for the Worker chosen and `adjustments=N` for more than
- * the first Adjustments.
+ * the first Adjustments; `view=carry-overs` for the Carry-overs view, and
+ * `filter=<key>` for a filter of it.
  */
 export function entitlementsSearchFor({
   query,
   page,
   worker,
   adjustments,
+  view,
+  filter,
 }: EntitlementsSearch) {
   const params = new URLSearchParams();
   const q = query.trim();
@@ -128,6 +143,10 @@ export function entitlementsSearchFor({
   if (worker) params.set("worker", worker);
   if (adjustments > adjustmentsShown) {
     params.set("adjustments", String(adjustments));
+  }
+  if (view === "carry-overs") {
+    params.set("view", view);
+    if (filter) params.set("filter", filter);
   }
   return searchOf(params);
 }
