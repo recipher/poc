@@ -56,18 +56,20 @@ describe("The carry sum", () => {
 });
 
 describe("The expiry date", () => {
-  it("is the day before the anchor plus the expiry's months", () => {
+  it("is the anchor plus the expiry's months, less a day", () => {
+    expect(expiryDateOf("2027-05-01", 1)).toBe("2027-05-31");
+    expect(expiryDateOf("2027-03-01", 1)).toBe("2027-03-31");
     expect(expiryDateOf("2027-01-01", 3)).toBe("2027-03-31");
-    expect(expiryDateOf("2027-01-01", 1)).toBe("2027-01-31");
-    expect(expiryDateOf("2027-01-01", 11)).toBe("2027-11-30");
-    expect(expiryDateOf("2027-04-01", 6)).toBe("2027-09-30");
-  });
-
-  it("is clamped to a shorter month's last day", () => {
+    expect(expiryDateOf("2027-06-15", 3)).toBe("2027-09-14");
     expect(expiryDateOf("2027-01-01", 2)).toBe("2027-02-28");
     expect(expiryDateOf("2028-01-01", 2)).toBe("2028-02-29");
-    expect(expiryDateOf("2027-04-01", 1)).toBe("2027-04-30");
     expect(expiryDateOf("2027-04-01", 11)).toBe("2028-02-29");
+  });
+
+  it("clamps the months to a shorter month's last day before taking the day off", () => {
+    expect(expiryDateOf("2027-01-31", 1)).toBe("2027-02-27");
+    expect(expiryDateOf("2028-01-31", 1)).toBe("2028-02-28");
+    expect(expiryDateOf("2027-03-31", 1)).toBe("2027-04-29");
   });
 
   it("is none where carried days never expire", () => {
