@@ -233,8 +233,17 @@ function Row({
                     {i > 0 && (
                       <BreakChip before={stretches[i - 1]!} after={stretch} />
                     )}
-                    <span className="inline-flex h-8 items-center rounded-md bg-sky-600 px-3 text-sm text-white tabular-nums">
-                      {stretch.start}–{stretch.end}
+                    {/* The open row's box, size for size: two time
+                        fields, "to", and the Remove button's room. */}
+                    <span className="inline-flex items-center gap-1 rounded-md border border-sky-600 bg-sky-600 px-1 py-0.5 text-sm text-white tabular-nums">
+                      <span className="flex h-7 w-24 items-center px-2.5">
+                        {stretch.start}
+                      </span>
+                      <span className="text-white/70">to</span>
+                      <span className="flex h-7 w-24 items-center px-2.5">
+                        {stretch.end}
+                      </span>
+                      <span className="size-4" />
                     </span>
                   </span>
                 ))}
