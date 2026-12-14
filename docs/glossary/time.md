@@ -1,6 +1,6 @@
 # Time
 
-The Leave and Absence of **Workers**, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how.
+The Leave and Absence of **Workers**, and the time they worked, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how, and whether they must record their time.
 
 Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner** and **Workforce manager** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Start date**, **Leaving date**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
 
@@ -34,6 +34,10 @@ _Avoid_: Leave type, absence code, reason, category
 The section of the Time **App** where a **User** who is a **Worker** sees their own **Time off**, calendar and **Balances**, asks for **Leave** and reports **Absence**. Nobody else acts there for them.
 _Avoid_: My leave, self-service, dashboard
 
+**My timesheet**:
+The section of the Time **App** where a **User** who is a **Worker** records their own **Timesheet**. It is there for a **Worker** whose **Timesheet** is Required or Optional, and, read-only, for one whose **Timesheet** is Off who has recorded before.
+_Avoid_: My time, my hours, time tracking
+
 **Team**:
 The section of the Time **App** where a **User** sees the **Workers** they are an **Approver** of, with their **Time off** and **Balances**, decides their requests and records for them. Nobody sets a Team: it is whoever the **User** is an **Approver** of at that moment, and is not a group of **Workers**.
 _Avoid_: Team (as a group of **Workers**), department, direct reports, my people
@@ -41,7 +45,7 @@ _Avoid_: Team (as a group of **Workers**), department, direct reports, my people
 ### Policies
 
 **Policy**:
-The **Types** a group of **Workers** may take, and each one's settings: whether it needs approval in advance, how far it may be backdated, and whether it counts against an **Entitlement**, with what **Allowance**, and for one that counts, how much a **Carry-over** may hold, when it expires, and whether a deficit carries over too. It also sets when its **Workers**' **Leave year** starts. It lists only the **Types** it adds to or sets differently from the **Policy** above it. One that lists none and sets no **Leave year** changes nothing for its **Workers**, and an **Administrator** may remove it; the **Default Policy** is never removed.
+The **Types** a group of **Workers** may take, and each one's settings: whether it needs approval in advance, how far it may be backdated, and whether it counts against an **Entitlement**, with what **Allowance**, and for one that counts, how much a **Carry-over** may hold, when it expires, and whether a deficit carries over too. It also sets when its **Workers**' **Leave year** starts, and their **Timesheet**. It lists only the **Types** it adds to or sets differently from the **Policy** above it. One that lists none and sets no **Leave year** or **Timesheet** changes nothing for its **Workers**, and an **Administrator** may remove it; the **Default Policy** is never removed.
 _Avoid_: Plan, scheme, rule set, leave policy
 
 **Default Policy**:
@@ -59,6 +63,12 @@ _Avoid_: Client policy, company policy, custom policy
 **Effective Policy**:
 What a **Worker** may take: their **Account Policy**, **Country Policy** and the **Default Policy** taken together, for the **Worker**'s own **Country**. An **Unallocated** **Worker**'s has no **Account Policy**.
 _Avoid_: Assigned policy, resolved policy, applicable policy
+
+### Timesheets
+
+**Timesheet**:
+One **Worker**'s record of when they worked, day by day. Their **Effective Policy** makes it Required, from a date, so their days from then until their **Leaving date** need a record; Optional, so they may record but needn't; or Off, so they can't. An **Account Policy** may raise its **Country Policy**'s setting but never lower it. It is the **Worker**'s own record and nobody approves it.
+_Avoid_: Time record, attendance, hours, registro, clocking, Schedule (an **Entities** term)
 
 ### Deciding
 
