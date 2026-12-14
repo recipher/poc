@@ -14,11 +14,13 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { carriedUseOf, expiryDateOf } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
+import { effectivePolicy } from "../lib/effective-policy.ts";
 import {
   announcesNothing,
   eachApart,
   readCarryOvers,
 } from "./carry-overs.server.ts";
+import { createPoliciesData } from "./policies.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 
@@ -38,7 +40,8 @@ interface Candidate {
 /**
  * Sends the reminders due on `today`: for every Carry-over within
  * `reminderLead` days of its expiry date, not yet expired and not yet
- * reminded, of a Worker in use who hasn't left, whose carried days some
+ * reminded, of a Worker in use who hasn't left, of a Type that counts
+ * against an Entitlement in their Effective Policy today, whose carried days some
  * would lapse, counting all Standing Time off of its Type from its anchor
  * up to and including the expiry date (Requested included) as use, puts
  * a `Carry-over expiring` Event by System in the outbox and sets its
@@ -56,14 +59,20 @@ export async function remindCarryOvers(
   const rows = await db
     .selectFrom("carryOvers")
     .innerJoin("workerCopies", "workerCopies.id", "carryOvers.workerId")
+    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
     .innerJoin("types", "types.id", "carryOvers.typeId")
-    .select([
+    .select((eb) => [
       "carryOvers.id",
       "carryOvers.workerId",
       "carryOvers.typeId",
       "types.name as typeName",
       "carryOvers.anchor",
       "carryOvers.expiryMonths",
+      "workerCopies.country",
+      "workerCopies.accountId",
+      eb.fn
+        .coalesce("accountCopies.archived", eb.val(false))
+        .as("accountArchived"),
     ])
     .where("carryOvers.remindedAt", "is", null)
     .where("carryOvers.days", ">", sql<string>`0`)
@@ -81,13 +90,30 @@ export async function remindCarryOvers(
     .orderBy("carryOvers.anchor")
     .orderBy("carryOvers.id")
     .execute();
+  const policies = createPoliciesData(db, SYSTEM, announcesNothing);
+  const [inUse, types] = await Promise.all([
+    policies.policiesInUse(),
+    policies.listTypes(),
+  ]);
   const due = rows.flatMap((row): Candidate[] => {
     const expiryDate = expiryDateOf(row.anchor, row.expiryMonths);
     if (expiryDate === null) return [];
     if (today > expiryDate || today < addDays(expiryDate, -reminderLead)) {
       return [];
     }
-    return [{ ...row, expiryDate }];
+    // Days carried of a Type that no longer counts add to nothing.
+    const counts = effectivePolicy({
+      policies: inUse,
+      types,
+      worker: row,
+      accountArchived: row.accountArchived,
+    }).types.some(
+      ({ type, settings }) =>
+        type.id === row.typeId && settings.allowance !== null,
+    );
+    if (!counts) return [];
+    const { id, workerId, typeId, typeName, anchor } = row;
+    return [{ id, workerId, typeId, typeName, anchor, expiryDate }];
   });
   return eachApart(
     db,

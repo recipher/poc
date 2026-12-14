@@ -42,6 +42,7 @@ const andres = worker("Andrés Paredes");
 const jose = worker("José Alvarado");
 // Leaves 31 March 2027.
 const kenji = worker("Kenji Watanabe");
+const grace = worker("Grace Nakato");
 
 const policies = createPoliciesData(db, alice, memoryPublisher());
 
@@ -57,6 +58,7 @@ async function carried(
     expiryMonths = 3,
     deficitCarries = false,
     anchor = "2027-01-01",
+    typeId = annual.id,
   }: {
     days?: number;
     leftOver?: number;
@@ -64,6 +66,7 @@ async function carried(
     expiryMonths?: number | null;
     deficitCarries?: boolean;
     anchor?: string;
+    typeId?: string;
   } = {},
 ) {
   const id = newId();
@@ -72,7 +75,7 @@ async function carried(
     .values({
       id,
       workerId: who.id,
-      typeId: annual.id,
+      typeId,
       yearFirstDay: `${Number(anchor.slice(0, 4)) - 1}${anchor.slice(4)}`,
       yearLastDay: sql<string>`${anchor}::date - 1`,
       anchor,
@@ -239,6 +242,32 @@ describe("Reminding a Worker before carried days lapse", () => {
       none.map(() => false),
     );
     expect(await remindedOf([kenjis])).toEqual({ [kenjis]: true });
+  });
+
+  it("reminds none of a Type that no longer counts against an Entitlement in the Worker's Effective Policy, as it adds to nothing", async () => {
+    const added = await policies.addType({
+      name: "Study leave",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Study leave was refused");
+    const study = added.value;
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(id, study.id, {
+      approval: true,
+      backdating: "none",
+      allowance: 10,
+      carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+    });
+    const graces = await carried(grace, { typeId: study.id });
+    await policies.setPolicyType(id, study.id, {
+      approval: true,
+      backdating: "none",
+      allowance: null,
+      carryOver: { cap: null, expiryMonths: null, deficitCarries: false },
+    });
+
+    expect(await remindCarryOvers(db, "2027-03-11")).toBe(0);
+    expect(await remindedOf([graces])).toEqual({ [graces]: false });
   });
 
   it("reminds each once: a second run sends nothing more", async () => {
