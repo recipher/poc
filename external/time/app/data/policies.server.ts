@@ -18,8 +18,11 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
+import { resolveType } from "../lib/effective-policy.ts";
 import type {
   Family,
+  Holidays,
+  HolidaysKind,
   LeaveYear,
   PolicyEntry,
   Type,
@@ -69,6 +72,18 @@ export type SetLeaveYearResult = Result<
 >;
 
 /**
+ * What setting a Policy's Holidays did: gave the Policy as it is now, or
+ * refused it because there's no such Policy (`notFound`), or for Floating,
+ * no such Type (`typeNotFound`), an Archived one (`typeArchived`), or one
+ * the Policy's stack doesn't offer as counting against an Entitlement
+ * (`typeNotCounting`).
+ */
+export type SetHolidaysResult = Result<
+  Policy,
+  "notFound" | "typeNotFound" | "typeArchived" | "typeNotCounting"
+>;
+
+/**
  * What withdrawing a Type in a Policy did: as setting one does, or refused
  * because only a Country Policy withdraws a Type (`notCountryPolicy`).
  */
@@ -83,8 +98,9 @@ export type AddPolicyResult = Result<Policy, "accountNotFound">;
 
 /**
  * What removing a Policy did, or why it refused: there's no such Policy in
- * use (`notFound`), or it isn't empty (`notEmpty`): it sets a Type or a
- * Leave year, has Account Policies under it, or is the Default.
+ * use (`notFound`), or it isn't empty (`notEmpty`): it sets a Type, a
+ * Leave year or its Holidays, has Account Policies under it, or is the
+ * Default.
  */
 export type RemovePolicyResult = Result<undefined, "notFound" | "notEmpty">;
 
@@ -100,6 +116,8 @@ export interface Policy {
   leaveYear: LeaveYear | null;
   /** What it says of each Type it sets or withdraws, by the Type's id. */
   entries: Record<string, PolicyEntry>;
+  /** What it makes Holidays, or `null` to leave them to the layer above. */
+  holidays: Holidays | null;
 }
 
 /** A Policy as the list of Policies shows it. */
@@ -203,7 +221,7 @@ export interface PoliciesData {
   ): Promise<AddPolicyResult>;
   /**
    * Removes the empty Policy with `id`, by the User, with an Edited Change:
-   * one that sets no Type and no Leave year and, for a Country Policy, has
+   * one that sets no Type, Leave year or Holidays and, for a Country Policy, has
    * no Account Policy in use under it. Adding it again revives it.
    */
   removePolicy(id: string): Promise<RemovePolicyResult>;
@@ -266,6 +284,18 @@ export interface PoliciesData {
     policyId: string,
     leaveYear: LeaveYear | null,
   ): Promise<SetLeaveYearResult>;
+  /**
+   * Makes the Policy with `policyId`'s Holidays Fixed, Floating into a Type,
+   * or with `null` leaves them to the layer above, by the User: one Edited
+   * Change on the Policy, its `holidays` field, and the Policy a version on.
+   * The Default may leave them unset, meaning Fixed. Floating is refused
+   * into a Type the Policy's own stack doesn't offer as counting against an
+   * Entitlement. The Holidays it has already write nothing.
+   */
+  setHolidays(
+    policyId: string,
+    holidays: Holidays | null,
+  ): Promise<SetHolidaysResult>;
 }
 
 /** Each route's `PoliciesData`, which the root middleware sets for the request. */
@@ -427,6 +457,8 @@ const policyColumns = [
   "accountId",
   "leaveYearMonth",
   "leaveYearDay",
+  "holidays",
+  "holidaysTypeId",
   "removed",
 ] as const;
 
@@ -437,8 +469,21 @@ type PolicyRow = {
   accountId: string | null;
   leaveYearMonth: number | null;
   leaveYearDay: number | null;
+  holidays: HolidaysKind | null;
+  holidaysTypeId: string | null;
   removed: boolean;
 };
+
+/** A Policy's Holidays, from its row: `null` when it leaves them unset. */
+function holidaysOf({
+  holidays,
+  holidaysTypeId,
+}: Pick<PolicyRow, "holidays" | "holidaysTypeId">): Holidays | null {
+  if (holidays === null) return null;
+  return holidays === "floating"
+    ? { kind: "floating", typeId: holidaysTypeId! }
+    : { kind: "fixed" };
+}
 
 /** The fields every Policy Change compares, beside the Types it touched. */
 const policyChangeFields = ({
@@ -448,6 +493,8 @@ const policyChangeFields = ({
   accountId,
   leaveYearMonth,
   leaveYearDay,
+  holidays,
+  holidaysTypeId,
   removed,
 }: PolicyRow) => ({
   id,
@@ -456,6 +503,7 @@ const policyChangeFields = ({
   accountId,
   leaveYearMonth,
   leaveYearDay,
+  holidays: holidaysOf({ holidays, holidaysTypeId }),
   removed,
 });
 
@@ -473,6 +521,7 @@ function policyOf(row: PolicyRow, types: readonly PolicyTypeRow[]): Policy {
     entries: Object.fromEntries(
       types.map((type) => [type.typeId, entryOf(type)]),
     ),
+    holidays: holidaysOf(row),
   };
 }
 
@@ -552,6 +601,8 @@ export function createPoliciesData(
     set: {
       leaveYearMonth?: number | null;
       leaveYearDay?: number | null;
+      holidays?: HolidaysKind | null;
+      holidaysTypeId?: string | null;
       removed?: boolean;
     } = {},
   ) {
@@ -743,6 +794,60 @@ export function createPoliciesData(
         }
         return { ok: true, value: await readPolicy(trx, policyId) };
       });
+  }
+
+  /**
+   * Why `policy`'s Holidays can't float into the Type with `typeId`, read
+   * in `trx`: there's no such Type, it's Archived, or `policy`'s own stack
+   * (the Default, its Country's, itself) doesn't offer it as counting
+   * against an Entitlement. Nothing when they can. The Type is
+   * share-locked, so an Archive waits for this write.
+   */
+  async function floatingRefusal(
+    trx: Transaction<DB>,
+    policy: PolicyRow,
+    typeId: string,
+  ) {
+    const type = ulid.test(typeId)
+      ? await trx
+          .selectFrom("types")
+          .select("archived")
+          .where("id", "=", typeId)
+          .forShare()
+          .executeTakeFirst()
+      : undefined;
+    if (!type) return "typeNotFound" as const;
+    if (type.archived) return "typeArchived" as const;
+    // The layers above it, the Default first: none for the Default, and
+    // its Country's too for an Account Policy.
+    const above =
+      policy.country === null
+        ? []
+        : await trx
+            .selectFrom("policies")
+            .select("id")
+            .where("removed", "=", false)
+            .where((eb) =>
+              eb.or([
+                eb("country", "is", null),
+                eb.and([
+                  eb("country", "=", policy.country as Country),
+                  eb("accountId", "is", null),
+                  eb.lit(policy.accountId !== null),
+                ]),
+              ]),
+            )
+            .orderBy(sql`country is not null`)
+            .execute();
+    const stack = await Promise.all(
+      [...above.map(({ id }) => id), policy.id].map((id) =>
+        readPolicy(trx, id),
+      ),
+    );
+    const resolved = resolveType(stack, typeId);
+    return resolved && resolved.settings.allowance !== null
+      ? undefined
+      : ("typeNotCounting" as const);
   }
 
   const typeOf = ({ id, name, family, archived }: Type): Type => ({
@@ -983,6 +1088,7 @@ export function createPoliciesData(
           if (
             current.country === null ||
             current.leaveYearMonth !== null ||
+            current.holidays !== null ||
             setsType ||
             accountsUnder
           ) {
@@ -1107,6 +1213,35 @@ export function createPoliciesData(
           if (
             set.leaveYearMonth !== current.leaveYearMonth ||
             set.leaveYearDay !== current.leaveYearDay
+          ) {
+            await recordPolicyEdit(trx, current, {}, {}, set);
+          }
+          return { ok: true, value: await readPolicy(trx, policyId) };
+        });
+    },
+
+    setHolidays(policyId, holidays) {
+      return db
+        .transaction()
+        .execute(async (trx): Promise<SetHolidaysResult> => {
+          const current = await lockedPolicy(trx, policyId);
+          if (!current) return { ok: false, failure: "notFound" };
+          if (holidays?.kind === "floating") {
+            const refused = await floatingRefusal(
+              trx,
+              current,
+              holidays.typeId,
+            );
+            if (refused) return { ok: false, failure: refused };
+          }
+          const set = {
+            holidays: holidays?.kind ?? null,
+            holidaysTypeId:
+              holidays?.kind === "floating" ? holidays.typeId : null,
+          };
+          if (
+            set.holidays !== current.holidays ||
+            set.holidaysTypeId !== current.holidaysTypeId
           ) {
             await recordPolicyEdit(trx, current, {}, {}, set);
           }

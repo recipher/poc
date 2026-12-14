@@ -166,6 +166,7 @@ export async function policyPageData(
   const removable =
     policy.country !== null &&
     policy.leaveYear === null &&
+    policy.holidays === null &&
     Object.keys(policy.entries).length === 0 &&
     accounts.length === 0;
 

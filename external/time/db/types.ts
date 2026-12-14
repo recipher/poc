@@ -4,7 +4,11 @@
  */
 
 import type { IsoWeekday } from "../app/lib/days.ts";
-import type { BackdatingKind, Family } from "../app/lib/policies.ts";
+import type {
+  BackdatingKind,
+  Family,
+  HolidaysKind,
+} from "../app/lib/policies.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Author } from "@poc/db";
 import type { Closure, SnapshotHoliday } from "@poc/events";
@@ -137,6 +141,8 @@ export interface Policies {
   country: Country | null;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
+  holidays: HolidaysKind | null;
+  holidaysTypeId: string | null;
   id: string;
   leaveYearDay: number | null;
   leaveYearMonth: number | null;

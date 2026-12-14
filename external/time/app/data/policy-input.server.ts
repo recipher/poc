@@ -8,6 +8,7 @@ import {
   mostTypeNameCharacters,
   noCarryOver,
   policyMessages as messages,
+  type Holidays,
   type TypeSettings,
 } from "../lib/policies";
 
@@ -189,3 +190,27 @@ export const leaveYearInput = z.object({
     .min(1, messages.month)
     .max(12, messages.month),
 });
+
+/**
+ * What an Administrator submits to set a Policy's Holidays: `fixed`, or
+ * `floating` with the id of the Type they're added to.
+ */
+export const holidaysInput = z
+  .object({
+    holidays: z.enum(["fixed", "floating"], { error: messages.holidays }),
+    holidaysTypeId: z.string().optional(),
+  })
+  .superRefine(({ holidays, holidaysTypeId }, ctx) => {
+    if (holidays === "floating" && !holidaysTypeId) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["holidaysTypeId"],
+        message: messages.holidaysTypeId,
+      });
+    }
+  })
+  .transform(({ holidays, holidaysTypeId }): Holidays =>
+    holidays === "fixed"
+      ? { kind: "fixed" }
+      : { kind: "floating", typeId: holidaysTypeId! },
+  );

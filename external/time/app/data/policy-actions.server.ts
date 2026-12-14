@@ -1,6 +1,7 @@
 import { data, type RouterContextProvider } from "react-router";
 
 import {
+  holidaysFields,
   leaveYearFields,
   settingsFields,
   typeFields,
@@ -12,6 +13,7 @@ import { policiesDataContext, type PoliciesData } from "./policies.server";
 import {
   addTypeInput,
   fieldErrors,
+  holidaysInput,
   leaveYearInput,
   renameTypeInput,
   typeSettingsInput,
@@ -23,9 +25,11 @@ const refusals = {
   typeNotFound: "That Type isn’t there any more",
   typeArchived: "That Type is Archived: restore it first",
   leaveYearRequired: "The Default Policy always has a Leave year",
+  typeNotCounting:
+    "That Type doesn’t count against an Entitlement in this Policy",
   notCountryPolicy: "Only a Country Policy can withdraw a Type",
   notEmpty:
-    "Only an empty Policy can be removed: hand back its Types and Leave year, and remove its Account Policies, first",
+    "Only an empty Policy can be removed: hand back its Types, Leave year and Holidays, and remove its Account Policies, first",
 } as const;
 
 /** A form's answer, without its `intent`. */
@@ -123,6 +127,18 @@ const writes: Record<string, Write> = {
   async "clear-leave-year"(policies, _values, policyId) {
     if (!policyId) return policyGone;
     return answerOf(await policies.setLeaveYear(policyId, null));
+  },
+  async "set-holidays"(policies, values, policyId) {
+    const parsed = holidaysInput.safeParse(values);
+    if (!parsed.success) {
+      return { errors: fieldErrors(parsed.error, holidaysFields) };
+    }
+    if (!policyId) return policyGone;
+    return answerOf(await policies.setHolidays(policyId, parsed.data));
+  },
+  async "clear-holidays"(policies, _values, policyId) {
+    if (!policyId) return policyGone;
+    return answerOf(await policies.setHolidays(policyId, null));
   },
   async "remove-policy"(policies, _values, policyId) {
     if (!policyId) return policyGone;

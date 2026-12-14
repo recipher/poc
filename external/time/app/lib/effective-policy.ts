@@ -5,7 +5,15 @@
  * column of a stack with it, and later pages resolve a Worker's with it on
  * every read, as nothing stores it.
  */
-import type { LeaveYear, PolicyEntry, Type, TypeSettings } from "./policies.ts";
+import {
+  fixedHolidays,
+  type FloatingHolidaysTrouble,
+  type Holidays,
+  type LeaveYear,
+  type PolicyEntry,
+  type Type,
+  type TypeSettings,
+} from "./policies.ts";
 
 /** One layer of a stack: a Policy, by what it sets. */
 export interface PolicyLayer {
@@ -18,6 +26,8 @@ export interface PolicyLayer {
   leaveYear: LeaveYear | null;
   /** What it sets or withdraws, by Type id: a Type it doesn't list is left to the layer above. */
   entries: Record<string, PolicyEntry>;
+  /** What it makes Holidays, or `null` (or nothing) to leave them to the layer above. */
+  holidays?: Holidays | null;
 }
 
 /** What a stack comes to for one Type: its settings and the layer that set them. */
@@ -60,6 +70,49 @@ export function resolveLeaveYear<L extends PolicyLayer>(
 }
 
 /**
+ * What `stack`'s Holidays are: the nearest layer to the bottom that sets
+ * them, and that layer, or Fixed, from no layer, where none does.
+ */
+export function resolveHolidays<L extends PolicyLayer>(
+  stack: readonly L[],
+): ResolvedHolidays<L> {
+  for (const layer of [...stack].reverse()) {
+    if (layer.holidays) return { holidays: layer.holidays, from: layer };
+  }
+  return { holidays: fixedHolidays, from: undefined };
+}
+
+/** What a stack's Holidays come to, and the layer that set them, if one did. */
+export interface ResolvedHolidays<L extends PolicyLayer = PolicyLayer> {
+  holidays: Holidays;
+  from: L | undefined;
+}
+
+/**
+ * Why Floating Holidays add nothing in `stack`: the Type they float into
+ * is withdrawn by a layer, Archived, doesn't count against an Entitlement,
+ * or is offered by no layer. Nothing when they're Fixed, or float into a
+ * Type that counts.
+ */
+export function floatingHolidaysTrouble(
+  stack: readonly PolicyLayer[],
+  types: readonly Type[],
+): FloatingHolidaysTrouble | undefined {
+  const { holidays } = resolveHolidays(stack);
+  if (holidays.kind === "fixed") return undefined;
+  const resolved = resolveType(stack, holidays.typeId);
+  if (!resolved) {
+    return stack.some((layer) => layer.entries[holidays.typeId] !== undefined)
+      ? "withdrawn"
+      : "notOffered";
+  }
+  if (types.find((type) => type.id === holidays.typeId)?.archived) {
+    return "archived";
+  }
+  return resolved.settings.allowance === null ? "notCounting" : undefined;
+}
+
+/**
  * The stack that applies to a Worker in `country` with the Account
  * `accountId` (`null` when Unallocated): the Default, the Country's Policy
  * if there is one, and the Account's in that Country, unless the Account
@@ -92,6 +145,8 @@ export interface EffectivePolicy<L extends PolicyLayer = PolicyLayer> {
   stack: L[];
   /** When their Leave year starts, the same for every Type. */
   leaveYear: LeaveYear;
+  /** Whether their Holidays are Fixed or Floating, and the layer that says so. */
+  holidays: ResolvedHolidays<L>;
   /**
    * The Types they may take, in `types`' order, with each one's settings
    * and the layer that set them. No Archived Type is offered.
@@ -119,6 +174,7 @@ export function effectivePolicy<L extends PolicyLayer>({
   return {
     stack,
     leaveYear: resolveLeaveYear(stack).leaveYear,
+    holidays: resolveHolidays(stack),
     types: types
       .filter((type) => !type.archived)
       .flatMap((type) => {

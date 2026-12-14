@@ -17,6 +17,7 @@ import { sumText } from "../lib/balances";
 import {
   entrySummary,
   familyNames,
+  holidaysText,
   isFamily,
   monthNames,
 } from "../lib/policies";
@@ -79,6 +80,23 @@ function typeChangeValue(value: unknown) {
   });
 }
 
+/**
+ * What a Policy Change holds of its Holidays, as the Changes view says it:
+ * Fixed, Floating into a Type, or "From the layer above" when unset.
+ */
+function holidaysChangeValue(
+  value: unknown,
+  typeNames: Record<string, string>,
+) {
+  if (value === null) return "From the layer above";
+  const { kind, typeId } = (value ?? {}) as Record<string, unknown>;
+  if (kind === "fixed") return holidaysText({ kind }, () => undefined);
+  if (kind === "floating" && typeof typeId === "string") {
+    return holidaysText({ kind, typeId }, (id) => typeNames[id]);
+  }
+  return rawValue(value);
+}
+
 /** How the Changes view shows each field of a Policy's and a Type's Changes. */
 function fieldsOf({
   typeNames,
@@ -103,6 +121,10 @@ function fieldsOf({
         typeof value === "number" && monthNames[value - 1]
           ? monthNames[value - 1]
           : rawValue(value),
+    },
+    holidays: {
+      label: "Holidays",
+      format: (value) => holidaysChangeValue(value, typeNames),
     },
     name: { label: "Name" },
     family: {
