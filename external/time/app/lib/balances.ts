@@ -10,6 +10,10 @@ import {
   type CarriedUse,
   type CarryOver,
   carriedUseOf,
+  forecastOf,
+  forecastsFrom,
+  type YearEnd,
+  yearEndedOf,
 } from "./carry-overs.ts";
 import { dayMonthText, dayNumber, shortDayText } from "./days.ts";
 import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
@@ -214,6 +218,12 @@ export interface Balance {
   booked: number;
   awaiting: number;
   left: number;
+  /**
+   * What the year's end does to it, only when something is left or over:
+   * once the year has ended, what its Carry-over carried and lapsed; in
+   * the year's last three months, a forecast as the Policy stands today.
+   */
+  yearEnd?: YearEnd;
 }
 
 /**
@@ -221,7 +231,11 @@ export interface Balance {
  * of their Effective Policy (its `leaveYear` and `types`) that counts
  * against an Entitlement, in its order: each Entitlement from the Start
  * date `startDate` to the Leaving date `leavingDate`, if any, less the Standing `days` falling in that Leave year,
- * a day gone once it's before `today`.
+ * a day gone once it's before `today`. Each says what the year's end does
+ * to it (`yearEnd`), where something is left or over: what its stored
+ * Carry-over fixed once it has ended, or, in its last three months,
+ * what would carry over and lapse by the rule of `types` today, for a
+ * Worker still employed the day after it ends.
  */
 export function balancesOf({
   leaveYear,
@@ -271,6 +285,18 @@ export function balancesOf({
       else if (day.date < today) taken += day.amount;
       else booked += day.amount;
     }
+    const left = entitlement.days - taken - booked - awaiting;
+    const ended = closing(
+      carryOvers.filter(({ typeId }) => typeId === type.id),
+      bounds,
+    );
+    const yearEnd = ended
+      ? yearEndedOf(ended)
+      : today >= forecastsFrom(bounds) &&
+          today <= bounds.end &&
+          (leavingDate === null || leavingDate > bounds.end)
+        ? forecastOf(left, settings.carryOver, bounds)
+        : undefined;
     return [
       {
         type: { id: type.id, name: type.name, family: type.family },
@@ -280,7 +306,8 @@ export function balancesOf({
         taken,
         booked,
         awaiting,
-        left: entitlement.days - taken - booked - awaiting,
+        left,
+        ...(yearEnd && yearEnd.left !== 0 ? { yearEnd } : {}),
       },
     ];
   });
@@ -296,6 +323,35 @@ export interface Leaves {
   left: number;
   /** How many of its days are more than was left, or 0. */
   more: number;
+  /**
+   * Where the Type has unexpired carried days left in the Leave year, what
+   * each pot goes from and to: carried days first, then this year's.
+   */
+  pots?: Pots;
+}
+
+/** What a request takes of one pot of a Balance, and what it goes from and to. */
+export interface Pot {
+  /** The request's days it takes. */
+  days: number;
+  /** What's left of it before the request. */
+  from: number;
+  /** What's left of it with the request, below nothing when overdrawn. */
+  to: number;
+}
+
+/** A Carry-over's unexpired days as a pot a request takes from. */
+export interface CarriedPot extends Pot {
+  /** The last day they may be used, or none where they never expire. */
+  expiryDate: string | null;
+  /** Whether the request has days after `expiryDate`, which can't come from it. */
+  afterExpiry: boolean;
+}
+
+/** What a request takes of each pot of a Leave year's Balance. */
+export interface Pots {
+  carried: CarriedPot[];
+  thisYears: Pot;
 }
 
 /**
@@ -321,15 +377,106 @@ export function leavesOf(
       .reduce((total, { amount }) => total + amount, 0);
     if (days === 0) continue;
     const left = awaiting ? balance.left : balance.left - days;
+    const pots = awaiting ? undefined : potsOf(balance, counted);
     leaves.push({
       year: balance.year,
       bounds: balance.bounds,
       days,
       left,
       more: Math.min(days, Math.max(0, -left)),
+      ...(pots ? { pots } : {}),
     });
   }
   return leaves.sort((a, b) => a.year - b.year);
+}
+
+/**
+ * What a request not yet counted, of `counted` days, takes of each pot of
+ * `balance` (ADR 0073): of each Carry-over's unexpired unused days first,
+ * its days from the anchor to the expiry date, then the rest of this
+ * year's own. None where the Balance has no unexpired carried days left.
+ */
+function potsOf(
+  balance: Balance,
+  counted: readonly { date: string; amount: number }[],
+): Pots | undefined {
+  const { start, end } = balance.bounds;
+  const { carryOvers = [], uses = [] } = balance.entitlement;
+  const inYear = counted.filter(({ date }) => date >= start && date <= end);
+  const carried: CarriedPot[] = [];
+  let unusedBefore = 0;
+  let fromCarried = 0;
+  carryOvers.forEach((carryOver, index) => {
+    const use = uses[index];
+    if (carryOver.days <= 0 || !use || use.expired || use.unused === 0) return;
+    const { expiryDate } = use;
+    const inWindow = inYear
+      .filter(
+        ({ date }) =>
+          date >= carryOver.anchor &&
+          (expiryDate === null || date <= expiryDate),
+      )
+      .reduce((total, { amount }) => total + amount, 0);
+    // Carried days are used in order: what an earlier pot took is gone.
+    const days = Math.min(use.unused, Math.max(0, inWindow - fromCarried));
+    unusedBefore += use.unused;
+    fromCarried += days;
+    carried.push({
+      days,
+      from: use.unused,
+      to: use.unused - days,
+      expiryDate,
+      afterExpiry:
+        expiryDate !== null && inYear.some(({ date }) => date > expiryDate),
+    });
+  });
+  if (carried.length === 0) return undefined;
+  const total = inYear.reduce((sum, { amount }) => sum + amount, 0);
+  // What's left of the Balance less its unexpired carried days is this
+  // year's own: the carried days lapsed are already off it.
+  const from = balance.left - unusedBefore;
+  const days = total - fromCarried;
+  return { carried, thisYears: { days, from, to: from - days } };
+}
+
+/**
+ * For an Approver deciding a request awaiting a decision, of the Type
+ * `typeId` and `counted` days, a line for each Carry-over it uses days of
+ * that would otherwise lapse: what Standing `days` use of it on `today`
+ * with the request, against without it. Nothing for carried days that
+ * never expire or have expired, nor where the request uses none of them.
+ */
+export function carriedUsedText(
+  balances: readonly Balance[],
+  typeId: string,
+  counted: readonly { date: string; amount: number }[],
+  days: readonly StandingDay[],
+  today: string,
+): string[] {
+  return balances.flatMap(({ type, bounds, entitlement }) => {
+    if (type.id !== typeId) return [];
+    const within = ({ date }: { date: string }) =>
+      date >= bounds.start && date <= bounds.end;
+    // The year's Standing days without the request's: its own days taken
+    // off, as negative amounts the use sums.
+    const without = [
+      ...days.filter((day) => day.typeId === typeId && within(day)),
+      ...counted
+        .filter(within)
+        .map(({ date, amount }) => ({ typeId, date, amount: -amount })),
+    ];
+    const { carryOvers = [], uses = [] } = entitlement;
+    return carryOvers.flatMap((carryOver, index) => {
+      const use = uses[index];
+      if (!use || use.expired || use.expiryDate === null) return [];
+      const saved = use.used - carriedUseOf(carryOver, without, today).used;
+      return saved > 0
+        ? [
+            `Uses ${daysText(saved)} carried over, which lapse after ${shortDayText(use.expiryDate)}.`,
+          ]
+        : [];
+    });
+  });
 }
 
 /** A Balance's days left as the pages say them: "3 days left", "2 days over". */
@@ -520,6 +667,57 @@ function carriedDateOf(
   };
 }
 
+/**
+ * A Leave year's end as its card's row says it: when (`when`), what
+ * carries over and lapses (`what`), a deficit in one sentence, and, for a
+ * forecast, that it's as the Policy stands, beside the date carried days
+ * would be usable to (`detail`). Once ended, what did, with no detail.
+ */
+export function yearEndText(yearEnd: YearEnd): {
+  when: string;
+  what: string;
+  detail?: string;
+} {
+  const { ended, left, carried, lapse, deficitCarries, expiryDate } = yearEnd;
+  const when = ended
+    ? "When the year ended:"
+    : `On ${dayMonthText(yearEnd.lastDay)}:`;
+  if (left < 0) {
+    const over = `${daysText(-left)} over`;
+    const what = ended
+      ? deficitCarries
+        ? `${over} carried into the next`
+        : `${over} were written off`
+      : deficitCarries
+        ? `${over} will carry into next year`
+        : `${over} will be written off`;
+    return ended ? { when, what } : { when, what, detail: stands };
+  }
+  const parts = [
+    carried > 0
+      ? `${daysText(carried)} ${ended ? "carried over" : "will carry over"}`
+      : `nothing ${ended ? "carried over" : "will carry over"}`,
+    ...(lapse > 0
+      ? [`${daysText(lapse)} ${ended ? "lapsed" : "will lapse"}`]
+      : []),
+  ];
+  const what = parts.join(" · ");
+  if (ended) return { when, what };
+  return {
+    when,
+    what,
+    detail:
+      carried <= 0
+        ? stands
+        : expiryDate === null
+          ? `never expiring, ${stands}`
+          : `usable to ${dayMonthText(expiryDate)}, ${stands}`,
+  };
+}
+
+/** What a forecast says it is. */
+const stands = "as the Policy stands";
+
 /** Why pro-rating brought an Allowance to `days`, in a sentence. */
 function proRatedText({ from, to, days: of_, of }: ProRating, days: number) {
   const start = from && `the Start date, ${shortDayText(from)}`;
@@ -545,16 +743,57 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
       ? ` in the Leave year to ${shortDayText(entry.bounds.end)}`
       : "";
   return {
-    leaves: leaves.map((entry) =>
-      entry.left < 0
-        ? `Leaves ${typeName} ${daysText(-entry.left)} over${inYear(entry)}.`
-        : `Leaves ${daysText(entry.left)} of ${typeName}${inYear(entry)}.`,
-    ),
-    warnings: leaves
-      .filter(({ more }) => more > 0)
-      .map(
-        (entry) =>
-          `That’s ${daysText(entry.more)} more ${typeName} than is left${inYear(entry)}.`,
-      ),
+    leaves: leaves.flatMap((entry) => {
+      if (entry.pots) {
+        const [first, ...rest] = potsText(entry.pots);
+        return [
+          leaves.length > 1
+            ? `In the Leave year to ${shortDayText(entry.bounds.end)}: ${first}`
+            : first!,
+          ...rest,
+        ];
+      }
+      return [
+        entry.left < 0
+          ? `Leaves ${typeName} ${daysText(-entry.left)} over${inYear(entry)}.`
+          : `Leaves ${daysText(entry.left)} of ${typeName}${inYear(entry)}.`,
+      ];
+    }),
+    warnings: [
+      ...leaves.flatMap(({ pots }) => (pots ? lapsingText(pots) : [])),
+      ...leaves
+        .filter(({ more }) => more > 0)
+        .map(
+          (entry) =>
+            `That’s ${daysText(entry.more)} more ${typeName} than is left${inYear(entry)}.`,
+        ),
+    ],
   };
 }
+
+/** A pot's from and to: "3 → 1 left", "2 → 1 over". */
+const fromToText = ({ from, to }: Pot) =>
+  `${from} → ${to < 0 ? `${-to} over` : `${to} left`}`;
+
+/** Each pot a request takes from, a line each, carried days first. */
+const potsText = ({ carried, thisYears }: Pots) => [
+  ...carried.map(
+    (pot) =>
+      `${pot.days} from carried over (${pot.expiryDate === null ? "never expire" : `use by ${dayMonthText(pot.expiryDate)}`}): ${fromToText(pot)}`,
+  ),
+  `${thisYears.days} from this year’s: ${fromToText(thisYears)}`,
+];
+
+/**
+ * A warning for each pot of carried days that will still lapse with the
+ * request, saying where it has days after the expiry date that those
+ * can't come from carried over.
+ */
+const lapsingText = ({ carried }: Pots) =>
+  carried.flatMap(({ expiryDate, to, afterExpiry }) =>
+    expiryDate === null || to <= 0
+      ? []
+      : [
+          `${afterExpiry ? `Days after ${dayMonthText(expiryDate)} can’t come from carried over: ` : ""}${daysText(to)} carried over will lapse after ${shortDayText(expiryDate)}.`,
+        ],
+  );

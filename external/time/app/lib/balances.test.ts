@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   balancesOf,
+  carriedUsedText,
   entitlementOf,
   leavesOf,
   leavesText,
@@ -10,8 +11,10 @@ import {
   madeUpText,
   sumText,
   type Adjustment,
+  type StandingDay,
+  yearEndText,
 } from "./balances.ts";
-import type { CarryOver } from "./carry-overs.ts";
+import type { CarryOver, YearEnd } from "./carry-overs.ts";
 import { leaveYearBounds } from "./leave-year.ts";
 import { noCarryOver } from "./policies.ts";
 
@@ -398,6 +401,79 @@ describe("A Worker's Balances with Carry-overs", () => {
   });
 });
 
+describe("A Worker's Balances at the Leave year's end", () => {
+  // Today's Policy carries up to 5 days of Annual leave, for 3 months.
+  const carrying = types.map((entry) =>
+    entry.type.id === "annual"
+      ? {
+          ...entry,
+          settings: {
+            ...entry.settings,
+            carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+          },
+        }
+      : entry,
+  );
+  const balances = (
+    year: number,
+    today: string,
+    {
+      carryOvers = [],
+      leavingDate = null,
+    }: { carryOvers?: CarryOver[]; leavingDate?: string | null } = {},
+  ) =>
+    balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types: carrying,
+      year,
+      startDate: "2020-03-01",
+      leavingDate,
+      days,
+      today,
+      carryOvers,
+    });
+
+  it("forecast it in the year's last three months, Requested Leave counted as used, by today's Policy", () => {
+    const [annual2026, lieu2026] = balances(2026, "2026-10-01");
+    expect(annual2026!.yearEnd).toEqual({
+      lastDay: "2026-12-31",
+      ended: false,
+      left: 20.5,
+      carried: 5,
+      lapse: 15.5,
+      deficitCarries: false,
+      expiryDate: "2027-03-31",
+    });
+    // Nothing left and nothing over: nothing to forecast.
+    expect(lieu2026!.yearEnd).toBeUndefined();
+    expect(balances(2026, "2026-12-31")[0]!.yearEnd).toMatchObject({
+      ended: false,
+    });
+  });
+
+  it("forecast nothing before the last three months, nor for next Leave year", () => {
+    expect(balances(2026, "2026-09-30")[0]!.yearEnd).toBeUndefined();
+    expect(balances(2027, "2026-10-01")[0]!.yearEnd).toBeUndefined();
+  });
+
+  it("forecast nothing for a Worker leaving before the next Leave year", () => {
+    expect(
+      balances(2026, "2026-10-01", { leavingDate: "2026-12-30" })[0]!.yearEnd,
+    ).toBeUndefined();
+  });
+
+  it("say, once the year has ended, what its stored Carry-over carried and lapsed", () => {
+    const carried = { ...carryOver(5), leftOver: 7.5 };
+    expect(
+      balances(2025, "2026-01-01", { carryOvers: [carried] })[0]!.yearEnd,
+    ).toMatchObject({ ended: true, left: 7.5, carried: 5, lapse: 2.5 });
+    // Nothing was left: nothing to say.
+    expect(
+      balances(2025, "2026-01-01", { carryOvers: [carryOver(0)] })[0]!.yearEnd,
+    ).toBeUndefined();
+  });
+});
+
 describe("A Worker's Balances", () => {
   const balances = (leaveYear: { day: number; month: number }, year: number) =>
     balancesOf({
@@ -573,6 +649,192 @@ describe("What a request leaves", () => {
   });
 });
 
+describe("What a request leaves of carried days", () => {
+  // 5 days carried, to use by 31 March 2026: 30 March uses 1 of them.
+  const balances = [2026, 2027].flatMap((year) =>
+    balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types,
+      year,
+      startDate: "2020-03-01",
+      days,
+      today: "2026-02-09",
+      carryOvers: [carryOver(5, 25, 3)],
+    }),
+  );
+
+  it("says what each pot goes from and to, carried days first", () => {
+    expect(
+      leavesOf(balances, "annual", [
+        { date: "2026-03-02", amount: 1 },
+        { date: "2026-03-03", amount: 1 },
+      ])[0]!.pots,
+    ).toEqual({
+      carried: [
+        {
+          days: 2,
+          from: 4,
+          to: 2,
+          expiryDate: "2026-03-31",
+          afterExpiry: false,
+        },
+      ],
+      thisYears: { days: 0, from: 21.5, to: 21.5 },
+    });
+  });
+
+  it("takes days after the expiry date from this year's", () => {
+    expect(
+      leavesOf(balances, "annual", [
+        { date: "2026-03-31", amount: 1 },
+        { date: "2026-04-01", amount: 1 },
+      ])[0]!.pots,
+    ).toEqual({
+      carried: [
+        {
+          days: 1,
+          from: 4,
+          to: 3,
+          expiryDate: "2026-03-31",
+          afterExpiry: true,
+        },
+      ],
+      thisYears: { days: 1, from: 21.5, to: 20.5 },
+    });
+  });
+
+  it("has no pots once the carried days have expired, or for a year without them", () => {
+    const expired = balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types,
+      year: 2026,
+      startDate: "2020-03-01",
+      days,
+      today: "2026-06-15",
+      carryOvers: [carryOver(5, 25, 3)],
+    });
+    expect(
+      leavesOf(expired, "annual", [{ date: "2026-07-01", amount: 1 }])[0],
+    ).not.toHaveProperty("pots");
+    expect(
+      leavesOf(balances, "annual", [{ date: "2027-01-05", amount: 1 }])[0],
+    ).not.toHaveProperty("pots");
+  });
+
+  it("has no pots once every carried day is in use", () => {
+    const inUse = balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types,
+      year: 2026,
+      startDate: "2020-03-01",
+      days,
+      today: "2026-02-09",
+      carryOvers: [carryOver(1, 25, 3)],
+    });
+    expect(
+      leavesOf(inUse, "annual", [{ date: "2026-03-02", amount: 1 }])[0],
+    ).not.toHaveProperty("pots");
+  });
+
+  it("has no pots for a request already awaiting a decision", () => {
+    expect(
+      leavesOf(balances, "annual", [{ date: "2026-12-30", amount: 1 }], {
+        awaiting: true,
+      })[0],
+    ).not.toHaveProperty("pots");
+  });
+});
+
+describe("The carried days a request awaiting a decision uses", () => {
+  /** Annual leave's 2026 Balance with `standing` days, 5 carried to 31 March. */
+  const deciding = (standing: readonly StandingDay[], today = "2026-02-09") =>
+    balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types,
+      year: 2026,
+      startDate: "2020-03-01",
+      days: standing,
+      today,
+      carryOvers: [carryOver(5, 25, 3)],
+    });
+  const request = [
+    { date: "2026-03-02", amount: 1 },
+    { date: "2026-03-03", amount: 1 },
+  ];
+  const requested = request.map(({ date, amount }) => ({
+    typeId: "annual",
+    state: "requested" as const,
+    date,
+    amount,
+  }));
+  const approved = (date: string): StandingDay => ({
+    typeId: "annual",
+    state: "approved",
+    date,
+    amount: 1,
+  });
+
+  it("says how many it uses that would otherwise lapse", () => {
+    const standing = [...requested, approved("2026-03-20")];
+    expect(
+      carriedUsedText(
+        deciding(standing),
+        "annual",
+        request,
+        standing,
+        "2026-02-09",
+      ),
+    ).toEqual(["Uses 2 days carried over, which lapse after 31 Mar 2026."]);
+  });
+
+  it("says only those that would otherwise lapse, when other Time off uses some", () => {
+    const standing = [
+      ...requested,
+      ...["2026-03-16", "2026-03-17", "2026-03-18", "2026-03-19"].map(approved),
+    ];
+    expect(
+      carriedUsedText(
+        deciding(standing),
+        "annual",
+        request,
+        standing,
+        "2026-02-09",
+      ),
+    ).toEqual(["Uses 1 day carried over, which lapse after 31 Mar 2026."]);
+  });
+
+  it("says nothing when other Time off would use every carried day without it, or they've expired", () => {
+    const standing = [
+      ...requested,
+      ...[
+        "2026-03-16",
+        "2026-03-17",
+        "2026-03-18",
+        "2026-03-19",
+        "2026-03-20",
+      ].map(approved),
+    ];
+    expect(
+      carriedUsedText(
+        deciding(standing),
+        "annual",
+        request,
+        standing,
+        "2026-02-09",
+      ),
+    ).toEqual([]);
+    expect(
+      carriedUsedText(
+        deciding(requested, "2026-06-15"),
+        "annual",
+        request,
+        requested,
+        "2026-06-15",
+      ),
+    ).toEqual([]);
+  });
+});
+
 describe("A Balance in words", () => {
   it("says days left, or days over below nothing", () => {
     expect(leftText(20.5)).toBe("20.5 days left");
@@ -694,6 +956,156 @@ describe("What a request leaves, in words", () => {
     ).toEqual({ leaves: ["Leaves 15.5 days of Annual leave."], warnings: [] });
   });
 
+  it("says each pot's from and to, and warns that carried days will still lapse", () => {
+    expect(
+      leavesText("Annual leave", [
+        {
+          year: 2026,
+          bounds: bounds2026,
+          days: 2,
+          left: 23.5,
+          more: 0,
+          pots: {
+            carried: [
+              {
+                days: 2,
+                from: 3,
+                to: 1,
+                expiryDate: "2026-03-31",
+                afterExpiry: false,
+              },
+            ],
+            thisYears: { days: 0, from: 20, to: 20 },
+          },
+        },
+      ]),
+    ).toEqual({
+      leaves: [
+        "2 from carried over (use by 31 Mar): 3 → 1 left",
+        "0 from this year’s: 20 → 20 left",
+      ],
+      warnings: ["1 day carried over will lapse after 31 Mar 2026."],
+    });
+  });
+
+  it("warns that days after the expiry date can't come from carried over", () => {
+    expect(
+      leavesText("Annual leave", [
+        {
+          year: 2026,
+          bounds: bounds2026,
+          days: 3,
+          left: 17,
+          more: 0,
+          pots: {
+            carried: [
+              {
+                days: 0,
+                from: 3,
+                to: 3,
+                expiryDate: "2026-03-31",
+                afterExpiry: true,
+              },
+            ],
+            thisYears: { days: 3, from: 1, to: -2 },
+          },
+        },
+      ]).warnings,
+    ).toEqual([
+      "Days after 31 Mar can’t come from carried over: 3 days carried over will lapse after 31 Mar 2026.",
+    ]);
+  });
+
+  it("says nothing will lapse of carried days that are all used, or never expire", () => {
+    const text = leavesText("Annual leave", [
+      {
+        year: 2026,
+        bounds: bounds2026,
+        days: 5,
+        left: 22,
+        more: 0,
+        pots: {
+          carried: [
+            {
+              days: 2,
+              from: 2,
+              to: 0,
+              expiryDate: "2026-03-31",
+              afterExpiry: false,
+            },
+            { days: 3, from: 4, to: 1, expiryDate: null, afterExpiry: false },
+          ],
+          thisYears: { days: 0, from: 21, to: 21 },
+        },
+      },
+    ]);
+    expect(text).toEqual({
+      leaves: [
+        "2 from carried over (use by 31 Mar): 2 → 0 left",
+        "3 from carried over (never expire): 4 → 1 left",
+        "0 from this year’s: 21 → 21 left",
+      ],
+      warnings: [],
+    });
+  });
+
+  it("keeps the sentence for a Leave year without carried days, the breakdown for the year with them", () => {
+    expect(
+      leavesText("Annual leave", [
+        {
+          year: 2026,
+          bounds: bounds2026,
+          days: 1,
+          left: 23,
+          more: 0,
+          pots: {
+            carried: [
+              {
+                days: 1,
+                from: 4,
+                to: 3,
+                expiryDate: null,
+                afterExpiry: false,
+              },
+            ],
+            thisYears: { days: 0, from: 20, to: 20 },
+          },
+        },
+        { year: 2027, bounds: bounds2027, days: 2, left: 23, more: 0 },
+      ]).leaves,
+    ).toEqual([
+      "In the Leave year to 31 Dec 2026: 1 from carried over (never expire): 4 → 3 left",
+      "0 from this year’s: 20 → 20 left",
+      "Leaves 23 days of Annual leave in the Leave year to 31 Dec 2027.",
+    ]);
+  });
+
+  it("says a pot overdrawn is over", () => {
+    expect(
+      leavesText("Annual leave", [
+        {
+          year: 2026,
+          bounds: bounds2026,
+          days: 4,
+          left: -1,
+          more: 1,
+          pots: {
+            carried: [
+              { days: 1, from: 1, to: 0, expiryDate: null, afterExpiry: false },
+            ],
+            thisYears: { days: 3, from: 2, to: -1 },
+          },
+        },
+      ]),
+    ).toEqual({
+      leaves: [
+        "1 from carried over (never expire): 1 → 0 left",
+        "3 from this year’s: 2 → 1 over",
+      ],
+      warnings: ["That’s 1 day more Annual leave than is left."],
+    });
+  });
+
   it("warns, per Leave year when it crosses one, of more than is left", () => {
     expect(
       leavesText("Annual leave", [
@@ -708,6 +1120,89 @@ describe("What a request leaves, in words", () => {
       warnings: [
         "That’s 1.5 days more Annual leave than is left in the Leave year to 31 Dec 2026.",
       ],
+    });
+  });
+});
+
+describe("A Leave year's end in words", () => {
+  const forecast = (figures: Partial<YearEnd>): YearEnd => ({
+    lastDay: "2026-12-31",
+    ended: false,
+    left: 7.5,
+    carried: 5,
+    lapse: 2.5,
+    deficitCarries: false,
+    expiryDate: "2027-03-31",
+    ...figures,
+  });
+
+  it("forecasts what will carry over and lapse, and until when carried days are usable, as the Policy stands", () => {
+    expect(yearEndText(forecast({}))).toEqual({
+      when: "On 31 Dec:",
+      what: "5 days will carry over · 2.5 days will lapse",
+      detail: "usable to 31 Mar, as the Policy stands",
+    });
+    expect(yearEndText(forecast({ left: 3, carried: 3, lapse: 0 }))).toEqual({
+      when: "On 31 Dec:",
+      what: "3 days will carry over",
+      detail: "usable to 31 Mar, as the Policy stands",
+    });
+    expect(
+      yearEndText(
+        forecast({ left: 1, carried: 1, lapse: 0, expiryDate: null }),
+      ),
+    ).toMatchObject({
+      what: "1 day will carry over",
+      detail: "never expiring, as the Policy stands",
+    });
+  });
+
+  it("forecasts that nothing carries over where the Policy carries nothing", () => {
+    expect(
+      yearEndText(forecast({ carried: 0, lapse: 7.5, expiryDate: null })),
+    ).toEqual({
+      when: "On 31 Dec:",
+      what: "nothing will carry over · 7.5 days will lapse",
+      detail: "as the Policy stands",
+    });
+  });
+
+  it("forecasts a deficit in one sentence: carried into next year, or written off", () => {
+    const over = { left: -2, lapse: 0, expiryDate: null };
+    expect(
+      yearEndText(forecast({ ...over, carried: -2, deficitCarries: true })),
+    ).toEqual({
+      when: "On 31 Dec:",
+      what: "2 days over will carry into next year",
+      detail: "as the Policy stands",
+    });
+    expect(yearEndText(forecast({ ...over, carried: 0 }))).toEqual({
+      when: "On 31 Dec:",
+      what: "2 days over will be written off",
+      detail: "as the Policy stands",
+    });
+  });
+
+  it("says, once the year has ended, what carried over and lapsed", () => {
+    const ended = (figures: Partial<YearEnd>) =>
+      yearEndText(forecast({ ended: true, ...figures }));
+    expect(ended({})).toEqual({
+      when: "When the year ended:",
+      what: "5 days carried over · 2.5 days lapsed",
+    });
+    expect(ended({ carried: 0, lapse: 7.5, expiryDate: null })).toEqual({
+      when: "When the year ended:",
+      what: "nothing carried over · 7.5 days lapsed",
+    });
+    expect(
+      ended({ left: -2, carried: -2, lapse: 0, deficitCarries: true }),
+    ).toEqual({
+      when: "When the year ended:",
+      what: "2 days over carried into the next",
+    });
+    expect(ended({ left: -2, carried: 0, lapse: 0 })).toEqual({
+      when: "When the year ended:",
+      what: "2 days over were written off",
     });
   });
 });
