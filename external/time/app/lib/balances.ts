@@ -130,7 +130,8 @@ const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
  * nearest half day, and none for a year wholly outside the two; plus each
  * Adjustment and each of their `carryOvers` of the Type anchored in the
  * year. A closed Leave year with a Carry-over out of it reads that
- * Carry-over's Allowance instead of `allowance` (ADR 0073). Given the
+ * Carry-over's Allowance instead of `allowance` (ADR 0073), and its
+ * Floating Holidays, if any, instead of counting them (ADR 0078). Given the
  * Worker's Standing `days` of the Type and `today` (`use`), each
  * Carry-over's Lapse is taken off once it has expired; without them the
  * whole Carry-over counts. Given the Holidays that float into the Type
@@ -152,13 +153,15 @@ export function entitlementOf(
   const carried = carryOvers.filter((carryOver) =>
     carriedInto(carryOver, bounds),
   );
+  const closed = closing(carryOvers, bounds);
   const allowed = proRatedOf(
-    closing(carryOvers, bounds)?.allowance ?? allowance,
+    closed?.allowance ?? allowance,
     bounds,
     employment,
   );
-  const floatingHolidays =
-    floating && floatingHolidaysCount(floating, bounds, employment);
+  const floatingHolidays = closed
+    ? closed.floatingHolidays
+    : floating && floatingHolidaysCount(floating, bounds, employment);
   const proRated: Entitlement =
     floatingHolidays === undefined
       ? allowed

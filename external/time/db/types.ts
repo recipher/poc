@@ -72,6 +72,7 @@ export interface CarryOvers {
   deficitCarries: boolean;
   expiryMonths: number | null;
   fixedAt: Timestamp | null;
+  floatingHolidays: number | null;
   id: string;
   leftOver: Numeric;
   madeAt: Generated<Timestamp>;

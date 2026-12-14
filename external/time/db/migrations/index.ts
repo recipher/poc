@@ -19,6 +19,7 @@ import * as addPolicyTypesCarryOver from "./2026123101_add_policy_types_carry_ov
 import * as createCarryOvers from "./2026123102_create_carry_overs.ts";
 import * as letCarryOversCarryNothing from "./2026123103_let_carry_overs_carry_nothing.ts";
 import * as addPoliciesHolidays from "./2026123104_add_policies_holidays.ts";
+import * as addCarryOversFloatingHolidays from "./2026123105_add_carry_overs_floating_holidays.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -43,4 +44,5 @@ export const migrations: Migrations = {
   "2026123102_create_carry_overs": createCarryOvers,
   "2026123103_let_carry_overs_carry_nothing": letCarryOversCarryNothing,
   "2026123104_add_policies_holidays": addPoliciesHolidays,
+  "2026123105_add_carry_overs_floating_holidays": addCarryOversFloatingHolidays,
 };
