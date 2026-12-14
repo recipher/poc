@@ -5,7 +5,13 @@ import {
 } from "@poc/ui/components/popover";
 import { cn } from "@poc/ui/lib/utils";
 
-import { type Balance, leftText, madeUpText } from "../lib/balances";
+import {
+  type Balance,
+  balanceRowsOf,
+  type BalanceRows,
+  leftText,
+  madeUpText,
+} from "../lib/balances";
 import { shortDayText } from "../lib/days";
 import { daysText } from "../lib/policies";
 import { typeColour } from "../lib/type-colours";
@@ -17,14 +23,18 @@ export type ShownBalance = Balance & { colour: number };
  * A Worker's Balances for one Leave year, a card each, wrapping on narrow
  * screens: the Type, the Leave year's dates, the days left ("N days over"
  * below nothing), one bar split into taken, booked and awaiting a
- * decision, and the same three as numbers. Each opens to say how its
- * Entitlement is made up. Time's own, for My time off and a Worker's page in
- * Team alike; nothing when no Type counts.
+ * decision, and the same three as numbers. With days carried over into
+ * the year, or a deficit, the bar splits into a Carried over row and a
+ * This year's row (ADR 0073). Each opens to say how its Entitlement is
+ * made up. Time's own, for My time off and a Worker's page in Team alike;
+ * nothing when no Type counts.
  */
 export function BalancesStrip({
   balances,
+  today,
 }: {
   balances: readonly ShownBalance[];
+  today: string;
 }) {
   if (balances.length === 0) return null;
   return (
@@ -32,7 +42,7 @@ export function BalancesStrip({
       <ul className="flex flex-wrap gap-x-10 gap-y-4">
         {balances.map((balance) => (
           <li key={balance.type.id} className="w-64">
-            <BalanceCard balance={balance} />
+            <BalanceCard balance={balance} today={today} />
           </li>
         ))}
       </ul>
@@ -41,9 +51,17 @@ export function BalancesStrip({
 }
 
 /** One Balance, opening to how its Entitlement is made up. */
-function BalanceCard({ balance }: { balance: ShownBalance }) {
+function BalanceCard({
+  balance,
+  today,
+}: {
+  balance: ShownBalance;
+  today: string;
+}) {
   const { type, bounds, entitlement, taken, booked, awaiting, left } = balance;
   const colour = typeColour(balance.colour);
+  const rows = balanceRowsOf(balance, today);
+  const split = rows.carried.length > 0 || rows.thisYears.deficit;
   return (
     <Popover>
       <PopoverTrigger asChild>
@@ -76,7 +94,11 @@ function BalanceCard({ balance }: { balance: ShownBalance }) {
           <span className="text-xs text-muted-foreground">
             {shortDayText(bounds.start)} – {shortDayText(bounds.end)}
           </span>
-          <BalanceBar balance={balance} />
+          {split ? (
+            <SplitRows balance={balance} rows={rows} />
+          ) : (
+            <BalanceBar balance={balance} />
+          )}
           <span className="text-xs text-muted-foreground">
             {taken} taken · {booked} booked · {awaiting} awaiting a decision
           </span>
@@ -120,6 +142,121 @@ function BalanceBar({ balance }: { balance: ShownBalance }) {
       <span
         className="bg-[repeating-linear-gradient(135deg,var(--color-amber-500)_0_3px,transparent_3px_6px)]"
         style={{ width: width(awaiting) }}
+      />
+    </span>
+  );
+}
+
+/**
+ * A Balance split into its pots: a Carried over row for days carried into
+ * the year, each with its bar, what's left of it and its date, amber while
+ * some are unused before it, then This year's row, saying a deficit
+ * carried where there is one.
+ */
+function SplitRows({
+  balance,
+  rows,
+}: {
+  balance: ShownBalance;
+  rows: BalanceRows;
+}) {
+  const colour = typeColour(balance.colour);
+  const { thisYears } = rows;
+  return (
+    <>
+      {rows.carried.map((row, index) => (
+        <Row
+          key={index}
+          label="Carried over"
+          detail={row.date}
+          warn={row.warn}
+          figure={`${row.left} of ${row.days} left`}
+        >
+          <PotBar
+            used={row.days - row.left}
+            left={row.left}
+            className={colour.solid}
+          />
+        </Row>
+      ))}
+      <Row
+        label="This year’s"
+        detail={thisYears.deficit}
+        figure={`${thisYears.left} of ${thisYears.days} left`}
+      >
+        <PotBar
+          used={thisYears.days - thisYears.left}
+          left={thisYears.left}
+          className={colour.solid}
+        />
+      </Row>
+    </>
+  );
+}
+
+/** One row of a split card: its label, its detail, its figure and bar. */
+function Row({
+  label,
+  detail,
+  warn = false,
+  figure,
+  children,
+}: {
+  label: string;
+  detail?: string | undefined;
+  warn?: boolean;
+  figure: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <span className="flex flex-col gap-1">
+      <span className="flex items-baseline justify-between gap-2 text-xs">
+        <span>
+          <span className="font-medium">{label}</span>
+          {detail && (
+            <>
+              {" "}
+              <span
+                className={
+                  warn
+                    ? "font-medium text-amber-700 dark:text-amber-400"
+                    : "text-muted-foreground"
+                }
+              >
+                {detail}
+              </span>
+            </>
+          )}
+        </span>
+        <span className="shrink-0 text-muted-foreground">{figure}</span>
+      </span>
+      {children}
+    </span>
+  );
+}
+
+/** A pot's bar: what's used of it solid, what's left of it pale. */
+function PotBar({
+  used,
+  left,
+  className,
+}: {
+  used: number;
+  left: number;
+  className: string;
+}) {
+  const whole = Math.max(0, used) + Math.max(0, left);
+  const width = (days: number) =>
+    whole === 0 ? "0%" : `${(Math.max(0, days) / whole) * 100}%`;
+  return (
+    <span
+      aria-hidden
+      className="flex h-2 overflow-hidden rounded-full bg-muted"
+    >
+      <span className={className} style={{ width: width(used) }} />
+      <span
+        className={cn(className, "opacity-30")}
+        style={{ width: width(left) }}
       />
     </span>
   );
