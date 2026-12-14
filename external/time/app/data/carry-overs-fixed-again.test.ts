@@ -38,6 +38,7 @@ const aminata = worker("Aminata Diop");
 const inigo = worker("Íñigo Fernández");
 const valentina = worker("Valentina Rodríguez");
 const andres = worker("Andrés Paredes");
+const camille = worker("Camille Lefèvre");
 // In Tonga, which Time holds no Holidays for: Monday to Friday.
 const sione = worker("Sione Taufa");
 
@@ -320,19 +321,27 @@ describe("Fixing a Carry-over again", () => {
 
   it("runs on down the chain, fixing a year that has itself closed by its own stored rule when the days carried into it change", async () => {
     // 2027's Carry-overs, made by today's Policy: 30 days, of which 10
-    // carry. Íñigo's 2027 had 30 and the 5 carried out of 2026.
+    // carry. Íñigo's 2027 had 30 and the 5 carried out of 2026, all used
+    // first by his 5 days in February, so none lapsed: 30 left.
+    await asks(inigo, "2027-02-01", "2027-02-05", 5);
+    // Camille used 2 of hers, and the other 3 lapsed: 30 left too.
+    await asks(camille, "2027-02-01", "2027-02-02", 2);
     await makeCarryOvers(db, "2028-01-05");
     const into2027 = await carryOverOf(inigo.id, "2027-12-31");
-    expect(into2027).toMatchObject({ allowance: 30, leftOver: 35, days: 10 });
+    expect(into2027).toMatchObject({ allowance: 30, leftOver: 30, days: 10 });
+    const camilleInto2027 = await carryOverOf(camille.id, "2027-12-31");
+    expect(camilleInto2027).toMatchObject({ leftOver: 30, days: 10 });
     await policies.setPolicyType(defaultPolicy, annual.id, settings(20));
 
     await asks(inigo, "2026-06-01", "2026-06-30", 22, "2028-01-10");
+    await asks(camille, "2026-06-01", "2026-06-30", 22, "2028-01-10");
 
     const out2026 = await carryOverOf(inigo.id);
     expect(out2026).toMatchObject({ leftOver: 3, days: 3 });
+    // 3 carried into 2027 now, all used: 2 fewer left.
     expect(await carryOverOf(inigo.id, "2027-12-31")).toEqual({
       ...into2027,
-      leftOver: 33,
+      leftOver: 28,
       days: 10,
     });
     expect((await changesOf(into2027.id)).slice(1)).toEqual([
@@ -340,10 +349,20 @@ describe("Fixing a Carry-over again", () => {
         kind: "edited",
         by: SYSTEM,
         reason: "Carry-over into the year changed",
-        before: { leftOver: 35 },
-        after: { leftOver: 33 },
+        before: { leftOver: 30 },
+        after: { leftOver: 28 },
       }),
     ]);
+    // 3 carried into Camille's 2027 now, 2 used and 1 lapsed: what lapsed
+    // takes up the difference, so hers comes out the same.
+    expect(await carryOverOf(camille.id)).toMatchObject({
+      leftOver: 3,
+      days: 3,
+    });
+    expect(await carryOverOf(camille.id, "2027-12-31")).toEqual(
+      camilleInto2027,
+    );
+    expect(await changesOf(camilleInto2027.id)).toHaveLength(1);
     await policies.setPolicyType(
       defaultPolicy,
       annual.id,

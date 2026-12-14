@@ -311,7 +311,8 @@ export type CarryOverCause =
  * rule, never today's Policy, the Allowance pro-rated by the Worker's
  * Start date and Leaving date as their Copy holds them now: what was left
  * is its year's Balance (Requested Leave counted as used, Open Absence
- * counted to `today`), and the days carried its carry sum. One whose
+ * counted to `today`, the Lapse of what was carried into it taken off), and
+ * the days carried its carry sum. One whose
  * figures change sets `fixed_at` and adds an Edited Change by System, with
  * the cause as its reason; one that comes out the same is left alone.
  * Nothing is announced. Call it in the write's transaction, under the
@@ -381,21 +382,23 @@ export async function fixCarryOversAgain(
         ? carryOverCauses.carryOverChanged
         : undefined;
     if (why === undefined) continue;
+    const inYear = days.filter(
+      (day) =>
+        day.typeId === was.typeId &&
+        day.date >= bounds.start &&
+        day.date <= bounds.end,
+    );
+    // Less the Lapse of what was carried into it, as `balancesOf` counts
+    // it when the Carry-over is first made.
     const entitlement = entitlementOf(
       was.allowance,
       bounds,
       employment,
       adjustments.filter(({ typeId }) => typeId === was.typeId),
       ofType,
+      { days: inYear, today },
     );
-    const used = days
-      .filter(
-        (day) =>
-          day.typeId === was.typeId &&
-          day.date >= bounds.start &&
-          day.date <= bounds.end,
-      )
-      .reduce((total, { amount }) => total + amount, 0);
+    const used = inYear.reduce((total, { amount }) => total + amount, 0);
     const leftOver = entitlement.days - used;
     const carried = carriedOf(leftOver, was.rule);
     if (leftOver === was.leftOver && carried === was.days) continue;
