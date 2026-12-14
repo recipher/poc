@@ -1,7 +1,8 @@
 // Makes the suite's database afresh, migrated and seeded with Time's Copies
 // of the platform's seeded Workers and Accounts and its own records, then
-// Archives one seeded Worker's Copy and adds alice's own through `receive`,
-// and gives Kenji Watanabe a Timesheet with a day recorded:
+// Archives one seeded Worker's Copy and adds alice's own, and lucia's and
+// diego's in Spain, through `receive`, and gives Kenji Watanabe a Timesheet
+// with a day recorded:
 // run by the global setup, under `tsx`, since it imports the vendored
 // `@poc/db`.
 //
@@ -25,9 +26,11 @@ import {
   administratorsWorker,
   askingWorker,
   archivedWorker,
+  correctingWorker,
   e2eConnection,
   e2eDatabase,
   kenjisRecordedDay,
+  recordingWorker,
   today,
   users,
 } from "./config.ts";
@@ -45,10 +48,11 @@ if (!isDeepStrictEqual(connection, e2eConnection)) {
 await up();
 await recreateDatabase({ ...time, seed: localSeedOn(today) }, e2eDatabase);
 
-// Passes two hand-made Worker Events through `receive`, as Worker's would
+// Passes hand-made Worker Events through `receive`, as Worker's would
 // arrive: Callum Reid's Copy Archived, so every run starts with one
-// Archived Worker, and alice's own Worker added, so the Administrator has
-// My time off too. Time's Events go no further here: they wait in the outbox
+// Archived Worker; alice's own Worker added, so the Administrator has
+// My time off too; and lucia's and diego's, in Spain, whose Timesheets the
+// seed's Spanish Policy makes Required, for `my-timesheet.spec.ts`. Time's Events go no further here: they wait in the outbox
 // until a write's drain publishes them to the stub.
 const by = { id: "alice", name: users.alice.name, email: users.alice.email };
 const worker = (fields: {
@@ -61,6 +65,8 @@ const worker = (fields: {
   accountId: string | null;
   archived: boolean;
   version: number;
+  country?: string;
+  region?: string;
 }) => ({
   status: "Active",
   country: "GB",
@@ -118,6 +124,36 @@ try {
     },
     today,
   );
+  for (const [i, { id, name, email }] of [
+    { ...recordingWorker, email: users.lucia.email },
+    { ...correctingWorker, email: users.diego.email },
+  ].entries()) {
+    await receive(
+      db,
+      {
+        source: workerSource,
+        detailType: workerDetailTypes.added,
+        detail: {
+          id: `01KH00000000000000000775E${i + 1}`,
+          by,
+          worker: worker({
+            id,
+            name,
+            role: "Electrician",
+            location: "Madrid",
+            country: "ES",
+            region: "ES-MD",
+            email,
+            startDate: "2024-03-04",
+            accountId: null,
+            archived: false,
+            version: 1,
+          }),
+        },
+      },
+      today,
+    );
+  }
 
   // Kenji's Timesheet, for tom's Correction from Team's Timesheet tab:
   // Brightside Homes' Policy in Japan makes it Required from 1 June,

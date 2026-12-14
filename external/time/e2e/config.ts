@@ -69,6 +69,11 @@ export const shellClientId = "poc-e2e-shell";
  * - kenji is a seeded Worker on tom's Account (`askingWorker`), the Owner
  *   of his own Worker alone, so has only My time off: he asks while tom
  *   listens for Nudges.
+ * - lucia and diego are Workers in Spain the suite's database setup adds
+ *   (`recordingWorker`, `correctingWorker`), each the Owner of their own
+ *   alone, so has My time off and, Spain's Timesheet being Required, My
+ *   timesheet: `my-timesheet.spec.ts` records a week as lucia and makes a
+ *   Correction as diego.
  *
  * tom's, sanne's, wendy's and kenji's emails are those Account's and
  * Worker's seeds give them.
@@ -81,6 +86,8 @@ export const users = {
   sanne: { name: "Sanne Visser", email: "sannevisser@recipher.co.uk" },
   wendy: { name: "Wendy Cole", email: "wendycole@recipher.co.uk" },
   kenji: { name: "Kenji Watanabe", email: "kenjiwatanabe@recipher.co.uk" },
+  lucia: { name: "Lucía Romero", email: "luciaromero@example.com" },
+  diego: { name: "Diego Navarro", email: "diegonavarro@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;
@@ -160,6 +167,28 @@ export const yearEndingWorker = {
 export const administratorsWorker = {
   id: "01KH0000000000000000000A01",
   name: users.alice.name,
+};
+
+/**
+ * lucia's own Worker, Unallocated in Spain, which no seed holds: the
+ * suite's database setup adds its Copy by a hand-made `Worker added`
+ * through `receive` (`database.ts`), and `fga.ts` makes lucia its Owner.
+ * Spain's Policy requires a Timesheet from the fourth Monday before today,
+ * and nothing is recorded, so every Working day since is Missing:
+ * `my-timesheet.spec.ts` records a week. No other spec touches her.
+ */
+export const recordingWorker = {
+  id: "01KH00000000000000000775R1",
+  name: users.lucia.name,
+};
+
+/**
+ * diego's own Worker, added as lucia's is, for `my-timesheet.spec.ts` to
+ * record a day of last week and then correct it. No other spec touches him.
+ */
+export const correctingWorker = {
+  id: "01KH00000000000000000775C1",
+  name: users.diego.name,
 };
 
 /**

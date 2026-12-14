@@ -20,10 +20,12 @@ import {
   accountOwnerOf,
   administratorsWorker,
   askingWorker,
+  correctingWorker,
   fgaFile,
   fgaStore,
   ownWorker,
   payrollManagerOf,
+  recordingWorker,
   unheldWorker,
   users,
   workforceManagerOf,
@@ -39,6 +41,8 @@ const tom = `user:${users.tom.email}`;
 const sanne = `user:${users.sanne.email}`;
 const wendy = `user:${users.wendy.email}`;
 const kenji = `user:${users.kenji.email}`;
+const lucia = `user:${users.lucia.email}`;
+const diego = `user:${users.diego.email}`;
 const tuples = [
   // alice, the Administrator, owns her own Worker too, on no Account.
   {
@@ -73,6 +77,12 @@ const tuples = [
   // above, so he may view himself alone, and tom may decide his requests.
   { user: kenji, relation: "owner", object: `worker:${askingWorker.id}` },
   { user: kenji, relation: "member", object: "app:worker" },
+  // lucia and diego own their own Workers, on no Account, so may view
+  // themselves alone.
+  { user: lucia, relation: "owner", object: `worker:${recordingWorker.id}` },
+  { user: lucia, relation: "member", object: "app:worker" },
+  { user: diego, relation: "owner", object: `worker:${correctingWorker.id}` },
+  { user: diego, relation: "member", object: "app:worker" },
   // wendy manages Acme's Workers, of whom FGA knows only one Time's Copy
   // doesn't hold.
   {
@@ -112,5 +122,5 @@ if (!written.ok) {
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
 console.log(
-  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's and kenji's tuples and Aoife Byrne's platform`,
+  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, lucia's and diego's tuples and Aoife Byrne's platform`,
 );
