@@ -21,7 +21,9 @@ if (typeof Element !== "undefined") {
 
 // A page's `findBy…` waits on loaders and actions against Postgres, which
 // take longer than Testing Library's 1 s while CI runs the test files side
-// by side: give them 4 s, so a slow run waits rather than fails.
+// by side: give them 4 s, so a slow run waits rather than fails. The
+// platform's copy, which this can't import, is in the poc repo's
+// vitest.timeouts.ts: keep the two the same.
 configure({ asyncUtilTimeout: 4000 });
 
 afterEach(() => {
