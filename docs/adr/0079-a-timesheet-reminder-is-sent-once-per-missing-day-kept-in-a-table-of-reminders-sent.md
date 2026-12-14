@@ -14,6 +14,7 @@ A **Worker** whose **Timesheet** is Required is reminded of each day that turns 
 - **A weekly reminder** of last week's **Missing** days: quieter, but the record is meant to be daily, and a gap is harder to fill a week on.
 - **Reminding every Missing day on every run** until it's recorded: endless, worst for a **Worker** who hasn't entered their Time off.
 - **A "reminded up to" date per Worker**: one row, but a day that turns **Missing** behind it is never reminded.
+- **A digest for Approvers** of their **Workers**' **Missing** days, daily or weekly: Team already shows each **Worker**'s Missing days and filters by them, and a digest would need its own Event, its own record of what was sent and rules for a **Worker** with many **Approvers**, while muting it would mute Time off requests too, as Time's preference is one for the whole **App**. It may come with per-Event preferences or if **Approvers** ask for it.
 
 ## Consequences
 
