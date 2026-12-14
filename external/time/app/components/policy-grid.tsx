@@ -2,7 +2,7 @@ import { PlusIcon } from "@heroicons/react/16/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import { cn } from "@poc/ui/lib/utils";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 
 import type { Policy } from "../data/policies.server";
@@ -150,10 +150,17 @@ type Open =
 export function PolicyGrid({
   stack,
   types,
+  proto,
 }: {
   /** The Policy's stack, the Default first and the Policy itself last. */
   stack: GridLayer[];
   types: Type[];
+  /** PROTOTYPE (#704), throwaway: where a variant puts carry-over. */
+  proto?: {
+    cellExtra?: (upTo: GridLayer[], layer: GridLayer, type: Type) => ReactNode;
+    rowAfter?: (type: Type) => ReactNode;
+    onSettings?: (type: Type) => void;
+  };
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const showArchived = searchParams.get(archivedParam) === "true";
@@ -263,7 +270,7 @@ export function PolicyGrid({
               </tr>,
               ...shown
                 .filter((type) => type.family === family)
-                .map((type) => (
+                .flatMap((type) => [
                   <tr key={type.id}>
                     <TypeHeading
                       type={type}
@@ -276,11 +283,18 @@ export function PolicyGrid({
                         type.id,
                       );
                       const content = (
-                        <EntryCell
-                          resolved={resolved}
-                          setHere={entry !== undefined}
-                          withdrawn={entry === "withdrawn"}
-                        />
+                        <>
+                          <EntryCell
+                            resolved={resolved}
+                            setHere={entry !== undefined}
+                            withdrawn={entry === "withdrawn"}
+                          />
+                          {proto?.cellExtra?.(
+                            stack.slice(0, index + 1),
+                            layer,
+                            type,
+                          )}
+                        </>
                       );
                       const label = `${type.name}: ${entryLabel(
                         layer,
@@ -301,7 +315,9 @@ export function PolicyGrid({
                               className={cn(cell, "hover:bg-muted")}
                               aria-label={label}
                               onClick={() =>
-                                setOpen({ dialog: "settings", type })
+                                proto?.onSettings
+                                  ? proto.onSettings(type)
+                                  : setOpen({ dialog: "settings", type })
                               }
                             >
                               {content}
@@ -314,8 +330,9 @@ export function PolicyGrid({
                         </td>
                       );
                     })}
-                  </tr>
-                )),
+                  </tr>,
+                  proto?.rowAfter?.(type),
+                ]),
             ])}
           </tbody>
         </table>

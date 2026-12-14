@@ -21,7 +21,7 @@ import {
   monthNames,
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
-import { PolicyGrid } from "./policy-grid";
+import { CarryOverPrototype } from "./carry-over-prototype/prototype";
 
 /** Below `md`, a way back from a Policy to the list of them. */
 export function BackToPolicies() {
@@ -201,7 +201,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
         />
       ) : (
         <>
-          <PolicyGrid stack={stack} types={types} />
+          <CarryOverPrototype stack={stack} types={types} />
           {accounts.length > 0 && (
             <section aria-labelledby="accounts-here">
               <h3 id="accounts-here" className="mb-1 text-sm font-medium">
