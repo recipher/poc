@@ -6,8 +6,11 @@
   "ignoreExportsUsedInFile": true,
   "workspaces": {
     ".": {
-      "entry": ["scripts/*.ts", "scripts/**/*.test.ts", "infra/**/*.test.ts"],
-      "project": ["infra/**/*.ts", "scripts/**/*.ts"]
+      "entry": ["scripts/*.ts"],
+      "project": ["infra/**/*.ts", "scripts/**/*.ts"],
+      "vitest": {
+        "entry": ["{infra,scripts}/**/*.test.ts"]
+      }
     },
     "packages/*": {
       "entry": ["db/sweep.ts", "db/migrations/*.ts"]

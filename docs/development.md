@@ -109,6 +109,7 @@ The passwords are committed: they're local only, never SST secrets.
 ### Test and e2e databases
 
 - **`npm test`** gives each test file its own copy of a migrated, seeded template, `<app>_test_…`, dropped when the run ends. Copies left by a crashed run are dropped by a later run after an hour.
+- **`npm test` is one Vitest run** (the root `vitest.config.ts`): every package's `vitest.config.ts` is a project in it, sharing one pool of workers, and each App's global setup builds its own template. Two things run before it: `@poc/fga`'s model tests, in Docker, and `@poc/db`'s own tests, on their own, since they drop databases and each `drop database` waits on a checkpoint that, beside the Apps' copies, takes longer than a test's timeout. `npm test -w @poc/<name>` runs one package's, as does `npx vitest run --project @poc/<name>` at the root for any but `@poc/db`.
 - **`npm run e2e`** drops and recreates `<app>_e2e`, migrated and seeded, on every run, so it never touches your dev data.
 
 ### Writing a migration
@@ -322,7 +323,7 @@ It runs itself through `sst shell --stage <stage>`, as the `deploy` client (the 
 
 ## Test coverage
 
-`npm run test:coverage` runs `npm test`'s suites with coverage, on demand: it's not one of the checks, and it reports without failing on low numbers. Like `npm test`, it needs Docker. `npm run test:coverage -w @poc/<name>` runs one package's.
+`npm run test:coverage` runs `npm test`'s suites with coverage, on demand, one package at a time rather than in `npm test`'s single run (under Vitest's projects, coverage settings are the whole run's, not each package's): it's not one of the checks, and it reports without failing on low numbers. Like `npm test`, it needs Docker. `npm run test:coverage -w @poc/<name>` runs one package's.
 
 - **One report per package**, in `packages/<name>/coverage/`: open `index.html`, or point an editor at `lcov.info`. The terminal shows a summary table for each. `infra/`'s lands in `coverage/` at the root.
 - **Every source file counts**, tested or not: each package's `vitest.config.ts` passes its source globs to `coverage()` in the root's `vitest.coverage.ts`, which holds the settings they share. Generated output and test scaffolding are left out.
