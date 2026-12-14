@@ -3,12 +3,13 @@ import { existsSync, readFileSync } from "node:fs";
 import { defineConfig, devices } from "@playwright/test";
 
 import {
-  certificateFile,
   e2eConnection,
   fgaFile,
   fgaStore,
+  link,
   nudgesTopicPrefix,
   shellClientId,
+  stubBusEnv,
   stubHost,
   stubUrl,
   timeClient,
@@ -17,11 +18,6 @@ import {
   timeUrl,
   today,
 } from "./e2e/config.ts";
-
-/** Stands in for an `sst.Linkable`'s link: `Resource.<Name>` reads this. */
-function link(properties: object) {
-  return JSON.stringify({ ...properties, type: "sst.sst.Linkable" });
-}
 
 /**
  * The suite's FGA store, `time-e2e`, as `e2e/fga.ts` left it for this run:
@@ -82,12 +78,7 @@ export default defineConfig({
         SST_RESOURCE_TimeFga: link(fgaLink()),
         // The platform's Bus, at the stub, which forwards Time's Events as
         // Nudges, as `NudgeForwarder` does.
-        SST_RESOURCE_Bus: JSON.stringify({
-          name: "poc-time-e2e-Bus",
-          arn: "arn:aws:events:eu-west-2:000000000000:event-bus/poc-time-e2e-Bus",
-          type: "sst.aws.Bus",
-        }),
-        AWS_ENDPOINT_URL_EVENTBRIDGE: stubUrl,
+        ...stubBusEnv,
         // The server-side Nudge links, at the stub's broker, for the token
         // route to hand pages. The broker checks no token.
         SST_RESOURCE_Realtime: link({
@@ -96,15 +87,9 @@ export default defineConfig({
         }),
         SST_RESOURCE_Nudges: link({ topicPrefix: nudgesTopicPrefix }),
         SST_RESOURCE_NudgesSecret: link({ secret: "time-e2e-nudges-secret" }),
-        // The sign-out record's DynamoDB client and the Bus's EventBridge
-        // client, at the stub, which ignores the dummy credentials'
-        // signature.
+        // The sign-out record's DynamoDB client, at the stub, with the Bus's
+        // dummy credentials.
         AWS_ENDPOINT_URL_DYNAMODB: stubUrl,
-        AWS_REGION: "eu-west-2",
-        AWS_ACCESS_KEY_ID: "e2e",
-        AWS_SECRET_ACCESS_KEY: "e2e",
-        // Trusts the stub's self-signed certificate.
-        NODE_EXTRA_CA_CERTS: certificateFile,
       },
     },
   ],

@@ -7,7 +7,8 @@ import { expect, open, test } from "../test.ts";
 // 2026), from the seeded Copies and records: she's Acme's in the
 // Netherlands, on the Default Policy's Leave year, with 31 days of Annual
 // leave (Acme's 27, +4 carried over from 2025, to use by 30 June), 2 taken
-// in May and 5.5 booked (29 June's morning, 20 to 24 July). Her journey
+// in May and 5.5 booked (29 June's morning, 20 to 24 July): her Carry-over
+// is 2.5 used, 1.5 unused, and This year's 22 of its 27 left. Her journey
 // keeps clear of them.
 
 test.use({ user: "sanne" });
@@ -51,6 +52,9 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
   await open(page, `${timeUrl}/my-time-off`);
   const annual = balance(page, "Annual leave");
   await expect(annual.getByText("23.5 days left")).toBeVisible();
+  // Carried days first, in their own row, to use by 30 June.
+  await expect(annual).toContainText("Carried over use by 30 Jun1.5 of 4 left");
+  await expect(annual).toContainText("This year’s22 of 27 left");
 
   // Monday 7 to Friday 11 September, five Working days to come.
   await day(page, "Monday 7 September 2026").click();
@@ -72,6 +76,9 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
     }),
   ).toBeVisible();
   await expect(annual.getByText("18.5 days left")).toBeVisible();
+  // After 30 June, so from This year's alone: the carried days untouched.
+  await expect(annual).toContainText("Carried over use by 30 Jun1.5 of 4 left");
+  await expect(annual).toContainText("This year’s17 of 27 left");
   await expect(annual.getByText(/5 awaiting a decision/)).toBeVisible();
 
   // Off sick from today, not knowing when she'll be back.
