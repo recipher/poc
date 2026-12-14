@@ -18,6 +18,7 @@ import {
   operationsTeamColumns,
 } from "../app/data/operations-teams.server.ts";
 import { defaultMilestoneSet } from "../app/data/pay-group-milestone-sets.server.ts";
+import { legalEntityDaysIn } from "../app/data/legal-entities.server.ts";
 import { applyCountryYears } from "../app/data/holiday-country-years.server.ts";
 import { seedMilestoneSets } from "./seed-milestone-sets.ts";
 import { seedSchedules } from "./seed-schedules.ts";
@@ -37,7 +38,8 @@ const seededAt = new Date("2026-01-01T00:00:00Z");
  * missing seeded Legal Entity, puts back one that differs from the seed or
  * is Archived, bumping its `version` and announcing it (unless only its
  * Payroll provider or Operations team differs, which its Events don't
- * carry), and leaves the
+ * carry) with its Closures and Worked Holidays, as its own writes announce
+ * it (ADR 0082), and leaves the
  * others exactly as they are. The seeded Payroll providers and Operations
  * teams come first, so a Legal Entity can use one, then the Legal Entities, then the seeded Pay
  * groups, Entities' Copy of the platform's seeded Accounts, its Copy of
@@ -58,6 +60,8 @@ export const seed: Seed<DB> = async (db) => {
     seededAt,
     // As the App's own writes leave them out of the Legal Entity Event.
     unannounced: ["payrollProviderId", "operationsTeamId"],
+    // And carry its Closures and Worked Holidays in it (ADR 0082).
+    carried: legalEntityDaysIn,
   });
   await seedPayGroups(db, held);
   await seedCopy(db, "accountCopies", seededAccounts);

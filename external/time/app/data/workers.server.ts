@@ -218,12 +218,13 @@ export function createTimeData(db: Kysely<DB>) {
 
     /**
      * What the Worker with `id`'s Working days are made from in the calendar
-     * `years` (ADR 0066), from the Copies: their Country and Region, their
-     * Account's Country, Closures and Worked Holidays if the Copy holds it,
+     * `years` (ADR 0066), from the Copies: their Country and Region, the
+     * Country, Closures and Worked Holidays of the Legal Entity of their Pay
+     * group (ADR 0082) if the Copies hold both, Archived if either is,
      * their Country's Country-years held among `years`, their Country's
      * Working week (`workingWeekOf`), and whether their Effective Policy
-     * makes their Holidays Floating (`holidaysFloat`).
-     * `undefined` when the Copy doesn't hold the Worker.
+     * makes their Holidays Floating (`holidaysFloat`), which their Account
+     * decides. `undefined` when the Copy doesn't hold the Worker.
      */
     async workingCalendarInput(
       id: string,
@@ -232,14 +233,35 @@ export function createTimeData(db: Kysely<DB>) {
       const worker = await db
         .selectFrom("workerCopies")
         .select(["country", "region", "accountId"])
-        .select((eb) =>
+        .select((eb) => [
+          eb
+            .selectFrom("accountCopies")
+            .select("archived")
+            .whereRef("accountCopies.id", "=", "workerCopies.accountId")
+            .as("accountArchived"),
           jsonObjectFrom(
             eb
-              .selectFrom("accountCopies")
-              .select(["country", "archived", "closures", "workedHolidays"])
-              .whereRef("accountCopies.id", "=", "workerCopies.accountId"),
-          ).as("account"),
-        )
+              .selectFrom("payGroupCopies")
+              .innerJoin(
+                "legalEntityCopies",
+                "legalEntityCopies.id",
+                "payGroupCopies.legalEntityId",
+              )
+              .select((le) => [
+                "legalEntityCopies.country",
+                "legalEntityCopies.closures",
+                "legalEntityCopies.workedHolidays",
+                le
+                  .or([
+                    le("payGroupCopies.archived", "=", true),
+                    le("legalEntityCopies.archived", "=", true),
+                  ])
+                  .$castTo<boolean>()
+                  .as("archived"),
+              ])
+              .whereRef("payGroupCopies.id", "=", "workerCopies.payGroupId"),
+          ).as("legalEntity"),
+        ])
         .where("id", "=", id)
         .executeTakeFirst();
       if (!worker) return undefined;
@@ -251,12 +273,12 @@ export function createTimeData(db: Kysely<DB>) {
         .execute();
       return {
         worker: { country: worker.country, region: worker.region },
-        account: worker.account,
+        legalEntity: worker.legalEntity,
         workingWeek: await workingWeekOf(db, worker.country),
         holidaysFloat: await holidaysFloat(db, {
           country: worker.country,
           accountId: worker.accountId,
-          accountArchived: worker.account?.archived ?? false,
+          accountArchived: worker.accountArchived ?? false,
         }),
         countryYears,
       };

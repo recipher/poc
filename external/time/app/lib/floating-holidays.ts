@@ -33,7 +33,7 @@ export interface HeldHolidays {
  * their Country's and Region's Holidays, each by the date it's observed
  * on and once however many fall on it, on a day of their Working week,
  * from their Start date to their Leaving date, if any, inclusive. Their
- * Account's Worked Holidays and Closures make no difference.
+ * Legal Entity's Worked Holidays and Closures make no difference.
  */
 export function floatingHolidaysCount(
   { worker, countryYears, workingWeek }: HeldHolidays,

@@ -97,7 +97,7 @@ describe("Time's seed", () => {
     ).toEqual(Array(7).fill([]));
   });
 
-  it("holds a Copy of Worker's 12 seeded Legal Entities, Internal ones on no Account, at version 1, none Archived", async () => {
+  it("holds a Copy of Worker's 12 seeded Legal Entities, Internal ones on no Account, at version 1, none Archived, with no Closures or Worked Holidays", async () => {
     const held = await legalEntities();
     const accountIds = new Set((await accounts()).map(({ id }) => id));
 
@@ -107,6 +107,8 @@ describe("Time's seed", () => {
       legalName: "Acme Construction Ltd",
       country: "GB",
       accountId: acme,
+      closures: [],
+      workedHolidays: [],
       archived: false,
       version: 1,
     });

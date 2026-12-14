@@ -483,4 +483,44 @@ describe("a Worker moving between Policies", () => {
       after: { days: 4 },
     });
   });
+
+  it("Recounts their Time off when their Account, whose Policy floats their Holidays, is Archived and restored", async () => {
+    await heldHolidays("RS", "2026-07-08");
+    const northwind = await heldAccount({ country: "RS" });
+    await setHolidays(await policyOf("RS", northwind.id), floating(), entered);
+    const ada = await heldWorker({ country: "RS", accountId: northwind.id });
+    const leave = await asked(ada.id, "2026-07-06", "2026-07-10");
+    expect(leave.days).toBe(5);
+    const receiveAccount = (
+      detailType: "Account archived" | "Account restored",
+      archived: boolean,
+      version: number,
+    ) =>
+      receive(
+        db,
+        {
+          source: "poc.account",
+          detailType,
+          detail: {
+            id: eventId(),
+            by,
+            account: { ...northwind, archived, version },
+          },
+        } as Parameters<typeof receive>[1],
+        entered,
+      );
+
+    await receiveAccount("Account archived", true, 2);
+    await receiveAccount("Account restored", false, 3);
+
+    expect(
+      (await changesOf(leave.id)).slice(1).map(({ reason, after }) => ({
+        reason,
+        after,
+      })),
+    ).toEqual([
+      { reason: "Account archived", after: { days: 4 } },
+      { reason: "Account restored", after: { days: 5 } },
+    ]);
+  });
 });

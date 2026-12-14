@@ -122,4 +122,38 @@ describe("reseed", () => {
     expect(event!.detail).not.toHaveProperty("legalEntity.payrollProviderId");
     expect(event!.detail).toMatchObject({ before: { archived: true } });
   });
+
+  it("adds what `carried` gives a row's Event, from the seed's transaction, to its record but not its Change", async () => {
+    await reseedKeepingOut(seeded("PROVIDER-A"));
+    await db.updateTable("legalEntities").set({ archived: true }).execute();
+
+    const asked: string[][] = [];
+    await db.transaction().execute((trx) =>
+      reseed(trx, {
+        table: "legalEntities",
+        rows: [seeded("PROVIDER-A", "Recipher Limited")],
+        seededAt,
+        unannounced: ["payrollProviderId"],
+        carried: async (on, ids) => {
+          expect(on).toBe(trx);
+          asked.push([...ids]);
+          return () => ({ closures: [{ date: "2027-01-15", name: null }] });
+        },
+      }),
+    );
+
+    expect(asked).toEqual([[id]]);
+    const [event] = await announced();
+    expect(event!.detail).toMatchObject({
+      legalEntity: {
+        legalName: "Recipher Limited",
+        closures: [{ date: "2027-01-15", name: null }],
+      },
+    });
+    expect(event!.detail).not.toHaveProperty("before.closures");
+    const { changes } = await readHistory(db, {
+      records: [{ record: "legal-entity", id }],
+    });
+    expect(changes[0]!.after).not.toHaveProperty("closures");
+  });
 });

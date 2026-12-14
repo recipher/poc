@@ -102,8 +102,48 @@ describe("receiving Entities' Legal Entity Events into Time's Copy", () => {
       legalName: "Acme Payroll Ltd",
       country: "GB",
       accountId: acme,
+      closures: [],
+      workedHolidays: [],
       archived: false,
       version: 1,
+    });
+  });
+
+  it("keeps its Closures and Worked Holidays, a missing list as none", async () => {
+    const id = "01KH0000000000000000000EN8";
+    await receive(
+      db,
+      legalEntityEvent("Legal Entity added", {
+        id,
+        closures: [
+          { date: "2026-12-24", name: "Christmas Eve" },
+          { date: "2027-01-15" },
+        ],
+        workedHolidays: [{ date: "2026-12-28" }],
+      }),
+    );
+    expect(await legalEntityCopy(id)).toMatchObject({
+      closures: [
+        { date: "2026-12-24", name: "Christmas Eve" },
+        { date: "2027-01-15", name: null },
+      ],
+      workedHolidays: ["2026-12-28"],
+    });
+
+    await receive(
+      db,
+      legalEntityEvent("Legal Entity changed", {
+        id,
+        closures: undefined,
+        workedHolidays: undefined,
+        version: 2,
+      }),
+    );
+
+    expect(await legalEntityCopy(id)).toMatchObject({
+      closures: [],
+      workedHolidays: [],
+      version: 2,
     });
   });
 

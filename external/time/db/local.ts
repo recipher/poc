@@ -27,6 +27,10 @@ export const time: LocalApp = {
         "ColumnType<Closure[], string | undefined, string>",
       "account_copies.worked_holidays":
         "ColumnType<string[], string | undefined, string>",
+      "legal_entity_copies.closures":
+        "ColumnType<Closure[], string | undefined, string>",
+      "legal_entity_copies.worked_holidays":
+        "ColumnType<string[], string | undefined, string>",
       "holiday_country_years.holidays":
         "ColumnType<SnapshotHoliday[], string, string>",
       "types.family": "Family",

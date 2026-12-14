@@ -44,6 +44,9 @@ const acme = seededAccount("Acme Construction");
 const worker = (name: string) =>
   seededWorkers.find((worker) => worker.name === name)!;
 const sanne = worker("Sanne Visser");
+/** Recipher B.V., in the Netherlands, and its Monthly Pay group. */
+const recipherBv = "01KJ4M8Z2B3W5Q6R7T8V9XYZA2";
+const recipherBvMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG003";
 const kenji = worker("Kenji Watanabe");
 const luka = seededWorkers.find(
   (worker) =>
@@ -122,16 +125,31 @@ beforeAll(async () => {
     await policies.setPolicyType(defaultId, added.value.id, settings);
     if (name === "Annual leave") annual = added.value;
   }
-  // Japan's Leave year starts on 1 April; Acme closes for Christmas Eve.
+  // Japan's Leave year starts on 1 April. Sanne is paid by Recipher B.V.,
+  // which closes for Christmas Eve and works Liberation Day; her Account,
+  // Acme, closes on the 29th, which counts for nothing (ADR 0082).
   const japan = await policies.addPolicy("JP", null);
   if (!japan.ok) throw new Error("Japan's Policy wasn't added");
   await policies.setLeaveYear(japan.value.id, { day: 1, month: 4 });
   await owner
-    .updateTable("accountCopies")
+    .updateTable("workerCopies")
+    .set({ payGroupId: recipherBvMonthly })
+    .where("id", "=", sanne.id)
+    .execute();
+  await owner
+    .updateTable("legalEntityCopies")
     .set({
       closures: JSON.stringify([
         { date: "2026-12-24", name: "Christmas shutdown" },
       ]),
+      workedHolidays: JSON.stringify(["2026-05-05"]),
+    })
+    .where("id", "=", recipherBv)
+    .execute();
+  await owner
+    .updateTable("accountCopies")
+    .set({
+      closures: JSON.stringify([{ date: "2026-12-29", name: "Acme shutdown" }]),
     })
     .where("id", "=", acme)
     .execute();
@@ -220,7 +238,7 @@ describe("/my-time-off/:year", () => {
 });
 
 describe("the calendar", () => {
-  it("marks the Worker's days, their Account's Closures and today", async () => {
+  it("marks the Worker's days, their Legal Entity's Closures and Worked Holidays, and today", async () => {
     renderAt("/my-time-off/2026", data, {
       ...ownerOf(sanne),
       today: "2026-12-23",
@@ -228,11 +246,14 @@ describe("the calendar", () => {
     await months();
 
     for (const label of [
+      "Tuesday 5 May 2026: Working day: Liberation Day is a Worked Holiday",
       "Wednesday 23 December 2026: Working day, today",
       "Thursday 24 December 2026: Christmas shutdown (Closure)",
       "Friday 25 December 2026: Christmas Day (Holiday)",
       "Saturday 26 December 2026: Weekend",
       "Monday 28 December 2026: Working day",
+      // Her Account's Closure isn't hers.
+      "Tuesday 29 December 2026: Working day",
     ]) {
       expect(screen.getByLabelText(label)).toBeInTheDocument();
     }
