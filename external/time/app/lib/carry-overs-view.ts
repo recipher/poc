@@ -4,6 +4,8 @@
  * narrow them, and the Leave years ending in the next three months, as
  * the Policy stands. Pure and client-safe.
  */
+import { offsetOf, pagesOf, pageSize, shownPage } from "@poc/db/paging";
+
 import type { Adjustment } from "./balances.ts";
 import {
   unusedExpiring,
@@ -142,6 +144,34 @@ export type CarryOverFilter = (typeof carryOverFilters)[number]["key"];
 /** Whether `value` is a filter's key. */
 export const isCarryOverFilter = (value: unknown): value is CarryOverFilter =>
   carryOverFilters.some(({ key }) => key === value);
+
+/** A page of the Carry-overs view's rows. */
+export interface CarryOverPage {
+  rows: CarryOverRow[];
+  page: number;
+  pages: number;
+}
+
+/**
+ * Page `page` (the last, if past it) of `rows`, `size` Workers to a page
+ * as the Entitlements view has, each Worker's rows together on one page.
+ */
+export function carryOverPageOf(
+  rows: readonly CarryOverRow[],
+  page: number,
+  size = pageSize,
+): CarryOverPage {
+  const workerIds = [...new Set(rows.map(({ worker }) => worker.id))];
+  const pages = pagesOf(workerIds.length, size);
+  const shown = shownPage(page, pages);
+  const offset = offsetOf(shown, size);
+  const onPage = new Set(workerIds.slice(offset, offset + size));
+  return {
+    rows: rows.filter(({ worker }) => onPage.has(worker.id)),
+    page: shown,
+    pages,
+  };
+}
 
 /** A Leave year ending in the next three months: one Worker's, of one Type. */
 export interface ComingYearEnd {

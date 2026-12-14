@@ -151,7 +151,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           ).map(([key, name]) => (
             <Link
               key={key}
-              to={href({ view: key, filter: undefined })}
+              to={href({ view: key, filter: undefined, page: 1 })}
               preventScrollReset
               aria-current={view === key ? "page" : undefined}
               className={cn(
@@ -182,7 +182,9 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           rows={carryOvers.rows}
           coming={carryOvers.coming}
           {...(filter ? { filter } : {})}
-          filterHref={(to) => href({ filter: to })}
+          filterHref={(to) => href({ filter: to, page: 1 })}
+          page={search.page}
+          pageHref={(to) => href({ page: to })}
           adjust={setCell}
         />
       ) : (

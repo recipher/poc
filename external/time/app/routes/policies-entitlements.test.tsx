@@ -775,6 +775,37 @@ describe("the Carry-overs view", () => {
     expect(location()).toBe("/policies/entitlements?q=vanuatu");
   });
 
+  it("shows the last page for one past it, and goes back to the first with a filter or the other view", async () => {
+    open(
+      "/policies/entitlements?q=vanuatu&view=carry-overs&page=3",
+      "2026-02-09",
+    );
+
+    expect(Object.keys(await rows())).toHaveLength(4);
+    expect(screen.getByRole("navigation", { name: "Pages" })).toHaveTextContent(
+      "Page 1 of 1",
+    );
+    cleanup();
+
+    // Every Worker: more than a page of the Entitlements view.
+    open("/policies/entitlements?view=carry-overs&page=2", "2026-02-09");
+    await carryOvers();
+    expect(
+      within(screen.getByRole("group", { name: "Filters" })).getByRole("link", {
+        name: /Lapsed/,
+      }),
+    ).toHaveAttribute(
+      "href",
+      "/policies/entitlements?view=carry-overs&filter=lapsed",
+    );
+    expect(
+      within(screen.getByRole("navigation", { name: "View" })).getByRole(
+        "link",
+        { name: "Entitlements" },
+      ),
+    ).toHaveAttribute("href", "/policies/entitlements");
+  });
+
   it("is a row per Worker and Type with a Carry-over, grouped by Worker", async () => {
     open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-02-09");
 

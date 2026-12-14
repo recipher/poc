@@ -1,4 +1,5 @@
 import { Button } from "@poc/ui/components/button";
+import { Pager } from "@poc/ui/components/pager";
 import { cn } from "@poc/ui/lib/utils";
 import { useId } from "react";
 import { Link } from "react-router";
@@ -9,6 +10,7 @@ import { missedOf } from "../lib/carry-overs-explained";
 import {
   type CarryOverFilter,
   carryOverFilters,
+  carryOverPageOf,
   type CarryOverRow,
   type ComingYearEnd,
 } from "../lib/carry-overs-view";
@@ -50,27 +52,34 @@ function UseBy({ row }: { row: CarryOverRow }) {
 }
 
 /**
- * The Carry-overs view: its filters, each with its count, a row per Worker
- * and Type with a Carry-over grouped by Worker, each with Adjust, which
- * opens the Adjustment dialog with the first fix filled in; and beneath,
- * the Leave years ending in the next three months.
+ * The Carry-overs view: its filters, each with its count, page `page` of
+ * the rows per Worker and Type with a Carry-over grouped by Worker, ten
+ * Workers to a page, each with Adjust, which opens the Adjustment dialog
+ * with the first fix filled in; and beneath, the Leave years ending in the
+ * next three months.
  */
 export function CarryOversView({
   rows,
   coming,
   filter,
   filterHref,
+  page,
+  pageHref,
   adjust,
 }: {
   rows: CarryOverRow[];
   coming: ComingYearEnd[];
   filter?: CarryOverFilter;
-  /** Where a filter (or none, for All) takes the view. */
+  /** Where a filter (or none, for All) takes the view, on its first page. */
   filterHref: (filter: CarryOverFilter | undefined) => string;
+  page: number;
+  /** Where a page of the rows the filter leaves takes the view. */
+  pageHref: (page: number) => string;
   adjust: (cell: AdjustedCell) => void;
 }) {
   const test = carryOverFilters.find(({ key }) => key === filter)?.test;
-  const shown = test ? rows.filter(test) : rows;
+  const filtered = carryOverPageOf(test ? rows.filter(test) : rows, page);
+  const shown = filtered.rows;
   const chip = (current: boolean) =>
     cn(
       "rounded-full border px-3 py-0.5",
@@ -150,6 +159,14 @@ export function CarryOversView({
           </table>
         </div>
       )}
+      <Pager
+        page={filtered.page}
+        pages={filtered.pages}
+        href={pageHref}
+        renderLink={({ href, ...props }) => (
+          <Link to={href} preventScrollReset {...props} />
+        )}
+      />
       <p className="text-xs text-muted-foreground">
         The System fixed each of these when the Leave year ended. To give a
         Worker more or less than carried over, adjust the Leave year they’re in.
