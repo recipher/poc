@@ -86,6 +86,10 @@ _Avoid_: Day off, absent, zero hours, Time off
 A day gone of a **Worker**'s **Timesheet** that needs a record and has none: a **Working day** from the date their **Timesheet** became Required, and not before their **Start date**, up to their **Leaving date**, without **Standing** Time off on both of its **Half days**, and with no **Stretch** and not marked **Not worked**. A day covered by Time off that is later **Declined** or **Cancelled** may turn Missing. Days outside a **Worker**'s employment can't be recorded, and days that aren't **Working days** never need a record, though a **Worker** may record them, as they may a day of Time off.
 _Avoid_: Gap, outstanding, overdue, unrecorded
 
+**Timesheet export**:
+A copy of one **Worker**'s **Timesheet**, or of every **Timesheet** of one **Account**'s **Workers**, over the dates its maker picks, as it stands when made: each **Stretch**, and each day **Not worked** or **Missing**. Anyone who may see a **Timesheet** may export it, for an inspector, a workers' representative or the **Worker** themselves; it is only a copy, and the **Timesheet** stays the record.
+_Avoid_: Report, register, download, extract
+
 ### Deciding
 
 **Approver**:
