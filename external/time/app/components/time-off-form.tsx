@@ -44,8 +44,10 @@ export interface TimeOffDraft {
  * clicking the calendar or with the pickers, its Type grouped by Family,
  * and its Half days. Before it's sent it says what the days count and
  * what they pass over without counting, what it leaves of the Type's
- * Balance in each Leave year it falls in, warning (never refusing) when
- * it's more than is left, and whether it goes to an Approver or is
+ * Balance in each Leave year it falls in (each pot's from and to while
+ * the Type has unexpired carried days there, warning when some will
+ * still lapse), warning (never refusing) when it's more than is left,
+ * and whether it goes to an Approver or is
  * recorded straight away; its button follows the Type. Absence needing no
  * approval that has begun may be left with no last day ("I don't know
  * when I'll be back"), counted so far to today.
