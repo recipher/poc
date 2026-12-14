@@ -89,6 +89,11 @@ export function RequestCard({
             {request.typeName} doesn’t count against an Entitlement.
           </p>
         )}
+        {request.carriedUsed.map((line) => (
+          <p key={line} className="text-muted-foreground">
+            {line}
+          </p>
+        ))}
         {request.warnings.map((warning) => (
           <p
             key={warning}

@@ -4,6 +4,7 @@
  * the day it's made. Pure and client-safe; today is always an argument.
  */
 import { addDays, isoFrom, partsOf } from "./days.ts";
+import type { LeaveYearBounds } from "./leave-year.ts";
 import type { CarryOverRule } from "./policies.ts";
 
 /**
@@ -43,19 +44,24 @@ export function carriedOf(left: number, rule: CarryOverRule): number {
 
 /**
  * The expiry date of days carried into the Leave year starting on
- * `anchor` for `expiryMonths`: the last day they may be used, the day
- * before the anchor plus the months, clamped to a shorter month's last
- * day (anchor 1 January, 3 months: 31 March). None where they never
- * expire.
+ * `anchor` for `expiryMonths`: the last day they may be used, the anchor
+ * plus the months, less a day (anchor 1 January, 3 months: 31 March;
+ * 15 June, 3 months: 14 September). Where the months land past a shorter
+ * month's last day, they clamp to it first, then the day comes off
+ * (31 January, 1 month: 27 February, or 28th in a leap year). None where
+ * they never expire.
  */
 export function expiryDateOf(
   anchor: string,
   expiryMonths: number | null,
 ): string | null {
   if (expiryMonths === null) return null;
-  const { year, month, day } = partsOf(addDays(anchor, -1));
+  const { year, month, day } = partsOf(anchor);
   const lastDay = partsOf(isoFrom(year, month + expiryMonths + 1, 0)).day;
-  return isoFrom(year, month + expiryMonths, Math.min(day, lastDay));
+  return addDays(
+    isoFrom(year, month + expiryMonths, Math.min(day, lastDay)),
+    -1,
+  );
 }
 
 /**
@@ -105,4 +111,74 @@ export function carriedUseOf(
   const unused = carryOver.days - used;
   const expired = expiryDate !== null && today > expiryDate;
   return { expiryDate, used, unused, expired, lapse: expired ? unused : 0 };
+}
+
+/**
+ * What a Leave year's end does to one Type's Balance: what's `left` on
+ * its `lastDay`, below nothing when over, the days that carry over (below
+ * nothing for a deficit carried), the days that lapse, whether a deficit
+ * carries, and the last day carried days are usable to, if they expire.
+ * `ended` once the year has, from its stored Carry-over; otherwise a
+ * forecast, as the Policy stands today.
+ */
+export interface YearEnd {
+  lastDay: string;
+  ended: boolean;
+  left: number;
+  carried: number;
+  lapse: number;
+  deficitCarries: boolean;
+  expiryDate: string | null;
+}
+
+/** The figures of a year's end, what `left` comes to by `rule`. */
+function yearEndOf(
+  lastDay: string,
+  left: number,
+  carried: number,
+  rule: CarryOverRule,
+  ended: boolean,
+): YearEnd {
+  return {
+    lastDay,
+    ended,
+    left,
+    carried,
+    lapse: left > 0 ? left - carried : 0,
+    deficitCarries: rule.deficitCarries,
+    expiryDate:
+      carried > 0 ? expiryDateOf(addDays(lastDay, 1), rule.expiryMonths) : null,
+  };
+}
+
+/**
+ * The forecast of the Leave year `bounds`' end, as the Policy stands: of
+ * `left`, the Balance with Requested Leave counted as used, what would
+ * carry over by today's `rule` (`carriedOf`) and what would lapse.
+ */
+export const forecastOf = (
+  left: number,
+  rule: CarryOverRule,
+  bounds: LeaveYearBounds,
+): YearEnd => yearEndOf(bounds.end, left, carriedOf(left, rule), rule, false);
+
+/** The year's end a stored Carry-over fixed: what it carried and what lapsed. */
+export const yearEndedOf = (carryOver: CarryOver): YearEnd =>
+  yearEndOf(
+    carryOver.yearLastDay,
+    carryOver.leftOver,
+    carryOver.days,
+    carryOver.rule,
+    true,
+  );
+
+/**
+ * The first day of the Leave year `bounds`' last three months, when its
+ * Balances forecast its end: three months before the next year's first
+ * day, clamped to a shorter month's last day.
+ */
+export function forecastsFrom(bounds: LeaveYearBounds): string {
+  const { year, month, day } = partsOf(addDays(bounds.end, 1));
+  const lastDay = partsOf(isoFrom(year, month - 2, 0)).day;
+  return isoFrom(year, month - 3, Math.min(day, lastDay));
 }

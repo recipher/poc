@@ -6,7 +6,11 @@ import {
   carriedOf,
   carriedUseOf,
   expiryDateOf,
+  forecastOf,
+  forecastsFrom,
+  yearEndedOf,
 } from "./carry-overs.ts";
+import { leaveYearBounds } from "./leave-year.ts";
 
 // The carry sum (ADR 0073): what carries over of what was left when a
 // Leave year ends, by the rule of the Worker's Effective Policy.
@@ -52,18 +56,20 @@ describe("The carry sum", () => {
 });
 
 describe("The expiry date", () => {
-  it("is the day before the anchor plus the expiry's months", () => {
+  it("is the anchor plus the expiry's months, less a day", () => {
+    expect(expiryDateOf("2027-05-01", 1)).toBe("2027-05-31");
+    expect(expiryDateOf("2027-03-01", 1)).toBe("2027-03-31");
     expect(expiryDateOf("2027-01-01", 3)).toBe("2027-03-31");
-    expect(expiryDateOf("2027-01-01", 1)).toBe("2027-01-31");
-    expect(expiryDateOf("2027-01-01", 11)).toBe("2027-11-30");
-    expect(expiryDateOf("2027-04-01", 6)).toBe("2027-09-30");
-  });
-
-  it("is clamped to a shorter month's last day", () => {
+    expect(expiryDateOf("2027-06-15", 3)).toBe("2027-09-14");
     expect(expiryDateOf("2027-01-01", 2)).toBe("2027-02-28");
     expect(expiryDateOf("2028-01-01", 2)).toBe("2028-02-29");
-    expect(expiryDateOf("2027-04-01", 1)).toBe("2027-04-30");
     expect(expiryDateOf("2027-04-01", 11)).toBe("2028-02-29");
+  });
+
+  it("clamps the months to a shorter month's last day before taking the day off", () => {
+    expect(expiryDateOf("2027-01-31", 1)).toBe("2027-02-27");
+    expect(expiryDateOf("2028-01-31", 1)).toBe("2028-02-28");
+    expect(expiryDateOf("2027-03-31", 1)).toBe("2027-04-29");
   });
 
   it("is none where carried days never expire", () => {
@@ -154,5 +160,123 @@ describe("The Lapse", () => {
       expired: false,
       lapse: 0,
     });
+  });
+});
+
+describe("The forecast", () => {
+  // The Leave year to 31 December 2026, by a rule of today's Policy.
+  const year2026 = leaveYearBounds({ day: 1, month: 1 }, 2026);
+
+  it("is what would carry over of what's left on the year's last day, up to the cap, and what would lapse", () => {
+    expect(forecastOf(7.5, capped(5), year2026)).toEqual({
+      lastDay: "2026-12-31",
+      ended: false,
+      left: 7.5,
+      carried: 5,
+      lapse: 2.5,
+      deficitCarries: false,
+      expiryDate: "2027-03-31",
+    });
+  });
+
+  it("lapses nothing when all that's left carries", () => {
+    expect(forecastOf(3, capped(5), year2026)).toMatchObject({
+      carried: 3,
+      lapse: 0,
+    });
+  });
+
+  it("lapses everything left where the Policy carries nothing, with no expiry", () => {
+    expect(
+      forecastOf(
+        7.5,
+        { cap: null, expiryMonths: null, deficitCarries: false },
+        year2026,
+      ),
+    ).toMatchObject({ carried: 0, lapse: 7.5, expiryDate: null });
+  });
+
+  it("carries a deficit, or writes it off, lapsing nothing", () => {
+    expect(forecastOf(-2, capped(5, true), year2026)).toMatchObject({
+      left: -2,
+      carried: -2,
+      lapse: 0,
+      deficitCarries: true,
+      expiryDate: null,
+    });
+    expect(forecastOf(-2, capped(5), year2026)).toMatchObject({
+      carried: 0,
+      lapse: 0,
+      deficitCarries: false,
+    });
+  });
+
+  it("has no expiry date where carried days never expire", () => {
+    expect(
+      forecastOf(
+        3,
+        { cap: 5, expiryMonths: null, deficitCarries: false },
+        year2026,
+      ),
+    ).toMatchObject({ carried: 3, expiryDate: null });
+  });
+
+  it("follows the Leave year's start", () => {
+    expect(
+      forecastOf(3, capped(5), leaveYearBounds({ day: 1, month: 4 }, 2026)),
+    ).toMatchObject({ lastDay: "2027-03-31", expiryDate: "2027-06-30" });
+  });
+});
+
+describe("A year's end once it has ended", () => {
+  const ended = (leftOver: number, days: number): CarryOver => ({
+    id: "carried",
+    typeId: "annual",
+    yearFirstDay: "2025-01-01",
+    yearLastDay: "2025-12-31",
+    anchor: "2026-01-01",
+    rule: { cap: 5, expiryMonths: 3, deficitCarries: days < 0 },
+    allowance: 25,
+    leftOver,
+    days,
+  });
+
+  it("is what the stored Carry-over carried and what lapsed", () => {
+    expect(yearEndedOf(ended(7.5, 5))).toEqual({
+      lastDay: "2025-12-31",
+      ended: true,
+      left: 7.5,
+      carried: 5,
+      lapse: 2.5,
+      deficitCarries: false,
+      expiryDate: "2026-03-31",
+    });
+  });
+
+  it("is a deficit carried or written off", () => {
+    expect(yearEndedOf(ended(-2, -2))).toMatchObject({
+      left: -2,
+      carried: -2,
+      lapse: 0,
+      deficitCarries: true,
+    });
+    expect(yearEndedOf(ended(-2, 0))).toMatchObject({
+      carried: 0,
+      deficitCarries: false,
+    });
+  });
+});
+
+describe("The forecast's months", () => {
+  it("are the Leave year's last three, to its last day", () => {
+    expect(forecastsFrom(leaveYearBounds({ day: 1, month: 1 }, 2026))).toBe(
+      "2026-10-01",
+    );
+    expect(forecastsFrom(leaveYearBounds({ day: 1, month: 4 }, 2026))).toBe(
+      "2027-01-01",
+    );
+    expect(forecastsFrom(leaveYearBounds({ day: 6, month: 4 }, 2026))).toBe(
+      "2027-01-06",
+    );
   });
 });

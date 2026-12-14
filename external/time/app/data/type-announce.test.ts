@@ -103,7 +103,7 @@ describe("announcing Types", () => {
         detailType,
         archived: "type" in detail && detail.type.archived,
         version: "type" in detail && detail.type.version,
-        before: detail.before,
+        before: "before" in detail ? detail.before : undefined,
       })),
     ).toEqual([
       {
