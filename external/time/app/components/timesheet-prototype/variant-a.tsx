@@ -1,8 +1,8 @@
 /**
  * PROTOTYPE (#737), throwaway. Variant A, "Week sheet": a table of days, one
- * row each, every stretch a pair of time fields typed in place, breaks shown
- * as the gap between them. Saved as it's typed; nothing is submitted, so
- * "Timesheet" names the section. Quick by copying the day before, or last
+ * row each, every stretch shown as its times, breaks as the gap between them.
+ * Clicking a row opens it, one at a time, its stretches becoming time fields
+ * until Save. Nothing is submitted, so "Timesheet" names the section. Quick by copying the day before, or last
  * week into this one. A Week or Month toggle lengthens the table.
  */
 import {
@@ -41,6 +41,8 @@ export function VariantA({ sheet }: { sheet: Timesheet }) {
   const [span, setSpan] = useState<"week" | "month">("week");
   const [monday, setMonday] = useState(mondayOf(today));
   const [month, setMonth] = useState(monthOf(today));
+  // The one row open for editing, if any.
+  const [editing, setEditing] = useState<string>();
   const days = span === "week" ? daysFrom(monday, 7) : daysOfMonth(month);
   const total = days.reduce(
     (sum, d) => sum + worked(sheet.records[d] ?? []),
@@ -56,7 +58,8 @@ export function VariantA({ sheet }: { sheet: Timesheet }) {
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold">Timesheet</h1>
           <p className="text-sm text-muted-foreground">
-            When you started and stopped work each day. Saved as you type.
+            When you started and stopped work each day. Click a day to change
+            it.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -131,9 +134,9 @@ export function VariantA({ sheet }: { sheet: Timesheet }) {
       <table className="w-full text-sm">
         <thead className="text-left text-muted-foreground">
           <tr className="border-b">
-            <th className="w-40 py-2 font-medium">Day</th>
+            <th className="w-40 py-2 pl-3 font-medium">Day</th>
             <th className="py-2 font-medium">Worked</th>
-            <th className="w-24 py-2 text-right font-medium">Total</th>
+            <th className="w-24 py-2 pr-3 text-right font-medium">Total</th>
           </tr>
         </thead>
         <tbody>
@@ -143,14 +146,18 @@ export function VariantA({ sheet }: { sheet: Timesheet }) {
               day={day}
               previous={i > 0 ? days[i - 1] : addDays(day, -1)}
               sheet={sheet}
+              editing={editing === day}
+              locked={editing !== undefined && editing !== day}
+              onEdit={() => setEditing(day)}
+              onDone={() => setEditing(undefined)}
             />
           ))}
         </tbody>
         <tfoot>
           <tr className="border-t font-medium">
-            <td className="py-2">Total</td>
+            <td className="py-2 pl-3">Total</td>
             <td />
-            <td className="py-2 text-right">{duration(total)}</td>
+            <td className="py-2 pr-3 text-right">{duration(total)}</td>
           </tr>
         </tfoot>
       </table>
@@ -163,16 +170,25 @@ function Row({
   day,
   previous,
   sheet,
+  editing,
+  locked,
+  onEdit,
+  onDone,
 }: {
   day: string;
   previous: string | undefined;
   sheet: Timesheet;
+  /** This row is open for editing. */
+  editing: boolean;
+  /** Another row is open, so this one can't be. */
+  locked: boolean;
+  onEdit: () => void;
+  onDone: () => void;
 }) {
   const kind = kindOf(day);
   const stretches = sheet.records[day] ?? [];
-  const recordable = expectsRecord(day) || stretches.length > 0;
   const future = day > today;
-  const set = (next: Stretch[]) => sheet.setDay(day, next);
+  const openable = !future && !editing && !locked;
   // The last earlier day with a record, to copy from.
   let source = previous;
   while (source && !sheet.records[source] && source > "2026-10-01")
@@ -180,15 +196,22 @@ function Row({
 
   return (
     <tr
+      tabIndex={openable ? 0 : undefined}
+      onClick={openable ? onEdit : undefined}
+      onKeyDown={(e) => {
+        if (openable && e.key === "Enter") onEdit();
+      }}
       className={cn(
         "border-b align-top",
         kind.kind === "nonWorking"
           ? "bg-muted text-muted-foreground"
           : !expectsRecord(day) && "bg-muted/40",
         day === today && "bg-sky-50",
+        openable && "cursor-pointer hover:bg-accent/60",
+        editing && "bg-background ring-2 ring-ring/50 ring-inset",
       )}
     >
-      <td className="py-2 pr-2">
+      <td className="py-2 pr-2 pl-3">
         <div className="flex flex-col gap-1">
           <span className={cn(day === today && "font-semibold")}>
             {dayLabel(day)}
@@ -196,99 +219,152 @@ function Row({
           <DayTag kind={kind} />
         </div>
       </td>
-      <td className="py-2">
-        {future ? (
-          <span className="text-muted-foreground">—</span>
-        ) : (
-          <div className="flex flex-wrap items-center gap-2">
-            {stretches.map((stretch, i) => (
-              <span key={i} className="contents">
-                {i > 0 && (
-                  <BreakChip before={stretches[i - 1]!} after={stretch} />
-                )}
-                <span className="inline-flex items-center gap-1 rounded-md border px-1 py-0.5 focus-within:ring-3 focus-within:ring-ring/50">
-                  <Input
-                    type="time"
-                    value={stretch.start}
-                    className="h-7 w-24 border-0 shadow-none focus-visible:ring-0"
-                    onChange={(e) =>
-                      set(
-                        stretches.map((s, j) =>
-                          j === i ? { ...s, start: e.target.value } : s,
-                        ),
-                      )
-                    }
-                  />
-                  <span className="text-muted-foreground">to</span>
-                  <Input
-                    type="time"
-                    value={stretch.end}
-                    className="h-7 w-24 border-0 shadow-none focus-visible:ring-0"
-                    onChange={(e) =>
-                      set(
-                        stretches.map((s, j) =>
-                          j === i ? { ...s, end: e.target.value } : s,
-                        ),
-                      )
-                    }
-                  />
-                  <button
-                    type="button"
-                    aria-label="Remove"
-                    className="text-muted-foreground hover:text-foreground"
-                    onClick={() => set(stretches.filter((_, j) => j !== i))}
-                  >
-                    <XMarkIcon className="size-4" />
-                  </button>
-                </span>
-              </span>
-            ))}
-            {recordable ? (
-              <>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    const last = stretches.at(-1);
-                    set([
-                      ...stretches,
-                      last
-                        ? { start: last.end, end: last.end }
-                        : { start: "09:00", end: "17:00" },
-                    ]);
-                  }}
-                >
-                  <PlusIcon className="size-4" />
-                  {stretches.length ? "Stretch" : "Add"}
-                </Button>
-                {!stretches.length && source && sheet.records[source] && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => sheet.copyInto(source, [day])}
-                  >
-                    <DocumentDuplicateIcon className="size-4" />
-                    Same as {dayLabel(source)}
-                  </Button>
-                )}
-              </>
+      {editing ? (
+        <Editor day={day} sheet={sheet} stretches={stretches} onDone={onDone} />
+      ) : (
+        <>
+          <td className="py-2">
+            {future ? (
+              <span className="text-muted-foreground">—</span>
             ) : (
-              <Button
-                variant="ghost"
-                size="sm"
-                className="text-muted-foreground"
-                onClick={() => set([{ start: "09:00", end: "13:00" }])}
-              >
-                <PlusIcon className="size-4" />I worked anyway
-              </Button>
+              <div className="flex min-h-8 flex-wrap items-center gap-2">
+                {stretches.map((stretch, i) => (
+                  <span key={i} className="contents">
+                    {i > 0 && (
+                      <BreakChip before={stretches[i - 1]!} after={stretch} />
+                    )}
+                    <span className="inline-flex h-8 items-center rounded-md bg-sky-600 px-3 text-sm text-white tabular-nums">
+                      {stretch.start}–{stretch.end}
+                    </span>
+                  </span>
+                ))}
+                {!stretches.length &&
+                  expectsRecord(day) &&
+                  source &&
+                  sheet.records[source] &&
+                  !locked && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        sheet.copyInto(source, [day]);
+                      }}
+                    >
+                      <DocumentDuplicateIcon className="size-4" />
+                      Same as {dayLabel(source)}
+                    </Button>
+                  )}
+              </div>
             )}
-          </div>
-        )}
-      </td>
-      <td className="py-2 text-right tabular-nums">
-        {stretches.length ? duration(worked(stretches)) : ""}
-      </td>
+          </td>
+          <td className="py-2 pr-3 text-right tabular-nums">
+            {stretches.length ? duration(worked(stretches)) : ""}
+          </td>
+        </>
+      )}
     </tr>
+  );
+}
+
+/** The row opened: its stretches as time fields, kept until Save. */
+function Editor({
+  day,
+  sheet,
+  stretches,
+  onDone,
+}: {
+  day: string;
+  sheet: Timesheet;
+  stretches: Stretch[];
+  onDone: () => void;
+}) {
+  const [draft, setDraft] = useState(stretches);
+  const save = () => {
+    sheet.setDay(day, draft);
+    onDone();
+  };
+  return (
+    <>
+      <td
+        className="py-2"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onDone();
+          if (e.key === "Enter") save();
+        }}
+      >
+        <div className="flex flex-wrap items-center gap-2">
+          {draft.map((stretch, i) => (
+            <span key={i} className="contents">
+              {i > 0 && <BreakChip before={draft[i - 1]!} after={stretch} />}
+              <span className="inline-flex items-center gap-1 rounded-md border px-1 py-0.5 focus-within:ring-3 focus-within:ring-ring/50">
+                <Input
+                  type="time"
+                  autoFocus={i === 0}
+                  value={stretch.start}
+                  className="h-7 w-24 border-0 shadow-none focus-visible:ring-0"
+                  onChange={(e) =>
+                    setDraft(
+                      draft.map((s, j) =>
+                        j === i ? { ...s, start: e.target.value } : s,
+                      ),
+                    )
+                  }
+                />
+                <span className="text-muted-foreground">to</span>
+                <Input
+                  type="time"
+                  value={stretch.end}
+                  className="h-7 w-24 border-0 shadow-none focus-visible:ring-0"
+                  onChange={(e) =>
+                    setDraft(
+                      draft.map((s, j) =>
+                        j === i ? { ...s, end: e.target.value } : s,
+                      ),
+                    )
+                  }
+                />
+                <button
+                  type="button"
+                  aria-label="Remove"
+                  className="text-muted-foreground hover:text-foreground"
+                  onClick={() => setDraft(draft.filter((_, j) => j !== i))}
+                >
+                  <XMarkIcon className="size-4" />
+                </button>
+              </span>
+            </span>
+          ))}
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              const last = draft.at(-1);
+              setDraft([
+                ...draft,
+                last
+                  ? { start: last.end, end: last.end }
+                  : { start: "09:00", end: "17:00" },
+              ]);
+            }}
+          >
+            <PlusIcon className="size-4" />
+            {draft.length ? "Stretch" : "Add"}
+          </Button>
+          <span className="ml-auto flex gap-2">
+            <Button variant="ghost" size="sm" onClick={onDone}>
+              Cancel
+            </Button>
+            <Button size="sm" onClick={save}>
+              Save
+            </Button>
+          </span>
+        </div>
+      </td>
+      <td className="py-2 pr-3 text-right tabular-nums">
+        {draft.length ? duration(worked(draft)) : ""}
+      </td>
+    </>
   );
 }
 
