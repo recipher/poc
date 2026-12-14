@@ -71,7 +71,7 @@ One **Worker**'s record of when they worked, day by day, each day as one or more
 _Avoid_: Time record, attendance, hours, registro, clocking, Schedule (an **Entities** term)
 
 **Stretch**:
-One unbroken spell of work on one day of a **Timesheet**, from a start time to an end time. A day holds as many as the **Worker** worked, and its time worked is theirs added up.
+One unbroken spell of work starting on one day of a **Timesheet**, from a start time to an end time on the **Worker**'s own clock; it may end on the next day, as a night shift does, and is that starting day's. A day holds as many as the **Worker** worked, and its time worked is theirs added up.
 _Avoid_: Shift (a planned pattern), entry, punch, clock-in, session
 
 **Break**:
@@ -139,7 +139,7 @@ The twelve months a **Worker**'s **Entitlements** run for, starting on the day a
 _Avoid_: Holiday year, plan year, cycle, balance period
 
 **Allowance**:
-The days of a **Type** a **Policy** gives for a full **Leave year**, in whole and half days. Only a **Type** that counts against an **Entitlement** has one, and it may be none at all, leaving the **Entitlement** to **Adjustments**.
+The days of a **Type** a **Policy** gives for a full **Leave year**, in whole and half days. Only a **Type** that counts against an **Entitlement** has one, and it may be none at all, leaving the **Entitlement** to **Adjustments**. It never includes the **Worker**'s **Holidays**: they aren't **Working days**, so a **Policy** giving 28 days a year with the UK's 8 bank holidays among them sets an Allowance of 20.
 _Avoid_: Quota, allocation, accrual
 
 **Entitlement**:
