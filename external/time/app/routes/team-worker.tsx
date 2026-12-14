@@ -15,7 +15,7 @@ import { RecordHeader } from "@poc/ui/components/record-header";
 import { useCallback, useState } from "react";
 import { data, Link, useLocation, useSearchParams } from "react-router";
 
-import { BalancesStrip } from "../components/balances-strip";
+import { CarryOverSeenPrototype } from "../components/carry-over-seen-prototype/prototype";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
 import { OutsideNotes } from "../components/outside-notes";
@@ -241,9 +241,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
           </Button>
         )}
       </div>
-      <BalancesStrip
-        balances={balances.filter((balance) => balance.year === year)}
-      />
+      {/* PROTOTYPE (#706): fake Balances in place of the real strip. */}
+      <CarryOverSeenPrototype />
       <OutsideNotes notes={outside} />
       {requests.length > 0 && (
         <section aria-labelledby="to-decide" className="flex flex-col gap-3">

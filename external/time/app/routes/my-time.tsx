@@ -10,7 +10,7 @@ import {
 import { useCallback, useState } from "react";
 import { redirect, useSearchParams } from "react-router";
 
-import { BalancesStrip } from "../components/balances-strip";
+import { CarryOverSeenPrototype } from "../components/carry-over-seen-prototype/prototype";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
 import { OutsideNotes } from "../components/outside-notes";
@@ -190,9 +190,8 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
         </div>
         <Button onClick={() => compose(noDays, false)}>Request time off</Button>
       </header>
-      <BalancesStrip
-        balances={balances.filter((balance) => balance.year === year)}
-      />
+      {/* PROTOTYPE (#706): fake Balances in place of the real strip. */}
+      <CarryOverSeenPrototype />
       <OutsideNotes notes={outside} />
       <div className="flex flex-col gap-6 xl:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
