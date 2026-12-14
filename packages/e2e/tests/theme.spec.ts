@@ -19,11 +19,14 @@ function toggle(page: Page | FrameLocator, to: "dark" | "light") {
 
 /**
  * Clicks the toggle to switch to `to` until it has: a click that lands
- * before the page hydrates does nothing.
+ * before the page hydrates does nothing. A click that worked after an
+ * attempt gave up still counts, since the button it needs is gone.
  */
 async function switchTo(page: Page | FrameLocator, to: "dark" | "light") {
   const back = to === "dark" ? "light" : "dark";
+  await expect(toggle(page, to)).toBeVisible();
   await expect(async () => {
+    if (await toggle(page, back).isVisible()) return;
     await toggle(page, to).click({ timeout: 1000 });
     await expect(toggle(page, back)).toBeVisible({ timeout: 1000 });
   }).toPass();
