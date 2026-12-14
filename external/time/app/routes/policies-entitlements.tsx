@@ -14,7 +14,8 @@ import { entitlementsPageData } from "../data/entitlements-page.server";
 import { entitlementsDataContext } from "../data/entitlements.server";
 import { policiesDataContext } from "../data/policies.server";
 import { timeDataContext } from "../data/workers.server";
-import { signedText, sumText } from "../lib/balances";
+import { type Entitlement, signedText, sumText } from "../lib/balances";
+import { carryOverStatusOf } from "../lib/carry-overs-explained";
 import { shortDayText } from "../lib/days";
 import {
   adjustmentsShown,
@@ -64,6 +65,17 @@ export function meta() {
 /** A day's count, signed, with its unit: "+3 days", "−0.5 days", "+1 day". */
 const signedDays = (days: number) =>
   `${signedText(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
+
+/**
+ * The status line of a cell: of the Carry-over into its Leave year, the
+ * one thing most worth knowing.
+ */
+function statusOf({ carryOvers = [], uses }: Entitlement) {
+  const index = carryOvers.length - 1;
+  return index < 0
+    ? undefined
+    : carryOverStatusOf(carryOvers[index]!, uses?.[index]);
+}
 
 /**
  * The Entitlements tab: the search, the table of Workers by the Types
@@ -184,6 +196,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                         );
                       }
                       const sum = sumText(entitlement.current);
+                      const status = statusOf(entitlement.current);
                       return (
                         <td key={type.id} className="p-0.5 pr-4 align-top">
                           <button
@@ -196,6 +209,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                                 entitlement,
                                 current: row.current,
                                 next: row.next,
+                                histories: row.histories,
                               })
                             }
                           >
@@ -205,6 +219,18 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                             {sum && (
                               <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">
                                 {sum}
+                              </span>
+                            )}
+                            {status && (
+                              <span
+                                className={cn(
+                                  "block text-xs whitespace-nowrap",
+                                  status.amber
+                                    ? "text-amber-700 dark:text-amber-400"
+                                    : "text-muted-foreground",
+                                )}
+                              >
+                                {status.text}
                               </span>
                             )}
                           </button>
@@ -227,8 +253,8 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
         />
       </div>
       <p className="text-xs text-muted-foreground">
-        Each Worker’s Entitlement for the Leave year they’re in. Click one to
-        adjust it.
+        Each Worker’s Entitlement for the Leave year they’re in, with what
+        carried over into it. Click one to see how it’s made up, and adjust it.
       </p>
       <section
         aria-labelledby="adjustments-made"

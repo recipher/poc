@@ -489,17 +489,41 @@ export const signedText = (days: number) =>
 
 /**
  * An Entitlement's sum, where it isn't simply the Allowance: the
- * Allowance, what pro-rating brings it to, then each Adjustment, signed:
- * "30 → 27.5 pro-rated +3". Nothing when it's the Allowance alone.
+ * Allowance, what pro-rating brings it to, the days carried over into it
+ * and any of them lapsed, then each Adjustment, signed: "30 → 27.5
+ * pro-rated +3", "28 +3 carried −2 lapsed". Nothing when it's the
+ * Allowance alone.
  */
 export function sumText(entitlement: Entitlement): string | undefined {
-  const { allowance, days, proRated, adjustments = [] } = entitlement;
-  if (!proRated && adjustments.length === 0) return undefined;
+  const {
+    allowance,
+    proRated,
+    adjustments = [],
+    carryOvers = [],
+    lapse = 0,
+  } = entitlement;
+  const carried = carryOvers.filter(({ days }) => days !== 0);
+  if (!proRated && adjustments.length === 0 && carried.length === 0) {
+    return undefined;
+  }
   const parts = [String(allowance)];
-  if (proRated) parts.push(`→ ${days - sumOf(adjustments)} pro-rated`);
+  if (proRated) parts.push(`→ ${proRatedDaysOf(entitlement)} pro-rated`);
+  parts.push(...carried.map(({ days }) => `${signedText(days)} carried`));
+  if (lapse > 0) parts.push(`${signedText(-lapse)} lapsed`);
   parts.push(...adjustments.map(({ days }) => signedText(days)));
   return parts.join(" ");
 }
+
+/**
+ * What an Entitlement's Allowance comes to pro-rated, before the
+ * Carry-overs, their Lapse and the Adjustments added to it.
+ */
+export const proRatedDaysOf = ({
+  days,
+  adjustments = [],
+  carryOvers = [],
+  lapse = 0,
+}: Entitlement) => days - sumOf(adjustments) - sumOf(carryOvers) + lapse;
 
 /** When an Adjustment was made, as its sentence says it: "2 Mar 2026". */
 const madeAtText = (madeAt: string) => shortDayText(madeAt.slice(0, 10));
@@ -719,7 +743,10 @@ export function yearEndText(yearEnd: YearEnd): {
 const stands = "as the Policy stands";
 
 /** Why pro-rating brought an Allowance to `days`, in a sentence. */
-function proRatedText({ from, to, days: of_, of }: ProRating, days: number) {
+export function proRatedText(
+  { from, to, days: of_, of }: ProRating,
+  days: number,
+) {
   const start = from && `the Start date, ${shortDayText(from)}`;
   const leaving = to && `the Leaving date, ${shortDayText(to)}`;
   if (of_ === 0) {

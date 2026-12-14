@@ -230,6 +230,54 @@ describe("An Entitlement's sum", () => {
       ),
     ).toBe("25 +2 −2");
   });
+
+  it("shows the days carried over, and any of them lapsed", () => {
+    const carried: CarryOver = {
+      id: "carried",
+      typeId: "annual",
+      yearFirstDay: "2025-01-01",
+      yearLastDay: "2025-12-31",
+      anchor: "2026-01-01",
+      rule: { cap: 3, expiryMonths: 3, deficitCarries: false },
+      allowance: 28,
+      leftOver: 4,
+      days: 3,
+    };
+    const used = [
+      {
+        typeId: "annual",
+        state: "recorded" as const,
+        date: "2026-02-02",
+        amount: 1,
+      },
+    ];
+    expect(
+      sumText(
+        entitlementOf(
+          28,
+          year2026,
+          { startDate: "2020-03-01" },
+          [],
+          [carried],
+          {
+            days: used,
+            today: "2026-06-15",
+          },
+        ),
+      ),
+    ).toBe("28 +3 carried −2 lapsed");
+    expect(
+      sumText(
+        entitlementOf(
+          25,
+          year2026,
+          { startDate: "2020-03-01" },
+          [],
+          [{ ...carried, leftOver: -2, days: -2 }],
+        ),
+      ),
+    ).toBe("25 −2 carried");
+  });
 });
 
 const annual = { id: "annual", name: "Annual leave", family: "leave" } as const;

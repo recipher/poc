@@ -1,21 +1,43 @@
+import { Button } from "@poc/ui/components/button";
+import { DialogFooter } from "@poc/ui/components/dialog";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { Textarea } from "@poc/ui/components/textarea";
+import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
+import {
+  proRatedDaysOf,
+  proRatedText,
+  signedText,
+  yearEndText,
+} from "../lib/balances";
+import {
+  carryOverEntryText,
+  carryOverFixesOf,
+  type CarryOverFix,
+  type CarryOverHistory,
+} from "../lib/carry-overs-explained";
 import { shortDayText } from "../lib/days";
 import type { TypeEntitlement } from "../lib/entitlements";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import { daysText } from "../lib/policies";
 import { tickClass, useDialogForm } from "../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./policy-dialogs";
+import { RecordBadge } from "./record-badge";
 
-/** The cell an Adjustment is made from: a Worker's Entitlement of one Type. */
+/**
+ * The cell an Adjustment is made from: a Worker's Entitlement of one Type,
+ * with the Histories of the Carry-overs into this Leave year, and, opened
+ * to put a Carry-over right, the Adjustment `fix` filled in.
+ */
 export interface AdjustedCell {
   worker: { id: string; name: string };
   entitlement: TypeEntitlement;
   current: LeaveYearBounds;
   next: LeaveYearBounds;
+  histories?: CarryOverHistory[];
+  fix?: CarryOverFix;
 }
 
 /** A Leave year's dates, as the dialog says them. */
@@ -23,9 +45,12 @@ const yearText = ({ start, end }: LeaveYearBounds) =>
   `${shortDayText(start)} – ${shortDayText(end)}`;
 
 /**
- * Makes an Adjustment to `cell`'s Entitlement: signed days in halves,
- * never 0, this Leave year or the next, and a required reason, saying what
- * the Entitlement comes to with it.
+ * Says how `cell`'s Entitlement this Leave year is made up, and makes an
+ * Adjustment to it: signed days in halves, never 0, this Leave year or the
+ * next, and a required reason, saying what the Entitlement comes to with
+ * it. It offers to fill in the Adjustments that put a Carry-over into
+ * this Leave year right, and no form for a Leave year that has a
+ * Carry-over out of it (ADR 0073).
  */
 export function AdjustmentDialog({
   cell,
@@ -52,6 +77,139 @@ export function AdjustmentDialog({
   );
 }
 
+/** One entry of how an Entitlement is made up: what, why, and its days. */
+function Entry({
+  label,
+  days,
+  strong = false,
+  children,
+}: {
+  label: React.ReactNode;
+  days: string;
+  strong?: boolean;
+  children?: React.ReactNode;
+}) {
+  return (
+    <li
+      className={cn(
+        "flex items-baseline justify-between gap-4 py-1.5",
+        strong && "font-medium",
+      )}
+    >
+      <span className="flex flex-col gap-1">
+        <span className="flex items-center gap-2">{label}</span>
+        {children && (
+          <span className="text-xs text-muted-foreground">{children}</span>
+        )}
+      </span>
+      <span className="tabular-nums">{days}</span>
+    </li>
+  );
+}
+
+/**
+ * How `cell`'s Entitlement this Leave year is made up: the Allowance and
+ * its pro-rating, each Carry-over into it and its Lapse, or why there's
+ * none, each Adjustment, and the total. A badge tells the System's
+ * Carry-over from an Administrator's Adjustment.
+ */
+function MadeUp({ cell }: { cell: AdjustedCell }) {
+  const { entitlement, current, histories = [] } = cell;
+  const { current: made, rule, none } = entitlement;
+  const { carryOvers = [], uses, adjustments = [] } = made;
+  const base = proRatedDaysOf(made);
+  return (
+    <div className="rounded-md border px-3 py-1 text-sm">
+      <div className="py-1.5 text-xs text-muted-foreground">
+        This Leave year, {yearText(current)}
+      </div>
+      <ul aria-label="How it’s made up" className="divide-y border-t">
+        <Entry label="Allowance" days={String(base)}>
+          {made.proRated && made.allowance > 0
+            ? `${made.allowance} a Leave year. ${proRatedText(made.proRated, base)}`
+            : undefined}
+        </Entry>
+        {carryOvers.length === 0 ? (
+          <Entry
+            label={
+              <>
+                Carried over <RecordBadge kind="carry-over" />
+              </>
+            }
+            days="–"
+          >
+            {none ?? "None."}
+          </Entry>
+        ) : (
+          carryOvers.flatMap((carryOver, index) => {
+            const use = uses?.[index];
+            const history = histories.find(
+              ({ carryOverId }) => carryOverId === carryOver.id,
+            );
+            return [
+              <Entry
+                key={carryOver.id}
+                label={
+                  <>
+                    Carried over <RecordBadge kind="carry-over" />
+                  </>
+                }
+                days={carryOver.days === 0 ? "0" : signedText(carryOver.days)}
+              >
+                {carryOverEntryText(carryOver, use, rule, history).map(
+                  (sentence) => (
+                    <span key={sentence} className="block">
+                      {sentence}
+                    </span>
+                  ),
+                )}
+              </Entry>,
+              ...(use && use.lapse > 0 && use.expiryDate !== null
+                ? [
+                    <Entry
+                      key={`${carryOver.id}-lapse`}
+                      label={`Lapsed on ${shortDayText(use.expiryDate)}`}
+                      days={signedText(-use.lapse)}
+                    />,
+                  ]
+                : []),
+            ];
+          })
+        )}
+        {adjustments.map((adjustment) => (
+          <Entry
+            key={adjustment.id}
+            label={
+              <>
+                <RecordBadge kind="adjustment" />
+                <span className="text-xs text-muted-foreground">
+                  {adjustment.madeBy.name},{" "}
+                  {shortDayText(adjustment.madeAt.slice(0, 10))}
+                </span>
+              </>
+            }
+            days={signedText(adjustment.days)}
+          >
+            “{adjustment.reason}”
+          </Entry>
+        ))}
+        <Entry label="Entitlement" days={daysText(made.days)} strong />
+      </ul>
+    </div>
+  );
+}
+
+/** What next Leave year's Carry-over will be, as the dialog says it. */
+function nextYearText({ entitlement, current }: AdjustedCell) {
+  const { forecast } = entitlement;
+  const fixed = `Next Leave year’s Carry-over is fixed when this one ends, on ${shortDayText(current.end)}.`;
+  const end = forecast && yearEndText(forecast);
+  const forecastText = end
+    ? ` ${end.when} ${end.what}${end.detail ? `, ${end.detail}` : ""}.`
+    : "";
+  return `${fixed}${forecastText} An Adjustment made now is on top of it.`;
+}
+
 function AdjustmentForm({
   cell,
   close,
@@ -61,13 +219,28 @@ function AdjustmentForm({
 }) {
   const id = useId();
   const { fetcher, saving, errors, values } = useDialogForm(close);
-  const [days, setDays] = useState(values?.days ?? "");
+  const [days, setDays] = useState(
+    values?.days ?? (cell.fix ? String(cell.fix.days) : ""),
+  );
+  const [reason, setReason] = useState(
+    values?.reason ?? cell.fix?.reason ?? "",
+  );
   const [leaveYear, setLeaveYear] = useState<"this" | "next">(
     values?.leaveYear === "next" ? "next" : "this",
   );
   const { worker, entitlement } = cell;
   const now = (leaveYear === "next" ? entitlement.next : entitlement.current)
     .days;
+  const closed =
+    leaveYear === "next" ? entitlement.closed.next : entitlement.closed.current;
+  const { carryOvers = [], uses } = entitlement.current;
+  const carriedIn = carryOvers.at(-1);
+  const fixes =
+    leaveYear === "this" && !closed
+      ? carryOvers.flatMap((carryOver, index) =>
+          carryOverFixesOf(carryOver, uses?.[index]),
+        )
+      : [];
   const typed = Number(days);
   const valid =
     days.trim() !== "" &&
@@ -83,28 +256,10 @@ function AdjustmentForm({
       aria-label="Adjustment"
       className="flex flex-col gap-4"
     >
+      <MadeUp cell={cell} />
       <input type="hidden" name="intent" value="add-adjustment" />
       <input type="hidden" name="workerId" value={worker.id} />
       <input type="hidden" name="typeId" value={entitlement.type.id} />
-      <FormField
-        name="days"
-        id={`${id}-days`}
-        label="Days"
-        hint="In halves: 2 to add, or -1.5 to take away"
-        error={errors.days}
-      >
-        {(control) => (
-          <Input
-            {...control}
-            name="days"
-            type="number"
-            step={0.5}
-            className="w-32"
-            value={days}
-            onChange={(event) => setDays(event.target.value)}
-          />
-        )}
-      </FormField>
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-sm font-medium">Leave year</legend>
         {(["this", "next"] as const).map((option) => (
@@ -122,34 +277,114 @@ function AdjustmentForm({
               : `Next Leave year, ${yearText(cell.next)}`}
           </label>
         ))}
+        {carriedIn && (
+          <span className="text-xs text-muted-foreground">
+            The Leave year to {shortDayText(carriedIn.yearLastDay)} has ended
+            and takes no Adjustments.
+          </span>
+        )}
       </fieldset>
-      <FormField
-        name="reason"
-        id={`${id}-reason`}
-        label="Reason"
-        hint={`${worker.name} reads it`}
-        error={errors.reason}
-      >
-        {(control) => (
-          <Textarea
-            {...control}
+      {closed ? (
+        <>
+          <p className="text-sm text-muted-foreground">
+            The Leave year{" "}
+            {yearText(leaveYear === "next" ? cell.next : cell.current)} has a
+            Carry-over, so it takes no Adjustments.
+          </p>
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={close}>
+              Close
+            </Button>
+          </DialogFooter>
+        </>
+      ) : (
+        <>
+          {fixes.length > 0 && (
+            <div className="flex flex-col gap-1.5">
+              <span className="text-sm font-medium">
+                Put the Carry-over right
+              </span>
+              <div className="flex flex-wrap gap-2">
+                {fixes.map((fix) => (
+                  <Button
+                    key={fix.label}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setDays(String(fix.days));
+                      setReason(fix.reason);
+                    }}
+                  >
+                    {fix.label}
+                  </Button>
+                ))}
+              </div>
+            </div>
+          )}
+          <FormField
+            name="days"
+            id={`${id}-days`}
+            label="Days"
+            hint="In halves: 2 to add, or -1.5 to take away"
+            error={errors.days}
+          >
+            {(control) => (
+              <Input
+                {...control}
+                name="days"
+                type="number"
+                step={0.5}
+                className="w-32"
+                value={days}
+                onChange={(event) => setDays(event.target.value)}
+              />
+            )}
+          </FormField>
+          <FormField
             name="reason"
-            defaultValue={values?.reason ?? ""}
-          />
-        )}
-      </FormField>
-      <p className="text-sm text-muted-foreground">
-        {entitlement.type.name} Entitlement: {daysText(now)}
-        {valid && (
-          <>
-            {" "}
-            →{" "}
-            <strong className="text-foreground">{daysText(now + typed)}</strong>
-          </>
-        )}
-      </p>
-      <FormError>{errors.form}</FormError>
-      <Buttons saving={saving} label="Adjust" onCancel={close} />
+            id={`${id}-reason`}
+            label="Reason"
+            hint={`${worker.name} reads it`}
+            error={errors.reason}
+          >
+            {(control) => (
+              <Textarea
+                {...control}
+                name="reason"
+                value={reason}
+                onChange={(event) => setReason(event.target.value)}
+              />
+            )}
+          </FormField>
+          <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+            <p>
+              {entitlement.type.name} Entitlement: {daysText(now)}
+              {valid && (
+                <>
+                  {" "}
+                  →{" "}
+                  <strong className="text-foreground">
+                    {daysText(now + typed)}
+                  </strong>
+                </>
+              )}
+            </p>
+            {leaveYear === "next" ? (
+              <p className="text-xs">{nextYearText(cell)}</p>
+            ) : (
+              carriedIn && (
+                <p className="text-xs">
+                  It adds to this year’s own days and never expires. The
+                  Carry-over stays as the System fixed it.
+                </p>
+              )
+            )}
+          </div>
+          <FormError>{errors.form}</FormError>
+          <Buttons saving={saving} label="Adjust" onCancel={close} />
+        </>
+      )}
     </fetcher.Form>
   );
 }
