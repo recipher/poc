@@ -9,7 +9,7 @@ Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Accoun
 ### Time off
 
 **Time off**:
-One stretch of **Leave** or **Absence** of one **Type**, from a first day to a last, that a **Worker** asked for or that was recorded for them. A request is Time off that is **Requested**, not Time off in general.
+One run of **Leave** or **Absence** of one **Type**, from a first day to a last, that a **Worker** asked for or that was recorded for them. A request is Time off that is **Requested**, not Time off in general.
 _Avoid_: Request (as the general term), booking, leave record, absence record
 
 **Leave**:
@@ -67,8 +67,16 @@ _Avoid_: Assigned policy, resolved policy, applicable policy
 ### Timesheets
 
 **Timesheet**:
-One **Worker**'s record of when they worked, day by day. Their **Effective Policy** makes it Required, from a date, so their days from then until their **Leaving date** need a record; Optional, so they may record but needn't; or Off, so they can't. An **Account Policy** may raise its **Country Policy**'s setting but never lower it. It is the **Worker**'s own record and nobody approves it.
+One **Worker**'s record of when they worked, day by day, each day as one or more **Stretches**. It is kept day by day as it's entered: nobody submits a week or a month of it. Their **Effective Policy** makes it Required, from a date, so their days from then until their **Leaving date** need a record; Optional, so they may record but needn't; or Off, so they can't. An **Account Policy** may raise its **Country Policy**'s setting but never lower it. It is the **Worker**'s own record and nobody approves it.
 _Avoid_: Time record, attendance, hours, registro, clocking, Schedule (an **Entities** term)
+
+**Stretch**:
+One unbroken spell of work on one day of a **Timesheet**, from a start time to an end time. A day holds as many as the **Worker** worked, and its time worked is theirs added up.
+_Avoid_: Shift (a planned pattern), entry, punch, clock-in, session
+
+**Break**:
+The gap between one **Stretch**'s end and the next's start on the same day. It is worked out from the **Stretches**, never recorded on its own.
+_Avoid_: Rest, pause, lunch
 
 ### Deciding
 
