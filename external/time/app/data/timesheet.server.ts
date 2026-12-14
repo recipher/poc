@@ -166,9 +166,10 @@ export interface TimesheetData {
   days(workerId: string, from: string, to: string): Promise<TimesheetDay[]>;
   /**
    * The Worker with `workerId`'s Missing days at `now`, oldest first
-   * (`missingDays`, ADR 0076): none when Time doesn't hold them.
+   * (`missingDays`, ADR 0076), from `since` when it's given: none when
+   * Time doesn't hold them.
    */
-  missingDays(workerId: string, now?: Date): Promise<string[]>;
+  missingDays(workerId: string, now?: Date, since?: string): Promise<string[]>;
   /**
    * Saves a day whole, by the User, at `now`: its Stretches in order of
    * their starts, or Not worked, or neither, emptying it. A save that
@@ -377,11 +378,18 @@ export function createTimesheetData(
       return days;
     },
 
-    async missingDays(workerId, now = new Date()) {
+    async missingDays(workerId, now = new Date(), since) {
       const found = await timeOff.workerPolicy(workerId);
       if (!found) return [];
       const { startDate, leavingDate } = found.worker;
-      const { timesheet } = found.policy.timesheet;
+      const effective = found.policy.timesheet.timesheet;
+      // Days before `since` are left out as days before the Required date are.
+      const timesheet =
+        since !== undefined &&
+        effective.state === "required" &&
+        since > effective.from
+          ? { ...effective, from: since }
+          : effective;
       const days = daysThatMayBeMissing({
         timesheet,
         startDate,
