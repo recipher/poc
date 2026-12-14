@@ -115,6 +115,11 @@ test.describe(`${users.tom.name}, an Account Owner`, () => {
     await expect(page).toHaveURL(`${timeUrl}/team/${luka.id}`);
 
     const selected = page.getByRole("region", { name: "Selected worker" });
+    await expect(
+      selected
+        .getByRole("navigation", { name: "Worker" })
+        .getByRole("link", { name: "Time off" }),
+    ).toHaveAttribute("aria-current", "page");
     const toDecide = selected.getByRole("region", { name: "To decide" });
     const request = toDecide.getByRole("article");
     await expect(request).toHaveCount(1);
