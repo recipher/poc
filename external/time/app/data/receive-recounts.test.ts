@@ -746,7 +746,7 @@ describe("a Legal Entity Archived then restored, or moving Country", () => {
 
     expect((await changesOf(leave.id))[1]).toMatchObject({
       by: system,
-      reason: "Legal Entity's Country changed",
+      reason: "Legal Entity’s Country changed",
       before: { days: 4 },
       after: { days: 5 },
     });
@@ -809,6 +809,38 @@ describe("whose Legal Entity's dates a Worker's days take", () => {
 
     // Friday's Closure only: the Account's Thursday counts.
     expect((await asked(ada.id, "2026-07-06", "2026-07-10")).days).toBe(4);
+  });
+
+  it("are an Unallocated Worker's in a Pay group of an Internal Legal Entity, Recounted when they change", async () => {
+    const { legalEntity, payGroup } = await heldLegalEntity({
+      country: "HR",
+      accountId: null,
+      ...closedOnFriday,
+    });
+    const ada = await heldWorker({
+      country: "HR",
+      accountId: null,
+      payGroupId: payGroup.id,
+    });
+    const leave = await asked(ada.id, "2026-07-06", "2026-07-10");
+    await announced();
+
+    expect(leave.days).toBe(4);
+
+    await receiveLegalEntity({
+      ...legalEntity,
+      closures: [
+        ...closedOnFriday.closures,
+        { date: "2026-07-09", name: null },
+      ],
+      version: 2,
+    });
+
+    expect((await changesOf(leave.id))[1]).toMatchObject({
+      reason: "Closure changed",
+      before: { days: 4 },
+      after: { days: 3 },
+    });
   });
 });
 

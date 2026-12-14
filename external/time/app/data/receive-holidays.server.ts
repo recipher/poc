@@ -9,11 +9,7 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { standingStates } from "../lib/time-off.ts";
-import {
-  beforeCalendarChange,
-  recount,
-  systemCauses,
-} from "./recount.server.ts";
+import { recountAround, systemCauses } from "./recount.server.ts";
 
 /**
  * Applies a `Holidays changed` or `Holidays announced` snapshot to
@@ -65,19 +61,15 @@ export async function receiveHolidays(
         )
         .execute()
     ).map(({ workerId }) => workerId);
-    await beforeCalendarChange(trx, workerIds, today);
-    const applied = await applyCountryYear<DB, "holidayCountryYears">(
+    await recountAround(
       trx,
-      "holidayCountryYears",
-      {
-        country,
-        year,
-        version,
-        holidays,
-      },
+      { workerIds, today, cause: systemCauses.holidayChanged },
+      () =>
+        applyCountryYear<DB, "holidayCountryYears">(
+          trx,
+          "holidayCountryYears",
+          { country, year, version, holidays },
+        ),
     );
-    if (applied) {
-      await recount(trx, workerIds, today, systemCauses.holidayChanged);
-    }
   });
 }

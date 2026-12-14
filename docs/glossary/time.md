@@ -2,7 +2,7 @@
 
 The Leave and Absence of **Workers**, and the time they worked, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how, and whether they must record their time.
 
-Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner** and **Workforce manager** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Start date**, **Leaving date**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
+Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner** and **Workforce manager** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Start date**, **Leaving date**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Legal Entity**, **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
 
 ## Language
 
