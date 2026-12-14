@@ -121,7 +121,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
             <table aria-label="Entitlements" className="text-sm">
               <thead>
                 <tr className="border-b text-left">
-                  <th className="sticky left-0 z-10 min-w-48 bg-background py-2 pr-4 font-medium">
+                  <th className="sticky left-0 z-10 min-w-64 bg-background py-2 pr-4 font-medium">
                     Worker
                   </th>
                   <th className="py-2 pr-4 font-medium whitespace-nowrap">
