@@ -241,7 +241,11 @@ const receiveLegalEntity = (
 /** Receives a Pay group Event carrying `payGroup`. */
 const receivePayGroup = (
   payGroup: PayGroupRecord,
-  detailType: "Pay group added" | "Pay group archived" = "Pay group added",
+  detailType:
+    | "Pay group added"
+    | "Pay group archived"
+    | "Pay group restored" = "Pay group added",
+  today = entered,
 ) =>
   receive(
     db,
@@ -250,7 +254,7 @@ const receivePayGroup = (
       detailType,
       detail: { id: eventId(), by, payGroup },
     } as Parameters<typeof receive>[1],
-    entered,
+    today,
   );
 
 /** A Legal Entity Time holds, with a Pay group of its own Time holds. */
@@ -671,6 +675,84 @@ describe("a Legal Entity's Closures and Worked Holidays", () => {
   });
 });
 
+describe("a Legal Entity Archived then restored, or moving Country", () => {
+  it("Archived then restored Recounts its Workers' Time off each time, keeping the days gone, on an announced Event too; a repeat or an older Event changes nothing", async () => {
+    const { legalEntity, payGroup } = await heldLegalEntity({
+      country: "HU",
+      closures: [
+        { date: "2026-07-07", name: null },
+        { date: "2026-07-10", name: null },
+      ],
+    });
+    const ada = await heldWorker({ country: "HU", payGroupId: payGroup.id });
+    const leave = await asked(ada.id, "2026-07-06", "2026-07-10");
+    expect(leave.days).toBe(3);
+    await announced();
+
+    // On Wednesday 8 July: Tuesday 7th is gone, so stays uncounted.
+    const archived = { ...legalEntity, archived: true, version: 2 };
+    await receiveLegalEntity(archived, "2026-07-08", "Legal Entity archived");
+    await receiveLegalEntity(archived, "2026-07-08", "Legal Entity archived");
+    await receiveLegalEntity(
+      legalEntity,
+      "2026-07-08",
+      "Legal Entity restored",
+    );
+    expect(await daysOf(leave.id)).toEqual([
+      ["2026-07-06", 1],
+      ["2026-07-08", 1],
+      ["2026-07-09", 1],
+      ["2026-07-10", 1],
+    ]);
+
+    await receiveLegalEntity(
+      { ...legalEntity, version: 3 },
+      "2026-07-08",
+      "Legal Entity announced",
+    );
+
+    expect(
+      (await changesOf(leave.id)).slice(1).map(({ by, reason, after }) => ({
+        by,
+        reason,
+        after,
+      })),
+    ).toEqual([
+      { by: system, reason: "Legal Entity archived", after: { days: 4 } },
+      { by: system, reason: "Legal Entity restored", after: { days: 3 } },
+    ]);
+    expect(await announced()).toEqual(
+      ["Legal Entity archived", "Legal Entity restored"].map((reason) =>
+        expect.objectContaining({
+          detailType: "Time off changed",
+          detail: expect.objectContaining({ reason }),
+        }),
+      ),
+    );
+  });
+
+  it("moving Country Recounts its Workers' Time off, as it decides whether its Worked Holidays apply", async () => {
+    await receiveHolidays("DK", 2026, 1, [holiday("2026-07-08")]);
+    // In another Country, so its Worked Holiday isn't the Worker's.
+    const { legalEntity, payGroup } = await heldLegalEntity({
+      country: "CH",
+      workedHolidays: [{ date: "2026-07-08" }],
+    });
+    const ada = await heldWorker({ country: "DK", payGroupId: payGroup.id });
+    const leave = await asked(ada.id, "2026-07-06", "2026-07-10");
+    expect(leave.days).toBe(4);
+
+    await receiveLegalEntity({ ...legalEntity, country: "DK", version: 2 });
+
+    expect((await changesOf(leave.id))[1]).toMatchObject({
+      by: system,
+      reason: "Legal Entity's Country changed",
+      before: { days: 4 },
+      after: { days: 5 },
+    });
+  });
+});
+
 describe("whose Legal Entity's dates a Worker's days take", () => {
   const closedOnFriday = {
     closures: [{ date: "2026-07-10", name: "Summer shutdown" }],
@@ -827,6 +909,150 @@ describe("a Worker moving", () => {
         after: { days: 5 },
       }),
     ]);
+  });
+});
+
+describe("a Worker moving Pay group", () => {
+  it("Recounts their Time off by the new Legal Entity's dates, on an announced Event too; one with the same dates changes nothing", async () => {
+    const open = await heldLegalEntity({ country: "GR" });
+    const closed = await heldLegalEntity({
+      country: "GR",
+      closures: [{ date: "2026-07-10", name: "Summer shutdown" }],
+    });
+    // Another Pay group of the closed Legal Entity: the same dates.
+    const sibling: PayGroupRecord = {
+      ...closed.payGroup,
+      id: idOf("P"),
+      name: "Weekly",
+    };
+    await receivePayGroup(sibling);
+    const ada = await heldWorker({
+      country: "GR",
+      payGroupId: open.payGroup.id,
+    });
+    const leave = await asked(ada.id, "2026-07-06", "2026-07-10");
+    expect(leave.days).toBe(5);
+    await announced();
+
+    await receiveWorker(
+      { ...ada, payGroupId: closed.payGroup.id, version: 2 },
+      entered,
+      "Worker announced",
+    );
+    await receiveWorker({ ...ada, payGroupId: sibling.id, version: 3 });
+    // A repeat, and an older version, change nothing.
+    await receiveWorker({ ...ada, payGroupId: open.payGroup.id, version: 3 });
+    await receiveWorker({ ...ada, payGroupId: open.payGroup.id, version: 1 });
+
+    expect(await changesOf(leave.id)).toEqual([
+      expect.anything(),
+      expect.objectContaining({
+        kind: "edited",
+        by: system,
+        reason: "Pay group changed",
+        before: { days: 5 },
+        after: { days: 4 },
+      }),
+    ]);
+    expect(await daysOf(leave.id)).toHaveLength(4);
+    expect(await announced()).toEqual([
+      expect.objectContaining({
+        detailType: "Time off changed",
+        detail: expect.objectContaining({ reason: "Pay group changed" }),
+      }),
+    ]);
+  });
+});
+
+describe("a Pay group Archived then restored", () => {
+  it("Recounts its Workers' Time off each time, keeping the days gone; a repeat or an older Event changes nothing", async () => {
+    const { payGroup } = await heldLegalEntity({
+      country: "AT",
+      closures: [
+        { date: "2026-07-07", name: null },
+        { date: "2026-07-10", name: null },
+      ],
+    });
+    const ada = await heldWorker({ country: "AT", payGroupId: payGroup.id });
+    const leave = await asked(ada.id, "2026-07-06", "2026-07-10");
+    expect(leave.days).toBe(3);
+    await announced();
+
+    // On Wednesday 8 July: Tuesday 7th is gone, so stays uncounted.
+    const archived = { ...payGroup, archived: true, version: 2 };
+    await receivePayGroup(archived, "Pay group archived", "2026-07-08");
+    await receivePayGroup(archived, "Pay group archived", "2026-07-08");
+    await receivePayGroup(payGroup, "Pay group restored", "2026-07-08");
+    expect(await daysOf(leave.id)).toEqual([
+      ["2026-07-06", 1],
+      ["2026-07-08", 1],
+      ["2026-07-09", 1],
+      ["2026-07-10", 1],
+    ]);
+
+    await receivePayGroup(
+      { ...payGroup, version: 3 },
+      "Pay group restored",
+      "2026-07-08",
+    );
+
+    expect(
+      (await changesOf(leave.id)).slice(1).map(({ by, reason, after }) => ({
+        by,
+        reason,
+        after,
+      })),
+    ).toEqual([
+      { by: system, reason: "Pay group archived", after: { days: 4 } },
+      { by: system, reason: "Pay group restored", after: { days: 3 } },
+    ]);
+    expect(await announced()).toEqual(
+      ["Pay group archived", "Pay group restored"].map((reason) =>
+        expect.objectContaining({
+          detailType: "Time off changed",
+          detail: expect.objectContaining({ reason }),
+        }),
+      ),
+    );
+  });
+
+  it("writes its Workers' Open Absence up to today by the dates as they were, before applying", async () => {
+    const { payGroup } = await heldLegalEntity({
+      country: "CZ",
+      closures: [
+        { date: "2026-06-05", name: null },
+        { date: "2026-06-12", name: null },
+      ],
+    });
+    const ada = await heldWorker({ country: "CZ", payGroupId: payGroup.id });
+    const data = createTimeOffData(db, sanne, memoryPublisher<TimeEvent>());
+    const opened = await data.addOpenAbsence(
+      {
+        workerId: ada.id,
+        typeId: sickness.id,
+        firstDay: "2026-06-01",
+        startsAfternoon: false,
+      },
+      "2026-06-03",
+    );
+    if (!opened.ok) throw new Error("Refused");
+
+    await receivePayGroup(
+      { ...payGroup, archived: true, version: 2 },
+      "Pay group archived",
+      "2026-06-10",
+    );
+
+    // Written through the 10th, without the 5th, closed then.
+    expect(await daysOf(opened.value.id)).toEqual(
+      ["01", "02", "03", "04", "08", "09", "10"].map((day) => [
+        `2026-06-${day}`,
+        1,
+      ]),
+    );
+    expect(await rowOf(opened.value.id)).toMatchObject({
+      countedTo: "2026-06-10",
+    });
   });
 });
 

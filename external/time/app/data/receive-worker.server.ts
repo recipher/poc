@@ -30,6 +30,7 @@ interface Placed {
   country: string;
   region: string | null;
   accountId: string | null;
+  payGroupId: string | null;
 }
 
 /** Why a move from `was` to `is` Recounts, or `undefined` for none. */
@@ -37,6 +38,8 @@ function causeOf(was: Placed, is: Placed): RecountCause | undefined {
   if (was.country !== is.country) return systemCauses.countryChanged;
   if (was.region !== is.region) return systemCauses.regionChanged;
   if (was.accountId !== is.accountId) return systemCauses.accountChanged;
+  // Their Legal Entity's Closures and Worked Holidays (ADR 0082).
+  if (was.payGroupId !== is.payGroupId) return systemCauses.payGroupChanged;
   return undefined;
 }
 
@@ -55,10 +58,10 @@ function causeOf(was: Placed, is: Placed): RecountCause | undefined {
  * FGA already has the change. `Worker announced` clears nothing: it changes
  * no record, only fills the Copy.
  *
- * When a newer version moves the Worker's Country, Region or Account,
- * announced or not, it first writes their Open Absence up to `today` by
- * where they were, then applies the Event and Recounts their Time off to
- * come (`recount`) with the cause. When it Archives them, it cancels their
+ * When a newer version moves the Worker's Country, Region, Account or Pay
+ * group, announced or not, it first writes their Open Absence up to
+ * `today` by where they were, then applies the Event and Recounts their
+ * Time off to come (`recount`) with the cause. When it Archives them, it cancels their
  * Requested Time off (`cancelRequested`), before any Recount; restoring
  * brings nothing back. All in the one transaction.
  *
@@ -88,6 +91,7 @@ export async function receiveWorker(
         "country",
         "region",
         "accountId",
+        "payGroupId",
         "archived",
         "startDate",
         "leavingDate",
@@ -102,6 +106,7 @@ export async function receiveWorker(
           country: worker.country,
           region: worker.region ?? null,
           accountId: worker.accountId,
+          payGroupId: worker.payGroupId ?? null,
         })
       : undefined;
     // A changed Leaving date moves where Open Absence stops counting, so it
