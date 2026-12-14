@@ -35,8 +35,10 @@ function live(overrides: Partial<LiveBell> = {}): LiveBell {
     onOpen: vi.fn(),
     onClose: vi.fn(),
     onMarkAllRead: vi.fn(),
-    onChoose: vi.fn(),
-    onViewAll: vi.fn(),
+    // Navigating themselves, as the Shell's do: jsdom can't follow a link
+    // to another document.
+    onChoose: vi.fn((_, event) => event.preventDefault()),
+    onViewAll: vi.fn((event) => event.preventDefault()),
     ...overrides,
   };
 }
