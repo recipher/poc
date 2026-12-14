@@ -524,9 +524,8 @@ describe("how a reply ends", () => {
 
   it("ends at the User's Stop within about a second, saving the text so far as stopped", async () => {
     const reply = "One two three four five six seven eight nine ten.";
-    const { replies, stop } = setUpEnding({
-      model: fakeModel({ reply, delayMs: 30 }),
-    });
+    const model = fakeModel({ reply, delayMs: 30 });
+    const { replies, stop } = setUpEnding({ model });
 
     const response = await replies({
       request: post({ text: "Count", ...fromWorker }),
@@ -537,6 +536,8 @@ describe("how a reply ends", () => {
       response,
       (events) => textOf(events).length > 0,
       async () => {
+        // Held mid-reply, so a slow runner can't finish it before the Stop.
+        model.hold();
         const stopped = await stop({
           request: stopRequest(),
           context: signedIn(),
