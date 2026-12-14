@@ -148,7 +148,13 @@ export async function carryOversViewData(
   );
   const sources = rows.map((row) => ({
     ...row,
-    worker: { id: row.id, name: row.name },
+    worker: {
+      id: row.id,
+      name: row.name,
+      accountId: row.accountId,
+      accountName: row.accountName,
+      country: row.country,
+    },
   }));
   return {
     rows: carryOverRowsOf(sources, today),

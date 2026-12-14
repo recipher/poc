@@ -820,10 +820,14 @@ describe("the Carry-overs view", () => {
       (await carryOvers())
         .getAllByRole("rowheader")
         .map((header) => header.textContent),
-    ).toEqual(["Anna Molisa", "Jimmy Kalsakau", "Serah Naupa"]);
+    ).toEqual([
+      "Anna MolisaCobalt Facilities · Vanuatu",
+      "Jimmy KalsakauDunmore Estates · Vanuatu",
+      "Serah NaupaHarbour Property Group · Vanuatu",
+    ]);
     expect(shown["Anna Molisa, Annual leave"]).toBe(
       [
-        "Anna Molisa",
+        "Anna MolisaCobalt Facilities · Vanuatu",
         "Annual leave",
         "31 Dec 2025",
         "7.5",
@@ -899,7 +903,7 @@ describe("the Carry-overs view", () => {
 
     expect((await rows())["Serah Naupa, Annual leave"]).toBe(
       [
-        "Serah Naupa",
+        "Serah NaupaHarbour Property Group · Vanuatu",
         "Annual leave",
         "31 Dec 2025fixed again 20 Jan 2026, from 0.5 over",
         "1.5 over",

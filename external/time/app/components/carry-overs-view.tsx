@@ -17,6 +17,7 @@ import {
 import { dayMonthText, shortDayText } from "../lib/days";
 import { carryOverText } from "../lib/policies";
 import type { AdjustedCell } from "./adjustment-dialog";
+import { WorkerPlace } from "./worker-place";
 
 const th = "py-2 pr-4 font-medium whitespace-nowrap";
 const td = "py-2 pr-4 align-top tabular-nums";
@@ -217,6 +218,7 @@ function CarryOverTableRow({
           className="py-2 pr-4 text-left align-top font-medium"
         >
           {worker.name}
+          <WorkerPlace {...worker} />
         </th>
       )}
       <td className={cn(td, "whitespace-nowrap")}>{entitlement.type.name}</td>

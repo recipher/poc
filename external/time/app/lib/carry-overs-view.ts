@@ -5,6 +5,7 @@
  * the Policy stands. Pure and client-safe.
  */
 import { offsetOf, pagesOf, pageSize, shownPage } from "@poc/db/paging";
+import type { Country } from "@poc/ui/lib/countries";
 
 import type { Adjustment } from "./balances.ts";
 import {
@@ -24,10 +25,13 @@ import {
 import type { TypeEntitlement, WorkerEntitlements } from "./entitlements.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 
-/** A Worker as the Carry-overs view names them. */
+/** A Worker as the Carry-overs view names them, with their Account and Country. */
 export interface CarryOverWorker {
   id: string;
   name: string;
+  accountId: string | null;
+  accountName: string | null;
+  country: Country;
 }
 
 /** A Worker's Entitlements, and the Histories of the Carry-overs into them. */

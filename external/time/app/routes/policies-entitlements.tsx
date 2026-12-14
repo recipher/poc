@@ -1,6 +1,5 @@
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
-import { countryName } from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -11,6 +10,7 @@ import {
 } from "../components/adjustment-dialog";
 import { adjustmentAction } from "../data/adjustment-actions.server";
 import { CarryOversView } from "../components/carry-overs-view";
+import { WorkerPlace } from "../components/worker-place";
 import {
   carryOversViewData,
   entitlementsPageData,
@@ -248,12 +248,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                           >
                             {row.name}
                           </Link>
-                          <span className="block text-xs whitespace-nowrap text-muted-foreground">
-                            {row.accountId
-                              ? (row.accountName ?? "Unknown account")
-                              : "Unallocated"}{" "}
-                            · {countryName(row.country)}
-                          </span>
+                          <WorkerPlace {...row} />
                         </th>
                         <td className="py-2 pr-4 text-xs whitespace-nowrap text-muted-foreground">
                           {shortDayText(row.current.start)} –<br />
