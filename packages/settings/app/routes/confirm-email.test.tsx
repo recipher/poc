@@ -5,7 +5,7 @@ import {
 } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { fakeNovu } from "@poc/inbox/testing/novu";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -140,8 +140,9 @@ describe("the confirmation page", () => {
       },
     ]);
     expect(endSession).toHaveBeenCalledOnce();
-    // At the top level here: framed, it asks the Shell to do this.
-    expect(open).toHaveBeenCalledWith(signOutUrl, "_top");
+    // At the top level here: framed, it asks the Shell to do this. An
+    // effect opens it, which can run a tick after the render above.
+    await waitFor(() => expect(open).toHaveBeenCalledWith(signOutUrl, "_top"));
     expect(screen.getByRole("link", { name: "Sign out" })).toHaveAttribute(
       "href",
       signOutUrl,
@@ -188,7 +189,7 @@ describe("the confirmation page", () => {
       ),
     ).toBeVisible();
     expect(endSession).toHaveBeenCalledTimes(2);
-    expect(open).toHaveBeenCalledWith(signOutUrl, "_top");
+    await waitFor(() => expect(open).toHaveBeenCalledWith(signOutUrl, "_top"));
     // `Session ended` once, only when the Session did end.
     expect(publisher.published).toMatchObject([
       { detail: { to: "lu.new@example.com" } },
