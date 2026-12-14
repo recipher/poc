@@ -765,6 +765,27 @@ describe("Balances", () => {
     ).toBeVisible();
   });
 
+  it("adds the Worker's Floating Holidays, and says how many", async () => {
+    const thandiwe = worker("Thandiwe Nkosi");
+    const southAfrica = await policies.addPolicy("ZA", null);
+    if (!southAfrica.ok) throw new Error("South Africa was refused");
+    await policies.setHolidays(southAfrica.value.id, {
+      kind: "floating",
+      typeId: annual.id,
+    });
+    renderAt("/my-time-off/2026", data, ownerOf(thandiwe));
+
+    // South Africa's 11 Holidays on a weekday in 2026: two are Saturdays.
+    const balances = await strip();
+    expect(balances.getByText("36 days left")).toBeVisible();
+    fireEvent.click(balances.getByRole("button", { name: /Annual leave/ }));
+    expect(
+      await screen.findByText(
+        "Holidays float: 11 fall on a Working day this Leave year, adding 11 days.",
+      ),
+    ).toBeVisible();
+  });
+
   it("adds the Worker's Adjustments, each with its days, reason, who and when", async () => {
     const lotte = worker("Lotte Peeters");
     const alice = {

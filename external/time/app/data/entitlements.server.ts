@@ -16,9 +16,11 @@ import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import type { CarryOver } from "../lib/carry-overs.ts";
 import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
+import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
 import { ulid } from "../lib/ulid.ts";
 import { carryOverRecord, readCarryOvers } from "./carry-overs.server.ts";
+import { readHeldHolidays } from "./held-holidays.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 
@@ -87,6 +89,13 @@ export interface EntitlementsData {
   carryOversOf(
     workerIds: readonly string[],
   ): Promise<(CarryOver & { workerId: string })[]>;
+  /**
+   * What the Floating Holidays of the Workers with `workerIds` are counted
+   * from (ADR 0078), by id.
+   */
+  heldHolidaysOf(
+    workerIds: readonly string[],
+  ): Promise<Map<string, HeldHolidays>>;
   /**
    * When each Carry-over with `ids` was made, and each time it was fixed
    * again, newest first, from its History (ADR 0073).
@@ -290,6 +299,10 @@ export function createEntitlementsData(
 
     carryOversOf(workerIds) {
       return readCarryOvers(db, workerIds);
+    },
+
+    heldHolidaysOf(workerIds) {
+      return readHeldHolidays(db, workerIds);
     },
 
     async carryOverHistories(ids) {

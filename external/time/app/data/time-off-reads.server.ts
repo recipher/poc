@@ -14,6 +14,7 @@ import type { DB } from "../../db/types.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import type { CarryOver } from "../lib/carry-overs.ts";
 import type { ClashingTimeOff } from "../lib/clash.ts";
+import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import {
   effectivePolicy,
   type EffectivePolicy,
@@ -28,6 +29,7 @@ import {
 import { ulid } from "../lib/ulid.ts";
 import { readCarryOvers } from "./carry-overs.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
+import { readHeldHolidays } from "./held-holidays.server.ts";
 import { openSince } from "./open-absence.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import {
@@ -136,6 +138,11 @@ export interface TimeOffReads {
    * Leave year reads its Allowance from (ADR 0073).
    */
   carryOvers(workerId: string): Promise<CarryOver[]>;
+  /**
+   * What the Worker with `workerId`'s Floating Holidays are counted from
+   * (ADR 0078), or none when the Copy doesn't hold them.
+   */
+  heldHolidays(workerId: string): Promise<HeldHolidays | undefined>;
   /**
    * The Worker with `workerId`'s Time off with `id`, in any state, with
    * its History newest first, or none when they have no such Time off.
@@ -540,6 +547,10 @@ export function createTimeOffReads(
 
     async carryOvers(workerId) {
       return readCarryOvers(db, [workerId]);
+    },
+
+    async heldHolidays(workerId) {
+      return (await readHeldHolidays(db, [workerId])).get(workerId);
     },
   };
   return reads;

@@ -7,6 +7,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
 import {
+  floatingText,
   proRatedDaysOf,
   proRatedText,
   signedText,
@@ -109,7 +110,8 @@ function Entry({
 
 /**
  * How `cell`'s Entitlement this Leave year is made up: the Allowance and
- * its pro-rating, each Carry-over into it and its Lapse, or why there's
+ * its pro-rating, its Floating Holidays where they float into its Type,
+ * each Carry-over into it and its Lapse, or why there's
  * none, each Adjustment, and the total. A badge tells the System's
  * Carry-over from an Administrator's Adjustment.
  */
@@ -129,6 +131,14 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
             ? `${made.allowance} a Leave year. ${proRatedText(made.proRated, base)}`
             : undefined}
         </Entry>
+        {made.floatingHolidays !== undefined && (
+          <Entry
+            label="Floating Holidays"
+            days={signedText(made.floatingHolidays)}
+          >
+            {floatingText(made.floatingHolidays, made.proRated !== undefined)}
+          </Entry>
+        )}
         {carryOvers.length === 0 ? (
           <Entry
             label={

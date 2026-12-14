@@ -15,6 +15,7 @@ import {
   yearEndText,
 } from "./balances.ts";
 import type { CarryOver, YearEnd } from "./carry-overs.ts";
+import type { HeldHolidays } from "./floating-holidays.ts";
 import { leaveYearBounds } from "./leave-year.ts";
 import { noCarryOver } from "./policies.ts";
 
@@ -231,6 +232,24 @@ describe("An Entitlement's sum", () => {
     ).toBe("25 +2 −2");
   });
 
+  it("shows Floating Holidays beside the Allowance, pro-rated or not", () => {
+    expect(sumText({ allowance: 25, days: 33, floatingHolidays: 8 })).toBe(
+      "25 +8 Holidays",
+    );
+    expect(
+      sumText({
+        allowance: 30,
+        days: 30,
+        floatingHolidays: 2,
+        proRated: { from: "2026-04-01", days: 275, of: 365 },
+        adjustments: [adjustment(5, "2026-01-01")],
+      }),
+    ).toBe("30 → 23 pro-rated +2 Holidays +5");
+    expect(
+      sumText({ allowance: 25, days: 25, floatingHolidays: 0 }),
+    ).toBeUndefined();
+  });
+
   it("shows the days carried over, and any of them lapsed", () => {
     const carried: CarryOver = {
       id: "carried",
@@ -445,6 +464,71 @@ describe("A Worker's Balances with Carry-overs", () => {
     expect(annual2025!.entitlement).toMatchObject({
       allowance: 20,
       days: 10.5,
+    });
+  });
+});
+
+describe("A Worker's Balances with Floating Holidays", () => {
+  /** GB's Holidays in 2026 that fall on a weekday, and one on a Saturday. */
+  const held: HeldHolidays = {
+    worker: { country: "GB", region: null },
+    workingWeek: [1, 2, 3, 4, 5],
+    countryYears: [
+      {
+        country: "GB",
+        year: 2026,
+        holidays: [
+          { name: "New Year's Day", date: "2026-01-01", regions: [] },
+          { name: "Good Friday", date: "2026-04-03", regions: [] },
+          { name: "A Saturday", date: "2026-06-13", regions: [] },
+          { name: "Christmas Day", date: "2026-12-25", regions: [] },
+        ],
+      },
+    ],
+  };
+  const balances = (
+    year: number,
+    {
+      startDate = "2020-03-01",
+      today = "2026-06-15",
+    }: { startDate?: string; today?: string } = {},
+  ) =>
+    balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types,
+      year,
+      startDate,
+      days,
+      today,
+      floating: { typeId: "annual", held },
+    });
+
+  it("add the Worker's Holidays to the named Type's Entitlement alone, beside its Allowance", () => {
+    const [annual2026, lieu2026] = balances(2026);
+    expect(annual2026).toMatchObject({
+      entitlement: { allowance: 25, days: 28, floatingHolidays: 3 },
+      left: 23.5,
+    });
+    expect(lieu2026!.entitlement).toEqual({ allowance: 0, days: 0 });
+  });
+
+  it("count them exactly, beside the pro-rated Allowance", () => {
+    // 1 December to 31 December is 31 of 365 days: 25 × 31 / 365 = 2.12.
+    expect(
+      balances(2026, { startDate: "2026-12-01" })[0]!.entitlement,
+    ).toMatchObject({ allowance: 25, days: 2.5 + 1, floatingHolidays: 1 });
+  });
+
+  it("count none in a Leave year with no Holidays held", () => {
+    expect(balances(2027)[0]!.entitlement).toMatchObject({
+      days: 25,
+      floatingHolidays: 0,
+    });
+  });
+
+  it("forecast the year's end with them", () => {
+    expect(balances(2026, { today: "2026-10-01" })[0]!.yearEnd).toMatchObject({
+      left: 23.5,
     });
   });
 });
@@ -907,6 +991,41 @@ describe("How an Entitlement is made up", () => {
         entitlementOf(0, year2026, { startDate: "2026-04-13" }),
       ),
     ).toEqual(["The Policy gives no Time off in lieu a Leave year."]);
+  });
+
+  it("says how many Floating Holidays it has", () => {
+    expect(
+      madeUpText("Annual leave", {
+        allowance: 25,
+        days: 33,
+        floatingHolidays: 8,
+      }),
+    ).toEqual([
+      "The Policy gives 25 days of Annual leave a Leave year.",
+      "Holidays float: 8 fall on a Working day this Leave year, adding 8 days.",
+    ]);
+    expect(
+      madeUpText("Annual leave", {
+        allowance: 25,
+        days: 19.5,
+        floatingHolidays: 1,
+        proRated: { from: "2026-04-13", days: 263, of: 365 },
+      }),
+    ).toEqual([
+      "The Policy gives 25 days of Annual leave a Leave year.",
+      "The Start date, 13 Apr 2026, leaves 263 of the Leave year’s 365 days, so it’s pro-rated to 18.5 days, rounded up to the nearest half day.",
+      "Holidays float: 1 falls on a Working day while employed this Leave year, adding 1 day.",
+    ]);
+    expect(
+      madeUpText("Annual leave", {
+        allowance: 25,
+        days: 25,
+        floatingHolidays: 0,
+      }),
+    ).toEqual([
+      "The Policy gives 25 days of Annual leave a Leave year.",
+      "Holidays float, but none falls on a Working day this Leave year.",
+    ]);
   });
 
   it("says what pro-rating comes to, and why", () => {
