@@ -36,12 +36,15 @@ function declared(file: string, kinds: string[]) {
 
 describe("what writes or serves for Time", () => {
   const servers = declared("sst.config.ts", ["sst.aws.React"]);
-  const jobs = declared("infra/database.ts", ["sst.aws.CronV2"]);
+  const jobs = new Map([
+    ...declared("infra/database.ts", ["sst.aws.CronV2"]),
+    ...declared("infra/carry-over.ts", ["sst.aws.CronV2"]),
+  ]);
   const subscribers = declared("infra/subscriber.ts", ["sst.aws.Function"]);
 
   it("is found", () => {
     expect([...servers.keys()]).toEqual(["Time"]);
-    expect([...jobs.keys()]).toEqual(["TimeOutboxSweep"]);
+    expect([...jobs.keys()]).toEqual(["TimeOutboxSweep", "TimeCarryOverJob"]);
     expect([...subscribers.keys()]).toEqual(["TimeSubscriber"]);
   });
 
