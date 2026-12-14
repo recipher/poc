@@ -467,3 +467,76 @@ describe("Missing days", () => {
     ).not.toBeInTheDocument();
   });
 });
+
+describe("correcting a day (ADR 0080)", () => {
+  // Today is Monday 15 June: Tuesday 2 June's Correction line is long past.
+  beforeAll(async () => {
+    const saved = await ownerOf(inigo).timesheet.saveDay(
+      {
+        workerId: inigo.id,
+        date: "2026-06-02",
+        stretches: [{ start: "09:00", end: "17:00" }],
+        notWorked: false,
+        version: 0,
+      },
+      new Date("2026-06-02T18:00:00Z"),
+    );
+    if (!saved.ok) throw new Error(saved.failure);
+  });
+
+  it("says it's changing a recorded day, shows what it says now, and won't save without a reason", async () => {
+    renderAt("/my-timesheet?week=2026-06-01", data, ownerOf(inigo));
+
+    fireEvent.click(await screen.findByText("Tue 2 Jun"));
+    const open = row("Tue 2 Jun");
+    expect(
+      within(open).getByText("Changing a recorded day"),
+    ).toBeInTheDocument();
+    expect(within(open).getByText(/It says 09:00–17:00/)).toBeInTheDocument();
+    fillStretch(0, "08:00", "17:00");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByText("Say why you’re changing this day."),
+    ).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Save" })).toBeInTheDocument();
+  });
+
+  it("saves with a reason, marking the day Changed, with what it said and why on hover", async () => {
+    renderAt("/my-timesheet?week=2026-06-01", data, ownerOf(inigo));
+
+    fireEvent.click(await screen.findByText("Tue 2 Jun"));
+    fillStretch(0, "08:00", "17:00");
+    fireEvent.change(screen.getByLabelText("Why"), {
+      target: { value: "Came in early" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const tuesday = await savedRow("Tue 2 Jun");
+    expect(within(tuesday).getByText("08:00–17:00")).toBeInTheDocument();
+    const marker = within(tuesday).getByRole("button", { name: "Changed" });
+    fireEvent.focus(marker);
+    const tooltip = await screen.findByRole("tooltip");
+    expect(tooltip).toHaveTextContent("Was 09:00–17:00");
+    expect(tooltip).toHaveTextContent("Came in early");
+    expect(tooltip).toHaveTextContent(inigo.name);
+  });
+
+  it("asks no reason of a first record, however late, nor marks it Changed", async () => {
+    renderAt("/my-timesheet?week=2026-06-01", data, ownerOf(inigo));
+
+    fireEvent.click(await screen.findByText("Wed 3 Jun"));
+    expect(
+      screen.queryByText("Changing a recorded day"),
+    ).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Why")).not.toBeInTheDocument();
+    fillStretch(0, "09:00", "17:00");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    const wednesday = await savedRow("Wed 3 Jun");
+    expect(within(wednesday).getByText("09:00–17:00")).toBeInTheDocument();
+    expect(
+      within(wednesday).queryByRole("button", { name: "Changed" }),
+    ).not.toBeInTheDocument();
+  });
+});

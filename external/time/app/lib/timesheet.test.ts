@@ -4,6 +4,7 @@ import {
   breaksOf,
   durationText,
   inOrder,
+  isCorrection,
   isClockTime,
   minutesWorked,
   mondayOf,
@@ -170,5 +171,35 @@ describe("a week", () => {
     expect(mondayOf("2026-06-10")).toBe("2026-06-08");
     expect(mondayOf("2026-06-08")).toBe("2026-06-08");
     expect(mondayOf("2026-06-14")).toBe("2026-06-08");
+  });
+});
+
+describe("a Correction (ADR 0080)", () => {
+  const recorded = { stretches: [stretch("09:00", "17:00")], notWorked: false };
+  const empty = { stretches: [], notWorked: false };
+
+  it("is a change to a recorded day from 12:00 UTC the day after", () => {
+    expect(
+      isCorrection("2026-06-01", recorded, new Date("2026-06-02T12:00:00Z")),
+    ).toBe(true);
+    expect(
+      isCorrection(
+        "2026-06-01",
+        { stretches: [], notWorked: true },
+        new Date("2026-07-30T08:00:00Z"),
+      ),
+    ).toBe(true);
+  });
+
+  it("isn't before that line", () => {
+    expect(
+      isCorrection("2026-06-01", recorded, new Date("2026-06-02T11:59:59Z")),
+    ).toBe(false);
+  });
+
+  it("isn't a first record, however late", () => {
+    expect(
+      isCorrection("2026-06-01", empty, new Date("2026-09-01T12:00:00Z")),
+    ).toBe(false);
   });
 });

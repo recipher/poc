@@ -196,6 +196,7 @@ export interface TimeOffDays {
 }
 
 export interface TimesheetDays {
+  changed: Generated<boolean>;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
   date: string;

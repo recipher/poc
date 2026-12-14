@@ -33,6 +33,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     workerId: mine.workerId,
     monday,
     today,
+    now: nowOn(today).toISOString(),
     days,
     missing,
     writable: mine.access.writable,
@@ -64,7 +65,7 @@ const weekHref = (monday: string) =>
  * (ADR 0068).
  */
 export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
-  const { workerId, monday, today, days, missing, writable, timesheet } =
+  const { workerId, monday, today, now, days, missing, writable, timesheet } =
     loaderData;
   useNudges({ kinds: ["worker"], id: workerId });
   return (
@@ -105,6 +106,7 @@ export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
         days={days}
         monday={monday}
         today={today}
+        now={now}
         writable={writable}
         weekHref={weekHref}
       />
