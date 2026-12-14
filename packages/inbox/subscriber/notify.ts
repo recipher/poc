@@ -207,10 +207,12 @@ export function notificationsHandler({
       // which the Inbox's rule doesn't name, so only a misrouted one gets
       // here (ADR 0072).
       if (event.source === timeSource) {
-        if (!isCarryOverExpiring(event) && !isTimeOffChange(event)) return;
-        const notifications = isCarryOverExpiring(event)
-          ? await carryOverNotifications(event, users())
-          : await timeOffNotifications(event, users());
+        let notifications;
+        if (isCarryOverExpiring(event)) {
+          notifications = await carryOverNotifications(event, users());
+        } else if (isTimeOffChange(event)) {
+          notifications = await timeOffNotifications(event, users());
+        } else return;
         for (const { to, ...told } of notifications) {
           await trigger(novu(), {
             workflow: timeOff,

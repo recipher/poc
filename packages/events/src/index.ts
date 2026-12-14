@@ -956,7 +956,7 @@ export type CarryOverExpiringEvent = {
 /**
  * Every Event Time announces: about a Type or Time off, or one announced
  * again, or a Carry-over about to expire. None is a record Event
- * (`isRecordEvent`): no App keeps a Copy of them yet.
+ * (`isRecordEvent`): no App keeps a Copy of them.
  */
 export type TimeEvent =
   | TimeTypeEvent

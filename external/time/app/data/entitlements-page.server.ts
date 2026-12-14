@@ -151,7 +151,7 @@ export async function carryOversViewData(
     worker: { id: row.id, name: row.name },
   }));
   return {
-    rows: carryOverRowsOf(sources),
+    rows: carryOverRowsOf(sources, today),
     coming: comingYearEndsOf(sources),
   };
 }

@@ -81,6 +81,30 @@ export interface CarriedUse {
 }
 
 /**
+ * How many days before their expiry date carried days are about to lapse
+ * (ADR 0074): when a Carry-over is reminded, and when its unused days want
+ * an Administrator's look.
+ */
+export const reminderLead = 28;
+
+/**
+ * Whether `today` is within `reminderLead` days of `expiryDate`, up to and
+ * including it.
+ */
+export const nearExpiry = (expiryDate: string, today: string) =>
+  today <= expiryDate && today >= addDays(expiryDate, -reminderLead);
+
+/**
+ * Whether some of the days carried are unused on `today`, as `use` says,
+ * and near their expiry date: about to lapse.
+ */
+export const unusedExpiring = (use: CarriedUse | undefined, today: string) =>
+  use !== undefined &&
+  use.unused > 0 &&
+  use.expiryDate !== null &&
+  nearExpiry(use.expiryDate, today);
+
+/**
  * How Standing `days` use `carryOver` on `today` (ADR 0073), worked out
  * when read: carried days are used first, by every Standing day of its
  * Type from the anchor up to and including the expiry date (Requested

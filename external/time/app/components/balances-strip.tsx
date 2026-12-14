@@ -31,14 +31,18 @@ export type ShownBalance = Balance & { colour: number };
  * forecasts what its end will carry over and lapse, and once it has
  * ended says what did. Each opens to say how its Entitlement is
  * made up. Time's own, for My time off and a Worker's page in Team alike;
- * nothing when no Type counts.
+ * nothing when no Type counts. `forApprover`, under a card with days
+ * carried over, it says that only an Administrator can extend an expiry
+ * or give back lapsed days, so that an Approver sends the Worker to one.
  */
 export function BalancesStrip({
   balances,
   today,
+  forApprover = false,
 }: {
   balances: readonly ShownBalance[];
   today: string;
+  forApprover?: boolean;
 }) {
   if (balances.length === 0) return null;
   return (
@@ -46,7 +50,11 @@ export function BalancesStrip({
       <ul className="flex flex-wrap gap-x-10 gap-y-4">
         {balances.map((balance) => (
           <li key={balance.type.id} className="w-64">
-            <BalanceCard balance={balance} today={today} />
+            <BalanceCard
+              balance={balance}
+              today={today}
+              forApprover={forApprover}
+            />
           </li>
         ))}
       </ul>
@@ -58,68 +66,81 @@ export function BalancesStrip({
 function BalanceCard({
   balance,
   today,
+  forApprover,
 }: {
   balance: ShownBalance;
   today: string;
+  forApprover: boolean;
 }) {
   const { type, bounds, entitlement, taken, booked, awaiting, left } = balance;
   const colour = typeColour(balance.colour);
   const rows = balanceRowsOf(balance, today);
   const split = rows.carried.length > 0 || rows.thisYears.deficit;
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="flex w-full flex-col gap-1.5 rounded-md p-1 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-        >
-          <span className="flex items-baseline justify-between gap-2 text-sm">
-            <span className="flex items-center gap-2 font-medium">
-              <span
-                aria-hidden
-                className={cn("size-2.5 shrink-0 rounded-full", colour.solid)}
-              />
-              <span>{type.name}</span>
+    <>
+      <Popover>
+        <PopoverTrigger asChild>
+          <button
+            type="button"
+            className="flex w-full flex-col gap-1.5 rounded-md p-1 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+          >
+            <span className="flex items-baseline justify-between gap-2 text-sm">
+              <span className="flex items-center gap-2 font-medium">
+                <span
+                  aria-hidden
+                  className={cn("size-2.5 shrink-0 rounded-full", colour.solid)}
+                />
+                <span>{type.name}</span>
+              </span>
+              <span className="text-right">
+                <strong
+                  className={cn(
+                    "font-semibold",
+                    left < 0 && "text-destructive",
+                  )}
+                >
+                  {leftText(left)}
+                </strong>
+                {left >= 0 && (
+                  <span className="text-muted-foreground">
+                    {" "}
+                    <span>of {daysText(entitlement.days)}</span>
+                  </span>
+                )}
+              </span>
             </span>
-            <span className="text-right">
-              <strong
-                className={cn("font-semibold", left < 0 && "text-destructive")}
-              >
-                {leftText(left)}
-              </strong>
-              {left >= 0 && (
-                <span className="text-muted-foreground">
-                  {" "}
-                  <span>of {daysText(entitlement.days)}</span>
-                </span>
-              )}
+            <span className="text-xs text-muted-foreground">
+              {shortDayText(bounds.start)} – {shortDayText(bounds.end)}
             </span>
-          </span>
-          <span className="text-xs text-muted-foreground">
-            {shortDayText(bounds.start)} – {shortDayText(bounds.end)}
-          </span>
-          {split ? (
-            <SplitRows balance={balance} rows={rows} />
-          ) : (
-            <BalanceBar balance={balance} />
-          )}
-          <span className="text-xs text-muted-foreground">
-            {taken} taken · {booked} booked · {awaiting} awaiting a decision
-          </span>
-          {balance.yearEnd && <YearEndRow yearEnd={balance.yearEnd} />}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="gap-2">
-        <p className="font-medium">How this Entitlement is made up</p>
-        {madeUpText(type.name, entitlement).map((sentence) => (
-          <p key={sentence}>{sentence}</p>
-        ))}
-        <p>
-          That’s an Entitlement of <strong>{daysText(entitlement.days)}</strong>{" "}
-          from {shortDayText(bounds.start)} to {shortDayText(bounds.end)}.
+            {split ? (
+              <SplitRows balance={balance} rows={rows} />
+            ) : (
+              <BalanceBar balance={balance} />
+            )}
+            <span className="text-xs text-muted-foreground">
+              {taken} taken · {booked} booked · {awaiting} awaiting a decision
+            </span>
+            {balance.yearEnd && <YearEndRow yearEnd={balance.yearEnd} />}
+          </button>
+        </PopoverTrigger>
+        <PopoverContent align="start" className="gap-2">
+          <p className="font-medium">How this Entitlement is made up</p>
+          {madeUpText(type.name, entitlement).map((sentence) => (
+            <p key={sentence}>{sentence}</p>
+          ))}
+          <p>
+            That’s an Entitlement of{" "}
+            <strong>{daysText(entitlement.days)}</strong> from{" "}
+            {shortDayText(bounds.start)} to {shortDayText(bounds.end)}.
+          </p>
+        </PopoverContent>
+      </Popover>
+      {forApprover && rows.carried.length > 0 && (
+        <p className="mt-1 px-1 text-xs text-muted-foreground">
+          Only an Administrator can extend an expiry or give back lapsed days.
         </p>
-      </PopoverContent>
-    </Popover>
+      )}
+    </>
   );
 }
 

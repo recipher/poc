@@ -57,6 +57,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     ...search,
     ...page,
     carryOvers,
+    today,
     chosen: chosen && { id: chosen.id, name: chosen.name },
   };
 }
@@ -75,14 +76,14 @@ const signedDays = (days: number) =>
   `${signedText(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
 
 /**
- * The status line of a cell: of the Carry-over into its Leave year, the
- * one thing most worth knowing.
+ * The status line of a cell on `today`: of the Carry-over into its Leave
+ * year, the one thing most worth knowing.
  */
-function statusOf({ carryOvers = [], uses }: Entitlement) {
+function statusOf({ carryOvers = [], uses }: Entitlement, today: string) {
   const index = carryOvers.length - 1;
   return index < 0
     ? undefined
-    : carryOverStatusOf(carryOvers[index]!, uses?.[index]);
+    : carryOverStatusOf(carryOvers[index]!, uses?.[index], today);
 }
 
 /**
@@ -104,6 +105,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     rows,
     made,
     carryOvers,
+    today,
     chosen,
   } = loaderData;
   const { pathname } = useLocation();
@@ -270,7 +272,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                             );
                           }
                           const sum = sumText(entitlement.current);
-                          const status = statusOf(entitlement.current);
+                          const status = statusOf(entitlement.current, today);
                           return (
                             <td key={type.id} className="p-0.5 pr-4 align-top">
                               <button

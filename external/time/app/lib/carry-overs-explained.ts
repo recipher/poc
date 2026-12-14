@@ -5,7 +5,12 @@
  * Carry-over is editable: an Adjustment in the Leave year the Worker is
  * in is how one is put right. Pure and client-safe.
  */
-import type { CarriedUse, CarryOver } from "./carry-overs.ts";
+import {
+  carriedOf,
+  unusedExpiring,
+  type CarriedUse,
+  type CarryOver,
+} from "./carry-overs.ts";
 import { addDays, dayMonthText, shortDayText } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import { carryOverText, daysText, type CarryOverRule } from "./policies.ts";
@@ -29,23 +34,32 @@ export interface CarryOverHistory {
   fixings: CarryOverFixing[];
 }
 
+/**
+ * Whether `carryOver` carried nothing where its rule would have carried
+ * some of what was left, or a deficit, as the Worker wasn't employed on
+ * its anchor day (ADR 0073): nothing to give back or take off, as nothing
+ * was owed.
+ */
+const notEmployedOnAnchor = ({ leftOver, days, rule }: CarryOver) =>
+  days === 0 && carriedOf(leftOver, rule) !== 0;
+
 /** What a Carry-over's days that didn't carry over came to, by kind. */
-export function missedOf({ leftOver, days }: CarryOver) {
+export function missedOf(carryOver: CarryOver) {
+  const { leftOver, days } = carryOver;
+  const notCarried = leftOver < 0 && days === 0;
+  const notEmployed = notCarried && notEmployedOnAnchor(carryOver);
   return {
     /** Days left over the cap (all of them, with none), that lapsed. */
     cappedOff: leftOver > 0 ? leftOver - days : 0,
-    /** A deficit that didn't carry, written off. */
-    writtenOff: leftOver < 0 && days === 0 ? -leftOver : 0,
+    /** A deficit that didn't carry, by the rule: written off. */
+    writtenOff: notCarried && !notEmployed ? -leftOver : 0,
+    /**
+     * A deficit the rule would carry that didn't, as the Worker wasn't
+     * employed on the anchor day.
+     */
+    notCarried: notEmployed ? -leftOver : 0,
   };
 }
-
-/**
- * Whether `carryOver` carried nothing of what was left under a cap that
- * would have carried some, as the Worker wasn't employed on its anchor
- * day (ADR 0073): nothing to give back, as nothing was owed.
- */
-const notEmployedOnAnchor = ({ leftOver, days, rule }: CarryOver) =>
-  leftOver > 0 && days === 0 && rule.cap !== null && rule.cap > 0;
 
 /** The Leave year a Carry-over closed, as its sentences say it. */
 const closedText = ({ yearLastDay }: CarryOver) =>
@@ -58,16 +72,19 @@ export interface CarryOverStatus {
 }
 
 /**
- * The one thing most worth knowing of `carryOver`, used as `use` says:
- * days lapsed or unused before the expiry date, amber, as wanting a look;
- * else what didn't carry over, a deficit carried, or that the days carried
- * are all in use. Nothing where nothing was left or carried.
+ * The one thing most worth knowing of `carryOver`, used as `use` says on
+ * `today`: days lapsed or unused before the expiry date; else what didn't
+ * carry over, a deficit carried, or that the days carried are all in use.
+ * Nothing where nothing was left or carried. Amber, as wanting a look,
+ * for days lapsed, or unused within `reminderLead` days of the expiry date
+ * (`unusedExpiring`).
  */
 export function carryOverStatusOf(
   carryOver: CarryOver,
   use: CarriedUse | undefined,
+  today: string,
 ): CarryOverStatus | undefined {
-  const { cappedOff, writtenOff } = missedOf(carryOver);
+  const { cappedOff, writtenOff, notCarried } = missedOf(carryOver);
   if (use && use.lapse > 0 && use.expiryDate !== null) {
     return {
       text: `${daysText(use.lapse)} lapsed ${dayMonthText(use.expiryDate)}`,
@@ -77,7 +94,7 @@ export function carryOverStatusOf(
   if (use && use.unused > 0 && use.expiryDate !== null && !use.expired) {
     return {
       text: `${use.unused} unused, use by ${dayMonthText(use.expiryDate)}`,
-      amber: true,
+      amber: unusedExpiring(use, today),
     };
   }
   if (cappedOff > 0) {
@@ -91,6 +108,9 @@ export function carryOverStatusOf(
   }
   if (writtenOff > 0) {
     return { text: `${daysText(writtenOff)} over, written off`, amber: false };
+  }
+  if (notCarried > 0) {
+    return { text: `${daysText(notCarried)} over, not carried`, amber: false };
   }
   if (carryOver.days < 0) {
     return { text: `${daysText(-carryOver.days)} over, carried`, amber: false };
@@ -125,10 +145,11 @@ export interface CarryOverFix {
 
 /**
  * The Adjustments that put `carryOver` right, used as `use` says, in the
- * Leave year it counts in: give back the days that didn't carry over
- * (unless the Worker wasn't employed on its anchor day), give back the
- * days that lapsed, take off the days written off, or write off the days
- * carried as a deficit. The first is the one most offered.
+ * Leave year it counts in: give back the days that didn't carry over,
+ * give back the days that lapsed, take off the days written off, or write
+ * off the days carried as a deficit. None for what didn't carry as the
+ * Worker wasn't employed on its anchor day. The first is the one most
+ * offered.
  */
 export function carryOverFixesOf(
   carryOver: CarryOver,
@@ -193,7 +214,9 @@ export function carryOverEntryText(
     sentences.push(
       days < 0
         ? `${daysText(-leftOver)} over in ${year}: carried over, and taken off this year’s.`
-        : `${daysText(writtenOff)} over in ${year}: written off.`,
+        : notEmployedOnAnchor(carryOver)
+          ? `${daysText(-leftOver)} over in ${year}: none carried over, as they weren’t employed the day after it ended.`
+          : `${daysText(writtenOff)} over in ${year}: written off.`,
     );
   } else if (leftOver === 0) {
     sentences.push(`Nothing was left in ${year}.`);

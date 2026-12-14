@@ -26,11 +26,44 @@ import { createTimeOffReads } from "./time-off-reads.server.ts";
 /** The kind of record a Carry-over's History is of (ADR 0027). */
 export const carryOverRecord = "carry-over";
 
-/** Making Carry-overs reads Policies and Time off, and announces nothing. */
-const announcesNothing: Publisher<TimeEvent> = {
+/**
+ * What the Carry-over job reads Policies and Time off with: making and
+ * reminding Carry-overs announces nothing through it (a reminder goes
+ * through the outbox).
+ */
+export const announcesNothing: Publisher<TimeEvent> = {
   publish: () =>
-    Promise.reject(new Error("Making a Carry-over announces nothing")),
+    Promise.reject(new Error("The Carry-over job announces nothing here")),
 };
+
+/**
+ * Runs `step` on each of `items` in order, each in its own transaction on
+ * `db`, resolving to the sum of what they resolve to. One's failure is
+ * logged with `failure(item)` and the rest carry on; then, if any failed,
+ * it rejects with `summary(failed, done)`, so that the run shows.
+ */
+export async function eachApart<T>(
+  db: Kysely<DB>,
+  items: readonly T[],
+  step: (trx: Transaction<DB>, item: T) => Promise<number>,
+  words: {
+    failure: (item: T) => string;
+    summary: (failed: number, done: number) => string;
+  },
+): Promise<number> {
+  let done = 0;
+  let failed = 0;
+  for (const item of items) {
+    try {
+      done += await db.transaction().execute((trx) => step(trx, item));
+    } catch (error) {
+      console.error(words.failure(item), error);
+      failed += 1;
+    }
+  }
+  if (failed > 0) throw new Error(words.summary(failed, done));
+  return done;
+}
 
 /** The columns a Carry-over is read with. */
 const carryOverColumns = [
@@ -153,8 +186,11 @@ export async function makeCarryOvers(
       .orderBy("workerCopies.id")
       .execute(),
   ]);
-  let made = 0;
-  let failed = 0;
+  const due: {
+    worker: ClosingWorker;
+    policy: EffectivePolicy;
+    year: number;
+  }[] = [];
   for (const worker of workers) {
     const policy = effectivePolicy({
       policies: inUse,
@@ -179,26 +215,20 @@ export async function makeCarryOvers(
       .execute();
     const has = new Set(there.map(({ typeId }) => typeId));
     if (counting.every(({ type }) => has.has(type.id))) continue;
-    try {
-      made += await db
-        .transaction()
-        .execute((trx) =>
-          makeWorkerCarryOvers(trx, worker, policy, year, today),
-        );
-    } catch (error) {
-      console.error(
+    due.push({ worker, policy, year });
+  }
+  return eachApart(
+    db,
+    due,
+    (trx, { worker, policy, year }) =>
+      makeWorkerCarryOvers(trx, worker, policy, year, today),
+    {
+      failure: ({ worker }) =>
         `Couldn't make the Carry-overs of Worker ${worker.id}`,
-        error,
-      );
-      failed += 1;
-    }
-  }
-  if (failed > 0) {
-    throw new Error(
-      `Couldn't make the Carry-overs of ${failed} Worker${failed === 1 ? "" : "s"}, after making ${made} for the rest: the next run makes them.`,
-    );
-  }
-  return made;
+      summary: (failed, made) =>
+        `Couldn't make the Carry-overs of ${failed} Worker${failed === 1 ? "" : "s"}, after making ${made} for the rest: the next run makes them.`,
+    },
+  );
 }
 
 /**

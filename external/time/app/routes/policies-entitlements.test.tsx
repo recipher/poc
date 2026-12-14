@@ -431,15 +431,22 @@ describe("Carry-overs in the Entitlements tab", () => {
     });
   });
 
-  it("adds the days carried to a cell's sum, with a status line amber while some are unused", async () => {
+  it("adds the days carried to a cell's sum, with a status line amber while some are unused within 28 days of the expiry date", async () => {
     open("/policies/entitlements?q=oliver", "2026-02-09");
 
     const shown = await cell("Oliver Bennett");
     expect(shown).toHaveTextContent(/^30/);
     expect(within(shown).getByText("25 +5 carried")).toBeVisible();
-    expect(within(shown).getByText("3 unused, use by 31 Mar")).toHaveClass(
+    expect(within(shown).getByText("3 unused, use by 31 Mar")).not.toHaveClass(
       "text-amber-700",
     );
+    cleanup();
+
+    open("/policies/entitlements?q=oliver", "2026-03-03");
+
+    expect(
+      within(await cell("Oliver Bennett")).getByText("3 unused, use by 31 Mar"),
+    ).toHaveClass("text-amber-700");
   });
 
   it("takes off and says what lapsed once the expiry date has passed", async () => {
@@ -718,8 +725,27 @@ describe("the Carry-overs view", () => {
         .map((row) => [row.getAttribute("aria-label"), row.textContent]),
     );
 
+  it("counts as wanting a look the days that lapsed, and unused days within 28 days of their expiry date", async () => {
+    open("/policies/entitlements?q=vanuatu", "2026-03-02");
+    expect(
+      within(await screen.findByRole("navigation", { name: "View" })).getByRole(
+        "link",
+        { name: /^Carry-overs/ },
+      ),
+    ).toHaveAccessibleName("Carry-overs, 1 want a look");
+    cleanup();
+
+    open("/policies/entitlements?q=vanuatu", "2026-03-03");
+    expect(
+      within(await screen.findByRole("navigation", { name: "View" })).getByRole(
+        "link",
+        { name: /^Carry-overs/ },
+      ),
+    ).toHaveAccessibleName("Carry-overs, 2 want a look");
+  });
+
   it("switches between Entitlements and Carry-overs, keeping the search, with a count of those that want a look", async () => {
-    open("/policies/entitlements?q=vanuatu", "2026-02-09");
+    open("/policies/entitlements?q=vanuatu", "2026-03-03");
 
     const views = within(
       await screen.findByRole("navigation", { name: "View" }),
@@ -780,9 +806,24 @@ describe("the Carry-overs view", () => {
     );
   });
 
+  it("finds no unused days expiring more than 28 days before their expiry date", async () => {
+    open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-03-02");
+
+    expect((await carryOvers()).getByText("4 unused")).not.toHaveClass(
+      "text-amber-700",
+    );
+    expect(
+      within(screen.getByRole("group", { name: "Filters" })).getByRole("link", {
+        name: /Unused expiring/,
+      }),
+    ).toHaveTextContent("Unused expiring 0");
+  });
+
   it("narrows the rows by each filter, each with its count", async () => {
-    open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-02-09");
-    await carryOvers();
+    open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-03-03");
+    expect((await carryOvers()).getByText("4 unused")).toHaveClass(
+      "text-amber-700",
+    );
     const filters = within(screen.getByRole("group", { name: "Filters" }));
     expect(
       filters.getAllByRole("link").map((link) => link.textContent),
@@ -947,6 +988,39 @@ describe("the Carry-overs view", () => {
     expect(shown.queryByRole("button", { name: /Give back/ })).toBeNull();
     expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(null);
     expect(shown.getByRole("textbox", { name: "Reason" })).toHaveValue("");
+  });
+
+  it("says a deficit that would carry carried nothing, and offers nothing to take off, as the Worker wasn't employed the day after the year ended", async () => {
+    const moussa = worker("Moussa Ndiaye");
+    await carried(moussa.id, "01KH000000000000000000VM01", {
+      days: 0,
+      leftOver: -2,
+      expiryMonths: null,
+      deficitCarries: true,
+    });
+    open("/policies/entitlements?q=ndiaye", "2026-06-15");
+
+    const shown = await cell("Moussa Ndiaye");
+    expect(within(shown).getByText("2 days over, not carried")).not.toHaveClass(
+      "text-amber-700",
+    );
+    expect(within(shown).queryByText(/written off/)).toBeNull();
+    fireEvent.click(shown);
+
+    const entries = await madeUp();
+    expect(entries[1]).toContain(
+      "2 days over in the Leave year to 31 Dec 2025: none carried over, as they weren’t employed the day after it ended.",
+    );
+    expect(entries[1]).not.toContain("written off");
+    const opened = await dialog();
+    expect(opened.queryByRole("button", { name: /Take off/ })).toBeNull();
+    expect(opened.getByRole("spinbutton", { name: "Days" })).toHaveValue(null);
+    cleanup();
+
+    open("/policies/entitlements?q=ndiaye&view=carry-overs", "2026-06-15");
+    const row = (await rows())["Moussa Ndiaye, Annual leave"];
+    expect(row).toContain("2 not carried");
+    expect(row).not.toContain("written off");
   });
 });
 

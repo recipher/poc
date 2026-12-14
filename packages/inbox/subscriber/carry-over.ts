@@ -28,11 +28,14 @@ export interface CarryOverNotification {
   data: CarryOverNotificationData;
 }
 
-/** The days unused, and whether they're one or many: "Half a day", "3 days". */
-function unused(days: number) {
-  if (days === 0.5) return { days: "Half a day", many: false };
-  if (days === 1) return { days: "1 day", many: false };
-  return { days: `${days} days`, many: true };
+/**
+ * The days unused as text, and whether they're plural: "Half a day",
+ * "3 days".
+ */
+function unusedDaysText(days: number) {
+  if (days === 0.5) return { text: "Half a day", plural: false };
+  if (days === 1) return { text: "1 day", plural: false };
+  return { text: `${days} days`, plural: true };
 }
 
 /**
@@ -50,9 +53,9 @@ export async function carryOverNotifications(
   const owners = await users.usersOf(`worker:${workerId}`, "owner");
   const to = [...new Set(owners.map(subscriberId).filter(Boolean))];
   const type = typeName.trim() || "time off";
-  const { days, many } = unused(unusedDays);
+  const { text, plural } = unusedDaysText(unusedDays);
   const { day, month } = parts(lastDay);
-  const body = `${days} of ${type} carried over ${many ? "lapse" : "lapses"} after ${day} ${month}.`;
+  const body = `${text} of ${type} carried over ${plural ? "lapse" : "lapses"} after ${day} ${month}.`;
   return to.map((each) => ({
     to: each,
     subject: `Your ${type} carried over`,

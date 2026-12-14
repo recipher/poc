@@ -32,14 +32,16 @@ function usedText({ lapse, unused, expired }: CarriedUse) {
 
 /** The use-by column: the expiry date and what's unused, lapsed or all used. */
 function UseBy({ row }: { row: CarryOverRow }) {
-  const { carryOver, use } = row;
+  const { carryOver, use, wantsLook } = row;
   if (carryOver.days <= 0 || !use) return <>–</>;
-  const wants = use.lapse > 0 || (use.unused > 0 && use.expiryDate !== null);
   return (
     <>
       {use.expiryDate === null ? "never expire" : dayMonthText(use.expiryDate)}
       <span
-        className={cn("block text-xs", wants ? amber : "text-muted-foreground")}
+        className={cn(
+          "block text-xs",
+          wantsLook ? amber : "text-muted-foreground",
+        )}
       >
         {usedText(use)}
       </span>
@@ -171,7 +173,7 @@ function CarryOverTableRow({
   adjust: (cell: AdjustedCell) => void;
 }) {
   const { worker, entitlement, carryOver, history } = row;
-  const { cappedOff, writtenOff } = missedOf(carryOver);
+  const { cappedOff, writtenOff, notCarried } = missedOf(carryOver);
   const fixing = history?.fixings[0];
   const before = fixing?.before;
   const wasText =
@@ -217,7 +219,9 @@ function CarryOverTableRow({
           ? `${cappedOff} lapsed`
           : writtenOff > 0
             ? `${writtenOff} written off`
-            : "–"}
+            : notCarried > 0
+              ? `${notCarried} not carried`
+              : "–"}
       </td>
       <td className={cn(td, "whitespace-nowrap")}>
         <UseBy row={row} />

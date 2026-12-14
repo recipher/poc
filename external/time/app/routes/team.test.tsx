@@ -618,6 +618,11 @@ describe("a Worker's year in Team", () => {
     );
     expect(strip.getByText("This year’s")).toBeVisible();
     expect(strip.getByText("25 of 25 left")).toBeVisible();
+    expect(
+      strip.getByText(
+        "Only an Administrator can extend an expiry or give back lapsed days.",
+      ),
+    ).toBeVisible();
     fireEvent.click(strip.getByRole("button", { name: /Annual leave/ }));
 
     expect(
@@ -638,6 +643,7 @@ describe("a Worker's year in Team", () => {
     const strip = within(
       await (await year()).findByRole("region", { name: "Balances" }),
     );
+    expect(strip.queryByText(/Only an Administrator/)).toBeNull();
     expect(strip.getByText("25 days left")).toBeVisible();
     fireEvent.click(strip.getByRole("button", { name: /Annual leave/ }));
 

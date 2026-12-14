@@ -7,26 +7,22 @@ import {
   carryOverExpiringDetailType,
   timeSource,
   type CarryOverExpiringEvent,
-  type TimeEvent,
 } from "@poc/events";
-import { addToOutbox, type Publisher } from "@poc/events/server";
+import { addToOutbox } from "@poc/events/server";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { carriedUseOf, expiryDateOf } from "../lib/carry-overs.ts";
+import { carriedUseOf, expiryDateOf, nearExpiry } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
-import { readCarryOvers } from "./carry-overs.server.ts";
+import { effectivePolicy } from "../lib/effective-policy.ts";
+import {
+  announcesNothing,
+  eachApart,
+  readCarryOvers,
+} from "./carry-overs.server.ts";
+import { createPoliciesData } from "./policies.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
-
-/** How many days before its expiry date a Carry-over is reminded. */
-export const reminderLead = 28;
-
-/** Reading Time off for a reminder announces nothing. */
-const announcesNothing: Publisher<TimeEvent> = {
-  publish: () =>
-    Promise.reject(new Error("Reading Time off announces nothing")),
-};
 
 /** A Carry-over that may be due a reminder, with its Type's name. */
 interface Candidate {
@@ -41,7 +37,8 @@ interface Candidate {
 /**
  * Sends the reminders due on `today`: for every Carry-over within
  * `reminderLead` days of its expiry date, not yet expired and not yet
- * reminded, of a Worker in use who hasn't left, whose carried days some
+ * reminded, of a Worker in use who hasn't left, of a Type that counts
+ * against an Entitlement in their Effective Policy today, whose carried days some
  * would lapse, counting all Standing Time off of its Type from its anchor
  * up to and including the expiry date (Requested included) as use, puts
  * a `Carry-over expiring` Event by System in the outbox and sets its
@@ -59,14 +56,20 @@ export async function remindCarryOvers(
   const rows = await db
     .selectFrom("carryOvers")
     .innerJoin("workerCopies", "workerCopies.id", "carryOvers.workerId")
+    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
     .innerJoin("types", "types.id", "carryOvers.typeId")
-    .select([
+    .select((eb) => [
       "carryOvers.id",
       "carryOvers.workerId",
       "carryOvers.typeId",
       "types.name as typeName",
       "carryOvers.anchor",
       "carryOvers.expiryMonths",
+      "workerCopies.country",
+      "workerCopies.accountId",
+      eb.fn
+        .coalesce("accountCopies.archived", eb.val(false))
+        .as("accountArchived"),
     ])
     .where("carryOvers.remindedAt", "is", null)
     .where("carryOvers.days", ">", sql<string>`0`)
@@ -84,33 +87,40 @@ export async function remindCarryOvers(
     .orderBy("carryOvers.anchor")
     .orderBy("carryOvers.id")
     .execute();
+  const policies = createPoliciesData(db, SYSTEM, announcesNothing);
+  const [inUse, types] = await Promise.all([
+    policies.policiesInUse(),
+    policies.listTypes(),
+  ]);
   const due = rows.flatMap((row): Candidate[] => {
     const expiryDate = expiryDateOf(row.anchor, row.expiryMonths);
     if (expiryDate === null) return [];
-    if (today > expiryDate || today < addDays(expiryDate, -reminderLead)) {
-      return [];
-    }
-    return [{ ...row, expiryDate }];
-  });
-  let reminded = 0;
-  let failed = 0;
-  for (const candidate of due) {
-    try {
-      const sent = await db
-        .transaction()
-        .execute((trx) => remindCarryOver(trx, candidate, today));
-      if (sent) reminded += 1;
-    } catch (error) {
-      console.error(`Couldn't remind Carry-over ${candidate.id}`, error);
-      failed += 1;
-    }
-  }
-  if (failed > 0) {
-    throw new Error(
-      `Couldn't remind ${failed} Carry-over${failed === 1 ? "" : "s"}, after reminding ${reminded}: the next run reminds them.`,
+    if (!nearExpiry(expiryDate, today)) return [];
+    // Days carried of a Type that no longer counts add to nothing.
+    const counts = effectivePolicy({
+      policies: inUse,
+      types,
+      worker: row,
+      accountArchived: row.accountArchived,
+    }).types.some(
+      ({ type, settings }) =>
+        type.id === row.typeId && settings.allowance !== null,
     );
-  }
-  return reminded;
+    if (!counts) return [];
+    const { id, workerId, typeId, typeName, anchor } = row;
+    return [{ id, workerId, typeId, typeName, anchor, expiryDate }];
+  });
+  return eachApart(
+    db,
+    due,
+    async (trx, candidate) =>
+      (await remindCarryOver(trx, candidate, today)) ? 1 : 0,
+    {
+      failure: (candidate) => `Couldn't remind Carry-over ${candidate.id}`,
+      summary: (failed, reminded) =>
+        `Couldn't remind ${failed} Carry-over${failed === 1 ? "" : "s"}, after reminding ${reminded}: the next run reminds them.`,
+    },
+  );
 }
 
 /**
