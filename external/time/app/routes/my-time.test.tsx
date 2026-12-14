@@ -241,6 +241,37 @@ describe("the calendar", () => {
     ).toHaveAttribute("aria-current", "date");
   });
 
+  it("shows Floating Holidays as Working days by name, and Closures as before", async () => {
+    const netherlands = await policies.addPolicy("NL", null);
+    if (!netherlands.ok)
+      throw new Error("The Netherlands' Policy wasn't added");
+    await policies.setHolidays(
+      netherlands.value.id,
+      {
+        kind: "floating",
+        typeId: annual.id,
+      },
+      "2026-06-15",
+    );
+    try {
+      renderAt("/my-time-off/2026", data, {
+        ...ownerOf(sanne),
+        today: "2026-12-23",
+      });
+      await months();
+
+      for (const label of [
+        "Thursday 24 December 2026: Christmas shutdown (Closure)",
+        "Friday 25 December 2026: Working day: Christmas Day is a Floating Holiday",
+      ]) {
+        expect(screen.getByLabelText(label)).toBeInTheDocument();
+      }
+    } finally {
+      await policies.setHolidays(netherlands.value.id, null, "2026-06-15");
+      await policies.removePolicy(netherlands.value.id);
+    }
+  });
+
   it("shows a year with no Country-year held from the Working week and Closures", async () => {
     renderAt("/my-time-off/2030", data, ownerOf(sanne));
     await months();

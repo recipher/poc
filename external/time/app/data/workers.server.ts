@@ -5,8 +5,11 @@ import { listCache } from "@poc/fga/server";
 import { type ExpressionBuilder, type Kysely, sql } from "kysely";
 import { jsonObjectFrom } from "kysely/helpers/postgres";
 import { createContext } from "react-router";
+import type { Country } from "@poc/ui/lib/countries";
 
 import type { DB } from "../../db/types.ts";
+import { resolveHolidays, stackOf } from "../lib/effective-policy.ts";
+import { fixedHolidays, type HolidaysKind } from "../lib/policies.ts";
 import type { WorkingCalendarInput } from "../lib/working-days.ts";
 import { workingWeekOf } from "./working-weeks.server.ts";
 
@@ -60,6 +63,73 @@ function account(eb: ExpressionBuilder<DB, "workerCopies">) {
       .select(["name", "country", "archived"])
       .whereRef("accountCopies.id", "=", "workerCopies.accountId"),
   ).as("account");
+}
+
+/** What a Policy in use says of Holidays, from its row. */
+export interface PolicyHolidaysRow {
+  id: string;
+  country: string | null;
+  accountId: string | null;
+  holidays: HolidaysKind | null;
+  holidaysTypeId: string | null;
+}
+
+/**
+ * Whether, by the Policies in use `policies`, the Effective Policy of a
+ * Worker in `country` with the Account `accountId` makes their Holidays
+ * Floating (ADR 0078): the lowest Policy of their stack that sets them
+ * wins, and they're Fixed where none does. Their Account's Policy plays no
+ * part while `accountArchived`.
+ */
+export function holidaysFloatBy(
+  policies: readonly PolicyHolidaysRow[],
+  worker: {
+    country: string;
+    accountId: string | null;
+    accountArchived: boolean;
+  },
+): boolean {
+  const layers = policies.map(
+    ({ id, country, accountId, holidays, holidaysTypeId }) => ({
+      id,
+      country,
+      accountId,
+      leaveYear: null,
+      entries: {},
+      holidays:
+        holidays === "floating"
+          ? { kind: "floating" as const, typeId: holidaysTypeId! }
+          : holidays && fixedHolidays,
+    }),
+  );
+  return resolveHolidays(stackOf(layers, worker)).holidays.kind === "floating";
+}
+
+/**
+ * Whether the Effective Policy of a Worker in `country` with the Account
+ * `accountId` makes their Holidays Floating (`holidaysFloatBy`), read on
+ * `on`.
+ */
+async function holidaysFloat(
+  on: Kysely<DB>,
+  worker: {
+    country: string;
+    accountId: string | null;
+    accountArchived: boolean;
+  },
+): Promise<boolean> {
+  const policies = await on
+    .selectFrom("policies")
+    .select(["id", "country", "accountId", "holidays", "holidaysTypeId"])
+    .where("removed", "=", false)
+    .where((eb) =>
+      eb.or([
+        eb("country", "is", null),
+        eb("country", "=", worker.country as Country),
+      ]),
+    )
+    .execute();
+  return holidaysFloatBy(policies, worker);
 }
 
 /** Time's `TimeData` on `db`, as `time_app`. */
@@ -203,8 +273,9 @@ export function createTimeData(db: Kysely<DB>) {
      * What the Worker with `id`'s Working days are made from in the calendar
      * `years` (ADR 0066), from the Copies: their Country and Region, their
      * Account's Country, Closures and Worked Holidays if the Copy holds it,
-     * their Country's Country-years held among `years`, and their Country's
-     * Working week (`workingWeekOf`).
+     * their Country's Country-years held among `years`, their Country's
+     * Working week (`workingWeekOf`), and whether their Effective Policy
+     * makes their Holidays Floating (`holidaysFloat`).
      * `undefined` when the Copy doesn't hold the Worker.
      */
     async workingCalendarInput(
@@ -213,7 +284,7 @@ export function createTimeData(db: Kysely<DB>) {
     ): Promise<WorkingCalendarInput | undefined> {
       const worker = await db
         .selectFrom("workerCopies")
-        .select(["country", "region"])
+        .select(["country", "region", "accountId"])
         .select((eb) =>
           jsonObjectFrom(
             eb
@@ -235,6 +306,11 @@ export function createTimeData(db: Kysely<DB>) {
         worker: { country: worker.country, region: worker.region },
         account: worker.account,
         workingWeek: await workingWeekOf(db, worker.country),
+        floating: await holidaysFloat(db, {
+          country: worker.country,
+          accountId: worker.accountId,
+          accountArchived: worker.account?.archived ?? false,
+        }),
         countryYears,
       };
     },

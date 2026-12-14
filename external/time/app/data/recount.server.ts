@@ -36,6 +36,7 @@ export const systemCauses = {
   regionChanged: "Region changed",
   accountChanged: "Account changed",
   workerArchived: "Worker archived",
+  holidaysSwitched: "Holidays switched",
 } as const;
 
 /** A cause System gives. */

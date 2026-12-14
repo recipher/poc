@@ -64,7 +64,11 @@ describe("setting a Policy's Holidays", () => {
     const policy = await addedPolicy("AU");
     await data.setPolicyType(policy.id, type.id, counting);
 
-    const floated = await data.setHolidays(policy.id, floating(type.id));
+    const floated = await data.setHolidays(
+      policy.id,
+      floating(type.id),
+      "2026-06-15",
+    );
 
     expect(floated).toMatchObject({
       ok: true,
@@ -82,14 +86,14 @@ describe("setting a Policy's Holidays", () => {
       after: { holidays: floating(type.id) },
     });
 
-    await data.setHolidays(policy.id, fixed);
+    await data.setHolidays(policy.id, fixed, "2026-06-15");
     const [fixChange] = await policyHistory(policy.id);
     expect(fixChange).toMatchObject({
       before: { holidays: floating(type.id) },
       after: { holidays: fixed },
     });
 
-    const cleared = await data.setHolidays(policy.id, null);
+    const cleared = await data.setHolidays(policy.id, null, "2026-06-15");
     expect(cleared).toMatchObject({ ok: true, value: { holidays: null } });
     const [clearChange] = await policyHistory(policy.id);
     expect(clearChange).toMatchObject({
@@ -100,10 +104,10 @@ describe("setting a Policy's Holidays", () => {
 
   it("writes nothing for the Holidays it has", async () => {
     const policy = await addedPolicy("NZ");
-    await data.setHolidays(policy.id, fixed);
+    await data.setHolidays(policy.id, fixed, "2026-06-15");
     const changes = (await policyHistory(policy.id)).length;
 
-    const again = await data.setHolidays(policy.id, fixed);
+    const again = await data.setHolidays(policy.id, fixed, "2026-06-15");
 
     expect(again).toMatchObject({ ok: true, value: { version: 2 } });
     expect(await policyHistory(policy.id)).toHaveLength(changes);
@@ -115,14 +119,18 @@ describe("setting a Policy's Holidays", () => {
     expect(policy.holidays).toBeNull();
     await data.setPolicyType(policy.id, type.id, counting);
 
-    expect(await data.setHolidays(policy.id, floating(type.id))).toMatchObject({
+    expect(
+      await data.setHolidays(policy.id, floating(type.id), "2026-06-15"),
+    ).toMatchObject({
       ok: true,
       value: { holidays: floating(type.id) },
     });
-    expect(await data.setHolidays(policy.id, null)).toMatchObject({
-      ok: true,
-      value: { holidays: null },
-    });
+    expect(await data.setHolidays(policy.id, null, "2026-06-15")).toMatchObject(
+      {
+        ok: true,
+        value: { holidays: null },
+      },
+    );
     await data.clearPolicyType(policy.id, type.id);
   });
 
@@ -137,11 +145,11 @@ describe("setting a Policy's Holidays", () => {
     const policy = await addedPolicy("CL", acme);
 
     expect(
-      await data.setHolidays(policy.id, floating(fromCountry.id)),
+      await data.setHolidays(policy.id, floating(fromCountry.id), "2026-06-15"),
     ).toMatchObject({ ok: true });
     await data.setPolicyType(policy.id, ownType.id, counting);
     expect(
-      await data.setHolidays(policy.id, floating(ownType.id)),
+      await data.setHolidays(policy.id, floating(ownType.id), "2026-06-15"),
     ).toMatchObject({ ok: true, value: { holidays: floating(ownType.id) } });
   });
 });
@@ -163,7 +171,9 @@ describe("refusing a Policy's Holidays", () => {
     );
 
     for (const type of [sick, elsewhere, withdrawn]) {
-      expect(await data.setHolidays(policy.id, floating(type.id))).toEqual({
+      expect(
+        await data.setHolidays(policy.id, floating(type.id), "2026-06-15"),
+      ).toEqual({
         ok: false,
         failure: "typeNotCounting",
       });
@@ -178,19 +188,25 @@ describe("refusing a Policy's Holidays", () => {
     await data.setPolicyType(policy.id, archived.id, counting);
     await data.setTypeArchived(archived.id, true);
 
-    expect(await data.setHolidays(policy.id, floating(""))).toEqual({
+    expect(
+      await data.setHolidays(policy.id, floating(""), "2026-06-15"),
+    ).toEqual({
       ok: false,
       failure: "typeNotFound",
     });
-    expect(await data.setHolidays(policy.id, floating(unknown))).toEqual({
+    expect(
+      await data.setHolidays(policy.id, floating(unknown), "2026-06-15"),
+    ).toEqual({
       ok: false,
       failure: "typeNotFound",
     });
-    expect(await data.setHolidays(policy.id, floating(archived.id))).toEqual({
+    expect(
+      await data.setHolidays(policy.id, floating(archived.id), "2026-06-15"),
+    ).toEqual({
       ok: false,
       failure: "typeArchived",
     });
-    expect(await data.setHolidays(unknown, fixed)).toEqual({
+    expect(await data.setHolidays(unknown, fixed, "2026-06-15")).toEqual({
       ok: false,
       failure: "notFound",
     });
@@ -226,14 +242,14 @@ describe("refusing a Policy's Holidays", () => {
 describe("removing a Policy that sets its Holidays", () => {
   it("refuses one that sets only its Holidays, and removes it once they're left to the layer above", async () => {
     const policy = await addedPolicy("EC");
-    await data.setHolidays(policy.id, fixed);
+    await data.setHolidays(policy.id, fixed, "2026-06-15");
 
     expect(await data.removePolicy(policy.id)).toEqual({
       ok: false,
       failure: "notEmpty",
     });
 
-    await data.setHolidays(policy.id, null);
+    await data.setHolidays(policy.id, null, "2026-06-15");
     expect(await data.removePolicy(policy.id)).toEqual({
       ok: true,
       value: undefined,

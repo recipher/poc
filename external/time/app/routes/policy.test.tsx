@@ -483,10 +483,14 @@ describe("a Policy's Holidays", () => {
     const type = await offered("Floated leave");
     const country = await addedPolicy("KE");
     await addedPolicy("KE", acme);
-    await policies.setHolidays(country.id, {
-      kind: "floating",
-      typeId: type.id,
-    });
+    await policies.setHolidays(
+      country.id,
+      {
+        kind: "floating",
+        typeId: type.id,
+      },
+      "2026-06-15",
+    );
     open(`/policies/KE/${acme}`);
 
     const cells = await holidaysCells("Acme Construction in Kenya");
@@ -571,10 +575,14 @@ describe("a Policy's Holidays", () => {
   it("warns when the Type they float into doesn't count in this Policy", async () => {
     const type = await offered("Withdrawable leave");
     const country = await addedPolicy("MW");
-    await policies.setHolidays(country.id, {
-      kind: "floating",
-      typeId: type.id,
-    });
+    await policies.setHolidays(
+      country.id,
+      {
+        kind: "floating",
+        typeId: type.id,
+      },
+      "2026-06-15",
+    );
     const account = await addedPolicy("MW", acme);
     await policies.setPolicyType(account.id, type.id, {
       ...annual,
@@ -590,10 +598,14 @@ describe("a Policy's Holidays", () => {
   it("warns when the Type they float into is Archived", async () => {
     const type = await offered("Archivable leave");
     const country = await addedPolicy("LS");
-    await policies.setHolidays(country.id, {
-      kind: "floating",
-      typeId: type.id,
-    });
+    await policies.setHolidays(
+      country.id,
+      {
+        kind: "floating",
+        typeId: type.id,
+      },
+      "2026-06-15",
+    );
     await policies.setTypeArchived(type.id, true);
     open("/policies/LS");
 
@@ -604,7 +616,7 @@ describe("a Policy's Holidays", () => {
 
   it("offers no Remove for a Policy that sets only its Holidays", async () => {
     const policy = await addedPolicy("BW");
-    await policies.setHolidays(policy.id, { kind: "fixed" });
+    await policies.setHolidays(policy.id, { kind: "fixed" }, "2026-06-15");
     open("/policies/BW");
 
     await grid("Botswana");
@@ -614,10 +626,14 @@ describe("a Policy's Holidays", () => {
   it("is said in the Policy's Changes", async () => {
     const type = await offered("Historic leave");
     const policy = await addedPolicy("NA");
-    await policies.setHolidays(policy.id, {
-      kind: "floating",
-      typeId: type.id,
-    });
+    await policies.setHolidays(
+      policy.id,
+      {
+        kind: "floating",
+        typeId: type.id,
+      },
+      "2026-06-15",
+    );
     open("/policies/NA?view=changes");
 
     const [edited] = within(
