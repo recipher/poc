@@ -208,7 +208,7 @@ function Row({
                   <Input
                     type="time"
                     value={stretch.start}
-                    className="h-7 w-24"
+                    className="h-7 w-24 border-0 shadow-none focus-visible:ring-0"
                     onChange={(e) =>
                       set(
                         stretches.map((s, j) =>
@@ -221,7 +221,7 @@ function Row({
                   <Input
                     type="time"
                     value={stretch.end}
-                    className="h-7 w-24"
+                    className="h-7 w-24 border-0 shadow-none focus-visible:ring-0"
                     onChange={(e) =>
                       set(
                         stretches.map((s, j) =>
