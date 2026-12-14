@@ -52,6 +52,8 @@ import {
   timesheetDayChangedDetail,
   timesheetDayChangedDetailType,
   timesheetDayRecord,
+  timesheetMissingDetail,
+  timesheetMissingDetailType,
   timeTypeAnnouncedDetailType,
   timeTypeDetail,
   timeTypeDetailTypes,
@@ -870,6 +872,54 @@ describe("a Timesheet day changed Event's detail (ADR 0077)", () => {
   });
 });
 
+describe("a Timesheet missing Event's detail (ADR 0079)", () => {
+  const by = { id: "system", name: "System", email: "" };
+  const detail = {
+    id: "01KH00000000000000000000E5",
+    by,
+    workerId: "01KH00000000000000000000W1",
+    dates: ["2026-06-11", "2026-06-12"],
+  };
+
+  it("accepts the Worker and the dates newly reminded, oldest first, by System", () => {
+    expect(timesheetMissingDetail.parse(detail)).toEqual(detail);
+  });
+
+  it("refuses no dates, or one that isn't a date", () => {
+    expect(
+      timesheetMissingDetail.safeParse({ ...detail, dates: [] }).success,
+    ).toBe(false);
+    expect(
+      timesheetMissingDetail.safeParse({ ...detail, dates: ["11 June"] })
+        .success,
+    ).toBe(false);
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(
+      timesheetMissingDetail.parse({ ...detail, remindedAt: "2026-06-15" }),
+    ).toEqual(detail);
+  });
+
+  it("is named Timesheet missing, from Time, with its own schema", () => {
+    expect(timesheetMissingDetailType).toBe("Timesheet missing");
+    expect(detailSchemas["Timesheet missing"]).toEqual({
+      source: "poc.time",
+      schema: timesheetMissingDetail,
+    });
+  });
+
+  it("isn't a record Event a Copy is kept of", () => {
+    const event = {
+      source: timeSource,
+      detailType: timesheetMissingDetailType,
+      detail,
+    } as BusEvent;
+    expect(isRecordEvent(event)).toBe(false);
+    expect(isOwningAppRecordEvent(event)).toBe(false);
+  });
+});
+
 describe("a record's Region", () => {
   const cases = [
     { parse: accountRecord.parse, record: account },
@@ -1450,7 +1500,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(43);
+    expect(Object.keys(detailSchemas)).toHaveLength(44);
   });
 });
 

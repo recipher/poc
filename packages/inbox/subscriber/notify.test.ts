@@ -1558,6 +1558,57 @@ describe("InboxSubscriber, on Time's Timesheet day changed", () => {
   });
 });
 
+const missingEventId = "01KH0000000000000000000EM1";
+
+/** Time's reminder that Mia's 11 and 12 June 2026 are Missing (ADR 0079). */
+function timesheetMissing() {
+  return envelope("Timesheet missing", "poc.time", {
+    id: missingEventId,
+    by: system,
+    workerId,
+    dates: ["2026-06-11", "2026-06-12"],
+  });
+}
+
+describe("InboxSubscriber, on Time's Timesheet missing (ADR 0079)", () => {
+  it("tells the Worker alone, by time-off, of the days Missing, opening their week in My timesheet", async () => {
+    const fake = fakeNovu(novu);
+    const { users, asked } = miasTeamAsked();
+
+    expect(await handler({ users })(timesheetMissing())).toEqual(acknowledged);
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "time-off",
+        to: { subscriberId: "mia@example.com", email: "mia@example.com" },
+        transactionId: `${missingEventId}:mia@example.com`,
+        payload: {
+          subject: "Your timesheet",
+          body: "Your timesheet has nothing recorded for 11 June and 12 June.",
+          url: "https://platform.example/time/my-timesheet?week=2026-06-08",
+          data: {
+            app: "time",
+            path: "/my-timesheet?week=2026-06-08",
+            dates: ["2026-06-11", "2026-06-12"],
+          },
+        },
+      },
+    ]);
+    expect(asked).toEqual([`owner worker:${workerId}`]);
+  });
+
+  it("fails the Event, for SQS to retry, when FGA doesn't answer", async () => {
+    fakeNovu(novu);
+    const down: UserLister = {
+      usersOf: () => Promise.reject(new FgaUnavailable("FGA is down")),
+    };
+
+    await expect(
+      failed(handler({ users: down })(timesheetMissing())),
+    ).rejects.toThrow(FgaUnavailable);
+  });
+});
+
 describe("InboxSubscriber, when Novu fails", () => {
   const ownerChange = () =>
     accountEvent("changed", { before: { ownerEmail: "bob@example.com" } });
