@@ -1,9 +1,16 @@
 import { userContext } from "@poc/auth/react-router.server";
+import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { fgaContext } from "@poc/fga/react-router.server";
 import { administratorGrants, fakeAsker } from "@poc/fga/testing";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { RouterContextProvider } from "react-router";
 import { useNudges } from "@poc/nudge/react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -19,11 +26,13 @@ import { createTimeData } from "../data/workers.server";
 import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
 import { action } from "./policies-entitlements";
+import { noCarryOver } from "../lib/policies";
 
 // The Entitlements tab and its Adjustments. Each case uses its own
 // Workers, so none clashes with another's.
 
 const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
 const data = createTimeData(db);
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
@@ -34,6 +43,7 @@ const worker = (name: string) =>
 const sanne = worker("Sanne Visser");
 
 let annual: { id: string };
+let lieu: { id: string };
 
 beforeAll(async () => {
   const { id } = await policies.defaultPolicy();
@@ -41,7 +51,7 @@ beforeAll(async () => {
     name: "Annual leave",
     family: "leave",
   });
-  const lieu = await policies.addType({
+  const lieuAdded = await policies.addType({
     name: "Time off in lieu",
     family: "leave",
   });
@@ -49,28 +59,37 @@ beforeAll(async () => {
     name: "Sickness",
     family: "absence",
   });
-  if (!added.ok || !lieu.ok || !sickness.ok) throw new Error("Refused");
+  if (!added.ok || !lieuAdded.ok || !sickness.ok) throw new Error("Refused");
   annual = added.value;
+  lieu = { id: lieuAdded.value.id };
   await policies.setPolicyType(id, annual.id, {
     approval: true,
     backdating: "none",
     allowance: 25,
+    carryOver: noCarryOver,
   });
-  await policies.setPolicyType(id, lieu.value.id, {
+  await policies.setPolicyType(id, lieuAdded.value.id, {
     approval: true,
     backdating: "none",
     allowance: 0,
+    carryOver: noCarryOver,
   });
   await policies.setPolicyType(id, sickness.value.id, {
     approval: false,
     backdating: "unlimited",
     allowance: null,
+    carryOver: noCarryOver,
   });
 });
 
-/** Opens `url` as alice, an Administrator. */
-function open(url: string) {
-  renderAt(url, data, { email: alice.email, policies, entitlements });
+/** Opens `url` as alice, an Administrator, on `today`. */
+function open(url: string, today?: string) {
+  renderAt(url, data, {
+    email: alice.email,
+    policies,
+    entitlements,
+    ...(today ? { today } : {}),
+  });
 }
 
 /** Makes an Adjustment of Annual leave for `workerId` this Leave year. */
@@ -258,6 +277,802 @@ describe("the Entitlements tab", () => {
   });
 });
 
+/**
+ * Recorded Annual leave of `workerId`, a whole day on each of `dates`.
+ */
+async function recorded(workerId: string, id: string, dates: string[]) {
+  await owner
+    .insertInto("timeOff")
+    .values({
+      id,
+      workerId,
+      typeId: annual.id,
+      state: "recorded",
+      firstDay: dates[0]!,
+      lastDay: dates.at(-1)!,
+      createdBy: alice,
+      updatedBy: alice,
+    })
+    .execute();
+  await owner
+    .insertInto("timeOffDays")
+    .values(dates.map((date) => ({ timeOffId: id, date, amount: "1" })))
+    .execute();
+}
+
+/**
+ * A Carry-over of `workerId`'s Annual leave, made on 1 January 2026 out of
+ * 2025 (or the year `from` to `to`), of `days` from `leftOver`, by a cap
+ * of 5 for `expiryMonths`, a deficit carrying where `deficitCarries`; or
+ * of the Type with `typeId`.
+ */
+async function carried(
+  workerId: string,
+  id: string,
+  {
+    days,
+    leftOver = days,
+    expiryMonths = 3,
+    deficitCarries = false,
+    from = "2025-01-01",
+    to = "2025-12-31",
+    fixedAt = null,
+    typeId = annual.id,
+  }: {
+    days: number;
+    leftOver?: number;
+    expiryMonths?: number | null;
+    deficitCarries?: boolean;
+    from?: string;
+    to?: string;
+    fixedAt?: Date | null;
+    typeId?: string;
+  },
+) {
+  await owner
+    .insertInto("carryOvers")
+    .values({
+      id,
+      workerId,
+      typeId,
+      yearFirstDay: from,
+      yearLastDay: to,
+      anchor: to === "2025-12-31" ? "2026-01-01" : "2026-07-01",
+      cap: "5",
+      expiryMonths,
+      deficitCarries,
+      allowance: "25",
+      leftOver: String(leftOver),
+      days: String(days),
+      madeAt: new Date("2026-01-01T00:05:00Z"),
+      fixedAt,
+    })
+    .execute();
+}
+
+/** The Adjustment dialog, once it shows. */
+const dialog = async () => within(await screen.findByRole("dialog"));
+
+/** How the dialog says the Entitlement is made up, entry by entry. */
+const madeUp = async () =>
+  within((await dialog()).getByRole("list", { name: "How it’s made up" }))
+    .getAllByRole("listitem")
+    .map((item) => item.textContent);
+
+describe("Carry-overs in the Entitlements tab", () => {
+  // 5 days carried of 7.5 left, to use by 31 March: Time off on 19
+  // January and 2 March uses 2 of them, so 3 lapse.
+  const oliver = worker("Oliver Bennett");
+  // 5 carried of 7.5, all used; fixed again in January.
+  const hannah = worker("Hannah Price");
+  // 1.5 days over, written off.
+  const callum = worker("Callum Reid");
+  // 2 days over, carried.
+  const ines = worker("Inês Carvalho");
+  // 3 carried of 3, all booked before the expiry date.
+  const joao = worker("João Ferreira");
+  // A Leave year to 30 June 2026 with a Carry-over, closing this one.
+  const rosa = worker("Rosa Tzul");
+
+  beforeAll(async () => {
+    await carried(oliver.id, "01KH000000000000000000EB01", {
+      days: 5,
+      leftOver: 7.5,
+    });
+    await recorded(oliver.id, "01KH000000000000000000EB02", ["2026-01-19"]);
+    await recorded(oliver.id, "01KH000000000000000000EB03", ["2026-03-02"]);
+    await carried(hannah.id, "01KH000000000000000000EH01", {
+      days: 5,
+      leftOver: 7.5,
+      fixedAt: new Date("2026-01-20T10:00:00Z"),
+    });
+    await owner
+      .insertInto("history")
+      .values({
+        id: "01KH000000000000000000EH02",
+        recordKind: "carry-over",
+        recordId: "01KH000000000000000000EH01",
+        version: 2,
+        kind: "edited",
+        author: JSON.stringify(SYSTEM),
+        before: JSON.stringify({ leftOver: 9 }),
+        after: JSON.stringify({ leftOver: 7.5 }),
+        reason: "Time off in the year changed",
+        at: new Date("2026-01-20T10:00:00Z"),
+      })
+      .execute();
+    await recorded(hannah.id, "01KH000000000000000000EH03", [
+      "2026-02-02",
+      "2026-02-03",
+      "2026-02-04",
+      "2026-02-05",
+      "2026-02-06",
+    ]);
+    await carried(callum.id, "01KH000000000000000000EC01", {
+      days: 0,
+      leftOver: -1.5,
+    });
+    await carried(ines.id, "01KH000000000000000000EK01", {
+      days: -2,
+      expiryMonths: null,
+      deficitCarries: true,
+    });
+    await carried(joao.id, "01KH000000000000000000EJ01", { days: 3 });
+    await recorded(joao.id, "01KH000000000000000000EJ02", [
+      "2026-03-16",
+      "2026-03-17",
+      "2026-03-18",
+    ]);
+    await carried(rosa.id, "01KH000000000000000000ER01", {
+      days: 0,
+      leftOver: 0,
+      from: "2025-07-01",
+      to: "2026-06-30",
+    });
+  });
+
+  it("adds the days carried to a cell's sum, with a status line amber while some are unused within 28 days of the expiry date", async () => {
+    open("/policies/entitlements?q=oliver", "2026-02-09");
+
+    const shown = await cell("Oliver Bennett");
+    expect(shown).toHaveTextContent(/^30/);
+    expect(within(shown).getByText("25 +5 carried")).toBeVisible();
+    expect(within(shown).getByText("3 unused, use by 31 Mar")).not.toHaveClass(
+      "text-amber-700",
+    );
+    cleanup();
+
+    open("/policies/entitlements?q=oliver", "2026-03-03");
+
+    expect(
+      within(await cell("Oliver Bennett")).getByText("3 unused, use by 31 Mar"),
+    ).toHaveClass("text-amber-700");
+  });
+
+  it("takes off and says what lapsed once the expiry date has passed", async () => {
+    open("/policies/entitlements?q=oliver");
+
+    const shown = await cell("Oliver Bennett");
+    expect(shown).toHaveTextContent(/^27/);
+    expect(within(shown).getByText("25 +5 carried −3 lapsed")).toBeVisible();
+    expect(within(shown).getByText("3 days lapsed 31 Mar")).toHaveClass(
+      "text-amber-700",
+    );
+  });
+
+  it("says what didn't carry over, a deficit written off or carried, and all in use", async () => {
+    open("/policies/entitlements?q=hannah");
+    expect(
+      within(await cell("Hannah Price")).getByText(
+        "2.5 days over the cap lapsed",
+      ),
+    ).not.toHaveClass("text-amber-700");
+    cleanup();
+
+    open("/policies/entitlements?q=callum");
+    expect(
+      within(await cell("Callum Reid")).getByText("1.5 days over, written off"),
+    ).toBeVisible();
+    cleanup();
+
+    open("/policies/entitlements?q=carvalho");
+    const ines = await cell("Inês Carvalho");
+    expect(ines).toHaveTextContent(/^23/);
+    expect(within(ines).getByText("25 −2 carried")).toBeVisible();
+    expect(within(ines).getByText("2 days over, carried")).toBeVisible();
+    cleanup();
+
+    open("/policies/entitlements?q=ferreira", "2026-02-09");
+    expect(
+      within(await cell("João Ferreira")).getByText("all in use"),
+    ).not.toHaveClass("text-amber-700");
+  });
+
+  it("says in the dialog how the Entitlement is made up, the Carry-over and an Adjustment told apart", async () => {
+    await adjusted(oliver.id, 1, "Worked a Holiday");
+    open("/policies/entitlements?q=oliver");
+
+    fireEvent.click(await cell("Oliver Bennett"));
+
+    const entries = await madeUp();
+    expect(entries[0]).toMatch(/^Allowance.*25$/);
+    expect(entries[1]).toContain("Carry-over · System");
+    expect(entries[1]).toContain(
+      "7.5 days were left in the Leave year to 31 Dec 2025: 5 days carried over, and 2.5 days over the cap lapsed.",
+    );
+    expect(entries[1]).toContain("2 days used by 31 Mar 2026; 3 days lapsed.");
+    expect(entries[1]).toContain(
+      "Fixed on 1 Jan 2026 by: Up to 5 days carry over, for 3 months; an Allowance of 25 days.",
+    );
+    expect(entries[1]).toMatch(/\+5$/);
+    expect(entries[2]).toMatch(/^Lapsed on 31 Mar 2026.*−3$/);
+    expect(entries[3]).toContain("Adjustment");
+    expect(entries[3]).toContain("“Worked a Holiday”");
+    expect(entries[3]).toMatch(/\+1$/);
+    expect(entries[4]).toMatch(/^Entitlement.*28 days$/);
+  });
+
+  it("says where today's Policy differs from the rule the Carry-over was fixed by", async () => {
+    open("/policies/entitlements?q=oliver");
+
+    fireEvent.click(await cell("Oliver Bennett"));
+
+    expect((await madeUp())[1]).toContain(
+      "The Policy now says: Nothing carries over. That applies from the next Carry-over.",
+    );
+  });
+
+  it("says when a Carry-over was fixed again, why, and what it was before", async () => {
+    open("/policies/entitlements?q=hannah");
+
+    fireEvent.click(await cell("Hannah Price"));
+
+    expect((await madeUp())[1]).toContain(
+      "Fixed again on 20 Jan 2026: Time off in the year changed. Before, 9 days were left.",
+    );
+  });
+
+  it("says why a Worker has no Carry-over", async () => {
+    open("/policies/entitlements?q=moussa");
+    fireEvent.click(await cell("Moussa Ndiaye"));
+    expect((await madeUp())[1]).toContain(
+      "None: started on 13 Apr 2026, after the Leave year before had ended.",
+    );
+    cleanup();
+
+    open("/policies/entitlements?q=aigerim");
+    fireEvent.click(await cell("Aigerim Seitkali"));
+    expect((await madeUp())[1]).toMatch(
+      /None: the Leave year before ended on 31 Dec 2025, before carry-over began on \d+ \w+ \d{4}\./,
+    );
+  });
+
+  it("offers to give back the days that lapsed, filling in the days and a reason that stay editable", async () => {
+    open("/policies/entitlements?q=oliver");
+    fireEvent.click(await cell("Oliver Bennett"));
+    const shown = await dialog();
+    expect(
+      shown.getByText(
+        "It adds to this year’s own days and never expires. The Carry-over stays as the System fixed it.",
+      ),
+    ).toBeVisible();
+    expect(
+      shown.getByText(
+        "The Leave year to 31 Dec 2025 has ended and takes no Adjustments.",
+      ),
+    ).toBeVisible();
+
+    fireEvent.click(
+      shown.getByRole("button", {
+        name: "Give back the 2.5 days that didn’t carry over",
+      }),
+    );
+    fireEvent.click(
+      shown.getByRole("button", {
+        name: "Give back the 3 days that lapsed on 31 Mar",
+      }),
+    );
+    expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(3);
+    expect(shown.getByRole("textbox", { name: "Reason" })).toHaveValue(
+      "3 days carried over from the Leave year to 31 Dec 2025 that lapsed on 31 Mar 2026, given back.",
+    );
+    fireEvent.change(shown.getByRole("spinbutton", { name: "Days" }), {
+      target: { value: "2" },
+    });
+    fireEvent.click(shown.getByRole("button", { name: "Adjust" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(await entitlements.adjustmentsOf([oliver.id])).toContainEqual(
+      expect.objectContaining({
+        days: 2,
+        leaveYearStart: "2026-01-01",
+        reason:
+          "3 days carried over from the Leave year to 31 Dec 2025 that lapsed on 31 Mar 2026, given back.",
+      }),
+    );
+  });
+
+  it("offers to take off the days written off, and to write off a deficit carried", async () => {
+    open("/policies/entitlements?q=callum");
+    fireEvent.click(await cell("Callum Reid"));
+    let shown = await dialog();
+    fireEvent.click(
+      shown.getByRole("button", { name: "Take off the 1.5 days written off" }),
+    );
+    expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(-1.5);
+    expect(shown.getByRole("textbox", { name: "Reason" })).toHaveValue(
+      "1.5 days over in the Leave year to 31 Dec 2025, taken off this year’s.",
+    );
+    cleanup();
+
+    open("/policies/entitlements?q=carvalho");
+    fireEvent.click(await cell("Inês Carvalho"));
+    shown = await dialog();
+    fireEvent.click(
+      shown.getByRole("button", {
+        name: "Write off the 2 days carried over as a deficit",
+      }),
+    );
+    expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(2);
+    expect(shown.getByRole("textbox", { name: "Reason" })).toHaveValue(
+      "2 days over in the Leave year to 31 Dec 2025, written off.",
+    );
+  });
+
+  it("says next Leave year's Carry-over is fixed when this one ends, with what would carry over in its last three months", async () => {
+    open("/policies/entitlements?q=ferreira", "2026-10-15");
+    fireEvent.click(await cell("João Ferreira"));
+    const shown = await dialog();
+
+    fireEvent.click(shown.getByRole("radio", { name: /Next Leave year/ }));
+
+    expect(
+      shown.getByText(
+        "Next Leave year’s Carry-over is fixed when this one ends, on 31 Dec 2026. On 31 Dec: nothing will carry over · 25 days will lapse, as the Policy stands. An Adjustment made now is on top of it.",
+      ),
+    ).toBeVisible();
+    expect(shown.queryByRole("button", { name: /Give back/ })).toBeNull();
+  });
+
+  it("offers no form for a Leave year that has a Carry-over", async () => {
+    open("/policies/entitlements?q=rosa", "2026-07-10");
+    fireEvent.click(await cell("Rosa Tzul"));
+    const shown = await dialog();
+
+    expect(
+      shown.getByText(
+        "The Leave year 1 Jan 2026 – 31 Dec 2026 has a Carry-over, so it takes no Adjustments.",
+      ),
+    ).toBeVisible();
+    expect(shown.queryByRole("spinbutton", { name: "Days" })).toBeNull();
+    expect(shown.queryByRole("button", { name: "Adjust" })).toBeNull();
+
+    fireEvent.click(shown.getByRole("radio", { name: /Next Leave year/ }));
+
+    expect(shown.getByRole("spinbutton", { name: "Days" })).toBeVisible();
+  });
+});
+
+describe("the Carry-overs view", () => {
+  // In Vanuatu. Anna: 5 of 7.5 days of Annual leave carried, to use by
+  // 31 March, 1 used; and 1 day of Time off in lieu, never expiring.
+  const anna = worker("Anna Molisa");
+  // 1.5 days over, written off, fixed again in January, and adjusted since.
+  const serah = worker("Serah Naupa");
+  // 3 carried, to use by 31 January, none used: lapsed by February.
+  const jimmy = worker("Jimmy Kalsakau");
+
+  beforeAll(async () => {
+    await carried(anna.id, "01KH000000000000000000VA01", {
+      days: 5,
+      leftOver: 7.5,
+    });
+    await recorded(anna.id, "01KH000000000000000000VA02", ["2026-01-19"]);
+    await carried(anna.id, "01KH000000000000000000VA03", {
+      days: 1,
+      expiryMonths: null,
+      typeId: lieu.id,
+    });
+    await carried(serah.id, "01KH000000000000000000VS01", {
+      days: 0,
+      leftOver: -1.5,
+      fixedAt: new Date("2026-01-20T10:00:00Z"),
+    });
+    await owner
+      .insertInto("history")
+      .values({
+        id: "01KH000000000000000000VS02",
+        recordKind: "carry-over",
+        recordId: "01KH000000000000000000VS01",
+        version: 2,
+        kind: "edited",
+        author: JSON.stringify(SYSTEM),
+        before: JSON.stringify({ leftOver: -0.5 }),
+        after: JSON.stringify({ leftOver: -1.5 }),
+        reason: "Time off in the year changed",
+        at: new Date("2026-01-20T10:00:00Z"),
+      })
+      .execute();
+    const made = await entitlements.addAdjustment(
+      {
+        workerId: serah.id,
+        typeId: annual.id,
+        days: -1.5,
+        reason: "Over last year",
+        leaveYear: "this",
+      },
+      "2026-02-09",
+    );
+    if (!made.ok) throw new Error("Refused");
+    await carried(jimmy.id, "01KH000000000000000000VJ01", {
+      days: 3,
+      expiryMonths: 1,
+    });
+  });
+
+  /** The Carry-overs table, once it shows. */
+  const carryOvers = async () =>
+    within(await screen.findByRole("table", { name: "Carry-overs" }));
+
+  /** The text of each row of the Carry-overs table, by its name. */
+  const rows = async () =>
+    Object.fromEntries(
+      (await carryOvers())
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => [row.getAttribute("aria-label"), row.textContent]),
+    );
+
+  it("counts as wanting a look the days that lapsed, and unused days within 28 days of their expiry date", async () => {
+    open("/policies/entitlements?q=vanuatu", "2026-03-02");
+    expect(
+      within(await screen.findByRole("navigation", { name: "View" })).getByRole(
+        "link",
+        { name: /^Carry-overs/ },
+      ),
+    ).toHaveAccessibleName("Carry-overs, 1 want a look");
+    cleanup();
+
+    open("/policies/entitlements?q=vanuatu", "2026-03-03");
+    expect(
+      within(await screen.findByRole("navigation", { name: "View" })).getByRole(
+        "link",
+        { name: /^Carry-overs/ },
+      ),
+    ).toHaveAccessibleName("Carry-overs, 2 want a look");
+  });
+
+  it("switches between Entitlements and Carry-overs, keeping the search, with a count of those that want a look", async () => {
+    open("/policies/entitlements?q=vanuatu", "2026-03-03");
+
+    const views = within(
+      await screen.findByRole("navigation", { name: "View" }),
+    );
+    expect(views.getByRole("link", { name: "Entitlements" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    const switchTo = views.getByRole("link", { name: /^Carry-overs/ });
+    expect(switchTo).toHaveAccessibleName("Carry-overs, 2 want a look");
+    fireEvent.click(switchTo);
+
+    await carryOvers();
+    expect(location()).toBe(
+      "/policies/entitlements?q=vanuatu&view=carry-overs",
+    );
+    expect(
+      screen.getByRole("searchbox", { name: "Search workers" }),
+    ).toHaveValue("vanuatu");
+    fireEvent.click(
+      within(screen.getByRole("navigation", { name: "View" })).getByRole(
+        "link",
+        { name: "Entitlements" },
+      ),
+    );
+    await table();
+    expect(location()).toBe("/policies/entitlements?q=vanuatu");
+  });
+
+  it("shows the last page for one past it, and goes back to the first with a filter or the other view", async () => {
+    open(
+      "/policies/entitlements?q=vanuatu&view=carry-overs&page=3",
+      "2026-02-09",
+    );
+
+    expect(Object.keys(await rows())).toHaveLength(4);
+    expect(screen.getByRole("navigation", { name: "Pages" })).toHaveTextContent(
+      "Page 1 of 1",
+    );
+    cleanup();
+
+    // Every Worker: more than a page of the Entitlements view.
+    open("/policies/entitlements?view=carry-overs&page=2", "2026-02-09");
+    await carryOvers();
+    expect(
+      within(screen.getByRole("group", { name: "Filters" })).getByRole("link", {
+        name: /Lapsed/,
+      }),
+    ).toHaveAttribute(
+      "href",
+      "/policies/entitlements?view=carry-overs&filter=lapsed",
+    );
+    expect(
+      within(screen.getByRole("navigation", { name: "View" })).getByRole(
+        "link",
+        { name: "Entitlements" },
+      ),
+    ).toHaveAttribute("href", "/policies/entitlements");
+  });
+
+  it("is a row per Worker and Type with a Carry-over, grouped by Worker", async () => {
+    open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-02-09");
+
+    const shown = await rows();
+    expect(Object.keys(shown)).toEqual([
+      "Anna Molisa, Annual leave",
+      "Anna Molisa, Time off in lieu",
+      "Jimmy Kalsakau, Annual leave",
+      "Serah Naupa, Annual leave",
+    ]);
+    expect(
+      (await carryOvers())
+        .getAllByRole("rowheader")
+        .map((header) => header.textContent),
+    ).toEqual([
+      "Anna MolisaCobalt Facilities · Vanuatu",
+      "Jimmy KalsakauDunmore Estates · Vanuatu",
+      "Serah NaupaHarbour Property Group · Vanuatu",
+    ]);
+    expect(shown["Anna Molisa, Annual leave"]).toBe(
+      [
+        "Anna MolisaCobalt Facilities · Vanuatu",
+        "Annual leave",
+        "31 Dec 2025",
+        "7.5",
+        "+5",
+        "2.5 lapsed",
+        "31 Mar4 unused",
+        "Up to 5 days carry over, for 3 monthsThe Policy has changed since",
+        "–",
+      ].join(""),
+    );
+  });
+
+  it("finds no unused days expiring more than 28 days before their expiry date", async () => {
+    open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-03-02");
+
+    expect((await carryOvers()).getByText("4 unused")).not.toHaveClass(
+      "text-amber-700",
+    );
+    expect(
+      within(screen.getByRole("group", { name: "Filters" })).getByRole("link", {
+        name: /Unused expiring/,
+      }),
+    ).toHaveTextContent("Unused expiring 0");
+  });
+
+  it("narrows the rows by each filter, each with its count", async () => {
+    open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-03-03");
+    expect((await carryOvers()).getByText("4 unused")).toHaveClass(
+      "text-amber-700",
+    );
+    const filters = within(screen.getByRole("group", { name: "Filters" }));
+    expect(
+      filters.getAllByRole("link").map((link) => link.textContent),
+    ).toEqual([
+      "All 4",
+      "Didn’t all carry 1",
+      "Unused expiring 1",
+      "Lapsed 1",
+      "Over 1",
+      "Fixed again 1",
+      "Adjusted since 1",
+    ]);
+
+    for (const [name, filter, shown] of [
+      ["Didn’t all carry", "capped", "Anna Molisa, Annual leave"],
+      ["Unused expiring", "unused", "Anna Molisa, Annual leave"],
+      ["Lapsed", "lapsed", "Jimmy Kalsakau, Annual leave"],
+      ["Over", "over", "Serah Naupa, Annual leave"],
+      ["Fixed again", "fixed-again", "Serah Naupa, Annual leave"],
+      ["Adjusted since", "adjusted", "Serah Naupa, Annual leave"],
+    ] as const) {
+      fireEvent.click(filters.getByRole("link", { name: new RegExp(name) }));
+      await waitFor(() =>
+        expect(location()).toBe(
+          `/policies/entitlements?q=vanuatu&view=carry-overs&filter=${filter}`,
+        ),
+      );
+      await waitFor(async () =>
+        expect(Object.keys(await rows())).toEqual([shown]),
+      );
+    }
+    expect(
+      filters.getByRole("link", { name: /Adjusted since/ }),
+    ).toHaveAttribute("aria-current", "true");
+  });
+
+  it("says when a row was fixed again and from what, what was over, and the Adjustments made since", async () => {
+    open(
+      "/policies/entitlements?q=vanuatu&view=carry-overs&filter=over",
+      "2026-02-09",
+    );
+
+    expect((await rows())["Serah Naupa, Annual leave"]).toBe(
+      [
+        "Serah NaupaHarbour Property Group · Vanuatu",
+        "Annual leave",
+        "31 Dec 2025fixed again 20 Jan 2026, from 0.5 over",
+        "1.5 over",
+        "0",
+        "1.5 written off",
+        "–",
+        "Up to 5 days carry over, for 3 monthsThe Policy has changed since",
+        "−1.5 “Over last year”, Alice",
+      ].join(""),
+    );
+  });
+
+  it("adjusts from an icon, named for the Worker and Type, shown while its row is hovered or focused", async () => {
+    open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-02-09");
+
+    const adjust = (await carryOvers()).getByRole("button", {
+      name: "Adjust Jimmy Kalsakau’s Annual leave",
+    });
+    expect(adjust).toHaveTextContent("");
+    expect(adjust).toHaveAttribute(
+      "title",
+      "Adjust Jimmy Kalsakau’s Annual leave",
+    );
+    expect(adjust.querySelector("svg")).not.toBeNull();
+    expect(adjust).toHaveClass("opacity-0", "group-hover:opacity-100");
+    expect(adjust.closest("tr")).toHaveClass("group", "hover:bg-muted/50");
+  });
+
+  it("opens the Adjustment dialog from Adjust, with the first fix filled in", async () => {
+    open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-02-09");
+
+    fireEvent.click(
+      (await carryOvers()).getByRole("button", {
+        name: "Adjust Jimmy Kalsakau’s Annual leave",
+      }),
+    );
+
+    const shown = await dialog();
+    expect(
+      shown.getByRole("heading", {
+        name: "Adjust Jimmy Kalsakau’s Annual leave",
+      }),
+    ).toBeVisible();
+    expect((await madeUp())[1]).toContain("3 days lapsed.");
+    expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(3);
+    expect(shown.getByRole("textbox", { name: "Reason" })).toHaveValue(
+      "3 days carried over from the Leave year to 31 Dec 2025 that lapsed on 31 Jan 2026, given back.",
+    );
+    expect(shown.getByRole("radio", { name: /This Leave year/ })).toBeChecked();
+  });
+
+  it("opens it with the first of several fixes filled in, and nothing where there's none", async () => {
+    open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-04-09");
+
+    fireEvent.click(
+      (await carryOvers()).getByRole("button", {
+        name: "Adjust Anna Molisa’s Annual leave",
+      }),
+    );
+    let shown = await dialog();
+    expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(2.5);
+    expect(shown.getByRole("textbox", { name: "Reason" })).toHaveValue(
+      "2.5 days left in the Leave year to 31 Dec 2025 that didn’t carry over, given back.",
+    );
+    fireEvent.click(shown.getByRole("button", { name: "Cancel" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+
+    fireEvent.click(
+      (await carryOvers()).getByRole("button", {
+        name: "Adjust Anna Molisa’s Time off in lieu",
+      }),
+    );
+    shown = await dialog();
+    expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(null);
+    expect(shown.getByRole("textbox", { name: "Reason" })).toHaveValue("");
+  });
+
+  it("forecasts beneath the table the Leave years ending in the next three months, as the Policy stands", async () => {
+    open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-02-09");
+    const ending = await screen.findByRole("region", {
+      name: "Ending in the next three months",
+    });
+    expect(within(ending).getByText("None.")).toBeVisible();
+    cleanup();
+
+    open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-11-01");
+    const forecast = within(
+      await screen.findByRole("table", {
+        name: "Ending in the next three months",
+      }),
+    );
+    expect(
+      Object.fromEntries(
+        forecast
+          .getAllByRole("row")
+          .slice(1)
+          .map((row) => [row.getAttribute("aria-label"), row.textContent]),
+      ),
+    ).toEqual({
+      "Anna Molisa, Annual leave":
+        "Anna MolisaAnnual leave31 Dec 202625025 would lapse",
+      "Anna Molisa, Time off in lieu":
+        "Anna MolisaTime off in lieu31 Dec 2026101 would lapse",
+      "Jimmy Kalsakau, Annual leave":
+        "Jimmy KalsakauAnnual leave31 Dec 202625025 would lapse",
+      "Serah Naupa, Annual leave":
+        "Serah NaupaAnnual leave31 Dec 202623.5023.5 would lapse",
+    });
+  });
+
+  it("offers nothing to give back of a Carry-over of nothing, as the Worker wasn't employed the day after the year ended", async () => {
+    const thomas = worker("Thomas Dubois");
+    await carried(thomas.id, "01KH000000000000000000VT01", {
+      days: 0,
+      leftOver: 4,
+    });
+    open("/policies/entitlements?q=dubois&view=carry-overs", "2026-02-09");
+
+    expect(Object.keys(await rows())).toEqual(["Thomas Dubois, Annual leave"]);
+    fireEvent.click(
+      (await carryOvers()).getByRole("button", {
+        name: "Adjust Thomas Dubois’s Annual leave",
+      }),
+    );
+
+    const shown = await dialog();
+    expect((await madeUp())[1]).toContain(
+      "none carried over, as they weren’t employed the day after it ended, so they lapsed.",
+    );
+    expect(shown.queryByRole("button", { name: /Give back/ })).toBeNull();
+    expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(null);
+    expect(shown.getByRole("textbox", { name: "Reason" })).toHaveValue("");
+  });
+
+  it("says a deficit that would carry carried nothing, and offers nothing to take off, as the Worker wasn't employed the day after the year ended", async () => {
+    const moussa = worker("Moussa Ndiaye");
+    await carried(moussa.id, "01KH000000000000000000VM01", {
+      days: 0,
+      leftOver: -2,
+      expiryMonths: null,
+      deficitCarries: true,
+    });
+    open("/policies/entitlements?q=ndiaye", "2026-06-15");
+
+    const shown = await cell("Moussa Ndiaye");
+    expect(within(shown).getByText("2 days over, not carried")).not.toHaveClass(
+      "text-amber-700",
+    );
+    expect(within(shown).queryByText(/written off/)).toBeNull();
+    fireEvent.click(shown);
+
+    const entries = await madeUp();
+    expect(entries[1]).toContain(
+      "2 days over in the Leave year to 31 Dec 2025: none carried over, as they weren’t employed the day after it ended.",
+    );
+    expect(entries[1]).not.toContain("written off");
+    const opened = await dialog();
+    expect(opened.queryByRole("button", { name: /Take off/ })).toBeNull();
+    expect(opened.getByRole("spinbutton", { name: "Days" })).toHaveValue(null);
+    cleanup();
+
+    open("/policies/entitlements?q=ndiaye&view=carry-overs", "2026-06-15");
+    const row = (await rows())["Moussa Ndiaye, Annual leave"];
+    expect(row).toContain("2 not carried");
+    expect(row).not.toContain("written off");
+  });
+});
+
 describe("who may make or list Adjustments", () => {
   it("is Not permitted to anyone but an Administrator", async () => {
     renderAt("/policies/entitlements", data, {
@@ -267,6 +1082,18 @@ describe("who may make or list Adjustments", () => {
       entitlements,
     });
 
+    expect(
+      await screen.findByRole("heading", { name: /not permitted/i }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("table")).toBeNull();
+    cleanup();
+
+    renderAt("/policies/entitlements?view=carry-overs", data, {
+      email: sanne.email,
+      grants: { [`worker:${sanne.id}`]: ["can_view", "owner"] },
+      policies,
+      entitlements,
+    });
     expect(
       await screen.findByRole("heading", { name: /not permitted/i }),
     ).toBeInTheDocument();

@@ -1,10 +1,12 @@
 import { z } from "zod";
 
 import {
+  carryOverExpiryMonths,
   families,
   mostAllowance,
   mostBackdatingDays,
   mostTypeNameCharacters,
+  noCarryOver,
   policyMessages as messages,
   type TypeSettings,
 } from "../lib/policies";
@@ -74,8 +76,13 @@ export const typeSettingsInput = z
     backdatingDays: typedNumber,
     counts: ticked,
     allowance: typedNumber,
+    carriesOver: ticked,
+    carryOverCap: typedNumber,
+    carryOverExpiry: z.string().optional(),
+    deficitCarries: ticked,
   })
-  .superRefine(({ backdating, backdatingDays, counts, allowance }, ctx) => {
+  .superRefine((input, ctx) => {
+    const { backdating, backdatingDays, counts, allowance } = input;
     if (
       backdating === "days" &&
       !(
@@ -106,15 +113,68 @@ export const typeSettingsInput = z
         message: messages.allowance,
       });
     }
+    if (!counts || !input.carriesOver) return;
+    const cap = input.carryOverCap;
+    if (!(
+      cap !== undefined &&
+      Number.isInteger(cap * 2) &&
+      cap >= 0.5 &&
+      cap <= mostAllowance
+    )) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["carryOverCap"],
+        message: messages.carryOverCap,
+      });
+    }
+    if (expiryMonthsOf(input.carryOverExpiry) === undefined) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["carryOverExpiry"],
+        message: messages.carryOverExpiry,
+      });
+    }
   })
   .transform(
-    ({ approval, backdating, backdatingDays, counts, allowance }) =>
+    ({
+      approval,
+      backdating,
+      backdatingDays,
+      counts,
+      allowance,
+      carriesOver,
+      carryOverCap,
+      carryOverExpiry,
+      deficitCarries,
+    }) =>
       ({
         approval,
         backdating: backdating === "days" ? backdatingDays! : backdating,
         allowance: counts ? allowance! : null,
+        carryOver: !counts
+          ? noCarryOver
+          : carriesOver
+            ? {
+                cap: carryOverCap!,
+                expiryMonths: expiryMonthsOf(carryOverExpiry)!,
+                deficitCarries,
+              }
+            : { cap: null, expiryMonths: null, deficitCarries },
       }) satisfies TypeSettings,
   );
+
+/**
+ * How long carried days last, as the form sends it: `never`, or a number
+ * of months from 1 to 11; `undefined` for anything else. Nothing sent is
+ * for good.
+ */
+function expiryMonthsOf(value: string | undefined) {
+  if (value === undefined || value === "never") return null;
+  const months = Number(value);
+  return (carryOverExpiryMonths as readonly number[]).includes(months)
+    ? months
+    : undefined;
+}
 
 /** What an Administrator submits to set a Policy's Leave year. */
 export const leaveYearInput = z.object({

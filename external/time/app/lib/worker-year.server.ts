@@ -19,7 +19,7 @@ import { workingCalendarOf } from "./working-days";
  * today falls in; their Leave year's start from their Effective Policy,
  * their Working days in it, their Standing Time off in it, the Types they
  * may ask for, their Balances in it and the Leave years either side,
- * Adjustments included, its Declined and Cancelled Time off, the Time off
+ * Adjustments and Carry-overs included, its Declined and Cancelled Time off, the Time off
  * `?timeoff=<id>` opens, with its History, their Start date and Leaving
  * date (`employed`), and what of their Standing Time off falls outside the
  * two, in words (`outside`), in any Leave year. `path` is the page's address without its year.
@@ -77,34 +77,44 @@ export async function workerYearOf(
   }
   const { startDate, leavingDate } = worker;
   // Days before the Start date or after the Leaving date, in any year.
-  const [input, types, standing, settled, days, adjustments, before, after] =
-    await Promise.all([
-      context.get(timeDataContext).workingCalendarInput(workerId, years),
-      context.get(policiesDataContext).listTypes(),
-      timeOffData.standingTimeOff(workerId, bounds.start, bounds.end),
-      timeOffData.declinedAndCancelled(workerId, bounds.start, bounds.end),
-      timeOffData.standingDays(
-        workerId,
-        leaveYearBounds(policy.leaveYear, year - 1).start,
-        leaveYearBounds(policy.leaveYear, year + 1).end,
-        today,
-      ),
-      timeOffData.adjustments(workerId),
-      timeOffData.standingDays(
-        workerId,
-        "0001-01-01",
-        addDays(startDate, -1),
-        today,
-      ),
-      leavingDate === null
-        ? []
-        : timeOffData.standingDays(
-            workerId,
-            addDays(leavingDate, 1),
-            "9999-12-31",
-            today,
-          ),
-    ]);
+  const [
+    input,
+    types,
+    standing,
+    settled,
+    days,
+    adjustments,
+    carryOvers,
+    before,
+    after,
+  ] = await Promise.all([
+    context.get(timeDataContext).workingCalendarInput(workerId, years),
+    context.get(policiesDataContext).listTypes(),
+    timeOffData.standingTimeOff(workerId, bounds.start, bounds.end),
+    timeOffData.declinedAndCancelled(workerId, bounds.start, bounds.end),
+    timeOffData.standingDays(
+      workerId,
+      leaveYearBounds(policy.leaveYear, year - 1).start,
+      leaveYearBounds(policy.leaveYear, year + 1).end,
+      today,
+    ),
+    timeOffData.adjustments(workerId),
+    timeOffData.carryOvers(workerId),
+    timeOffData.standingDays(
+      workerId,
+      "0001-01-01",
+      addDays(startDate, -1),
+      today,
+    ),
+    leavingDate === null
+      ? []
+      : timeOffData.standingDays(
+          workerId,
+          addDays(leavingDate, 1),
+          "9999-12-31",
+          today,
+        ),
+  ]);
   if (!input) throw data(null, { status: 404 });
   const colours = colourIndexes(types.map(({ id }) => id));
   const typeNames = new Map(types.map(({ id, name }) => [id, name]));
@@ -135,6 +145,7 @@ export async function workerYearOf(
       days,
       today,
       adjustments,
+      carryOvers,
     }).map((balance) => ({
       ...balance,
       colour: colours[balance.type.id] ?? 0,
@@ -169,6 +180,7 @@ export async function workerYearOf(
       .map(({ id, name }) => ({ id, name, colour: colours[id] ?? 0 })),
   };
   // The Effective Policy stays on the server, for what the page works out
-  // of it, with the Worker, each Type's colour and their Adjustments.
-  return { policy, worker, colours, adjustments, view };
+  // of it, with the Worker, each Type's colour, their Adjustments and
+  // Carry-overs.
+  return { policy, worker, colours, adjustments, carryOvers, view };
 }

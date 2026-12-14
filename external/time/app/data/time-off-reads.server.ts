@@ -12,6 +12,7 @@ import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
+import type { CarryOver } from "../lib/carry-overs.ts";
 import type { ClashingTimeOff } from "../lib/clash.ts";
 import {
   effectivePolicy,
@@ -25,6 +26,7 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import { ulid } from "../lib/ulid.ts";
+import { readCarryOvers } from "./carry-overs.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { openSince } from "./open-absence.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -128,6 +130,12 @@ export interface TimeOffReads {
    * Type and Leave year, oldest first: what their Balances add up.
    */
   adjustments(workerId: string): Promise<Adjustment[]>;
+  /**
+   * Every Carry-over of the Worker with `workerId`, of every Type and
+   * Leave year, oldest first: what their Balances add, and what a closed
+   * Leave year reads its Allowance from (ADR 0073).
+   */
+  carryOvers(workerId: string): Promise<CarryOver[]>;
   /**
    * The Worker with `workerId`'s Time off with `id`, in any state, with
    * its History newest first, or none when they have no such Time off.
@@ -528,6 +536,10 @@ export function createTimeOffReads(
 
     async adjustments(workerId) {
       return readAdjustments(db, [workerId]);
+    },
+
+    async carryOvers(workerId) {
+      return readCarryOvers(db, [workerId]);
     },
   };
   return reads;

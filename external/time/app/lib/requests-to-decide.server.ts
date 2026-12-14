@@ -2,7 +2,14 @@ import type { RouterContextProvider } from "react-router";
 
 import type { TimeOffWorker } from "../data/time-off-core.server";
 import { timeOffDataContext } from "../data/time-off.server";
-import { type Adjustment, balancesOf, leavesOf, leavesText } from "./balances";
+import {
+  type Adjustment,
+  balancesOf,
+  carriedUsedText,
+  leavesOf,
+  leavesText,
+} from "./balances";
+import type { CarryOver } from "./carry-overs";
 import { clashOf, type Clash } from "./clash";
 import type { EffectivePolicy } from "./effective-policy";
 import { leaveYearBounds, leaveYearOn } from "./leave-year";
@@ -10,10 +17,11 @@ import { todayContext } from "./today.server";
 
 /**
  * A Worker's Requested requests as Team's cards show them, each with what
- * it leaves of its Type's Balances, a shortfall warned of, and the clash
- * it makes with the rest of the Worker's Account: none for an Unallocated
- * Worker. `colours` are each Type's place in the palette, `adjustments`
- * the Worker's Adjustments, which their Entitlements include.
+ * it leaves of its Type's Balances, a shortfall warned of, the carried
+ * days it uses that would otherwise lapse, and the clash it makes with
+ * the rest of the Worker's Account: none for an Unallocated Worker. `colours` are each Type's place in the palette, `adjustments`
+ * and `carryOvers` the Worker's Adjustments and Carry-overs, which their
+ * Entitlements include.
  */
 export async function requestsToDecideOf(
   context: Readonly<RouterContextProvider>,
@@ -22,11 +30,13 @@ export async function requestsToDecideOf(
     policy,
     colours,
     adjustments,
+    carryOvers,
   }: {
     worker: TimeOffWorker;
     policy: EffectivePolicy;
     colours: Record<string, number>;
     adjustments: readonly Adjustment[];
+    carryOvers: readonly CarryOver[];
   },
 ) {
   const today = context.get(todayContext);
@@ -60,6 +70,7 @@ export async function requestsToDecideOf(
       days,
       today,
       adjustments,
+      carryOvers,
     }),
   );
   return Promise.all(
@@ -77,6 +88,13 @@ export async function requestsToDecideOf(
         ...leavesText(
           request.typeName,
           leavesOf(balances, request.typeId, counted, { awaiting: true }),
+        ),
+        carriedUsed: carriedUsedText(
+          balances,
+          request.typeId,
+          counted,
+          days,
+          today,
         ),
         clash,
       };

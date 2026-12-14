@@ -196,6 +196,33 @@ describe("time_app", () => {
     ]);
   });
 
+  it("can add to and change Carry-overs and the go-live date but never delete them", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<{
+      table: string;
+      inserts: boolean;
+      updates: boolean;
+      deletes: boolean;
+    }>`
+      select t as table,
+        has_table_privilege('time_app', t, 'insert') as inserts,
+        has_table_privilege('time_app', t, 'update') as updates,
+        has_table_privilege('time_app', t, 'delete') as deletes
+      from unnest(array['carry_over_go_live', 'carry_overs']) as t
+      order by t
+    `.execute(owner);
+    expect(rows).toEqual([
+      {
+        table: "carry_over_go_live",
+        inserts: true,
+        updates: true,
+        deletes: false,
+      },
+      { table: "carry_overs", inserts: true, updates: true, deletes: false },
+    ]);
+  });
+
   it("can't create tables, after the role step runs again", async () => {
     await grantAppRole(owner, "time", "time_app");
 

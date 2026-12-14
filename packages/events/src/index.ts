@@ -8,7 +8,8 @@
 // announce to ask Settings for an Email change (ADR 0042), what Settings
 // announces when a User's Email change is confirmed (ADR 0031) or when it
 // can't start one it was asked for (ADR 0042), what Time, another
-// External App, announces when a Type or Time off changes (ADR 0044), and
+// External App, announces when a Type or Time off changes (ADR 0044) or a
+// Carry-over is about to expire (ADR 0074), and
 // what the Shell announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
 // publishing is in `@poc/events/server`.
 //
@@ -318,6 +319,25 @@ export const timeOffDetail = z.object({
 });
 
 /**
+ * A `Carry-over expiring` Event's `detail` (ADR 0074): its own id, its
+ * Author (always System), the Carry-over's id, its Worker's and Type's ids
+ * and the Type's name at the time, which the Inbox words its Notification
+ * with, the days that would lapse, in whole and half days, as Time worked
+ * them out that day, and `lastDay`, the last day they may be used. Not a
+ * record Event: nothing keeps a Copy of a Carry-over.
+ */
+export const carryOverExpiringDetail = z.object({
+  id: ulid,
+  by: author,
+  carryOverId: ulid,
+  workerId: ulid,
+  typeId: ulid,
+  typeName: z.string(),
+  unusedDays: z.number().positive().multipleOf(0.5),
+  lastDay: z.iso.date(),
+});
+
+/**
  * A `Worker note added` Event's `detail`: its id, the Note's ULID; the
  * Note's Author; and the Worker's id. Never the Note's text, which stays in
  * Worker.
@@ -576,6 +596,7 @@ export type TimeTypeRecord = z.infer<typeof timeTypeRecord>;
 export type TimeTypeDetail = z.infer<typeof timeTypeDetail>;
 export type TimeOffRecord = z.infer<typeof timeOffRecord>;
 export type TimeOffDetail = z.infer<typeof timeOffDetail>;
+export type CarryOverExpiringDetail = z.infer<typeof carryOverExpiringDetail>;
 export type WorkerNoteAddedDetail = z.infer<typeof workerNoteAddedDetail>;
 export type AccountNoteAddedDetail = z.infer<typeof accountNoteAddedDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
@@ -751,6 +772,13 @@ export const timeOffDetailTypes = {
  */
 export const timeOffAnnouncedDetailType = "Time off announced";
 
+/**
+ * Time's daily job's reminder that days of a Carry-over are about to
+ * Lapse, announced once per Carry-over (ADR 0074), for the Inbox to tell
+ * its Worker.
+ */
+export const carryOverExpiringDetailType = "Carry-over expiring";
+
 /** Worker's Events' `detail-type`s, by kind of Event. */
 export const workerDetailTypes = {
   added: "Worker added",
@@ -918,13 +946,24 @@ export type TimeOffAnnouncedEvent = {
   detail: TimeOffDetail;
 };
 
+/** The Event Time's daily job announces to remind a Worker (ADR 0074). */
+export type CarryOverExpiringEvent = {
+  source: typeof timeSource;
+  detailType: typeof carryOverExpiringDetailType;
+  detail: CarryOverExpiringDetail;
+};
+
 /**
  * Every Event Time announces: about a Type or Time off, or one announced
- * again. None is a record Event (`isRecordEvent`): no App keeps a Copy of
- * them yet.
+ * again, or a Carry-over about to expire. None is a record Event
+ * (`isRecordEvent`): no App keeps a Copy of them.
  */
 export type TimeEvent =
-  TimeTypeEvent | TimeTypeAnnouncedEvent | TimeOffEvent | TimeOffAnnouncedEvent;
+  | TimeTypeEvent
+  | TimeTypeAnnouncedEvent
+  | TimeOffEvent
+  | TimeOffAnnouncedEvent
+  | CarryOverExpiringEvent;
 
 /** An Event Worker announces. */
 export type WorkerEvent = {
@@ -1276,6 +1315,10 @@ export const detailSchemas = {
     source: timeSource,
     schema: timeOffDetail,
   },
+  [carryOverExpiringDetailType]: {
+    source: timeSource,
+    schema: carryOverExpiringDetail,
+  },
   [noteDetailTypes.workerNoteAdded]: {
     source: workerSource,
     schema: workerNoteAddedDetail,
@@ -1350,6 +1393,11 @@ export const detailSchemas = {
   [T in TimeOffDetailType | typeof timeOffAnnouncedDetailType]: {
     source: typeof timeSource;
     schema: typeof timeOffDetail;
+  };
+} & {
+  [T in typeof carryOverExpiringDetailType]: {
+    source: typeof timeSource;
+    schema: typeof carryOverExpiringDetail;
   };
 } & {
   [T in typeof noteDetailTypes.workerNoteAdded]: {

@@ -12,12 +12,16 @@
  * `email-change-refused.ts`); and Time's `Time off added` and `Time off
  * changed`, for which it triggers `time-off` for the Approvers of a request
  * and the Worker whose Time off someone else changed, found by FGA's
- * ListUsers (ADR 0072, `time-off.ts`).
+ * ListUsers (ADR 0072, `time-off.ts`), and Time's `Carry-over expiring`,
+ * for which it triggers `time-off` for the Worker alone (ADR 0074,
+ * `carry-over.ts`).
  */
 
 import { writerPaused } from "@poc/auth/maintenance";
 import {
   accountSource,
+  carryOverExpiringDetailType,
+  type CarryOverExpiringEvent,
   type Event,
   holidaysDetailTypes,
   type HolidaysEvent,
@@ -50,6 +54,7 @@ import {
   workerChanged,
 } from "../novu/setup.ts";
 import { type Trigger, trigger } from "../novu/trigger.ts";
+import { carryOverNotifications } from "./carry-over.ts";
 import { emailChangedTrigger, moveSubscriber } from "./email-change.ts";
 import { emailChangeRefusedNotification } from "./email-change-refused.ts";
 import { syncNotification } from "./sync.ts";
@@ -129,6 +134,13 @@ function notificationTriggers(
   ];
 }
 
+/** Whether a Time Event is a reminder that a Carry-over is to expire. */
+function isCarryOverExpiring(event: {
+  detailType: string;
+}): event is CarryOverExpiringEvent {
+  return event.detailType === carryOverExpiringDetailType;
+}
+
 /** Whether a Time Event is Time off added or changed. */
 function isTimeOffChange(event: { detailType: string }): event is TimeOffEvent {
   return (Object.values(timeOffDetailTypes) as string[]).includes(
@@ -189,13 +201,18 @@ export function notificationsHandler({
         });
         return;
       }
-      // Time's: a request to its Approvers and what others do to Time off
-      // to its Worker, never Time off announced again nor a Type's Events,
+      // Time's: a request to its Approvers, what others do to Time off to
+      // its Worker, and a Carry-over about to expire to its Worker alone
+      // (ADR 0074), never Time off announced again nor a Type's Events,
       // which the Inbox's rule doesn't name, so only a misrouted one gets
       // here (ADR 0072).
       if (event.source === timeSource) {
-        if (!isTimeOffChange(event)) return;
-        const notifications = await timeOffNotifications(event, users());
+        let notifications;
+        if (isCarryOverExpiring(event)) {
+          notifications = await carryOverNotifications(event, users());
+        } else if (isTimeOffChange(event)) {
+          notifications = await timeOffNotifications(event, users());
+        } else return;
         for (const { to, ...told } of notifications) {
           await trigger(novu(), {
             workflow: timeOff,

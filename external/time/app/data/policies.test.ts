@@ -7,7 +7,7 @@ import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import type { TypeSettings } from "../lib/policies.ts";
+import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
 // Types and the Default Policy: each write, each refusal and its
@@ -26,6 +26,7 @@ const annual: TypeSettings = {
   approval: true,
   backdating: "none",
   allowance: 25,
+  carryOver: noCarryOver,
 };
 
 /** Adds a Type, failing the case if it's refused. */
@@ -294,11 +295,21 @@ describe("setting a Type in the Default", () => {
     const { id } = await data.defaultPolicy();
     await data.setPolicyType(id, type.id, annual);
 
-    const flexi = { approval: false, backdating: 7, allowance: 2.5 };
+    const flexi = {
+      approval: false,
+      backdating: 7,
+      allowance: 2.5,
+      carryOver: noCarryOver,
+    };
     await data.setPolicyType(id, type.id, flexi);
 
     expect((await data.defaultPolicy()).entries[type.id]).toEqual(flexi);
     const [change] = await policyHistory(id);
+    const noRule = {
+      carryOverCap: null,
+      carryOverExpiryMonths: null,
+      carryOverDeficit: false,
+    };
     expect(change.before).toEqual({
       [type.id]: {
         approval: true,
@@ -306,6 +317,7 @@ describe("setting a Type in the Default", () => {
         backdatingDays: null,
         counts: true,
         allowance: 25,
+        ...noRule,
       },
     });
     expect(change.after).toEqual({
@@ -315,6 +327,7 @@ describe("setting a Type in the Default", () => {
         backdatingDays: 7,
         counts: true,
         allowance: 2.5,
+        ...noRule,
       },
     });
   });
@@ -328,6 +341,7 @@ describe("setting a Type in the Default", () => {
       approval: false,
       backdating: "unlimited",
       allowance: null,
+      carryOver: noCarryOver,
     } as const;
     await data.setPolicyType(id, sick.id, notCounted);
     await data.setPolicyType(id, lieu.id, { ...annual, allowance: 0 });
@@ -402,6 +416,127 @@ describe("setting a Type in the Default", () => {
         })
         .execute(),
     ).rejects.toThrow(/policy_types_allowance_check/);
+  });
+});
+
+describe("a Type's carry-over rule", () => {
+  it("is set with the rest of its settings, and said in the Policy's Change", async () => {
+    const type = await added("Carried leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, annual);
+    const carried = {
+      ...annual,
+      carryOver: { cap: 5.5, expiryMonths: 3, deficitCarries: true },
+    };
+
+    await data.setPolicyType(id, type.id, carried);
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(carried);
+    const [change] = await policyHistory(id);
+    expect(change.before).toEqual({
+      [type.id]: {
+        approval: true,
+        backdating: "none",
+        backdatingDays: null,
+        counts: true,
+        allowance: 25,
+        carryOverCap: null,
+        carryOverExpiryMonths: null,
+        carryOverDeficit: false,
+      },
+    });
+    expect(change.after).toMatchObject({
+      [type.id]: {
+        carryOverCap: 5.5,
+        carryOverExpiryMonths: 3,
+        carryOverDeficit: true,
+      },
+    });
+  });
+
+  it("is a Change of its own when it alone changes", async () => {
+    const type = await added("Capped leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, annual);
+    const { version } = await data.defaultPolicy();
+
+    await data.setPolicyType(id, type.id, {
+      ...annual,
+      carryOver: { cap: 5, expiryMonths: null, deficitCarries: false },
+    });
+
+    expect((await data.defaultPolicy()).version).toBe(version + 1);
+  });
+
+  it("reads as carrying nothing, a deficit written off, on a row written without it", async () => {
+    const type = await added("Older leave");
+    const { id } = await data.defaultPolicy();
+
+    // As the server a deploy behind writes it, without the rule's columns.
+    await owner
+      .insertInto("policyTypes")
+      .values({
+        policyId: id,
+        typeId: type.id,
+        approval: true,
+        backdating: "none",
+        counts: true,
+        allowance: "25",
+      })
+      .execute();
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(annual);
+  });
+
+  it("is had only by a Type that counts, an expiry only with a cap, by the checks", async () => {
+    const type = await added("Checked leave");
+    const { id } = await data.defaultPolicy();
+    const row = {
+      policyId: id,
+      typeId: type.id,
+      approval: true,
+      backdating: "none",
+      counts: true,
+      allowance: "25",
+    } as const;
+    const notCounting = { ...row, counts: false, allowance: null };
+
+    await expect(
+      owner
+        .insertInto("policyTypes")
+        .values({ ...notCounting, carryOverCap: "5" })
+        .execute(),
+    ).rejects.toThrow(/policy_types_carry_over_check/);
+    await expect(
+      owner
+        .insertInto("policyTypes")
+        .values({ ...notCounting, carryOverDeficit: true })
+        .execute(),
+    ).rejects.toThrow(/policy_types_carry_over_check/);
+    await expect(
+      owner
+        .insertInto("policyTypes")
+        .values({ ...row, carryOverExpiryMonths: 3 })
+        .execute(),
+    ).rejects.toThrow(/policy_types_carry_over_check/);
+    await expect(
+      owner
+        .insertInto("policyTypes")
+        .values({ ...row, carryOverCap: "0" })
+        .execute(),
+    ).rejects.toThrow(/policy_types_carry_over_cap_check/);
+    await expect(
+      owner
+        .insertInto("policyTypes")
+        .values({ ...row, carryOverCap: "2.25" })
+        .execute(),
+    ).rejects.toThrow(/policy_types_carry_over_cap_check/);
+    await expect(
+      owner
+        .insertInto("policyTypes")
+        .values({ ...row, carryOverCap: "5", carryOverExpiryMonths: 12 })
+        .execute(),
+    ).rejects.toThrow(/policy_types_carry_over_expiry_months_check/);
   });
 });
 

@@ -15,6 +15,7 @@ import {
   allowanceText,
   approvalText,
   backdatingText,
+  carryOverText,
   entrySummary,
   familyNames,
   families,
@@ -36,8 +37,9 @@ export type GridLayer = Policy & { name: string };
 
 /**
  * What a cell shows: what its Type comes to once its layer has had its
- * say, bold where the layer sets it and faint where it comes from the
- * left; "Withdrawn" struck through where the layer withdraws it; a dash
+ * say, its Allowance, approval and backdating, and, for a Type that
+ * counts, its carry-over rule, bold where the layer sets it and faint
+ * where it comes from the left; "Withdrawn" struck through where the layer withdraws it; a dash
  * where it isn't offered.
  */
 function EntryCell({
@@ -64,6 +66,13 @@ function EntryCell({
         {approvalText(resolved.settings)} ·{" "}
         {backdatingText(resolved.settings).toLowerCase()}
       </span>
+      {resolved.settings.allowance !== null && (
+        <span
+          className={cn("block text-xs", setHere && "text-muted-foreground")}
+        >
+          {carryOverText(resolved.settings.carryOver)}
+        </span>
+      )}
     </span>
   );
 }

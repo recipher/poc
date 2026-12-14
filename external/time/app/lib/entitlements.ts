@@ -1,21 +1,30 @@
 /**
  * A Worker's Entitlements as Policies shows them (ADR 0069): for each Type
  * that counts against one in their Effective Policy, what it comes to in
- * the Leave year today falls in and the next, Adjustments included.
- * Nothing stored; pure and client-safe; today is always an argument.
+ * the Leave year today falls in and the next, Adjustments and Carry-overs
+ * included. Nothing stored but the Carry-overs; pure and client-safe;
+ * today is always an argument.
  */
 import {
   type Adjustment,
   type Entitlement,
   entitlementOf,
+  type StandingDay,
 } from "./balances.ts";
+import {
+  type CarryOver,
+  forecastOf,
+  forecastsFrom,
+  type YearEnd,
+} from "./carry-overs.ts";
+import { noCarryOverText } from "./carry-overs-explained.ts";
 import { effectivePolicy, type PolicyLayer } from "./effective-policy.ts";
 import {
   leaveYearBounds,
   leaveYearOn,
   type LeaveYearBounds,
 } from "./leave-year.ts";
-import type { Type } from "./policies.ts";
+import type { CarryOverRule, Type } from "./policies.ts";
 
 /** One Type's Entitlement, this Leave year and the next. */
 export interface TypeEntitlement {
@@ -24,6 +33,24 @@ export interface TypeEntitlement {
   current: Entitlement;
   /** In the Leave year after it. */
   next: Entitlement;
+  /** The carry-over rule today's Effective Policy sets for the Type. */
+  rule: CarryOverRule;
+  /**
+   * Whether each Leave year has a Carry-over out of it, so takes no
+   * Adjustments (ADR 0073): one whose first day a closed year holds.
+   */
+  closed: { current: boolean; next: boolean };
+  /**
+   * Why there's no Carry-over into the Leave year today falls in, where
+   * there's none and go-live was given.
+   */
+  none?: string;
+  /**
+   * In the last three months of the Leave year today falls in, given the
+   * Standing days, what its end would carry over and lapse as the Policy
+   * stands.
+   */
+  forecast?: YearEnd;
 }
 
 /** A Worker's Entitlements, this Leave year and the next. */
@@ -39,14 +66,21 @@ export interface WorkerEntitlements {
 /**
  * The Entitlements of a Worker in `country`, of `accountId` (Archived or
  * not), employed from `startDate` to `leavingDate`, if any, with their
- * `adjustments`, under the
- * Policies in use and the Types there are, on `today`.
+ * `adjustments` and `carryOvers`, under the
+ * Policies in use and the Types there are, on `today`. Given their
+ * Standing `days`, each Carry-over's Lapse is taken off once it has
+ * expired, and the year's end forecast in its last three months; given
+ * the day carry-over went live (`goLive`), a Type with no Carry-over into
+ * this Leave year says why.
  */
 export function workerEntitlements({
   policies,
   types,
   worker,
   adjustments,
+  carryOvers = [],
+  days,
+  goLive,
   today,
 }: {
   policies: readonly PolicyLayer[];
@@ -59,6 +93,10 @@ export function workerEntitlements({
     leavingDate?: string | null;
   };
   adjustments: readonly Adjustment[];
+  carryOvers?: readonly CarryOver[];
+  /** The Worker's Standing days, of any Type, this Leave year at least. */
+  days?: readonly StandingDay[];
+  goLive?: string;
   today: string;
 }): WorkerEntitlements {
   const policy = effectivePolicy({
@@ -77,15 +115,61 @@ export function workerEntitlements({
     entitlements: policy.types.flatMap(({ type, settings }) => {
       if (settings.allowance === null) return [];
       const own = adjustments.filter(({ typeId }) => typeId === type.id);
+      const carried = carryOvers.filter(({ typeId }) => typeId === type.id);
       const employment = {
         startDate: worker.startDate,
         leavingDate: worker.leavingDate ?? null,
       };
+      const use = days && {
+        days: days.filter(({ typeId }) => typeId === type.id),
+        today,
+      };
+      const entitlement = entitlementOf(
+        settings.allowance,
+        current,
+        employment,
+        own,
+        carried,
+        use,
+      );
+      const closedAt = ({ start }: LeaveYearBounds) =>
+        carried.some(
+          ({ yearFirstDay, yearLastDay }) =>
+            yearFirstDay <= start && yearLastDay >= start,
+        );
+      const forecasting =
+        use !== undefined &&
+        today >= forecastsFrom(current) &&
+        today <= current.end;
+      const used = (use?.days ?? [])
+        .filter(({ date }) => date >= current.start && date <= current.end)
+        .reduce((total, { amount }) => total + amount, 0);
       return [
         {
           type: { id: type.id, name: type.name },
-          current: entitlementOf(settings.allowance, current, employment, own),
-          next: entitlementOf(settings.allowance, next, employment, own),
+          current: entitlement,
+          next: entitlementOf(
+            settings.allowance,
+            next,
+            employment,
+            own,
+            carried,
+            use,
+          ),
+          rule: settings.carryOver,
+          closed: { current: closedAt(current), next: closedAt(next) },
+          ...(goLive !== undefined && !entitlement.carryOvers
+            ? { none: noCarryOverText(current, employment, goLive) }
+            : {}),
+          ...(forecasting
+            ? {
+                forecast: forecastOf(
+                  entitlement.days - used,
+                  settings.carryOver,
+                  current,
+                ),
+              }
+            : {}),
         },
       ];
     }),

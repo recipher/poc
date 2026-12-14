@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "./policies.server.ts";
+import { noCarryOver } from "../lib/policies.ts";
 
 // Every write to a Type announces it through Time's outbox (ADR 0044), and
 // no write to a Policy does. The cases read the outbox, so announcing gets
@@ -102,7 +103,7 @@ describe("announcing Types", () => {
         detailType,
         archived: "type" in detail && detail.type.archived,
         version: "type" in detail && detail.type.version,
-        before: detail.before,
+        before: "before" in detail ? detail.before : undefined,
       })),
     ).toEqual([
       {
@@ -194,6 +195,7 @@ describe("Policies", () => {
       approval: true,
       backdating: "none",
       allowance: 2,
+      carryOver: noCarryOver,
     });
     await data.clearPolicyType(policy.id, type.id);
     await data.setLeaveYear(policy.id, { day: 6, month: 4 });

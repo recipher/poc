@@ -7,7 +7,7 @@ import {
   resolveType,
   type PolicyLayer,
 } from "./effective-policy.ts";
-import type { Type, TypeSettings } from "./policies.ts";
+import { noCarryOver, type Type, type TypeSettings } from "./policies.ts";
 
 // The Effective Policy: Default, then the Worker's Country, then
 // their Account in that Country, Type by Type.
@@ -42,11 +42,13 @@ const days = (allowance: number): TypeSettings => ({
   approval: true,
   backdating: "none",
   allowance,
+  carryOver: noCarryOver,
 });
 const sick: TypeSettings = {
   approval: false,
   backdating: "unlimited",
   allowance: null,
+  carryOver: noCarryOver,
 };
 
 const defaultPolicy: PolicyLayer = {
@@ -243,6 +245,78 @@ describe("a Worker's Effective Policy", () => {
     });
 
     expect(offered(policy)).not.toHaveProperty("retired");
+  });
+});
+
+describe("a Type's carry-over rule", () => {
+  const capped = {
+    cap: 5,
+    expiryMonths: 3,
+    deficitCarries: false,
+  };
+  const ukDefault: PolicyLayer = {
+    ...defaultPolicy,
+    entries: { annual: { ...days(25), carryOver: capped } },
+  };
+  const unitedKingdom: PolicyLayer = {
+    id: "gb",
+    country: "GB",
+    accountId: null,
+    leaveYear: null,
+    entries: {
+      annual: {
+        ...days(25),
+        carryOver: { cap: null, expiryMonths: null, deficitCarries: true },
+      },
+    },
+  };
+  const acmeInUnitedKingdom: PolicyLayer = {
+    id: "acme-gb",
+    country: "GB",
+    accountId: "acme",
+    leaveYear: null,
+    entries: { annual: days(30) },
+  };
+
+  it("stacks with the rest of the Type's settings, the lowest layer setting the Type setting the rule", () => {
+    const policy = effectivePolicy({
+      policies: [ukDefault, unitedKingdom, acmeInUnitedKingdom],
+      types,
+      worker: { country: "GB", accountId: null },
+      accountArchived: false,
+    });
+
+    expect(offered(policy).annual).toEqual({
+      settings: {
+        ...days(25),
+        carryOver: { cap: null, expiryMonths: null, deficitCarries: true },
+      },
+      from: "gb",
+    });
+  });
+
+  it("is replaced, nothing carrying, by an Account Policy that sets the Type without one", () => {
+    const policy = effectivePolicy({
+      policies: [ukDefault, unitedKingdom, acmeInUnitedKingdom],
+      types,
+      worker: { country: "GB", accountId: "acme" },
+      accountArchived: false,
+    });
+
+    expect(offered(policy).annual.settings.carryOver).toEqual({
+      cap: null,
+      expiryMonths: null,
+      deficitCarries: false,
+    });
+  });
+
+  it("is handed back with the Type", () => {
+    const handedBack = { ...unitedKingdom, entries: {} };
+
+    expect(resolveType([ukDefault, handedBack], "annual")).toEqual({
+      settings: { ...days(25), carryOver: capped },
+      from: ukDefault,
+    });
   });
 });
 

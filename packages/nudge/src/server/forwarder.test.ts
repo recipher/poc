@@ -131,6 +131,20 @@ describe("forwardedNudge", () => {
     }
   });
 
+  it("nudges nobody about a Carry-over expiring, which changes nothing on a page (ADR 0074)", () => {
+    expect(
+      forwardedNudge({
+        source: "poc.time",
+        "detail-type": "Carry-over expiring",
+        detail: {
+          id: "01JEVENT00000000000000000X",
+          carryOverId: "01JCARRYOVER00000000000000",
+          workerId,
+        },
+      }),
+    ).toBeUndefined();
+  });
+
   it("nudges nobody about a Time off Event with no Worker", () => {
     expect(
       forwardedNudge({

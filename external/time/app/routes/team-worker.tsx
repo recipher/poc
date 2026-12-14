@@ -243,6 +243,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       </div>
       <BalancesStrip
         balances={balances.filter((balance) => balance.year === year)}
+        today={today}
+        forApprover
       />
       <OutsideNotes notes={outside} />
       {requests.length > 0 && (

@@ -20,13 +20,18 @@ import { useId, useState, type ReactNode } from "react";
 
 import type { Resolved } from "../lib/effective-policy";
 import {
+  carryOverExample,
+  carryOverExpiryMonths,
+  daysText,
   entrySummary,
   familyDefaults,
   familyNames,
   families,
   mostBackdatingDays,
   monthNames,
+  monthsText,
   leaveYearText,
+  type CarryOverRule,
   type Family,
   type LeaveYear,
   type PolicyEntry,
@@ -311,9 +316,10 @@ function TypeSettingsForm({
   const days =
     values?.backdatingDays ??
     (typeof initial.backdating === "number" ? String(initial.backdating) : "7");
-  const allowance =
+  const [allowance, setAllowance] = useState(
     values?.allowance ??
-    (initial.allowance === null ? "0" : String(initial.allowance));
+      (initial.allowance === null ? "0" : String(initial.allowance)),
+  );
 
   return (
     <fetcher.Form
@@ -400,12 +406,21 @@ function TypeSettingsForm({
                 min={0}
                 step={0.5}
                 className="w-24"
-                defaultValue={allowance}
+                value={allowance}
+                onChange={(event) => setAllowance(event.target.value)}
               />
             )}
           </FormField>
         )}
       </div>
+      {counts && (
+        <CarryOverFields
+          initial={initial.carryOver}
+          values={values}
+          errors={errors}
+          allowance={Number(allowance)}
+        />
+      )}
       {errors.backdating && (
         <p className="text-xs font-medium text-destructive">
           {errors.backdating}
@@ -445,6 +460,130 @@ function TypeSettingsForm({
         )}
       </Buttons>
     </fetcher.Form>
+  );
+}
+
+/**
+ * The Carry-over section of a Type's settings, shown while it counts: the
+ * most days that carry over, or none, how long they last, only with a cap,
+ * and whether a deficit carries over, with a sentence saying what the rule
+ * does. A cap above the `allowance` draws a note, never a refusal.
+ */
+function CarryOverFields({
+  initial,
+  values,
+  errors,
+  allowance,
+}: {
+  initial: CarryOverRule;
+  /** What was typed, when the action refused it. */
+  values: Record<string, string> | undefined;
+  errors: Partial<Record<string, string>>;
+  allowance: number;
+}) {
+  const id = useId();
+  const [carries, setCarries] = useState(
+    values ? values.carriesOver !== undefined : initial.cap !== null,
+  );
+  const [cap, setCap] = useState(
+    values?.carryOverCap ?? String(initial.cap ?? 5),
+  );
+  const [expiry, setExpiry] = useState(
+    values?.carryOverExpiry ??
+      (initial.expiryMonths === null ? "never" : String(initial.expiryMonths)),
+  );
+  const [deficit, setDeficit] = useState(
+    values ? values.deficitCarries !== undefined : initial.deficitCarries,
+  );
+  const capDays = Number(cap);
+  const capShown = cap.trim() !== "" && Number.isFinite(capDays);
+  const rule: CarryOverRule = {
+    cap: carries && capShown ? capDays : null,
+    expiryMonths: carries && expiry !== "never" ? Number(expiry) : null,
+    deficitCarries: deficit,
+  };
+  const legend = `${id}-legend`;
+  return (
+    <fieldset aria-labelledby={legend} className="flex flex-col gap-3">
+      <legend id={legend} className="mb-1 text-sm font-medium">
+        Carry-over
+      </legend>
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          name="carriesOver"
+          className={tickClass}
+          checked={carries}
+          onChange={(event) => setCarries(event.target.checked)}
+        />
+        Unused days carry over
+      </label>
+      {carries && (
+        <div className="flex flex-wrap items-start gap-3">
+          <FormField
+            name="carryOverCap"
+            id={`${id}-cap`}
+            label="Most days carried over"
+            hint="In halves, from 0.5"
+            error={errors.carryOverCap}
+          >
+            {(control) => (
+              <Input
+                {...control}
+                name="carryOverCap"
+                type="number"
+                min={0.5}
+                step={0.5}
+                className="w-24"
+                value={cap}
+                onChange={(event) => setCap(event.target.value)}
+              />
+            )}
+          </FormField>
+          <div className="flex flex-col gap-1.5">
+            <label htmlFor={`${id}-expiry`} className="text-sm font-medium">
+              Carried days last
+            </label>
+            <input type="hidden" name="carryOverExpiry" value={expiry} />
+            <Select value={expiry} onValueChange={setExpiry}>
+              <SelectTrigger id={`${id}-expiry`} className="w-40">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="never">For good</SelectItem>
+                {carryOverExpiryMonths.map((months) => (
+                  <SelectItem key={months} value={String(months)}>
+                    For {monthsText(months)}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            {errors.carryOverExpiry && (
+              <p className="text-xs font-medium text-destructive">
+                {errors.carryOverExpiry}
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+      {carries && capShown && capDays > allowance && (
+        <p className="text-xs font-medium text-amber-700">
+          More than the Allowance of {daysText(allowance)}: allowed, but is it
+          meant?
+        </p>
+      )}
+      <label className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          name="deficitCarries"
+          className={tickClass}
+          checked={deficit}
+          onChange={(event) => setDeficit(event.target.checked)}
+        />
+        A deficit carries over too
+      </label>
+      <p className="text-xs text-muted-foreground">{carryOverExample(rule)}</p>
+    </fieldset>
   );
 }
 

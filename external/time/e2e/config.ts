@@ -127,6 +127,18 @@ export const workforceManagerOf = payrollManagerOf;
 export const unheldWorker = "01KH0000000000000000000W01";
 
 /**
+ * The seeded Worker whose Leave year ends the day before the suite's today:
+ * Aoife Byrne, Acme Construction's in Ireland, whose Leave year runs from
+ * 15 June, with 7 days left of it. The seed leaves her Carry-over unmade,
+ * for `carry-over.spec.ts` to run the job and watch it made. No other spec
+ * touches her.
+ */
+export const yearEndingWorker = {
+  id: "01KTSZN100ABX9WEK4SJMDDJFA",
+  name: "Aoife Byrne",
+};
+
+/**
  * alice's own Worker, Unallocated in the United Kingdom, which no seed
  * holds: the suite's database setup adds its Copy by a hand-made `Worker
  * added` through `receive` (`database.ts`), and `fga.ts` makes alice its
@@ -181,6 +193,31 @@ export const certificateDir = fileURLToPath(
 );
 export const certificateFile = join(certificateDir, "cert.pem");
 export const keyFile = join(certificateDir, "key.pem");
+
+/** Stands in for an `sst.Linkable`'s link: `Resource.<Name>` reads this. */
+export function link(properties: object) {
+  return JSON.stringify({ ...properties, type: "sst.sst.Linkable" });
+}
+
+/**
+ * What a process publishing Time's Events needs to reach the stub's Bus:
+ * the platform's `Bus` link, EventBridge's endpoint at the stub, which
+ * ignores the dummy credentials' signature, and trust in its self-signed
+ * certificate. Time's server has it, and so does `npm run carry-over` when
+ * `carry-over.spec.ts` runs it.
+ */
+export const stubBusEnv = {
+  SST_RESOURCE_Bus: JSON.stringify({
+    name: "poc-time-e2e-Bus",
+    arn: "arn:aws:events:eu-west-2:000000000000:event-bus/poc-time-e2e-Bus",
+    type: "sst.aws.Bus",
+  }),
+  AWS_ENDPOINT_URL_EVENTBRIDGE: stubUrl,
+  AWS_REGION: "eu-west-2",
+  AWS_ACCESS_KEY_ID: "e2e",
+  AWS_SECRET_ACCESS_KEY: "e2e",
+  NODE_EXTRA_CA_CERTS: certificateFile,
+};
 
 /**
  * The suite's own store in the local OpenFGA, beside the platform's `dev`

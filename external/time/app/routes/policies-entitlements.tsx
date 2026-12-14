@@ -1,6 +1,5 @@
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
-import { countryName } from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router";
@@ -10,11 +9,17 @@ import {
   type AdjustedCell,
 } from "../components/adjustment-dialog";
 import { adjustmentAction } from "../data/adjustment-actions.server";
-import { entitlementsPageData } from "../data/entitlements-page.server";
+import { CarryOversView } from "../components/carry-overs-view";
+import { WorkerPlace } from "../components/worker-place";
+import {
+  carryOversViewData,
+  entitlementsPageData,
+} from "../data/entitlements-page.server";
 import { entitlementsDataContext } from "../data/entitlements.server";
 import { policiesDataContext } from "../data/policies.server";
 import { timeDataContext } from "../data/workers.server";
-import { signedText, sumText } from "../lib/balances";
+import { type Entitlement, signedText, sumText } from "../lib/balances";
+import { carryOverStatusOf } from "../lib/carry-overs-explained";
 import { shortDayText } from "../lib/days";
 import {
   adjustmentsShown,
@@ -31,23 +36,28 @@ import type { Route } from "./+types/policies-entitlements";
  * The Entitlements tab, an Administrator's alone: a page of the Workers in
  * use matching the search, by name, each with their Entitlements in the
  * Leave year they're in; and the Adjustments made, the chosen Worker's
- * alone or the newest among the Workers matched.
+ * alone or the newest among the Workers matched. Beside it, under the
+ * same search, the Carry-overs of every Worker matched, and the Leave
+ * years ending in the next three months.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   await requirePolicies(context);
   const search = entitlementsSearchOf(new URL(request.url).search);
-  const page = await entitlementsPageData(
-    context.get(entitlementsDataContext),
-    context.get(policiesDataContext),
-    search,
-    context.get(todayContext),
-  );
+  const entitlements = context.get(entitlementsDataContext);
+  const policies = context.get(policiesDataContext);
+  const today = context.get(todayContext);
+  const [page, carryOvers] = await Promise.all([
+    entitlementsPageData(entitlements, policies, search, today),
+    carryOversViewData(entitlements, policies, search.query, today),
+  ]);
   const chosen = search.worker
     ? await context.get(timeDataContext).findWorker(search.worker)
     : undefined;
   return {
     ...search,
     ...page,
+    carryOvers,
+    today,
     chosen: chosen && { id: chosen.id, name: chosen.name },
   };
 }
@@ -66,14 +76,38 @@ const signedDays = (days: number) =>
   `${signedText(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
 
 /**
+ * The status line of a cell on `today`: of the Carry-over into its Leave
+ * year, the one thing most worth knowing.
+ */
+function statusOf({ carryOvers = [], uses }: Entitlement, today: string) {
+  const index = carryOvers.length - 1;
+  return index < 0
+    ? undefined
+    : carryOverStatusOf(carryOvers[index]!, uses?.[index], today);
+}
+
+/**
  * The Entitlements tab: the search, the table of Workers by the Types
  * that count, which scrolls sideways with the Worker column pinned, each
  * cell the Entitlement and its sum where it differs from the Allowance,
  * opening the Adjustment dialog; and the Adjustments made beneath.
  */
 export default function Entitlements({ loaderData }: Route.ComponentProps) {
-  const { query, page, pages, worker, adjustments, types, rows, made, chosen } =
-    loaderData;
+  const {
+    query,
+    page,
+    pages,
+    worker,
+    adjustments,
+    view,
+    filter,
+    types,
+    rows,
+    made,
+    carryOvers,
+    today,
+    chosen,
+  } = loaderData;
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [cell, setCell] = useState<AdjustedCell>();
@@ -82,206 +116,274 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     page,
     worker,
     adjustments: adjustmentsShown,
+    view,
+    ...(filter ? { filter } : {}),
   };
   const href = (changes: Partial<EntitlementsSearch>) =>
     pathname + entitlementsSearchFor({ ...search, ...changes });
+  const wantLook = carryOvers.rows.filter(({ wantsLook }) => wantsLook).length;
 
   return (
     <div className="flex min-w-0 flex-col gap-4">
       <h2 className="sr-only">Entitlements</h2>
-      <SearchInput
-        label="Search workers"
-        placeholder="Name, account or country"
-        className="max-w-sm"
-        value={query}
-        onSearch={(typed) =>
-          void navigate(href({ query: typed, page: 1 }), {
-            replace: true,
-            preventScrollReset: true,
-          })
-        }
-      />
-      <div className="flex w-fit max-w-full min-w-0 flex-col gap-4">
-        {rows.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {query.trim() ? (
-              <>
-                No workers match{" "}
-                <strong className="font-semibold text-foreground">
-                  {query}
-                </strong>
-                .
-              </>
-            ) : (
-              "No workers."
-            )}
-          </p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table aria-label="Entitlements" className="text-sm">
-              <thead>
-                <tr className="border-b text-left">
-                  <th className="sticky left-0 z-10 min-w-64 bg-background py-2 pr-4 font-medium">
-                    Worker
-                  </th>
-                  <th className="py-2 pr-4 font-medium whitespace-nowrap">
-                    Leave year
-                  </th>
-                  {types.map((type) => (
-                    <th
-                      key={type.id}
-                      className="py-2 pr-4 font-medium whitespace-nowrap"
-                    >
-                      {type.name}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody className="divide-y">
-                {rows.map((row) => (
-                  <tr
-                    key={row.id}
-                    className={cn(row.id === worker && "bg-muted/50")}
-                  >
-                    <th
-                      scope="row"
-                      className={cn(
-                        "sticky left-0 z-10 bg-background py-2 pr-4 text-left font-normal",
-                        row.id === worker && "bg-muted",
-                      )}
-                    >
-                      <Link
-                        to={href({ worker: row.id })}
-                        preventScrollReset
-                        aria-current={row.id === worker ? "true" : undefined}
-                        className="block font-medium hover:underline"
-                      >
-                        {row.name}
-                      </Link>
-                      <span className="block text-xs whitespace-nowrap text-muted-foreground">
-                        {row.accountId
-                          ? (row.accountName ?? "Unknown account")
-                          : "Unallocated"}{" "}
-                        · {countryName(row.country)}
-                      </span>
-                    </th>
-                    <td className="py-2 pr-4 text-xs whitespace-nowrap text-muted-foreground">
-                      {shortDayText(row.current.start)} –<br />
-                      {shortDayText(row.current.end)}
-                    </td>
-                    {types.map((type) => {
-                      const entitlement = row.entitlements.find(
-                        (entry) => entry.type.id === type.id,
-                      );
-                      if (!entitlement) {
-                        return (
-                          <td
-                            key={type.id}
-                            className="py-2 pr-4 text-muted-foreground"
-                          >
-                            –
-                          </td>
-                        );
-                      }
-                      const sum = sumText(entitlement.current);
-                      return (
-                        <td key={type.id} className="p-0.5 pr-4 align-top">
-                          <button
-                            type="button"
-                            aria-label={`Adjust ${row.name}’s ${type.name}`}
-                            className="block w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                            onClick={() =>
-                              setCell({
-                                worker: { id: row.id, name: row.name },
-                                entitlement,
-                                current: row.current,
-                                next: row.next,
-                              })
-                            }
-                          >
-                            <span className="block font-medium tabular-nums">
-                              {entitlement.current.days}
-                            </span>
-                            {sum && (
-                              <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                                {sum}
-                              </span>
-                            )}
-                          </button>
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <Pager
-          page={page}
-          pages={pages}
-          href={(to) => href({ page: to })}
-          renderLink={({ href, ...props }) => (
-            <Link to={href} preventScrollReset {...props} />
-          )}
+      <div className="flex flex-wrap items-center gap-4">
+        <SearchInput
+          label="Search workers"
+          placeholder="Name, account or country"
+          className="w-full max-w-sm"
+          value={query}
+          onSearch={(typed) =>
+            void navigate(href({ query: typed, page: 1 }), {
+              replace: true,
+              preventScrollReset: true,
+            })
+          }
         />
-      </div>
-      <p className="text-xs text-muted-foreground">
-        Each Worker’s Entitlement for the Leave year they’re in. Click one to
-        adjust it.
-      </p>
-      <section
-        aria-labelledby="adjustments-made"
-        className="flex flex-col gap-1"
-      >
-        <div className="flex flex-wrap items-baseline gap-x-4">
-          <h3 id="adjustments-made" className="text-sm font-medium">
-            {chosen ? `${chosen.name}’s Adjustments` : "Adjustments made"}
-          </h3>
-          {worker && (
+        <nav
+          aria-label="View"
+          className="flex gap-1 rounded-md border p-0.5 text-sm"
+        >
+          {(
+            [
+              ["entitlements", "Entitlements"],
+              ["carry-overs", "Carry-overs"],
+            ] as const
+          ).map(([key, name]) => (
             <Link
-              to={href({ worker: undefined })}
+              key={key}
+              to={href({ view: key, filter: undefined, page: 1 })}
               preventScrollReset
-              className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              aria-current={view === key ? "page" : undefined}
+              className={cn(
+                "flex items-center gap-1.5 rounded px-3 py-1",
+                view === key
+                  ? "bg-muted font-medium"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
             >
-              Everyone’s
-            </Link>
-          )}
-        </div>
-        {made.adjustments.length === 0 ? (
-          <p className="text-sm text-muted-foreground">None yet.</p>
-        ) : (
-          <ul className="max-w-3xl divide-y text-sm">
-            {made.adjustments.map((adjustment) => (
-              <li
-                key={adjustment.id}
-                className="flex items-baseline gap-3 py-2"
-              >
-                <span className="w-20 shrink-0 font-medium tabular-nums">
-                  {signedDays(adjustment.days)}
-                </span>
-                <span className="flex-1">
-                  {adjustment.workerName}, {adjustment.typeName}, Leave year
-                  from {shortDayText(adjustment.leaveYearStart)}
-                  <span className="block text-xs text-muted-foreground">
-                    “{adjustment.reason}”, {adjustment.madeBy.name},{" "}
-                    {shortDayText(adjustment.madeAt.slice(0, 10))}
+              {name}
+              {key === "carry-overs" && wantLook > 0 && (
+                <>
+                  <span
+                    aria-hidden
+                    className="rounded-full bg-amber-100 px-1.5 text-xs text-amber-900 tabular-nums dark:bg-amber-950 dark:text-amber-200"
+                  >
+                    {wantLook}
                   </span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-        {made.more && (
-          <Link
-            to={href({ adjustments: adjustments + adjustmentsShown })}
-            preventScrollReset
-            className="self-start text-sm underline-offset-4 hover:underline"
+                  <span className="sr-only">, {wantLook} want a look</span>
+                </>
+              )}
+            </Link>
+          ))}
+        </nav>
+      </div>
+      {view === "carry-overs" ? (
+        <CarryOversView
+          rows={carryOvers.rows}
+          coming={carryOvers.coming}
+          {...(filter ? { filter } : {})}
+          filterHref={(to) => href({ filter: to, page: 1 })}
+          page={search.page}
+          pageHref={(to) => href({ page: to })}
+          adjust={setCell}
+        />
+      ) : (
+        <>
+          <div className="flex w-fit max-w-full min-w-0 flex-col gap-4">
+            {rows.length === 0 ? (
+              <p className="text-sm text-muted-foreground">
+                {query.trim() ? (
+                  <>
+                    No workers match{" "}
+                    <strong className="font-semibold text-foreground">
+                      {query}
+                    </strong>
+                    .
+                  </>
+                ) : (
+                  "No workers."
+                )}
+              </p>
+            ) : (
+              <div className="overflow-x-auto">
+                <table aria-label="Entitlements" className="text-sm">
+                  <thead>
+                    <tr className="border-b text-left">
+                      <th className="sticky left-0 z-10 min-w-64 bg-background py-2 pr-4 font-medium">
+                        Worker
+                      </th>
+                      <th className="py-2 pr-4 font-medium whitespace-nowrap">
+                        Leave year
+                      </th>
+                      {types.map((type) => (
+                        <th
+                          key={type.id}
+                          className="py-2 pr-4 font-medium whitespace-nowrap"
+                        >
+                          {type.name}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {rows.map((row) => (
+                      <tr
+                        key={row.id}
+                        className={cn(row.id === worker && "bg-muted/50")}
+                      >
+                        <th
+                          scope="row"
+                          className={cn(
+                            "sticky left-0 z-10 bg-background py-2 pr-4 text-left font-normal",
+                            row.id === worker && "bg-muted",
+                          )}
+                        >
+                          <Link
+                            to={href({ worker: row.id })}
+                            preventScrollReset
+                            aria-current={
+                              row.id === worker ? "true" : undefined
+                            }
+                            className="block font-medium hover:underline"
+                          >
+                            {row.name}
+                          </Link>
+                          <WorkerPlace {...row} />
+                        </th>
+                        <td className="py-2 pr-4 text-xs whitespace-nowrap text-muted-foreground">
+                          {shortDayText(row.current.start)} –<br />
+                          {shortDayText(row.current.end)}
+                        </td>
+                        {types.map((type) => {
+                          const entitlement = row.entitlements.find(
+                            (entry) => entry.type.id === type.id,
+                          );
+                          if (!entitlement) {
+                            return (
+                              <td
+                                key={type.id}
+                                className="py-2 pr-4 text-muted-foreground"
+                              >
+                                –
+                              </td>
+                            );
+                          }
+                          const sum = sumText(entitlement.current);
+                          const status = statusOf(entitlement.current, today);
+                          return (
+                            <td key={type.id} className="p-0.5 pr-4 align-top">
+                              <button
+                                type="button"
+                                aria-label={`Adjust ${row.name}’s ${type.name}`}
+                                className="block w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                                onClick={() =>
+                                  setCell({
+                                    worker: { id: row.id, name: row.name },
+                                    entitlement,
+                                    current: row.current,
+                                    next: row.next,
+                                    histories: row.histories,
+                                  })
+                                }
+                              >
+                                <span className="block font-medium tabular-nums">
+                                  {entitlement.current.days}
+                                </span>
+                                {sum && (
+                                  <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                                    {sum}
+                                  </span>
+                                )}
+                                {status && (
+                                  <span
+                                    className={cn(
+                                      "block text-xs whitespace-nowrap",
+                                      status.amber
+                                        ? "text-amber-700 dark:text-amber-400"
+                                        : "text-muted-foreground",
+                                    )}
+                                  >
+                                    {status.text}
+                                  </span>
+                                )}
+                              </button>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <Pager
+              page={page}
+              pages={pages}
+              href={(to) => href({ page: to })}
+              renderLink={({ href, ...props }) => (
+                <Link to={href} preventScrollReset {...props} />
+              )}
+            />
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Each Worker’s Entitlement for the Leave year they’re in, with what
+            carried over into it. Click one to see how it’s made up, and adjust
+            it.
+          </p>
+          <section
+            aria-labelledby="adjustments-made"
+            className="flex flex-col gap-1"
           >
-            Show more
-          </Link>
-        )}
-      </section>
+            <div className="flex flex-wrap items-baseline gap-x-4">
+              <h3 id="adjustments-made" className="text-sm font-medium">
+                {chosen ? `${chosen.name}’s Adjustments` : "Adjustments made"}
+              </h3>
+              {worker && (
+                <Link
+                  to={href({ worker: undefined })}
+                  preventScrollReset
+                  className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                >
+                  Everyone’s
+                </Link>
+              )}
+            </div>
+            {made.adjustments.length === 0 ? (
+              <p className="text-sm text-muted-foreground">None yet.</p>
+            ) : (
+              <ul className="max-w-3xl divide-y text-sm">
+                {made.adjustments.map((adjustment) => (
+                  <li
+                    key={adjustment.id}
+                    className="flex items-baseline gap-3 py-2"
+                  >
+                    <span className="w-20 shrink-0 font-medium tabular-nums">
+                      {signedDays(adjustment.days)}
+                    </span>
+                    <span className="flex-1">
+                      {adjustment.workerName}, {adjustment.typeName}, Leave year
+                      from {shortDayText(adjustment.leaveYearStart)}
+                      <span className="block text-xs text-muted-foreground">
+                        “{adjustment.reason}”, {adjustment.madeBy.name},{" "}
+                        {shortDayText(adjustment.madeAt.slice(0, 10))}
+                      </span>
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {made.more && (
+              <Link
+                to={href({ adjustments: adjustments + adjustmentsShown })}
+                preventScrollReset
+                className="self-start text-sm underline-offset-4 hover:underline"
+              >
+                Show more
+              </Link>
+            )}
+          </section>
+        </>
+      )}
       <AdjustmentDialog cell={cell} onClose={() => setCell(undefined)} />
     </div>
   );
