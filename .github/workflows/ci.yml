@@ -12,7 +12,8 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  platform:
+  # The platform's static checks and its tests run side by side, as two jobs.
+  platform-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -43,6 +44,26 @@ jobs:
       - run: npm run format:check
       # Unused files, dependencies and exports.
       - run: npm run knip
+
+  platform-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      # A head start for `npm test`'s Docker images, in the background while
+      # npm ci runs: the local Postgres and DynamoDB Local (whose host ports
+      # don't matter to a pull), and @poc/fga's `test:model` CLI. A failed
+      # or stale pull only loses the head start: `npm test` pulls what's
+      # missing.
+      - name: Pull the tests' Docker images
+        run: |
+          (POC_DB_PORT=5433 POC_DYNAMODB_PORT=8100 docker compose -f packages/db/compose.yaml pull --quiet
+           docker pull --quiet openfga/cli:v0.9.0) > /dev/null 2>&1 &
+      - run: npm ci
       # Each App's tests start the local Postgres in Docker themselves.
       - run: npm test
 
