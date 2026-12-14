@@ -9,6 +9,7 @@ import {
   AdjustmentDialog,
   type AdjustedCell,
 } from "../components/adjustment-dialog";
+import { CarryOverEntitlementsPrototype } from "../components/carry-over-entitlements-prototype/prototype";
 import { adjustmentAction } from "../data/adjustment-actions.server";
 import { entitlementsPageData } from "../data/entitlements-page.server";
 import { entitlementsDataContext } from "../data/entitlements.server";
@@ -71,7 +72,12 @@ const signedDays = (days: number) =>
  * cell the Entitlement and its sum where it differs from the Allowance,
  * opening the Adjustment dialog; and the Adjustments made beneath.
  */
-export default function Entitlements({ loaderData }: Route.ComponentProps) {
+export default function Entitlements() {
+  // PROTOTYPE (#707): fake Workers in place of the real tab.
+  return <CarryOverEntitlementsPrototype />;
+}
+
+export function RealEntitlements({ loaderData }: Route.ComponentProps) {
   const { query, page, pages, worker, adjustments, types, rows, made, chosen } =
     loaderData;
   const { pathname } = useLocation();
