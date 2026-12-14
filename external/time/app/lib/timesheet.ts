@@ -6,7 +6,14 @@
  */
 import type { TimesheetStretch } from "@poc/events";
 
-import { addDays, dayNumber, isoWeekdayOf } from "./days.ts";
+import {
+  addDays,
+  dayNumber,
+  isIsoDate,
+  isoFrom,
+  isoWeekdayOf,
+  partsOf,
+} from "./days.ts";
 
 /** One unbroken spell of work starting on a day of a Timesheet. */
 export type Stretch = TimesheetStretch;
@@ -115,6 +122,54 @@ export function stretchesProblem(
 /** The Monday of the week `date` falls in: weeks start on Monday. */
 export const mondayOf = (date: string) => addDays(date, 1 - isoWeekdayOf(date));
 
+/** What a Week sheet shows: the week from a Monday, or a month (`YYYY-MM`). */
+export type Period =
+  { view: "week"; monday: string } | { view: "month"; month: string };
+
+const isMonth = (value: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(value);
+
+/**
+ * The Period a Week sheet's query asks for: `?month=YYYY-MM`, or the week
+ * of `?week=`'s day, else the week `today` falls in.
+ */
+export function periodOf(search: URLSearchParams, today: string): Period {
+  const month = search.get("month") ?? "";
+  if (isMonth(month)) return { view: "month", month };
+  const week = search.get("week") ?? "";
+  return { view: "week", monday: mondayOf(isIsoDate(week) ? week : today) };
+}
+
+/** The first and last day `period` shows. */
+export function periodDays(period: Period) {
+  if (period.view === "week") {
+    return { from: period.monday, to: addDays(period.monday, 6) };
+  }
+  const { year, month } = partsOf(`${period.month}-01`);
+  return { from: `${period.month}-01`, to: isoFrom(year, month + 1, 0) };
+}
+
+/** `period` moved a week or a month back (`-1`) or forward (`1`). */
+export function periodMoved(period: Period, by: -1 | 1): Period {
+  if (period.view === "week") {
+    return { view: "week", monday: addDays(period.monday, 7 * by) };
+  }
+  const { year, month } = partsOf(`${period.month}-01`);
+  return { view: "month", month: isoFrom(year, month + by, 1).slice(0, 7) };
+}
+
+/**
+ * `period` shown as the other view: a week as the month its Monday is in,
+ * a month as the week its first day is in.
+ */
+export const periodSwitched = (period: Period): Period =>
+  period.view === "week"
+    ? { view: "month", month: period.monday.slice(0, 7) }
+    : { view: "week", monday: mondayOf(`${period.month}-01`) };
+
+/** `period` as a Week sheet's query: `week=…` or `month=…`. */
+export const periodQuery = (period: Period) =>
+  period.view === "week" ? `week=${period.monday}` : `month=${period.month}`;
+
 /** Why a save of a day was refused, as the Week sheet says it. */
 export type SaveDayRefusal =
   | "workerNotFound"
@@ -143,3 +198,13 @@ export const saveDayMessages = {
   beforeStartDate: "This day is before the worker’s start date.",
   afterLeavingDate: "This day is after the worker’s leaving date.",
 } as const satisfies Record<SaveDayRefusal, string>;
+
+/** Why Same as <day> was refused, as the Week sheet says it. */
+export const sameAsMessages = {
+  ...saveDayMessages,
+  recorded: "This day is already recorded.",
+  nothingToCopy: "That day has nothing recorded to copy.",
+} as const satisfies Record<
+  SaveDayRefusal | "recorded" | "nothingToCopy",
+  string
+>;

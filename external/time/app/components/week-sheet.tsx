@@ -1,16 +1,20 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
-import { XMarkIcon } from "@heroicons/react/16/solid";
+import { DocumentDuplicateIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link, useFetcher } from "react-router";
 
-import type { SaveDayFormResult } from "../data/timesheet-actions.server";
+import type {
+  CopyLastWeekFormResult,
+  SaveDayFormResult,
+} from "../data/timesheet-actions.server";
 import type { TimeOffOnDay, TimesheetDay } from "../data/timesheet.server";
 import {
   addDays,
   dayMonthText,
+  monthText,
   shortDayText,
   weekdayShortText,
 } from "../lib/days";
@@ -18,6 +22,9 @@ import {
   breaksOf,
   durationText,
   isClockTime,
+  type Period,
+  periodMoved,
+  periodSwitched,
   type Stretch,
   stretchText,
   totalWorked,
@@ -56,35 +63,64 @@ type Draft = { stretches: Stretch[]; notWorked: boolean };
 
 const emptyStretch: Stretch = { start: "", end: "" };
 
+/** Whether a day holds no record: no Stretches, and not Not worked. */
+const isEmpty = (day: TimesheetDay) =>
+  day.stretches.length === 0 && !day.notWorked;
+
 /**
- * A Worker's Week sheet (ADR 0077): a row per day of the week from
- * `monday`, moved a week back or forward with the arrows (`weekHref`),
- * each day's Stretches read-only, with the Breaks between them, its Time
- * off, Holiday or Closure, its total, and the week's total under them.
- * Non-Working days are greyed. When `writable`, clicking a day within the
- * Worker's employment and no later than the device's today opens it, one
- * at a time, into pairs of time fields with + Stretch, Not worked, Cancel
- * and Save, which saves it to the route's action.
+ * The day Same as <day> copies onto each of `days`: the latest one before
+ * it that's recorded, among `days`.
+ */
+function sameAsSources(days: TimesheetDay[]) {
+  const sources = new Map<string, string>();
+  let latest: string | undefined;
+  for (const day of days) {
+    if (latest) sources.set(day.date, latest);
+    if (!isEmpty(day)) latest = day.date;
+  }
+  return sources;
+}
+
+/** "Filled 2 days.", or that Copy last week found none. */
+const filledText = (filled: number) =>
+  filled === 0
+    ? "No empty days to fill from last week."
+    : `Filled ${filled} ${filled === 1 ? "day" : "days"}.`;
+
+/**
+ * A Worker's Week sheet (ADR 0077): a row per day of the `period`, a Week
+ * from Monday or a Month, switched between and moved back or forward a
+ * week or a month with the arrows (`periodHref`), each day's Stretches
+ * read-only, with the Breaks between them, its Time off, Holiday or
+ * Closure, its total, and the period's total under them. Non-Working days
+ * are greyed. When `writable`, clicking a day within the Worker's
+ * employment and no later than the device's today opens it, one at a time,
+ * into pairs of time fields with + Stretch, Not worked, Cancel and Save,
+ * which saves it to the route's action. Such a Working day left empty
+ * offers Same as <day>, the latest recorded day before it, and a Week
+ * offers Copy last week into empty days: each saves the days it fills as
+ * the route's action does.
  */
 export function WeekSheet({
   days,
-  monday,
+  period,
   today,
   writable,
-  weekHref,
+  periodHref,
 }: {
   days: TimesheetDay[];
-  monday: string;
+  period: Period;
   today: string;
   writable: boolean;
-  weekHref: (monday: string) => string;
+  periodHref: (period: Period) => string;
 }) {
   const todayHere = useDeviceToday(today);
   const [opened, setOpened] = useState<string | null>(null);
-  const sunday = addDays(monday, 6);
   const openable = (day: TimesheetDay) =>
     writable && day.employed && day.date <= todayHere;
   const total = totalWorked(days.flatMap(({ stretches }) => stretches));
+  const sources = sameAsSources(days);
+  const unit = period.view;
 
   return (
     <section
@@ -92,28 +128,56 @@ export function WeekSheet({
       data-today={todayHere}
       className="flex flex-col gap-3"
     >
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <Button asChild variant="ghost" size="icon">
           <Link
-            to={weekHref(addDays(monday, -7))}
-            aria-label="Previous week"
+            to={periodHref(periodMoved(period, -1))}
+            aria-label={`Previous ${unit}`}
             preventScrollReset
           >
             <ChevronLeftIcon className="size-5" />
           </Link>
         </Button>
         <h2 className="text-base font-medium">
-          {dayMonthText(monday)} – {shortDayText(sunday)}
+          {period.view === "week"
+            ? `${dayMonthText(period.monday)} – ${shortDayText(addDays(period.monday, 6))}`
+            : monthText(`${period.month}-01`)}
         </h2>
         <Button asChild variant="ghost" size="icon">
           <Link
-            to={weekHref(addDays(monday, 7))}
-            aria-label="Next week"
+            to={periodHref(periodMoved(period, 1))}
+            aria-label={`Next ${unit}`}
             preventScrollReset
           >
             <ChevronRightIcon className="size-5" />
           </Link>
         </Button>
+        <nav
+          aria-label="Week or month"
+          className="flex rounded-md border p-0.5"
+        >
+          {(["week", "month"] as const).map((view) => (
+            <Link
+              key={view}
+              to={
+                view === unit
+                  ? periodHref(period)
+                  : periodHref(periodSwitched(period))
+              }
+              aria-current={view === unit ? "page" : undefined}
+              preventScrollReset
+              className={cn(
+                "rounded-sm px-3 py-1 text-sm",
+                view === unit && "bg-accent font-medium",
+              )}
+            >
+              {view === "week" ? "Week" : "Month"}
+            </Link>
+          ))}
+        </nav>
+        {writable && period.view === "week" && (
+          <CopyLastWeek monday={period.monday} today={todayHere} />
+        )}
       </div>
       <table className="w-full text-sm">
         <thead className="text-left text-muted-foreground">
@@ -142,6 +206,11 @@ export function WeekSheet({
                 key={day.date}
                 day={day}
                 onOpen={openable(day) ? () => setOpened(day.date) : undefined}
+                sameAs={
+                  openable(day) && isEmpty(day) && day.day.kind === "working"
+                    ? sources.get(day.date)
+                    : undefined
+                }
               />
             ),
           )}
@@ -179,14 +248,57 @@ function DayTags({ day }: { day: TimesheetDay }) {
   ));
 }
 
-/** A day's row, read-only: clicking it opens it when `onOpen` is given. */
+/**
+ * Copy last week into empty days, for the week from `monday`, to the
+ * device's `today`, saying what it filled.
+ */
+function CopyLastWeek({ monday, today }: { monday: string; today: string }) {
+  const fetcher = useFetcher<CopyLastWeekFormResult>();
+  const answer = fetcher.state === "idle" ? fetcher.data : undefined;
+  return (
+    <fetcher.Form method="post" className="ml-auto flex items-center gap-2">
+      <input type="hidden" name="intent" value="copyLastWeek" />
+      <input type="hidden" name="monday" value={monday} />
+      <input type="hidden" name="today" value={today} />
+      {answer && (
+        <p
+          role={answer.ok ? "status" : "alert"}
+          className={cn(
+            "text-sm",
+            answer.ok ? "text-muted-foreground" : "text-destructive",
+          )}
+        >
+          {answer.ok ? filledText(answer.filled.length) : answer.error}
+        </p>
+      )}
+      <Button
+        type="submit"
+        variant="outline"
+        size="sm"
+        disabled={fetcher.state !== "idle"}
+      >
+        <DocumentDuplicateIcon className="size-4" />
+        Copy last week into empty days
+      </Button>
+    </fetcher.Form>
+  );
+}
+
+/**
+ * A day's row, read-only: clicking it opens it when `onOpen` is given, and
+ * with `sameAs`, it offers Same as that day, saving it so in one click.
+ */
 function DayRow({
   day,
   onOpen,
+  sameAs,
 }: {
   day: TimesheetDay;
   onOpen: (() => void) | undefined;
+  sameAs: string | undefined;
 }) {
+  const fetcher = useFetcher<SaveDayFormResult>();
+  const answer = fetcher.state === "idle" ? fetcher.data : undefined;
   const working = day.day.kind === "working";
   const breaks = breaksOf(day.stretches);
   return (
@@ -223,6 +335,30 @@ function DayRow({
           ))}
           {day.notWorked && <span>Not worked</span>}
           <DayTags day={day} />
+          {sameAs && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={fetcher.state !== "idle"}
+              onClick={(event) => {
+                event.stopPropagation();
+                void fetcher.submit(
+                  { intent: "sameAs", from: sameAs, to: day.date },
+                  { method: "post" },
+                );
+              }}
+              onKeyDown={(event) => event.stopPropagation()}
+            >
+              <DocumentDuplicateIcon className="size-4" />
+              Same as {weekdayShortText(sameAs)}
+            </Button>
+          )}
+          {answer && !answer.ok && (
+            <span role="alert" className="text-sm text-destructive">
+              {answer.error}
+            </span>
+          )}
         </div>
       </td>
       <td className="py-2 text-right tabular-nums">

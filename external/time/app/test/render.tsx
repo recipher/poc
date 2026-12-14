@@ -85,6 +85,8 @@ const noTimesheets: TimesheetData = {
   }),
   days: async () => [],
   saveDay: async () => ({ ok: false, failure: "readOnly" }),
+  sameAs: async () => ({ ok: false, failure: "readOnly" }),
+  copyLastWeek: async () => ({ ok: false, failure: "readOnly" }),
 };
 
 /**
