@@ -800,10 +800,14 @@ describe("Balances", () => {
     const thandiwe = worker("Thandiwe Nkosi");
     const southAfrica = await policies.addPolicy("ZA", null);
     if (!southAfrica.ok) throw new Error("South Africa was refused");
-    await policies.setHolidays(southAfrica.value.id, {
-      kind: "floating",
-      typeId: annual.id,
-    });
+    await policies.setHolidays(
+      southAfrica.value.id,
+      {
+        kind: "floating",
+        typeId: annual.id,
+      },
+      "2026-06-15",
+    );
     renderAt("/my-time-off/2026", data, ownerOf(thandiwe));
 
     // South Africa's 11 Holidays on a weekday in 2026: two are Saturdays.

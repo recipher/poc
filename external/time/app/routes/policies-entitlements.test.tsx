@@ -186,10 +186,14 @@ describe("the Entitlements tab", () => {
   it("shows Floating Holidays in a cell's sum, and as their own figure in how it's made up", async () => {
     const ireland = await policies.addPolicy("IE", null);
     if (!ireland.ok) throw new Error("Ireland was refused");
-    await policies.setHolidays(ireland.value.id, {
-      kind: "floating",
-      typeId: annual.id,
-    });
+    await policies.setHolidays(
+      ireland.value.id,
+      {
+        kind: "floating",
+        typeId: annual.id,
+      },
+      "2026-06-15",
+    );
     open("/policies/entitlements?q=aoife");
 
     // Ireland's 9 Holidays on a weekday in 2026: St Stephen's Day is a Saturday.

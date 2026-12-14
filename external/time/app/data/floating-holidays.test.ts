@@ -64,10 +64,14 @@ beforeAll(async () => {
   }
   const gb = await policies.addPolicy("GB", null);
   if (!gb.ok) throw new Error("GB was refused");
-  const set = await policies.setHolidays(gb.value.id, {
-    kind: "floating",
-    typeId: annual.id,
-  });
+  const set = await policies.setHolidays(
+    gb.value.id,
+    {
+      kind: "floating",
+      typeId: annual.id,
+    },
+    "2026-06-15",
+  );
   if (!set.ok) throw new Error("Floating was refused");
 });
 
@@ -158,10 +162,14 @@ describe("Floating Holidays", () => {
   it("follow a Worker who moves Country, for the whole Leave year", async () => {
     const southAfrica = await policies.addPolicy("ZA", null);
     if (!southAfrica.ok) throw new Error("South Africa was refused");
-    await policies.setHolidays(southAfrica.value.id, {
-      kind: "floating",
-      typeId: annual.id,
-    });
+    await policies.setHolidays(
+      southAfrica.value.id,
+      {
+        kind: "floating",
+        typeId: annual.id,
+      },
+      "2026-06-15",
+    );
     const hannah = worker("Hannah Price");
     // As Worker's Event would leave the Copy: from Wales to KwaZulu-Natal.
     await owner
