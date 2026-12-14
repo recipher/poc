@@ -14,6 +14,10 @@ import {
   type PoliciesData,
 } from "../data/policies.server";
 import { timeOffDataContext, type TimeOffData } from "../data/time-off.server";
+import {
+  timesheetDataContext,
+  type TimesheetData,
+} from "../data/timesheet.server";
 import { timeDataContext, type TimeData } from "../data/workers.server";
 import { todayContext } from "../lib/today.server";
 import Home, { loader as homeLoader } from "../routes/home";
@@ -21,6 +25,10 @@ import MyTime, {
   action as myTimeAction,
   loader as myTimeLoader,
 } from "../routes/my-time";
+import MyTimesheet, {
+  action as myTimesheetAction,
+  loader as myTimesheetLoader,
+} from "../routes/my-timesheet";
 import NotFound, { loader as notFoundLoader } from "../routes/not-found";
 import Policies, { loader as policiesLoader } from "../routes/policies";
 import DefaultPolicy, {
@@ -57,12 +65,27 @@ export interface RenderOptions {
   today?: string;
   policies?: PoliciesData;
   timeOff?: TimeOffData;
+  timesheet?: TimesheetData;
   entitlements?: EntitlementsData;
   grants?: Grants;
   unavailable?: boolean;
   asker?: Asker;
   shellOrigin?: string;
 }
+
+/**
+ * Timesheets for a test that gives none: every Worker's is Off with nothing
+ * recorded, so none is shown, and nothing may be saved.
+ */
+const noTimesheets: TimesheetData = {
+  access: async () => ({
+    shown: false,
+    writable: false,
+    timesheet: { state: "off" },
+  }),
+  days: async () => [],
+  saveDay: async () => ({ ok: false, failure: "readOnly" }),
+};
 
 /**
  * The router context Time's root middleware leaves a request, with `data`,
@@ -78,6 +101,7 @@ export function contextOf(
     email = "someone@example.com",
     policies,
     timeOff,
+    timesheet = noTimesheets,
     entitlements,
     today = "2026-06-15",
   }: RenderOptions = {},
@@ -86,6 +110,7 @@ export function contextOf(
   context.set(timeDataContext, data);
   if (policies) context.set(policiesDataContext, policies);
   if (timeOff) context.set(timeOffDataContext, timeOff);
+  context.set(timesheetDataContext, timesheet);
   if (entitlements) context.set(entitlementsDataContext, entitlements);
   context.set(fgaContext, asker);
   context.set(todayContext, today);
@@ -109,6 +134,8 @@ const redirects = () => null;
  * it when framed; without it, the page is as in Isolation. `policies` are
  * Time's Types and Policies, as the User writes them: none unless given.
  * `timeOff` is Time off, as the User writes it: none unless given.
+ * `timesheet` is Timesheets, as the User saves them: every one Off and
+ * empty unless given.
  * `entitlements` is the Entitlements tab's, as the User adjusts them: none
  * unless given. `today`
  * is the day the request is on.
@@ -139,6 +166,12 @@ export function renderAt(
                 Component: MyTime,
                 loader: myTimeLoader,
                 action: myTimeAction,
+              },
+              {
+                path: "my-timesheet",
+                Component: MyTimesheet,
+                loader: myTimesheetLoader,
+                action: myTimesheetAction,
               },
               {
                 path: "team",

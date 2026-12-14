@@ -49,6 +49,9 @@ import {
   timeOffDetailTypes,
   timeOffRecord,
   timeSource,
+  timesheetDayChangedDetail,
+  timesheetDayChangedDetailType,
+  timesheetDayRecord,
   timeTypeAnnouncedDetailType,
   timeTypeDetail,
   timeTypeDetailTypes,
@@ -786,6 +789,87 @@ describe("a Carry-over expiring Event's detail (ADR 0074)", () => {
   });
 });
 
+describe("a Timesheet day changed Event's detail (ADR 0077)", () => {
+  const timesheetDay = {
+    workerId: "01KH00000000000000000000W1",
+    date: "2026-12-14",
+    version: 2,
+    stretches: [
+      { start: "09:00", end: "12:30" },
+      { start: "13:15", end: "17:30" },
+    ],
+    notWorked: false,
+    updatedAt: "2026-12-14T18:00:00.000Z",
+    updatedBy: by,
+  };
+  const detail = { id: "01KH00000000000000000000E4", by, timesheetDay };
+
+  it("accepts the day after the save, its Stretches in order, with its id and Author", () => {
+    expect(timesheetDayChangedDetail.parse(detail)).toEqual(detail);
+  });
+
+  it("accepts a first record, with no before", () => {
+    const first = { ...detail, timesheetDay: { ...timesheetDay, version: 1 } };
+    expect(timesheetDayChangedDetail.parse(first)).toEqual(first);
+  });
+
+  it("accepts a day marked Not worked, and a night shift's end before its start", () => {
+    const notWorked = {
+      ...detail,
+      timesheetDay: { ...timesheetDay, stretches: [], notWorked: true },
+      before: {
+        notWorked: false,
+        stretches: [{ start: "22:00", end: "06:00" }],
+      },
+    };
+    expect(timesheetDayChangedDetail.parse(notWorked)).toEqual(notWorked);
+  });
+
+  it("accepts a Correction's reason", () => {
+    const corrected = {
+      ...detail,
+      before: { stretches: [{ start: "09:00", end: "17:00" }] },
+      reason: "I left at five",
+    };
+    expect(timesheetDayChangedDetail.parse(corrected)).toEqual(corrected);
+  });
+
+  it("refuses a time that isn't HH:MM", () => {
+    for (const end of ["9:00", "24:00", "12:60", "noon"]) {
+      expect(
+        timesheetDayRecord.safeParse({
+          ...timesheetDay,
+          stretches: [{ start: "08:00", end }],
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(
+      timesheetDayRecord.parse({ ...timesheetDay, createdBy: by }),
+    ).toEqual(timesheetDay);
+  });
+
+  it("is named Timesheet day changed, from Time, with its own schema", () => {
+    expect(timesheetDayChangedDetailType).toBe("Timesheet day changed");
+    expect(detailSchemas["Timesheet day changed"]).toEqual({
+      source: "poc.time",
+      schema: timesheetDayChangedDetail,
+    });
+  });
+
+  it("isn't a record Event a Copy is kept of", () => {
+    const event = {
+      source: timeSource,
+      detailType: timesheetDayChangedDetailType,
+      detail,
+    } as BusEvent;
+    expect(isRecordEvent(event)).toBe(false);
+    expect(isOwningAppRecordEvent(event)).toBe(false);
+  });
+});
+
 describe("a record's Region", () => {
   const cases = [
     { parse: accountRecord.parse, record: account },
@@ -1366,7 +1450,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(42);
+    expect(Object.keys(detailSchemas)).toHaveLength(43);
   });
 });
 
