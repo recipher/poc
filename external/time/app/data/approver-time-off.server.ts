@@ -17,6 +17,7 @@ import {
   type TimeOffSpan,
   type TimeOffState,
 } from "../lib/time-off.ts";
+import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
 import {
   type TimeOff,
   type OverlappingTimeOff,
@@ -235,6 +236,13 @@ export function createApproverTimeOffWrites(
             .returning(writtenColumns)
             .executeTakeFirstOrThrow();
           // Its counted days stay: a Declined request's frozen.
+          await fixCarryOversAgain(trx, {
+            workerId: input.workerId,
+            from: before.firstDay,
+            to: before.lastDay ?? today,
+            cause: carryOverCauses.timeOffChanged,
+            today,
+          });
           await announceChanged(trx, author, {
             before,
             beforeDays: was.days,
