@@ -14,7 +14,14 @@ export default [
     // Team's list, beside a Worker's page.
     route("team", "routes/team.tsx", [
       index("routes/team-index.tsx"),
-      route(":workerId/:year?", "routes/team-worker.tsx"),
+      // A Worker's page: their header above their tabs, each at its own
+      // address. The page's own address shows the Time off tab.
+      route(":workerId", "routes/team-worker.tsx", [
+        route("time-off/:year?", "routes/team-worker-time-off.tsx"),
+        route(":year?", "routes/team-worker-time-off.tsx", {
+          id: "routes/team-worker-page",
+        }),
+      ]),
     ]),
     // Policies and its tabs: a Policy, by its layer, beside the list of
     // them, and Entitlements.

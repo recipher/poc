@@ -42,10 +42,11 @@ import Policy, {
 import Sections, { loader as sectionsLoader } from "../routes/sections";
 import Team, { loader as teamLoader } from "../routes/team";
 import TeamIndex from "../routes/team-index";
-import TeamWorker, {
-  action as teamWorkerAction,
-  loader as teamWorkerLoader,
-} from "../routes/team-worker";
+import TeamWorker, { loader as teamWorkerLoader } from "../routes/team-worker";
+import TeamWorkerTimeOff, {
+  action as teamWorkerTimeOffAction,
+  loader as teamWorkerTimeOffLoader,
+} from "../routes/team-worker-time-off";
 import { loader as workerRedirectLoader } from "../routes/worker-redirect";
 import { loader as workersRedirectLoader } from "../routes/workers-redirect";
 import { TestRoot, TestRootError } from "./test-root";
@@ -146,10 +147,23 @@ export function renderAt(
                 children: [
                   { index: true, Component: TeamIndex },
                   {
-                    path: ":workerId/:year?",
+                    path: ":workerId",
                     Component: TeamWorker,
                     loader: teamWorkerLoader,
-                    action: teamWorkerAction,
+                    children: [
+                      {
+                        path: "time-off/:year?",
+                        Component: TeamWorkerTimeOff,
+                        loader: teamWorkerTimeOffLoader,
+                        action: teamWorkerTimeOffAction,
+                      },
+                      {
+                        path: ":year?",
+                        Component: TeamWorkerTimeOff,
+                        loader: teamWorkerTimeOffLoader,
+                        action: teamWorkerTimeOffAction,
+                      },
+                    ],
                   },
                 ],
               },
