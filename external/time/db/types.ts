@@ -11,6 +11,7 @@ import type {
   TimesheetState,
 } from "../app/lib/policies.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
+import type { Stretch } from "../app/lib/timesheet.ts";
 import type { Author } from "@poc/db";
 import type { Closure, SnapshotHoliday } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
@@ -194,6 +195,19 @@ export interface TimeOffDays {
   timeOffId: string;
 }
 
+export interface TimesheetDays {
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  date: string;
+  id: string;
+  notWorked: Generated<boolean>;
+  stretches: ColumnType<Stretch[], string | undefined, string>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+  workerId: string;
+}
+
 export interface Types {
   archived: Generated<boolean>;
   createdAt: Generated<Timestamp>;
@@ -246,6 +260,7 @@ export interface DB {
   policyTypes: PolicyTypes;
   timeOff: TimeOff;
   timeOffDays: TimeOffDays;
+  timesheetDays: TimesheetDays;
   types: Types;
   workerCopies: WorkerCopies;
   workingWeekCopies: WorkingWeekCopies;

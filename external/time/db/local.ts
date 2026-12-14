@@ -42,6 +42,10 @@ export const time: LocalApp = {
       "time_off.created_by": "Author",
       "time_off.updated_by": "Author",
       "adjustments.made_by": "Author",
+      "timesheet_days.stretches":
+        "ColumnType<Stretch[], string | undefined, string>",
+      "timesheet_days.created_by": "Author",
+      "timesheet_days.updated_by": "Author",
       "working_week_copies.days":
         "ColumnType<IsoWeekday[], number[], number[]>",
     },
@@ -56,6 +60,7 @@ export const time: LocalApp = {
       Country: "@poc/ui/lib/countries#Country",
       SnapshotHoliday: "@poc/events#SnapshotHoliday",
       TimeOffState: "../app/lib/time-off.ts#TimeOffState",
+      Stretch: "../app/lib/timesheet.ts#Stretch",
     },
   },
 };

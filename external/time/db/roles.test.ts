@@ -196,6 +196,21 @@ describe("time_app", () => {
     ]);
   });
 
+  it("can add to and change Timesheet days but never delete them", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<{
+      inserts: boolean;
+      updates: boolean;
+      deletes: boolean;
+    }>`
+      select has_table_privilege('time_app', 'timesheet_days', 'insert') as inserts,
+        has_table_privilege('time_app', 'timesheet_days', 'update') as updates,
+        has_table_privilege('time_app', 'timesheet_days', 'delete') as deletes
+    `.execute(owner);
+    expect(rows).toEqual([{ inserts: true, updates: true, deletes: false }]);
+  });
+
   it("can add to and change Carry-overs and the go-live date but never delete them", async () => {
     await grantAppRole(owner, "time", "time_app");
 

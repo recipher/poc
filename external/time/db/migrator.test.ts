@@ -34,7 +34,7 @@ beforeAll(async () => {
 describe("Time's migrator", () => {
   it("migrates Time's database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026123106_add_policies_timesheet",
+      migration: "2026123107_create_timesheet_days",
     });
   });
 

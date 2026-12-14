@@ -3,7 +3,7 @@ import { NavLink, Outlet, useLocation } from "react-router";
 
 import { keepTeamSearch } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
-import { sectionsOf } from "../lib/sections.server";
+import { myTimesheetOf, sectionsOf } from "../lib/sections.server";
 
 import type { Route } from "./+types/sections";
 
@@ -22,6 +22,12 @@ const sections = [
     keep: noSearch,
     has: "myTime",
   },
+  {
+    label: "My timesheet",
+    path: sectionPaths.myTimesheet,
+    keep: noSearch,
+    has: "myTimesheet",
+  },
   { label: "Team", path: sectionPaths.team, keep: keepTeamSearch, has: "team" },
   {
     label: "Policies",
@@ -33,8 +39,16 @@ const sections = [
 
 /** Which sections the User has. */
 export async function loader({ context }: Route.LoaderArgs) {
-  const { myTime, team, policies } = await sectionsOf(context);
-  return { myTime: myTime !== undefined, team, policies };
+  const [{ myTime, team, policies }, myTimesheet] = await Promise.all([
+    sectionsOf(context),
+    myTimesheetOf(context),
+  ]);
+  return {
+    myTime: myTime !== undefined,
+    myTimesheet: myTimesheet !== undefined,
+    team,
+    policies,
+  };
 }
 
 /** Whether `pathname` is in the section at `path`. */
