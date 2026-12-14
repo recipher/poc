@@ -10,6 +10,10 @@ import {
   type CarriedUse,
   type CarryOver,
   carriedUseOf,
+  forecastOf,
+  forecastsFrom,
+  type YearEnd,
+  yearEndedOf,
 } from "./carry-overs.ts";
 import { dayMonthText, dayNumber, shortDayText } from "./days.ts";
 import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
@@ -214,6 +218,12 @@ export interface Balance {
   booked: number;
   awaiting: number;
   left: number;
+  /**
+   * What the year's end does to it, only when something is left or over:
+   * once the year has ended, what its Carry-over carried and lapsed; in
+   * the year's last three months, a forecast as the Policy stands today.
+   */
+  yearEnd?: YearEnd;
 }
 
 /**
@@ -221,7 +231,11 @@ export interface Balance {
  * of their Effective Policy (its `leaveYear` and `types`) that counts
  * against an Entitlement, in its order: each Entitlement from the Start
  * date `startDate` to the Leaving date `leavingDate`, if any, less the Standing `days` falling in that Leave year,
- * a day gone once it's before `today`.
+ * a day gone once it's before `today`. Each says what the year's end does
+ * to it (`yearEnd`), where something is left or over: what its stored
+ * Carry-over fixed once it has ended, or, in its last three months,
+ * what would carry over and lapse by the rule of `types` today, for a
+ * Worker still employed the day after it ends.
  */
 export function balancesOf({
   leaveYear,
@@ -271,6 +285,18 @@ export function balancesOf({
       else if (day.date < today) taken += day.amount;
       else booked += day.amount;
     }
+    const left = entitlement.days - taken - booked - awaiting;
+    const ended = closing(
+      carryOvers.filter(({ typeId }) => typeId === type.id),
+      bounds,
+    );
+    const yearEnd = ended
+      ? yearEndedOf(ended)
+      : today >= forecastsFrom(bounds) &&
+          today <= bounds.end &&
+          (leavingDate === null || leavingDate > bounds.end)
+        ? forecastOf(left, settings.carryOver, bounds)
+        : undefined;
     return [
       {
         type: { id: type.id, name: type.name, family: type.family },
@@ -280,7 +306,8 @@ export function balancesOf({
         taken,
         booked,
         awaiting,
-        left: entitlement.days - taken - booked - awaiting,
+        left,
+        ...(yearEnd && yearEnd.left !== 0 ? { yearEnd } : {}),
       },
     ];
   });
@@ -519,6 +546,57 @@ function carriedDateOf(
     warn: true,
   };
 }
+
+/**
+ * A Leave year's end as its card's row says it: when (`when`), what
+ * carries over and lapses (`what`), a deficit in one sentence, and, for a
+ * forecast, that it's as the Policy stands, beside the date carried days
+ * would be usable to (`detail`). Once ended, what did, with no detail.
+ */
+export function yearEndText(yearEnd: YearEnd): {
+  when: string;
+  what: string;
+  detail?: string;
+} {
+  const { ended, left, carried, lapse, deficitCarries, expiryDate } = yearEnd;
+  const when = ended
+    ? "When the year ended:"
+    : `On ${dayMonthText(yearEnd.lastDay)}:`;
+  if (left < 0) {
+    const over = `${daysText(-left)} over`;
+    const what = ended
+      ? deficitCarries
+        ? `${over} carried into the next`
+        : `${over} were written off`
+      : deficitCarries
+        ? `${over} will carry into next year`
+        : `${over} will be written off`;
+    return ended ? { when, what } : { when, what, detail: stands };
+  }
+  const parts = [
+    carried > 0
+      ? `${daysText(carried)} ${ended ? "carried over" : "will carry over"}`
+      : `nothing ${ended ? "carried over" : "will carry over"}`,
+    ...(lapse > 0
+      ? [`${daysText(lapse)} ${ended ? "lapsed" : "will lapse"}`]
+      : []),
+  ];
+  const what = parts.join(" · ");
+  if (ended) return { when, what };
+  return {
+    when,
+    what,
+    detail:
+      carried <= 0
+        ? stands
+        : expiryDate === null
+          ? `never expiring, ${stands}`
+          : `usable to ${dayMonthText(expiryDate)}, ${stands}`,
+  };
+}
+
+/** What a forecast says it is. */
+const stands = "as the Policy stands";
 
 /** Why pro-rating brought an Allowance to `days`, in a sentence. */
 function proRatedText({ from, to, days: of_, of }: ProRating, days: number) {

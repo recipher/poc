@@ -543,6 +543,23 @@ describe("a Worker's year in Team", () => {
     ).toHaveAttribute("href", `/team/${sanne.id}/2027?q=s`);
   });
 
+  it("shows the forecast at the Leave year's end as the Worker sees it", async () => {
+    const bikash = worker("Bikash Shrestha");
+    renderAt(`/team/${bikash.id}/2026`, data, {
+      ...approverOf(bikash.id),
+      today: "2026-11-02",
+    });
+
+    const strip = within(
+      await (await year()).findByRole("region", { name: "Balances" }),
+    );
+    expect(strip.getByText("On 31 Dec:")).toBeVisible();
+    expect(
+      strip.getByText("nothing will carry over · 25 days will lapse"),
+    ).toBeVisible();
+    expect(strip.getByText("as the Policy stands")).toBeVisible();
+  });
+
   it("shows the Worker's Carry-over as the Worker sees it, rows and sentences", async () => {
     // 5 days carried of 7.5 left, to use by 31 March 2026; 19 January
     // uses 1 of them.

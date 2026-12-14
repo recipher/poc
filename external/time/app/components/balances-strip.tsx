@@ -11,7 +11,9 @@ import {
   type BalanceRows,
   leftText,
   madeUpText,
+  yearEndText,
 } from "../lib/balances";
+import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
 import { daysText } from "../lib/policies";
 import { typeColour } from "../lib/type-colours";
@@ -25,7 +27,9 @@ export type ShownBalance = Balance & { colour: number };
  * below nothing), one bar split into taken, booked and awaiting a
  * decision, and the same three as numbers. With days carried over into
  * the year, or a deficit, the bar splits into a Carried over row and a
- * This year's row (ADR 0073). Each opens to say how its Entitlement is
+ * This year's row (ADR 0073). In the year's last three months a row
+ * forecasts what its end will carry over and lapse, and once it has
+ * ended says what did. Each opens to say how its Entitlement is
  * made up. Time's own, for My time off and a Worker's page in Team alike;
  * nothing when no Type counts.
  */
@@ -102,6 +106,7 @@ function BalanceCard({
           <span className="text-xs text-muted-foreground">
             {taken} taken · {booked} booked · {awaiting} awaiting a decision
           </span>
+          {balance.yearEnd && <YearEndRow yearEnd={balance.yearEnd} />}
         </button>
       </PopoverTrigger>
       <PopoverContent align="start" className="gap-2">
@@ -191,6 +196,25 @@ function SplitRows({
         />
       </Row>
     </>
+  );
+}
+
+/**
+ * What the year's end does to a Balance, in a row: a forecast, as the
+ * Policy stands, or, once ended, what did.
+ */
+function YearEndRow({ yearEnd }: { yearEnd: YearEnd }) {
+  const { when, what, detail } = yearEndText(yearEnd);
+  return (
+    <span className="text-xs">
+      <span className="font-medium">{when}</span> <span>{what}</span>
+      {detail && (
+        <>
+          {" "}
+          <span className="text-muted-foreground">{detail}</span>
+        </>
+      )}
+    </span>
   );
 }
 
