@@ -60,6 +60,9 @@ test.describe("the list of Users", () => {
     await page.goto(`${urls.shell}/access`);
     const app = appIn(page);
     await expect(row(app, alice.name)).toBeVisible();
+    // Access has hydrated once it has reported its Location: typed before,
+    // the search is lost.
+    await expect(page).toHaveTitle("Users");
 
     await app.getByRole("searchbox", { name: "Search Users" }).fill("okafor");
 
@@ -174,6 +177,8 @@ test.describe("a User, beside the list", () => {
     await expect(
       selected(app).getByRole("heading", { name: bob.name }),
     ).toBeVisible();
+    // Access has hydrated once it has reported its Location.
+    await expect(page).toHaveTitle(bob.name);
 
     await app.getByRole("searchbox", { name: "Search Users" }).fill("member");
 
@@ -368,6 +373,8 @@ test.describe("returning to the tab", () => {
       const requests = apiRequests(page);
       await page.goto(`${urls.shell}/access`);
       await expect(row(appIn(page), alice.name)).toBeVisible();
+      // Access has hydrated, and listens, once it has reported its Location.
+      await expect(page).toHaveTitle("Users");
       const before = requests.length;
 
       await accessFrame(page).evaluate((type) => {
@@ -388,6 +395,7 @@ test.describe("returning to the tab", () => {
     await expect(
       appIn(page).getByRole("heading", { name: bob.name }),
     ).toBeVisible();
+    await expect(page).toHaveTitle(bob.name);
     const before = requests.length;
 
     await accessFrame(page).evaluate(() =>
@@ -409,6 +417,7 @@ test.describe("after the Session ends", () => {
     const other = await context.newPage();
     await other.goto(`${urls.shell}/access`);
     await expect(row(appIn(other), alice.name)).toBeVisible();
+    await expect(other).toHaveTitle("Users");
 
     // Signs out from the Shell in another tab, which ends Access's Session.
     await page.goto(`${urls.shell}/home`);

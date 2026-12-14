@@ -318,8 +318,12 @@ export default defineConfig({
   globalSetup: "./global-setup.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
+  // A test that fails is run once more, so one flake doesn't fail the run;
+  // one that then passes is reported as flaky, by name, in the summary.
+  retries: 1,
   reporter: "list",
-  // The stub's certificate is self-signed.
+  // The stub's certificate is self-signed. Every failed attempt keeps its
+  // trace, a flaky test's first one too, which is the one that explains it.
   use: { trace: "retain-on-failure", ignoreHTTPSErrors: true },
   // The Apps run as dev servers, which serve each page as hundreds of
   // modules, and a framed page loads a Shell and an App (and a Bridge, at

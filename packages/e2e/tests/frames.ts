@@ -36,11 +36,12 @@ export function frameUrl(page: Page, origin: string) {
 
 /**
  * Clicks `trigger` until `surface` shows: a click that lands before the
- * page hydrates does nothing.
+ * page hydrates does nothing. It doesn't click again once `surface` shows,
+ * since a modal surface's overlay takes the clicks outside it.
  */
 export async function open(trigger: Locator, surface: Locator) {
   await expect(async () => {
-    await trigger.click();
+    if (!(await surface.isVisible())) await trigger.click({ timeout: 2000 });
     await expect(surface).toBeVisible({ timeout: 1000 });
   }).toPass();
 }

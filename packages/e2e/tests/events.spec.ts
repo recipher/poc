@@ -3,7 +3,7 @@ import { randomBytes } from "node:crypto";
 import type { FrameLocator, Locator, Page } from "@playwright/test";
 
 import { urls } from "../playwright.config";
-import { chooseCountry, pickDate } from "./forms";
+import { choose, chooseCountry, pickDate } from "./forms";
 import { appIn } from "./frames";
 import { expect, test } from "./test";
 
@@ -19,12 +19,6 @@ const delivery = { timeout: 10_000 };
 /** A name no seeded or other test's record has. */
 function unique(name: string) {
   return `${name} ${randomBytes(4).toString("hex")}`;
-}
-
-/** Picks `option` from the Radix Select labelled `label`. */
-async function choose(app: FrameLocator, label: string, option: string) {
-  await app.getByRole("combobox", { name: label }).click();
-  await app.getByRole("option", { name: option, exact: true }).click();
 }
 
 /** Saves the form, then waits for the detail page it goes to. */

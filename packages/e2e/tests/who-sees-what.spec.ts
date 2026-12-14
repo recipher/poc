@@ -8,7 +8,7 @@ import {
   urls,
 } from "../playwright.config";
 import { devPayrollUrl } from "../../../infra/unmigrated.ts";
-import { chooseCountry, pickDate } from "./forms";
+import { choose, chooseCountry, pickDate } from "./forms";
 import { appIn, apps, bridged } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
@@ -307,8 +307,7 @@ test.describe("an Account Owner", () => {
     await app.getByRole("textbox", { name: "Email" }).fill(`${tag}@added.test`);
     await app.getByRole("textbox", { name: "Role" }).fill("Joiner");
     await app.getByRole("textbox", { name: "Location" }).fill("Bristol");
-    await app.getByRole("combobox", { name: "Status" }).click();
-    await app.getByRole("option", { name: "Active", exact: true }).click();
+    await choose(app, "Status", "Active");
     await chooseCountry(app, "Portugal");
     await pickDate(app, "Start date", "2026-03-01");
     await app.getByRole("button", { name: "Save" }).click();

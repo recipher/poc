@@ -7,7 +7,7 @@ import { deleteSubscribers } from "../../inbox/novu/subscribers.ts";
 import { isolatedSettingsUrl, urls } from "../playwright.config";
 import { clients, stubUrl, type UserName } from "../stub/config.ts";
 import { e2eNovu } from "../stub/novu.ts";
-import { chooseCountry, pickDate } from "./forms";
+import { choose, chooseCountry, pickDate } from "./forms";
 import { appIn, apps, bridged, frameUrl, open } from "./frames";
 import { emailsTo } from "./mailpit";
 import {
@@ -212,12 +212,6 @@ const delivery = { timeout: 15_000 };
 /** A name no seeded or other test's record has. */
 function unique(name: string) {
   return `${name} ${randomBytes(4).toString("hex")}`;
-}
-
-/** Picks `option` from the Radix Select labelled `label`. */
-async function choose(app: FrameLocator, label: string, option: string) {
-  await app.getByRole("combobox", { name: label }).click();
-  await app.getByRole("option", { name: option, exact: true }).click();
 }
 
 /** Saves the Worker's form, then waits for the Worker's page it goes to. */
@@ -438,8 +432,9 @@ test.describe("Notification preferences", () => {
     const saved = app.getByRole("status");
 
     // Alice makes Dana an Account's Owner, so FGA lets her see Worker and
-    // Account (ADR 0036). She has their rows only, enabled once her
-    // preferences load, In-app on until she chooses.
+    // Account, and Time, which whoever views Worker views (ADR 0036). She
+    // has their rows only, enabled once her preferences load, In-app on
+    // until she chooses.
     await addAccountFor(browser, unique("Dana's Ltd"), dana.email);
     await openNotificationsTab(page);
     await expect(worker).toBeEnabled(delivery);
@@ -447,7 +442,10 @@ test.describe("Notification preferences", () => {
     await expect(
       app.getByRole("switch", { name: "Account: In-app" }),
     ).toBeChecked();
-    await expect(app.getByRole("switch")).toHaveCount(4);
+    await expect(
+      app.getByRole("switch", { name: "Time: In-app" }),
+    ).toBeChecked();
+    await expect(app.getByRole("switch")).toHaveCount(6);
 
     await worker.click();
     await expect(saved).toHaveText("Saved");
