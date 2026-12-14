@@ -44,8 +44,16 @@ function typeChangeValue(value: unknown) {
   if (value === null) return "Not set here";
   if (value === "withdrawn") return "Withdrawn";
   if (typeof value !== "object") return rawValue(value);
-  const { approval, backdating, backdatingDays, counts, allowance } =
-    value as Record<string, unknown>;
+  const {
+    approval,
+    backdating,
+    backdatingDays,
+    counts,
+    allowance,
+    carryOverCap = null,
+    carryOverExpiryMonths = null,
+    carryOverDeficit = false,
+  } = value as Record<string, unknown>;
   if (
     typeof approval !== "boolean" ||
     typeof counts !== "boolean" ||
@@ -60,6 +68,14 @@ function typeChangeValue(value: unknown) {
         ? Number(backdatingDays)
         : (backdating as "none" | "unlimited"),
     allowance: counts ? Number(allowance) : null,
+    // A Change made before carry-over has none of the rule's fields: the
+    // Type carried nothing and wrote a deficit off.
+    carryOver: {
+      cap: carryOverCap === null ? null : Number(carryOverCap),
+      expiryMonths:
+        carryOverExpiryMonths === null ? null : Number(carryOverExpiryMonths),
+      deficitCarries: carryOverDeficit === true,
+    },
   });
 }
 

@@ -17,6 +17,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { noCarryOver } from "../lib/policies.ts";
 
 // Recounts (ADR 0066): when what a Worker's Working days rest on
 // changes, the receiver applies the Copy and, in the same transaction,
@@ -56,6 +57,7 @@ beforeAll(async () => {
       approval,
       backdating: approval ? "none" : "unlimited",
       allowance: approval ? 25 : null,
+      carryOver: noCarryOver,
     });
     return added.value;
   };

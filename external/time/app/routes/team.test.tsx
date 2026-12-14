@@ -23,6 +23,7 @@ import { createTimeData } from "../data/workers.server";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { chooseOption } from "../test/select";
 import { action as teamWorkerAction } from "./team-worker";
+import { noCarryOver } from "../lib/policies";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -120,12 +121,22 @@ beforeAll(async () => {
     [
       "Annual leave",
       "leave",
-      { approval: true, backdating: "none", allowance: 25 },
+      {
+        approval: true,
+        backdating: "none",
+        allowance: 25,
+        carryOver: noCarryOver,
+      },
     ],
     [
       "Sickness",
       "absence",
-      { approval: false, backdating: "unlimited", allowance: null },
+      {
+        approval: false,
+        backdating: "unlimited",
+        allowance: null,
+        carryOver: noCarryOver,
+      },
     ],
   ] as const) {
     const added = await policies.addType({ name, family });

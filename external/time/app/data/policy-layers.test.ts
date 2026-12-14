@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
-import type { TypeSettings } from "../lib/policies.ts";
+import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
 // Country and Account Policies: adding, removing and reviving them,
@@ -30,6 +30,7 @@ const annual: TypeSettings = {
   approval: true,
   backdating: "none",
   allowance: 25,
+  carryOver: noCarryOver,
 };
 
 /** Adds a Type, failing the case if it's refused. */

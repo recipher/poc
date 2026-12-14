@@ -8,7 +8,11 @@ import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createTimeOffData } from "../app/data/time-off.server.ts";
 import { createTimeData } from "../app/data/workers.server.ts";
 import { addDays, partsOf } from "../app/lib/days.ts";
-import type { Family, TypeSettings } from "../app/lib/policies.ts";
+import {
+  noCarryOver,
+  type Family,
+  type TypeSettings,
+} from "../app/lib/policies.ts";
 import type { TimeOffSpan } from "../app/lib/time-off.ts";
 import { dayOf, workingCalendarOf } from "../app/lib/working-days.ts";
 import { seededAccount } from "./seeded-accounts.ts";
@@ -152,6 +156,7 @@ const leave = (allowance: number | null): TypeSettings => ({
   approval: true,
   backdating: "none",
   allowance,
+  carryOver: noCarryOver,
 });
 
 /**
@@ -204,6 +209,7 @@ async function seedTypesAndPolicies(
     approval: false,
     backdating: "unlimited",
     allowance: null,
+    carryOver: noCarryOver,
   });
   await set(defaultPolicy, types.parental, leave(null));
   await set(defaultPolicy, types.inLieu, leave(0));
@@ -229,6 +235,7 @@ async function seedTypesAndPolicies(
     approval: false,
     backdating: 7,
     allowance: null,
+    carryOver: noCarryOver,
   });
   return types;
 }

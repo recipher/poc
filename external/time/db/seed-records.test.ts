@@ -8,6 +8,7 @@ import { createPoliciesData } from "../app/data/policies.server.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seedRecords } from "./seed-records.ts";
 import type { DB } from "./types.ts";
+import { noCarryOver } from "../app/lib/policies.ts";
 
 // Time's own records off production: its Types, Policies,
 // Adjustments and Time off, seeded through its data functions on the
@@ -121,6 +122,7 @@ describe("Time's seeded records", () => {
       approval: true,
       backdating: "none",
       allowance,
+      carryOver: noCarryOver,
     });
 
     expect(held).toHaveLength(6);
@@ -132,11 +134,13 @@ describe("Time's seeded records", () => {
           approval: false,
           backdating: "unlimited",
           allowance: null,
+          carryOver: noCarryOver,
         },
         "Parental leave": {
           approval: true,
           backdating: "none",
           allowance: null,
+          carryOver: noCarryOver,
         },
         "Time off in lieu": annual(0),
       },
@@ -161,7 +165,12 @@ describe("Time's seeded records", () => {
       leaveYear: null,
       entries: {
         "Annual leave": annual(27),
-        Sickness: { approval: false, backdating: 7, allowance: null },
+        Sickness: {
+          approval: false,
+          backdating: 7,
+          allowance: null,
+          carryOver: noCarryOver,
+        },
       },
     });
     for (const policy of [at("GB"), at("NL"), at("JP"), at("GT")]) {

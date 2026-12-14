@@ -19,6 +19,7 @@ import { createTimeData, timeDataContext } from "../data/workers.server";
 import { renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { action } from "./policies-default";
+import { noCarryOver } from "../lib/policies";
 
 const db = await testDb<DB>();
 const data = createTimeData(db);
@@ -182,7 +183,7 @@ describe("setting a Type in the Default", () => {
 
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(await cell("Holiday leave")).toHaveAccessibleName(
-      "Holiday leave: 25.5 days a year, approval in advance, no backdating",
+      "Holiday leave: 25.5 days a year, approval in advance, no backdating, nothing carries over",
     );
   });
 
@@ -231,7 +232,7 @@ describe("setting a Type in the Default", () => {
       await (
         await grid()
       ).findByRole("button", {
-        name: "Lieu time: Counts, no Allowance, approval in advance, backdated up to 14 days",
+        name: "Lieu time: Counts, no Allowance, approval in advance, backdated up to 14 days, nothing carries over",
       }),
     ).toBeInTheDocument();
   });
@@ -276,6 +277,7 @@ describe("setting a Type in the Default", () => {
       approval: true,
       backdating: "none",
       allowance: 5,
+      carryOver: noCarryOver,
     });
     open();
 
@@ -289,6 +291,147 @@ describe("setting a Type in the Default", () => {
         await grid()
       ).findByRole("button", { name: "Ending leave: Not offered" }),
     ).toBeInTheDocument();
+  });
+});
+
+describe("a Type's carry-over rule", () => {
+  it("is set in the Type's dialog while it counts, saying what it does", async () => {
+    await policies.addType({ name: "Carried leave", family: "leave" });
+    open();
+
+    fireEvent.click(await cell("Carried leave"));
+    const form = await dialog();
+    const section = within(form.getByRole("group", { name: "Carry-over" }));
+    expect(
+      section.getByText(
+        "A Worker with 7 days left when the Leave year ends loses them all. One who is 2 days over starts the next afresh.",
+      ),
+    ).toBeVisible();
+    fireEvent.click(
+      section.getByRole("checkbox", { name: "Unused days carry over" }),
+    );
+    fireEvent.change(
+      section.getByRole("spinbutton", { name: "Most days carried over" }),
+      { target: { value: "5" } },
+    );
+    await chooseOption(section, "Carried days last", "For 3 months");
+    fireEvent.click(
+      section.getByRole("checkbox", { name: "A deficit carries over too" }),
+    );
+    expect(
+      section.getByText(
+        "A Worker with 7 days left when the Leave year ends takes 5 into the next, to use in its first 3 months; 2 days lapse. One who is 2 days over starts the next 2 days down.",
+      ),
+    ).toBeVisible();
+    await save();
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await cell("Carried leave")).toHaveTextContent(
+      "Up to 5 days carry over, for 3 months · a deficit carries",
+    );
+  });
+
+  it("isn't shown while the Type doesn't count", async () => {
+    await policies.addType({ name: "Uncounted leave", family: "leave" });
+    open();
+
+    fireEvent.click(await cell("Uncounted leave"));
+    const form = await dialog();
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Counts against an Entitlement" }),
+    );
+
+    expect(form.queryByRole("group", { name: "Carry-over" })).toBeNull();
+  });
+
+  it("takes a cap in whole and half days from half a day, saving nothing otherwise", async () => {
+    await policies.addType({ name: "Overcapped leave", family: "leave" });
+    open();
+
+    fireEvent.click(await cell("Overcapped leave"));
+    const form = await dialog();
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Unused days carry over" }),
+    );
+    fireEvent.change(
+      form.getByRole("spinbutton", { name: "Most days carried over" }),
+      { target: { value: "0" } },
+    );
+    await save();
+
+    expect(
+      await form.findByText(
+        "Give the most days carried over in whole or half days, from 0.5 to 366",
+      ),
+    ).toBeVisible();
+    const type = (await policies.listTypes()).find(
+      ({ name }) => name === "Overcapped leave",
+    )!;
+    expect((await policies.defaultPolicy()).entries).not.toHaveProperty(
+      type.id,
+    );
+  });
+
+  it("notes a cap above the Allowance, and saves it", async () => {
+    await policies.addType({ name: "Generous leave", family: "leave" });
+    open();
+
+    fireEvent.click(await cell("Generous leave"));
+    const form = await dialog();
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Unused days carry over" }),
+    );
+    fireEvent.change(
+      form.getByRole("spinbutton", { name: "Most days carried over" }),
+      { target: { value: "25.5" } },
+    );
+
+    expect(
+      form.getByText(
+        "More than the Allowance of 20 days: allowed, but is it meant?",
+      ),
+    ).toBeVisible();
+    await save();
+    expect(await cell("Generous leave")).toHaveTextContent(
+      "Up to 25.5 days carry over",
+    );
+  });
+
+  it("lasts for good, or 1 to 11 months, only with a cap; a deficit carries without one", async () => {
+    await policies.addType({ name: "Deficit leave", family: "leave" });
+    open();
+
+    fireEvent.click(await cell("Deficit leave"));
+    const form = await dialog();
+    expect(
+      form.queryByRole("combobox", { name: "Carried days last" }),
+    ).toBeNull();
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Unused days carry over" }),
+    );
+    const expiry = form.getByRole("combobox", { name: "Carried days last" });
+    fireEvent.click(expiry);
+    fireEvent.keyDown(expiry, { key: "Enter" });
+    const options = within(await screen.findByRole("listbox"))
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(options).toEqual([
+      "For good",
+      "For 1 month",
+      ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => `For ${n} months`),
+    ]);
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Unused days carry over" }),
+    );
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "A deficit carries over too" }),
+    );
+    await save();
+
+    expect(await cell("Deficit leave")).toHaveTextContent(
+      "Nothing carries over · a deficit carries",
+    );
   });
 });
 

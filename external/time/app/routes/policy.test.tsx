@@ -9,7 +9,7 @@ import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createEntitlementsData } from "../data/entitlements.server";
 import { createTimeData } from "../data/workers.server";
-import type { TypeSettings } from "../lib/policies";
+import { noCarryOver, type TypeSettings } from "../lib/policies";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 
@@ -29,6 +29,7 @@ const annual: TypeSettings = {
   approval: true,
   backdating: "none",
   allowance: 25,
+  carryOver: noCarryOver,
 };
 
 /** Opens `url` as alice, an Administrator. */
@@ -160,7 +161,7 @@ describe("a layer with no Policy", () => {
     expect(
       table.getByRole("button", { name: /^Unchanged leave: / }),
     ).toHaveAccessibleName(
-      "Unchanged leave: 25 days a year, approval in advance, no backdating, from Default",
+      "Unchanged leave: 25 days a year, approval in advance, no backdating, nothing carries over, from Default",
     );
     expect(
       table.getByRole("button", { name: /^Leave year starts/ }),
@@ -207,7 +208,7 @@ describe("a Policy's grid", () => {
     expect(
       within(cells[2]).getByRole("button", { name: /^Stacked leave: / }),
     ).toHaveAccessibleName(
-      "Stacked leave: 20 days a year, approval in advance, no backdating, from Uruguay",
+      "Stacked leave: 20 days a year, approval in advance, no backdating, nothing carries over, from Uruguay",
     );
     // Only the Policy's own column has buttons.
     expect(within(cells[1]).queryByRole("button")).toBeNull();
@@ -241,7 +242,7 @@ describe("a Policy's grid", () => {
     const set = await (
       await grid("Philippines")
     ).findByRole("button", {
-      name: "Handed leave: 30 days a year, approval in advance, no backdating",
+      name: "Handed leave: 30 days a year, approval in advance, no backdating, nothing carries over",
     });
     fireEvent.click(set);
     fireEvent.click(
@@ -252,7 +253,7 @@ describe("a Policy's grid", () => {
       await (
         await grid("Philippines")
       ).findByRole("button", {
-        name: "Handed leave: 25 days a year, approval in advance, no backdating, from Default",
+        name: "Handed leave: 25 days a year, approval in advance, no backdating, nothing carries over, from Default",
       }),
     ).toBeInTheDocument();
   });
@@ -345,6 +346,67 @@ describe("a Policy's grid", () => {
   });
 });
 
+describe("a Type's carry-over rule in the grid", () => {
+  it("is a third line of a Type that counts, from whichever layer sets the Type, and nothing for one that doesn't", async () => {
+    const type = await offered("Rolled leave");
+    const absence = await policies.addType({
+      name: "Rolled absence",
+      family: "absence",
+    });
+    if (!absence.ok) throw new Error("Rolled absence was refused");
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(id, absence.value.id, {
+      approval: false,
+      backdating: "unlimited",
+      allowance: null,
+      carryOver: noCarryOver,
+    });
+    const country = await addedPolicy("UZ");
+    await policies.setPolicyType(country.id, type.id, {
+      ...annual,
+      carryOver: { cap: 5, expiryMonths: 3, deficitCarries: true },
+    });
+    open("/policies/UZ");
+
+    const table = await grid("Uzbekistan");
+    const row = (name: string) =>
+      within(
+        table
+          .getByRole("rowheader", { name: new RegExp(`^${name}`) })
+          .closest("tr")!,
+      ).getAllByRole("cell");
+    const [byDefault, inCountry] = row("Rolled leave");
+    expect(byDefault).toHaveTextContent("Nothing carries over");
+    expect(inCountry).toHaveTextContent(
+      "Up to 5 days carry over, for 3 months · a deficit carries",
+    );
+    expect(
+      within(inCountry).getByRole("button", { name: /^Rolled leave: / }),
+    ).toHaveAccessibleName(
+      "Rolled leave: 25 days a year, approval in advance, no backdating, up to 5 days carry over, for 3 months, a deficit carries",
+    );
+    const [absenceCell] = row("Rolled absence");
+    expect(absenceCell).not.toHaveTextContent(/carr/);
+  });
+
+  it("is said in the Policy's Changes, as part of the Type's settings", async () => {
+    const type = await offered("Recorded leave");
+    const policy = await addedPolicy("UG");
+    await policies.setPolicyType(policy.id, type.id, {
+      ...annual,
+      carryOver: { cap: 2, expiryMonths: null, deficitCarries: false },
+    });
+    open("/policies/UG?view=changes");
+
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      "Recorded leaveNot set here → 25 days a year, approval in advance, no backdating, up to 2 days carry over",
+    );
+  });
+});
+
 describe("a Policy's Changes", () => {
   it("lists its own and every Type's, a cell's by its Type's name", async () => {
     const type = await offered("Chronicled leave");
@@ -360,7 +422,7 @@ describe("a Policy's Changes", () => {
     );
     const [edited] = changes.getAllByRole("listitem");
     expect(edited).toHaveTextContent(
-      "Chronicled leaveNot set here → 12.5 days a year, approval in advance, no backdating",
+      "Chronicled leaveNot set here → 12.5 days a year, approval in advance, no backdating, nothing carries over",
     );
     expect(
       changes.getByText("Type Chronicled leave", { exact: false }),

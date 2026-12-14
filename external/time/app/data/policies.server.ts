@@ -336,10 +336,18 @@ interface PolicyTypeRow {
   backdatingDays: number | null;
   counts: boolean | null;
   allowance: string | null;
+  carryOverCap: string | null;
+  carryOverExpiryMonths: number | null;
+  carryOverDeficit: boolean;
 }
 
 /** A Type's settings as its `policy_types` row stores them. */
-function storedSettings({ approval, backdating, allowance }: TypeSettings) {
+function storedSettings({
+  approval,
+  backdating,
+  allowance,
+  carryOver,
+}: TypeSettings) {
   return {
     withdrawn: false,
     approval,
@@ -347,6 +355,9 @@ function storedSettings({ approval, backdating, allowance }: TypeSettings) {
     backdatingDays: typeof backdating === "number" ? backdating : null,
     counts: allowance !== null,
     allowance: allowance === null ? null : String(allowance),
+    carryOverCap: carryOver.cap === null ? null : String(carryOver.cap),
+    carryOverExpiryMonths: carryOver.expiryMonths,
+    carryOverDeficit: carryOver.deficitCarries,
   };
 }
 
@@ -358,6 +369,9 @@ const withdrawnRow = {
   backdatingDays: null,
   counts: null,
   allowance: null,
+  carryOverCap: null,
+  carryOverExpiryMonths: null,
+  carryOverDeficit: false,
 };
 
 /** What a Policy says of a Type, from its `policy_types` row. */
@@ -368,6 +382,11 @@ function entryOf(row: PolicyTypeRow): PolicyEntry {
     backdating:
       row.backdating === "days" ? row.backdatingDays! : row.backdating!,
     allowance: row.counts ? Number(row.allowance) : null,
+    carryOver: {
+      cap: row.carryOverCap === null ? null : Number(row.carryOverCap),
+      expiryMonths: row.carryOverExpiryMonths,
+      deficitCarries: row.carryOverDeficit,
+    },
   };
 }
 
@@ -378,14 +397,25 @@ function entryOf(row: PolicyTypeRow): PolicyEntry {
 function changeValueOf(entry: PolicyEntry | undefined) {
   if (entry === undefined) return null;
   if (entry === "withdrawn") return "withdrawn";
-  const { approval, backdating, backdatingDays, counts, allowance } =
-    storedSettings(entry);
+  const {
+    approval,
+    backdating,
+    backdatingDays,
+    counts,
+    allowance,
+    carryOverCap,
+    carryOverExpiryMonths,
+    carryOverDeficit,
+  } = storedSettings(entry);
   return {
     approval,
     backdating,
     backdatingDays,
     counts,
     allowance: allowance === null ? null : Number(allowance),
+    carryOverCap: carryOverCap === null ? null : Number(carryOverCap),
+    carryOverExpiryMonths,
+    carryOverDeficit,
   };
 }
 

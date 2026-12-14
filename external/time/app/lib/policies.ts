@@ -39,15 +39,41 @@ export type BackdatingKind = "none" | "days" | "unlimited";
 export type Backdating = "none" | "unlimited" | number;
 
 /**
+ * What a Type that counts does with a Worker's Balance when their Leave
+ * year ends: the most days that carry over, in whole and half days from
+ * 0.5, or `null`, nothing carrying and everything left a Lapse; for how
+ * many months into the next Leave year they last, 1 to 11, or `null`, for
+ * good, only with a cap; and whether a deficit carries over, or is written
+ * off, whatever the cap.
+ */
+export interface CarryOverRule {
+  cap: number | null;
+  expiryMonths: number | null;
+  deficitCarries: boolean;
+}
+
+/**
+ * The rule of a Type that carries nothing and writes a deficit off: the
+ * seeded Default Policy's, and a Type's that doesn't count.
+ */
+export const noCarryOver = {
+  cap: null,
+  expiryMonths: null,
+  deficitCarries: false,
+} as const satisfies CarryOverRule;
+
+/**
  * All of one Type's settings in a Policy, set together: whether it needs
- * approval in advance, how far it may be backdated, and its Allowance in
- * whole and half days, 0 allowed, or `null` when it doesn't count against
- * an Entitlement.
+ * approval in advance, how far it may be backdated, its Allowance in whole
+ * and half days, 0 allowed, or `null` when it doesn't count against an
+ * Entitlement, and its carry-over rule, `noCarryOver` when it doesn't
+ * count.
  */
 export interface TypeSettings {
   approval: boolean;
   backdating: Backdating;
   allowance: number | null;
+  carryOver: CarryOverRule;
 }
 
 /** What one Policy says of one Type: its settings, or that it withdraws it. */
@@ -59,8 +85,18 @@ export type PolicyEntry = TypeSettings | "withdrawn";
  * none, is backdated without limit and doesn't count.
  */
 export const familyDefaults = {
-  leave: { approval: true, backdating: "none", allowance: 20 },
-  absence: { approval: false, backdating: "unlimited", allowance: null },
+  leave: {
+    approval: true,
+    backdating: "none",
+    allowance: 20,
+    carryOver: noCarryOver,
+  },
+  absence: {
+    approval: false,
+    backdating: "unlimited",
+    allowance: null,
+    carryOver: noCarryOver,
+  },
 } as const satisfies Record<Family, TypeSettings>;
 
 /** The most days back a Type may be backdated by, short of without limit. */
@@ -120,12 +156,71 @@ export const allowanceText = ({ allowance }: TypeSettings) =>
       ? "Counts, no Allowance"
       : `${daysText(allowance)} a year`;
 
-/** A Policy's settings for a Type, in a sentence of three parts. */
+/** Months as the pages say them: "1 month", "3 months". */
+export const monthsText = (months: number) =>
+  `${months} ${months === 1 ? "month" : "months"}`;
+
+/**
+ * A carry-over rule as a cell says it: "Up to 5 days carry over, for 3
+ * months · a deficit carries", or "Nothing carries over", its two parts
+ * joined by `separator`.
+ */
+export function carryOverText(
+  { cap, expiryMonths, deficitCarries }: CarryOverRule,
+  separator = " · ",
+) {
+  const carried =
+    cap === null
+      ? "Nothing carries over"
+      : `Up to ${daysText(cap)} carry over${
+          expiryMonths === null ? "" : `, for ${monthsText(expiryMonths)}`
+        }`;
+  return deficitCarries ? `${carried}${separator}a deficit carries` : carried;
+}
+
+/**
+ * What a carry-over rule does to a Worker with 7 days left when their
+ * Leave year ends, and to one who is 2 days over, as the dialog says it.
+ */
+export function carryOverExample({
+  cap,
+  expiryMonths,
+  deficitCarries,
+}: CarryOverRule) {
+  const left = 7;
+  const over = 2;
+  const carried = Math.min(left, cap ?? 0);
+  const lapse = left - carried;
+  const unused =
+    cap === null
+      ? `A Worker with ${left} days left when the Leave year ends loses them all.`
+      : `A Worker with ${left} days left when the Leave year ends takes ${carried} into the next${
+          expiryMonths === null
+            ? ""
+            : `, to use in its first ${monthsText(expiryMonths)}`
+        }${lapse > 0 ? `; ${daysText(lapse)} lapse` : ""}.`;
+  return `${unused} One who is ${over} days over starts the next ${
+    deficitCarries ? `${over} days down` : "afresh"
+  }.`;
+}
+
+/**
+ * A Policy's settings for a Type, in a sentence: its Allowance, approval
+ * and backdating, and, for a Type that counts, its carry-over rule.
+ */
 export function entrySummary(entry: PolicyEntry | undefined) {
   if (entry === undefined) return "Not offered";
   if (entry === "withdrawn") return "Withdrawn";
-  return `${allowanceText(entry)}, ${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
+  const settings = `${allowanceText(entry)}, ${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
+  return entry.allowance === null
+    ? settings
+    : `${settings}, ${carryOverText(entry.carryOver, ", ").toLowerCase()}`;
 }
+
+/** The months a carry-over rule's expiry may be, short of for good. */
+export const carryOverExpiryMonths = [
+  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
+] as const;
 
 /** The fields of the form that sets a Type's settings in a Policy. */
 export const settingsFields = [
@@ -134,6 +229,10 @@ export const settingsFields = [
   "backdatingDays",
   "counts",
   "allowance",
+  "carriesOver",
+  "carryOverCap",
+  "carryOverExpiry",
+  "deficitCarries",
 ] as const;
 
 /** The fields of the form that adds or renames a Type. */
@@ -150,6 +249,8 @@ export const policyMessages = {
   backdating: "Choose how far back it may be entered",
   backdatingDays: `Give a whole number of days from 1 to ${mostBackdatingDays}`,
   allowance: `Give an Allowance in whole or half days, from 0 to ${mostAllowance}`,
+  carryOverCap: `Give the most days carried over in whole or half days, from 0.5 to ${mostAllowance}`,
+  carryOverExpiry: "Choose how long carried days last",
   day: "Give a day from 1 to 28",
   month: "Choose a month",
 } as const;

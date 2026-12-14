@@ -12,6 +12,7 @@ import {
   type Adjustment,
 } from "./balances.ts";
 import { leaveYearBounds } from "./leave-year.ts";
+import { noCarryOver } from "./policies.ts";
 
 // Entitlements and Balances (ADR 0069): worked out from today's
 // Policy, nothing stored.
@@ -239,15 +240,30 @@ const sickness = {
 const types = [
   {
     type: annual,
-    settings: { approval: true, backdating: "none", allowance: 25 },
+    settings: {
+      approval: true,
+      backdating: "none",
+      allowance: 25,
+      carryOver: noCarryOver,
+    },
   },
   {
     type: lieu,
-    settings: { approval: true, backdating: "none", allowance: 0 },
+    settings: {
+      approval: true,
+      backdating: "none",
+      allowance: 0,
+      carryOver: noCarryOver,
+    },
   },
   {
     type: sickness,
-    settings: { approval: false, backdating: "unlimited", allowance: null },
+    settings: {
+      approval: false,
+      backdating: "unlimited",
+      allowance: null,
+      carryOver: noCarryOver,
+    },
   },
 ] as const;
 
