@@ -19,6 +19,7 @@ Judgement calls for review. ESLint, TypeScript and Prettier enforce the mechanic
 - **A cookie-authenticated endpoint that isn't a GET checks its `Origin`** against the Shell's, so a cross-site form can't act for a signed-in User.
 - **A client gets only what its credentials may do.** Where a service splits read and write credentials, the code path that writes holds a writer and the one that reads a reader, even where local development doesn't enforce the split.
 - **Tests ask what browsers answer.** jsdom gives roles that browsers don't (a `<header>` inside `<main>` is a `banner` in jsdom only): query by a role the e2e suite could also find, or by a named region.
+- **A test awaits an effect's side effect.** What a `useEffect` causes (a `window.open`, a `postMessage`, a fetch, a callback) is asserted inside `waitFor`, not straight after a `findBy…` for something else: the effect can run a tick after the render the `findBy…` saw.
 
 ## Infrastructure
 

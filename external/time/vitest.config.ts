@@ -12,7 +12,9 @@ export default defineConfig({
     exclude: [...configDefaults.exclude, "e2e/**"],
     setupFiles: ["./vitest.setup.ts"],
     // Room for a test's several 4 s waits (vitest.setup.ts) on a slow run.
-    testTimeout: 20_000,
+    // The platform's copy, which this can't import, is in the poc repo's
+    // vitest.timeouts.ts: keep the two the same.
+    testTimeout: 10_000,
     // A migrated, seeded copy of Time's database for each test file.
     globalSetup: ["./vitest.global-setup.ts"],
   },

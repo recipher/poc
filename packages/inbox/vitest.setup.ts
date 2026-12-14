@@ -1,6 +1,9 @@
 import "@testing-library/jest-dom/vitest";
-import { cleanup } from "@testing-library/react";
+import { cleanup, configure } from "@testing-library/react";
 import { afterEach } from "vitest";
+import { asyncUtilTimeout } from "../../vitest.timeouts.ts";
+
+configure({ asyncUtilTimeout });
 
 // jsdom lacks what Radix's Select calls on opening. Some tests run in node.
 if (typeof Element !== "undefined") {

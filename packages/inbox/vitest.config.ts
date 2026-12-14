@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 import { coverage } from "../../vitest.coverage.ts";
+import { testTimeout } from "../../vitest.timeouts.ts";
 
 // Next builds the App; Vitest only runs its tests. Its pages render in
 // jsdom, as Access's do; the subscriber's and Novu setup's tests run on Node
@@ -12,6 +13,7 @@ export default defineConfig({
       "novu/**/*.ts",
       "subscriber/**/*.ts",
     ]),
+    testTimeout,
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
   },

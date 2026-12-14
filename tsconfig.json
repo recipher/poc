@@ -17,6 +17,7 @@
     "packages/auth/src/platform-links.ts",
     "vitest.config.ts",
     "vitest.coverage.ts",
+    "vitest.timeouts.ts",
     "scripts"
   ]
 }
