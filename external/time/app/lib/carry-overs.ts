@@ -43,19 +43,24 @@ export function carriedOf(left: number, rule: CarryOverRule): number {
 
 /**
  * The expiry date of days carried into the Leave year starting on
- * `anchor` for `expiryMonths`: the last day they may be used, the day
- * before the anchor plus the months, clamped to a shorter month's last
- * day (anchor 1 January, 3 months: 31 March). None where they never
- * expire.
+ * `anchor` for `expiryMonths`: the last day they may be used, the anchor
+ * plus the months, less a day (anchor 1 January, 3 months: 31 March;
+ * 15 June, 3 months: 14 September). Where the months land past a shorter
+ * month's last day, they clamp to it first, then the day comes off
+ * (31 January, 1 month: 27 February, or 28th in a leap year). None where
+ * they never expire.
  */
 export function expiryDateOf(
   anchor: string,
   expiryMonths: number | null,
 ): string | null {
   if (expiryMonths === null) return null;
-  const { year, month, day } = partsOf(addDays(anchor, -1));
+  const { year, month, day } = partsOf(anchor);
   const lastDay = partsOf(isoFrom(year, month + expiryMonths + 1, 0)).day;
-  return isoFrom(year, month + expiryMonths, Math.min(day, lastDay));
+  return addDays(
+    isoFrom(year, month + expiryMonths, Math.min(day, lastDay)),
+    -1,
+  );
 }
 
 /**
