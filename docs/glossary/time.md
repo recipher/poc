@@ -75,7 +75,7 @@ One unbroken spell of work starting on one day of a **Timesheet**, from a start 
 _Avoid_: Shift (a planned pattern), entry, punch, clock-in, session
 
 **Break**:
-The gap between one **Stretch**'s end and the next's start on the same day. It is worked out from the **Stretches**, never recorded on its own.
+The gap between one **Stretch**'s end and the next's start on the same day. It is worked out from the **Stretches**, never recorded on its own, and is never time worked: a break that counts as working time is part of a **Stretch**.
 _Avoid_: Rest, pause, lunch
 
 **Not worked**:
@@ -89,6 +89,10 @@ _Avoid_: Gap, outstanding, overdue, unrecorded
 **Correction**:
 A change to a day of a **Timesheet** that already had a record, **Stretches** or **Not worked**, made once that day could be **Missing**: from midday UTC the day after. It needs a reason, keeps what it replaced in the day's **History**, and marks the day as changed. The **Worker** may make one to any day of their employment, and so may their **Approvers**, who tell them so. Recording a day for the first time, however late, is not one, and nor is changing a day before that midday.
 _Avoid_: Edit, amendment, adjustment (an **Adjustment** is to an **Entitlement**)
+
+**Timesheet export**:
+A copy of one **Worker**'s **Timesheet**, or of every **Timesheet** of one **Account**'s **Workers**, over the dates its maker picks, as it stands when made: each **Stretch**, and each day **Not worked** or **Missing**. Anyone who may see a **Timesheet** may export it, for an inspector, a workers' representative or the **Worker** themselves; it is only a copy, and the **Timesheet** stays the record.
+_Avoid_: Report, register, download, extract
 
 ### Deciding
 
