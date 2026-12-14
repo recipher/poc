@@ -145,6 +145,24 @@ describe("forwardedNudge", () => {
     ).toBeUndefined();
   });
 
+  const timesheetDayChanged = (timesheetDay: Record<string, unknown>) => ({
+    source: "poc.time",
+    "detail-type": "Timesheet day changed",
+    detail: { id: "01JEVENT00000000000000000Y", timesheetDay },
+  });
+
+  it("nudges Time's pages about the Worker whose Timesheet day was saved", () => {
+    expect(
+      forwardedNudge(timesheetDayChanged({ workerId, date: "2027-03-03" })),
+    ).toEqual({ app: "time", nudge: { kind: "worker", id: workerId } });
+  });
+
+  it("nudges nobody about a Timesheet day changed with no Worker", () => {
+    expect(
+      forwardedNudge(timesheetDayChanged({ date: "2027-03-03" })),
+    ).toBeUndefined();
+  });
+
   it("nudges nobody about a Time off Event with no Worker", () => {
     expect(
       forwardedNudge({
