@@ -989,6 +989,39 @@ describe("the Carry-overs view", () => {
     expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(null);
     expect(shown.getByRole("textbox", { name: "Reason" })).toHaveValue("");
   });
+
+  it("says a deficit that would carry carried nothing, and offers nothing to take off, as the Worker wasn't employed the day after the year ended", async () => {
+    const moussa = worker("Moussa Ndiaye");
+    await carried(moussa.id, "01KH000000000000000000VM01", {
+      days: 0,
+      leftOver: -2,
+      expiryMonths: null,
+      deficitCarries: true,
+    });
+    open("/policies/entitlements?q=ndiaye", "2026-06-15");
+
+    const shown = await cell("Moussa Ndiaye");
+    expect(within(shown).getByText("2 days over, not carried")).not.toHaveClass(
+      "text-amber-700",
+    );
+    expect(within(shown).queryByText(/written off/)).toBeNull();
+    fireEvent.click(shown);
+
+    const entries = await madeUp();
+    expect(entries[1]).toContain(
+      "2 days over in the Leave year to 31 Dec 2025: none carried over, as they weren’t employed the day after it ended.",
+    );
+    expect(entries[1]).not.toContain("written off");
+    const opened = await dialog();
+    expect(opened.queryByRole("button", { name: /Take off/ })).toBeNull();
+    expect(opened.getByRole("spinbutton", { name: "Days" })).toHaveValue(null);
+    cleanup();
+
+    open("/policies/entitlements?q=ndiaye&view=carry-overs", "2026-06-15");
+    const row = (await rows())["Moussa Ndiaye, Annual leave"];
+    expect(row).toContain("2 not carried");
+    expect(row).not.toContain("written off");
+  });
 });
 
 describe("who may make or list Adjustments", () => {

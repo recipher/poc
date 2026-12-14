@@ -173,7 +173,7 @@ function CarryOverTableRow({
   adjust: (cell: AdjustedCell) => void;
 }) {
   const { worker, entitlement, carryOver, history } = row;
-  const { cappedOff, writtenOff } = missedOf(carryOver);
+  const { cappedOff, writtenOff, notCarried } = missedOf(carryOver);
   const fixing = history?.fixings[0];
   const before = fixing?.before;
   const wasText =
@@ -219,7 +219,9 @@ function CarryOverTableRow({
           ? `${cappedOff} lapsed`
           : writtenOff > 0
             ? `${writtenOff} written off`
-            : "–"}
+            : notCarried > 0
+              ? `${notCarried} not carried`
+              : "–"}
       </td>
       <td className={cn(td, "whitespace-nowrap")}>
         <UseBy row={row} />
