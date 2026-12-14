@@ -182,7 +182,9 @@ function Row({
     <tr
       className={cn(
         "border-b align-top",
-        !expectsRecord(day) && "bg-muted/40",
+        kind.kind === "nonWorking"
+          ? "bg-muted text-muted-foreground"
+          : !expectsRecord(day) && "bg-muted/40",
         day === today && "bg-sky-50",
       )}
     >
