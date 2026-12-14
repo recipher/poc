@@ -30,6 +30,7 @@ import {
   inOrder,
   isClockTime,
   isCorrection,
+  mondayOf,
   type Stretch,
   stretchesProblem,
 } from "../lib/timesheet.ts";
@@ -137,6 +138,23 @@ export type SaveDayResult =
   | { ok: false; failure: "beforeStartDate"; startDate: string }
   | { ok: false; failure: "afterLeavingDate"; leavingDate: string };
 
+/**
+ * What Same as <day> did: saved the empty day as its source is, or refused
+ * it as a save of that day would be, or because the day is already
+ * recorded (`recorded`) or its source isn't (`nothingToCopy`).
+ */
+export type SameAsResult =
+  SaveDayResult | { ok: false; failure: "recorded" | "nothingToCopy" };
+
+/**
+ * What Copy last week did: the days it filled, or why it filled none,
+ * as a save of any day would be refused.
+ */
+export type CopyLastWeekResult = Result<
+  { filled: string[] },
+  "workerNotFound" | "readOnly" | "notADate"
+>;
+
 /** What Time's pages read and write of Timesheets. */
 export interface TimesheetData {
   /** Who may see and write the Worker with `workerId`'s Timesheet, or none when Time doesn't hold them. */
@@ -163,6 +181,26 @@ export interface TimesheetData {
    * `SaveDayResult` says. Takes the Worker's Timesheet lock.
    */
   saveDay(day: DayToSave, now?: Date): Promise<SaveDayResult>;
+  /**
+   * Same as <day>: saves the empty day `to` of the Worker with `workerId`'s
+   * Timesheet as the day `from` is, its Stretches or Not worked, as an
+   * ordinary save of `to`. Never a recorded day.
+   */
+  sameAs(
+    copy: { workerId: string; from: string; to: string },
+    now?: Date,
+  ): Promise<SameAsResult>;
+  /**
+   * Copy last week: saves each empty day of the week from `monday` of the
+   * Worker with `workerId`'s Timesheet as the same weekday of the week
+   * before is, each as an ordinary save, and none that is recorded, after
+   * `today` (the device's), or that a save refuses (outside employment, or
+   * overlapping a day beside it).
+   */
+  copyLastWeek(
+    copy: { workerId: string; monday: string; today: string },
+    now?: Date,
+  ): Promise<CopyLastWeekResult>;
 }
 
 /** Each route's `TimesheetData`, which the root middleware sets for the request. */
@@ -183,6 +221,10 @@ const dayFields = (row: { stretches: Stretch[]; notWorked: boolean }) => ({
   stretches: row.stretches,
   notWorked: row.notWorked,
 });
+
+/** Whether a day holds no record: no Stretches, and not Not worked. */
+const isEmpty = (day: { stretches: readonly Stretch[]; notWorked: boolean }) =>
+  day.stretches.length === 0 && !day.notWorked;
 
 /** Whether two days hold the same Stretches, in the same order, and Not worked. */
 const sameDay = (
@@ -279,7 +321,7 @@ export function createTimesheetData(
     return byDay;
   };
 
-  return {
+  const timesheet: TimesheetData = {
     async access(workerId) {
       return (await access(workerId))?.access;
     },
@@ -537,5 +579,74 @@ export function createTimesheetData(
       if (announced) await drainAfterWrite(db, publisher);
       return result;
     },
+
+    async sameAs({ workerId, from, to }, now = new Date()) {
+      if (!ulid.test(workerId)) return { ok: false, failure: "workerNotFound" };
+      if (!isIsoDate(from) || !isIsoDate(to)) {
+        return { ok: false, failure: "notADate" };
+      }
+      const found = await access(workerId);
+      if (!found) return { ok: false, failure: "workerNotFound" };
+      if (!found.access.writable) return { ok: false, failure: "readOnly" };
+      const [[source], [target]] = await Promise.all([
+        rowsOf(db, workerId, from, from),
+        rowsOf(db, workerId, to, to),
+      ]);
+      if (target && !isEmpty(target)) return { ok: false, failure: "recorded" };
+      if (!source || isEmpty(source)) {
+        return { ok: false, failure: "nothingToCopy" };
+      }
+      return timesheet.saveDay(
+        {
+          workerId,
+          date: to,
+          stretches: source.stretches,
+          notWorked: source.notWorked,
+          version: target?.version ?? 0,
+        },
+        now,
+      );
+    },
+
+    async copyLastWeek({ workerId, monday, today }, now = new Date()) {
+      if (!ulid.test(workerId)) return { ok: false, failure: "workerNotFound" };
+      if (!isIsoDate(monday) || !isIsoDate(today)) {
+        return { ok: false, failure: "notADate" };
+      }
+      const found = await access(workerId);
+      if (!found) return { ok: false, failure: "workerNotFound" };
+      if (!found.access.writable) return { ok: false, failure: "readOnly" };
+      const first = mondayOf(monday);
+      const rows = await rowsOf(
+        db,
+        workerId,
+        addDays(first, -7),
+        addDays(first, 6),
+      );
+      const byDate = new Map(rows.map((row) => [row.date, row]));
+      const filled: string[] = [];
+      for (let i = 0; i < 7; i++) {
+        const to = addDays(first, i);
+        if (to > today) break;
+        const source = byDate.get(addDays(to, -7));
+        const target = byDate.get(to);
+        if (!source || isEmpty(source) || (target && !isEmpty(target))) {
+          continue;
+        }
+        const saved = await timesheet.saveDay(
+          {
+            workerId,
+            date: to,
+            stretches: source.stretches,
+            notWorked: source.notWorked,
+            version: target?.version ?? 0,
+          },
+          now,
+        );
+        if (saved.ok) filled.push(to);
+      }
+      return { ok: true, value: { filled } };
+    },
   };
+  return timesheet;
 }

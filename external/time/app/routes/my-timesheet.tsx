@@ -4,34 +4,41 @@ import { Link, redirect } from "react-router";
 import { WeekSheet } from "../components/week-sheet";
 import { saveDayAction } from "../data/timesheet-actions.server";
 import { timesheetDataContext } from "../data/timesheet.server";
-import { addDays, isIsoDate, weekdayShortText } from "../lib/days";
+import { weekdayShortText } from "../lib/days";
 import { timesheetText } from "../lib/policies";
 import { sectionPaths } from "../lib/sections";
 import { myTimesheetOf, notPermitted } from "../lib/sections.server";
-import { mondayOf } from "../lib/timesheet";
+import {
+  mondayOf,
+  type Period,
+  periodDays,
+  periodOf,
+  periodQuery,
+} from "../lib/timesheet";
 import { nowOn, todayContext } from "../lib/today.server";
 
 import type { Route } from "./+types/my-timesheet";
 
 /**
  * My timesheet, for the User's own Worker whose Timesheet is shown
- * (`myTimesheetOf`): the week of `?week=`, Monday to Sunday, or today's.
+ * (`myTimesheetOf`): the month of `?month=`, or the week of `?week=`,
+ * Monday to Sunday, or today's.
  * Anyone else goes to `/`, which opens the section they do have.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const mine = await myTimesheetOf(context);
   if (!mine) throw redirect("/");
   const today = context.get(todayContext);
-  const asked = new URL(request.url).searchParams.get("week") ?? "";
-  const monday = mondayOf(isIsoDate(asked) ? asked : today);
+  const period = periodOf(new URL(request.url).searchParams, today);
+  const { from, to } = periodDays(period);
   const timesheets = context.get(timesheetDataContext);
   const [days, missing] = await Promise.all([
-    timesheets.days(mine.workerId, monday, addDays(monday, 6)),
+    timesheets.days(mine.workerId, from, to),
     timesheets.missingDays(mine.workerId, nowOn(today)),
   ]);
   return {
     workerId: mine.workerId,
-    monday,
+    period,
     today,
     now: nowOn(today).toISOString(),
     days,
@@ -55,9 +62,9 @@ export function meta() {
   return [{ title: "My timesheet" }];
 }
 
-/** `?week=` for the week from `monday`. */
-const weekHref = (monday: string) =>
-  `${sectionPaths.myTimesheet}?week=${monday}`;
+/** My timesheet showing `period`. */
+const periodHref = (period: Period) =>
+  `${sectionPaths.myTimesheet}?${periodQuery(period)}`;
 
 /**
  * My timesheet: the Worker's Week sheet, read-only when their Timesheet is
@@ -65,7 +72,7 @@ const weekHref = (monday: string) =>
  * (ADR 0068).
  */
 export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
-  const { workerId, monday, today, now, days, missing, writable, timesheet } =
+  const { workerId, period, today, now, days, missing, writable, timesheet } =
     loaderData;
   useNudges({ kinds: ["worker"], id: workerId });
   return (
@@ -94,7 +101,10 @@ export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
           <ul className="flex flex-wrap gap-x-3 gap-y-1">
             {missing.map((date) => (
               <li key={date}>
-                <Link to={weekHref(mondayOf(date))} className="underline">
+                <Link
+                  to={periodHref({ view: "week", monday: mondayOf(date) })}
+                  className="underline"
+                >
                   {weekdayShortText(date)}
                 </Link>
               </li>
@@ -104,11 +114,11 @@ export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
       )}
       <WeekSheet
         days={days}
-        monday={monday}
+        period={period}
         today={today}
         now={now}
         writable={writable}
-        weekHref={weekHref}
+        periodHref={periodHref}
       />
     </main>
   );
