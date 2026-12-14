@@ -18,7 +18,6 @@ import {
   drainAfterWrite,
   type Publisher,
 } from "@poc/events/server";
-import { addChange } from "@poc/history";
 import { sql, type Kysely } from "kysely";
 import { createContext } from "react-router";
 
@@ -29,6 +28,7 @@ import { halvesOn, type StandingState } from "../lib/time-off.ts";
 import {
   inOrder,
   isClockTime,
+  isCorrection,
   type Stretch,
   stretchesProblem,
 } from "../lib/timesheet.ts";
@@ -55,6 +55,15 @@ export interface TimeOffOnDay {
   state: StandingState;
 }
 
+/** What a day said before a Correction, who made it, when, and why (ADR 0080). */
+export interface CorrectionOfDay {
+  by: Author;
+  /** When it was made, as an ISO instant. */
+  at: string;
+  reason: string;
+  before: { stretches: Stretch[]; notWorked: boolean };
+}
+
 /** A day of a Worker's Week sheet. */
 export interface TimesheetDay {
   date: string;
@@ -64,6 +73,10 @@ export interface TimesheetDay {
   version: number;
   stretches: Stretch[];
   notWorked: boolean;
+  /** Whether it's been Corrected, so is Changed for good (ADR 0080). */
+  changed: boolean;
+  /** Its Corrections, the latest first: none unless it's Changed. */
+  corrections: CorrectionOfDay[];
   /** What the day is for the Worker: a Working day, a Holiday, a weekend day or a Closure. */
   day: Day;
   /** Whether it falls within their employment, so may be recorded. */
@@ -80,6 +93,8 @@ export interface DayToSave {
   notWorked: boolean;
   /** The version read: `0` for a day never recorded. */
   version: number;
+  /** Why, which a Correction needs and any other save ignores (ADR 0080). */
+  reason?: string;
 }
 
 /** A day as a save leaves it. */
@@ -100,7 +115,8 @@ export interface SavedDay {
  * `HH:MM` (`notATime`); it has Stretches and Not worked
  * (`stretchesAndNotWorked`); a Stretch is 24 hours or more (`tooLong`);
  * two overlap, the days beside it included (`overlaps`); the version read
- * isn't the day's (`stale`); or it falls before the Start date or after
+ * isn't the day's (`stale`); it's a Correction with no reason
+ * (`reasonNeeded`); or it falls before the Start date or after
  * the Leaving date.
  */
 export type SaveDayResult =
@@ -115,6 +131,7 @@ export type SaveDayResult =
       | "tooLong"
       | "overlaps"
       | "stale"
+      | "reasonNeeded"
     >
   | { ok: false; failure: "beforeStartDate"; startDate: string }
   | { ok: false; failure: "afterLeavingDate"; leavingDate: string };
@@ -133,7 +150,10 @@ export interface TimesheetData {
    * their starts, or Not worked, or neither, emptying it. A save that
    * changes something bumps its version and adds its Change and `Timesheet
    * day changed` to the outbox in one transaction, drained once it
-   * commits; one that changes nothing does nothing. Refused as
+   * commits; one that changes nothing does nothing. A change to a day
+   * that had a record, from 12:00 UTC the day after, is a Correction
+   * (ADR 0080): it needs a reason, kept on its Change and its Event, and
+   * marks the day Changed for good. Refused as
    * `SaveDayResult` says. Takes the Worker's Timesheet lock.
    */
   saveDay(day: DayToSave, now?: Date): Promise<SaveDayResult>;
@@ -149,19 +169,11 @@ const record = "timesheet-day";
 const latestToday = (now: Date) =>
   new Date(now.getTime() + 14 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-/** The fields a Timesheet day's Changes hold. */
-const changeFields = (row: {
-  id: string;
-  version: number;
-  workerId: string;
-  date: string;
-  stretches: Stretch[];
-  notWorked: boolean;
-}) => ({
-  id: row.id,
-  version: row.version,
-  workerId: row.workerId,
-  date: row.date,
+/**
+ * What a Timesheet day's Change holds of it: its whole set of Stretches
+ * and Not worked, changed or not (ADR 0080).
+ */
+const dayFields = (row: { stretches: Stretch[]; notWorked: boolean }) => ({
   stretches: row.stretches,
   notWorked: row.notWorked,
 });
@@ -217,12 +229,49 @@ export function createTimesheetData(
   const rowsOf = (on: Kysely<DB>, workerId: string, from: string, to: string) =>
     on
       .selectFrom("timesheetDays")
-      .select(["id", "workerId", "date", "version", "stretches", "notWorked"])
+      .select([
+        "id",
+        "workerId",
+        "date",
+        "version",
+        "stretches",
+        "notWorked",
+        "changed",
+      ])
       .where("workerId", "=", workerId)
       .where("date", ">=", from)
       .where("date", "<=", to)
       .orderBy("date")
       .execute();
+
+  /** The Corrections of the days with `ids`, by day, the latest first. */
+  const correctionsOf = async (ids: string[]) => {
+    const byDay = new Map<string, CorrectionOfDay[]>();
+    if (ids.length === 0) return byDay;
+    const rows = await db
+      .selectFrom("history")
+      .select(["recordId", "at", "reason"])
+      .select(sql<Author>`author`.as("author"))
+      .select(
+        sql<{ stretches: Stretch[]; notWorked: boolean }>`before`.as("before"),
+      )
+      .where("recordKind", "=", record)
+      .where("recordId", "in", ids)
+      .where("reason", "is not", null)
+      .orderBy("version", "desc")
+      .execute();
+    for (const row of rows) {
+      const corrections = byDay.get(row.recordId) ?? [];
+      corrections.push({
+        by: row.author,
+        at: new Date(row.at).toISOString(),
+        reason: row.reason!,
+        before: dayFields(row.before),
+      });
+      byDay.set(row.recordId, corrections);
+    }
+    return byDay;
+  };
 
   return {
     async access(workerId) {
@@ -239,6 +288,9 @@ export function createTimesheetData(
         timeOff.standingTimeOff(workerId, from, to),
       ]);
       const byDate = new Map(rows.map((row) => [row.date, row]));
+      const corrections = await correctionsOf(
+        rows.filter(({ changed }) => changed).map(({ id }) => id),
+      );
       const days: TimesheetDay[] = [];
       for (let date = from; date <= to; date = addDays(date, 1)) {
         const row = byDate.get(date);
@@ -248,6 +300,8 @@ export function createTimesheetData(
           version: row?.version ?? 0,
           stretches: row?.stretches ?? [],
           notWorked: row?.notWorked ?? false,
+          changed: row?.changed ?? false,
+          corrections: (row && corrections.get(row.id)) ?? [],
           day: calendar ? dayOf(calendar, date) : { kind: "working" },
           employed:
             date >= startDate && (leavingDate === null || date <= leavingDate),
@@ -342,6 +396,11 @@ export function createTimesheetData(
               },
             };
           }
+          const correction = isCorrection(day.date, before, now);
+          const reason = day.reason?.trim() ?? "";
+          if (correction && reason === "") {
+            return { ok: false, failure: "reasonNeeded" };
+          }
           const written = [
             "id",
             "workerId",
@@ -358,6 +417,7 @@ export function createTimesheetData(
                 .set({
                   stretches: JSON.stringify(stretches),
                   notWorked: day.notWorked,
+                  ...(correction ? { changed: true } : {}),
                   version: current.version + 1,
                   updatedAt: sql<Date>`now()`,
                   updatedBy: author,
@@ -378,13 +438,35 @@ export function createTimesheetData(
                 })
                 .returning(written)
                 .executeTakeFirstOrThrow();
-          const changedBefore = await addChange(trx, {
-            record,
-            kind: current ? "edited" : "added",
-            by: author,
-            before: current ? changeFields(current) : null,
-            after: changeFields(row),
-          });
+          // Its Change holds the whole day before and after, Stretches
+          // and Not worked, not only what changed (ADR 0080).
+          const changedBefore = current ? dayFields(current) : null;
+          await trx
+            .insertInto("history")
+            .values({
+              id: newId(),
+              recordKind: record,
+              recordId: row.id,
+              version: row.version,
+              kind: current ? "edited" : "added",
+              author: JSON.stringify({
+                id: author.id,
+                name: author.name,
+                email: author.email,
+              }),
+              before: changedBefore && JSON.stringify(changedBefore),
+              after: JSON.stringify(
+                current
+                  ? dayFields(row)
+                  : {
+                      workerId: row.workerId,
+                      date: row.date,
+                      ...dayFields(row),
+                    },
+              ),
+              ...(correction ? { reason } : {}),
+            })
+            .execute();
           const timesheetDay: TimesheetDayRecord = {
             workerId: row.workerId,
             date: row.date,
@@ -402,6 +484,7 @@ export function createTimesheetData(
               by: author,
               timesheetDay,
               ...(changedBefore ? { before: changedBefore } : {}),
+              ...(correction ? { reason } : {}),
             },
           } satisfies TimesheetDayChangedEvent);
           announced = true;

@@ -254,7 +254,7 @@ describe("saving a day", () => {
         notWorked: true,
         version: 1,
       },
-      now,
+      new Date("2026-06-05T18:00:00Z"),
     );
 
     expect(saved).toMatchObject({
@@ -299,7 +299,7 @@ describe("saving a day", () => {
         notWorked: false,
         version: 1,
       },
-      now,
+      new Date("2026-06-08T18:00:00Z"),
     );
 
     expect(saved).toMatchObject({ ok: true, value: { version: 2 } });
@@ -358,6 +358,154 @@ describe("saving a day", () => {
         now,
       ),
     ).toMatchObject({ ok: true });
+  });
+});
+
+describe("a Correction (ADR 0080)", () => {
+  // Monday 1 June's Correction line is 12:00 UTC on Tuesday 2 June.
+  const onTheDay = new Date("2026-06-01T20:00:00Z");
+  const beforeTheLine = new Date("2026-06-02T11:59:00Z");
+  const atTheLine = new Date("2026-06-02T12:00:00Z");
+
+  /** Saves Kenji's 1 June as the Stretch `start`–`end`, with `version` and `reason`. */
+  const saveJune1 = (
+    start: string,
+    end: string,
+    version: number,
+    at: Date,
+    reason?: string,
+  ) =>
+    createTimesheetData(db, user(kenji), publisher).saveDay(
+      {
+        workerId: kenji.id,
+        date: "2026-06-01",
+        stretches: [stretch(start, end)],
+        notWorked: false,
+        version,
+        ...(reason === undefined ? {} : { reason }),
+      },
+      at,
+    );
+  const june1 = async () =>
+    (await data.days(kenji.id, "2026-06-01", "2026-06-01"))[0]!;
+
+  beforeAll(async () => {
+    const first = await saveJune1("09:00", "17:00", 0, onTheDay);
+    if (!first.ok) throw new Error(first.failure);
+  });
+
+  it("isn't a change before the day's line: no reason, not Changed", async () => {
+    const saved = await saveJune1("09:00", "17:30", 1, beforeTheLine);
+
+    expect(saved).toMatchObject({ ok: true, value: { version: 2 } });
+    expect(await june1()).toMatchObject({ changed: false, corrections: [] });
+  });
+
+  it("is refused without a reason from the line on", async () => {
+    expect(await saveJune1("08:30", "17:30", 2, atTheLine)).toEqual({
+      ok: false,
+      failure: "reasonNeeded",
+    });
+    expect(await saveJune1("08:30", "17:30", 2, atTheLine, "  ")).toEqual({
+      ok: false,
+      failure: "reasonNeeded",
+    });
+    expect(await june1()).toMatchObject({ version: 2, changed: false });
+  });
+
+  it("keeps its reason on its Change and its Event, and marks the day Changed", async () => {
+    publisher.published.length = 0;
+
+    const saved = await saveJune1(
+      "08:30",
+      "17:30",
+      2,
+      atTheLine,
+      " Started early for the audit ",
+    );
+
+    expect(saved).toMatchObject({ ok: true, value: { version: 3 } });
+    const day = await june1();
+    expect(day).toMatchObject({
+      changed: true,
+      corrections: [
+        {
+          by: user(kenji),
+          at: iso,
+          reason: "Started early for the audit",
+          before: { stretches: [stretch("09:00", "17:30")], notWorked: false },
+        },
+      ],
+    });
+    const { changes } = await readHistory(db, {
+      record: "timesheet-day",
+      id: day.id!,
+    });
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      version: 3,
+      reason: "Started early for the audit",
+      before: { stretches: [stretch("09:00", "17:30")], notWorked: false },
+      after: { stretches: [stretch("08:30", "17:30")], notWorked: false },
+    });
+    expect(publisher.published).toEqual([
+      expect.objectContaining({
+        detailType: "Timesheet day changed",
+        detail: expect.objectContaining({
+          reason: "Started early for the audit",
+          before: { stretches: [stretch("09:00", "17:30")], notWorked: false },
+        }),
+      }),
+    ]);
+  });
+
+  it("stays Changed after later saves, each Correction kept with its reason", async () => {
+    const saved = await saveJune1(
+      "08:00",
+      "17:30",
+      3,
+      new Date("2026-06-10T09:00:00Z"),
+      "Badge log says 08:00",
+    );
+
+    expect(saved).toMatchObject({ ok: true, value: { version: 4 } });
+    expect(await june1()).toMatchObject({
+      changed: true,
+      corrections: [
+        {
+          reason: "Badge log says 08:00",
+          before: { stretches: [stretch("08:30", "17:30")] },
+        },
+        {
+          reason: "Started early for the audit",
+          before: { stretches: [stretch("09:00", "17:30")] },
+        },
+      ],
+    });
+  });
+
+  it("isn't a late first record, which needs no reason and isn't Changed", async () => {
+    const saved = await createTimesheetData(db, user(kenji), publisher).saveDay(
+      {
+        workerId: kenji.id,
+        date: "2026-05-04",
+        stretches: [],
+        notWorked: true,
+        version: 0,
+        reason: "Forgot",
+      },
+      now,
+    );
+
+    expect(saved).toMatchObject({ ok: true, value: { version: 1 } });
+    const [day] = await data.days(kenji.id, "2026-05-04", "2026-05-04");
+    expect(day).toMatchObject({ changed: false, corrections: [] });
+    const { changes } = await readHistory(db, {
+      record: "timesheet-day",
+      id: day!.id!,
+    });
+    expect(changes[0]).toMatchObject({ kind: "added" });
+    expect(changes[0]).not.toHaveProperty("reason");
   });
 });
 

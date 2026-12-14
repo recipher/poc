@@ -9,7 +9,7 @@ import { timesheetText } from "../lib/policies";
 import { sectionPaths } from "../lib/sections";
 import { myTimesheetOf, notPermitted } from "../lib/sections.server";
 import { mondayOf } from "../lib/timesheet";
-import { todayContext } from "../lib/today.server";
+import { nowOn, todayContext } from "../lib/today.server";
 
 import type { Route } from "./+types/my-timesheet";
 
@@ -31,6 +31,7 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     workerId: mine.workerId,
     monday,
     today,
+    now: nowOn(today).toISOString(),
     days,
     writable: mine.access.writable,
     timesheet: timesheetText(mine.access.timesheet),
@@ -61,7 +62,8 @@ const weekHref = (monday: string) =>
  * (ADR 0068).
  */
 export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
-  const { workerId, monday, today, days, writable, timesheet } = loaderData;
+  const { workerId, monday, today, now, days, writable, timesheet } =
+    loaderData;
   useNudges({ kinds: ["worker"], id: workerId });
   return (
     <main className="flex flex-col gap-4 p-6">
@@ -77,6 +79,7 @@ export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
         days={days}
         monday={monday}
         today={today}
+        now={now}
         writable={writable}
         weekHref={weekHref}
       />

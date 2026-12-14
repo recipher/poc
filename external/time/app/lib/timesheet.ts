@@ -45,6 +45,20 @@ export const totalWorked = (stretches: readonly Stretch[]) =>
 export const stretchText = (stretch: Stretch) =>
   `${stretch.start}–${stretch.end}${endsNextDay(stretch) ? " (+1)" : ""}`;
 
+/** What a day holds, as the pages say it: its Stretches, "Not worked", or "Nothing". */
+export const recordText = ({
+  stretches,
+  notWorked,
+}: {
+  stretches: readonly Stretch[];
+  notWorked: boolean;
+}) =>
+  notWorked
+    ? "Not worked"
+    : stretches.length > 0
+      ? stretches.map(stretchText).join(", ")
+      : "Nothing";
+
 /** Minutes as the pages say them: "7h 45m", "8h" or "45m". */
 export function durationText(minutes: number) {
   const hours = Math.floor(minutes / 60);
@@ -112,6 +126,21 @@ export function stretchesProblem(
   return undefined;
 }
 
+/**
+ * Whether a save at `now` of the day `date`, which holds `before`, is a
+ * Correction (ADR 0080): the day had a record, Stretches or Not worked,
+ * and it's 12:00 UTC the day after or later, when it could turn Missing.
+ * A first record, however late, and a change before that line are entry.
+ */
+export function isCorrection(
+  date: string,
+  before: { stretches: readonly Stretch[]; notWorked: boolean },
+  now: Date,
+) {
+  const recorded = before.notWorked || before.stretches.length > 0;
+  return recorded && now >= new Date(`${addDays(date, 1)}T12:00:00Z`);
+}
+
 /** The Monday of the week `date` falls in: weeks start on Monday. */
 export const mondayOf = (date: string) => addDays(date, 1 - isoWeekdayOf(date));
 
@@ -126,6 +155,7 @@ export type SaveDayRefusal =
   | "tooLong"
   | "overlaps"
   | "stale"
+  | "reasonNeeded"
   | "beforeStartDate"
   | "afterLeavingDate";
 
@@ -140,6 +170,7 @@ export const saveDayMessages = {
   tooLong: "A stretch must be shorter than 24 hours.",
   overlaps: "Two stretches overlap. Change one so they don’t.",
   stale: "This day changed while you were editing it. Look again and redo it.",
+  reasonNeeded: "Say why you’re changing this day.",
   beforeStartDate: "This day is before the worker’s start date.",
   afterLeavingDate: "This day is after the worker’s leaving date.",
 } as const satisfies Record<SaveDayRefusal, string>;
