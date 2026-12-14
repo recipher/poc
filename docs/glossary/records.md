@@ -54,11 +54,11 @@ A **Worker**, **Account** or **Legal Entity** taken out of everyday use without 
 _Avoid_: Deleted, removed, inactive
 
 **Change**:
-One write to a **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy** or **Carry-over** that altered it, as kept by the **App** that owns it: by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**, and nor is making an **Adjustment**.
+One write to a **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy**, **Carry-over** or day of a **Timesheet** that altered it, as kept by the **App** that owns it: by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**, and nor is making an **Adjustment**.
 _Avoid_: Audit entry, audit log, revision, version, Event
 
 **History**:
-Every **Change** to one **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy** or **Carry-over**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
+Every **Change** to one **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy**, **Carry-over** or day of a **Timesheet**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
 _Avoid_: Audit log, audit trail, changelog
 
 **Copy**:
