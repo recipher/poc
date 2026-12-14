@@ -27,6 +27,7 @@ import {
   unheldWorker,
   users,
   workforceManagerOf,
+  yearEndingWorker,
 } from "./config.ts";
 
 await up();
@@ -85,6 +86,13 @@ const tuples = [
     relation: "account",
     object: `worker:${unheldWorker}`,
   },
+  // Worker's drain puts Aoife Byrne on the platform, so alice, the
+  // Administrator, manages her time, for `carry-over.spec.ts`.
+  {
+    user: "platform:poc",
+    relation: "platform",
+    object: `worker:${yearEndingWorker.id}`,
+  },
 ];
 
 // Through the local OpenFGA's API, which takes no credentials.
@@ -104,5 +112,5 @@ if (!written.ok) {
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
 console.log(
-  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's and kenji's tuples`,
+  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's and kenji's tuples and Aoife Byrne's platform`,
 );
