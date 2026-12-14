@@ -32,6 +32,6 @@ One product made of separately built and deployed web apps, shown to the user in
 - **Entities → Records**: every **Legal Entity** has a **History**, whose **Changes** are by an **Administrator** or **System**
 - **Records → Time**: a **Worker**'s **Effective Policy** comes from their **Account** and **Country**, and their **Entitlements** are cut down to the part of the **Leave year** between their **Start date** and **Leaving date**
 - **Identity → Time**: a **Worker**'s **Approvers** are their **Account**'s **Account Owner** and **Workforce managers**, and every **Administrator**; only **Administrators** set **Policies**
-- **Time → Notifications**: a request for **Leave** is told to the **Worker**'s **Account**'s **Approvers**, and what others do to a **Worker**'s **Time off** is told to the **Worker**
-- **Time → Records**: every **Time off**, **Type** and **Policy** has a **History**, and Time announces **Events** for **Time off** and **Types**; an **Adjustment** has neither
+- **Time → Notifications**: a request for **Leave** is told to the **Worker**'s **Account**'s **Approvers**, what others do to a **Worker**'s **Time off** is told to the **Worker**, and so, once, is a **Carry-over** about to expire with days unused
+- **Time → Records**: every **Time off**, **Type**, **Policy** and **Carry-over** has a **History**, and Time announces **Events** for **Time off** and **Types**, and for a **Carry-over** about to expire; an **Adjustment** has neither
 - **Entities → Time**: a **Worker**'s **Leave** and **Absence** are counted in their own **Working days**, from their **Country**'s **Working week** and **Holidays** and their **Account**'s **Closures** and **Worked Holidays**
