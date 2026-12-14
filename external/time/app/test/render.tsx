@@ -84,6 +84,7 @@ const noTimesheets: TimesheetData = {
     timesheet: { state: "off" },
   }),
   days: async () => [],
+  missingDays: async () => [],
   saveDay: async () => ({ ok: false, failure: "readOnly" }),
 };
 

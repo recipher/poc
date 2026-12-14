@@ -1,15 +1,15 @@
 import { useNudges } from "@poc/nudge/react-router";
-import { redirect } from "react-router";
+import { Link, redirect } from "react-router";
 
 import { WeekSheet } from "../components/week-sheet";
 import { saveDayAction } from "../data/timesheet-actions.server";
 import { timesheetDataContext } from "../data/timesheet.server";
-import { addDays, isIsoDate } from "../lib/days";
+import { addDays, isIsoDate, weekdayShortText } from "../lib/days";
 import { timesheetText } from "../lib/policies";
 import { sectionPaths } from "../lib/sections";
 import { myTimesheetOf, notPermitted } from "../lib/sections.server";
 import { mondayOf } from "../lib/timesheet";
-import { todayContext } from "../lib/today.server";
+import { nowOn, todayContext } from "../lib/today.server";
 
 import type { Route } from "./+types/my-timesheet";
 
@@ -24,14 +24,17 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const today = context.get(todayContext);
   const asked = new URL(request.url).searchParams.get("week") ?? "";
   const monday = mondayOf(isIsoDate(asked) ? asked : today);
-  const days = await context
-    .get(timesheetDataContext)
-    .days(mine.workerId, monday, addDays(monday, 6));
+  const timesheets = context.get(timesheetDataContext);
+  const [days, missing] = await Promise.all([
+    timesheets.days(mine.workerId, monday, addDays(monday, 6)),
+    timesheets.missingDays(mine.workerId, nowOn(today)),
+  ]);
   return {
     workerId: mine.workerId,
     monday,
     today,
     days,
+    missing,
     writable: mine.access.writable,
     timesheet: timesheetText(mine.access.timesheet),
   };
@@ -57,11 +60,12 @@ const weekHref = (monday: string) =>
 
 /**
  * My timesheet: the Worker's Week sheet, read-only when their Timesheet is
- * Off or they're Archived. It refetches when a Nudge names the Worker
+ * Off or they're Archived, under their Missing days, each opening its week. It refetches when a Nudge names the Worker
  * (ADR 0068).
  */
 export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
-  const { workerId, monday, today, days, writable, timesheet } = loaderData;
+  const { workerId, monday, today, days, missing, writable, timesheet } =
+    loaderData;
   useNudges({ kinds: ["worker"], id: workerId });
   return (
     <main className="flex flex-col gap-4 p-6">
@@ -73,6 +77,30 @@ export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
             : "Your timesheet is read-only."}
         </p>
       </div>
+      {missing.length > 0 && (
+        <section
+          aria-labelledby="missing-days"
+          className="flex flex-col gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950"
+        >
+          <h2 id="missing-days" className="font-medium">
+            Missing
+          </h2>
+          <p className="text-muted-foreground">
+            {missing.length === 1
+              ? "1 day needs a record."
+              : `${missing.length} days need a record.`}
+          </p>
+          <ul className="flex flex-wrap gap-x-3 gap-y-1">
+            {missing.map((date) => (
+              <li key={date}>
+                <Link to={weekHref(mondayOf(date))} className="underline">
+                  {weekdayShortText(date)}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <WeekSheet
         days={days}
         monday={monday}

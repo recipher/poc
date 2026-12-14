@@ -32,6 +32,7 @@ const inigo = inCountry("ES");
 const archived = inCountry("SN");
 const switchedOff = inCountry("UY");
 const nobody = inCountry("BO");
+const kenji = inCountry("JP");
 
 const userOf = (worker: { name: string; email: string }) => ({
   id: `auth0|${worker.email}`,
@@ -63,10 +64,12 @@ async function setTimesheet(country: Country, timesheet: Timesheet) {
 }
 
 beforeAll(async () => {
-  await setTimesheet("ES", { state: "required", from: "2026-01-05" });
+  // From today, so nothing of Inigo's is Missing to crowd the Week sheet.
+  await setTimesheet("ES", { state: "required", from: "2026-06-15" });
   await setTimesheet("NL", { state: "optional" });
   await setTimesheet("SN", { state: "required", from: "2026-01-05" });
   await setTimesheet("UY", { state: "optional" });
+  await setTimesheet("JP", { state: "required", from: "2026-06-08" });
   await createTimesheetData(db, userOf(switchedOff), memoryPublisher()).saveDay(
     {
       workerId: switchedOff.id,
@@ -401,6 +404,66 @@ describe("recording a day", () => {
     fireEvent.click(await screen.findByText("Fri 14 Oct"));
     expect(
       screen.queryByRole("button", { name: "Save" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
+describe("Missing days", () => {
+  /** The Missing days listed above the Week sheet. */
+  const missing = async () =>
+    within(await screen.findByRole("region", { name: "Missing" }))
+      .getAllByRole("link")
+      .map((link) => link.textContent);
+
+  it("are listed above the Week sheet, each opening its week", async () => {
+    renderAt("/my-timesheet", data, ownerOf(kenji));
+
+    expect(await missing()).toEqual([
+      "Mon 8 Jun",
+      "Tue 9 Jun",
+      "Wed 10 Jun",
+      "Thu 11 Jun",
+      "Fri 12 Jun",
+    ]);
+    fireEvent.click(
+      within(screen.getByRole("region", { name: "Missing" })).getByRole(
+        "link",
+        { name: "Wed 10 Jun" },
+      ),
+    );
+    await waitFor(() =>
+      expect(location()).toBe("/my-timesheet?week=2026-06-08"),
+    );
+  });
+
+  it("lose a day once it's recorded or marked Not worked", async () => {
+    renderAt("/my-timesheet?week=2026-06-08", data, ownerOf(kenji));
+
+    await missing();
+    fireEvent.click(within(row("Mon 8 Jun")).getByText("Mon 8 Jun"));
+    fillStretch(0, "09:00", "17:00");
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await savedRow("Mon 8 Jun");
+    fireEvent.click(within(row("Tue 9 Jun")).getByText("Tue 9 Jun"));
+    fireEvent.click(screen.getByRole("button", { name: "Not worked" }));
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    await savedRow("Tue 9 Jun");
+
+    await waitFor(async () =>
+      expect(await missing()).toEqual([
+        "Wed 10 Jun",
+        "Thu 11 Jun",
+        "Fri 12 Jun",
+      ]),
+    );
+  });
+
+  it("aren't listed for a Worker whose Timesheet is Optional", async () => {
+    renderAt("/my-timesheet", data, ownerOf(sanne));
+
+    await screen.findByRole("heading", { name: "My timesheet", level: 1 });
+    expect(
+      screen.queryByRole("region", { name: "Missing" }),
     ).not.toBeInTheDocument();
   });
 });
