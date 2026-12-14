@@ -15,7 +15,7 @@ import {
   timeUrl,
   users,
 } from "./config.ts";
-import { attachBroker, putEvents } from "./nudges.ts";
+import { acceptedEvents, attachBroker, putEvents } from "./nudges.ts";
 
 const stub = createStub({
   url: stubUrl,
@@ -29,8 +29,9 @@ const stub = createStub({
     },
   ],
   users,
-  // Time's Events, at `AWS_ENDPOINT_URL_EVENTBRIDGE`.
-  answer: putEvents,
+  // Time's Events, at `AWS_ENDPOINT_URL_EVENTBRIDGE`, and the list of
+  // them a spec checks.
+  answer: async (ctx) => (await putEvents(ctx)) || acceptedEvents(ctx),
 });
 
 const server = serveStub(stub, { port: stubPort, keyFile, certificateFile });

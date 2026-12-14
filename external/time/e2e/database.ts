@@ -1,6 +1,7 @@
 // Makes the suite's database afresh, migrated and seeded with Time's Copies
 // of the platform's seeded Workers and Accounts and its own records, then
-// Archives one seeded Worker's Copy and adds alice's own through `receive`:
+// Archives one seeded Worker's Copy and adds alice's own through `receive`,
+// and gives Kenji Watanabe a Timesheet with a day recorded:
 // run by the global setup, under `tsx`, since it imports the vendored
 // `@poc/db`.
 //
@@ -12,16 +13,21 @@ import { createDb } from "@poc/db";
 import { appConnection, recreateDatabase, up } from "@poc/db/local";
 import { workerDetailTypes, workerSource } from "@poc/events";
 
+import { createPoliciesData } from "../app/data/policies.server.ts";
 import { receive } from "../app/data/receive.server.ts";
+import { createTimesheetData } from "../app/data/timesheet.server.ts";
 import { time } from "../db/local.ts";
 import { localSeedOn } from "../db/seed.ts";
 import { seededAccount } from "../db/seeded-accounts.ts";
+import { seededWorker, seedingInOne, valueOf } from "../db/seed-writing.ts";
 import type { DB } from "../db/types.ts";
 import {
   administratorsWorker,
+  askingWorker,
   archivedWorker,
   e2eConnection,
   e2eDatabase,
+  kenjisRecordedDay,
   today,
   users,
 } from "./config.ts";
@@ -111,6 +117,44 @@ try {
       },
     },
     today,
+  );
+
+  // Kenji's Timesheet, for tom's Correction from Team's Timesheet tab:
+  // Brightside Homes' Policy in Japan makes it Required from 1 June,
+  // whatever Japan's own comes to (`policies.spec.ts` changes that), and
+  // he recorded a day that evening. Written as the seed writes, sending
+  // nothing.
+  await seedingInOne(
+    db,
+    async () => true,
+    async (db, publisher) => {
+      const policies = createPoliciesData(db, by, publisher);
+      const policy = valueOf(
+        await policies.addPolicy("JP", seededAccount("Brightside Homes")),
+        "add Brightside Homes' Policy in Japan",
+      );
+      valueOf(
+        await policies.setTimesheet(policy.id, {
+          state: "required",
+          from: "2026-06-01",
+        }),
+        "make Kenji's Timesheet Required",
+      );
+      const kenji = seededWorker(askingWorker.name);
+      valueOf(
+        await createTimesheetData(db, kenji.author, publisher).saveDay(
+          {
+            workerId: kenji.id,
+            date: kenjisRecordedDay.date,
+            stretches: [kenjisRecordedDay.stretch],
+            notWorked: false,
+            version: 0,
+          },
+          new Date(`${kenjisRecordedDay.date}T18:00:00Z`),
+        ),
+        "record Kenji's day",
+      );
+    },
   );
 } finally {
   await db.destroy();

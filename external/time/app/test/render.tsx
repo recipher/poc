@@ -55,6 +55,10 @@ import TeamWorkerTimeOff, {
   action as teamWorkerTimeOffAction,
   loader as teamWorkerTimeOffLoader,
 } from "../routes/team-worker-time-off";
+import TeamWorkerTimesheet, {
+  action as teamWorkerTimesheetAction,
+  loader as teamWorkerTimesheetLoader,
+} from "../routes/team-worker-timesheet";
 import { loader as workerRedirectLoader } from "../routes/worker-redirect";
 import { loader as workersRedirectLoader } from "../routes/workers-redirect";
 import { TestRoot, TestRootError } from "./test-root";
@@ -192,6 +196,12 @@ export function renderAt(
                         Component: TeamWorkerTimeOff,
                         loader: teamWorkerTimeOffLoader,
                         action: teamWorkerTimeOffAction,
+                      },
+                      {
+                        path: "timesheet",
+                        Component: TeamWorkerTimesheet,
+                        loader: teamWorkerTimesheetLoader,
+                        action: teamWorkerTimesheetAction,
                       },
                       {
                         path: ":year?",

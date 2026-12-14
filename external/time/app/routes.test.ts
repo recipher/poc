@@ -51,6 +51,15 @@ describe("Time's routes", () => {
       ],
     ],
     [
+      "/team/x/timesheet",
+      [
+        "routes/sections.tsx",
+        "routes/team.tsx",
+        "routes/team-worker.tsx",
+        "routes/team-worker-timesheet.tsx",
+      ],
+    ],
+    [
       "/team/x/time-off/2026",
       [
         "routes/sections.tsx",
