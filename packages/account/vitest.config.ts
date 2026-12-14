@@ -12,7 +12,7 @@ export default defineConfig({
     coverage: coverage(["app/**/*.{ts,tsx}", "db/**/*.{ts,tsx}"]),
     testTimeout,
     environment: "jsdom",
-    setupFiles: ["./vitest.setup.ts"],
+    setupFiles: ["../../vitest.console.ts", "./vitest.setup.ts"],
     // A migrated, seeded copy of Account's database for each test file.
     globalSetup: ["./vitest.global-setup.ts"],
   },

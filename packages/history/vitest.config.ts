@@ -6,6 +6,7 @@ export default defineConfig({
   test: {
     coverage: coverage(["src/**/*.ts"]),
     testTimeout,
+    setupFiles: ["../../vitest.console.ts"],
     // A migrated database holding a History, copied for each test file.
     globalSetup: ["./test/global-setup.ts"],
   },

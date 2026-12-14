@@ -22,6 +22,7 @@ export default defineConfig({
         test: {
           name: "root",
           include: ["{infra,scripts}/**/*.test.ts"],
+          setupFiles: ["./vitest.console.ts"],
         },
       },
     ],
