@@ -67,7 +67,7 @@ _Avoid_: Assigned policy, resolved policy, applicable policy
 ### Timesheets
 
 **Timesheet**:
-One **Worker**'s record of when they worked, day by day, each day as one or more **Stretches**. It is kept day by day as it's entered: nobody submits a week or a month of it. Their **Effective Policy** makes it Required, from a date, so their days from then until their **Leaving date** need a record; Optional, so they may record but needn't; or Off, so they can't. An **Account Policy** may raise its **Country Policy**'s setting but never lower it. It is the **Worker**'s own record and nobody approves it.
+One **Worker**'s record of when they worked, day by day, each day as one or more **Stretches**. It is kept day by day as it's entered: nobody submits a week or a month of it. Their **Effective Policy** makes it Required, from a date, so their days from then until their **Leaving date** need a record; Optional, so they may record but needn't; or Off, so they can't. An **Account Policy** may raise its **Country Policy**'s setting but never lower it. It is the **Worker**'s own record and nobody approves it, though their **Approvers** may make a **Correction** to it. It is kept for good, and nobody may change it while the **Worker** is **Archived**.
 _Avoid_: Time record, attendance, hours, registro, clocking, Schedule (an **Entities** term)
 
 **Stretch**:
@@ -85,6 +85,10 @@ _Avoid_: Day off, absent, zero hours, Time off
 **Missing**:
 A day gone of a **Worker**'s **Timesheet** that needs a record and has none: a **Working day** from the date their **Timesheet** became Required, and not before their **Start date**, up to their **Leaving date**, without **Standing** Time off on both of its **Half days**, and with no **Stretch** and not marked **Not worked**. A day covered by Time off that is later **Declined** or **Cancelled** may turn Missing. Days outside a **Worker**'s employment can't be recorded, and days that aren't **Working days** never need a record, though a **Worker** may record them, as they may a day of Time off.
 _Avoid_: Gap, outstanding, overdue, unrecorded
+
+**Correction**:
+A change to a day of a **Timesheet** that already had a record, **Stretches** or **Not worked**, made once that day could be **Missing**: from midday UTC the day after. It needs a reason, keeps what it replaced in the day's **History**, and marks the day as changed. The **Worker** may make one to any day of their employment, and so may their **Approvers**, who tell them so. Recording a day for the first time, however late, is not one, and nor is changing a day before that midday.
+_Avoid_: Edit, amendment, adjustment (an **Adjustment** is to an **Entitlement**)
 
 ### Deciding
 
