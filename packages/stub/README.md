@@ -21,4 +21,4 @@ It isn't on `@poc/frame`'s contract list ([ADR 0024](../../docs/adr/0024-the-she
 
 ## Tests
 
-`src/stub.test.ts` drives the stub as the packages do. They don't check its certificate (`NODE_TLS_REJECT_UNAUTHORIZED=0`, which Node warns about).
+`src/stub.test.ts` drives the stub as the packages do, trusting its certificate with `tls.setDefaultCACertificates`.
