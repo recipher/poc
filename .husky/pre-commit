@@ -1,3 +1,2 @@
 # Fast checks on what is staged. CI runs typecheck, lint, format and tests.
-node scripts/check-sst-env.ts
 npx lint-staged

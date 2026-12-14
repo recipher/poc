@@ -10,5 +10,5 @@
     "isolatedModules": false,
     "erasableSyntaxOnly": false
   },
-  "include": ["sst.config.ts", "sst-env.d.ts", "infra"]
+  "include": ["sst.config.ts", "sst-resource.d.ts", "infra"]
 }

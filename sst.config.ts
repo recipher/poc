@@ -26,6 +26,10 @@ export default $config({
         auth0: "3.57.0",
         random: "4.21.6",
       },
+      // External Apps are SST apps of their own, which write their own
+      // sst-env.d.ts; without this, the Shell's runs overwrite it with one
+      // that points at the root's.
+      types: { ignore: ["external"] },
     };
   },
   async run() {

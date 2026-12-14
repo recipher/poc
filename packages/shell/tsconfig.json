@@ -9,7 +9,7 @@
   },
   "include": [
     "app",
-    "sst-env.d.ts",
+    "../../sst-resource.d.ts",
     "**/.server/**/*",
     "**/.client/**/*",
     ".react-router/types/**/*",
