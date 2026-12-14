@@ -39,7 +39,7 @@ The section of the Time **App** where a **User** who is a **Worker** records the
 _Avoid_: My time, my hours, time tracking
 
 **Team**:
-The section of the Time **App** where a **User** sees the **Workers** they are an **Approver** of, with their **Time off** and **Balances**, decides their requests and records for them. Nobody sets a Team: it is whoever the **User** is an **Approver** of at that moment, and is not a group of **Workers**.
+The section of the Time **App** where a **User** sees the **Workers** they are an **Approver** of, with their **Time off**, **Balances** and **Timesheets**, decides their requests, records Time off for them, and records and corrects their **Timesheets**. Nobody sets a Team: it is whoever the **User** is an **Approver** of at that moment, and is not a group of **Workers**.
 _Avoid_: Team (as a group of **Workers**), department, direct reports, my people
 
 ### Policies
