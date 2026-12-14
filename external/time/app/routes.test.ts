@@ -24,11 +24,39 @@ describe("Time's routes", () => {
     ],
     [
       "/team/x",
-      ["routes/sections.tsx", "routes/team.tsx", "routes/team-worker.tsx"],
+      [
+        "routes/sections.tsx",
+        "routes/team.tsx",
+        "routes/team-worker.tsx",
+        "routes/team-worker-time-off.tsx",
+      ],
     ],
     [
       "/team/x/2026",
-      ["routes/sections.tsx", "routes/team.tsx", "routes/team-worker.tsx"],
+      [
+        "routes/sections.tsx",
+        "routes/team.tsx",
+        "routes/team-worker.tsx",
+        "routes/team-worker-time-off.tsx",
+      ],
+    ],
+    [
+      "/team/x/time-off",
+      [
+        "routes/sections.tsx",
+        "routes/team.tsx",
+        "routes/team-worker.tsx",
+        "routes/team-worker-time-off.tsx",
+      ],
+    ],
+    [
+      "/team/x/time-off/2026",
+      [
+        "routes/sections.tsx",
+        "routes/team.tsx",
+        "routes/team-worker.tsx",
+        "routes/team-worker-time-off.tsx",
+      ],
     ],
     [
       "/policies",
@@ -85,6 +113,7 @@ describe("Time's routes", () => {
   it.each([
     "/workers/x/edit",
     "/team/x/2026/y",
+    "/team/x/time-off/2026/y",
     "/policies/NL/x/y",
     "/entities",
   ])("have no page for %s, which is not found", (path) => {
