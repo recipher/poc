@@ -75,7 +75,7 @@ One unbroken spell of work starting on one day of a **Timesheet**, from a start 
 _Avoid_: Shift (a planned pattern), entry, punch, clock-in, session
 
 **Break**:
-The gap between one **Stretch**'s end and the next's start on the same day. It is worked out from the **Stretches**, never recorded on its own.
+The gap between one **Stretch**'s end and the next's start on the same day. It is worked out from the **Stretches**, never recorded on its own, and is never time worked: a break that counts as working time is part of a **Stretch**.
 _Avoid_: Rest, pause, lunch
 
 **Not worked**:
