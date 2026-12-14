@@ -5,7 +5,7 @@
     "erasableSyntaxOnly": true
   },
   "include": [
-    "sst-env.d.ts",
+    "../../sst-resource.d.ts",
     "src",
     "handlers",
     "vitest.config.ts",

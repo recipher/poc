@@ -11,7 +11,7 @@
   },
   "include": [
     "sst.config.ts",
-    "sst-env.d.ts",
+    "sst-resource.d.ts",
     "infra",
     // `platformLinks()`, for External Apps' configs: it uses SST's globals.
     "packages/auth/src/platform-links.ts",

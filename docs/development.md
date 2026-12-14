@@ -174,6 +174,14 @@ The `NOVU_SES_*` three are for a stage that sends email by an existing SES ident
 
 With `--stage <stage>`, it reads `.env.<stage>` instead of `.env` if that exists, so a deployed stage's values never mix with the dev tenant's. Without `.env.<stage>`, it reads `.env`. Values go to `sst` on stdin, so they don't show in the process list.
 
+## Link types
+
+`Resource`'s links are typed by a hand-kept `sst-resource.d.ts`: the root's, which each package that reads `Resource` includes in its `tsconfig.json`, and each External App's own. It types every stage's links, including those only some stages have (`Novu`, FGA `credentials`).
+
+SST's own `sst-env.d.ts` files are gitignored and left out of every typecheck. `sst dev` and `sst deploy` rewrite them each time they run, from the links of that one stage, in every directory with a `package.json` under the SST app (`sst install`, and so `npm ci`, leaves them alone). The root app skips `external/` (`types.ignore` in `sst.config.ts`), so an External App's comes from its own app.
+
+When `infra/` adds a link, add its block to the `sst-resource.d.ts` the code reading it type-checks against: copy it from the `sst-env.d.ts` your next `sst dev` writes, or write it from the link's properties.
+
 ## Events
 
 Worker and Account announce each change to their records as an Event, Worker, Account and Home keep Copies from them, and Access makes Worker and Account Owners' Users from them ([ADR 0014](adr/0014-apps-share-data-by-events-into-copies.md), [`@poc/events`](../packages/events/README.md)).
@@ -391,7 +399,7 @@ An Unmigrated Application is listed in the Shell's sidebar as a link that leaves
 
 1. **The list**: add its entry to `unmigratedApplications` in `packages/chrome/src/apps.ts` (a slug no App takes, label, a Heroicon, `gated` if FGA decides who sees it, and `after`), and cover it in `apps.test.ts`.
 2. **The address**: add a function giving its address on each stage to `infra/unmigrated.ts`, with its `sst dev` address as a constant, and cover it in `infra/unmigrated.test.ts`.
-3. **The link**: declare an `sst.Linkable` named after it, with that function's `url`, in `infra/<slug>.ts` (see `infra/payroll.ts`), and link it to the Shell only, in `infra/shell.ts`. Add its link to `unmigratedLinks` in `packages/shell/app/lib/apps.server.ts`, and to the root `sst-env.d.ts` by hand.
+3. **The link**: declare an `sst.Linkable` named after it, with that function's `url`, in `infra/<slug>.ts` (see `infra/payroll.ts`), and link it to the Shell only, in `infra/shell.ts`. Add its link to `unmigratedLinks` in `packages/shell/app/lib/apps.server.ts`, and its type to the root `sst-resource.d.ts` ([Link types](#link-types)).
 4. **The e2e**: give the Shell its link at the `sst dev` address, as `SST_RESOURCE_<Name>` in `packages/e2e/playwright.config.ts`'s Shell environment.
 5. **FGA**, if it's gated: add its slug to `gatedUnmigratedApplications` in `packages/fga/src/model.ts`, and its fixed tuples to `fixedTuples` there (its `platform`, and whatever decides who views it, as Payroll's `account_app`), covered in `model.test.ts` and `model/model.fga.yaml`'s scenarios.
 
@@ -405,7 +413,7 @@ One reviewed platform change admits an External App ([ADR 0023](adr/0023-externa
 
 1. **The list**: add its entry to `apps` in `packages/chrome/src/apps.ts` (slug, label, a Heroicon, `gated` if FGA decides who sees it, and any `placement`), and cover it in `apps.test.ts`. Nothing marks it as External, and `AppSlug` stays strict.
 2. **The hostname**: add its slug to `ExternalApp` in `infra/domain.ts`, and its label and dev port (the next free one) to the hostname table there.
-3. **The link**: declare an `sst.Linkable` named after it, with `url: hostUrl("<slug>")`, in `infra/<slug>.ts` (see `infra/holidays.ts`), and link it to the Shell in `infra/shell.ts`. Add its case to `appUrl` in `packages/shell/app/lib/apps.server.ts`, and its link to `sst-env.d.ts`.
+3. **The link**: declare an `sst.Linkable` named after it, with `url: hostUrl("<slug>")`, in `infra/<slug>.ts` (see `infra/holidays.ts`), and link it to the Shell in `infra/shell.ts`. Add its case to `appUrl` in `packages/shell/app/lib/apps.server.ts`, and its type to the root `sst-resource.d.ts` ([Link types](#link-types)).
 4. **Safari**: add `<slug>.poc.localhost` to `names` in `scripts/dev-hosts.sh`.
 5. **FGA**, if it's `gated`: add its slug to `gatedApps` in `packages/fga/src/model.ts`, which gives it the fixed tuple `platform:poc` as `platform` on `app:<slug>`, so an Administrator may view it, and add that tuple and its assertions (who may view it, and who may not) to `packages/fga/model/model.fga.yaml`. The model doesn't change. Each stage with FGA needs a client of the External App's own, made by hand (see [A stage's FGA](#a-stages-fga)).
 6. **The e2e Shell**: give it the External App's link with no URL in `packages/e2e/playwright.config.ts`, as on a stage without a domain, since the suite doesn't run it, and list it in the navigation specs (`isolation.spec.ts`, `who-sees-what.spec.ts`).

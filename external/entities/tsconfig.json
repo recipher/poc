@@ -29,7 +29,7 @@
     "db",
     "e2e",
     "scripts",
-    "sst-env.d.ts",
+    "sst-resource.d.ts",
     "**/.server/**/*",
     "**/.client/**/*",
     ".react-router/types/**/*",

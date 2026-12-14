@@ -1,8 +1,10 @@
 # dependencies
 node_modules/
 
-# sst
+# sst, and the sst-env.d.ts it generates for the stage it last ran on
+# (sst-resource.d.ts types every stage's links)
 .sst
+sst-env.d.ts
 
 # react router
 .react-router/
