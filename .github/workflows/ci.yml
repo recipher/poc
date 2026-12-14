@@ -1,5 +1,5 @@
 # The checks CLAUDE.md asks for, on every push to a pull request and to main.
-# The e2e suite still runs on demand only (packages/e2e/README.md).
+# The e2e suite runs nightly and on demand instead (e2e.yml).
 name: CI
 
 on:
