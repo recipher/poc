@@ -3,6 +3,7 @@ import type { RouterContextProvider } from "react-router";
 import type { TimeOffWorker } from "../data/time-off-core.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { type Adjustment, balancesOf, leavesOf, leavesText } from "./balances";
+import type { CarryOver } from "./carry-overs";
 import { clashOf, type Clash } from "./clash";
 import type { EffectivePolicy } from "./effective-policy";
 import { leaveYearBounds, leaveYearOn } from "./leave-year";
@@ -13,7 +14,8 @@ import { todayContext } from "./today.server";
  * it leaves of its Type's Balances, a shortfall warned of, and the clash
  * it makes with the rest of the Worker's Account: none for an Unallocated
  * Worker. `colours` are each Type's place in the palette, `adjustments`
- * the Worker's Adjustments, which their Entitlements include.
+ * and `carryOvers` the Worker's Adjustments and Carry-overs, which their
+ * Entitlements include.
  */
 export async function requestsToDecideOf(
   context: Readonly<RouterContextProvider>,
@@ -22,11 +24,13 @@ export async function requestsToDecideOf(
     policy,
     colours,
     adjustments,
+    carryOvers,
   }: {
     worker: TimeOffWorker;
     policy: EffectivePolicy;
     colours: Record<string, number>;
     adjustments: readonly Adjustment[];
+    carryOvers: readonly CarryOver[];
   },
 ) {
   const today = context.get(todayContext);
@@ -60,6 +64,7 @@ export async function requestsToDecideOf(
       days,
       today,
       adjustments,
+      carryOvers,
     }),
   );
   return Promise.all(

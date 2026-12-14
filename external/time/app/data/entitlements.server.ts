@@ -13,9 +13,11 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import type { Adjustment } from "../lib/balances.ts";
+import type { CarryOver } from "../lib/carry-overs.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
 import { ulid } from "../lib/ulid.ts";
+import { readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
 /** An Adjustment to make: whose, of which Type, and for which Leave year. */
@@ -34,11 +36,13 @@ export interface NewAdjustment {
  * aren't a non-zero number of halves (`notHalves`), it has no reason
  * (`noReason`), Time holds no such Worker in use (`workerNotFound`), or the
  * Type doesn't count against an Entitlement in their Effective Policy
- * (`typeNotCounted`).
+ * (`typeNotCounted`), or the Leave year it's for starts inside one that
+ * has a Carry-over of the Type, which takes no new Adjustment
+ * (`yearClosed`, ADR 0073).
  */
 export type AddAdjustmentResult = Result<
   Adjustment & { workerId: string; madeBy: Author },
-  "notHalves" | "noReason" | "workerNotFound" | "typeNotCounted"
+  "notHalves" | "noReason" | "workerNotFound" | "typeNotCounted" | "yearClosed"
 >;
 
 /** A Worker as the Entitlements tab lists them. */
@@ -77,6 +81,10 @@ export interface EntitlementsData {
   adjustmentsOf(
     workerIds: readonly string[],
   ): Promise<(Adjustment & { workerId: string })[]>;
+  /** Every Carry-over of the Workers with `workerIds`, oldest first. */
+  carryOversOf(
+    workerIds: readonly string[],
+  ): Promise<(CarryOver & { workerId: string })[]>;
   /**
    * The newest `limit` Adjustments, newest first: the Worker with
    * `workerId`'s, or else those of the Workers in use `query` matches as
@@ -90,6 +98,7 @@ export interface EntitlementsData {
   /**
    * Makes an Adjustment, by the User, anchored to the first day of the
    * Leave year it's for, by the Worker's Effective Policy on `today`.
+   * A Leave year with a Carry-over takes none.
    * Refused as `AddAdjustmentResult` says. Insert-only: no Change, no
    * Event.
    */
@@ -260,6 +269,10 @@ export function createEntitlementsData(
       return readAdjustments(db, workerIds);
     },
 
+    carryOversOf(workerIds) {
+      return readCarryOvers(db, workerIds);
+    },
+
     async madeAdjustments({ workerId, query = "", limit }) {
       let read = db
         .selectFrom("adjustments")
@@ -326,6 +339,16 @@ export function createEntitlementsData(
       const year =
         leaveYearOn(policy.leaveYear, today) +
         (input.leaveYear === "next" ? 1 : 0);
+      const leaveYearStart = leaveYearBounds(policy.leaveYear, year).start;
+      const closed = await db
+        .selectFrom("carryOvers")
+        .select("id")
+        .where("workerId", "=", input.workerId)
+        .where("typeId", "=", input.typeId)
+        .where("yearFirstDay", "<=", leaveYearStart)
+        .where("yearLastDay", ">=", leaveYearStart)
+        .executeTakeFirst();
+      if (closed) return { ok: false, failure: "yearClosed" };
       const row = await db
         .insertInto("adjustments")
         .values({
@@ -334,7 +357,7 @@ export function createEntitlementsData(
           typeId: input.typeId,
           days,
           reason,
-          leaveYearStart: leaveYearBounds(policy.leaveYear, year).start,
+          leaveYearStart,
           madeBy: author,
         })
         .returning(adjustmentColumns)

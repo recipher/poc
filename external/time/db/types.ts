@@ -56,6 +56,29 @@ export interface Adjustments {
   workerId: string;
 }
 
+export interface CarryOverGoLive {
+  goLive: string;
+}
+
+export interface CarryOvers {
+  allowance: Numeric;
+  anchor: string;
+  cap: Numeric | null;
+  days: Numeric;
+  deficitCarries: boolean;
+  expiryMonths: number | null;
+  fixedAt: Timestamp | null;
+  id: string;
+  leftOver: Numeric;
+  madeAt: Generated<Timestamp>;
+  remindedAt: Timestamp | null;
+  typeId: string;
+  version: Generated<number>;
+  workerId: string;
+  yearFirstDay: string;
+  yearLastDay: string;
+}
+
 export interface History {
   after: Json;
   at: Generated<Timestamp>;
@@ -201,6 +224,8 @@ export interface WorkingWeekCopies {
 export interface DB {
   accountCopies: AccountCopies;
   adjustments: Adjustments;
+  carryOverGoLive: CarryOverGoLive;
+  carryOvers: CarryOvers;
   history: History;
   holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;
