@@ -124,7 +124,8 @@ interface ClosingWorker {
  * one there is, so running it again changes nothing. Each Worker's are
  * made in their own transaction under their lock (ADR 0067), each with
  * its "added" Change by System; none is announced. Resolves to how many
- * it made.
+ * it made. A Worker's failure is logged and the rest carry on; then it
+ * rejects, saying how many Workers' failed, so that the run shows.
  */
 export async function makeCarryOvers(
   db: Kysely<DB>,
@@ -153,6 +154,7 @@ export async function makeCarryOvers(
       .execute(),
   ]);
   let made = 0;
+  let failed = 0;
   for (const worker of workers) {
     const policy = effectivePolicy({
       policies: inUse,
@@ -177,9 +179,24 @@ export async function makeCarryOvers(
       .execute();
     const has = new Set(there.map(({ typeId }) => typeId));
     if (counting.every(({ type }) => has.has(type.id))) continue;
-    made += await db
-      .transaction()
-      .execute((trx) => makeWorkerCarryOvers(trx, worker, policy, year, today));
+    try {
+      made += await db
+        .transaction()
+        .execute((trx) =>
+          makeWorkerCarryOvers(trx, worker, policy, year, today),
+        );
+    } catch (error) {
+      console.error(
+        `Couldn't make the Carry-overs of Worker ${worker.id}`,
+        error,
+      );
+      failed += 1;
+    }
+  }
+  if (failed > 0) {
+    throw new Error(
+      `Couldn't make the Carry-overs of ${failed} Worker${failed === 1 ? "" : "s"}, after making ${made} for the rest: the next run makes them.`,
+    );
   }
   return made;
 }
