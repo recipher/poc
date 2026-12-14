@@ -120,7 +120,7 @@ export async function receiveWorker(
       version: worker.version,
     });
     if (applied && newer && worker.archived && !held.archived) {
-      await cancelRequested(trx, worker.id);
+      await cancelRequested(trx, worker.id, today);
     }
     if (applied && cause) await recount(trx, [worker.id], today, cause);
     if (!applied || event.detailType === workerAnnouncedDetailType) return;

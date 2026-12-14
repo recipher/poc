@@ -10,7 +10,7 @@ import { addChange } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { balancesOf } from "../lib/balances.ts";
+import { balancesOf, entitlementOf } from "../lib/balances.ts";
 import { carriedOf, type CarryOver } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import {
@@ -286,3 +286,141 @@ const changeFieldsOf = (row: CarryOverRow & { version: number }) => ({
   leftOver: Number(row.leftOver),
   days: Number(row.days),
 });
+
+/**
+ * The causes System gives for fixing a Carry-over again, as its Changes'
+ * `reason`: a fixed list, worded for the History (ADR 0073).
+ */
+export const carryOverCauses = {
+  timeOffChanged: "Time off in the year changed",
+  startDateChanged: "Start date changed",
+  leavingDateChanged: "Leaving date changed",
+  carryOverChanged: "Carry-over into the year changed",
+} as const;
+
+/** A cause System gives for fixing a Carry-over again. */
+export type CarryOverCause =
+  (typeof carryOverCauses)[keyof typeof carryOverCauses];
+
+/**
+ * Fixes again, in `trx`, the Carry-overs of the Worker with `workerId`
+ * whose closed Leave year overlaps `from` to `to`, inclusive, because of
+ * `cause`, then on down the chain: a later one whose Leave year the days
+ * carried of a fixed one count in, for "Carry-over into the year changed",
+ * until nothing changes. Each is fixed by its stored bounds, Allowance and
+ * rule, never today's Policy, the Allowance pro-rated by the Worker's
+ * Start date and Leaving date as their Copy holds them now: what was left
+ * is its year's Balance (Requested Leave counted as used, Open Absence
+ * counted to `today`), and the days carried its carry sum. One whose
+ * figures change sets `fixed_at` and adds an Edited Change by System, with
+ * the cause as its reason; one that comes out the same is left alone.
+ * Nothing is announced. Call it in the write's transaction, under the
+ * Worker's lock (`lockWorker`). Resolves to how many it changed.
+ */
+export async function fixCarryOversAgain(
+  trx: Transaction<DB>,
+  {
+    workerId,
+    from,
+    to,
+    cause,
+    today,
+  }: {
+    workerId: string;
+    from: string;
+    to: string;
+    cause: CarryOverCause;
+    today: string;
+  },
+): Promise<number> {
+  const rows = await trx
+    .selectFrom("carryOvers")
+    .select([...carryOverColumns, "version"])
+    .where("workerId", "=", workerId)
+    .orderBy("anchor")
+    .orderBy("typeId")
+    .execute();
+  const touched = (row: CarryOverRow) =>
+    row.yearFirstDay <= to && row.yearLastDay >= from;
+  if (!rows.some(touched)) return 0;
+  const employment = await trx
+    .selectFrom("workerCopies")
+    .select(["startDate", "leavingDate"])
+    .where("id", "=", workerId)
+    .executeTakeFirst();
+  if (!employment) return 0;
+  const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
+  const [days, adjustments] = await Promise.all([
+    reads.standingDays(
+      workerId,
+      rows.map(({ yearFirstDay }) => yearFirstDay).sort()[0]!,
+      rows
+        .map(({ yearLastDay }) => yearLastDay)
+        .sort()
+        .at(-1)!,
+      today,
+    ),
+    readAdjustments(trx, [workerId]),
+  ]);
+  const carryOvers = rows.map(carryOverOf);
+  const changedIds = new Set<string>();
+  let fixed = 0;
+  for (const [index, row] of rows.entries()) {
+    const was = carryOvers[index]!;
+    const bounds = { start: was.yearFirstDay, end: was.yearLastDay };
+    const ofType = carryOvers.filter(({ typeId }) => typeId === was.typeId);
+    const carriedIn = ofType.some(
+      (other) =>
+        changedIds.has(other.id) &&
+        other.anchor >= bounds.start &&
+        other.anchor <= bounds.end,
+    );
+    const why = touched(row)
+      ? cause
+      : carriedIn
+        ? carryOverCauses.carryOverChanged
+        : undefined;
+    if (why === undefined) continue;
+    const entitlement = entitlementOf(
+      was.allowance,
+      bounds,
+      employment,
+      adjustments.filter(({ typeId }) => typeId === was.typeId),
+      ofType,
+    );
+    const used = days
+      .filter(
+        (day) =>
+          day.typeId === was.typeId &&
+          day.date >= bounds.start &&
+          day.date <= bounds.end,
+      )
+      .reduce((total, { amount }) => total + amount, 0);
+    const leftOver = entitlement.days - used;
+    const carried = carriedOf(leftOver, was.rule);
+    if (leftOver === was.leftOver && carried === was.days) continue;
+    const after = await trx
+      .updateTable("carryOvers")
+      .set({
+        leftOver,
+        days: carried,
+        fixedAt: sql<Date>`now()`,
+        version: sql<number>`version + 1`,
+      })
+      .where("id", "=", was.id)
+      .returning([...carryOverColumns, "version"])
+      .executeTakeFirstOrThrow();
+    await addChange(trx, {
+      record: carryOverRecord,
+      kind: "edited",
+      by: SYSTEM,
+      reason: why,
+      before: changeFieldsOf(row),
+      after: changeFieldsOf(after),
+    });
+    carryOvers[index] = carryOverOf(after);
+    if (carried !== was.days) changedIds.add(was.id);
+    fixed += 1;
+  }
+  return fixed;
+}
