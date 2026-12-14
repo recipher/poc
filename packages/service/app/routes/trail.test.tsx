@@ -93,6 +93,7 @@ function renderTrail(sid: string, sessions: Record<string, Stored>) {
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         path: "/trails/:sid",
         Component: Trail,
         loader,

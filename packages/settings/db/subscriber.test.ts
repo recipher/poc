@@ -55,6 +55,7 @@ function envelope(detailType: string, source: string, detail: unknown) {
 
 describe("SettingsSubscriber", () => {
   it("drops an Email change requested on a stage without SettingsManagement or Novu, without throwing", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     await expect(
       handler(
         envelope("Email change requested", "poc.account", {
@@ -66,6 +67,9 @@ describe("SettingsSubscriber", () => {
         }),
       ),
     ).resolves.toEqual({ batchItemFailures: [] });
+    expect(warn).toHaveBeenCalledWith(
+      "Dropped Email change requested 01KH0000000000000000000EC1: Settings lacks what starting one needs",
+    );
   });
 
   it("acknowledges a Worker announced, starting nothing", async () => {
@@ -102,9 +106,13 @@ describe("SettingsSubscriber", () => {
   });
 
   it("acknowledges a detail-type it doesn't know yet", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     await expect(
       handler(envelope("Something new", "poc.account", {})),
     ).resolves.toEqual({ batchItemFailures: [] });
+    expect(warn).toHaveBeenCalledWith(
+      'Acknowledged an Event with an unknown detail-type, "Something new", from poc.account',
+    );
   });
 });
 
@@ -150,10 +158,14 @@ describe("SettingsSubscriber under Maintenance", () => {
   );
 
   it("takes the batch while only another App is under Maintenance", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const handler = await subscriber({ apps: { account: { since } } });
 
     await expect(handler(somethingNew)).resolves.toEqual({
       batchItemFailures: [],
     });
+    expect(warn).toHaveBeenCalledWith(
+      'Acknowledged an Event with an unknown detail-type, "Something new", from poc.account',
+    );
   });
 });

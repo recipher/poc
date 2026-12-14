@@ -72,6 +72,7 @@ function renderAt(url: string, server?: () => never) {
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         Component: TestRoot,
         ErrorBoundary: () => <h1>Error page</h1>,
         children: [

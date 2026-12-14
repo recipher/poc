@@ -71,6 +71,7 @@ function renderAt(url: string, grants?: Grants) {
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         Component: TestRoot,
         ErrorBoundary: () => <h1>Error page</h1>,
         children: [

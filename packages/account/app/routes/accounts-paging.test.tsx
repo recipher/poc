@@ -53,6 +53,7 @@ function renderAt(url: string) {
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         Component: Accounts,
         loader: accountsLoader,
         children: [

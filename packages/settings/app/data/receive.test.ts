@@ -296,6 +296,7 @@ describe("Settings receiving Email change requested", () => {
 
   it("announces a refusal once when the same Event is delivered while it waits in the outbox", async () => {
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { novu, deps } = receiving([]);
     const event = requested(
       "01KH00000000000000000000R8",
@@ -316,6 +317,9 @@ describe("Settings receiving Email change requested", () => {
     ]);
     expect(novu.triggers).toEqual([]);
     expect(log).toHaveBeenCalled();
+    expect(warn).toHaveBeenCalledWith(
+      "Dropped Email change requested 01KH00000000000000000000R8: it was refused already",
+    );
   });
 
   it("starts nothing and refuses no more when a refused request comes again after its refusal was published", async () => {

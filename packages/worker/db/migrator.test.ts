@@ -48,6 +48,7 @@ describe("Worker's migrator", () => {
   });
 
   it("puts back the seed's Workers when SEED is set", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     // Their History and Notes with them, as the seed adds each one's anew.
     await owner.deleteFrom("history").execute();
     await removeNotes(owner);
@@ -58,6 +59,10 @@ describe("Worker's migrator", () => {
 
     const workers = await owner.selectFrom("workers").select("id").execute();
     expect(workers).toHaveLength(54);
+    expect(error).toHaveBeenCalledWith(
+      "Couldn't drain what the migrations and seed left; the sweep will.",
+      expect.objectContaining({ name: "FgaWriteFailed" }),
+    );
   });
 
   it("keeps the reseed's Events in the outbox, and succeeds, when it can't publish them", async () => {

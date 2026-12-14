@@ -66,6 +66,7 @@ async function renderHome({
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         id: "root",
         path: "/",
         loader: () => ({ shellOrigin }),

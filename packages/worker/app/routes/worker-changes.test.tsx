@@ -105,6 +105,7 @@ function renderAt(url: string) {
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         id: "root",
         loader: () => ({ shellOrigin: "https://shell.example" }),
         Component: Root,

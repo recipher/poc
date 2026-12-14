@@ -190,8 +190,14 @@ const sqs = {
   },
 };
 
+// Many of these tests fail an Event on purpose, asserting it's failed for
+// SQS to retry, which the subscriber logs. Any other error still fails.
+const toBeRetried = /^Failed on .+ \(message-\d+\), to be retried:$/;
 beforeEach(() => {
-  vi.spyOn(console, "error").mockImplementation(() => {});
+  const error = console.error;
+  vi.spyOn(console, "error").mockImplementation((message, ...rest) => {
+    if (!toBeRetried.test(String(message))) error(message, ...rest);
+  });
 });
 
 afterEach(() => {
@@ -754,11 +760,15 @@ describe("Who InboxSubscriber tells", () => {
   });
 
   it("tells nobody about an Event it doesn't know, and acknowledges it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const fake = fakeNovu(novu);
 
     await handler()(envelope("Account merged", "poc.account", {}));
 
     expect(fake.triggers).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(
+      'Acknowledged an Event with an unknown detail-type, "Account merged", from poc.account',
+    );
   });
 
   it("tells nobody about an Account announced, which only refills Copies", async () => {

@@ -47,6 +47,7 @@ describe("Account's migrator", () => {
   });
 
   it("puts back the seed's Accounts when SEED is set", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     // Their History with them, as the seed adds each one's anew.
     await owner.deleteFrom("history").execute();
     await owner.deleteFrom("accounts").execute();
@@ -56,6 +57,10 @@ describe("Account's migrator", () => {
 
     const accounts = await owner.selectFrom("accounts").select("id").execute();
     expect(accounts).toHaveLength(8);
+    expect(error).toHaveBeenCalledWith(
+      "Couldn't drain what the migrations and seed left; the sweep will.",
+      expect.objectContaining({ name: "FgaWriteFailed" }),
+    );
   });
 
   it("keeps the reseed's Events in the outbox, and succeeds, when it can't publish them", async () => {

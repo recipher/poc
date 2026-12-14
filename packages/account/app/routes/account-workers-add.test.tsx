@@ -51,6 +51,7 @@ function renderTab(id: string, grants: Grants) {
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         id: "root",
         loader: () => ({ shellOrigin: shell }),
         Component: () => <Outlet />,

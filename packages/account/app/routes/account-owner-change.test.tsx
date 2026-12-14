@@ -242,6 +242,7 @@ function renderEdit(id: string) {
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         Component: TestRoot,
         ErrorBoundary: () => <h1>Error page</h1>,
         children: [

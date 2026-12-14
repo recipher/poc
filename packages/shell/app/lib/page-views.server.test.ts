@@ -6,7 +6,7 @@ import {
 import type { PageViewedEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { RouterContextProvider } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   pageViewsAction,
@@ -89,11 +89,6 @@ async function send(
   const response = await action({ request, context });
   return { response, publisher, published: publisher.published };
 }
-
-beforeEach(() => {
-  vi.spyOn(console, "warn").mockImplementation(() => {});
-  vi.spyOn(console, "error").mockImplementation(() => {});
-});
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -247,6 +242,7 @@ describe("the Page views endpoint", () => {
   });
 
   it("still answers 204 when the Bus refuses or fails, only logging it", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const refusing = memoryPublisher<PageViewedEvent>({
       refuses: (event) => event.detail.id === entry(2).id,
     });
@@ -262,12 +258,20 @@ describe("the Page views endpoint", () => {
       entry(1).id,
     ]);
     expect(failed.response.status).toBe(204);
-    expect(console.error).toHaveBeenCalledTimes(2);
+    expect(error).toHaveBeenCalledWith(
+      "Page views weren't put on the Bus:",
+      expect.objectContaining({ name: "PublishError" }),
+    );
+    expect(error).toHaveBeenCalledWith(
+      "Page views weren't put on the Bus:",
+      new Error("EventBridge is down"),
+    );
   });
 });
 
 describe("the Page views endpoint's origin check", () => {
   it("drops a request from a foreign origin, answering 204 as signed out", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const body = [entry(1)];
     const { response, publisher } = await send(
       body,
@@ -278,9 +282,13 @@ describe("the Page views endpoint's origin check", () => {
 
     expect(response.status).toBe(204);
     expect(publisher.batches).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(
+      "Page views dropped: not from the Shell's origin",
+    );
   });
 
   it("drops a request without an Origin, answering 204 as signed out", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const body = [entry(1)];
     const { response, publisher } = await send(
       body,
@@ -291,9 +299,13 @@ describe("the Page views endpoint's origin check", () => {
 
     expect(response.status).toBe(204);
     expect(publisher.batches).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(
+      "Page views dropped: not from the Shell's origin",
+    );
   });
 
   it("drops a request from an App's origin, which no Shell page runs on", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const body = [entry(1)];
     const { publisher } = await send(
       body,
@@ -303,6 +315,9 @@ describe("the Page views endpoint's origin check", () => {
     );
 
     expect(publisher.batches).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(
+      "Page views dropped: not from the Shell's origin",
+    );
   });
 
   it("takes a request from the Shell's own origin, judged by its public URL rather than the request's", async () => {
@@ -334,6 +349,7 @@ describe("the Page views endpoint's origin check", () => {
   });
 
   it("drops everything when the Shell has no URL of its own", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const publisher = memoryPublisher<PageViewedEvent>();
     const action = pageViewsAction({ publisher, shellUrl: undefined });
 
@@ -344,6 +360,9 @@ describe("the Page views endpoint's origin check", () => {
 
     expect(response.status).toBe(204);
     expect(publisher.batches).toEqual([]);
+    expect(warn).toHaveBeenCalledWith(
+      "Page views dropped: not from the Shell's origin",
+    );
   });
 });
 

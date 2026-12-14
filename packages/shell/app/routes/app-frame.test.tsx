@@ -649,6 +649,7 @@ describe("AppFrame while the Shell switches Apps", () => {
       [
         {
           path: ":app/*",
+          HydrateFallback: () => null,
           loader: async (args) => {
             await gate?.promise;
             return loader(args as Parameters<typeof loader>[0]);
