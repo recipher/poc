@@ -5,7 +5,12 @@
  * the Policy stands. Pure and client-safe.
  */
 import type { Adjustment } from "./balances.ts";
-import type { CarriedUse, CarryOver, YearEnd } from "./carry-overs.ts";
+import {
+  unusedExpiring,
+  type CarriedUse,
+  type CarryOver,
+  type YearEnd,
+} from "./carry-overs.ts";
 import {
   carryOverFixesOf,
   type CarryOverFix,
@@ -48,17 +53,21 @@ export interface CarryOverRow {
   history?: CarryOverHistory;
   policyChanged: boolean;
   adjustedSince: Adjustment[];
+  /** Some days carried are unused near their expiry date: about to lapse. */
+  expiring: boolean;
+  /** Days lapsed, or `expiring`. */
   wantsLook: boolean;
   fix?: CarryOverFix;
 }
 
 /**
  * A row per Worker and Type of `sources` with a Carry-over into the Leave
- * year they're in (the last, where a changed Leave year has more), in
- * `sources`' order and each Worker's Types' order.
+ * year they're in (the last, where a changed Leave year has more), on
+ * `today`, in `sources`' order and each Worker's Types' order.
  */
 export function carryOverRowsOf(
   sources: readonly CarryOverSource[],
+  today: string,
 ): CarryOverRow[] {
   return sources.flatMap(({ worker, entitlements, histories, current, next }) =>
     entitlements.flatMap((entitlement) => {
@@ -84,7 +93,8 @@ export function carryOverRowsOf(
           adjustedSince: adjustments.filter(
             ({ madeAt }) => !history || madeAt > history.madeAt,
           ),
-          wantsLook: carryOverStatusOf(carryOver, use)?.amber ?? false,
+          expiring: unusedExpiring(use, today),
+          wantsLook: carryOverStatusOf(carryOver, use, today)?.amber ?? false,
           fix: carryOverFixesOf(carryOver, use)[0],
         },
       ];
@@ -102,11 +112,7 @@ export const carryOverFilters = [
   {
     key: "unused",
     name: "Unused expiring",
-    test: ({ use }: CarryOverRow) =>
-      use !== undefined &&
-      use.unused > 0 &&
-      use.expiryDate !== null &&
-      !use.expired,
+    test: ({ expiring }: CarryOverRow) => expiring,
   },
   {
     key: "lapsed",

@@ -12,7 +12,7 @@ import { addToOutbox } from "@poc/events/server";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { carriedUseOf, expiryDateOf } from "../lib/carry-overs.ts";
+import { carriedUseOf, expiryDateOf, nearExpiry } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
 import {
@@ -23,9 +23,6 @@ import {
 import { createPoliciesData } from "./policies.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
-
-/** How many days before its expiry date a Carry-over is reminded. */
-export const reminderLead = 28;
 
 /** A Carry-over that may be due a reminder, with its Type's name. */
 interface Candidate {
@@ -98,9 +95,7 @@ export async function remindCarryOvers(
   const due = rows.flatMap((row): Candidate[] => {
     const expiryDate = expiryDateOf(row.anchor, row.expiryMonths);
     if (expiryDate === null) return [];
-    if (today > expiryDate || today < addDays(expiryDate, -reminderLead)) {
-      return [];
-    }
+    if (!nearExpiry(expiryDate, today)) return [];
     // Days carried of a Type that no longer counts add to nothing.
     const counts = effectivePolicy({
       policies: inUse,

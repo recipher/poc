@@ -5,7 +5,11 @@
  * Carry-over is editable: an Adjustment in the Leave year the Worker is
  * in is how one is put right. Pure and client-safe.
  */
-import type { CarriedUse, CarryOver } from "./carry-overs.ts";
+import {
+  unusedExpiring,
+  type CarriedUse,
+  type CarryOver,
+} from "./carry-overs.ts";
 import { addDays, dayMonthText, shortDayText } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import { carryOverText, daysText, type CarryOverRule } from "./policies.ts";
@@ -58,14 +62,17 @@ export interface CarryOverStatus {
 }
 
 /**
- * The one thing most worth knowing of `carryOver`, used as `use` says:
- * days lapsed or unused before the expiry date, amber, as wanting a look;
- * else what didn't carry over, a deficit carried, or that the days carried
- * are all in use. Nothing where nothing was left or carried.
+ * The one thing most worth knowing of `carryOver`, used as `use` says on
+ * `today`: days lapsed or unused before the expiry date; else what didn't
+ * carry over, a deficit carried, or that the days carried are all in use.
+ * Nothing where nothing was left or carried. Amber, as wanting a look,
+ * for days lapsed, or unused within `reminderLead` days of the expiry date
+ * (`unusedExpiring`).
  */
 export function carryOverStatusOf(
   carryOver: CarryOver,
   use: CarriedUse | undefined,
+  today: string,
 ): CarryOverStatus | undefined {
   const { cappedOff, writtenOff } = missedOf(carryOver);
   if (use && use.lapse > 0 && use.expiryDate !== null) {
@@ -77,7 +84,7 @@ export function carryOverStatusOf(
   if (use && use.unused > 0 && use.expiryDate !== null && !use.expired) {
     return {
       text: `${use.unused} unused, use by ${dayMonthText(use.expiryDate)}`,
-      amber: true,
+      amber: unusedExpiring(use, today),
     };
   }
   if (cappedOff > 0) {
