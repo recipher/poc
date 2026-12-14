@@ -258,23 +258,20 @@ export function createPartyHolidaysData(
       | { refused: Refusal }
     >,
   ): Promise<Written<Value, "notFound" | "archived" | Refusal>> {
+    type Failure = "notFound" | "archived" | Refusal;
+    /** What the write did, and whether `announcer` announced it. */
+    type Outcome = { written: Written<Value, Failure>; announced: boolean };
     if (!ulid.test(party.id)) {
       return { ok: false, failure: "notFound" };
     }
     const { table, record } = partyTables[party.party];
-    const { written, announced } = await db.transaction().execute(
-      async (
-        trx,
-      ): Promise<{
-        written: Written<Value, "notFound" | "archived" | Refusal>;
-        announced: boolean;
-      }> => {
-        const refusing = (
-          failure: "notFound" | "archived" | Refusal,
-        ): {
-          written: Written<Value, "notFound" | "archived" | Refusal>;
-          announced: boolean;
-        } => ({ written: { ok: false, failure }, announced: false });
+    const { written, announced } = await db
+      .transaction()
+      .execute(async (trx): Promise<Outcome> => {
+        const refusing = (failure: Failure): Outcome => ({
+          written: { ok: false, failure },
+          announced: false,
+        });
         const current = await trx
           .selectFrom(table)
           .select(["version", "archived"])
@@ -322,8 +319,7 @@ export function createPartyHolidaysData(
           written: { ok: true, value: written.value },
           announced: await announcer.announce(trx, party, listBefore),
         };
-      },
-    );
+      });
     if (announced) await announcer.drain();
     return written;
   }

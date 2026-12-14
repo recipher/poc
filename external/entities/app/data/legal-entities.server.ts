@@ -588,6 +588,30 @@ export function createEntitiesData(
   const updatedByAuthor = updatedBy(author);
 
   /**
+   * Adds to the outbox, in `trx`, the Event of a `kind` write by the User
+   * that left a Legal Entity as `row`: the whole Legal Entity, with its
+   * Closures and Worked Holidays as they stand in `trx`, and `before`
+   * unless it's `null`.
+   */
+  async function announceLegalEntity(
+    trx: Transaction<DB>,
+    kind: keyof typeof legalEntityDetailTypes,
+    row: WrittenLegalEntity,
+    before: LegalEntityEvent["detail"]["before"] | null,
+  ): Promise<void> {
+    await addToOutbox(trx, {
+      source: entitiesSource,
+      detailType: legalEntityDetailTypes[kind],
+      detail: {
+        id: newId(),
+        by: author,
+        legalEntity: recordOf(row, await daysOf(trx, row.id)),
+        ...(before && { before }),
+      },
+    } satisfies LegalEntityEvent);
+  }
+
+  /**
    * Runs `write` in one transaction, adding its Change to the History and
    * its Event to the outbox in that transaction, as `writeAndAnnounce` does
    * for the platform's Apps (ADR 0044), then, once it commits, drains the
@@ -616,16 +640,7 @@ export function createEntitiesData(
         if (change.kind === "edited" && !before) {
           return { ...outcome, announced: false };
         }
-        await addToOutbox(trx, {
-          source: entitiesSource,
-          detailType: legalEntityDetailTypes[eventKinds[change.kind]],
-          detail: {
-            id: newId(),
-            by: author,
-            legalEntity: recordOf(row, await daysOf(trx, row.id)),
-            ...(before && { before }),
-          },
-        } satisfies LegalEntityEvent);
+        await announceLegalEntity(trx, eventKinds[change.kind], row, before);
         for (const payGroup of outcome.written.payGroupsAdded ?? []) {
           await addToOutbox(trx, payGroupEventOf("added", author, payGroup));
         }
@@ -658,16 +673,7 @@ export function createEntitiesData(
           .select(writtenColumns)
           .where("id", "=", party.id)
           .executeTakeFirstOrThrow();
-        await addToOutbox(trx, {
-          source: entitiesSource,
-          detailType: legalEntityDetailTypes.changed,
-          detail: {
-            id: newId(),
-            by: author,
-            legalEntity: recordOf(row, await daysOf(trx, row.id)),
-            before,
-          },
-        } satisfies LegalEntityEvent);
+        await announceLegalEntity(trx, "changed", row, before);
         return true;
       },
       drain: () => drainAfterWrite(db, publisher),
