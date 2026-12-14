@@ -2,13 +2,15 @@
  * PROTOTYPE (#737), throwaway. Variant C, "Timeline": each day a track from
  * 06:00 to 22:00, its stretches as bars, breaks as the hatched gaps between,
  * and Time off and Holidays laid on the same track where they fall. A day is
- * entered by typing it in one line ("9-13:30, 14:15-18"), or with one tap,
- * "Same as yesterday". Nothing is submitted. Week or Month stacks the tracks.
+ * entered in time fields, as the Week sheet's, opened under its track, or
+ * with one tap, "Same as yesterday". Nothing is submitted. Week or Month stacks the tracks.
  */
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
   PencilIcon,
+  PlusIcon,
+  XMarkIcon,
 } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import { Input } from "@poc/ui/components/input";
@@ -16,6 +18,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 
 import {
+  type Stretch,
   type Timesheet,
   addDays,
   breaks,
@@ -25,8 +28,6 @@ import {
   expectsRecord,
   kindOf,
   mondayOf,
-  parseStretches,
-  stretchesText,
   today,
   toMinutes,
   worked,
@@ -58,8 +59,7 @@ export function VariantC({ sheet }: { sheet: Timesheet }) {
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold">Timesheet</h1>
           <p className="text-sm text-muted-foreground">
-            Type a day as <code>9-13:30, 14:15-18</code>, or tap Same as
-            yesterday.
+            Hover a day to edit its times, or tap Same as yesterday.
           </p>
         </div>
         <div className="flex items-center gap-2">
@@ -130,7 +130,6 @@ function Track({
   compact: boolean;
 }) {
   const [editing, setEditing] = useState(false);
-  const [text, setText] = useState("");
   const kind = kindOf(day);
   const stretches = sheet.records[day] ?? [];
   const yesterday = addDays(day, -1);
@@ -139,7 +138,7 @@ function Track({
   for (let i = 0; i < 7 && !sheet.records[source]; i++)
     source = addDays(source, -1);
   const missing = day < today && expectsRecord(day) && !stretches.length;
-  const parsed = parseStretches(text);
+  const set = (next: Stretch[]) => sheet.setDay(day, next);
 
   const offBlock =
     kind.kind === "timeOff"
@@ -241,10 +240,7 @@ function Track({
                 type="button"
                 aria-label="Edit"
                 className="rounded bg-background p-0.5 shadow"
-                onClick={() => {
-                  setText(stretchesText(stretches).replaceAll("–", "-"));
-                  setEditing(true);
-                }}
+                onClick={() => setEditing(true)}
               >
                 <PencilIcon className="size-4" />
               </button>
@@ -252,35 +248,83 @@ function Track({
           )}
         </div>
         {editing && (
-          <form
-            className="flex items-center gap-2"
-            onSubmit={(e) => {
-              e.preventDefault();
-              if (!parsed) return;
-              sheet.setDay(day, parsed);
-              setEditing(false);
-            }}
-          >
-            <Input
-              autoFocus
-              value={text}
-              placeholder="9-13:30, 14:15-18"
-              aria-invalid={parsed === undefined}
-              onChange={(e) => setText(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Escape") setEditing(false);
+          <div className="flex flex-wrap items-center gap-2">
+            {stretches.map((stretch, i) => (
+              <span key={i} className="contents">
+                {i > 0 && (
+                  <span className="text-xs text-muted-foreground">
+                    {duration(
+                      Math.max(
+                        0,
+                        toMinutes(stretch.start) -
+                          toMinutes(stretches[i - 1]!.end),
+                      ),
+                    )}{" "}
+                    break
+                  </span>
+                )}
+                <span className="inline-flex items-center gap-1 rounded-md border px-1 py-0.5 focus-within:ring-3 focus-within:ring-ring/50">
+                  <Input
+                    type="time"
+                    autoFocus={i === 0}
+                    value={stretch.start}
+                    className="h-7 w-24 border-0 shadow-none focus-visible:ring-0"
+                    onChange={(e) =>
+                      set(
+                        stretches.map((s, j) =>
+                          j === i ? { ...s, start: e.target.value } : s,
+                        ),
+                      )
+                    }
+                  />
+                  <span className="text-muted-foreground">to</span>
+                  <Input
+                    type="time"
+                    value={stretch.end}
+                    className="h-7 w-24 border-0 shadow-none focus-visible:ring-0"
+                    onChange={(e) =>
+                      set(
+                        stretches.map((s, j) =>
+                          j === i ? { ...s, end: e.target.value } : s,
+                        ),
+                      )
+                    }
+                  />
+                  <button
+                    type="button"
+                    aria-label="Remove"
+                    className="text-muted-foreground hover:text-foreground"
+                    onClick={() => set(stretches.filter((_, j) => j !== i))}
+                  >
+                    <XMarkIcon className="size-4" />
+                  </button>
+                </span>
+              </span>
+            ))}
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => {
+                const last = stretches.at(-1);
+                set([
+                  ...stretches,
+                  last
+                    ? { start: last.end, end: last.end }
+                    : { start: "09:00", end: "17:00" },
+                ]);
               }}
-              className="h-8 max-w-80 font-mono"
-            />
-            <span className="text-xs text-muted-foreground">
-              {parsed
-                ? `${duration(worked(parsed))}, ${parsed.length} ${parsed.length === 1 ? "stretch" : "stretches"}`
-                : "Can't read that"}
-            </span>
-            <Button size="sm" type="submit" disabled={!parsed}>
-              Save
+            >
+              <PlusIcon className="size-4" />
+              {stretches.length ? "Stretch" : "Add"}
             </Button>
-          </form>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => setEditing(false)}
+            >
+              Done
+            </Button>
+          </div>
         )}
       </div>
 
