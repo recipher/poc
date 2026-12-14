@@ -11,6 +11,7 @@ import { sql, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { addDays } from "../lib/days.ts";
 import { countTimeOff, standingStates } from "../lib/time-off.ts";
+import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
 import { writeOpenAbsence } from "./open-absence.server.ts";
 import {
   announceChanged,
@@ -154,12 +155,14 @@ export async function recount(
  * been Archived, in `trx`, by System with the cause `Worker archived`:
  * its counted days stay, frozen, each with its Edited Change and `Time off
  * changed` in the outbox, whose `before` holds its old state. Approved and
- * Recorded Time off stays. Takes the Worker's lock. Resolves to how many it
- * cancelled.
+ * Recorded Time off stays. The Carry-overs of a closed Leave year it
+ * cancels in are fixed again, on `today`. Takes the Worker's lock.
+ * Resolves to how many it cancelled.
  */
 export async function cancelRequested(
   trx: Transaction<DB>,
   workerId: string,
+  today: string,
 ): Promise<number> {
   await lockWorker(trx, workerId);
   const rows = await trx
@@ -193,6 +196,19 @@ export async function cancelRequested(
       afterDays: days,
       typeName,
       reason: systemCauses.workerArchived,
+    });
+  }
+  if (rows.length > 0) {
+    await fixCarryOversAgain(trx, {
+      workerId,
+      from: rows.map(({ firstDay }) => firstDay).sort()[0]!,
+      // A Requested request always has a last day.
+      to: rows
+        .map(({ lastDay }) => lastDay!)
+        .sort()
+        .at(-1)!,
+      cause: carryOverCauses.timeOffChanged,
+      today,
     });
   }
   return rows.length;

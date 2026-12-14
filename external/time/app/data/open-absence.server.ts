@@ -34,6 +34,7 @@ import {
   type TimeOffSpan,
   type TimeOffState,
 } from "../lib/time-off.ts";
+import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
 import { violates } from "./constraints.server.ts";
 import {
   type TimeOff,
@@ -465,6 +466,13 @@ export function createOpenAbsenceWrites(
                 )
                 .execute();
             }
+            await fixCarryOversAgain(trx, {
+              workerId: worker.id,
+              from: input.firstDay,
+              to: today,
+              cause: carryOverCauses.timeOffChanged,
+              today,
+            });
             await addChange(trx, {
               record: "time-off",
               kind: "added",
@@ -626,6 +634,13 @@ export function createOpenAbsenceWrites(
                 })),
               )
               .execute();
+            await fixCarryOversAgain(trx, {
+              workerId: input.workerId,
+              from: before.firstDay,
+              to: input.lastDay > today ? input.lastDay : today,
+              cause: carryOverCauses.timeOffChanged,
+              today,
+            });
             await announceChanged(trx, author, {
               before,
               beforeDays: null,
@@ -783,6 +798,16 @@ export function createOpenAbsenceWrites(
               )
               .execute();
           }
+          await fixCarryOversAgain(trx, {
+            workerId: worker.id,
+            from:
+              input.firstDay < before.firstDay
+                ? input.firstDay
+                : before.firstDay,
+            to: today,
+            cause: carryOverCauses.timeOffChanged,
+            today,
+          });
           await announceChanged(trx, author, {
             before,
             beforeDays: null,

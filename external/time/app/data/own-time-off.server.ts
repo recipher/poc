@@ -31,6 +31,7 @@ import {
   type TimeOffSpan,
 } from "../lib/time-off.ts";
 import { workingCalendarOf } from "../lib/working-days.ts";
+import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
 import { violates } from "./constraints.server.ts";
 import {
   type TimeOff,
@@ -238,6 +239,13 @@ export function createOwnTimeOffWrites(
                 })),
               )
               .execute();
+            await fixCarryOversAgain(trx, {
+              workerId: worker.id,
+              from: input.firstDay,
+              to: input.lastDay,
+              cause: carryOverCauses.timeOffChanged,
+              today,
+            });
             await addChange(trx, {
               record: "time-off",
               kind: "added",

@@ -264,11 +264,10 @@ describe("Making the missing Carry-overs", () => {
     expect(Number(rows[0]!.count)).toBe(made);
   });
 
-  it("changes nothing run again, even when the Policy and the year's Time off have", async () => {
+  it("changes nothing run again, even when the Policy has", async () => {
     const before = await readCarryOvers(db, [luka.id, hannah.id]);
     const { id } = await policies.defaultPolicy();
     await policies.setPolicyType(id, annual.id, settings(30, noCarryOver));
-    await asks(hannah, annual.id, "2026-08-03");
 
     expect(await makeCarryOvers(db, fixedOn)).toBe(0);
     expect(await makeCarryOvers(db, "2027-02-01")).toBe(0);
