@@ -2,7 +2,7 @@
 import { testDb } from "@poc/db/testing";
 import type { TimeEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -149,6 +149,7 @@ describe("announcing Types", () => {
   });
 
   it("keeps an Event the Bus refuses in the outbox, and the write stands, for the next drain", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const refused = createPoliciesData(
       db,
       alice,
@@ -176,6 +177,10 @@ describe("announcing Types", () => {
       "Type archived",
     ]);
     expect(await outbox()).toEqual([]);
+    expect(error).toHaveBeenCalledWith(
+      "Couldn't publish the outbox after a write; the sweep will.",
+      new Error("The Bus is down"),
+    );
   });
 });
 

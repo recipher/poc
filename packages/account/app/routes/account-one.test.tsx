@@ -44,6 +44,7 @@ function renderAt(url: string, asker: FakeAsker) {
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         Component: Accounts,
         loader: accountsLoader,
         children: [

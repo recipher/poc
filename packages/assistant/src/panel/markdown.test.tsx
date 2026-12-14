@@ -32,6 +32,25 @@ function Page() {
   return <p data-testid="page">{pathname}</p>;
 }
 
+/**
+ * The routes behind `fetch`: the reply route's POST gets `reply()`, and the
+ * Conversations list's GET, which the panel makes as it opens, answers none,
+ * with nothing used.
+ */
+function stubRoutes(reply: () => Response) {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof globalThis.fetch>(async (_url, init) =>
+      init?.method === "POST"
+        ? reply()
+        : Response.json({
+            conversations: [],
+            dailyLimit: { percentUsed: 0, resetsAt: "" },
+          }),
+    ),
+  );
+}
+
 /** A reply route stubbed behind `fetch` that sends `reply` in one piece. */
 function stubReply(reply: string, reason: "complete" | "failed" = "complete") {
   const events: ReplyEvent[] = [
@@ -39,14 +58,11 @@ function stubReply(reply: string, reason: "complete" | "failed" = "complete") {
     { type: "text", text: reply },
     { type: "end", reason },
   ];
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(
-      async () =>
-        new Response(events.map(encodeReplyEvent).join(""), {
-          headers: { "Content-Type": "text/event-stream" },
-        }),
-    ),
+  stubRoutes(
+    () =>
+      new Response(events.map(encodeReplyEvent).join(""), {
+        headers: { "Content-Type": "text/event-stream" },
+      }),
   );
 }
 
@@ -265,11 +281,23 @@ describe("a reply's links", () => {
 
   it("leaves a modified click on a Shell link to the browser", async () => {
     const { user, reply } = await ask("Open [Accounts](/account/accounts).");
+    // jsdom would follow the link into a "new tab": stop it there, once the
+    // panel has had the click.
+    let leftToTheBrowser: boolean | undefined;
+    document.addEventListener(
+      "click",
+      (event) => {
+        leftToTheBrowser = !event.defaultPrevented;
+        event.preventDefault();
+      },
+      { once: true },
+    );
 
     await user.keyboard("{Control>}");
     await user.click(within(reply).getByRole("link", { name: "Accounts" }));
     await user.keyboard("{/Control}");
 
+    expect(leftToTheBrowser).toBe(true);
     expect(screen.getByTestId("page")).toHaveTextContent("/worker/jobs/42");
   });
 });
@@ -285,14 +313,11 @@ describe("a reply as it streams", () => {
     let stream!: ReadableStreamDefaultController<Uint8Array>;
     const send = (event: ReplyEvent) =>
       stream.enqueue(encoder.encode(encodeReplyEvent(event)));
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(
-        async () =>
-          new Response(
-            new ReadableStream<Uint8Array>({ start: (c) => void (stream = c) }),
-          ),
-      ),
+    stubRoutes(
+      () =>
+        new Response(
+          new ReadableStream<Uint8Array>({ start: (c) => void (stream = c) }),
+        ),
     );
     const user = userEvent.setup();
     const router = createMemoryRouter([{ path: "*", element: <Layout /> }]);

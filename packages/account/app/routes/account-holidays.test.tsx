@@ -116,6 +116,7 @@ function renderAt(
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         Component: Root,
         ErrorBoundary: () => <h1>Not found</h1>,
         children: [

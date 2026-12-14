@@ -95,6 +95,7 @@ function renderAt(
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         Component: TestRoot,
         children: [
           {

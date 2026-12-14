@@ -101,6 +101,8 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
  * Bus is unreachable, so all three Events stay in the outbox for the sweep.
  */
 async function leftInTheOutbox(legalName: string) {
+  // Each write's publish fails, logged: the sweep publishes what's left.
+  const error = vi.spyOn(console, "error").mockImplementation(() => {});
   const data = createEntitiesData(
     db,
     alice,
@@ -118,6 +120,11 @@ async function leftInTheOutbox(legalName: string) {
   });
   if (!added.ok) throw new Error(added.failure);
   await data.archiveLegalEntity(added.value.id);
+  expect(error).toHaveBeenCalledWith(
+    "Couldn't publish the outbox after a write; the sweep will.",
+    new Error("unreachable"),
+  );
+  error.mockRestore();
   return added.value.id;
 }
 

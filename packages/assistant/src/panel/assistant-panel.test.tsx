@@ -89,6 +89,9 @@ function stubReplies() {
 beforeEach(() => {
   window.history.replaceState(null, "", "/worker/jobs/42");
   document.title = "Job 42";
+  // The panel loads the Conversations list as it opens: a test that sends
+  // stubs the routes again, to watch them.
+  stubReplies();
 });
 
 afterEach(() => {

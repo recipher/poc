@@ -559,6 +559,7 @@ describe("signing in", () => {
 
   // The middleware would clear it and sign in again, round and round.
   it("refuses a Session without a sid, setting no cookie", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const { signIn } = await setUp();
 
     const callback = await signIn("/", alice, null);
@@ -566,9 +567,14 @@ describe("signing in", () => {
     expect(callback.status).toBe(500);
     expect(await callback.text()).toMatch(/couldn't sign you in/i);
     expect(setCookies(callback).has("poc_shell_session.0")).toBe(false);
+    expect(error).toHaveBeenCalledWith(
+      "Sign-in failed",
+      new Error("Auth0's ID token has no sid"),
+    );
   });
 
   it("shows an error page when Auth0 won't sign in", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const { auth, startSignIn } = await setUp();
     const login = await startSignIn("/");
 
@@ -582,6 +588,10 @@ describe("signing in", () => {
     expect(response.headers.get("Content-Type")).toMatch(/^text\/html/);
     expect(await response.text()).toMatch(/couldn't sign you in/i);
     expect(setCookies(response).has("poc_shell_session.0")).toBe(false);
+    expect(error).toHaveBeenCalledWith(
+      "Sign-in failed",
+      expect.objectContaining({ name: "MissingTransactionError" }),
+    );
   });
 });
 
@@ -946,6 +956,7 @@ describe("a silent sign-in Auth0 refuses", () => {
   });
 
   it("is an error for an interactive sign-in", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const { auth, auth0 } = await setUpWorker();
     const login = await auth.handler(
       new Request(
@@ -964,6 +975,10 @@ describe("a silent sign-in Auth0 refuses", () => {
 
     expect(response.status).toBe(500);
     expect(await response.text()).toMatch(/couldn't sign you in/i);
+    expect(error).toHaveBeenCalledWith(
+      "Sign-in failed",
+      expect.objectContaining({ name: "TokenByCodeError" }),
+    );
   });
 });
 
@@ -1024,6 +1039,7 @@ describe("an ended Session", () => {
   });
 
   it("fails closed when the record can't be read", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const { signIn } = await setUp();
     const cookie = cookieHeader(setCookies(await signIn("/")));
     const failing: SignOutRecord = {
@@ -1040,6 +1056,10 @@ describe("an ended Session", () => {
 
     expect(passed).toBe(false);
     expect(response.status).toBeGreaterThanOrEqual(500);
+    expect(error).toHaveBeenCalledWith(
+      "A sign-in record is unavailable",
+      new Error("table unreachable"),
+    );
   });
 });
 
@@ -1174,6 +1194,7 @@ describe("signing in to an ended Session (an abandoned sign-out)", () => {
   });
 
   it("fails closed when the record can't be read", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const { signIn } = await setUp({
       ...app,
       record: {
@@ -1187,6 +1208,10 @@ describe("signing in to an ended Session (an abandoned sign-out)", () => {
     expect(callback.status).toBeGreaterThanOrEqual(500);
     expect(callback.headers.get("Location")).toBeNull();
     expect(sessionCookies(callback)).toEqual([]);
+    expect(error).toHaveBeenCalledWith(
+      "A sign-in record is unavailable",
+      new Error("table unreachable"),
+    );
   });
 });
 
@@ -1265,6 +1290,7 @@ describe("signing out", () => {
   });
 
   it("doesn't tell onSessionEnded of a sign-out it couldn't record", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const onSessionEnded = vi.fn(async () => {});
     const { auth, signIn } = await setUp({
       record: {
@@ -1283,9 +1309,14 @@ describe("signing out", () => {
     );
 
     expect(onSessionEnded).not.toHaveBeenCalled();
+    expect(error).toHaveBeenCalledWith(
+      "A sign-in record is unavailable",
+      new Error("table unreachable"),
+    );
   });
 
   it("doesn't leave for Auth0 until the record is written", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const { auth, signIn } = await setUp({
       record: {
         hasEnded: async () => false,
@@ -1304,9 +1335,14 @@ describe("signing out", () => {
     expect(response.status).toBeGreaterThanOrEqual(500);
     expect(response.headers.get("Location")).toBeNull();
     expect(setCookies(response).has("poc_shell_session.0")).toBe(false);
+    expect(error).toHaveBeenCalledWith(
+      "A sign-in record is unavailable",
+      new Error("table unreachable"),
+    );
   });
 
   it("doesn't leave for Auth0 with a Session it can't record, having no sid", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const record = inMemoryRecord();
     const { auth } = await setUp({ record });
     const cookie = await sessionWithoutSid();
@@ -1322,6 +1358,10 @@ describe("signing out", () => {
     expect(response.status).toBeGreaterThanOrEqual(500);
     expect(response.headers.get("Location")).toBeNull();
     expect(await response.text()).toMatch(/couldn't sign you out/i);
+    expect(error).toHaveBeenCalledWith(
+      "Sign-out failed",
+      "The Session has no sid",
+    );
   });
 
   it("signs out at Auth0 even without a Session", async () => {
@@ -1455,6 +1495,7 @@ describe("an Isolated App", () => {
   });
 
   it("doesn't leave for Auth0 until the record is written", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const { auth, signIn } = await setUp({
       ...isolatedWorker,
       record: {
@@ -1469,9 +1510,14 @@ describe("an Isolated App", () => {
     expect(response.status).toBeGreaterThanOrEqual(500);
     expect(response.headers.get("Location")).toBeNull();
     expect(setCookies(response).has("poc_worker_session.0")).toBe(false);
+    expect(error).toHaveBeenCalledWith(
+      "A sign-in record is unavailable",
+      new Error("table unreachable"),
+    );
   });
 
   it("doesn't leave for Auth0 with a Session it can't record, having no sid", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const record = inMemoryRecord();
     const { auth } = await setUp({ ...isolatedWorker, record });
 
@@ -1483,6 +1529,10 @@ describe("an Isolated App", () => {
     expect(record.ended.size).toBe(0);
     expect(response.status).toBe(500);
     expect(response.headers.get("Location")).toBeNull();
+    expect(error).toHaveBeenCalledWith(
+      "Sign-out failed",
+      "The Session has no sid",
+    );
   });
 });
 
@@ -1846,11 +1896,15 @@ describe("Impersonation", () => {
     });
 
     it("refuses the list, with an error", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
       const { cookieFor, list, fga } = await setUpImpersonation();
       const cookie = await cookieFor();
       fga.unavailable = true;
 
       expect((await list(cookie)).status).toBe(503);
+      expect(error).toHaveBeenCalledWith(
+        "Couldn't ask whether the User is an Administrator: Error",
+      );
     });
 
     it("doesn't offer it, but lets the page through, logging no email", async () => {
@@ -2113,6 +2167,7 @@ describe("Impersonation", () => {
   });
 
   it("fails closed when the Impersonation record can't be read", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const failing: ImpersonationRecord = {
       read: () => Promise.reject(new Error("table unreachable")),
       start: () => Promise.reject(new Error("table unreachable")),
@@ -2126,6 +2181,10 @@ describe("Impersonation", () => {
 
     expect(passed).toBe(false);
     expect(response.status).toBe(503);
+    expect(error).toHaveBeenCalledWith(
+      "A sign-in record is unavailable",
+      new Error("table unreachable"),
+    );
   });
 
   describe("is off", () => {
@@ -2231,6 +2290,7 @@ describe("Impersonation", () => {
   });
 
   it("fails closed in an App under the Shell that can't read the record", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const failing: ImpersonationRecord = {
       read: () => Promise.reject(new Error("table unreachable")),
       start: () => Promise.reject(new Error("table unreachable")),
@@ -2245,6 +2305,10 @@ describe("Impersonation", () => {
 
     expect(passed).toBe(false);
     expect(response.status).toBe(503);
+    expect(error).toHaveBeenCalledWith(
+      "A sign-in record is unavailable",
+      new Error("table unreachable"),
+    );
   });
 });
 

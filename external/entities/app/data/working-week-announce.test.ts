@@ -2,7 +2,7 @@
 import { testDb } from "@poc/db/testing";
 import type { EntitiesEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
@@ -188,6 +188,7 @@ describe("announcing Working weeks", () => {
   });
 
   it("leaves an Event the Bus refuses in the outbox, the write still made", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const refusing = memoryPublisher<EntitiesEvent>({ refuses: () => true });
     const refused = createEntitiesData(db, alice, refusing);
 
@@ -207,5 +208,9 @@ describe("announcing Working weeks", () => {
       },
     ]);
     await db.deleteFrom("outbox").execute();
+    expect(error).toHaveBeenCalledWith(
+      "Couldn't publish the outbox after a write; the sweep will.",
+      expect.objectContaining({ name: "PublishError" }),
+    );
   });
 });

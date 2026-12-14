@@ -857,7 +857,8 @@ describe("a buffered subscriber's handler under Maintenance", () => {
   });
 
   it("reports the whole batch failed without its queue's URL", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { sqs, sent } = fakeSqs();
 
     const response = await bufferedHandler(async () => {}, {
@@ -872,6 +873,12 @@ describe("a buffered subscriber's handler under Maintenance", () => {
       ],
     });
     expect(sent).toEqual([]);
+    expect(error).toHaveBeenCalledWith(
+      "Couldn't hand a batch back: no POC_EVENTS_QUEUE_URL. It's retried instead.",
+    );
+    expect(warn).toHaveBeenCalledWith(
+      "Handed back a batch of 2: its App is under Maintenance",
+    );
   });
 
   it("puts nothing back while its App is open, a failing Event included", async () => {

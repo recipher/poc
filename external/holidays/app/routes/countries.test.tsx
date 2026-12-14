@@ -35,13 +35,24 @@ function requestContext() {
   return context;
 }
 
+/**
+ * A route that only redirects. React Router renders a route before its
+ * loader runs, and warns of an empty page at one without a Component.
+ */
+const redirects = () => null;
+
 const routes = [
   {
+    HydrateFallback: () => null,
     Component: Countries,
     loader: countriesLoader,
     children: [
       { index: true, Component: CountriesIndex },
-      { path: "/countries/:country", loader: countryLoader },
+      {
+        path: "/countries/:country",
+        loader: countryLoader,
+        Component: redirects,
+      },
       {
         path: "/countries/:country/:year",
         Component: CountryYear,

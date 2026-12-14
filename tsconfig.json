@@ -18,6 +18,7 @@
     "vitest.config.ts",
     "vitest.coverage.ts",
     "vitest.timeouts.ts",
+    "vitest.console.ts",
     "scripts"
   ]
 }

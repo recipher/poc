@@ -107,6 +107,7 @@ function renderAt(url: string, grants: Grants = administratorGrants()) {
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         id: "root",
         loader: () => ({ shellOrigin: shell }),
         Component: () => <Outlet />,

@@ -4,8 +4,9 @@ import { createServer, type Server } from "node:https";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { getCACertificates, setDefaultCACertificates } from "node:tls";
 
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 import {
   dynamoImpersonationRecord,
@@ -16,17 +17,20 @@ import { dynamoSignOutRecord } from "@poc/auth/core/sign-out-record";
 import { ensureCertificate } from "./certificate.ts";
 import { createStub, lookupClient } from "./stub.ts";
 
-// The stub on https with its own certificate, which the tests don't check,
-// reached as the Apps reach it, through `@poc/auth`'s own adapters.
+// The stub on https with its own certificate, which the tests trust, reached
+// as the Apps reach it, through `@poc/auth`'s own adapters.
 let server: Server;
 let host: string;
 let url: string;
 
 beforeAll(async () => {
-  process.env.NODE_TLS_REJECT_UNAUTHORIZED = "0";
   const { keyFile, certificateFile } = await ensureCertificate(
     join(tmpdir(), "poc-stub-test-certificate"),
   );
+  setDefaultCACertificates([
+    ...getCACertificates("default"),
+    readFileSync(certificateFile, "utf8"),
+  ]);
   // Made once the server's port, so the stub's URL, is known.
   let listener: RequestListener = () => {};
   server = createServer(
@@ -36,6 +40,9 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, resolve));
   host = `localhost:${(server.address() as AddressInfo).port}`;
   url = `https://${host}`;
+  // oidc-provider warns of the in-memory store and the signing keys it comes
+  // with, which the stub uses on purpose.
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
   listener = createStub({
     url,
     clients: [
@@ -53,6 +60,11 @@ beforeAll(async () => {
     },
     isBlocked: (id) => id === "carol",
   }).listener;
+  expect(warn.mock.calls.map(([message]) => String(message))).toEqual([
+    expect.stringContaining("development-only in-memory adapter"),
+    expect.stringContaining("development-only signing keys"),
+  ]);
+  warn.mockRestore();
   process.env.AWS_ENDPOINT_URL_DYNAMODB = url;
   process.env.AWS_REGION = "eu-west-2";
   process.env.AWS_ACCESS_KEY_ID = "test";

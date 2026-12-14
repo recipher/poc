@@ -29,7 +29,13 @@ async function renderPage() {
     return <p>page</p>;
   }
   const router = createMemoryRouter([
-    { id: "root", path: "/", loader, Component: Root },
+    {
+      id: "root",
+      path: "/",
+      loader,
+      HydrateFallback: () => null,
+      Component: Root,
+    },
   ]);
   render(<RouterProvider router={router} />);
   await act(async () => {

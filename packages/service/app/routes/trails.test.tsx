@@ -94,6 +94,7 @@ function renderTrails(url: string) {
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         path: "/trails",
         Component: Trails,
         loader,

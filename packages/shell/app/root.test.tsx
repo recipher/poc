@@ -142,6 +142,7 @@ function renderRoot({
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         id: "root",
         loader: () => load(url, {}, user, fga),
         Component: function Root() {
@@ -176,6 +177,18 @@ function renderRoot({
 // ScrollRestoration scrolls, which jsdom doesn't implement.
 beforeEach(() => {
   vi.spyOn(window, "scrollTo").mockImplementation(() => {});
+});
+
+// Rendered on the client, the document's inline scripts make React warn, as
+// does <Scripts />'s preload, whose href is empty without a build: the App
+// renders them only on the server. Any other error still fails the test.
+const documentWarning =
+  /^(Encountered a script tag|An empty string \(""\) was passed to the %s attribute)/;
+beforeEach(() => {
+  const error = console.error;
+  vi.spyOn(console, "error").mockImplementation((message, ...rest) => {
+    if (!documentWarning.test(String(message))) error(message, ...rest);
+  });
 });
 
 beforeEach(() => {

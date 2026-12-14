@@ -47,6 +47,7 @@ function renderAt(url: string, grants: Grants) {
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         Component: Workers,
         loader: workersLoader,
         children: [

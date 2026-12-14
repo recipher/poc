@@ -4,7 +4,7 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { drainTupleOutbox, listCache } from "@poc/fga/server";
 import { fakeAsker, fakeWriter } from "@poc/fga/testing";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { workers } from "../../db/seed.ts";
 import type { DB } from "../../db/types.ts";
@@ -177,6 +177,7 @@ describe("Worker's drain clears the lists of the emails it touches", () => {
   });
 
   it("clears nothing when FGA doesn't take the tuples, leaving them for the next drain", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const worker = input({ accountId: acme.id });
     writer.failing = true;
     await cached(worker.email, acme.ownerEmail);
@@ -189,6 +190,10 @@ describe("Worker's drain clears the lists of the emails it touches", () => {
     await drainTupleOutbox(db, writer, workerTuples);
     expect(await fetchedAt(worker.email)).toEqual(cleared);
     expect(await fetchedAt(acme.ownerEmail)).toEqual(cleared);
+    expect(error).toHaveBeenCalledWith(
+      "Couldn't write the tuple outbox to FGA after a write; the sweep will.",
+      expect.objectContaining({ name: "FgaWriteFailed" }),
+    );
   });
 });
 

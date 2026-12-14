@@ -576,6 +576,7 @@ describe("Regions", () => {
 
 describe("one transaction per Country", () => {
   it("saves none of a Country whose Holidays can't be saved, failing only it", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const result = await syncYear(
       2026,
       sourceWith((holiday) =>
@@ -593,6 +594,10 @@ describe("one transaction per Country", () => {
       countriesFailed: 1,
       failures: [{ country: "GB", reason: "save" }],
     });
+    expect(error).toHaveBeenCalledWith(
+      `Sync ${result.id} couldn't save GB`,
+      expect.objectContaining({ constraint: "holidays_date_in_year" }),
+    );
   });
 });
 

@@ -43,6 +43,9 @@ afterEach(() => {
 
 describe("BridgeFallback", () => {
   it("renders the root loader's fallback script as it is", async () => {
+    // React warns of a script it renders on the client: the App renders the
+    // fallback only on the server.
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const script = 'if (window.top === window.self) { "the bridge"; }';
     const { container } = renderInRoot(
       <BridgeFallback />,
@@ -52,6 +55,9 @@ describe("BridgeFallback", () => {
 
     await waitFor(() =>
       expect(container.querySelector("script")?.textContent).toBe(script),
+    );
+    expect(error).toHaveBeenCalledWith(
+      expect.stringMatching(/^Encountered a script tag/),
     );
   });
 

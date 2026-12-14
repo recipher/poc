@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { localSeed, seed } from "./seed.ts";
 import type { DB } from "./types.ts";
@@ -231,10 +231,18 @@ describe("Time's seed", () => {
       workingWeeks: await workingWeeks(),
     });
     const before = await copies();
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
 
     await localSeed(owner);
 
     expect(await copies()).toEqual(before);
+    // Sanne's Worker, now Archived, takes no more Time off or Adjustments.
+    expect(new Set(warn.mock.calls.map(([message]) => message))).toEqual(
+      new Set([
+        "Time's seed left out Annual leave for Sanne Visser: workerArchived",
+        "Time's seed left out an Adjustment for Sanne Visser: workerNotFound",
+      ]),
+    );
   });
 
   it("leaves Legal Entities, Pay groups and Working weeks out of a deployed stage's seed, which Entities' announce fills instead", async () => {

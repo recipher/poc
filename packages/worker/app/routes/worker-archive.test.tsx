@@ -66,6 +66,7 @@ function renderAt(url: string, server?: () => never) {
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         Component: TestRoot,
         children: [
           {

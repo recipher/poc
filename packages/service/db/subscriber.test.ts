@@ -27,7 +27,6 @@ beforeEach(() => {
     password: "service_app",
     ssl: false,
   });
-  vi.spyOn(console, "warn").mockImplementation(() => {});
 });
 
 afterEach(() => {
@@ -36,11 +35,12 @@ afterEach(() => {
 
 describe("ServiceSubscriber", () => {
   it("acknowledges an Event from the Shell it doesn't know yet, as from a publisher a deploy ahead", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     await expect(
       handler(envelope("poc.shell", "Page printed", { id: "01KH0000000000" })),
     ).resolves.toBeUndefined();
 
-    expect(console.warn).toHaveBeenCalledWith(
+    expect(warn).toHaveBeenCalledWith(
       expect.stringContaining('"Page printed"'),
     );
   });

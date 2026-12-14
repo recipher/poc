@@ -118,6 +118,12 @@ export type RootData = {
 };
 
 /**
+ * A route that only redirects. React Router renders a route before its
+ * loader runs, and warns of an empty page at one without a Component.
+ */
+const redirects = () => null;
+
+/**
  * Settings' pages at `url`, as `app/routes.ts` lays them out, under
  * `TestRoot`, with the data factory built from `testDeps(deps)` in the
  * router context, and the root loader's data from `root`.
@@ -142,6 +148,7 @@ export function renderPage(
   const Stub = createRoutesStub(
     [
       {
+        HydrateFallback: () => null,
         id: "root",
         loader: () => ({
           user,
@@ -156,7 +163,7 @@ export function renderPage(
           {
             Component: Settings,
             children: [
-              { index: true, loader: indexLoader },
+              { index: true, loader: indexLoader, Component: redirects },
               {
                 path: "info",
                 Component: Info,

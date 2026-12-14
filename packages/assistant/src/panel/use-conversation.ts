@@ -161,8 +161,10 @@ export function useConversation() {
    */
   const send = useCallback(
     async (text: string, where: Where): Promise<boolean> => {
-      const userKey = `m${++keys.current}`;
-      const replyKey = `m${++keys.current}`;
+      // Prefixed apart from the saved messages' ids, which key those
+      // loaded with an opened Conversation.
+      const userKey = `sent-${++keys.current}`;
+      const replyKey = `sent-${++keys.current}`;
       setConversation((shown) => ({
         ...shown,
         messages: [
