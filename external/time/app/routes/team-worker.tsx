@@ -8,6 +8,7 @@ import { TabBar } from "@poc/ui/components/tab-bar";
 import { data, Link, Outlet, useLocation } from "react-router";
 
 import { workerIdentity } from "../components/worker-identity";
+import { timesheetDataContext } from "../data/timesheet.server";
 import { timeDataContext } from "../data/workers.server";
 import { keepTeamSearch } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
@@ -16,7 +17,8 @@ import { workerLinks } from "../lib/worker-links.server";
 import type { Route } from "./+types/team-worker";
 
 /**
- * A Worker's page in Team: their header, and the links in it. Not found
+ * A Worker's page in Team: their header, the links in it, and whether
+ * their Timesheet tab shows, by My timesheet's rule. Not found
  * for a Worker whose time the User may not manage (`can_manage_time` on
  * `worker:<id>`), or that Time's Copy doesn't hold; a 503 when FGA doesn't
  * answer. An Archived Worker's page opens.
@@ -29,7 +31,11 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   if (!manages) throw data(null, { status: 404 });
   const worker = await context.get(timeDataContext).findWorker(workerId);
   if (!worker) throw data(null, { status: 404 });
-  return { worker, links: await workerLinks(context, worker) };
+  const [links, timesheet] = await Promise.all([
+    workerLinks(context, worker),
+    context.get(timesheetDataContext).access(workerId),
+  ]);
+  return { worker, links, timesheet: timesheet?.shown ?? false };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -39,14 +45,18 @@ export function meta({ loaderData }: Route.MetaArgs) {
 /**
  * The Worker's header, with a way back to Team's list keeping its search,
  * and Open in Worker, above their tabs, each at its own address keeping
- * Team's query: Time off, which the page's own address shows too.
+ * Team's query: Time off, which the page's own address shows too, and
+ * Timesheet, while theirs is shown.
  */
 export default function TeamWorker({ loaderData }: Route.ComponentProps) {
-  const { worker, links } = loaderData;
+  const { worker, links, timesheet } = loaderData;
   // Their request arriving, or decided elsewhere (ADR 0068).
   useNudges({ kinds: ["worker"], id: worker.id });
-  const search = keepTeamSearch(useLocation().search);
+  const { pathname, search: query } = useLocation();
+  const search = keepTeamSearch(query);
   const page = `${sectionPaths.team}/${worker.id}`;
+  const timesheetPath = `${page}/timesheet`;
+  const onTimesheet = pathname === timesheetPath;
 
   return (
     <article className="flex flex-col gap-6">
@@ -77,12 +87,21 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       <TabBar
         label="Worker"
         tabs={[
-          // The only tab, so every address under the page is its.
+          // Every other address under the page is Time off's.
           {
             label: "Time off",
             href: `${page}/time-off${search}`,
-            current: true,
+            current: !onTimesheet,
           },
+          ...(timesheet
+            ? [
+                {
+                  label: "Timesheet",
+                  href: `${timesheetPath}${search}`,
+                  current: onTimesheet,
+                },
+              ]
+            : []),
         ]}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />
