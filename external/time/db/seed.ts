@@ -1,7 +1,7 @@
 import type { Seed } from "@poc/db";
 import { applyCountryYear, applyToCopy, seedCopy } from "@poc/events/server";
 
-import { todayOf } from "../app/lib/today.server.ts";
+import { localTodayOf, todayOf } from "../app/lib/today.server.ts";
 import { seedRecords } from "./seed-records.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
 import { seededLegalEntities, seededPayGroups } from "./seeded-entities.ts";
@@ -60,8 +60,11 @@ export const localSeedOn =
     await seedRecords(db, today);
   };
 
-/** `localSeedOn` the day it runs. */
-export const localSeed: Seed<DB> = (db) => localSeedOn(todayOf())(db);
+/**
+ * `localSeedOn` the day it runs, or on `TIME_TODAY` when it's set, as
+ * Isolation's dev server reads it (`localTodayOf`).
+ */
+export const localSeed: Seed<DB> = (db) => localSeedOn(localTodayOf())(db);
 
 /**
  * `seedCopies`, then Time's Copies of the Legal Entities and Pay groups Entities

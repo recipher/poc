@@ -7,15 +7,14 @@ import { createDb } from "@poc/db";
 import { appConnection } from "@poc/db/local";
 
 import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
-import { todayOf } from "../app/lib/today.server.ts";
+import { localTodayOf } from "../app/lib/today.server.ts";
 import { time } from "./local.ts";
 import type { DB } from "./types.ts";
 
 const db = createDb<DB>({ ...appConnection(time.app), ssl: false }, { max: 1 });
 
 try {
-  // A local script, so `TIME_TODAY` counts, as on a dev server.
-  const today = todayOf({ env: process.env, dev: true });
+  const today = localTodayOf();
   const made = await makeCarryOvers(db, today);
   console.log(`Made ${made} Carry-overs on ${today}.`);
 } catch (error) {

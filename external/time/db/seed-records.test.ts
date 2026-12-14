@@ -4,11 +4,18 @@ import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { SYSTEM } from "@poc/db";
+import { readHistory } from "@poc/history";
+
+import { readCarryOvers } from "../app/data/carry-overs.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
+import { createTimeOffReads } from "../app/data/time-off-reads.server.ts";
+import { carriedUseOf } from "../app/lib/carry-overs.ts";
+import { noCarryOver } from "../app/lib/policies.ts";
 import { seededAccount } from "./seeded-accounts.ts";
+import { seededWorkers } from "./seeded-workers.ts";
 import { seedRecords } from "./seed-records.ts";
 import type { DB } from "./types.ts";
-import { noCarryOver } from "../app/lib/policies.ts";
 
 // Time's own records off production: its Types, Policies,
 // Adjustments and Time off, seeded through its data functions on the
@@ -66,6 +73,32 @@ const adjustments = () =>
     .orderBy("adjustments.id")
     .execute();
 
+/** The seeded Worker named `name`'s id. */
+const workerId = (name: string) =>
+  seededWorkers.find((worker) => worker.name === name)!.id;
+
+/**
+ * The Annual leave Carry-over of the Worker named `name`, and what became
+ * of its days on today, by their Standing Time off in the Leave year it
+ * counts in; none when it's yet to be made.
+ */
+async function annualCarriedOf(name: string, yearLastDay: string) {
+  const id = workerId(name);
+  const annual = (await policies.listTypes()).find(
+    ({ name }) => name === "Annual leave",
+  )!;
+  const carryOver = (await readCarryOvers(owner, [id])).find(
+    ({ typeId }) => typeId === annual.id,
+  );
+  if (!carryOver) return undefined;
+  const days = await createTimeOffReads(
+    owner,
+    SYSTEM,
+    memoryPublisher(),
+  ).standingDays(id, carryOver.anchor, yearLastDay, today);
+  return { carryOver, use: carriedUseOf(carryOver, days, today) };
+}
+
 const counts = async () => ({
   types: await owner.selectFrom("types").select("id").execute(),
   policies: await owner.selectFrom("policies").select("version").execute(),
@@ -74,6 +107,7 @@ const counts = async () => ({
   timeOff: await timeOff(),
   days: await owner.selectFrom("timeOffDays").selectAll().execute(),
   history: await owner.selectFrom("history").select("id").execute(),
+  carryOvers: await owner.selectFrom("carryOvers").selectAll().execute(),
 });
 
 beforeAll(async () => {
@@ -118,14 +152,21 @@ describe("Time's seeded records", () => {
       );
       return policy && { ...policy, entries: named(policy.entries) };
     };
-    const annual = (allowance: number) => ({
+    const annual = (
+      allowance: number,
+      carryOver: {
+        cap: number | null;
+        expiryMonths: number | null;
+        deficitCarries: boolean;
+      } = noCarryOver,
+    ) => ({
       approval: true,
       backdating: "none",
       allowance,
-      carryOver: noCarryOver,
+      carryOver,
     });
 
-    expect(held).toHaveLength(6);
+    expect(held).toHaveLength(8);
     expect(at(null)).toMatchObject({
       leaveYear: { day: 1, month: 1 },
       entries: {
@@ -147,7 +188,13 @@ describe("Time's seeded records", () => {
     });
     expect(at("GB")).toMatchObject({
       leaveYear: null,
-      entries: { "Annual leave": annual(28) },
+      entries: {
+        "Annual leave": annual(28, {
+          cap: 5,
+          expiryMonths: 3,
+          deficitCarries: false,
+        }),
+      },
     });
     expect(at("NL")).toMatchObject({
       leaveYear: null,
@@ -155,16 +202,33 @@ describe("Time's seeded records", () => {
     });
     expect(at("JP")).toMatchObject({
       leaveYear: { day: 1, month: 4 },
-      entries: { "Annual leave": annual(10) },
+      entries: {
+        "Annual leave": annual(10, {
+          cap: 3,
+          expiryMonths: 3,
+          deficitCarries: false,
+        }),
+      },
     });
     expect(at("GT")).toMatchObject({
       leaveYear: null,
-      entries: { "Time off in lieu": "withdrawn" },
+      entries: {
+        "Annual leave": annual(25, {
+          cap: 10,
+          expiryMonths: null,
+          deficitCarries: true,
+        }),
+        "Time off in lieu": "withdrawn",
+      },
     });
     expect(at("NL", acme)).toMatchObject({
       leaveYear: null,
       entries: {
-        "Annual leave": annual(27),
+        "Annual leave": annual(27, {
+          cap: 5,
+          expiryMonths: 6,
+          deficitCarries: false,
+        }),
         Sickness: {
           approval: false,
           backdating: 7,
@@ -173,9 +237,22 @@ describe("Time's seeded records", () => {
         },
       },
     });
-    for (const policy of [at("GB"), at("NL"), at("JP"), at("GT")]) {
+    // Ireland's, empty, which Acme's there sits under.
+    expect(at("IE")).toMatchObject({ leaveYear: null, entries: {} });
+    expect(at("IE", acme)).toMatchObject({
+      leaveYear: { day: 15, month: 6 },
+      entries: {
+        "Annual leave": annual(25, {
+          cap: 5,
+          expiryMonths: 3,
+          deficitCarries: false,
+        }),
+      },
+    });
+    for (const policy of [at("GB"), at("NL"), at("JP"), at("IE", acme)]) {
       expect(Object.keys(policy!.entries)).toHaveLength(1);
     }
+    expect(Object.keys(at("GT")!.entries)).toHaveLength(2);
     expect(Object.keys(at("NL", acme)!.entries)).toHaveLength(2);
   });
 
@@ -184,13 +261,6 @@ describe("Time's seeded records", () => {
 
     for (const { madeBy } of held) expect(madeBy.name).toBe("System");
     expect(held).toEqual([
-      expect.objectContaining({
-        worker: "Sanne Visser",
-        type: "Annual leave",
-        days: 3,
-        reason: "Carried over from last year",
-        leaveYearStart: "2026-01-01",
-      }),
       expect.objectContaining({
         worker: "Nimal Perera",
         type: "Annual leave",
@@ -212,7 +282,7 @@ describe("Time's seeded records", () => {
     ]);
   });
 
-  it("holds Time off in every state, dated from today, with its counted days", async () => {
+  it("holds Time off in every state around today, with its counted days", async () => {
     const span = (
       worker: string,
       type: string,
@@ -232,7 +302,12 @@ describe("Time's seeded records", () => {
       days,
     });
 
-    expect(await timeOff()).toEqual([
+    // From two months back: last Leave year's, and the early days of
+    // this one's, are the Carry-overs' (below).
+    const around = (await timeOff()).filter(
+      ({ firstDay }) => firstDay >= "2026-04-15",
+    );
+    expect(around).toEqual([
       // Acme's, in the Netherlands: taken, a Half day, and booked.
       span(
         "Aoife Byrne",
@@ -267,6 +342,15 @@ describe("Time's seeded records", () => {
         "2026-06-08",
         "2026-06-09",
         2,
+      ),
+      // Using the days carried into his Leave year from 1 April.
+      span(
+        "Kenji Watanabe",
+        "Annual leave",
+        "approved",
+        "2026-05-11",
+        "2026-05-14",
+        4,
       ),
       // Taken, and a request for tom to decide.
       span(
@@ -310,8 +394,8 @@ describe("Time's seeded records", () => {
         "Annual leave",
         "approved",
         "2026-05-18",
-        "2026-05-22",
-        5,
+        "2026-05-19",
+        2,
       ),
       span(
         "Sanne Visser",
@@ -377,6 +461,173 @@ describe("Time's seeded records", () => {
       reason: null,
     });
     expect(await owner.selectFrom("outbox").selectAll().execute()).toEqual([]);
+  });
+
+  describe("Carry-overs, made as the System makes them", () => {
+    it("caps Oliver Bennett's at 5, expired on 31 March, part used and part lapsed", async () => {
+      expect(await annualCarriedOf("Oliver Bennett", "2026-12-31")).toEqual({
+        carryOver: expect.objectContaining({
+          yearFirstDay: "2025-01-01",
+          yearLastDay: "2025-12-31",
+          anchor: "2026-01-01",
+          rule: { cap: 5, expiryMonths: 3, deficitCarries: false },
+          allowance: 28,
+          leftOver: 8,
+          days: 5,
+        }),
+        use: {
+          expiryDate: "2026-03-31",
+          used: 2,
+          unused: 3,
+          expired: true,
+          lapse: 3,
+        },
+      });
+    });
+
+    it("fixes Hannah Price's again, as closed-year Time off was cancelled after it was made", async () => {
+      const carried = await annualCarriedOf("Hannah Price", "2026-12-31");
+      expect(carried).toEqual({
+        carryOver: expect.objectContaining({
+          anchor: "2026-01-01",
+          leftOver: 3,
+          days: 3,
+        }),
+        use: {
+          expiryDate: "2026-03-31",
+          used: 3,
+          unused: 0,
+          expired: true,
+          lapse: 0,
+        },
+      });
+      const { changes } = await readHistory(owner, {
+        record: "carry-over",
+        id: carried!.carryOver.id,
+      });
+      expect(changes).toEqual([
+        expect.objectContaining({
+          kind: "edited",
+          by: SYSTEM,
+          reason: "Time off in the year changed",
+          before: { leftOver: 0, days: 0 },
+          after: { leftOver: 3, days: 3 },
+        }),
+        expect.objectContaining({ kind: "added", by: SYSTEM }),
+      ]);
+    });
+
+    it("leaves Sanne Visser's in the reminder window, to use by 30 June, with days still unused", async () => {
+      expect(await annualCarriedOf("Sanne Visser", "2026-12-31")).toEqual({
+        carryOver: expect.objectContaining({
+          anchor: "2026-01-01",
+          rule: { cap: 5, expiryMonths: 6, deficitCarries: false },
+          allowance: 27,
+          leftOver: 4,
+          days: 4,
+        }),
+        use: {
+          expiryDate: "2026-06-30",
+          used: 2.5,
+          unused: 1.5,
+          expired: false,
+          lapse: 0,
+        },
+      });
+    });
+
+    it("leaves Kenji Watanabe's in the window, from his Leave year starting 1 April, but fully used", async () => {
+      expect(await annualCarriedOf("Kenji Watanabe", "2027-03-31")).toEqual({
+        carryOver: expect.objectContaining({
+          yearFirstDay: "2025-04-01",
+          yearLastDay: "2026-03-31",
+          anchor: "2026-04-01",
+          rule: { cap: 3, expiryMonths: 3, deficitCarries: false },
+          leftOver: 4,
+          days: 3,
+        }),
+        use: {
+          expiryDate: "2026-06-30",
+          used: 3,
+          unused: 0,
+          expired: false,
+          lapse: 0,
+        },
+      });
+    });
+
+    it("carries Rosa Tzul's deficit, and Sofía Morales's days, under the cap, for good", async () => {
+      expect(await annualCarriedOf("Rosa Tzul", "2026-12-31")).toMatchObject({
+        carryOver: {
+          rule: { cap: 10, expiryMonths: null, deficitCarries: true },
+          leftOver: -2,
+          days: -2,
+        },
+      });
+      expect(await annualCarriedOf("Sofía Morales", "2026-12-31")).toEqual({
+        carryOver: expect.objectContaining({ leftOver: 6, days: 6 }),
+        use: {
+          expiryDate: null,
+          used: 0,
+          unused: 6,
+          expired: false,
+          lapse: 0,
+        },
+      });
+    });
+
+    it("leaves Aoife Byrne's unmade, her Leave year from 15 June having ended yesterday, for the job", async () => {
+      expect(await readCarryOvers(owner, [workerId("Aoife Byrne")])).toEqual(
+        [],
+      );
+    });
+
+    it("carries nothing on the Default Policy, writing off Catalina Muñoz's deficit", async () => {
+      expect(
+        await annualCarriedOf("Catalina Muñoz", "2026-12-31"),
+      ).toMatchObject({
+        carryOver: { rule: noCarryOver, leftOver: -2, days: 0 },
+      });
+      const carrying = await owner
+        .selectFrom("carryOvers")
+        .innerJoin("workerCopies", "workerCopies.id", "carryOvers.workerId")
+        .select("workerCopies.name")
+        .where("carryOvers.days", "<>", "0")
+        .orderBy("workerCopies.name")
+        .execute();
+      // Besides those above, the other Workers on Policies that carry:
+      // Callum Reid's 5, all lapsed, and Héctor Cifuentes's 10, for good.
+      expect(carrying.map(({ name }) => name)).toEqual([
+        "Callum Reid",
+        "Hannah Price",
+        "Héctor Cifuentes",
+        "Kenji Watanabe",
+        "Oliver Bennett",
+        "Rosa Tzul",
+        "Sanne Visser",
+        "Sofía Morales",
+      ]);
+    });
+
+    it("gives each its Added Change by System, and sends nothing", async () => {
+      const made = await owner.selectFrom("carryOvers").selectAll().execute();
+      const added = await owner
+        .selectFrom("history")
+        .select(["recordId", "author"])
+        .where("recordKind", "=", "carry-over")
+        .where("kind", "=", "added")
+        .execute();
+
+      expect(made.length).toBeGreaterThan(50);
+      expect(new Set(added.map(({ recordId }) => recordId))).toEqual(
+        new Set(made.map(({ id }) => id)),
+      );
+      for (const { author } of added) expect(author).toEqual(SYSTEM);
+      for (const { remindedAt } of made) expect(remindedAt).toBeNull();
+      expect(await owner.selectFrom("outbox").selectAll().execute()).toEqual(
+        [],
+      );
+    });
   });
 
   it("adds nothing when run again, or when Time holds any Type", async () => {
