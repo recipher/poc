@@ -5,9 +5,12 @@ import { listCache } from "@poc/fga/server";
 import { type ExpressionBuilder, type Kysely, sql } from "kysely";
 import { jsonObjectFrom } from "kysely/helpers/postgres";
 import { createContext } from "react-router";
+import type { Country } from "@poc/ui/lib/countries";
 
 import type { DB } from "../../db/types.ts";
+import { holidaysFloatBy, type StackWorker } from "../lib/effective-policy.ts";
 import type { WorkingCalendarInput } from "../lib/working-days.ts";
+import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { workingWeekOf } from "./working-weeks.server.ts";
 
 /** Which page of which Workers Team's list shows. */
@@ -60,6 +63,20 @@ function account(eb: ExpressionBuilder<DB, "workerCopies">) {
       .select(["name", "country", "archived"])
       .whereRef("accountCopies.id", "=", "workerCopies.accountId"),
   ).as("account");
+}
+
+/**
+ * Whether the Effective Policy of `worker` makes their Holidays Floating
+ * (`holidaysFloatBy`), read on `on`.
+ */
+async function holidaysFloat(
+  on: Kysely<DB>,
+  worker: StackWorker,
+): Promise<boolean> {
+  return holidaysFloatBy(
+    await readPoliciesInUse(on, worker.country as Country),
+    worker,
+  );
 }
 
 /** Time's `TimeData` on `db`, as `time_app`. */
@@ -203,8 +220,9 @@ export function createTimeData(db: Kysely<DB>) {
      * What the Worker with `id`'s Working days are made from in the calendar
      * `years` (ADR 0066), from the Copies: their Country and Region, their
      * Account's Country, Closures and Worked Holidays if the Copy holds it,
-     * their Country's Country-years held among `years`, and their Country's
-     * Working week (`workingWeekOf`).
+     * their Country's Country-years held among `years`, their Country's
+     * Working week (`workingWeekOf`), and whether their Effective Policy
+     * makes their Holidays Floating (`holidaysFloat`).
      * `undefined` when the Copy doesn't hold the Worker.
      */
     async workingCalendarInput(
@@ -213,7 +231,7 @@ export function createTimeData(db: Kysely<DB>) {
     ): Promise<WorkingCalendarInput | undefined> {
       const worker = await db
         .selectFrom("workerCopies")
-        .select(["country", "region"])
+        .select(["country", "region", "accountId"])
         .select((eb) =>
           jsonObjectFrom(
             eb
@@ -235,6 +253,11 @@ export function createTimeData(db: Kysely<DB>) {
         worker: { country: worker.country, region: worker.region },
         account: worker.account,
         workingWeek: await workingWeekOf(db, worker.country),
+        holidaysFloat: await holidaysFloat(db, {
+          country: worker.country,
+          accountId: worker.accountId,
+          accountArchived: worker.account?.archived ?? false,
+        }),
         countryYears,
       };
     },

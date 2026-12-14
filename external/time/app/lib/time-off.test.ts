@@ -27,6 +27,7 @@ const calendar: WorkingCalendar = {
   holidays: { "2026-12-25": "Christmas Day", "2026-12-28": "Boxing Day" },
   closures: { "2026-12-24": "Christmas shutdown", "2026-12-31": null },
   workedHolidays: {},
+  floatingHolidays: {},
 };
 
 const span = (

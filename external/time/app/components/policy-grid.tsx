@@ -6,7 +6,11 @@ import { useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 
 import type { Policy } from "../data/policies.server";
+import type { PolicyFormResult } from "../lib/policy-forms";
 import {
+  countsIn,
+  floatingHolidaysTrouble,
+  resolveHolidays,
   resolveLeaveYear,
   resolveType,
   type Resolved,
@@ -19,11 +23,15 @@ import {
   entrySummary,
   familyNames,
   families,
+  floatingHolidaysWarning,
+  holidaysText,
   leaveYearText,
   policyHref,
   type Type,
 } from "../lib/policies";
 import {
+  FormError,
+  HolidaysDialog,
   LeaveYearDialog,
   TypeNameDialog,
   TypeSettingsDialog,
@@ -93,10 +101,17 @@ function entryLabel(
     : `${summary}, from ${resolved.from.name}`;
 }
 
-/** A Type's row heading: its name, Rename, and Archive or Restore. */
+/**
+ * A Type's row heading: its name, Rename, and Archive or Restore, with why
+ * an Archive was refused.
+ */
 function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<PolicyFormResult>();
   const archiving = fetcher.state !== "idle";
+  const refused =
+    fetcher.data && "errors" in fetcher.data
+      ? fetcher.data.errors.form
+      : undefined;
   return (
     <th
       scope="row"
@@ -136,6 +151,7 @@ function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
           </fetcher.Form>
         </span>
       </span>
+      <FormError>{refused}</FormError>
     </th>
   );
 }
@@ -143,13 +159,13 @@ function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
 /** Which of the grid's dialogs is open, and for which Type. */
 type Open =
   | { dialog: "settings" | "rename"; type: Type }
-  | { dialog: "add" | "leave-year" }
+  | { dialog: "add" | "leave-year" | "holidays" }
   | undefined;
 
 /**
  * A Policy's grid of its own stack (Default, its Country, itself): a
- * column per layer, its rows the Leave year's start and then the Types by
- * Family. Each cell is what the row comes to once that layer has had its
+ * column per layer, its rows the Leave year's start, its Holidays, and
+ * then the Types by Family. Each cell is what the row comes to once that layer has had its
  * say. Only the Policy's own column, the last, is edited, a cell opening
  * the dialog that sets it; another column's heading opens that Policy.
  * Archived Types show only with "Show archived Types", which the address
@@ -178,6 +194,9 @@ export function PolicyGrid({
   const column = (layer: GridLayer) => (own(layer) ? "bg-primary/5" : "");
   const cell = "block w-full rounded px-2 py-1.5 text-left";
   const leaveYearAbove = above.length > 0 ? resolveLeaveYear(above) : undefined;
+  const typeName = (id: string) => types.find((type) => type.id === id)?.name;
+  const trouble = floatingHolidaysTrouble(stack);
+  const { holidays: resolvedHolidays } = resolveHolidays(stack);
 
   return (
     <div className="flex flex-col gap-4">
@@ -260,6 +279,50 @@ export function PolicyGrid({
                 );
               })}
             </tr>
+            <tr>
+              <th
+                scope="row"
+                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left font-medium"
+              >
+                Holidays
+              </th>
+              {stack.map((layer, index) => {
+                const resolved = resolveHolidays(stack.slice(0, index + 1));
+                const text = holidaysText(resolved.holidays, typeName);
+                const label = `Holidays: ${text}${
+                  layer.holidays
+                    ? ""
+                    : resolved.from
+                      ? `, from ${resolved.from.name}`
+                      : ", as no Policy sets them"
+                }`;
+                const style = cn(
+                  cell,
+                  layer.holidays ? "font-medium" : "text-muted-foreground/70",
+                );
+                return (
+                  <td
+                    key={layer.id}
+                    className={cn("border-b border-l p-0.5", column(layer))}
+                  >
+                    {own(layer) ? (
+                      <button
+                        type="button"
+                        className={cn(style, "hover:bg-muted")}
+                        aria-label={label}
+                        onClick={() => setOpen({ dialog: "holidays" })}
+                      >
+                        {text}
+                      </button>
+                    ) : (
+                      <span className={style} aria-label={label}>
+                        {text}
+                      </span>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
             {families.flatMap((family) => [
               <tr key={family}>
                 <th
@@ -329,6 +392,17 @@ export function PolicyGrid({
           </tbody>
         </table>
       </div>
+      {trouble && resolvedHolidays.kind === "floating" && (
+        <p
+          role="alert"
+          className="max-w-4xl text-sm font-medium text-destructive"
+        >
+          {floatingHolidaysWarning(
+            typeName(resolvedHolidays.typeId) ?? resolvedHolidays.typeId,
+            trouble,
+          )}
+        </p>
+      )}
       <div className="flex flex-wrap items-center gap-4 text-sm">
         <Button
           variant="outline"
@@ -388,6 +462,16 @@ export function PolicyGrid({
           />
         </>
       )}
+      <HolidaysDialog
+        policy={policy}
+        above={above.length > 0 ? resolveHolidays(above) : undefined}
+        types={types.filter(
+          (type) => !type.archived && countsIn(stack, type.id),
+        )}
+        typeName={typeName}
+        open={open?.dialog === "holidays"}
+        onOpenChange={closing}
+      />
       <LeaveYearDialog
         policy={policy}
         above={leaveYearAbove}

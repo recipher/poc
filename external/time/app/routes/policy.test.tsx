@@ -469,3 +469,212 @@ describe("removing a Policy", () => {
     expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
   });
 });
+
+describe("a Policy's Holidays", () => {
+  /** The Holidays cell in the grid named `name`. */
+  const holidaysCells = async (name: string) =>
+    within(
+      (await grid(name))
+        .getByRole("rowheader", { name: "Holidays" })
+        .closest("tr")!,
+    ).getAllByRole("cell");
+
+  it("shows each layer's beside the Leave year, Fixed where none sets them, and where they come from", async () => {
+    const type = await offered("Floated leave");
+    const country = await addedPolicy("KE");
+    await addedPolicy("KE", acme);
+    await policies.setHolidays(
+      country.id,
+      {
+        kind: "floating",
+        typeId: type.id,
+      },
+      "2026-06-15",
+    );
+    open(`/policies/KE/${acme}`);
+
+    const cells = await holidaysCells("Acme Construction in Kenya");
+    expect(cells[0]).toHaveTextContent("Fixed");
+    expect(cells[1]).toHaveTextContent("Floating into Floated leave");
+    expect(
+      within(cells[2]).getByRole("button", { name: /^Holidays: / }),
+    ).toHaveAccessibleName("Holidays: Floating into Floated leave, from Kenya");
+    expect(
+      within(cells[0]).getByLabelText(
+        "Holidays: Fixed, as no Policy sets them",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("makes them Floating into a Type that counts, then Fixed, then leaves them to the layer above", async () => {
+    await offered("Chosen leave");
+    await offered("Sickish", { ...annual, allowance: null });
+    await addedPolicy("TZ");
+    open("/policies/TZ");
+
+    fireEvent.click(
+      await (
+        await grid("Tanzania")
+      ).findByRole("button", { name: /^Holidays: / }),
+    );
+    let form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Floating/ }));
+    const typeSelect = form.getByRole("combobox", { name: "Type" });
+    fireEvent.click(typeSelect);
+    fireEvent.keyDown(typeSelect, { key: "Enter" });
+    const options = within(await screen.findByRole("listbox"));
+    // Only a Type that counts against an Entitlement is offered.
+    expect(options.queryByRole("option", { name: "Sickish" })).toBeNull();
+    fireEvent.click(options.getByRole("option", { name: "Chosen leave" }));
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    const floating = await (
+      await grid("Tanzania")
+    ).findByRole("button", { name: "Holidays: Floating into Chosen leave" });
+    fireEvent.click(floating);
+    form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Fixed/ }));
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    fireEvent.click(
+      await (
+        await grid("Tanzania")
+      ).findByRole("button", { name: "Holidays: Fixed" }),
+    );
+    form = await dialog();
+    fireEvent.click(form.getByRole("button", { name: "Use Default’s" }));
+    expect(
+      await (
+        await grid("Tanzania")
+      ).findByRole("button", {
+        name: "Holidays: Fixed, as no Policy sets them",
+      }),
+    ).toBeInTheDocument();
+    expect((await policies.policyAt("TZ", null))?.holidays).toBeNull();
+  });
+
+  it("refuses Floating without a Type, saving nothing", async () => {
+    await addedPolicy("ZM");
+    open("/policies/ZM");
+
+    fireEvent.click(
+      await (
+        await grid("Zambia")
+      ).findByRole("button", { name: /^Holidays: / }),
+    );
+    const form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Floating/ }));
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await form.findByText("Choose the Type they’re added to"),
+    ).toBeVisible();
+    expect((await policies.policyAt("ZM", null))?.holidays).toBeNull();
+  });
+
+  it("warns when the Type they float into doesn't count in this Policy", async () => {
+    const type = await offered("Withdrawable leave");
+    const country = await addedPolicy("MW");
+    await policies.setHolidays(
+      country.id,
+      {
+        kind: "floating",
+        typeId: type.id,
+      },
+      "2026-06-15",
+    );
+    const account = await addedPolicy("MW", acme);
+    await policies.setPolicyType(account.id, type.id, {
+      ...annual,
+      allowance: null,
+    });
+    open(`/policies/MW/${acme}`);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Holidays float into Withdrawable leave, which doesn’t count against an Entitlement here, so they add nothing.",
+    );
+  });
+
+  it("refuses Archiving the Type they float into, saying why", async () => {
+    const type = await offered("Archivable leave");
+    const country = await addedPolicy("LS");
+    await policies.setHolidays(
+      country.id,
+      {
+        kind: "floating",
+        typeId: type.id,
+      },
+      "2026-06-15",
+    );
+    open("/policies/LS");
+
+    fireEvent.click(
+      await (
+        await grid("Lesotho")
+      ).findByRole("button", { name: "Archive Archivable leave" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "A Policy’s Holidays float into that Type: make them Fixed, or float them into another Type, first",
+    );
+    expect(
+      (await policies.listTypes()).find(({ id }) => id === type.id)?.archived,
+    ).toBe(false);
+  });
+
+  it("refuses withdrawing the Type they float into, saying why", async () => {
+    const type = await offered("Unwithdrawable leave");
+    const country = await addedPolicy("KH");
+    await policies.setHolidays(
+      country.id,
+      {
+        kind: "floating",
+        typeId: type.id,
+      },
+      "2026-06-15",
+    );
+    open("/policies/KH");
+
+    fireEvent.click(
+      await (
+        await grid("Cambodia")
+      ).findByRole("button", { name: /^Unwithdrawable leave: / }),
+    );
+    const form = await dialog();
+    fireEvent.click(form.getByRole("button", { name: "Withdraw in Cambodia" }));
+
+    expect(await form.findByRole("alert")).toHaveTextContent(
+      "A Policy’s Holidays float into that Type: make them Fixed, or float them into another Type, first",
+    );
+  });
+
+  it("offers no Remove for a Policy that sets only its Holidays", async () => {
+    const policy = await addedPolicy("BW");
+    await policies.setHolidays(policy.id, { kind: "fixed" }, "2026-06-15");
+    open("/policies/BW");
+
+    await grid("Botswana");
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+  });
+
+  it("is said in the Policy's Changes", async () => {
+    const type = await offered("Historic leave");
+    const policy = await addedPolicy("NA");
+    await policies.setHolidays(
+      policy.id,
+      {
+        kind: "floating",
+        typeId: type.id,
+      },
+      "2026-06-15",
+    );
+    open("/policies/NA?view=changes");
+
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      "HolidaysFrom the layer above → Floating into Historic leave",
+    );
+  });
+});

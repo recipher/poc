@@ -15,6 +15,7 @@ import {
   type WorkerEntitlements,
 } from "../lib/entitlements.ts";
 import type { PolicyLayer } from "../lib/effective-policy.ts";
+import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import type { Type } from "../lib/policies.ts";
 import type { EntitlementsSearch } from "../lib/search.ts";
 import type {
@@ -63,7 +64,7 @@ async function entitledRowsOf(
 ): Promise<EntitlementsRow[]> {
   const workerIds = workers.map(({ id }) => id);
   // The Leave year today falls in, whenever it starts, is within a year of it.
-  const [adjustments, carryOvers, days, goLive] = await Promise.all([
+  const [adjustments, carryOvers, days, goLive, held] = await Promise.all([
     entitlements.adjustmentsOf(workerIds),
     entitlements.carryOversOf(workerIds),
     entitlements.standingDaysOf(
@@ -73,6 +74,7 @@ async function entitledRowsOf(
       today,
     ),
     entitlements.carryOverGoLive(),
+    entitlements.heldHolidaysOf(workerIds),
   ]);
   const shown = workers.map((worker) => ({
     worker,
@@ -84,6 +86,7 @@ async function entitledRowsOf(
       carryOvers: carryOvers.filter(({ workerId }) => workerId === worker.id),
       days: days.filter(({ workerId }) => workerId === worker.id),
       goLive,
+      holidays: held.get(worker.id),
       today,
     }),
   }));
@@ -207,23 +210,33 @@ export async function entitlementsPageData(
 }
 
 /**
- * The Entitlements, in the Leave year today falls in, of each of
+ * The Entitlements, in the Leave year `today` falls in, of each of
  * `workers` under a Policy, from the Policies in use and their
- * `adjustments` and `carryOvers`.
+ * `adjustments` and `carryOvers`, and Floating Holidays counted from what
+ * `held` holds of them.
  */
 export async function entitlementsOfWorkers(
   policies: PoliciesData,
-  workers: readonly {
-    id: string;
-    country: string;
-    accountId: string | null;
-    accountArchived: boolean;
-    startDate: string;
-    leavingDate: string | null;
-  }[],
-  adjustments: readonly (Adjustment & { workerId: string })[],
-  carryOvers: readonly (CarryOver & { workerId: string })[],
-  today: string,
+  {
+    workers,
+    adjustments,
+    carryOvers,
+    held,
+    today,
+  }: {
+    workers: readonly {
+      id: string;
+      country: string;
+      accountId: string | null;
+      accountArchived: boolean;
+      startDate: string;
+      leavingDate: string | null;
+    }[];
+    adjustments: readonly (Adjustment & { workerId: string })[];
+    carryOvers: readonly (CarryOver & { workerId: string })[];
+    held: ReadonlyMap<string, HeldHolidays>;
+    today: string;
+  },
 ) {
   const [inUse, types] = await Promise.all([
     policies.policiesInUse(),
@@ -240,6 +253,7 @@ export async function entitlementsOfWorkers(
           ({ workerId }) => workerId === worker.id,
         ),
         carryOvers: carryOvers.filter(({ workerId }) => workerId === worker.id),
+        holidays: held.get(worker.id),
         today,
       }).entitlements.map(({ type, current }) => ({
         type,

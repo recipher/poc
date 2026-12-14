@@ -43,6 +43,7 @@ const input = (
     workedHolidays: [],
   },
   workingWeek: mondayToFriday,
+  holidaysFloat: false,
   countryYears: [
     { country: "GB", year: 2026, holidays: [christmas, boxingDay, stAndrews] },
   ],
@@ -217,6 +218,64 @@ describe("A Worker's day", () => {
   it("has no Account's when Unallocated", () => {
     expect(dayIn({ account: null }, "2026-12-24")).toEqual({
       kind: "working",
+    });
+  });
+});
+
+// Under Floating (ADR 0078), every one of the Worker's Holidays is a
+// Working day, labelled with its name; Closures stay closures, and Worked
+// Holidays change nothing.
+describe("A Worker's day when their Holidays float", () => {
+  const floating = { holidaysFloat: true };
+
+  it("is a Working day, by name, on a Holiday of their whole Country", () => {
+    expect(dayIn(floating, "2026-12-25")).toEqual({
+      kind: "working",
+      floatingHoliday: "Christmas Day",
+    });
+  });
+
+  it("is a Working day on a Holiday's Observed date, and a weekend day on its own", () => {
+    expect(dayIn(floating, "2026-12-28")).toEqual({
+      kind: "working",
+      floatingHoliday: "Boxing Day",
+    });
+    expect(dayIn(floating, "2026-12-26")).toEqual({ kind: "weekend" });
+  });
+
+  it("is a Working day on a Holiday of their own Region, and plain on another's", () => {
+    expect(
+      dayIn(
+        { ...floating, worker: { country: "GB", region: "GB-SCT" } },
+        "2026-11-30",
+      ),
+    ).toEqual({ kind: "working", floatingHoliday: "St Andrew's Day" });
+    expect(dayIn(floating, "2026-11-30")).toEqual({ kind: "working" });
+  });
+
+  it("is still a Closure on a Holiday their Account closes", () => {
+    const account = {
+      country: "GB" as const,
+      archived: false,
+      closures: [{ date: "2026-12-25", name: "Christmas shutdown" }],
+      workedHolidays: [],
+    };
+    expect(dayIn({ ...floating, account }, "2026-12-25")).toEqual({
+      kind: "closure",
+      name: "Christmas shutdown",
+    });
+  });
+
+  it("is the same Floating Holiday whether their Account works it or not", () => {
+    const account = {
+      country: "GB" as const,
+      archived: false,
+      closures: [],
+      workedHolidays: ["2026-12-25"],
+    };
+    expect(dayIn({ ...floating, account }, "2026-12-25")).toEqual({
+      kind: "working",
+      floatingHoliday: "Christmas Day",
     });
   });
 });

@@ -110,7 +110,10 @@ function shownChange(
  */
 export async function policyPageData(
   policies: PoliciesData,
-  entitlements: Pick<EntitlementsData, "adjustmentsOf" | "carryOversOf">,
+  entitlements: Pick<
+    EntitlementsData,
+    "adjustmentsOf" | "carryOversOf" | "heldHolidaysOf"
+  >,
   policy: Policy,
   {
     view,
@@ -126,17 +129,18 @@ export async function policyPageData(
   ]);
   const { workers: under, ...workersPaging } = underPage;
   const underIds = under.map(({ id }) => id);
-  const [adjustments, carryOvers] = await Promise.all([
+  const [adjustments, carryOvers, held] = await Promise.all([
     entitlements.adjustmentsOf(underIds),
     entitlements.carryOversOf(underIds),
+    entitlements.heldHolidaysOf(underIds),
   ]);
-  const entitlementsOf = await entitlementsOfWorkers(
-    policies,
-    under,
+  const entitlementsOf = await entitlementsOfWorkers(policies, {
+    workers: under,
     adjustments,
     carryOvers,
+    held,
     today,
-  );
+  });
   const workers = under.map((worker) => ({
     ...worker,
     entitlements: entitlementsOf.get(worker.id) ?? [],
@@ -166,6 +170,7 @@ export async function policyPageData(
   const removable =
     policy.country !== null &&
     policy.leaveYear === null &&
+    policy.holidays === null &&
     Object.keys(policy.entries).length === 0 &&
     accounts.length === 0;
 

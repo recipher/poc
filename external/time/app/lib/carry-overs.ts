@@ -25,6 +25,13 @@ export interface CarryOver {
   rule: CarryOverRule;
   /** The Allowance it was fixed by, a Leave year, not pro-rated. */
   allowance: number;
+  /**
+   * The Floating Holidays its year's Entitlement gained beside the
+   * Allowance (ADR 0078), where its Type's Holidays were Floating when it
+   * was made: none where they were Fixed, or it was made before they could
+   * float.
+   */
+  floatingHolidays?: number;
   /** The Balance the year ended with, below nothing when over. */
   leftOver: number;
   /** The days carried, below nothing for a deficit carried. */

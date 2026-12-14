@@ -183,6 +183,33 @@ describe("the Entitlements tab", () => {
     expect(shown).toHaveTextContent("25 +3");
   });
 
+  it("shows Floating Holidays in a cell's sum, and as their own figure in how it's made up", async () => {
+    const ireland = await policies.addPolicy("IE", null);
+    if (!ireland.ok) throw new Error("Ireland was refused");
+    await policies.setHolidays(
+      ireland.value.id,
+      {
+        kind: "floating",
+        typeId: annual.id,
+      },
+      "2026-06-15",
+    );
+    open("/policies/entitlements?q=aoife");
+
+    // Ireland's 9 Holidays on a weekday in 2026: St Stephen's Day is a Saturday.
+    const shown = await cell("Aoife Byrne");
+    expect(shown).toHaveTextContent("34");
+    expect(shown).toHaveTextContent("25 +9 Holidays");
+
+    fireEvent.click(shown);
+    const entries = await madeUp();
+    expect(entries[0]).toMatch(/^Allowance.*25$/);
+    expect(entries[1]).toMatch(
+      /^Floating Holidays.*Holidays float: 9 fall on a Working day this Leave year, adding 9 days\.\+9$/,
+    );
+    expect(entries.at(-1)).toMatch(/^Entitlement.*34 days$/);
+  });
+
   it("makes an Adjustment from a cell, this Leave year or the next, with a reason", async () => {
     const tendai = worker("Tendai Moyo");
     open("/policies/entitlements?q=tendai");

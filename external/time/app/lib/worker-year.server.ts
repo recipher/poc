@@ -4,6 +4,7 @@ import { policiesDataContext } from "../data/policies.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { timeDataContext } from "../data/workers.server";
 import { balancesOf } from "./balances";
+import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
 import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
 import type { OfferedType } from "./time-off-forms";
@@ -87,6 +88,7 @@ export async function workerYearOf(
     carryOvers,
     before,
     after,
+    held,
   ] = await Promise.all([
     context.get(timeDataContext).workingCalendarInput(workerId, years),
     context.get(policiesDataContext).listTypes(),
@@ -114,8 +116,10 @@ export async function workerYearOf(
           "9999-12-31",
           today,
         ),
+    timeOffData.heldHolidays(workerId),
   ]);
   if (!input) throw data(null, { status: 404 });
+  const floatingInto = held && floatingOf(policy, held);
   const colours = colourIndexes(types.map(({ id }) => id));
   const typeNames = new Map(types.map(({ id, name }) => [id, name]));
   const named = (pieces: typeof days): NamedDay[] =>
@@ -146,6 +150,7 @@ export async function workerYearOf(
       today,
       adjustments,
       carryOvers,
+      floatingInto,
     }).map((balance) => ({
       ...balance,
       colour: colours[balance.type.id] ?? 0,
@@ -181,6 +186,14 @@ export async function workerYearOf(
   };
   // The Effective Policy stays on the server, for what the page works out
   // of it, with the Worker, each Type's colour, their Adjustments and
-  // Carry-overs.
-  return { policy, worker, colours, adjustments, carryOvers, view };
+  // Carry-overs, and their Floating Holidays.
+  return {
+    policy,
+    worker,
+    colours,
+    adjustments,
+    carryOvers,
+    floatingInto,
+    view,
+  };
 }

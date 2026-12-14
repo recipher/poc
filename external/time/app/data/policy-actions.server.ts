@@ -1,6 +1,7 @@
 import { data, type RouterContextProvider } from "react-router";
 
 import {
+  holidaysFields,
   leaveYearFields,
   settingsFields,
   typeFields,
@@ -8,10 +9,12 @@ import {
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
+import { todayContext } from "../lib/today.server";
 import { policiesDataContext, type PoliciesData } from "./policies.server";
 import {
   addTypeInput,
   fieldErrors,
+  holidaysInput,
   leaveYearInput,
   renameTypeInput,
   typeSettingsInput,
@@ -23,9 +26,13 @@ const refusals = {
   typeNotFound: "That Type isn’t there any more",
   typeArchived: "That Type is Archived: restore it first",
   leaveYearRequired: "The Default Policy always has a Leave year",
+  typeNotCounting:
+    "That Type doesn’t count against an Entitlement in this Policy",
   notCountryPolicy: "Only a Country Policy can withdraw a Type",
+  holidaysFloatInto:
+    "A Policy’s Holidays float into that Type: make them Fixed, or float them into another Type, first",
   notEmpty:
-    "Only an empty Policy can be removed: hand back its Types and Leave year, and remove its Account Policies, first",
+    "Only an empty Policy can be removed: hand back its Types, Leave year and Holidays, and remove its Account Policies, first",
 } as const;
 
 /** A form's answer, without its `intent`. */
@@ -33,13 +40,14 @@ type Answer = { ok: true } | { errors: Partial<Record<string, string>> };
 
 /**
  * What a form's `intent` writes, from what it submitted and the id of the
- * Policy the page is of (none for one not in use): what the action answers,
- * or `undefined` for a form that's malformed.
+ * Policy the page is of (none for one not in use), on `today`: what the
+ * action answers, or `undefined` for a form that's malformed.
  */
 type Write = (
   policies: PoliciesData,
   values: Record<string, string>,
   policyId: string | undefined,
+  today: string,
 ) => Promise<Answer | undefined>;
 
 /** A refusal for the form as a whole, or `ok`. */
@@ -84,7 +92,8 @@ const writes: Record<string, Write> = {
   async "archive-type"(policies, { typeId }) {
     if (!typeId) return undefined;
     const archived = await policies.setTypeArchived(typeId, true);
-    return archived.ok ? { ok: true } : notFound();
+    if (!archived.ok && archived.failure === "notFound") notFound();
+    return answerOf(archived);
   },
   async "restore-type"(policies, { typeId }) {
     if (!typeId) return undefined;
@@ -124,6 +133,18 @@ const writes: Record<string, Write> = {
     if (!policyId) return policyGone;
     return answerOf(await policies.setLeaveYear(policyId, null));
   },
+  async "set-holidays"(policies, values, policyId, today) {
+    const parsed = holidaysInput.safeParse(values);
+    if (!parsed.success) {
+      return { errors: fieldErrors(parsed.error, holidaysFields) };
+    }
+    if (!policyId) return policyGone;
+    return answerOf(await policies.setHolidays(policyId, parsed.data, today));
+  },
+  async "clear-holidays"(policies, _values, policyId, today) {
+    if (!policyId) return policyGone;
+    return answerOf(await policies.setHolidays(policyId, null, today));
+  },
   async "remove-policy"(policies, _values, policyId) {
     if (!policyId) return policyGone;
     return answerOf(await policies.removePolicy(policyId));
@@ -147,7 +168,12 @@ export async function policyAction(
   const { intent = "" } = values;
   const write = Object.hasOwn(writes, intent) ? writes[intent] : undefined;
   const policies = context.get(policiesDataContext);
-  const answer = await write?.(policies, values, await policyOf(policies));
+  const answer = await write?.(
+    policies,
+    values,
+    await policyOf(policies),
+    context.get(todayContext),
+  );
   if (!answer) throw data(null, { status: 400 });
   if ("ok" in answer) return { intent, ok: true } satisfies PolicyFormResult;
   return data(

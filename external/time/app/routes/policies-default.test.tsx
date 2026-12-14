@@ -474,6 +474,52 @@ describe("setting the Leave year", () => {
   });
 });
 
+describe("the Default's Holidays", () => {
+  it("are Fixed while unset, and are set Floating, then unset again", async () => {
+    const type = await policies.addType({
+      name: "Default floated leave",
+      family: "leave",
+    });
+    if (!type.ok) throw new Error("refused");
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(id, type.value.id, {
+      approval: true,
+      backdating: "none",
+      allowance: 20,
+      carryOver: noCarryOver,
+    });
+    open();
+
+    expect(await cell("Holidays")).toHaveAccessibleName(
+      "Holidays: Fixed, as no Policy sets them",
+    );
+    fireEvent.click(await cell("Holidays"));
+    let form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Floating/ }));
+    await chooseOption(form, "Type", "Default floated leave");
+    await save();
+    fireEvent.click(
+      await (
+        await grid()
+      ).findByRole("button", {
+        name: "Holidays: Floating into Default floated leave",
+      }),
+    );
+    form = await dialog();
+    fireEvent.click(form.getByRole("button", { name: "Unset, so Fixed" }));
+
+    expect(
+      await (
+        await grid()
+      ).findByRole("button", {
+        name: "Holidays: Fixed, as no Policy sets them",
+      }),
+    ).toBeInTheDocument();
+    expect((await policies.defaultPolicy()).holidays).toBeNull();
+    await policies.clearPolicyType(id, type.value.id);
+  });
+});
+
 describe("renaming, Archiving and restoring a Type", () => {
   it("renames it from its row", async () => {
     await policies.addType({ name: "Moving house", family: "leave" });

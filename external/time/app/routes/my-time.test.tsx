@@ -241,6 +241,37 @@ describe("the calendar", () => {
     ).toHaveAttribute("aria-current", "date");
   });
 
+  it("shows Floating Holidays as Working days by name, and Closures as before", async () => {
+    const netherlands = await policies.addPolicy("NL", null);
+    if (!netherlands.ok)
+      throw new Error("The Netherlands' Policy wasn't added");
+    await policies.setHolidays(
+      netherlands.value.id,
+      {
+        kind: "floating",
+        typeId: annual.id,
+      },
+      "2026-06-15",
+    );
+    try {
+      renderAt("/my-time-off/2026", data, {
+        ...ownerOf(sanne),
+        today: "2026-12-23",
+      });
+      await months();
+
+      for (const label of [
+        "Thursday 24 December 2026: Christmas shutdown (Closure)",
+        "Friday 25 December 2026: Working day: Christmas Day is a Floating Holiday",
+      ]) {
+        expect(screen.getByLabelText(label)).toBeInTheDocument();
+      }
+    } finally {
+      await policies.setHolidays(netherlands.value.id, null, "2026-06-15");
+      await policies.removePolicy(netherlands.value.id);
+    }
+  });
+
   it("shows a year with no Country-year held from the Working week and Closures", async () => {
     renderAt("/my-time-off/2030", data, ownerOf(sanne));
     await months();
@@ -761,6 +792,31 @@ describe("Balances", () => {
     expect(
       await screen.findByText(
         "The Policy gives 25 days of Annual leave a Leave year.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("adds the Worker's Floating Holidays, and says how many", async () => {
+    const thandiwe = worker("Thandiwe Nkosi");
+    const southAfrica = await policies.addPolicy("ZA", null);
+    if (!southAfrica.ok) throw new Error("South Africa was refused");
+    await policies.setHolidays(
+      southAfrica.value.id,
+      {
+        kind: "floating",
+        typeId: annual.id,
+      },
+      "2026-06-15",
+    );
+    renderAt("/my-time-off/2026", data, ownerOf(thandiwe));
+
+    // South Africa's 11 Holidays on a weekday in 2026: two are Saturdays.
+    const balances = await strip();
+    expect(balances.getByText("36 days left")).toBeVisible();
+    fireEvent.click(balances.getByRole("button", { name: /Annual leave/ }));
+    expect(
+      await screen.findByText(
+        "Holidays float: 11 fall on a Working day this Leave year, adding 11 days.",
       ),
     ).toBeVisible();
   });

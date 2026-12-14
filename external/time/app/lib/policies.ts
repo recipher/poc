@@ -112,6 +112,48 @@ export interface LeaveYear {
   month: number;
 }
 
+/**
+ * What a Policy makes a Worker's Holidays (ADR 0078): Fixed, days off on
+ * their dates, or Floating, Working days, as many days as the Worker has
+ * Holidays added to the Entitlement of the Type with `typeId`.
+ */
+export type Holidays = { kind: "fixed" } | { kind: "floating"; typeId: string };
+
+/** Holidays' two settings, as `policies.holidays` stores them. */
+export type HolidaysKind = Holidays["kind"];
+
+/** Holidays where no Policy sets them. */
+export const fixedHolidays = { kind: "fixed" } as const satisfies Holidays;
+
+/**
+ * Holidays as the pages say them: "Fixed", or "Floating into Annual leave",
+ * naming the Type by `typeName` (by its id when it has none).
+ */
+export const holidaysText = (
+  holidays: Holidays,
+  typeName: (typeId: string) => string | undefined,
+) =>
+  holidays.kind === "fixed"
+    ? "Fixed"
+    : `Floating into ${typeName(holidays.typeId) ?? holidays.typeId}`;
+
+/** Why Floating Holidays add nothing, as `floatingHolidaysTrouble` says it. */
+export type FloatingHolidaysTrouble =
+  "withdrawn" | "notCounting" | "notOffered";
+
+/** The warning a Policy's page gives when its Floating Holidays add nothing. */
+export const floatingHolidaysWarning = (
+  typeName: string,
+  trouble: FloatingHolidaysTrouble,
+) =>
+  `Holidays float into ${typeName}, which ${
+    {
+      withdrawn: "is withdrawn here",
+      notCounting: "doesn’t count against an Entitlement here",
+      notOffered: "isn’t offered here",
+    }[trouble]
+  }, so they add nothing.`;
+
 /** The months, January first, as a Leave year's start names them. */
 export const monthNames = [
   "January",
@@ -241,6 +283,9 @@ export const typeFields = ["typeName", "family"] as const;
 /** The fields of the form that sets a Policy's Leave year. */
 export const leaveYearFields = ["day", "month"] as const;
 
+/** The fields of the form that sets a Policy's Holidays. */
+export const holidaysFields = ["holidays", "holidaysTypeId"] as const;
+
 /** What a form's fields say when they're wrong. */
 export const policyMessages = {
   typeName: "Give the Type a name",
@@ -253,6 +298,8 @@ export const policyMessages = {
   carryOverExpiry: "Choose how long carried days last",
   day: "Give a day from 1 to 28",
   month: "Choose a month",
+  holidays: "Choose Fixed or Floating",
+  holidaysTypeId: "Choose the Type they’re added to",
 } as const;
 
 /** What a name already taken says, naming whether its holder is Archived. */

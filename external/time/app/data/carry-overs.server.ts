@@ -1,7 +1,8 @@
 // Fixing a Leave year when it ends (ADR 0073): the System makes a
 // Carry-over for each Worker's Leave year that ended and each Type that
 // counts, by the rule and Allowance of their Effective Policy that day,
-// with its "added" Change by System. The job's handler, the Isolation
+// and the year's Floating Holidays where their Holidays float into it
+// (ADR 0078), with its "added" Change by System. The job's handler, the Isolation
 // script and the seed all make them by `makeCarryOvers`.
 import { newId, SYSTEM } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
@@ -17,8 +18,10 @@ import {
   effectivePolicy,
   type EffectivePolicy,
 } from "../lib/effective-policy.ts";
+import { floatingHolidaysCount, floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
 import { readAdjustments } from "./entitlements.server.ts";
+import { readHeldHolidays } from "./held-holidays.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
@@ -77,6 +80,7 @@ const carryOverColumns = [
   "expiryMonths",
   "deficitCarries",
   "allowance",
+  "floatingHolidays",
   "leftOver",
   "days",
 ] as const;
@@ -93,6 +97,7 @@ interface CarryOverRow {
   expiryMonths: number | null;
   deficitCarries: boolean;
   allowance: string;
+  floatingHolidays: number | null;
   leftOver: string;
   days: string;
 }
@@ -111,9 +116,19 @@ const carryOverOf = (row: CarryOverRow): CarryOver & { workerId: string } => ({
     deficitCarries: row.deficitCarries,
   },
   allowance: Number(row.allowance),
+  ...floatingHolidaysOf(row),
   leftOver: Number(row.leftOver),
   days: Number(row.days),
 });
+
+/**
+ * A Carry-over's Floating Holidays, from its row: none where it holds
+ * null, its Type's Holidays Fixed or it was made before they could float.
+ */
+const floatingHolidaysOf = ({
+  floatingHolidays,
+}: Pick<CarryOverRow, "floatingHolidays">) =>
+  floatingHolidays === null ? {} : { floatingHolidays };
 
 /**
  * Every Carry-over of the Workers with `workerIds` on `db`, of every Type
@@ -151,7 +166,8 @@ interface ClosingWorker {
  * provided it ended on or after go-live and they're employed on its
  * anchor, the first day of the next, one for every Type that counts in
  * that Policy, even when nothing carries. Each holds the year's bounds,
- * its anchor, the rule and Allowance of the Policy, what was left (the
+ * its anchor, the rule and Allowance of the Policy, the year's Floating
+ * Holidays where the Policy floats them into its Type, what was left (the
  * year's Balance, Requested Leave counted as used) and the days carried
  * (`carriedOf`). It only ever adds one that's missing, never changing
  * one there is, so running it again changes nothing. Each Worker's are
@@ -245,11 +261,13 @@ async function makeWorkerCarryOvers(
   await lockWorker(trx, worker.id);
   const bounds = leaveYearBounds(policy.leaveYear, year);
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
-  const [days, adjustments, carryOvers] = await Promise.all([
+  const [days, adjustments, carryOvers, held] = await Promise.all([
     reads.standingDays(worker.id, bounds.start, bounds.end, today),
     readAdjustments(trx, [worker.id]),
     readCarryOvers(trx, [worker.id]),
+    readHeldHolidays(trx, [worker.id]),
   ]);
+  const holidays = held.get(worker.id);
   const balances = balancesOf({
     leaveYear: policy.leaveYear,
     types: policy.types,
@@ -260,6 +278,7 @@ async function makeWorkerCarryOvers(
     today,
     adjustments,
     carryOvers,
+    floatingInto: holidays && floatingOf(policy, holidays),
   });
   let made = 0;
   for (const { type, settings } of policy.types) {
@@ -279,6 +298,7 @@ async function makeWorkerCarryOvers(
         expiryMonths: rule.expiryMonths,
         deficitCarries: rule.deficitCarries,
         allowance: settings.allowance,
+        floatingHolidays: balance.entitlement.floatingHolidays ?? null,
         leftOver: balance.left,
         days: carriedOf(balance.left, rule),
       })
@@ -313,6 +333,7 @@ const changeFieldsOf = (row: CarryOverRow & { version: number }) => ({
   expiryMonths: row.expiryMonths,
   deficitCarries: row.deficitCarries,
   allowance: Number(row.allowance),
+  ...floatingHolidaysOf(row),
   leftOver: Number(row.leftOver),
   days: Number(row.days),
 });
@@ -337,9 +358,12 @@ export type CarryOverCause =
  * whose closed Leave year overlaps `from` to `to`, inclusive, because of
  * `cause`, then on down the chain: a later one whose Leave year the days
  * carried of a fixed one count in, for "Carry-over into the year changed",
- * until nothing changes. Each is fixed by its stored bounds, Allowance and
- * rule, never today's Policy, the Allowance pro-rated by the Worker's
- * Start date and Leaving date as their Copy holds them now: what was left
+ * until nothing changes. Each is fixed by its stored bounds, Allowance,
+ * Floating Holidays and rule, never today's Policy, the Allowance pro-rated
+ * by the Worker's Start date and Leaving date as their Copy holds them now.
+ * For a changed Start date or Leaving date, one whose Floating Holidays
+ * were stored Floating counts them again, between the dates as they are
+ * now, from the Holidays the Copies hold now (ADR 0078). What was left
  * is its year's Balance (Requested Leave counted as used, Open Absence
  * counted to `today`, the Lapse of what was carried into it taken off), and
  * the days carried its carry sum, or nothing when the Worker is no longer
@@ -395,6 +419,12 @@ export async function fixCarryOversAgain(
     readAdjustments(trx, [workerId]),
   ]);
   const carryOvers = rows.map(carryOverOf);
+  const recounting =
+    cause === carryOverCauses.startDateChanged ||
+    cause === carryOverCauses.leavingDateChanged;
+  const holidays = recounting
+    ? (await readHeldHolidays(trx, [workerId])).get(workerId)
+    : undefined;
   const changedIds = new Set<string>();
   let fixed = 0;
   for (const [index, row] of rows.entries()) {
@@ -413,6 +443,18 @@ export async function fixCarryOversAgain(
         ? carryOverCauses.carryOverChanged
         : undefined;
     if (why === undefined) continue;
+    // Counted again only for the dates that bound them, and only where
+    // they were stored Floating.
+    const floatingHolidays =
+      why === cause && recounting && was.floatingHolidays !== undefined
+        ? holidays
+          ? floatingHolidaysCount(holidays, bounds, employment)
+          : 0
+        : was.floatingHolidays;
+    const fixing = {
+      ...was,
+      ...(floatingHolidays === undefined ? {} : { floatingHolidays }),
+    };
     const inYear = days.filter(
       (day) =>
         day.typeId === was.typeId &&
@@ -421,14 +463,16 @@ export async function fixCarryOversAgain(
     );
     // Less the Lapse of what was carried into it, as `balancesOf` counts
     // it when the Carry-over is first made.
-    const entitlement = entitlementOf(
-      was.allowance,
+    const entitlement = entitlementOf({
+      allowance: was.allowance,
       bounds,
       employment,
-      adjustments.filter(({ typeId }) => typeId === was.typeId),
-      ofType,
-      { days: inYear, today },
-    );
+      adjustments: adjustments.filter(({ typeId }) => typeId === was.typeId),
+      carryOvers: ofType.map((carryOver) =>
+        carryOver.id === was.id ? fixing : carryOver,
+      ),
+      use: { days: inYear, today },
+    });
     const used = inYear.reduce((total, { amount }) => total + amount, 0);
     const leftOver = entitlement.days - used;
     // A Worker no longer employed on the anchor day carries nothing.
@@ -436,10 +480,17 @@ export async function fixCarryOversAgain(
       employment.startDate <= was.anchor &&
       (employment.leavingDate === null || employment.leavingDate >= was.anchor);
     const carried = employedOnAnchor ? carriedOf(leftOver, was.rule) : 0;
-    if (leftOver === was.leftOver && carried === was.days) continue;
+    if (
+      leftOver === was.leftOver &&
+      carried === was.days &&
+      floatingHolidays === was.floatingHolidays
+    ) {
+      continue;
+    }
     const after = await trx
       .updateTable("carryOvers")
       .set({
+        floatingHolidays: floatingHolidays ?? null,
         leftOver,
         days: carried,
         fixedAt: sql<Date>`now()`,

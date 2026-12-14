@@ -1,0 +1,139 @@
+// A Policy's rows as the database gives them, and the Policies in use read
+// from them: one home for what the Policies pages, Workers' Working
+// calendars and Holidays switches resolve Effective Policies from.
+import type { Country } from "@poc/ui/lib/countries";
+import type { Kysely } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import type { Holidays, HolidaysKind, PolicyEntry } from "../lib/policies.ts";
+import type { Policy } from "./policies.server.ts";
+
+/** A `policy_types` row as the database gives it. */
+interface PolicyTypeRow {
+  typeId: string;
+  withdrawn: boolean;
+  approval: boolean | null;
+  backdating: "none" | "days" | "unlimited" | null;
+  backdatingDays: number | null;
+  counts: boolean | null;
+  allowance: string | null;
+  carryOverCap: string | null;
+  carryOverExpiryMonths: number | null;
+  carryOverDeficit: boolean;
+}
+
+/** What a Policy says of a Type, from its `policy_types` row. */
+export function entryOf(row: PolicyTypeRow): PolicyEntry {
+  if (row.withdrawn) return "withdrawn";
+  return {
+    approval: row.approval!,
+    backdating:
+      row.backdating === "days" ? row.backdatingDays! : row.backdating!,
+    allowance: row.counts ? Number(row.allowance) : null,
+    carryOver: {
+      cap: row.carryOverCap === null ? null : Number(row.carryOverCap),
+      expiryMonths: row.carryOverExpiryMonths,
+      deficitCarries: row.carryOverDeficit,
+    },
+  };
+}
+
+/** A Policy's row as a write locks and reads it. */
+export const policyColumns = [
+  "id",
+  "version",
+  "country",
+  "accountId",
+  "leaveYearMonth",
+  "leaveYearDay",
+  "holidays",
+  "holidaysTypeId",
+  "removed",
+] as const;
+
+export type PolicyRow = {
+  id: string;
+  version: number;
+  country: string | null;
+  accountId: string | null;
+  leaveYearMonth: number | null;
+  leaveYearDay: number | null;
+  holidays: HolidaysKind | null;
+  holidaysTypeId: string | null;
+  removed: boolean;
+};
+
+/** A Policy's Holidays, from its row: `null` when it leaves them unset. */
+export function holidaysOf({
+  holidays,
+  holidaysTypeId,
+}: Pick<PolicyRow, "holidays" | "holidaysTypeId">): Holidays | null {
+  if (holidays === null) return null;
+  return holidays === "floating"
+    ? { kind: "floating", typeId: holidaysTypeId! }
+    : { kind: "fixed" };
+}
+
+/** A Policy as its page shows it, from its row and its `policy_types` rows. */
+export function policyOf(
+  row: PolicyRow,
+  types: readonly PolicyTypeRow[],
+): Policy {
+  return {
+    id: row.id,
+    version: row.version,
+    country: row.country as Country | null,
+    accountId: row.accountId,
+    leaveYear:
+      row.leaveYearMonth === null || row.leaveYearDay === null
+        ? null
+        : { day: row.leaveYearDay, month: row.leaveYearMonth },
+    entries: Object.fromEntries(
+      types.map((type) => [type.typeId, entryOf(type)]),
+    ),
+    holidays: holidaysOf(row),
+  };
+}
+
+/**
+ * Every Policy in use on `db`, the Default among them: what a Worker's
+ * Effective Policy is resolved from. With `country`, only the Default and
+ * that Country's Policies, all a Worker there's stack is made of.
+ */
+export async function readPoliciesInUse(
+  db: Kysely<DB>,
+  country?: Country,
+): Promise<Policy[]> {
+  const [rows, types] = await Promise.all([
+    db
+      .selectFrom("policies")
+      .select(policyColumns)
+      .where("removed", "=", false)
+      .$if(country !== undefined, (qb) =>
+        qb.where((eb) =>
+          eb.or([eb("country", "is", null), eb("country", "=", country!)]),
+        ),
+      )
+      .execute(),
+    db
+      .selectFrom("policyTypes")
+      .innerJoin("policies", "policies.id", "policyTypes.policyId")
+      .selectAll("policyTypes")
+      .where("policies.removed", "=", false)
+      .$if(country !== undefined, (qb) =>
+        qb.where((eb) =>
+          eb.or([
+            eb("policies.country", "is", null),
+            eb("policies.country", "=", country!),
+          ]),
+        ),
+      )
+      .execute(),
+  ]);
+  return rows.map((row) =>
+    policyOf(
+      row,
+      types.filter(({ policyId }) => policyId === row.id),
+    ),
+  );
+}

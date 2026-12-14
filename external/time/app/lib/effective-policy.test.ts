@@ -3,6 +3,8 @@ import { describe, expect, it } from "vitest";
 
 import {
   effectivePolicy,
+  floatingHolidaysTrouble,
+  resolveHolidays,
   resolveLeaveYear,
   resolveType,
   type PolicyLayer,
@@ -356,5 +358,120 @@ describe("resolving the Leave year down a stack", () => {
       leaveYear: { day: 1, month: 1 },
       from: defaultPolicy,
     });
+  });
+});
+
+describe("resolving Holidays down a stack", () => {
+  const floating = (typeId: string) => ({ kind: "floating", typeId }) as const;
+  const fixed = { kind: "fixed" } as const;
+
+  it("is Fixed, from no layer, where no Policy sets them", () => {
+    expect(resolveHolidays([defaultPolicy, japan, acmeInGuatemala])).toEqual({
+      holidays: fixed,
+      from: undefined,
+    });
+  });
+
+  it("is the lowest layer's that sets them, Floating under a Fixed Country", () => {
+    const fixedJapan = { ...japan, holidays: fixed };
+    const floatingAcme = {
+      ...acmeInGuatemala,
+      country: "JP",
+      holidays: floating("annual"),
+    };
+
+    expect(resolveHolidays([defaultPolicy, fixedJapan, floatingAcme])).toEqual({
+      holidays: floating("annual"),
+      from: floatingAcme,
+    });
+  });
+
+  it("is Fixed under a Floating Country where the Account makes them so", () => {
+    const floatingDefault = { ...defaultPolicy, holidays: floating("annual") };
+    const floatingNetherlands = {
+      ...netherlands,
+      holidays: floating("lieu"),
+    };
+    const fixedAcme = { ...acmeInNetherlands, holidays: fixed };
+
+    expect(
+      resolveHolidays([floatingDefault, floatingNetherlands, fixedAcme]),
+    ).toEqual({ holidays: fixed, from: fixedAcme });
+    expect(resolveHolidays([floatingDefault, floatingNetherlands])).toEqual({
+      holidays: floating("lieu"),
+      from: floatingNetherlands,
+    });
+  });
+
+  it("is inherited past a layer that leaves them unset", () => {
+    const floatingDefault = { ...defaultPolicy, holidays: floating("annual") };
+
+    expect(
+      resolveHolidays([
+        floatingDefault,
+        japan,
+        { ...acmeInGuatemala, holidays: null },
+      ]),
+    ).toEqual({
+      holidays: floating("annual"),
+      from: floatingDefault,
+    });
+  });
+
+  it("is part of a Worker's Effective Policy", () => {
+    const floatingAcme = {
+      ...acmeInNetherlands,
+      holidays: floating("annual"),
+    };
+    const policy = effectivePolicy({
+      policies: [defaultPolicy, netherlands, floatingAcme],
+      types,
+      worker: { country: "NL", accountId: "acme" },
+      accountArchived: false,
+    });
+
+    expect(policy.holidays).toEqual({
+      holidays: floating("annual"),
+      from: floatingAcme,
+    });
+    expect(
+      effectivePolicy({
+        policies: [defaultPolicy, netherlands, floatingAcme],
+        types,
+        worker: { country: "NL", accountId: "acme" },
+        accountArchived: true,
+      }).holidays,
+    ).toEqual({ holidays: fixed, from: undefined });
+  });
+});
+
+describe("what's wrong with a stack's Floating Holidays", () => {
+  const floatingInto = (typeId: string) => ({
+    ...defaultPolicy,
+    holidays: { kind: "floating", typeId } as const,
+  });
+
+  it("is nothing when they're Fixed, or float into a Type that counts", () => {
+    expect(floatingHolidaysTrouble([defaultPolicy, japan])).toBeUndefined();
+    expect(
+      floatingHolidaysTrouble([floatingInto("annual"), japan]),
+    ).toBeUndefined();
+    // An Allowance of none still counts.
+    expect(floatingHolidaysTrouble([floatingInto("lieu")])).toBeUndefined();
+  });
+
+  it("is that a lower layer withdraws the Type", () => {
+    expect(floatingHolidaysTrouble([floatingInto("lieu"), guatemala])).toBe(
+      "withdrawn",
+    );
+  });
+
+  it("is that the Type doesn't count against an Entitlement, or isn't offered", () => {
+    expect(floatingHolidaysTrouble([floatingInto("sickness")])).toBe(
+      "notCounting",
+    );
+    expect(
+      floatingHolidaysTrouble([{ ...floatingInto("annual"), entries: {} }]),
+    ).toBe("notOffered");
   });
 });
