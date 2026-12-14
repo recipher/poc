@@ -3,14 +3,22 @@ import type { TimeEvent } from "@poc/events";
 import { PublishError, type Publisher } from "@poc/events/server";
 import type { Kysely, Transaction } from "kysely";
 
+import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createTimeOffData } from "../app/data/time-off.server.ts";
 import { createTimeData } from "../app/data/workers.server.ts";
 import { addDays, partsOf } from "../app/lib/days.ts";
 import {
+  leaveYearBounds,
+  leaveYearOn,
+  type LeaveYearBounds,
+} from "../app/lib/leave-year.ts";
+import {
   noCarryOver,
+  type CarryOverRule,
   type Family,
+  type LeaveYear,
   type TypeSettings,
 } from "../app/lib/policies.ts";
 import type { TimeOffSpan } from "../app/lib/time-off.ts";
@@ -20,13 +28,15 @@ import { seededWorkers } from "./seeded-workers.ts";
 import type { DB } from "./types.ts";
 
 /**
- * Time's own records off production: Types, Policies, Adjustments and Time
- * off in every state, written through Time's own data functions, so each
- * has its History and counted days, by the seeded Users who would have
- * acted: each Worker for their own Time off, their Account's Owner for its
- * decisions, and System for an Administrator's writes (`administrator`).
- * Dated relative to `today`, the day it runs (or the
- * e2e run's fixed today).
+ * Time's own records off production: Types, Policies with their carry-over
+ * rules, Adjustments, Time off in every state and a Carry-over of every
+ * shape (ADR 0073), written through Time's own data functions, so each has
+ * its History and counted days, by the seeded Users who would have acted:
+ * each Worker for their own Time off, their Account's Owner for its
+ * decisions, and System for an Administrator's writes (`administrator`)
+ * and the Carry-overs, made by the job's own function (`seedCarryOvers`).
+ * Dated relative to `today`, the day it runs (or the e2e run's fixed
+ * today, Monday 15 June 2026, on which each shape holds).
  *
  * It writes only when Time holds no Type at all, so a second deploy, or a
  * run after an Administrator has started, adds and resets nothing. It runs
@@ -61,6 +71,7 @@ async function seedIn(trx: Transaction<DB>, today: string) {
   const publisher = sendingNothing(before);
 
   const types = await seedTypesAndPolicies(db, publisher);
+  await seedCarryOvers(db, publisher, types, today);
   await seedAdjustments(db, publisher, types, today);
   await seedTimeOff(db, publisher, types, today);
 
@@ -152,16 +163,34 @@ type SeededTypes = Record<
   string
 >;
 
-const leave = (allowance: number | null): TypeSettings => ({
+const leave = (
+  allowance: number | null,
+  carryOver: CarryOverRule = noCarryOver,
+): TypeSettings => ({
   approval: true,
   backdating: "none",
   allowance,
-  carryOver: noCarryOver,
+  carryOver,
 });
+
+/** A carry-over rule: up to `cap` days, for `expiryMonths` or for good. */
+const carrying = (
+  cap: number,
+  expiryMonths: number | null,
+  deficitCarries = false,
+): CarryOverRule => ({ cap, expiryMonths, deficitCarries });
+
+/** The Leave year from 15 June of Acme Construction in Ireland. */
+const fromMidJune: LeaveYear = { day: 15, month: 6 };
+/** Japan's Leave year, from 1 April. */
+const fromApril: LeaveYear = { day: 1, month: 4 };
+/** The Default Policy's Leave year, the calendar year. */
+const fromJanuary: LeaveYear = { day: 1, month: 1 };
 
 /**
  * The Types, Study leave Archived, then the Policies: the Default's Types,
- * and the Country and Account Policies over it, by `administrator`.
+ * carrying nothing, and the Country and Account Policies over it, with
+ * the carry-over rules of the seed's shapes, by `administrator`.
  */
 async function seedTypesAndPolicies(
   db: Kysely<DB>,
@@ -195,7 +224,7 @@ async function seedTypesAndPolicies(
       "set a Policy's Type",
     );
   const policy = async (
-    country: "GB" | "NL" | "JP" | "GT",
+    country: "GB" | "NL" | "JP" | "GT" | "IE",
     accountId?: string,
   ) =>
     valueOf(
@@ -214,30 +243,173 @@ async function seedTypesAndPolicies(
   await set(defaultPolicy, types.parental, leave(null));
   await set(defaultPolicy, types.inLieu, leave(0));
 
-  await set(await policy("GB"), types.annual, leave(28));
+  await set(await policy("GB"), types.annual, leave(28, carrying(5, 3)));
   await set(await policy("NL"), types.annual, leave(20));
   const japan = await policy("JP");
   valueOf(
-    await policies.setLeaveYear(japan, { day: 1, month: 4 }),
+    await policies.setLeaveYear(japan, fromApril),
     "set Japan's Leave year",
   );
-  await set(japan, types.annual, leave(10));
+  await set(japan, types.annual, leave(10, carrying(3, 3)));
+  const guatemala = await policy("GT");
+  await set(guatemala, types.annual, leave(25, carrying(10, null, true)));
   valueOf(
-    await policies.withdrawPolicyType(await policy("GT"), types.inLieu),
+    await policies.withdrawPolicyType(guatemala, types.inLieu),
     "withdraw Time off in lieu in Guatemala",
   );
-  const acmeNetherlands = await policy(
-    "NL",
-    seededAccount("Acme Construction"),
-  );
-  await set(acmeNetherlands, types.annual, leave(27));
+  const acme = seededAccount("Acme Construction");
+  const acmeNetherlands = await policy("NL", acme);
+  await set(acmeNetherlands, types.annual, leave(27, carrying(5, 6)));
   await set(acmeNetherlands, types.sickness, {
     approval: false,
     backdating: 7,
     allowance: null,
     carryOver: noCarryOver,
   });
+  const acmeIreland = await policy("IE", acme);
+  valueOf(
+    await policies.setLeaveYear(acmeIreland, fromMidJune),
+    "set Acme Construction in Ireland's Leave year",
+  );
+  await set(acmeIreland, types.annual, leave(25, carrying(5, 3)));
   return types;
+}
+
+/**
+ * The Carry-overs, a Worker of each shape, made as the System makes them:
+ * last Leave year's Time off, and the early days of this one's that use
+ * what's carried, written through Time's data functions, then the go-live
+ * date moved back a year, to before those years ended, and the job's own
+ * `makeCarryOvers` run as of yesterday, so one whose year ended yesterday
+ * (Aoife Byrne's, on 15 June) is left for the job. Then Hannah Price's is
+ * fixed again, her closed-year Time off cancelled after it was made. On
+ * 15 June 2026, under the Policies' rules:
+ *
+ * - Oliver Bennett: 8 left, capped at 5, expired 31 March, 2 used and 3
+ *   lapsed.
+ * - Hannah Price: nothing left, then 3 once her December is cancelled, all
+ *   used in February.
+ * - Sanne Visser: 4 left, to use by 30 June, 2.5 used, 1.5 unused.
+ * - Kenji Watanabe: 4 left of the year to 31 March, capped at 3, to use by
+ *   30 June, all used in May.
+ * - Rosa Tzul: 2 over, the deficit carried; Sofía Morales: 6 left, under
+ *   the cap, for good.
+ * - Aoife Byrne: 7 left of the year to 14 June, unmade.
+ * - Catalina Muñoz, on the Default Policy, which carries nothing: 2 over,
+ *   the deficit written off.
+ */
+async function seedCarryOvers(
+  db: Kysely<DB>,
+  publisher: Publisher<TimeEvent>,
+  types: SeededTypes,
+  today: string,
+) {
+  const { as, story, request } = timeOffWriting(db, publisher, types, today);
+  /** The Leave year from `leaveYear` that ended last, by today. */
+  const lastYear = (leaveYear: LeaveYear): LeaveYearBounds =>
+    leaveYearBounds(leaveYear, leaveYearOn(leaveYear, today) - 1);
+  /** Annual leave of `count` Working days, approved, asked 2 weeks before. */
+  const taken = async (
+    worker: { id: string; author: Author },
+    span: (from: string, count: number) => TimeOffSpan,
+    approver: Author,
+    from: string,
+    count: number,
+  ) => {
+    const days = span(from, count);
+    return request(worker, days, addDays(days.firstDay, -14), {
+      approver,
+      decision: "approved",
+    });
+  };
+  /** Annual leave, `counts` Working days each, through `year`. */
+  const takenThrough = async (
+    worker: { id: string; author: Author },
+    span: (from: string, count: number) => TimeOffSpan,
+    approver: Author,
+    year: LeaveYearBounds,
+    counts: number[],
+  ) => {
+    const spans = [];
+    for (const [index, count] of counts.entries()) {
+      spans.push(
+        await taken(
+          worker,
+          span,
+          approver,
+          addDays(year.start, 40 + index * 75),
+          count,
+        ),
+      );
+    }
+    return spans;
+  };
+
+  const calendarYear = lastYear(fromJanuary);
+  const nextOf = (year: LeaveYearBounds) => addDays(year.end, 1);
+  await story("Oliver Bennett", async (oliver, { span }) => {
+    await takenThrough(oliver, span, priya, calendarYear, [10, 10]);
+    await taken(oliver, span, priya, addDays(nextOf(calendarYear), 35), 2);
+  });
+  let hannahsDecember: string | undefined;
+  await story("Hannah Price", async (hannah, { span }) => {
+    await takenThrough(hannah, span, administrator, calendarYear, [10, 10, 5]);
+    hannahsDecember = (
+      await taken(
+        hannah,
+        span,
+        administrator,
+        addDays(calendarYear.end, -24),
+        3,
+      )
+    )?.id;
+    await taken(
+      hannah,
+      span,
+      administrator,
+      addDays(nextOf(calendarYear), 35),
+      3,
+    );
+  });
+  await story("Sanne Visser", async (sanne, { span }) => {
+    await takenThrough(sanne, span, priya, calendarYear, [10, 10, 3]);
+  });
+  await story("Kenji Watanabe", async (kenji, { span }) => {
+    const year = lastYear(fromApril);
+    await takenThrough(kenji, span, tom, year, [6]);
+    await taken(kenji, span, tom, addDays(nextOf(year), 40), 4);
+  });
+  await story("Rosa Tzul", async (rosa, { span }) => {
+    await takenThrough(rosa, span, tom, calendarYear, [10, 10, 7]);
+  });
+  await story("Sofía Morales", async (sofia, { span }) => {
+    await takenThrough(sofia, span, administrator, calendarYear, [10, 9]);
+  });
+  await story("Aoife Byrne", async (aoife, { span }) => {
+    await takenThrough(aoife, span, priya, lastYear(fromMidJune), [10, 8]);
+  });
+  await story("Catalina Muñoz", async (catalina, { span }) => {
+    await takenThrough(catalina, span, priya, calendarYear, [10, 10, 7]);
+  });
+
+  await db
+    .updateTable("carryOverGoLive")
+    .set({ goLive: addDays(today, -365) })
+    .execute();
+  await makeCarryOvers(db, addDays(today, -1));
+
+  if (hannahsDecember) {
+    const hannah = seededWorker("Hannah Price");
+    const cancelled = await as(administrator).cancelTimeOff(
+      {
+        id: hannahsDecember,
+        workerId: hannah.id,
+        reason: "Called back to cover the site office",
+      },
+      today,
+    );
+    if (!cancelled.ok) skipped("Hannah's cancelling", cancelled.failure);
+  }
 }
 
 /** The Adjustments, for this Leave year, by `administrator`. */
@@ -266,7 +438,6 @@ async function seedAdjustments(
     );
     if (!made.ok) skipped(`an Adjustment for ${worker}`, made.failure);
   };
-  await adjust("Sanne Visser", types.annual, 3, "Carried over from last year");
   await adjust(
     "Nimal Perera",
     types.annual,
@@ -293,11 +464,11 @@ function skipped(what: string, failure: string) {
 }
 
 /**
- * Time off among Acme's and Brightside's Workers, sanne and an Unallocated
- * Worker, in every state: each asked for on an earlier day where it was
- * decided later, so it reads as it would have happened.
+ * What the seed writes Time off with, dated from `today`: each seeded
+ * Worker's story, Annual leave asked for and decided, and the data
+ * functions as any Author.
  */
-async function seedTimeOff(
+function timeOffWriting(
   db: Kysely<DB>,
   publisher: Publisher<TimeEvent>,
   types: SeededTypes,
@@ -389,11 +560,32 @@ async function seedTimeOff(
     return asked.value;
   }
 
+  return { as, day, story, request };
+}
+
+/**
+ * Time off among Acme's and Brightside's Workers, sanne and an Unallocated
+ * Worker, in every state: each asked for on an earlier day where it was
+ * decided later, so it reads as it would have happened.
+ */
+async function seedTimeOff(
+  db: Kysely<DB>,
+  publisher: Publisher<TimeEvent>,
+  types: SeededTypes,
+  today: string,
+) {
+  const { as, day, story, request } = timeOffWriting(
+    db,
+    publisher,
+    types,
+    today,
+  );
+
   // Acme Construction, whose Owner Priya decides.
   await story("Sanne Visser", async (sanne, { span }) => {
     const approved = { approver: priya, decision: "approved" } as const;
     // Taken.
-    await request(sanne, span(day(-28), 5), day(-42), approved);
+    await request(sanne, span(day(-28), 2), day(-42), approved);
     // A Half day: the morning only.
     await request(
       sanne,
