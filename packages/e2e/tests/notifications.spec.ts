@@ -8,7 +8,7 @@ import type {
 
 import { isolatedInboxUrl, urls } from "../playwright.config";
 import { stubUrl, type UserName } from "../stub/config.ts";
-import { chooseCountry, pickDate } from "./forms";
+import { choose, chooseCountry, pickDate } from "./forms";
 import { appIn, apps } from "./frames";
 import {
   deleteRecordChanged,
@@ -30,12 +30,6 @@ const delivery = { timeout: 15_000 };
 /** A name no seeded or other test's record has. */
 function unique(name: string) {
   return `${name} ${randomBytes(4).toString("hex")}`;
-}
-
-/** Picks `option` from the Radix Select labelled `label`. */
-async function choose(app: FrameLocator, label: string, option: string) {
-  await app.getByRole("combobox", { name: label }).click();
-  await app.getByRole("option", { name: option, exact: true }).click();
 }
 
 /** Saves the form, then waits for the Worker's page it goes to. */
@@ -363,15 +357,19 @@ test.describe("the Inbox", () => {
     browser,
   }) => {
     const name = unique("Isolated Ltd");
+    // Open, and live, before the Change is made: a dev server's first
+    // compile of the page then can't eat into the wait for delivery.
+    await page.goto(`${isolatedInboxUrl}/`);
+    await expect(
+      page.getByRole("region", { name: "Notifications" }),
+    ).toHaveAttribute("data-connected", "true", delivery);
     await addAccountFor(browser, "alice", name, user("bob").email);
 
+    // It arrives without a reload.
     const row = page
       .getByRole("list", { name: "Notifications" })
       .getByRole("link", { name: new RegExp(name) });
-    await expect(async () => {
-      await page.goto(`${isolatedInboxUrl}/`);
-      await expect(row).toBeVisible({ timeout: 2000 });
-    }).toPass(delivery);
+    await expect(row).toBeVisible(delivery);
     await expect(row).toHaveAttribute("aria-disabled", "true");
     await expect(row).not.toHaveAttribute("href");
   });

@@ -4,7 +4,7 @@ import type { Browser, FrameLocator, Page } from "@playwright/test";
 
 import { urls } from "../playwright.config";
 import type { UserName } from "../stub/config.ts";
-import { chooseCountry, pickDate } from "./forms";
+import { choose, chooseCountry, pickDate } from "./forms";
 import { appIn, apps } from "./frames";
 import { expect, signInAtStub, test } from "./test";
 
@@ -17,12 +17,6 @@ import { expect, signInAtStub, test } from "./test";
 
 /** Acme Construction, whose seeded members are paula and wendy. */
 const acmeId = "01KH2DJ200SHCYE5YWRWCEN6CD";
-
-/** Picks `option` from the select labelled `label`. */
-async function choose(app: FrameLocator, label: string, option: string) {
-  await app.getByRole("combobox", { name: label }).click();
-  await app.getByRole("option", { name: option, exact: true }).click();
-}
 
 /** A new page signed in at the stub as `user`, in a context of its own. */
 async function pageAs(browser: Browser, user: UserName) {

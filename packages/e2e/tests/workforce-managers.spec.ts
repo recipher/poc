@@ -3,8 +3,8 @@ import { randomBytes } from "node:crypto";
 import type { Page } from "@playwright/test";
 
 import { urls } from "../playwright.config";
-import { chooseCountry, pickDate } from "./forms";
-import { appIn, apps } from "./frames";
+import { choose, chooseCountry, pickDate } from "./forms";
+import { appIn, apps, open } from "./frames";
 import { expect, test } from "./test";
 
 // A Workforce manager manages their Account's Workers as its Owner can,
@@ -59,18 +59,18 @@ test.describe("a Workforce manager", () => {
     );
     const account = app.getByRole("combobox", { name: "Account" });
     await expect(account).toHaveText("Acme Construction");
-    await account.click();
+    await open(account, app.getByRole("listbox"));
     await expect(app.getByRole("option")).toHaveText([
       "Choose an account",
       "Acme Construction",
     ]);
     await page.keyboard.press("Escape");
+    await expect(app.getByRole("listbox")).toBeHidden();
     await app.getByRole("textbox", { name: "Name" }).fill(name);
     await app.getByRole("textbox", { name: "Email" }).fill(`${tag}@wren.test`);
     await app.getByRole("textbox", { name: "Role" }).fill("Joiner");
     await app.getByRole("textbox", { name: "Location" }).fill("Leeds");
-    await app.getByRole("combobox", { name: "Status" }).click();
-    await app.getByRole("option", { name: "Active", exact: true }).click();
+    await choose(app, "Status", "Active");
     await chooseCountry(app, "Portugal");
     await pickDate(app, "Start date", "2026-03-01");
     await app.getByRole("button", { name: "Save" }).click();

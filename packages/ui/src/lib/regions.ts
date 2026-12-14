@@ -1,4 +1,4 @@
-import { regionData } from "../regions/regions";
+import { regionData } from "../regions/regions.ts";
 import type { Country } from "./countries";
 
 /**
