@@ -3,6 +3,7 @@
  * when it ends, fixed by the rule and Allowance of their Effective Policy
  * the day it's made. Pure and client-safe; today is always an argument.
  */
+import { addDays, isoFrom, partsOf } from "./days.ts";
 import type { CarryOverRule } from "./policies.ts";
 
 /**
@@ -38,4 +39,70 @@ export interface CarryOver {
 export function carriedOf(left: number, rule: CarryOverRule): number {
   if (left < 0) return rule.deficitCarries ? left : 0;
   return rule.cap === null ? 0 : Math.min(left, rule.cap);
+}
+
+/**
+ * The expiry date of days carried into the Leave year starting on
+ * `anchor` for `expiryMonths`: the last day they may be used, the day
+ * before the anchor plus the months, clamped to a shorter month's last
+ * day (anchor 1 January, 3 months: 31 March). None where they never
+ * expire.
+ */
+export function expiryDateOf(
+  anchor: string,
+  expiryMonths: number | null,
+): string | null {
+  if (expiryMonths === null) return null;
+  const { year, month, day } = partsOf(addDays(anchor, -1));
+  const lastDay = partsOf(isoFrom(year, month + expiryMonths + 1, 0)).day;
+  return isoFrom(year, month + expiryMonths, Math.min(day, lastDay));
+}
+
+/**
+ * What became of a Carry-over's days, carried first: of them, those
+ * Standing Time off uses (`used`) and those it doesn't (`unused`), its
+ * `expiryDate` and whether `today` is past it, and the Lapse: the unused
+ * days once expired, nothing before. All nothing for a deficit or
+ * nothing carried, which has no expiry.
+ */
+export interface CarriedUse {
+  expiryDate: string | null;
+  used: number;
+  unused: number;
+  expired: boolean;
+  /** The days lapsed, taken off the Entitlement: none until expired. */
+  lapse: number;
+}
+
+/**
+ * How Standing `days` use `carryOver` on `today` (ADR 0073), worked out
+ * when read: carried days are used first, by every Standing day of its
+ * Type from the anchor up to and including the expiry date (Requested
+ * included), never more than were carried. `days` should be those of the
+ * Leave year the Carry-over counts in.
+ */
+export function carriedUseOf(
+  carryOver: CarryOver,
+  days: readonly { typeId: string; date: string; amount: number }[],
+  today: string,
+): CarriedUse {
+  if (carryOver.days <= 0) {
+    return { expiryDate: null, used: 0, unused: 0, expired: false, lapse: 0 };
+  }
+  const expiryDate = expiryDateOf(
+    carryOver.anchor,
+    carryOver.rule.expiryMonths,
+  );
+  const standing = days
+    .filter(
+      ({ typeId, date }) =>
+        typeId === carryOver.typeId &&
+        date >= carryOver.anchor &&
+        (expiryDate === null || date <= expiryDate),
+    )
+    .reduce((total, { amount }) => total + amount, 0);
+  const used = Math.min(carryOver.days, standing);
+  const unused = carryOver.days - used;
+  const expired = expiryDate !== null && today > expiryDate;
+  return { expiryDate, used, unused, expired, lapse: expired ? unused : 0 };
 }

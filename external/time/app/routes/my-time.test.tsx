@@ -816,6 +816,249 @@ describe("Balances", () => {
   });
 });
 
+/** Recorded Annual leave of `workerId`, a whole day on each of `dates`. */
+async function recorded(workerId: string, id: string, dates: string[]) {
+  await owner
+    .insertInto("timeOff")
+    .values({
+      id,
+      workerId,
+      typeId: annual.id,
+      state: "recorded",
+      firstDay: dates[0]!,
+      lastDay: dates.at(-1)!,
+      createdBy: tendaiUser,
+      updatedBy: tendaiUser,
+    })
+    .execute();
+  await owner
+    .insertInto("timeOffDays")
+    .values(dates.map((date) => ({ timeOffId: id, date, amount: "1" })))
+    .execute();
+}
+
+/**
+ * A Carry-over of `workerId`'s Annual leave out of 2025 into 2026, of
+ * `days` from `leftOver`, by a cap of 5 for `expiryMonths`.
+ */
+async function carriedInto2026(
+  workerId: string,
+  id: string,
+  {
+    days,
+    leftOver = days,
+    expiryMonths = 3,
+  }: { days: number; leftOver?: number; expiryMonths?: number | null },
+) {
+  await owner
+    .insertInto("carryOvers")
+    .values({
+      id,
+      workerId,
+      typeId: annual.id,
+      yearFirstDay: "2025-01-01",
+      yearLastDay: "2025-12-31",
+      anchor: "2026-01-01",
+      cap: "5",
+      expiryMonths,
+      deficitCarries: days < 0,
+      allowance: "25",
+      leftOver: String(leftOver),
+      days: String(days),
+    })
+    .execute();
+}
+
+describe("Balances with a Carry-over", () => {
+  /** The Annual leave card, once it shows. */
+  const card = async () =>
+    within(
+      within(await screen.findByRole("region", { name: "Balances" })).getByRole(
+        "listitem",
+      ),
+    );
+  // 5 days carried of 7.5 left, to use by 31 March: Time off on 19
+  // January and 2 March uses 2 of them.
+  const valentina = worker("Valentina Rodríguez");
+  // 5 days carried, all used by a week in March.
+  const andres = worker("Andrés Paredes");
+
+  beforeAll(async () => {
+    await carriedInto2026(valentina.id, "01KH000000000000000000CV01", {
+      days: 5,
+      leftOver: 7.5,
+    });
+    await recorded(valentina.id, "01KH000000000000000000CV02", ["2026-01-19"]);
+    await recorded(valentina.id, "01KH000000000000000000CV03", ["2026-03-02"]);
+    await carriedInto2026(andres.id, "01KH000000000000000000CA01", {
+      days: 5,
+    });
+    await recorded(andres.id, "01KH000000000000000000CA02", [
+      "2026-03-16",
+      "2026-03-17",
+      "2026-03-18",
+      "2026-03-19",
+      "2026-03-20",
+    ]);
+  });
+
+  it("keeps the whole Balance as its headline, with a Carried over row and a This year's row", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(valentina),
+      today: "2026-02-09",
+    });
+
+    const balance = await card();
+    expect(balance.getByText("28 days left")).toBeVisible();
+    expect(balance.getByText("of 30 days")).toBeVisible();
+    expect(balance.getByText("Carried over")).toBeVisible();
+    expect(balance.getByText("3 of 5 left")).toBeVisible();
+    expect(balance.getByText("use by 31 Mar")).toHaveClass("text-amber-700");
+    expect(balance.getByText("This year’s")).toBeVisible();
+    expect(balance.getByText("25 of 25 left")).toBeVisible();
+  });
+
+  it("gives the days to go in the last fortnight", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(valentina),
+      today: "2026-03-24",
+    });
+
+    expect((await card()).getByText("use by 31 Mar, 8 days to go")).toHaveClass(
+      "text-amber-700",
+    );
+  });
+
+  it("says what lapsed once the expiry date has passed, and takes it off", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(valentina),
+      today: "2026-05-12",
+    });
+
+    const balance = await card();
+    expect(balance.getByText("25 days left")).toBeVisible();
+    expect(balance.getByText("of 27 days")).toBeVisible();
+    expect(balance.getByText("0 of 5 left")).toBeVisible();
+    expect(balance.getByText("3 days lapsed on 31 Mar")).not.toHaveClass(
+      "text-amber-700",
+    );
+    expect(balance.getByText("25 of 25 left")).toBeVisible();
+  });
+
+  it("says all are in use when Time off before the expiry date uses them, and all used after it", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(andres),
+      today: "2026-02-09",
+    });
+    let balance = await card();
+    expect(balance.getByText("0 of 5 left")).toBeVisible();
+    expect(balance.getByText("all in use")).not.toHaveClass("text-amber-700");
+    cleanup();
+
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(andres),
+      today: "2026-05-12",
+    });
+    balance = await card();
+    expect(balance.getByText("all used by 31 Mar")).toBeVisible();
+    // Nothing lapsed: an Entitlement of 30, 5 of it used.
+    expect(balance.getByText("25 days left")).toBeVisible();
+    expect(balance.getByText("of 30 days")).toBeVisible();
+  });
+
+  it("says carried days that never expire never expire", async () => {
+    const gudrun = worker("Guðrún Sigurðardóttir");
+    await carriedInto2026(gudrun.id, "01KH000000000000000000CG01", {
+      days: 4,
+      expiryMonths: null,
+    });
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(gudrun),
+      today: "2026-05-12",
+    });
+
+    const balance = await card();
+    expect(balance.getByText("4 of 4 left")).toBeVisible();
+    expect(balance.getByText("never expire")).not.toHaveClass("text-amber-700");
+  });
+
+  it("has no row for a deficit carried over: This year's says it", async () => {
+    const sefo = worker("Sefo Tuilagi");
+    await carriedInto2026(sefo.id, "01KH000000000000000000CS01", {
+      days: -2,
+      expiryMonths: null,
+    });
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(sefo),
+      today: "2026-05-12",
+    });
+
+    const balance = await card();
+    expect(balance.getByText("23 days left")).toBeVisible();
+    expect(balance.queryByText("Carried over")).not.toBeInTheDocument();
+    expect(balance.getByText("This year’s")).toBeVisible();
+    expect(balance.getByText("25 less 2 days over last year")).toBeVisible();
+    expect(balance.getByText("23 of 23 left")).toBeVisible();
+  });
+
+  it("is the single row it is today without a Carry-over", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(worker("Youssef Mansour")),
+      today: "2026-05-12",
+    });
+
+    const balance = await card();
+    expect(balance.getByText("of 25 days")).toBeVisible();
+    expect(balance.queryByText("Carried over")).not.toBeInTheDocument();
+    expect(balance.queryByText("This year’s")).not.toBeInTheDocument();
+  });
+
+  it("opens to say what carried over and why, that carried days go first and until when, and what will lapse", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(valentina),
+      today: "2026-02-09",
+    });
+    fireEvent.click(
+      (await card()).getByRole("button", { name: /Annual leave/ }),
+    );
+
+    expect(
+      await screen.findByText(
+        "5 days carried over from the Leave year to 31 Dec 2025: 7.5 days were left, and the Policy carried over up to 5 days.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        "Carried-over days are used first, until 31 Mar 2026. Time off up to then uses 2 days of them, so 3 days will lapse unless more is taken by then.",
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        (_, element) =>
+          element?.tagName === "P" &&
+          element.textContent ===
+            "That’s an Entitlement of 30 days from 1 Jan 2026 to 31 Dec 2026.",
+      ),
+    ).toBeVisible();
+  });
+
+  it("opens, once expired, to say what lapsed", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(valentina),
+      today: "2026-05-12",
+    });
+    fireEvent.click(
+      (await card()).getByRole("button", { name: /Annual leave/ }),
+    );
+
+    expect(
+      await screen.findByText(
+        "They could be used until 31 Mar 2026. 2 days were used by then, so 3 days lapsed.",
+      ),
+    ).toBeVisible();
+  });
+});
+
 describe("Balances following the Policy", () => {
   const mariana = worker("Mariana Quispe");
 

@@ -192,6 +192,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       </header>
       <BalancesStrip
         balances={balances.filter((balance) => balance.year === year)}
+        today={today}
       />
       <OutsideNotes notes={outside} />
       <div className="flex flex-col gap-6 xl:flex-row">

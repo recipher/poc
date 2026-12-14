@@ -300,27 +300,35 @@ describe("A Worker's Balances with Adjustments", () => {
 });
 
 /** A Carry-over of Annual leave out of 2025 into 2026, as stored. */
-const carryOver = (days: number, allowance = 25): CarryOver => ({
+const carryOver = (
+  days: number,
+  allowance = 25,
+  expiryMonths: number | null = null,
+): CarryOver => ({
   id: `carried-${days}`,
   typeId: "annual",
   yearFirstDay: "2025-01-01",
   yearLastDay: "2025-12-31",
   anchor: "2026-01-01",
-  rule: { cap: 5, expiryMonths: 3, deficitCarries: true },
+  rule: { cap: 5, expiryMonths, deficitCarries: true },
   allowance,
   leftOver: days,
   days,
 });
 
 describe("A Worker's Balances with Carry-overs", () => {
-  const balances = (year: number, carryOvers: readonly CarryOver[]) =>
+  const balances = (
+    year: number,
+    carryOvers: readonly CarryOver[],
+    today = "2026-06-15",
+  ) =>
     balancesOf({
       leaveYear: { day: 1, month: 1 },
       types,
       year,
       startDate: "2020-03-01",
       days,
-      today: "2026-06-15",
+      today,
       carryOvers,
     });
 
@@ -337,6 +345,19 @@ describe("A Worker's Balances with Carry-overs", () => {
     expect(balances(2027, [carried])[0]!.entitlement).toEqual({
       allowance: 25,
       days: 25,
+    });
+  });
+
+  it("hold the whole Carry-over until its expiry date passes, and less its Lapse after", () => {
+    // 5 days for 3 months: Time off to 31 March 2026 uses 1 of them.
+    const carried = carryOver(5, 25, 3);
+    expect(balances(2026, [carried], "2026-03-31")[0]).toMatchObject({
+      entitlement: { days: 30, lapse: 0 },
+      left: 25.5,
+    });
+    expect(balances(2026, [carried])[0]).toMatchObject({
+      entitlement: { days: 26, lapse: 4 },
+      left: 21.5,
     });
   });
 
