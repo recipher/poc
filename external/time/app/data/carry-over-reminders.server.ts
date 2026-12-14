@@ -7,26 +7,23 @@ import {
   carryOverExpiringDetailType,
   timeSource,
   type CarryOverExpiringEvent,
-  type TimeEvent,
 } from "@poc/events";
-import { addToOutbox, type Publisher } from "@poc/events/server";
+import { addToOutbox } from "@poc/events/server";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { carriedUseOf, expiryDateOf } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
-import { readCarryOvers } from "./carry-overs.server.ts";
+import {
+  announcesNothing,
+  eachApart,
+  readCarryOvers,
+} from "./carry-overs.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 
 /** How many days before its expiry date a Carry-over is reminded. */
 export const reminderLead = 28;
-
-/** Reading Time off for a reminder announces nothing. */
-const announcesNothing: Publisher<TimeEvent> = {
-  publish: () =>
-    Promise.reject(new Error("Reading Time off announces nothing")),
-};
 
 /** A Carry-over that may be due a reminder, with its Type's name. */
 interface Candidate {
@@ -92,25 +89,17 @@ export async function remindCarryOvers(
     }
     return [{ ...row, expiryDate }];
   });
-  let reminded = 0;
-  let failed = 0;
-  for (const candidate of due) {
-    try {
-      const sent = await db
-        .transaction()
-        .execute((trx) => remindCarryOver(trx, candidate, today));
-      if (sent) reminded += 1;
-    } catch (error) {
-      console.error(`Couldn't remind Carry-over ${candidate.id}`, error);
-      failed += 1;
-    }
-  }
-  if (failed > 0) {
-    throw new Error(
-      `Couldn't remind ${failed} Carry-over${failed === 1 ? "" : "s"}, after reminding ${reminded}: the next run reminds them.`,
-    );
-  }
-  return reminded;
+  return eachApart(
+    db,
+    due,
+    async (trx, candidate) =>
+      (await remindCarryOver(trx, candidate, today)) ? 1 : 0,
+    {
+      failure: (candidate) => `Couldn't remind Carry-over ${candidate.id}`,
+      summary: (failed, reminded) =>
+        `Couldn't remind ${failed} Carry-over${failed === 1 ? "" : "s"}, after reminding ${reminded}: the next run reminds them.`,
+    },
+  );
 }
 
 /**
