@@ -743,7 +743,10 @@ export function yearEndText(yearEnd: YearEnd): {
 const stands = "as the Policy stands";
 
 /** Why pro-rating brought an Allowance to `days`, in a sentence. */
-export function proRatedText({ from, to, days: of_, of }: ProRating, days: number) {
+export function proRatedText(
+  { from, to, days: of_, of }: ProRating,
+  days: number,
+) {
   const start = from && `the Start date, ${shortDayText(from)}`;
   const leaving = to && `the Leaving date, ${shortDayText(to)}`;
   if (of_ === 0) {
