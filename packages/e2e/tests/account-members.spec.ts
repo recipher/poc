@@ -7,6 +7,7 @@ import type { UserName } from "../stub/config.ts";
 import { choose, chooseCountry, pickDate } from "./forms";
 import { appIn, apps } from "./frames";
 import { expect, signInAtStub, test } from "./test";
+import { within } from "./timeouts.ts";
 
 // An Account's Owner adds Account members, each with Account roles, on its
 // Members tab (ADR 0062). A member sees the Account, its Notes and its
@@ -173,7 +174,7 @@ test.describe("an Account member", () => {
       const response = await rhyss.goto(accountUrl);
       // The Shell's 404 once he can't view Account at all.
       expect(response?.status()).toBe(404);
-    }).toPass({ timeout: 30_000 });
+    }).toPass(within(30_000));
 
     await quinns.context().close();
     await rhyss.context().close();

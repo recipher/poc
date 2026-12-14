@@ -6,15 +6,13 @@ import { urls } from "../playwright.config";
 import { choose, chooseCountry, pickDate } from "./forms";
 import { appIn } from "./frames";
 import { expect, test } from "./test";
+import { delivery } from "./timeouts.ts";
 
 // Events end to end, with no AWS: an App's write publishes through its real
 // EventBridge publisher to the stub, which hands it to the receiving App's
 // real subscriber handler, which updates that App's Copy: Worker's Copy of
 // Accounts, or Account's Copy of Workers. Each test uses its own Account and
 // Worker, so it runs beside the others.
-
-/** How long an Event may take to reach a Copy. */
-const delivery = { timeout: 10_000 };
 
 /** A name no seeded or other test's record has. */
 function unique(name: string) {
