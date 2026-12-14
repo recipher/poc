@@ -1057,6 +1057,80 @@ describe("Balances with a Carry-over", () => {
       ),
     ).toBeVisible();
   });
+
+  describe("asking for time off with carried days", () => {
+    // 3 of Valentina's 5 carried days are unused before 31 March.
+    const counts = (asking: Awaited<ReturnType<typeof form>>) =>
+      asking.getByRole("region", { name: "What it counts" });
+
+    it("says what each pot goes from and to, and warns that carried days will still lapse", async () => {
+      renderAt("/my-time-off/2026", data, {
+        ...ownerOf(valentina),
+        today: "2026-02-09",
+      });
+
+      const asking = counts(
+        await pick("Monday 9 March 2026", "Tuesday 10 March 2026"),
+      );
+      expect(asking).toHaveTextContent(
+        "2 from carried over (use by 31 Mar): 3 → 1 left",
+      );
+      expect(asking).toHaveTextContent("0 from this year’s: 25 → 25 left");
+      expect(
+        within(asking).getByText(
+          "1 day carried over will lapse after 31 Mar 2026.",
+        ),
+      ).toHaveClass("text-amber-700");
+      expect(asking).not.toHaveTextContent(/Leaves .* of Annual leave/);
+    });
+
+    it("warns that days after the expiry date can't come from carried over", async () => {
+      renderAt("/my-time-off/2026", data, {
+        ...ownerOf(valentina),
+        today: "2026-02-09",
+      });
+
+      const asking = counts(
+        await pick("Monday 13 April 2026", "Tuesday 14 April 2026"),
+      );
+      expect(asking).toHaveTextContent(
+        "0 from carried over (use by 31 Mar): 3 → 3 left",
+      );
+      expect(asking).toHaveTextContent("2 from this year’s: 25 → 23 left");
+      expect(asking).toHaveTextContent(
+        "Days after 31 Mar can’t come from carried over: 3 days carried over will lapse after 31 Mar 2026.",
+      );
+    });
+
+    it("warns of nothing lapsing when the request uses every carried day", async () => {
+      renderAt("/my-time-off/2026", data, {
+        ...ownerOf(valentina),
+        today: "2026-02-09",
+      });
+
+      const asking = counts(
+        await pick("Monday 9 March 2026", "Friday 13 March 2026"),
+      );
+      expect(asking).toHaveTextContent(
+        "3 from carried over (use by 31 Mar): 3 → 0 left",
+      );
+      expect(asking).toHaveTextContent("2 from this year’s: 25 → 23 left");
+      expect(asking).not.toHaveTextContent(/lapse/);
+    });
+
+    it("says the one sentence once the carried days have expired", async () => {
+      renderAt("/my-time-off/2026", data, {
+        ...ownerOf(valentina),
+        today: "2026-05-12",
+      });
+
+      const asking = counts(
+        await pick("Monday 8 June 2026", "Tuesday 9 June 2026"),
+      );
+      expect(asking).toHaveTextContent("Leaves 23 days of Annual leave.");
+      expect(asking).not.toHaveTextContent(/carried over/);
+    });
+  });
 });
 
 describe("Balances following the Policy", () => {
