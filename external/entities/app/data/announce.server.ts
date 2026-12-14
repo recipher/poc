@@ -16,7 +16,11 @@ import { PublishError, type Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { recordOf, writtenColumns } from "./legal-entities.server.ts";
+import {
+  legalEntityDaysIn,
+  recordOf,
+  writtenColumns,
+} from "./legal-entities.server.ts";
 import {
   payGroupRecordOf,
   writtenPayGroupColumns,
@@ -54,31 +58,42 @@ export async function announceEntities(
   db: Kysely<DB>,
   publisher: Publisher<AnnouncedEvent>,
 ): Promise<number> {
-  const { legalEntities, payGroups, workingWeeks } = await db
+  const { legalEntities, daysOf, payGroups, workingWeeks } = await db
     .transaction()
     .setIsolationLevel("repeatable read")
-    .execute(async (trx) => ({
-      legalEntities: await trx
+    .execute(async (trx) => {
+      const legalEntities = await trx
         .selectFrom("legalEntities")
         .select(writtenColumns)
         .orderBy("id")
-        .execute(),
-      payGroups: await trx
-        .selectFrom("payGroups")
-        .select(writtenPayGroupColumns)
-        .orderBy("id")
-        .execute(),
-      workingWeeks: await trx
-        .selectFrom("workingWeeks")
-        .select(workingWeekChangeColumns)
-        .orderBy("id")
-        .execute(),
-    }));
+        .execute();
+      return {
+        legalEntities,
+        daysOf: await legalEntityDaysIn(
+          trx,
+          legalEntities.map(({ id }) => id),
+        ),
+        payGroups: await trx
+          .selectFrom("payGroups")
+          .select(writtenPayGroupColumns)
+          .orderBy("id")
+          .execute(),
+        workingWeeks: await trx
+          .selectFrom("workingWeeks")
+          .select(workingWeekChangeColumns)
+          .orderBy("id")
+          .execute(),
+      };
+    });
   const events: AnnouncedEvent[] = [
     ...legalEntities.map((row): LegalEntityAnnouncedEvent => ({
       source: entitiesSource,
       detailType: legalEntityAnnouncedDetailType,
-      detail: { id: newId(), by: SYSTEM, legalEntity: recordOf(row) },
+      detail: {
+        id: newId(),
+        by: SYSTEM,
+        legalEntity: recordOf(row, daysOf(row.id)),
+      },
     })),
     ...payGroups.map((row): PayGroupAnnouncedEvent => ({
       source: entitiesSource,

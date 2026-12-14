@@ -238,6 +238,8 @@ describe("a Legal Entity's Payroll provider", () => {
         "region",
         "registrationNumber",
         "accountId",
+        "closures",
+        "workedHolidays",
         "archived",
         "version",
         "updatedAt",
