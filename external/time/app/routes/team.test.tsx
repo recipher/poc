@@ -217,7 +217,10 @@ describe("Team's list", () => {
 
     const sanneRow = within(await row(sanne.name));
     expect(sanneRow.getByText("Site supervisor · Netherlands")).toBeVisible();
-    expect(sanneRow.getByRole("img", { name: "Netherlands" })).toBeVisible();
+    // The flag loads lazily.
+    expect(
+      await sanneRow.findByRole("img", { name: "Netherlands" }),
+    ).toBeVisible();
   });
 
   it("groups by Account name, Unallocated last, an Account the Copy doesn't hold as Unknown account", async () => {

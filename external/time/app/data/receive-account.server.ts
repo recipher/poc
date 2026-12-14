@@ -19,11 +19,8 @@ import type { DB } from "../../db/types.ts";
 import { holidaysFloatBy } from "../lib/effective-policy.ts";
 import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
-import {
-  beforeCalendarChange,
-  recount,
-  systemCauses,
-} from "./recount.server.ts";
+import { recountAround, systemCauses } from "./recount.server.ts";
+import { workersIn } from "./workers-in.server.ts";
 
 /**
  * The ids of the Account `accountId`'s Workers, Archived or not, whose
@@ -37,11 +34,7 @@ async function workersSwitched(
   was: boolean,
   is: boolean,
 ): Promise<string[]> {
-  const workers = await trx
-    .selectFrom("workerCopies")
-    .select(["id", "country"])
-    .where("accountId", "=", accountId)
-    .execute();
+  const workers = await workersIn(trx, { accountId });
   const switched: string[] = [];
   for (const country of new Set(workers.map(({ country }) => country))) {
     const policies = await readPoliciesInUse(trx, country);
@@ -105,12 +98,12 @@ export async function receiveAccount(
     const workerIds = switches
       ? await workersSwitched(trx, account.id, held.archived, account.archived)
       : [];
-    await beforeCalendarChange(trx, workerIds, today);
     const emailKeysBefore = await accountEmailKeys(trx, [account.id]);
-    const applied = await applyToCopy<DB, "accountCopies">(
-      trx,
-      "accountCopies",
-      {
+    const cause = account.archived
+      ? systemCauses.accountArchived
+      : systemCauses.accountRestored;
+    const applied = await recountAround(trx, { workerIds, today, cause }, () =>
+      applyToCopy<DB, "accountCopies">(trx, "accountCopies", {
         id: account.id,
         name: account.name,
         // A Country code, as Account keeps it: Events carry it as a string.
@@ -132,18 +125,8 @@ export async function receiveAccount(
         ),
         archived: account.archived,
         version: account.version,
-      },
+      }),
     );
-    if (applied && workerIds.length > 0) {
-      await recount(
-        trx,
-        workerIds,
-        today,
-        account.archived
-          ? systemCauses.accountArchived
-          : systemCauses.accountRestored,
-      );
-    }
     if (!applied || event.detailType === accountAnnouncedDetailType) return;
     await listCache<DB>(trx).clear([
       ...new Set([

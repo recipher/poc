@@ -14,15 +14,15 @@ import {
   type PayGroupRecord,
 } from "@poc/events";
 import { applyToCopy } from "@poc/events/server";
-import type { Kysely, Transaction } from "kysely";
+import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
-  beforeCalendarChange,
   type RecountCause,
-  recount,
+  recountAround,
   systemCauses,
 } from "./recount.server.ts";
+import { workerIdsIn } from "./workers-in.server.ts";
 import { receiveWorkingWeek } from "./working-weeks.server.ts";
 
 /** What counting reads of a Legal Entity's dates. */
@@ -33,8 +33,14 @@ interface Dated {
   workedHolidays: readonly string[];
 }
 
-/** `dates`, in order, as one string to compare. */
-const datesOf = (dates: readonly string[]) => [...dates].sort().join();
+/** Whether `a` and `b` hold the same dates, in any order. */
+function sameDates(a: readonly string[], b: readonly string[]): boolean {
+  const sorted = [...b].sort();
+  return (
+    a.length === b.length &&
+    [...a].sort().every((date, i) => date === sorted[i])
+  );
+}
 
 /**
  * Why a change from `before` (none when the Copy didn't hold the Legal
@@ -43,7 +49,7 @@ const datesOf = (dates: readonly string[]) => [...dates].sort().join();
  * `Legal Entity archived` or `Legal Entity restored`, which take its dates
  * from its Workers' days or give them back; else `Closure changed` when
  * its Closures' dates change, `Worked Holiday changed` when its Worked
- * Holidays' do, or `Legal Entity's Country changed` when it moves Country
+ * Holidays' do, or `Legal Entity’s Country changed` when it moves Country
  * holding Worked Holidays, which apply only to Workers in its Country
  * (ADR 0082). A Closure renamed counts no differently.
  */
@@ -62,34 +68,20 @@ function causeOf(
       : systemCauses.legalEntityRestored;
   }
   if (
-    datesOf(was.closures.map(({ date }) => date)) !==
-    datesOf(after.closures.map(({ date }) => date))
+    !sameDates(
+      was.closures.map(({ date }) => date),
+      after.closures.map(({ date }) => date),
+    )
   ) {
     return systemCauses.closureChanged;
   }
-  if (datesOf(was.workedHolidays) !== datesOf(after.workedHolidays)) {
+  if (!sameDates(was.workedHolidays, after.workedHolidays)) {
     return systemCauses.workedHolidayChanged;
   }
   if (was.country !== after.country && after.workedHolidays.length > 0) {
     return systemCauses.legalEntityCountryChanged;
   }
   return undefined;
-}
-
-/** The ids of the Workers in the Legal Entity `id`'s Pay groups, any. */
-async function workersOf(trx: Transaction<DB>, id: string) {
-  return (
-    await trx
-      .selectFrom("workerCopies")
-      .innerJoin(
-        "payGroupCopies",
-        "payGroupCopies.id",
-        "workerCopies.payGroupId",
-      )
-      .select("workerCopies.id")
-      .where("payGroupCopies.legalEntityId", "=", id)
-      .execute()
-  ).map(({ id }) => id);
 }
 
 /**
@@ -127,12 +119,11 @@ async function receiveLegalEntity(
       held && held.version >= version
         ? undefined
         : causeOf(held, { country, archived, closures, workedHolidays });
-    const workerIds = cause ? await workersOf(trx, id) : [];
-    await beforeCalendarChange(trx, workerIds, today);
-    const applied = await applyToCopy<DB, "legalEntityCopies">(
-      trx,
-      "legalEntityCopies",
-      {
+    const workerIds = cause
+      ? await workerIdsIn(trx, { legalEntityId: id })
+      : [];
+    await recountAround(trx, { workerIds, today, cause }, () =>
+      applyToCopy<DB, "legalEntityCopies">(trx, "legalEntityCopies", {
         id,
         legalName,
         country,
@@ -141,9 +132,8 @@ async function receiveLegalEntity(
         workedHolidays: JSON.stringify(workedHolidays),
         archived,
         version,
-      },
+      }),
     );
-    if (applied && cause) await recount(trx, workerIds, today, cause);
   });
 }
 
@@ -175,30 +165,25 @@ async function receivePayGroup(
           ? systemCauses.payGroupArchived
           : systemCauses.payGroupRestored
         : undefined;
-    const workerIds = cause
-      ? (
-          await trx
-            .selectFrom("workerCopies")
-            .select("id")
-            .where("payGroupId", "=", id)
-            .execute()
-        ).map(({ id }) => id)
-      : [];
-    await beforeCalendarChange(trx, workerIds, today);
-    const applied = await applyToCopy<DB, "payGroupCopies">(
-      trx,
-      "payGroupCopies",
-      { id, name, legalEntityId, archived, version },
+    const workerIds = cause ? await workerIdsIn(trx, { payGroupId: id }) : [];
+    await recountAround(trx, { workerIds, today, cause }, () =>
+      applyToCopy<DB, "payGroupCopies">(trx, "payGroupCopies", {
+        id,
+        name,
+        legalEntityId,
+        archived,
+        version,
+      }),
     );
-    if (applied && cause) await recount(trx, workerIds, today, cause);
   });
 }
 
 /**
  * Applies a Legal Entity Event to `legal_entity_copies`
  * (`receiveLegalEntity`, on `today`), or a Pay group Event to
- * `pay_group_copies` (`receivePayGroup`, on `today`), with `applyToCopy`: a higher `version` wins, so
- * duplicate and out-of-order Events change nothing. The four kinds and the
+ * `pay_group_copies` (`receivePayGroup`, on `today`), with `applyToCopy`:
+ * a higher `version` wins, so duplicate and out-of-order Events change
+ * nothing. The four kinds and the
  * announced one apply alike, Archived rows stay, Internal Legal Entities
  * are kept with no Account, and it never deletes. A Working week Event
  * goes to `receiveWorkingWeek`, on `today`. Any other Event from Entities

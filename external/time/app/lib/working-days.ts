@@ -23,13 +23,11 @@ export interface WorkingCalendarInput {
   worker: { country: string; region: string | null };
   /**
    * The Legal Entity of their Pay group, from the Copies, or `null` when
-   * they're in no Pay group, or Time doesn't hold it or its Legal Entity.
-   * An EOR worker's is their Employer of record.
+   * they're in no Pay group, Time doesn't hold it or its Legal Entity, or
+   * either is Archived. An EOR worker's is their Employer of record.
    */
   legalEntity: {
     country: string;
-    /** Whether it, or the Worker's Pay group, is Archived. */
-    archived: boolean;
     closures: readonly Closure[];
     /** The dates of the Holidays it works. */
     workedHolidays: readonly string[];
@@ -114,9 +112,8 @@ export function workingCalendarOf({
         : holiday.name;
     }
   }
-  const inUse = legalEntity && !legalEntity.archived ? legalEntity : undefined;
   const closures = Object.fromEntries(
-    (inUse?.closures ?? []).map(({ date, name }) => [date, name ?? null]),
+    (legalEntity?.closures ?? []).map(({ date, name }) => [date, name ?? null]),
   );
   const workedHolidays: Record<string, string> = {};
   if (holidaysFloat) {
@@ -128,8 +125,8 @@ export function workingCalendarOf({
       floatingHolidays: holidays,
     };
   }
-  if (inUse && inUse.country === worker.country) {
-    for (const date of inUse.workedHolidays) {
+  if (legalEntity && legalEntity.country === worker.country) {
+    for (const date of legalEntity.workedHolidays) {
       const name = holidays[date];
       if (name === undefined) continue;
       workedHolidays[date] = name;
