@@ -108,6 +108,8 @@ describe("npm run announce", () => {
         region: null,
         registrationNumber: recipherLtd.registrationNumber,
         accountId: null,
+        closures: [],
+        workedHolidays: [],
         archived: false,
         version: 1,
         updatedAt: iso,
@@ -258,5 +260,33 @@ describe("npm run announce", () => {
     await announceEntities(db, memoryPublisher<EntitiesEvent>());
 
     expect(await snapshot()).toEqual(before);
+  });
+
+  it("carries each Legal Entity's Closures and Worked Holidays, so a Copy behind on them is filled", async () => {
+    const data = createEntitiesData(db, alice, memoryPublisher());
+    const party = { party: "legalEntity", id: recipherLtd.id } as const;
+    await data.addClosure(party, { date: "2027-12-31", name: null });
+    await data.addClosure(party, { date: "2027-12-24", name: "Christmas Eve" });
+    await data.addWorkedHoliday(party, "2027-12-28");
+    const bus = memoryPublisher<EntitiesEvent>();
+
+    await announceEntities(db, bus);
+
+    const carried = (id: string) =>
+      announced(bus, "Legal Entity announced").find(
+        ({ detail }) => "legalEntity" in detail && detail.legalEntity.id === id,
+      )!.detail;
+    expect(carried(recipherLtd.id)).toMatchObject({
+      legalEntity: {
+        closures: [
+          { date: "2027-12-24", name: "Christmas Eve" },
+          { date: "2027-12-31", name: null },
+        ],
+        workedHolidays: [{ date: "2027-12-28" }],
+      },
+    });
+    expect(carried(harbour.id)).toMatchObject({
+      legalEntity: { closures: [], workedHolidays: [] },
+    });
   });
 });
