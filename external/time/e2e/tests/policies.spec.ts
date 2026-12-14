@@ -17,7 +17,7 @@ test("changes one cell of the United Kingdom's Policy, then adjusts a Worker's E
   const grid = page.getByRole("table", { name: "United Kingdom Policy" });
   await grid
     .getByRole("button", {
-      name: "Annual leave: 28 days a year, approval in advance, no backdating",
+      name: "Annual leave: 28 days a year, approval in advance, no backdating, nothing carries over",
     })
     .click();
   const setting = page.getByRole("dialog");
@@ -25,7 +25,7 @@ test("changes one cell of the United Kingdom's Policy, then adjusts a Worker's E
   await setting.getByRole("button", { name: "Save" }).click();
   await expect(
     grid.getByRole("button", {
-      name: "Annual leave: 30 days a year, approval in advance, no backdating",
+      name: "Annual leave: 30 days a year, approval in advance, no backdating, nothing carries over",
     }),
   ).toBeVisible();
 

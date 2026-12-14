@@ -15,6 +15,7 @@ import * as createAdjustments from "./2026122200_create_adjustments.ts";
 import * as addTimeOffCountedTo from "./2026122300_add_time_off_counted_to.ts";
 import * as addWorkerCopiesLeavingDate from "./2026122900_add_worker_copies_leaving_date.ts";
 import * as createWorkingWeekCopies from "./2026123100_create_working_week_copies.ts";
+import * as addPolicyTypesCarryOver from "./2026123101_add_policy_types_carry_over.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -35,4 +36,5 @@ export const migrations: Migrations = {
   "2026122300_add_time_off_counted_to": addTimeOffCountedTo,
   "2026122900_add_worker_copies_leaving_date": addWorkerCopiesLeavingDate,
   "2026123100_create_working_week_copies": createWorkingWeekCopies,
+  "2026123101_add_policy_types_carry_over": addPolicyTypesCarryOver,
 };

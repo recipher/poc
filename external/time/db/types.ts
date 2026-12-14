@@ -128,6 +128,9 @@ export interface PolicyTypes {
   approval: boolean | null;
   backdating: BackdatingKind | null;
   backdatingDays: number | null;
+  carryOverCap: Numeric | null;
+  carryOverDeficit: Generated<boolean>;
+  carryOverExpiryMonths: number | null;
   counts: boolean | null;
   policyId: string;
   typeId: string;

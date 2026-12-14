@@ -20,6 +20,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
+import { noCarryOver } from "../lib/policies";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -98,12 +99,22 @@ beforeAll(async () => {
     [
       "Annual leave",
       "leave",
-      { approval: true, backdating: "none", allowance: 25 },
+      {
+        approval: true,
+        backdating: "none",
+        allowance: 25,
+        carryOver: noCarryOver,
+      },
     ],
     [
       "Sickness",
       "absence",
-      { approval: false, backdating: "unlimited", allowance: null },
+      {
+        approval: false,
+        backdating: "unlimited",
+        allowance: null,
+        carryOver: noCarryOver,
+      },
     ],
   ] as const) {
     const added = await policies.addType({ name, family });
@@ -815,6 +826,7 @@ describe("Balances following the Policy", () => {
       approval: true,
       backdating: "none",
       allowance: 30,
+      carryOver: noCarryOver,
     });
     await policies.setLeaveYear(bolivia.value.id, { day: 1, month: 4 });
 

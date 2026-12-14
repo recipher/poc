@@ -16,6 +16,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
+import { noCarryOver } from "../lib/policies.ts";
 
 // Time's Copy of Entities' Working weeks (ADR 0053): kept by
 // `Working week added`, `changed` and `announced` by version, read as the
@@ -55,6 +56,7 @@ beforeAll(async () => {
       approval,
       backdating: approval ? "none" : "unlimited",
       allowance: approval ? 25 : null,
+      carryOver: noCarryOver,
     });
     return added.value;
   };
