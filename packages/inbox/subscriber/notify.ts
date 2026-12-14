@@ -14,7 +14,9 @@
  * and the Worker whose Time off someone else changed, found by FGA's
  * ListUsers (ADR 0072, `time-off.ts`), and Time's `Carry-over expiring`,
  * for which it triggers `time-off` for the Worker alone (ADR 0074,
- * `carry-over.ts`).
+ * `carry-over.ts`), and Time's `Timesheet day changed`, for which it
+ * triggers `time-off` for the Worker when someone else saved the day
+ * (`timesheet.ts`).
  */
 
 import { writerPaused } from "@poc/auth/maintenance";
@@ -33,6 +35,8 @@ import {
   shellSource,
   timeOffDetailTypes,
   type TimeOffEvent,
+  timesheetDayChangedDetailType,
+  type TimesheetDayChangedEvent,
   timeSource,
 } from "@poc/events";
 import {
@@ -59,6 +63,7 @@ import { emailChangedTrigger, moveSubscriber } from "./email-change.ts";
 import { emailChangeRefusedNotification } from "./email-change-refused.ts";
 import { syncNotification } from "./sync.ts";
 import { timeOffNotifications } from "./time-off.ts";
+import { timesheetDayNotifications } from "./timesheet.ts";
 import { notificationsAbout } from "./wording.ts";
 
 export interface NotificationsHandlerOptions extends Partial<BufferedOptions> {
@@ -148,6 +153,13 @@ function isTimeOffChange(event: { detailType: string }): event is TimeOffEvent {
   );
 }
 
+/** Whether a Time Event is a Timesheet day saved. */
+function isTimesheetDayChanged(event: {
+  detailType: string;
+}): event is TimesheetDayChangedEvent {
+  return event.detailType === timesheetDayChangedDetailType;
+}
+
 /**
  * `InboxSubscriber`'s Lambda handler: takes a batch from its queue
  * (`bufferedHandler`, ADR 0048), validates each record's EventBridge
@@ -202,7 +214,8 @@ export function notificationsHandler({
         return;
       }
       // Time's: a request to its Approvers, what others do to Time off to
-      // its Worker, and a Carry-over about to expire to its Worker alone
+      // its Worker, a Timesheet day someone else saved to its Worker, and a
+      // Carry-over about to expire to its Worker alone
       // (ADR 0074), never Time off announced again nor a Type's Events,
       // which the Inbox's rule doesn't name, so only a misrouted one gets
       // here (ADR 0072).
@@ -212,6 +225,8 @@ export function notificationsHandler({
           notifications = await carryOverNotifications(event, users());
         } else if (isTimeOffChange(event)) {
           notifications = await timeOffNotifications(event, users());
+        } else if (isTimesheetDayChanged(event)) {
+          notifications = await timesheetDayNotifications(event, users());
         } else return;
         for (const { to, ...told } of notifications) {
           await trigger(novu(), {
