@@ -708,6 +708,49 @@ describe("a Worker's year in Team", () => {
     ).toBeVisible();
   });
 
+  it("marks the Worker's Legal Entity's Closures and Worked Holidays, not their Account's", async () => {
+    // Paid by Recipher B.V., in the Netherlands, through its Monthly.
+    const wim = {
+      ...elsewhere,
+      id: "01KZ0000000000000000000WM1",
+      name: "Wim de Vries",
+      email: "wimdevries@example.com",
+      country: "NL",
+      region: "NL-UT",
+      accountId: acme,
+      payGroupId: "01KJ4M8Z2B3W5Q6R7T8V9PG003",
+    } satisfies Insertable<WorkerCopies>;
+    await owner.insertInto("workerCopies").values(wim).execute();
+    await owner
+      .updateTable("legalEntityCopies")
+      .set({
+        closures: JSON.stringify([{ date: "2026-12-24", name: null }]),
+        workedHolidays: JSON.stringify(["2026-05-05"]),
+      })
+      .where("id", "=", "01KJ4M8Z2B3W5Q6R7T8V9XYZA2")
+      .execute();
+    await owner
+      .updateTable("accountCopies")
+      .set({
+        closures: JSON.stringify([
+          { date: "2026-12-29", name: "Acme shutdown" },
+        ]),
+      })
+      .where("id", "=", acme)
+      .execute();
+
+    renderAt(`/team/${wim.id}/2026`, data, approverOf(wim.id));
+    await months();
+
+    for (const label of [
+      "Tuesday 5 May 2026: Working day: Liberation Day is a Worked Holiday",
+      "Thursday 24 December 2026: Closure",
+      "Tuesday 29 December 2026: Working day",
+    ]) {
+      expect(screen.getByLabelText(label)).toBeInTheDocument();
+    }
+  });
+
   it("shows the Worker's Leave and Absence alike", async () => {
     await held(sanne, annual, "2026-11-02", "2026-11-03");
     await held(sanne, sickness, "2026-06-08", "2026-06-08");

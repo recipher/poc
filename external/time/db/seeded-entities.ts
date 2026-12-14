@@ -13,8 +13,10 @@ type Seeded<T> = Omit<Insertable<T>, "archived" | "version">;
  * (`packages/worker/db/seeded-entities.ts`, `legalEntities`), itself a
  * copy of Entities' (`external/entities/db/seeded-legal-entities.ts`),
  * holds the same ids, legal names, Countries and Accounts: change one list,
- * change the others. Time never imports them, and drift is harmless, since
- * an Event at a higher `version`, or Entities' announce, overwrites a Copy.
+ * change the others. Entities seeds no Closures or Worked Holidays, so
+ * neither does this: the Copy's columns default to none. Time never
+ * imports them, and drift is harmless, since an Event at a higher
+ * `version`, or Entities' announce, overwrites a Copy.
  */
 export const seededLegalEntities: Seeded<LegalEntityCopies>[] = [
   {

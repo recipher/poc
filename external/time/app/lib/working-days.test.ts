@@ -10,9 +10,9 @@ import {
 } from "./working-days.ts";
 
 // A Worker's Working days (ADR 0066): their Country's Working week,
-// less their Country's and Region's Holidays and their Account's Closures,
-// plus their Account's Worked Holidays only when the Account is in their
-// Country.
+// less their Country's and Region's Holidays and the Closures of the Legal
+// Entity of their Pay group, plus its Worked Holidays only when the Legal
+// Entity is in their Country (ADR 0082).
 
 const christmas: SnapshotHoliday = {
   name: "Christmas Day",
@@ -31,12 +31,12 @@ const stAndrews: SnapshotHoliday = {
   regions: ["GB-SCT"],
 };
 
-/** A Worker in England on an Account in Great Britain, and its calendar. */
+/** A Worker in England paid by a Legal Entity in Great Britain, and its calendar. */
 const input = (
   overrides: Partial<WorkingCalendarInput> = {},
 ): WorkingCalendarInput => ({
   worker: { country: "GB", region: "GB-ENG" },
-  account: {
+  legalEntity: {
     country: "GB",
     archived: false,
     closures: [],
@@ -111,8 +111,8 @@ describe("A Worker's day", () => {
     expect(dayIn(none, "2026-12-26")).toEqual({ kind: "weekend" });
   });
 
-  it("is a Closure, by name, on their Account's Closure", () => {
-    const account = {
+  it("is a Closure, by name, on their Legal Entity's Closure", () => {
+    const legalEntity = {
       country: "GB" as const,
       archived: false,
       closures: [
@@ -121,23 +121,23 @@ describe("A Worker's day", () => {
       ],
       workedHolidays: [],
     };
-    expect(dayIn({ account }, "2026-12-24")).toEqual({
+    expect(dayIn({ legalEntity }, "2026-12-24")).toEqual({
       kind: "closure",
       name: "Christmas shutdown",
     });
-    expect(dayIn({ account }, "2026-12-29")).toEqual({
+    expect(dayIn({ legalEntity }, "2026-12-29")).toEqual({
       kind: "closure",
       name: null,
     });
   });
 
-  it("is a Closure of their Account wherever the Account is", () => {
+  it("is a Closure of their Legal Entity wherever it is, so a Misassigned Worker keeps it", () => {
     expect(
       dayIn(
         {
           worker: { country: "NL", region: null },
           countryYears: [],
-          account: {
+          legalEntity: {
             country: "GB",
             archived: false,
             closures: [{ date: "2026-12-24", name: "Christmas shutdown" }],
@@ -150,46 +150,46 @@ describe("A Worker's day", () => {
   });
 
   it("is a Closure even on a Holiday, and on a Worked Holiday", () => {
-    const account = {
+    const legalEntity = {
       country: "GB" as const,
       archived: false,
       closures: [{ date: "2026-12-25", name: "Christmas shutdown" }],
       workedHolidays: ["2026-12-25"],
     };
-    expect(dayIn({ account }, "2026-12-25")).toEqual({
+    expect(dayIn({ legalEntity }, "2026-12-25")).toEqual({
       kind: "closure",
       name: "Christmas shutdown",
     });
   });
 
   it("is a weekend day even on a Closure", () => {
-    const account = {
+    const legalEntity = {
       country: "GB" as const,
       archived: false,
       closures: [{ date: "2026-12-27", name: "Christmas shutdown" }],
       workedHolidays: [],
     };
-    expect(dayIn({ account }, "2026-12-27")).toEqual({ kind: "weekend" });
+    expect(dayIn({ legalEntity }, "2026-12-27")).toEqual({ kind: "weekend" });
   });
 
-  it("is a Working day, saying why, on a Holiday their Account in their Country works", () => {
-    const account = {
+  it("is a Working day, saying why, on a Holiday their Legal Entity in their Country works", () => {
+    const legalEntity = {
       country: "GB" as const,
       archived: false,
       closures: [],
       workedHolidays: ["2026-12-28"],
     };
-    expect(dayIn({ account }, "2026-12-28")).toEqual({
+    expect(dayIn({ legalEntity }, "2026-12-28")).toEqual({
       kind: "working",
       workedHoliday: "Boxing Day",
     });
   });
 
-  it("is still a Holiday when their Account works it from another Country", () => {
+  it("is still a Holiday when their Legal Entity works it from another Country, as for a Misassigned Worker", () => {
     expect(
       dayIn(
         {
-          account: {
+          legalEntity: {
             country: "NL",
             archived: false,
             closures: [],
@@ -201,22 +201,22 @@ describe("A Worker's day", () => {
     ).toEqual({ kind: "holiday", name: "Christmas Day" });
   });
 
-  it("has none of the Account's while it's Archived", () => {
-    const account = {
+  it("has none of the Legal Entity's while it or their Pay group is Archived", () => {
+    const legalEntity = {
       country: "GB" as const,
       archived: true,
       closures: [{ date: "2026-12-24", name: "Christmas shutdown" }],
       workedHolidays: ["2026-12-25"],
     };
-    expect(dayIn({ account }, "2026-12-24")).toEqual({ kind: "working" });
-    expect(dayIn({ account }, "2026-12-25")).toEqual({
+    expect(dayIn({ legalEntity }, "2026-12-24")).toEqual({ kind: "working" });
+    expect(dayIn({ legalEntity }, "2026-12-25")).toEqual({
       kind: "holiday",
       name: "Christmas Day",
     });
   });
 
-  it("has no Account's when Unallocated", () => {
-    expect(dayIn({ account: null }, "2026-12-24")).toEqual({
+  it("has no Legal Entity's in no Pay group, or one Time doesn't hold", () => {
+    expect(dayIn({ legalEntity: null }, "2026-12-24")).toEqual({
       kind: "working",
     });
   });
@@ -253,27 +253,27 @@ describe("A Worker's day when their Holidays float", () => {
     expect(dayIn(floating, "2026-11-30")).toEqual({ kind: "working" });
   });
 
-  it("is still a Closure on a Holiday their Account closes", () => {
-    const account = {
+  it("is still a Closure on a Holiday their Legal Entity closes", () => {
+    const legalEntity = {
       country: "GB" as const,
       archived: false,
       closures: [{ date: "2026-12-25", name: "Christmas shutdown" }],
       workedHolidays: [],
     };
-    expect(dayIn({ ...floating, account }, "2026-12-25")).toEqual({
+    expect(dayIn({ ...floating, legalEntity }, "2026-12-25")).toEqual({
       kind: "closure",
       name: "Christmas shutdown",
     });
   });
 
-  it("is the same Floating Holiday whether their Account works it or not", () => {
-    const account = {
+  it("is the same Floating Holiday whether their Legal Entity works it or not", () => {
+    const legalEntity = {
       country: "GB" as const,
       archived: false,
       closures: [],
       workedHolidays: ["2026-12-25"],
     };
-    expect(dayIn({ ...floating, account }, "2026-12-25")).toEqual({
+    expect(dayIn({ ...floating, legalEntity }, "2026-12-25")).toEqual({
       kind: "working",
       floatingHoliday: "Christmas Day",
     });
