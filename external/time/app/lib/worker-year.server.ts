@@ -119,7 +119,7 @@ export async function workerYearOf(
     timeOffData.heldHolidays(workerId),
   ]);
   if (!input) throw data(null, { status: 404 });
-  const floating = held && floatingOf(policy, held);
+  const floatingInto = held && floatingOf(policy, held);
   const colours = colourIndexes(types.map(({ id }) => id));
   const typeNames = new Map(types.map(({ id, name }) => [id, name]));
   const named = (pieces: typeof days): NamedDay[] =>
@@ -150,7 +150,7 @@ export async function workerYearOf(
       today,
       adjustments,
       carryOvers,
-      floating,
+      floatingInto,
     }).map((balance) => ({
       ...balance,
       colour: colours[balance.type.id] ?? 0,
@@ -193,7 +193,7 @@ export async function workerYearOf(
     colours,
     adjustments,
     carryOvers,
-    floating,
+    floatingInto,
     view,
   };
 }

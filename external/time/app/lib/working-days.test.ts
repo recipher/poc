@@ -43,7 +43,7 @@ const input = (
     workedHolidays: [],
   },
   workingWeek: mondayToFriday,
-  floating: false,
+  holidaysFloat: false,
   countryYears: [
     { country: "GB", year: 2026, holidays: [christmas, boxingDay, stAndrews] },
   ],
@@ -226,7 +226,7 @@ describe("A Worker's day", () => {
 // Working day, labelled with its name; Closures stay closures, and Worked
 // Holidays change nothing.
 describe("A Worker's day when their Holidays float", () => {
-  const floating = { floating: true };
+  const floating = { holidaysFloat: true };
 
   it("is a Working day, by name, on a Holiday of their whole Country", () => {
     expect(dayIn(floating, "2026-12-25")).toEqual({

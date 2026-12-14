@@ -134,14 +134,13 @@ export async function policyPageData(
     entitlements.carryOversOf(underIds),
     entitlements.heldHolidaysOf(underIds),
   ]);
-  const entitlementsOf = await entitlementsOfWorkers(
-    policies,
-    under,
+  const entitlementsOf = await entitlementsOfWorkers(policies, {
+    workers: under,
     adjustments,
     carryOvers,
-    today,
     held,
-  );
+    today,
+  });
   const workers = under.map((worker) => ({
     ...worker,
     entitlements: entitlementsOf.get(worker.id) ?? [],

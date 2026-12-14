@@ -6,7 +6,9 @@ import { useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 
 import type { Policy } from "../data/policies.server";
+import type { PolicyFormResult } from "../lib/policy-forms";
 import {
+  countsIn,
   floatingHolidaysTrouble,
   resolveHolidays,
   resolveLeaveYear,
@@ -28,6 +30,7 @@ import {
   type Type,
 } from "../lib/policies";
 import {
+  FormError,
   HolidaysDialog,
   LeaveYearDialog,
   TypeNameDialog,
@@ -98,10 +101,17 @@ function entryLabel(
     : `${summary}, from ${resolved.from.name}`;
 }
 
-/** A Type's row heading: its name, Rename, and Archive or Restore. */
+/**
+ * A Type's row heading: its name, Rename, and Archive or Restore, with why
+ * an Archive was refused.
+ */
 function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
-  const fetcher = useFetcher();
+  const fetcher = useFetcher<PolicyFormResult>();
   const archiving = fetcher.state !== "idle";
+  const refused =
+    fetcher.data && "errors" in fetcher.data
+      ? fetcher.data.errors.form
+      : undefined;
   return (
     <th
       scope="row"
@@ -141,6 +151,7 @@ function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
           </fetcher.Form>
         </span>
       </span>
+      <FormError>{refused}</FormError>
     </th>
   );
 }
@@ -184,7 +195,7 @@ export function PolicyGrid({
   const cell = "block w-full rounded px-2 py-1.5 text-left";
   const leaveYearAbove = above.length > 0 ? resolveLeaveYear(above) : undefined;
   const typeName = (id: string) => types.find((type) => type.id === id)?.name;
-  const trouble = floatingHolidaysTrouble(stack, types);
+  const trouble = floatingHolidaysTrouble(stack);
   const { holidays: resolvedHolidays } = resolveHolidays(stack);
 
   return (
@@ -454,14 +465,9 @@ export function PolicyGrid({
       <HolidaysDialog
         policy={policy}
         above={above.length > 0 ? resolveHolidays(above) : undefined}
-        types={types.filter((type) => {
-          const resolved = resolveType(stack, type.id);
-          return (
-            !type.archived &&
-            resolved !== undefined &&
-            resolved.settings.allowance !== null
-          );
-        })}
+        types={types.filter(
+          (type) => !type.archived && countsIn(stack, type.id),
+        )}
         typeName={typeName}
         open={open?.dialog === "holidays"}
         onOpenChange={closing}

@@ -123,7 +123,7 @@ const carryOverOf = (row: CarryOverRow): CarryOver & { workerId: string } => ({
 
 /**
  * A Carry-over's Floating Holidays, from its row: none where it holds
- * null, its Type's Holidays Fixed or it made before they could float.
+ * null, its Type's Holidays Fixed or it was made before they could float.
  */
 const floatingHolidaysOf = ({
   floatingHolidays,
@@ -278,7 +278,7 @@ async function makeWorkerCarryOvers(
     today,
     adjustments,
     carryOvers,
-    floating: holidays && floatingOf(policy, holidays),
+    floatingInto: holidays && floatingOf(policy, holidays),
   });
   let made = 0;
   for (const { type, settings } of policy.types) {
@@ -463,14 +463,16 @@ export async function fixCarryOversAgain(
     );
     // Less the Lapse of what was carried into it, as `balancesOf` counts
     // it when the Carry-over is first made.
-    const entitlement = entitlementOf(
-      was.allowance,
+    const entitlement = entitlementOf({
+      allowance: was.allowance,
       bounds,
       employment,
-      adjustments.filter(({ typeId }) => typeId === was.typeId),
-      ofType.map((carryOver) => (carryOver.id === was.id ? fixing : carryOver)),
-      { days: inYear, today },
-    );
+      adjustments: adjustments.filter(({ typeId }) => typeId === was.typeId),
+      carryOvers: ofType.map((carryOver) =>
+        carryOver.id === was.id ? fixing : carryOver,
+      ),
+      use: { days: inYear, today },
+    });
     const used = inYear.reduce((total, { amount }) => total + amount, 0);
     const leftOver = entitlement.days - used;
     // A Worker no longer employed on the anchor day carries nothing.

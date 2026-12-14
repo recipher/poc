@@ -29,6 +29,8 @@ const refusals = {
   typeNotCounting:
     "That Type doesn’t count against an Entitlement in this Policy",
   notCountryPolicy: "Only a Country Policy can withdraw a Type",
+  holidaysFloatInto:
+    "A Policy’s Holidays float into that Type: make them Fixed, or float them into another Type, first",
   notEmpty:
     "Only an empty Policy can be removed: hand back its Types, Leave year and Holidays, and remove its Account Policies, first",
 } as const;
@@ -90,7 +92,8 @@ const writes: Record<string, Write> = {
   async "archive-type"(policies, { typeId }) {
     if (!typeId) return undefined;
     const archived = await policies.setTypeArchived(typeId, true);
-    return archived.ok ? { ok: true } : notFound();
+    if (!archived.ok && archived.failure === "notFound") notFound();
+    return answerOf(archived);
   },
   async "restore-type"(policies, { typeId }) {
     if (!typeId) return undefined;

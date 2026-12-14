@@ -452,39 +452,26 @@ describe("what's wrong with a stack's Floating Holidays", () => {
   });
 
   it("is nothing when they're Fixed, or float into a Type that counts", () => {
+    expect(floatingHolidaysTrouble([defaultPolicy, japan])).toBeUndefined();
     expect(
-      floatingHolidaysTrouble([defaultPolicy, japan], types),
-    ).toBeUndefined();
-    expect(
-      floatingHolidaysTrouble([floatingInto("annual"), japan], types),
+      floatingHolidaysTrouble([floatingInto("annual"), japan]),
     ).toBeUndefined();
     // An Allowance of none still counts.
-    expect(
-      floatingHolidaysTrouble([floatingInto("lieu")], types),
-    ).toBeUndefined();
+    expect(floatingHolidaysTrouble([floatingInto("lieu")])).toBeUndefined();
   });
 
   it("is that a lower layer withdraws the Type", () => {
-    expect(
-      floatingHolidaysTrouble([floatingInto("lieu"), guatemala], types),
-    ).toBe("withdrawn");
-  });
-
-  it("is that the Type is Archived", () => {
-    expect(floatingHolidaysTrouble([floatingInto("retired")], types)).toBe(
-      "archived",
+    expect(floatingHolidaysTrouble([floatingInto("lieu"), guatemala])).toBe(
+      "withdrawn",
     );
   });
 
   it("is that the Type doesn't count against an Entitlement, or isn't offered", () => {
-    expect(floatingHolidaysTrouble([floatingInto("sickness")], types)).toBe(
+    expect(floatingHolidaysTrouble([floatingInto("sickness")])).toBe(
       "notCounting",
     );
     expect(
-      floatingHolidaysTrouble(
-        [{ ...floatingInto("annual"), entries: {} }],
-        types,
-      ),
+      floatingHolidaysTrouble([{ ...floatingInto("annual"), entries: {} }]),
     ).toBe("notOffered");
   });
 });

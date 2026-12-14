@@ -112,7 +112,7 @@ export function workerEntitlements({
   const year = leaveYearOn(policy.leaveYear, today);
   const current = leaveYearBounds(policy.leaveYear, year);
   const next = leaveYearBounds(policy.leaveYear, year + 1);
-  const floating = holidays && floatingOf(policy, holidays);
+  const floatingInto = holidays && floatingOf(policy, holidays);
   return {
     year,
     current,
@@ -129,16 +129,17 @@ export function workerEntitlements({
         days: days.filter(({ typeId }) => typeId === type.id),
         today,
       };
-      const held = floating?.typeId === type.id ? floating.held : undefined;
-      const entitlement = entitlementOf(
-        settings.allowance,
-        current,
+      const held =
+        floatingInto?.typeId === type.id ? floatingInto.held : undefined;
+      const entitlement = entitlementOf({
+        allowance: settings.allowance,
+        bounds: current,
         employment,
-        own,
-        carried,
+        adjustments: own,
+        carryOvers: carried,
         use,
         held,
-      );
+      });
       const closedAt = ({ start }: LeaveYearBounds) =>
         carried.some(
           ({ yearFirstDay, yearLastDay }) =>
@@ -155,15 +156,15 @@ export function workerEntitlements({
         {
           type: { id: type.id, name: type.name },
           current: entitlement,
-          next: entitlementOf(
-            settings.allowance,
-            next,
+          next: entitlementOf({
+            allowance: settings.allowance,
+            bounds: next,
             employment,
-            own,
-            carried,
+            adjustments: own,
+            carryOvers: carried,
             use,
             held,
-          ),
+          }),
           rule: settings.carryOver,
           closed: { current: closedAt(current), next: closedAt(next) },
           ...(goLive !== undefined && !entitlement.carryOvers

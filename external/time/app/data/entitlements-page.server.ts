@@ -210,25 +210,33 @@ export async function entitlementsPageData(
 }
 
 /**
- * The Entitlements, in the Leave year today falls in, of each of
+ * The Entitlements, in the Leave year `today` falls in, of each of
  * `workers` under a Policy, from the Policies in use and their
  * `adjustments` and `carryOvers`, and Floating Holidays counted from what
  * `held` holds of them.
  */
 export async function entitlementsOfWorkers(
   policies: PoliciesData,
-  workers: readonly {
-    id: string;
-    country: string;
-    accountId: string | null;
-    accountArchived: boolean;
-    startDate: string;
-    leavingDate: string | null;
-  }[],
-  adjustments: readonly (Adjustment & { workerId: string })[],
-  carryOvers: readonly (CarryOver & { workerId: string })[],
-  today: string,
-  held: ReadonlyMap<string, HeldHolidays>,
+  {
+    workers,
+    adjustments,
+    carryOvers,
+    held,
+    today,
+  }: {
+    workers: readonly {
+      id: string;
+      country: string;
+      accountId: string | null;
+      accountArchived: boolean;
+      startDate: string;
+      leavingDate: string | null;
+    }[];
+    adjustments: readonly (Adjustment & { workerId: string })[];
+    carryOvers: readonly (CarryOver & { workerId: string })[];
+    held: ReadonlyMap<string, HeldHolidays>;
+    today: string;
+  },
 ) {
   const [inUse, types] = await Promise.all([
     policies.policiesInUse(),

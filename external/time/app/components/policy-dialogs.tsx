@@ -742,7 +742,6 @@ export function HolidaysDialog({
   above: ResolvedHolidays<NamedPolicy> | undefined;
   /** The Types they may float into. */
   types: Type[];
-  /** A Type's name, by its id. */
   typeName: (typeId: string) => string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;

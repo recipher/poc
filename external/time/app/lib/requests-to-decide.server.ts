@@ -12,7 +12,7 @@ import {
 import type { CarryOver } from "./carry-overs";
 import { clashOf, type Clash } from "./clash";
 import type { EffectivePolicy } from "./effective-policy";
-import type { FloatingHolidays } from "./floating-holidays";
+import type { FloatingInto } from "./floating-holidays";
 import { leaveYearBounds, leaveYearOn } from "./leave-year";
 import { todayContext } from "./today.server";
 
@@ -22,7 +22,7 @@ import { todayContext } from "./today.server";
  * days it uses that would otherwise lapse, and the clash it makes with
  * the rest of the Worker's Account: none for an Unallocated Worker. `colours` are each Type's place in the palette, `adjustments`
  * and `carryOvers` the Worker's Adjustments and Carry-overs, and
- * `floating` their Floating Holidays, which their Entitlements include.
+ * `floatingInto` the Type their Holidays float into, which their Entitlements include.
  */
 export async function requestsToDecideOf(
   context: Readonly<RouterContextProvider>,
@@ -32,14 +32,14 @@ export async function requestsToDecideOf(
     colours,
     adjustments,
     carryOvers,
-    floating,
+    floatingInto,
   }: {
     worker: TimeOffWorker;
     policy: EffectivePolicy;
     colours: Record<string, number>;
     adjustments: readonly Adjustment[];
     carryOvers: readonly CarryOver[];
-    floating?: FloatingHolidays | undefined;
+    floatingInto?: FloatingInto | undefined;
   },
 ) {
   const today = context.get(todayContext);
@@ -74,7 +74,7 @@ export async function requestsToDecideOf(
       today,
       adjustments,
       carryOvers,
-      floating,
+      floatingInto,
     }),
   );
   return Promise.all(

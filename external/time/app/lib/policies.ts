@@ -139,7 +139,7 @@ export const holidaysText = (
 
 /** Why Floating Holidays add nothing, as `floatingHolidaysTrouble` says it. */
 export type FloatingHolidaysTrouble =
-  "withdrawn" | "archived" | "notCounting" | "notOffered";
+  "withdrawn" | "notCounting" | "notOffered";
 
 /** The warning a Policy's page gives when its Floating Holidays add nothing. */
 export const floatingHolidaysWarning = (
@@ -149,7 +149,6 @@ export const floatingHolidaysWarning = (
   `Holidays float into ${typeName}, which ${
     {
       withdrawn: "is withdrawn here",
-      archived: "is Archived",
       notCounting: "doesn’t count against an Entitlement here",
       notOffered: "isn’t offered here",
     }[trouble]

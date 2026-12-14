@@ -8,9 +8,9 @@ import { createContext } from "react-router";
 import type { Country } from "@poc/ui/lib/countries";
 
 import type { DB } from "../../db/types.ts";
-import { resolveHolidays, stackOf } from "../lib/effective-policy.ts";
-import { fixedHolidays, type HolidaysKind } from "../lib/policies.ts";
+import { holidaysFloatBy, type StackWorker } from "../lib/effective-policy.ts";
 import type { WorkingCalendarInput } from "../lib/working-days.ts";
+import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { workingWeekOf } from "./working-weeks.server.ts";
 
 /** Which page of which Workers Team's list shows. */
@@ -65,71 +65,18 @@ function account(eb: ExpressionBuilder<DB, "workerCopies">) {
   ).as("account");
 }
 
-/** What a Policy in use says of Holidays, from its row. */
-export interface PolicyHolidaysRow {
-  id: string;
-  country: string | null;
-  accountId: string | null;
-  holidays: HolidaysKind | null;
-  holidaysTypeId: string | null;
-}
-
 /**
- * Whether, by the Policies in use `policies`, the Effective Policy of a
- * Worker in `country` with the Account `accountId` makes their Holidays
- * Floating (ADR 0078): the lowest Policy of their stack that sets them
- * wins, and they're Fixed where none does. Their Account's Policy plays no
- * part while `accountArchived`.
- */
-export function holidaysFloatBy(
-  policies: readonly PolicyHolidaysRow[],
-  worker: {
-    country: string;
-    accountId: string | null;
-    accountArchived: boolean;
-  },
-): boolean {
-  const layers = policies.map(
-    ({ id, country, accountId, holidays, holidaysTypeId }) => ({
-      id,
-      country,
-      accountId,
-      leaveYear: null,
-      entries: {},
-      holidays:
-        holidays === "floating"
-          ? { kind: "floating" as const, typeId: holidaysTypeId! }
-          : holidays && fixedHolidays,
-    }),
-  );
-  return resolveHolidays(stackOf(layers, worker)).holidays.kind === "floating";
-}
-
-/**
- * Whether the Effective Policy of a Worker in `country` with the Account
- * `accountId` makes their Holidays Floating (`holidaysFloatBy`), read on
- * `on`.
+ * Whether the Effective Policy of `worker` makes their Holidays Floating
+ * (`holidaysFloatBy`), read on `on`.
  */
 async function holidaysFloat(
   on: Kysely<DB>,
-  worker: {
-    country: string;
-    accountId: string | null;
-    accountArchived: boolean;
-  },
+  worker: StackWorker,
 ): Promise<boolean> {
-  const policies = await on
-    .selectFrom("policies")
-    .select(["id", "country", "accountId", "holidays", "holidaysTypeId"])
-    .where("removed", "=", false)
-    .where((eb) =>
-      eb.or([
-        eb("country", "is", null),
-        eb("country", "=", worker.country as Country),
-      ]),
-    )
-    .execute();
-  return holidaysFloatBy(policies, worker);
+  return holidaysFloatBy(
+    await readPoliciesInUse(on, worker.country as Country),
+    worker,
+  );
 }
 
 /** Time's `TimeData` on `db`, as `time_app`. */
@@ -306,7 +253,7 @@ export function createTimeData(db: Kysely<DB>) {
         worker: { country: worker.country, region: worker.region },
         account: worker.account,
         workingWeek: await workingWeekOf(db, worker.country),
-        floating: await holidaysFloat(db, {
+        holidaysFloat: await holidaysFloat(db, {
           country: worker.country,
           accountId: worker.accountId,
           accountArchived: worker.account?.archived ?? false,

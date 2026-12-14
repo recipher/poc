@@ -26,7 +26,13 @@ const year2026 = leaveYearBounds({ day: 1, month: 1 }, 2026);
 
 describe("An Entitlement", () => {
   it("is the whole Allowance for a Worker who started before the Leave year", () => {
-    expect(entitlementOf(25, year2026, { startDate: "2020-03-01" })).toEqual({
+    expect(
+      entitlementOf({
+        allowance: 25,
+        bounds: year2026,
+        employment: { startDate: "2020-03-01" },
+      }),
+    ).toEqual({
       allowance: 25,
       days: 25,
     });
@@ -34,7 +40,13 @@ describe("An Entitlement", () => {
 
   it("is pro-rated by calendar days from the Start date, rounded up to the nearest half day", () => {
     // 13 April to 31 December is 263 of 365 days: 25 × 263 / 365 = 18.01.
-    expect(entitlementOf(25, year2026, { startDate: "2026-04-13" })).toEqual({
+    expect(
+      entitlementOf({
+        allowance: 25,
+        bounds: year2026,
+        employment: { startDate: "2026-04-13" },
+      }),
+    ).toEqual({
       allowance: 25,
       days: 18.5,
       proRated: { from: "2026-04-13", days: 263, of: 365 },
@@ -44,18 +56,32 @@ describe("An Entitlement", () => {
   it("rounds the smallest part of a half day up, and leaves a whole one", () => {
     // 2 July to 31 December is 183 of 365 days: 10 × 183 / 365 = 5.01;
     // 1 July 2028 to 31 December is 184 of 366: 366 × 184 / 366 = 184.
-    expect(entitlementOf(10, year2026, { startDate: "2026-07-02" }).days).toBe(
-      5.5,
-    );
     expect(
-      entitlementOf(366, leaveYearBounds({ day: 1, month: 1 }, 2028), {
-        startDate: "2028-07-01",
+      entitlementOf({
+        allowance: 10,
+        bounds: year2026,
+        employment: { startDate: "2026-07-02" },
+      }).days,
+    ).toBe(5.5);
+    expect(
+      entitlementOf({
+        allowance: 366,
+        bounds: leaveYearBounds({ day: 1, month: 1 }, 2028),
+        employment: {
+          startDate: "2028-07-01",
+        },
       }).days,
     ).toBe(184);
   });
 
   it("counts the Start date itself and the year's last day", () => {
-    expect(entitlementOf(36.5, year2026, { startDate: "2026-12-31" })).toEqual({
+    expect(
+      entitlementOf({
+        allowance: 36.5,
+        bounds: year2026,
+        employment: { startDate: "2026-12-31" },
+      }),
+    ).toEqual({
       allowance: 36.5,
       days: 0.5,
       proRated: { from: "2026-12-31", days: 1, of: 365 },
@@ -63,7 +89,13 @@ describe("An Entitlement", () => {
   });
 
   it("is none for a Leave year that ended before the Start date", () => {
-    expect(entitlementOf(25, year2026, { startDate: "2027-01-01" })).toEqual({
+    expect(
+      entitlementOf({
+        allowance: 25,
+        bounds: year2026,
+        employment: { startDate: "2027-01-01" },
+      }),
+    ).toEqual({
       allowance: 25,
       days: 0,
       proRated: { from: "2027-01-01", days: 0, of: 365 },
@@ -73,8 +105,12 @@ describe("An Entitlement", () => {
   it("is pro-rated within a Leave year that crosses calendar years", () => {
     // 1 April 2026 to 31 March 2027, from 1 October: 182 of 365 days.
     expect(
-      entitlementOf(10, leaveYearBounds({ day: 1, month: 4 }, 2026), {
-        startDate: "2026-10-01",
+      entitlementOf({
+        allowance: 10,
+        bounds: leaveYearBounds({ day: 1, month: 4 }, 2026),
+        employment: {
+          startDate: "2026-10-01",
+        },
       }),
     ).toEqual({
       allowance: 10,
@@ -86,9 +122,13 @@ describe("An Entitlement", () => {
   it("is pro-rated by calendar days to the Leaving date, counting it", () => {
     // 1 January to 31 March is 90 of 365 days: 25 × 90 / 365 = 6.16.
     expect(
-      entitlementOf(25, year2026, {
-        startDate: "2020-03-01",
-        leavingDate: "2026-03-31",
+      entitlementOf({
+        allowance: 25,
+        bounds: year2026,
+        employment: {
+          startDate: "2020-03-01",
+          leavingDate: "2026-03-31",
+        },
       }),
     ).toEqual({
       allowance: 25,
@@ -100,9 +140,13 @@ describe("An Entitlement", () => {
   it("is pro-rated from the Start date to the Leaving date when both fall in the Leave year", () => {
     // 13 April to 31 August is 141 of 365 days: 25 × 141 / 365 = 9.66.
     expect(
-      entitlementOf(25, year2026, {
-        startDate: "2026-04-13",
-        leavingDate: "2026-08-31",
+      entitlementOf({
+        allowance: 25,
+        bounds: year2026,
+        employment: {
+          startDate: "2026-04-13",
+          leavingDate: "2026-08-31",
+        },
       }),
     ).toEqual({
       allowance: 25,
@@ -113,24 +157,36 @@ describe("An Entitlement", () => {
 
   it("is the whole Allowance when the Leaving date is the Leave year's last day or later", () => {
     expect(
-      entitlementOf(25, year2026, {
-        startDate: "2020-03-01",
-        leavingDate: "2026-12-31",
+      entitlementOf({
+        allowance: 25,
+        bounds: year2026,
+        employment: {
+          startDate: "2020-03-01",
+          leavingDate: "2026-12-31",
+        },
       }),
     ).toEqual({ allowance: 25, days: 25 });
     expect(
-      entitlementOf(25, year2026, {
-        startDate: "2020-03-01",
-        leavingDate: null,
+      entitlementOf({
+        allowance: 25,
+        bounds: year2026,
+        employment: {
+          startDate: "2020-03-01",
+          leavingDate: null,
+        },
       }),
     ).toEqual({ allowance: 25, days: 25 });
   });
 
   it("is none for a Leave year that starts after the Leaving date", () => {
     expect(
-      entitlementOf(25, year2026, {
-        startDate: "2020-03-01",
-        leavingDate: "2025-12-31",
+      entitlementOf({
+        allowance: 25,
+        bounds: year2026,
+        employment: {
+          startDate: "2020-03-01",
+          leavingDate: "2025-12-31",
+        },
       }),
     ).toEqual({
       allowance: 25,
@@ -140,9 +196,13 @@ describe("An Entitlement", () => {
   });
 
   it("is none of an Allowance of none", () => {
-    expect(entitlementOf(0, year2026, { startDate: "2026-04-13" }).days).toBe(
-      0,
-    );
+    expect(
+      entitlementOf({
+        allowance: 0,
+        bounds: year2026,
+        employment: { startDate: "2026-04-13" },
+      }).days,
+    ).toBe(0);
   });
 });
 
@@ -166,7 +226,12 @@ describe("An Entitlement with Adjustments", () => {
     const plus = adjustment(3, "2026-01-01");
     const minus = adjustment(-1.5, "2026-01-01", "Taken in advance");
     expect(
-      entitlementOf(25, year2026, { startDate: "2020-03-01" }, [plus, minus]),
+      entitlementOf({
+        allowance: 25,
+        bounds: year2026,
+        employment: { startDate: "2020-03-01" },
+        adjustments: [plus, minus],
+      }),
     ).toEqual({
       allowance: 25,
       days: 26.5,
@@ -176,17 +241,23 @@ describe("An Entitlement with Adjustments", () => {
 
   it("adds them to the pro-rated Allowance", () => {
     expect(
-      entitlementOf(25, year2026, { startDate: "2026-04-13" }, [
-        adjustment(3, "2026-01-01"),
-      ]).days,
+      entitlementOf({
+        allowance: 25,
+        bounds: year2026,
+        employment: { startDate: "2026-04-13" },
+        adjustments: [adjustment(3, "2026-01-01")],
+      }).days,
     ).toBe(21.5);
   });
 
   it("leaves out an Adjustment anchored in another Leave year", () => {
     expect(
-      entitlementOf(25, year2026, { startDate: "2020-03-01" }, [
-        adjustment(3, "2027-01-01"),
-      ]),
+      entitlementOf({
+        allowance: 25,
+        bounds: year2026,
+        employment: { startDate: "2020-03-01" },
+        adjustments: [adjustment(3, "2027-01-01")],
+      }),
     ).toEqual({ allowance: 25, days: 25 });
   });
 
@@ -195,10 +266,20 @@ describe("An Entitlement with Adjustments", () => {
     const made = adjustment(3, "2026-01-01");
     const april = (year: number) => leaveYearBounds({ day: 1, month: 4 }, year);
     expect(
-      entitlementOf(25, april(2025), { startDate: "2020-03-01" }, [made]).days,
+      entitlementOf({
+        allowance: 25,
+        bounds: april(2025),
+        employment: { startDate: "2020-03-01" },
+        adjustments: [made],
+      }).days,
     ).toBe(28);
     expect(
-      entitlementOf(25, april(2026), { startDate: "2020-03-01" }, [made]).days,
+      entitlementOf({
+        allowance: 25,
+        bounds: april(2026),
+        employment: { startDate: "2020-03-01" },
+        adjustments: [made],
+      }).days,
     ).toBe(25);
   });
 });
@@ -206,7 +287,13 @@ describe("An Entitlement with Adjustments", () => {
 describe("An Entitlement's sum", () => {
   it("is nothing where it's the Allowance", () => {
     expect(
-      sumText(entitlementOf(25, year2026, { startDate: "2020-03-01" })),
+      sumText(
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: { startDate: "2020-03-01" },
+        }),
+      ),
     ).toBeUndefined();
   });
 
@@ -214,20 +301,34 @@ describe("An Entitlement's sum", () => {
     // 1 April to 31 December is 275 of 365 days: 30 × 275 / 365 = 22.6.
     expect(
       sumText(
-        entitlementOf(30, year2026, { startDate: "2026-04-01" }, [
-          adjustment(3, "2026-01-01"),
-        ]),
+        entitlementOf({
+          allowance: 30,
+          bounds: year2026,
+          employment: { startDate: "2026-04-01" },
+          adjustments: [adjustment(3, "2026-01-01")],
+        }),
       ),
     ).toBe("30 → 23 pro-rated +3");
     expect(
-      sumText(entitlementOf(30, year2026, { startDate: "2026-04-01" })),
+      sumText(
+        entitlementOf({
+          allowance: 30,
+          bounds: year2026,
+          employment: { startDate: "2026-04-01" },
+        }),
+      ),
     ).toBe("30 → 23 pro-rated");
     expect(
       sumText(
-        entitlementOf(25, year2026, { startDate: "2020-03-01" }, [
-          adjustment(2, "2026-01-01"),
-          adjustment(-2, "2026-01-01"),
-        ]),
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: { startDate: "2020-03-01" },
+          adjustments: [
+            adjustment(2, "2026-01-01"),
+            adjustment(-2, "2026-01-01"),
+          ],
+        }),
       ),
     ).toBe("25 +2 −2");
   });
@@ -272,28 +373,28 @@ describe("An Entitlement's sum", () => {
     ];
     expect(
       sumText(
-        entitlementOf(
-          28,
-          year2026,
-          { startDate: "2020-03-01" },
-          [],
-          [carried],
-          {
+        entitlementOf({
+          allowance: 28,
+          bounds: year2026,
+          employment: { startDate: "2020-03-01" },
+          adjustments: [],
+          carryOvers: [carried],
+          use: {
             days: used,
             today: "2026-06-15",
           },
-        ),
+        }),
       ),
     ).toBe("28 +3 carried −2 lapsed");
     expect(
       sumText(
-        entitlementOf(
-          25,
-          year2026,
-          { startDate: "2020-03-01" },
-          [],
-          [{ ...carried, leftOver: -2, days: -2 }],
-        ),
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: { startDate: "2020-03-01" },
+          adjustments: [],
+          carryOvers: [{ ...carried, leftOver: -2, days: -2 }],
+        }),
       ),
     ).toBe("25 −2 carried");
   });
@@ -500,7 +601,7 @@ describe("A Worker's Balances with Floating Holidays", () => {
       startDate,
       days,
       today,
-      floating: { typeId: "annual", held },
+      floatingInto: { typeId: "annual", held },
     });
 
   it("add the Worker's Holidays to the named Type's Entitlement alone, beside its Allowance", () => {
@@ -982,13 +1083,21 @@ describe("How an Entitlement is made up", () => {
     expect(
       madeUpText(
         "Annual leave",
-        entitlementOf(25, year2026, { startDate: "2020-03-01" }),
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: { startDate: "2020-03-01" },
+        }),
       ),
     ).toEqual(["The Policy gives 25 days of Annual leave a Leave year."]);
     expect(
       madeUpText(
         "Time off in lieu",
-        entitlementOf(0, year2026, { startDate: "2026-04-13" }),
+        entitlementOf({
+          allowance: 0,
+          bounds: year2026,
+          employment: { startDate: "2026-04-13" },
+        }),
       ),
     ).toEqual(["The Policy gives no Time off in lieu a Leave year."]);
   });
@@ -1032,7 +1141,11 @@ describe("How an Entitlement is made up", () => {
     expect(
       madeUpText(
         "Annual leave",
-        entitlementOf(25, year2026, { startDate: "2026-04-13" }),
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: { startDate: "2026-04-13" },
+        }),
       ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
@@ -1044,10 +1157,15 @@ describe("How an Entitlement is made up", () => {
     expect(
       madeUpText(
         "Annual leave",
-        entitlementOf(25, year2026, { startDate: "2020-03-01" }, [
-          adjustment(3, "2026-01-01"),
-          adjustment(-0.5, "2026-01-01", "Booked in error"),
-        ]),
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: { startDate: "2020-03-01" },
+          adjustments: [
+            adjustment(3, "2026-01-01"),
+            adjustment(-0.5, "2026-01-01", "Booked in error"),
+          ],
+        }),
       ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
@@ -1060,9 +1178,13 @@ describe("How an Entitlement is made up", () => {
     expect(
       madeUpText(
         "Annual leave",
-        entitlementOf(25, year2026, {
-          startDate: "2020-03-01",
-          leavingDate: "2026-03-31",
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: {
+            startDate: "2020-03-01",
+            leavingDate: "2026-03-31",
+          },
         }),
       ),
     ).toEqual([
@@ -1072,9 +1194,13 @@ describe("How an Entitlement is made up", () => {
     expect(
       madeUpText(
         "Annual leave",
-        entitlementOf(25, year2026, {
-          startDate: "2026-04-13",
-          leavingDate: "2026-08-31",
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: {
+            startDate: "2026-04-13",
+            leavingDate: "2026-08-31",
+          },
         }),
       ),
     ).toEqual([
@@ -1087,9 +1213,13 @@ describe("How an Entitlement is made up", () => {
     expect(
       madeUpText(
         "Annual leave",
-        entitlementOf(25, year2026, {
-          startDate: "2020-03-01",
-          leavingDate: "2025-12-31",
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: {
+            startDate: "2020-03-01",
+            leavingDate: "2025-12-31",
+          },
         }),
       ),
     ).toEqual([
@@ -1102,7 +1232,11 @@ describe("How an Entitlement is made up", () => {
     expect(
       madeUpText(
         "Annual leave",
-        entitlementOf(25, year2026, { startDate: "2027-02-01" }),
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: { startDate: "2027-02-01" },
+        }),
       ),
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",

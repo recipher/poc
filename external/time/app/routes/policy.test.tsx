@@ -595,7 +595,7 @@ describe("a Policy's Holidays", () => {
     );
   });
 
-  it("warns when the Type they float into is Archived", async () => {
+  it("refuses Archiving the Type they float into, saying why", async () => {
     const type = await offered("Archivable leave");
     const country = await addedPolicy("LS");
     await policies.setHolidays(
@@ -606,11 +606,45 @@ describe("a Policy's Holidays", () => {
       },
       "2026-06-15",
     );
-    await policies.setTypeArchived(type.id, true);
     open("/policies/LS");
 
+    fireEvent.click(
+      await (
+        await grid("Lesotho")
+      ).findByRole("button", { name: "Archive Archivable leave" }),
+    );
+
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Holidays float into Archivable leave, which is Archived, so they add nothing.",
+      "A Policy’s Holidays float into that Type: make them Fixed, or float them into another Type, first",
+    );
+    expect(
+      (await policies.listTypes()).find(({ id }) => id === type.id)?.archived,
+    ).toBe(false);
+  });
+
+  it("refuses withdrawing the Type they float into, saying why", async () => {
+    const type = await offered("Unwithdrawable leave");
+    const country = await addedPolicy("KH");
+    await policies.setHolidays(
+      country.id,
+      {
+        kind: "floating",
+        typeId: type.id,
+      },
+      "2026-06-15",
+    );
+    open("/policies/KH");
+
+    fireEvent.click(
+      await (
+        await grid("Cambodia")
+      ).findByRole("button", { name: /^Unwithdrawable leave: / }),
+    );
+    const form = await dialog();
+    fireEvent.click(form.getByRole("button", { name: "Withdraw in Cambodia" }));
+
+    expect(await form.findByRole("alert")).toHaveTextContent(
+      "A Policy’s Holidays float into that Type: make them Fixed, or float them into another Type, first",
     );
   });
 

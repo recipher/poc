@@ -18,7 +18,7 @@ import {
 import { dayMonthText, dayNumber, shortDayText } from "./days.ts";
 import {
   floatingHolidaysCount,
-  type FloatingHolidays,
+  type FloatingInto,
   type HeldHolidays,
 } from "./floating-holidays.ts";
 import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
@@ -134,19 +134,28 @@ const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
  * Floating Holidays, if any, instead of counting them (ADR 0078). Given the
  * Worker's Standing `days` of the Type and `today` (`use`), each
  * Carry-over's Lapse is taken off once it has expired; without them the
- * whole Carry-over counts. Given the Holidays that float into the Type
- * (`floating`), their count in the year is added beside the Allowance,
+ * whole Carry-over counts. Given what the Holidays that float into the
+ * Type are counted from (`held`), their count in the year is added beside the Allowance,
  * exactly, not pro rata (ADR 0078).
  */
-export function entitlementOf(
-  allowance: number,
-  bounds: LeaveYearBounds,
-  employment: Employment,
-  adjustments: readonly Adjustment[] = [],
-  carryOvers: readonly CarryOver[] = [],
-  use?: { days: readonly StandingDay[]; today: string },
-  floating?: HeldHolidays,
-): Entitlement {
+export function entitlementOf({
+  allowance,
+  bounds,
+  employment,
+  adjustments = [],
+  carryOvers = [],
+  use,
+  held,
+}: {
+  allowance: number;
+  bounds: LeaveYearBounds;
+  employment: Employment;
+  adjustments?: readonly Adjustment[];
+  carryOvers?: readonly CarryOver[];
+  use?: { days: readonly StandingDay[]; today: string };
+  /** What they're counted from, where their Holidays float into the Type. */
+  held?: HeldHolidays;
+}): Entitlement {
   const made = adjustments.filter((adjustment) =>
     anchoredIn(adjustment, bounds),
   );
@@ -161,7 +170,7 @@ export function entitlementOf(
   );
   const floatingHolidays = closed
     ? closed.floatingHolidays
-    : floating && floatingHolidaysCount(floating, bounds, employment);
+    : held && floatingHolidaysCount(held, bounds, employment);
   const proRated: Entitlement =
     floatingHolidays === undefined
       ? allowed
@@ -273,7 +282,7 @@ export function balancesOf({
   today,
   adjustments = [],
   carryOvers = [],
-  floating,
+  floatingInto,
 }: {
   leaveYear: LeaveYear;
   types: readonly {
@@ -291,20 +300,20 @@ export function balancesOf({
   /** The Worker's Carry-overs, of any Type and Leave year. */
   carryOvers?: readonly CarryOver[];
   /** Their Holidays, where they float into a Type (`floatingOf`). */
-  floating?: FloatingHolidays;
+  floatingInto?: FloatingInto;
 }): Balance[] {
   const bounds = leaveYearBounds(leaveYear, year);
   return types.flatMap(({ type, settings }) => {
     if (settings.allowance === null) return [];
-    const entitlement = entitlementOf(
-      settings.allowance,
+    const entitlement = entitlementOf({
+      allowance: settings.allowance,
       bounds,
-      { startDate, leavingDate },
-      adjustments.filter(({ typeId }) => typeId === type.id),
-      carryOvers.filter(({ typeId }) => typeId === type.id),
-      { days: days.filter(({ typeId }) => typeId === type.id), today },
-      floating?.typeId === type.id ? floating.held : undefined,
-    );
+      employment: { startDate, leavingDate },
+      adjustments: adjustments.filter(({ typeId }) => typeId === type.id),
+      carryOvers: carryOvers.filter(({ typeId }) => typeId === type.id),
+      use: { days: days.filter(({ typeId }) => typeId === type.id), today },
+      held: floatingInto?.typeId === type.id ? floatingInto.held : undefined,
+    });
     let taken = 0;
     let booked = 0;
     let awaiting = 0;

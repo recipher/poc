@@ -90,26 +90,38 @@ export interface ResolvedHolidays<L extends PolicyLayer = PolicyLayer> {
 
 /**
  * Why Floating Holidays add nothing in `stack`: the Type they float into
- * is withdrawn by a layer, Archived, doesn't count against an Entitlement,
- * or is offered by no layer. Nothing when they're Fixed, or float into a
- * Type that counts.
+ * is withdrawn by a layer, doesn't count against an Entitlement, or is
+ * offered by no layer. Nothing when they're Fixed, or float into a Type
+ * that counts. A Type they float into is never Archived: Archiving it is
+ * refused.
  */
 export function floatingHolidaysTrouble(
   stack: readonly PolicyLayer[],
-  types: readonly Type[],
 ): FloatingHolidaysTrouble | undefined {
   const { holidays } = resolveHolidays(stack);
   if (holidays.kind === "fixed") return undefined;
-  const resolved = resolveType(stack, holidays.typeId);
-  if (!resolved) {
+  if (!resolveType(stack, holidays.typeId)) {
     return stack.some((layer) => layer.entries[holidays.typeId] !== undefined)
       ? "withdrawn"
       : "notOffered";
   }
-  if (types.find((type) => type.id === holidays.typeId)?.archived) {
-    return "archived";
-  }
-  return resolved.settings.allowance === null ? "notCounting" : undefined;
+  return countsIn(stack, holidays.typeId) ? undefined : "notCounting";
+}
+
+/**
+ * Whether the Type with `typeId` counts against an Entitlement in `stack`:
+ * offered, with an Allowance, whether it's Archived or not.
+ */
+export const countsIn = (stack: readonly PolicyLayer[], typeId: string) =>
+  (resolveType(stack, typeId)?.settings.allowance ?? null) !== null;
+
+/** Who a stack is for: a Worker's Country, Account and whether it's Archived. */
+export interface StackWorker {
+  country: string;
+  /** Their Account, or `null` when Unallocated. */
+  accountId: string | null;
+  /** Their Account's Policy plays no part while it's Archived. */
+  accountArchived?: boolean;
 }
 
 /**
@@ -120,11 +132,7 @@ export function floatingHolidaysTrouble(
  */
 export function stackOf<L extends PolicyLayer>(
   policies: readonly L[],
-  {
-    country,
-    accountId,
-    accountArchived = false,
-  }: { country: string; accountId: string | null; accountArchived?: boolean },
+  { country, accountId, accountArchived = false }: StackWorker,
 ): L[] {
   const layer = (wanted: string | null, account: string | null) =>
     policies.find(
@@ -138,6 +146,15 @@ export function stackOf<L extends PolicyLayer>(
       : layer(country, accountId),
   ].filter((policy): policy is L => policy !== undefined);
 }
+
+/**
+ * Whether, by the Policies in use `policies`, the Effective Policy of
+ * `worker` makes their Holidays Floating (ADR 0078).
+ */
+export const holidaysFloatBy = (
+  policies: readonly PolicyLayer[],
+  worker: StackWorker,
+) => resolveHolidays(stackOf(policies, worker)).holidays.kind === "floating";
 
 /** A Worker's Effective Policy. */
 export interface EffectivePolicy<L extends PolicyLayer = PolicyLayer> {

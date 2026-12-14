@@ -30,7 +30,7 @@ export interface WorkingCalendarInput {
   /** Their Country's Working week (`heldWorkingWeek`). */
   workingWeek: readonly IsoWeekday[];
   /** Whether their Effective Policy makes their Holidays Floating. */
-  floating: boolean;
+  holidaysFloat: boolean;
   /** The Country-years held for the years wanted, of any Country. */
   countryYears: readonly {
     country: string;
@@ -90,7 +90,7 @@ export function workingCalendarOf({
   worker,
   account,
   workingWeek,
-  floating,
+  holidaysFloat,
   countryYears,
 }: WorkingCalendarInput): WorkingCalendar {
   const holidays: Record<string, string> = {};
@@ -112,7 +112,7 @@ export function workingCalendarOf({
     (inUse?.closures ?? []).map(({ date, name }) => [date, name ?? null]),
   );
   const workedHolidays: Record<string, string> = {};
-  if (floating) {
+  if (holidaysFloat) {
     return {
       workingWeek: [...workingWeek],
       holidays: {},

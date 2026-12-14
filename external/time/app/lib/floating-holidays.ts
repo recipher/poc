@@ -9,7 +9,7 @@ import type { SnapshotHoliday } from "@poc/events";
 
 import type { Employment } from "./balances.ts";
 import { isoWeekdayOf, type IsoWeekday } from "./days.ts";
-import type { EffectivePolicy } from "./effective-policy.ts";
+import { countsIn, type EffectivePolicy } from "./effective-policy.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 
 /**
@@ -71,18 +71,18 @@ export function floatingHolidaysCount(
  * otherwise, so nothing is added.
  */
 export function floatingOf(
-  policy: Pick<EffectivePolicy, "holidays" | "types">,
+  policy: Pick<EffectivePolicy, "holidays" | "stack" | "types">,
   held: HeldHolidays,
-): FloatingHolidays | undefined {
+): FloatingInto | undefined {
   const { holidays } = policy.holidays;
   if (holidays.kind !== "floating") return undefined;
-  const into = policy.types.find(({ type }) => type.id === holidays.typeId);
-  if (!into || into.settings.allowance === null) return undefined;
+  const offered = policy.types.some(({ type }) => type.id === holidays.typeId);
+  if (!offered || !countsIn(policy.stack, holidays.typeId)) return undefined;
   return { typeId: holidays.typeId, held };
 }
 
-/** Floating Holidays: the Type they join, and what they're counted from. */
-export interface FloatingHolidays {
+/** The Type a Worker's Holidays float into, and what they're counted from. */
+export interface FloatingInto {
   typeId: string;
   held: HeldHolidays;
 }
