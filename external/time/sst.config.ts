@@ -35,6 +35,7 @@ export default $config({
     const { platformBus, platformLinks, platformMaintenance } =
       await import("@poc/auth/platform-links");
     const { timeAuth } = await import("./infra/auth");
+    const { declareCarryOverJob } = await import("./infra/carry-over");
     const { timeFga } = await import("./infra/fga");
     const {
       declareDatabase,
@@ -72,6 +73,11 @@ export default $config({
     // sweep and the subscriber read, with `ssm:GetParameter` on it alone.
     const maintenance = platformMaintenance({ stage: $app.stage });
     declareOutboxSweep({ database, bus, network, maintenance });
+
+    // Makes the missing Carry-overs at five past midnight UTC every day,
+    // then drains the outbox, as the sweep does, on deployed stages
+    // (ADR 0073).
+    declareCarryOverJob({ database, bus, network, migration, maintenance });
 
     // Hears Worker's and Account's Events by a rule on the platform's Bus,
     // through `TimeEvents`, keeping Time's Copies (ADR 0043), retrying into
