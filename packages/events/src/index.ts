@@ -155,6 +155,14 @@ export const legalEntityRecord = z.object({
   registrationNumber: z.string().nullable(),
   /** The Account it belongs to, fixed when it's added; null when Internal. */
   accountId: ulid.nullable(),
+  /**
+   * Its Closures, by date, as the write left them (ADRs 0063, 0082), the
+   * shape an Account's take. An Event sent before Legal Entities announced
+   * them lacks it, so receivers read a missing one as none.
+   */
+  closures: z.array(closure).optional(),
+  /** Its Worked Holidays, by date, read as `closures` is. */
+  workedHolidays: z.array(workedHoliday).optional(),
   ...audited,
 });
 
@@ -579,9 +587,9 @@ export type Before = z.infer<typeof before>;
 export type AccountRecord = z.infer<typeof accountRecord>;
 /** An Account member, as an Account's Events carry them. */
 export type AccountMember = z.infer<typeof accountMember>;
-/** A Closure, as an Account's Events carry them. */
+/** A Closure, as an Account's and a Legal Entity's Events carry them. */
 export type Closure = z.infer<typeof closure>;
-/** A Worked Holiday, as an Account's Events carry them. */
+/** A Worked Holiday, as an Account's and a Legal Entity's Events carry them. */
 export type WorkedHoliday = z.infer<typeof workedHoliday>;
 export type WorkerRecord = z.infer<typeof workerRecord>;
 export type LegalEntityRecord = z.infer<typeof legalEntityRecord>;
