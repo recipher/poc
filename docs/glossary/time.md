@@ -41,7 +41,7 @@ _Avoid_: Team (as a group of **Workers**), department, direct reports, my people
 ### Policies
 
 **Policy**:
-The **Types** a group of **Workers** may take, and each one's settings: whether it needs approval in advance, how far it may be backdated, and whether it counts against an **Entitlement**, with what **Allowance**. It also sets when its **Workers**' **Leave year** starts. It lists only the **Types** it adds to or sets differently from the **Policy** above it. One that lists none and sets no **Leave year** changes nothing for its **Workers**, and an **Administrator** may remove it; the **Default Policy** is never removed.
+The **Types** a group of **Workers** may take, and each one's settings: whether it needs approval in advance, how far it may be backdated, and whether it counts against an **Entitlement**, with what **Allowance**, and for one that counts, how much a **Carry-over** may hold, when it expires, and whether a deficit carries over too. It also sets when its **Workers**' **Leave year** starts. It lists only the **Types** it adds to or sets differently from the **Policy** above it. One that lists none and sets no **Leave year** changes nothing for its **Workers**, and an **Administrator** may remove it; the **Default Policy** is never removed.
 _Avoid_: Plan, scheme, rule set, leave policy
 
 **Default Policy**:
@@ -117,12 +117,16 @@ The days of a **Type** a **Policy** gives for a full **Leave year**, in whole an
 _Avoid_: Quota, allocation, accrual
 
 **Entitlement**:
-The days of a **Type** one **Worker** may take in one **Leave year**: the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their **Start date** and their **Leaving date**, with their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end lapses.
+The days of a **Type** one **Worker** may take in one **Leave year**: the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their **Start date** and their **Leaving date**, with their **Carry-over** from the year before and their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end lapses, apart from what its **Policy** lets carry over.
 _Avoid_: Allowance (the **Policy**'s figure), accrual, quota
 
 **Adjustment**:
 Days an **Administrator** adds to or takes from one **Worker**'s **Entitlement** for one **Type** in one **Leave year**, with a reason the **Worker** can read. It is countered by another Adjustment, never changed or removed, and making one is not a **Change**: it names its own **Author**.
 _Avoid_: Override, correction, carry-over, manual entry
+
+**Carry-over**:
+What's left of one **Worker**'s **Balance** for one **Type** when a **Leave year** ends, taken into the next, as far as their **Effective Policy** allows: up to its cap, lapsing when it expires, and a deficit only where the **Policy** carries one. It's fixed by the System when the **Leave year** ends, and fixed again by the same rule if that year's **Standing** Time off changes, so a later change to the **Policy** never reaches it. Carried-over days are used before the new year's own. It is not an **Adjustment**: nobody makes it, and an **Administrator** changes what a **Worker** has only with an **Adjustment**.
+_Avoid_: Rollover, carry-forward, banked leave, Adjustment
 
 **Balance**:
 What's left of an **Entitlement**: the **Entitlement** less the days of **Standing** Time off: those taken, which are days gone of **Approved** or **Recorded** Time off, those booked, which are its days still to come, and those awaiting a decision, which are **Requested**. It may fall below nothing, and nothing is refused for want of it.
