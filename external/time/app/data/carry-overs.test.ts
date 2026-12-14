@@ -397,6 +397,18 @@ describe("The carry_overs table", () => {
     );
   });
 
+  it("carries nothing at all, whatever was left, for a Worker no longer employed on the anchor day", async () => {
+    await expect(
+      insert({
+        id: "01KH00000000000000000000C9",
+        yearFirstDay: "2024-01-01",
+        yearLastDay: "2024-12-31",
+        anchor: "2025-01-01",
+        days: 0,
+      }),
+    ).resolves.toBeDefined();
+  });
+
   it("holds one per Worker, Type and anchor", async () => {
     await insert({});
 

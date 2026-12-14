@@ -25,6 +25,19 @@ export function todayOf(
 }
 
 /**
+ * Today for a local script, `db:seed`, `db:reset` and `npm run carry-over`
+ * among them: `TIME_TODAY` when it's set, as a dev server reads it, so
+ * they agree with Isolation's pages, else the day it is in UTC. Never for
+ * a deployed stage's seed or job, which keep to the clock.
+ */
+export function localTodayOf(
+  env: Record<string, string | undefined> = process.env,
+  now: Date = new Date(),
+): string {
+  return todayOf({ env, dev: true }, now);
+}
+
+/**
  * This process's {@link Runtime}, like `@poc/frame`'s `currentRuntime` but
  * safe outside Vite: the subscriber's Lambda and the `tsx` scripts call
  * `todayOf` too, through `receive`, and there `import.meta.env` is

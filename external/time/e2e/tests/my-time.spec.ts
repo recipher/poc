@@ -5,9 +5,10 @@ import { expect, open, test } from "../test.ts";
 
 // sanne's My time off on the suite's fixed today (`TIME_TODAY`, Monday 15 June
 // 2026), from the seeded Copies and records: she's Acme's in the
-// Netherlands, on the Default Policy's Leave year, with 30 days of Annual
-// leave (Acme's 27, +3 by an Adjustment), 5 taken in May and 5.5 booked
-// (29 June's morning, 20 to 24 July). Her journey keeps clear of them.
+// Netherlands, on the Default Policy's Leave year, with 31 days of Annual
+// leave (Acme's 27, +4 carried over from 2025, to use by 30 June), 2 taken
+// in May and 5.5 booked (29 June's morning, 20 to 24 July). Her journey
+// keeps clear of them.
 
 test.use({ user: "sanne" });
 
@@ -49,7 +50,7 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
 }) => {
   await open(page, `${timeUrl}/my-time-off`);
   const annual = balance(page, "Annual leave");
-  await expect(annual.getByText("19.5 days left")).toBeVisible();
+  await expect(annual.getByText("23.5 days left")).toBeVisible();
 
   // Monday 7 to Friday 11 September, five Working days to come.
   await day(page, "Monday 7 September 2026").click();
@@ -70,7 +71,7 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
       name: "Monday 7 September 2026: Working day, Annual leave (Requested)",
     }),
   ).toBeVisible();
-  await expect(annual.getByText("14.5 days left")).toBeVisible();
+  await expect(annual.getByText("18.5 days left")).toBeVisible();
   await expect(annual.getByText(/5 awaiting a decision/)).toBeVisible();
 
   // Off sick from today, not knowing when she'll be back.
