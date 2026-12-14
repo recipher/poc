@@ -1,6 +1,6 @@
 # Time
 
-The Leave and Absence of **Workers**, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how.
+The Leave and Absence of **Workers**, and the time they worked, as the Time **App** keeps them, and the **Policies** that decide which **Types** of each a **Worker** may take and how, and whether they must record their time.
 
 Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Account Owner** and **Workforce manager** from [Identity](identity.md), **Worker**, **Account**, **Unallocated**, **Start date**, **Leaving date**, **Archived**, **Author** and **Change** from [Records](records.md), **Country**, **Region** and **Holiday** from [Holidays](holidays.md), and **Working week**, **Working day**, **Closure** and **Worked Holiday** from [Entities](entities.md).
 
@@ -9,7 +9,7 @@ Uses **App** from [Platform](platform.md), **User**, **Administrator**, **Accoun
 ### Time off
 
 **Time off**:
-One stretch of **Leave** or **Absence** of one **Type**, from a first day to a last, that a **Worker** asked for or that was recorded for them. A request is Time off that is **Requested**, not Time off in general.
+One run of **Leave** or **Absence** of one **Type**, from a first day to a last, that a **Worker** asked for or that was recorded for them. A request is Time off that is **Requested**, not Time off in general.
 _Avoid_: Request (as the general term), booking, leave record, absence record
 
 **Leave**:
@@ -34,6 +34,10 @@ _Avoid_: Leave type, absence code, reason, category
 The section of the Time **App** where a **User** who is a **Worker** sees their own **Time off**, calendar and **Balances**, asks for **Leave** and reports **Absence**. Nobody else acts there for them.
 _Avoid_: My leave, self-service, dashboard
 
+**My timesheet**:
+The section of the Time **App** where a **User** who is a **Worker** records their own **Timesheet**. It is there for a **Worker** whose **Timesheet** is Required or Optional, and, read-only, for one whose **Timesheet** is Off who has recorded before.
+_Avoid_: My time, my hours, time tracking
+
 **Team**:
 The section of the Time **App** where a **User** sees the **Workers** they are an **Approver** of, with their **Time off** and **Balances**, decides their requests and records for them. Nobody sets a Team: it is whoever the **User** is an **Approver** of at that moment, and is not a group of **Workers**.
 _Avoid_: Team (as a group of **Workers**), department, direct reports, my people
@@ -41,7 +45,7 @@ _Avoid_: Team (as a group of **Workers**), department, direct reports, my people
 ### Policies
 
 **Policy**:
-The **Types** a group of **Workers** may take, and each one's settings: whether it needs approval in advance, how far it may be backdated, and whether it counts against an **Entitlement**, with what **Allowance**, and for one that counts, how much a **Carry-over** may hold, when it expires, and whether a deficit carries over too. It also sets when its **Workers**' **Leave year** starts. It lists only the **Types** it adds to or sets differently from the **Policy** above it. One that lists none and sets no **Leave year** changes nothing for its **Workers**, and an **Administrator** may remove it; the **Default Policy** is never removed.
+The **Types** a group of **Workers** may take, and each one's settings: whether it needs approval in advance, how far it may be backdated, and whether it counts against an **Entitlement**, with what **Allowance**, and for one that counts, how much a **Carry-over** may hold, when it expires, and whether a deficit carries over too. It also sets when its **Workers**' **Leave year** starts, whether their **Holidays** are **Fixed** or **Floating**, and their **Timesheet**. It lists only the **Types** it adds to or sets differently from the **Policy** above it. One that lists none and sets no **Leave year**, **Holidays** or **Timesheet** changes nothing for its **Workers**, and an **Administrator** may remove it; the **Default Policy** is never removed.
 _Avoid_: Plan, scheme, rule set, leave policy
 
 **Default Policy**:
@@ -59,6 +63,28 @@ _Avoid_: Client policy, company policy, custom policy
 **Effective Policy**:
 What a **Worker** may take: their **Account Policy**, **Country Policy** and the **Default Policy** taken together, for the **Worker**'s own **Country**. An **Unallocated** **Worker**'s has no **Account Policy**.
 _Avoid_: Assigned policy, resolved policy, applicable policy
+
+### Timesheets
+
+**Timesheet**:
+One **Worker**'s record of when they worked, day by day, each day as one or more **Stretches**. It is kept day by day as it's entered: nobody submits a week or a month of it. Their **Effective Policy** makes it Required, from a date, so their days from then until their **Leaving date** need a record; Optional, so they may record but needn't; or Off, so they can't. An **Account Policy** may raise its **Country Policy**'s setting but never lower it. It is the **Worker**'s own record and nobody approves it.
+_Avoid_: Time record, attendance, hours, registro, clocking, Schedule (an **Entities** term)
+
+**Stretch**:
+One unbroken spell of work starting on one day of a **Timesheet**, from a start time to an end time on the **Worker**'s own clock; it may end on the next day, as a night shift does, and is that starting day's. A day holds as many as the **Worker** worked, and its time worked is theirs added up.
+_Avoid_: Shift (a planned pattern), entry, punch, clock-in, session
+
+**Break**:
+The gap between one **Stretch**'s end and the next's start on the same day. It is worked out from the **Stretches**, never recorded on its own.
+_Avoid_: Rest, pause, lunch
+
+**Not worked**:
+What a **Worker** marks a day of their **Timesheet** with no **Stretches** that they didn't work, though it needed a record. It is the day's record, kept as **Stretches** are.
+_Avoid_: Day off, absent, zero hours, Time off
+
+**Missing**:
+A day gone of a **Worker**'s **Timesheet** that needs a record and has none: a **Working day** from the date their **Timesheet** became Required, and not before their **Start date**, up to their **Leaving date**, without **Standing** Time off on both of its **Half days**, and with no **Stretch** and not marked **Not worked**. A day covered by Time off that is later **Declined** or **Cancelled** may turn Missing. Days outside a **Worker**'s employment can't be recorded, and days that aren't **Working days** never need a record, though a **Worker** may record them, as they may a day of Time off.
+_Avoid_: Gap, outstanding, overdue, unrecorded
 
 ### Deciding
 
@@ -103,7 +129,7 @@ The morning or the afternoon of a **Working day**, as **Leave** or **Absence** m
 _Avoid_: Part day, AM/PM, half holiday
 
 **Recount**:
-Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, or the **Worker**'s own **Country**, **Region** or **Account** changes. Days already past keep the count they had.
+Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, or the **Worker**'s own **Country**, **Region** or **Account** changes, or whether their **Holidays** are **Floating**. Days already past keep the count they had.
 _Avoid_: Recalculation, adjustment, rebalance
 
 ### Entitlements
@@ -113,11 +139,19 @@ The twelve months a **Worker**'s **Entitlements** run for, starting on the day a
 _Avoid_: Holiday year, plan year, cycle, balance period
 
 **Allowance**:
-The days of a **Type** a **Policy** gives for a full **Leave year**, in whole and half days. Only a **Type** that counts against an **Entitlement** has one, and it may be none at all, leaving the **Entitlement** to **Adjustments**.
+The days of a **Type** a **Policy** gives for a full **Leave year**, in whole and half days. Only a **Type** that counts against an **Entitlement** has one, and it may be none at all, leaving the **Entitlement** to **Adjustments**. It never includes the **Worker**'s **Holidays**: they aren't **Working days**, so a **Policy** giving 28 days a year with the UK's 8 bank holidays among them sets an Allowance of 20. Where they are **Floating**, they are added to an **Entitlement** beside it, not to it.
 _Avoid_: Quota, allocation, accrual
 
+**Fixed Holidays**:
+A **Worker**'s **Holidays** when their **Effective Policy** makes them days off on their dates: they aren't **Working days**, nothing counts them, and they are no part of any **Entitlement**. Holidays are Fixed unless a **Policy** makes them **Floating**.
+_Avoid_: Mandatory holidays, statutory days off
+
+**Floating Holidays**:
+A **Worker**'s **Holidays** when their **Effective Policy** makes them days to take whenever they like: each is a **Working day**, and as many days as they have Holidays in a **Leave year** are added to the **Entitlement** of one **Type** the **Policy** names. They count every one of their **Country**'s and **Region**'s Holidays observed on a day of their **Working week** between their **Start date** and **Leaving date**, whether their **Account** works it or not, cut down by nothing else. Their **Account**'s **Closures** stay days off either way. Holidays are Floating for all of their dates or none.
+_Avoid_: Lieu days, bank holiday allowance, PH entitlement, floating days
+
 **Entitlement**:
-The days of a **Type** one **Worker** may take in one **Leave year**: the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their **Start date** and their **Leaving date**, with their **Carry-over** from the year before, less its **Lapse** once it has expired, and their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end is a **Lapse**, apart from what its **Policy** lets carry over.
+The days of a **Type** one **Worker** may take in one **Leave year**: the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their **Start date** and their **Leaving date**, with their **Floating Holidays** where this is the **Type** they're added to, their **Carry-over** from the year before, less its **Lapse** once it has expired, and their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end is a **Lapse**, apart from what its **Policy** lets carry over.
 _Avoid_: Allowance (the **Policy**'s figure), accrual, quota
 
 **Adjustment**:
