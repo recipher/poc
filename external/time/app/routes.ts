@@ -11,6 +11,8 @@ export default [
   // The sections strip across the top of every section's pages.
   layout("routes/sections.tsx", [
     route("my-time-off/:year?", "routes/my-time.tsx"),
+    // PROTOTYPE (#737), throwaway.
+    route("timesheet-prototype", "routes/timesheet-prototype.tsx"),
     // Team's list, beside a Worker's page.
     route("team", "routes/team.tsx", [
       index("routes/team-index.tsx"),

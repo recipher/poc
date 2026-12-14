@@ -22,6 +22,13 @@ const sections = [
     keep: noSearch,
     has: "myTime",
   },
+  // PROTOTYPE (#737), throwaway.
+  {
+    label: "Timesheet (prototype)",
+    path: "/timesheet-prototype",
+    keep: noSearch,
+    has: "myTime",
+  },
   { label: "Team", path: sectionPaths.team, keep: keepTeamSearch, has: "team" },
   {
     label: "Policies",
