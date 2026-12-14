@@ -20,6 +20,7 @@ import {
   holidaysText,
   isFamily,
   monthNames,
+  timesheetText,
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { PolicyGrid } from "./policy-grid";
@@ -97,6 +98,20 @@ function holidaysChangeValue(
   return rawValue(value);
 }
 
+/**
+ * What a Policy Change holds of its Timesheet, as the Changes view says it:
+ * Off, Optional, Required from a date, or "From the layer above" when blank.
+ */
+function timesheetChangeValue(value: unknown) {
+  if (value === null) return "From the layer above";
+  const { state, from } = (value ?? {}) as Record<string, unknown>;
+  if (state === "off" || state === "optional") return timesheetText({ state });
+  if (state === "required" && typeof from === "string") {
+    return timesheetText({ state, from });
+  }
+  return rawValue(value);
+}
+
 /** How the Changes view shows each field of a Policy's and a Type's Changes. */
 function fieldsOf({
   typeNames,
@@ -126,6 +141,7 @@ function fieldsOf({
       label: "Holidays",
       format: (value) => holidaysChangeValue(value, typeNames),
     },
+    timesheet: { label: "Timesheet", format: timesheetChangeValue },
     name: { label: "Name" },
     family: {
       label: "Family",
@@ -185,6 +201,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
     workersPaging,
     accounts,
     removable,
+    today,
     view,
     changes,
   } = data;
@@ -239,7 +256,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
         />
       ) : (
         <>
-          <PolicyGrid stack={stack} types={types} />
+          <PolicyGrid stack={stack} types={types} today={today} />
           {accounts.length > 0 && (
             <section aria-labelledby="accounts-here">
               <h3 id="accounts-here" className="mb-1 text-sm font-medium">
