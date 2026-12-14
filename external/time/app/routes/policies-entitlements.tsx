@@ -101,127 +101,131 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
           })
         }
       />
-      {rows.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {query.trim() ? (
-            <>
-              No workers match{" "}
-              <strong className="font-semibold text-foreground">{query}</strong>
-              .
-            </>
-          ) : (
-            "No workers."
-          )}
-        </p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table aria-label="Entitlements" className="text-sm">
-            <thead>
-              <tr className="border-b text-left">
-                <th className="sticky left-0 z-10 min-w-48 bg-background py-2 pr-4 font-medium">
-                  Worker
-                </th>
-                <th className="py-2 pr-4 font-medium whitespace-nowrap">
-                  Leave year
-                </th>
-                {types.map((type) => (
-                  <th
-                    key={type.id}
-                    className="py-2 pr-4 font-medium whitespace-nowrap"
-                  >
-                    {type.name}
+      <div className="flex w-fit max-w-full min-w-0 flex-col gap-4">
+        {rows.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {query.trim() ? (
+              <>
+                No workers match{" "}
+                <strong className="font-semibold text-foreground">
+                  {query}
+                </strong>
+                .
+              </>
+            ) : (
+              "No workers."
+            )}
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table aria-label="Entitlements" className="text-sm">
+              <thead>
+                <tr className="border-b text-left">
+                  <th className="sticky left-0 z-10 min-w-48 bg-background py-2 pr-4 font-medium">
+                    Worker
                   </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {rows.map((row) => (
-                <tr
-                  key={row.id}
-                  className={cn(row.id === worker && "bg-muted/50")}
-                >
-                  <th
-                    scope="row"
-                    className={cn(
-                      "sticky left-0 z-10 bg-background py-2 pr-4 text-left font-normal",
-                      row.id === worker && "bg-muted",
-                    )}
-                  >
-                    <Link
-                      to={href({ worker: row.id })}
-                      preventScrollReset
-                      aria-current={row.id === worker ? "true" : undefined}
-                      className="block font-medium hover:underline"
+                  <th className="py-2 pr-4 font-medium whitespace-nowrap">
+                    Leave year
+                  </th>
+                  {types.map((type) => (
+                    <th
+                      key={type.id}
+                      className="py-2 pr-4 font-medium whitespace-nowrap"
                     >
-                      {row.name}
-                    </Link>
-                    <span className="block text-xs whitespace-nowrap text-muted-foreground">
-                      {row.accountId
-                        ? (row.accountName ?? "Unknown account")
-                        : "Unallocated"}{" "}
-                      · {countryName(row.country)}
-                    </span>
-                  </th>
-                  <td className="py-2 pr-4 text-xs whitespace-nowrap text-muted-foreground">
-                    {shortDayText(row.current.start)} –<br />
-                    {shortDayText(row.current.end)}
-                  </td>
-                  {types.map((type) => {
-                    const entitlement = row.entitlements.find(
-                      (entry) => entry.type.id === type.id,
-                    );
-                    if (!entitlement) {
+                      {type.name}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {rows.map((row) => (
+                  <tr
+                    key={row.id}
+                    className={cn(row.id === worker && "bg-muted/50")}
+                  >
+                    <th
+                      scope="row"
+                      className={cn(
+                        "sticky left-0 z-10 bg-background py-2 pr-4 text-left font-normal",
+                        row.id === worker && "bg-muted",
+                      )}
+                    >
+                      <Link
+                        to={href({ worker: row.id })}
+                        preventScrollReset
+                        aria-current={row.id === worker ? "true" : undefined}
+                        className="block font-medium hover:underline"
+                      >
+                        {row.name}
+                      </Link>
+                      <span className="block text-xs whitespace-nowrap text-muted-foreground">
+                        {row.accountId
+                          ? (row.accountName ?? "Unknown account")
+                          : "Unallocated"}{" "}
+                        · {countryName(row.country)}
+                      </span>
+                    </th>
+                    <td className="py-2 pr-4 text-xs whitespace-nowrap text-muted-foreground">
+                      {shortDayText(row.current.start)} –<br />
+                      {shortDayText(row.current.end)}
+                    </td>
+                    {types.map((type) => {
+                      const entitlement = row.entitlements.find(
+                        (entry) => entry.type.id === type.id,
+                      );
+                      if (!entitlement) {
+                        return (
+                          <td
+                            key={type.id}
+                            className="py-2 pr-4 text-muted-foreground"
+                          >
+                            –
+                          </td>
+                        );
+                      }
+                      const sum = sumText(entitlement.current);
                       return (
-                        <td
-                          key={type.id}
-                          className="py-2 pr-4 text-muted-foreground"
-                        >
-                          –
+                        <td key={type.id} className="p-0.5 pr-4 align-top">
+                          <button
+                            type="button"
+                            aria-label={`Adjust ${row.name}’s ${type.name}`}
+                            className="block w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+                            onClick={() =>
+                              setCell({
+                                worker: { id: row.id, name: row.name },
+                                entitlement,
+                                current: row.current,
+                                next: row.next,
+                              })
+                            }
+                          >
+                            <span className="block font-medium tabular-nums">
+                              {entitlement.current.days}
+                            </span>
+                            {sum && (
+                              <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+                                {sum}
+                              </span>
+                            )}
+                          </button>
                         </td>
                       );
-                    }
-                    const sum = sumText(entitlement.current);
-                    return (
-                      <td key={type.id} className="p-0.5 pr-4 align-top">
-                        <button
-                          type="button"
-                          aria-label={`Adjust ${row.name}’s ${type.name}`}
-                          className="block w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
-                          onClick={() =>
-                            setCell({
-                              worker: { id: row.id, name: row.name },
-                              entitlement,
-                              current: row.current,
-                              next: row.next,
-                            })
-                          }
-                        >
-                          <span className="block font-medium tabular-nums">
-                            {entitlement.current.days}
-                          </span>
-                          {sum && (
-                            <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-                              {sum}
-                            </span>
-                          )}
-                        </button>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <Pager
-        page={page}
-        pages={pages}
-        href={(to) => href({ page: to })}
-        renderLink={({ href, ...props }) => (
-          <Link to={href} preventScrollReset {...props} />
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      />
+        <Pager
+          page={page}
+          pages={pages}
+          href={(to) => href({ page: to })}
+          renderLink={({ href, ...props }) => (
+            <Link to={href} preventScrollReset {...props} />
+          )}
+        />
+      </div>
       <p className="text-xs text-muted-foreground">
         Each Worker’s Entitlement for the Leave year they’re in. Click one to
         adjust it.
