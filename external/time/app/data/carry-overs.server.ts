@@ -312,7 +312,8 @@ export type CarryOverCause =
  * Start date and Leaving date as their Copy holds them now: what was left
  * is its year's Balance (Requested Leave counted as used, Open Absence
  * counted to `today`, the Lapse of what was carried into it taken off), and
- * the days carried its carry sum. One whose
+ * the days carried its carry sum, or nothing when the Worker is no longer
+ * employed on its anchor day. One whose
  * figures change sets `fixed_at` and adds an Edited Change by System, with
  * the cause as its reason; one that comes out the same is left alone.
  * Nothing is announced. Call it in the write's transaction, under the
@@ -400,7 +401,11 @@ export async function fixCarryOversAgain(
     );
     const used = inYear.reduce((total, { amount }) => total + amount, 0);
     const leftOver = entitlement.days - used;
-    const carried = carriedOf(leftOver, was.rule);
+    // A Worker no longer employed on the anchor day carries nothing.
+    const employedOnAnchor =
+      employment.startDate <= was.anchor &&
+      (employment.leavingDate === null || employment.leavingDate >= was.anchor);
+    const carried = employedOnAnchor ? carriedOf(leftOver, was.rule) : 0;
     if (leftOver === was.leftOver && carried === was.days) continue;
     const after = await trx
       .updateTable("carryOvers")
