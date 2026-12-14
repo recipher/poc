@@ -204,7 +204,7 @@ function Row({
                 {i > 0 && (
                   <BreakChip before={stretches[i - 1]!} after={stretch} />
                 )}
-                <span className="inline-flex items-center gap-1 rounded-md border px-1 py-0.5">
+                <span className="inline-flex items-center gap-1 rounded-md border px-1 py-0.5 focus-within:ring-3 focus-within:ring-ring/50">
                   <Input
                     type="time"
                     value={stretch.start}
