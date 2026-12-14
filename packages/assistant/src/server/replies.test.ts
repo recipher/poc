@@ -616,6 +616,7 @@ describe("how a reply ends", () => {
   });
 
   it("saves a model failure as failed, with the text that arrived", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const model = fakeModel({ reply: "Part of a reply." });
     model.fail(2);
     const { replies } = setUpEnding({ model });
@@ -634,6 +635,10 @@ describe("how a reply ends", () => {
       text: "Part of ",
       endReason: "failed",
     });
+    expect(error).toHaveBeenCalledWith(
+      "The Assistant's model failed:",
+      new Error("The fake model failed"),
+    );
   });
 
   it("cuts a reply off at 90% of the timeout, saving the text so far as timed out", async () => {
@@ -659,6 +664,7 @@ describe("how a reply ends", () => {
   });
 
   it("tries a failed reply again, replying to the same message without saving it again", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const model = fakeModel({ reply: "Part of a reply." });
     model.fail(2);
     const { replies } = setUpEnding({ model });
@@ -696,6 +702,10 @@ describe("how a reply ends", () => {
       ["assistant", "Part of "],
       ["assistant", "Part of a reply."],
     ]);
+    expect(error).toHaveBeenCalledWith(
+      "The Assistant's model failed:",
+      new Error("The fake model failed"),
+    );
   });
 
   it("refuses to try again a Conversation whose last reply didn't fail", async () => {
@@ -723,6 +733,7 @@ describe("how a reply ends", () => {
   });
 
   it("leaves failed replies, and empty ones, out of what the model is given next", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
     const model = fakeModel({ reply: "Part of a reply." });
     model.fail(0);
     const { replies } = setUpEnding({ model });
@@ -752,6 +763,10 @@ describe("how a reply ends", () => {
           '[In Worker at /worker/jobs/42, "Job 42"]\nTwo',
       },
     ]);
+    expect(error).toHaveBeenCalledWith(
+      "The Assistant's model failed:",
+      new Error("The fake model failed"),
+    );
   });
 
   describe("a reply that ends before its usage arrives", () => {
@@ -802,6 +817,7 @@ describe("how a reply ends", () => {
     });
 
     it("estimates a failed reply's use from the last known input count and the new text, at about 4 characters a token", async () => {
+      const error = vi.spyOn(console, "error").mockImplementation(() => {});
       const carol = aUser();
       const model = fakeModel({
         reply: "Sure.",
@@ -843,6 +859,10 @@ describe("how a reply ends", () => {
         usage: { input: 1112, output: 2, cacheWrite: 0, cacheRead: 0 },
         usageEstimated: true,
       });
+      expect(error).toHaveBeenCalledWith(
+        "The Assistant's model failed:",
+        new Error("The fake model failed"),
+      );
     });
   });
 

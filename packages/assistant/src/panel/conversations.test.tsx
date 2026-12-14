@@ -560,6 +560,7 @@ describe("deleting a Conversation", () => {
   });
 
   it("keeps the Conversation, and says so, when it can't be deleted", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const { user, panel } = await showList({ deleted: 409 });
 
     await user.click(trash(panel, "Adding a Worker"));
@@ -569,6 +570,10 @@ describe("deleting a Conversation", () => {
       "The Conversation couldn’t be deleted.",
     );
     expect(trash(panel, "Adding a Worker")).toBeInTheDocument();
+    expect(warn).toHaveBeenCalledWith(
+      "The Assistant's Conversation wasn't deleted:",
+      new Error("409"),
+    );
   });
 
   it("lands quietly on the empty state when sending to a Conversation deleted in another tab", async () => {
