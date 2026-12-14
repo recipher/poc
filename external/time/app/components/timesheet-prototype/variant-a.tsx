@@ -300,7 +300,7 @@ function BreakChip({ before, after }: { before: Stretch; after: Stretch }) {
         gap.minutes < 0 ? "text-destructive" : "text-muted-foreground",
       )}
     >
-      {gap.minutes < 0 ? "overlaps" : `☕ ${duration(gap.minutes)}`}
+      {gap.minutes < 0 ? "overlaps" : `${duration(gap.minutes)} break`}
     </span>
   );
 }
