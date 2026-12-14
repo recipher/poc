@@ -117,56 +117,58 @@ export function CarryOversView({
           </Link>
         ))}
       </div>
-      {shown.length === 0 ? (
-        <p className="text-sm text-muted-foreground">
-          {rows.length === 0 ? "No Carry-overs." : "None."}
-        </p>
-      ) : (
-        <div className="overflow-x-auto">
-          <table aria-label="Carry-overs" className="text-sm">
-            <thead>
-              <tr className="border-b text-left">
-                <th className={cn(th, "min-w-48")}>Worker</th>
-                <th className={th}>Type</th>
-                <th className={th}>Year ended</th>
-                <th className={th}>Left</th>
-                <th className={th}>Carried</th>
-                <th className={th}>Didn’t carry</th>
-                <th className={th}>Use by</th>
-                <th className={th}>Fixed by</th>
-                <th className={th}>Adjusted since</th>
-                <th>
-                  <span className="sr-only">Adjust</span>
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {shown.map((row, index) => (
-                <CarryOverTableRow
-                  key={`${row.worker.id}-${row.entitlement.type.id}`}
-                  row={row}
-                  span={
-                    shown[index - 1]?.worker.id === row.worker.id
-                      ? 0
-                      : shown.filter(
-                          ({ worker }) => worker.id === row.worker.id,
-                        ).length
-                  }
-                  adjust={adjust}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      <Pager
-        page={filtered.page}
-        pages={filtered.pages}
-        href={pageHref}
-        renderLink={({ href, ...props }) => (
-          <Link to={href} preventScrollReset {...props} />
+      <div className="flex w-fit max-w-full min-w-0 flex-col gap-4">
+        {shown.length === 0 ? (
+          <p className="text-sm text-muted-foreground">
+            {rows.length === 0 ? "No Carry-overs." : "None."}
+          </p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table aria-label="Carry-overs" className="text-sm">
+              <thead>
+                <tr className="border-b text-left">
+                  <th className={cn(th, "min-w-48")}>Worker</th>
+                  <th className={th}>Type</th>
+                  <th className={th}>Year ended</th>
+                  <th className={th}>Left</th>
+                  <th className={th}>Carried</th>
+                  <th className={th}>Didn’t carry</th>
+                  <th className={th}>Use by</th>
+                  <th className={th}>Fixed by</th>
+                  <th className={th}>Adjusted since</th>
+                  <th>
+                    <span className="sr-only">Adjust</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {shown.map((row, index) => (
+                  <CarryOverTableRow
+                    key={`${row.worker.id}-${row.entitlement.type.id}`}
+                    row={row}
+                    span={
+                      shown[index - 1]?.worker.id === row.worker.id
+                        ? 0
+                        : shown.filter(
+                            ({ worker }) => worker.id === row.worker.id,
+                          ).length
+                    }
+                    adjust={adjust}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
-      />
+        <Pager
+          page={filtered.page}
+          pages={filtered.pages}
+          href={pageHref}
+          renderLink={({ href, ...props }) => (
+            <Link to={href} preventScrollReset {...props} />
+          )}
+        />
+      </div>
       <p className="text-xs text-muted-foreground">
         The System fixed each of these when the Leave year ended. To give a
         Worker more or less than carried over, adjust the Leave year they’re in.
