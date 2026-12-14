@@ -1,7 +1,7 @@
-import { SYSTEM, type Author, type Result } from "@poc/db";
+import { SYSTEM, type Author } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
-import { PublishError, type Publisher } from "@poc/events/server";
-import type { Kysely, Transaction } from "kysely";
+import type { Publisher } from "@poc/events/server";
+import type { Kysely } from "kysely";
 
 import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
@@ -24,7 +24,13 @@ import {
 import type { TimeOffSpan } from "../app/lib/time-off.ts";
 import { dayOf, workingCalendarOf } from "../app/lib/working-days.ts";
 import { seededAccount } from "./seeded-accounts.ts";
-import { seededWorkers } from "./seeded-workers.ts";
+import {
+  seededUser,
+  seededWorker,
+  seedingInOne,
+  skipped,
+  valueOf,
+} from "./seed-writing.ts";
 import type { DB } from "./types.ts";
 
 /**
@@ -49,99 +55,17 @@ export async function seedRecords(
   db: Kysely<DB>,
   today: string,
 ): Promise<void> {
-  if (db.isTransaction) {
-    await seedIn(db as Transaction<DB>, today);
-  } else {
-    await db.transaction().execute((trx) => seedIn(trx, today));
-  }
-}
-
-async function seedIn(trx: Transaction<DB>, today: string) {
-  const anyType = await trx
-    .selectFrom("types")
-    .select("id")
-    .limit(1)
-    .executeTakeFirst();
-  if (anyType) return;
-
-  const before = new Set(
-    (await trx.selectFrom("outbox").select("id").execute()).map(({ id }) => id),
+  await seedingInOne(
+    db,
+    async (trx) =>
+      !(await trx.selectFrom("types").select("id").limit(1).executeTakeFirst()),
+    async (db, publisher) => {
+      const types = await seedTypesAndPolicies(db, publisher);
+      await seedCarryOvers(db, publisher, types, today);
+      await seedAdjustments(db, publisher, types, today);
+      await seedTimeOff(db, publisher, types, today);
+    },
   );
-  const db = flattened(trx);
-  const publisher = sendingNothing(before);
-
-  const types = await seedTypesAndPolicies(db, publisher);
-  await seedCarryOvers(db, publisher, types, today);
-  await seedAdjustments(db, publisher, types, today);
-  await seedTimeOff(db, publisher, types, today);
-
-  // What a drain left behind, should one have given up: never the seed's to
-  // send. The outbox held nothing else of Time's, with no Type to announce.
-  const left = await trx.selectFrom("outbox").select("id").execute();
-  const seeded = left.map(({ id }) => id).filter((id) => !before.has(id));
-  if (seeded.length > 0) {
-    await trx.deleteFrom("outbox").where("id", "in", seeded).execute();
-  }
-}
-
-/**
- * `trx` as a database whose `transaction()` runs its work in `trx`, so the
- * data functions, each of which opens its own, write in the seed's one.
- */
-function flattened(trx: Transaction<DB>): Kysely<DB> {
-  return new Proxy(trx, {
-    get(target, property) {
-      if (property === "transaction") {
-        return () => ({
-          execute: <T>(work: (trx: Transaction<DB>) => Promise<T>) =>
-            work(target),
-        });
-      }
-      const value: unknown = Reflect.get(target, property, target);
-      return typeof value === "function" ? value.bind(target) : value;
-    },
-  });
-}
-
-/**
- * A publisher that sends nothing: it takes the seed's own Events, so each
- * write's drain drops them, and refuses any already in the outbox, which
- * stay for the real drain.
- */
-function sendingNothing(before: ReadonlySet<string>): Publisher<TimeEvent> {
-  return {
-    async publish(events) {
-      const refused = events
-        .map(({ detail }) => detail.id)
-        .filter((id) => before.has(id));
-      if (refused.length > 0) {
-        throw new PublishError(
-          refused,
-          refused.map(() => "Time's seed sends nothing"),
-        );
-      }
-    },
-  };
-}
-
-/** The value of a write the seed counts on, or throws. */
-function valueOf<T>(result: Result<T, string>, what: string): T {
-  if (!result.ok) {
-    throw new Error(`Time's seed couldn't ${what}: ${result.failure}`);
-  }
-  return result.value;
-}
-
-/** A seeded User as the Author of what they'd have done. */
-function seededUser(name: string, email: string): Author {
-  return { id: `seed|${email}`, name, email };
-}
-
-/** A seeded Worker, by name, and themself as an Author. */
-function seededWorker(name: string) {
-  const worker = seededWorkers.find((worker) => worker.name === name);
-  if (!worker) throw new Error(`Time's seed has no Worker ${name}`);
-  return { id: worker.id, author: seededUser(worker.name, worker.email) };
 }
 
 /**
@@ -456,11 +380,6 @@ async function seedAdjustments(
     1.5,
     "Worked the Saturday concrete pour",
   );
-}
-
-/** Says what a stage's Copies kept the seed from writing. */
-function skipped(what: string, failure: string) {
-  console.warn(`Time's seed left out ${what}: ${failure}`);
 }
 
 /**
