@@ -1,10 +1,10 @@
 import { useNudges } from "@poc/nudge/react-router";
-import { Link, redirect } from "react-router";
+import { redirect } from "react-router";
 
+import { MissingDays } from "../components/missing-days";
 import { WeekSheet } from "../components/week-sheet";
 import { saveDayAction } from "../data/timesheet-actions.server";
 import { timesheetDataContext } from "../data/timesheet.server";
-import { weekdayShortText } from "../lib/days";
 import { timesheetText } from "../lib/policies";
 import { sectionPaths } from "../lib/sections";
 import { myTimesheetOf, notPermitted } from "../lib/sections.server";
@@ -85,33 +85,10 @@ export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
             : "Your timesheet is read-only."}
         </p>
       </div>
-      {missing.length > 0 && (
-        <section
-          aria-labelledby="missing-days"
-          className="flex flex-col gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950"
-        >
-          <h2 id="missing-days" className="font-medium">
-            Missing
-          </h2>
-          <p className="text-muted-foreground">
-            {missing.length === 1
-              ? "1 day needs a record."
-              : `${missing.length} days need a record.`}
-          </p>
-          <ul className="flex flex-wrap gap-x-3 gap-y-1">
-            {missing.map((date) => (
-              <li key={date}>
-                <Link
-                  to={periodHref({ view: "week", monday: mondayOf(date) })}
-                  className="underline"
-                >
-                  {weekdayShortText(date)}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
+      <MissingDays
+        missing={missing}
+        hrefOf={(date) => periodHref({ view: "week", monday: mondayOf(date) })}
+      />
       <WeekSheet
         days={days}
         period={period}

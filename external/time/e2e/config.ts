@@ -119,11 +119,23 @@ export const ownWorker = {
 
 /**
  * The seeded Worker on Brightside Homes kenji is, and owns, in Japan: he
- * asks for Leave in the Nudge test, while tom's Team listens.
+ * asks for Leave in the Nudge test, while tom's Team listens, and tom
+ * corrects his Timesheet (`kenjisRecordedDay`).
  */
 export const askingWorker = {
   id: "01KH2DJ200ANPDR339BN0RCDS5",
   name: "Kenji Watanabe",
+};
+
+/**
+ * The day Kenji recorded, as the global setup writes it, with Brightside
+ * Homes' Policy in Japan making his Timesheet Required from 1 June: tom
+ * corrects it from Team's Timesheet tab.
+ */
+export const kenjisRecordedDay = {
+  date: "2026-06-02",
+  label: "Tue 2 Jun",
+  stretch: { start: "09:00", end: "17:00" },
 };
 
 /**

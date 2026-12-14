@@ -1,4 +1,7 @@
+import { askFga } from "@poc/fga/react-router.server";
 import { data, type RouterContextProvider } from "react-router";
+
+import { notPermitted, sectionsOf } from "../lib/sections.server";
 
 import {
   type SaveDayRefusal,
@@ -121,4 +124,26 @@ export async function saveDayAction(
     } satisfies SaveDayFormResult,
     { status: 400 },
   );
+}
+
+/**
+ * Saves what the Week sheet on Team's Timesheet tab sends for the Worker
+ * with `workerId`, as `saveDayAction` does, once the User is asked
+ * `can_decide_time` on them afresh, with `HIGHER_CONSISTENCY` (ADR 0071):
+ * Not permitted without it, and on the User's own Worker, whatever FGA
+ * answers, as nobody keeps their own Timesheet as an Approver.
+ */
+export async function approverSaveDayAction(
+  request: Request,
+  context: Readonly<RouterContextProvider>,
+  workerId: string,
+) {
+  const [decides, { myTime }] = await Promise.all([
+    askFga(context, (asker) =>
+      asker.check(`worker:${workerId}`, "can_decide_time", { mutation: true }),
+    ),
+    sectionsOf(context),
+  ]);
+  if (!decides || myTime === workerId) notPermitted();
+  return saveDayAction(request, context, workerId);
 }
