@@ -1468,6 +1468,96 @@ describe("InboxSubscriber, on Time's Carry-over expiring (ADR 0074)", () => {
   });
 });
 
+const timesheetEventId = "01KH0000000000000000000ED1";
+
+/** Mia's 3 March 2027, saved by `by`, Jane unless said otherwise. */
+function timesheetDayChanged({
+  by = jane,
+  before,
+  reason,
+}: {
+  by?: Author;
+  before?: Record<string, unknown>;
+  reason?: string;
+} = {}) {
+  return envelope("Timesheet day changed", "poc.time", {
+    id: timesheetEventId,
+    by,
+    timesheetDay: {
+      workerId,
+      date: "2027-03-03",
+      version: before ? 2 : 1,
+      stretches: [{ start: "09:00", end: "17:00" }],
+      notWorked: false,
+      updatedAt: "2027-03-08T10:00:00.000Z",
+      updatedBy: by,
+    },
+    ...(before ? { before } : {}),
+    ...(reason ? { reason } : {}),
+  });
+}
+
+describe("InboxSubscriber, on Time's Timesheet day changed", () => {
+  it("tells the Worker alone of an Approver's Correction, by time-off, opening its week in My timesheet", async () => {
+    const fake = fakeNovu(novu);
+    const { users, asked } = miasTeamAsked();
+
+    expect(
+      await handler({ users })(
+        timesheetDayChanged({
+          before: { notWorked: true, stretches: [] },
+          reason: "She worked the morning.",
+        }),
+      ),
+    ).toEqual(acknowledged);
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "time-off",
+        to: { subscriberId: "mia@example.com", email: "mia@example.com" },
+        transactionId: `${timesheetEventId}:mia@example.com`,
+        payload: {
+          subject: "Your timesheet",
+          body: "Jane Smith corrected your timesheet for 3 March. Reason: She worked the morning.",
+          url: "https://platform.example/time/my-timesheet?week=2027-03-01",
+          data: {
+            app: "time",
+            path: "/my-timesheet?week=2027-03-01",
+            date: "2027-03-03",
+          },
+        },
+      },
+    ]);
+    expect(asked).toEqual([`owner worker:${workerId}`]);
+  });
+
+  it("tells nobody of the Worker's own save, Approvers included", async () => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+    const mia = {
+      id: "auth0|mia",
+      name: "Mia Novak",
+      email: "mia@example.com",
+    };
+
+    expect(await handler({ users })(timesheetDayChanged({ by: mia }))).toEqual(
+      acknowledged,
+    );
+    expect(fake.triggers).toEqual([]);
+  });
+
+  it("fails the Event, for SQS to retry, when FGA doesn't answer", async () => {
+    fakeNovu(novu);
+    const down: UserLister = {
+      usersOf: () => Promise.reject(new FgaUnavailable("FGA is down")),
+    };
+
+    await expect(
+      failed(handler({ users: down })(timesheetDayChanged())),
+    ).rejects.toThrow(FgaUnavailable);
+  });
+});
+
 describe("InboxSubscriber, when Novu fails", () => {
   const ownerChange = () =>
     accountEvent("changed", { before: { ownerEmail: "bob@example.com" } });
