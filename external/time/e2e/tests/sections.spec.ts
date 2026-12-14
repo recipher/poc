@@ -4,15 +4,15 @@ import { expect, test } from "../test.ts";
 // Which sections each User has is FGA's answer from the suite's store,
 // where `e2e/fga.ts` wrote the tuples the platform's drains would: the
 // Time relations on `worker` follow from them (ADR 0071). sanne owns her
-// Worker alone, tom owns an Account, and alice is an Administrator who owns
-// a Worker too.
+// Worker alone, whose Timesheet the seed makes Required, tom owns an
+// Account, and alice is an Administrator who owns a Worker too.
 
 const cases = [
   {
     user: "sanne",
     lands: "/my-time-off",
     heading: "My time off",
-    sections: [],
+    sections: ["My time off", "My timesheet"],
   },
   { user: "tom", lands: "/team", heading: "Team", sections: [] },
   {

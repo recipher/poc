@@ -61,7 +61,8 @@ export const shellClientId = "poc-e2e-shell";
  * - tom is the Owner of Brightside Homes (`accountOwnerOf`), so sees its
  *   Workers alone in Team.
  * - sanne is a seeded Worker (`ownWorker`), the Owner of her own Worker
- *   alone, so has only My time off.
+ *   alone, so has only My time off and, as the seed makes her Timesheet
+ *   Required, My timesheet.
  * - wendy is a Workforce manager of Acme Construction, managing only a
  *   Worker Time's Copy doesn't hold (`unheldWorker`), so sees an empty
  *   list in Team.
