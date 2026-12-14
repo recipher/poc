@@ -1,5 +1,6 @@
 import { defineConfig } from "vitest/config";
 import { coverage } from "../../vitest.coverage.ts";
+import { testTimeout } from "../../vitest.timeouts.ts";
 
 // Kept separate from vite.config.ts: the React Router plugin isn't meant to
 // run under Vitest.
@@ -9,6 +10,7 @@ export default defineConfig({
   },
   test: {
     coverage: coverage(["app/**/*.{ts,tsx}", "db/**/*.{ts,tsx}"]),
+    testTimeout,
     environment: "jsdom",
     setupFiles: ["./vitest.setup.ts"],
     // A migrated, seeded copy of Home's database for each test file.
