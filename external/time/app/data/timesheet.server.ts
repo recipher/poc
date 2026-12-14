@@ -24,6 +24,7 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import { addDays, isIsoDate } from "../lib/days.ts";
+import { daysThatMayBeMissing, missingDays } from "../lib/missing-days.ts";
 import type { Timesheet } from "../lib/policies.ts";
 import { halvesOn, type StandingState } from "../lib/time-off.ts";
 import {
@@ -128,6 +129,11 @@ export interface TimesheetData {
    * Timesheet, as its Week sheet shows it: none when Time doesn't hold them.
    */
   days(workerId: string, from: string, to: string): Promise<TimesheetDay[]>;
+  /**
+   * The Worker with `workerId`'s Missing days at `now`, oldest first
+   * (`missingDays`, ADR 0076): none when Time doesn't hold them.
+   */
+  missingDays(workerId: string, now?: Date): Promise<string[]>;
   /**
    * Saves a day whole, by the User, at `now`: its Stretches in order of
    * their starts, or Not worked, or neither, emptying it. A save that
@@ -273,6 +279,35 @@ export function createTimesheetData(
         });
       }
       return days;
+    },
+
+    async missingDays(workerId, now = new Date()) {
+      const found = await timeOff.workerPolicy(workerId);
+      if (!found) return [];
+      const { startDate, leavingDate } = found.worker;
+      const { timesheet } = found.policy.timesheet;
+      const days = daysThatMayBeMissing({
+        timesheet,
+        startDate,
+        leavingDate,
+        now,
+      });
+      if (!days) return [];
+      const [recorded, calendar, standing] = await Promise.all([
+        rowsOf(db, workerId, days.from, days.to),
+        calendarFor(db, workerId, days.from, days.to),
+        timeOff.standingTimeOff(workerId, days.from, days.to),
+      ]);
+      if (!calendar) return [];
+      return missingDays({
+        timesheet,
+        startDate,
+        leavingDate,
+        calendar,
+        timeOff: standing,
+        recorded,
+        now,
+      });
     },
 
     async saveDay(day, now = new Date()) {
