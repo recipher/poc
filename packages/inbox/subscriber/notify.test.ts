@@ -1361,6 +1361,113 @@ describe("InboxSubscriber, on Time's Time off Events (ADR 0072)", () => {
   );
 });
 
+const carryOverEventId = "01KH0000000000000000000EC1";
+const carryOverId = "01KH00000000000000000000C1";
+
+/** Time's reminder that Mia's carried-over Annual leave is about to Lapse. */
+function carryOverExpiring({
+  unusedDays = 3,
+  lastDay = "2027-03-31",
+}: { unusedDays?: number; lastDay?: string } = {}) {
+  return envelope("Carry-over expiring", "poc.time", {
+    id: carryOverEventId,
+    by: system,
+    carryOverId,
+    workerId,
+    typeId: "01KH00000000000000000000T1",
+    typeName: "Annual leave",
+    unusedDays,
+    lastDay,
+  });
+}
+
+/**
+ * FGA's ListUsers over Mia's team, recording what it was asked: Mia owns
+ * her Worker, Tom approves for her Account, and Alice is an Administrator.
+ */
+function miasTeamAsked() {
+  const asked: string[] = [];
+  const holders: Record<string, string[]> = {
+    [`owner worker:${workerId}`]: ["Mia@Example.com"],
+    [`account_approver worker:${workerId}`]: ["tom@example.com"],
+    "administrator platform:poc": ["alice@example.com"],
+  };
+  const users: UserLister = {
+    usersOf: async (object, relation) => {
+      asked.push(`${relation} ${object}`);
+      return holders[`${relation} ${object}`] ?? [];
+    },
+  };
+  return { users, asked };
+}
+
+describe("InboxSubscriber, on Time's Carry-over expiring (ADR 0074)", () => {
+  it("tells the Worker alone, by time-off, that carried-over days lapse, opening My time off", async () => {
+    const fake = fakeNovu(novu);
+    const { users, asked } = miasTeamAsked();
+
+    expect(await handler({ users })(carryOverExpiring())).toEqual(acknowledged);
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "time-off",
+        to: { subscriberId: "mia@example.com", email: "mia@example.com" },
+        transactionId: `${carryOverEventId}:mia@example.com`,
+        payload: {
+          subject: "Your Annual leave carried over",
+          body: "3 days of Annual leave carried over lapse after 31 March.",
+          url: "https://platform.example/time/my-time-off",
+          data: { app: "time", path: "/my-time-off", carryOverId },
+        },
+      },
+    ]);
+    expect(asked).toEqual([`owner worker:${workerId}`]);
+  });
+
+  it.each([
+    [1, "1 day of Annual leave carried over lapses after 5 January."],
+    [0.5, "Half a day of Annual leave carried over lapses after 5 January."],
+    [2.5, "2.5 days of Annual leave carried over lapse after 5 January."],
+  ])("words %d unused days", async (unusedDays, body) => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+
+    await handler({ users })(
+      carryOverExpiring({ unusedDays, lastDay: "2028-01-05" }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({ payload: expect.objectContaining({ body }) }),
+    ]);
+  });
+
+  it("tells nobody when the Worker has no Owner, not even an Approver or Administrator", async () => {
+    const fake = fakeNovu(novu);
+    const asked: string[] = [];
+    const users: UserLister = {
+      usersOf: async (object, relation) => {
+        asked.push(`${relation} ${object}`);
+        return relation === "owner" ? [] : ["tom@example.com"];
+      },
+    };
+
+    expect(await handler({ users })(carryOverExpiring())).toEqual(acknowledged);
+    expect(fake.triggers).toEqual([]);
+    expect(asked).toEqual([`owner worker:${workerId}`]);
+  });
+
+  it("fails the Event, for SQS to retry, when FGA doesn't answer", async () => {
+    fakeNovu(novu);
+    const down: UserLister = {
+      usersOf: () => Promise.reject(new FgaUnavailable("FGA is down")),
+    };
+
+    await expect(
+      failed(handler({ users: down })(carryOverExpiring())),
+    ).rejects.toThrow(FgaUnavailable);
+  });
+});
+
 describe("InboxSubscriber, when Novu fails", () => {
   const ownerChange = () =>
     accountEvent("changed", { before: { ownerEmail: "bob@example.com" } });

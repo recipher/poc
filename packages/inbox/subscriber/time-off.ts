@@ -46,8 +46,8 @@ const months = [
   "December",
 ];
 
-/** An ISO date's parts. */
-function parts(date: string) {
+/** An ISO date's parts, its month named. */
+export function parts(date: string) {
   const [year, month, day] = date.split("-").map(Number) as [
     number,
     number,

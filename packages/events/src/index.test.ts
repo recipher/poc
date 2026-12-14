@@ -9,6 +9,8 @@ import {
   accountAnnouncedDetailType,
   accountSource,
   type BusEvent,
+  carryOverExpiringDetail,
+  carryOverExpiringDetailType,
   countryYearSnapshotDetail,
   detailSchemas,
   emailChangedDetail,
@@ -722,6 +724,68 @@ describe("a Time off Event's detail", () => {
   );
 });
 
+describe("a Carry-over expiring Event's detail (ADR 0074)", () => {
+  const system = { id: "system", name: "System", email: "" };
+  const detail = {
+    id: "01KH00000000000000000000E3",
+    by: system,
+    carryOverId: "01KH00000000000000000000C1",
+    workerId: "01KH00000000000000000000W1",
+    typeId: timeType.id,
+    typeName: "Annual leave",
+    unusedDays: 3,
+    lastDay: "2027-03-31",
+  };
+
+  it("accepts the Carry-over, its Worker and Type, the days unused and the last day to use them, by System", () => {
+    expect(carryOverExpiringDetail.parse(detail)).toEqual(detail);
+  });
+
+  it("takes half days", () => {
+    const half = { ...detail, unusedDays: 2.5 };
+    expect(carryOverExpiringDetail.parse(half)).toEqual(half);
+  });
+
+  it("refuses days that aren't whole or half days, or none", () => {
+    for (const unusedDays of [0, -1, 0.25]) {
+      expect(
+        carryOverExpiringDetail.safeParse({ ...detail, unusedDays }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("refuses a last day that isn't a date", () => {
+    expect(
+      carryOverExpiringDetail.safeParse({ ...detail, lastDay: "31 March" })
+        .success,
+    ).toBe(false);
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(
+      carryOverExpiringDetail.parse({ ...detail, remindedAt: "2027-03-03" }),
+    ).toEqual(detail);
+  });
+
+  it("is named Carry-over expiring, from Time, with its own schema", () => {
+    expect(carryOverExpiringDetailType).toBe("Carry-over expiring");
+    expect(detailSchemas["Carry-over expiring"]).toEqual({
+      source: "poc.time",
+      schema: carryOverExpiringDetail,
+    });
+  });
+
+  it("isn't a record Event a Copy is kept of", () => {
+    const event = {
+      source: timeSource,
+      detailType: carryOverExpiringDetailType,
+      detail,
+    } as BusEvent;
+    expect(isRecordEvent(event)).toBe(false);
+    expect(isOwningAppRecordEvent(event)).toBe(false);
+  });
+});
+
 describe("a record's Region", () => {
   const cases = [
     { parse: accountRecord.parse, record: account },
@@ -1302,7 +1366,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(41);
+    expect(Object.keys(detailSchemas)).toHaveLength(42);
   });
 });
 
