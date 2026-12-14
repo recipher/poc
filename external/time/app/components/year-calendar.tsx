@@ -200,6 +200,9 @@ function eachDay(first: string, last: string) {
 function dayWords(day: Day) {
   switch (day.kind) {
     case "working":
+      if (day.floatingHoliday) {
+        return `Working day: ${day.floatingHoliday} is a Floating Holiday`;
+      }
       return day.workedHoliday
         ? `Working day: ${day.workedHoliday} is a Worked Holiday`
         : "Working day";

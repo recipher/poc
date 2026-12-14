@@ -4,7 +4,9 @@
  * (wherever the Account is), plus their Account's Worked Holidays only when
  * the Account's Country is the Worker's. None of the Account's for an
  * Unallocated Worker or while the Account is Archived. A year with no
- * Country-year held goes by the Working week and Closures alone.
+ * Country-year held goes by the Working week and Closures alone. When
+ * their Holidays float (ADR 0078), every one of them is a Working day,
+ * Worked or not, and only the Closures are taken away.
  *
  * Pure and client-safe: a loader builds a Worker's `WorkingCalendar` from
  * the Copies, which is plain data, and the pages read each day of it with
@@ -27,6 +29,8 @@ export interface WorkingCalendarInput {
   } | null;
   /** Their Country's Working week (`heldWorkingWeek`). */
   workingWeek: readonly IsoWeekday[];
+  /** Whether their Effective Policy makes their Holidays Floating. */
+  floating: boolean;
   /** The Country-years held for the years wanted, of any Country. */
   countryYears: readonly {
     country: string;
@@ -44,6 +48,8 @@ export interface WorkingCalendar {
   closures: Record<string, string | null>;
   /** The Holidays their Account works, by date: Working days after all. */
   workedHolidays: Record<string, string>;
+  /** Their Holidays' names, by date, when they float: Working days, every one. */
+  floatingHolidays: Record<string, string>;
 }
 
 /** What a day is for a Worker. */
@@ -52,6 +58,8 @@ export type Day =
       kind: "working";
       /** The Holiday it is, which the Worker's Account works. */
       workedHoliday?: string;
+      /** The Holiday it is, which floats for the Worker. */
+      floatingHoliday?: string;
     }
   | { kind: "weekend" }
   | { kind: "holiday"; name: string }
@@ -82,6 +90,7 @@ export function workingCalendarOf({
   worker,
   account,
   workingWeek,
+  floating,
   countryYears,
 }: WorkingCalendarInput): WorkingCalendar {
   const holidays: Record<string, string> = {};
@@ -103,6 +112,15 @@ export function workingCalendarOf({
     (inUse?.closures ?? []).map(({ date, name }) => [date, name ?? null]),
   );
   const workedHolidays: Record<string, string> = {};
+  if (floating) {
+    return {
+      workingWeek: [...workingWeek],
+      holidays: {},
+      closures,
+      workedHolidays,
+      floatingHolidays: holidays,
+    };
+  }
   if (inUse && inUse.country === worker.country) {
     for (const date of inUse.workedHolidays) {
       const name = holidays[date];
@@ -111,14 +129,20 @@ export function workingCalendarOf({
       delete holidays[date];
     }
   }
-  return { workingWeek: [...workingWeek], holidays, closures, workedHolidays };
+  return {
+    workingWeek: [...workingWeek],
+    holidays,
+    closures,
+    workedHolidays,
+    floatingHolidays: {},
+  };
 }
 
 /**
  * What `date` is in `calendar`: a day outside the Working week is a
  * weekend day whatever else falls on it; then a Closure, even on a Holiday
  * the Account works; then a Holiday; otherwise a Working day, saying so
- * when it's a Holiday the Account works.
+ * when it's a Holiday the Account works or a Floating one.
  */
 export function dayOf(calendar: WorkingCalendar, date: string): Day {
   if (!calendar.workingWeek.includes(isoWeekdayOf(date))) {
@@ -129,6 +153,10 @@ export function dayOf(calendar: WorkingCalendar, date: string): Day {
   }
   const holiday = calendar.holidays[date];
   if (holiday !== undefined) return { kind: "holiday", name: holiday };
+  const floating = calendar.floatingHolidays[date];
+  if (floating !== undefined) {
+    return { kind: "working", floatingHoliday: floating };
+  }
   const worked = calendar.workedHolidays[date];
   return worked === undefined
     ? { kind: "working" }

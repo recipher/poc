@@ -30,6 +30,12 @@ import type {
 } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import { violates } from "./constraints.server.ts";
+import {
+  beforeCalendarChange,
+  recount,
+  systemCauses,
+} from "./recount.server.ts";
+import { holidaysFloatBy } from "./workers.server.ts";
 
 /** A refusal because `holder`, Archived or not, already has the name. */
 export interface NameTaken {
@@ -291,10 +297,20 @@ export interface PoliciesData {
    * The Default may leave them unset, meaning Fixed. Floating is refused
    * into a Type the Policy's own stack doesn't offer as counting against an
    * Entitlement. The Holidays it has already write nothing.
+   *
+   * An edit that switches any Worker's Holidays between Fixed and Floating
+   * changes their Working days, so in the same transaction (ADR 0066) it
+   * takes those Workers' locks in id order and writes their Open Absence
+   * up to `today` by the calendar as it was, applies the edit, then
+   * Recounts their Standing Time off with days after `today` (`recount`),
+   * by System with the cause `Holidays switched`, and drains the outbox
+   * once it commits. Changing only the Type they float into Recounts
+   * nothing.
    */
   setHolidays(
     policyId: string,
     holidays: Holidays | null,
+    today: string,
   ): Promise<SetHolidaysResult>;
 }
 
@@ -1220,8 +1236,9 @@ export function createPoliciesData(
         });
     },
 
-    setHolidays(policyId, holidays) {
-      return db
+    async setHolidays(policyId, holidays, today) {
+      let recounted = 0;
+      const result = await db
         .transaction()
         .execute(async (trx): Promise<SetHolidaysResult> => {
           const current = await lockedPolicy(trx, policyId);
@@ -1243,10 +1260,62 @@ export function createPoliciesData(
             set.holidays !== current.holidays ||
             set.holidaysTypeId !== current.holidaysTypeId
           ) {
+            const switched = await workersSwitched(trx, current, set);
+            await beforeCalendarChange(trx, switched, today);
             await recordPolicyEdit(trx, current, {}, {}, set);
+            recounted = await recount(
+              trx,
+              switched,
+              today,
+              systemCauses.holidaysSwitched,
+            );
           }
           return { ok: true, value: await readPolicy(trx, policyId) };
         });
+      if (recounted > 0) await drainAfterWrite(db, publisher);
+      return result;
     },
   };
+}
+
+/**
+ * The ids of the Workers, Archived or not, whose Holidays switch between
+ * Fixed and Floating when `policy`'s are made `set`, read in `trx` before
+ * it's applied: those under it, by Country, whose Effective Policy
+ * resolves differently with it (`holidaysFloatBy`).
+ */
+async function workersSwitched(
+  trx: Transaction<DB>,
+  policy: PolicyRow,
+  set: Pick<PolicyRow, "holidays" | "holidaysTypeId">,
+): Promise<string[]> {
+  const before = await trx
+    .selectFrom("policies")
+    .select(["id", "country", "accountId", "holidays", "holidaysTypeId"])
+    .where("removed", "=", false)
+    .execute();
+  const after = before.map((row) =>
+    row.id === policy.id ? { ...row, ...set } : row,
+  );
+  const workers = await trx
+    .selectFrom("workerCopies")
+    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+    .select((eb) => [
+      "workerCopies.id",
+      "workerCopies.country",
+      "workerCopies.accountId",
+      eb.fn
+        .coalesce("accountCopies.archived", eb.val(false))
+        .as("accountArchived"),
+    ])
+    .$if(policy.country !== null, (qb) =>
+      qb.where("workerCopies.country", "=", policy.country as Country),
+    )
+    .execute();
+  return workers
+    .filter(
+      (worker) =>
+        holidaysFloatBy(before, worker) !== holidaysFloatBy(after, worker),
+    )
+    .map(({ id }) => id);
 }
