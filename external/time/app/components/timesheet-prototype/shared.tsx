@@ -50,7 +50,10 @@ export function StatePanel({
       </summary>
       <div className="mt-2 grid gap-3 md:grid-cols-3">
         <pre className="overflow-auto">{JSON.stringify(shown, null, 1)}</pre>
-        <pre>submitted: {JSON.stringify(sheet.submitted, null, 1)}</pre>
+        <pre>
+          submitted: {JSON.stringify(sheet.submitted, null, 1)}
+          {"\n"}history: {JSON.stringify(sheet.history, null, 1)}
+        </pre>
         <pre>{sheet.log.join("\n") || "(no changes yet)"}</pre>
       </div>
     </details>

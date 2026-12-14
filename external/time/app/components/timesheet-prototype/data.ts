@@ -198,6 +198,18 @@ function seed() {
   return records;
 }
 
+/** A change to a day already recorded: what it was, and why it changed. */
+export interface Change {
+  on: string;
+  was: Stretch[];
+  now: Stretch[];
+  reason: string;
+}
+
+/** Whether changing `day` changes a record: an earlier day with one. */
+export const isCorrection = (day: string, recorded: readonly Stretch[]) =>
+  day < today && recorded.length > 0;
+
 /** The prototype's whole state, and what changes it. */
 export function useTimesheet() {
   const [records, setRecords] = useState<Record<string, Stretch[]>>(seed);
@@ -208,7 +220,21 @@ export function useTimesheet() {
   const note = (line: string) =>
     setLog((lines) => [line, ...lines].slice(0, 8));
 
-  const setDay = (day: string, stretches: Stretch[]) => {
+  const [history, setHistory] = useState<Record<string, Change[]>>({});
+
+  const setDay = (day: string, stretches: Stretch[], reason = "") => {
+    const was = records[day] ?? [];
+    if (
+      isCorrection(day, was) &&
+      stretchesText(was) !== stretchesText(stretches)
+    )
+      setHistory((all) => ({
+        ...all,
+        [day]: [
+          ...(all[day] ?? []),
+          { on: today, was, now: stretches, reason },
+        ],
+      }));
     setRecords((all) => {
       const next = { ...all };
       if (stretches.length) next[day] = stretches;
@@ -258,7 +284,16 @@ export function useTimesheet() {
     note(`submitted ${month}`);
   };
 
-  return { records, submitted, log, setDay, copyInto, copyWeek, submit };
+  return {
+    records,
+    submitted,
+    history,
+    log,
+    setDay,
+    copyInto,
+    copyWeek,
+    submit,
+  };
 }
 
 export type Timesheet = ReturnType<typeof useTimesheet>;

@@ -28,10 +28,12 @@ import {
   daysOfMonth,
   duration,
   expectsRecord,
+  isCorrection,
   kindOf,
   monthLabel,
   monthOf,
   mondayOf,
+  stretchesText,
   today,
   worked,
 } from "./data";
@@ -247,6 +249,22 @@ function Row({
                     </span>
                   </span>
                 ))}
+                {sheet.history[day] && (
+                  <span
+                    className="rounded-full border border-amber-500 px-2 py-0.5 text-xs text-amber-800"
+                    title={sheet.history[day]
+                      .map(
+                        ({ on, was, reason }) =>
+                          `${on}: was ${stretchesText(was)}${reason ? ` (${reason})` : ""}`,
+                      )
+                      .join("\n")}
+                  >
+                    Changed
+                    {sheet.history[day].length > 1
+                      ? ` ×${sheet.history[day].length}`
+                      : ""}
+                  </span>
+                )}
                 {!stretches.length &&
                   expectsRecord(day) &&
                   source &&
@@ -289,8 +307,10 @@ function Editor({
   onDone: () => void;
 }) {
   const [draft, setDraft] = useState(stretches);
+  const [reason, setReason] = useState("");
+  const correcting = isCorrection(day, stretches);
   const save = () => {
-    sheet.setDay(day, draft);
+    sheet.setDay(day, draft, reason);
     onDone();
   };
   return (
@@ -302,6 +322,20 @@ function Editor({
           if (e.key === "Enter") save();
         }}
       >
+        {correcting && (
+          <div className="mb-2 flex flex-wrap items-center gap-2 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">
+            <span>
+              <strong>Changing a recorded day.</strong> What it says now (
+              {stretchesText(stretches)}) stays in its history.
+            </span>
+            <Input
+              value={reason}
+              placeholder="Why it's changing"
+              onChange={(e) => setReason(e.target.value)}
+              className="h-7 max-w-64 bg-background"
+            />
+          </div>
+        )}
         <div className="flex flex-wrap items-center gap-2">
           {draft.map((stretch, i) => (
             <span key={i} className="contents">
