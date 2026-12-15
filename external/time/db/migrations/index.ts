@@ -25,7 +25,8 @@ import * as createTimesheetDays from "./2026123107_create_timesheet_days.ts";
 import * as addTimesheetDaysChanged from "./2026123108_add_timesheet_days_changed.ts";
 import * as createTimesheetReminders from "./2026123110_create_timesheet_reminders.ts";
 import * as addLegalEntityCopiesDates from "./2026123111_add_legal_entity_copies_dates.ts";
-import * as addPolicyTypesPerArrival from "./2026123112_add_policy_types_per_arrival.ts";
+import * as createPolicyTypeProtectors from "./2026123120_create_policy_type_protectors.ts";
+import * as addPolicyTypesPerArrival from "./2026123121_add_policy_types_per_arrival.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -56,5 +57,6 @@ export const migrations: Migrations = {
   "2026123108_add_timesheet_days_changed": addTimesheetDaysChanged,
   "2026123110_create_timesheet_reminders": createTimesheetReminders,
   "2026123111_add_legal_entity_copies_dates": addLegalEntityCopiesDates,
-  "2026123112_add_policy_types_per_arrival": addPolicyTypesPerArrival,
+  "2026123120_create_policy_type_protectors": createPolicyTypeProtectors,
+  "2026123121_add_policy_types_per_arrival": addPolicyTypesPerArrival,
 };

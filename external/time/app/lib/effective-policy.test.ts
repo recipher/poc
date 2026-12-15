@@ -263,6 +263,7 @@ describe("a Type's carry-over rule", () => {
     cap: 5,
     expiryMonths: 3,
     deficitCarries: false,
+    protectedBy: [],
   };
   const ukDefault: PolicyLayer = {
     ...defaultPolicy,
@@ -274,7 +275,12 @@ describe("a Type's carry-over rule", () => {
     accountId: null,
     leaveYear: null,
     entries: {
-      annual: days(25, { cap: null, expiryMonths: null, deficitCarries: true }),
+      annual: days(25, {
+        cap: null,
+        expiryMonths: null,
+        deficitCarries: true,
+        protectedBy: [],
+      }),
     },
   };
   const acmeInUnitedKingdom: PolicyLayer = {
@@ -298,6 +304,7 @@ describe("a Type's carry-over rule", () => {
         cap: null,
         expiryMonths: null,
         deficitCarries: true,
+        protectedBy: [],
       }),
       from: "gb",
     });
@@ -313,7 +320,12 @@ describe("a Type's carry-over rule", () => {
 
     expect(offered(policy).annual.settings.counting).toMatchObject({
       per: "leaveYear",
-      carryOver: { cap: null, expiryMonths: null, deficitCarries: false },
+      carryOver: {
+        cap: null,
+        expiryMonths: null,
+        deficitCarries: false,
+        protectedBy: [],
+      },
     });
   });
 

@@ -106,7 +106,12 @@ beforeAll(async () => {
     counting: {
       per: "leaveYear",
       allowance: 25,
-      carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+      carryOver: {
+        cap: 5,
+        expiryMonths: 3,
+        deficitCarries: false,
+        protectedBy: [],
+      },
     },
   });
   // Carry-overs went live on 1 December 2026.

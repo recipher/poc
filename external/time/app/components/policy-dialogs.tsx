@@ -45,13 +45,19 @@ import {
   windowCloseUnits,
   type ArrivalSetting,
   type ArrivalUnit,
+  protectedExpiryMonths,
+  protectorField,
+  protectorValues,
+  settingsValues,
   type CarryOverRule,
   type CountingPer,
   type Family,
   type HolidaysKind,
   type LeaveYear,
   type PolicyEntry,
+  type Protector,
   type TimesheetState,
+  type TypeSettings,
   type Type,
   type WindowCloseUnit,
   type WindowSetting,
@@ -246,6 +252,7 @@ export function TypeSettingsDialog({
   policy,
   entry,
   above,
+  typeName,
   open,
   onOpenChange,
 }: {
@@ -255,18 +262,21 @@ export function TypeSettingsDialog({
   entry: PolicyEntry | undefined;
   /** What the layers above give, and which Policy that comes from. */
   above: Resolved<NamedPolicy> | undefined;
+  /** Each Type's name, by its id. */
+  typeName: (typeId: string) => string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const close = () => onOpenChange(false);
   const isDefault = policy.country === null;
+  const gives = above && entrySummary(above.settings, typeName);
   const description = isDefault
     ? entry === undefined
       ? `Not offered yet: it starts from ${familyNames[type.family]}’s settings. Saving offers it to every Worker no other Policy withdraws it from.`
       : "Setting it replaces all of its settings. Applies from now on, to new requests only."
     : `${
         above
-          ? `${above.from.name} gives: ${entrySummary(above.settings).toLowerCase()}.`
+          ? `${above.from.name} gives: ${gives!.charAt(0).toLowerCase()}${gives!.slice(1)}.`
           : "Not offered by the layers above: setting it here adds it."
       } Setting it here replaces all of its settings. Applies from now on, to new requests only.`;
   return (
@@ -288,6 +298,23 @@ export function TypeSettingsDialog({
     </FormDialog>
   );
 }
+
+/** Whether `entry` sets its Type counting per Leave year. */
+const countsPerYear = (entry: PolicyEntry) =>
+  entry !== "withdrawn" &&
+  byCounting(entry.counting, {
+    none: () => false,
+    leaveYear: () => true,
+    arrival: () => false,
+  });
+
+/** The protecting Types' fields among a form's `values`. */
+const sentProtectors = (values: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(values).filter(([field]) =>
+      field.startsWith(protectorField("")),
+    ),
+  );
 
 /** What the button that hands a Type back to the layer above says. */
 function handBackLabel(
@@ -501,6 +528,20 @@ function TypeSettingsForm({
           </p>
         )}
       </div>
+      {/* Its Protected days, set in their own dialog, kept as they are. */}
+      {Object.entries(
+        values
+          ? sentProtectors(values)
+          : protectorValues(perYear?.carryOver.protectedBy ?? []),
+      ).map(([field, value]) => (
+        <input key={field} type="hidden" name={field} value={value} />
+      ))}
+      {entry !== undefined && countsPerYear(entry) && (
+        <p className="text-xs text-muted-foreground">
+          “{handBackLabel(policy, entry, above)}” drops all of {type.name}’s
+          settings here, its Protected days too.
+        </p>
+      )}
       <FormError>{errors.form}</FormError>
       <Buttons saving={saving} onCancel={close}>
         {entry !== undefined && (
@@ -875,6 +916,7 @@ function CarryOverFields({
     cap: carries && capShown ? capDays : null,
     expiryMonths: carries && expiry !== "never" ? Number(expiry) : null,
     deficitCarries: deficit,
+    protectedBy: initial.protectedBy,
   };
   const legend = `${id}-legend`;
   return (
@@ -1431,6 +1473,196 @@ function TimesheetForm({
           </Button>
         )}
       </Buttons>
+    </fetcher.Form>
+  );
+}
+
+/**
+ * Sets the Types that protect `type`'s unused days in `policy` (ADR 0085),
+ * each ticked with how long it keeps them, 1 to 60 months or for good:
+ * any of `types` but `type` itself, whether or not it counts. They're part
+ * of the Type's whole set of settings, so saving sets all of them in
+ * `policy`, copied from the layer above where it sets none, which it says.
+ */
+export function ProtectedDaysDialog({
+  type,
+  policy,
+  entry,
+  above,
+  types,
+  open,
+  onOpenChange,
+}: {
+  type: Type;
+  policy: NamedPolicy;
+  /** What the Policy says of it now, if anything. */
+  entry: PolicyEntry | undefined;
+  /** What the layers above give, and which Policy that comes from. */
+  above: Resolved<NamedPolicy> | undefined;
+  /** Every Type, Archived ones included. */
+  types: Type[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const close = () => onOpenChange(false);
+  const settings = entry && entry !== "withdrawn" ? entry : above?.settings;
+  const perYear =
+    settings &&
+    byCounting(settings.counting, {
+      none: () => undefined,
+      leaveYear: (counting) => counting,
+      arrival: () => undefined,
+    });
+  const note =
+    above &&
+    (entry === undefined
+      ? `Saving sets all of ${type.name}’s settings in ${titleName(policy)}, copied from ${above.from.name}: later changes there won’t reach it.`
+      : `${type.name} is set in ${titleName(policy)}. To use ${above.from.name}’s Protected days again, hand back all of its settings from its own cell.`);
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`${type.name}’s Protected days in ${titleName(policy)}`}
+      description={`${type.name} a Worker couldn’t take because they were off on one of these is kept beyond the most carried over, counted from the start of the next Leave year.`}
+    >
+      {open && settings && perYear && (
+        <ProtectedDaysForm
+          type={type}
+          settings={settings}
+          protectedBy={perYear.carryOver.protectedBy}
+          types={types}
+          note={note}
+          close={close}
+        />
+      )}
+    </FormDialog>
+  );
+}
+
+function ProtectedDaysForm({
+  type,
+  settings,
+  protectedBy,
+  types,
+  note,
+  close,
+}: {
+  type: Type;
+  settings: TypeSettings;
+  protectedBy: readonly Protector[];
+  types: Type[];
+  note: string | undefined;
+  close: () => void;
+}) {
+  const id = useId();
+  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const [expiries, setExpiries] = useState<Record<string, string>>(() =>
+    values
+      ? Object.fromEntries(
+          Object.entries(sentProtectors(values)).map(([field, value]) => [
+            field.slice(protectorField("").length),
+            value,
+          ]),
+        )
+      : Object.fromEntries(
+          protectedBy.map(({ typeId, expiryMonths }) => [
+            typeId,
+            expiryMonths === null ? "never" : String(expiryMonths),
+          ]),
+        ),
+  );
+  const offered = types.filter(
+    (other) =>
+      other.id !== type.id && (!other.archived || other.id in expiries),
+  );
+  // The Type's other settings, sent whole as they are.
+  const rest = Object.entries(settingsValues(settings)).filter(
+    ([field]) => !field.startsWith(protectorField("")),
+  );
+  return (
+    <fetcher.Form
+      method="post"
+      // The action is the authority, its errors shown by each field.
+      noValidate
+      aria-label={`${type.name}’s Protected days`}
+      className="flex flex-col gap-2"
+    >
+      <input type="hidden" name="intent" value="set-type" />
+      <input type="hidden" name="typeId" value={type.id} />
+      {rest.map(([field, value]) => (
+        <input key={field} type="hidden" name={field} value={value} />
+      ))}
+      <div className="-mx-1 flex max-h-[60vh] flex-col gap-1 overflow-y-auto px-1">
+        {offered.map((other) => {
+          const expiry = expiries[other.id];
+          const ticked = expiry !== undefined;
+          return (
+            <div
+              key={other.id}
+              className="flex min-h-9 flex-wrap items-center gap-2 text-sm"
+            >
+              <label className="flex w-52 items-center gap-2">
+                <input
+                  type="checkbox"
+                  className={tickClass}
+                  checked={ticked}
+                  onChange={() =>
+                    setExpiries(
+                      ticked
+                        ? Object.fromEntries(
+                            Object.entries(expiries).filter(
+                              ([typeId]) => typeId !== other.id,
+                            ),
+                          )
+                        : { ...expiries, [other.id]: "12" },
+                    )
+                  }
+                />
+                {other.name}
+              </label>
+              {ticked && (
+                <>
+                  <input
+                    type="hidden"
+                    name={protectorField(other.id)}
+                    value={expiry}
+                  />
+                  <Select
+                    value={expiry}
+                    onValueChange={(value) =>
+                      setExpiries({ ...expiries, [other.id]: value })
+                    }
+                  >
+                    <SelectTrigger
+                      id={`${id}-${other.id}`}
+                      aria-label={`${other.name} keeps them`}
+                      className="w-40"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="never">For good</SelectItem>
+                      {protectedExpiryMonths.map((months) => (
+                        <SelectItem key={months} value={String(months)}>
+                          For {monthsText(months)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {errors.protectedBy && (
+        <p className="text-xs font-medium text-destructive">
+          {errors.protectedBy}
+        </p>
+      )}
+      {note && <p className="text-xs font-medium text-amber-700">{note}</p>}
+      <FormError>{errors.form}</FormError>
+      <Buttons saving={saving} onCancel={close} />
     </fetcher.Form>
   );
 }

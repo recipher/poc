@@ -8,6 +8,8 @@ import {
   mostAllowance,
   mostBackdatingDays,
   mostBlocksLimit,
+  mostProtectedMonths,
+  protectorField,
   mostTypeNameCharacters,
   mostWindowClose,
   mostWindowOpensWeeks,
@@ -17,6 +19,7 @@ import {
   windowCloseUnits,
   type ArrivalUnit,
   type Holidays,
+  type Protector,
   type Timesheet,
   type TypeSettings,
   type WindowCloseUnit,
@@ -73,6 +76,36 @@ const typedNumber = z
     value === undefined || value.trim() === "" ? undefined : Number(value),
   );
 
+/** The prefix of each protecting Type's field, before its id. */
+const protectorPrefix = protectorField("");
+
+/**
+ * The protecting Types a form sends, one field for each ticked, named by
+ * `protectorField`, holding how long it keeps Protected days as sent.
+ */
+const protectorsSent = (values: unknown) =>
+  Object.entries(values as Record<string, unknown>).flatMap(
+    ([field, expiry]) =>
+      field.startsWith(protectorPrefix) && typeof expiry === "string"
+        ? [{ typeId: field.slice(protectorPrefix.length), expiry }]
+        : [],
+  );
+
+/**
+ * How long a protecting Type keeps Protected days, as the form sends it:
+ * `never`, `null`, or a whole number of months from 1 to 60; `undefined`
+ * for anything else.
+ */
+function protectedMonthsOf(value: string) {
+  if (value === "never") return null;
+  const months = Number(value);
+  return Number.isInteger(months) &&
+    months >= 1 &&
+    months <= mostProtectedMonths
+    ? months
+    : undefined;
+}
+
 /** Whether `value` is a whole or half number from 0 to `most`. */
 const inHalves = (value: number | undefined, most = mostAllowance) =>
   value !== undefined &&
@@ -92,36 +125,46 @@ const wholeIn = (value: number | undefined, least: number, most: number) =>
  * Policy: `counts`, `none`, `leaveYear` or `arrival`. For any but a Type
  * counted per Arrival, `approval` ticked or not and `backdating` `none`,
  * `days` with `backdatingDays`, or `unlimited`; per Leave year, its
- * `allowance` in whole and half days, 0 allowed, and its carry-over rule;
+ * `allowance` in whole and half days, 0 allowed, its carry-over rule and
+ * its protecting Types, a field for each by `protectorField`;
  * per Arrival, its unit, Allowance (unless `noLimit`), another for two or
  * more children (when `several`), Window and most Blocks (when
  * `blocksLimited`). A Type counted per Arrival always needs approval and
  * is backdated without limit, whatever's sent.
  */
 export const typeSettingsInput = z
-  .object({
-    counts: z.enum(["none", "leaveYear", "arrival"], {
-      error: messages.counts,
+  .preprocess(
+    (values) => ({
+      ...(values as object),
+      protectedBy: protectorsSent(values),
     }),
-    approval: ticked,
-    backdating: z.enum(["none", "days", "unlimited"]).optional(),
-    backdatingDays: typedNumber,
-    allowance: typedNumber,
-    carriesOver: ticked,
-    carryOverCap: typedNumber,
-    carryOverExpiry: z.string().optional(),
-    deficitCarries: ticked,
-    arrivalUnit: z.enum(arrivalUnits).optional(),
-    noLimit: ticked,
-    arrivalAllowance: typedNumber,
-    several: ticked,
-    arrivalAllowanceForSeveral: typedNumber,
-    windowOpensWeeks: typedNumber,
-    windowCloses: typedNumber,
-    windowClosesUnit: z.enum(windowCloseUnits).optional(),
-    blocksLimited: ticked,
-    mostBlocks: typedNumber,
-  })
+    z.object({
+      counts: z.enum(["none", "leaveYear", "arrival"], {
+        error: messages.counts,
+      }),
+      approval: ticked,
+      backdating: z.enum(["none", "days", "unlimited"]).optional(),
+      backdatingDays: typedNumber,
+      allowance: typedNumber,
+      carriesOver: ticked,
+      carryOverCap: typedNumber,
+      carryOverExpiry: z.string().optional(),
+      deficitCarries: ticked,
+      arrivalUnit: z.enum(arrivalUnits).optional(),
+      noLimit: ticked,
+      arrivalAllowance: typedNumber,
+      several: ticked,
+      arrivalAllowanceForSeveral: typedNumber,
+      windowOpensWeeks: typedNumber,
+      windowCloses: typedNumber,
+      windowClosesUnit: z.enum(windowCloseUnits).optional(),
+      blocksLimited: ticked,
+      mostBlocks: typedNumber,
+      protectedBy: z.array(
+        z.object({ typeId: z.string(), expiry: z.string() }),
+      ),
+    }),
+  )
   .superRefine((input, ctx) => {
     const issue = (field: (typeof settingsFields)[number], message: string) =>
       ctx.addIssue({ code: "custom", path: [field], message });
@@ -139,6 +182,13 @@ export const typeSettingsInput = z
     }
     if (counts === "none") return;
     if (!inHalves(allowance)) issue("allowance", messages.allowance);
+    if (
+      input.protectedBy.some(
+        ({ expiry }) => protectedMonthsOf(expiry) === undefined,
+      )
+    ) {
+      issue("protectedBy", messages.protectedBy);
+    }
     if (!input.carriesOver) return;
     const cap = input.carryOverCap;
     if (!(inHalves(cap) && cap! >= 0.5)) {
@@ -182,17 +232,21 @@ export const typeSettingsInput = z
           : {
               per: "leaveYear",
               allowance: allowance!,
-              carryOver: input.carriesOver
-                ? {
-                    cap: input.carryOverCap!,
-                    expiryMonths: expiryMonthsOf(input.carryOverExpiry)!,
-                    deficitCarries: input.deficitCarries,
-                  }
-                : {
-                    cap: null,
-                    expiryMonths: null,
-                    deficitCarries: input.deficitCarries,
-                  },
+              carryOver: {
+                ...(input.carriesOver
+                  ? {
+                      cap: input.carryOverCap!,
+                      expiryMonths: expiryMonthsOf(input.carryOverExpiry)!,
+                    }
+                  : { cap: null, expiryMonths: null }),
+                deficitCarries: input.deficitCarries,
+                protectedBy: input.protectedBy.map(
+                  ({ typeId, expiry }): Protector => ({
+                    typeId,
+                    expiryMonths: protectedMonthsOf(expiry)!,
+                  }),
+                ),
+              },
             },
     };
   });

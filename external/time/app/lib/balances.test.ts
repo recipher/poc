@@ -358,7 +358,7 @@ describe("An Entitlement's sum", () => {
       yearFirstDay: "2025-01-01",
       yearLastDay: "2025-12-31",
       anchor: "2026-01-01",
-      rule: { cap: 3, expiryMonths: 3, deficitCarries: false },
+      rule: { cap: 3, expiryMonths: 3, deficitCarries: false, protectedBy: [] },
       allowance: 28,
       leftOver: 4,
       days: 3,
@@ -478,7 +478,7 @@ const carryOver = (
   yearFirstDay: "2025-01-01",
   yearLastDay: "2025-12-31",
   anchor: "2026-01-01",
-  rule: { cap: 5, expiryMonths, deficitCarries: true },
+  rule: { cap: 5, expiryMonths, deficitCarries: true, protectedBy: [] },
   allowance,
   leftOver: days,
   days,
@@ -642,7 +642,12 @@ describe("A Worker's Balances at the Leave year's end", () => {
             counting: {
               per: "leaveYear" as const,
               allowance: 25,
-              carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+              carryOver: {
+                cap: 5,
+                expiryMonths: 3,
+                deficitCarries: false,
+                protectedBy: [],
+              },
             },
           },
         }

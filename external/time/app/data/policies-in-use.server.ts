@@ -12,6 +12,7 @@ import {
   type Holidays,
   type HolidaysKind,
   type PolicyEntry,
+  type Protector,
   type Timesheet,
   type TimesheetState,
   type WindowCloseUnit,
@@ -39,8 +40,19 @@ interface PolicyTypeRow {
   mostBlocks: number | null;
 }
 
+/** A `policy_type_protectors` row as the database gives it. */
+export interface ProtectorRow {
+  policyId: string;
+  typeId: string;
+  protectorTypeId: string;
+  expiryMonths: number | null;
+}
+
 /** How a Type counts, from its `policy_types` row. */
-function countingOf(row: PolicyTypeRow): Counting {
+function countingOf(
+  row: PolicyTypeRow,
+  protectors: readonly ProtectorRow[],
+): Counting {
   if (row.arrivalUnit !== null) {
     return {
       per: "arrival",
@@ -66,24 +78,39 @@ function countingOf(row: PolicyTypeRow): Counting {
       cap: row.carryOverCap === null ? null : Number(row.carryOverCap),
       expiryMonths: row.carryOverExpiryMonths,
       deficitCarries: row.carryOverDeficit,
+      protectedBy: protectorsOf(protectors),
     },
   };
 }
 
 /**
- * What a Policy says of a Type, from its `policy_types` row. A row with
+ * What a Policy says of a Type, from its `policy_types` row and the
+ * `policy_type_protectors` rows of its protecting Types, read only for a
+ * Type that counts per Leave year, by the protecting Type's id. A row with
  * per-Arrival columns counts per Arrival, though it says it doesn't count
  * for the server a deploy behind.
  */
-export function entryOf(row: PolicyTypeRow): PolicyEntry {
+export function entryOf(
+  row: PolicyTypeRow,
+  protectors: readonly ProtectorRow[],
+): PolicyEntry {
   if (row.withdrawn) return "withdrawn";
   return {
     approval: row.approval!,
     backdating:
       row.backdating === "days" ? row.backdatingDays! : row.backdating!,
-    counting: countingOf(row),
+    counting: countingOf(row, protectors),
   };
 }
+
+/** Protecting Types from their rows, by the protecting Type's id. */
+const protectorsOf = (rows: readonly ProtectorRow[]): Protector[] =>
+  rows
+    .map(({ protectorTypeId, expiryMonths }) => ({
+      typeId: protectorTypeId,
+      expiryMonths,
+    }))
+    .sort((a, b) => (a.typeId < b.typeId ? -1 : a.typeId > b.typeId ? 1 : 0));
 
 /** A Policy's row as a write locks and reads it. */
 export const policyColumns = [
@@ -136,10 +163,14 @@ export function timesheetOf({
     : { state: timesheet };
 }
 
-/** A Policy as its page shows it, from its row and its `policy_types` rows. */
+/**
+ * A Policy as its page shows it, from its row, its `policy_types` rows and
+ * their `policy_type_protectors` rows.
+ */
 export function policyOf(
   row: PolicyRow,
   types: readonly PolicyTypeRow[],
+  protectors: readonly ProtectorRow[],
 ): Policy {
   return {
     id: row.id,
@@ -151,7 +182,13 @@ export function policyOf(
         ? null
         : { day: row.leaveYearDay, month: row.leaveYearMonth },
     entries: Object.fromEntries(
-      types.map((type) => [type.typeId, entryOf(type)]),
+      types.map((type) => [
+        type.typeId,
+        entryOf(
+          type,
+          protectors.filter(({ typeId }) => typeId === type.typeId),
+        ),
+      ]),
     ),
     holidays: holidaysOf(row),
     timesheet: timesheetOf(row),
@@ -167,7 +204,7 @@ export async function readPoliciesInUse(
   db: Kysely<DB>,
   country?: Country,
 ): Promise<Policy[]> {
-  const [rows, types] = await Promise.all([
+  const [rows, types, protectors] = await Promise.all([
     db
       .selectFrom("policies")
       .select(policyColumns)
@@ -192,11 +229,26 @@ export async function readPoliciesInUse(
         ),
       )
       .execute(),
+    db
+      .selectFrom("policyTypeProtectors")
+      .innerJoin("policies", "policies.id", "policyTypeProtectors.policyId")
+      .selectAll("policyTypeProtectors")
+      .where("policies.removed", "=", false)
+      .$if(country !== undefined, (qb) =>
+        qb.where((eb) =>
+          eb.or([
+            eb("policies.country", "is", null),
+            eb("policies.country", "=", country!),
+          ]),
+        ),
+      )
+      .execute(),
   ]);
   return rows.map((row) =>
     policyOf(
       row,
       types.filter(({ policyId }) => policyId === row.id),
+      protectors.filter(({ policyId }) => policyId === row.id),
     ),
   );
 }

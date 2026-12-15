@@ -1303,7 +1303,12 @@ describe("The forecast at the Leave year's end", () => {
       counting: {
         per: "leaveYear",
         allowance: 25,
-        carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+        carryOver: {
+          cap: 5,
+          expiryMonths: 3,
+          deficitCarries: false,
+          protectedBy: [],
+        },
       },
     });
     await adjusted(farah.id, -16.5);

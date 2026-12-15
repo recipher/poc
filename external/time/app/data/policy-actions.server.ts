@@ -1,12 +1,14 @@
 import { data, type RouterContextProvider } from "react-router";
 
 import {
+  byCounting,
   holidaysFields,
   timesheetFields,
   leaveYearFields,
   settingsFields,
   typeFields,
   typeNameTaken,
+  type TypeSettings,
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
@@ -91,6 +93,15 @@ function notFound(): never {
   throw data(null, { status: 404 });
 }
 
+/** Whether `settings` name the Type with `typeId` among its protecting Types. */
+const protectsItself = ({ counting }: TypeSettings, typeId: string) =>
+  byCounting(counting, {
+    none: () => false,
+    leaveYear: ({ carryOver }) =>
+      carryOver.protectedBy.some((protector) => protector.typeId === typeId),
+    arrival: () => false,
+  });
+
 /** What each of a Policy page's forms' `intent`s writes. */
 const writes: Record<string, Write> = {
   async "add-type"(policies, values) {
@@ -132,6 +143,8 @@ const writes: Record<string, Write> = {
     if (!parsed.success) {
       return { errors: fieldErrors(parsed.error, settingsFields) };
     }
+    // The dialog never offers a Type to protect itself.
+    if (protectsItself(parsed.data, typeId)) return undefined;
     if (!policyId) return policyGone;
     return answerOf(
       await policies.setPolicyType(policyId, typeId, parsed.data),

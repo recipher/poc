@@ -158,6 +158,7 @@ describe("Time's seeded records", () => {
         cap: number | null;
         expiryMonths: number | null;
         deficitCarries: boolean;
+        protectedBy: readonly unknown[];
       } = noCarryOver,
     ) => ({
       approval: true,
@@ -190,6 +191,7 @@ describe("Time's seeded records", () => {
           cap: 5,
           expiryMonths: 3,
           deficitCarries: false,
+          protectedBy: [],
         }),
       },
     });
@@ -204,6 +206,7 @@ describe("Time's seeded records", () => {
           cap: 3,
           expiryMonths: 3,
           deficitCarries: false,
+          protectedBy: [],
         }),
       },
     });
@@ -214,6 +217,7 @@ describe("Time's seeded records", () => {
           cap: 10,
           expiryMonths: null,
           deficitCarries: true,
+          protectedBy: [],
         }),
         "Time off in lieu": "withdrawn",
       },
@@ -225,6 +229,7 @@ describe("Time's seeded records", () => {
           cap: 5,
           expiryMonths: 6,
           deficitCarries: false,
+          protectedBy: [],
         }),
         Sickness: {
           approval: false,
@@ -242,6 +247,7 @@ describe("Time's seeded records", () => {
           cap: 5,
           expiryMonths: 3,
           deficitCarries: false,
+          protectedBy: [],
         }),
       },
     });
@@ -466,7 +472,12 @@ describe("Time's seeded records", () => {
           yearFirstDay: "2025-01-01",
           yearLastDay: "2025-12-31",
           anchor: "2026-01-01",
-          rule: { cap: 5, expiryMonths: 3, deficitCarries: false },
+          rule: {
+            cap: 5,
+            expiryMonths: 3,
+            deficitCarries: false,
+            protectedBy: [],
+          },
           allowance: 28,
           leftOver: 8,
           days: 5,
@@ -517,7 +528,12 @@ describe("Time's seeded records", () => {
       expect(await annualCarriedOf("Sanne Visser", "2026-12-31")).toEqual({
         carryOver: expect.objectContaining({
           anchor: "2026-01-01",
-          rule: { cap: 5, expiryMonths: 6, deficitCarries: false },
+          rule: {
+            cap: 5,
+            expiryMonths: 6,
+            deficitCarries: false,
+            protectedBy: [],
+          },
           allowance: 27,
           leftOver: 4,
           days: 4,
@@ -538,7 +554,12 @@ describe("Time's seeded records", () => {
           yearFirstDay: "2025-04-01",
           yearLastDay: "2026-03-31",
           anchor: "2026-04-01",
-          rule: { cap: 3, expiryMonths: 3, deficitCarries: false },
+          rule: {
+            cap: 3,
+            expiryMonths: 3,
+            deficitCarries: false,
+            protectedBy: [],
+          },
           leftOver: 4,
           days: 3,
         }),
@@ -555,7 +576,12 @@ describe("Time's seeded records", () => {
     it("carries Rosa Tzul's deficit, and Sofía Morales's days, under the cap, for good", async () => {
       expect(await annualCarriedOf("Rosa Tzul", "2026-12-31")).toMatchObject({
         carryOver: {
-          rule: { cap: 10, expiryMonths: null, deficitCarries: true },
+          rule: {
+            cap: 10,
+            expiryMonths: null,
+            deficitCarries: true,
+            protectedBy: [],
+          },
           leftOver: -2,
           days: -2,
         },
@@ -592,13 +618,17 @@ describe("Time's seeded records", () => {
         .orderBy("workerCopies.name")
         .execute();
       // Besides those above, the other Workers on Policies that carry:
-      // Callum Reid's 5, all lapsed, and Héctor Cifuentes's 10, for good.
+      // Callum Reid's 5, all lapsed, Héctor Cifuentes's 10, for good, and
+      // the United Kingdom's 5 for Cobalt's three there, who took no leave.
       expect(carrying.map(({ name }) => name)).toEqual([
         "Callum Reid",
+        "Daniel Okafor",
+        "Emily Carter",
         "Hannah Price",
         "Héctor Cifuentes",
         "Kenji Watanabe",
         "Oliver Bennett",
+        "Priyanka Nair",
         "Rosa Tzul",
         "Sanne Visser",
         "Sofía Morales",

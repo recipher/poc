@@ -434,7 +434,12 @@ describe("a Type's carry-over rule", () => {
       counting: {
         per: "leaveYear",
         allowance: 25,
-        carryOver: { cap: 5.5, expiryMonths: 3, deficitCarries: true },
+        carryOver: {
+          cap: 5.5,
+          expiryMonths: 3,
+          deficitCarries: true,
+          protectedBy: [],
+        },
       },
     };
 
@@ -474,7 +479,12 @@ describe("a Type's carry-over rule", () => {
       counting: {
         per: "leaveYear",
         allowance: 25,
-        carryOver: { cap: 5, expiryMonths: null, deficitCarries: false },
+        carryOver: {
+          cap: 5,
+          expiryMonths: null,
+          deficitCarries: false,
+          protectedBy: [],
+        },
       },
     });
 
@@ -550,6 +560,164 @@ describe("a Type's carry-over rule", () => {
         .values({ ...row, carryOverCap: "5", carryOverExpiryMonths: 12 })
         .execute(),
     ).rejects.toThrow(/policy_types_carry_over_expiry_months_check/);
+  });
+});
+
+describe("a Type's Protected days", () => {
+  /** Annual leave whose unused days `protectedBy` protect. */
+  const protecting = (
+    protectedBy: { typeId: string; expiryMonths: number | null }[],
+  ): TypeSettings => ({
+    ...annual,
+    counting: {
+      per: "leaveYear",
+      allowance: 25,
+      carryOver: { ...noCarryOver, protectedBy },
+    },
+  });
+
+  it("are set with the rest of its settings, where nothing else carries, and said in the Policy's Change", async () => {
+    const type = await added("Protected leave");
+    const maternity = await added("Protected maternity leave");
+    const sickness = await added("Protected sickness", "absence");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, annual);
+    const settings = protecting([
+      { typeId: maternity.id, expiryMonths: 12 },
+      { typeId: sickness.id, expiryMonths: null },
+    ]);
+
+    const result = await data.setPolicyType(id, type.id, settings);
+
+    expect(result.ok).toBe(true);
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(settings);
+    const [change] = await policyHistory(id);
+    expect(change.before?.[type.id]).not.toHaveProperty("protectedBy");
+    expect(change.after[type.id]).toMatchObject({
+      protectedBy: [
+        { typeId: maternity.id, expiryMonths: 12 },
+        { typeId: sickness.id, expiryMonths: null },
+      ],
+    });
+  });
+
+  it("are replaced whole, and the same ones write nothing", async () => {
+    const type = await added("Replaced protected leave");
+    const maternity = await added("Replaced maternity leave");
+    const sickness = await added("Replaced sickness", "absence");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(
+      id,
+      type.id,
+      protecting([
+        { typeId: maternity.id, expiryMonths: 12 },
+        { typeId: sickness.id, expiryMonths: 18 },
+      ]),
+    );
+    const settings = protecting([{ typeId: sickness.id, expiryMonths: 60 }]);
+
+    await data.setPolicyType(id, type.id, settings);
+    const { version } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, settings);
+
+    const policy = await data.defaultPolicy();
+    expect(policy.entries[type.id]).toEqual(settings);
+    expect(policy.version).toBe(version);
+  });
+
+  it("go when the Type stops counting, or is handed back", async () => {
+    const type = await added("Dropped protected leave");
+    const maternity = await added("Dropped maternity leave");
+    const { id } = await data.defaultPolicy();
+    const settings = protecting([{ typeId: maternity.id, expiryMonths: 12 }]);
+    await data.setPolicyType(id, type.id, settings);
+
+    await data.setPolicyType(id, type.id, {
+      ...annual,
+      counting: doesNotCount,
+    });
+    await data.setPolicyType(id, type.id, annual);
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(annual);
+
+    await data.setPolicyType(id, type.id, settings);
+    await data.clearPolicyType(id, type.id);
+    await data.setPolicyType(id, type.id, annual);
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(annual);
+  });
+
+  it("refuse a protecting Type there's none of", async () => {
+    const type = await added("Unknown protected leave");
+    const { id, version } = await data.defaultPolicy();
+
+    expect(
+      await data.setPolicyType(
+        id,
+        type.id,
+        protecting([{ typeId: unknown, expiryMonths: 12 }]),
+      ),
+    ).toEqual({ ok: false, failure: "typeNotFound" });
+    expect((await data.defaultPolicy()).version).toBe(version);
+  });
+
+  it("keep to 1 to 60 months, never the Type itself, by the checks", async () => {
+    const type = await added("Checked protected leave");
+    const maternity = await added("Checked maternity leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, annual);
+    const row = { policyId: id, typeId: type.id };
+
+    await expect(
+      owner
+        .insertInto("policyTypeProtectors")
+        .values({ ...row, protectorTypeId: maternity.id, expiryMonths: 61 })
+        .execute(),
+    ).rejects.toThrow(/policy_type_protectors_expiry_months_check/);
+    await expect(
+      owner
+        .insertInto("policyTypeProtectors")
+        .values({ ...row, protectorTypeId: maternity.id, expiryMonths: 0 })
+        .execute(),
+    ).rejects.toThrow(/policy_type_protectors_expiry_months_check/);
+    await expect(
+      owner
+        .insertInto("policyTypeProtectors")
+        .values({ ...row, protectorTypeId: type.id, expiryMonths: 12 })
+        .execute(),
+    ).rejects.toThrow(/policy_type_protectors_check/);
+  });
+
+  it("let the server a deploy behind hand back a Type that has them, and edit it", async () => {
+    const type = await added("Older protected leave");
+    const maternity = await added("Older maternity leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(
+      id,
+      type.id,
+      protecting([{ typeId: maternity.id, expiryMonths: 12 }]),
+    );
+
+    // As the server a deploy behind writes, knowing nothing of them, as
+    // the App's role.
+    await db
+      .updateTable("policyTypes")
+      .set({ allowance: "20" })
+      .where("policyId", "=", id)
+      .where("typeId", "=", type.id)
+      .execute();
+    await db
+      .deleteFrom("policyTypes")
+      .where("policyId", "=", id)
+      .where("typeId", "=", type.id)
+      .execute();
+
+    expect((await data.defaultPolicy()).entries).not.toHaveProperty(type.id);
+    expect(
+      await owner
+        .selectFrom("policyTypeProtectors")
+        .selectAll()
+        .where("typeId", "=", type.id)
+        .execute(),
+    ).toEqual([]);
   });
 });
 

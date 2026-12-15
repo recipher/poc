@@ -24,11 +24,12 @@ const granite = seededAccount("Granite & Co");
 const harbour = seededAccount("Harbour Property Group");
 
 /**
- * Today's Workers, ULIDs included: the only copy. 45 of them work for one of
- * Account's seeded Accounts, at least 5 to each. Two have a Leaving date,
- * one gone and one to come, and one started in 2026, for Time, whose
- * hand-kept Copy of them (`external/time/db/seeded-workers.ts`) matches.
- * The rest have no Leaving date.
+ * Today's 63 Workers, ULIDs included: the only copy. 54 of them work for one
+ * of Account's seeded Accounts, at least 5 to each, and 9 for none. Two have
+ * a Leaving date, one gone and one to come, and one started in 2026, for
+ * Time, and nine on Cobalt Facilities are those Time's parental leave is seen
+ * with. Time's hand-kept Copy of them (`external/time/db/seeded-workers.ts`)
+ * matches. The rest have no Leaving date.
  */
 export const workers = (
   [
@@ -686,6 +687,116 @@ export const workers = (
       email: "joaoferreira@recipher.co.uk",
       startDate: "2025-09-01",
       accountId: harbour,
+    },
+    // Workers on Cobalt Facilities that Time's parental leave is seen with
+    // (#812): each started before the Leave year their leave begins in.
+    {
+      id: "01KXYD5200T9CS0AK6QT20N7G4",
+      name: "Emily Carter",
+      role: "Site supervisor",
+      status: "Active",
+      location: "Leeds",
+      country: "GB",
+      region: "GB-ENG",
+      email: "emilycarter@recipher.co.uk",
+      startDate: "2019-09-02",
+      accountId: cobalt,
+    },
+    {
+      id: "01KYR5480008MQMG7S7VEB2FQ5",
+      name: "Daniel Okafor",
+      role: "Electrician",
+      status: "Active",
+      location: "London",
+      country: "GB",
+      region: "GB-ENG",
+      email: "danielokafor@recipher.co.uk",
+      startDate: "2021-01-11",
+      accountId: cobalt,
+    },
+    {
+      id: "01KZHX3E00XEZ1B6V24PDXE4KM",
+      name: "Priyanka Nair",
+      role: "Surveyor",
+      status: "Active",
+      location: "Bristol",
+      country: "GB",
+      region: "GB-ENG",
+      email: "priyankanair@recipher.co.uk",
+      startDate: "2022-05-16",
+      accountId: cobalt,
+    },
+    {
+      id: "01M0BN2M0072S4QVJJT8WKRHAD",
+      name: "Lena Hoffmann",
+      role: "Carpenter",
+      status: "Active",
+      location: "Berlin",
+      country: "DE",
+      region: "DE-BE",
+      email: "lenahoffmann@recipher.co.uk",
+      startDate: "2020-02-03",
+      accountId: cobalt,
+    },
+    {
+      id: "01M15D1T00RE78Y286YMW861PQ",
+      name: "Jonas Weber",
+      role: "Electrician",
+      status: "Active",
+      location: "Munich",
+      country: "DE",
+      region: "DE-BY",
+      email: "jonasweber@recipher.co.uk",
+      startDate: "2018-08-01",
+      accountId: cobalt,
+    },
+    {
+      id: "01M1Z51000F41G34AYVTFAXKBN",
+      name: "Erik Lindqvist",
+      role: "Carpenter",
+      status: "Active",
+      location: "Stockholm",
+      country: "SE",
+      region: "SE-AB",
+      email: "eriklindqvist@recipher.co.uk",
+      startDate: "2021-09-06",
+      accountId: cobalt,
+    },
+    {
+      id: "01M2RX06001P29TTEPM78M5WCE",
+      name: "Maja Nyström",
+      role: "Surveyor",
+      status: "Active",
+      location: "Gothenburg",
+      country: "SE",
+      region: "SE-O",
+      email: "majanystrom@recipher.co.uk",
+      startDate: "2022-03-07",
+      accountId: cobalt,
+    },
+    {
+      id: "01M3JMZC0067A3XPZ2BB7X80RT",
+      name: "Marcus Johnson",
+      role: "Site supervisor",
+      status: "Active",
+      location: "Chicago",
+      country: "US",
+      region: "US-IL",
+      email: "marcusjohnson@recipher.co.uk",
+      startDate: "2020-06-15",
+      accountId: cobalt,
+    },
+    {
+      id: "01M4CCYJ00XC6TC5GDVZEJGCHW",
+      name: "Ashley Nguyen",
+      role: "Apprentice",
+      status: "Active",
+      location: "Austin",
+      country: "US",
+      region: "US-TX",
+      email: "ashleynguyen@recipher.co.uk",
+      startDate: "2023-04-03",
+      accountId: cobalt,
     },
   ] satisfies Omit<Insertable<Workers>, Audit>[]
 ).map((worker) => ({

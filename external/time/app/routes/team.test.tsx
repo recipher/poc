@@ -278,7 +278,7 @@ describe("Team's list, for an Administrator", () => {
       ["Acme Construction", namesOf(acme)],
       ["Brightside Homes", namesOf(brightside).slice(0, 3)],
     ]);
-    expect((await shown()).getByText("Page 1 of 6")).toBeInTheDocument();
+    expect((await shown()).getByText("Page 1 of 7")).toBeInTheDocument();
   });
 
   it("repeats an Account's heading where a page continues it", async () => {
@@ -289,10 +289,10 @@ describe("Team's list, for an Administrator", () => {
   });
 
   it("ends with the Unallocated Workers", async () => {
-    renderAt("/team?page=6", data, { email: "alice@example.com" });
+    renderAt("/team?page=7", data, { email: "alice@example.com" });
 
     const all = await groups();
-    expect(all.at(-1)).toEqual(["Unallocated", namesOf(null).slice(-5)]);
+    expect(all.at(-1)).toEqual(["Unallocated", namesOf(null).slice(-4)]);
   });
 });
 
@@ -1124,20 +1124,24 @@ describe("a Worker's year in Team", () => {
 });
 
 describe("deciding requests", () => {
-  const cobalt = seededAccount("Cobalt Facilities");
   const lotte = worker("Lotte Peeters");
   const sofia = worker("Sofía Morales");
   const neema = worker("Neema Mushi");
   const anna = worker("Anna Molisa");
   const paolo = worker("Paolo Reyes");
-  /** An Approver of Cobalt Facilities' five Workers. */
-  const cobaltApprover = approverOf(...idsOf(cobalt));
+  /**
+   * Five of Cobalt Facilities' Workers, so they show on one page: the
+   * Account's other nine are those parental leave is seen with.
+   */
+  const fiveOfCobalt = [lotte, sofia, neema, anna, paolo].map(({ id }) => id);
+  /** An Approver of those five. */
+  const cobaltApprover = approverOf(...fiveOfCobalt);
   /** Anna, an Approver of Cobalt who is its Worker too: not her own decider. */
   const annaApprover = {
     email: anna.email,
     grants: {
       ...on(
-        idsOf(cobalt).filter((id) => id !== anna.id),
+        fiveOfCobalt.filter((id) => id !== anna.id),
         approving,
       ),
       ...on([anna.id], ["can_view", "can_manage_time", "owner"]),
@@ -1164,6 +1168,15 @@ describe("deciding requests", () => {
     await held(neema, sickness, "2026-08-26", "2026-08-26");
     // Anna, the Approver, asks for some of her own.
     await held(anna, annual, "2026-10-05", "2026-10-05");
+    // Four more of Cobalt's fourteen are off on the 26th, so half of it is.
+    for (const name of [
+      "Daniel Okafor",
+      "Emily Carter",
+      "Erik Lindqvist",
+      "Jonas Weber",
+    ]) {
+      await held(worker(name), annual, "2026-08-26", "2026-08-26", "approved");
+    }
   });
 
   it("says how many each Worker has to decide, and how many in all, but not the User's own", async () => {
@@ -1251,7 +1264,7 @@ describe("deciding requests", () => {
 
     const [first] = await cards();
     const clash = within(first!).getByText(
-      "With this, 3 of Cobalt Facilities’s 5 are off on Wed 26 Aug.",
+      "With this, 7 of Cobalt Facilities’s 14 are off on Wed 26 Aug.",
     );
     expect(clash).toBeVisible();
     expect(clash).toHaveClass("text-amber-700");
@@ -1268,7 +1281,7 @@ describe("deciding requests", () => {
     const [, short] = await cards();
     // Anna's own request, still awaiting a decision, falls inside it.
     const shortClash = within(short!).getByText(
-      "With this, 2 of Cobalt Facilities’s 5 are off on Mon 5 Oct.",
+      "With this, 2 of Cobalt Facilities’s 14 are off on Mon 5 Oct.",
     );
     expect(shortClash).not.toHaveClass("text-amber-700");
     expect(

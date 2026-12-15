@@ -51,6 +51,6 @@ describe("Home's migrator", () => {
       .selectFrom("workerCopies")
       .select("id")
       .execute();
-    expect(copies).toHaveLength(54);
+    expect(copies).toHaveLength(63);
   });
 });

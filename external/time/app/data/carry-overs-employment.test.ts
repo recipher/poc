@@ -54,7 +54,12 @@ const settings = (
   backdating: "unlimited",
   counting: { per: "leaveYear", allowance, carryOver },
 });
-const fiveForThreeMonths = { cap: 5, expiryMonths: 3, deficitCarries: false };
+const fiveForThreeMonths = {
+  cap: 5,
+  expiryMonths: 3,
+  deficitCarries: false,
+  protectedBy: [],
+};
 
 let annual: { id: string };
 
@@ -150,7 +155,12 @@ beforeAll(async () => {
   await policies.setPolicyType(
     defaultPolicy,
     annual.id,
-    settings(30, { cap: 10, expiryMonths: 6, deficitCarries: false }),
+    settings(30, {
+      cap: 10,
+      expiryMonths: 6,
+      deficitCarries: false,
+      protectedBy: [],
+    }),
   );
 });
 
