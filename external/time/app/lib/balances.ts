@@ -12,9 +12,11 @@ import {
   carriedUseOf,
   forecastOf,
   forecastsFrom,
+  protectedTotalOf,
   type YearEnd,
   yearEndedOf,
 } from "./carry-overs.ts";
+import { yearUsesOf } from "./protected-days.ts";
 import { dayMonthText, dayNumber, shortDayText } from "./days.ts";
 import {
   floatingHolidaysCount,
@@ -96,7 +98,15 @@ export interface Entitlement {
    * the days were given to work it out.
    */
   uses?: CarriedUse[];
-  /** The days of `carryOvers` lapsed, taken off `days`, where `uses` is. */
+  /**
+   * How Standing Time off uses each part of `carryOvers`' Protected days,
+   * in their order, where the days were given and there are any.
+   */
+  partUses?: CarriedUse[][];
+  /**
+   * The days of `carryOvers` lapsed, their Protected days' included, taken
+   * off `days`, where `uses` is.
+   */
   lapse?: number;
 }
 
@@ -120,6 +130,13 @@ const closing = (carryOvers: readonly CarryOver[], bounds: LeaveYearBounds) =>
 /** The days `adjustments` add up to. */
 const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
   adjustments.reduce((total, { days }) => total + days, 0);
+
+/** The Protected days `carryOvers` hold, in all. */
+const protectedSumOf = (carryOvers: readonly CarryOver[]) =>
+  carryOvers.reduce(
+    (total, carryOver) => total + protectedTotalOf(carryOver),
+    0,
+  );
 
 /**
  * The Entitlement an `allowance` a Leave year comes to in the Leave year
@@ -184,17 +201,43 @@ export function entitlementOf({
   const inYear = use?.days.filter(
     ({ date }) => date >= bounds.start && date <= bounds.end,
   );
-  const uses =
+  const yearUses =
     use && inYear && carried.length > 0
-      ? carried.map((carryOver) => carriedUseOf(carryOver, inYear, use.today))
+      ? yearUsesOf({
+          carryOvers: carried,
+          own:
+            proRated.days +
+            sumOf(made) +
+            sumOf(carried.filter(({ days }) => days < 0)),
+          days: inYear,
+          bounds,
+          today: use.today,
+        })
       : undefined;
-  const lapse = uses?.reduce((total, { lapse }) => total + lapse, 0) ?? 0;
+  const uses = yearUses?.uses;
+  const partUses = yearUses?.partUses;
+  const lapse =
+    yearUses === undefined
+      ? 0
+      : [...yearUses.uses, ...yearUses.partUses.flat()].reduce(
+          (total, { lapse }) => total + lapse,
+          0,
+        );
+  const hasParts = carried.some(
+    ({ protectedDays = [] }) => protectedDays.length > 0,
+  );
   return {
     ...proRated,
-    days: proRated.days + sumOf(made) + sumOf(carried) - lapse,
+    days:
+      proRated.days +
+      sumOf(made) +
+      sumOf(carried) +
+      protectedSumOf(carried) -
+      lapse,
     ...(made.length > 0 ? { adjustments: made } : {}),
     ...(carried.length > 0 ? { carryOvers: carried } : {}),
     ...(uses ? { uses, lapse } : {}),
+    ...(partUses && hasParts ? { partUses } : {}),
   };
 }
 
@@ -577,7 +620,12 @@ export const proRatedDaysOf = ({
   carryOvers = [],
   lapse = 0,
 }: Entitlement) =>
-  days - floatingHolidays - sumOf(adjustments) - sumOf(carryOvers) + lapse;
+  days -
+  floatingHolidays -
+  sumOf(adjustments) -
+  sumOf(carryOvers) -
+  protectedSumOf(carryOvers) +
+  lapse;
 
 /** When an Adjustment was made, as its sentence says it: "2 Mar 2026". */
 const madeAtText = (madeAt: string) => shortDayText(madeAt.slice(0, 10));

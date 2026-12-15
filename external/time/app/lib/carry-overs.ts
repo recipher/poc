@@ -34,9 +34,50 @@ export interface CarryOver {
   floatingHolidays?: number;
   /** The Balance the year ended with, below nothing when over. */
   leftOver: number;
-  /** The days carried, below nothing for a deficit carried. */
+  /** The days carried by the ordinary rule, below nothing for a deficit carried. */
   days: number;
+  /**
+   * Its Protected days (ADR 0085), a part for each protecting Type its
+   * rule names, even one that kept nothing, and each passing through from
+   * the Carry-over before, in the order they were filled. None for one
+   * made before them.
+   */
+  protectedDays?: readonly ProtectedPart[];
 }
+
+/**
+ * A part of a Carry-over's Protected days (ADR 0085): days kept beyond the
+ * cap for one protecting Type, with a use-by date of their own.
+ */
+export interface ProtectedPart {
+  protectorTypeId: string;
+  /** The protecting Type's name, its reason. */
+  protectorName: string;
+  /**
+   * Whether it passed through from the Carry-over before, keeping its
+   * use-by date, reason and reminded mark; otherwise newly Protected.
+   */
+  passing: boolean;
+  /** The months it lasts from the anchor it was first protected at, or for good. */
+  expiryMonths: number | null;
+  /** The last day it may be used, or none where it's kept for good. */
+  useBy: string | null;
+  /**
+   * Newly Protected only: the Working days the protecting Type's Standing
+   * Time off covered in the closed year, Half days as halves, and of them
+   * those counted inside leave in weeks when it was made (ADR 0084).
+   */
+  covered?: number;
+  coveredInWeeks?: number;
+  /** The days kept. */
+  days: number;
+  /** When the Worker was reminded it's about to lapse, an ISO timestamp. */
+  remindedAt: string | null;
+}
+
+/** A Carry-over's Protected days, in all. */
+export const protectedTotalOf = ({ protectedDays = [] }: CarryOver) =>
+  protectedDays.reduce((total, { days }) => total + days, 0);
 
 /**
  * The carry sum: of `left`, what a Leave year ended with, the days that
