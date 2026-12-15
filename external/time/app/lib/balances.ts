@@ -29,6 +29,7 @@ import {
 import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
 import {
   byCounting,
+  type CarryOverRule,
   daysText,
   type LeaveYear,
   type Type,
@@ -317,7 +318,9 @@ export interface Balance {
  * to it (`yearEnd`), where something is left or over: what its stored
  * Carry-over fixed once it has ended, or, in its last three months,
  * what would carry over and lapse by the rule of `types` today, for a
- * Worker still employed the day after it ends.
+ * Worker still employed the day after it ends, Protected days included:
+ * those the year's Standing `days` and `protectingDays` of the rule's
+ * protecting Types would newly protect too.
  */
 export function balancesOf({
   leaveYear,
@@ -326,6 +329,7 @@ export function balancesOf({
   startDate,
   leavingDate = null,
   days,
+  protectingDays = [],
   today,
   adjustments = [],
   carryOvers = [],
@@ -341,6 +345,11 @@ export function balancesOf({
   /** Their last day employed, if one is set. */
   leavingDate?: string | null;
   days: readonly StandingDay[];
+  /**
+   * The Working days of their Standing leave for an Arrival, which never
+   * use a Balance but may protect one (ADR 0085).
+   */
+  protectingDays?: readonly StandingDay[];
   today: string;
   /** The Worker's Adjustments, of any Type and Leave year. */
   adjustments?: readonly Adjustment[];
@@ -390,7 +399,14 @@ export function balancesOf({
             left,
             counting.carryOver,
             bounds,
-            protectedAtEndOf(entitlement, bounds),
+            protectedAtEndOf(
+              entitlement,
+              bounds,
+              coveredOf(counting.carryOver, bounds, [
+                ...days,
+                ...protectingDays,
+              ]),
+            ),
           )
         : undefined;
     return [
@@ -410,20 +426,42 @@ export function balancesOf({
 }
 
 /**
+ * The Working days that `rule`'s protecting Types covered in the Leave
+ * year `bounds`, of the Standing `days` given, what its end would newly
+ * protect at most (ADR 0085).
+ */
+export function coveredOf(
+  rule: CarryOverRule,
+  bounds: LeaveYearBounds,
+  days: readonly StandingDay[],
+) {
+  const protectors = new Set(rule.protectedBy.map(({ typeId }) => typeId));
+  let covered = 0;
+  for (const day of days) {
+    if (!protectors.has(day.typeId)) continue;
+    if (day.date < bounds.start || day.date > bounds.end) continue;
+    covered += day.amount;
+  }
+  return covered;
+}
+
+/**
  * What the Protected days of an Entitlement in the Leave year `bounds`
  * come to at its end, as Standing Time off uses them: the unused days of
- * parts that lapse by then and haven't yet, and of those that outlast it.
- * None without Protected days.
+ * parts that lapse by then and haven't yet, and of those that outlast it,
+ * with the Working days its protecting Types `covered` in it. None
+ * without either.
  */
 export function protectedAtEndOf(
   { carryOvers = [], partUses }: Entitlement,
   bounds: LeaveYearBounds,
+  covered = 0,
 ): ProtectedAtEnd | undefined {
-  if (!partUses) return undefined;
-  const atEnd = { lapsing: 0, outlasting: 0 };
+  if (!partUses && covered === 0) return undefined;
+  const atEnd = { lapsing: 0, outlasting: 0, covered };
   carryOvers.forEach(({ protectedDays = [] }, index) =>
     protectedDays.forEach((part, partIndex) => {
-      const use = partUses[index]?.[partIndex];
+      const use = partUses?.[index]?.[partIndex];
       if (!use || use.expired) return;
       if (part.useBy !== null && part.useBy <= bounds.end) {
         atEnd.lapsing += use.unused;

@@ -18,6 +18,7 @@ import { type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
+import { workingDaysOf } from "./units";
 import { workingCalendarOf } from "./working-days";
 
 /**
@@ -115,6 +116,7 @@ export async function workerYearOf(
     standing,
     settled,
     days,
+    arrivalDays,
     adjustments,
     carryOvers,
     before,
@@ -132,6 +134,12 @@ export async function workerYearOf(
       leaveYearBounds(policy.leaveYear, year - 1).start,
       leaveYearBounds(policy.leaveYear, year + 1).end,
       today,
+    ),
+    // Leave for an Arrival, which may protect them (ADR 0085).
+    timeOffData.arrivalDays(
+      workerId,
+      leaveYearBounds(policy.leaveYear, year - 1).start,
+      leaveYearBounds(policy.leaveYear, year + 1).end,
     ),
     timeOffData.adjustments(workerId),
     timeOffData.carryOvers(workerId),
@@ -201,6 +209,8 @@ export async function workerYearOf(
     ...offered.map(({ id }) => id),
     ...standing.map(({ typeId }) => typeId),
   ]);
+  const calendar = workingCalendarOf(input);
+  const protectingDays = workingDaysOf(arrivalDays, calendar);
   const balances = [year - 1, year, year + 1].flatMap((leaveYear) =>
     balancesOf({
       leaveYear: policy.leaveYear,
@@ -209,6 +219,7 @@ export async function workerYearOf(
       startDate: worker.startDate,
       leavingDate: worker.leavingDate,
       days,
+      protectingDays,
       today,
       adjustments,
       carryOvers,
@@ -218,7 +229,6 @@ export async function workerYearOf(
       colour: colours[balance.type.id] ?? 0,
     })),
   );
-  const calendar = workingCalendarOf(input);
   const view = {
     year,
     bounds,

@@ -690,6 +690,56 @@ describe("A Worker's Balances at the Leave year's end", () => {
     });
   });
 
+  it("forecast the days the year's protecting leave would newly protect, beyond the cap", () => {
+    // Maternity leave protects Annual leave for 12 months: 10 of its
+    // Working days in 2026, from leave for an Arrival, and 1 in 2025.
+    const protecting = carrying.map((entry) =>
+      entry.type.id === "annual" && entry.settings.counting.per === "leaveYear"
+        ? {
+            ...entry,
+            settings: {
+              ...entry.settings,
+              counting: {
+                ...entry.settings.counting,
+                carryOver: {
+                  ...entry.settings.counting.carryOver,
+                  protectedBy: [{ typeId: "maternity", expiryMonths: 12 }],
+                },
+              },
+            },
+          }
+        : entry,
+    );
+    const maternity = (date: string) => ({
+      typeId: "maternity",
+      state: "approved" as const,
+      date,
+      amount: 1,
+    });
+    const [annual2026] = balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types: protecting,
+      year: 2026,
+      startDate: "2020-03-01",
+      days,
+      protectingDays: [
+        maternity("2025-12-31"),
+        ...[5, 6, 7, 8, 9, 12, 13, 14, 15, 16].map((day) =>
+          maternity(`2026-10-${String(day).padStart(2, "0")}`),
+        ),
+      ],
+      today: "2026-10-01",
+    });
+
+    // 20.5 left: 10 protected, then 5 carried by the cap.
+    expect(annual2026!.yearEnd).toMatchObject({
+      left: 20.5,
+      protected: 10,
+      carried: 5,
+      lapse: 5.5,
+    });
+  });
+
   it("forecast nothing before the last three months, nor for next Leave year", () => {
     expect(balances(2026, "2026-09-30")[0]!.yearEnd).toBeUndefined();
     expect(balances(2027, "2026-10-01")[0]!.yearEnd).toBeUndefined();

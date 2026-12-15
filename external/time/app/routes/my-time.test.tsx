@@ -1849,6 +1849,79 @@ describe("asking for leave for an Arrival", () => {
   });
 });
 
+describe("a forecast with leave for an Arrival", () => {
+  it("includes the Annual leave the year's Adoption leave would newly protect at its end", async () => {
+    // Cameroon's Annual leave carries 5 days, and Adoption leave, counted
+    // per Arrival in weeks, protects it for 12 months.
+    const brice = worker("Brice Ngono");
+    const cameroon = await policies.addPolicy("CM", null);
+    if (!cameroon.ok) throw new Error("Cameroon's Policy wasn't added");
+    const adoption = await policies.addType({
+      name: "Adoption leave",
+      family: "leave",
+    });
+    if (!adoption.ok) throw new Error("Adoption leave was refused");
+    await policies.setPolicyType(cameroon.value.id, adoption.value.id, {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "arrival",
+        unit: "weeks",
+        allowance: 14,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
+        mostBlocks: null,
+      },
+    });
+    await policies.setPolicyType(cameroon.value.id, annual.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: {
+          cap: 5,
+          expiryMonths: 3,
+          deficitCarries: false,
+          protectedBy: [{ typeId: adoption.value.id, expiryMonths: 12 }],
+        },
+      },
+    });
+    // Monday 7 to Sunday 20 September: 2 weeks, 10 Working days.
+    const asked = await timeOff.addTimeOff(
+      {
+        workerId: brice.id,
+        typeId: adoption.value.id,
+        firstDay: "2026-09-07",
+        lastDay: "2026-09-20",
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: {
+          kind: "placement",
+          children: 1,
+          expectedDate: "2026-09-07",
+        },
+      },
+      "2026-06-15",
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(brice),
+      today: "2026-10-01",
+    });
+
+    const balances = within(
+      await screen.findByRole("region", { name: "Balances" }),
+    );
+    // 25 left: 10 newly protected, then 5 carried by the cap.
+    expect(
+      balances.getByText(
+        "10 Protected days will carry over · 5 days will carry over · 10 days will lapse",
+      ),
+    ).toBeVisible();
+  });
+});
+
 describe("Balances with Protected days", () => {
   /** The Annual leave card, once it shows. */
   const card = async () =>

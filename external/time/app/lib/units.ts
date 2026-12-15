@@ -4,7 +4,9 @@
  * How an amount in either reads, and how weeks and days typed are read.
  * Pure and client-safe.
  */
+import type { StandingDay } from "./balances.ts";
 import { type ArrivalUnit, daysText, weeksText } from "./policies.ts";
+import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /**
  * What leave counted in `unit` comes to, in words: in weeks and days for
@@ -50,3 +52,24 @@ export function weeksAndDaysOf(
   if ((w < 0 && d > 0) || (w > 0 && d < 0)) return undefined;
   return w * 7 + d;
 }
+
+/**
+ * The Working days of counted `days` in their units, by `calendar`, which
+ * must hold their years: a day counted in Working days as it is, and one
+ * of leave in weeks only where it's a Working day.
+ */
+export const workingDaysOf = (
+  days: readonly (StandingDay & { unit: ArrivalUnit })[],
+  calendar: WorkingCalendar,
+): StandingDay[] =>
+  days
+    .filter(
+      ({ unit, date }) =>
+        unit === "days" || dayOf(calendar, date).kind === "working",
+    )
+    .map(({ typeId, state, date, amount }) => ({
+      typeId,
+      state,
+      date,
+      amount,
+    }));
