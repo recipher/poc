@@ -82,7 +82,7 @@ describe("Home's seeded Copies", () => {
   it("hold every Worker Worker seeds and every Account Account seeds, at version 1", async () => {
     const { workerCopies, accountCopies } = await everything();
 
-    expect(workerCopies).toHaveLength(54);
+    expect(workerCopies).toHaveLength(63);
     expect(workerCopies).toContainEqual({
       id: "01KE5Q8600QHD3G5NVDNREMKPT",
       status: "Active",

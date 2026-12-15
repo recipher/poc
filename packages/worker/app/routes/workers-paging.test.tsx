@@ -114,12 +114,12 @@ async function add(name: string, role: string) {
   return added.value.id;
 }
 
-// Before the cases that add Workers, so the 54 seeded in use fill the pages.
+// Before the cases that add Workers, so the 63 seeded in use fill the pages.
 describe("the Workers list's page size", () => {
   it("shows the size asked for, keeping it on Previous and Next", async () => {
     renderAt("/?page=2&size=20");
 
-    expect(await screen.findByText("Page 2 of 3")).toBeInTheDocument();
+    expect(await screen.findByText("Page 2 of 4")).toBeInTheDocument();
     expect(rows()).toHaveLength(20);
     expect(
       pager().getByRole("link", { name: "Previous page" }),
@@ -145,7 +145,7 @@ describe("the Workers list's page size", () => {
     async (url) => {
       renderAt(url);
 
-      expect(await screen.findByText("Page 1 of 6")).toBeInTheDocument();
+      expect(await screen.findByText("Page 1 of 7")).toBeInTheDocument();
       expect(rows()).toHaveLength(10);
       expect(pager().getByRole("link", { name: "Next page" })).toHaveAttribute(
         "href",
@@ -158,7 +158,7 @@ describe("the Workers list's page size", () => {
     renderAt("/?size=500");
 
     expect(await screen.findByText("Page 1 of 1")).toBeInTheDocument();
-    expect(rows()).toHaveLength(54);
+    expect(rows()).toHaveLength(63);
     expect(list().getByRole("link", { name: "Show archived" })).toHaveAttribute(
       "href",
       "/?archived&size=100",
@@ -196,7 +196,7 @@ describe("the Workers list's page size", () => {
 
   it("keeps the size through a search, starting at page 1", async () => {
     renderAt("/?page=3&size=5");
-    await screen.findByText("Page 3 of 11");
+    await screen.findByText("Page 3 of 13");
 
     fireEvent.change(list().getByRole("searchbox"), {
       target: { value: "a" },
@@ -218,7 +218,7 @@ describe("the Workers list's pages", () => {
   it("shows 10 Workers, then Page 1 of 6 with Next to page 2", async () => {
     renderAt("/");
 
-    expect(await screen.findByText("Page 1 of 6")).toBeInTheDocument();
+    expect(await screen.findByText("Page 1 of 7")).toBeInTheDocument();
     expect(rows()).toHaveLength(10);
     expect(
       pager().getByRole("button", { name: "Previous page" }),
@@ -247,7 +247,7 @@ describe("the Workers list's pages", () => {
   it("steps to the next page and back, keeping the selected Worker open", async () => {
     renderAt(`/workers/${sanne.id}?page=2`);
     await screen.findByRole("heading", { name: "Sanne Visser" });
-    expect(pager().getByText("Page 2 of 6")).toBeInTheDocument();
+    expect(pager().getByText("Page 2 of 7")).toBeInTheDocument();
     const second = names();
 
     const previous = pager().getByRole("link", { name: "Previous page" });
@@ -258,7 +258,7 @@ describe("the Workers list's pages", () => {
     fireEvent.click(next);
 
     await waitFor(() =>
-      expect(pager().getByText("Page 3 of 6")).toBeInTheDocument(),
+      expect(pager().getByText("Page 3 of 7")).toBeInTheDocument(),
     );
     expect(names()).not.toEqual(second);
     expect(
@@ -268,7 +268,7 @@ describe("the Workers list's pages", () => {
     fireEvent.click(pager().getByRole("link", { name: "Previous page" }));
 
     await waitFor(() =>
-      expect(pager().getByText("Page 2 of 6")).toBeInTheDocument(),
+      expect(pager().getByText("Page 2 of 7")).toBeInTheDocument(),
     );
     expect(names()).toEqual(second);
   });
@@ -287,7 +287,7 @@ describe("the Workers list's pages", () => {
     async (url) => {
       renderAt(url);
 
-      expect(await screen.findByText("Page 1 of 6")).toBeInTheDocument();
+      expect(await screen.findByText("Page 1 of 7")).toBeInTheDocument();
       expect(names()[0]).toBe("Aigerim Seitkali");
     },
   );
@@ -295,13 +295,13 @@ describe("the Workers list's pages", () => {
   it("shows the last page for one past the end", async () => {
     renderAt("/?page=9");
 
-    expect(await screen.findByText("Page 6 of 6")).toBeInTheDocument();
-    expect(names()).toHaveLength(4);
+    expect(await screen.findByText("Page 7 of 7")).toBeInTheDocument();
+    expect(names()).toHaveLength(3);
     expect(names().at(-1)).toBe("Youssef Mansour");
     expect(pager().getByRole("button", { name: "Next page" })).toBeDisabled();
     expect(
       pager().getByRole("link", { name: "Previous page" }),
-    ).toHaveAttribute("href", "/?page=5");
+    ).toHaveAttribute("href", "/?page=6");
   });
 
   it("shows Page 1 of 1 beside the empty message", async () => {
@@ -315,7 +315,7 @@ describe("the Workers list's pages", () => {
 
   it("keeps the page on the rows and Add", async () => {
     renderAt("/?page=2");
-    await screen.findByText("Page 2 of 6");
+    await screen.findByText("Page 2 of 7");
 
     for (const row of rows()) {
       expect(row.getAttribute("href")).toMatch(/^\/workers\/\w+\?page=2$/);
@@ -331,12 +331,12 @@ describe("the Workers list's pages", () => {
     await waitFor(() =>
       expect(rows()[0]).toHaveAttribute("aria-current", "page"),
     );
-    expect(pager().getByText("Page 2 of 6")).toBeInTheDocument();
+    expect(pager().getByText("Page 2 of 7")).toBeInTheDocument();
   });
 
   it("starts a search at page 1", async () => {
     renderAt("/?page=3");
-    await screen.findByText("Page 3 of 6");
+    await screen.findByText("Page 3 of 7");
 
     fireEvent.change(list().getByRole("searchbox"), {
       target: { value: "a" },

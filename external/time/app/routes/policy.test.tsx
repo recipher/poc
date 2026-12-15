@@ -71,7 +71,7 @@ describe("the list of Policies", () => {
     const links = (await list.findAllByRole("link")).map(
       (link) => link.getAttribute("aria-label") ?? "",
     );
-    expect(links[0]).toBe("Default, 54 Workers");
+    expect(links[0]).toBe("Default, 63 Workers");
     // Lotte Peeters is Cobalt's in Belgium; Thomas Dubois is Granite's.
     const belgium = links.indexOf("Belgium, 2 Workers");
     expect(links[belgium + 1]).toBe("Cobalt Facilities, 1 Worker");
