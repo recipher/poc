@@ -2,12 +2,22 @@
 import { describe, expect, it } from "vitest";
 
 import { clashOf, type ClashingTimeOff } from "./clash.ts";
+import type { WorkingCalendar } from "./working-days.ts";
 
 // Who else of the Worker's Account is off while a request is: the
 // clash sentence an Approver reads on its card.
 
 /** A request on Monday 24 to Wednesday 26 August 2026. */
 const dates = ["2026-08-24", "2026-08-25", "2026-08-26"];
+
+/** The Worker's Monday-to-Friday week. */
+const calendar: WorkingCalendar = {
+  workingWeek: [1, 2, 3, 4, 5],
+  holidays: {},
+  closures: {},
+  workedHolidays: {},
+  floatingHolidays: {},
+};
 
 const other = (
   workerId: string,
@@ -26,7 +36,7 @@ const other = (
 describe("the clash sentence", () => {
   it("says nobody else of the Account is off", () => {
     expect(
-      clashOf({ account: "Acme Robotics", size: 7, dates, others: [] }),
+      clashOf({ account: "Acme Robotics", size: 7, dates, calendar, others: [] }),
     ).toEqual({
       sentence: "Nobody else in Acme Robotics is off then.",
       tinted: false,
@@ -40,6 +50,7 @@ describe("the clash sentence", () => {
         account: "Acme Robotics",
         size: 7,
         dates,
+        calendar,
         others: [
           other("w1", "Ana Silva", ["2026-08-25", "2026-08-26", "2026-08-27"]),
           other(
@@ -67,6 +78,7 @@ describe("the clash sentence", () => {
         account: "Acme Robotics",
         size: 7,
         dates,
+        calendar,
         others: [
           other("w1", "Ana Silva", ["2026-08-26"]),
           other("w2", "Ben Okoro", ["2026-08-25"]),
@@ -81,6 +93,7 @@ describe("the clash sentence", () => {
         account: "Acme Robotics",
         size: 4,
         dates,
+        calendar,
         others: [
           other("w1", "Ana Silva", ["2026-08-24"]),
           other("w1", "Ana Silva", ["2026-08-24"], "recorded", "Sickness"),
@@ -99,6 +112,7 @@ describe("the clash sentence", () => {
     const twoOff = {
       account: "Acme Robotics",
       dates,
+      calendar,
       others: [other("w1", "Ana Silva", ["2026-08-24"])],
     };
     expect(clashOf({ ...twoOff, size: 4 }).tinted).toBe(true);
@@ -111,8 +125,34 @@ describe("the clash sentence", () => {
         account: "Acme Robotics",
         size: 7,
         dates,
+        calendar,
         others: [other("w1", "Ana Silva", ["2026-08-27"])],
       }).sentence,
     ).toBe("Nobody else in Acme Robotics is off then.");
+  });
+
+  it("clashes only on the Worker's Working days, so a weekend inside leave in weeks is nobody's busiest day", () => {
+    // Leave in weeks from Friday 28 to Monday 31 August, counting the
+    // weekend; Ana's leave in weeks counts it too.
+    expect(
+      clashOf({
+        account: "Acme Robotics",
+        size: 7,
+        dates: ["2026-08-28", "2026-08-29", "2026-08-30", "2026-08-31"],
+        calendar,
+        others: [
+          other("w1", "Ana Silva", ["2026-08-29", "2026-08-30", "2026-08-31"]),
+          other("w2", "Ben Okoro", ["2026-08-29", "2026-08-30"]),
+          other("w3", "Cara Diaz", ["2026-08-31"]),
+        ],
+      }),
+    ).toEqual({
+      sentence: "With this, 3 of Acme Robotics’s 7 are off on Mon 31 Aug.",
+      tinted: false,
+      others: [
+        "Ana Silva: Annual leave (Approved), 1 day in common",
+        "Cara Diaz: Annual leave (Approved), 1 day in common",
+      ],
+    });
   });
 });
