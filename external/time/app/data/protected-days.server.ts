@@ -52,26 +52,23 @@ export async function readParts(
     )
     .execute();
   const parts = rows
-    .map(
-      (row): StoredPart => ({
-        id: row.id,
-        carryOverId: row.carryOverId,
-        protectorTypeId: row.protectorTypeId,
-        protectorName: row.protectorName,
-        passing: row.passing,
-        expiryMonths: row.expiryMonths,
-        useBy: row.useBy,
-        ...(row.covered === null
-          ? {}
-          : {
-              covered: Number(row.covered),
-              coveredInWeeks: Number(row.coveredInWeeks ?? 0),
-            }),
-        days: Number(row.days),
-        remindedAt:
-          row.remindedAt === null ? null : row.remindedAt.toISOString(),
-      }),
-    )
+    .map((row): StoredPart => ({
+      id: row.id,
+      carryOverId: row.carryOverId,
+      protectorTypeId: row.protectorTypeId,
+      protectorName: row.protectorName,
+      passing: row.passing,
+      expiryMonths: row.expiryMonths,
+      useBy: row.useBy,
+      ...(row.covered === null
+        ? {}
+        : {
+            covered: Number(row.covered),
+            coveredInWeeks: Number(row.coveredInWeeks ?? 0),
+          }),
+      days: Number(row.days),
+      remindedAt: row.remindedAt === null ? null : row.remindedAt.toISOString(),
+    }))
     .sort(fillOrder);
   for (const part of parts) {
     byCarryOver.set(part.carryOverId, [
@@ -138,12 +135,11 @@ const plainWeek: WorkingCalendar = {
 
 /**
  * The Working days the Worker's Standing Time off of each of `typeIds`
- * covered in the Leave year `bounds`, Half days as halves: from their
- * Standing `days` (which leave for an Arrival isn't in), plus leave for an
- * Arrival, in Working days from its counted days, and in weeks counted
- * now by the Worker's Working days (`inWeeks`). Where `weeksAgain` is
- * false, the stored count of leave in weeks is given instead
- * (`storedInWeeks`), as it's counted again only when Time off changes.
+ * covered in the Leave year `bounds`, Half days as halves, by Type: from
+ * their Standing `days` (which leave for an Arrival isn't in) plus leave
+ * for an Arrival in Working days, from its counted days (`inDays`); and
+ * leave for an Arrival in weeks, counted now by the Worker's Working days,
+ * Monday to Friday where Time holds none (`inWeeks`, ADR 0084).
  */
 export async function coveredBy(
   trx: Transaction<DB>,
@@ -209,8 +205,7 @@ export async function coveredBy(
   const inWeeks = arrivalLeave.filter(({ unit }) => unit === "weeks");
   if (inWeeks.length > 0) {
     const calendar =
-      (await calendarFor(trx, workerId, bounds.start, bounds.end)) ??
-      plainWeek;
+      (await calendarFor(trx, workerId, bounds.start, bounds.end)) ?? plainWeek;
     for (const leave of inWeeks) {
       const { total } = countTimeOff(calendar, {
         firstDay: leave.firstDay > bounds.start ? leave.firstDay : bounds.start,
@@ -249,8 +244,9 @@ export function coveringOf(
 }
 
 /** One part's key: its protecting Type, whether it passes through, its date. */
-const keyOf = (part: Pick<ProtectedPart, "protectorTypeId" | "passing" | "useBy">) =>
-  `${part.protectorTypeId}|${part.passing}|${part.useBy ?? ""}`;
+const keyOf = (
+  part: Pick<ProtectedPart, "protectorTypeId" | "passing" | "useBy">,
+) => `${part.protectorTypeId}|${part.passing}|${part.useBy ?? ""}`;
 
 /**
  * Writes `parts` as the Carry-over with `carryOverId`'s, in `trx`, beside
@@ -311,8 +307,18 @@ export async function writeParts(
         .where("id", "=", part.id)
         .execute();
     }
-    const { id: _id, carryOverId: _carryOverId, ...rest } = part;
-    written.push({ ...rest, days: 0 });
+    written.push({
+      protectorTypeId: part.protectorTypeId,
+      protectorName: part.protectorName,
+      passing: part.passing,
+      expiryMonths: part.expiryMonths,
+      useBy: part.useBy,
+      ...(part.covered === undefined
+        ? {}
+        : { covered: part.covered, coveredInWeeks: part.coveredInWeeks ?? 0 }),
+      days: 0,
+      remindedAt: part.remindedAt,
+    });
   }
   return written;
 }

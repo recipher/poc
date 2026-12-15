@@ -16,11 +16,10 @@ import type { LeaveYearBounds } from "./leave-year.ts";
 import type { CarryOverRule } from "./policies.ts";
 
 /** A part passing through from the Carry-over before, and its days unused. */
-export interface PassingPart
-  extends Pick<
-    ProtectedPart,
-    "protectorTypeId" | "protectorName" | "expiryMonths" | "useBy" | "remindedAt"
-  > {
+export interface PassingPart extends Pick<
+  ProtectedPart,
+  "protectorTypeId" | "protectorName" | "expiryMonths" | "useBy" | "remindedAt"
+> {
   unused: number;
 }
 
@@ -158,11 +157,11 @@ export function yearUsesOf({
   bounds: LeaveYearBounds;
   today: string;
 }): YearUses {
-  if (carryOvers.every(({ protectedDays = [] }) => protectedDays.length === 0)) {
+  if (
+    carryOvers.every(({ protectedDays = [] }) => protectedDays.length === 0)
+  ) {
     return {
-      uses: carryOvers.map((carryOver) =>
-        carriedUseOf(carryOver, days, today),
-      ),
+      uses: carryOvers.map((carryOver) => carriedUseOf(carryOver, days, today)),
       partUses: carryOvers.map(() => []),
     };
   }

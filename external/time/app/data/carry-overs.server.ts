@@ -695,7 +695,10 @@ export async function fixCarryOversAgain(
       after: changeFieldsOf(after, parts),
     });
     carryOvers[index] = carryOverOf(after, parts);
-    if (carried !== was.days || protectedTotalOf(was) !== protectedSumOf(parts)) {
+    if (
+      carried !== was.days ||
+      protectedTotalOf(was) !== protectedSumOf(parts)
+    ) {
       changedIds.add(was.id);
     }
     fixed += 1;

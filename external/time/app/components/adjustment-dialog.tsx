@@ -117,7 +117,8 @@ function Entry({
 function MadeUp({ cell }: { cell: AdjustedCell }) {
   const { entitlement, current, histories = [] } = cell;
   const { current: made, rule, none } = entitlement;
-  const { carryOvers = [], uses, adjustments = [] } = made;
+  const { carryOvers = [], uses, partUses, adjustments = [] } = made;
+  const typeName = (typeId: string) => entitlement.protectorNames?.[typeId];
   const base = proRatedDaysOf(made);
   return (
     <div className="rounded-md border px-3 py-1 text-sm">
@@ -165,13 +166,17 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
                 }
                 days={carryOver.days === 0 ? "0" : signedText(carryOver.days)}
               >
-                {carryOverEntryText(carryOver, use, rule, history).map(
-                  (sentence) => (
-                    <span key={sentence} className="block">
-                      {sentence}
-                    </span>
-                  ),
-                )}
+                {carryOverEntryText(
+                  carryOver,
+                  use,
+                  rule,
+                  history,
+                  typeName,
+                ).map((sentence) => (
+                  <span key={sentence} className="block">
+                    {sentence}
+                  </span>
+                ))}
               </Entry>,
               ...(use && use.lapse > 0 && use.expiryDate !== null
                 ? [
@@ -182,6 +187,28 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
                     />,
                   ]
                 : []),
+              ...(carryOver.protectedDays ?? []).flatMap((part, partIndex) => {
+                const partUse = partUses?.[index]?.[partIndex];
+                if (part.days <= 0) return [];
+                return [
+                  <Entry
+                    key={`${carryOver.id}-part-${partIndex}`}
+                    label={`Protected by ${part.protectorName}`}
+                    days={signedText(part.days)}
+                  />,
+                  ...(partUse &&
+                  partUse.lapse > 0 &&
+                  partUse.expiryDate !== null
+                    ? [
+                        <Entry
+                          key={`${carryOver.id}-part-${partIndex}-lapse`}
+                          label={`Lapsed on ${shortDayText(partUse.expiryDate)}`}
+                          days={signedText(-partUse.lapse)}
+                        />,
+                      ]
+                    : []),
+                ];
+              }),
             ];
           })
         )}

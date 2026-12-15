@@ -430,9 +430,9 @@ describe("Protected days passing through year ends", () => {
       covered: 1,
       days: 1,
     });
-    expect(
-      partsOf(await carryOverOf(sione.id, "2027-12-31"))[0],
-    ).toMatchObject({ passing: true, days: 1 });
+    expect(partsOf(await carryOverOf(sione.id, "2027-12-31"))[0]).toMatchObject(
+      { passing: true, days: 1 },
+    );
     const fixed2028 = await carryOverOf(sione.id, "2028-12-31");
     expect(partsOf(fixed2028)[0]).toMatchObject({ passing: true, days: 1 });
     const { changes } = await readHistory(db, {
@@ -442,5 +442,20 @@ describe("Protected days passing through year ends", () => {
     expect(changes[0]).toMatchObject({
       reason: "Carry-over into the year changed",
     });
+  });
+});
+
+describe("The server a deploy behind", () => {
+  it("can still fix a Carry-over with Protected days again by its carry sum of all that was left", async () => {
+    const carryOver = await carryOverOf(luka.id);
+
+    // 25 left, as it reads it: the lesser of it and the cap of 5.
+    await db
+      .updateTable("carryOvers")
+      .set({ leftOver: "25", days: "5" })
+      .where("id", "=", carryOver.id)
+      .execute();
+
+    expect(await carryOverOf(luka.id)).toMatchObject({ days: 5 });
   });
 });

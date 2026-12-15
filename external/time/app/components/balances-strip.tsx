@@ -75,7 +75,10 @@ function BalanceCard({
   const { type, bounds, entitlement, taken, booked, awaiting, left } = balance;
   const colour = typeColour(balance.colour);
   const rows = balanceRowsOf(balance, today);
-  const split = rows.carried.length > 0 || rows.thisYears.deficit;
+  const split =
+    rows.carried.length > 0 ||
+    rows.outlasting.length > 0 ||
+    rows.thisYears.deficit;
   return (
     <>
       <Popover>
@@ -193,7 +196,7 @@ function SplitRows({
       {rows.carried.map((row, index) => (
         <Row
           key={index}
-          label="Carried over"
+          label={row.label}
           detail={row.date}
           warn={row.warn}
           figure={`${row.left} of ${row.days} left`}
@@ -216,6 +219,21 @@ function SplitRows({
           className={colour.solid}
         />
       </Row>
+      {rows.outlasting.map((row, index) => (
+        <Row
+          key={`outlasting-${index}`}
+          label={row.label}
+          detail={row.date}
+          warn={row.warn}
+          figure={`${row.left} of ${row.days} left`}
+        >
+          <PotBar
+            used={row.days - row.left}
+            left={row.left}
+            className={colour.solid}
+          />
+        </Row>
+      ))}
     </>
   );
 }

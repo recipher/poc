@@ -201,38 +201,72 @@ export interface YearEnd {
   lapse: number;
   deficitCarries: boolean;
   expiryDate: string | null;
+  /**
+   * The Protected days that carry over beside them (ADR 0085), where
+   * there are any.
+   */
+  protected?: number;
 }
 
-/** The figures of a year's end, what `left` comes to by `rule`. */
+/**
+ * The figures of a year's end, what `left` comes to by `rule`, with
+ * `kept` Protected days beside those `carried`.
+ */
 function yearEndOf(
   lastDay: string,
   left: number,
   carried: number,
   rule: CarryOverRule,
   ended: boolean,
+  kept = 0,
 ): YearEnd {
   return {
     lastDay,
     ended,
     left,
     carried,
-    lapse: left > 0 ? left - carried : 0,
+    lapse: left > 0 ? left - carried - kept : 0,
     deficitCarries: rule.deficitCarries,
     expiryDate:
       carried > 0 ? expiryDateOf(addDays(lastDay, 1), rule.expiryMonths) : null,
+    ...(kept > 0 ? { protected: kept } : {}),
   };
+}
+
+/**
+ * What a Leave year's Protected days come to at its end: the days unused
+ * of the parts that lapse by then (`lapsing`) and of those that outlast it
+ * (`outlasting`), which pass through.
+ */
+export interface ProtectedAtEnd {
+  lapsing: number;
+  outlasting: number;
 }
 
 /**
  * The forecast of the Leave year `bounds`' end, as the Policy stands: of
  * `left`, the Balance with Requested Leave counted as used, what would
- * carry over by today's `rule` (`carriedOf`) and what would lapse.
+ * carry over by today's `rule` (`carriedOf`) and what would lapse. Given
+ * its Protected days (`protectedAtEnd`), those that lapse by the end are
+ * left out, and those that outlast it carry over first (ADR 0085). Days
+ * newly Protected at the end aren't forecast.
  */
-export const forecastOf = (
+export function forecastOf(
   left: number,
   rule: CarryOverRule,
   bounds: LeaveYearBounds,
-): YearEnd => yearEndOf(bounds.end, left, carriedOf(left, rule), rule, false);
+  protectedAtEnd?: ProtectedAtEnd,
+): YearEnd {
+  if (!protectedAtEnd) {
+    return yearEndOf(bounds.end, left, carriedOf(left, rule), rule, false);
+  }
+  // Protected days that lapse by the end are gone; those that outlast it
+  // pass through first, then the ordinary rule carries what's left.
+  const atEnd = left - protectedAtEnd.lapsing;
+  const kept = atEnd > 0 ? Math.min(protectedAtEnd.outlasting, atEnd) : 0;
+  const carried = carriedOf(atEnd < 0 ? left : atEnd - kept, rule);
+  return yearEndOf(bounds.end, left, carried, rule, false, kept);
+}
 
 /** The year's end a stored Carry-over fixed: what it carried and what lapsed. */
 export const yearEndedOf = (carryOver: CarryOver): YearEnd =>
@@ -242,6 +276,7 @@ export const yearEndedOf = (carryOver: CarryOver): YearEnd =>
     carryOver.days,
     carryOver.rule,
     true,
+    protectedTotalOf(carryOver),
   );
 
 /**
