@@ -1973,4 +1973,49 @@ describe("an Arrival's cards", () => {
     ).toHaveClass("text-amber-700");
     expect(asking.getByRole("button", { name: "Request leave" })).toBeEnabled();
   });
+
+  it("adds an Adjustment to the card and the form, saying it with its reason", async () => {
+    const [arrival] = await createTimeOffData(
+      db,
+      sitaUser,
+      memoryPublisher(),
+    ).arrivals(sita.id, "2026-06-15");
+    const made = await createEntitlementsData(
+      db,
+      { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+      memoryPublisher(),
+    ).addArrivalAdjustment({
+      workerId: sita.id,
+      arrivalId: arrival!.id,
+      typeId: arrival!.types[0]!.typeId,
+      amount: 14,
+      extension: 14,
+      reason: "Born early",
+    });
+    if (!made.ok) throw new Error(`Refused: ${made.failure}`);
+    renderAt("/my-time-off/2026", data, ownerOf(sita));
+
+    const balances = await screen.findByRole("region", { name: "Balances" });
+    const card = within(balances).getByRole("listitem", {
+      name: "Paternity leave, Birth, due 7 Sept 2026",
+    });
+    expect(card).toHaveTextContent("3 weeks left of 4 weeks");
+    expect(card).toHaveTextContent("take it by 15 Nov 2026");
+    expect(card).toHaveTextContent(
+      "Added 2 weeks and extended by 2 weeks: “Born early”.",
+    );
+
+    // Past the close the Policy gave, inside the one extended.
+    const asking = await pick(
+      "Monday 2 November 2026",
+      "Sunday 8 November 2026",
+    );
+    await chooseOption(asking, "Type", "Paternity leave");
+    const counts = asking.getByRole("region", { name: "What it counts" });
+    await waitFor(() =>
+      expect(counts).toHaveTextContent(
+        "Leaves 2 weeks of 4 weeks, to take by 15 Nov 2026.",
+      ),
+    );
+  });
 });

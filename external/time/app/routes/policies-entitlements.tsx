@@ -9,6 +9,10 @@ import {
   type AdjustedCell,
 } from "../components/adjustment-dialog";
 import { adjustmentAction } from "../data/adjustment-actions.server";
+import {
+  ArrivalAdjustmentDialog,
+  type AdjustedArrival,
+} from "../components/arrival-adjustment-dialog";
 import { CarryOversView } from "../components/carry-overs-view";
 import { WorkerPlace } from "../components/worker-place";
 import {
@@ -47,7 +51,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const policies = context.get(policiesDataContext);
   const today = context.get(todayContext);
   const [page, carryOvers] = await Promise.all([
-    entitlementsPageData(entitlements, policies, search, today),
+    entitlementsPageData(entitlements, policies, search, today, (id, years) =>
+      context.get(timeDataContext).workingCalendarInput(id, years),
+    ),
     carryOversViewData(entitlements, policies, search.query, today),
   ]);
   const chosen = search.worker
@@ -86,6 +92,59 @@ function statusOf({ carryOvers = [], uses }: Entitlement, today: string) {
     : carryOverStatusOf(carryOvers[index]!, uses?.[index], today);
 }
 
+type ListedArrival = AdjustedArrival["arrival"];
+
+/**
+ * A Worker's Arrivals beside their yearly Types: a button for each Type
+ * and Arrival with a fixed setting, opening its Adjustment dialog, those
+ * whose Window has ended behind "Ended arrivals".
+ */
+function ArrivalsCell({
+  row,
+  adjust,
+}: {
+  row: { name: string; arrivals: ListedArrival[] };
+  adjust: (arrival: ListedArrival) => void;
+}) {
+  if (row.arrivals.length === 0) {
+    return <span className="block px-2 py-1.5 text-muted-foreground">–</span>;
+  }
+  const button = (arrival: ListedArrival) => (
+    <button
+      key={`${arrival.arrivalId}-${arrival.typeId}`}
+      type="button"
+      aria-label={`Adjust ${row.name}’s ${arrival.typeName}, ${arrival.arrival}: ${arrival.figure}`}
+      className="block w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      onClick={() => adjust(arrival)}
+    >
+      <span className="block font-medium whitespace-nowrap">
+        {arrival.typeName}
+      </span>
+      <span className="block text-xs whitespace-nowrap text-muted-foreground">
+        {arrival.when}
+      </span>
+      <span className="block text-xs whitespace-nowrap tabular-nums">
+        {arrival.figure}
+      </span>
+    </button>
+  );
+  const current = row.arrivals.filter(({ ended }) => !ended);
+  const ended = row.arrivals.filter(({ ended }) => ended);
+  return (
+    <div className="flex flex-col">
+      {current.map(button)}
+      {ended.length > 0 && (
+        <details>
+          <summary className="cursor-pointer px-2 py-1 text-xs text-muted-foreground">
+            Ended arrivals
+          </summary>
+          {ended.map(button)}
+        </details>
+      )}
+    </div>
+  );
+}
+
 /**
  * The Entitlements tab: the search, the table of Workers by the Types
  * that count, which scrolls sideways with the Worker column pinned, each
@@ -103,6 +162,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     filter,
     types,
     rows,
+    anyArrivals,
     made,
     carryOvers,
     today,
@@ -111,6 +171,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [cell, setCell] = useState<AdjustedCell>();
+  const [arrivalCell, setArrivalCell] = useState<AdjustedArrival>();
   const search: EntitlementsSearch = {
     query,
     page,
@@ -223,6 +284,11 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                           {type.name}
                         </th>
                       ))}
+                      {anyArrivals && (
+                        <th className="py-2 pr-4 font-medium whitespace-nowrap">
+                          Arrivals
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -310,6 +376,19 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                             </td>
                           );
                         })}
+                        {anyArrivals && (
+                          <td className="p-0.5 pr-4 align-top">
+                            <ArrivalsCell
+                              row={row}
+                              adjust={(arrival) =>
+                                setArrivalCell({
+                                  worker: { id: row.id, name: row.name },
+                                  arrival,
+                                })
+                              }
+                            />
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -385,6 +464,10 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
         </>
       )}
       <AdjustmentDialog cell={cell} onClose={() => setCell(undefined)} />
+      <ArrivalAdjustmentDialog
+        adjusted={arrivalCell}
+        onClose={() => setArrivalCell(undefined)}
+      />
     </div>
   );
 }

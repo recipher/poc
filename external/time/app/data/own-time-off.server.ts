@@ -21,6 +21,7 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   arrivalWindowOf,
+  extendedWindow,
   outsideWindowOf,
   type WindowDates,
 } from "../lib/arrivals.ts";
@@ -267,6 +268,8 @@ export function createOwnTimeOffWrites(
         | {
             arrivalId: string;
             setting: ArrivalSetting;
+            /** The days its Adjustments add to the Window's close. */
+            extension: number;
             toFix: boolean;
             dates: { expectedDate: string; actualDate: string | null };
           }
@@ -291,6 +294,7 @@ export function createOwnTimeOffWrites(
           return {
             arrivalId: found.arrival.id,
             setting: found.fixed ?? current,
+            extension: found.extension,
             toFix: found.fixed === undefined,
             dates: found.arrival,
           };
@@ -298,6 +302,7 @@ export function createOwnTimeOffWrites(
         return {
           arrivalId: "",
           setting: current,
+          extension: 0,
           toFix: true,
           dates: {
             expectedDate: input.newArrival!.expectedDate,
@@ -325,7 +330,10 @@ export function createOwnTimeOffWrites(
               return { ok: false, failure: "noHalfDays" };
             }
             if (arrival) {
-              const window = arrivalWindowOf(arrival.dates, arrival.setting);
+              const window = extendedWindow(
+                arrivalWindowOf(arrival.dates, arrival.setting),
+                arrival.extension,
+              );
               const outsideWindow = outsideWindowOf(input, window);
               if (outsideWindow) {
                 return {

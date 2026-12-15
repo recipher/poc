@@ -81,6 +81,8 @@ async function entitlementsRow(name: string) {
     policies,
     { query: name, page: 1, adjustments: 20, view: "entitlements" },
     today,
+    (workerId, years) =>
+      createTimeData(db).workingCalendarInput(workerId, years),
   );
   return page.rows.find((row) => row.name === name)!;
 }
