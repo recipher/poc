@@ -50,7 +50,7 @@ const placeName = (country: string) =>
   isCountry(country) ? countryName(country) : country;
 
 /** How many Countries the list shows a page, each with its Accounts. */
-const countriesPerPage = 12;
+const countriesPerPage = 6;
 
 /**
  * `policies` split into pages of `countriesPerPage` Countries, each Country
@@ -271,7 +271,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
           }}
         />
         {shown.length === 0 ? (
-          <p className="px-2 text-sm text-muted-foreground">
+          <p className="px-2.5 text-sm text-muted-foreground">
             No Policies match{" "}
             <strong className="font-semibold text-foreground">{query}</strong>.
           </p>
@@ -291,11 +291,13 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
                 <li key={policy.id}>
                   <NavLink
                     to={policyHref(policy)}
+                    // Only the Policy open: not its Country above an Account.
+                    end
                     aria-label={`${name}, ${workers}`}
                     className={({ isActive }) =>
                       cn(
-                        "flex items-center justify-between gap-2 rounded-md px-2 py-2 text-sm hover:bg-muted/60",
-                        account && "pl-6",
+                        "flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-sm hover:bg-muted/60",
+                        account && "pl-6.5",
                         isActive && "bg-muted font-medium",
                       )
                     }

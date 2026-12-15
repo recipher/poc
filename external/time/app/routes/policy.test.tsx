@@ -90,7 +90,7 @@ describe("the list of Policies", () => {
     ).toHaveAttribute("href", `/policies/BE/${cobalt}`);
   });
 
-  it("shows 12 Countries a page, the Default above each, opening on the Policy's page", async () => {
+  it("shows 6 Countries a page, the Default above each, opening on the Policy's page", async () => {
     for (const country of [
       "AL",
       "AM",
