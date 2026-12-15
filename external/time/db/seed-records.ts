@@ -6,8 +6,6 @@ import type { Kysely } from "kysely";
 import { makeCarryOvers } from "../app/data/carry-overs.server.ts";
 import { createEntitlementsData } from "../app/data/entitlements.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
-import { createTimeOffData } from "../app/data/time-off.server.ts";
-import { createTimeData } from "../app/data/workers.server.ts";
 import { addDays, partsOf } from "../app/lib/days.ts";
 import {
   leaveYearBounds,
@@ -24,13 +22,14 @@ import {
   type TypeSettings,
 } from "../app/lib/policies.ts";
 import type { TimeOffSpan } from "../app/lib/time-off.ts";
-import { dayOf, workingCalendarOf } from "../app/lib/working-days.ts";
 import { seededAccount } from "./seeded-accounts.ts";
+import { writeParentalLeave } from "./seed-parental-leave.ts";
 import {
   seededUser,
   seededWorker,
   seedingInOne,
   skipped,
+  timeOffWriting,
   valueOf,
 } from "./seed-writing.ts";
 import type { DB } from "./types.ts";
@@ -63,7 +62,13 @@ export async function seedRecords(
       !(await trx.selectFrom("types").select("id").limit(1).executeTakeFirst()),
     async (db, publisher) => {
       const types = await seedTypesAndPolicies(db, publisher);
-      await seedCarryOvers(db, publisher, types, today);
+      await goLiveAYearBack(db, today);
+      // Parental leave's Policies and the closed year's leave that
+      // Protected days are kept for go first, as a Carry-over made
+      // without them never gains any (ADR 0085).
+      await writeParentalLeave(db, publisher, today, () =>
+        seedCarryOvers(db, publisher, types, today),
+      );
       await seedAdjustments(db, publisher, types, today);
       await seedTimeOff(db, publisher, types, today);
     },
@@ -153,7 +158,7 @@ async function seedTypesAndPolicies(
       "set a Policy's Type",
     );
   const policy = async (
-    country: "GB" | "NL" | "JP" | "GT" | "IE",
+    country: "NL" | "JP" | "GT" | "IE",
     accountId?: string,
   ) =>
     valueOf(
@@ -171,11 +176,7 @@ async function seedTypesAndPolicies(
   await set(defaultPolicy, types.parental, leave(doesNotCount));
   await set(defaultPolicy, types.inLieu, leave(perYear(0)));
 
-  await set(
-    await policy("GB"),
-    types.annual,
-    leave(perYear(28, carrying(5, 3))),
-  );
+  // The United Kingdom's, with parental leave: `writeParentalLeave`.
   await set(await policy("NL"), types.annual, leave(perYear(20)));
   const japan = await policy("JP");
   valueOf(
@@ -213,8 +214,8 @@ async function seedTypesAndPolicies(
 /**
  * The Carry-overs, a Worker of each shape, made as the System makes them:
  * last Leave year's Time off, and the early days of this one's that use
- * what's carried, written through Time's data functions, then the go-live
- * date moved back a year, to before those years ended, and the job's own
+ * what's carried, written through Time's data functions, then, the go-live
+ * date already moved back a year (`goLiveAYearBack`), the job's own
  * `makeCarryOvers` run as of yesterday, so one whose year ended yesterday
  * (Aoife Byrne's, on 15 June) is left for the job. Then Hannah Price's is
  * fixed again, her closed-year Time off cancelled after it was made. On
@@ -327,10 +328,6 @@ async function seedCarryOvers(
     await takenThrough(catalina, span, priya, calendarYear, [10, 10, 7]);
   });
 
-  await db
-    .updateTable("carryOverGoLive")
-    .set({ goLive: addDays(today, -365) })
-    .execute();
   await makeCarryOvers(db, addDays(today, -1));
 
   if (hannahsDecember) {
@@ -345,6 +342,17 @@ async function seedCarryOvers(
     );
     if (!cancelled.ok) skipped("Hannah's cancelling", cancelled.failure);
   }
+}
+
+/**
+ * Moves the go-live date (`carry_over_go_live`) back a year, to before the
+ * Leave years the seed closes ended, so `makeCarryOvers` makes theirs.
+ */
+async function goLiveAYearBack(db: Kysely<DB>, today: string) {
+  await db
+    .updateTable("carryOverGoLive")
+    .set({ goLive: addDays(today, -365) })
+    .execute();
 }
 
 /** The Adjustments, for this Leave year, by `administrator`. */
@@ -391,106 +399,6 @@ async function seedAdjustments(
     1.5,
     "Worked the Saturday concrete pour",
   );
-}
-
-/**
- * What the seed writes Time off with, dated from `today`: each seeded
- * Worker's story, Annual leave asked for and decided, and the data
- * functions as any Author.
- */
-function timeOffWriting(
-  db: Kysely<DB>,
-  publisher: Publisher<TimeEvent>,
-  types: SeededTypes,
-  today: string,
-) {
-  const as = (author: Author) => createTimeOffData(db, author, publisher);
-  const time = createTimeData(db);
-  const day = (offset: number) => addDays(today, offset);
-
-  /** A Worker's Working days around today, to date their Time off by. */
-  async function calendarOf(workerId: string) {
-    const { year } = partsOf(today);
-    const input = await time.workingCalendarInput(workerId, [
-      year - 1,
-      year,
-      year + 1,
-      year + 2,
-    ]);
-    if (!input) return undefined;
-    const calendar = workingCalendarOf(input);
-    const working = (date: string) => dayOf(calendar, date).kind === "working";
-    /** The first Working day on or after `from`, or before, going back. */
-    const workingFrom = (from: string, step: 1 | -1 = 1) => {
-      let date = from;
-      while (!working(date)) date = addDays(date, step);
-      return date;
-    };
-    /** `count` Working days from the first on or after `from`. */
-    const span = (from: string, count: number): TimeOffSpan => {
-      const firstDay = workingFrom(from);
-      let lastDay = firstDay;
-      for (let n = 1; n < count; n++) {
-        lastDay = workingFrom(addDays(lastDay, 1));
-      }
-      return { firstDay, lastDay, startsAfternoon: false, endsMorning: false };
-    };
-    return { workingFrom, span };
-  }
-
-  /**
-   * The Worker named `name`'s story, given their id, themself as an
-   * Author and their calendar; left out if Time holds no Copy of them.
-   */
-  async function story(
-    name: string,
-    write: (
-      worker: { id: string; author: Author },
-      calendar: NonNullable<Awaited<ReturnType<typeof calendarOf>>>,
-    ) => Promise<void>,
-  ) {
-    const worker = seededWorker(name);
-    const calendar = await calendarOf(worker.id);
-    if (!calendar) return skipped(`${name}'s Time off`, "workerNotFound");
-    await write(worker, calendar);
-  }
-
-  /**
-   * Annual leave `worker` asks for on `askedOn`, as Requested, then, if
-   * `decide` says so, decided by `approver` the day after; the request,
-   * or none when the Copies refuse it.
-   */
-  async function request(
-    worker: { id: string; author: Author },
-    span: TimeOffSpan,
-    askedOn: string,
-    decide?: {
-      approver: Author;
-      decision: "approved" | "declined";
-      reason?: string;
-    },
-  ) {
-    const asked = await as(worker.author).addTimeOff(
-      { workerId: worker.id, typeId: types.annual, ...span },
-      askedOn,
-    );
-    if (!asked.ok) {
-      return skipped(`Annual leave for ${worker.author.name}`, asked.failure);
-    }
-    if (decide) {
-      const { approver, ...decision } = decide;
-      const decided = await as(approver).decideTimeOff(
-        { id: asked.value.id, workerId: worker.id, ...decision },
-        addDays(askedOn, 1),
-      );
-      if (!decided.ok) {
-        return skipped(`a decision for ${worker.author.name}`, decided.failure);
-      }
-    }
-    return asked.value;
-  }
-
-  return { as, day, story, request };
 }
 
 /**
