@@ -1596,6 +1596,72 @@ describe("the Start date and the Leaving date", () => {
     expect(dayButton("Monday 5 April 2027")).toBeEnabled();
   });
 
+  it("says in words of leave for an Arrival standing after the Leaving date, in its unit", async () => {
+    // Rodrigo asks for two weeks of Placement leave, then a Leaving date
+    // in the middle of it is set.
+    const rodrigo = worker("Rodrigo Benítez");
+    const paraguay = await policies.addPolicy("PY", null);
+    if (!paraguay.ok) throw new Error("Paraguay's Policy wasn't added");
+    const placement = await policies.addType({
+      name: "Placement leave",
+      family: "leave",
+    });
+    if (!placement.ok) throw new Error("Placement leave was refused");
+    await policies.setPolicyType(paraguay.value.id, placement.value.id, {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "arrival",
+        unit: "weeks",
+        allowance: 14,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
+        mostBlocks: null,
+      },
+    });
+    const asked = await timeOff.addTimeOff(
+      {
+        workerId: rodrigo.id,
+        typeId: placement.value.id,
+        firstDay: "2026-08-03",
+        lastDay: "2026-08-21",
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: {
+          kind: "placement",
+          children: 1,
+          expectedDate: "2026-08-03",
+        },
+      },
+      "2026-06-15",
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    await owner
+      .updateTable("workerCopies")
+      .set({ leavingDate: "2026-08-09" })
+      .where("id", "=", rodrigo.id)
+      .execute();
+    try {
+      renderAt("/my-time-off/2026", data, {
+        ...ownerOf(rodrigo),
+        today: "2026-06-15",
+      });
+      await months();
+
+      expect(
+        screen.getByRole("region", { name: "Outside employment" }),
+      ).toHaveTextContent(
+        "Leaving 9 Aug 2026: 1 week 5 days of Requested Placement leave fall after it.",
+      );
+    } finally {
+      await owner
+        .updateTable("workerCopies")
+        .set({ leavingDate: null })
+        .where("id", "=", rodrigo.id)
+        .execute();
+    }
+  });
+
   it("can't pick days before the Start date, and pro-rates the Balance from it", async () => {
     const moussa = worker("Moussa Ndiaye");
     renderAt("/my-time-off/2026", data, {

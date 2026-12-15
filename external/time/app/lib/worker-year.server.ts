@@ -9,7 +9,7 @@ import {
   arrivalText,
   outsideArrivalWindowNotes,
 } from "./arrivals";
-import { balancesOf } from "./balances";
+import { balancesOf, type StandingDay } from "./balances";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
 import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
@@ -119,6 +119,8 @@ export async function workerYearOf(
     carryOvers,
     before,
     after,
+    arrivalBefore,
+    arrivalAfter,
     held,
   ] = await Promise.all([
     context.get(timeDataContext).workingCalendarInput(workerId, years),
@@ -147,13 +149,25 @@ export async function workerYearOf(
           "9999-12-31",
           today,
         ),
+    // Leave for an Arrival outside them too, in its own unit.
+    timeOffData.arrivalDays(workerId, "0001-01-01", addDays(startDate, -1)),
+    leavingDate === null
+      ? []
+      : timeOffData.arrivalDays(
+          workerId,
+          addDays(leavingDate, 1),
+          "9999-12-31",
+        ),
     timeOffData.heldHolidays(workerId),
   ]);
+
   if (!input) throw data(null, { status: 404 });
   const floatingInto = held && floatingOf(policy, held);
   const colours = colourIndexes(types.map(({ id }) => id));
   const typeNames = new Map(types.map(({ id, name }) => [id, name]));
-  const named = (pieces: typeof days): NamedDay[] =>
+  const named = (
+    pieces: readonly (StandingDay & Pick<NamedDay, "unit">)[],
+  ): NamedDay[] =>
     pieces.map(({ typeId, ...day }) => ({
       ...day,
       typeName: typeNames.get(typeId) ?? "Time off",
@@ -221,7 +235,10 @@ export async function workerYearOf(
     employed,
     outside: outsideNotes(
       employed,
-      { before: named(before), after: named(after) },
+      {
+        before: [...named(before), ...named(arrivalBefore)],
+        after: [...named(after), ...named(arrivalAfter)],
+      },
       today,
     ),
     // Their Standing Time off a moved Window left outside, in words.

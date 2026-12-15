@@ -5,7 +5,8 @@
  * worded. Pure and client-safe; today is always an argument.
  */
 import { addDays, dayNumber, isoOf, shortDayText } from "./days.ts";
-import { type ArrivalUnit, type Backdating, daysText } from "./policies.ts";
+import type { ArrivalUnit, Backdating } from "./policies.ts";
+import { countedText, isOne } from "./units.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /** Time off's five states, as `time_off.state` stores them. */
@@ -243,6 +244,8 @@ export interface NamedDay {
   date: string;
   /** 0.5 or 1. */
   amount: number;
+  /** Leave for an Arrival's unit; Working days without it. */
+  unit?: ArrivalUnit;
 }
 
 /**
@@ -251,7 +254,9 @@ export interface NamedDay {
  * sentence for the days `before` the Start date and one for those `after`
  * the Leaving date, each summing the days of each Type and state, in date
  * order: "Leaving 31 Mar 2027: 3 days of Approved Annual leave fall after
- * it." A Leaving date before `today` has gone ("Left"). Nothing for none.
+ * it." Leave for an Arrival counts in its own unit ("1 week 5 days of
+ * Requested Maternity leave"). A Leaving date before `today` has gone
+ * ("Left"). Nothing for none.
  */
 export function outsideNotes(
   { startDate, leavingDate }: EmployedDays,
@@ -262,15 +267,19 @@ export function outsideNotes(
   today: string,
 ): string[] {
   const summed = (days: readonly NamedDay[]) => {
-    const groups = new Map<string, number>();
+    const groups = new Map<string, { unit: ArrivalUnit; total: number }>();
     for (const day of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
+      const unit = day.unit ?? "days";
       const key = `${stateNames[day.state]} ${day.typeName}`;
-      groups.set(key, (groups.get(key) ?? 0) + day.amount);
+      const group = groups.get(key) ?? { unit, total: 0 };
+      group.total += day.amount;
+      groups.set(key, group);
     }
     const parts = [...groups].map(
-      ([group, total]) => `${daysText(total)} of ${group}`,
+      ([group, { unit, total }]) => `${countedText(total, unit)} of ${group}`,
     );
-    const several = parts.length > 1 || [...groups.values()][0] !== 1;
+    const [only] = groups.values();
+    const several = parts.length > 1 || !isOne(only!.total, only!.unit);
     return { parts, verb: several ? "fall" : "falls" };
   };
   const listed = (parts: string[]) =>
