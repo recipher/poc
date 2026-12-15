@@ -1,0 +1,246 @@
+/**
+ * Protected days (ADR 0085): annual leave a Worker couldn't take because
+ * of a protecting Type, kept beyond a Carry-over's cap, each part with its
+ * own use-by date. How what's left fills a Carry-over. Pure and
+ * client-safe.
+ */
+import {
+  type CarriedUse,
+  carriedOf,
+  carriedUseOf,
+  type CarryOver,
+  expiryDateOf,
+  type ProtectedPart,
+} from "./carry-overs.ts";
+import type { LeaveYearBounds } from "./leave-year.ts";
+import type { CarryOverRule } from "./policies.ts";
+
+/** A part passing through from the Carry-over before, and its days unused. */
+export interface PassingPart extends Pick<
+  ProtectedPart,
+  "protectorTypeId" | "protectorName" | "expiryMonths" | "useBy" | "remindedAt"
+> {
+  unused: number;
+}
+
+/** A protecting Type of the rule, with the Working days its Time off covered. */
+export interface CoveringProtector {
+  typeId: string;
+  name: string;
+  expiryMonths: number | null;
+  covered: number;
+  coveredInWeeks: number;
+}
+
+/** The longest expiry first, for good longest of all, then by Type. */
+const longestFirst = (a: CoveringProtector, b: CoveringProtector) =>
+  (b.expiryMonths ?? Infinity) - (a.expiryMonths ?? Infinity) ||
+  (a.typeId < b.typeId ? -1 : a.typeId > b.typeId ? 1 : 0);
+
+/** The latest use-by date first, for good latest of all, then by Type. */
+const latestFirst = (a: PassingPart, b: PassingPart) =>
+  a.useBy === b.useBy
+    ? a.protectorTypeId < b.protectorTypeId
+      ? -1
+      : a.protectorTypeId > b.protectorTypeId
+        ? 1
+        : 0
+    : a.useBy === null
+      ? -1
+      : b.useBy === null
+        ? 1
+        : a.useBy > b.useBy
+          ? -1
+          : 1;
+
+/**
+ * What `left`, a Leave year's Balance as it ended, fills a Carry-over
+ * anchored on `anchor` with, by `rule`: the `passing` parts first, the latest
+ * use-by date first, as many of each's unused days as are left, then a part for each of the rule's
+ * `protectors`, the longest expiry first, as many as they covered and are
+ * left, its use-by date from the anchor, then the days carried by the
+ * ordinary rule of what's left after them (`carriedOf`). A deficit fills
+ * no part and carries by the ordinary rule; a Worker not `employed` on the
+ * anchor day carries nothing at all. Every part is there, keeping nothing
+ * where nothing's left for it.
+ */
+export function fillCarryOver({
+  left,
+  rule,
+  anchor,
+  employed,
+  passing,
+  protectors,
+}: {
+  left: number;
+  rule: CarryOverRule;
+  anchor: string;
+  employed: boolean;
+  passing: readonly PassingPart[];
+  protectors: readonly CoveringProtector[];
+}): { parts: ProtectedPart[]; days: number } {
+  let remaining = employed ? Math.max(0, left) : 0;
+  const take = (most: number) => {
+    const kept = Math.max(0, Math.min(most, remaining));
+    remaining -= kept;
+    return kept;
+  };
+  const parts: ProtectedPart[] = [
+    ...[...passing].sort(latestFirst).map(({ unused, ...part }) => ({
+      protectorTypeId: part.protectorTypeId,
+      protectorName: part.protectorName,
+      passing: true,
+      expiryMonths: part.expiryMonths,
+      useBy: part.useBy,
+      days: take(unused),
+      remindedAt: part.remindedAt,
+    })),
+    ...[...protectors].sort(longestFirst).map((protector) => ({
+      protectorTypeId: protector.typeId,
+      protectorName: protector.name,
+      passing: false,
+      expiryMonths: protector.expiryMonths,
+      useBy: expiryDateOf(anchor, protector.expiryMonths),
+      covered: protector.covered,
+      coveredInWeeks: protector.coveredInWeeks,
+      days: take(protector.covered),
+      remindedAt: null,
+    })),
+  ];
+  const days = !employed
+    ? 0
+    : left < 0
+      ? carriedOf(left, rule)
+      : carriedOf(remaining, rule);
+  return { parts, days };
+}
+
+/** What a Leave year's Standing days use of the Carry-overs into it. */
+export interface YearUses {
+  /** Of each Carry-over's days carried by the ordinary rule, in its order. */
+  uses: CarriedUse[];
+  /** Of each Carry-over's Protected days, a use for each part, in their order. */
+  partUses: CarriedUse[][];
+}
+
+/** One pot of carried days the year's Standing days use, in turn. */
+interface Pot {
+  anchor: string;
+  days: number;
+  expiryDate: string | null;
+  /** Where it goes: an ordinary Carry-over's, or a part of one. */
+  at: { carryOver: number; part?: number };
+}
+
+/**
+ * How the Standing `days` of one Type in the Leave year `bounds` use
+ * `carryOvers` into it, on `today` (ADR 0085): soonest to lapse first,
+ * so the days carried that expire by the year's end, each up to its
+ * date, the soonest first (an ordinary Carry-over's before a part's on the
+ * same day); then the ordinary ones that don't, as ordinary carried days
+ * are always used before the year's own; then the year's `own` days;
+ * then the Protected days that outlast the year, the soonest first, which
+ * pass into the next Carry-over unused rather than lapse in this one.
+ * Without Protected days, each Carry-over's use is `carriedUseOf`, as it
+ * always was.
+ */
+export function yearUsesOf({
+  carryOvers,
+  own,
+  days,
+  bounds,
+  today,
+}: {
+  carryOvers: readonly CarryOver[];
+  own: number;
+  days: readonly { typeId: string; date: string; amount: number }[];
+  bounds: LeaveYearBounds;
+  today: string;
+}): YearUses {
+  if (
+    carryOvers.every(({ protectedDays = [] }) => protectedDays.length === 0)
+  ) {
+    return {
+      uses: carryOvers.map((carryOver) => carriedUseOf(carryOver, days, today)),
+      partUses: carryOvers.map(() => []),
+    };
+  }
+  const pots: Pot[] = [];
+  carryOvers.forEach((carryOver, index) => {
+    if (carryOver.days > 0) {
+      pots.push({
+        anchor: carryOver.anchor,
+        days: carryOver.days,
+        expiryDate: expiryDateOf(carryOver.anchor, carryOver.rule.expiryMonths),
+        at: { carryOver: index },
+      });
+    }
+    (carryOver.protectedDays ?? []).forEach((part, partIndex) =>
+      pots.push({
+        anchor: carryOver.anchor,
+        days: part.days,
+        expiryDate: part.useBy,
+        at: { carryOver: index, part: partIndex },
+      }),
+    );
+  });
+  const lapsesInYear = (pot: Pot) =>
+    pot.expiryDate !== null && pot.expiryDate <= bounds.end;
+  const byDate = (a: Pot, b: Pot) =>
+    (a.expiryDate ?? "9999-12-31") < (b.expiryDate ?? "9999-12-31")
+      ? -1
+      : (a.expiryDate ?? "9999-12-31") > (b.expiryDate ?? "9999-12-31")
+        ? 1
+        : (a.at.part === undefined ? 0 : 1) - (b.at.part === undefined ? 0 : 1);
+  const lapsing = pots.filter(lapsesInYear).sort(byDate);
+  const ordinary = pots.filter(
+    (pot) => !lapsesInYear(pot) && pot.at.part === undefined,
+  );
+  const outlasting = pots
+    .filter((pot) => !lapsesInYear(pot) && pot.at.part !== undefined)
+    .sort(byDate);
+  const standing = (from: string, to: string) =>
+    days
+      .filter(({ date }) => date >= from && date <= to)
+      .reduce((total, { amount }) => total + amount, 0);
+  const uses: CarriedUse[] = carryOvers.map(() => nothingUsed);
+  const partUses: CarriedUse[][] = carryOvers.map(({ protectedDays = [] }) =>
+    protectedDays.map(() => nothingUsed),
+  );
+  let allocated = 0;
+  const use = (pot: Pot, to: string, lapses: boolean) => {
+    const used = Math.min(
+      pot.days,
+      Math.max(0, standing(pot.anchor, to) - allocated),
+    );
+    allocated += used;
+    const unused = pot.days - used;
+    const expired = lapses && today > pot.expiryDate!;
+    const carriedUse = {
+      expiryDate: pot.expiryDate,
+      used,
+      unused,
+      expired,
+      lapse: expired ? unused : 0,
+    };
+    if (pot.at.part === undefined) uses[pot.at.carryOver] = carriedUse;
+    else partUses[pot.at.carryOver]![pot.at.part] = carriedUse;
+  };
+  for (const pot of lapsing) use(pot, pot.expiryDate!, true);
+  for (const pot of ordinary) use(pot, pot.expiryDate ?? bounds.end, true);
+  allocated += Math.min(
+    Math.max(0, own),
+    Math.max(0, standing(bounds.start, bounds.end) - allocated),
+  );
+  for (const pot of outlasting) use(pot, bounds.end, false);
+  return { uses, partUses };
+}
+
+/** The use of nothing carried. */
+const nothingUsed: CarriedUse = {
+  expiryDate: null,
+  used: 0,
+  unused: 0,
+  expired: false,
+  lapse: 0,
+};

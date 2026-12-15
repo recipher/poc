@@ -1174,3 +1174,92 @@ describe("a Policy's Workers", () => {
     expect(link.closest("li")).toHaveTextContent("Annual leave 26.5 (25 +1.5)");
   });
 });
+
+describe("Protected days in the Entitlements tab", () => {
+  // 28 days left in 2025: 3 kept for Sickness passing through to 30 June,
+  // 20 newly kept for Sickness to 31 December 2027, then 5 carried for 3
+  // months, of which Time off on 19 January uses 1.
+  const robert = worker("Robert Fugui");
+
+  beforeAll(async () => {
+    await carried(robert.id, "01KH000000000000000000EP01", {
+      days: 5,
+      leftOver: 28,
+    });
+    const { id: sicknessId } = await owner
+      .selectFrom("types")
+      .select("id")
+      .where("name", "=", "Sickness")
+      .executeTakeFirstOrThrow();
+    await owner
+      .updateTable("carryOvers")
+      .set({ protectedDays: "23" })
+      .where("id", "=", "01KH000000000000000000EP01")
+      .execute();
+    await owner
+      .insertInto("carryOverProtectedDays")
+      .values([
+        {
+          id: "01KH000000000000000000EP02",
+          carryOverId: "01KH000000000000000000EP01",
+          protectorTypeId: sicknessId,
+          passing: true,
+          expiryMonths: 18,
+          useBy: "2026-06-30",
+          days: "3",
+        },
+        {
+          id: "01KH000000000000000000EP03",
+          carryOverId: "01KH000000000000000000EP01",
+          protectorTypeId: sicknessId,
+          passing: false,
+          expiryMonths: 24,
+          useBy: "2027-12-31",
+          covered: "40",
+          coveredInWeeks: "0",
+          days: "20",
+        },
+      ])
+      .execute();
+    await recorded(robert.id, "01KH000000000000000000EP04", ["2026-01-19"]);
+  });
+
+  it("adds each part to the cell's sum", async () => {
+    open("/policies/entitlements?q=fugui", "2026-02-09");
+
+    const shown = await cell("Robert Fugui");
+    expect(shown).toHaveTextContent(/^53/);
+    expect(
+      within(shown).getByText("25 +5 carried +3 protected +20 protected"),
+    ).toBeVisible();
+  });
+
+  it("lists the Carry-over's parts in the dialog, with the rule it was fixed by", async () => {
+    open("/policies/entitlements?q=fugui", "2026-07-01");
+
+    fireEvent.click(await cell("Robert Fugui"));
+
+    const entries = await madeUp();
+    expect(entries[1]).toContain(
+      "28 days were left in the Leave year to 31 Dec 2025: 23 days protected, and 5 days carried over.",
+    );
+    expect(entries[1]).toContain(
+      "Protected by Sickness, passed through: 3 days, to use by 30 Jun 2026.",
+    );
+    expect(entries[1]).toContain(
+      "Protected by Sickness: 20 days of the 40 Working days it covered, to use by 31 Dec 2027.",
+    );
+    expect(entries[1]).toContain(
+      "Fixed on 1 Jan 2026 by: Up to 5 days carry over, for 3 months; Protected days kept by Sickness, for 24 months; an Allowance of 25 days.",
+    );
+    expect(entries[1]).toContain(
+      "The Policy now says: Nothing carries over; no Protected days. That applies from the next Carry-over.",
+    );
+    expect(entries.slice(2, 6)).toEqual([
+      expect.stringMatching(/^Lapsed on 31 Mar 2026.*−4$/),
+      expect.stringMatching(/^Protected by Sickness.*\+3$/),
+      expect.stringMatching(/^Lapsed on 30 Jun 2026.*−3$/),
+      expect.stringMatching(/^Protected by Sickness.*\+20$/),
+    ]);
+  });
+});
