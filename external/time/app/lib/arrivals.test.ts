@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import {
   allowanceOf,
   arrivalCardsIn,
+  arrivalEntitlementsOf,
   arrivalLeavesOf,
   type ArrivalFacts,
   arrivalEditProblem,
@@ -16,6 +17,7 @@ import {
   blocksOf,
   countedText,
   outsideArrivalWindowNotes,
+  holidaysInside,
   outsideWindowOf,
   windowsText,
   windowExampleText,
@@ -419,6 +421,7 @@ describe("an Arrival's cards in a Leave year", () => {
     booked: 0,
     awaiting: 0,
     standing: [],
+    adjustments: [],
     ...over,
   });
   const arrival = (
@@ -475,6 +478,7 @@ describe("an Arrival's cards in a Leave year", () => {
         split:
           "4 weeks 2 days taken · 21 weeks 5 days booked · 2 weeks awaiting a decision",
         warning: undefined,
+        adjusted: [],
       },
     ]);
   });
@@ -609,6 +613,193 @@ describe("an Arrival's cards in a Leave year", () => {
       ),
     ).toHaveLength(1);
   });
+  const adjustment = (
+    over: Partial<FixedType["adjustments"][number]>,
+  ): FixedType["adjustments"][number] => ({
+    id: "j1",
+    amount: null,
+    extension: null,
+    reason: "Born at 30 weeks",
+    madeAt: "2027-03-20T10:00:00.000Z",
+    madeBy: { name: "Alice" },
+    ...over,
+  });
+
+  it("adds its Adjustments to the Allowance and the Window's close, saying each with its reason", () => {
+    const [card] = arrivalCardsIn(
+      [
+        arrival([
+          maternity({
+            ...booked,
+            adjustments: [
+              adjustment({
+                id: "j1",
+                amount: 8,
+                reason: "8 Holidays fall inside this leave",
+              }),
+              adjustment({ id: "j2", extension: 42 }),
+              adjustment({
+                id: "j3",
+                amount: -2,
+                extension: -7,
+                reason: "Two days were given twice",
+              }),
+            ],
+          }),
+        ]),
+      ],
+      year2027,
+      calendar,
+      "2027-03-17",
+    );
+
+    expect(card).toMatchObject({
+      allowance: 370,
+      left: 174,
+      figure: "24 weeks 6 days left",
+      of: "of 52 weeks 6 days",
+      // 9 March 2028, five weeks later.
+      window: { first: "2026-12-23", last: "2028-04-13" },
+      when: "Birth, due 10 Mar 2027 · take it by 13 Apr 2028",
+      adjusted: [
+        "Added 1 week 1 day: “8 Holidays fall inside this leave”.",
+        "Extended by 6 weeks: “Born at 30 weeks”.",
+        "Took away 2 days and shortened by 1 week: “Two days were given twice”.",
+      ],
+    });
+  });
+
+  it("never closes the Window before the Policy had it", () => {
+    const [card] = arrivalCardsIn(
+      [
+        arrival([
+          maternity({
+            ...booked,
+            adjustments: [
+              adjustment({ id: "j1", extension: 14 }),
+              adjustment({ id: "j2", extension: -21 }),
+            ],
+          }),
+        ]),
+      ],
+      year2027,
+      calendar,
+      "2027-03-17",
+    );
+    expect(card?.window.last).toBe("2028-03-09");
+  });
+
+  it("brings an ended Arrival back into the Leave year today falls in once an extension reopens its Window, its Lapse left again", () => {
+    const ended = arrival([
+      maternity({
+        counted: 196,
+        taken: 196,
+        standing: booked.standing,
+        adjustments: [adjustment({ extension: 42 })],
+      }),
+    ]);
+
+    expect(
+      arrivalCardsIn(
+        [ended],
+        { start: "2028-01-01", end: "2028-12-31" },
+        calendar,
+        "2028-04-01",
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        ended: false,
+        left: 168,
+        figure: "24 weeks left",
+        when: "Birth, due 10 Mar 2027 · take it by 20 Apr 2028",
+      }),
+    ]);
+  });
+});
+
+describe("a Worker's Arrivals in Entitlements", () => {
+  const fixed = (over: Partial<FixedType> = {}): FixedType => ({
+    typeId: "maternity",
+    setting: setting(),
+    counted: 14,
+    taken: 14,
+    booked: 0,
+    awaiting: 0,
+    standing: [piece("2027-03-22", "2027-04-04")],
+    adjustments: [],
+    ...over,
+  });
+  const arrival = (
+    id: string,
+    types: FixedType[],
+    over: Partial<ArrivalShown> = {},
+  ): ArrivalShown => ({
+    id,
+    kind: "birth",
+    children: 1,
+    expectedDate: "2027-03-10",
+    actualDate: null,
+    shown: true,
+    types,
+    ...over,
+  });
+
+  it("lists each Type an Arrival still shown fixed, ended or not, with the Policy's close, the extension and the Holidays inside its leave", () => {
+    const listed = arrivalEntitlementsOf(
+      [
+        arrival("a1", [
+          fixed({ adjustments: [] }),
+          // Fixed, but all its Time off Declined.
+          fixed({ typeId: "paternity", counted: 0, taken: 0, standing: [] }),
+        ]),
+        arrival("a2", [fixed()], { shown: false }),
+        arrival("a3", [fixed()], { expectedDate: "2024-01-10" }),
+      ],
+      calendar,
+      "2027-04-10",
+    );
+
+    expect(
+      listed.map(({ arrivalId, typeId, ended }) => ({
+        arrivalId,
+        typeId,
+        ended,
+      })),
+    ).toEqual([
+      { arrivalId: "a1", typeId: "maternity", ended: false },
+      { arrivalId: "a1", typeId: "paternity", ended: false },
+      { arrivalId: "a3", typeId: "maternity", ended: true },
+    ]);
+    expect(listed[0]).toMatchObject({
+      given: 364,
+      allowance: 364,
+      policyLast: "2028-03-09",
+      extension: 0,
+      // Good Friday and Easter Monday.
+      holidays: 2,
+      figure: "50 weeks left",
+    });
+  });
+});
+
+describe("Holidays inside leave for an Arrival", () => {
+  it("counts the Holidays on Working days its pieces cover, not those on a weekend or a Holiday that floats", () => {
+    expect(
+      holidaysInside(
+        [piece("2027-03-01", "2027-03-27"), piece("2027-03-29", "2027-04-04")],
+        {
+          ...calendar,
+          holidays: {
+            ...calendar.holidays,
+            // A Saturday, and a day no piece covers.
+            "2027-03-06": "Weekend holiday",
+            "2027-03-28": "Easter Sunday",
+          },
+          floatingHolidays: { "2027-03-03": "Floating day" },
+        },
+      ),
+    ).toBe(2);
+  });
 });
 
 describe("editing an Arrival", () => {
@@ -681,6 +872,7 @@ describe("an Arrival's Time off outside its Window", () => {
         taken: 0,
         booked: 0,
         awaiting: 0,
+        adjustments: [],
         // Monday 4 to Sunday 17 January: 9 days before it opens.
         standing: [piece("2027-01-04", "2027-01-17")],
       },
@@ -694,6 +886,7 @@ describe("an Arrival's Time off outside its Window", () => {
         taken: 0,
         booked: 0,
         awaiting: 0,
+        adjustments: [],
         // Monday 24 May to Friday 4 June: from 26 May, 8 Working days
         // after it ends on 25 May.
         standing: [piece("2027-05-24", "2027-06-04")],
@@ -731,6 +924,32 @@ describe("an Arrival's Time off outside its Window", () => {
         calendar,
       ),
     ).toEqual([]);
+  });
+
+  it("moves a Window its Adjustments extended by their extension too", () => {
+    const extended = {
+      ...born,
+      types: [
+        {
+          ...born.types[1]!,
+          adjustments: [
+            {
+              id: "j1",
+              amount: null,
+              extension: 14,
+              reason: "Born early",
+              madeAt: "2027-04-01T10:00:00.000Z",
+              madeBy: { name: "Alice" },
+            },
+          ],
+        },
+      ],
+    };
+    expect(windowsText(extended, names)).toEqual([
+      "Paternity leave may then be taken from 31 Mar 2027 to 8 Jun 2027.",
+    ]);
+    // Monday 24 May to Friday 4 June now falls inside.
+    expect(outsideArrivalWindowNotes(extended, names, calendar)).toEqual([]);
   });
 
   it("says what each Type's Window becomes", () => {

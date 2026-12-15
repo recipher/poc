@@ -298,6 +298,80 @@ describe("time_app", () => {
     ).rejects.toThrow(/time_off_arrival_worker_fkey/);
   });
 
+  it("can add Adjustments to an Arrival's Type, never change or delete one, and only to a setting it fixed", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<{ inserts: boolean; deletes: boolean }>`
+      select has_table_privilege('time_app', 'arrival_adjustments', 'insert') as inserts,
+        has_table_privilege('time_app', 'arrival_adjustments', 'delete') as deletes
+    `.execute(owner);
+    expect(rows).toEqual([{ inserts: true, deletes: false }]);
+
+    const by = { id: "system", name: "System", email: "" };
+    const workerId = "01KH00000000000000000000BW";
+    const arrivalId = "01KH00000000000000000000BR";
+    const typeId = "01KH00000000000000000000BT";
+    await sql`insert into types (id, name, family, created_by, updated_by) values (${typeId}, 'Arrival adjustments leave', 'leave', ${JSON.stringify(by)}, ${JSON.stringify(by)})`.execute(
+      owner,
+    );
+    await app
+      .insertInto("arrivals")
+      .values({
+        id: arrivalId,
+        workerId,
+        kind: "birth",
+        children: 1,
+        expectedDate: "2027-03-10",
+        createdBy: by,
+        updatedBy: by,
+      })
+      .execute();
+    // No setting fixed for the Type yet: nothing to adjust.
+    const adjustment = {
+      id: "01KH00000000000000000000B1",
+      arrivalId,
+      typeId,
+      extensionDays: 42,
+      reason: "Born at 30 weeks",
+      madeBy: by,
+    };
+    await expect(
+      app.insertInto("arrivalAdjustments").values(adjustment).execute(),
+    ).rejects.toThrow(/arrival_adjustments_arrival_type_fkey/);
+    await app
+      .insertInto("arrivalTypes")
+      .values({
+        arrivalId,
+        typeId,
+        unit: "weeks",
+        allowance: "52",
+        windowOpensWeeks: 11,
+        windowCloses: 1,
+        windowClosesUnit: "years",
+      })
+      .execute();
+    await app.insertInto("arrivalAdjustments").values(adjustment).execute();
+    // Neither an amount nor an extension is no Adjustment.
+    await expect(
+      app
+        .insertInto("arrivalAdjustments")
+        .values({
+          ...adjustment,
+          id: "01KH00000000000000000000B2",
+          extensionDays: null,
+        })
+        .execute(),
+    ).rejects.toThrow(/arrival_adjustments_something_check/);
+    // Insert-only: not even the owner changes one.
+    await expect(
+      owner
+        .updateTable("arrivalAdjustments")
+        .set({ reason: "Changed" })
+        .where("id", "=", adjustment.id)
+        .execute(),
+    ).rejects.toThrow(/never changed/);
+  });
+
   it("can add to and change Timesheet days but never delete them", async () => {
     await grantAppRole(owner, "time", "time_app");
 
@@ -339,12 +413,18 @@ describe("time_app", () => {
         has_table_privilege('time_app', t, 'insert') as inserts,
         has_table_privilege('time_app', t, 'update') as updates,
         has_table_privilege('time_app', t, 'delete') as deletes
-      from unnest(array['carry_over_go_live', 'carry_overs']) as t
+      from unnest(array['carry_over_go_live', 'carry_over_protected_days', 'carry_overs']) as t
       order by t
     `.execute(owner);
     expect(rows).toEqual([
       {
         table: "carry_over_go_live",
+        inserts: true,
+        updates: true,
+        deletes: false,
+      },
+      {
+        table: "carry_over_protected_days",
         inserts: true,
         updates: true,
         deletes: false,

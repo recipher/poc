@@ -21,7 +21,13 @@ import { OutsideNotes } from "../components/outside-notes";
 import { TimeOffDetail } from "../components/time-off-detail";
 import { TimeOffForm, type TimeOffDraft } from "../components/time-off-form";
 import { CalendarKey, YearCalendar } from "../components/year-calendar";
-import { Decide, type Decider, RequestCard } from "../components/request-card";
+import {
+  ArrivalRequestsCard,
+  Decide,
+  type Decider,
+  RequestCard,
+  UndecidedNotice,
+} from "../components/request-card";
 import { approverTimeOffAction } from "../data/time-off-actions.server";
 import { timeDataContext } from "../data/workers.server";
 import { approverMay } from "../lib/approver-time-off";
@@ -34,7 +40,10 @@ import { shortDayText } from "../lib/days";
 import { keepTeamSearch } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
-import { requestsToDecideOf } from "../lib/requests-to-decide.server";
+import {
+  decisionCardsOf,
+  requestsToDecideOf,
+} from "../lib/requests-to-decide.server";
 import { workerYearOf } from "../lib/worker-year.server";
 
 import type { Route } from "./+types/team-worker-time-off";
@@ -88,7 +97,7 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
     path,
     own,
     decider,
-    requests,
+    requests: decisionCardsOf(requests, year.view.arrivals),
     ...year.view,
     // What the User may record for them: Leave, and anything needing
     // approval, only when they decide the Worker's time.
@@ -123,7 +132,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  * Time off, or one in the list, opens it in a dialog (`?timeoff=<id>`).
  * Each Requested request is a card above the calendar, to approve or
  * decline there or in the dialog, where the Approver also corrects,
- * cancels or ends what's opened. "Record time off", or clicking a first
+ * cancels or ends what's opened; everything asked for one Arrival shares
+ * one card, decided together or one by one. "Record time off", or clicking a first
  * and a last free day on the calendar, records Time off for the Worker in
  * a dialog with My time off's form. On the User's own page, it says it isn't
  * theirs to decide or record, and an Archived Worker gets no new Time off.
@@ -263,16 +273,26 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
           <h2 id="to-decide" className="font-medium">
             To decide
           </h2>
-          {requests.map((request) => (
-            <RequestCard
-              key={request.id}
-              request={request}
-              workerName={worker.name}
-              decider={decider}
-            />
-          ))}
+          {requests.map((card) =>
+            card.kind === "arrival" ? (
+              <ArrivalRequestsCard
+                key={card.arrivalId}
+                card={card}
+                workerName={worker.name}
+                decider={decider}
+              />
+            ) : (
+              <RequestCard
+                key={card.request.id}
+                request={card.request}
+                workerName={worker.name}
+                decider={decider}
+              />
+            ),
+          )}
         </section>
       )}
+      <UndecidedNotice />
       {awaitingLast && (
         <p className="flex items-center gap-2 text-sm" aria-live="polite">
           Recording from {shortDayText(draft.firstDay)}: click the last day.
@@ -351,7 +371,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                 decider === "decide" && (
                   <Decide
                     key={opened.id}
-                    id={opened.id}
+                    ids={[opened.id]}
                     workerName={worker.name}
                   />
                 )

@@ -1513,3 +1513,73 @@ describe("A Leave year's end in words", () => {
     });
   });
 });
+
+describe("An Entitlement with Protected days", () => {
+  // 5 carried for 3 months, 3 kept for Sickness passing through to 30
+  // June, and 20 newly kept for Maternity leave to 31 December 2027.
+  const withParts: CarryOver = {
+    ...carryOver(5, 25, 3),
+    leftOver: 28,
+    protectedDays: [
+      {
+        protectorTypeId: "sickness",
+        protectorName: "Sickness",
+        passing: true,
+        expiryMonths: 18,
+        useBy: "2026-06-30",
+        days: 3,
+        remindedAt: null,
+      },
+      {
+        protectorTypeId: "maternity",
+        protectorName: "Maternity leave",
+        passing: false,
+        expiryMonths: 24,
+        useBy: "2027-12-31",
+        covered: 40,
+        coveredInWeeks: 40,
+        days: 20,
+        remindedAt: null,
+      },
+    ],
+  };
+  const entitlement = (today: string) =>
+    entitlementOf({
+      allowance: 25,
+      bounds: year2026,
+      employment: { startDate: "2020-03-01" },
+      carryOvers: [withParts],
+      use: {
+        days: [
+          {
+            typeId: "annual",
+            state: "approved",
+            date: "2026-01-19",
+            amount: 1,
+          },
+        ],
+        today,
+      },
+    });
+
+  it("adds each part to the sum, and takes off what lapsed of them", () => {
+    expect(sumText(entitlement("2026-02-09"))).toBe(
+      "25 +5 carried +3 protected +20 protected",
+    );
+    expect(sumText(entitlement("2026-07-01"))).toBe(
+      "25 +5 carried +3 protected +20 protected −7 lapsed",
+    );
+  });
+
+  it("says how each part is made up and used, in sentences", () => {
+    expect(madeUpText("Annual leave", entitlement("2026-02-09"))).toEqual([
+      "The Policy gives 25 days of Annual leave a Leave year.",
+      "5 days carried over from the Leave year to 31 Dec 2025: all that was left beside the Protected days.",
+      "Carried-over days are used first, until 31 Mar 2026. Time off up to then uses 1 day of them, so 4 days will lapse unless more is taken by then.",
+      "3 days protected by Sickness, passed through from the Leave year to 31 Dec 2025.",
+      "They’re used before this year’s own, until 30 Jun 2026: 3 days will lapse unless taken by then.",
+      "20 days protected by Maternity leave from the Leave year to 31 Dec 2025.",
+      "They’re used after this year’s own, and what’s left of them carries over, to use by 31 Dec 2027.",
+    ]);
+  });
+});

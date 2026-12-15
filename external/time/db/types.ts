@@ -65,6 +65,17 @@ export interface Adjustments {
   workerId: string;
 }
 
+export interface ArrivalAdjustments {
+  amount: Numeric | null;
+  arrivalId: string;
+  extensionDays: number | null;
+  id: string;
+  madeAt: Generated<Timestamp>;
+  madeBy: Author;
+  reason: string;
+  typeId: string;
+}
+
 export interface Arrivals {
   actualDate: string | null;
   children: number;
@@ -96,6 +107,19 @@ export interface CarryOverGoLive {
   goLive: string;
 }
 
+export interface CarryOverProtectedDays {
+  carryOverId: string;
+  covered: Numeric | null;
+  coveredInWeeks: Numeric | null;
+  days: Numeric;
+  expiryMonths: number | null;
+  id: string;
+  passing: boolean;
+  protectorTypeId: string;
+  remindedAt: Timestamp | null;
+  useBy: string | null;
+}
+
 export interface CarryOvers {
   allowance: Numeric;
   anchor: string;
@@ -108,6 +132,7 @@ export interface CarryOvers {
   id: string;
   leftOver: Numeric;
   madeAt: Generated<Timestamp>;
+  protectedDays: Generated<Numeric>;
   remindedAt: Timestamp | null;
   typeId: string;
   version: Generated<number>;
@@ -302,9 +327,11 @@ export interface WorkingWeekCopies {
 export interface DB {
   accountCopies: AccountCopies;
   adjustments: Adjustments;
+  arrivalAdjustments: ArrivalAdjustments;
   arrivals: Arrivals;
   arrivalTypes: ArrivalTypes;
   carryOverGoLive: CarryOverGoLive;
+  carryOverProtectedDays: CarryOverProtectedDays;
   carryOvers: CarryOvers;
   history: History;
   holidayCountryYears: HolidayCountryYears;

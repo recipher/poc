@@ -1783,6 +1783,107 @@ describe("asking for leave for an Arrival", () => {
   });
 });
 
+describe("Balances with Protected days", () => {
+  /** The Annual leave card, once it shows. */
+  const card = async () =>
+    within(
+      within(await screen.findByRole("region", { name: "Balances" })).getByRole(
+        "listitem",
+      ),
+    );
+  // 5 days carried to use by 31 March, 3 kept for Sickness passing
+  // through to use by 30 June, and 20 newly kept for Sickness to use by
+  // 31 December 2027; Time off on 19 and 20 January uses 2 carried days.
+  const robert = worker("Robert Fugui");
+
+  beforeAll(async () => {
+    await carriedInto2026(robert.id, "01KH000000000000000000PR01", {
+      days: 5,
+      leftOver: 28,
+    });
+    const { id: sicknessId } = await owner
+      .selectFrom("types")
+      .select("id")
+      .where("name", "=", "Sickness")
+      .executeTakeFirstOrThrow();
+    await owner
+      .updateTable("carryOvers")
+      .set({ protectedDays: "23" })
+      .where("id", "=", "01KH000000000000000000PR01")
+      .execute();
+    await owner
+      .insertInto("carryOverProtectedDays")
+      .values([
+        {
+          id: "01KH000000000000000000PR02",
+          carryOverId: "01KH000000000000000000PR01",
+          protectorTypeId: sicknessId,
+          passing: true,
+          expiryMonths: 18,
+          useBy: "2026-06-30",
+          days: "3",
+        },
+        {
+          id: "01KH000000000000000000PR03",
+          carryOverId: "01KH000000000000000000PR01",
+          protectorTypeId: sicknessId,
+          passing: false,
+          expiryMonths: 24,
+          useBy: "2027-12-31",
+          covered: "40",
+          coveredInWeeks: "0",
+          days: "20",
+        },
+      ])
+      .execute();
+    await recorded(robert.id, "01KH000000000000000000PR04", [
+      "2026-01-19",
+      "2026-01-20",
+    ]);
+  });
+
+  it("has a row for each part, in the order they're used, with its reason and use-by date", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(robert),
+      today: "2026-02-09",
+    });
+
+    const balance = await card();
+    expect(balance.getByText("51 days left")).toBeVisible();
+    expect(balance.getByText("of 53 days")).toBeVisible();
+    const labels = balance
+      .getAllByText(/^(Carried over|This year’s|Protected by Sickness)$/)
+      .map((label) => label.textContent);
+    expect(labels).toEqual([
+      "Carried over",
+      "Protected by Sickness",
+      "This year’s",
+      "Protected by Sickness",
+    ]);
+    expect(balance.getByText("3 of 5 left")).toBeVisible();
+    expect(balance.getByText("use by 30 June 2026")).toBeVisible();
+    expect(balance.getByText("25 of 25 left")).toBeVisible();
+    expect(balance.getByText("20 of 20 left")).toBeVisible();
+    expect(balance.getByText("use by 31 December 2027")).toBeVisible();
+  });
+
+  it("forecasts the year's end with the Protected days that outlast it, leaving out those that lapsed", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(robert),
+      today: "2026-10-01",
+    });
+
+    const balance = await card();
+    // 3 carried and 3 Protected days unused lapsed: 45 left.
+    expect(balance.getByText("45 days left")).toBeVisible();
+    expect(
+      balance.getByText(
+        "20 Protected days will carry over · 25 days will lapse",
+      ),
+    ).toBeVisible();
+  });
+});
+
 describe("an Arrival's cards", () => {
   const sita = worker("Sita Gurung");
   const sitaUser = { id: "auth0|sita", name: "Sita Gurung", email: sita.email };
@@ -1872,6 +1973,51 @@ describe("an Arrival's cards", () => {
       ),
     ).toHaveClass("text-amber-700");
     expect(asking.getByRole("button", { name: "Request leave" })).toBeEnabled();
+  });
+
+  it("adds an Adjustment to the card and the form, saying it with its reason", async () => {
+    const [arrival] = await createTimeOffData(
+      db,
+      sitaUser,
+      memoryPublisher(),
+    ).arrivals(sita.id, "2026-06-15");
+    const made = await createEntitlementsData(
+      db,
+      { id: "auth0|alice", name: "Alice", email: "alice@example.com" },
+      memoryPublisher(),
+    ).addArrivalAdjustment({
+      workerId: sita.id,
+      arrivalId: arrival!.id,
+      typeId: arrival!.types[0]!.typeId,
+      amount: 14,
+      extension: 14,
+      reason: "Born early",
+    });
+    if (!made.ok) throw new Error(`Refused: ${made.failure}`);
+    renderAt("/my-time-off/2026", data, ownerOf(sita));
+
+    const balances = await screen.findByRole("region", { name: "Balances" });
+    const card = within(balances).getByRole("listitem", {
+      name: "Paternity leave, Birth, due 7 Sept 2026",
+    });
+    expect(card).toHaveTextContent("3 weeks left of 4 weeks");
+    expect(card).toHaveTextContent("take it by 15 Nov 2026");
+    expect(card).toHaveTextContent(
+      "Added 2 weeks and extended by 2 weeks: “Born early”.",
+    );
+
+    // Past the close the Policy gave, inside the one extended.
+    const asking = await pick(
+      "Monday 2 November 2026",
+      "Sunday 8 November 2026",
+    );
+    await chooseOption(asking, "Type", "Paternity leave");
+    const counts = asking.getByRole("region", { name: "What it counts" });
+    await waitFor(() =>
+      expect(counts).toHaveTextContent(
+        "Leaves 2 weeks of 4 weeks, to take by 15 Nov 2026.",
+      ),
+    );
   });
 });
 

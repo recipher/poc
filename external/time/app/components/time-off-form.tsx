@@ -21,6 +21,8 @@ import {
   type ArrivalShown,
   arrivalWindowOf,
   mayEditArrival,
+  fixedAllowanceOf,
+  fixedWindowOf,
   blocksOf,
   countedText,
   outsideWindowOf,
@@ -176,7 +178,9 @@ export function TimeOffForm({
     };
   const window =
     setting && isIsoDate(arrivalDates.expectedDate)
-      ? arrivalWindowOf(arrivalDates, setting)
+      ? fixed
+        ? fixedWindowOf(arrivalDates, fixed)
+        : arrivalWindowOf(arrivalDates, setting)
       : undefined;
   const children =
     edited?.children ?? arrival?.children ?? Number(fresh.children);
@@ -227,7 +231,9 @@ export function TimeOffForm({
       ? arrivalLeavesOf({
           typeName: type.name,
           unit: setting.unit,
-          allowance: allowanceOf(setting, children > 0 ? children : 1),
+          allowance: fixed
+            ? fixedAllowanceOf(fixed, children)
+            : allowanceOf(setting, children > 0 ? children : 1),
           mostBlocks: setting.mostBlocks,
           counted: fixed?.counted ?? 0,
           asking: counted.total,

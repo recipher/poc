@@ -1,0 +1,324 @@
+// Protected days (ADR 0085): a Carry-over's parts kept beyond its cap,
+// read with it, measured from the protecting Types' Standing Time off in
+// the closed year, and written when it's made or fixed again.
+import { newId } from "@poc/db";
+import { sql, type Kysely, type Transaction } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import type { StandingDay } from "../lib/balances.ts";
+import type { CarryOver, ProtectedPart } from "../lib/carry-overs.ts";
+import { mondayToFriday } from "../lib/days.ts";
+import type { LeaveYearBounds } from "../lib/leave-year.ts";
+import type { CoveringProtector, PassingPart } from "../lib/protected-days.ts";
+import { countTimeOff } from "../lib/time-off.ts";
+import type { WorkingCalendar } from "../lib/working-days.ts";
+import { calendarFor } from "./time-off-core.server.ts";
+
+/** A part as stored, with whose Carry-over it is. */
+export type StoredPart = ProtectedPart & { id: string; carryOverId: string };
+
+/**
+ * The parts of the Carry-overs with `carryOverIds`, by Carry-over, in the
+ * order they were filled: those passing through, the longest use-by date
+ * first, then those newly Protected, the longest expiry first (for good
+ * longest of all), each by its protecting Type's id on a tie.
+ */
+export async function readParts(
+  on: Kysely<DB>,
+  carryOverIds: readonly string[],
+): Promise<Map<string, StoredPart[]>> {
+  const byCarryOver = new Map<string, StoredPart[]>();
+  if (carryOverIds.length === 0) return byCarryOver;
+  const rows = await on
+    .selectFrom("carryOverProtectedDays")
+    .innerJoin("types", "types.id", "carryOverProtectedDays.protectorTypeId")
+    .select([
+      "carryOverProtectedDays.id",
+      "carryOverProtectedDays.carryOverId",
+      "carryOverProtectedDays.protectorTypeId",
+      "types.name as protectorName",
+      "carryOverProtectedDays.passing",
+      "carryOverProtectedDays.expiryMonths",
+      "carryOverProtectedDays.useBy",
+      "carryOverProtectedDays.covered",
+      "carryOverProtectedDays.coveredInWeeks",
+      "carryOverProtectedDays.days",
+      "carryOverProtectedDays.remindedAt",
+    ])
+    .where(
+      "carryOverProtectedDays.carryOverId",
+      "=",
+      sql<string>`any(${[...carryOverIds]}::text[])`,
+    )
+    .execute();
+  const parts = rows
+    .map((row): StoredPart => ({
+      id: row.id,
+      carryOverId: row.carryOverId,
+      protectorTypeId: row.protectorTypeId,
+      protectorName: row.protectorName,
+      passing: row.passing,
+      expiryMonths: row.expiryMonths,
+      useBy: row.useBy,
+      ...(row.covered === null
+        ? {}
+        : {
+            covered: Number(row.covered),
+            coveredInWeeks: Number(row.coveredInWeeks ?? 0),
+          }),
+      days: Number(row.days),
+      remindedAt: row.remindedAt === null ? null : row.remindedAt.toISOString(),
+    }))
+    .sort(fillOrder);
+  for (const part of parts) {
+    byCarryOver.set(part.carryOverId, [
+      ...(byCarryOver.get(part.carryOverId) ?? []),
+      part,
+    ]);
+  }
+  return byCarryOver;
+}
+
+/** Later first, none (for good) latest of all. */
+const laterFirst = (a: string | number | null, b: string | number | null) =>
+  a === b ? 0 : a === null ? -1 : b === null ? 1 : a > b ? -1 : 1;
+
+/** The order parts are filled in, as `fillCarryOver` fills them. */
+const fillOrder = (a: StoredPart, b: StoredPart) =>
+  Number(a.passing === false) - Number(b.passing === false) ||
+  (a.passing
+    ? laterFirst(a.useBy, b.useBy)
+    : laterFirst(a.expiryMonths, b.expiryMonths)) ||
+  (a.protectorTypeId < b.protectorTypeId
+    ? -1
+    : a.protectorTypeId > b.protectorTypeId
+      ? 1
+      : 0);
+
+/**
+ * The parts of `carryOvers`, which count in the Leave year `bounds`, that
+ * outlast it, with how many of their days Standing Time off left unused
+ * (`partUses`, in their order): what passes into the Carry-over out of
+ * the year.
+ */
+export function passingOf(
+  carryOvers: readonly CarryOver[],
+  partUses: readonly (readonly { unused: number }[])[] | undefined,
+  bounds: LeaveYearBounds,
+): PassingPart[] {
+  return carryOvers.flatMap((carryOver, index) =>
+    (carryOver.protectedDays ?? []).flatMap((part, partIndex) => {
+      if (part.useBy !== null && part.useBy <= bounds.end) return [];
+      const unused = partUses?.[index]?.[partIndex]?.unused ?? part.days;
+      return [
+        {
+          protectorTypeId: part.protectorTypeId,
+          protectorName: part.protectorName,
+          expiryMonths: part.expiryMonths,
+          useBy: part.useBy,
+          remindedAt: part.remindedAt,
+          unused,
+        },
+      ];
+    }),
+  );
+}
+
+/** Monday to Friday with no Holidays, where Time holds no Working days. */
+const plainWeek: WorkingCalendar = {
+  workingWeek: [...mondayToFriday],
+  holidays: {},
+  closures: {},
+  workedHolidays: {},
+  floatingHolidays: {},
+};
+
+/**
+ * The Working days the Worker's Standing Time off of each of `typeIds`
+ * covered in the Leave year `bounds`, Half days as halves, by Type: from
+ * their Standing `days` (which leave for an Arrival isn't in) plus leave
+ * for an Arrival in Working days, from its counted days (`inDays`); and
+ * leave for an Arrival in weeks, counted now by the Worker's Working days,
+ * Monday to Friday where Time holds none (`inWeeks`, ADR 0084).
+ */
+export async function coveredBy(
+  trx: Transaction<DB>,
+  {
+    workerId,
+    bounds,
+    typeIds,
+    days,
+  }: {
+    workerId: string;
+    bounds: LeaveYearBounds;
+    typeIds: readonly string[];
+    days: readonly StandingDay[];
+  },
+): Promise<Map<string, { inDays: number; inWeeks: number }>> {
+  const covered = new Map(
+    typeIds.map((typeId) => [typeId, { inDays: 0, inWeeks: 0 }]),
+  );
+  if (typeIds.length === 0) return covered;
+  for (const day of days) {
+    if (day.date < bounds.start || day.date > bounds.end) continue;
+    const entry = covered.get(day.typeId);
+    if (entry) entry.inDays += day.amount;
+  }
+  const arrivalLeave = await trx
+    .selectFrom("timeOff")
+    .innerJoin("arrivalTypes", (join) =>
+      join
+        .onRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
+        .onRef("arrivalTypes.typeId", "=", "timeOff.typeId"),
+    )
+    .select([
+      "timeOff.id",
+      "timeOff.typeId",
+      "timeOff.firstDay",
+      "timeOff.lastDay",
+      "arrivalTypes.unit",
+    ])
+    .where("timeOff.workerId", "=", workerId)
+    .where("timeOff.state", "in", ["requested", "approved", "recorded"])
+    .where("timeOff.typeId", "=", sql<string>`any(${[...typeIds]}::text[])`)
+    .where("timeOff.firstDay", "<=", bounds.end)
+    .where("timeOff.lastDay", ">=", bounds.start)
+    .execute();
+  const inDays = arrivalLeave.filter(({ unit }) => unit === "days");
+  if (inDays.length > 0) {
+    const counted = await trx
+      .selectFrom("timeOffDays")
+      .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
+      .select(["timeOff.typeId", "timeOffDays.amount"])
+      .where(
+        "timeOffDays.timeOffId",
+        "=",
+        sql<string>`any(${inDays.map(({ id }) => id)}::text[])`,
+      )
+      .where("timeOffDays.date", ">=", bounds.start)
+      .where("timeOffDays.date", "<=", bounds.end)
+      .execute();
+    for (const { typeId, amount } of counted) {
+      covered.get(typeId)!.inDays += Number(amount);
+    }
+  }
+  const inWeeks = arrivalLeave.filter(({ unit }) => unit === "weeks");
+  if (inWeeks.length > 0) {
+    const calendar =
+      (await calendarFor(trx, workerId, bounds.start, bounds.end)) ?? plainWeek;
+    for (const leave of inWeeks) {
+      const { total } = countTimeOff(calendar, {
+        firstDay: leave.firstDay > bounds.start ? leave.firstDay : bounds.start,
+        lastDay: leave.lastDay! < bounds.end ? leave.lastDay! : bounds.end,
+        startsAfternoon: false,
+        endsMorning: false,
+      });
+      covered.get(leave.typeId)!.inWeeks += total;
+    }
+  }
+  return covered;
+}
+
+/**
+ * The protecting Types of a rule, each with what it covered: `covered`'s
+ * count, where given, else, for a Carry-over fixed again for another
+ * cause, what its `stored` parts counted inside leave in weeks.
+ */
+export function coveringOf(
+  protectors: readonly { typeId: string; expiryMonths: number | null }[],
+  names: (typeId: string) => string,
+  covered: Map<string, { inDays: number; inWeeks: number }>,
+  storedInWeeks?: (typeId: string) => number,
+): CoveringProtector[] {
+  return protectors.map(({ typeId, expiryMonths }) => {
+    const count = covered.get(typeId) ?? { inDays: 0, inWeeks: 0 };
+    const inWeeks = storedInWeeks ? storedInWeeks(typeId) : count.inWeeks;
+    return {
+      typeId,
+      name: names(typeId),
+      expiryMonths,
+      covered: count.inDays + inWeeks,
+      coveredInWeeks: inWeeks,
+    };
+  });
+}
+
+/** One part's key: its protecting Type, whether it passes through, its date. */
+const keyOf = (
+  part: Pick<ProtectedPart, "protectorTypeId" | "passing" | "useBy">,
+) => `${part.protectorTypeId}|${part.passing}|${part.useBy ?? ""}`;
+
+/**
+ * Writes `parts` as the Carry-over with `carryOverId`'s, in `trx`, beside
+ * those it has (`stored`): each matched by its protecting Type, whether it
+ * passes through and its use-by date is updated, keeping its reminded mark
+ * where it has one; any other is added, unless it passes through keeping
+ * nothing. None is ever deleted: one no longer filled keeps nothing.
+ * Resolves to the parts as they now stand, in `parts`' order then the rest.
+ */
+export async function writeParts(
+  trx: Transaction<DB>,
+  carryOverId: string,
+  parts: readonly ProtectedPart[],
+  stored: readonly StoredPart[] = [],
+): Promise<ProtectedPart[]> {
+  const left = new Map(stored.map((part) => [keyOf(part), part]));
+  const written: ProtectedPart[] = [];
+  for (const part of parts) {
+    const there = left.get(keyOf(part));
+    left.delete(keyOf(part));
+    const remindedAt = there?.remindedAt ?? part.remindedAt;
+    const values = {
+      expiryMonths: part.expiryMonths,
+      covered: part.covered === undefined ? null : String(part.covered),
+      coveredInWeeks:
+        part.coveredInWeeks === undefined ? null : String(part.coveredInWeeks),
+      days: String(part.days),
+      remindedAt: remindedAt === null ? null : new Date(remindedAt),
+    };
+    if (there) {
+      await trx
+        .updateTable("carryOverProtectedDays")
+        .set(values)
+        .where("id", "=", there.id)
+        .execute();
+    } else if (part.passing && part.days === 0) {
+      continue;
+    } else {
+      await trx
+        .insertInto("carryOverProtectedDays")
+        .values({
+          id: newId(),
+          carryOverId,
+          protectorTypeId: part.protectorTypeId,
+          passing: part.passing,
+          useBy: part.useBy,
+          ...values,
+        })
+        .execute();
+    }
+    written.push({ ...part, remindedAt });
+  }
+  for (const part of left.values()) {
+    if (part.days !== 0) {
+      await trx
+        .updateTable("carryOverProtectedDays")
+        .set({ days: "0" })
+        .where("id", "=", part.id)
+        .execute();
+    }
+    written.push({
+      protectorTypeId: part.protectorTypeId,
+      protectorName: part.protectorName,
+      passing: part.passing,
+      expiryMonths: part.expiryMonths,
+      useBy: part.useBy,
+      ...(part.covered === undefined
+        ? {}
+        : { covered: part.covered, coveredInWeeks: part.coveredInWeeks ?? 0 }),
+      days: 0,
+      remindedAt: part.remindedAt,
+    });
+  }
+  return written;
+}
