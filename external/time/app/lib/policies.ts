@@ -41,12 +41,12 @@ export type BackdatingKind = "none" | "days" | "unlimited";
 export type Backdating = "none" | "unlimited" | number;
 
 /**
- * What a Type that counts does with a Worker's Balance when their Leave
- * year ends: the most days that carry over, in whole and half days from
- * 0.5, or `null`, nothing carrying and everything left a Lapse; for how
- * many months into the next Leave year they last, 1 to 11, or `null`, for
- * good, only with a cap; and whether a deficit carries over, or is written
- * off, whatever the cap.
+ * What a Type that counts per Leave year does with a Worker's Balance
+ * when their Leave year ends: the most days that carry over, in whole and
+ * half days from 0.5, or `null`, nothing carrying and everything left a
+ * Lapse; for how many months into the next Leave year they last, 1 to 11,
+ * or `null`, for good, only with a cap; and whether a deficit carries
+ * over, or is written off, whatever the cap.
  */
 export interface CarryOverRule {
   cap: number | null;
@@ -55,8 +55,8 @@ export interface CarryOverRule {
 }
 
 /**
- * The rule of a Type that carries nothing and writes a deficit off: the
- * seeded Default Policy's, and a Type's that doesn't count.
+ * The rule of a Type that carries nothing and writes a deficit off, as
+ * the seeded Default Policy's Types that count per Leave year have it.
  */
 export const noCarryOver = {
   cap: null,
@@ -65,17 +65,41 @@ export const noCarryOver = {
 } as const satisfies CarryOverRule;
 
 /**
+ * How a Type counts against an Entitlement, as a Policy sets it: not at
+ * all, or per Leave year, with an Allowance a Leave year in whole and half
+ * days, 0 allowed, and a carry-over rule. Only a Type that counts per
+ * Leave year has either.
+ */
+export type Counting =
+  | { per: "none" }
+  | { per: "leaveYear"; allowance: number; carryOver: CarryOverRule };
+
+/** The ways a Type may count, as `Counting`'s `per` names them. */
+export type CountingPer = Counting["per"];
+
+/** A Type that doesn't count. */
+export const doesNotCount = { per: "none" } as const satisfies Counting;
+
+/**
+ * What `cases` makes of `counting`, by how it counts: one case for each
+ * way a Type may count, so a new way fails the typecheck wherever it
+ * isn't handled.
+ */
+export const byCounting = <R>(
+  counting: Counting,
+  cases: {
+    [P in CountingPer]: (counting: Extract<Counting, { per: P }>) => R;
+  },
+): R => (cases[counting.per] as (counting: Counting) => R)(counting);
+
+/**
  * All of one Type's settings in a Policy, set together: whether it needs
- * approval in advance, how far it may be backdated, its Allowance in whole
- * and half days, 0 allowed, or `null` when it doesn't count against an
- * Entitlement, and its carry-over rule, `noCarryOver` when it doesn't
- * count.
+ * approval in advance, how far it may be backdated, and how it counts.
  */
 export interface TypeSettings {
   approval: boolean;
   backdating: Backdating;
-  allowance: number | null;
-  carryOver: CarryOverRule;
+  counting: Counting;
 }
 
 /** What one Policy says of one Type: its settings, or that it withdraws it. */
@@ -90,14 +114,12 @@ export const familyDefaults = {
   leave: {
     approval: true,
     backdating: "none",
-    allowance: 20,
-    carryOver: noCarryOver,
+    counting: { per: "leaveYear", allowance: 20, carryOver: noCarryOver },
   },
   absence: {
     approval: false,
     backdating: "unlimited",
-    allowance: null,
-    carryOver: noCarryOver,
+    counting: doesNotCount,
   },
 } as const satisfies Record<Family, TypeSettings>;
 
@@ -229,12 +251,14 @@ export const backdatingText = ({ backdating }: TypeSettings) =>
       : `Backdated up to ${daysText(backdating)}`;
 
 /** Whether a Type counts, and its Allowance, as a cell says it. */
-export const allowanceText = ({ allowance }: TypeSettings) =>
-  allowance === null
-    ? "Doesn’t count"
-    : allowance === 0
-      ? "Counts, no Allowance"
-      : `${daysText(allowance)} a year`;
+export const allowanceText = ({ counting }: TypeSettings) =>
+  byCounting(counting, {
+    none: () => "Doesn’t count",
+    leaveYear: ({ allowance }) =>
+      allowance === 0
+        ? "Counts, no Allowance"
+        : `${daysText(allowance)} a year`,
+  });
 
 /** Months as the pages say them: "1 month", "3 months". */
 export const monthsText = (months: number) =>
@@ -292,9 +316,11 @@ export function entrySummary(entry: PolicyEntry | undefined) {
   if (entry === undefined) return "Not offered";
   if (entry === "withdrawn") return "Withdrawn";
   const settings = `${allowanceText(entry)}, ${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
-  return entry.allowance === null
-    ? settings
-    : `${settings}, ${carryOverText(entry.carryOver, ", ").toLowerCase()}`;
+  return byCounting(entry.counting, {
+    none: () => settings,
+    leaveYear: ({ carryOver }) =>
+      `${settings}, ${carryOverText(carryOver, ", ").toLowerCase()}`,
+  });
 }
 
 /** The months a carry-over rule's expiry may be, short of for good. */

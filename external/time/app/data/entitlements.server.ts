@@ -18,6 +18,7 @@ import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
+import { byCounting } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import { carryOverRecord, readCarryOvers } from "./carry-overs.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
@@ -427,7 +428,13 @@ export function createEntitlementsData(
         accountArchived: worker.accountArchived,
       });
       const offered = policy.types.find(({ type }) => type.id === input.typeId);
-      if (offered?.settings.allowance == null) {
+      const counted =
+        offered &&
+        byCounting(offered.settings.counting, {
+          none: () => false,
+          leaveYear: () => true,
+        });
+      if (!counted) {
         return { ok: false, failure: "typeNotCounted" };
       }
       const year =

@@ -20,6 +20,7 @@ import {
 } from "../lib/effective-policy.ts";
 import { floatingHolidaysCount, floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
+import { byCounting } from "../lib/policies.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -220,8 +221,11 @@ export async function makeCarryOvers(
     if (bounds.end < goLive) continue;
     if (worker.startDate > anchor) continue;
     if (worker.leavingDate !== null && worker.leavingDate < anchor) continue;
-    const counting = policy.types.filter(
-      ({ settings }) => settings.allowance !== null,
+    const carrying = policy.types.filter(({ settings }) =>
+      byCounting(settings.counting, {
+        none: () => false,
+        leaveYear: () => true,
+      }),
     );
     const there = await db
       .selectFrom("carryOvers")
@@ -230,7 +234,7 @@ export async function makeCarryOvers(
       .where("anchor", "=", anchor)
       .execute();
     const has = new Set(there.map(({ typeId }) => typeId));
-    if (counting.every(({ type }) => has.has(type.id))) continue;
+    if (carrying.every(({ type }) => has.has(type.id))) continue;
     due.push({ worker, policy, year });
   }
   return eachApart(
@@ -283,8 +287,12 @@ async function makeWorkerCarryOvers(
   let made = 0;
   for (const { type, settings } of policy.types) {
     const balance = balances.find((balance) => balance.type.id === type.id);
-    if (!balance || settings.allowance === null) continue;
-    const rule = settings.carryOver;
+    const counting = byCounting(settings.counting, {
+      none: () => undefined,
+      leaveYear: (perYear) => perYear,
+    });
+    if (!balance || !counting) continue;
+    const rule = counting.carryOver;
     const row = await trx
       .insertInto("carryOvers")
       .values({
@@ -297,7 +305,7 @@ async function makeWorkerCarryOvers(
         cap: rule.cap,
         expiryMonths: rule.expiryMonths,
         deficitCarries: rule.deficitCarries,
-        allowance: settings.allowance,
+        allowance: counting.allowance,
         floatingHolidays: balance.entitlement.floatingHolidays ?? null,
         leftOver: balance.left,
         days: carriedOf(balance.left, rule),

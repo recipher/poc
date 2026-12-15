@@ -17,7 +17,7 @@ import {
 import type { CarryOver, YearEnd } from "./carry-overs.ts";
 import type { HeldHolidays } from "./floating-holidays.ts";
 import { leaveYearBounds } from "./leave-year.ts";
-import { noCarryOver } from "./policies.ts";
+import { doesNotCount, noCarryOver } from "./policies.ts";
 
 // Entitlements and Balances (ADR 0069): worked out from today's
 // Policy, nothing stored.
@@ -415,8 +415,7 @@ const types = [
     settings: {
       approval: true,
       backdating: "none",
-      allowance: 25,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
     },
   },
   {
@@ -424,8 +423,7 @@ const types = [
     settings: {
       approval: true,
       backdating: "none",
-      allowance: 0,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance: 0, carryOver: noCarryOver },
     },
   },
   {
@@ -433,8 +431,7 @@ const types = [
     settings: {
       approval: false,
       backdating: "unlimited",
-      allowance: null,
-      carryOver: noCarryOver,
+      counting: doesNotCount,
     },
   },
 ] as const;
@@ -642,7 +639,11 @@ describe("A Worker's Balances at the Leave year's end", () => {
           ...entry,
           settings: {
             ...entry.settings,
-            carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+            counting: {
+              per: "leaveYear" as const,
+              allowance: 25,
+              carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+            },
           },
         }
       : entry,

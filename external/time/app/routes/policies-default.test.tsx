@@ -276,8 +276,7 @@ describe("setting a Type in the Default", () => {
     await policies.setPolicyType(id, added.ok ? added.value.id : "", {
       approval: true,
       backdating: "none",
-      allowance: 5,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance: 5, carryOver: noCarryOver },
     });
     open();
 
@@ -485,8 +484,7 @@ describe("the Default's Holidays", () => {
     await policies.setPolicyType(id, type.value.id, {
       approval: true,
       backdating: "none",
-      allowance: 20,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance: 20, carryOver: noCarryOver },
     });
     open();
 

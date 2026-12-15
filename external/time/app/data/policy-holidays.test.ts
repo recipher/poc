@@ -8,7 +8,11 @@ import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
-import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import {
+  doesNotCount,
+  noCarryOver,
+  type TypeSettings,
+} from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
 // A Policy's Holidays (ADR 0078): set Fixed or Floating into a Type, or
@@ -28,14 +32,12 @@ const unknown = "01KZ00000000000000000000ZZ";
 const counting: TypeSettings = {
   approval: true,
   backdating: "none",
-  allowance: 20,
-  carryOver: noCarryOver,
+  counting: { per: "leaveYear", allowance: 20, carryOver: noCarryOver },
 };
 const notCounting: TypeSettings = {
   approval: false,
   backdating: "unlimited",
-  allowance: null,
-  carryOver: noCarryOver,
+  counting: doesNotCount,
 };
 
 const fixed = { kind: "fixed" } as const;
@@ -290,7 +292,7 @@ describe("a Type a Policy's Holidays float into", () => {
       policies: ["Acme Construction in Sweden"],
     });
     expect((await data.policyAt("SE", null))?.entries[type.id]).toMatchObject({
-      allowance: 20,
+      counting: { allowance: 20 },
     });
 
     await data.setPolicyType(account.id, type.id, counting);
@@ -321,14 +323,14 @@ describe("a Type a Policy's Holidays float into", () => {
     expect(
       await data.setPolicyType(policy.id, type.id, {
         ...counting,
-        allowance: 25,
+        counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
       }),
     ).toMatchObject({ ok: true });
     expect(
       await data.setPolicyType(policy.id, other.id, notCounting),
     ).toMatchObject({ ok: true });
     expect((await data.policyAt("NO", null))?.entries[type.id]).toMatchObject({
-      allowance: 25,
+      counting: { allowance: 25 },
     });
   });
 });

@@ -8,7 +8,11 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
-import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import {
+  noCarryOver,
+  type CarryOverRule,
+  type TypeSettings,
+} from "../lib/policies.ts";
 import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
@@ -43,13 +47,12 @@ const madeOn = "2027-01-05";
 const today = "2027-01-11";
 
 const settings = (
-  allowance: number | null,
-  carryOver: TypeSettings["carryOver"] = noCarryOver,
+  allowance: number,
+  carryOver: CarryOverRule = noCarryOver,
 ): TypeSettings => ({
   approval: true,
   backdating: "unlimited",
-  allowance,
-  carryOver,
+  counting: { per: "leaveYear", allowance, carryOver },
 });
 const fiveForThreeMonths = { cap: 5, expiryMonths: 3, deficitCarries: false };
 

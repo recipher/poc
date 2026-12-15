@@ -20,7 +20,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
-import { noCarryOver } from "../lib/policies";
+import { doesNotCount, noCarryOver } from "../lib/policies";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -105,8 +105,7 @@ beforeAll(async () => {
       {
         approval: true,
         backdating: "none",
-        allowance: 25,
-        carryOver: noCarryOver,
+        counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
       },
     ],
     [
@@ -115,8 +114,7 @@ beforeAll(async () => {
       {
         approval: false,
         backdating: "unlimited",
-        allowance: null,
-        carryOver: noCarryOver,
+        counting: doesNotCount,
       },
     ],
   ] as const) {
@@ -1265,8 +1263,11 @@ describe("The forecast at the Leave year's end", () => {
     await policies.setPolicyType(malaysia.value.id, annual.id, {
       approval: true,
       backdating: "none",
-      allowance: 25,
-      carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+      },
     });
     await adjusted(farah.id, -16.5);
     await recorded(
@@ -1366,8 +1367,7 @@ describe("Balances following the Policy", () => {
     await policies.setPolicyType(bolivia.value.id, annual.id, {
       approval: true,
       backdating: "none",
-      allowance: 30,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance: 30, carryOver: noCarryOver },
     });
     await policies.setLeaveYear(bolivia.value.id, { day: 1, month: 4 });
 

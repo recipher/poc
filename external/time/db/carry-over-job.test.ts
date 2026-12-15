@@ -79,8 +79,7 @@ beforeAll(async () => {
   await policies.setPolicyType(id, added.value.id, {
     approval: true,
     backdating: "none",
-    allowance: 25,
-    carryOver: noCarryOver,
+    counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
   });
   expect(error).toHaveBeenCalled();
   error.mockRestore();

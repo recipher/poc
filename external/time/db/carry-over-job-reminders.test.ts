@@ -103,8 +103,11 @@ beforeAll(async () => {
   await policies.setPolicyType(id, annual.id, {
     approval: true,
     backdating: "none",
-    allowance: 25,
-    carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+    counting: {
+      per: "leaveYear",
+      allowance: 25,
+      carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+    },
   });
   // Carry-overs went live on 1 December 2026.
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(

@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { doesNotCount } from "../lib/policies.ts";
 import { remindCarryOvers } from "./carry-over-reminders.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
@@ -155,8 +156,11 @@ beforeAll(async () => {
   await policies.setPolicyType(id, annual.id, {
     approval: true,
     backdating: "none",
-    allowance: 25,
-    carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+    counting: {
+      per: "leaveYear",
+      allowance: 25,
+      carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+    },
   });
 });
 
@@ -255,15 +259,17 @@ describe("Reminding a Worker before carried days lapse", () => {
     await policies.setPolicyType(id, study.id, {
       approval: true,
       backdating: "none",
-      allowance: 10,
-      carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+      counting: {
+        per: "leaveYear",
+        allowance: 10,
+        carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+      },
     });
     const graces = await carried(grace, { typeId: study.id });
     await policies.setPolicyType(id, study.id, {
       approval: true,
       backdating: "none",
-      allowance: null,
-      carryOver: { cap: null, expiryMonths: null, deficitCarries: false },
+      counting: doesNotCount,
     });
 
     expect(await remindCarryOvers(db, "2027-03-11")).toBe(0);

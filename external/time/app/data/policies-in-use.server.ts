@@ -5,12 +5,13 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type {
-  Holidays,
-  HolidaysKind,
-  PolicyEntry,
-  Timesheet,
-  TimesheetState,
+import {
+  doesNotCount,
+  type Holidays,
+  type HolidaysKind,
+  type PolicyEntry,
+  type Timesheet,
+  type TimesheetState,
 } from "../lib/policies.ts";
 import type { Policy } from "./policies.server.ts";
 
@@ -35,12 +36,17 @@ export function entryOf(row: PolicyTypeRow): PolicyEntry {
     approval: row.approval!,
     backdating:
       row.backdating === "days" ? row.backdatingDays! : row.backdating!,
-    allowance: row.counts ? Number(row.allowance) : null,
-    carryOver: {
-      cap: row.carryOverCap === null ? null : Number(row.carryOverCap),
-      expiryMonths: row.carryOverExpiryMonths,
-      deficitCarries: row.carryOverDeficit,
-    },
+    counting: row.counts
+      ? {
+          per: "leaveYear",
+          allowance: Number(row.allowance),
+          carryOver: {
+            cap: row.carryOverCap === null ? null : Number(row.carryOverCap),
+            expiryMonths: row.carryOverExpiryMonths,
+            deficitCarries: row.carryOverDeficit,
+          },
+        }
+      : doesNotCount,
   };
 }
 
