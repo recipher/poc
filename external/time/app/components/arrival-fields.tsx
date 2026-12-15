@@ -102,8 +102,15 @@ export function NewArrivalFields({
         value={value.kind}
         onChange={(kind) => onChange({ ...value, kind: kind as ArrivalKind })}
         options={[
-          ["birth", "Birth"],
-          ["placement", "Placement (adoption or fostering to adopt)"],
+          // The kind in the body's size, what it covers in the control's.
+          ["birth", <span className="text-sm">Birth</span>],
+          [
+            "placement",
+            <>
+              <span className="text-sm">Placement</span> (adoption or fostering
+              to adopt)
+            </>,
+          ],
         ]}
       />
       <div className="grid grid-cols-2 gap-3">

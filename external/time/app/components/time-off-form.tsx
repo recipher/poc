@@ -10,7 +10,7 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 import { cn } from "@poc/ui/lib/utils";
-import { useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
 import { Input } from "@poc/ui/components/input";
@@ -598,7 +598,7 @@ export function Choice({
   legend: string;
   value: string;
   onChange: (value: string) => void;
-  options: [value: string, label: string][];
+  options: [value: string, label: ReactNode][];
 }) {
   return (
     <fieldset className="flex flex-col gap-1.5">
@@ -608,7 +608,9 @@ export function Choice({
           <label
             key={option}
             className={cn(
-              "flex-1 cursor-pointer rounded px-2 py-1 text-center text-xs has-focus-visible:ring-2 has-focus-visible:ring-ring",
+              // Centred both ways, so a one-line label sits level with
+              // one that wraps.
+              "flex flex-1 cursor-pointer items-center justify-center rounded px-2 py-1 text-center text-xs has-focus-visible:ring-2 has-focus-visible:ring-ring",
               value === option && "bg-primary text-primary-foreground",
             )}
           >
@@ -620,7 +622,8 @@ export function Choice({
               onChange={() => onChange(option)}
               className="sr-only"
             />
-            {label}
+            {/* One flex item, so a label in parts still flows as text. */}
+            <span>{label}</span>
           </label>
         ))}
       </div>
