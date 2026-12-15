@@ -16,7 +16,7 @@ import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
 import type { Timesheet } from "../lib/policies";
 import { contextOf, location, renderAt } from "../test/render";
-import { pickTime } from "../test/time-picker";
+import { enterTime } from "../test/time-picker";
 import { action } from "./team-worker-timesheet";
 
 // A Worker's Timesheet tab in Team: when it shows, the Week sheet and
@@ -113,8 +113,8 @@ const tabs = async () =>
 
 /** Fills the open row's Stretch at `index` with `start` and `end`. */
 function fillStretch(index: number, start: string, end: string) {
-  pickTime(screen.getAllByLabelText("Start")[index]!, start);
-  pickTime(screen.getAllByLabelText("End")[index]!, end);
+  enterTime(screen.getAllByLabelText("Start")[index]!, start);
+  enterTime(screen.getAllByLabelText("End")[index]!, end);
 }
 
 /** Posts `fields` to the tab's action for `workerId`, as `options`' User. */

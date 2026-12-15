@@ -1,24 +1,11 @@
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent } from "@testing-library/react";
 
 /**
- * Sets a time picker (`@poc/ui/components/time-picker`) to `time`, `HH:MM`,
- * as a person does: opens it from `trigger`, picks the hour and the minute
- * in its columns, and presses OK, as the Week sheet's pickers keep picks a
- * draft until then.
+ * Types `time`, `HH:MM`, into a time picker's field
+ * (`@poc/ui/components/time-picker`) and leaves it, which applies it, as a
+ * person moving between fields does.
  */
-export function pickTime(trigger: HTMLElement, time: string) {
-  const [hour, minute] = time.split(":");
-  fireEvent.click(trigger);
-  fireEvent.click(
-    within(screen.getByRole("listbox", { name: "Hour" })).getByRole("option", {
-      name: hour,
-    }),
-  );
-  fireEvent.click(
-    within(screen.getByRole("listbox", { name: "Minute" })).getByRole(
-      "option",
-      { name: minute },
-    ),
-  );
-  fireEvent.click(screen.getByRole("button", { name: "OK" }));
+export function enterTime(field: HTMLElement, time: string) {
+  fireEvent.change(field, { target: { value: time } });
+  fireEvent.blur(field);
 }

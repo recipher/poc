@@ -1,7 +1,11 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 import { DocumentDuplicateIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
-import { TimePicker } from "@poc/ui/components/time-picker";
+import {
+  TimePicker,
+  TimePickerContent,
+  TimePickerInput,
+} from "@poc/ui/components/time-picker";
 import { Textarea } from "@poc/ui/components/textarea";
 import {
   Tooltip,
@@ -108,7 +112,7 @@ const filledText = (filled: number) =>
  * Closure, its total, and the period's total under them. Non-Working days
  * are greyed. When `writable`, clicking a day within the Worker's
  * employment and no later than the device's today opens it, one at a time,
- * into pairs of time pickers, each applied on OK, with + Stretch, Not worked, Cancel and Save,
+ * into pairs of time pickers, typed or picked, with + Stretch, Not worked, Cancel and Save,
  * which saves it to the route's action. Such a Working day left empty,
  * and not all taken by Time off, offers Same as <day>, the latest recorded day before it, and a Week
  * offers Copy last week into empty days: each saves the days it fills as
@@ -505,18 +509,20 @@ function OpenRow({
                   onValueChange={(value) =>
                     setStretch(i, { start: value ?? "" })
                   }
-                  requireConfirm
-                  className="w-32"
-                />
+                >
+                  <TimePickerInput className="w-32" />
+                  <TimePickerContent />
+                </TimePicker>
                 <span aria-hidden>–</span>
                 <TimePicker
                   name="end"
                   aria-label="End"
                   value={stretch.end || null}
                   onValueChange={(value) => setStretch(i, { end: value ?? "" })}
-                  requireConfirm
-                  className="w-32"
-                />
+                >
+                  <TimePickerInput className="w-32" />
+                  <TimePickerContent />
+                </TimePicker>
                 {isClockTime(stretch.start) &&
                   isClockTime(stretch.end) &&
                   stretch.end <= stretch.start && (

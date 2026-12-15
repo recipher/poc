@@ -15,7 +15,7 @@ import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
 import { noCarryOver, type Timesheet } from "../lib/policies";
 import { location, renderAt } from "../test/render";
-import { pickTime } from "../test/time-picker";
+import { enterTime } from "../test/time-picker";
 
 // My timesheet (ADR 0077): who has it, the Week sheet, and recording a
 // day on it. Each case takes its own Worker or week.
@@ -109,8 +109,8 @@ async function savedRow(label: string) {
 
 /** Fills the open row's Stretch at `index` with `start` and `end`. */
 function fillStretch(index: number, start: string, end: string) {
-  pickTime(screen.getAllByLabelText("Start")[index]!, start);
-  pickTime(screen.getAllByLabelText("End")[index]!, end);
+  enterTime(screen.getAllByLabelText("Start")[index]!, start);
+  enterTime(screen.getAllByLabelText("End")[index]!, end);
 }
 
 describe("who has My timesheet", () => {
