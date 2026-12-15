@@ -4,6 +4,7 @@ A day of **Leave** or **Absence** counts by the **Worker**'s **Working days** as
 
 - **Per day, not a total per time off.** Each day counts in the Leave year it falls in, and a **Policy** change can move every Leave year's start, so a total would have to be split again by a calendar Time no longer has.
 - **Only counted days have rows.** Time off left counting nothing has none.
+- **Time off counted in weeks** has a row of 1 for every calendar day, and no Recount touches it ([0084](./0084-leave-for-an-arrival-counts-in-weeks-of-calendar-days-or-in-working-days.md)).
 - **Open Absence.** Absence with no end date grows a day at a time. Its rows run to its last write, and the days since are worked out when read, by the calendar as it stands. Before Time applies any change to a calendar it first writes every open Absence's rows up to today, by the calendar as it was, so the days worked out on read are always ones no change has touched.
 - **A correction** to the dates of time off keeps the rows of the days it still covers, counts only the days it newly covers, by the calendar then, and deletes the rows of days it no longer covers.
 - **Declined and Cancelled** time off keeps its rows as they were when it closed, never recounted. A Balance sums **Standing** time off only.
