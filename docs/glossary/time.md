@@ -137,7 +137,7 @@ The morning or the afternoon of a **Working day**, as **Leave** or **Absence** m
 _Avoid_: Part day, AM/PM, half holiday
 
 **Recount**:
-Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, or the **Worker**'s own **Country**, **Region** or **Account** changes, or whether their **Holidays** are **Floating**. Days already past keep the count they had.
+Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, or the **Worker**'s own **Country**, **Region** or **Legal Entity** changes, or whether their **Holidays** are **Floating**. Days already past keep the count they had.
 _Avoid_: Recalculation, adjustment, rebalance
 
 ### Entitlements
@@ -155,7 +155,7 @@ A **Worker**'s **Holidays** when their **Effective Policy** makes them days off 
 _Avoid_: Mandatory holidays, statutory days off
 
 **Floating Holidays**:
-A **Worker**'s **Holidays** when their **Effective Policy** makes them days to take whenever they like: each is a **Working day**, and as many days as they have Holidays in a **Leave year** are added to the **Entitlement** of one **Type** the **Policy** names. They count every one of their **Country**'s and **Region**'s Holidays observed on a day of their **Working week** between their **Start date** and **Leaving date**, whether their **Account** works it or not, cut down by nothing else. Their **Account**'s **Closures** stay days off either way. Holidays are Floating for all of their dates or none.
+A **Worker**'s **Holidays** when their **Effective Policy** makes them days to take whenever they like: each is a **Working day**, and as many days as they have Holidays in a **Leave year** are added to the **Entitlement** of one **Type** the **Policy** names. They count every one of their **Country**'s and **Region**'s Holidays observed on a day of their **Working week** between their **Start date** and **Leaving date**, whether their **Legal Entity** works it or not, cut down by nothing else. Their **Legal Entity**'s **Closures** stay days off either way. Holidays are Floating for all of their dates or none.
 _Avoid_: Lieu days, bank holiday allowance, PH entitlement, floating days
 
 **Entitlement**:
