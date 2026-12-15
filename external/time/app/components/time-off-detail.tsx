@@ -1,4 +1,3 @@
-import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
 import { DatePicker } from "@poc/ui/components/date-picker";
 import { Textarea } from "@poc/ui/components/textarea";
@@ -26,6 +25,7 @@ import {
 } from "../lib/time-off-forms";
 import { typeColour } from "../lib/type-colours";
 import type { WorkingCalendar } from "../lib/working-days";
+import { StateBadge } from "./state-badge";
 import { Choice, Field } from "./time-off-form";
 
 /** Time off opened, with its History and what may be done. */
@@ -83,7 +83,6 @@ export function TimeOffDetail({
   timeOff,
   calendar,
   today,
-  onClose,
   approver,
   children,
 }: {
@@ -91,7 +90,6 @@ export function TimeOffDetail({
   /** The Worker's Working days, to count changed dates before they're sent. */
   calendar: WorkingCalendar;
   today: string;
-  onClose: () => void;
   /** On a Worker's page in Team: what the Approver may do, and to whom. */
   approver?: {
     may: ApproverMay;
@@ -122,7 +120,7 @@ export function TimeOffDetail({
           />
           {timeOff.typeName}
         </h2>
-        <Badge variant="outline">{stateNames[timeOff.state]}</Badge>
+        <StateBadge state={timeOff.state} />
       </div>
       <p>
         {datesText(timeOff)}
@@ -272,11 +270,6 @@ export function TimeOffDetail({
             : "Nothing more can happen to this: ask again with a new request."}
         </p>
       )}
-      <div className="flex justify-end">
-        <Button size="sm" variant="ghost" onClick={onClose}>
-          Close
-        </Button>
-      </div>
     </section>
   );
 }

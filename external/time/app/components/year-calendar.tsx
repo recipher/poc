@@ -104,21 +104,27 @@ function heldWords({ morning, afternoon }: ReturnType<typeof heldOn>) {
     .join("");
 }
 
-/** Half a day's cell, in the colour of the Time off holding it. */
-function Half({
+/**
+ * What one piece of Time off holds of a day's cell, all of it or half, in
+ * its colour. A whole day is one block, so a Requested one's dashed edge
+ * goes round the day and never down its middle, through the date.
+ */
+function HeldPart({
   piece,
-  side,
+  part,
 }: {
   piece: CalendarTimeOff;
-  side: "morning" | "afternoon";
+  part: "day" | "morning" | "afternoon";
 }) {
   const colour = typeColour(piece.colour);
   return (
     <span
       aria-hidden
       className={cn(
-        "absolute inset-y-0 w-1/2",
-        side === "morning" ? "left-0" : "right-0",
+        "absolute inset-y-0",
+        part === "day" && "inset-x-0",
+        part === "morning" && "left-0 w-1/2",
+        part === "afternoon" && "right-0 w-1/2",
         piece.state === "requested"
           ? cn(colour.pale, "border border-dashed")
           : colour.solid,
@@ -269,9 +275,17 @@ function Month({
           const current = date === today ? ("date" as const) : undefined;
           const content = (
             <>
-              {held.morning && <Half piece={held.morning} side="morning" />}
-              {held.afternoon && (
-                <Half piece={held.afternoon} side="afternoon" />
+              {held.morning && held.morning === held.afternoon ? (
+                <HeldPart piece={held.morning} part="day" />
+              ) : (
+                <>
+                  {held.morning && (
+                    <HeldPart piece={held.morning} part="morning" />
+                  )}
+                  {held.afternoon && (
+                    <HeldPart piece={held.afternoon} part="afternoon" />
+                  )}
+                </>
               )}
               <span
                 className={cn(
