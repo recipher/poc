@@ -377,7 +377,7 @@ function DayRow({
       }}
       tabIndex={onOpen ? 0 : undefined}
       className={cn(
-        "border-t align-top",
+        "border-t align-middle",
         !working && "bg-muted/50 text-muted-foreground",
         onOpen && "cursor-pointer hover:bg-accent",
       )}
@@ -386,7 +386,9 @@ function DayRow({
         {weekdayShortText(day.date)}
       </th>
       <td className="py-2">
-        <div className="flex flex-wrap items-center gap-2">
+        {/* At least the Same as button's height, so every day's row is as tall
+            whether it shows or not. */}
+        <div className="flex min-h-8 flex-wrap items-center gap-2">
           {day.stretches.map((stretch, i) => (
             <span key={`${stretch.start}-${stretch.end}`} className="contents">
               <span className="tabular-nums">{stretchText(stretch)}</span>
