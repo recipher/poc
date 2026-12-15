@@ -156,7 +156,8 @@ export interface CarryOverFix {
 /**
  * The Adjustments that put `carryOver` right, used as `use` says, in the
  * Leave year it counts in: give back the days that didn't carry over,
- * give back the days that lapsed, take off the days written off, or write
+ * give back the days that lapsed, of each part of its Protected days too
+ * (as `partUses` says), take off the days written off, or write
  * off the days carried as a deficit. None for what didn't carry as the
  * Worker wasn't employed on its anchor day. The first is the one most
  * offered.
@@ -164,6 +165,7 @@ export interface CarryOverFix {
 export function carryOverFixesOf(
   carryOver: CarryOver,
   use: CarriedUse | undefined,
+  partUses: readonly (CarriedUse | undefined)[] = [],
 ): CarryOverFix[] {
   const { cappedOff, writtenOff } = missedOf(carryOver);
   const year = closedText(carryOver);
@@ -182,6 +184,16 @@ export function carryOverFixesOf(
       reason: `${daysText(use.lapse)} carried over from ${year} that lapsed on ${shortDayText(use.expiryDate)}, given back.`,
     });
   }
+  (carryOver.protectedDays ?? []).forEach((part, index) => {
+    const lapsed = partUses[index];
+    if (!lapsed || lapsed.lapse <= 0 || lapsed.expiryDate === null) return;
+    const protectedBy = `${daysText(lapsed.lapse)} protected by ${part.protectorName}`;
+    fixes.push({
+      label: `Give back the ${protectedBy} that lapsed on ${dayMonthText(lapsed.expiryDate)}`,
+      days: lapsed.lapse,
+      reason: `${protectedBy}, carried over from ${year}, that lapsed on ${shortDayText(lapsed.expiryDate)}, given back.`,
+    });
+  });
   if (writtenOff > 0) {
     fixes.push({
       label: `Take off the ${daysText(writtenOff)} written off`,
@@ -341,6 +353,28 @@ export const sameRule = (a: CarryOverRule, b: CarryOverRule) =>
   a.expiryMonths === b.expiryMonths &&
   a.deficitCarries === b.deficitCarries &&
   sameProtectors(a, b);
+
+/**
+ * What the Carry-overs view says where today's `rule` differs from the
+ * `stored` one a Carry-over was fixed by: that the Policy has changed,
+ * or, where only its protecting Types have (ADR 0085), how. Nothing
+ * where they're the same.
+ */
+export function policyChangedText(
+  stored: CarryOverRule,
+  rule: CarryOverRule,
+): string | undefined {
+  if (sameRule(stored, rule)) return undefined;
+  if (!sameRule({ ...stored, protectedBy: rule.protectedBy }, rule)) {
+    return "The Policy has changed since";
+  }
+  if (stored.protectedBy.length === 0) {
+    return "The Policy now keeps Protected days";
+  }
+  return rule.protectedBy.length === 0
+    ? "The Policy now keeps no Protected days"
+    : "The Policy’s Protected days have changed since";
+}
 
 /** Whether two rules name the same protecting Types, with the same expiries. */
 const sameProtectors = (a: CarryOverRule, b: CarryOverRule) => {

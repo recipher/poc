@@ -374,3 +374,202 @@ describe("Reminding a Worker before carried days lapse", () => {
     expect(await remindCarryOvers(db, "2027-04-22")).toBe(1);
   });
 });
+
+describe("Reminding each part of Protected days", () => {
+  // Protected days (ADR 0085) carried into 2027 from 1 January: each part
+  // has its own use-by date and its own reminder, 28 days before it,
+  // with `protectedBy` naming the Type that protected it.
+  const catalina = worker("Catalina Muñoz");
+  const sofia = worker("Sofía Morales");
+  const sefo = worker("Sefo Tuilagi");
+  const youssef = worker("Youssef Mansour");
+  const camille = worker("Camille Lefèvre");
+
+  let maternity: { id: string };
+  let sickness: { id: string };
+
+  beforeAll(async () => {
+    const add = async (name: string, family: "leave" | "absence") => {
+      const added = await policies.addType({ name, family });
+      if (!added.ok) throw new Error(`${name} was refused`);
+      return added.value;
+    };
+    maternity = await add("Maternity leave", "leave");
+    sickness = await add("Sickness", "absence");
+  });
+
+  /**
+   * A Carry-over of Annual leave into the year from `anchor` holding
+   * `parts`, beside `days` carried by the ordinary rule, as
+   * `makeCarryOvers` stores one: its id and its parts' ids.
+   */
+  async function protectedFor(
+    who: { id: string },
+    parts: readonly {
+      typeId: string;
+      days: number;
+      useBy: string | null;
+      passing?: boolean;
+      remindedAt?: Date;
+    }[],
+    {
+      days = 0,
+      anchor = "2027-01-01",
+    }: { days?: number; anchor?: string } = {},
+  ) {
+    const kept = parts.reduce((total, part) => total + part.days, 0);
+    const id = await carried(who, { days, leftOver: days + kept, anchor });
+    await db
+      .updateTable("carryOvers")
+      .set({ protectedDays: String(kept) })
+      .where("id", "=", id)
+      .execute();
+    const partIds: string[] = [];
+    for (const part of parts) {
+      const partId = newId();
+      partIds.push(partId);
+      await db
+        .insertInto("carryOverProtectedDays")
+        .values({
+          id: partId,
+          carryOverId: id,
+          protectorTypeId: part.typeId,
+          passing: part.passing ?? false,
+          expiryMonths: part.useBy === null ? null : 12,
+          useBy: part.useBy,
+          ...(part.passing
+            ? {}
+            : { covered: String(part.days), coveredInWeeks: "0" }),
+          days: String(part.days),
+          remindedAt: part.remindedAt ?? null,
+        })
+        .execute();
+    }
+    return { id, partIds };
+  }
+
+  /** The parts with `ids` reminded, by id. */
+  async function partsRemindedOf(ids: readonly string[]) {
+    const rows = await db
+      .selectFrom("carryOverProtectedDays")
+      .select(["id", "remindedAt"])
+      .where("id", "in", ids)
+      .execute();
+    return Object.fromEntries(
+      rows.map((row) => [row.id, row.remindedAt !== null]),
+    );
+  }
+
+  it("reminds each part 28 days before its use-by date, naming the Type that protected it, apart from the ordinary days", async () => {
+    // 5 carried to 31 March, 20 protected by Maternity leave to 31
+    // December; 2 days in February use the ordinary days, 3 in December
+    // the Protected ones, as the soonest to lapse go first.
+    const { id, partIds } = await protectedFor(
+      catalina,
+      [{ typeId: maternity.id, days: 20, useBy: "2027-12-31" }],
+      { days: 5 },
+    );
+    await asks(catalina, "2027-02-01", "2027-02-02");
+    await asks(catalina, "2027-12-06", "2027-12-08");
+
+    expect(await remindCarryOvers(db, "2027-03-03")).toBe(1);
+    expect(await reminders()).toEqual([
+      expect.not.objectContaining({ protectedBy: expect.anything() }),
+    ]);
+    await db.deleteFrom("outbox").execute();
+
+    expect(await remindCarryOvers(db, "2027-12-02")).toBe(0);
+    expect(await remindCarryOvers(db, "2027-12-03")).toBe(1);
+    expect(await reminders()).toEqual([
+      {
+        id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+        by: { id: "system", name: "System", email: "" },
+        carryOverId: id,
+        workerId: catalina.id,
+        typeId: annual.id,
+        typeName: "Annual leave",
+        unusedDays: 17,
+        lastDay: "2027-12-31",
+        protectedBy: "Maternity leave",
+      },
+    ]);
+    expect(await partsRemindedOf(partIds)).toEqual({ [partIds[0]!]: true });
+
+    expect(await remindCarryOvers(db, "2027-12-04")).toBe(0);
+  });
+  it("reminds a part once only, when it passes into the next Carry-over between two runs", async () => {
+    // 4 days protected by Sickness to 10 January 2028, in the Carry-over
+    // into 2027; 2 days booked in January 2028 will use them before then.
+    const into2027 = await protectedFor(sofia, [
+      { typeId: sickness.id, days: 4, useBy: "2028-01-10" },
+    ]);
+    await asks(sofia, "2028-01-04", "2028-01-05");
+
+    expect(await remindCarryOvers(db, "2027-12-12")).toBe(0);
+    expect(await remindCarryOvers(db, "2027-12-13")).toBe(1);
+    expect(await reminders()).toEqual([
+      expect.objectContaining({
+        carryOverId: into2027.id,
+        workerId: sofia.id,
+        unusedDays: 2,
+        lastDay: "2028-01-10",
+        protectedBy: "Sickness",
+      }),
+    ]);
+
+    // Then it passes into the Carry-over into 2028.
+    const into2028 = await protectedFor(
+      sofia,
+      [{ typeId: sickness.id, days: 4, useBy: "2028-01-10", passing: true }],
+      { anchor: "2028-01-01" },
+    );
+    expect(await remindCarryOvers(db, "2028-01-02")).toBe(0);
+    expect(await partsRemindedOf(into2028.partIds)).toEqual({
+      [into2028.partIds[0]!]: false,
+    });
+  });
+
+  it("reminds a part once only, as the latest Carry-over it passed into, when it passed before its first reminder", async () => {
+    const into2027 = await protectedFor(sefo, [
+      { typeId: sickness.id, days: 3, useBy: "2028-01-20" },
+    ]);
+    const into2028 = await protectedFor(
+      sefo,
+      [{ typeId: sickness.id, days: 3, useBy: "2028-01-20", passing: true }],
+      { anchor: "2028-01-01" },
+    );
+
+    expect(await remindCarryOvers(db, "2028-01-02")).toBe(1);
+    expect(await reminders()).toEqual([
+      expect.objectContaining({
+        carryOverId: into2028.id,
+        unusedDays: 3,
+        lastDay: "2028-01-20",
+        protectedBy: "Sickness",
+      }),
+    ]);
+    expect(
+      await partsRemindedOf([...into2027.partIds, ...into2028.partIds]),
+    ).toEqual({
+      [into2027.partIds[0]!]: true,
+      [into2028.partIds[0]!]: true,
+    });
+    expect(await remindCarryOvers(db, "2028-01-03")).toBe(0);
+  });
+
+  it("reminds no part kept for good, all used, or keeping nothing", async () => {
+    const { partIds } = await protectedFor(youssef, [
+      { typeId: sickness.id, days: 5, useBy: null },
+      { typeId: maternity.id, days: 2, useBy: "2027-12-31" },
+    ]);
+    await asks(youssef, "2027-11-01", "2027-11-02");
+    const nothing = await protectedFor(camille, [
+      { typeId: maternity.id, days: 0, useBy: "2027-12-31" },
+    ]);
+
+    expect(await remindCarryOvers(db, "2027-12-10")).toBe(0);
+    expect(
+      Object.values(await partsRemindedOf([...partIds, ...nothing.partIds])),
+    ).toEqual([false, false, false]);
+  });
+});

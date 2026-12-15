@@ -1583,3 +1583,137 @@ describe("An Entitlement with Protected days", () => {
     ]);
   });
 });
+
+describe("What a request leaves of Protected days", () => {
+  // 5 carried to 31 March, 3 kept for Sickness passing through to 30
+  // June, and 20 kept for Maternity leave to 31 December 2027. Standing
+  // Time off in 2026 uses 1 of the 5 by 31 March, 1.5 of the 3 by 30
+  // June, and the rest of it comes from this year's own 25, leaving 23.
+  const protectedCarryOver: CarryOver = {
+    ...carryOver(5, 25, 3),
+    leftOver: 28,
+    protectedDays: [
+      {
+        protectorTypeId: "sickness",
+        protectorName: "Sickness",
+        passing: true,
+        expiryMonths: 18,
+        useBy: "2026-06-30",
+        days: 3,
+        remindedAt: null,
+      },
+      {
+        protectorTypeId: "maternity",
+        protectorName: "Maternity leave",
+        passing: false,
+        expiryMonths: 24,
+        useBy: "2027-12-31",
+        covered: 40,
+        coveredInWeeks: 0,
+        days: 20,
+        remindedAt: null,
+      },
+    ],
+  };
+  const balancesWith = (standing: readonly StandingDay[] = days) =>
+    balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types,
+      year: 2026,
+      startDate: "2020-03-01",
+      days: standing,
+      today: "2026-02-09",
+      carryOvers: [protectedCarryOver],
+    });
+
+  it("takes from the days soonest to lapse, each up to its date, then this year's, then Protected days that outlast it", () => {
+    expect(
+      leavesOf(balancesWith(), "annual", [
+        { date: "2026-05-04", amount: 1 },
+        { date: "2026-05-05", amount: 1 },
+      ])[0]!.pots,
+    ).toEqual({
+      carried: [
+        {
+          days: 0,
+          from: 4,
+          to: 4,
+          expiryDate: "2026-03-31",
+          afterExpiry: true,
+        },
+        {
+          days: 1.5,
+          from: 1.5,
+          to: 0,
+          expiryDate: "2026-06-30",
+          afterExpiry: false,
+          protectedBy: "Sickness",
+        },
+      ],
+      thisYears: { days: 0.5, from: 23, to: 22.5 },
+    });
+    expect(
+      leavesOf(balancesWith(), "annual", [
+        { date: "2026-07-01", amount: 25 },
+      ])[0]!.pots,
+    ).toMatchObject({
+      thisYears: { days: 23, from: 23, to: 0 },
+      outlasting: [
+        {
+          days: 2,
+          from: 20,
+          to: 18,
+          expiryDate: "2027-12-31",
+          afterExpiry: false,
+          protectedBy: "Maternity leave",
+        },
+      ],
+    });
+  });
+
+  it("says each part's pot, and warns of those that will lapse", () => {
+    const [leaves] = leavesOf(balancesWith(), "annual", [
+      { date: "2026-03-02", amount: 1 },
+      { date: "2026-07-01", amount: 24 },
+    ]);
+    expect(leavesText("Annual leave", [leaves!])).toEqual({
+      leaves: [
+        "1 from carried over (use by 31 Mar): 4 → 3 left",
+        "0 from protected by Sickness (use by 30 Jun): 1.5 → 1.5 left",
+        "23 from this year’s: 23 → 0 left",
+        "1 from protected by Maternity leave (use by 31 Dec 2027): 20 → 19 left",
+      ],
+      warnings: [
+        "Days after 31 Mar can’t come from carried over: 3 days carried over will lapse after 31 Mar 2026.",
+        "Days after 30 Jun can’t come from those protected by Sickness: 1.5 days protected by Sickness will lapse after 30 Jun 2026.",
+      ],
+    });
+  });
+
+  it("tells an Approver the Protected days a request uses that would otherwise lapse", () => {
+    const request = [
+      { date: "2026-05-04", amount: 1 },
+      { date: "2026-05-05", amount: 1 },
+    ];
+    const standing: StandingDay[] = [
+      ...days,
+      ...request.map(({ date, amount }) => ({
+        typeId: "annual",
+        state: "requested" as const,
+        date,
+        amount,
+      })),
+    ];
+    expect(
+      carriedUsedText(
+        balancesWith(standing),
+        "annual",
+        request,
+        standing,
+        "2026-02-09",
+      ),
+    ).toEqual([
+      "Uses 1.5 days protected by Sickness, which lapse after 30 Jun 2026.",
+    ]);
+  });
+});
