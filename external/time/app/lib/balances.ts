@@ -468,12 +468,20 @@ export interface CarriedPot extends Pot {
   expiryDate: string | null;
   /** Whether the request has days after `expiryDate`, which can't come from it. */
   afterExpiry: boolean;
+  /** For a part of a Carry-over's Protected days, the Type that protected it. */
+  protectedBy?: string;
 }
 
-/** What a request takes of each pot of a Leave year's Balance. */
+/**
+ * What a request takes of each pot of a Leave year's Balance, in the order
+ * it uses them (ADR 0085): carried days, Protected days that lapse in the
+ * year among them, soonest first; this year's; then Protected days that
+ * outlast the year, where it takes any.
+ */
 export interface Pots {
   carried: CarriedPot[];
   thisYears: Pot;
+  outlasting?: CarriedPot[];
 }
 
 /**
@@ -512,53 +520,151 @@ export function leavesOf(
   return leaves.sort((a, b) => a.year - b.year);
 }
 
+/** A pot of carried days left unused, before a request takes from it. */
+interface UnusedPot {
+  anchor: string;
+  unused: number;
+  expiryDate: string | null;
+  protectedBy?: string;
+}
+
+/**
+ * The unused pots of `entitlement`'s carried days, in the order Standing
+ * Time off uses them (ADR 0085): the days carried by the ordinary rule
+ * and the Protected days that lapse by the year's end (`bounds`), soonest
+ * first where there are Protected days; then the Protected days that
+ * outlast it, soonest first. None expired, used up or carried as a deficit.
+ */
+function unusedPotsOf(
+  { carryOvers = [], uses = [], partUses = [] }: Entitlement,
+  bounds: LeaveYearBounds,
+) {
+  const ordinary: UnusedPot[] = [];
+  const parts: UnusedPot[] = [];
+  carryOvers.forEach((carryOver, index) => {
+    const use = uses[index];
+    if (carryOver.days > 0 && use && !use.expired && use.unused > 0) {
+      ordinary.push({
+        anchor: carryOver.anchor,
+        unused: use.unused,
+        expiryDate: use.expiryDate,
+      });
+    }
+    (carryOver.protectedDays ?? []).forEach((part, partIndex) => {
+      const partUse = partUses[index]?.[partIndex];
+      if (!partUse || partUse.expired || partUse.unused <= 0) return;
+      parts.push({
+        anchor: carryOver.anchor,
+        unused: partUse.unused,
+        expiryDate: part.useBy,
+        protectedBy: part.protectorName,
+      });
+    });
+  });
+  const lapsesInYear = ({ expiryDate }: UnusedPot) =>
+    expiryDate !== null && expiryDate <= bounds.end;
+  const soonest = (a: UnusedPot, b: UnusedPot) =>
+    (a.expiryDate ?? "9999-12-31") < (b.expiryDate ?? "9999-12-31")
+      ? -1
+      : (a.expiryDate ?? "9999-12-31") > (b.expiryDate ?? "9999-12-31")
+        ? 1
+        : Number(a.protectedBy !== undefined) -
+          Number(b.protectedBy !== undefined);
+  // Without Protected days, the order they were carried in, as always.
+  const carried =
+    parts.length === 0
+      ? ordinary
+      : [...ordinary, ...parts.filter(lapsesInYear)].sort((a, b) =>
+          lapsesInYear(a) === lapsesInYear(b)
+            ? soonest(a, b)
+            : lapsesInYear(a)
+              ? -1
+              : 1,
+        );
+  return {
+    carried,
+    outlasting: parts.filter((pot) => !lapsesInYear(pot)).sort(soonest),
+  };
+}
+
 /**
  * What a request not yet counted, of `counted` days, takes of each pot of
- * `balance` (ADR 0073): of each Carry-over's unexpired unused days first,
- * its days from the anchor to the expiry date, then the rest of this
- * year's own. None where the Balance has no unexpired carried days left.
+ * `balance` (ADR 0073, 0085): of each pot of carried days unexpired and
+ * unused, soonest to lapse first, its days from the anchor to the expiry
+ * date; then the rest of this year's own; then, once that's used up, of
+ * each part of the Protected days that outlast the year. None where the
+ * Balance has no unexpired carried days left, nor Protected days it takes.
  */
 function potsOf(
   balance: Balance,
   counted: readonly { date: string; amount: number }[],
 ): Pots | undefined {
   const { start, end } = balance.bounds;
-  const { carryOvers = [], uses = [] } = balance.entitlement;
+  const unused = unusedPotsOf(balance.entitlement, balance.bounds);
   const inYear = counted.filter(({ date }) => date >= start && date <= end);
   const carried: CarriedPot[] = [];
   let unusedBefore = 0;
   let fromCarried = 0;
-  carryOvers.forEach((carryOver, index) => {
-    const use = uses[index];
-    if (carryOver.days <= 0 || !use || use.expired || use.unused === 0) return;
-    const { expiryDate } = use;
+  for (const pot of unused.carried) {
+    const { expiryDate } = pot;
     const inWindow = inYear
       .filter(
         ({ date }) =>
-          date >= carryOver.anchor &&
-          (expiryDate === null || date <= expiryDate),
+          date >= pot.anchor && (expiryDate === null || date <= expiryDate),
       )
       .reduce((total, { amount }) => total + amount, 0);
     // Carried days are used in order: what an earlier pot took is gone.
-    const days = Math.min(use.unused, Math.max(0, inWindow - fromCarried));
-    unusedBefore += use.unused;
+    const days = Math.min(pot.unused, Math.max(0, inWindow - fromCarried));
+    unusedBefore += pot.unused;
     fromCarried += days;
     carried.push({
       days,
-      from: use.unused,
-      to: use.unused - days,
+      from: pot.unused,
+      to: pot.unused - days,
       expiryDate,
       afterExpiry:
         expiryDate !== null && inYear.some(({ date }) => date > expiryDate),
+      ...(pot.protectedBy === undefined
+        ? {}
+        : { protectedBy: pot.protectedBy }),
     });
-  });
-  if (carried.length === 0) return undefined;
+  }
   const total = inYear.reduce((sum, { amount }) => sum + amount, 0);
+  const outlastingUnused = unused.outlasting.reduce(
+    (sum, pot) => sum + pot.unused,
+    0,
+  );
   // What's left of the Balance less its unexpired carried days is this
   // year's own: the carried days lapsed are already off it.
-  const from = balance.left - unusedBefore;
-  const days = total - fromCarried;
-  return { carried, thisYears: { days, from, to: from - days } };
+  const from = balance.left - unusedBefore - outlastingUnused;
+  let rest = total - fromCarried;
+  let days = Math.min(rest, Math.max(0, from));
+  rest -= days;
+  const outlasting: CarriedPot[] = [];
+  for (const pot of unused.outlasting) {
+    const taken = Math.min(pot.unused, rest);
+    rest -= taken;
+    if (taken > 0) {
+      outlasting.push({
+        days: taken,
+        from: pot.unused,
+        to: pot.unused - taken,
+        expiryDate: pot.expiryDate,
+        afterExpiry: false,
+        ...(pot.protectedBy === undefined
+          ? {}
+          : { protectedBy: pot.protectedBy }),
+      });
+    }
+  }
+  // Beyond them all, it goes over this year's.
+  days += rest;
+  if (carried.length === 0 && outlasting.length === 0) return undefined;
+  return {
+    carried,
+    thisYears: { days, from, to: from - days },
+    ...(outlasting.length > 0 ? { outlasting } : {}),
+  };
 }
 
 /**
@@ -587,7 +693,54 @@ export function carriedUsedText(
         .filter(within)
         .map(({ date, amount }) => ({ typeId, date, amount: -amount })),
     ];
-    const { carryOvers = [], uses = [] } = entitlement;
+    const { carryOvers = [], uses = [], partUses } = entitlement;
+    if (partUses) {
+      // With Protected days, use goes soonest to lapse first across them
+      // all (ADR 0085): worked out again without the request.
+      const positive = carryOvers.reduce(
+        (sum, { days }) => sum + Math.max(0, days),
+        0,
+      );
+      const kept = carryOvers.reduce(
+        (sum, carryOver) => sum + protectedTotalOf(carryOver),
+        0,
+      );
+      const was = yearUsesOf({
+        carryOvers,
+        own: entitlement.days + (entitlement.lapse ?? 0) - positive - kept,
+        days: without,
+        bounds,
+        today,
+      });
+      const lapsing = (use: CarriedUse | undefined) =>
+        use !== undefined &&
+        !use.expired &&
+        use.expiryDate !== null &&
+        use.expiryDate <= bounds.end;
+      return carryOvers.flatMap((carryOver, index) => {
+        const use = uses[index];
+        const ordinary =
+          lapsing(use) && use!.used - was.uses[index]!.used > 0
+            ? [
+                `Uses ${daysText(use!.used - was.uses[index]!.used)} carried over, which lapse after ${shortDayText(use!.expiryDate!)}.`,
+              ]
+            : [];
+        return [
+          ...ordinary,
+          ...(carryOver.protectedDays ?? []).flatMap((part, partIndex) => {
+            const partUse = partUses[index]?.[partIndex];
+            const saved =
+              (partUse?.used ?? 0) -
+              (was.partUses[index]?.[partIndex]?.used ?? 0);
+            return lapsing(partUse) && saved > 0
+              ? [
+                  `Uses ${daysText(saved)} protected by ${part.protectorName}, which lapse after ${shortDayText(partUse!.expiryDate!)}.`,
+                ]
+              : [];
+          }),
+        ];
+      });
+    }
     return carryOvers.flatMap((carryOver, index) => {
       const use = uses[index];
       if (!use || use.expired || use.expiryDate === null) return [];
@@ -1039,7 +1192,7 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
   return {
     leaves: leaves.flatMap((entry) => {
       if (entry.pots) {
-        const [first, ...rest] = potsText(entry.pots);
+        const [first, ...rest] = potsText(entry.pots, entry.bounds);
         return [
           leaves.length > 1
             ? `In the Leave year to ${shortDayText(entry.bounds.end)}: ${first}`
@@ -1069,14 +1222,32 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
 const fromToText = ({ from, to }: Pot) =>
   `${from} → ${to < 0 ? `${-to} over` : `${to} left`}`;
 
-/** Each pot a request takes from, a line each, carried days first. */
-const potsText = ({ carried, thisYears }: Pots) => [
-  ...carried.map(
-    (pot) =>
-      `${pot.days} from carried over (${pot.expiryDate === null ? "never expire" : `use by ${dayMonthText(pot.expiryDate)}`}): ${fromToText(pot)}`,
-  ),
-  `${thisYears.days} from this year’s: ${fromToText(thisYears)}`,
-];
+/** Where a pot of carried days comes from: "carried over", "protected by Sickness". */
+const sourceText = ({ protectedBy }: CarriedPot) =>
+  protectedBy === undefined ? "carried over" : `protected by ${protectedBy}`;
+
+/**
+ * Each pot a request takes from, a line each, in the order it takes them:
+ * carried days first, the year given of a date past the Leave year `bounds`.
+ */
+const potsText = (
+  { carried, thisYears, outlasting = [] }: Pots,
+  bounds: LeaveYearBounds,
+) => {
+  const potText = (pot: CarriedPot) =>
+    `${pot.days} from ${sourceText(pot)} (${
+      pot.expiryDate === null
+        ? pot.protectedBy === undefined
+          ? "never expire"
+          : "kept for good"
+        : `use by ${pot.expiryDate > bounds.end ? shortDayText(pot.expiryDate) : dayMonthText(pot.expiryDate)}`
+    }): ${fromToText(pot)}`;
+  return [
+    ...carried.map(potText),
+    `${thisYears.days} from this year’s: ${fromToText(thisYears)}`,
+    ...outlasting.map(potText),
+  ];
+};
 
 /**
  * A warning for each pot of carried days that will still lapse with the
@@ -1084,10 +1255,11 @@ const potsText = ({ carried, thisYears }: Pots) => [
  * can't come from carried over.
  */
 const lapsingText = ({ carried }: Pots) =>
-  carried.flatMap(({ expiryDate, to, afterExpiry }) =>
-    expiryDate === null || to <= 0
-      ? []
-      : [
-          `${afterExpiry ? `Days after ${dayMonthText(expiryDate)} can’t come from carried over: ` : ""}${daysText(to)} carried over will lapse after ${shortDayText(expiryDate)}.`,
-        ],
-  );
+  carried.flatMap((pot) => {
+    const { expiryDate, to, afterExpiry, protectedBy } = pot;
+    if (expiryDate === null || to <= 0) return [];
+    const source = sourceText(pot);
+    return [
+      `${afterExpiry ? `Days after ${dayMonthText(expiryDate)} can’t come from ${protectedBy === undefined ? source : `those ${source}`}: ` : ""}${daysText(to)} ${source} will lapse after ${shortDayText(expiryDate)}.`,
+    ];
+  });

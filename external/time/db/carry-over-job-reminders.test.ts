@@ -20,6 +20,8 @@ import {
 } from "vitest";
 
 import { createPoliciesData } from "../app/data/policies.server.ts";
+import { createTimeOffData } from "../app/data/time-off.server.ts";
+import { doesNotCount } from "../app/lib/policies.ts";
 import { publisher } from "../app/lib/publisher.server.ts";
 import { carryOverJob } from "./carry-over-job.ts";
 import { seededWorkers } from "./seeded-workers.ts";
@@ -31,6 +33,9 @@ import type { DB } from "./types.ts";
 // reminders due, then drains the outbox. The Default Policy carries up
 // to 5 days of Annual leave for 3 months, so days carried out of 2026 may
 // be used until 31 March 2027, and are due a reminder from 3 March.
+// Sickness protects it for 12 months: Luka was off sick for 3 days in
+// 2026, so 3 days of his are protected until 31 December 2027, due a
+// reminder of their own from 3 December.
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -99,7 +104,18 @@ beforeAll(async () => {
   });
   if (!added.ok) throw new Error("Annual leave was refused");
   annual = added.value;
+  const sicknessAdded = await policies.addType({
+    name: "Sickness",
+    family: "absence",
+  });
+  if (!sicknessAdded.ok) throw new Error("Sickness was refused");
+  const sickness = sicknessAdded.value;
   const { id } = await policies.defaultPolicy();
+  await policies.setPolicyType(id, sickness.id, {
+    approval: false,
+    backdating: "unlimited",
+    counting: doesNotCount,
+  });
   await policies.setPolicyType(id, annual.id, {
     approval: true,
     backdating: "none",
@@ -110,10 +126,27 @@ beforeAll(async () => {
         cap: 5,
         expiryMonths: 3,
         deficitCarries: false,
-        protectedBy: [],
+        protectedBy: [{ typeId: sickness.id, expiryMonths: 12 }],
       },
     },
   });
+  const recorded = await createTimeOffData(
+    db,
+    alice,
+    memoryPublisher<TimeEvent>(),
+  ).addTimeOff(
+    {
+      workerId: luka.id,
+      typeId: sickness.id,
+      firstDay: "2026-11-10",
+      lastDay: "2026-11-12",
+      startsAfternoon: false,
+      endsMorning: false,
+    },
+    "2026-12-01",
+    { recording: true },
+  );
+  if (!recorded.ok) throw new Error("Luka's Sickness was refused");
   // Carry-overs went live on 1 December 2026.
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,
@@ -191,6 +224,41 @@ describe("TimeCarryOverJob's reminders", () => {
   it("sends nothing more on a second run", async () => {
     await jobOn("2027-03-04")();
 
+    expect(reminders()).toEqual([]);
+  });
+
+  it("sends a reminder of its own for each part of a Carry-over's Protected days, naming the Type that protected it, once", async () => {
+    await jobOn("2027-12-02")();
+    expect(reminders()).toEqual([]);
+
+    await jobOn("2027-12-03")();
+    const { id: carryOverId } = await db
+      .selectFrom("carryOvers")
+      .select("id")
+      .where("workerId", "=", luka.id)
+      .executeTakeFirstOrThrow();
+    const details: unknown[] = reminders().map(({ Detail }) =>
+      JSON.parse(Detail),
+    );
+    expect(details).toEqual([
+      {
+        id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+        by: { id: "system", name: "System", email: "" },
+        carryOverId,
+        workerId: luka.id,
+        typeId: annual.id,
+        typeName: "Annual leave",
+        unusedDays: 3,
+        lastDay: "2027-12-31",
+        protectedBy: "Sickness",
+      },
+    ]);
+    expect(
+      detailSchemas["Carry-over expiring"].schema.safeParse(details[0]).success,
+    ).toBe(true);
+    entries = [];
+
+    await jobOn("2027-12-04")();
     expect(reminders()).toEqual([]);
   });
 });

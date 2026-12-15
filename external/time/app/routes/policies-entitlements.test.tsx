@@ -893,6 +893,7 @@ describe("the Carry-overs view", () => {
       "Over 1",
       "Fixed again 1",
       "Adjusted since 1",
+      "Protected 0",
     ]);
 
     for (const [name, filter, shown] of [
@@ -1261,5 +1262,81 @@ describe("Protected days in the Entitlements tab", () => {
       expect.stringMatching(/^Lapsed on 30 Jun 2026.*−3$/),
       expect.stringMatching(/^Protected by Sickness.*\+20$/),
     ]);
+  });
+
+  /** Robert's row of the Carry-overs view, cell by cell. */
+  const robertsRow = async () => {
+    const row = within(
+      await screen.findByRole("table", { name: "Carry-overs" }),
+    ).getByRole("row", { name: "Robert Fugui, Annual leave" });
+    return within(row)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent);
+  };
+
+  it("gives each part a line under Carried and Use by in the Carry-overs view", async () => {
+    open("/policies/entitlements?q=fugui&view=carry-overs", "2026-02-09");
+
+    const [type, , left, carried, didnt, useBy, fixedBy] = await robertsRow();
+    expect(type).toBe("Annual leave");
+    expect(left).toBe("28");
+    expect(carried).toBe("+5+3 protected by Sickness+20 protected by Sickness");
+    expect(didnt).toBe("–");
+    expect(useBy).toBe("31 Mar4 unused30 Jun3 unused31 Dec 202720 unused");
+    expect(fixedBy).toBe(
+      "Up to 5 days carry over, for 3 monthsProtected days kept by Sickness, for 24 monthsThe Policy has changed since",
+    );
+  });
+
+  it("counts a part's unused days near its use-by date as wanting a look, and narrows to the rows holding Protected days", async () => {
+    open("/policies/entitlements?q=fugui&view=carry-overs", "2026-06-02");
+
+    const [, , , , , useBy] = await robertsRow();
+    expect(useBy).toContain("30 Jun3 unused");
+    expect(
+      within(
+        await screen.findByRole("table", { name: "Carry-overs" }),
+      ).getByText("3 unused"),
+    ).toHaveClass("text-amber-700");
+    const filters = within(screen.getByRole("group", { name: "Filters" }));
+    expect(
+      filters.getByRole("link", { name: /^Unused expiring/ }),
+    ).toHaveTextContent("Unused expiring 1");
+    expect(filters.getByRole("link", { name: /^Protected/ })).toHaveTextContent(
+      "Protected 1",
+    );
+    fireEvent.click(filters.getByRole("link", { name: /^Protected/ }));
+    await waitFor(() =>
+      expect(location()).toBe(
+        "/policies/entitlements?q=fugui&view=carry-overs&filter=protected",
+      ),
+    );
+  });
+
+  it("says what lapsed of a part once its use-by date has passed, and offers to give it back", async () => {
+    open("/policies/entitlements?q=fugui&view=carry-overs", "2026-07-01");
+
+    const [, , , , , useBy] = await robertsRow();
+    expect(useBy).toContain("30 Jun3 lapsed");
+    expect(
+      within(screen.getByRole("group", { name: "Filters" })).getByRole("link", {
+        name: /^Lapsed/,
+      }),
+    ).toHaveTextContent("Lapsed 1");
+    fireEvent.click(
+      within(
+        await screen.findByRole("table", { name: "Carry-overs" }),
+      ).getByRole("button", { name: "Adjust Robert Fugui’s Annual leave" }),
+    );
+    fireEvent.click(
+      (await dialog()).getByRole("button", {
+        name: "Give back the 3 days protected by Sickness that lapsed on 30 Jun",
+      }),
+    );
+    expect(
+      (await dialog()).getByRole("textbox", { name: "Reason" }),
+    ).toHaveValue(
+      "3 days protected by Sickness, carried over from the Leave year to 31 Dec 2025, that lapsed on 30 Jun 2026, given back.",
+    );
   });
 });
