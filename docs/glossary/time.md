@@ -29,7 +29,7 @@ A kind of time off **Workers** may take, such as Annual leave or Sickness, in on
 _Avoid_: Leave type, absence code, reason, category
 
 **Arrival**:
-One child or several coming to one **Worker** at once, by birth or by placement, that their parental leave is taken for: its kind, **Birth** or **Placement**, how many children, an expected date and, once it has happened, its actual date. Twins are one Arrival; a second child is another. It is made with the first **Leave** asked for or recorded for it, and nobody decides it on its own: an **Approver** deciding that **Leave** judges it too.
+One child or several coming to one **Worker** at once, by birth or by placement, that their parental leave is taken for: its kind, **Birth** or **Placement**, how many children, an expected date and, once it has happened, its actual date. Twins are one Arrival; a second child is another. It is made with the first **Leave** asked for or recorded for it, and nobody decides it on its own: an **Approver** deciding that **Leave** judges it too. Only the **Worker** and their **Approvers** see it, and once all its Time off is **Declined** or **Cancelled** it is shown only as a choice when the **Worker** or an **Approver** enters **Leave** for an Arrival.
 _Avoid_: Occasion, child, birth record, family event, life event, Event (a **Records** term)
 
 ### Sections

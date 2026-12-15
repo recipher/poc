@@ -10,5 +10,5 @@ The differences are settings, not kinds: some **Countries** count sickness again
 
 ## Consequences
 
-- A **Family** is fixed for a **Type**, and decides only who sees it (**Absence** **Types** are shown to **Approvers**, not to other **Workers**) and a new Type's starting settings.
+- A **Family** is fixed for a **Type**, and decides only a new Type's starting settings, never who sees it: a **Worker**'s Time off, of either Family, is seen by them and their **Approvers** alone. Should other **Workers** ever be shown it, on a shared calendar say, they see only that someone is away, never the Type, as a Type can give away a pregnancy or an illness.
 - Rules that hold for one kind are written against a setting or a state, never against the Family: "no end date" is for Types that need no approval, not for Absence.
