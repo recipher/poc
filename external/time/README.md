@@ -226,7 +226,7 @@ The calendar draws Standing Time off in its Type's colour (`app/lib/type-colours
 
 ## A Worker's page in Team
 
-`/team/:workerId` (`app/routes/team-worker.tsx`) shows the Worker's header: the name, Archived badge, role, status badge and Account (flag and name, or "Not allocated"), with Country (flag, and Region where there is one), Started and, once they have a Leaving date, Leaving as details, as Worker's header shows them, and a back arrow to `/team` keeping Team's query. Pay group leaves the screen; its Copy stays.
+`/team/:workerId` (`app/routes/team-worker.tsx`) shows the Worker's header: the name, Archived badge, role, status badge and Account (flag and name, or "Not allocated"), with Country (flag, and Region where there is one), Started and, once they have a Leaving date, Leaving as details, as Worker's header shows them, then **Legal entity**, their Pay group's (`app/components/worker-legal-entity.tsx`), marked Archived when it or its Pay group is, "None" in no Pay group, and a back arrow to `/team` keeping Team's query. The Legal Entity links through the Shell to its page in Entities for a User who may open it there, as Worker's page links it ([ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)): `can_view_legal_entities` on its Account, or, for an Internal one, an Administrator, asked in the header's one BatchCheck with the Account's (`app/lib/worker-links.server.ts`); otherwise its name shows as text. The Pay group's own name leaves the screen; its Copy stays.
 
 Under the header is a tab bar, each tab at its own address under the Worker's page, keeping Team's query: **Time off**, at `/team/:workerId/time-off/:year?` (`app/routes/team-worker-time-off.tsx`), and **Timesheet**, at `/team/:workerId/timesheet` ([The Timesheet tab](#the-timesheet-tab)), shown only while the Worker's Timesheet is. The Worker's page's own address, `/team/:workerId/:year?`, shows the Time off tab too, as the same route module, so the list's links and the old addresses' redirects land on it; the tab's year switch and its redirects keep to whichever of the two it's at. Every address under the page but the Timesheet tab's is Time off's. The header's loader asks `can_manage_time` and reads the Worker and whether their Timesheet shows for itself, and each tab's loader asks again, as either may be fetched alone.
 
@@ -284,7 +284,7 @@ What Isolation **can't** show is anything arriving from another App, since an Is
 
 - **The Copies are only the seed's.** A Worker added or renamed in Worker, a Leaving date set there, a Legal Entity's Closures, a Working week changed in Entities or a Holiday in Holidays doesn't show, and nothing is [Recounted](#recounts). The receivers are tested with hand-made Events instead (`app/data/receive-*.test.ts`).
 - **No Notification.** The Inbox hears Time's Events only on a stage, so the Inbox's tests and [`qa`](#checking-qa-by-hand) cover them.
-- **No framing.** The header's links into other Apps are disabled, with no Shell to follow them through: a Worker's Account and Open in Worker show as text.
+- **No framing.** The header's links into other Apps are disabled, with no Shell to follow them through: a Worker's Account, Legal entity and Open in Worker show as text.
 
 ### Watching a Leave year end
 
@@ -447,7 +447,7 @@ The e2e suite runs Time alone ([e2e](#e2e)), and Isolation can't show anything a
 - [ ] Time shows in the Shell's sidebar for the Worker, the Approver and the Administrator, and opens framed at `/time`; Time's own URL, opened directly, goes back into the Shell.
 - [ ] The Worker has only My time off, with no strip; the Approver has Team (and My time off if they're a Worker too), listing only their Account's Workers; the Administrator has Team and Policies, Team listing every Worker.
 - [ ] A Payroll manager who isn't also a Worker, Account Owner or Workforce manager doesn't see Time in the navigation, and `/time` says Not permitted.
-- [ ] On a Worker's page in Team, the Account and Open in Worker go through the Shell to Account's and Worker's pages.
+- [ ] On a Worker's page in Team, the Account, the Legal entity and Open in Worker go through the Shell to Account's, Entities' and Worker's pages.
 - [ ] Signing out of the Shell signs out of Time; the theme follows the Shell's.
 
 **Copies, from the announces**

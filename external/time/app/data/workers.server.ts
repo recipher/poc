@@ -70,6 +70,36 @@ function account(eb: ExpressionBuilder<DB, "workerCopies">) {
 }
 
 /**
+ * The Legal Entity of a Worker's Pay group from the Copies: its id, legal
+ * name and Account (`null` for an Internal one), Archived if it or the Pay
+ * group is. `null` when the Copies don't hold both, or the Worker is in no
+ * Pay group.
+ */
+function legalEntity(eb: ExpressionBuilder<DB, "workerCopies">) {
+  return jsonObjectFrom(
+    eb
+      .selectFrom("payGroupCopies")
+      .innerJoin(
+        "legalEntityCopies",
+        "legalEntityCopies.id",
+        "payGroupCopies.legalEntityId",
+      )
+      .select((inner) => [
+        "legalEntityCopies.id",
+        "legalEntityCopies.legalName",
+        "legalEntityCopies.accountId",
+        inner
+          .or([
+            inner("payGroupCopies.archived", "=", true),
+            inner("legalEntityCopies.archived", "=", true),
+          ])
+          .as("archived"),
+      ])
+      .whereRef("payGroupCopies.id", "=", "workerCopies.payGroupId"),
+  ).as("legalEntity");
+}
+
+/**
  * Whether the Effective Policy of `worker` makes their Holidays Floating
  * (`holidaysFloatBy`), read on `on`.
  */
@@ -302,15 +332,20 @@ export function createTimeData(db: Kysely<DB>) {
     },
 
     /**
-     * The Worker with `id`, with their Account from the Copy, or
-     * `undefined` when the Copy doesn't hold them.
+     * The Worker with `id`, with their Account and their Pay group's Legal
+     * Entity from the Copies, or `undefined` when the Copy doesn't hold them.
      */
     async findWorker(id: string) {
       return db
         .selectFrom("workerCopies")
         .select(columns)
-        .select(["workerCopies.startDate", "workerCopies.leavingDate"])
+        .select([
+          "workerCopies.startDate",
+          "workerCopies.leavingDate",
+          "workerCopies.payGroupId",
+        ])
         .select(account)
+        .select(legalEntity)
         .where("id", "=", id)
         .executeTakeFirst();
     },

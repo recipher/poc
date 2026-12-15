@@ -424,6 +424,135 @@ describe("a Worker's page in Team", () => {
     }
   });
 
+  describe("names the Worker's Legal Entity under their dates", () => {
+    const shellOrigin = "https://poc.localhost";
+    /** Acme Construction Ltd's Pay group, and Recipher Ltd's, an Internal one. */
+    const acmeMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG004";
+    const recipherMonthly = "01KJ4M8Z2B3W5Q6R7T8V9PG001";
+
+    /** Puts Sanne in the Pay group `payGroupId` while `run` runs. */
+    const inPayGroup = async (
+      payGroupId: string | null,
+      run: () => Promise<void>,
+    ) => {
+      await owner
+        .updateTable("workerCopies")
+        .set({ payGroupId })
+        .where("id", "=", sanne.id)
+        .execute();
+      try {
+        await run();
+      } finally {
+        await owner
+          .updateTable("workerCopies")
+          .set({ payGroupId: null })
+          .where("id", "=", sanne.id)
+          .execute();
+      }
+    };
+
+    /** The header's Legal entity detail, once it shows. */
+    const legalEntity = async () => {
+      const header = await page();
+      expect(
+        await header.findByText("Legal entity", { selector: "dt" }),
+      ).toBeVisible();
+      return within(detail(header, "Legal entity") as HTMLElement);
+    };
+
+    it("after Started, linked into Entities for an Administrator", () =>
+      inPayGroup(acmeMonthly, async () => {
+        renderAt(`/team/${sanne.id}`, data, { shellOrigin });
+
+        const header = await page();
+        await header.findByText("Legal entity", { selector: "dt" });
+        expect(
+          header.getAllByRole("term").map((term) => term.textContent),
+        ).toEqual(["Country", "Started", "Legal entity"]);
+        const link = (await legalEntity()).getByRole("link", {
+          name: "Acme Construction Ltd",
+        });
+        expect(link).toHaveAttribute(
+          "href",
+          expect.stringContaining("01KJNQKN5K5CZ3Z8HHS8STQ9GN"),
+        );
+        expect(link).not.toHaveAttribute("aria-disabled");
+      }));
+
+    it("linked for a User who may view its Account's Legal Entities", () =>
+      inPayGroup(acmeMonthly, async () => {
+        renderAt(`/team/${sanne.id}`, data, {
+          shellOrigin,
+          email: "approver@example.com",
+          grants: {
+            ...on([sanne.id], approving),
+            [`account:${acme}`]: ["can_view_legal_entities"],
+          },
+        });
+
+        expect(
+          (await legalEntity()).getByRole("link", {
+            name: "Acme Construction Ltd",
+          }),
+        ).toBeVisible();
+      }));
+
+    it("as text for a User who may not", () =>
+      inPayGroup(acmeMonthly, async () => {
+        renderAt(`/team/${sanne.id}`, data, {
+          shellOrigin,
+          ...approverOf(sanne.id),
+        });
+
+        const shown = await legalEntity();
+        expect(shown.getByText("Acme Construction Ltd")).toBeVisible();
+        expect(shown.queryByRole("link")).toBeNull();
+      }));
+
+    it("as text for an Internal Legal Entity, unless an Administrator", () =>
+      inPayGroup(recipherMonthly, async () => {
+        renderAt(`/team/${sanne.id}`, data, {
+          shellOrigin,
+          email: "approver@example.com",
+          grants: {
+            ...on([sanne.id], approving),
+            [`account:${acme}`]: ["can_view_legal_entities"],
+          },
+        });
+
+        const shown = await legalEntity();
+        expect(shown.getByText("Recipher Ltd")).toBeVisible();
+        expect(shown.queryByRole("link")).toBeNull();
+      }));
+
+    it("marked Archived when its Pay group is", async () => {
+      await owner
+        .updateTable("payGroupCopies")
+        .set({ archived: true })
+        .where("id", "=", acmeMonthly)
+        .execute();
+      try {
+        await inPayGroup(acmeMonthly, async () => {
+          renderAt(`/team/${sanne.id}`, data, { shellOrigin });
+
+          expect((await legalEntity()).getByText("Archived")).toBeVisible();
+        });
+      } finally {
+        await owner
+          .updateTable("payGroupCopies")
+          .set({ archived: false })
+          .where("id", "=", acmeMonthly)
+          .execute();
+      }
+    });
+
+    it("as None without a Pay group", async () => {
+      renderAt(`/team/${sanne.id}`, data, approverOf(sanne.id));
+
+      expect((await legalEntity()).getByText("None")).toBeVisible();
+    });
+  });
+
   it("takes a year", async () => {
     renderAt(`/team/${sanne.id}/2026`, data, approverOf(sanne.id));
 
