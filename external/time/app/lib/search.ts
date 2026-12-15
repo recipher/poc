@@ -7,26 +7,35 @@ import { type CarryOverFilter, isCarryOverFilter } from "./carry-overs-view.ts";
 
 /**
  * What Team's list shows: page `page` of the Workers matching `query`, in
- * use or Archived, and only those with something to decide, or everyone.
+ * use or Archived, and only those with something to decide, or with
+ * Missing days, or everyone.
  */
 export interface ListSearch {
   query: string;
   archived: boolean;
   decide: boolean;
+  missing: boolean;
   page: number;
 }
 
 /**
  * The list's search: `?q=…` for a query, `decide=1` for only the Workers
- * with something to decide, `archived` for the Archived Workers and
- * `page=N` for a page after the first, or nothing for the first page of
- * every Worker in use.
+ * with something to decide, `missing=1` for only those with Missing days,
+ * `archived` for the Archived Workers and `page=N` for a page after the
+ * first, or nothing for the first page of every Worker in use.
  */
-export function searchFor({ query, archived, decide, page }: ListSearch) {
+export function searchFor({
+  query,
+  archived,
+  decide,
+  missing,
+  page,
+}: ListSearch) {
   const params = new URLSearchParams();
   const q = query.trim();
   if (q) params.set("q", q);
   if (decide) params.set("decide", "1");
+  if (missing) params.set("missing", "1");
   if (archived) params.set("archived", "");
   if (page > 1) params.set("page", String(page));
   return searchOf(params);
@@ -39,6 +48,7 @@ export function listSearchOf(search: string): ListSearch {
     query: params.get("q") ?? "",
     archived: params.has("archived"),
     decide: params.get("decide") === "1",
+    missing: params.get("missing") === "1",
     page: pageOf(params.get("page")),
   };
 }
@@ -51,25 +61,28 @@ export function listSearchOfRequest(request: Request) {
 /**
  * Searches from the current page: keeps its path, so a selection stays open,
  * and whether the list shows Archived or only those with something to
- * decide, starts again at the first page, and replaces the history entry,
- * so each search isn't a step back.
+ * decide or with Missing days, starts again at the first page, and
+ * replaces the history entry, so each search isn't a step back.
  */
 export function useSearch() {
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
-  const { archived, decide } = listSearchOf(search);
+  const { archived, decide, missing } = listSearchOf(search);
   return useCallback(
     (query: string) =>
       void navigate(
-        { pathname, search: searchFor({ query, archived, decide, page: 1 }) },
+        {
+          pathname,
+          search: searchFor({ query, archived, decide, missing, page: 1 }),
+        },
         { replace: true, preventScrollReset: true },
       ),
-    [navigate, pathname, archived, decide],
+    [navigate, pathname, archived, decide, missing],
   );
 }
 
 /** The query Team's list keeps while moving between Workers. */
-const teamParams = ["q", "decide", "archived", "page"];
+const teamParams = ["q", "decide", "missing", "archived", "page"];
 
 /**
  * Only Team's own query from `search`, in its order: what the sections
