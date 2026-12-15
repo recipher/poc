@@ -269,12 +269,12 @@ function AdjustmentForm({
     .days;
   const closed =
     leaveYear === "next" ? entitlement.closed.next : entitlement.closed.current;
-  const { carryOvers = [], uses } = entitlement.current;
+  const { carryOvers = [], uses, partUses } = entitlement.current;
   const carriedIn = carryOvers.at(-1);
   const fixes =
     leaveYear === "this" && !closed
       ? carryOvers.flatMap((carryOver, index) =>
-          carryOverFixesOf(carryOver, uses?.[index]),
+          carryOverFixesOf(carryOver, uses?.[index], partUses?.[index]),
         )
       : [];
   const typed = Number(days);
