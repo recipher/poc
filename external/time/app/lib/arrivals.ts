@@ -636,7 +636,7 @@ export function arrivalEntitlementsOf(
 }
 
 /**
- * Who edits an Arrival (#793, #807): its Worker, an Administrator who is
+ * Who edits an Arrival (ADR 0083): its Worker, an Administrator who is
  * the Worker included, or an Approver. Asked afresh on every write.
  */
 export type ArrivalRole = "worker" | "approver";
