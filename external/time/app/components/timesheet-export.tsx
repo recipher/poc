@@ -66,7 +66,7 @@ function ExportForm({
       action="/timesheet-export"
       reloadDocument
       className="flex flex-col gap-4"
-      // The download leaves the page where it is: close once it's sent.
+      // The export leaves the page where it is: close once it's sent.
       onSubmit={() => setTimeout(close)}
     >
       {Object.entries(of).map(([name, value]) => (
@@ -105,7 +105,7 @@ function ExportForm({
           )}
         </FormField>
       </div>
-      <Buttons saving={false} label="Download" onCancel={close} />
+      <Buttons saving={false} label="Export" onCancel={close} />
     </Form>
   );
 }

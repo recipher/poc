@@ -13,7 +13,7 @@ import {
 } from "../config.ts";
 import { expect, test } from "../test.ts";
 
-// The Timesheet reminders (ADR 0079), journey 4 of #760: the seed leaves
+// The Timesheet reminders (ADR 0079): the seed leaves
 // each Required Worker (Íñigo Fernández and Sanne Visser among them) two
 // days Missing in the 7 before the suite's today, and one older. The job,
 // run at 12:05 UTC on today, reminds each of them once, one `Timesheet

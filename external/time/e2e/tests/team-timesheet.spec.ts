@@ -9,7 +9,7 @@ import {
 } from "../config.ts";
 import { expect, open, pageAs, test } from "../test.ts";
 
-// An Approver's Correction (#760's journey 3): tom, Brightside Homes'
+// An Approver's Correction (ADR 0080): tom, Brightside Homes'
 // Owner, corrects the day Kenji Watanabe recorded on Tuesday 2 June from
 // the Timesheet tab on Kenji's page in Team, with a reason. The save's
 // `Timesheet day changed` reaches the stub's Bus, whose forwarder Nudges
