@@ -53,15 +53,19 @@ import {
   WhoSees,
 } from "./parts";
 import { newId, useStore } from "./store";
+import { PlanToDecide } from "./variant-c";
 
 function ArrivalCard({
   arrival,
   type,
   approver,
+  first,
 }: {
   arrival: Arrival;
   type: ArrivalType;
   approver: boolean;
+  /** Its date is the Arrival's, so only the first of its cards offers it. */
+  first: boolean;
 }) {
   const { leave, today } = useStore();
   const { taken, booked, awaiting, window } = leftOf(
@@ -70,9 +74,6 @@ function ArrivalCard({
     leave,
     today,
   );
-  // Its date is the Arrival's, so only the first of its cards offers it.
-  const first =
-    arrivalTypes.find((t) => standingOf(arrival, t, leave).length > 0) === type;
   return (
     <li className="flex w-64 flex-col gap-1.5 p-1 text-sm">
       <span className="flex items-baseline justify-between gap-2">
@@ -101,13 +102,31 @@ function ArrivalCard({
   );
 }
 
-function Cards({ approver }: { approver: boolean }) {
-  const { arrivals, leave } = useStore();
+function Cards({
+  approver,
+  hideEnded,
+}: {
+  approver: boolean;
+  /** Leaves out a Type whose Window ended, but in a Leave year it touched. */
+  hideEnded: boolean;
+}) {
+  const { arrivals, leave, today } = useStore();
   return arrivals.flatMap((a) =>
     arrivalTypes
-      .filter((t) => standingOf(a, t, leave).length > 0)
-      .map((t) => (
+      .filter((t) => {
+        const held = standingOf(a, t, leave);
+        return (
+          held.length > 0 &&
+          (!hideEnded ||
+            leftOf(a, t, leave, today).window.closes >= today ||
+            held.some(
+              (l) => l.firstDay <= "2027-12-31" && l.lastDay >= "2027-01-01",
+            ))
+        );
+      })
+      .map((t, index) => (
         <ArrivalCard
+          first={index === 0}
           key={a.id + t.id}
           arrival={a}
           type={t}
@@ -225,7 +244,18 @@ function Request({ request }: { request: Leave }) {
   );
 }
 
-export function VariantA({ approver }: { approver: boolean }) {
+/** D, the one chosen: A, with C's one card an Arrival for the Approver. */
+export function VariantD({ approver }: { approver: boolean }) {
+  return <VariantA approver={approver} chosen />;
+}
+
+export function VariantA({
+  approver,
+  chosen = false,
+}: {
+  approver: boolean;
+  chosen?: boolean;
+}) {
   const { arrivals, leave } = useStore();
   const [open, setOpen] = useState(false);
   const notes = arrivals.flatMap((a) => outsideWindow(a, leave));
@@ -237,7 +267,7 @@ export function VariantA({ approver }: { approver: boolean }) {
           {approver ? "Record time off" : "Request time off"}
         </Button>
       }
-      cards={<Cards approver={approver} />}
+      cards={<Cards approver={approver} hideEnded={chosen} />}
     >
       {notes.map((n) => (
         <p key={n} className={`text-sm ${amber}`}>
@@ -245,6 +275,10 @@ export function VariantA({ approver }: { approver: boolean }) {
         </p>
       ))}
       {approver &&
+        chosen &&
+        arrivals.map((a) => <PlanToDecide key={a.id} arrival={a} />)}
+      {approver &&
+        !chosen &&
         leave
           .filter((l) => l.state === "requested")
           .map((l) => <Request key={l.id} request={l} />)}

@@ -1,7 +1,7 @@
 /**
- * PROTOTYPE, throwaway (#803): three ways for a Worker to ask for Leave for
+ * PROTOTYPE, throwaway (#803): ways for a Worker to ask for Leave for
  * an Arrival and see what's left, and for an Approver to decide it.
- * `?variant=A|B|C`, `?scene=` and `?as=worker|approver`; changing variant or
+ * `?variant=A|B|C|D`, `?scene=` and `?as=worker|approver`; changing variant or
  * scene starts it afresh, changing who you are keeps what was done.
  */
 import { useSearchParams } from "react-router";
@@ -9,7 +9,7 @@ import { useSearchParams } from "react-router";
 import { PrototypeSwitcher } from "../prototype-switcher";
 import { scenes, worker } from "./model";
 import { StoreProvider } from "./store";
-import { VariantA } from "./variant-a";
+import { VariantA, VariantD } from "./variant-a";
 import { VariantB } from "./variant-b";
 import { VariantC } from "./variant-c";
 
@@ -17,6 +17,7 @@ const variants = [
   { key: "A", name: "Cards and one dialog", View: VariantA },
   { key: "B", name: "A panel an arrival", View: VariantB },
   { key: "C", name: "A plan, sent together", View: VariantC },
+  { key: "D", name: "Chosen: A, with C’s grouped decision", View: VariantD },
 ];
 
 export function ArrivalLeavePrototype() {

@@ -240,7 +240,10 @@ function ArrivalLine({
   const due = !arrival.actual && arrival.expected <= today;
   const notes = outsideWindow(arrival, leave);
   return (
-    <details className="rounded-md border px-3 py-2 text-sm" open={due || notes.length > 0}>
+    <details
+      className="rounded-md border px-3 py-2 text-sm"
+      open={due || notes.length > 0}
+    >
       <summary className="cursor-pointer">
         <span className="font-medium">{arrivalText(arrival)}</span>
         {types.map((t) => (
@@ -279,7 +282,7 @@ function ArrivalLine({
 }
 
 /** Everything asked for an Arrival, decided as one or row by row. */
-function PlanToDecide({ arrival }: { arrival: Arrival }) {
+export function PlanToDecide({ arrival }: { arrival: Arrival }) {
   const { leave, today } = useStore();
   const asked = leave
     .filter((l) => l.arrivalId === arrival.id && l.state === "requested")
@@ -317,6 +320,14 @@ function PlanToDecide({ arrival }: { arrival: Arrival }) {
           </div>
         );
       })}
+      {!leave.some(
+        (l) => l.arrivalId === arrival.id && l.state === "approved",
+      ) && (
+        <p className={muted}>
+          The first leave for this arrival. Approving any of it accepts the
+          arrival too, so check any certificate first: Time doesn’t keep it.
+        </p>
+      )}
       <div className="border-t border-amber-500/30 pt-3">
         <DecideButtons ids={asked.map((l) => l.id)} all={asked.length > 1} />
       </div>
