@@ -23,7 +23,7 @@ import {
   timesheetText,
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
-import { PolicyGrid } from "./policy-grid";
+import { ArrivalPolicyPrototype } from "./arrival-policy-prototype/prototype";
 
 /** Below `md`, a way back from a Policy to the list of them. */
 export function BackToPolicies() {
@@ -194,17 +194,8 @@ function RemovePolicy({ name }: { name: string }) {
  * removed.
  */
 export function PolicyPage({ data }: { data: PolicyPageData }) {
-  const {
-    stack,
-    types,
-    workers,
-    workersPaging,
-    accounts,
-    removable,
-    today,
-    view,
-    changes,
-  } = data;
+  const { stack, workers, workersPaging, accounts, removable, view, changes } =
+    data;
   const policy = stack.at(-1)!;
   const { pathname } = useLocation();
   const isDefault = policy.country === null;
@@ -256,7 +247,7 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
         />
       ) : (
         <>
-          <PolicyGrid stack={stack} types={types} today={today} />
+          <ArrivalPolicyPrototype />
           {accounts.length > 0 && (
             <section aria-labelledby="accounts-here">
               <h3 id="accounts-here" className="mb-1 text-sm font-medium">
