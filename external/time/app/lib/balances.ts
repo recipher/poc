@@ -23,6 +23,7 @@ import {
 } from "./floating-holidays.ts";
 import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
 import {
+  byCounting,
   daysText,
   type LeaveYear,
   type Type,
@@ -304,9 +305,13 @@ export function balancesOf({
 }): Balance[] {
   const bounds = leaveYearBounds(leaveYear, year);
   return types.flatMap(({ type, settings }) => {
-    if (settings.allowance === null) return [];
+    const counting = byCounting(settings.counting, {
+      none: () => undefined,
+      leaveYear: (perYear) => perYear,
+    });
+    if (!counting) return [];
     const entitlement = entitlementOf({
-      allowance: settings.allowance,
+      allowance: counting.allowance,
       bounds,
       employment: { startDate, leavingDate },
       adjustments: adjustments.filter(({ typeId }) => typeId === type.id),
@@ -334,7 +339,7 @@ export function balancesOf({
       : today >= forecastsFrom(bounds) &&
           today <= bounds.end &&
           (leavingDate === null || leavingDate > bounds.end)
-        ? forecastOf(left, settings.carryOver, bounds)
+        ? forecastOf(left, counting.carryOver, bounds)
         : undefined;
     return [
       {

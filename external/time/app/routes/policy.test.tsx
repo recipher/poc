@@ -9,7 +9,12 @@ import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
 import { createEntitlementsData } from "../data/entitlements.server";
 import { createTimeData } from "../data/workers.server";
-import { noCarryOver, type TypeSettings } from "../lib/policies";
+import {
+  doesNotCount,
+  noCarryOver,
+  type CarryOverRule,
+  type TypeSettings,
+} from "../lib/policies";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 
@@ -25,12 +30,17 @@ const entitlements = createEntitlementsData(db, alice, memoryPublisher());
 const acme = seededAccount("Acme Construction");
 const cobalt = seededAccount("Cobalt Facilities");
 
-const annual: TypeSettings = {
+/** Leave counting `allowance` a Leave year, carried over by `carryOver`. */
+const perYear = (
+  allowance: number,
+  carryOver: CarryOverRule = noCarryOver,
+): TypeSettings => ({
   approval: true,
   backdating: "none",
-  allowance: 25,
-  carryOver: noCarryOver,
-};
+  counting: { per: "leaveYear", allowance, carryOver },
+});
+
+const annual = perYear(25);
 
 /** Opens `url` as alice, an Administrator. */
 function open(url: string) {
@@ -191,10 +201,7 @@ describe("a Policy's grid", () => {
   it("shows each layer's say, editing only its own column, another's heading opening it", async () => {
     const type = await offered("Stacked leave");
     const country = await addedPolicy("UY");
-    await policies.setPolicyType(country.id, type.id, {
-      ...annual,
-      allowance: 20,
-    });
+    await policies.setPolicyType(country.id, type.id, perYear(20));
     await addedPolicy("UY", acme);
     open(`/policies/UY/${acme}`);
 
@@ -358,14 +365,14 @@ describe("a Type's carry-over rule in the grid", () => {
     await policies.setPolicyType(id, absence.value.id, {
       approval: false,
       backdating: "unlimited",
-      allowance: null,
-      carryOver: noCarryOver,
+      counting: doesNotCount,
     });
     const country = await addedPolicy("UZ");
-    await policies.setPolicyType(country.id, type.id, {
-      ...annual,
-      carryOver: { cap: 5, expiryMonths: 3, deficitCarries: true },
-    });
+    await policies.setPolicyType(
+      country.id,
+      type.id,
+      perYear(25, { cap: 5, expiryMonths: 3, deficitCarries: true }),
+    );
     open("/policies/UZ");
 
     const table = await grid("Uzbekistan");
@@ -392,10 +399,11 @@ describe("a Type's carry-over rule in the grid", () => {
   it("is said in the Policy's Changes, as part of the Type's settings", async () => {
     const type = await offered("Recorded leave");
     const policy = await addedPolicy("UG");
-    await policies.setPolicyType(policy.id, type.id, {
-      ...annual,
-      carryOver: { cap: 2, expiryMonths: null, deficitCarries: false },
-    });
+    await policies.setPolicyType(
+      policy.id,
+      type.id,
+      perYear(25, { cap: 2, expiryMonths: null, deficitCarries: false }),
+    );
     open("/policies/UG?view=changes");
 
     const [edited] = within(
@@ -411,10 +419,7 @@ describe("a Policy's Changes", () => {
   it("lists its own and every Type's, a cell's by its Type's name", async () => {
     const type = await offered("Chronicled leave");
     const policy = await addedPolicy("SB");
-    await policies.setPolicyType(policy.id, type.id, {
-      ...annual,
-      allowance: 12.5,
-    });
+    await policies.setPolicyType(policy.id, type.id, perYear(12.5));
     open("/policies/SB?view=changes");
 
     const changes = within(
@@ -508,7 +513,7 @@ describe("a Policy's Holidays", () => {
 
   it("makes them Floating into a Type that counts, then Fixed, then leaves them to the layer above", async () => {
     await offered("Chosen leave");
-    await offered("Sickish", { ...annual, allowance: null });
+    await offered("Sickish", { ...annual, counting: doesNotCount });
     await addedPolicy("TZ");
     open("/policies/TZ");
 
@@ -586,7 +591,7 @@ describe("a Policy's Holidays", () => {
     const account = await addedPolicy("MW", acme);
     await policies.setPolicyType(account.id, type.id, {
       ...annual,
-      allowance: null,
+      counting: doesNotCount,
     });
     open(`/policies/MW/${acme}`);
 

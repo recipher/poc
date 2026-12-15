@@ -15,6 +15,7 @@ import { Form, Link, useFetcher, useLocation } from "react-router";
 import type { PolicyPageData } from "../data/policy-page.server";
 import { sumText } from "../lib/balances";
 import {
+  doesNotCount,
   entrySummary,
   familyNames,
   holidaysText,
@@ -69,15 +70,22 @@ function typeChangeValue(value: unknown) {
       backdating === "days"
         ? Number(backdatingDays)
         : (backdating as "none" | "unlimited"),
-    allowance: counts ? Number(allowance) : null,
-    // A Change made before carry-over has none of the rule's fields: the
-    // Type carried nothing and wrote a deficit off.
-    carryOver: {
-      cap: carryOverCap === null ? null : Number(carryOverCap),
-      expiryMonths:
-        carryOverExpiryMonths === null ? null : Number(carryOverExpiryMonths),
-      deficitCarries: carryOverDeficit === true,
-    },
+    counting: counts
+      ? {
+          per: "leaveYear",
+          allowance: Number(allowance),
+          // A Change made before carry-over has none of the rule's fields:
+          // the Type carried nothing and wrote a deficit off.
+          carryOver: {
+            cap: carryOverCap === null ? null : Number(carryOverCap),
+            expiryMonths:
+              carryOverExpiryMonths === null
+                ? null
+                : Number(carryOverExpiryMonths),
+            deficitCarries: carryOverDeficit === true,
+          },
+        }
+      : doesNotCount,
   });
 }
 

@@ -10,7 +10,7 @@ import type { DB } from "../../db/types.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
-import { noCarryOver } from "../lib/policies.ts";
+import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 
 // Entitlements and Adjustments: making an Adjustment, each
 // refusal, the insert-only trigger, and what the Entitlements tab reads.
@@ -52,14 +52,12 @@ beforeAll(async () => {
   await policies.setPolicyType(id, annual.id, {
     approval: true,
     backdating: "none",
-    allowance: 25,
-    carryOver: noCarryOver,
+    counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
   });
   await policies.setPolicyType(id, sickness.id, {
     approval: false,
     backdating: "unlimited",
-    allowance: null,
-    carryOver: noCarryOver,
+    counting: doesNotCount,
   });
   // Japan's Leave year starts on 1 April.
   const japan = await policies.addPolicy("JP", null);

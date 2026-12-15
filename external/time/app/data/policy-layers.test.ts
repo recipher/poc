@@ -29,8 +29,7 @@ const unknown = "01KZ00000000000000000000ZZ";
 const annual: TypeSettings = {
   approval: true,
   backdating: "none",
-  allowance: 25,
-  carryOver: noCarryOver,
+  counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
 };
 
 /** Adds a Type, failing the case if it's refused. */

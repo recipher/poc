@@ -9,7 +9,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { balancesOf } from "../lib/balances.ts";
-import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import {
+  doesNotCount,
+  noCarryOver,
+  type CarryOverRule,
+  type TypeSettings,
+} from "../lib/policies.ts";
 import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
@@ -53,14 +58,18 @@ const madeOn = "2027-01-05";
 const today = "2027-01-11";
 
 const settings = (
-  allowance: number | null,
-  carryOver: TypeSettings["carryOver"] = noCarryOver,
+  allowance: number,
+  carryOver: CarryOverRule = noCarryOver,
 ): TypeSettings => ({
   approval: true,
   backdating: "unlimited",
-  allowance,
-  carryOver,
+  counting: { per: "leaveYear", allowance, carryOver },
 });
+const notCounting: TypeSettings = {
+  approval: true,
+  backdating: "unlimited",
+  counting: doesNotCount,
+};
 const fiveForThreeMonths = { cap: 5, expiryMonths: 3, deficitCarries: false };
 
 let annual: { id: string };
@@ -179,8 +188,11 @@ beforeAll(async () => {
   await policies.setPolicyType(defaultPolicy, sickness.id, {
     approval: false,
     backdating: "unlimited",
-    allowance: 10,
-    carryOver: { cap: 2, expiryMonths: null, deficitCarries: false },
+    counting: {
+      per: "leaveYear",
+      allowance: 10,
+      carryOver: { cap: 2, expiryMonths: null, deficitCarries: false },
+    },
   });
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
     owner,
@@ -462,7 +474,7 @@ describe("What doesn't fix a Carry-over again", () => {
       });
       return balances.find(({ type }) => type.id === annual.id)?.entitlement;
     };
-    await policies.setPolicyType(defaultPolicy, annual.id, settings(null));
+    await policies.setPolicyType(defaultPolicy, annual.id, notCounting);
 
     expect(await everything()).toEqual(before);
     expect(await into2027()).toBeUndefined();

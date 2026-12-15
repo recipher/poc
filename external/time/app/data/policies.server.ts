@@ -19,7 +19,7 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import {
-  countsIn,
+  countsPerLeaveYearIn,
   holidaysFloatBy,
   resolveTimesheet,
   stackOf,
@@ -27,6 +27,7 @@ import {
   type StackWorker,
 } from "../lib/effective-policy.ts";
 import {
+  byCounting,
   policyName,
   timesheetLower,
   type Family,
@@ -433,23 +434,38 @@ const typeEventKinds = {
   restored: "restored",
 } as const;
 
+/** How a Type counts, as its `policy_types` row stores it. */
+interface StoredCounting {
+  counts: boolean;
+  allowance: string | null;
+  carryOverCap: string | null;
+  carryOverExpiryMonths: number | null;
+  carryOverDeficit: boolean;
+}
+
 /** A Type's settings as its `policy_types` row stores them. */
-function storedSettings({
-  approval,
-  backdating,
-  allowance,
-  carryOver,
-}: TypeSettings) {
+function storedSettings({ approval, backdating, counting }: TypeSettings) {
   return {
     withdrawn: false,
     approval,
     backdating: typeof backdating === "number" ? ("days" as const) : backdating,
     backdatingDays: typeof backdating === "number" ? backdating : null,
-    counts: allowance !== null,
-    allowance: allowance === null ? null : String(allowance),
-    carryOverCap: carryOver.cap === null ? null : String(carryOver.cap),
-    carryOverExpiryMonths: carryOver.expiryMonths,
-    carryOverDeficit: carryOver.deficitCarries,
+    ...byCounting<StoredCounting>(counting, {
+      none: () => ({
+        counts: false,
+        allowance: null,
+        carryOverCap: null,
+        carryOverExpiryMonths: null,
+        carryOverDeficit: false,
+      }),
+      leaveYear: ({ allowance, carryOver }) => ({
+        counts: true,
+        allowance: String(allowance),
+        carryOverCap: carryOver.cap === null ? null : String(carryOver.cap),
+        carryOverExpiryMonths: carryOver.expiryMonths,
+        carryOverDeficit: carryOver.deficitCarries,
+      }),
+    }),
   };
 }
 
@@ -823,7 +839,7 @@ export function createPoliciesData(
     if (!type) return "typeNotFound" as const;
     if (type.archived) return "typeArchived" as const;
     const policies = await readPoliciesInUse(trx, countryOf(policy));
-    return countsIn(ownStack(policies, policy), typeId)
+    return countsPerLeaveYearIn(ownStack(policies, policy), typeId)
       ? undefined
       : ("typeNotCounting" as const);
   }
@@ -900,8 +916,8 @@ export function createPoliciesData(
       before.filter(
         (policy) =>
           floatsInto(policy, typeId) &&
-          countsIn(ownStack(before, policy), typeId) &&
-          !countsIn(ownStack(after, policy), typeId),
+          countsPerLeaveYearIn(ownStack(before, policy), typeId) &&
+          !countsPerLeaveYearIn(ownStack(after, policy), typeId),
       ),
     );
   }

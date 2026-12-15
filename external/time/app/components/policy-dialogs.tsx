@@ -24,6 +24,7 @@ import type {
   ResolvedTimesheet,
 } from "../lib/effective-policy";
 import {
+  byCounting,
   carryOverExample,
   carryOverExpiryMonths,
   daysText,
@@ -36,6 +37,7 @@ import {
   mostBackdatingDays,
   monthNames,
   monthsText,
+  noCarryOver,
   leaveYearText,
   type CarryOverRule,
   type Family,
@@ -317,16 +319,19 @@ function TypeSettingsForm({
     values?.backdating ??
       (typeof initial.backdating === "number" ? "days" : initial.backdating),
   );
+  const perYear = byCounting(initial.counting, {
+    none: () => undefined,
+    leaveYear: (counting) => counting,
+  });
   const [counts, setCounts] = useState(
-    values ? values.counts !== undefined : initial.allowance !== null,
+    values ? values.counts !== undefined : perYear !== undefined,
   );
   const approval = values ? values.approval !== undefined : initial.approval;
   const days =
     values?.backdatingDays ??
     (typeof initial.backdating === "number" ? String(initial.backdating) : "7");
   const [allowance, setAllowance] = useState(
-    values?.allowance ??
-      (initial.allowance === null ? "0" : String(initial.allowance)),
+    values?.allowance ?? String(perYear?.allowance ?? 0),
   );
 
   return (
@@ -423,7 +428,7 @@ function TypeSettingsForm({
       </div>
       {counts && (
         <CarryOverFields
-          initial={initial.carryOver}
+          initial={perYear?.carryOver ?? noCarryOver}
           values={values}
           errors={errors}
           allowance={Number(allowance)}

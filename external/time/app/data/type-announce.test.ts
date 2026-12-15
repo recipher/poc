@@ -194,8 +194,7 @@ describe("Policies", () => {
     await data.setPolicyType(policy.id, type.id, {
       approval: true,
       backdating: "none",
-      allowance: 2,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance: 2, carryOver: noCarryOver },
     });
     await data.clearPolicyType(policy.id, type.id);
     await data.setLeaveYear(policy.id, { day: 6, month: 4 });

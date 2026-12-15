@@ -15,6 +15,7 @@ import type { DB } from "../../db/types.ts";
 import { carriedUseOf, expiryDateOf, nearExpiry } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
+import { byCounting } from "../lib/policies.ts";
 import {
   announcesNothing,
   eachApart,
@@ -104,7 +105,11 @@ export async function remindCarryOvers(
       accountArchived: row.accountArchived,
     }).types.some(
       ({ type, settings }) =>
-        type.id === row.typeId && settings.allowance !== null,
+        type.id === row.typeId &&
+        byCounting(settings.counting, {
+          none: () => false,
+          leaveYear: () => true,
+        }),
     );
     if (!counts) return [];
     const { id, workerId, typeId, typeName, anchor } = row;
