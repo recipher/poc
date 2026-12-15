@@ -1369,6 +1369,28 @@ describe("Adjustments to an Arrival", () => {
     ).toBeVisible();
     expect(screen.getByRole("dialog")).toBeVisible();
   });
+
+  it("lists them among the Adjustments made, newest first, with their Arrival", async () => {
+    const [arrival] = (await entitlements.arrivalsOf([daniel.id], "2026-06-15"))
+      .get(daniel.id)!
+      .filter(({ expectedDate }) => expectedDate === "2026-05-01");
+    const made = await entitlements.addArrivalAdjustment({
+      workerId: daniel.id,
+      arrivalId: arrival!.id,
+      typeId: parental.id,
+      amount: null,
+      extension: 14,
+      reason: "Back in hospital",
+    });
+    if (!made.ok) throw new Error(`Refused: ${JSON.stringify(made)}`);
+    open(`/policies/entitlements?worker=${daniel.id}`);
+
+    expect(await listed()).toEqual([
+      expect.stringMatching(
+        /^–Daniel Okafor, Parental leave, Birth, due 1 May 2026, Window extended by 2 weeks“Back in hospital”, Alice, \d+ \w+ \d{4}$/,
+      ),
+    ]);
+  });
 });
 
 describe("a Policy's Workers", () => {

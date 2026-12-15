@@ -33,6 +33,7 @@ import {
 } from "../lib/search";
 import { requirePolicies } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
+import { countedText } from "../lib/units";
 
 import type { Route } from "./+types/policies-entitlements";
 
@@ -80,6 +81,12 @@ export function meta() {
 /** A day's count, signed, with its unit: "+3 days", "−0.5 days", "+1 day". */
 const signedDays = (days: number) =>
   `${signedText(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
+
+/** What an Adjustment to an Arrival did to its Window, if anything. */
+const windowChangeText = (extension: number | null) =>
+  extension === null
+    ? ""
+    : `, Window ${extension < 0 ? "shortened" : "extended"} by ${countedText(extension, "weeks")}`;
 
 /**
  * The status line of a cell on `today`: of the Carry-over into its Leave
@@ -437,11 +444,17 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                     className="flex items-baseline gap-3 py-2"
                   >
                     <span className="w-20 shrink-0 font-medium tabular-nums">
-                      {signedDays(adjustment.days)}
+                      {"arrival" in adjustment
+                        ? adjustment.amount === null
+                          ? "–"
+                          : `${adjustment.amount < 0 ? "−" : "+"}${countedText(adjustment.amount, adjustment.unit)}`
+                        : signedDays(adjustment.days)}
                     </span>
                     <span className="flex-1">
-                      {adjustment.workerName}, {adjustment.typeName}, Leave year
-                      from {shortDayText(adjustment.leaveYearStart)}
+                      {adjustment.workerName}, {adjustment.typeName},{" "}
+                      {"arrival" in adjustment
+                        ? `${adjustment.arrival}${windowChangeText(adjustment.extension)}`
+                        : `Leave year from ${shortDayText(adjustment.leaveYearStart)}`}
                       <span className="block text-xs text-muted-foreground">
                         “{adjustment.reason}”, {adjustment.madeBy.name},{" "}
                         {shortDayText(adjustment.madeAt.slice(0, 10))}
