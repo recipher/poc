@@ -592,13 +592,17 @@ describe("Time's seeded records", () => {
         .orderBy("workerCopies.name")
         .execute();
       // Besides those above, the other Workers on Policies that carry:
-      // Callum Reid's 5, all lapsed, and Héctor Cifuentes's 10, for good.
+      // Callum Reid's 5, all lapsed, Héctor Cifuentes's 10, for good, and
+      // the United Kingdom's 5 for Cobalt's three there, who took no leave.
       expect(carrying.map(({ name }) => name)).toEqual([
         "Callum Reid",
+        "Daniel Okafor",
+        "Emily Carter",
         "Hannah Price",
         "Héctor Cifuentes",
         "Kenji Watanabe",
         "Oliver Bennett",
+        "Priyanka Nair",
         "Rosa Tzul",
         "Sanne Visser",
         "Sofía Morales",
