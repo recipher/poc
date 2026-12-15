@@ -16,6 +16,7 @@ import {
   type ArrivalSetting,
   type WindowSetting,
 } from "./policies.ts";
+import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /** A Window by dates: its first and last days, inclusive, ISO. */
 export interface WindowDates {
@@ -176,12 +177,19 @@ export function arrivalText(arrival: ArrivalFacts) {
 
 /**
  * The setting an Arrival fixed for a Type, and what its Standing Time off
- * of the Type counts, in the setting's unit.
+ * of the Type counts, in the setting's unit: all of it (`counted`), split
+ * as a Balance is into days gone of Approved or Recorded Time off
+ * (`taken`), its days still to come (`booked`) and Requested Time off's
+ * (`awaiting`); and that Time off's days, earliest first (`standing`).
  */
 export interface FixedType {
   typeId: string;
   setting: ArrivalSetting;
   counted: number;
+  taken: number;
+  booked: number;
+  awaiting: number;
+  standing: DaySpan[];
 }
 
 /**
@@ -268,28 +276,197 @@ export function windowRefusalText(
 }
 
 /**
- * What asking for `asking` leaves of an Arrival's `allowance` (in counted
- * days, `null` for no limit) once its Standing Time off of the Type has
- * `counted`, with the last day to take it, in words. A deficit is said,
- * never refused.
+ * What asking for `asking` leaves of an Arrival's `allowance` of the Type
+ * `typeName` (in counted days, `null` for no limit) once its Standing
+ * Time off of the Type has `counted`, with the last day to take it, in
+ * words (`leaves`), and what it only warns of (`warnings`): going over
+ * the Allowance, said as a deficit, and making more `blocks` than the
+ * setting's `mostBlocks`. Never a refusal.
  */
-export function arrivalLeavesText({
+export function arrivalLeavesOf({
+  typeName,
   unit,
   allowance,
+  mostBlocks,
   counted,
   asking,
+  blocks,
   window,
 }: {
+  typeName: string;
   unit: ArrivalUnit;
   allowance: number | null;
+  mostBlocks: number | null;
   counted: number;
   asking: number;
+  /** The Blocks its Standing Time off of the Type makes, with it. */
+  blocks: number;
   window: WindowDates;
-}) {
+}): { leaves: string[]; warnings: string[] } {
   const by = shortDayText(window.last);
-  if (allowance === null) return `No limit but the Window: take it by ${by}.`;
-  const left = allowance - counted - asking;
-  return left >= 0
-    ? `Leaves ${countedText(left, unit)} of ${countedText(allowance, unit)}, to take by ${by}.`
-    : `That’s ${countedText(left, unit)} more than the ${countedText(allowance, unit)} for this arrival, to take by ${by}.`;
+  const leaves: string[] = [];
+  const warnings: string[] = [];
+  if (allowance === null) {
+    leaves.push(`No limit but the Window: take it by ${by}.`);
+  } else {
+    const left = allowance - counted - asking;
+    if (left >= 0) {
+      leaves.push(
+        `Leaves ${countedText(left, unit)} of ${countedText(allowance, unit)}, to take by ${by}.`,
+      );
+    } else {
+      warnings.push(
+        `That’s ${countedText(left, unit)} more than the ${countedText(allowance, unit)} for this arrival, to take by ${by}.`,
+      );
+    }
+  }
+  if (mostBlocks !== null && blocks > mostBlocks) {
+    warnings.push(
+      `That makes ${blocks} Blocks of ${typeName}, and the Policy expects ${
+        mostBlocks === 1 ? "one" : `at most ${mostBlocks}`
+      }.`,
+    );
+  }
+  return { leaves, warnings };
+}
+
+/** The first and last days of a run of Time off, ISO, inclusive. */
+export interface DaySpan {
+  firstDay: string;
+  lastDay: string;
+}
+
+/** Whether any day after `from` and before `to` is a Working day. */
+function workingDayBetween(
+  calendar: WorkingCalendar,
+  from: string,
+  to: string,
+) {
+  for (let day = addDays(from, 1); day < to; day = addDays(day, 1)) {
+    if (dayOf(calendar, day).kind === "working") return true;
+  }
+  return false;
+}
+
+/**
+ * The Blocks `pieces` make, the Standing Time off of one Type for one
+ * Arrival, earliest first: each an unbroken run with no Working day
+ * between its parts, joined across weekends, Holidays and Closures,
+ * however many pieces it's made of.
+ */
+export function blocksOf(
+  pieces: readonly DaySpan[],
+  calendar: WorkingCalendar,
+): DaySpan[] {
+  const blocks: DaySpan[] = [];
+  for (const { firstDay, lastDay } of [...pieces].sort((a, b) =>
+    a.firstDay.localeCompare(b.firstDay),
+  )) {
+    const last = blocks.at(-1);
+    if (last && !workingDayBetween(calendar, last.lastDay, firstDay)) {
+      if (lastDay > last.lastDay) last.lastDay = lastDay;
+    } else {
+      blocks.push({ firstDay, lastDay });
+    }
+  }
+  return blocks;
+}
+
+/**
+ * One Type of one Arrival as its card shows it, beside the Balance
+ * cards: the Allowance the Arrival fixed (in counted days, `null` for no
+ * limit), what's taken, booked and awaiting a decision, what's `left`
+ * (below nothing a deficit; `null` with no limit), and its Window, which
+ * has `ended` once today is past its last day, when what's left is a
+ * Lapse. In words, its `figure` ("24 weeks left", "1 week 2 days over",
+ * "24 weeks lapsed", "No limit but the Window") and what it's `of`, its
+ * Arrival and last day (`when`), the three amounts (`split`), and a
+ * `warning` of Blocks past the most its setting expects.
+ */
+export interface ArrivalCard {
+  arrivalId: string;
+  typeId: string;
+  arrival: string;
+  unit: ArrivalUnit;
+  allowance: number | null;
+  taken: number;
+  booked: number;
+  awaiting: number;
+  left: number | null;
+  window: WindowDates;
+  ended: boolean;
+  figure: string;
+  of: string | undefined;
+  when: string;
+  split: string;
+  warning: string | undefined;
+}
+
+/**
+ * The cards of `arrivals` a Leave year from `bounds.start` to
+ * `bounds.end` shows, today `today`: one for each Type with Standing Time
+ * off for each Arrival, oldest Arrival first, in the order its settings
+ * were fixed. A Type not asked for has none, nor one whose Time off was
+ * all Declined or Cancelled. Once its Window has ended, a card shows only
+ * in the Leave years its Standing Time off touches. Blocks are joined by
+ * `calendar`, the Worker's Working days.
+ */
+export function arrivalCardsIn(
+  arrivals: readonly ArrivalShown[],
+  bounds: { start: string; end: string },
+  calendar: WorkingCalendar,
+  today: string,
+): ArrivalCard[] {
+  return arrivals.flatMap((arrival) =>
+    arrival.types.flatMap((fixed): ArrivalCard[] => {
+      if (fixed.standing.length === 0) return [];
+      const window = arrivalWindowOf(arrival, fixed.setting);
+      const ended = window.last < today;
+      const touches = fixed.standing.some(
+        ({ firstDay, lastDay }) =>
+          firstDay <= bounds.end && lastDay >= bounds.start,
+      );
+      if (ended && !touches) return [];
+      const { unit, mostBlocks } = fixed.setting;
+      const { taken, booked, awaiting } = fixed;
+      const allowance = allowanceOf(fixed.setting, arrival.children);
+      const left =
+        allowance === null ? null : allowance - taken - booked - awaiting;
+      const blocks = blocksOf(fixed.standing, calendar).length;
+      const text = arrivalText(arrival);
+      return [
+        {
+          arrivalId: arrival.id,
+          typeId: fixed.typeId,
+          arrival: text,
+          unit,
+          allowance,
+          taken,
+          booked,
+          awaiting,
+          left,
+          window,
+          ended,
+          figure:
+            left === null
+              ? "No limit but the Window"
+              : `${countedText(left, unit)} ${
+                  left < 0 ? "over" : ended ? "lapsed" : "left"
+                }`,
+          of:
+            allowance === null || left === null || left < 0
+              ? undefined
+              : `of ${countedText(allowance, unit)}`,
+          when: `${text} · ${ended ? "ended" : "take it by"} ${shortDayText(window.last)}`,
+          split: `${countedText(taken, unit)} taken · ${countedText(booked, unit)} booked · ${countedText(awaiting, unit)} awaiting a decision`,
+          warning:
+            mostBlocks !== null && blocks > mostBlocks
+              ? `In ${blocks} Blocks: the Policy expects ${
+                  mostBlocks === 1 ? "one" : `at most ${mostBlocks}`
+                }.`
+              : undefined,
+        },
+      ];
+    }),
+  );
 }

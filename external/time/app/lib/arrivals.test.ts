@@ -3,10 +3,14 @@ import { describe, expect, it } from "vitest";
 
 import {
   allowanceOf,
-  arrivalLeavesText,
+  arrivalCardsIn,
+  arrivalLeavesOf,
+  type ArrivalShown,
+  type FixedType,
   arrivalText,
   arrivalWindowOf,
   arrivalLessThan,
+  blocksOf,
   countedText,
   outsideWindowOf,
   windowExampleText,
@@ -14,6 +18,7 @@ import {
   windowRefusalText,
 } from "./arrivals.ts";
 import type { ArrivalSetting, WindowSetting } from "./policies.ts";
+import type { WorkingCalendar } from "./working-days.ts";
 
 // A Type counted per Arrival, as a Policy sets it: its Window by dates,
 // and where an Account Policy gives less than its Country's.
@@ -281,42 +286,302 @@ describe("days outside an Arrival's Window", () => {
 
 describe("what leave for an Arrival leaves", () => {
   const window = { first: "2026-12-23", last: "2028-03-09" };
+  const asked = {
+    typeName: "Maternity leave",
+    unit: "weeks" as const,
+    allowance: 364,
+    mostBlocks: null,
+    counted: 182,
+    asking: 12,
+    blocks: 1,
+    window,
+  };
 
   it("says what's left of the Allowance and the last day to take it", () => {
-    expect(
-      arrivalLeavesText({
-        unit: "weeks",
-        allowance: 364,
-        counted: 182,
-        asking: 12,
-        window,
-      }),
-    ).toBe("Leaves 24 weeks 2 days of 52 weeks, to take by 9 Mar 2028.");
+    expect(arrivalLeavesOf(asked)).toEqual({
+      leaves: ["Leaves 24 weeks 2 days of 52 weeks, to take by 9 Mar 2028."],
+      warnings: [],
+    });
   });
 
   it("says only the last day where there's no limit but the Window", () => {
     expect(
-      arrivalLeavesText({
-        unit: "days",
-        allowance: null,
-        counted: 0,
-        asking: 10,
-        window,
-      }),
-    ).toBe("No limit but the Window: take it by 9 Mar 2028.");
+      arrivalLeavesOf({ ...asked, unit: "days", allowance: null }),
+    ).toEqual({
+      leaves: ["No limit but the Window: take it by 9 Mar 2028."],
+      warnings: [],
+    });
   });
 
-  it("says how far over it goes, never refusing", () => {
+  it("warns how far over it goes, never refusing", () => {
+    expect(arrivalLeavesOf({ ...asked, counted: 350, asking: 70 })).toEqual({
+      leaves: [],
+      warnings: [
+        "That’s 8 weeks more than the 52 weeks for this arrival, to take by 9 Mar 2028.",
+      ],
+    });
     expect(
-      arrivalLeavesText({
+      arrivalLeavesOf({
+        ...asked,
         unit: "days",
         allowance: 10,
         counted: 8,
         asking: 4,
-        window,
-      }),
-    ).toBe(
+      }).warnings,
+    ).toEqual([
       "That’s 2 days more than the 10 days for this arrival, to take by 9 Mar 2028.",
+    ]);
+  });
+
+  it("warns of a Block past the most, never refusing", () => {
+    expect(
+      arrivalLeavesOf({ ...asked, mostBlocks: 1, blocks: 1 }).warnings,
+    ).toEqual([]);
+    expect(
+      arrivalLeavesOf({ ...asked, mostBlocks: 1, blocks: 2 }).warnings,
+    ).toEqual([
+      "That makes 2 Blocks of Maternity leave, and the Policy expects one.",
+    ]);
+    expect(
+      arrivalLeavesOf({ ...asked, mostBlocks: 2, blocks: 3 }).warnings,
+    ).toEqual([
+      "That makes 3 Blocks of Maternity leave, and the Policy expects at most 2.",
+    ]);
+  });
+});
+
+// A Worker's Monday-to-Friday week with the UK's Easter 2027.
+const calendar: WorkingCalendar = {
+  workingWeek: [1, 2, 3, 4, 5],
+  holidays: { "2027-03-26": "Good Friday", "2027-03-29": "Easter Monday" },
+  closures: {},
+  workedHolidays: {},
+  floatingHolidays: {},
+};
+const piece = (firstDay: string, lastDay: string) => ({ firstDay, lastDay });
+
+describe("an Arrival's Blocks", () => {
+  it("are none without Time off", () => {
+    expect(blocksOf([], calendar)).toEqual([]);
+  });
+
+  it("join pieces with no Working day between them, in any order", () => {
+    // Monday 1 to Friday 5 March, then Monday 8 to Friday 12: a weekend
+    // between; and Monday 15 to Thursday 18 straight after.
+    expect(
+      blocksOf(
+        [
+          piece("2027-03-15", "2027-03-18"),
+          piece("2027-03-01", "2027-03-05"),
+          piece("2027-03-08", "2027-03-12"),
+        ],
+        calendar,
+      ),
+    ).toEqual([piece("2027-03-01", "2027-03-18")]);
+  });
+
+  it("join across Holidays as well as weekends", () => {
+    // Thursday 25 March, then Tuesday 30: Good Friday, the weekend and
+    // Easter Monday between.
+    expect(
+      blocksOf(
+        [piece("2027-03-22", "2027-03-25"), piece("2027-03-30", "2027-04-02")],
+        calendar,
+      ),
+    ).toEqual([piece("2027-03-22", "2027-04-02")]);
+  });
+
+  it("are apart once a Working day comes between", () => {
+    expect(
+      blocksOf(
+        [piece("2027-03-01", "2027-03-04"), piece("2027-03-08", "2027-03-12")],
+        calendar,
+      ),
+    ).toEqual([
+      piece("2027-03-01", "2027-03-04"),
+      piece("2027-03-08", "2027-03-12"),
+    ]);
+  });
+});
+
+describe("an Arrival's cards in a Leave year", () => {
+  const year2027 = { start: "2027-01-01", end: "2027-12-31" };
+  const maternity = (over: Partial<FixedType> = {}): FixedType => ({
+    typeId: "maternity",
+    setting: setting(),
+    counted: 0,
+    taken: 0,
+    booked: 0,
+    awaiting: 0,
+    standing: [],
+    ...over,
+  });
+  const arrival = (
+    types: FixedType[],
+    over: Partial<ArrivalShown> = {},
+  ): ArrivalShown => ({
+    id: "a1",
+    kind: "birth",
+    children: 1,
+    expectedDate: "2027-03-10",
+    actualDate: null,
+    shown: true,
+    types,
+    ...over,
+  });
+  // Approved from 15 Feb to 15 Aug 2027, 182 days, 30 of them gone by
+  // 17 Mar; 14 more asked for.
+  const booked = maternity({
+    counted: 196,
+    taken: 30,
+    booked: 152,
+    awaiting: 14,
+    standing: [
+      piece("2027-02-15", "2027-08-15"),
+      piece("2027-08-16", "2027-08-29"),
+    ],
+  });
+
+  it("is one for each Type with Standing Time off, saying what's left and the last day to take it", () => {
+    const cards = arrivalCardsIn(
+      [arrival([booked, maternity({ typeId: "paternity" })])],
+      year2027,
+      calendar,
+      "2027-03-17",
     );
+
+    expect(cards).toEqual([
+      {
+        arrivalId: "a1",
+        typeId: "maternity",
+        arrival: "Birth, due 10 Mar 2027",
+        unit: "weeks",
+        allowance: 364,
+        taken: 30,
+        booked: 152,
+        awaiting: 14,
+        left: 168,
+        window: { first: "2026-12-23", last: "2028-03-09" },
+        ended: false,
+        figure: "24 weeks left",
+        of: "of 52 weeks",
+        when: "Birth, due 10 Mar 2027 · take it by 9 Mar 2028",
+        split:
+          "4 weeks 2 days taken · 21 weeks 5 days booked · 2 weeks awaiting a decision",
+        warning: undefined,
+      },
+    ]);
+  });
+
+  it("is none for an Arrival with no Standing Time off", () => {
+    expect(
+      arrivalCardsIn(
+        [arrival([maternity()], { shown: false })],
+        year2027,
+        calendar,
+        "2027-03-17",
+      ),
+    ).toEqual([]);
+  });
+
+  it("gives the Allowance for two or more children, and says a deficit", () => {
+    const [card] = arrivalCardsIn(
+      [
+        arrival(
+          [
+            maternity({
+              ...booked,
+              setting: setting({ allowanceForSeveral: 13 }),
+              taken: 30,
+              booked: 70,
+              awaiting: 0,
+            }),
+          ],
+          { children: 2 },
+        ),
+      ],
+      year2027,
+      calendar,
+      "2027-03-17",
+    );
+    expect(card).toMatchObject({
+      allowance: 91,
+      left: -9,
+      figure: "1 week 2 days over",
+      of: undefined,
+    });
+  });
+
+  it("says there's no limit but the Window in place of a figure", () => {
+    const [card] = arrivalCardsIn(
+      [
+        arrival([
+          maternity({ ...booked, setting: setting({ allowance: null }) }),
+        ]),
+      ],
+      year2027,
+      calendar,
+      "2027-03-17",
+    );
+    expect(card).toMatchObject({
+      allowance: null,
+      left: null,
+      figure: "No limit but the Window",
+      of: undefined,
+    });
+  });
+
+  it("warns of Blocks past the most", () => {
+    const [card] = arrivalCardsIn(
+      [
+        arrival([
+          maternity({
+            ...booked,
+            standing: [
+              piece("2027-02-15", "2027-03-01"),
+              piece("2027-04-05", "2027-04-18"),
+            ],
+          }),
+        ]),
+      ],
+      year2027,
+      calendar,
+      "2027-03-17",
+    );
+    expect(card?.warning).toBe("In 2 Blocks: the Policy expects one.");
+  });
+
+  it("calls what's left a Lapse once the Window has ended, shown only in the Leave years its Time off touches", () => {
+    const ended = arrival([
+      maternity({ counted: 196, taken: 196, standing: booked.standing }),
+    ]);
+    const after = "2028-04-01";
+
+    expect(
+      arrivalCardsIn(
+        [ended],
+        { start: "2028-01-01", end: "2028-12-31" },
+        calendar,
+        after,
+      ),
+    ).toEqual([]);
+    expect(arrivalCardsIn([ended], year2027, calendar, after)).toEqual([
+      expect.objectContaining({
+        ended: true,
+        left: 168,
+        figure: "24 weeks lapsed",
+        of: "of 52 weeks",
+        when: "Birth, due 10 Mar 2027 · ended 9 Mar 2028",
+      }),
+    ]);
+    // Still open, it's shown in any Leave year.
+    expect(
+      arrivalCardsIn(
+        [ended],
+        { start: "2028-01-01", end: "2028-12-31" },
+        calendar,
+        "2028-03-09",
+      ),
+    ).toHaveLength(1);
   });
 });
