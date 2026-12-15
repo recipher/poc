@@ -17,6 +17,8 @@ import { workingWeekOf } from "./working-weeks.server.ts";
 export interface TeamSearch {
   /** The Worker ids the User may manage the time of, or `"all"` for an Administrator. */
   managed: Viewable;
+  /** Only the Workers of the Account with this id. */
+  account?: string;
   /** Only Archived Workers, rather than only those in use. */
   archived?: boolean;
   /** Only Workers with a request to decide. */
@@ -130,6 +132,7 @@ export function createTimeData(db: Kysely<DB>) {
       query: string,
       {
         managed,
+        account,
         archived = false,
         decide = false,
         only,
@@ -156,6 +159,9 @@ export function createTimeData(db: Kysely<DB>) {
           ),
         )
         .where("workerCopies.archived", "=", archived)
+        .$if(account !== undefined, (qb) =>
+          qb.where("workerCopies.accountId", "=", account!),
+        )
         .$if(only !== undefined, (qb) =>
           qb.where("workerCopies.id", "=", sql<string>`any(${only}::text[])`),
         )
@@ -267,6 +273,15 @@ export function createTimeData(db: Kysely<DB>) {
         }),
         countryYears,
       };
+    },
+
+    /** The Account with `id` from the Copy, or `undefined` when it doesn't hold it. */
+    async findAccount(id: string) {
+      return db
+        .selectFrom("accountCopies")
+        .select(["id", "name"])
+        .where("id", "=", id)
+        .executeTakeFirst();
     },
 
     /**

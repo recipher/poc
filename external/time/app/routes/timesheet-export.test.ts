@@ -239,3 +239,91 @@ describe("the Timesheet export", () => {
     }
   });
 });
+
+describe("an Account's Timesheet export", () => {
+  const brightside = leaver.accountId!;
+  const granite = switchedOff.accountId!;
+
+  it("downloads each of the Account's Workers with rows, Archived leavers included", async () => {
+    const response = await download(
+      `account=${brightside}&from=2026-05-25&to=2026-06-12`,
+      { timesheet: approverOf().timesheet },
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("Content-Type")).toBe(
+      "text/csv; charset=utf-8",
+    );
+    expect(response.headers.get("Content-Disposition")).toBe(
+      'attachment; filename="timesheet-brightside-homes-2026-05-25-to-2026-06-12.csv"',
+    );
+    expect(await response.clone().text()).toMatch(/^Worker,Worker reference,/);
+    // The leaver's, to his Leaving date; his Account's others have none.
+    expect(
+      (await linesOf(response)).map((line) => line.split(",").slice(0, 4)),
+    ).toEqual([
+      [leaver.name, leaver.id, "Brightside Homes", "2026-06-01"],
+      [leaver.name, leaver.id, "Brightside Homes", "2026-06-02"],
+      [leaver.name, leaver.id, "Brightside Homes", "2026-06-03"],
+    ]);
+  });
+
+  it("includes a Worker whose Timesheet is now Off, with days recorded in range", async () => {
+    const response = await download(
+      `account=${granite}&from=2026-06-01&to=2026-06-05`,
+      { timesheet: approverOf().timesheet },
+    );
+    expect(
+      (await linesOf(response)).map((line) => line.split(",").slice(0, 4)),
+    ).toEqual([
+      [switchedOff.name, switchedOff.id, "Granite & Co", "2026-06-02"],
+    ]);
+  });
+
+  it("downloads an Approver's, of the Workers they manage", async () => {
+    const response = await download(
+      `account=${brightside}&from=2026-05-25&to=2026-06-12`,
+      approverOf(leaver.id),
+    );
+    expect(await linesOf(response)).toHaveLength(3);
+  });
+
+  it("is Not found for a User who manages none of its Workers, or has no Team", async () => {
+    // An Approver of another Account's Worker.
+    expect(
+      statusOf(
+        await outcome(
+          `account=${brightside}&from=2026-06-01&to=2026-06-05`,
+          approverOf(inigo.id),
+        ),
+      ),
+    ).toBe(404);
+    // A Worker, even of that Account.
+    expect(
+      statusOf(
+        await outcome(
+          `account=${brightside}&from=2026-06-01&to=2026-06-05`,
+          ownerOf(leaver),
+        ),
+      ),
+    ).toBe(404);
+    // An Account Time doesn't hold.
+    expect(
+      statusOf(
+        await outcome(
+          "account=01JZ0000000000000000000000&from=2026-06-01&to=2026-06-05",
+          { timesheet: approverOf().timesheet },
+        ),
+      ),
+    ).toBe(404);
+  });
+
+  it("is a Bad request for dates that aren't", async () => {
+    expect(
+      statusOf(
+        await outcome(`account=${brightside}&from=2026-06-05&to=2026-06-01`, {
+          timesheet: approverOf().timesheet,
+        }),
+      ),
+    ).toBe(400);
+  });
+});
