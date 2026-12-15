@@ -626,3 +626,83 @@ describe("what's left for an Arrival", () => {
     ]);
   });
 });
+
+describe("deciding everything asked for an Arrival at once", () => {
+  it("decides each as its own Time off, with its own Change and Event, and leaves one withdrawn meanwhile undecided", async () => {
+    const robin = aWorker();
+    const data = asWorker("robin");
+    const maternityLeave = await added(
+      data,
+      ask(robin.id, maternity.id, "2027-03-01", "2027-03-14", {
+        newArrival: birth,
+      }),
+    );
+    const arrivalId = maternityLeave.arrivalId!;
+    const parentalLeave = await added(
+      data,
+      ask(robin.id, parental.id, "2027-04-05", "2027-04-09", { arrivalId }),
+    );
+    const withdrawn = await added(
+      data,
+      ask(robin.id, parental.id, "2027-04-19", "2027-04-20", { arrivalId }),
+    );
+    await data.cancelOwnTimeOff(
+      { id: withdrawn.id, workerId: robin.id },
+      today,
+    );
+    publisher = memoryPublisher<TimeEvent>();
+    const deciding = createTimeOffData(db, priya, publisher);
+
+    const results = await deciding.decideTimeOffs(
+      [maternityLeave, withdrawn, parentalLeave].map(({ id }) => ({
+        id,
+        workerId: robin.id,
+        decision: "declined" as const,
+        reason: "Send the certificate first",
+      })),
+      today,
+    );
+
+    expect(results).toEqual([
+      {
+        ok: true,
+        value: expect.objectContaining({
+          id: maternityLeave.id,
+          state: "declined",
+        }),
+      },
+      { ok: false, failure: "notRequested" },
+      {
+        ok: true,
+        value: expect.objectContaining({
+          id: parentalLeave.id,
+          state: "declined",
+        }),
+      },
+    ]);
+    expect(publisher.published).toEqual([
+      expect.objectContaining({
+        detail: expect.objectContaining({
+          timeOff: expect.objectContaining({ firstDay: "2027-03-01" }),
+          reason: "Send the certificate first",
+          unit: "weeks",
+        }),
+      }),
+      expect.objectContaining({
+        detail: expect.objectContaining({
+          timeOff: expect.objectContaining({ firstDay: "2027-04-05" }),
+          reason: "Send the certificate first",
+          unit: "days",
+        }),
+      }),
+    ]);
+    for (const { id } of [maternityLeave, parentalLeave]) {
+      const { changes } = await readHistory(db, { record: "time-off", id });
+      expect(changes[0]).toMatchObject({
+        kind: "edited",
+        reason: "Send the certificate first",
+        after: expect.objectContaining({ state: "declined" }),
+      });
+    }
+  });
+});

@@ -9,6 +9,7 @@ import {
   type Adjustment,
   type Entitlement,
   entitlementOf,
+  protectedAtEndOf,
   type StandingDay,
 } from "./balances.ts";
 import {
@@ -36,6 +37,8 @@ export interface TypeEntitlement {
   next: Entitlement;
   /** The carry-over rule today's Effective Policy sets for the Type. */
   rule: CarryOverRule;
+  /** The names of the rule's protecting Types, by id, where it has any. */
+  protectorNames?: Record<string, string>;
   /**
    * Whether each Leave year has a Carry-over out of it, so takes no
    * Adjustments (ADR 0073): one whose first day a closed year holds.
@@ -171,6 +174,16 @@ export function workerEntitlements({
             held,
           }),
           rule: counting.carryOver,
+          ...(counting.carryOver.protectedBy.length > 0
+            ? {
+                protectorNames: Object.fromEntries(
+                  counting.carryOver.protectedBy.map(({ typeId }) => [
+                    typeId,
+                    types.find(({ id }) => id === typeId)?.name ?? typeId,
+                  ]),
+                ),
+              }
+            : {}),
           closed: { current: closedAt(current), next: closedAt(next) },
           ...(goLive !== undefined && !entitlement.carryOvers
             ? { none: noCarryOverText(current, employment, goLive) }
@@ -181,6 +194,7 @@ export function workerEntitlements({
                   entitlement.days - used,
                   counting.carryOver,
                   current,
+                  protectedAtEndOf(entitlement, current),
                 ),
               }
             : {}),

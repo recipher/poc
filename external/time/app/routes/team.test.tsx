@@ -2086,6 +2086,18 @@ describe("deciding a request for an Arrival", () => {
   const aminatasApprover = approverOf(aminata.id);
   const page = async () =>
     within(await screen.findByRole("region", { name: "Selected worker" }));
+  let paternityTypeId: string | undefined;
+  const paternityId = () => paternityTypeId!;
+  /** Posts `values` to Aminata's page's action, as her Approver. */
+  const post = (values: Record<string, string>) =>
+    teamWorkerAction({
+      request: new Request(`http://time.test/team/${aminata.id}`, {
+        method: "POST",
+        body: new URLSearchParams(values),
+      }),
+      params: { workerId: aminata.id },
+      context: contextOf(data, { policies, timeOff, ...aminatasApprover }),
+    } as unknown as Parameters<typeof teamWorkerAction>[0]);
 
   it("shows its Arrival, its count in weeks and what it leaves, and approves it", async () => {
     const senegal = await policies.addPolicy("SN", null);
@@ -2095,6 +2107,7 @@ describe("deciding a request for an Arrival", () => {
       family: "leave",
     });
     if (!paternity.ok) throw new Error("Paternity leave was refused");
+    paternityTypeId = paternity.value.id;
     await policies.setPolicyType(senegal.value.id, paternity.value.id, {
       approval: true,
       backdating: "unlimited",
@@ -2135,6 +2148,13 @@ describe("deciding a request for an Arrival", () => {
       "Leaves 2 days of 2 weeks, to take by 1 Nov 2026.",
     );
     expect(card).not.toHaveTextContent("doesn’t count");
+    expect(card).toHaveAccessibleName("Leave for Birth, due 7 Sept 2026");
+    expect(card).toHaveTextContent(
+      "None of this arrival’s leave is Approved yet: approving it accepts the arrival too, so check any certificate first. Time doesn’t keep it.",
+    );
+    expect(
+      within(card).queryByRole("button", { name: "Approve all" }),
+    ).not.toBeInTheDocument();
     fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
 
     expect(
@@ -2186,17 +2206,144 @@ describe("deciding a request for an Arrival", () => {
     expect(card).toHaveTextContent(
       "In 3 Blocks: the Policy expects at most 2.",
     );
-    const requests = within(
+    // Both on one card for the Arrival, each with its own decision.
+    const cards = within(
       (await page()).getByRole("region", { name: "To decide" }),
     ).getAllByRole("article");
-    expect(requests).toHaveLength(2);
-    for (const request of requests) {
-      expect(request).toHaveTextContent(
+    expect(cards).toHaveLength(1);
+    const arrivalCard = within(cards[0]!);
+    expect(cards[0]).toHaveAccessibleName("Leave for Birth, due 7 Sept 2026");
+    expect(cards[0]).toHaveTextContent(
+      "Aminata Diop asks for leave: Birth, due 7 Sept 2026",
+    );
+    // Some of it's Approved already.
+    expect(cards[0]).not.toHaveTextContent("accepts the arrival");
+    const rows = arrivalCard.getAllByRole("listitem");
+    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
+      "Paternity leave, 28 Sept 2026 – 29 Sept 2026",
+      "Paternity leave, 12 Oct 2026 – 13 Oct 2026",
+    ]);
+    for (const row of rows) {
+      expect(row).toHaveTextContent("2 days");
+      expect(row).toHaveTextContent(
         "That’s 2 days more than the 2 weeks for this arrival, to take by 1 Nov 2026.",
       );
-      expect(request).toHaveTextContent(
+      expect(row).toHaveTextContent(
         "That makes 3 Blocks of Paternity leave, and the Policy expects at most 2.",
       );
+      expect(
+        within(row).getByRole("button", { name: "Approve" }),
+      ).toBeVisible();
+      expect(
+        within(row).getByRole("button", { name: "Decline" }),
+      ).toBeVisible();
     }
+    expect(
+      arrivalCard.getByRole("button", { name: "Approve all" }),
+    ).toBeVisible();
+    expect(
+      arrivalCard.getByRole("button", { name: "Decline all" }),
+    ).toBeVisible();
+  });
+
+  it("keeps other requests on their own cards, counts each to decide, and approves the rest of an Arrival's when one was withdrawn meanwhile", async () => {
+    const asked = await timeOff.addTimeOff(
+      {
+        workerId: aminata.id,
+        typeId: annual.id,
+        firstDay: "2026-11-02",
+        lastDay: "2026-11-03",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      "2026-06-15",
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
+
+    expect(
+      within(await row(aminata.name)).getByText("3 to decide"),
+    ).toBeVisible();
+    const toDecide = within(
+      (await page()).getByRole("region", { name: "To decide" }),
+    );
+    const cards = toDecide.getAllByRole("article");
+    expect(cards.map((card) => card.getAttribute("aria-label"))).toEqual([
+      "Leave for Birth, due 7 Sept 2026",
+      "Annual leave, 2 Nov 2026 – 3 Nov 2026",
+    ]);
+    // Aminata withdraws one while the page is open.
+    const [arrival] = await timeOff.arrivals(aminata.id, "2026-06-15");
+    const october = await owner
+      .selectFrom("timeOff")
+      .select("id")
+      .where("arrivalId", "=", arrival!.id)
+      .where("firstDay", "=", "2026-10-12")
+      .executeTakeFirstOrThrow();
+    const withdrawn = await timeOff.cancelOwnTimeOff(
+      { id: october.id, workerId: aminata.id },
+      "2026-06-15",
+    );
+    if (!withdrawn.ok) throw new Error("It wasn't withdrawn");
+    fireEvent.click(
+      within(cards[0]!).getByRole("button", { name: "Approve all" }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Paternity leave, 12 Oct 2026 – 13 Oct 2026 wasn’t decided: it was withdrawn meanwhile.",
+    );
+    expect(
+      await screen.findByLabelText(
+        "Monday 28 September 2026: Working day, Paternity leave (Approved)",
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        toDecide
+          .getAllByRole("article")
+          .map((card) => card.getAttribute("aria-label")),
+      ).toEqual(["Annual leave, 2 Nov 2026 – 3 Nov 2026"]),
+    );
+  });
+
+  it("records leave for a new Arrival, Approved as recorded, saying who will see it", async () => {
+    renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
+
+    fireEvent.click(
+      await (await page()).findByRole("button", { name: "Record time off" }),
+    );
+    const form = within(await screen.findByRole("form", { name: "Time off" }));
+    await chooseOption(form, "Type", "Paternity leave");
+    fireEvent.click(
+      within(form.getByRole("group", { name: "Which arrival?" })).getByRole(
+        "radio",
+        { name: "A new one" },
+      ),
+    );
+    expect(
+      form.getByText(
+        /^Aminata Diop and all their Approvers will see this arrival/,
+      ),
+    ).toBeVisible();
+
+    const recorded = await post({
+      intent: "add-time-off",
+      typeId: paternityId(),
+      firstDay: "2026-12-07",
+      lastDay: "2026-12-13",
+      arrival: "new",
+      kind: "placement",
+      expectedDate: "2026-12-07",
+      children: "2",
+    });
+
+    expect(recorded).toEqual({ intent: "add-time-off", ok: true });
+    const arrivals = await timeOff.arrivals(aminata.id, "2026-06-15");
+    expect(arrivals.at(-1)).toMatchObject({
+      kind: "placement",
+      children: 2,
+      expectedDate: "2026-12-07",
+      types: [expect.objectContaining({ booked: 7, awaiting: 0 })],
+    });
   });
 });

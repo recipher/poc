@@ -444,10 +444,38 @@ export async function ownTimeOffAction(
 }
 
 /**
+ * Why a request among several decided at once wasn't: "Paternity leave,
+ * 12 Oct 2026 – 13 Oct 2026 wasn’t decided: it was withdrawn meanwhile.",
+ * or decided by someone else; or gone, when the Worker has no such Time
+ * off now.
+ */
+function undecidedText(
+  timeOff:
+    | {
+        typeName: string;
+        state: string;
+        firstDay: string;
+        lastDay: string | null;
+        startsAfternoon: boolean;
+        endsMorning: boolean;
+      }
+    | undefined,
+) {
+  if (!timeOff) return "One request wasn’t decided: it’s gone.";
+  const dates = spanText({
+    ...timeOff,
+    lastDay: timeOff.lastDay ?? timeOff.firstDay,
+  });
+  const what = timeOff.state === "cancelled" ? "withdrawn" : timeOff.state;
+  return `${timeOff.typeName}, ${dates} wasn’t decided: it was ${what} meanwhile.`;
+}
+
+/**
  * Acts, as an Approver, on the Worker `workerId`'s Time off, as their page
  * in Team sends: records it (`add-time-off`, with no last day when `open`
  * is sent), unbound by the Type's backdating limit and Leave Approved as
- * recorded; decides a request (`decide-time-off`); corrects its dates
+ * recorded; decides a request (`decide-time-off`), or several at once
+ * (`decide-time-offs`, their `ids` joined by commas); corrects its dates
  * (`change-time-off`, only the first day of Open Absence, sent with
  * `open`); cancels it with an optional reason
  * (`cancel-time-off`); or gives Open Absence its last day
@@ -532,6 +560,33 @@ export async function approverTimeOffAction(
       if (result.ok) return saved;
       if (result.failure === "notFound") throw data(null, { status: 404 });
       return refused({ form: "It’s been decided already" });
+    }
+    case "decide-time-offs": {
+      // "Approve all" or "Decline all" on an Arrival's card: each its own
+      // decision, the rest decided when one can't be.
+      await may("can_decide_time");
+      if (decision !== "approve" && decision !== "decline") {
+        throw data(null, { status: 400 });
+      }
+      const ids = (values.ids ?? "").split(",").filter(Boolean);
+      if (ids.length === 0) throw data(null, { status: 400 });
+      const long = tooLong();
+      if (long) return long;
+      const results = await timeOff.decideTimeOffs(
+        ids.map((id) =>
+          decision === "approve"
+            ? { id, workerId, decision: "approved" as const }
+            : { id, workerId, decision: "declined" as const, reason },
+        ),
+        today,
+      );
+      const undecided: string[] = [];
+      for (const [index, result] of results.entries()) {
+        if (result.ok) continue;
+        const found = await timeOff.ownTimeOff(workerId, ids[index]!, today);
+        undecided.push(undecidedText(found?.timeOff));
+      }
+      return undecided.length > 0 ? { ...saved, undecided } : saved;
     }
     case "change-time-off": {
       await may("can_decide_time");

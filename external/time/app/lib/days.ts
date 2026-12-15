@@ -73,6 +73,9 @@ const longDayText = formatted({
 export const dayText = (iso: string) =>
   `${weekdayText(iso)} ${longDayText(iso)}`;
 
+/** A day in full without its weekday: "31 December 2027". */
+export const fullDayText = (iso: string) => longDayText(iso);
+
 /** A month and its year, as a calendar heads it: "December 2026". */
 export const monthText = formatted({ month: "long", year: "numeric" });
 

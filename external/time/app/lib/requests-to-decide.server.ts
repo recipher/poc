@@ -155,3 +155,58 @@ export async function requestsToDecideOf(
 export type RequestToDecideView = Awaited<
   ReturnType<typeof requestsToDecideOf>
 >[number];
+
+/**
+ * A card in "To decide": a request of its own, or everything Requested
+ * for one Arrival, of any Type, earliest first, decided together or one
+ * by one. `accepts` while none of the Arrival's leave is Approved, as
+ * approving any of it accepts the Arrival too.
+ */
+export type DecisionCard =
+  | { kind: "request"; request: RequestToDecideView }
+  | {
+      kind: "arrival";
+      arrivalId: string;
+      arrival: string;
+      accepts: boolean;
+      requests: RequestToDecideView[];
+    };
+
+/**
+ * `requests` as cards, in their order: one for each Arrival, where its
+ * first request was, holding all of that Arrival's, and one for each
+ * other request. `arrivals` are the Worker's.
+ */
+export function decisionCardsOf(
+  requests: readonly RequestToDecideView[],
+  arrivals: readonly ArrivalShown[],
+): DecisionCard[] {
+  const cards: DecisionCard[] = [];
+  const byArrival = new Map<
+    string,
+    Extract<DecisionCard, { kind: "arrival" }>
+  >();
+  for (const request of requests) {
+    const arrival = arrivals.find(({ id }) => id === request.arrivalId);
+    if (!arrival) {
+      cards.push({ kind: "request", request });
+      continue;
+    }
+    const card = byArrival.get(arrival.id);
+    if (card) {
+      card.requests.push(request);
+      continue;
+    }
+    const added = {
+      kind: "arrival" as const,
+      arrivalId: arrival.id,
+      arrival: arrivalText(arrival),
+      // Approved (or Recorded) leave is all that's taken or booked.
+      accepts: !arrival.types.some(({ taken, booked }) => taken + booked > 0),
+      requests: [request],
+    };
+    byArrival.set(arrival.id, added);
+    cards.push(added);
+  }
+  return cards;
+}

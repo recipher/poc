@@ -413,12 +413,18 @@ describe("time_app", () => {
         has_table_privilege('time_app', t, 'insert') as inserts,
         has_table_privilege('time_app', t, 'update') as updates,
         has_table_privilege('time_app', t, 'delete') as deletes
-      from unnest(array['carry_over_go_live', 'carry_overs']) as t
+      from unnest(array['carry_over_go_live', 'carry_over_protected_days', 'carry_overs']) as t
       order by t
     `.execute(owner);
     expect(rows).toEqual([
       {
         table: "carry_over_go_live",
+        inserts: true,
+        updates: true,
+        deletes: false,
+      },
+      {
+        table: "carry_over_protected_days",
         inserts: true,
         updates: true,
         deletes: false,
