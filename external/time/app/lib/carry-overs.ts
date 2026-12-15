@@ -75,9 +75,13 @@ export interface ProtectedPart {
   remindedAt: string | null;
 }
 
+/** The days of Protected `parts`, in all. */
+export const partsTotalOf = (parts: readonly Pick<ProtectedPart, "days">[]) =>
+  parts.reduce((total, { days }) => total + days, 0);
+
 /** A Carry-over's Protected days, in all. */
 export const protectedTotalOf = ({ protectedDays = [] }: CarryOver) =>
-  protectedDays.reduce((total, { days }) => total + days, 0);
+  partsTotalOf(protectedDays);
 
 /**
  * The carry sum: of `left`, what a Leave year ended with, the days that

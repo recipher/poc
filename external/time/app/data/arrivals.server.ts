@@ -130,7 +130,7 @@ export async function readArrivals(
         "timeOff.typeId",
         "timeOff.state",
         eb("timeOffDays.date", "<", today).as("gone"),
-        eb.fn.sum<string>("timeOffDays.amount").as("n"),
+        eb.fn.sum<string>("timeOffDays.amount").as("amount"),
       ])
       .where("timeOff.arrivalId", "in", ids)
       .where("timeOff.state", "in", standingStates)
@@ -153,10 +153,10 @@ export async function readArrivals(
         let booked = 0;
         let awaiting = 0;
         for (const sum of sums.filter(its)) {
-          const n = Number(sum.n);
-          if (sum.state === "requested") awaiting += n;
-          else if (sum.gone) taken += n;
-          else booked += n;
+          const amount = Number(sum.amount);
+          if (sum.state === "requested") awaiting += amount;
+          else if (sum.gone) taken += amount;
+          else booked += amount;
         }
         return {
           typeId: type.typeId,

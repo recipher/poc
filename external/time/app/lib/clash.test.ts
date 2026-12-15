@@ -36,7 +36,13 @@ const other = (
 describe("the clash sentence", () => {
   it("says nobody else of the Account is off", () => {
     expect(
-      clashOf({ account: "Acme Robotics", size: 7, dates, calendar, others: [] }),
+      clashOf({
+        account: "Acme Robotics",
+        size: 7,
+        dates,
+        calendar,
+        others: [],
+      }),
     ).toEqual({
       sentence: "Nobody else in Acme Robotics is off then.",
       tinted: false,

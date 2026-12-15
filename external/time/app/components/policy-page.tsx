@@ -54,7 +54,7 @@ const isWindowCloseUnit = (value: unknown): value is WindowCloseUnit =>
  * The protecting Types a Policy Change holds of a Type: none in a Change
  * made before Protected days, or of a Type without them.
  */
-function protectorsOf(value: unknown): Protector[] {
+function changedProtectorsOf(value: unknown): Protector[] {
   if (!Array.isArray(value)) return [];
   return value.flatMap((protector: unknown) => {
     const { typeId, expiryMonths } = (protector ?? {}) as Record<
@@ -146,7 +146,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                       ? null
                       : Number(carryOverExpiryMonths),
                   deficitCarries: carryOverDeficit === true,
-                  protectedBy: protectorsOf(protectedBy),
+                  protectedBy: changedProtectorsOf(protectedBy),
                 },
               }
             : doesNotCount,

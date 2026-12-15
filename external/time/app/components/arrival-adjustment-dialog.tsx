@@ -94,7 +94,9 @@ function MadeUp({ arrival }: { arrival: ArrivalEntitlement }) {
         ))}
         <Entry
           label="For this Arrival"
-          days={allowance === null ? "No limit" : signedCountedText(allowance, unit)}
+          days={
+            allowance === null ? "No limit" : signedCountedText(allowance, unit)
+          }
           strong
         >
           {`To take by ${shortDayText(arrival.window.last)}.`}
@@ -194,11 +196,7 @@ function ArrivalAdjustmentForm({
     amountDays[0],
     inWeeks,
   );
-  const extension = weeksAndDaysOf(
-    extensionWeeks[0],
-    extensionDays[0],
-    true,
-  );
+  const extension = weeksAndDaysOf(extensionWeeks[0], extensionDays[0], true);
   const lastDay =
     extension === undefined || extension === 0
       ? undefined
@@ -281,7 +279,8 @@ function ArrivalAdjustmentForm({
       <div className="flex flex-col gap-1 text-sm text-muted-foreground">
         {allowance !== null && (
           <p>
-            {arrival.typeName} for this Arrival: {signedCountedText(allowance, unit)}
+            {arrival.typeName} for this Arrival:{" "}
+            {signedCountedText(allowance, unit)}
             {amount !== undefined && amount !== 0 && (
               <>
                 {" "}

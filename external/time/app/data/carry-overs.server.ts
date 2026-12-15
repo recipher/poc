@@ -15,6 +15,7 @@ import { balancesOf, entitlementOf } from "../lib/balances.ts";
 import {
   type CarryOver,
   type ProtectedPart,
+  partsTotalOf,
   protectedTotalOf,
 } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
@@ -392,7 +393,7 @@ async function makeWorkerCarryOvers(
         floatingHolidays: balance.entitlement.floatingHolidays ?? null,
         leftOver: balance.left,
         days: filled.days,
-        protectedDays: protectedSumOf(filled.parts),
+        protectedDays: partsTotalOf(filled.parts),
       })
       .onConflict((oc) =>
         oc.columns(["workerId", "typeId", "anchor"]).doNothing(),
@@ -441,10 +442,6 @@ function sameParts(
   }
   return [...there.values()].every(({ days }) => days === 0);
 }
-
-/** The days of `parts`, in all. */
-const protectedSumOf = (parts: readonly ProtectedPart[]) =>
-  parts.reduce((total, { days }) => total + days, 0);
 
 /**
  * A Carry-over's fields as its History holds them, with its Protected
@@ -676,7 +673,7 @@ export async function fixCarryOversAgain(
         floatingHolidays: floatingHolidays ?? null,
         leftOver,
         days: carried,
-        protectedDays: protectedSumOf(filled.parts),
+        protectedDays: partsTotalOf(filled.parts),
         fixedAt: sql<Date>`now()`,
         version: sql<number>`version + 1`,
       })
@@ -695,10 +692,7 @@ export async function fixCarryOversAgain(
       after: changeFieldsOf(after, parts),
     });
     carryOvers[index] = carryOverOf(after, parts);
-    if (
-      carried !== was.days ||
-      protectedTotalOf(was) !== protectedSumOf(parts)
-    ) {
+    if (carried !== was.days || protectedTotalOf(was) !== partsTotalOf(parts)) {
       changedIds.add(was.id);
     }
     fixed += 1;

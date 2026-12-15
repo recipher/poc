@@ -136,7 +136,7 @@ const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
   adjustments.reduce((total, { days }) => total + days, 0);
 
 /** The Protected days `carryOvers` hold, in all. */
-const protectedSumOf = (carryOvers: readonly CarryOver[]) =>
+const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
   carryOvers.reduce(
     (total, carryOver) => total + protectedTotalOf(carryOver),
     0,
@@ -236,7 +236,7 @@ export function entitlementOf({
       proRated.days +
       sumOf(made) +
       sumOf(carried) +
-      protectedSumOf(carried) -
+      carriedProtectedOf(carried) -
       lapse,
     ...(made.length > 0 ? { adjustments: made } : {}),
     ...(carried.length > 0 ? { carryOvers: carried } : {}),
@@ -854,7 +854,7 @@ export const proRatedDaysOf = ({
   floatingHolidays -
   sumOf(adjustments) -
   sumOf(carryOvers) -
-  protectedSumOf(carryOvers) +
+  carriedProtectedOf(carryOvers) +
   lapse;
 
 /** When an Adjustment was made, as its sentence says it: "2 Mar 2026". */
