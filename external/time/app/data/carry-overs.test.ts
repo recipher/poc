@@ -9,7 +9,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { balancesOf } from "../lib/balances.ts";
-import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import {
+  doesNotCount,
+  noCarryOver,
+  type CarryOverRule,
+  type TypeSettings,
+} from "../lib/policies.ts";
 import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createEntitlementsData } from "./entitlements.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -55,15 +60,24 @@ const timeOffFor = (user: { name: string; email: string }) =>
 const fixedOn = "2027-01-05";
 
 const settings = (
-  allowance: number | null,
-  carryOver: TypeSettings["carryOver"] = noCarryOver,
+  allowance: number,
+  carryOver: CarryOverRule = noCarryOver,
 ): TypeSettings => ({
   approval: true,
   backdating: "none",
-  allowance,
-  carryOver,
+  counting: { per: "leaveYear", allowance, carryOver },
 });
-const fiveForThreeMonths = { cap: 5, expiryMonths: 3, deficitCarries: false };
+const notCounting: TypeSettings = {
+  approval: true,
+  backdating: "none",
+  counting: doesNotCount,
+};
+const fiveForThreeMonths = {
+  cap: 5,
+  expiryMonths: 3,
+  deficitCarries: false,
+  protectedBy: [],
+};
 
 let annual: { id: string };
 let lieu: { id: string };
@@ -117,7 +131,7 @@ beforeAll(async () => {
   await policies.setPolicyType(id, lieu.id, settings(2, fiveForThreeMonths));
   await policies.setPolicyType(id, study.id, settings(3));
   await policies.setPolicyType(id, sickness.id, {
-    ...settings(null),
+    ...notCounting,
     approval: false,
     backdating: "unlimited",
   });
@@ -127,7 +141,12 @@ beforeAll(async () => {
   await policies.setPolicyType(
     netherlands,
     annual.id,
-    settings(2, { cap: null, expiryMonths: null, deficitCarries: true }),
+    settings(2, {
+      cap: null,
+      expiryMonths: null,
+      deficitCarries: true,
+      protectedBy: [],
+    }),
   );
   const japan = await policies.addPolicy("JP", null);
   if (!japan.ok) throw new Error("Japan was refused");
@@ -205,7 +224,12 @@ describe("Making the missing Carry-overs", () => {
 
   it("carries a deficit in full where the Policy carries one", async () => {
     expect((await carryOversOf(sanne.id)).get(annual.id)).toMatchObject({
-      rule: { cap: null, expiryMonths: null, deficitCarries: true },
+      rule: {
+        cap: null,
+        expiryMonths: null,
+        deficitCarries: true,
+        protectedBy: [],
+      },
       allowance: 2,
       leftOver: -1,
       days: -1,

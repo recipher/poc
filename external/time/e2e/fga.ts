@@ -21,9 +21,11 @@ import {
   administratorsWorker,
   askingWorker,
   correctingWorker,
+  expectingWorker,
   fgaFile,
   fgaStore,
   ownWorker,
+  parentalLeaveAccount,
   payrollManagerOf,
   recordingWorker,
   unheldWorker,
@@ -43,6 +45,8 @@ const wendy = `user:${users.wendy.email}`;
 const kenji = `user:${users.kenji.email}`;
 const lucia = `user:${users.lucia.email}`;
 const diego = `user:${users.diego.email}`;
+const sara = `user:${users.sara.email}`;
+const rhys = `user:${users.rhys.email}`;
 const tuples = [
   // alice, the Administrator, owns her own Worker too, on no Account.
   {
@@ -83,6 +87,28 @@ const tuples = [
   { user: lucia, relation: "member", object: "app:worker" },
   { user: diego, relation: "owner", object: `worker:${correctingWorker.id}` },
   { user: diego, relation: "member", object: "app:worker" },
+  // sara owns Cobalt Facilities, and so may use Account, and Worker's drain
+  // puts each of its Workers on it, rhys's among them.
+  {
+    user: sara,
+    relation: "owner",
+    object: `account:${parentalLeaveAccount.id}`,
+  },
+  { user: sara, relation: "member", object: "app:account" },
+  ...[
+    ...seededWorkers
+      .filter((worker) => worker.accountId === parentalLeaveAccount.id)
+      .map((worker) => worker.id),
+    expectingWorker.id,
+  ].map((id) => ({
+    user: `account:${parentalLeaveAccount.id}`,
+    relation: "account",
+    object: `worker:${id}`,
+  })),
+  // rhys owns his own Worker, on sara's Account above, so he may view
+  // himself alone, and sara may decide his requests.
+  { user: rhys, relation: "owner", object: `worker:${expectingWorker.id}` },
+  { user: rhys, relation: "member", object: "app:worker" },
   // wendy manages Acme's Workers, of whom FGA knows only one Time's Copy
   // doesn't hold.
   {
@@ -122,5 +148,5 @@ if (!written.ok) {
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
 console.log(
-  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, lucia's and diego's tuples and Aoife Byrne's platform`,
+  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, lucia's, diego's, sara's and rhys's tuples and Aoife Byrne's platform`,
 );

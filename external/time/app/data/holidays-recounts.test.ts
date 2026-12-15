@@ -11,7 +11,7 @@ import { readHistory } from "@poc/history";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { noCarryOver } from "../lib/policies.ts";
+import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
@@ -56,8 +56,9 @@ beforeAll(async () => {
     await policies.setPolicyType(defaultPolicy, added.value.id, {
       approval,
       backdating: approval ? "none" : "unlimited",
-      allowance: approval ? 25 : null,
-      carryOver: noCarryOver,
+      counting: approval
+        ? { per: "leaveYear", allowance: 25, carryOver: noCarryOver }
+        : doesNotCount,
     });
     return added.value;
   };
@@ -375,8 +376,7 @@ describe("a Policy edit switching Holidays", () => {
     await policies.setPolicyType(slovakia, added.value.id, {
       approval: true,
       backdating: "none",
-      allowance: 5,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance: 5, carryOver: noCarryOver },
     });
 
     await setHolidays(

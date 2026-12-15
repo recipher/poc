@@ -8,9 +8,16 @@ import { drainAfterWrite, type Publisher } from "@poc/events/server";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import {
+  arrivalWindowOf,
+  extendedWindow,
+  outsideWindowOf,
+  type WindowDates,
+} from "../lib/arrivals.ts";
 import { correctedDays, slotsOf, type TimeOffSpan } from "../lib/time-off.ts";
 import type { WorkingCalendar } from "../lib/working-days.ts";
 import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
+import { lockedArrival } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
 import { openSince, giveBackToOpen } from "./open-absence.server.ts";
 import {
@@ -36,8 +43,18 @@ export interface OwnTimeOffChange extends TimeOffSpan {
 
 /** What rewriting Time off's dates did, as both kinds of change share it. */
 export type DatesResult =
-  | Result<TimeOff, "notFound" | "notAllowed" | "unchanged" | "noWorkingDays">
-  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff };
+  | Result<
+      TimeOff,
+      "notFound" | "notAllowed" | "unchanged" | "noWorkingDays" | "noHalfDays"
+    >
+  | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
+  | {
+      ok: false;
+      failure: "outsideWindow";
+      window: WindowDates;
+      early: boolean;
+      late: boolean;
+    };
 
 /**
  * What a Worker cancelling their own Time off did: cancelled it, or
@@ -58,7 +75,10 @@ export function createTimeOffRewrites(
   /**
    * Gives the Worker's Time off `was` the dates of `input`, on `today`,
    * when `refusal`, asked of its row once locked, has none: its state
-   * stays, its counted days are rewritten (`correctedDays`), with its
+   * stays, its counted days are rewritten (`correctedDays`) in its unit;
+   * for leave for an Arrival, refused when it newly covers a day outside
+   * the Window of the setting its Arrival fixed, or has a Half day in
+   * weeks. With its
    * Edited Change and `Time off changed` in the outbox. Takes the Worker's
    * advisory lock.
    */
@@ -100,6 +120,38 @@ export function createTimeOffRewrites(
           if (before.lastDay === null) {
             return { ok: false, failure: "notAllowed" };
           }
+          const unit = was.unit;
+          if (
+            unit === "weeks" &&
+            (input.startsAfternoon || input.endsMorning)
+          ) {
+            return { ok: false, failure: "noHalfDays" };
+          }
+          if (before.arrivalId !== null) {
+            const found = await lockedArrival(trx, {
+              id: before.arrivalId,
+              workerId: input.workerId,
+              typeId: before.typeId,
+            });
+            if (found?.fixed) {
+              const window = extendedWindow(
+                arrivalWindowOf(found.arrival, found.fixed),
+                found.extension,
+              );
+              const outside = outsideWindowOf(input, window, {
+                firstDay: before.firstDay,
+                lastDay: before.lastDay,
+              });
+              if (outside) {
+                return {
+                  ok: false,
+                  failure: "outsideWindow",
+                  window,
+                  ...outside,
+                };
+              }
+            }
+          }
           const overlap = await refusedOverlap(trx);
           if (overlap) return overlap;
           const counted = await countedOf(trx, before.id);
@@ -108,6 +160,7 @@ export function createTimeOffRewrites(
             counted,
             input,
             calendar,
+            unit,
           );
           if (corrected.total === 0) {
             return { ok: false, failure: "noWorkingDays" };

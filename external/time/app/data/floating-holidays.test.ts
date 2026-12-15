@@ -58,8 +58,7 @@ beforeAll(async () => {
     await policies.setPolicyType(id, typeId, {
       approval: true,
       backdating: "none",
-      allowance,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance, carryOver: noCarryOver },
     });
   }
   const gb = await policies.addPolicy("GB", null);
@@ -82,6 +81,8 @@ async function entitlementsRow(name: string) {
     policies,
     { query: name, page: 1, adjustments: 20, view: "entitlements" },
     today,
+    (workerId, years) =>
+      createTimeData(db).workingCalendarInput(workerId, years),
   );
   return page.rows.find((row) => row.name === name)!;
 }

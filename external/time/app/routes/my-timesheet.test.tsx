@@ -220,8 +220,7 @@ describe("the Week sheet", () => {
     await policies.setPolicyType(defaultId, added.value.id, {
       approval: true,
       backdating: "unlimited",
-      allowance: 25,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
     });
     const timeOff = createTimeOffData(db, userOf(sanne), memoryPublisher());
     for (const [firstDay, lastDay, endsMorning] of [

@@ -13,6 +13,7 @@ import { sql, type Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import type { CarryOver } from "../lib/carry-overs.ts";
+import type { ArrivalUnit } from "../lib/policies.ts";
 import type { ClashingTimeOff } from "../lib/clash.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import {
@@ -27,6 +28,7 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import { ulid } from "../lib/ulid.ts";
+import { type Arrival, readArrivals } from "./arrivals.server.ts";
 import { readCarryOvers } from "./carry-overs.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
@@ -103,9 +105,17 @@ export interface TimeOffReads {
     to: string,
   ): Promise<TimeOff[]>;
   /**
+   * The Worker with `workerId`'s Arrivals, oldest first, with the setting
+   * each fixed for a Type and what it counts by `today`, those no longer
+   * shown too. Only the Worker and their Approvers may read them: the
+   * caller's to ask.
+   */
+  arrivals(workerId: string, today: string): Promise<Arrival[]>;
+  /**
    * Each counted day, from `from` to `to`, of the Worker with `workerId`'s
-   * Standing Time off, by date, with its Type and state: what their
-   * Balances are worked out from (ADR 0069). Open Absence's days since its
+   * Standing Time off counted per Leave year or not at all, never for an
+   * Arrival, so always Working days (ADR 0084), by date, with its Type and
+   * state: what their Balances are worked out from (ADR 0069). Open Absence's days since its
    * last write, through `today`, are worked out now (ADR 0066).
    */
   standingDays(
@@ -114,6 +124,17 @@ export interface TimeOffReads {
     to: string,
     today: string,
   ): Promise<StandingDay[]>;
+  /**
+   * Each counted day, from `from` to `to`, of the Worker with `workerId`'s
+   * Standing leave for an Arrival, by date, with its Type, state and the
+   * unit its Arrival fixed: calendar days for weeks, else Working days.
+   * Nothing of the Arrival itself.
+   */
+  arrivalDays(
+    workerId: string,
+    from: string,
+    to: string,
+  ): Promise<(StandingDay & { unit: ArrivalUnit })[]>;
   /**
    * Each day from `from` to `to` that Standing Time off of a Worker in use
    * among `managed` (`"all"` for every Worker) counts, by date then the
@@ -428,6 +449,8 @@ export function createTimeOffReads(
           ])
           .where("timeOff.workerId", "=", workerId)
           .where("timeOff.state", "in", standingStates)
+          // Leave for an Arrival counts against it alone, in its own unit.
+          .where("timeOff.arrivalId", "is", null)
           .where("timeOffDays.date", ">=", from)
           .where("timeOffDays.date", "<=", to)
           .orderBy("timeOffDays.date")
@@ -453,6 +476,38 @@ export function createTimeOffReads(
       return [...stored, ...workedOut].sort((a, b) =>
         a.date.localeCompare(b.date),
       );
+    },
+
+    async arrivalDays(workerId, from, to) {
+      const rows = await db
+        .selectFrom("timeOffDays")
+        .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
+        .innerJoin("arrivalTypes", (join) =>
+          join
+            .onRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
+            .onRef("arrivalTypes.typeId", "=", "timeOff.typeId"),
+        )
+        .select([
+          "timeOff.typeId",
+          "timeOff.state",
+          "timeOffDays.date",
+          "timeOffDays.amount",
+          "arrivalTypes.unit",
+        ])
+        .where("timeOff.workerId", "=", workerId)
+        .where("timeOff.state", "in", standingStates)
+        .where("timeOffDays.date", ">=", from)
+        .where("timeOffDays.date", "<=", to)
+        .orderBy("timeOffDays.date")
+        .orderBy("timeOff.id")
+        .execute();
+      return rows.map((row) => ({
+        typeId: row.typeId,
+        state: row.state as StandingDay["state"],
+        date: row.date,
+        amount: Number(row.amount),
+        unit: row.unit as ArrivalUnit,
+      }));
     },
 
     async offAmong(managed, from, to, today) {
@@ -539,6 +594,11 @@ export function createTimeOffReads(
           a.workerId.localeCompare(b.workerId) ||
           (a.half === "afternoon" ? 1 : 0) - (b.half === "afternoon" ? 1 : 0),
       );
+    },
+
+    async arrivals(workerId, today) {
+      if (!ulid.test(workerId)) return [];
+      return readArrivals(db, workerId, today);
     },
 
     async adjustments(workerId) {

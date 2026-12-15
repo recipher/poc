@@ -15,12 +15,16 @@ import { Form, Link, useFetcher, useLocation } from "react-router";
 import type { PolicyPageData } from "../data/policy-page.server";
 import { sumText } from "../lib/balances";
 import {
+  doesNotCount,
   entrySummary,
   familyNames,
   holidaysText,
   isFamily,
   monthNames,
   timesheetText,
+  windowCloseUnits,
+  type WindowCloseUnit,
+  type Protector,
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { PolicyGrid } from "./policy-grid";
@@ -38,11 +42,43 @@ export function BackToPolicies() {
   );
 }
 
+/** A stored number, or `null`. */
+const numberOrNull = (value: unknown) =>
+  value === null ? null : Number(value);
+
+/** Whether `value` is what a Window's close is counted in. */
+const isWindowCloseUnit = (value: unknown): value is WindowCloseUnit =>
+  (windowCloseUnits as readonly unknown[]).includes(value);
+
+/**
+ * The protecting Types a Policy Change holds of a Type: none in a Change
+ * made before Protected days, or of a Type without them.
+ */
+function changedProtectorsOf(value: unknown): Protector[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((protector: unknown) => {
+    const { typeId, expiryMonths } = (protector ?? {}) as Record<
+      string,
+      unknown
+    >;
+    return typeof typeId === "string"
+      ? [
+          {
+            typeId,
+            expiryMonths:
+              typeof expiryMonths === "number" ? expiryMonths : null,
+          },
+        ]
+      : [];
+  });
+}
+
 /**
  * What a Policy Change holds of a Type, as the Changes view says it: its
- * settings, "Withdrawn", or "Not set here" once handed back.
+ * settings, its protecting Types named by `typeNames`, "Withdrawn", or
+ * "Not set here" once handed back.
  */
-function typeChangeValue(value: unknown) {
+function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
   if (value === null) return "Not set here";
   if (value === "withdrawn") return "Withdrawn";
   if (typeof value !== "object") return rawValue(value);
@@ -55,6 +91,14 @@ function typeChangeValue(value: unknown) {
     carryOverCap = null,
     carryOverExpiryMonths = null,
     carryOverDeficit = false,
+    arrivalUnit = null,
+    arrivalAllowance = null,
+    arrivalAllowanceForSeveral = null,
+    windowOpensWeeks = null,
+    windowCloses = null,
+    windowClosesUnit = null,
+    mostBlocks = null,
+    protectedBy,
   } = value as Record<string, unknown>;
   if (
     typeof approval !== "boolean" ||
@@ -63,22 +107,52 @@ function typeChangeValue(value: unknown) {
   ) {
     return rawValue(value);
   }
-  return entrySummary({
-    approval,
-    backdating:
-      backdating === "days"
-        ? Number(backdatingDays)
-        : (backdating as "none" | "unlimited"),
-    allowance: counts ? Number(allowance) : null,
-    // A Change made before carry-over has none of the rule's fields: the
-    // Type carried nothing and wrote a deficit off.
-    carryOver: {
-      cap: carryOverCap === null ? null : Number(carryOverCap),
-      expiryMonths:
-        carryOverExpiryMonths === null ? null : Number(carryOverExpiryMonths),
-      deficitCarries: carryOverDeficit === true,
+  return entrySummary(
+    {
+      approval,
+      backdating:
+        backdating === "days"
+          ? Number(backdatingDays)
+          : (backdating as "none" | "unlimited"),
+      // Only a Change of a Type counted per Arrival has its settings.
+      counting:
+        arrivalUnit !== null
+          ? {
+              per: "arrival",
+              unit: arrivalUnit === "days" ? "days" : "weeks",
+              allowance: numberOrNull(arrivalAllowance),
+              allowanceForSeveral: numberOrNull(arrivalAllowanceForSeveral),
+              window: {
+                opensWeeksBefore: Number(windowOpensWeeks),
+                closes: {
+                  count: Number(windowCloses),
+                  unit: isWindowCloseUnit(windowClosesUnit)
+                    ? windowClosesUnit
+                    : "years",
+                },
+              },
+              mostBlocks: numberOrNull(mostBlocks),
+            }
+          : counts
+            ? {
+                per: "leaveYear",
+                allowance: Number(allowance),
+                // A Change made before carry-over has none of the rule's fields:
+                // the Type carried nothing and wrote a deficit off.
+                carryOver: {
+                  cap: carryOverCap === null ? null : Number(carryOverCap),
+                  expiryMonths:
+                    carryOverExpiryMonths === null
+                      ? null
+                      : Number(carryOverExpiryMonths),
+                  deficitCarries: carryOverDeficit === true,
+                  protectedBy: changedProtectorsOf(protectedBy),
+                },
+              }
+            : doesNotCount,
     },
-  });
+    (id) => typeNames[id],
+  );
 }
 
 /**
@@ -152,7 +226,7 @@ function fieldsOf({
     ...Object.fromEntries(
       Object.entries(typeNames).map(([id, name]) => [
         id,
-        { label: name, format: typeChangeValue },
+        { label: name, format: (value) => typeChangeValue(value, typeNames) },
       ]),
     ),
   };

@@ -3,7 +3,13 @@ import { data, redirect, type RouterContextProvider } from "react-router";
 import { policiesDataContext } from "../data/policies.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { timeDataContext } from "../data/workers.server";
-import { balancesOf } from "./balances";
+import { arrivalHistoryLines } from "./arrival-history";
+import {
+  arrivalCardsIn,
+  arrivalText,
+  outsideArrivalWindowNotes,
+} from "./arrivals";
+import { balancesOf, type StandingDay } from "./balances";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
 import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
@@ -12,6 +18,7 @@ import { type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
 import { todayContext } from "./today.server";
 import { colourIndexes } from "./type-colours";
+import { workingDaysOf } from "./units";
 import { workingCalendarOf } from "./working-days";
 
 /**
@@ -28,7 +35,13 @@ import { workingCalendarOf } from "./working-days";
  * Not found for a Worker Time doesn't hold or a `:year` that isn't a year.
  * An opened id the Worker has no Time off with drops the parameter
  * quietly; one in another Leave year, or with no `:year`, goes to that
- * Leave year's address, keeping the query.
+ * Leave year's address, keeping the query. Their Arrivals, each with the
+ * setting it fixed for a Type and what it counts, for the form's "Which
+ * arrival?", and the cards of each Type and Arrival the Leave year shows
+ * beside the Balances (`arrivalCards`). The Arrival `?arrival=<id>` opens,
+ * with its History, while it's shown (an id it isn't drops the
+ * parameter quietly), and what of their Standing Time off falls outside
+ * its Arrival's Window, in words (`arrivalOutside`).
  */
 export async function workerYearOf(
   context: Readonly<RouterContextProvider>,
@@ -67,11 +80,30 @@ export async function workerYearOf(
       throw redirect(`${path}/${itsYear}${url.search}`);
     }
   }
-  // The year after too, so the form counts days picked past the Leave year.
+  const arrivalId = url.searchParams.get("arrival");
+  const openedArrival =
+    arrivalId === null
+      ? undefined
+      : await timeOffData.openedArrival(workerId, arrivalId, today);
+  if (arrivalId !== null && !openedArrival) {
+    url.searchParams.delete("arrival");
+    throw redirect(`${url.pathname}${url.search}`);
+  }
+  const arrivals = await timeOffData.arrivals(workerId, today);
+  // The year after too, so the form counts days picked past the Leave year,
+  // and every year an Arrival's Standing Time off spans, to join its Blocks.
+  const spanned = arrivals.flatMap(({ types }) =>
+    types.flatMap(({ standing }) =>
+      standing.flatMap(({ firstDay, lastDay }) => [
+        partsOf(firstDay).year,
+        partsOf(lastDay).year,
+      ]),
+    ),
+  );
   const years = [];
   for (
-    let calendarYear = partsOf(bounds.start).year;
-    calendarYear <= partsOf(bounds.end).year + 1;
+    let calendarYear = Math.min(partsOf(bounds.start).year, ...spanned);
+    calendarYear <= Math.max(partsOf(bounds.end).year + 1, ...spanned);
     calendarYear++
   ) {
     years.push(calendarYear);
@@ -84,10 +116,13 @@ export async function workerYearOf(
     standing,
     settled,
     days,
+    arrivalDays,
     adjustments,
     carryOvers,
     before,
     after,
+    arrivalBefore,
+    arrivalAfter,
     held,
   ] = await Promise.all([
     context.get(timeDataContext).workingCalendarInput(workerId, years),
@@ -99,6 +134,12 @@ export async function workerYearOf(
       leaveYearBounds(policy.leaveYear, year - 1).start,
       leaveYearBounds(policy.leaveYear, year + 1).end,
       today,
+    ),
+    // Leave for an Arrival, which may protect them (ADR 0085).
+    timeOffData.arrivalDays(
+      workerId,
+      leaveYearBounds(policy.leaveYear, year - 1).start,
+      leaveYearBounds(policy.leaveYear, year + 1).end,
     ),
     timeOffData.adjustments(workerId),
     timeOffData.carryOvers(workerId),
@@ -116,29 +157,60 @@ export async function workerYearOf(
           "9999-12-31",
           today,
         ),
+    // Leave for an Arrival outside them too, in its own unit.
+    timeOffData.arrivalDays(workerId, "0001-01-01", addDays(startDate, -1)),
+    leavingDate === null
+      ? []
+      : timeOffData.arrivalDays(
+          workerId,
+          addDays(leavingDate, 1),
+          "9999-12-31",
+        ),
     timeOffData.heldHolidays(workerId),
   ]);
+
   if (!input) throw data(null, { status: 404 });
   const floatingInto = held && floatingOf(policy, held);
   const colours = colourIndexes(types.map(({ id }) => id));
   const typeNames = new Map(types.map(({ id, name }) => [id, name]));
-  const named = (pieces: typeof days): NamedDay[] =>
+  const named = (
+    pieces: readonly (StandingDay & Pick<NamedDay, "unit">)[],
+  ): NamedDay[] =>
     pieces.map(({ typeId, ...day }) => ({
       ...day,
       typeName: typeNames.get(typeId) ?? "Time off",
     }));
   const employed = { startDate, leavingDate };
-  const offered = policy.types.map(({ type, settings }): OfferedType => ({
-    id: type.id,
-    name: type.name,
-    family: type.family,
-    approval: settings.approval,
-    backdating: settings.backdating,
-  }));
+  const arrivalOf = (arrivalId: string | null) => {
+    const arrival = arrivals.find(({ id }) => id === arrivalId);
+    return arrival ? { arrival: arrivalText(arrival) } : {};
+  };
+  const offered = policy.types.map(
+    ({ type, settings: { counting, ...settings } }): OfferedType => ({
+      id: type.id,
+      name: type.name,
+      family: type.family,
+      approval: settings.approval,
+      backdating: settings.backdating,
+      ...(counting.per === "arrival"
+        ? {
+            arrival: {
+              unit: counting.unit,
+              allowance: counting.allowance,
+              allowanceForSeveral: counting.allowanceForSeveral,
+              window: counting.window,
+              mostBlocks: counting.mostBlocks,
+            },
+          }
+        : {}),
+    }),
+  );
   const shownTypes = new Set([
     ...offered.map(({ id }) => id),
     ...standing.map(({ typeId }) => typeId),
   ]);
+  const calendar = workingCalendarOf(input);
+  const protectingDays = workingDaysOf(arrivalDays, calendar);
   const balances = [year - 1, year, year + 1].flatMap((leaveYear) =>
     balancesOf({
       leaveYear: policy.leaveYear,
@@ -147,6 +219,7 @@ export async function workerYearOf(
       startDate: worker.startDate,
       leavingDate: worker.leavingDate,
       days,
+      protectingDays,
       today,
       adjustments,
       carryOvers,
@@ -160,15 +233,57 @@ export async function workerYearOf(
     year,
     bounds,
     balances,
+    // Beside the Balances: a card for each Type and Arrival of theirs.
+    arrivalCards: arrivalCardsIn(arrivals, bounds, calendar, today).map(
+      (card) => ({
+        ...card,
+        typeName: typeNames.get(card.typeId) ?? "Time off",
+        colour: colours[card.typeId] ?? 0,
+      }),
+    ),
     today,
     employed,
     outside: outsideNotes(
       employed,
-      { before: named(before), after: named(after) },
+      {
+        before: [...named(before), ...named(arrivalBefore)],
+        after: [...named(after), ...named(arrivalAfter)],
+      },
       today,
     ),
-    calendar: workingCalendarOf(input),
+    // Their Standing Time off a moved Window left outside, in words.
+    arrivalOutside: arrivals
+      .filter(({ shown }) => shown)
+      .flatMap((arrival) =>
+        outsideArrivalWindowNotes(
+          arrival,
+          (id) => typeNames.get(id) ?? "Time off",
+          calendar,
+          { named: true },
+        ),
+      ),
+    // Whether they're Archived, when nobody edits their Arrivals.
+    archived: worker.archived,
+    typeNames: Object.fromEntries(typeNames),
+    openedArrival: openedArrival && {
+      id: openedArrival.arrival.id,
+      history: arrivalHistoryLines(openedArrival.history),
+    },
+    calendar,
     offered,
+    // Theirs, so for the Worker and their Approvers alone: the pages that
+    // read this ask `owner` or `can_manage_time` first.
+    arrivals: arrivals.map(
+      ({ id, kind, children, expectedDate, actualDate, shown, types }) => ({
+        id,
+        kind,
+        children,
+        expectedDate,
+        actualDate,
+        shown,
+        types,
+      }),
+    ),
     timeOff: standing.map((piece) => ({
       ...piece,
       colour: colours[piece.typeId] ?? 0,
@@ -176,6 +291,7 @@ export async function workerYearOf(
     declinedAndCancelled: settled,
     opened: opened && {
       ...opened.timeOff,
+      ...arrivalOf(opened.timeOff.arrivalId),
       ...(opened.open ? { open: opened.open } : {}),
       colour: colours[opened.timeOff.typeId] ?? 0,
       history: historyLines(opened.history),

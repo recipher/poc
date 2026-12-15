@@ -19,6 +19,7 @@ const capped = (cap: number, deficitCarries = false) => ({
   cap,
   expiryMonths: 3,
   deficitCarries,
+  protectedBy: [],
 });
 
 describe("The carry sum", () => {
@@ -31,10 +32,20 @@ describe("The carry sum", () => {
 
   it("carries nothing without a cap", () => {
     expect(
-      carriedOf(7.5, { cap: null, expiryMonths: null, deficitCarries: false }),
+      carriedOf(7.5, {
+        cap: null,
+        expiryMonths: null,
+        deficitCarries: false,
+        protectedBy: [],
+      }),
     ).toBe(0);
     expect(
-      carriedOf(7.5, { cap: null, expiryMonths: null, deficitCarries: true }),
+      carriedOf(7.5, {
+        cap: null,
+        expiryMonths: null,
+        deficitCarries: true,
+        protectedBy: [],
+      }),
     ).toBe(0);
   });
 
@@ -46,7 +57,12 @@ describe("The carry sum", () => {
     expect(carriedOf(-2, capped(5, true))).toBe(-2);
     expect(carriedOf(-8.5, capped(5, true))).toBe(-8.5);
     expect(
-      carriedOf(-3, { cap: null, expiryMonths: null, deficitCarries: true }),
+      carriedOf(-3, {
+        cap: null,
+        expiryMonths: null,
+        deficitCarries: true,
+        protectedBy: [],
+      }),
     ).toBe(-3);
   });
 
@@ -85,7 +101,7 @@ describe("The Lapse", () => {
     yearFirstDay: "2026-01-01",
     yearLastDay: "2026-12-31",
     anchor: "2027-01-01",
-    rule: { cap: 5, expiryMonths, deficitCarries: true },
+    rule: { cap: 5, expiryMonths, deficitCarries: true, protectedBy: [] },
     allowance: 25,
     leftOver: Math.max(days, 7.5),
     days,
@@ -190,7 +206,12 @@ describe("The forecast", () => {
     expect(
       forecastOf(
         7.5,
-        { cap: null, expiryMonths: null, deficitCarries: false },
+        {
+          cap: null,
+          expiryMonths: null,
+          deficitCarries: false,
+          protectedBy: [],
+        },
         year2026,
       ),
     ).toMatchObject({ carried: 0, lapse: 7.5, expiryDate: null });
@@ -215,7 +236,7 @@ describe("The forecast", () => {
     expect(
       forecastOf(
         3,
-        { cap: 5, expiryMonths: null, deficitCarries: false },
+        { cap: 5, expiryMonths: null, deficitCarries: false, protectedBy: [] },
         year2026,
       ),
     ).toMatchObject({ carried: 3, expiryDate: null });
@@ -235,7 +256,12 @@ describe("A year's end once it has ended", () => {
     yearFirstDay: "2025-01-01",
     yearLastDay: "2025-12-31",
     anchor: "2026-01-01",
-    rule: { cap: 5, expiryMonths: 3, deficitCarries: days < 0 },
+    rule: {
+      cap: 5,
+      expiryMonths: 3,
+      deficitCarries: days < 0,
+      protectedBy: [],
+    },
     allowance: 25,
     leftOver,
     days,

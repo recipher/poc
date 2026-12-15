@@ -19,7 +19,7 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import {
-  countsIn,
+  countsPerLeaveYearIn,
   holidaysFloatBy,
   resolveTimesheet,
   stackOf,
@@ -27,17 +27,22 @@ import {
   type StackWorker,
 } from "../lib/effective-policy.ts";
 import {
+  byCounting,
   policyName,
   timesheetLower,
+  type ArrivalUnit,
+  type Backdating,
   type Family,
   type Holidays,
   type HolidaysKind,
   type LeaveYear,
   type PolicyEntry,
+  type Protector,
   type Timesheet,
   type TimesheetState,
   type Type,
   type TypeSettings,
+  type WindowCloseUnit,
 } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import { violates } from "./constraints.server.ts";
@@ -433,23 +438,90 @@ const typeEventKinds = {
   restored: "restored",
 } as const;
 
-/** A Type's settings as its `policy_types` row stores them. */
-function storedSettings({
-  approval,
-  backdating,
-  allowance,
-  carryOver,
-}: TypeSettings) {
+/** How a Type counts, as its `policy_types` row stores it. */
+interface StoredCounting {
+  counts: boolean;
+  allowance: string | null;
+  carryOverCap: string | null;
+  carryOverExpiryMonths: number | null;
+  carryOverDeficit: boolean;
+  arrivalUnit: ArrivalUnit | null;
+  arrivalAllowance: string | null;
+  arrivalAllowanceSeveral: string | null;
+  windowOpensWeeks: number | null;
+  windowCloses: number | null;
+  windowClosesUnit: WindowCloseUnit | null;
+  mostBlocks: number | null;
+}
+
+/** The per-Arrival columns of a row that doesn't count per Arrival. */
+const noArrival = {
+  arrivalUnit: null,
+  arrivalAllowance: null,
+  arrivalAllowanceSeveral: null,
+  windowOpensWeeks: null,
+  windowCloses: null,
+  windowClosesUnit: null,
+  mostBlocks: null,
+} as const;
+
+/** The carry-over columns of a row that doesn't count per Leave year. */
+const noCarryOverColumns = {
+  carryOverCap: null,
+  carryOverExpiryMonths: null,
+  carryOverDeficit: false,
+} as const;
+
+/** A number of days or weeks as `numeric` stores it, or `null`. */
+const storedNumber = (value: number | null) =>
+  value === null ? null : String(value);
+
+/**
+ * A Type's settings as its `policy_types` row stores them. A Type counted
+ * per Arrival always needs approval and is backdated without limit (its
+ * Window limits it), and its row says it doesn't count, so the server a
+ * deploy behind reads it safely.
+ */
+function storedSettings({ approval, backdating, counting }: TypeSettings) {
+  const perArrival = counting.per === "arrival";
+  const fixedBackdating: Backdating = perArrival ? "unlimited" : backdating;
   return {
     withdrawn: false,
-    approval,
-    backdating: typeof backdating === "number" ? ("days" as const) : backdating,
-    backdatingDays: typeof backdating === "number" ? backdating : null,
-    counts: allowance !== null,
-    allowance: allowance === null ? null : String(allowance),
-    carryOverCap: carryOver.cap === null ? null : String(carryOver.cap),
-    carryOverExpiryMonths: carryOver.expiryMonths,
-    carryOverDeficit: carryOver.deficitCarries,
+    approval: perArrival || approval,
+    backdating:
+      typeof fixedBackdating === "number" ? ("days" as const) : fixedBackdating,
+    backdatingDays:
+      typeof fixedBackdating === "number" ? fixedBackdating : null,
+    ...byCounting<StoredCounting>(counting, {
+      none: () => ({
+        counts: false,
+        allowance: null,
+        ...noCarryOverColumns,
+        ...noArrival,
+      }),
+      leaveYear: ({ allowance, carryOver }) => ({
+        counts: true,
+        allowance: String(allowance),
+        carryOverCap: storedNumber(carryOver.cap),
+        carryOverExpiryMonths: carryOver.expiryMonths,
+        carryOverDeficit: carryOver.deficitCarries,
+        ...noArrival,
+      }),
+      arrival: (setting) => ({
+        counts: false,
+        allowance: null,
+        ...noCarryOverColumns,
+        arrivalUnit: setting.unit,
+        arrivalAllowance: storedNumber(setting.allowance),
+        arrivalAllowanceSeveral: storedNumber(
+          setting.allowance === null ? null : setting.allowanceForSeveral,
+        ),
+        windowOpensWeeks: setting.window.opensWeeksBefore,
+        windowCloses: setting.window.closes.count,
+        windowClosesUnit: setting.window.closes.unit,
+        mostBlocks: setting.mostBlocks,
+      }),
+    }),
   };
 }
 
@@ -461,14 +533,31 @@ const withdrawnRow = {
   backdatingDays: null,
   counts: null,
   allowance: null,
-  carryOverCap: null,
-  carryOverExpiryMonths: null,
-  carryOverDeficit: false,
+  ...noCarryOverColumns,
+  ...noArrival,
 };
+
+/** A stored `numeric` as a number, or `null`. */
+const numberOf = (value: string | null) =>
+  value === null ? null : Number(value);
+
+/**
+ * The Types that protect a Type's days in `entry` (ADR 0085): none unless
+ * it counts per Leave year.
+ */
+const protectorsIn = (entry: PolicyEntry): readonly Protector[] =>
+  entry === "withdrawn"
+    ? []
+    : byCounting(entry.counting, {
+        none: () => [],
+        leaveYear: ({ carryOver }) => carryOver.protectedBy,
+        arrival: () => [],
+      });
 
 /**
  * What a Policy's Change holds of a Type it touched: `withdrawn`, the whole
- * set as `policy_types` keeps it, or `null` when it sets nothing.
+ * set as `policy_types` keeps it, with its protecting Types as
+ * `protectedBy` where it has any, or `null` when it sets nothing.
  */
 function changeValueOf(entry: PolicyEntry | undefined) {
   if (entry === undefined) return null;
@@ -482,16 +571,43 @@ function changeValueOf(entry: PolicyEntry | undefined) {
     carryOverCap,
     carryOverExpiryMonths,
     carryOverDeficit,
+    arrivalUnit,
+    arrivalAllowance,
+    arrivalAllowanceSeveral,
+    windowOpensWeeks,
+    windowCloses,
+    windowClosesUnit,
+    mostBlocks,
   } = storedSettings(entry);
+  const protectedBy = protectorsIn(entry);
   return {
     approval,
     backdating,
     backdatingDays,
     counts,
-    allowance: allowance === null ? null : Number(allowance),
-    carryOverCap: carryOverCap === null ? null : Number(carryOverCap),
+    allowance: numberOf(allowance),
+    carryOverCap: numberOf(carryOverCap),
     carryOverExpiryMonths,
     carryOverDeficit,
+    // Only a Type counted per Arrival has these, so a Change of any other
+    // reads as it did before there were any.
+    ...(arrivalUnit === null
+      ? {}
+      : {
+          arrivalUnit,
+          arrivalAllowance: numberOf(arrivalAllowance),
+          arrivalAllowanceForSeveral: numberOf(arrivalAllowanceSeveral),
+          windowOpensWeeks,
+          windowCloses,
+          windowClosesUnit,
+          mostBlocks,
+        }),
+    ...(protectedBy.length > 0 && {
+      // By id, as they're read back, so the same ones write nothing.
+      protectedBy: protectedBy
+        .map(({ typeId, expiryMonths }) => ({ typeId, expiryMonths }))
+        .sort((a, b) => (a.typeId < b.typeId ? -1 : 1)),
+    }),
   };
 }
 
@@ -550,7 +666,12 @@ export function createPoliciesData(
       .selectAll()
       .where("policyId", "=", id)
       .execute();
-    return policyOf(row, types);
+    const protectors = await trx
+      .selectFrom("policyTypeProtectors")
+      .selectAll()
+      .where("policyId", "=", id)
+      .execute();
+    return policyOf(row, types, protectors);
   }
 
   /**
@@ -581,7 +702,14 @@ export function createPoliciesData(
       .where("policyId", "=", policyId)
       .where("typeId", "=", typeId)
       .executeTakeFirst();
-    return row && entryOf(row);
+    if (!row) return undefined;
+    const protectors = await trx
+      .selectFrom("policyTypeProtectors")
+      .selectAll()
+      .where("policyId", "=", policyId)
+      .where("typeId", "=", typeId)
+      .execute();
+    return entryOf(row, protectors);
   };
 
   /**
@@ -770,6 +898,10 @@ export function createPoliciesData(
           : undefined;
         if (!type) return { ok: false, failure: "typeNotFound" };
         if (type.archived) return { ok: false, failure: "typeArchived" };
+        const protectors = entry === "withdrawn" ? [] : protectorsIn(entry);
+        if (!(await allTypes(trx, protectors))) {
+          return { ok: false, failure: "typeNotFound" };
+        }
         const was = changeValueOf(await entryIn(trx, policyId, typeId));
         const now = changeValueOf(entry);
         if (JSON.stringify(was) !== JSON.stringify(now)) {
@@ -789,6 +921,24 @@ export function createPoliciesData(
               oc.columns(["policyId", "typeId"]).doUpdateSet(stored),
             )
             .execute();
+          await trx
+            .deleteFrom("policyTypeProtectors")
+            .where("policyId", "=", policyId)
+            .where("typeId", "=", typeId)
+            .execute();
+          if (protectors.length > 0) {
+            await trx
+              .insertInto("policyTypeProtectors")
+              .values(
+                protectors.map(({ typeId: protectorTypeId, expiryMonths }) => ({
+                  policyId,
+                  typeId,
+                  protectorTypeId,
+                  expiryMonths,
+                })),
+              )
+              .execute();
+          }
           await recordPolicyEdit(
             trx,
             current,
@@ -798,6 +948,22 @@ export function createPoliciesData(
         }
         return { ok: true, value: await readPolicy(trx, policyId) };
       });
+  }
+
+  /** Whether each of `protectors` is a Type, Archived or not, read in `trx`. */
+  async function allTypes(
+    trx: Transaction<DB>,
+    protectors: readonly Protector[],
+  ) {
+    const ids = protectors.map(({ typeId }) => typeId);
+    if (ids.length === 0) return true;
+    if (!ids.every((id) => ulid.test(id))) return false;
+    const found = await trx
+      .selectFrom("types")
+      .select("id")
+      .where("id", "in", ids)
+      .execute();
+    return found.length === new Set(ids).size;
   }
 
   /**
@@ -823,7 +989,7 @@ export function createPoliciesData(
     if (!type) return "typeNotFound" as const;
     if (type.archived) return "typeArchived" as const;
     const policies = await readPoliciesInUse(trx, countryOf(policy));
-    return countsIn(ownStack(policies, policy), typeId)
+    return countsPerLeaveYearIn(ownStack(policies, policy), typeId)
       ? undefined
       : ("typeNotCounting" as const);
   }
@@ -900,8 +1066,8 @@ export function createPoliciesData(
       before.filter(
         (policy) =>
           floatsInto(policy, typeId) &&
-          countsIn(ownStack(before, policy), typeId) &&
-          !countsIn(ownStack(after, policy), typeId),
+          countsPerLeaveYearIn(ownStack(before, policy), typeId) &&
+          !countsPerLeaveYearIn(ownStack(after, policy), typeId),
       ),
     );
   }

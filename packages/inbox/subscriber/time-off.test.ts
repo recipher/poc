@@ -74,12 +74,14 @@ function event(
     before,
     reason,
     typeName = "Annual leave",
+    unit,
   }: {
     by?: Author;
     timeOff?: Partial<TimeOffRecord>;
     before?: Record<string, unknown>;
     reason?: string;
     typeName?: string | null;
+    unit?: "weeks" | "days";
   } = {},
 ): TimeOffEvent {
   return {
@@ -92,6 +94,7 @@ function event(
       ...(before ? { before } : {}),
       ...(reason ? { reason } : {}),
       ...(typeName === null ? {} : { typeName }),
+      ...(unit ? { unit } : {}),
     },
   };
 }
@@ -399,7 +402,7 @@ describe("what another User does to a Worker's Time off", () => {
 describe("the wording", () => {
   const worded = async (
     timeOff: Partial<TimeOffRecord>,
-    options: { typeName?: string | null } = {},
+    options: { typeName?: string | null; unit?: "weeks" | "days" } = {},
   ) => {
     const { users } = fga(team);
     const [told] = await timeOffNotifications(
@@ -464,6 +467,46 @@ describe("the wording", () => {
     expect(await worded(timeOff)).toBe(
       `Sam Ortiz asks for Annual leave, ${dates}.`,
     );
+  });
+
+  it.each([
+    [364, "(52 weeks)"],
+    [7, "(1 week)"],
+    [12, "(1 week 5 days)"],
+    [15, "(2 weeks 1 day)"],
+    [3, "(3 days)"],
+    [1, "(1 day)"],
+  ])("counts %d calendar days of leave in weeks as %s", async (days, count) => {
+    const body = await worded(
+      { firstDay: "2027-03-01", lastDay: "2027-03-01", days },
+      { typeName: "Maternity leave", unit: "weeks" },
+    );
+    expect(body).toBe(`Sam Ortiz asks for Maternity leave, 1 March ${count}.`);
+  });
+
+  it("counts Working days when the unit is days, as when it's missing", async () => {
+    expect(await worded({ days: 7 }, { unit: "days" })).toBe(
+      "Sam Ortiz asks for Annual leave, 3–7 March (7 days).",
+    );
+    expect(await worded({ days: 7 })).toBe(
+      "Sam Ortiz asks for Annual leave, 3–7 March (7 days).",
+    );
+  });
+
+  it("counts in weeks in what the Worker is told, too", async () => {
+    const { users } = fga(team);
+    const told = await timeOffNotifications(
+      event("added", {
+        by: priya,
+        timeOff: { state: "recorded", days: 14 },
+        typeName: "Paternity leave",
+        unit: "weeks",
+      }),
+      users,
+    );
+    expect(told.map(({ body }) => body)).toEqual([
+      "Priya Shah recorded Paternity leave for you, 3–7 March (2 weeks).",
+    ]);
   });
 
   it("calls it Time off when the Event names no Type", async () => {

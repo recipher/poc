@@ -29,6 +29,7 @@ import {
   announceChanged,
   lockWorker,
 } from "./time-off-core.server.ts";
+import type { OutsideWindowFailure } from "./own-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
 import {
   type OwnTimeOffChange,
@@ -46,7 +47,9 @@ import {
  * (`unchanged`); it would count no Working day (`noWorkingDays`); it
  * would share a half day with `other` Standing Time off (`overlaps`); or
  * it would newly cover a day before the Start date or after the Leaving
- * date (`beforeStartDate`, `afterLeavingDate`).
+ * date (`beforeStartDate`, `afterLeavingDate`); or, for leave for an
+ * Arrival, newly cover a day outside its Window (`outsideWindow`) or,
+ * counted in weeks, have a Half day (`noHalfDays`).
  */
 export type CorrectTimeOffResult =
   | Result<
@@ -57,8 +60,10 @@ export type CorrectTimeOffResult =
       | "notASpan"
       | "unchanged"
       | "noWorkingDays"
+      | "noHalfDays"
     >
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
+  | OutsideWindowFailure
   | OutsideEmploymentFailure;
 
 /**
@@ -141,6 +146,17 @@ export interface ApproverTimeOffWrites {
    * lock.
    */
   decideTimeOff(input: Decision, today: string): Promise<DecideTimeOffResult>;
+  /**
+   * Decides each of `decisions` as `decideTimeOff` does, one after
+   * another, each its own write with its own Change and Event, as
+   * "Approve all" and "Decline all" on an Arrival's card do: one refused,
+   * withdrawn or decided meanwhile, leaves the rest decided. Results come
+   * in the order of `decisions`.
+   */
+  decideTimeOffs(
+    decisions: readonly Decision[],
+    today: string,
+  ): Promise<DecideTimeOffResult[]>;
 }
 
 /**
@@ -158,7 +174,7 @@ export function createApproverTimeOffWrites(
     author,
     publisher,
   );
-  return {
+  const writes: ApproverTimeOffWrites = {
     async correctTimeOff(input, today) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const current = await reads.ownTimeOff(input.workerId, input.id, today);
@@ -257,5 +273,14 @@ export function createApproverTimeOffWrites(
       if (announced) await drainAfterWrite(db, publisher);
       return result;
     },
+
+    async decideTimeOffs(decisions, today) {
+      const results: DecideTimeOffResult[] = [];
+      for (const decision of decisions) {
+        results.push(await writes.decideTimeOff(decision, today));
+      }
+      return results;
+    },
   };
+  return writes;
 }

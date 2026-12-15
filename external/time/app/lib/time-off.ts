@@ -5,7 +5,8 @@
  * worded. Pure and client-safe; today is always an argument.
  */
 import { addDays, dayNumber, isoOf, shortDayText } from "./days.ts";
-import { type Backdating, daysText } from "./policies.ts";
+import type { ArrivalUnit, Backdating } from "./policies.ts";
+import { countedText, isOne } from "./units.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /** Time off's five states, as `time_off.state` stores them. */
@@ -119,6 +120,32 @@ export function countTimeOff(calendar: WorkingCalendar, span: TimeOffSpan) {
   };
 }
 
+/**
+ * What `span` counts in `unit` (ADR 0084): in weeks, a row of 1 for every
+ * calendar day, passing over nothing, as leave in weeks has no Half days;
+ * in Working days, as `countTimeOff` counts.
+ */
+export function countTimeOffIn(
+  unit: ArrivalUnit,
+  calendar: WorkingCalendar,
+  span: TimeOffSpan,
+) {
+  if (unit === "days") return countTimeOff(calendar, span);
+  const days: CountedDay[] = [];
+  for (
+    let day = dayNumber(span.firstDay);
+    day <= dayNumber(span.lastDay);
+    day++
+  ) {
+    days.push({ date: isoOf(day), amount: 1 });
+  }
+  return {
+    days,
+    total: days.length,
+    passedOver: { weekend: 0, holidays: [], closures: [] } as PassedOver,
+  };
+}
+
 /** "a", "a and b", "a, b and c". */
 const listed = (items: readonly string[]) =>
   items.length < 2
@@ -217,6 +244,8 @@ export interface NamedDay {
   date: string;
   /** 0.5 or 1. */
   amount: number;
+  /** Leave for an Arrival's unit; Working days without it. */
+  unit?: ArrivalUnit;
 }
 
 /**
@@ -225,7 +254,9 @@ export interface NamedDay {
  * sentence for the days `before` the Start date and one for those `after`
  * the Leaving date, each summing the days of each Type and state, in date
  * order: "Leaving 31 Mar 2027: 3 days of Approved Annual leave fall after
- * it." A Leaving date before `today` has gone ("Left"). Nothing for none.
+ * it." Leave for an Arrival counts in its own unit ("1 week 5 days of
+ * Requested Maternity leave"). A Leaving date before `today` has gone
+ * ("Left"). Nothing for none.
  */
 export function outsideNotes(
   { startDate, leavingDate }: EmployedDays,
@@ -236,15 +267,19 @@ export function outsideNotes(
   today: string,
 ): string[] {
   const summed = (days: readonly NamedDay[]) => {
-    const groups = new Map<string, number>();
+    const groups = new Map<string, { unit: ArrivalUnit; total: number }>();
     for (const day of [...days].sort((a, b) => a.date.localeCompare(b.date))) {
+      const unit = day.unit ?? "days";
       const key = `${stateNames[day.state]} ${day.typeName}`;
-      groups.set(key, (groups.get(key) ?? 0) + day.amount);
+      const group = groups.get(key) ?? { unit, total: 0 };
+      group.total += day.amount;
+      groups.set(key, group);
     }
     const parts = [...groups].map(
-      ([group, total]) => `${daysText(total)} of ${group}`,
+      ([group, { unit, total }]) => `${countedText(total, unit)} of ${group}`,
     );
-    const several = parts.length > 1 || [...groups.values()][0] !== 1;
+    const [only] = groups.values();
+    const several = parts.length > 1 || !isOne(only!.total, only!.unit);
     return { parts, verb: several ? "fall" : "falls" };
   };
   const listed = (parts: string[]) =>
@@ -314,17 +349,18 @@ export function spanText(span: TimeOffSpan) {
  * counted `counted`, to `after` (ADR 0066): a day still covered, with the
  * same halves, keeps its row (or its lack of one) as it was; a day newly
  * covered, or whose halves change, is counted by `calendar` now; the rest
- * are gone.
+ * are gone. Leave counted in weeks (`unit`) counts every newly covered day.
  */
 export function correctedDays(
   before: TimeOffSpan,
   counted: readonly CountedDay[],
   after: TimeOffSpan,
   calendar: WorkingCalendar,
+  unit: ArrivalUnit = "days",
 ) {
   const kept = new Map(counted.map(({ date, amount }) => [date, amount]));
   const fresh = new Map(
-    countTimeOff(calendar, after).days.map(({ date, amount }) => [
+    countTimeOffIn(unit, calendar, after).days.map(({ date, amount }) => [
       date,
       amount,
     ]),

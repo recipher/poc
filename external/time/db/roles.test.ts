@@ -154,7 +154,7 @@ describe("time_app", () => {
     }
   });
 
-  it("can add to and change Types and Policies but never delete them, and delete only a Policy's say on a Type", async () => {
+  it("can add to and change Types and Policies but never delete them, and delete only a Policy's say on a Type and its protecting Types", async () => {
     await grantAppRole(owner, "time", "time_app");
 
     const { rows } = await sql<{
@@ -165,12 +165,13 @@ describe("time_app", () => {
       select t as table,
         has_table_privilege('time_app', t, 'delete') as deletes,
         has_table_privilege('time_app', t, 'update') as updates
-      from unnest(array['types', 'policies', 'policy_types', 'history']) as t
+      from unnest(array['types', 'policies', 'policy_types', 'policy_type_protectors', 'history']) as t
       order by t
     `.execute(owner);
     expect(rows).toEqual([
       { table: "history", deletes: false, updates: false },
       { table: "policies", deletes: false, updates: true },
+      { table: "policy_type_protectors", deletes: true, updates: true },
       { table: "policy_types", deletes: true, updates: true },
       { table: "types", deletes: false, updates: true },
     ]);
@@ -194,6 +195,181 @@ describe("time_app", () => {
       { table: "time_off", deletes: false, updates: true },
       { table: "time_off_days", deletes: true, updates: true },
     ]);
+  });
+
+  it("can add to and change Arrivals, and add the settings they fix, but never delete either or change a setting fixed, nor any Time off's Arrival", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<{
+      table: string;
+      inserts: boolean;
+      updates: boolean;
+      deletes: boolean;
+    }>`
+      select t as table,
+        has_table_privilege('time_app', t, 'insert') as inserts,
+        has_table_privilege('time_app', t, 'update') as updates,
+        has_table_privilege('time_app', t, 'delete') as deletes
+      from unnest(array['arrival_types', 'arrivals']) as t
+      order by t
+    `.execute(owner);
+    expect(rows).toEqual([
+      { table: "arrivals", inserts: true, updates: true, deletes: false },
+      { table: "arrival_types", inserts: true, updates: true, deletes: false },
+    ]);
+
+    const by = JSON.stringify({ id: "system", name: "System", email: "" });
+    const workerId = "01KH00000000000000000000AW";
+    const arrivalId = "01KH00000000000000000000AR";
+    const typeId = "01KH00000000000000000000AT";
+    await sql`insert into types (id, name, family, created_by, updated_by) values (${typeId}, 'Arrival roles leave', 'leave', ${by}, ${by})`.execute(
+      owner,
+    );
+    await app
+      .insertInto("arrivals")
+      .values({
+        id: arrivalId,
+        workerId,
+        kind: "birth",
+        children: 1,
+        expectedDate: "2027-03-10",
+        createdBy: { id: "system", name: "System", email: "" },
+        updatedBy: { id: "system", name: "System", email: "" },
+      })
+      .execute();
+    await app
+      .insertInto("arrivalTypes")
+      .values({
+        arrivalId,
+        typeId,
+        unit: "weeks",
+        allowance: "52",
+        windowOpensWeeks: 11,
+        windowCloses: 1,
+        windowClosesUnit: "years",
+      })
+      .execute();
+    // Written once: not even the owner changes it.
+    await expect(
+      owner
+        .updateTable("arrivalTypes")
+        .set({ allowance: "26" })
+        .where("arrivalId", "=", arrivalId)
+        .execute(),
+    ).rejects.toThrow(/never changed/);
+    const timeOffId = "01KH00000000000000000000A1";
+    await app
+      .insertInto("timeOff")
+      .values({
+        id: timeOffId,
+        workerId,
+        typeId,
+        arrivalId,
+        state: "requested",
+        firstDay: "2027-03-01",
+        lastDay: "2027-03-07",
+        createdBy: { id: "system", name: "System", email: "" },
+        updatedBy: { id: "system", name: "System", email: "" },
+      })
+      .execute();
+    await expect(
+      app
+        .updateTable("timeOff")
+        .set({ arrivalId: null })
+        .where("id", "=", timeOffId)
+        .execute(),
+    ).rejects.toThrow(/never changes/);
+    // Another Worker's Arrival is no Time off's.
+    await expect(
+      app
+        .insertInto("timeOff")
+        .values({
+          id: "01KH00000000000000000000A2",
+          workerId: "01KH00000000000000000000AX",
+          typeId,
+          arrivalId,
+          state: "requested",
+          firstDay: "2027-03-01",
+          lastDay: "2027-03-07",
+          createdBy: { id: "system", name: "System", email: "" },
+          updatedBy: { id: "system", name: "System", email: "" },
+        })
+        .execute(),
+    ).rejects.toThrow(/time_off_arrival_worker_fkey/);
+  });
+
+  it("can add Adjustments to an Arrival's Type, never change or delete one, and only to a setting it fixed", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<{ inserts: boolean; deletes: boolean }>`
+      select has_table_privilege('time_app', 'arrival_adjustments', 'insert') as inserts,
+        has_table_privilege('time_app', 'arrival_adjustments', 'delete') as deletes
+    `.execute(owner);
+    expect(rows).toEqual([{ inserts: true, deletes: false }]);
+
+    const by = { id: "system", name: "System", email: "" };
+    const workerId = "01KH00000000000000000000BW";
+    const arrivalId = "01KH00000000000000000000BR";
+    const typeId = "01KH00000000000000000000BT";
+    await sql`insert into types (id, name, family, created_by, updated_by) values (${typeId}, 'Arrival adjustments leave', 'leave', ${JSON.stringify(by)}, ${JSON.stringify(by)})`.execute(
+      owner,
+    );
+    await app
+      .insertInto("arrivals")
+      .values({
+        id: arrivalId,
+        workerId,
+        kind: "birth",
+        children: 1,
+        expectedDate: "2027-03-10",
+        createdBy: by,
+        updatedBy: by,
+      })
+      .execute();
+    // No setting fixed for the Type yet: nothing to adjust.
+    const adjustment = {
+      id: "01KH00000000000000000000B1",
+      arrivalId,
+      typeId,
+      extensionDays: 42,
+      reason: "Born at 30 weeks",
+      madeBy: by,
+    };
+    await expect(
+      app.insertInto("arrivalAdjustments").values(adjustment).execute(),
+    ).rejects.toThrow(/arrival_adjustments_arrival_type_fkey/);
+    await app
+      .insertInto("arrivalTypes")
+      .values({
+        arrivalId,
+        typeId,
+        unit: "weeks",
+        allowance: "52",
+        windowOpensWeeks: 11,
+        windowCloses: 1,
+        windowClosesUnit: "years",
+      })
+      .execute();
+    await app.insertInto("arrivalAdjustments").values(adjustment).execute();
+    // Neither an amount nor an extension is no Adjustment.
+    await expect(
+      app
+        .insertInto("arrivalAdjustments")
+        .values({
+          ...adjustment,
+          id: "01KH00000000000000000000B2",
+          extensionDays: null,
+        })
+        .execute(),
+    ).rejects.toThrow(/arrival_adjustments_something_check/);
+    // Insert-only: not even the owner changes one.
+    await expect(
+      owner
+        .updateTable("arrivalAdjustments")
+        .set({ reason: "Changed" })
+        .where("id", "=", adjustment.id)
+        .execute(),
+    ).rejects.toThrow(/never changed/);
   });
 
   it("can add to and change Timesheet days but never delete them", async () => {
@@ -237,12 +413,18 @@ describe("time_app", () => {
         has_table_privilege('time_app', t, 'insert') as inserts,
         has_table_privilege('time_app', t, 'update') as updates,
         has_table_privilege('time_app', t, 'delete') as deletes
-      from unnest(array['carry_over_go_live', 'carry_overs']) as t
+      from unnest(array['carry_over_go_live', 'carry_over_protected_days', 'carry_overs']) as t
       order by t
     `.execute(owner);
     expect(rows).toEqual([
       {
         table: "carry_over_go_live",
+        inserts: true,
+        updates: true,
+        deletes: false,
+      },
+      {
+        table: "carry_over_protected_days",
         inserts: true,
         updates: true,
         deletes: false,

@@ -23,7 +23,7 @@ import { createTimeData } from "../data/workers.server";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { chooseOption } from "../test/select";
 import { action as teamWorkerAction } from "./team-worker-time-off";
-import { noCarryOver } from "../lib/policies";
+import { doesNotCount, noCarryOver } from "../lib/policies";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -124,8 +124,7 @@ beforeAll(async () => {
       {
         approval: true,
         backdating: "none",
-        allowance: 25,
-        carryOver: noCarryOver,
+        counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
       },
     ],
     [
@@ -134,8 +133,7 @@ beforeAll(async () => {
       {
         approval: false,
         backdating: "unlimited",
-        allowance: null,
-        carryOver: noCarryOver,
+        counting: doesNotCount,
       },
     ],
   ] as const) {
@@ -280,7 +278,7 @@ describe("Team's list, for an Administrator", () => {
       ["Acme Construction", namesOf(acme)],
       ["Brightside Homes", namesOf(brightside).slice(0, 3)],
     ]);
-    expect((await shown()).getByText("Page 1 of 6")).toBeInTheDocument();
+    expect((await shown()).getByText("Page 1 of 7")).toBeInTheDocument();
   });
 
   it("repeats an Account's heading where a page continues it", async () => {
@@ -291,10 +289,10 @@ describe("Team's list, for an Administrator", () => {
   });
 
   it("ends with the Unallocated Workers", async () => {
-    renderAt("/team?page=6", data, { email: "alice@example.com" });
+    renderAt("/team?page=7", data, { email: "alice@example.com" });
 
     const all = await groups();
-    expect(all.at(-1)).toEqual(["Unallocated", namesOf(null).slice(-5)]);
+    expect(all.at(-1)).toEqual(["Unallocated", namesOf(null).slice(-4)]);
   });
 });
 
@@ -1126,20 +1124,24 @@ describe("a Worker's year in Team", () => {
 });
 
 describe("deciding requests", () => {
-  const cobalt = seededAccount("Cobalt Facilities");
   const lotte = worker("Lotte Peeters");
   const sofia = worker("Sofía Morales");
   const neema = worker("Neema Mushi");
   const anna = worker("Anna Molisa");
   const paolo = worker("Paolo Reyes");
-  /** An Approver of Cobalt Facilities' five Workers. */
-  const cobaltApprover = approverOf(...idsOf(cobalt));
+  /**
+   * Five of Cobalt Facilities' Workers, so they show on one page: the
+   * Account's other nine are those parental leave is seen with.
+   */
+  const fiveOfCobalt = [lotte, sofia, neema, anna, paolo].map(({ id }) => id);
+  /** An Approver of those five. */
+  const cobaltApprover = approverOf(...fiveOfCobalt);
   /** Anna, an Approver of Cobalt who is its Worker too: not her own decider. */
   const annaApprover = {
     email: anna.email,
     grants: {
       ...on(
-        idsOf(cobalt).filter((id) => id !== anna.id),
+        fiveOfCobalt.filter((id) => id !== anna.id),
         approving,
       ),
       ...on([anna.id], ["can_view", "can_manage_time", "owner"]),
@@ -1166,6 +1168,15 @@ describe("deciding requests", () => {
     await held(neema, sickness, "2026-08-26", "2026-08-26");
     // Anna, the Approver, asks for some of her own.
     await held(anna, annual, "2026-10-05", "2026-10-05");
+    // Four more of Cobalt's fourteen are off on the 26th, so half of it is.
+    for (const name of [
+      "Daniel Okafor",
+      "Emily Carter",
+      "Erik Lindqvist",
+      "Jonas Weber",
+    ]) {
+      await held(worker(name), annual, "2026-08-26", "2026-08-26", "approved");
+    }
   });
 
   it("says how many each Worker has to decide, and how many in all, but not the User's own", async () => {
@@ -1253,7 +1264,7 @@ describe("deciding requests", () => {
 
     const [first] = await cards();
     const clash = within(first!).getByText(
-      "With this, 3 of Cobalt Facilities’s 5 are off on Wed 26 Aug.",
+      "With this, 7 of Cobalt Facilities’s 14 are off on Wed 26 Aug.",
     );
     expect(clash).toBeVisible();
     expect(clash).toHaveClass("text-amber-700");
@@ -1270,7 +1281,7 @@ describe("deciding requests", () => {
     const [, short] = await cards();
     // Anna's own request, still awaiting a decision, falls inside it.
     const shortClash = within(short!).getByText(
-      "With this, 2 of Cobalt Facilities’s 5 are off on Mon 5 Oct.",
+      "With this, 2 of Cobalt Facilities’s 14 are off on Mon 5 Oct.",
     );
     expect(shortClash).not.toHaveClass("text-amber-700");
     expect(
@@ -2067,5 +2078,464 @@ describe("recording, correcting, cancelling and ending", () => {
         errors: { form: "They’re Archived, so no new Time off can be added" },
       },
     });
+  });
+});
+
+describe("deciding a request for an Arrival", () => {
+  const aminata = worker("Aminata Diop");
+  const aminatasApprover = approverOf(aminata.id);
+  const page = async () =>
+    within(await screen.findByRole("region", { name: "Selected worker" }));
+  let paternityTypeId: string | undefined;
+  const paternityId = () => paternityTypeId!;
+  /** Posts `values` to Aminata's page's action, as her Approver. */
+  const post = (values: Record<string, string>) =>
+    teamWorkerAction({
+      request: new Request(`http://time.test/team/${aminata.id}`, {
+        method: "POST",
+        body: new URLSearchParams(values),
+      }),
+      params: { workerId: aminata.id },
+      context: contextOf(data, { policies, timeOff, ...aminatasApprover }),
+    } as unknown as Parameters<typeof teamWorkerAction>[0]);
+
+  it("shows its Arrival, its count in weeks and what it leaves, and approves it", async () => {
+    const senegal = await policies.addPolicy("SN", null);
+    if (!senegal.ok) throw new Error("Senegal's Policy wasn't added");
+    const paternity = await policies.addType({
+      name: "Paternity leave",
+      family: "leave",
+    });
+    if (!paternity.ok) throw new Error("Paternity leave was refused");
+    paternityTypeId = paternity.value.id;
+    await policies.setPolicyType(senegal.value.id, paternity.value.id, {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "arrival",
+        unit: "weeks",
+        allowance: 2,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 0, closes: { count: 8, unit: "weeks" } },
+        mostBlocks: 2,
+      },
+    });
+    // Monday 7 to Friday 18 September 2026: 1 week 5 days.
+    const asked = await timeOff.addTimeOff(
+      {
+        workerId: aminata.id,
+        typeId: paternity.value.id,
+        firstDay: "2026-09-07",
+        lastDay: "2026-09-18",
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: { kind: "birth", children: 1, expectedDate: "2026-09-07" },
+      },
+      "2026-06-15",
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
+
+    const card = within(
+      await (await page()).findByRole("region", { name: "To decide" }),
+    ).getByRole("article");
+    expect(card).toHaveTextContent("Paternity leave");
+    expect(card).toHaveTextContent(
+      "7 Sept 2026 – 18 Sept 2026 · 1 week 5 days",
+    );
+    expect(card).toHaveTextContent("Birth, due 7 Sept 2026");
+    expect(card).toHaveTextContent(
+      "Leaves 2 days of 2 weeks, to take by 1 Nov 2026.",
+    );
+    expect(card).not.toHaveTextContent("doesn’t count");
+    expect(card).toHaveAccessibleName("Leave for Birth, due 7 Sept 2026");
+    expect(card).toHaveTextContent(
+      "None of this Arrival’s leave is Approved yet: approving it accepts the Arrival too, so check any certificate first. Time doesn’t keep it.",
+    );
+    expect(
+      within(card).queryByRole("button", { name: "Approve all" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
+
+    expect(
+      await screen.findByLabelText(
+        "Saturday 12 September 2026: Weekend, Paternity leave (Approved)",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("shows the Arrival's card, and warns the Approver of a deficit and a Block past the most", async () => {
+    const [paternity] = await policies
+      .listTypes()
+      .then((types) => types.filter(({ name }) => name === "Paternity leave"));
+    const [arrival] = await timeOff.arrivals(aminata.id, "2026-06-15");
+    // Two days from Monday 28 September, and two from Monday 12 October:
+    // three Blocks of at most two, and 2 days past the 2 weeks.
+    for (const [firstDay, lastDay] of [
+      ["2026-09-28", "2026-09-29"],
+      ["2026-10-12", "2026-10-13"],
+    ] as const) {
+      const asked = await timeOff.addTimeOff(
+        {
+          workerId: aminata.id,
+          typeId: paternity!.id,
+          firstDay,
+          lastDay,
+          startsAfternoon: false,
+          endsMorning: false,
+          arrivalId: arrival!.id,
+        },
+        "2026-06-15",
+      );
+      if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    }
+    renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
+
+    const balances = await (
+      await page()
+    ).findByRole("region", {
+      name: "Balances",
+    });
+    const card = within(balances).getByRole("listitem", {
+      name: "Paternity leave, Birth, due 7 Sept 2026",
+    });
+    expect(card).toHaveTextContent("2 days over");
+    expect(card).toHaveTextContent(
+      "0 weeks taken · 1 week 5 days booked · 4 days awaiting a decision",
+    );
+    expect(card).toHaveTextContent(
+      "In 3 Blocks: the Policy expects at most 2.",
+    );
+    // Both on one card for the Arrival, each with its own decision.
+    const cards = within(
+      (await page()).getByRole("region", { name: "To decide" }),
+    ).getAllByRole("article");
+    expect(cards).toHaveLength(1);
+    const arrivalCard = within(cards[0]!);
+    expect(cards[0]).toHaveAccessibleName("Leave for Birth, due 7 Sept 2026");
+    expect(cards[0]).toHaveTextContent(
+      "Aminata Diop asks for leave: Birth, due 7 Sept 2026",
+    );
+    // Some of it's Approved already.
+    expect(cards[0]).not.toHaveTextContent("accepts the Arrival");
+    const rows = arrivalCard.getAllByRole("listitem");
+    expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
+      "Paternity leave, 28 Sept 2026 – 29 Sept 2026",
+      "Paternity leave, 12 Oct 2026 – 13 Oct 2026",
+    ]);
+    for (const row of rows) {
+      expect(row).toHaveTextContent("2 days");
+      expect(row).toHaveTextContent(
+        "That’s 2 days more than the 2 weeks for this Arrival, to take by 1 Nov 2026.",
+      );
+      expect(row).toHaveTextContent(
+        "That makes 3 Blocks of Paternity leave, and the Policy expects at most 2.",
+      );
+      expect(
+        within(row).getByRole("button", { name: "Approve" }),
+      ).toBeVisible();
+      expect(
+        within(row).getByRole("button", { name: "Decline" }),
+      ).toBeVisible();
+    }
+    expect(
+      arrivalCard.getByRole("button", { name: "Approve all" }),
+    ).toBeVisible();
+    expect(
+      arrivalCard.getByRole("button", { name: "Decline all" }),
+    ).toBeVisible();
+  });
+
+  it("keeps other requests on their own cards, counts each to decide, and approves the rest of an Arrival's when one was Cancelled meanwhile", async () => {
+    const asked = await timeOff.addTimeOff(
+      {
+        workerId: aminata.id,
+        typeId: annual.id,
+        firstDay: "2026-11-02",
+        lastDay: "2026-11-03",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      "2026-06-15",
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
+
+    expect(
+      within(await row(aminata.name)).getByText("3 to decide"),
+    ).toBeVisible();
+    const toDecide = within(
+      (await page()).getByRole("region", { name: "To decide" }),
+    );
+    const cards = toDecide.getAllByRole("article");
+    expect(cards.map((card) => card.getAttribute("aria-label"))).toEqual([
+      "Leave for Birth, due 7 Sept 2026",
+      "Annual leave, 2 Nov 2026 – 3 Nov 2026",
+    ]);
+    // Aminata withdraws one while the page is open.
+    const [arrival] = await timeOff.arrivals(aminata.id, "2026-06-15");
+    const october = await owner
+      .selectFrom("timeOff")
+      .select("id")
+      .where("arrivalId", "=", arrival!.id)
+      .where("firstDay", "=", "2026-10-12")
+      .executeTakeFirstOrThrow();
+    const withdrawn = await timeOff.cancelOwnTimeOff(
+      { id: october.id, workerId: aminata.id },
+      "2026-06-15",
+    );
+    if (!withdrawn.ok) throw new Error("It wasn't withdrawn");
+    fireEvent.click(
+      within(cards[0]!).getByRole("button", { name: "Approve all" }),
+    );
+
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Paternity leave, 12 Oct 2026 – 13 Oct 2026 wasn’t decided: it was Cancelled meanwhile.",
+    );
+    expect(
+      await screen.findByLabelText(
+        "Monday 28 September 2026: Working day, Paternity leave (Approved)",
+      ),
+    ).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        toDecide
+          .getAllByRole("article")
+          .map((card) => card.getAttribute("aria-label")),
+      ).toEqual(["Annual leave, 2 Nov 2026 – 3 Nov 2026"]),
+    );
+  });
+
+  it("records leave for a new Arrival, Approved as recorded, saying who will see it", async () => {
+    renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
+
+    fireEvent.click(
+      await (await page()).findByRole("button", { name: "Record time off" }),
+    );
+    const form = within(await screen.findByRole("form", { name: "Time off" }));
+    await chooseOption(form, "Type", "Paternity leave");
+    fireEvent.click(
+      within(form.getByRole("group", { name: "Which Arrival?" })).getByRole(
+        "radio",
+        { name: "A new one" },
+      ),
+    );
+    expect(
+      form.getByText(
+        /^Aminata Diop and all their Approvers will see this Arrival/,
+      ),
+    ).toBeVisible();
+
+    const recorded = await post({
+      intent: "add-time-off",
+      typeId: paternityId(),
+      firstDay: "2026-12-07",
+      lastDay: "2026-12-13",
+      arrival: "new",
+      kind: "placement",
+      expectedDate: "2026-12-07",
+      children: "2",
+    });
+
+    expect(recorded).toEqual({ intent: "add-time-off", ok: true });
+    const arrivals = await timeOff.arrivals(aminata.id, "2026-06-15");
+    expect(arrivals.at(-1)).toMatchObject({
+      kind: "placement",
+      children: 2,
+      expectedDate: "2026-12-07",
+      types: [expect.objectContaining({ booked: 7, awaiting: 0 })],
+    });
+  });
+});
+
+describe("putting an Arrival right as an Approver", () => {
+  const juliana = worker("Juliana Ospina");
+  const aoife = worker("Aoife Byrne");
+  const page = async () =>
+    within(await screen.findByRole("region", { name: "Selected worker" }));
+  const card = async (name: string) =>
+    within(
+      await (await page()).findByRole("region", { name: "Balances" }),
+    ).getByRole("listitem", { name });
+  /** A Birth due 6 Jul 2026, two weeks of leave from 22 June, born 3 July. */
+  const born = async (w: typeof juliana, maternityId: string) => {
+    const asWorker = createTimeOffData(
+      db,
+      { id: `auth0|${w.name}`, name: w.name, email: w.email },
+      memoryPublisher(),
+    );
+    const asked = await asWorker.addTimeOff(
+      {
+        workerId: w.id,
+        typeId: maternityId,
+        firstDay: "2026-06-22",
+        lastDay: "2026-07-05",
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: { kind: "birth", children: 1, expectedDate: "2026-07-06" },
+      },
+      "2026-06-15",
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    await asWorker.editArrival(
+      {
+        id: asked.value.arrivalId!,
+        workerId: w.id,
+        kind: "birth",
+        children: 1,
+        expectedDate: "2026-07-06",
+        actualDate: "2026-07-03",
+      },
+      "worker",
+      "2026-07-10",
+    );
+  };
+
+  beforeAll(async () => {
+    const added = await policies.addType({
+      name: "Maternity leave",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Maternity leave was refused");
+    for (const country of ["CO", "IE"] as const) {
+      const policy = await policies.addPolicy(country, null);
+      if (!policy.ok) throw new Error(`${country}'s Policy wasn't added`);
+      await policies.setPolicyType(policy.value.id, added.value.id, {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "arrival",
+          unit: "weeks",
+          allowance: 14,
+          allowanceForSeveral: null,
+          window: { opensWeeksBefore: 4, closes: { count: 1, unit: "years" } },
+          mostBlocks: null,
+        },
+      });
+    }
+    await born(juliana, added.value.id);
+    await born(aoife, added.value.id);
+  });
+
+  it("edits it after the date of birth is in, takes that date away, and keeps each edit in its History", async () => {
+    renderAt(`/team/${juliana.id}/2026`, data, {
+      ...approverOf(juliana.id),
+      today: "2026-07-10",
+    });
+
+    const before = await card("Maternity leave, Birth, 3 Jul 2026");
+    expect(
+      within(before).queryByRole("button", { name: "Add date of birth" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      within(before).getByRole("button", { name: "Edit Arrival" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Edit Arrival" });
+    expect(within(dialog).getByLabelText("Date of birth")).toHaveTextContent(
+      "3 Jul 2026",
+    );
+    fireEvent.click(within(dialog).getByLabelText("Date of birth"));
+    fireEvent.click(await screen.findByRole("button", { name: "Clear" }));
+    expect(
+      within(dialog).getByRole("region", { name: "What it does" }),
+    ).toHaveTextContent(
+      "Maternity leave may then be taken from 8 Jun 2026 to 5 Jul 2027.",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    const after = await card("Maternity leave, Birth, due 6 Jul 2026");
+    fireEvent.click(
+      within(after).getByRole("button", { name: "Edit Arrival" }),
+    );
+    const reopened = await screen.findByRole("dialog", {
+      name: "Edit Arrival",
+    });
+    const history = within(reopened).getByRole("region", { name: "History" });
+    expect(history).toHaveTextContent(
+      /Date of birth taken away \(it was 3 Jul 2026\) by Tom Owner/,
+    );
+    expect(history).toHaveTextContent(
+      /Date of birth put in as 3 Jul 2026 by Juliana Ospina/,
+    );
+  });
+
+  it("asks afresh who's editing: an Administrator who is the Worker counts as the Worker, and a User who's neither may not", async () => {
+    const [arrival] = await timeOff.arrivals(juliana.id, "2026-07-10");
+    const post = (grants: Grants) =>
+      teamWorkerAction({
+        request: new Request(`http://time.test/team/${juliana.id}`, {
+          method: "POST",
+          body: new URLSearchParams({
+            intent: "edit-arrival",
+            id: arrival!.id,
+            kind: "birth",
+            expectedDate: "2026-07-06",
+            actualDate: "2026-07-01",
+            children: "1",
+          }),
+        }),
+        params: { workerId: juliana.id },
+        context: contextOf(data, {
+          policies,
+          timeOff,
+          today: "2026-07-10",
+          grants,
+        }),
+      } as unknown as Parameters<typeof teamWorkerAction>[0]);
+    // Its date is in (put in again if an earlier case took it away).
+    await timeOff.editArrival(
+      { ...arrival!, workerId: juliana.id, actualDate: "2026-07-03" },
+      "approver",
+      "2026-07-10",
+    );
+
+    const asTheWorker = await post({
+      [`worker:${juliana.id}`]: ["can_view", "owner", "can_manage_time"],
+    });
+    expect(asTheWorker).toMatchObject({
+      data: {
+        errors: {
+          form: "Its date is in, so only an Approver can change it now",
+        },
+      },
+    });
+    await expect(
+      post({ [`worker:${juliana.id}`]: ["can_view"] }),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    expect((await timeOff.arrivals(juliana.id, "2026-07-10"))[0]).toMatchObject(
+      { actualDate: "2026-07-03" },
+    );
+  });
+
+  it("lets nobody edit it while the Worker is Archived", async () => {
+    await owner
+      .updateTable("workerCopies")
+      .set({ archived: true })
+      .where("id", "=", aoife.id)
+      .execute();
+    try {
+      renderAt(`/team/${aoife.id}/2026`, data, {
+        ...approverOf(aoife.id),
+        today: "2026-07-10",
+      });
+
+      const archivedCard = await card("Maternity leave, Birth, 3 Jul 2026");
+      expect(
+        within(archivedCard).queryByRole("button", { name: "Edit Arrival" }),
+      ).not.toBeInTheDocument();
+      fireEvent.click(
+        within(archivedCard).getByRole("button", { name: "Arrival history" }),
+      );
+      const dialog = await screen.findByRole("dialog", { name: "Arrival" });
+      expect(dialog).toHaveTextContent(
+        "They’re Archived, so nobody can change it.",
+      );
+    } finally {
+      await owner
+        .updateTable("workerCopies")
+        .set({ archived: false })
+        .where("id", "=", aoife.id)
+        .execute();
+    }
   });
 });

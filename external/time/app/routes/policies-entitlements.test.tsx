@@ -22,11 +22,12 @@ import {
   entitlementsDataContext,
 } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
+import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
 import { action } from "./policies-entitlements";
-import { noCarryOver } from "../lib/policies";
+import { doesNotCount, noCarryOver } from "../lib/policies";
 
 // The Entitlements tab and its Adjustments. Each case uses its own
 // Workers, so none clashes with another's.
@@ -65,20 +66,17 @@ beforeAll(async () => {
   await policies.setPolicyType(id, annual.id, {
     approval: true,
     backdating: "none",
-    allowance: 25,
-    carryOver: noCarryOver,
+    counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
   });
   await policies.setPolicyType(id, lieuAdded.value.id, {
     approval: true,
     backdating: "none",
-    allowance: 0,
-    carryOver: noCarryOver,
+    counting: { per: "leaveYear", allowance: 0, carryOver: noCarryOver },
   });
   await policies.setPolicyType(id, sickness.value.id, {
     approval: false,
     backdating: "unlimited",
-    allowance: null,
-    carryOver: noCarryOver,
+    counting: doesNotCount,
   });
 });
 
@@ -896,6 +894,7 @@ describe("the Carry-overs view", () => {
       "Over 1",
       "Fixed again 1",
       "Adjusted since 1",
+      "Protected 0",
     ]);
 
     for (const [name, filter, shown] of [
@@ -955,7 +954,9 @@ describe("the Carry-overs view", () => {
     );
     expect(adjust.querySelector("svg")).not.toBeNull();
     expect(adjust).toHaveClass("opacity-0", "group-hover:opacity-100");
-    expect(adjust.closest("tr")).toHaveClass("group", "hover:bg-muted/50");
+    expect(adjust.closest("tr")).toHaveClass("group");
+    // A Worker's rows are grouped, so no one row is highlighted.
+    expect(adjust.closest("tr")).not.toHaveClass("hover:bg-muted/50");
   });
 
   it("opens the Adjustment dialog from Adjust, with the first fix filled in", async () => {
@@ -1156,6 +1157,244 @@ describe("who may make or list Adjustments", () => {
   });
 });
 
+describe("Adjustments to an Arrival", () => {
+  const emily = worker("Emily Carter");
+  const daniel = worker("Daniel Okafor");
+  let maternity: { id: string };
+  let parental: { id: string };
+
+  /** Asks, as `who`, for leave of `typeId` for a new Birth due `due`. */
+  async function asked(
+    who: { id: string },
+    typeId: string,
+    due: string,
+    lastDay: string,
+  ) {
+    const made = await createTimeOffData(
+      db,
+      alice,
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId: who.id,
+        typeId,
+        firstDay: due,
+        lastDay,
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: { kind: "birth", children: 1, expectedDate: due },
+      },
+      "2026-06-15",
+    );
+    if (!made.ok) throw new Error(`Refused: ${JSON.stringify(made)}`);
+    return made.value;
+  }
+
+  beforeAll(async () => {
+    const { id } = await policies.defaultPolicy();
+    const perArrival = async (
+      name: string,
+      allowance: number | null,
+    ): Promise<{ id: string }> => {
+      const added = await policies.addType({ name, family: "leave" });
+      if (!added.ok) throw new Error(`${name} was refused`);
+      await policies.setPolicyType(id, added.value.id, {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "arrival",
+          unit: "weeks",
+          allowance,
+          allowanceForSeveral: null,
+          window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
+          mostBlocks: null,
+        },
+      });
+      return added.value;
+    };
+    maternity = await perArrival("Maternity leave", 52);
+    parental = await perArrival("Parental leave", null);
+    // Over the Early May and Spring bank holidays; one ended in January
+    // 2025; and one all Cancelled.
+    await asked(emily, maternity.id, "2026-05-01", "2026-06-11");
+    await asked(emily, maternity.id, "2024-01-10", "2024-01-23");
+    const cancelled = await asked(
+      emily,
+      maternity.id,
+      "2026-09-01",
+      "2026-09-07",
+    );
+    await createTimeOffData(db, alice, memoryPublisher()).cancelOwnTimeOff(
+      { id: cancelled.id, workerId: emily.id },
+      "2026-06-15",
+    );
+    await asked(daniel, parental.id, "2026-05-01", "2026-05-14");
+  });
+
+  /** The button that adjusts `name`'s `type` for `arrival`. */
+  const arrivalCell = async (name: string, type: string, arrival: string) =>
+    (await table()).getByRole("button", {
+      name: new RegExp(`^Adjust ${name}’s ${type}, ${arrival}`),
+    });
+
+  it("lists each Type and Arrival beside the yearly Types, the ended ones behind Ended Arrivals, and none no longer shown", async () => {
+    open("/policies/entitlements?q=emily");
+
+    const current = await arrivalCell(
+      "Emily Carter",
+      "Maternity leave",
+      "Birth, due 1 May 2026",
+    );
+    expect(current).toHaveTextContent(/46 weeks left/);
+    const ended = await arrivalCell(
+      "Emily Carter",
+      "Maternity leave",
+      "Birth, due 10 Jan 2024",
+    );
+    expect(ended).not.toBeVisible();
+    fireEvent.click((await table()).getByText("Ended Arrivals"));
+    expect(ended).toBeVisible();
+    expect(ended).toHaveTextContent(/50 weeks lapsed/);
+    expect(
+      (await table()).queryByRole("button", { name: /due 1 Sept 2026/ }),
+    ).toBeNull();
+  });
+
+  it("makes one of an amount in weeks and days and an extension, showing the last day it comes to", async () => {
+    open("/policies/entitlements?q=emily");
+
+    fireEvent.click(
+      await arrivalCell(
+        "Emily Carter",
+        "Maternity leave",
+        "Birth, due 1 May 2026",
+      ),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(
+      dialog.getByRole("heading", {
+        name: "Adjust Emily Carter’s Maternity leave, Birth, due 1 May 2026",
+      }),
+    ).toBeVisible();
+    const amount = within(dialog.getByRole("group", { name: "Amount" }));
+    fireEvent.change(amount.getByRole("spinbutton", { name: "Weeks" }), {
+      target: { value: "1" },
+    });
+    fireEvent.change(amount.getByRole("spinbutton", { name: "Days" }), {
+      target: { value: "2" },
+    });
+    const extension = within(
+      dialog.getByRole("group", { name: "Extend the Window" }),
+    );
+    fireEvent.change(extension.getByRole("spinbutton", { name: "Weeks" }), {
+      target: { value: "6" },
+    });
+    expect(
+      dialog.getByText(/Maternity leave for this Arrival: 52 weeks/),
+    ).toHaveTextContent("52 weeks → 53 weeks 2 days");
+    expect(dialog.getByText(/Last day to take it/)).toHaveTextContent(
+      "30 Apr 2027 → 11 Jun 2027",
+    );
+    fireEvent.change(dialog.getByRole("textbox", { name: "Reason" }), {
+      target: { value: "Born at 30 weeks" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Adjust" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(
+      await arrivalCell(
+        "Emily Carter",
+        "Maternity leave",
+        "Birth, due 1 May 2026",
+      ),
+    ).toHaveTextContent(/47 weeks 2 days left/);
+    const [arrival] = (await entitlements.arrivalsOf([emily.id], "2026-06-15"))
+      .get(emily.id)!
+      .filter(({ expectedDate }) => expectedDate === "2026-05-01");
+    expect(arrival!.types[0]!.adjustments).toMatchObject([
+      { amount: 9, extension: 42, reason: "Born at 30 weeks", madeBy: alice },
+    ]);
+  });
+
+  it("counts the Holidays inside leave in weeks and offers the Adjustment filled in, making none by itself", async () => {
+    open("/policies/entitlements?q=emily");
+
+    fireEvent.click(
+      await arrivalCell(
+        "Emily Carter",
+        "Maternity leave",
+        "Birth, due 1 May 2026",
+      ),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(
+      dialog.getByText("2 Holidays fall inside this leave."),
+    ).toBeVisible();
+    fireEvent.click(dialog.getByRole("button", { name: "Give them back" }));
+
+    const amount = within(dialog.getByRole("group", { name: "Amount" }));
+    expect(amount.getByRole("spinbutton", { name: "Days" })).toHaveValue(2);
+    expect(dialog.getByRole("textbox", { name: "Reason" })).toHaveValue(
+      "2 Holidays fall inside this leave",
+    );
+  });
+
+  it("takes an extension alone for a Type with no limit but its Window, and refuses closing it before the Policy does", async () => {
+    open("/policies/entitlements?q=daniel");
+
+    fireEvent.click(
+      await arrivalCell(
+        "Daniel Okafor",
+        "Parental leave",
+        "Birth, due 1 May 2026",
+      ),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.queryByRole("group", { name: "Amount" })).toBeNull();
+    const extension = within(
+      dialog.getByRole("group", { name: "Extend the Window" }),
+    );
+    fireEvent.change(extension.getByRole("spinbutton", { name: "Days" }), {
+      target: { value: "-3" },
+    });
+    fireEvent.change(dialog.getByRole("textbox", { name: "Reason" }), {
+      target: { value: "Too long" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Adjust" }));
+
+    expect(
+      await dialog.findByText(
+        "That would close the Window before the Policy does",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("dialog")).toBeVisible();
+  });
+
+  it("lists them among the Adjustments made, newest first, with their Arrival", async () => {
+    const [arrival] = (await entitlements.arrivalsOf([daniel.id], "2026-06-15"))
+      .get(daniel.id)!
+      .filter(({ expectedDate }) => expectedDate === "2026-05-01");
+    const made = await entitlements.addArrivalAdjustment({
+      workerId: daniel.id,
+      arrivalId: arrival!.id,
+      typeId: parental.id,
+      amount: null,
+      extension: 14,
+      reason: "Back in hospital",
+    });
+    if (!made.ok) throw new Error(`Refused: ${JSON.stringify(made)}`);
+    open(`/policies/entitlements?worker=${daniel.id}`);
+
+    expect(await listed()).toEqual([
+      expect.stringMatching(
+        /^–Daniel Okafor, Parental leave, Birth, due 1 May 2026, Window extended by 2 weeks“Back in hospital”, Alice, \d+ \w+ \d{4}$/,
+      ),
+    ]);
+  });
+});
+
 describe("a Policy's Workers", () => {
   it("lists each with their Entitlements, a name opening them in Entitlements", async () => {
     const aminata = worker("Aminata Diop");
@@ -1175,5 +1414,184 @@ describe("a Policy's Workers", () => {
       `/policies/entitlements?worker=${aminata.id}`,
     );
     expect(link.closest("li")).toHaveTextContent("Annual leave 26.5 (25 +1.5)");
+  });
+});
+
+describe("Protected days in the Entitlements tab", () => {
+  // 28 days left in 2025: 3 kept for Sickness passing through to 30 June,
+  // 20 newly kept for Sickness to 31 December 2027, then 5 carried for 3
+  // months, of which Time off on 19 January uses 1.
+  const robert = worker("Robert Fugui");
+
+  beforeAll(async () => {
+    await carried(robert.id, "01KH000000000000000000EP01", {
+      days: 5,
+      leftOver: 28,
+    });
+    const { id: sicknessId } = await owner
+      .selectFrom("types")
+      .select("id")
+      .where("name", "=", "Sickness")
+      .executeTakeFirstOrThrow();
+    await owner
+      .updateTable("carryOvers")
+      .set({ protectedDays: "23" })
+      .where("id", "=", "01KH000000000000000000EP01")
+      .execute();
+    await owner
+      .insertInto("carryOverProtectedDays")
+      .values([
+        {
+          id: "01KH000000000000000000EP02",
+          carryOverId: "01KH000000000000000000EP01",
+          protectorTypeId: sicknessId,
+          passing: true,
+          expiryMonths: 18,
+          useBy: "2026-06-30",
+          days: "3",
+        },
+        {
+          id: "01KH000000000000000000EP03",
+          carryOverId: "01KH000000000000000000EP01",
+          protectorTypeId: sicknessId,
+          passing: false,
+          expiryMonths: 24,
+          useBy: "2027-12-31",
+          covered: "40",
+          coveredInWeeks: "0",
+          days: "20",
+        },
+        // Time off in lieu protects too, but he took none: it kept nothing.
+        {
+          id: "01KH000000000000000000EP05",
+          carryOverId: "01KH000000000000000000EP01",
+          protectorTypeId: lieu.id,
+          passing: false,
+          expiryMonths: 12,
+          useBy: "2026-12-31",
+          covered: "0",
+          coveredInWeeks: "0",
+          days: "0",
+        },
+      ])
+      .execute();
+    await recorded(robert.id, "01KH000000000000000000EP04", ["2026-01-19"]);
+  });
+
+  it("adds each part to the cell's sum", async () => {
+    open("/policies/entitlements?q=fugui", "2026-02-09");
+
+    const shown = await cell("Robert Fugui");
+    expect(shown).toHaveTextContent(/^53/);
+    expect(
+      within(shown).getByText("25 +5 carried +3 protected +20 protected"),
+    ).toBeVisible();
+  });
+
+  it("lists the Carry-over's parts in the dialog, with the rule it was fixed by", async () => {
+    open("/policies/entitlements?q=fugui", "2026-07-01");
+
+    fireEvent.click(await cell("Robert Fugui"));
+
+    const entries = await madeUp();
+    expect(entries[1]).toContain(
+      "28 days were left in the Leave year to 31 Dec 2025: 23 days protected, and 5 days carried over.",
+    );
+    expect(entries[1]).toContain(
+      "Protected by Sickness, passed through: 3 days, to use by 30 Jun 2026.",
+    );
+    expect(entries[1]).toContain(
+      "Protected by Sickness: 20 days of the 40 Working days it covered, to use by 31 Dec 2027.",
+    );
+    // A part that kept nothing isn't shown, but its Type is in the rule.
+    expect(entries[1]).not.toContain("Protected by Time off in lieu");
+    expect(entries[1]).toContain(
+      "Fixed on 1 Jan 2026 by: Up to 5 days carry over, for 3 months; Protected days kept by Time off in lieu, for 12 months; Sickness, for 24 months; an Allowance of 25 days.",
+    );
+    expect(entries[1]).toContain(
+      "The Policy now says: Nothing carries over; no Protected days. That applies from the next Carry-over.",
+    );
+    expect(entries.slice(2, 6)).toEqual([
+      expect.stringMatching(/^Lapsed on 31 Mar 2026.*−4$/),
+      expect.stringMatching(/^Protected by Sickness.*\+3$/),
+      expect.stringMatching(/^Lapsed on 30 Jun 2026.*−3$/),
+      expect.stringMatching(/^Protected by Sickness.*\+20$/),
+    ]);
+  });
+
+  /** Robert's row of the Carry-overs view, cell by cell. */
+  const robertsRow = async () => {
+    const row = within(
+      await screen.findByRole("table", { name: "Carry-overs" }),
+    ).getByRole("row", { name: "Robert Fugui, Annual leave" });
+    return within(row)
+      .getAllByRole("cell")
+      .map((cell) => cell.textContent);
+  };
+
+  it("gives each part a line under Carried and Use by in the Carry-overs view", async () => {
+    open("/policies/entitlements?q=fugui&view=carry-overs", "2026-02-09");
+
+    const [type, , left, carried, didnt, useBy, fixedBy] = await robertsRow();
+    expect(type).toBe("Annual leave");
+    expect(left).toBe("28");
+    expect(carried).toBe("+5+3 protected by Sickness+20 protected by Sickness");
+    expect(didnt).toBe("–");
+    expect(useBy).toBe("31 Mar4 unused30 Jun3 unused31 Dec 202720 unused");
+    expect(fixedBy).toBe(
+      "Up to 5 days carry over, for 3 monthsProtected days kept by Time off in lieu, for 12 months; Sickness, for 24 monthsThe Policy has changed since",
+    );
+  });
+
+  it("counts a part's unused days near its use-by date as wanting a look, and narrows to the rows holding Protected days", async () => {
+    open("/policies/entitlements?q=fugui&view=carry-overs", "2026-06-02");
+
+    const [, , , , , useBy] = await robertsRow();
+    expect(useBy).toContain("30 Jun3 unused");
+    expect(
+      within(
+        await screen.findByRole("table", { name: "Carry-overs" }),
+      ).getByText("3 unused"),
+    ).toHaveClass("text-amber-700");
+    const filters = within(screen.getByRole("group", { name: "Filters" }));
+    expect(
+      filters.getByRole("link", { name: /^Unused expiring/ }),
+    ).toHaveTextContent("Unused expiring 1");
+    expect(filters.getByRole("link", { name: /^Protected/ })).toHaveTextContent(
+      "Protected 1",
+    );
+    fireEvent.click(filters.getByRole("link", { name: /^Protected/ }));
+    await waitFor(() =>
+      expect(location()).toBe(
+        "/policies/entitlements?q=fugui&view=carry-overs&filter=protected",
+      ),
+    );
+  });
+
+  it("says what lapsed of a part once its use-by date has passed, and offers to give it back", async () => {
+    open("/policies/entitlements?q=fugui&view=carry-overs", "2026-07-01");
+
+    const [, , , , , useBy] = await robertsRow();
+    expect(useBy).toContain("30 Jun3 lapsed");
+    expect(
+      within(screen.getByRole("group", { name: "Filters" })).getByRole("link", {
+        name: /^Lapsed/,
+      }),
+    ).toHaveTextContent("Lapsed 1");
+    fireEvent.click(
+      within(
+        await screen.findByRole("table", { name: "Carry-overs" }),
+      ).getByRole("button", { name: "Adjust Robert Fugui’s Annual leave" }),
+    );
+    fireEvent.click(
+      (await dialog()).getByRole("button", {
+        name: "Give back the 3 days protected by Sickness that lapsed on 30 Jun",
+      }),
+    );
+    expect(
+      (await dialog()).getByRole("textbox", { name: "Reason" }),
+    ).toHaveValue(
+      "3 days protected by Sickness, carried over from the Leave year to 31 Dec 2025, that lapsed on 30 Jun 2026, given back.",
+    );
   });
 });

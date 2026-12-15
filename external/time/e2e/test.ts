@@ -1,4 +1,5 @@
 import {
+  expect,
   type Locator,
   test as base,
   type Browser,
@@ -8,7 +9,7 @@ import {
 
 import { stubUrl, type UserName } from "./config.ts";
 
-export { expect } from "@playwright/test";
+export { expect };
 
 /** Signs `context` in at the stub as `user`, with a stub session of its own. */
 async function signIn(context: BrowserContext, user: UserName) {
@@ -63,4 +64,29 @@ export async function open(page: Page, url: string) {
 export async function enterTime(field: Locator, time: string) {
   await field.fill(time);
   await field.press("Tab");
+}
+
+/**
+ * Picks `iso` (`YYYY-MM-DD`) in the date picker labelled `label` in
+ * `scope`: opens its calendar, chooses the year and month from its lists,
+ * as the browser's own clock, not the suite's today, decides the month it
+ * opens on, and clicks the day.
+ */
+export async function pickDate(
+  page: Page,
+  scope: Locator | Page,
+  label: string,
+  iso: string,
+) {
+  const [year, month] = iso.split("-").map(Number);
+  const calendar = page.locator("[data-slot=calendar]");
+  await scope.getByRole("button", { name: label, exact: true }).click();
+  await calendar
+    .getByRole("combobox", { name: "Choose the Year" })
+    .selectOption(String(year));
+  await calendar
+    .getByRole("combobox", { name: "Choose the Month" })
+    .selectOption(String(month! - 1));
+  await calendar.locator(`[data-day="${iso}"] button`).click();
+  await expect(calendar).toBeHidden();
 }

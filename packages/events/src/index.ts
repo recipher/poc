@@ -315,7 +315,10 @@ export const timeTypeDetail = z.object({
  * and the Change's `reason`, typed by whoever made it or System's cause,
  * when it has one; and `typeName`, its Type's name at the write, which the
  * Inbox words its Notifications with (ADR 0072), since it keeps no Copy of
- * Types. A publisher from before it had one leaves it out.
+ * Types. A publisher from before it had one leaves it out. And `unit`, what
+ * the Time off's `days` count (ADR 0084): `weeks`, where they're calendar
+ * days, seven to a week, or `days`, Working days. Missing means Working
+ * days, as every Event before it. It names no Arrival, nor does any Event.
  */
 export const timeOffDetail = z.object({
   id: ulid,
@@ -324,6 +327,7 @@ export const timeOffDetail = z.object({
   before: before.optional(),
   reason: z.string().optional(),
   typeName: z.string().optional(),
+  unit: z.enum(["weeks", "days"]).optional(),
 });
 
 /**
@@ -331,8 +335,11 @@ export const timeOffDetail = z.object({
  * Author (always System), the Carry-over's id, its Worker's and Type's ids
  * and the Type's name at the time, which the Inbox words its Notification
  * with, the days that would lapse, in whole and half days, as Time worked
- * them out that day, and `lastDay`, the last day they may be used. Not a
- * record Event: nothing keeps a Copy of a Carry-over.
+ * them out that day, and `lastDay`, the last day they may be used. For a
+ * part of the Carry-over kept as Protected days (ADR 0085), each announced
+ * on its own, `protectedBy` is the name of the Type whose Time off protects
+ * it; missing for days carried over as usual. Not a record Event: nothing
+ * keeps a Copy of a Carry-over.
  */
 export const carryOverExpiringDetail = z.object({
   id: ulid,
@@ -343,6 +350,7 @@ export const carryOverExpiringDetail = z.object({
   typeName: z.string(),
   unusedDays: z.number().positive().multipleOf(0.5),
   lastDay: z.iso.date(),
+  protectedBy: z.string().optional(),
 });
 
 /** A time on a wall clock, `HH:MM`, `00:00` to `23:59`, with no zone. */

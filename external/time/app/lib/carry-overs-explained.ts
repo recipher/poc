@@ -7,13 +7,20 @@
  */
 import {
   carriedOf,
+  protectedTotalOf,
   unusedExpiring,
   type CarriedUse,
   type CarryOver,
+  type ProtectedPart,
 } from "./carry-overs.ts";
 import { addDays, dayMonthText, shortDayText } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
-import { carryOverText, daysText, type CarryOverRule } from "./policies.ts";
+import {
+  carryOverText,
+  daysText,
+  protectedDaysText,
+  type CarryOverRule,
+} from "./policies.ts";
 
 /**
  * A Carry-over's fixing again, as its History holds it: when, the cause
@@ -49,8 +56,11 @@ export function missedOf(carryOver: CarryOver) {
   const notCarried = leftOver < 0 && days === 0;
   const notEmployed = notCarried && notEmployedOnAnchor(carryOver);
   return {
-    /** Days left over the cap (all of them, with none), that lapsed. */
-    cappedOff: leftOver > 0 ? leftOver - days : 0,
+    /**
+     * Days left over the cap (all of them, with none), that lapsed, beside
+     * those Protected.
+     */
+    cappedOff: leftOver > 0 ? leftOver - days - protectedTotalOf(carryOver) : 0,
     /** A deficit that didn't carry, by the rule: written off. */
     writtenOff: notCarried && !notEmployed ? -leftOver : 0,
     /**
@@ -146,7 +156,8 @@ export interface CarryOverFix {
 /**
  * The Adjustments that put `carryOver` right, used as `use` says, in the
  * Leave year it counts in: give back the days that didn't carry over,
- * give back the days that lapsed, take off the days written off, or write
+ * give back the days that lapsed, of each part of its Protected days too
+ * (as `partUses` says), take off the days written off, or write
  * off the days carried as a deficit. None for what didn't carry as the
  * Worker wasn't employed on its anchor day. The first is the one most
  * offered.
@@ -154,6 +165,7 @@ export interface CarryOverFix {
 export function carryOverFixesOf(
   carryOver: CarryOver,
   use: CarriedUse | undefined,
+  partUses: readonly (CarriedUse | undefined)[] = [],
 ): CarryOverFix[] {
   const { cappedOff, writtenOff } = missedOf(carryOver);
   const year = closedText(carryOver);
@@ -172,6 +184,16 @@ export function carryOverFixesOf(
       reason: `${daysText(use.lapse)} carried over from ${year} that lapsed on ${shortDayText(use.expiryDate)}, given back.`,
     });
   }
+  (carryOver.protectedDays ?? []).forEach((part, index) => {
+    const lapsed = partUses[index];
+    if (!lapsed || lapsed.lapse <= 0 || lapsed.expiryDate === null) return;
+    const protectedBy = `${daysText(lapsed.lapse)} protected by ${part.protectorName}`;
+    fixes.push({
+      label: `Give back the ${protectedBy} that lapsed on ${dayMonthText(lapsed.expiryDate)}`,
+      days: lapsed.lapse,
+      reason: `${protectedBy}, carried over from ${year}, that lapsed on ${shortDayText(lapsed.expiryDate)}, given back.`,
+    });
+  });
   if (writtenOff > 0) {
     fixes.push({
       label: `Take off the ${daysText(writtenOff)} written off`,
@@ -205,8 +227,10 @@ export function carryOverEntryText(
   use: CarriedUse | undefined,
   rule: CarryOverRule,
   history?: CarryOverHistory,
+  typeName: (typeId: string) => string | undefined = () => undefined,
 ): string[] {
   const { leftOver, days, allowance } = carryOver;
+  const kept = protectedTotalOf(carryOver);
   const { cappedOff, writtenOff } = missedOf(carryOver);
   const year = closedText(carryOver);
   const sentences: string[] = [];
@@ -222,13 +246,23 @@ export function carryOverEntryText(
     sentences.push(`Nothing was left in ${year}.`);
   } else {
     const carried =
-      cappedOff === 0
-        ? "all carried over"
-        : days === 0
-          ? notEmployedOnAnchor(carryOver)
-            ? "none carried over, as they weren’t employed the day after it ended, so they lapsed"
-            : "none carried over, so they lapsed"
-          : `${daysText(days)} carried over, and ${daysText(cappedOff)} over the cap lapsed`;
+      kept > 0
+        ? [
+            `${daysText(kept)} protected`,
+            ...(days > 0 ? [`${daysText(days)} carried over`] : []),
+            ...(cappedOff > 0
+              ? [`${daysText(cappedOff)} over the cap lapsed`]
+              : []),
+          ]
+            .join(", ")
+            .replace(/, ([^,]*)$/, ", and $1")
+        : cappedOff === 0
+          ? "all carried over"
+          : days === 0
+            ? notEmployedOnAnchor(carryOver)
+              ? "none carried over, as they weren’t employed the day after it ended, so they lapsed"
+              : "none carried over, so they lapsed"
+            : `${daysText(days)} carried over, and ${daysText(cappedOff)} over the cap lapsed`;
     sentences.push(
       `${daysText(leftOver)} ${were(leftOver)} left in ${year}: ${carried}.`,
     );
@@ -253,11 +287,26 @@ export function carryOverEntryText(
       );
     }
   }
+  // A part that kept nothing is in the rule below, not said on its own.
+  sentences.push(
+    ...(carryOver.protectedDays ?? [])
+      .filter(({ days }) => days > 0)
+      .map(partText),
+  );
   const when = history
     ? ` on ${shortDayText(history.madeAt.slice(0, 10))}`
     : "";
+  // The stored rule's protecting Types are named by its parts.
+  const partName = (typeId: string) =>
+    carryOver.protectedDays?.find(
+      ({ protectorTypeId }) => protectorTypeId === typeId,
+    )?.protectorName ?? typeName(typeId);
+  const storedProtectors =
+    carryOver.rule.protectedBy.length > 0
+      ? `; Protected days kept by ${protectedDaysText(carryOver.rule.protectedBy, partName)}`
+      : "";
   sentences.push(
-    `Fixed${when} by: ${carryOverText(carryOver.rule, ", ")}; an Allowance of ${daysText(allowance)}.`,
+    `Fixed${when} by: ${carryOverText(carryOver.rule, ", ")}${storedProtectors}; an Allowance of ${daysText(allowance)}.`,
   );
   for (const fixing of history?.fixings ?? []) {
     const was = [
@@ -275,18 +324,72 @@ export function carryOverEntryText(
     );
   }
   if (!sameRule(carryOver.rule, rule)) {
+    const protectors = sameProtectors(carryOver.rule, rule)
+      ? ""
+      : rule.protectedBy.length === 0
+        ? "; no Protected days"
+        : `; Protected days kept by ${protectedDaysText(rule.protectedBy, (typeId) => typeName(typeId) ?? partName(typeId))}`;
     sentences.push(
-      `The Policy now says: ${carryOverText(rule, ", ")}. That applies from the next Carry-over.`,
+      `The Policy now says: ${carryOverText(rule, ", ")}${protectors}. That applies from the next Carry-over.`,
     );
   }
   return sentences;
 }
 
-/** Whether two rules are the same. */
+/** A part of a Carry-over's Protected days in a sentence. */
+function partText(part: ProtectedPart) {
+  const useBy =
+    part.useBy === null
+      ? "kept for good"
+      : `to use by ${shortDayText(part.useBy)}`;
+  if (part.passing) {
+    return `Protected by ${part.protectorName}, passed through: ${daysText(part.days)}, ${useBy}.`;
+  }
+  return `Protected by ${part.protectorName}: ${daysText(part.days)} of the ${daysText(part.covered ?? 0).replace(/days?$/, (unit) => `Working ${unit}`)} it covered, ${useBy}.`;
+}
+
+/**
+ * Whether two rules are the same: cap, expiry, deficit and protecting
+ * Types alike (ADR 0085), so a Carry-over made before Protected days,
+ * which stores none, differs from a Policy that now names some.
+ */
 export const sameRule = (a: CarryOverRule, b: CarryOverRule) =>
   a.cap === b.cap &&
   a.expiryMonths === b.expiryMonths &&
-  a.deficitCarries === b.deficitCarries;
+  a.deficitCarries === b.deficitCarries &&
+  sameProtectors(a, b);
+
+/**
+ * What the Carry-overs view says where today's `rule` differs from the
+ * `stored` one a Carry-over was fixed by: that the Policy has changed,
+ * or, where only its protecting Types have (ADR 0085), how. Nothing
+ * where they're the same.
+ */
+export function policyChangedText(
+  stored: CarryOverRule,
+  rule: CarryOverRule,
+): string | undefined {
+  if (sameRule(stored, rule)) return undefined;
+  if (!sameRule({ ...stored, protectedBy: rule.protectedBy }, rule)) {
+    return "The Policy has changed since";
+  }
+  if (stored.protectedBy.length === 0) {
+    return "The Policy now keeps Protected days";
+  }
+  return rule.protectedBy.length === 0
+    ? "The Policy now keeps no Protected days"
+    : "The Policy’s Protected days have changed since";
+}
+
+/** Whether two rules name the same protecting Types, with the same expiries. */
+const sameProtectors = (a: CarryOverRule, b: CarryOverRule) => {
+  const key = ({ protectedBy }: CarryOverRule) =>
+    protectedBy
+      .map(({ typeId, expiryMonths }) => `${typeId}:${expiryMonths ?? ""}`)
+      .sort()
+      .join(",");
+  return key(a) === key(b);
+};
 
 /**
  * Why a Worker employed from `startDate` to `leavingDate` has no

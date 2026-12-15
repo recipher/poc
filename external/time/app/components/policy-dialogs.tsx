@@ -23,7 +23,9 @@ import type {
   ResolvedHolidays,
   ResolvedTimesheet,
 } from "../lib/effective-policy";
+import { arrivalLessThan, windowExampleText } from "../lib/arrivals";
 import {
+  byCounting,
   carryOverExample,
   carryOverExpiryMonths,
   daysText,
@@ -36,14 +38,29 @@ import {
   mostBackdatingDays,
   monthNames,
   monthsText,
+  noCarryOver,
   leaveYearText,
+  mostBlocksLimit,
+  mostWindowOpensWeeks,
+  windowCloseUnits,
+  type ArrivalSetting,
+  type ArrivalUnit,
+  protectedExpiryMonths,
+  protectorField,
+  protectorValues,
+  settingsValues,
   type CarryOverRule,
+  type CountingPer,
   type Family,
   type HolidaysKind,
   type LeaveYear,
   type PolicyEntry,
+  type Protector,
   type TimesheetState,
+  type TypeSettings,
   type Type,
+  type WindowCloseUnit,
+  type WindowSetting,
 } from "../lib/policies";
 import { tickClass, useDialogForm } from "../lib/dialog-form";
 import type { GridLayer } from "./policy-grid";
@@ -73,10 +90,16 @@ export function FormDialog({
 }) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
+      {/* Scrolls when taller than the screen, as an Adjustment's is with a
+          line for each Protected part of a Carry-over. */}
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
+          {description && (
+            <DialogDescription className="text-[13px]">
+              {description}
+            </DialogDescription>
+          )}
         </DialogHeader>
         {children}
       </DialogContent>
@@ -235,6 +258,7 @@ export function TypeSettingsDialog({
   policy,
   entry,
   above,
+  typeName,
   open,
   onOpenChange,
 }: {
@@ -244,18 +268,21 @@ export function TypeSettingsDialog({
   entry: PolicyEntry | undefined;
   /** What the layers above give, and which Policy that comes from. */
   above: Resolved<NamedPolicy> | undefined;
+  /** Each Type's name, by its id. */
+  typeName: (typeId: string) => string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const close = () => onOpenChange(false);
   const isDefault = policy.country === null;
+  const gives = above && entrySummary(above.settings, typeName);
   const description = isDefault
     ? entry === undefined
       ? `Not offered yet: it starts from ${familyNames[type.family]}’s settings. Saving offers it to every Worker no other Policy withdraws it from.`
       : "Setting it replaces all of its settings. Applies from now on, to new requests only."
     : `${
         above
-          ? `${above.from.name} gives: ${entrySummary(above.settings).toLowerCase()}.`
+          ? `${above.from.name} gives: ${gives!.charAt(0).toLowerCase()}${gives!.slice(1)}.`
           : "Not offered by the layers above: setting it here adds it."
       } Setting it here replaces all of its settings. Applies from now on, to new requests only.`;
   return (
@@ -278,6 +305,23 @@ export function TypeSettingsDialog({
   );
 }
 
+/** Whether `entry` sets its Type counting per Leave year. */
+const countsPerYear = (entry: PolicyEntry) =>
+  entry !== "withdrawn" &&
+  byCounting(entry.counting, {
+    none: () => false,
+    leaveYear: () => true,
+    arrival: () => false,
+  });
+
+/** The protecting Types' fields among a form's `values`. */
+const sentProtectors = (values: Record<string, string>) =>
+  Object.fromEntries(
+    Object.entries(values).filter(([field]) =>
+      field.startsWith(protectorField("")),
+    ),
+  );
+
 /** What the button that hands a Type back to the layer above says. */
 function handBackLabel(
   policy: NamedPolicy,
@@ -288,6 +332,13 @@ function handBackLabel(
   if (above) return `Use ${above.from.name}’s`;
   return entry === "withdrawn" ? "Stop withdrawing" : "Stop offering here";
 }
+
+/** The ways a Type may count, as the dialog offers them, with a hint each. */
+const countingChoices = [
+  ["none", "Doesn’t count", "No limit, nothing to keep count of"],
+  ["leaveYear", "Per Leave year", "An Allowance that starts again each year"],
+  ["arrival", "Per Arrival", "An Allowance for each birth or placement"],
+] as const satisfies readonly (readonly [CountingPer, string, string])[];
 
 function TypeSettingsForm({
   type,
@@ -317,17 +368,34 @@ function TypeSettingsForm({
     values?.backdating ??
       (typeof initial.backdating === "number" ? "days" : initial.backdating),
   );
-  const [counts, setCounts] = useState(
-    values ? values.counts !== undefined : initial.allowance !== null,
+  const perYear = byCounting(initial.counting, {
+    none: () => undefined,
+    leaveYear: (counting) => counting,
+    arrival: () => undefined,
+  });
+  const perArrival = byCounting(initial.counting, {
+    none: () => undefined,
+    leaveYear: () => undefined,
+    arrival: (counting) => counting,
+  });
+  const [counts, setCounts] = useState<CountingPer>(
+    (values?.counts as CountingPer | undefined) ?? initial.counting.per,
   );
   const approval = values ? values.approval !== undefined : initial.approval;
   const days =
     values?.backdatingDays ??
     (typeof initial.backdating === "number" ? String(initial.backdating) : "7");
   const [allowance, setAllowance] = useState(
-    values?.allowance ??
-      (initial.allowance === null ? "0" : String(initial.allowance)),
+    values?.allowance ?? String(perYear?.allowance ?? 0),
   );
+  const aboveArrival =
+    above &&
+    byCounting(above.settings.counting, {
+      none: () => undefined,
+      leaveYear: () => undefined,
+      arrival: (counting) => counting,
+    });
+  const legend = `${id}-counts`;
 
   return (
     <fetcher.Form
@@ -339,99 +407,160 @@ function TypeSettingsForm({
     >
       <input type="hidden" name="intent" value="set-type" />
       <input type="hidden" name="typeId" value={type.id} />
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          name="approval"
-          className={tickClass}
-          defaultChecked={approval}
-        />
-        Needs approval in advance
-      </label>
-      <div className="flex flex-wrap items-start gap-3">
-        <div className="flex flex-col gap-1.5">
-          <label htmlFor={`${id}-backdating`} className="text-sm font-medium">
-            Backdating
+      <div className="-mx-1 flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-1">
+        {counts !== "arrival" && (
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              name="approval"
+              className={tickClass}
+              defaultChecked={approval}
+            />
+            Needs approval in advance
           </label>
-          <input type="hidden" name="backdating" value={backdating} />
-          <Select value={backdating} onValueChange={setBackdating}>
-            <SelectTrigger id={`${id}-backdating`}>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="none">Not allowed</SelectItem>
-              <SelectItem value="days">Allowed up to some days</SelectItem>
-              <SelectItem value="unlimited">Allowed, with no limit</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        {backdating === "days" && (
-          <FormField
-            name="backdatingDays"
-            id={`${id}-days`}
-            label="Days back"
-            hint={`1 to ${mostBackdatingDays}`}
-            error={errors.backdatingDays}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                name="backdatingDays"
-                type="number"
-                min={1}
-                max={mostBackdatingDays}
-                className="w-24"
-                defaultValue={days}
-              />
-            )}
-          </FormField>
         )}
-      </div>
-      <div className="flex flex-wrap items-start gap-3">
-        <label className="flex h-9 items-center gap-2">
-          <input
-            type="checkbox"
-            name="counts"
-            className={tickClass}
-            checked={counts}
-            onChange={(event) => setCounts(event.target.checked)}
+        <fieldset aria-labelledby={legend} className="flex flex-col gap-1.5">
+          <legend id={legend} className="mb-1.5 text-sm font-medium">
+            Counts
+          </legend>
+          {countingChoices.map(([value, label, hint]) => (
+            <label key={value} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="counts"
+                value={value}
+                className={tickClass}
+                checked={counts === value}
+                onChange={() => setCounts(value)}
+              />
+              {label}
+              <span className="text-xs text-muted-foreground">{hint}</span>
+            </label>
+          ))}
+        </fieldset>
+        {/* Backdating, its days and the Allowance share a line, each a
+            FormField, so their labels, controls and hints line up. */}
+        {counts !== "arrival" && (
+          <div className="flex flex-wrap items-start gap-3">
+            <FormField
+              name="backdating"
+              id={`${id}-backdating`}
+              label="Backdating"
+              error={errors.backdating}
+            >
+              {(control) => (
+                <>
+                  <input type="hidden" name="backdating" value={backdating} />
+                  <Select value={backdating} onValueChange={setBackdating}>
+                    <SelectTrigger
+                      id={control.id}
+                      aria-describedby={control["aria-describedby"]}
+                      aria-invalid={control["aria-invalid"]}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Not allowed</SelectItem>
+                      <SelectItem value="days">
+                        Allowed up to some days
+                      </SelectItem>
+                      <SelectItem value="unlimited">
+                        Allowed, with no limit
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
+            </FormField>
+            {backdating === "days" && (
+              <div className="w-24">
+                <FormField
+                  name="backdatingDays"
+                  id={`${id}-days`}
+                  label="Days back"
+                  hint={`1 to ${mostBackdatingDays}`}
+                  error={errors.backdatingDays}
+                >
+                  {(control) => (
+                    <Input
+                      {...control}
+                      name="backdatingDays"
+                      type="number"
+                      min={1}
+                      max={mostBackdatingDays}
+                      className="w-24"
+                      defaultValue={days}
+                    />
+                  )}
+                </FormField>
+              </div>
+            )}
+            {counts === "leaveYear" && (
+              <div className="w-36">
+                <FormField
+                  name="allowance"
+                  id={`${id}-allowance`}
+                  label="Allowance"
+                  hint="Days a Leave year, in halves; 0 for none"
+                  error={errors.allowance}
+                >
+                  {(control) => (
+                    <Input
+                      {...control}
+                      name="allowance"
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      className="w-24"
+                      value={allowance}
+                      onChange={(event) => setAllowance(event.target.value)}
+                    />
+                  )}
+                </FormField>
+              </div>
+            )}
+          </div>
+        )}
+        {counts === "leaveYear" && (
+          <>
+            <CarryOverFields
+              initial={perYear?.carryOver ?? noCarryOver}
+              values={values}
+              errors={errors}
+              allowance={Number(allowance)}
+            />
+          </>
+        )}
+        {counts === "arrival" && (
+          <ArrivalFields
+            initial={perArrival ?? freshArrival}
+            values={values}
+            errors={errors}
+            above={
+              aboveArrival && above
+                ? { name: above.from.name, setting: aboveArrival }
+                : undefined
+            }
           />
-          Counts against an Entitlement
-        </label>
-        {counts && (
-          <FormField
-            name="allowance"
-            id={`${id}-allowance`}
-            label="Allowance"
-            hint="Days a Leave year, in halves; 0 for none"
-            error={errors.allowance}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                name="allowance"
-                type="number"
-                min={0}
-                step={0.5}
-                className="w-24"
-                value={allowance}
-                onChange={(event) => setAllowance(event.target.value)}
-              />
-            )}
-          </FormField>
+        )}
+        {counts === "arrival" && errors.backdating && (
+          <p className="text-xs font-medium text-destructive">
+            {errors.backdating}
+          </p>
         )}
       </div>
-      {counts && (
-        <CarryOverFields
-          initial={initial.carryOver}
-          values={values}
-          errors={errors}
-          allowance={Number(allowance)}
-        />
-      )}
-      {errors.backdating && (
-        <p className="text-xs font-medium text-destructive">
-          {errors.backdating}
+      {/* Its Protected days, set in their own dialog, kept as they are. */}
+      {Object.entries(
+        values
+          ? sentProtectors(values)
+          : protectorValues(perYear?.carryOver.protectedBy ?? []),
+      ).map(([field, value]) => (
+        <input key={field} type="hidden" name={field} value={value} />
+      ))}
+      {entry !== undefined && countsPerYear(entry) && (
+        <p className="text-xs text-muted-foreground">
+          “{handBackLabel(policy, entry, above)}” drops all of {type.name}’s
+          settings here, its Protected days too.
         </p>
       )}
       <FormError>{errors.form}</FormError>
@@ -468,6 +597,321 @@ function TypeSettingsForm({
         )}
       </Buttons>
     </fetcher.Form>
+  );
+}
+
+/**
+ * Where a per-Arrival setting starts when a Type first counts per Arrival:
+ * 12 weeks, from the day to a year after, any number of Blocks.
+ */
+const freshArrival: ArrivalSetting = {
+  unit: "weeks",
+  allowance: 12,
+  allowanceForSeveral: null,
+  window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
+  mostBlocks: null,
+};
+
+/** The names a Window's close is counted in, as the dialog offers them. */
+const windowCloseUnitNames = {
+  weeks: "weeks",
+  months: "months",
+  years: "years",
+} as const satisfies Record<WindowCloseUnit, string>;
+
+/** A number typed, or `null` when it isn't one. */
+const typed = (value: string) =>
+  value.trim() !== "" && Number.isFinite(Number(value)) ? Number(value) : null;
+
+/**
+ * The settings of a Type counted per Arrival (ADR 0083, 0084): its unit,
+ * its Allowance or no limit but the Window, optionally another for two or
+ * more children, its Window, with an example in dates, and optionally the
+ * most Blocks. Where the layer above counts it per Arrival too and this
+ * gives less, a note says how, never a refusal.
+ */
+function ArrivalFields({
+  initial,
+  values,
+  errors,
+  above,
+}: {
+  initial: ArrivalSetting;
+  /** What was typed, when the action refused it. */
+  values: Record<string, string> | undefined;
+  errors: Partial<Record<string, string>>;
+  /** The layer above's per-Arrival setting, and its name, if it has one. */
+  above: { name: string; setting: ArrivalSetting } | undefined;
+}) {
+  const id = useId();
+  const [unit, setUnit] = useState<ArrivalUnit>(
+    (values?.arrivalUnit as ArrivalUnit | undefined) ?? initial.unit,
+  );
+  const [noLimit, setNoLimit] = useState(
+    values ? values.noLimit !== undefined : initial.allowance === null,
+  );
+  const [allowance, setAllowance] = useState(
+    values?.arrivalAllowance ?? String(initial.allowance ?? 12),
+  );
+  const [several, setSeveral] = useState(
+    values
+      ? values.several !== undefined
+      : initial.allowanceForSeveral !== null,
+  );
+  const [forSeveral, setForSeveral] = useState(
+    values?.arrivalAllowanceForSeveral ??
+      String(initial.allowanceForSeveral ?? initial.allowance ?? 12),
+  );
+  const [opens, setOpens] = useState(
+    values?.windowOpensWeeks ?? String(initial.window.opensWeeksBefore),
+  );
+  const [closes, setCloses] = useState(
+    values?.windowCloses ?? String(initial.window.closes.count),
+  );
+  const [closesUnit, setClosesUnit] = useState<WindowCloseUnit>(
+    (values?.windowClosesUnit as WindowCloseUnit | undefined) ??
+      initial.window.closes.unit,
+  );
+  const [blocksLimited, setBlocksLimited] = useState(
+    values ? values.blocksLimited !== undefined : initial.mostBlocks !== null,
+  );
+  const [blocks, setBlocks] = useState(
+    values?.mostBlocks ?? String(initial.mostBlocks ?? 1),
+  );
+
+  const windowSet: WindowSetting | undefined =
+    typed(closes) !== null && typed(closes)! >= 1
+      ? {
+          opensWeeksBefore: Math.max(typed(opens) ?? 0, 0),
+          closes: { count: typed(closes)!, unit: closesUnit },
+        }
+      : undefined;
+  const less =
+    above && windowSet
+      ? arrivalLessThan(
+          {
+            unit,
+            allowance: noLimit ? null : typed(allowance),
+            allowanceForSeveral: noLimit || !several ? null : typed(forSeveral),
+            window: windowSet,
+            mostBlocks: blocksLimited ? typed(blocks) : null,
+          },
+          above.setting,
+        )
+      : [];
+  const tick = (
+    name: string,
+    label: string,
+    checked: boolean,
+    onChange: (checked: boolean) => void,
+    height = "h-9",
+  ) => (
+    <label className={`flex ${height} items-center gap-2`}>
+      <input
+        type="checkbox"
+        name={name}
+        className={tickClass}
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />
+      {label}
+    </label>
+  );
+
+  return (
+    <>
+      <div className="flex flex-wrap items-start gap-3">
+        {!noLimit && (
+          <FormField
+            name="arrivalAllowance"
+            id={`${id}-allowance`}
+            label="Allowance"
+            hint={
+              unit === "weeks"
+                ? "Whole weeks; 0 for none"
+                : "In halves; 0 for none"
+            }
+            error={errors.arrivalAllowance}
+          >
+            {(control) => (
+              <Input
+                {...control}
+                name="arrivalAllowance"
+                type="number"
+                min={0}
+                step={unit === "weeks" ? 1 : 0.5}
+                className="w-24"
+                value={allowance}
+                onChange={(event) => setAllowance(event.target.value)}
+              />
+            )}
+          </FormField>
+        )}
+        {/* A FormField like the Allowance's, so the two line up. */}
+        <FormField name="arrivalUnit" id={`${id}-unit`} label="In">
+          {(control) => (
+            <>
+              <input type="hidden" name="arrivalUnit" value={unit} />
+              <Select
+                value={unit}
+                onValueChange={(next) => setUnit(next as ArrivalUnit)}
+              >
+                <SelectTrigger
+                  id={control.id}
+                  aria-describedby={control["aria-describedby"]}
+                  aria-label="Unit"
+                  className="w-56"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="weeks">
+                    weeks, every day counting
+                  </SelectItem>
+                  <SelectItem value="days">Working days</SelectItem>
+                </SelectContent>
+              </Select>
+            </>
+          )}
+        </FormField>
+      </div>
+      {/* The two ticks sit close, as one choice about the Allowance. */}
+      <div className="-mt-2 flex flex-col">
+        {tick("noLimit", "No limit but the Window", noLimit, setNoLimit, "h-7")}
+        {!noLimit && (
+          <div className="flex flex-wrap items-start gap-3">
+            {tick(
+              "several",
+              "A different Allowance for two or more children",
+              several,
+              setSeveral,
+            )}
+            {several && (
+              <div className="flex flex-col gap-1">
+                <Input
+                  name="arrivalAllowanceForSeveral"
+                  type="number"
+                  aria-label="Allowance for two or more children"
+                  aria-invalid={
+                    errors.arrivalAllowanceForSeveral ? true : undefined
+                  }
+                  min={0}
+                  step={unit === "weeks" ? 1 : 0.5}
+                  className="w-24"
+                  value={forSeveral}
+                  onChange={(event) => setForSeveral(event.target.value)}
+                />
+                {errors.arrivalAllowanceForSeveral && (
+                  <p className="text-xs font-medium text-destructive">
+                    {errors.arrivalAllowanceForSeveral}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {/* The Window's open and close, side by side in two columns. */}
+      <div className="grid grid-cols-2 items-start gap-4">
+        <FormField
+          name="windowOpensWeeks"
+          id={`${id}-opens`}
+          label="Window opens"
+          hint="Weeks before the date; 0 for the day"
+          error={errors.windowOpensWeeks}
+        >
+          {(control) => (
+            <Input
+              {...control}
+              name="windowOpensWeeks"
+              type="number"
+              min={0}
+              max={mostWindowOpensWeeks}
+              className="w-24"
+              value={opens}
+              onChange={(event) => setOpens(event.target.value)}
+            />
+          )}
+        </FormField>
+        <FormField
+          name="windowCloses"
+          id={`${id}-closes`}
+          label="Window closes"
+          hint="After the date, at most 18 years"
+          error={errors.windowCloses}
+        >
+          {(control) => (
+            <div className="flex items-center gap-2">
+              <Input
+                {...control}
+                name="windowCloses"
+                type="number"
+                min={1}
+                className="w-16"
+                value={closes}
+                onChange={(event) => setCloses(event.target.value)}
+              />
+              <input type="hidden" name="windowClosesUnit" value={closesUnit} />
+              <Select
+                value={closesUnit}
+                onValueChange={(next) => setClosesUnit(next as WindowCloseUnit)}
+              >
+                <SelectTrigger aria-label="Window closes in" className="w-24">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {windowCloseUnits.map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {windowCloseUnitNames[value]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <span className="text-sm">after</span>
+            </div>
+          )}
+        </FormField>
+      </div>
+      {windowSet && (
+        <p className="text-xs text-muted-foreground">
+          {windowExampleText(windowSet)} Days outside it are refused.
+        </p>
+      )}
+      <div className="flex flex-wrap items-start gap-3">
+        {tick(
+          "blocksLimited",
+          "Warn past a number of Blocks",
+          blocksLimited,
+          setBlocksLimited,
+        )}
+        {blocksLimited && (
+          <div className="flex flex-col gap-1">
+            <Input
+              name="mostBlocks"
+              type="number"
+              aria-label="Most Blocks"
+              aria-invalid={errors.mostBlocks ? true : undefined}
+              min={1}
+              max={mostBlocksLimit}
+              className="w-24"
+              value={blocks}
+              onChange={(event) => setBlocks(event.target.value)}
+            />
+            {errors.mostBlocks && (
+              <p className="text-xs font-medium text-destructive">
+                {errors.mostBlocks}
+              </p>
+            )}
+          </div>
+        )}
+      </div>
+      {less.length > 0 && above && (
+        <p className="text-xs font-medium text-amber-700">
+          Less than {above.name} gives: {less.join("; ")}. Allowed, but is it
+          meant?
+        </p>
+      )}
+    </>
   );
 }
 
@@ -509,6 +953,7 @@ function CarryOverFields({
     cap: carries && capShown ? capDays : null,
     expiryMonths: carries && expiry !== "never" ? Number(expiry) : null,
     deficitCarries: deficit,
+    protectedBy: initial.protectedBy,
   };
   const legend = `${id}-legend`;
   return (
@@ -861,8 +1306,8 @@ function HolidaysForm({
           label="Type"
           hint={
             types.length === 0
-              ? "No Type counts against an Entitlement in this Policy"
-              : "One that counts against an Entitlement here"
+              ? "No Type counts per Leave year in this Policy"
+              : "One that counts per Leave year here"
           }
           error={errors.holidaysTypeId}
         >
@@ -1065,6 +1510,196 @@ function TimesheetForm({
           </Button>
         )}
       </Buttons>
+    </fetcher.Form>
+  );
+}
+
+/**
+ * Sets the Types that protect `type`'s unused days in `policy` (ADR 0085),
+ * each ticked with how long it keeps them, 1 to 60 months or for good:
+ * any of `types` but `type` itself, whether or not it counts. They're part
+ * of the Type's whole set of settings, so saving sets all of them in
+ * `policy`, copied from the layer above where it sets none, which it says.
+ */
+export function ProtectedDaysDialog({
+  type,
+  policy,
+  entry,
+  above,
+  types,
+  open,
+  onOpenChange,
+}: {
+  type: Type;
+  policy: NamedPolicy;
+  /** What the Policy says of it now, if anything. */
+  entry: PolicyEntry | undefined;
+  /** What the layers above give, and which Policy that comes from. */
+  above: Resolved<NamedPolicy> | undefined;
+  /** Every Type, Archived ones included. */
+  types: Type[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const close = () => onOpenChange(false);
+  const settings = entry && entry !== "withdrawn" ? entry : above?.settings;
+  const perYear =
+    settings &&
+    byCounting(settings.counting, {
+      none: () => undefined,
+      leaveYear: (counting) => counting,
+      arrival: () => undefined,
+    });
+  const note =
+    above &&
+    (entry === undefined
+      ? `Saving sets all of ${type.name}’s settings in ${titleName(policy)}, copied from ${above.from.name}: later changes there won’t reach it.`
+      : `${type.name} is set in ${titleName(policy)}. To use ${above.from.name}’s Protected days again, hand back all of its settings from its own cell.`);
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`${type.name}’s Protected days in ${titleName(policy)}`}
+      description={`${type.name} a Worker couldn’t take because they were off on one of these is kept beyond the most carried over, counted from the start of the next Leave year.`}
+    >
+      {open && settings && perYear && (
+        <ProtectedDaysForm
+          type={type}
+          settings={settings}
+          protectedBy={perYear.carryOver.protectedBy}
+          types={types}
+          note={note}
+          close={close}
+        />
+      )}
+    </FormDialog>
+  );
+}
+
+function ProtectedDaysForm({
+  type,
+  settings,
+  protectedBy,
+  types,
+  note,
+  close,
+}: {
+  type: Type;
+  settings: TypeSettings;
+  protectedBy: readonly Protector[];
+  types: Type[];
+  note: string | undefined;
+  close: () => void;
+}) {
+  const id = useId();
+  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const [expiries, setExpiries] = useState<Record<string, string>>(() =>
+    values
+      ? Object.fromEntries(
+          Object.entries(sentProtectors(values)).map(([field, value]) => [
+            field.slice(protectorField("").length),
+            value,
+          ]),
+        )
+      : Object.fromEntries(
+          protectedBy.map(({ typeId, expiryMonths }) => [
+            typeId,
+            expiryMonths === null ? "never" : String(expiryMonths),
+          ]),
+        ),
+  );
+  const offered = types.filter(
+    (other) =>
+      other.id !== type.id && (!other.archived || other.id in expiries),
+  );
+  // The Type's other settings, sent whole as they are.
+  const rest = Object.entries(settingsValues(settings)).filter(
+    ([field]) => !field.startsWith(protectorField("")),
+  );
+  return (
+    <fetcher.Form
+      method="post"
+      // The action is the authority, its errors shown by each field.
+      noValidate
+      aria-label={`${type.name}’s Protected days`}
+      className="flex flex-col gap-2"
+    >
+      <input type="hidden" name="intent" value="set-type" />
+      <input type="hidden" name="typeId" value={type.id} />
+      {rest.map(([field, value]) => (
+        <input key={field} type="hidden" name={field} value={value} />
+      ))}
+      <div className="-mx-1 flex max-h-[60vh] flex-col gap-1 overflow-y-auto px-1">
+        {offered.map((other) => {
+          const expiry = expiries[other.id];
+          const ticked = expiry !== undefined;
+          return (
+            <div
+              key={other.id}
+              className="flex min-h-9 flex-wrap items-center gap-2 text-sm"
+            >
+              <label className="flex w-52 items-center gap-2">
+                <input
+                  type="checkbox"
+                  className={tickClass}
+                  checked={ticked}
+                  onChange={() =>
+                    setExpiries(
+                      ticked
+                        ? Object.fromEntries(
+                            Object.entries(expiries).filter(
+                              ([typeId]) => typeId !== other.id,
+                            ),
+                          )
+                        : { ...expiries, [other.id]: "12" },
+                    )
+                  }
+                />
+                {other.name}
+              </label>
+              {ticked && (
+                <>
+                  <input
+                    type="hidden"
+                    name={protectorField(other.id)}
+                    value={expiry}
+                  />
+                  <Select
+                    value={expiry}
+                    onValueChange={(value) =>
+                      setExpiries({ ...expiries, [other.id]: value })
+                    }
+                  >
+                    <SelectTrigger
+                      id={`${id}-${other.id}`}
+                      aria-label={`${other.name} keeps them`}
+                      className="w-40"
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="never">For good</SelectItem>
+                      {protectedExpiryMonths.map((months) => (
+                        <SelectItem key={months} value={String(months)}>
+                          For {monthsText(months)}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </>
+              )}
+            </div>
+          );
+        })}
+      </div>
+      {errors.protectedBy && (
+        <p className="text-xs font-medium text-destructive">
+          {errors.protectedBy}
+        </p>
+      )}
+      {note && <p className="text-xs font-medium text-amber-700">{note}</p>}
+      <FormError>{errors.form}</FormError>
+      <Buttons saving={saving} onCancel={close} />
     </fetcher.Form>
   );
 }

@@ -7,7 +7,11 @@ import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import {
+  doesNotCount,
+  noCarryOver,
+  type TypeSettings,
+} from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
 // Types and the Default Policy: each write, each refusal and its
@@ -25,8 +29,7 @@ const unknown = "01KZ00000000000000000000ZZ";
 const annual: TypeSettings = {
   approval: true,
   backdating: "none",
-  allowance: 25,
-  carryOver: noCarryOver,
+  counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
 };
 
 /** Adds a Type, failing the case if it's refused. */
@@ -295,11 +298,10 @@ describe("setting a Type in the Default", () => {
     const { id } = await data.defaultPolicy();
     await data.setPolicyType(id, type.id, annual);
 
-    const flexi = {
+    const flexi: TypeSettings = {
       approval: false,
       backdating: 7,
-      allowance: 2.5,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance: 2.5, carryOver: noCarryOver },
     };
     await data.setPolicyType(id, type.id, flexi);
 
@@ -340,15 +342,18 @@ describe("setting a Type in the Default", () => {
     const notCounted = {
       approval: false,
       backdating: "unlimited",
-      allowance: null,
-      carryOver: noCarryOver,
+      counting: doesNotCount,
     } as const;
     await data.setPolicyType(id, sick.id, notCounted);
-    await data.setPolicyType(id, lieu.id, { ...annual, allowance: 0 });
+    const none: TypeSettings = {
+      ...annual,
+      counting: { per: "leaveYear", allowance: 0, carryOver: noCarryOver },
+    };
+    await data.setPolicyType(id, lieu.id, none);
 
     const { entries } = await data.defaultPolicy();
     expect(entries[sick.id]).toEqual(notCounted);
-    expect(entries[lieu.id]).toEqual({ ...annual, allowance: 0 });
+    expect(entries[lieu.id]).toEqual(none);
   });
 
   it("writes nothing for the settings it has", async () => {
@@ -424,9 +429,18 @@ describe("a Type's carry-over rule", () => {
     const type = await added("Carried leave");
     const { id } = await data.defaultPolicy();
     await data.setPolicyType(id, type.id, annual);
-    const carried = {
+    const carried: TypeSettings = {
       ...annual,
-      carryOver: { cap: 5.5, expiryMonths: 3, deficitCarries: true },
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: {
+          cap: 5.5,
+          expiryMonths: 3,
+          deficitCarries: true,
+          protectedBy: [],
+        },
+      },
     };
 
     await data.setPolicyType(id, type.id, carried);
@@ -462,7 +476,16 @@ describe("a Type's carry-over rule", () => {
 
     await data.setPolicyType(id, type.id, {
       ...annual,
-      carryOver: { cap: 5, expiryMonths: null, deficitCarries: false },
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: {
+          cap: 5,
+          expiryMonths: null,
+          deficitCarries: false,
+          protectedBy: [],
+        },
+      },
     });
 
     expect((await data.defaultPolicy()).version).toBe(version + 1);
@@ -537,6 +560,377 @@ describe("a Type's carry-over rule", () => {
         .values({ ...row, carryOverCap: "5", carryOverExpiryMonths: 12 })
         .execute(),
     ).rejects.toThrow(/policy_types_carry_over_expiry_months_check/);
+  });
+});
+
+describe("a Type's Protected days", () => {
+  /** Annual leave whose unused days `protectedBy` protect. */
+  const protecting = (
+    protectedBy: { typeId: string; expiryMonths: number | null }[],
+  ): TypeSettings => ({
+    ...annual,
+    counting: {
+      per: "leaveYear",
+      allowance: 25,
+      carryOver: { ...noCarryOver, protectedBy },
+    },
+  });
+
+  it("are set with the rest of its settings, where nothing else carries, and said in the Policy's Change", async () => {
+    const type = await added("Protected leave");
+    const maternity = await added("Protected maternity leave");
+    const sickness = await added("Protected sickness", "absence");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, annual);
+    const settings = protecting([
+      { typeId: maternity.id, expiryMonths: 12 },
+      { typeId: sickness.id, expiryMonths: null },
+    ]);
+
+    const result = await data.setPolicyType(id, type.id, settings);
+
+    expect(result.ok).toBe(true);
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(settings);
+    const [change] = await policyHistory(id);
+    expect(change.before?.[type.id]).not.toHaveProperty("protectedBy");
+    expect(change.after[type.id]).toMatchObject({
+      protectedBy: [
+        { typeId: maternity.id, expiryMonths: 12 },
+        { typeId: sickness.id, expiryMonths: null },
+      ],
+    });
+  });
+
+  it("are replaced whole, and the same ones write nothing", async () => {
+    const type = await added("Replaced protected leave");
+    const maternity = await added("Replaced maternity leave");
+    const sickness = await added("Replaced sickness", "absence");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(
+      id,
+      type.id,
+      protecting([
+        { typeId: maternity.id, expiryMonths: 12 },
+        { typeId: sickness.id, expiryMonths: 18 },
+      ]),
+    );
+    const settings = protecting([{ typeId: sickness.id, expiryMonths: 60 }]);
+
+    await data.setPolicyType(id, type.id, settings);
+    const { version } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, settings);
+
+    const policy = await data.defaultPolicy();
+    expect(policy.entries[type.id]).toEqual(settings);
+    expect(policy.version).toBe(version);
+  });
+
+  it("go when the Type stops counting, or is handed back", async () => {
+    const type = await added("Dropped protected leave");
+    const maternity = await added("Dropped maternity leave");
+    const { id } = await data.defaultPolicy();
+    const settings = protecting([{ typeId: maternity.id, expiryMonths: 12 }]);
+    await data.setPolicyType(id, type.id, settings);
+
+    await data.setPolicyType(id, type.id, {
+      ...annual,
+      counting: doesNotCount,
+    });
+    await data.setPolicyType(id, type.id, annual);
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(annual);
+
+    await data.setPolicyType(id, type.id, settings);
+    await data.clearPolicyType(id, type.id);
+    await data.setPolicyType(id, type.id, annual);
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(annual);
+  });
+
+  it("refuse a protecting Type there's none of", async () => {
+    const type = await added("Unknown protected leave");
+    const { id, version } = await data.defaultPolicy();
+
+    expect(
+      await data.setPolicyType(
+        id,
+        type.id,
+        protecting([{ typeId: unknown, expiryMonths: 12 }]),
+      ),
+    ).toEqual({ ok: false, failure: "typeNotFound" });
+    expect((await data.defaultPolicy()).version).toBe(version);
+  });
+
+  it("keep to 1 to 60 months, never the Type itself, by the checks", async () => {
+    const type = await added("Checked protected leave");
+    const maternity = await added("Checked maternity leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, annual);
+    const row = { policyId: id, typeId: type.id };
+
+    await expect(
+      owner
+        .insertInto("policyTypeProtectors")
+        .values({ ...row, protectorTypeId: maternity.id, expiryMonths: 61 })
+        .execute(),
+    ).rejects.toThrow(/policy_type_protectors_expiry_months_check/);
+    await expect(
+      owner
+        .insertInto("policyTypeProtectors")
+        .values({ ...row, protectorTypeId: maternity.id, expiryMonths: 0 })
+        .execute(),
+    ).rejects.toThrow(/policy_type_protectors_expiry_months_check/);
+    await expect(
+      owner
+        .insertInto("policyTypeProtectors")
+        .values({ ...row, protectorTypeId: type.id, expiryMonths: 12 })
+        .execute(),
+    ).rejects.toThrow(/policy_type_protectors_check/);
+  });
+
+  it("let the server a deploy behind hand back a Type that has them, and edit it", async () => {
+    const type = await added("Older protected leave");
+    const maternity = await added("Older maternity leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(
+      id,
+      type.id,
+      protecting([{ typeId: maternity.id, expiryMonths: 12 }]),
+    );
+
+    // As the server a deploy behind writes, knowing nothing of them, as
+    // the App's role.
+    await db
+      .updateTable("policyTypes")
+      .set({ allowance: "20" })
+      .where("policyId", "=", id)
+      .where("typeId", "=", type.id)
+      .execute();
+    await db
+      .deleteFrom("policyTypes")
+      .where("policyId", "=", id)
+      .where("typeId", "=", type.id)
+      .execute();
+
+    expect((await data.defaultPolicy()).entries).not.toHaveProperty(type.id);
+    expect(
+      await owner
+        .selectFrom("policyTypeProtectors")
+        .selectAll()
+        .where("typeId", "=", type.id)
+        .execute(),
+    ).toEqual([]);
+  });
+});
+
+describe("a Type counted per Arrival", () => {
+  /** Maternity leave as the UK sets it: 52 weeks, from 11 weeks before to a year after, one Block. */
+  const maternity: TypeSettings = {
+    approval: true,
+    backdating: "unlimited",
+    counting: {
+      per: "arrival",
+      unit: "weeks",
+      allowance: 52,
+      allowanceForSeveral: null,
+      window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
+      mostBlocks: 1,
+    },
+  };
+
+  it("is set with its unit, Allowances, Window and Blocks, and said in the Policy's Change", async () => {
+    const type = await added("Arrival maternity leave");
+    const { id } = await data.defaultPolicy();
+    const parental: TypeSettings = {
+      ...maternity,
+      counting: {
+        per: "arrival",
+        unit: "days",
+        allowance: 60.5,
+        allowanceForSeveral: 90,
+        window: { opensWeeksBefore: 0, closes: { count: 18, unit: "months" } },
+        mostBlocks: null,
+      },
+    };
+
+    await data.setPolicyType(id, type.id, parental);
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(parental);
+    const [change] = await policyHistory(id);
+    expect(change.after).toEqual({
+      [type.id]: {
+        approval: true,
+        backdating: "unlimited",
+        backdatingDays: null,
+        counts: false,
+        allowance: null,
+        carryOverCap: null,
+        carryOverExpiryMonths: null,
+        carryOverDeficit: false,
+        arrivalUnit: "days",
+        arrivalAllowance: 60.5,
+        arrivalAllowanceForSeveral: 90,
+        windowOpensWeeks: 0,
+        windowCloses: 18,
+        windowClosesUnit: "months",
+        mostBlocks: null,
+      },
+    });
+  });
+
+  it("always needs approval and is backdated without limit, whatever's asked", async () => {
+    const type = await added("Arrival paternity leave");
+    const { id } = await data.defaultPolicy();
+
+    await data.setPolicyType(id, type.id, {
+      ...maternity,
+      approval: false,
+      backdating: "none",
+    });
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(maternity);
+  });
+
+  it("has no limit but the Window, or an Allowance of none", async () => {
+    const childcare = await added("Arrival childcare leave");
+    const given = await added("Arrival given leave");
+    const { id } = await data.defaultPolicy();
+    const unlimited: TypeSettings = {
+      ...maternity,
+      counting: {
+        ...maternity.counting,
+        allowance: null,
+      } as TypeSettings["counting"],
+    };
+    const none: TypeSettings = {
+      ...maternity,
+      counting: {
+        ...maternity.counting,
+        allowance: 0,
+      } as TypeSettings["counting"],
+    };
+
+    await data.setPolicyType(id, childcare.id, unlimited);
+    await data.setPolicyType(id, given.id, none);
+
+    const { entries } = await data.defaultPolicy();
+    expect(entries[childcare.id]).toEqual(unlimited);
+    expect(entries[given.id]).toEqual(none);
+  });
+
+  it("turns back into a Type counted per Leave year, losing its per-Arrival settings", async () => {
+    const type = await added("Arrival turned leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, maternity);
+
+    await data.setPolicyType(id, type.id, annual);
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(annual);
+  });
+
+  it("reads to the server a deploy behind as needing approval, backdated without limit and not counting", async () => {
+    const type = await added("Arrival older leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, maternity);
+
+    const row = await owner
+      .selectFrom("policyTypes")
+      .select(["withdrawn", "approval", "backdating", "counts", "allowance"])
+      .where("policyId", "=", id)
+      .where("typeId", "=", type.id)
+      .executeTakeFirstOrThrow();
+
+    expect(row).toEqual({
+      withdrawn: false,
+      approval: true,
+      backdating: "unlimited",
+      counts: false,
+      allowance: null,
+    });
+  });
+
+  it("takes the server a deploy behind's writes, which replace it wholly", async () => {
+    const counted = await added("Arrival recounted leave");
+    const dropped = await added("Arrival dropped leave");
+    const country = await data.addPolicy("BW", null);
+    if (!country.ok) throw new Error("Botswana was refused");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, counted.id, maternity);
+    await data.setPolicyType(id, dropped.id, annual);
+    await data.setPolicyType(country.value.id, dropped.id, maternity);
+
+    // As the server a deploy behind writes them, without the per-Arrival
+    // columns: an upsert of a whole set, and a withdrawal.
+    const older = {
+      withdrawn: false,
+      approval: true,
+      backdating: "none",
+      backdatingDays: null,
+      counts: true,
+      allowance: "25",
+    } as const;
+    await owner
+      .insertInto("policyTypes")
+      .values({ policyId: id, typeId: counted.id, ...older })
+      .onConflict((oc) => oc.columns(["policyId", "typeId"]).doUpdateSet(older))
+      .execute();
+    const withdrawn = {
+      withdrawn: true,
+      approval: null,
+      backdating: null,
+      backdatingDays: null,
+      counts: null,
+      allowance: null,
+    };
+    await owner
+      .insertInto("policyTypes")
+      .values({ policyId: country.value.id, typeId: dropped.id, ...withdrawn })
+      .onConflict((oc) =>
+        oc.columns(["policyId", "typeId"]).doUpdateSet(withdrawn),
+      )
+      .execute();
+
+    expect((await data.defaultPolicy()).entries[counted.id]).toEqual(annual);
+    const policy = await data.policyAt("BW", null);
+    expect(policy?.entries[dropped.id]).toBe("withdrawn");
+  });
+
+  it("is had whole, and only by a row that needs approval, backdated without limit and not counting, by the check", async () => {
+    const type = await added("Arrival checked leave");
+    const { id } = await data.defaultPolicy();
+    const row = {
+      policyId: id,
+      typeId: type.id,
+      approval: true,
+      backdating: "unlimited",
+      counts: false,
+      arrivalUnit: "weeks",
+      arrivalAllowance: "52",
+      windowOpensWeeks: 11,
+      windowCloses: 1,
+      windowClosesUnit: "years",
+    } as const;
+    const refused = (
+      values: Record<string, unknown>,
+      check = /policy_types_arrival_check/,
+    ) =>
+      expect(
+        owner
+          .insertInto("policyTypes")
+          .values({ ...row, ...values })
+          .execute(),
+      ).rejects.toThrow(check);
+
+    await refused({ approval: false });
+    await refused({ backdating: "none" });
+    await refused({ counts: true, allowance: "20" });
+    await refused({ windowCloses: null });
+    await refused({ windowOpensWeeks: null });
+    await refused({ arrivalAllowance: "1.5" });
+    await refused({ arrivalAllowance: null, arrivalAllowanceSeveral: "60" });
+    await refused({ windowCloses: 19 });
+    await refused({ windowClosesUnit: "months", windowCloses: 217 });
+    await refused({ windowClosesUnit: "weeks", windowCloses: 940 });
+    await refused({ mostBlocks: 0 }, /policy_types_most_blocks_check/);
+    await refused({ arrivalUnit: null });
   });
 });
 

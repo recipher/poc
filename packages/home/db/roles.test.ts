@@ -23,7 +23,7 @@ describe("home_app", () => {
     ).toHaveLength(2);
     expect(
       await app.selectFrom("workerCopies").select("id").execute(),
-    ).toHaveLength(54);
+    ).toHaveLength(63);
     expect(
       await app.selectFrom("accountCopies").select("id").execute(),
     ).toHaveLength(8);

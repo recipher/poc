@@ -11,7 +11,7 @@ import type { TimeOffState } from "../lib/time-off.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
-import { noCarryOver } from "../lib/policies.ts";
+import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 
 // An Approver records, corrects, cancels and ends Time off: each
 // write, each refusal, the correction's day rows, History and the outbox.
@@ -47,8 +47,7 @@ beforeAll(async () => {
       {
         approval: true,
         backdating: "none",
-        allowance: 25,
-        carryOver: noCarryOver,
+        counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
       },
     ],
     [
@@ -57,8 +56,7 @@ beforeAll(async () => {
       {
         approval: false,
         backdating: 7,
-        allowance: null,
-        carryOver: noCarryOver,
+        counting: doesNotCount,
       },
     ],
   ] as const) {

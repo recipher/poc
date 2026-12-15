@@ -41,10 +41,10 @@ const sanne: Selectable<Workers> = {
 
 /** Where each country the seed may use lies. */
 const regions = {
-  Europe: ["BE", "ES", "FR", "GB", "HR", "IE", "IS", "NL", "PT"],
+  Europe: ["BE", "DE", "ES", "FR", "GB", "HR", "IE", "IS", "NL", "PT", "SE"],
   Africa: ["CM", "EG", "SN", "TZ", "UG", "ZA", "ZW"],
   Asia: ["JP", "KZ", "LK", "MY", "NP", "PH", "VN"],
-  "North America": ["DO", "GT", "HN"],
+  "North America": ["DO", "GT", "HN", "US"],
   "South America": ["BO", "CL", "CO", "EC", "PY", "UY"],
   Oceania: ["SB", "TO", "VU", "WS"],
 };
@@ -58,6 +58,120 @@ const count = (keys: string[]) =>
     (counts, key) => counts.set(key, (counts.get(key) ?? 0) + 1),
     new Map<string, number>(),
   );
+
+/** Cobalt Facilities, as Account seeds it. */
+const cobalt = accounts.find(({ name }) => name === "Cobalt Facilities")?.id;
+
+/**
+ * The nine Workers on Cobalt Facilities that Time's parental leave is seen
+ * with (#812), each Active, with no Leaving date, and started before the
+ * Leave year their leave begins in.
+ */
+const parentalLeaveWorkers = [
+  [
+    "01KXYD5200T9CS0AK6QT20N7G4",
+    "Emily Carter",
+    "Site supervisor",
+    "Leeds",
+    "GB",
+    "GB-ENG",
+    "emilycarter@recipher.co.uk",
+    "2019-09-02",
+  ],
+  [
+    "01KYR5480008MQMG7S7VEB2FQ5",
+    "Daniel Okafor",
+    "Electrician",
+    "London",
+    "GB",
+    "GB-ENG",
+    "danielokafor@recipher.co.uk",
+    "2021-01-11",
+  ],
+  [
+    "01KZHX3E00XEZ1B6V24PDXE4KM",
+    "Priyanka Nair",
+    "Surveyor",
+    "Bristol",
+    "GB",
+    "GB-ENG",
+    "priyankanair@recipher.co.uk",
+    "2022-05-16",
+  ],
+  [
+    "01M0BN2M0072S4QVJJT8WKRHAD",
+    "Lena Hoffmann",
+    "Carpenter",
+    "Berlin",
+    "DE",
+    "DE-BE",
+    "lenahoffmann@recipher.co.uk",
+    "2020-02-03",
+  ],
+  [
+    "01M15D1T00RE78Y286YMW861PQ",
+    "Jonas Weber",
+    "Electrician",
+    "Munich",
+    "DE",
+    "DE-BY",
+    "jonasweber@recipher.co.uk",
+    "2018-08-01",
+  ],
+  [
+    "01M1Z51000F41G34AYVTFAXKBN",
+    "Erik Lindqvist",
+    "Carpenter",
+    "Stockholm",
+    "SE",
+    "SE-AB",
+    "eriklindqvist@recipher.co.uk",
+    "2021-09-06",
+  ],
+  [
+    "01M2RX06001P29TTEPM78M5WCE",
+    "Maja Nyström",
+    "Surveyor",
+    "Gothenburg",
+    "SE",
+    "SE-O",
+    "majanystrom@recipher.co.uk",
+    "2022-03-07",
+  ],
+  [
+    "01M3JMZC0067A3XPZ2BB7X80RT",
+    "Marcus Johnson",
+    "Site supervisor",
+    "Chicago",
+    "US",
+    "US-IL",
+    "marcusjohnson@recipher.co.uk",
+    "2020-06-15",
+  ],
+  [
+    "01M4CCYJ00XC6TC5GDVZEJGCHW",
+    "Ashley Nguyen",
+    "Apprentice",
+    "Austin",
+    "US",
+    "US-TX",
+    "ashleynguyen@recipher.co.uk",
+    "2023-04-03",
+  ],
+].map(([id, name, role, location, country, region, email, startDate]) => ({
+  id,
+  name,
+  role,
+  status: "Active",
+  location,
+  country,
+  region,
+  email,
+  startDate,
+  leavingDate: null,
+  accountId: cobalt,
+  payGroupId: null,
+}));
 
 const bob = { id: "auth0|1", name: "Bob", email: "bob@example.com" };
 
@@ -127,12 +241,12 @@ describe("Worker's seed", () => {
   it("holds today's Workers, authored by System at 2026-01-01", async () => {
     const workers = await everyone();
 
-    expect(workers).toHaveLength(54);
+    expect(workers).toHaveLength(63);
     expect(workers[0]).toEqual(sanne);
     expect(workers.at(-1)).toMatchObject({
-      id: "01KXCCC100M0WHTE0CCCND68MC",
-      name: "João Ferreira",
-      country: "PT",
+      id: "01M4CCYJ00XC6TC5GDVZEJGCHW",
+      name: "Ashley Nguyen",
+      country: "US",
     });
     for (const worker of workers) {
       expect(worker).toMatchObject({
@@ -165,13 +279,13 @@ describe("Worker's seed", () => {
     );
   });
 
-  it("spreads the Workers around the world, 1 to 4 to a country", async () => {
+  it("spreads the Workers around the world, 1 to 4 to a country, but 6 in the United Kingdom", async () => {
     const countries = (await everyone()).map((worker) => worker.country);
     const perCountry = count(countries);
     const perRegion = count(countries.map(regionOf));
 
     for (const [country, workers] of perCountry) {
-      expect(workers, country).toBeLessThanOrEqual(4);
+      expect(workers, country).toBeLessThanOrEqual(country === "GB" ? 6 : 4);
     }
     expect([...perRegion.keys()].sort()).toEqual(Object.keys(regions).sort());
     for (const [region, workers] of perRegion) {
@@ -199,20 +313,22 @@ describe("Worker's seed", () => {
     expect(emailOf("Nguyễn Thị Lan")).toBe("nguyenthilan@recipher.co.uk");
   });
 
-  it("assigns 45 Workers to Account's seeded Accounts, at least 5 to each", async () => {
+  it("assigns 54 Workers to Account's seeded Accounts, at least 5 to each", async () => {
     const workers = await everyone();
     const assigned = workers.flatMap((worker) =>
       worker.accountId ? [worker.accountId] : [],
     );
     // Acme's, Brightside's and Harbour's Workers in GB, IE and PT, where
-    // Entities seeds Legal Entities.
+    // Entities seeds Legal Entities, and Cobalt's nine for Time's parental
+    // leave.
     const extra = new Map([
       ["Acme Construction", 2],
       ["Brightside Homes", 1],
+      ["Cobalt Facilities", 9],
       ["Harbour Property Group", 2],
     ]);
 
-    expect(assigned).toHaveLength(45);
+    expect(assigned).toHaveLength(54);
     expect([...count(assigned)].sort()).toEqual(
       accounts.map(({ id, name }) => [id, 5 + (extra.get(name) ?? 0)]).sort(),
     );
@@ -237,6 +353,20 @@ describe("Worker's seed", () => {
         .filter(({ startDate }) => startDate.startsWith("2026-"))
         .map(dated),
     ).toEqual([["Moussa Ndiaye", "2026-04-13", null]]);
+  });
+
+  it("seeds nine Workers on Cobalt Facilities for Time's parental leave, all Active with no Leaving date", async () => {
+    const workers = await everyone();
+
+    expect(
+      workers.filter(({ id }) =>
+        parentalLeaveWorkers.some((worker) => worker.id === id),
+      ),
+    ).toEqual(
+      parentalLeaveWorkers.map((worker) =>
+        expect.objectContaining({ ...worker, archived: false }),
+      ),
+    );
   });
 
   it("is empty of Events when freshly seeded", async () => {

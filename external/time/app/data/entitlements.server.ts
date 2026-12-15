@@ -18,7 +18,21 @@ import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
+import { byCounting } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
+import {
+  type ArrivalAdjustment,
+  type ArrivalKind,
+  arrivalText,
+} from "../lib/arrivals.ts";
+import type { ArrivalUnit } from "../lib/policies.ts";
+import {
+  type Arrival,
+  arrivalAdjustmentColumns,
+  arrivalAdjustmentOf,
+  lockedArrival,
+  readArrivals,
+} from "./arrivals.server.ts";
 import { carryOverRecord, readCarryOvers } from "./carry-overs.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -49,6 +63,43 @@ export type AddAdjustmentResult = Result<
   "notHalves" | "noReason" | "workerNotFound" | "typeNotCounted" | "yearClosed"
 >;
 
+/** An Adjustment to make to one Type of one of a Worker's Arrivals. */
+export interface NewArrivalAdjustment {
+  workerId: string;
+  arrivalId: string;
+  typeId: string;
+  /**
+   * Signed days added to the Allowance, in the unit the Arrival fixed:
+   * whole calendar days for weeks, halves of Working days for days.
+   * Nothing, or 0, for none.
+   */
+  amount: number | null;
+  /** Signed whole days added to the Window's close; nothing, or 0, for none. */
+  extension: number | null;
+  reason: string;
+}
+
+/**
+ * What making an Adjustment to an Arrival did: made it, or refused it,
+ * because it has neither an amount nor an extension (\`nothing\`), either
+ * isn't whole days, or halves for Working days (\`notWhole\`), it has no
+ * reason (\`noReason\`), it has an amount for a Type with no limit but its
+ * Window (\`noLimit\`), Time holds no such Worker in use, not Archived
+ * (\`workerNotFound\`), the Worker has no such Arrival with a setting fixed
+ * for the Type (\`arrivalNotFound\`), or it would close the Window before
+ * the setting does (\`beforePolicyClose\`).
+ */
+export type AddArrivalAdjustmentResult = Result<
+  ArrivalAdjustment,
+  | "nothing"
+  | "notWhole"
+  | "noReason"
+  | "noLimit"
+  | "workerNotFound"
+  | "arrivalNotFound"
+  | "beforePolicyClose"
+>;
+
 /** A Worker as the Entitlements tab lists them. */
 export interface EntitlementsWorker {
   id: string;
@@ -63,12 +114,19 @@ export interface EntitlementsWorker {
   leavingDate: string | null;
 }
 
-/** An Adjustment as the list beneath the Entitlements tab shows it. */
-export interface MadeAdjustment extends Adjustment {
-  workerId: string;
-  workerName: string;
-  typeName: string;
-}
+/**
+ * An Adjustment as the list beneath the Entitlements tab shows it: to an
+ * Entitlement in a Leave year, or to one Type of an Arrival (`arrival`,
+ * the Arrival in words, with the `unit` its amount counts in).
+ */
+export type MadeAdjustment = { workerName: string; typeName: string } & (
+  | (Adjustment & { workerId: string })
+  | (ArrivalAdjustment & {
+      workerId: string;
+      arrival: string;
+      unit: ArrivalUnit;
+    })
+);
 
 /** What the Entitlements tab reads, and the Adjustments it makes. */
 export interface EntitlementsData {
@@ -134,6 +192,24 @@ export interface EntitlementsData {
     input: NewAdjustment,
     today: string,
   ): Promise<AddAdjustmentResult>;
+  /**
+   * Each Arrival of the Workers with `workerIds`, by Worker, with the
+   * settings it fixed, their Adjustments and Standing Time off, split by
+   * `today` as `readArrivals` does.
+   */
+  arrivalsOf(
+    workerIds: readonly string[],
+    today: string,
+  ): Promise<Map<string, Arrival[]>>;
+  /**
+   * Makes an Adjustment to one Type of one of a Worker's Arrivals, by the
+   * User, at any time once the Arrival has fixed a setting for it, under
+   * a lock on the Arrival. Refused as `AddArrivalAdjustmentResult` says.
+   * Insert-only: no Change, no Event.
+   */
+  addArrivalAdjustment(
+    input: NewArrivalAdjustment,
+  ): Promise<AddArrivalAdjustmentResult>;
 }
 
 /** Each route's `EntitlementsData`, which the root middleware sets for the request. */
@@ -379,18 +455,87 @@ export function createEntitlementsData(
         workerId !== undefined
           ? read.where("adjustments.workerId", "=", workerId)
           : matching(read, query);
-      const rows = await read
-        .orderBy("adjustments.madeAt", "desc")
-        .orderBy("adjustments.id", "desc")
-        .limit(limit + 1)
-        .execute();
-      return {
-        adjustments: rows.slice(0, limit).map((row) => ({
+      // And those to an Arrival, of the same Workers.
+      const workers = matching(
+        db
+          .selectFrom("workerCopies")
+          .leftJoin(
+            "accountCopies",
+            "accountCopies.id",
+            "workerCopies.accountId",
+          )
+          .select("workerCopies.id"),
+        query,
+      );
+      const [rows, arrivalRows] = await Promise.all([
+        read
+          .orderBy("adjustments.madeAt", "desc")
+          .orderBy("adjustments.id", "desc")
+          .limit(limit + 1)
+          .execute(),
+        db
+          .selectFrom("arrivalAdjustments")
+          .innerJoin("arrivals", "arrivals.id", "arrivalAdjustments.arrivalId")
+          .innerJoin("arrivalTypes", (join) =>
+            join
+              .onRef(
+                "arrivalTypes.arrivalId",
+                "=",
+                "arrivalAdjustments.arrivalId",
+              )
+              .onRef("arrivalTypes.typeId", "=", "arrivalAdjustments.typeId"),
+          )
+          .innerJoin("workerCopies", "workerCopies.id", "arrivals.workerId")
+          .innerJoin("types", "types.id", "arrivalAdjustments.typeId")
+          .select(arrivalAdjustmentColumns)
+          .select([
+            "arrivals.workerId",
+            "arrivals.kind",
+            "arrivals.children",
+            "arrivals.expectedDate",
+            "arrivals.actualDate",
+            "arrivalTypes.unit",
+            "workerCopies.name as workerName",
+            "types.name as typeName",
+          ])
+          .$if(workerId !== undefined, (qb) =>
+            qb.where("arrivals.workerId", "=", workerId!),
+          )
+          .$if(workerId === undefined, (qb) =>
+            qb.where("arrivals.workerId", "in", workers),
+          )
+          .orderBy("arrivalAdjustments.madeAt", "desc")
+          .orderBy("arrivalAdjustments.id", "desc")
+          .limit(limit + 1)
+          .execute(),
+      ]);
+      const made: MadeAdjustment[] = [
+        ...rows.map((row) => ({
           ...adjustmentOf(row),
           workerName: row.workerName,
           typeName: row.typeName,
         })),
-        more: rows.length > limit,
+        ...arrivalRows.map((row) => ({
+          ...arrivalAdjustmentOf(row),
+          workerId: row.workerId,
+          workerName: row.workerName,
+          typeName: row.typeName,
+          arrival: arrivalText({
+            kind: row.kind as ArrivalKind,
+            children: row.children,
+            expectedDate: row.expectedDate,
+            actualDate: row.actualDate,
+          }),
+          unit: row.unit as ArrivalUnit,
+        })),
+      ].sort((a, b) =>
+        a.madeAt === b.madeAt
+          ? b.id.localeCompare(a.id)
+          : b.madeAt.localeCompare(a.madeAt),
+      );
+      return {
+        adjustments: made.slice(0, limit),
+        more: made.length > limit,
       };
     },
 
@@ -427,7 +572,14 @@ export function createEntitlementsData(
         accountArchived: worker.accountArchived,
       });
       const offered = policy.types.find(({ type }) => type.id === input.typeId);
-      if (offered?.settings.allowance == null) {
+      const counted =
+        offered &&
+        byCounting(offered.settings.counting, {
+          none: () => false,
+          leaveYear: () => true,
+          arrival: () => false,
+        });
+      if (!counted) {
         return { ok: false, failure: "typeNotCounted" };
       }
       const year =
@@ -457,6 +609,82 @@ export function createEntitlementsData(
         .returning(adjustmentColumns)
         .executeTakeFirstOrThrow();
       return { ok: true, value: adjustmentOf(row) };
+    },
+
+    async arrivalsOf(workerIds, today) {
+      const each = await Promise.all(
+        workerIds.map(
+          async (workerId) =>
+            [workerId, await readArrivals(db, workerId, today)] as const,
+        ),
+      );
+      return new Map(each);
+    },
+
+    async addArrivalAdjustment(input) {
+      const amount = input.amount || null;
+      const extension = input.extension || null;
+      if (amount === null && extension === null) {
+        return { ok: false, failure: "nothing" };
+      }
+      if (
+        (amount !== null &&
+          (!Number.isFinite(amount) || !Number.isInteger(amount * 2))) ||
+        (extension !== null && !Number.isInteger(extension))
+      ) {
+        return { ok: false, failure: "notWhole" };
+      }
+      const reason = input.reason.trim();
+      if (reason === "") return { ok: false, failure: "noReason" };
+      if (![input.workerId, input.arrivalId].every((id) => ulid.test(id))) {
+        return { ok: false, failure: "workerNotFound" };
+      }
+      return db.transaction().execute(async (trx) => {
+        const worker = await trx
+          .selectFrom("workerCopies")
+          .select("id")
+          .where("id", "=", input.workerId)
+          .where("archived", "=", false)
+          .executeTakeFirst();
+        if (!worker) return { ok: false, failure: "workerNotFound" };
+        const found = await lockedArrival(trx, {
+          id: input.arrivalId,
+          workerId: input.workerId,
+          typeId: input.typeId,
+        });
+        if (!found?.fixed) return { ok: false, failure: "arrivalNotFound" };
+        const { fixed } = found;
+        if (amount !== null) {
+          if (fixed.allowance === null) {
+            return { ok: false, failure: "noLimit" };
+          }
+          if (fixed.unit === "weeks" && !Number.isInteger(amount)) {
+            return { ok: false, failure: "notWhole" };
+          }
+        }
+        // Their sum, never the floor `adjustedOf` keeps the Window at.
+        const extended = found.adjustments.reduce(
+          (total, made) => total + (made.extension ?? 0),
+          extension ?? 0,
+        );
+        if (extension !== null && extended < 0) {
+          return { ok: false, failure: "beforePolicyClose" };
+        }
+        const row = await trx
+          .insertInto("arrivalAdjustments")
+          .values({
+            id: newId(),
+            arrivalId: input.arrivalId,
+            typeId: input.typeId,
+            amount: amount === null ? null : String(amount),
+            extensionDays: extension,
+            reason,
+            madeBy: author,
+          })
+          .returning(arrivalAdjustmentColumns)
+          .executeTakeFirstOrThrow();
+        return { ok: true, value: arrivalAdjustmentOf(row) };
+      });
     },
   };
 }

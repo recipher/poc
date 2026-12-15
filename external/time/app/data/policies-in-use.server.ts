@@ -5,12 +5,17 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type {
-  Holidays,
-  HolidaysKind,
-  PolicyEntry,
-  Timesheet,
-  TimesheetState,
+import {
+  doesNotCount,
+  type ArrivalUnit,
+  type Counting,
+  type Holidays,
+  type HolidaysKind,
+  type PolicyEntry,
+  type Protector,
+  type Timesheet,
+  type TimesheetState,
+  type WindowCloseUnit,
 } from "../lib/policies.ts";
 import type { Policy } from "./policies.server.ts";
 
@@ -26,23 +31,86 @@ interface PolicyTypeRow {
   carryOverCap: string | null;
   carryOverExpiryMonths: number | null;
   carryOverDeficit: boolean;
+  arrivalUnit: ArrivalUnit | null;
+  arrivalAllowance: string | null;
+  arrivalAllowanceSeveral: string | null;
+  windowOpensWeeks: number | null;
+  windowCloses: number | null;
+  windowClosesUnit: WindowCloseUnit | null;
+  mostBlocks: number | null;
 }
 
-/** What a Policy says of a Type, from its `policy_types` row. */
-export function entryOf(row: PolicyTypeRow): PolicyEntry {
+/** A `policy_type_protectors` row as the database gives it. */
+export interface ProtectorRow {
+  policyId: string;
+  typeId: string;
+  protectorTypeId: string;
+  expiryMonths: number | null;
+}
+
+/** How a Type counts, from its `policy_types` row. */
+function countingOf(
+  row: PolicyTypeRow,
+  protectors: readonly ProtectorRow[],
+): Counting {
+  if (row.arrivalUnit !== null) {
+    return {
+      per: "arrival",
+      unit: row.arrivalUnit,
+      allowance:
+        row.arrivalAllowance === null ? null : Number(row.arrivalAllowance),
+      allowanceForSeveral:
+        row.arrivalAllowanceSeveral === null
+          ? null
+          : Number(row.arrivalAllowanceSeveral),
+      window: {
+        opensWeeksBefore: row.windowOpensWeeks!,
+        closes: { count: row.windowCloses!, unit: row.windowClosesUnit! },
+      },
+      mostBlocks: row.mostBlocks,
+    };
+  }
+  if (!row.counts) return doesNotCount;
+  return {
+    per: "leaveYear",
+    allowance: Number(row.allowance),
+    carryOver: {
+      cap: row.carryOverCap === null ? null : Number(row.carryOverCap),
+      expiryMonths: row.carryOverExpiryMonths,
+      deficitCarries: row.carryOverDeficit,
+      protectedBy: protectorsFromRows(protectors),
+    },
+  };
+}
+
+/**
+ * What a Policy says of a Type, from its `policy_types` row and the
+ * `policy_type_protectors` rows of its protecting Types, read only for a
+ * Type that counts per Leave year, by the protecting Type's id. A row with
+ * per-Arrival columns counts per Arrival, though it says it doesn't count
+ * for the server a deploy behind.
+ */
+export function entryOf(
+  row: PolicyTypeRow,
+  protectors: readonly ProtectorRow[],
+): PolicyEntry {
   if (row.withdrawn) return "withdrawn";
   return {
     approval: row.approval!,
     backdating:
       row.backdating === "days" ? row.backdatingDays! : row.backdating!,
-    allowance: row.counts ? Number(row.allowance) : null,
-    carryOver: {
-      cap: row.carryOverCap === null ? null : Number(row.carryOverCap),
-      expiryMonths: row.carryOverExpiryMonths,
-      deficitCarries: row.carryOverDeficit,
-    },
+    counting: countingOf(row, protectors),
   };
 }
+
+/** Protecting Types from their rows, by the protecting Type's id. */
+const protectorsFromRows = (rows: readonly ProtectorRow[]): Protector[] =>
+  rows
+    .map(({ protectorTypeId, expiryMonths }) => ({
+      typeId: protectorTypeId,
+      expiryMonths,
+    }))
+    .sort((a, b) => (a.typeId < b.typeId ? -1 : a.typeId > b.typeId ? 1 : 0));
 
 /** A Policy's row as a write locks and reads it. */
 export const policyColumns = [
@@ -95,10 +163,14 @@ export function timesheetOf({
     : { state: timesheet };
 }
 
-/** A Policy as its page shows it, from its row and its `policy_types` rows. */
+/**
+ * A Policy as its page shows it, from its row, its `policy_types` rows and
+ * their `policy_type_protectors` rows.
+ */
 export function policyOf(
   row: PolicyRow,
   types: readonly PolicyTypeRow[],
+  protectors: readonly ProtectorRow[],
 ): Policy {
   return {
     id: row.id,
@@ -110,7 +182,13 @@ export function policyOf(
         ? null
         : { day: row.leaveYearDay, month: row.leaveYearMonth },
     entries: Object.fromEntries(
-      types.map((type) => [type.typeId, entryOf(type)]),
+      types.map((type) => [
+        type.typeId,
+        entryOf(
+          type,
+          protectors.filter(({ typeId }) => typeId === type.typeId),
+        ),
+      ]),
     ),
     holidays: holidaysOf(row),
     timesheet: timesheetOf(row),
@@ -126,7 +204,7 @@ export async function readPoliciesInUse(
   db: Kysely<DB>,
   country?: Country,
 ): Promise<Policy[]> {
-  const [rows, types] = await Promise.all([
+  const [rows, types, protectors] = await Promise.all([
     db
       .selectFrom("policies")
       .select(policyColumns)
@@ -151,11 +229,26 @@ export async function readPoliciesInUse(
         ),
       )
       .execute(),
+    db
+      .selectFrom("policyTypeProtectors")
+      .innerJoin("policies", "policies.id", "policyTypeProtectors.policyId")
+      .selectAll("policyTypeProtectors")
+      .where("policies.removed", "=", false)
+      .$if(country !== undefined, (qb) =>
+        qb.where((eb) =>
+          eb.or([
+            eb("policies.country", "is", null),
+            eb("policies.country", "=", country!),
+          ]),
+        ),
+      )
+      .execute(),
   ]);
   return rows.map((row) =>
     policyOf(
       row,
       types.filter(({ policyId }) => policyId === row.id),
+      protectors.filter(({ policyId }) => policyId === row.id),
     ),
   );
 }

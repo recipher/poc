@@ -10,14 +10,29 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 import { cn } from "@poc/ui/lib/utils";
-import { useEffect, useId, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
+import { Input } from "@poc/ui/components/input";
+
+import {
+  allowanceOf,
+  arrivalLeavesOf,
+  type ArrivalShown,
+  arrivalWindowOf,
+  mayEditArrival,
+  fixedAllowanceOf,
+  fixedWindowOf,
+  blocksOf,
+  outsideWindowOf,
+  windowRefusalText,
+} from "../lib/arrivals";
+import { countedText } from "../lib/units";
 import { type Balance, leavesOf, leavesText } from "../lib/balances";
-import { isIsoDate, shortDayText } from "../lib/days";
+import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
 import { daysText, families, familyNames } from "../lib/policies";
 import {
-  countTimeOff,
+  countTimeOffIn,
   type EmployedDays,
   earliestFirstDay,
   mayBeOpen,
@@ -26,12 +41,18 @@ import {
   type TimeOffSpan,
 } from "../lib/time-off";
 import {
+  type ArrivalDraft,
   defaultTypeOf,
+  arrivalDraftOf,
+  arrivalFactsOf,
+  emptyArrival,
+  newArrivalChoice,
   type OfferedType,
   type TimeOffField,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
 import type { WorkingCalendar } from "../lib/working-days";
+import { NewArrivalFields, WhichArrival, WhoSees } from "./arrival-fields";
 
 /** The days a form is for, as the calendar or its pickers give them. */
 export interface TimeOffDraft {
@@ -58,12 +79,26 @@ export interface TimeOffDraft {
  * Recording for the Worker `recordingFor` names, as an Approver, Leave is
  * Approved as recorded, and it warns where the Worker couldn't have
  * entered it themself, further back than the Type's backdating limit.
+ *
+ * A Type counted per Arrival (ADRs 0083, 0084) asks "Which Arrival?",
+ * offering the Worker's `arrivals` or a new one, whose kind, expected date
+ * and number of children it takes, saying who will see it. In weeks it
+ * takes a first day and a number of weeks, filling in the last day, which
+ * can be changed, and has no Half days. It says what it counts, what that
+ * leaves and the last day to take it, by the setting the Arrival fixed for
+ * the Type or, until then, the Policy's, warning (never refusing) when it
+ * goes over the Allowance or makes more Blocks than the setting expects,
+ * and refuses days outside the Window, as the server does. An Arrival no
+ * longer shown, once chosen, shows its details, for the Worker to put
+ * right until its actual date is in and an Approver recording at any
+ * time, saved with the request (`arrivalEdit`).
  */
 export function TimeOffForm({
   types,
   calendar,
   today,
   balances = [],
+  arrivals = [],
   employed,
   draft,
   onDraftChange,
@@ -77,6 +112,8 @@ export function TimeOffForm({
   today: string;
   /** The Worker's Balances in the Leave years a request may fall in. */
   balances?: readonly Balance[];
+  /** The Worker's Arrivals, for a Type counted per Arrival. */
+  arrivals?: readonly ArrivalShown[];
   /** The Worker's Start date and Leaving date, between which days are picked. */
   employed?: EmployedDays;
   draft: TimeOffDraft;
@@ -104,8 +141,49 @@ export function TimeOffForm({
   const [from, setFrom] = useState("morning");
   const [to, setTo] = useState("end");
   const [openChosen, setOpenChosen] = useState(false);
+  const [which, setWhich] = useState(
+    () =>
+      [...arrivals].reverse().find(({ shown }) => shown)?.id ??
+      newArrivalChoice,
+  );
+  const [fresh, setFresh] = useState<ArrivalDraft>(emptyArrival);
+  // Arrivals no longer shown, put right while they're chosen.
+  const [edits, setEdits] = useState<Record<string, ArrivalDraft>>({});
+  const [weeks, setWeeks] = useState("");
 
   const { firstDay, lastDay } = draft;
+  const perArrival = type?.arrival;
+  const arrival =
+    perArrival && which !== newArrivalChoice
+      ? arrivals.find(({ id }) => id === which)
+      : undefined;
+  const fixed = arrival?.types.find(({ typeId }) => typeId === type?.id);
+  const setting = fixed?.setting ?? perArrival;
+  const inWeeks = setting?.unit === "weeks";
+  // One no longer shown shows its details, for whoever may to put right.
+  const hidden = arrival && !arrival.shown ? arrival : undefined;
+  const mayEdit =
+    hidden !== undefined &&
+    mayEditArrival(
+      hidden,
+      recordingFor === undefined ? "worker" : "approver",
+      false,
+    );
+  const editDraft = hidden && (edits[hidden.id] ?? arrivalDraftOf(hidden));
+  const edited = mayEdit && editDraft ? arrivalFactsOf(editDraft) : undefined;
+  const arrivalDates = edited ??
+    arrival ?? {
+      expectedDate: fresh.expectedDate,
+      actualDate: null,
+    };
+  const window =
+    setting && isIsoDate(arrivalDates.expectedDate)
+      ? fixed
+        ? fixedWindowOf(arrivalDates, fixed)
+        : arrivalWindowOf(arrivalDates, setting)
+      : undefined;
+  const children =
+    edited?.children ?? arrival?.children ?? Number(fresh.children);
   const openOffered =
     type !== undefined &&
     isIsoDate(firstDay) &&
@@ -122,19 +200,58 @@ export function TimeOffForm({
           startsAfternoon: from === "afternoon",
           endsMorning: false,
         }
-      : {
-          firstDay,
-          lastDay,
-          startsAfternoon: oneDay ? half === "afternoon" : from === "afternoon",
-          endsMorning: oneDay ? half === "morning" : to === "midday",
-        };
+      : inWeeks
+        ? { firstDay, lastDay, startsAfternoon: false, endsMorning: false }
+        : {
+            firstDay,
+            lastDay,
+            startsAfternoon: oneDay
+              ? half === "afternoon"
+              : from === "afternoon",
+            endsMorning: oneDay ? half === "morning" : to === "midday",
+          };
   const problem = span && spanProblem(span);
-  const counted = span && !problem ? countTimeOff(calendar, span) : undefined;
+  const counted =
+    span && !problem
+      ? countTimeOffIn(setting?.unit ?? "days", calendar, span)
+      : undefined;
   const passedOver = counted && passedOverText(counted.passedOver);
   const leaves =
-    counted && type
+    counted && type && !perArrival
       ? leavesText(type.name, leavesOf(balances, type.id, counted.days))
       : undefined;
+  const outsideWindow =
+    span && window ? outsideWindowOf(span, window) : undefined;
+  const refusal =
+    outsideWindow && window && type
+      ? windowRefusalText(type.name, window, outsideWindow)
+      : undefined;
+  const arrivalLeaves =
+    counted && span && setting && window && type && !refusal
+      ? arrivalLeavesOf({
+          typeName: type.name,
+          unit: setting.unit,
+          allowance: fixed
+            ? fixedAllowanceOf(fixed, children)
+            : allowanceOf(setting, children > 0 ? children : 1),
+          mostBlocks: setting.mostBlocks,
+          counted: fixed?.counted ?? 0,
+          asking: counted.total,
+          blocks: blocksOf([...(fixed?.standing ?? []), span], calendar).length,
+          window,
+        })
+      : undefined;
+  const countedWords = (total: number) =>
+    setting ? countedText(total, setting.unit) : daysText(total);
+  /** The last day `n` weeks from the first day fill in. */
+  const fromWeeks = (first: string, n: string) =>
+    Number(n) > 0 && isIsoDate(first) ? addDays(first, 7 * Number(n) - 1) : "";
+  const spanDays =
+    isIsoDate(firstDay) && isIsoDate(lastDay) && lastDay >= firstDay
+      ? dayNumber(lastDay) - dayNumber(firstDay) + 1
+      : 0;
+  const shownWeeks =
+    spanDays > 0 ? (spanDays % 7 === 0 ? String(spanDays / 7) : "") : weeks;
   const earliest =
     recordingFor !== undefined && type
       ? earliestFirstDay(type.backdating, today)
@@ -162,7 +279,12 @@ export function TimeOffForm({
       className="flex flex-col gap-4"
     >
       <input type="hidden" name="intent" value="add-time-off" />
-      <div className="grid grid-cols-2 gap-3">
+      <div
+        className={cn(
+          "grid gap-3",
+          inWeeks ? "grid-cols-[1fr_5rem_1fr]" : "grid-cols-2",
+        )}
+      >
         <Field id={`${id}-first`} label="First day" error={errors.firstDay}>
           <DatePicker
             id={`${id}-first`}
@@ -173,13 +295,36 @@ export function TimeOffForm({
             onValueChange={(value) =>
               onDraftChange({
                 firstDay: value,
-                lastDay: lastDay === "" || lastDay < value ? value : lastDay,
+                lastDay:
+                  inWeeks && (spanDays > 0 || Number(weeks) > 0)
+                    ? spanDays > 0
+                      ? addDays(value, spanDays - 1)
+                      : fromWeeks(value, weeks)
+                    : lastDay === "" || lastDay < value
+                      ? value
+                      : lastDay,
               })
             }
             required
             aria-invalid={errors.firstDay ? true : undefined}
           />
         </Field>
+        {inWeeks && (
+          <Field id={`${id}-weeks`} label="Weeks">
+            <Input
+              id={`${id}-weeks`}
+              type="number"
+              min={1}
+              placeholder={spanDays > 0 ? "–" : ""}
+              value={shownWeeks}
+              onChange={(event) => {
+                setWeeks(event.target.value);
+                const last = fromWeeks(firstDay, event.target.value);
+                if (last) onDraftChange({ firstDay, lastDay: last });
+              }}
+            />
+          </Field>
+        )}
         {!open && (
           <Field id={`${id}-last`} label="Last day" error={errors.lastDay}>
             <DatePicker
@@ -224,6 +369,46 @@ export function TimeOffForm({
           </SelectContent>
         </Select>
       </Field>
+      {perArrival && (
+        <>
+          <WhichArrival
+            arrivals={arrivals}
+            value={which}
+            onChange={setWhich}
+            error={errors.arrival}
+          />
+          {which === newArrivalChoice && (
+            <>
+              <NewArrivalFields
+                id={id}
+                value={fresh}
+                onChange={setFresh}
+                errors={errors}
+              />
+              <WhoSees recordingFor={recordingFor} />
+            </>
+          )}
+          {hidden && editDraft && mayEdit && (
+            <>
+              <input type="hidden" name="arrivalEdit" value="on" />
+              <NewArrivalFields
+                id={id}
+                value={editDraft}
+                onChange={(draft) =>
+                  setEdits((all) => ({ ...all, [hidden.id]: draft }))
+                }
+                errors={errors}
+                actualMax={today}
+              />
+            </>
+          )}
+          {hidden && !mayEdit && (
+            <p className="text-sm text-muted-foreground">
+              Its date is in, so only an Approver can change its details.
+            </p>
+          )}
+        </>
+      )}
       {openOffered && (
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -237,7 +422,7 @@ export function TimeOffForm({
             : "They don’t know when they’ll be back"}
         </label>
       )}
-      {open ? (
+      {inWeeks ? null : open ? (
         <Choice
           name="from"
           legend="Starts"
@@ -293,14 +478,26 @@ export function TimeOffForm({
         ) : counted ? (
           <>
             <p>
-              Counts <strong>{daysText(counted.total)}</strong>
-              {open
-                ? ` so far, growing each Working day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
-                : counted.total === 0 && ": it has no Working days"}
+              Counts <strong>{countedWords(counted.total)}</strong>
+              {inWeeks
+                ? ", weekends and Holidays included"
+                : open
+                  ? ` so far, growing each Working day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
+                  : counted.total === 0 && ": it has no Working days"}
             </p>
             {passedOver && (
               <p className="text-muted-foreground">Not counted: {passedOver}</p>
             )}
+            {refusal && (
+              <p role="alert" className="font-medium text-destructive">
+                {refusal}
+              </p>
+            )}
+            {arrivalLeaves?.leaves.map((sentence) => (
+              <p key={sentence} className="text-muted-foreground">
+                {sentence}
+              </p>
+            ))}
             {leaves?.leaves.map((sentence) => (
               <p key={sentence} className="text-muted-foreground">
                 {sentence}
@@ -309,6 +506,7 @@ export function TimeOffForm({
             {[
               ...(backdated ? [backdated] : []),
               ...(leaves?.warnings ?? []),
+              ...(arrivalLeaves?.warnings ?? []),
             ].map((warning) => (
               <p
                 key={warning}
@@ -344,7 +542,10 @@ export function TimeOffForm({
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={fetcher.state !== "idle"}>
+        <Button
+          type="submit"
+          disabled={fetcher.state !== "idle" || refusal !== undefined}
+        >
           {recordingFor !== undefined
             ? type?.family === "absence"
               ? "Record absence"
@@ -397,7 +598,7 @@ export function Choice({
   legend: string;
   value: string;
   onChange: (value: string) => void;
-  options: [value: string, label: string][];
+  options: [value: string, label: ReactNode][];
 }) {
   return (
     <fieldset className="flex flex-col gap-1.5">
@@ -407,7 +608,9 @@ export function Choice({
           <label
             key={option}
             className={cn(
-              "flex-1 cursor-pointer rounded px-2 py-1 text-center text-xs has-focus-visible:ring-2 has-focus-visible:ring-ring",
+              // Centred both ways, so a one-line label sits level with
+              // one that wraps.
+              "flex flex-1 cursor-pointer items-center justify-center rounded px-2 py-1 text-center text-xs has-focus-visible:ring-2 has-focus-visible:ring-ring",
               value === option && "bg-primary text-primary-foreground",
             )}
           >
@@ -419,7 +622,8 @@ export function Choice({
               onChange={() => onChange(option)}
               className="sr-only"
             />
-            {label}
+            {/* One flex item, so a label in parts still flows as text. */}
+            <span>{label}</span>
           </label>
         ))}
       </div>

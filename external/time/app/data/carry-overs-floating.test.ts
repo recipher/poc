@@ -51,8 +51,16 @@ const today = "2027-01-11";
 const settings = (allowance: number): TypeSettings => ({
   approval: true,
   backdating: "unlimited",
-  allowance,
-  carryOver: { cap: 30, expiryMonths: null, deficitCarries: false },
+  counting: {
+    per: "leaveYear",
+    allowance,
+    carryOver: {
+      cap: 30,
+      expiryMonths: null,
+      deficitCarries: false,
+      protectedBy: [],
+    },
+  },
 });
 
 let annual: { id: string };

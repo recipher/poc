@@ -13,13 +13,13 @@ import {
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
 import { cn } from "@poc/ui/lib/utils";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 
 import type { Policy } from "../data/policies.server";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import {
-  countsIn,
+  countsPerLeaveYearIn,
   floatingHolidaysTrouble,
   resolveHolidays,
   resolveLeaveYear,
@@ -28,10 +28,13 @@ import {
   type Resolved,
 } from "../lib/effective-policy";
 import {
+  byCounting,
   allowanceText,
   approvalText,
   backdatingText,
+  blocksText,
   carryOverText,
+  windowText,
   entrySummary,
   familyNames,
   families,
@@ -40,12 +43,16 @@ import {
   leaveYearText,
   timesheetText,
   policyHref,
+  protectedDaysText,
+  protectorText,
+  type Protector,
   type Type,
 } from "../lib/policies";
 import {
   FormError,
   HolidaysDialog,
   LeaveYearDialog,
+  ProtectedDaysDialog,
   TimesheetDialog,
   TypeNameDialog,
   TypeSettingsDialog,
@@ -84,17 +91,46 @@ function EntryCell({
       <span className={cn("block", setHere && "font-medium text-foreground")}>
         {allowanceText(resolved.settings)}
       </span>
-      <span className={cn("block text-xs", setHere && "text-muted-foreground")}>
-        {approvalText(resolved.settings)} ·{" "}
-        {backdatingText(resolved.settings).toLowerCase()}
-      </span>
-      {resolved.settings.allowance !== null && (
-        <span
-          className={cn("block text-xs", setHere && "text-muted-foreground")}
-        >
-          {carryOverText(resolved.settings.carryOver)}
-        </span>
-      )}
+      {byCounting<ReactNode>(resolved.settings.counting, {
+        none: () => <ApprovalLine resolved={resolved} setHere={setHere} />,
+        leaveYear: ({ carryOver }) => (
+          <>
+            <ApprovalLine resolved={resolved} setHere={setHere} />
+            <span
+              className={cn(
+                "block text-xs",
+                setHere && "text-muted-foreground",
+              )}
+            >
+              {carryOverText(carryOver)}
+            </span>
+          </>
+        ),
+        // Approval and backdating are fixed for it, so go unsaid.
+        arrival: (setting) => (
+          <span
+            className={cn("block text-xs", setHere && "text-muted-foreground")}
+          >
+            {windowText(setting.window)} · {blocksText(setting)}
+          </span>
+        ),
+      })}
+    </span>
+  );
+}
+
+/** A cell's second line: whether its Type needs approval, and its backdating. */
+function ApprovalLine({
+  resolved,
+  setHere,
+}: {
+  resolved: Resolved;
+  setHere: boolean;
+}) {
+  return (
+    <span className={cn("block text-xs", setHere && "text-muted-foreground")}>
+      {approvalText(resolved.settings)} ·{" "}
+      {backdatingText(resolved.settings).toLowerCase()}
     </span>
   );
 }
@@ -107,9 +143,10 @@ function entryLabel(
   layer: GridLayer,
   resolved: Resolved<GridLayer> | undefined,
   withdrawn: boolean,
+  typeName: (typeId: string) => string | undefined,
 ) {
   if (resolved === undefined) return withdrawn ? "Withdrawn" : "Not offered";
-  const summary = entrySummary(resolved.settings);
+  const summary = entrySummary(resolved.settings, typeName);
   return resolved.from.id === layer.id
     ? summary
     : `${summary}, from ${resolved.from.name}`;
@@ -200,11 +237,119 @@ function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
   );
 }
 
+/**
+ * What a Protected days cell shows: a line for each Type that protects
+ * its Type's days once its layer has had its say, or "None", bold where
+ * the layer sets the Type and faint where it comes from the left; a dash
+ * where the Type doesn't count per Leave year there.
+ */
+function ProtectedDaysCell({
+  protectedBy,
+  setHere,
+  typeName,
+}: {
+  protectedBy: readonly Protector[] | undefined;
+  setHere: boolean;
+  typeName: (typeId: string) => string | undefined;
+}) {
+  if (protectedBy === undefined) return <span aria-hidden>–</span>;
+  return (
+    <span
+      className={cn(
+        "block text-xs",
+        setHere ? "font-medium text-foreground" : "text-muted-foreground/70",
+      )}
+    >
+      {protectedBy.length === 0
+        ? "None"
+        : protectedBy.map((protector) => (
+            <span key={protector.typeId} className="block">
+              {protectorText(protector, typeName)}
+            </span>
+          ))}
+    </span>
+  );
+}
+
+/** What protects a resolved Type's days: none if it isn't per Leave year. */
+const protectedByIn = (resolved: Resolved | undefined) =>
+  resolved &&
+  byCounting<readonly Protector[] | undefined>(resolved.settings.counting, {
+    none: () => undefined,
+    leaveYear: ({ carryOver }) => carryOver.protectedBy,
+    arrival: () => undefined,
+  });
+
 /** Which of the grid's dialogs is open, and for which Type. */
 type Open =
-  | { dialog: "settings" | "rename"; type: Type }
+  | { dialog: "settings" | "rename" | "protected-days"; type: Type }
   | { dialog: "add" | "leave-year" | "holidays" | "timesheet" }
   | undefined;
+
+/**
+ * The Protected days row under a Type that counts per Leave year in the
+ * Policy's own stack, indented: a cell for each layer, only the Policy's
+ * own opening the dialog that sets them, while the Type isn't Archived.
+ */
+function ProtectedDaysRow({
+  type,
+  stack,
+  typeName,
+  onOpen,
+}: {
+  type: Type;
+  stack: GridLayer[];
+  typeName: (typeId: string) => string | undefined;
+  onOpen: () => void;
+}) {
+  const policy = stack.at(-1)!;
+  const cell = "block w-full rounded px-2 py-1.5 text-left";
+  return (
+    <tr>
+      <th
+        scope="row"
+        className="sticky left-0 z-10 border-b bg-background py-2 pr-3 pl-4 text-left align-top font-normal"
+      >
+        Protected days
+      </th>
+      {stack.map((layer, index) => {
+        const protectedBy = protectedByIn(
+          resolveType(stack.slice(0, index + 1), type.id),
+        );
+        const content = (
+          <ProtectedDaysCell
+            protectedBy={protectedBy}
+            setHere={layer.entries[type.id] !== undefined}
+            typeName={typeName}
+          />
+        );
+        const own = layer.id === policy.id;
+        return (
+          <td
+            key={layer.id}
+            className={cn(
+              "border-b border-l p-0.5 align-top",
+              own && "bg-primary/5",
+            )}
+          >
+            {own && !type.archived ? (
+              <button
+                type="button"
+                className={cn(cell, "hover:bg-muted")}
+                aria-label={`${type.name}’s Protected days: ${protectedDaysText(protectedBy ?? [], typeName)}`}
+                onClick={onOpen}
+              >
+                {content}
+              </button>
+            ) : (
+              <span className={cell}>{content}</span>
+            )}
+          </td>
+        );
+      })}
+    </tr>
+  );
+}
 
 /**
  * A Policy's grid of its own stack (Default, its Country, itself): a
@@ -428,7 +573,7 @@ export function PolicyGrid({
               </tr>,
               ...shown
                 .filter((type) => type.family === family)
-                .map((type) => (
+                .flatMap((type) => [
                   <tr key={type.id}>
                     <TypeHeading
                       type={type}
@@ -451,6 +596,7 @@ export function PolicyGrid({
                         layer,
                         resolved,
                         entry === "withdrawn",
+                        typeName,
                       )}`;
                       return (
                         <td
@@ -479,8 +625,21 @@ export function PolicyGrid({
                         </td>
                       );
                     })}
-                  </tr>
-                )),
+                  </tr>,
+                  ...(countsPerLeaveYearIn(stack, type.id)
+                    ? [
+                        <ProtectedDaysRow
+                          key={`${type.id}-protected`}
+                          type={type}
+                          stack={stack}
+                          typeName={typeName}
+                          onOpen={() =>
+                            setOpen({ dialog: "protected-days", type })
+                          }
+                        />,
+                      ]
+                    : []),
+                ]),
             ])}
           </tbody>
         </table>
@@ -550,7 +709,19 @@ export function PolicyGrid({
             above={
               above.length > 0 ? resolveType(above, open.type.id) : undefined
             }
+            typeName={typeName}
             open={open.dialog === "settings"}
+            onOpenChange={closing}
+          />
+          <ProtectedDaysDialog
+            type={open.type}
+            policy={policy}
+            entry={policy.entries[open.type.id]}
+            above={
+              above.length > 0 ? resolveType(above, open.type.id) : undefined
+            }
+            types={types}
+            open={open.dialog === "protected-days"}
             onOpenChange={closing}
           />
         </>
@@ -559,7 +730,7 @@ export function PolicyGrid({
         policy={policy}
         above={above.length > 0 ? resolveHolidays(above) : undefined}
         types={types.filter(
-          (type) => !type.archived && countsIn(stack, type.id),
+          (type) => !type.archived && countsPerLeaveYearIn(stack, type.id),
         )}
         typeName={typeName}
         open={open?.dialog === "holidays"}

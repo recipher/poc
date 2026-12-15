@@ -10,7 +10,13 @@ import {
   resolveType,
   type PolicyLayer,
 } from "./effective-policy.ts";
-import { noCarryOver, type Type, type TypeSettings } from "./policies.ts";
+import {
+  doesNotCount,
+  noCarryOver,
+  type CarryOverRule,
+  type Type,
+  type TypeSettings,
+} from "./policies.ts";
 
 // The Effective Policy: Default, then the Worker's Country, then
 // their Account in that Country, Type by Type.
@@ -41,17 +47,18 @@ const retired: Type = {
 };
 const types = [annual, sickness, lieu, retired];
 
-const days = (allowance: number): TypeSettings => ({
+const days = (
+  allowance: number,
+  carryOver: CarryOverRule = noCarryOver,
+): TypeSettings => ({
   approval: true,
   backdating: "none",
-  allowance,
-  carryOver: noCarryOver,
+  counting: { per: "leaveYear", allowance, carryOver },
 });
 const sick: TypeSettings = {
   approval: false,
   backdating: "unlimited",
-  allowance: null,
-  carryOver: noCarryOver,
+  counting: doesNotCount,
 };
 
 const defaultPolicy: PolicyLayer = {
@@ -256,10 +263,11 @@ describe("a Type's carry-over rule", () => {
     cap: 5,
     expiryMonths: 3,
     deficitCarries: false,
+    protectedBy: [],
   };
   const ukDefault: PolicyLayer = {
     ...defaultPolicy,
-    entries: { annual: { ...days(25), carryOver: capped } },
+    entries: { annual: days(25, capped) },
   };
   const unitedKingdom: PolicyLayer = {
     id: "gb",
@@ -267,10 +275,12 @@ describe("a Type's carry-over rule", () => {
     accountId: null,
     leaveYear: null,
     entries: {
-      annual: {
-        ...days(25),
-        carryOver: { cap: null, expiryMonths: null, deficitCarries: true },
-      },
+      annual: days(25, {
+        cap: null,
+        expiryMonths: null,
+        deficitCarries: true,
+        protectedBy: [],
+      }),
     },
   };
   const acmeInUnitedKingdom: PolicyLayer = {
@@ -290,10 +300,12 @@ describe("a Type's carry-over rule", () => {
     });
 
     expect(offered(policy).annual).toEqual({
-      settings: {
-        ...days(25),
-        carryOver: { cap: null, expiryMonths: null, deficitCarries: true },
-      },
+      settings: days(25, {
+        cap: null,
+        expiryMonths: null,
+        deficitCarries: true,
+        protectedBy: [],
+      }),
       from: "gb",
     });
   });
@@ -306,10 +318,14 @@ describe("a Type's carry-over rule", () => {
       accountArchived: false,
     });
 
-    expect(offered(policy).annual.settings.carryOver).toEqual({
-      cap: null,
-      expiryMonths: null,
-      deficitCarries: false,
+    expect(offered(policy).annual.settings.counting).toMatchObject({
+      per: "leaveYear",
+      carryOver: {
+        cap: null,
+        expiryMonths: null,
+        deficitCarries: false,
+        protectedBy: [],
+      },
     });
   });
 
@@ -317,7 +333,7 @@ describe("a Type's carry-over rule", () => {
     const handedBack = { ...unitedKingdom, entries: {} };
 
     expect(resolveType([ukDefault, handedBack], "annual")).toEqual({
-      settings: { ...days(25), carryOver: capped },
+      settings: days(25, capped),
       from: ukDefault,
     });
   });

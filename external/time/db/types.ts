@@ -3,12 +3,15 @@
  * Please do not edit it manually.
  */
 
+import type { ArrivalKind } from "../app/lib/arrivals.ts";
 import type { IsoWeekday } from "../app/lib/days.ts";
 import type {
+  ArrivalUnit,
   BackdatingKind,
   Family,
   HolidaysKind,
   TimesheetState,
+  WindowCloseUnit,
 } from "../app/lib/policies.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Stretch } from "../app/lib/timesheet.ts";
@@ -62,8 +65,59 @@ export interface Adjustments {
   workerId: string;
 }
 
+export interface ArrivalAdjustments {
+  amount: Numeric | null;
+  arrivalId: string;
+  extensionDays: number | null;
+  id: string;
+  madeAt: Generated<Timestamp>;
+  madeBy: Author;
+  reason: string;
+  typeId: string;
+}
+
+export interface Arrivals {
+  actualDate: string | null;
+  children: number;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  expectedDate: string;
+  id: string;
+  kind: ArrivalKind;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+  workerId: string;
+}
+
+export interface ArrivalTypes {
+  allowance: Numeric | null;
+  allowanceSeveral: Numeric | null;
+  arrivalId: string;
+  fixedAt: Generated<Timestamp>;
+  mostBlocks: number | null;
+  typeId: string;
+  unit: ArrivalUnit;
+  windowCloses: number;
+  windowClosesUnit: WindowCloseUnit;
+  windowOpensWeeks: number;
+}
+
 export interface CarryOverGoLive {
   goLive: string;
+}
+
+export interface CarryOverProtectedDays {
+  carryOverId: string;
+  covered: Numeric | null;
+  coveredInWeeks: Numeric | null;
+  days: Numeric;
+  expiryMonths: number | null;
+  id: string;
+  passing: boolean;
+  protectorTypeId: string;
+  remindedAt: Timestamp | null;
+  useBy: string | null;
 }
 
 export interface CarryOvers {
@@ -78,6 +132,7 @@ export interface CarryOvers {
   id: string;
   leftOver: Numeric;
   madeAt: Generated<Timestamp>;
+  protectedDays: Generated<Numeric>;
   remindedAt: Timestamp | null;
   typeId: string;
   version: Generated<number>;
@@ -159,21 +214,36 @@ export interface Policies {
   version: Generated<number>;
 }
 
+export interface PolicyTypeProtectors {
+  expiryMonths: number | null;
+  policyId: string;
+  protectorTypeId: string;
+  typeId: string;
+}
+
 export interface PolicyTypes {
   allowance: Numeric | null;
   approval: boolean | null;
+  arrivalAllowance: Numeric | null;
+  arrivalAllowanceSeveral: Numeric | null;
+  arrivalUnit: ArrivalUnit | null;
   backdating: BackdatingKind | null;
   backdatingDays: number | null;
   carryOverCap: Numeric | null;
   carryOverDeficit: Generated<boolean>;
   carryOverExpiryMonths: number | null;
   counts: boolean | null;
+  mostBlocks: number | null;
   policyId: string;
   typeId: string;
+  windowCloses: number | null;
+  windowClosesUnit: WindowCloseUnit | null;
+  windowOpensWeeks: number | null;
   withdrawn: Generated<boolean>;
 }
 
 export interface TimeOff {
+  arrivalId: string | null;
   countedTo: string | null;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
@@ -257,7 +327,11 @@ export interface WorkingWeekCopies {
 export interface DB {
   accountCopies: AccountCopies;
   adjustments: Adjustments;
+  arrivalAdjustments: ArrivalAdjustments;
+  arrivals: Arrivals;
+  arrivalTypes: ArrivalTypes;
   carryOverGoLive: CarryOverGoLive;
+  carryOverProtectedDays: CarryOverProtectedDays;
   carryOvers: CarryOvers;
   history: History;
   holidayCountryYears: HolidayCountryYears;
@@ -266,6 +340,7 @@ export interface DB {
   outbox: Outbox;
   payGroupCopies: PayGroupCopies;
   policies: Policies;
+  policyTypeProtectors: PolicyTypeProtectors;
   policyTypes: PolicyTypes;
   timeOff: TimeOff;
   timeOffDays: TimeOffDays;

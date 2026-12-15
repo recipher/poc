@@ -2,7 +2,13 @@
  * The Time off form as its component and its action share it: its fields,
  * what each says when it's wrong, and what the action answers. Client-safe.
  */
-import type { Backdating, Family } from "./policies.ts";
+import {
+  type ArrivalFacts,
+  type ArrivalKind,
+  mostChildren,
+} from "./arrivals.ts";
+import { isIsoDate } from "./days.ts";
+import type { ArrivalSetting, Backdating, Family } from "./policies.ts";
 
 /** The form's fields. */
 export const timeOffFields = [
@@ -12,6 +18,11 @@ export const timeOffFields = [
   "half",
   "from",
   "to",
+  "arrival",
+  "kind",
+  "expectedDate",
+  "actualDate",
+  "children",
 ] as const;
 
 /** A field of the form, or `form` for an error of the whole. */
@@ -32,7 +43,62 @@ export const timeOffMessages = {
   typeId: "Choose a Type",
   firstDay: "Give a first day",
   lastDay: "Give a last day",
+  arrival: "Choose which Arrival it’s for",
+  expectedDate: "Give the expected date",
+  actualDate: "Give the date it happened, or none",
+  children: "Give how many children, from 1 to 9",
 } as const;
+
+/** A new Arrival as the form holds it while it's filled in. */
+export interface ArrivalDraft {
+  kind: ArrivalKind;
+  expectedDate: string;
+  /** Its actual date, "" for none yet. */
+  actualDate: string;
+  children: string;
+}
+
+/** A new Arrival, nothing given yet but that it's a Birth of one child. */
+export const emptyArrival: ArrivalDraft = {
+  kind: "birth",
+  expectedDate: "",
+  actualDate: "",
+  children: "1",
+};
+
+/** An Arrival as a form putting it right starts. */
+export const arrivalDraftOf = (arrival: ArrivalFacts): ArrivalDraft => ({
+  kind: arrival.kind,
+  expectedDate: arrival.expectedDate,
+  actualDate: arrival.actualDate ?? "",
+  children: String(arrival.children),
+});
+
+/**
+ * What `draft` makes of an Arrival, once its dates and number of
+ * children are given; none before.
+ */
+export function arrivalFactsOf(draft: ArrivalDraft): ArrivalFacts | undefined {
+  const children = Number(draft.children);
+  if (
+    !isIsoDate(draft.expectedDate) ||
+    (draft.actualDate !== "" && !isIsoDate(draft.actualDate)) ||
+    !Number.isInteger(children) ||
+    children < 1 ||
+    children > mostChildren
+  ) {
+    return undefined;
+  }
+  return {
+    kind: draft.kind,
+    expectedDate: draft.expectedDate,
+    actualDate: draft.actualDate === "" ? null : draft.actualDate,
+    children,
+  };
+}
+
+/** "Which Arrival?"'s choice of a new one, as the form sends it. */
+export const newArrivalChoice = "new";
 
 /** The most an Approver's reason for a decision may say. */
 export const mostReasonCharacters = 500;
@@ -44,15 +110,18 @@ export interface OfferedType {
   family: Family;
   approval: boolean;
   backdating: Backdating;
+  /** How its Effective Policy counts it per Arrival, when it does. */
+  arrival?: ArrivalSetting;
 }
 
 /**
  * What the action answers the form: saved, or refused, with each wrong
  * field's error (`form` for one that belongs to no field) and what was
- * sent.
+ * sent. Deciding several at once saves, saying which of them weren't
+ * decided (`undecided`), each in words.
  */
 export type TimeOffFormResult =
-  | { intent: string; ok: true }
+  | { intent: string; ok: true; undecided?: string[] }
   | {
       intent: string;
       errors: Partial<Record<TimeOffField, string>>;

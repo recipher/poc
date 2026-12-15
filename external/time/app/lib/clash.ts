@@ -6,6 +6,7 @@
 import { weekdayShortText } from "./days.ts";
 import { daysText } from "./policies.ts";
 import { stateNames, type TimeOffState } from "./time-off.ts";
+import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /** Another Worker's Standing Time off, by the days it counts. */
 export interface ClashingTimeOff {
@@ -32,19 +33,25 @@ export interface Clash {
  * of those, how many would be off with this one too ("With this, 3 of
  * Acme Robotics’s 7 are off on Wed 26 Aug."), then who, with what, and
  * how many days in common. Tinted when that's half the Account or more.
+ * Only the Worker's Working days by `calendar` clash, as any Time off
+ * counts them: a weekend inside leave in weeks clashes with nobody.
  */
 export function clashOf({
   account,
   size,
   dates,
+  calendar,
   others,
 }: {
   account: string;
   size: number;
   dates: readonly string[];
+  calendar: WorkingCalendar;
   others: readonly ClashingTimeOff[];
 }): Clash {
-  const mine = new Set(dates);
+  const mine = new Set(
+    dates.filter((date) => dayOf(calendar, date).kind === "working"),
+  );
   const offOn = new Map<string, Set<string>>();
   const lines: string[] = [];
   for (const timeOff of others) {

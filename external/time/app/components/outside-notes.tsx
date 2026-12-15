@@ -3,14 +3,22 @@ import { ExclamationTriangleIcon } from "@heroicons/react/20/solid";
 /**
  * What of a Worker's Standing Time off falls before their Start date or
  * after their Leaving date, in words (`outsideNotes`): it stays and keeps
- * counting, so it's said for someone to cancel or cut. Time's own, for My
+ * counting, so it's said for someone to cancel or cut; or, `label`led,
+ * what falls outside an Arrival's Window. Time's own, for My
  * time and a Worker's page in Team alike; nothing when there's none.
  */
-export function OutsideNotes({ notes }: { notes: readonly string[] }) {
+export function OutsideNotes({
+  notes,
+  label = "Outside employment",
+}: {
+  notes: readonly string[];
+  /** What they fall outside, naming the section. */
+  label?: string;
+}) {
   if (notes.length === 0) return null;
   return (
     <section
-      aria-label="Outside employment"
+      aria-label={label}
       className="flex gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-700 dark:bg-amber-950"
     >
       <ExclamationTriangleIcon

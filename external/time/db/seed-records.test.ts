@@ -11,7 +11,7 @@ import { readCarryOvers } from "../app/data/carry-overs.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createTimeOffReads } from "../app/data/time-off-reads.server.ts";
 import { carriedUseOf } from "../app/lib/carry-overs.ts";
-import { noCarryOver } from "../app/lib/policies.ts";
+import { doesNotCount, noCarryOver } from "../app/lib/policies.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededWorkers } from "./seeded-workers.ts";
 import { seedRecords } from "./seed-records.ts";
@@ -115,10 +115,17 @@ beforeAll(async () => {
 });
 
 describe("Time's seeded records", () => {
-  it("holds the Types, Study leave Archived, each with its Added Change", async () => {
+  it("holds the Types, Study leave Archived, each with its Added Change, parental leave's among them", async () => {
     expect(await policies.listTypes()).toEqual([
+      expect.objectContaining({ name: "Adoption leave", family: "leave" }),
       expect.objectContaining({ name: "Annual leave", family: "leave" }),
+      expect.objectContaining({ name: "Maternity leave", family: "leave" }),
       expect.objectContaining({ name: "Parental leave", family: "leave" }),
+      expect.objectContaining({ name: "Paternity leave", family: "leave" }),
+      expect.objectContaining({
+        name: "Shared parental leave",
+        family: "leave",
+      }),
       expect.objectContaining({
         name: "Study leave",
         family: "leave",
@@ -132,7 +139,7 @@ describe("Time's seeded records", () => {
       .select(["kind", "author"])
       .where("recordKind", "=", "type")
       .execute();
-    expect(changes.filter(({ kind }) => kind === "added")).toHaveLength(5);
+    expect(changes.filter(({ kind }) => kind === "added")).toHaveLength(9);
     expect(changes.filter(({ kind }) => kind === "archived")).toHaveLength(1);
   });
 
@@ -158,15 +165,17 @@ describe("Time's seeded records", () => {
         cap: number | null;
         expiryMonths: number | null;
         deficitCarries: boolean;
+        protectedBy: readonly unknown[];
       } = noCarryOver,
     ) => ({
       approval: true,
       backdating: "none",
-      allowance,
-      carryOver,
+      counting: { per: "leaveYear", allowance, carryOver },
     });
 
-    expect(held).toHaveLength(8);
+    // Parental leave's: the United Kingdom's, Cobalt Facilities' there,
+    // Germany's, Sweden's and the United States' (seed-parental-leave.test.ts).
+    expect(held).toHaveLength(12);
     expect(at(null)).toMatchObject({
       leaveYear: { day: 1, month: 1 },
       entries: {
@@ -174,26 +183,14 @@ describe("Time's seeded records", () => {
         Sickness: {
           approval: false,
           backdating: "unlimited",
-          allowance: null,
-          carryOver: noCarryOver,
+          counting: doesNotCount,
         },
         "Parental leave": {
           approval: true,
           backdating: "none",
-          allowance: null,
-          carryOver: noCarryOver,
+          counting: doesNotCount,
         },
         "Time off in lieu": annual(0),
-      },
-    });
-    expect(at("GB")).toMatchObject({
-      leaveYear: null,
-      entries: {
-        "Annual leave": annual(28, {
-          cap: 5,
-          expiryMonths: 3,
-          deficitCarries: false,
-        }),
       },
     });
     expect(at("NL")).toMatchObject({
@@ -207,6 +204,7 @@ describe("Time's seeded records", () => {
           cap: 3,
           expiryMonths: 3,
           deficitCarries: false,
+          protectedBy: [],
         }),
       },
     });
@@ -217,6 +215,7 @@ describe("Time's seeded records", () => {
           cap: 10,
           expiryMonths: null,
           deficitCarries: true,
+          protectedBy: [],
         }),
         "Time off in lieu": "withdrawn",
       },
@@ -228,12 +227,12 @@ describe("Time's seeded records", () => {
           cap: 5,
           expiryMonths: 6,
           deficitCarries: false,
+          protectedBy: [],
         }),
         Sickness: {
           approval: false,
           backdating: 7,
-          allowance: null,
-          carryOver: noCarryOver,
+          counting: doesNotCount,
         },
       },
     });
@@ -246,10 +245,11 @@ describe("Time's seeded records", () => {
           cap: 5,
           expiryMonths: 3,
           deficitCarries: false,
+          protectedBy: [],
         }),
       },
     });
-    for (const policy of [at("GB"), at("NL"), at("JP"), at("IE", acme)]) {
+    for (const policy of [at("NL"), at("JP"), at("IE", acme)]) {
       expect(Object.keys(policy!.entries)).toHaveLength(1);
     }
     expect(Object.keys(at("GT")!.entries)).toHaveLength(2);
@@ -261,6 +261,13 @@ describe("Time's seeded records", () => {
 
     for (const { madeBy } of held) expect(madeBy.name).toBe("System");
     expect(held).toEqual([
+      // Parental leave's (seed-parental-leave.test.ts).
+      expect.objectContaining({
+        worker: "Lena Hoffmann",
+        type: "Annual leave",
+        days: -15,
+        leaveYearStart: "2026-01-01",
+      }),
       expect.objectContaining({
         worker: "Nimal Perera",
         type: "Annual leave",
@@ -303,9 +310,18 @@ describe("Time's seeded records", () => {
     });
 
     // From two months back: last Leave year's, and the early days of
-    // this one's, are the Carry-overs' (below).
+    // this one's, are the Carry-overs' (below). Cobalt Facilities' are
+    // parental leave's (seed-parental-leave.test.ts).
+    const cobaltNames = new Set(
+      seededWorkers
+        .filter(
+          ({ accountId }) => accountId === seededAccount("Cobalt Facilities"),
+        )
+        .map(({ name }) => name),
+    );
     const around = (await timeOff()).filter(
-      ({ firstDay }) => firstDay >= "2026-04-15",
+      ({ firstDay, worker }) =>
+        firstDay >= "2026-04-15" && !cobaltNames.has(worker),
     );
     expect(around).toEqual([
       // Acme's, in the Netherlands: taken, a Half day, and booked.
@@ -465,12 +481,31 @@ describe("Time's seeded records", () => {
 
   describe("Carry-overs, made as the System makes them", () => {
     it("caps Oliver Bennett's at 5, expired on 31 March, part used and part lapsed", async () => {
+      // Made by the United Kingdom's rule, its Protected days kept by
+      // parental leave and Sickness, none of which he took.
+      const types = await policies.listTypes();
+      const kept = (name: string, expiryMonths: number) => ({
+        typeId: types.find((type) => type.name === name)!.id,
+        expiryMonths,
+      });
       expect(await annualCarriedOf("Oliver Bennett", "2026-12-31")).toEqual({
         carryOver: expect.objectContaining({
           yearFirstDay: "2025-01-01",
           yearLastDay: "2025-12-31",
           anchor: "2026-01-01",
-          rule: { cap: 5, expiryMonths: 3, deficitCarries: false },
+          rule: {
+            cap: 5,
+            expiryMonths: 3,
+            deficitCarries: false,
+            protectedBy: expect.arrayContaining([
+              kept("Sickness", 18),
+              kept("Maternity leave", 12),
+              kept("Paternity leave", 12),
+              kept("Adoption leave", 12),
+              kept("Shared parental leave", 12),
+              kept("Parental leave", 12),
+            ]),
+          },
           allowance: 28,
           leftOver: 8,
           days: 5,
@@ -517,11 +552,34 @@ describe("Time's seeded records", () => {
       ]);
     });
 
+    it("dates each Carry-over's Changes in the seed's world, made on its anchor day, not by the clock", async () => {
+      const carried = await annualCarriedOf("Hannah Price", "2026-12-31");
+      const { changes } = await readHistory(owner, {
+        record: "carry-over",
+        id: carried!.carryOver.id,
+      });
+
+      expect(
+        changes.map(({ kind, at }) => [
+          kind,
+          new Date(at).toISOString().slice(0, 10),
+        ]),
+      ).toEqual([
+        ["edited", today],
+        ["added", "2026-01-01"],
+      ]);
+    });
+
     it("leaves Sanne Visser's in the reminder window, to use by 30 June, with days still unused", async () => {
       expect(await annualCarriedOf("Sanne Visser", "2026-12-31")).toEqual({
         carryOver: expect.objectContaining({
           anchor: "2026-01-01",
-          rule: { cap: 5, expiryMonths: 6, deficitCarries: false },
+          rule: {
+            cap: 5,
+            expiryMonths: 6,
+            deficitCarries: false,
+            protectedBy: [],
+          },
           allowance: 27,
           leftOver: 4,
           days: 4,
@@ -542,7 +600,12 @@ describe("Time's seeded records", () => {
           yearFirstDay: "2025-04-01",
           yearLastDay: "2026-03-31",
           anchor: "2026-04-01",
-          rule: { cap: 3, expiryMonths: 3, deficitCarries: false },
+          rule: {
+            cap: 3,
+            expiryMonths: 3,
+            deficitCarries: false,
+            protectedBy: [],
+          },
           leftOver: 4,
           days: 3,
         }),
@@ -559,7 +622,12 @@ describe("Time's seeded records", () => {
     it("carries Rosa Tzul's deficit, and Sofía Morales's days, under the cap, for good", async () => {
       expect(await annualCarriedOf("Rosa Tzul", "2026-12-31")).toMatchObject({
         carryOver: {
-          rule: { cap: 10, expiryMonths: null, deficitCarries: true },
+          rule: {
+            cap: 10,
+            expiryMonths: null,
+            deficitCarries: true,
+            protectedBy: [],
+          },
           leftOver: -2,
           days: -2,
         },
@@ -596,13 +664,22 @@ describe("Time's seeded records", () => {
         .orderBy("workerCopies.name")
         .execute();
       // Besides those above, the other Workers on Policies that carry:
-      // Callum Reid's 5, all lapsed, and Héctor Cifuentes's 10, for good.
+      // Callum Reid's 5, all lapsed, Héctor Cifuentes's 10, for good, and
+      // 5 for each of Cobalt's, but Emily Carter and Jonas Weber, whose
+      // days left are all Protected (seed-parental-leave.test.ts).
       expect(carrying.map(({ name }) => name)).toEqual([
+        "Ashley Nguyen",
         "Callum Reid",
+        "Daniel Okafor",
+        "Erik Lindqvist",
         "Hannah Price",
         "Héctor Cifuentes",
         "Kenji Watanabe",
+        "Lena Hoffmann",
+        "Maja Nyström",
+        "Marcus Johnson",
         "Oliver Bennett",
+        "Priyanka Nair",
         "Rosa Tzul",
         "Sanne Visser",
         "Sofía Morales",

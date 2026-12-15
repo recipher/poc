@@ -6,6 +6,7 @@
  * every read, as nothing stores it.
  */
 import {
+  byCounting,
   fixedHolidays,
   type FloatingHolidaysTrouble,
   type Holidays,
@@ -128,8 +129,8 @@ export function resolveTimesheet<L extends PolicyLayer>(
 
 /**
  * Why Floating Holidays add nothing in `stack`: the Type they float into
- * is withdrawn by a layer, doesn't count against an Entitlement, or is
- * offered by no layer. Nothing when they're Fixed, or float into a Type
+ * is withdrawn by a layer, doesn't count against an Entitlement, counts
+ * per Arrival, or is offered by no layer. Nothing when they're Fixed, or float into a Type
  * that counts. A Type they float into is never Archived: Archiving it is
  * refused.
  */
@@ -143,15 +144,34 @@ export function floatingHolidaysTrouble(
       ? "withdrawn"
       : "notOffered";
   }
-  return countsIn(stack, holidays.typeId) ? undefined : "notCounting";
+  return byCounting<FloatingHolidaysTrouble | undefined>(
+    resolveType(stack, holidays.typeId)!.settings.counting,
+    {
+      none: () => "notCounting",
+      leaveYear: () => undefined,
+      arrival: () => "countsPerArrival",
+    },
+  );
 }
 
 /**
- * Whether the Type with `typeId` counts against an Entitlement in `stack`:
- * offered, with an Allowance, whether it's Archived or not.
+ * Whether the Type with `typeId` counts against an Entitlement per Leave
+ * year in `stack`, as Floating Holidays need: offered, whether it's
+ * Archived or not, and counting per Leave year.
  */
-export const countsIn = (stack: readonly PolicyLayer[], typeId: string) =>
-  (resolveType(stack, typeId)?.settings.allowance ?? null) !== null;
+export function countsPerLeaveYearIn(
+  stack: readonly PolicyLayer[],
+  typeId: string,
+) {
+  const resolved = resolveType(stack, typeId);
+  return resolved
+    ? byCounting(resolved.settings.counting, {
+        none: () => false,
+        leaveYear: () => true,
+        arrival: () => false,
+      })
+    : false;
+}
 
 /** Who a stack is for: a Worker's Country, Account and whether it's Archived. */
 export interface StackWorker {

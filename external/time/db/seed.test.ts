@@ -8,6 +8,120 @@ import type { DB } from "./types.ts";
 const owner = await testDb<DB>({ owner: true });
 
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
+const cobalt = "01KHHVYC00NXFW6B26SM9D5VRJ";
+
+/**
+ * The nine Workers on Cobalt Facilities that Time's parental leave is seen
+ * with, as #812's Workers table lists them, each Active, with no Leaving date, and started before the
+ * Leave year their leave begins in.
+ */
+const parentalLeaveWorkers = [
+  [
+    "01KXYD5200T9CS0AK6QT20N7G4",
+    "Emily Carter",
+    "Site supervisor",
+    "Leeds",
+    "GB",
+    "GB-ENG",
+    "emilycarter@recipher.co.uk",
+    "2019-09-02",
+  ],
+  [
+    "01KYR5480008MQMG7S7VEB2FQ5",
+    "Daniel Okafor",
+    "Electrician",
+    "London",
+    "GB",
+    "GB-ENG",
+    "danielokafor@recipher.co.uk",
+    "2021-01-11",
+  ],
+  [
+    "01KZHX3E00XEZ1B6V24PDXE4KM",
+    "Priyanka Nair",
+    "Surveyor",
+    "Bristol",
+    "GB",
+    "GB-ENG",
+    "priyankanair@recipher.co.uk",
+    "2022-05-16",
+  ],
+  [
+    "01M0BN2M0072S4QVJJT8WKRHAD",
+    "Lena Hoffmann",
+    "Carpenter",
+    "Berlin",
+    "DE",
+    "DE-BE",
+    "lenahoffmann@recipher.co.uk",
+    "2020-02-03",
+  ],
+  [
+    "01M15D1T00RE78Y286YMW861PQ",
+    "Jonas Weber",
+    "Electrician",
+    "Munich",
+    "DE",
+    "DE-BY",
+    "jonasweber@recipher.co.uk",
+    "2018-08-01",
+  ],
+  [
+    "01M1Z51000F41G34AYVTFAXKBN",
+    "Erik Lindqvist",
+    "Carpenter",
+    "Stockholm",
+    "SE",
+    "SE-AB",
+    "eriklindqvist@recipher.co.uk",
+    "2021-09-06",
+  ],
+  [
+    "01M2RX06001P29TTEPM78M5WCE",
+    "Maja Nyström",
+    "Surveyor",
+    "Gothenburg",
+    "SE",
+    "SE-O",
+    "majanystrom@recipher.co.uk",
+    "2022-03-07",
+  ],
+  [
+    "01M3JMZC0067A3XPZ2BB7X80RT",
+    "Marcus Johnson",
+    "Site supervisor",
+    "Chicago",
+    "US",
+    "US-IL",
+    "marcusjohnson@recipher.co.uk",
+    "2020-06-15",
+  ],
+  [
+    "01M4CCYJ00XC6TC5GDVZEJGCHW",
+    "Ashley Nguyen",
+    "Apprentice",
+    "Austin",
+    "US",
+    "US-TX",
+    "ashleynguyen@recipher.co.uk",
+    "2023-04-03",
+  ],
+].map(([id, name, role, location, country, region, email, startDate]) => ({
+  id,
+  name,
+  role,
+  status: "Active",
+  location,
+  country,
+  region,
+  email,
+  startDate,
+  leavingDate: null,
+  accountId: cobalt,
+  payGroupId: null,
+  archived: false,
+  version: 1,
+}));
 
 const workers = () =>
   owner.selectFrom("workerCopies").selectAll().orderBy("id").execute();
@@ -32,14 +146,14 @@ const countryYears = () =>
     .execute();
 
 describe("Time's seed", () => {
-  it("holds a Copy of the platform's 54 seeded Workers, 45 of them on its 8 seeded Accounts, at version 1, none Archived", async () => {
+  it("holds a Copy of the platform's 63 seeded Workers, 54 of them on its 8 seeded Accounts, at version 1, none Archived", async () => {
     const held = await workers();
     const accountIds = new Set((await accounts()).map(({ id }) => id));
 
-    expect(held).toHaveLength(54);
+    expect(held).toHaveLength(63);
     expect(
       held.filter(({ accountId }) => accountId && accountIds.has(accountId)),
-    ).toHaveLength(45);
+    ).toHaveLength(54);
     expect(held.filter(({ accountId }) => accountId === null)).toHaveLength(9);
     for (const worker of held) {
       expect(worker).toMatchObject({ archived: false, version: 1 });
@@ -67,6 +181,14 @@ describe("Time's seed", () => {
       archived: false,
       version: 1,
     });
+  });
+
+  it("holds the nine Workers on Cobalt Facilities that parental leave is seen with, as Worker seeds them", async () => {
+    const ids = new Set(parentalLeaveWorkers.map(({ id }) => id));
+
+    expect((await workers()).filter(({ id }) => ids.has(id))).toEqual(
+      parentalLeaveWorkers,
+    );
   });
 
   it("holds a Copy of the platform's 8 seeded Accounts, with their Owners, Regions and members, and no Closures or Worked Holidays", async () => {

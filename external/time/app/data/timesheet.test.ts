@@ -678,8 +678,7 @@ describe("a Week sheet", () => {
     await policies.setPolicyType(defaultId, added.value.id, {
       approval: true,
       backdating: "unlimited",
-      allowance: 25,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
     });
     // Annual leave all Tuesday, and Wednesday morning, still Requested.
     const requested = await timeOff.addTimeOff(

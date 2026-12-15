@@ -4,8 +4,10 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 import { useFetcher } from "react-router";
 
-import { daysText } from "../lib/policies";
-import type { RequestToDecideView } from "../lib/requests-to-decide.server";
+import type {
+  DecisionCard,
+  RequestToDecideView,
+} from "../lib/requests-to-decide.server";
 import { spanText } from "../lib/time-off";
 import {
   mostReasonCharacters,
@@ -66,10 +68,29 @@ export function RequestCard({
           {dates}
           <span className="text-muted-foreground">
             {" · "}
-            {daysText(request.days ?? 0)}
+            {request.daysText}
           </span>
         </p>
+        {request.arrival && <p>{request.arrival}</p>}
       </div>
+      <RequestLines request={request} />
+      {decider === "decide" ? (
+        <Decide ids={[request.id]} workerName={workerName} />
+      ) : (
+        <NotYours decider={decider} />
+      )}
+    </article>
+  );
+}
+
+/**
+ * What a request leaves, with any shortfall, the carried days it uses,
+ * its warnings, and who else of the Account is off then (tinted at half
+ * the Account, never a bar).
+ */
+function RequestLines({ request }: { request: RequestToDecideView }) {
+  return (
+    <>
       <div className="flex flex-col gap-1">
         {request.counts ? (
           request.leaves.map((line) => (
@@ -123,30 +144,159 @@ export function RequestCard({
           )}
         </div>
       )}
-      {decider === "decide" ? (
-        <Decide id={request.id} workerName={workerName} />
-      ) : (
-        <NotYours decider={decider} />
+    </>
+  );
+}
+
+/** A request's colour dot and Type. */
+function TypeName({ request }: { request: RequestToDecideView }) {
+  return (
+    <span className="flex items-center gap-2 font-medium">
+      <span
+        aria-hidden
+        className={cn(
+          "size-2.5 rounded-full",
+          typeColour(request.colour).solid,
+        )}
+      />
+      {request.typeName}
+    </span>
+  );
+}
+
+/**
+ * Everything Requested for one Arrival, of any Type, on one card: each
+ * with its dates, count, what it leaves and its warnings, and, when
+ * there are several, its own Approve and Decline beside "Approve all"
+ * and "Decline all", which decide each as its own Time off. While none of
+ * the Arrival's leave is Approved, it says approving accepts the Arrival
+ * too.
+ */
+export function ArrivalRequestsCard({
+  card,
+  workerName,
+  decider,
+}: {
+  card: Extract<DecisionCard, { kind: "arrival" }>;
+  workerName: string;
+  decider: Decider;
+}) {
+  const several = card.requests.length > 1;
+  return (
+    <article
+      aria-label={`Leave for ${card.arrival}`}
+      className="flex flex-col gap-3 rounded-lg border border-amber-500/50 bg-amber-500/5 p-4 text-sm"
+    >
+      <p className="font-medium">
+        {workerName} asks for leave: {card.arrival}
+      </p>
+      <ul className="flex flex-col gap-3">
+        {card.requests.map((request) => {
+          const dates = spanText({ ...request, lastDay: request.lastDay! });
+          return (
+            <li
+              key={request.id}
+              aria-label={`${request.typeName}, ${dates}`}
+              className="flex flex-col gap-2 border-t border-amber-500/30 pt-3"
+            >
+              <div className="flex flex-col gap-0.5">
+                <TypeName request={request} />
+                <p>
+                  {dates}
+                  <span className="text-muted-foreground">
+                    {" · "}
+                    {request.daysText}
+                  </span>
+                </p>
+              </div>
+              <RequestLines request={request} />
+              {several && decider === "decide" && (
+                <Decide ids={[request.id]} workerName={workerName} />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      {card.accepts && (
+        <p className="text-muted-foreground">
+          None of this Arrival’s leave is Approved yet: approving{" "}
+          {several ? "any of it" : "it"} accepts the Arrival too, so check any
+          certificate first. Time doesn’t keep it.
+        </p>
       )}
+      <div className="border-t border-amber-500/30 pt-3">
+        {decider === "decide" ? (
+          <Decide
+            ids={card.requests.map(({ id }) => id)}
+            workerName={workerName}
+          />
+        ) : (
+          <NotYours decider={decider} />
+        )}
+      </div>
     </article>
+  );
+}
+
+/** The fetcher "Approve all" and "Decline all" share with their notice. */
+const decideAllKey = "decide-all";
+
+/**
+ * Which requests "Approve all" or "Decline all" couldn't decide, as
+ * they'd been Cancelled or decided meanwhile, said where the page stays,
+ * since their card may be gone.
+ */
+export function UndecidedNotice() {
+  const fetcher = useFetcher<TimeOffFormResult>({ key: decideAllKey });
+  const result = fetcher.state === "idle" ? fetcher.data : undefined;
+  const undecided = result && "ok" in result ? result.undecided : undefined;
+  if (!undecided?.length) return null;
+  return (
+    <div
+      role="status"
+      className="rounded-md border border-amber-500/50 bg-amber-500/5 p-3 text-sm font-medium text-amber-700 dark:text-amber-400"
+    >
+      {undecided.map((line) => (
+        <p key={line}>{line}</p>
+      ))}
+    </div>
   );
 }
 
 /**
  * Approve, in one click, carrying no reason; or Decline, with an optional
- * reason the Worker reads and the History keeps.
+ * reason the Worker reads and the History keeps: for one request, or, as
+ * "Approve all" and "Decline all", for each of `ids`.
  */
-export function Decide({ id, workerName }: { id: string; workerName: string }) {
+export function Decide({
+  ids,
+  workerName,
+}: {
+  ids: readonly string[];
+  workerName: string;
+}) {
   const fieldId = useId();
-  const fetcher = useFetcher<TimeOffFormResult>();
+  const all = ids.length > 1;
+  const fetcher = useFetcher<TimeOffFormResult>(
+    all ? { key: decideAllKey } : undefined,
+  );
   const [declining, setDeclining] = useState(false);
   const result = fetcher.state === "idle" ? fetcher.data : undefined;
   const error = result && "errors" in result ? result.errors.form : undefined;
   const busy = fetcher.state !== "idle";
   return (
     <fetcher.Form method="post" className="flex flex-col gap-2">
-      <input type="hidden" name="intent" value="decide-time-off" />
-      <input type="hidden" name="id" value={id} />
+      {all ? (
+        <>
+          <input type="hidden" name="intent" value="decide-time-offs" />
+          <input type="hidden" name="ids" value={ids.join(",")} />
+        </>
+      ) : (
+        <>
+          <input type="hidden" name="intent" value="decide-time-off" />
+          <input type="hidden" name="id" value={ids[0]} />
+        </>
+      )}
       {declining ? (
         <div className="flex flex-col gap-2 rounded-md border bg-muted/40 p-3">
           <label htmlFor={fieldId} className="text-sm font-medium">
@@ -171,7 +321,7 @@ export function Decide({ id, workerName }: { id: string; workerName: string }) {
               value="decline"
               disabled={busy}
             >
-              Decline it
+              {all ? "Decline them all" : "Decline it"}
             </Button>
             <Button
               size="sm"
@@ -192,7 +342,7 @@ export function Decide({ id, workerName }: { id: string; workerName: string }) {
             value="approve"
             disabled={busy}
           >
-            Approve
+            {all ? "Approve all" : "Approve"}
           </Button>
           <Button
             size="sm"
@@ -200,7 +350,7 @@ export function Decide({ id, workerName }: { id: string; workerName: string }) {
             variant="outline"
             onClick={() => setDeclining(true)}
           >
-            Decline
+            {all ? "Decline all" : "Decline"}
           </Button>
         </div>
       )}

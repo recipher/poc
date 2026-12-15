@@ -9,6 +9,8 @@ import {
   type Adjustment,
   type Entitlement,
   entitlementOf,
+  coveredOf,
+  protectedAtEndOf,
   type StandingDay,
 } from "./balances.ts";
 import {
@@ -25,7 +27,7 @@ import {
   leaveYearOn,
   type LeaveYearBounds,
 } from "./leave-year.ts";
-import type { CarryOverRule, Type } from "./policies.ts";
+import { byCounting, type CarryOverRule, type Type } from "./policies.ts";
 
 /** One Type's Entitlement, this Leave year and the next. */
 export interface TypeEntitlement {
@@ -36,6 +38,8 @@ export interface TypeEntitlement {
   next: Entitlement;
   /** The carry-over rule today's Effective Policy sets for the Type. */
   rule: CarryOverRule;
+  /** The names of the rule's protecting Types, by id, where it has any. */
+  protectorNames?: Record<string, string>;
   /**
    * Whether each Leave year has a Carry-over out of it, so takes no
    * Adjustments (ADR 0073): one whose first day a closed year holds.
@@ -118,7 +122,12 @@ export function workerEntitlements({
     current,
     next,
     entitlements: policy.types.flatMap(({ type, settings }) => {
-      if (settings.allowance === null) return [];
+      const counting = byCounting(settings.counting, {
+        none: () => undefined,
+        leaveYear: (perYear) => perYear,
+        arrival: () => undefined,
+      });
+      if (!counting) return [];
       const own = adjustments.filter(({ typeId }) => typeId === type.id);
       const carried = carryOvers.filter(({ typeId }) => typeId === type.id);
       const employment = {
@@ -132,7 +141,7 @@ export function workerEntitlements({
       const held =
         floatingInto?.typeId === type.id ? floatingInto.held : undefined;
       const entitlement = entitlementOf({
-        allowance: settings.allowance,
+        allowance: counting.allowance,
         bounds: current,
         employment,
         adjustments: own,
@@ -157,7 +166,7 @@ export function workerEntitlements({
           type: { id: type.id, name: type.name },
           current: entitlement,
           next: entitlementOf({
-            allowance: settings.allowance,
+            allowance: counting.allowance,
             bounds: next,
             employment,
             adjustments: own,
@@ -165,7 +174,17 @@ export function workerEntitlements({
             use,
             held,
           }),
-          rule: settings.carryOver,
+          rule: counting.carryOver,
+          ...(counting.carryOver.protectedBy.length > 0
+            ? {
+                protectorNames: Object.fromEntries(
+                  counting.carryOver.protectedBy.map(({ typeId }) => [
+                    typeId,
+                    types.find(({ id }) => id === typeId)?.name ?? typeId,
+                  ]),
+                ),
+              }
+            : {}),
           closed: { current: closedAt(current), next: closedAt(next) },
           ...(goLive !== undefined && !entitlement.carryOvers
             ? { none: noCarryOverText(current, employment, goLive) }
@@ -174,8 +193,13 @@ export function workerEntitlements({
             ? {
                 forecast: forecastOf(
                   entitlement.days - used,
-                  settings.carryOver,
+                  counting.carryOver,
                   current,
+                  protectedAtEndOf(
+                    entitlement,
+                    current,
+                    coveredOf(counting.carryOver, current, days ?? []),
+                  ),
                 ),
               }
             : {}),

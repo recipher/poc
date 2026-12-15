@@ -16,7 +16,7 @@ import {
   type ComingYearEnd,
 } from "../lib/carry-overs-view";
 import { dayMonthText, shortDayText } from "../lib/days";
-import { carryOverText } from "../lib/policies";
+import { carryOverText, protectedDaysText } from "../lib/policies";
 import type { AdjustedCell } from "./adjustment-dialog";
 import { WorkerPlace } from "./worker-place";
 
@@ -34,21 +34,59 @@ function usedText({ lapse, unused, expired }: CarriedUse) {
   return expired ? "all used" : "all in use";
 }
 
-/** The use-by column: the expiry date and what's unused, lapsed or all used. */
+/**
+ * The use-by column: the expiry date and what's unused, lapsed or all
+ * used, then the same of each part of its Protected days, on a line each,
+ * its year given where it's past the Leave year the Worker is in.
+ */
 function UseBy({ row }: { row: CarryOverRow }) {
-  const { carryOver, use, wantsLook } = row;
-  if (carryOver.days <= 0 || !use) return <>–</>;
+  const { carryOver, use, looks, partUses, current } = row;
+  const parts = carryOver.protectedDays ?? [];
+  const ordinary = carryOver.days > 0 && use;
+  // A part that kept nothing is stored, as the rule it was fixed by, but
+  // not shown.
+  if (!ordinary && parts.every(({ days }) => days === 0)) return <>–</>;
   return (
     <>
-      {use.expiryDate === null ? "never expire" : dayMonthText(use.expiryDate)}
-      <span
-        className={cn(
-          "block text-xs",
-          wantsLook ? amber : "text-muted-foreground",
-        )}
-      >
-        {usedText(use)}
-      </span>
+      {ordinary && (
+        <span className="block">
+          {use.expiryDate === null
+            ? "never expire"
+            : dayMonthText(use.expiryDate)}
+          <span
+            className={cn(
+              "block text-xs",
+              looks.ordinary ? amber : "text-muted-foreground",
+            )}
+          >
+            {usedText(use)}
+          </span>
+        </span>
+      )}
+      {parts.map((part, index) => {
+        const partUse = partUses[index]!;
+        if (part.days === 0) return null;
+        return (
+          <span
+            key={`${part.protectorTypeId}-${part.useBy}-${part.passing}`}
+            className="block"
+          >
+            {part.useBy === null
+              ? "kept for good"
+              : part.useBy > current.end
+                ? shortDayText(part.useBy)
+                : dayMonthText(part.useBy)}
+            <span
+              className={cn(
+                "block text-xs",
+                looks.parts[index] ? amber : "text-muted-foreground",
+              )}
+            >
+              {usedText(partUse)}
+            </span>
+          </span>
+        );
+      })}
     </>
   );
 }
@@ -182,9 +220,9 @@ export function CarryOversView({
 
 /**
  * One Worker's Carry-over of one Type: the Worker named on their first
- * row, spanning `span` rows, none on the rest. The row is highlighted
- * while hovered, and its Adjust, an icon alone named by its label, shows
- * while the row is hovered or focused.
+ * row, spanning `span` rows, none on the rest. Its Adjust, an icon alone
+ * named by its label, shows while the row is hovered or focused; the row
+ * itself isn't highlighted, as a Worker's rows are grouped.
  */
 function CarryOverTableRow({
   row,
@@ -212,7 +250,7 @@ function CarryOverTableRow({
     <tr
       aria-label={`${worker.name}, ${entitlement.type.name}`}
       className={cn(
-        "group hover:bg-muted/50",
+        "group",
         span > 0 ? "border-t" : "border-t border-dashed border-border/60",
       )}
     >
@@ -237,8 +275,23 @@ function CarryOverTableRow({
         )}
       </td>
       <td className={td}>{leftCell(carryOver.leftOver)}</td>
-      <td className={cn(td, "font-medium")}>
-        {carryOver.days === 0 ? "0" : signedText(carryOver.days)}
+      <td className={cn(td, "whitespace-nowrap")}>
+        <span className="font-medium">
+          {carryOver.days === 0 ? "0" : signedText(carryOver.days)}
+        </span>
+        {(carryOver.protectedDays ?? [])
+          .filter(({ days }) => days > 0)
+          .map((part) => (
+            <span
+              key={`${part.protectorTypeId}-${part.useBy}-${part.passing}`}
+              className="block"
+            >
+              <span className="font-medium">{signedText(part.days)}</span>{" "}
+              <span className="text-xs text-muted-foreground">
+                protected by {part.protectorName}
+              </span>
+            </span>
+          ))}
       </td>
       <td className={cn(td, "whitespace-nowrap")}>
         {cappedOff > 0
@@ -254,10 +307,20 @@ function CarryOverTableRow({
       </td>
       <td className="max-w-56 py-2 pr-4 align-top text-xs text-muted-foreground">
         {carryOverText(carryOver.rule, ", ")}
-        {row.policyChanged && (
-          <span className={cn("block", amber)}>
-            The Policy has changed since
+        {carryOver.rule.protectedBy.length > 0 && (
+          <span className="block">
+            Protected days kept by{" "}
+            {protectedDaysText(
+              carryOver.rule.protectedBy,
+              (typeId) =>
+                carryOver.protectedDays?.find(
+                  ({ protectorTypeId }) => protectorTypeId === typeId,
+                )?.protectorName,
+            )}
           </span>
+        )}
+        {row.policyChanged && (
+          <span className={cn("block", amber)}>{row.policyChanged}</span>
         )}
       </td>
       <td className="max-w-64 py-2 pr-4 align-top">

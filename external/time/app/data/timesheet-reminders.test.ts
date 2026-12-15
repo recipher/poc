@@ -141,8 +141,7 @@ beforeAll(async () => {
   await policies.setPolicyType(id, annual.id, {
     approval: true,
     backdating: "unlimited",
-    allowance: 25,
-    carryOver: noCarryOver,
+    counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
   });
   await owner
     .updateTable("workerCopies")

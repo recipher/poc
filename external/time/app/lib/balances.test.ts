@@ -17,7 +17,7 @@ import {
 import type { CarryOver, YearEnd } from "./carry-overs.ts";
 import type { HeldHolidays } from "./floating-holidays.ts";
 import { leaveYearBounds } from "./leave-year.ts";
-import { noCarryOver } from "./policies.ts";
+import { doesNotCount, noCarryOver } from "./policies.ts";
 
 // Entitlements and Balances (ADR 0069): worked out from today's
 // Policy, nothing stored.
@@ -358,7 +358,7 @@ describe("An Entitlement's sum", () => {
       yearFirstDay: "2025-01-01",
       yearLastDay: "2025-12-31",
       anchor: "2026-01-01",
-      rule: { cap: 3, expiryMonths: 3, deficitCarries: false },
+      rule: { cap: 3, expiryMonths: 3, deficitCarries: false, protectedBy: [] },
       allowance: 28,
       leftOver: 4,
       days: 3,
@@ -415,8 +415,7 @@ const types = [
     settings: {
       approval: true,
       backdating: "none",
-      allowance: 25,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
     },
   },
   {
@@ -424,8 +423,7 @@ const types = [
     settings: {
       approval: true,
       backdating: "none",
-      allowance: 0,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance: 0, carryOver: noCarryOver },
     },
   },
   {
@@ -433,8 +431,7 @@ const types = [
     settings: {
       approval: false,
       backdating: "unlimited",
-      allowance: null,
-      carryOver: noCarryOver,
+      counting: doesNotCount,
     },
   },
 ] as const;
@@ -481,7 +478,7 @@ const carryOver = (
   yearFirstDay: "2025-01-01",
   yearLastDay: "2025-12-31",
   anchor: "2026-01-01",
-  rule: { cap: 5, expiryMonths, deficitCarries: true },
+  rule: { cap: 5, expiryMonths, deficitCarries: true, protectedBy: [] },
   allowance,
   leftOver: days,
   days,
@@ -642,7 +639,16 @@ describe("A Worker's Balances at the Leave year's end", () => {
           ...entry,
           settings: {
             ...entry.settings,
-            carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+            counting: {
+              per: "leaveYear" as const,
+              allowance: 25,
+              carryOver: {
+                cap: 5,
+                expiryMonths: 3,
+                deficitCarries: false,
+                protectedBy: [],
+              },
+            },
           },
         }
       : entry,
@@ -681,6 +687,56 @@ describe("A Worker's Balances at the Leave year's end", () => {
     expect(lieu2026!.yearEnd).toBeUndefined();
     expect(balances(2026, "2026-12-31")[0]!.yearEnd).toMatchObject({
       ended: false,
+    });
+  });
+
+  it("forecast the days the year's protecting leave would newly protect, beyond the cap", () => {
+    // Maternity leave protects Annual leave for 12 months: 10 of its
+    // Working days in 2026, from leave for an Arrival, and 1 in 2025.
+    const protecting = carrying.map((entry) =>
+      entry.type.id === "annual" && entry.settings.counting.per === "leaveYear"
+        ? {
+            ...entry,
+            settings: {
+              ...entry.settings,
+              counting: {
+                ...entry.settings.counting,
+                carryOver: {
+                  ...entry.settings.counting.carryOver,
+                  protectedBy: [{ typeId: "maternity", expiryMonths: 12 }],
+                },
+              },
+            },
+          }
+        : entry,
+    );
+    const maternity = (date: string) => ({
+      typeId: "maternity",
+      state: "approved" as const,
+      date,
+      amount: 1,
+    });
+    const [annual2026] = balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types: protecting,
+      year: 2026,
+      startDate: "2020-03-01",
+      days,
+      protectingDays: [
+        maternity("2025-12-31"),
+        ...[5, 6, 7, 8, 9, 12, 13, 14, 15, 16].map((day) =>
+          maternity(`2026-10-${String(day).padStart(2, "0")}`),
+        ),
+      ],
+      today: "2026-10-01",
+    });
+
+    // 20.5 left: 10 protected, then 5 carried by the cap.
+    expect(annual2026!.yearEnd).toMatchObject({
+      left: 20.5,
+      protected: 10,
+      carried: 5,
+      lapse: 5.5,
     });
   });
 
@@ -1505,5 +1561,209 @@ describe("A Leave year's end in words", () => {
       when: "When the year ended:",
       what: "2 days over were written off",
     });
+  });
+});
+
+describe("An Entitlement with Protected days", () => {
+  // 5 carried for 3 months, 3 kept for Sickness passing through to 30
+  // June, and 20 newly kept for Maternity leave to 31 December 2027.
+  const withParts: CarryOver = {
+    ...carryOver(5, 25, 3),
+    leftOver: 28,
+    protectedDays: [
+      {
+        protectorTypeId: "sickness",
+        protectorName: "Sickness",
+        passing: true,
+        expiryMonths: 18,
+        useBy: "2026-06-30",
+        days: 3,
+        remindedAt: null,
+      },
+      {
+        protectorTypeId: "maternity",
+        protectorName: "Maternity leave",
+        passing: false,
+        expiryMonths: 24,
+        useBy: "2027-12-31",
+        covered: 40,
+        coveredInWeeks: 40,
+        days: 20,
+        remindedAt: null,
+      },
+    ],
+  };
+  const entitlement = (today: string) =>
+    entitlementOf({
+      allowance: 25,
+      bounds: year2026,
+      employment: { startDate: "2020-03-01" },
+      carryOvers: [withParts],
+      use: {
+        days: [
+          {
+            typeId: "annual",
+            state: "approved",
+            date: "2026-01-19",
+            amount: 1,
+          },
+        ],
+        today,
+      },
+    });
+
+  it("adds each part to the sum, and takes off what lapsed of them", () => {
+    expect(sumText(entitlement("2026-02-09"))).toBe(
+      "25 +5 carried +3 protected +20 protected",
+    );
+    expect(sumText(entitlement("2026-07-01"))).toBe(
+      "25 +5 carried +3 protected +20 protected −7 lapsed",
+    );
+  });
+
+  it("says how each part is made up and used, in sentences", () => {
+    expect(madeUpText("Annual leave", entitlement("2026-02-09"))).toEqual([
+      "The Policy gives 25 days of Annual leave a Leave year.",
+      "5 days carried over from the Leave year to 31 Dec 2025: all that was left beside the Protected days.",
+      "Carried-over days are used first, until 31 Mar 2026. Time off up to then uses 1 day of them, so 4 days will lapse unless more is taken by then.",
+      "3 days protected by Sickness, passed through from the Leave year to 31 Dec 2025.",
+      "They’re used before this year’s own, until 30 Jun 2026: 3 days will lapse unless taken by then.",
+      "20 days protected by Maternity leave from the Leave year to 31 Dec 2025.",
+      "They’re used after this year’s own, and what’s left of them carries over, to use by 31 Dec 2027.",
+    ]);
+  });
+});
+
+describe("What a request leaves of Protected days", () => {
+  // 5 carried to 31 March, 3 kept for Sickness passing through to 30
+  // June, and 20 kept for Maternity leave to 31 December 2027. Standing
+  // Time off in 2026 uses 1 of the 5 by 31 March, 1.5 of the 3 by 30
+  // June, and the rest of it comes from this year's own 25, leaving 23.
+  const protectedCarryOver: CarryOver = {
+    ...carryOver(5, 25, 3),
+    leftOver: 28,
+    protectedDays: [
+      {
+        protectorTypeId: "sickness",
+        protectorName: "Sickness",
+        passing: true,
+        expiryMonths: 18,
+        useBy: "2026-06-30",
+        days: 3,
+        remindedAt: null,
+      },
+      {
+        protectorTypeId: "maternity",
+        protectorName: "Maternity leave",
+        passing: false,
+        expiryMonths: 24,
+        useBy: "2027-12-31",
+        covered: 40,
+        coveredInWeeks: 0,
+        days: 20,
+        remindedAt: null,
+      },
+    ],
+  };
+  const balancesWith = (standing: readonly StandingDay[] = days) =>
+    balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types,
+      year: 2026,
+      startDate: "2020-03-01",
+      days: standing,
+      today: "2026-02-09",
+      carryOvers: [protectedCarryOver],
+    });
+
+  it("takes from the days soonest to lapse, each up to its date, then this year's, then Protected days that outlast it", () => {
+    expect(
+      leavesOf(balancesWith(), "annual", [
+        { date: "2026-05-04", amount: 1 },
+        { date: "2026-05-05", amount: 1 },
+      ])[0]!.pots,
+    ).toEqual({
+      carried: [
+        {
+          days: 0,
+          from: 4,
+          to: 4,
+          expiryDate: "2026-03-31",
+          afterExpiry: true,
+        },
+        {
+          days: 1.5,
+          from: 1.5,
+          to: 0,
+          expiryDate: "2026-06-30",
+          afterExpiry: false,
+          protectedBy: "Sickness",
+        },
+      ],
+      thisYears: { days: 0.5, from: 23, to: 22.5 },
+    });
+    expect(
+      leavesOf(balancesWith(), "annual", [
+        { date: "2026-07-01", amount: 25 },
+      ])[0]!.pots,
+    ).toMatchObject({
+      thisYears: { days: 23, from: 23, to: 0 },
+      outlasting: [
+        {
+          days: 2,
+          from: 20,
+          to: 18,
+          expiryDate: "2027-12-31",
+          afterExpiry: false,
+          protectedBy: "Maternity leave",
+        },
+      ],
+    });
+  });
+
+  it("says each part's pot, and warns of those that will lapse", () => {
+    const [leaves] = leavesOf(balancesWith(), "annual", [
+      { date: "2026-03-02", amount: 1 },
+      { date: "2026-07-01", amount: 24 },
+    ]);
+    expect(leavesText("Annual leave", [leaves!])).toEqual({
+      leaves: [
+        "1 from carried over (use by 31 Mar): 4 → 3 left",
+        "0 from protected by Sickness (use by 30 Jun): 1.5 → 1.5 left",
+        "23 from this year’s: 23 → 0 left",
+        "1 from protected by Maternity leave (use by 31 Dec 2027): 20 → 19 left",
+      ],
+      warnings: [
+        "Days after 31 Mar can’t come from carried over: 3 days carried over will lapse after 31 Mar 2026.",
+        "Days after 30 Jun can’t come from those protected by Sickness: 1.5 days protected by Sickness will lapse after 30 Jun 2026.",
+      ],
+    });
+  });
+
+  it("tells an Approver the Protected days a request uses that would otherwise lapse", () => {
+    const request = [
+      { date: "2026-05-04", amount: 1 },
+      { date: "2026-05-05", amount: 1 },
+    ];
+    const standing: StandingDay[] = [
+      ...days,
+      ...request.map(({ date, amount }) => ({
+        typeId: "annual",
+        state: "requested" as const,
+        date,
+        amount,
+      })),
+    ];
+    expect(
+      carriedUsedText(
+        balancesWith(standing),
+        "annual",
+        request,
+        standing,
+        "2026-02-09",
+      ),
+    ).toEqual([
+      "Uses 1.5 days protected by Sickness, which lapse after 30 Jun 2026.",
+    ]);
   });
 });

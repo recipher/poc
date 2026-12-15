@@ -29,8 +29,7 @@ const unknown = "01KZ00000000000000000000ZZ";
 const annual: TypeSettings = {
   approval: true,
   backdating: "none",
-  allowance: 25,
-  carryOver: noCarryOver,
+  counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
 };
 
 /** Adds a Type, failing the case if it's refused. */
@@ -308,7 +307,7 @@ describe("the list of Policies", () => {
 
     const list = await data.listPolicies();
 
-    expect(list[0]).toMatchObject({ country: null, workers: 54 });
+    expect(list[0]).toMatchObject({ country: null, workers: 63 });
     const doIndex = list.findIndex((entry) => entry.country === "DO");
     const ec = list.filter((entry) => entry.country === "EC");
     expect(list.findIndex((entry) => entry.country === "EC")).toBeGreaterThan(
@@ -336,21 +335,31 @@ describe("the list of Policies", () => {
       (await data.workersUnder((await data.policyAt("GB", null))!)).workers.map(
         ({ name }) => name,
       ),
-    ).toEqual(["Callum Reid", "Hannah Price", "Oliver Bennett"]);
+    ).toEqual([
+      "Callum Reid",
+      "Daniel Okafor",
+      "Emily Carter",
+      "Hannah Price",
+      "Oliver Bennett",
+      "Priyanka Nair",
+    ]);
   });
 
   it("gives the Workers under a Policy a page at a time, the last for a page past the end", async () => {
     const policy = (await data.policyAt("GB", null))!;
 
     const first = await data.workersUnder(policy, { size: 2 });
-    expect(first).toMatchObject({ page: 1, pages: 2, total: 3 });
+    expect(first).toMatchObject({ page: 1, pages: 3, total: 6 });
     expect(first.workers.map(({ name }) => name)).toEqual([
       "Callum Reid",
-      "Hannah Price",
+      "Daniel Okafor",
     ]);
     const past = await data.workersUnder(policy, { page: 5, size: 2 });
-    expect(past).toMatchObject({ page: 2, pages: 2, total: 3 });
-    expect(past.workers.map(({ name }) => name)).toEqual(["Oliver Bennett"]);
+    expect(past).toMatchObject({ page: 3, pages: 3, total: 6 });
+    expect(past.workers.map(({ name }) => name)).toEqual([
+      "Oliver Bennett",
+      "Priyanka Nair",
+    ]);
   });
 
   it("has nobody under an Account Policy while its Account is Archived", async () => {

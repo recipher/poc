@@ -18,7 +18,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { dayNumber, partsOf } from "../lib/days.ts";
 import type { EffectivePolicy } from "../lib/effective-policy.ts";
-import type { Family } from "../lib/policies.ts";
+import type { ArrivalUnit, Family } from "../lib/policies.ts";
 import {
   type CountedDay,
   type OutsideEmployment,
@@ -45,8 +45,15 @@ export interface TimeOff {
   lastDay: string | null;
   startsAfternoon: boolean;
   endsMorning: boolean;
-  /** The Working days it counts, or `null` while it has no end date. */
+  /** The days it counts, in `unit`, or `null` while it has no end date. */
   days: number | null;
+  /**
+   * What its days count (ADR 0084): calendar days, for leave for an
+   * Arrival counted in weeks, else Working days.
+   */
+  unit: ArrivalUnit;
+  /** The Arrival it's for, which never changes, or `null` for none. */
+  arrivalId: string | null;
 }
 
 /** The other Time off new Time off would share a half day with. */
@@ -102,6 +109,7 @@ export const writtenColumns = [
   "version",
   "updatedAt",
   "updatedBy",
+  "arrivalId",
 ] as const;
 
 /** A `time_off` row as a write gives it back. */
@@ -117,6 +125,25 @@ export interface WrittenTimeOff {
   version: number;
   updatedAt: Date;
   updatedBy: Author;
+  arrivalId: string | null;
+}
+
+/**
+ * What the days of Time off with `arrivalId` and `typeId` count, read on
+ * `on`: the unit its Arrival fixed for the Type, else Working days.
+ */
+export async function unitOf(
+  on: Kysely<DB>,
+  { arrivalId, typeId }: { arrivalId: string | null; typeId: string },
+): Promise<ArrivalUnit> {
+  if (arrivalId === null) return "days";
+  const row = await on
+    .selectFrom("arrivalTypes")
+    .select("unit")
+    .where("arrivalId", "=", arrivalId)
+    .where("typeId", "=", typeId)
+    .executeTakeFirst();
+  return row?.unit ?? "days";
 }
 
 /** Time off as its Events carry it, whole, with the days it counts. */
@@ -140,8 +167,16 @@ export function timeOffRecordOf(
   };
 }
 
-/** The fields Time off's Changes hold: Type, state, dates, Half days and days. */
-export const changeFields = (row: WrittenTimeOff, days: number | null) => ({
+/**
+ * The fields Time off's Changes hold: Type, state, dates, Half days and
+ * days, and, for leave for an Arrival, the Arrival and the unit its days
+ * are in.
+ */
+export const changeFields = (
+  row: WrittenTimeOff,
+  days: number | null,
+  unit: ArrivalUnit = "days",
+) => ({
   id: row.id,
   version: row.version,
   typeId: row.typeId,
@@ -151,6 +186,7 @@ export const changeFields = (row: WrittenTimeOff, days: number | null) => ({
   startsAfternoon: row.startsAfternoon,
   endsMorning: row.endsMorning,
   days,
+  ...(row.arrivalId === null ? {} : { arrivalId: row.arrivalId, unit }),
 });
 
 /** A written row's span, its dates and Half days. */
@@ -354,6 +390,13 @@ export const timeOffQuery = (on: Kysely<DB>) =>
       "timeOff.lastDay",
       "timeOff.startsAfternoon",
       "timeOff.endsMorning",
+      "timeOff.arrivalId",
+      eb
+        .selectFrom("arrivalTypes")
+        .select("arrivalTypes.unit")
+        .whereRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
+        .whereRef("arrivalTypes.typeId", "=", "timeOff.typeId")
+        .as("unit"),
       eb
         .selectFrom("timeOffDays")
         .select((days) => days.fn.sum<string>("amount").as("days"))
@@ -364,12 +407,15 @@ export const timeOffQuery = (on: Kysely<DB>) =>
 /** A row of `timeOffQuery` as a `TimeOff`. */
 export const timeOffOf = ({
   days,
+  unit,
   ...row
 }: {
   days: string | null;
-} & Omit<TimeOff, "days">): TimeOff => ({
+  unit: ArrivalUnit | null;
+} & Omit<TimeOff, "days" | "unit">): TimeOff => ({
   ...row,
   days: row.lastDay === null ? null : Number(days ?? 0),
+  unit: unit ?? "days",
 });
 
 /**
@@ -391,7 +437,8 @@ export const lockedRow = (
 /**
  * Adds the Edited Change `by` made to Time off, from `before` to `after`,
  * with its `reason`, if any, and `Time off changed` in the outbox, whose
- * `before` holds what the Change's does (ADR 0019).
+ * `before` holds what the Change's does (ADR 0019), and `unit` what its
+ * days count, nothing of its Arrival.
  */
 export async function announceChanged(
   trx: Transaction<DB>,
@@ -412,13 +459,14 @@ export async function announceChanged(
     reason?: string;
   },
 ): Promise<void> {
+  const unit = await unitOf(trx, after);
   const changedBefore = await addChange(trx, {
     record: "time-off",
     kind: "edited",
     by,
     ...(reason ? { reason } : {}),
-    before: changeFields(before, beforeDays),
-    after: changeFields(after, afterDays),
+    before: changeFields(before, beforeDays, unit),
+    after: changeFields(after, afterDays, unit),
   });
   await addToOutbox(trx, {
     source: timeSource,
@@ -430,6 +478,7 @@ export async function announceChanged(
       ...(changedBefore ? { before: changedBefore } : {}),
       ...(reason ? { reason } : {}),
       typeName,
+      unit,
     },
   } satisfies TimeOffEvent);
 }

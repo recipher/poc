@@ -9,6 +9,10 @@ import {
   type AdjustedCell,
 } from "../components/adjustment-dialog";
 import { adjustmentAction } from "../data/adjustment-actions.server";
+import {
+  ArrivalAdjustmentDialog,
+  type AdjustedArrival,
+} from "../components/arrival-adjustment-dialog";
 import { CarryOversView } from "../components/carry-overs-view";
 import { WorkerPlace } from "../components/worker-place";
 import {
@@ -29,6 +33,7 @@ import {
 } from "../lib/search";
 import { requirePolicies } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
+import { countedText } from "../lib/units";
 
 import type { Route } from "./+types/policies-entitlements";
 
@@ -47,7 +52,9 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   const policies = context.get(policiesDataContext);
   const today = context.get(todayContext);
   const [page, carryOvers] = await Promise.all([
-    entitlementsPageData(entitlements, policies, search, today),
+    entitlementsPageData(entitlements, policies, search, today, (id, years) =>
+      context.get(timeDataContext).workingCalendarInput(id, years),
+    ),
     carryOversViewData(entitlements, policies, search.query, today),
   ]);
   const chosen = search.worker
@@ -75,6 +82,12 @@ export function meta() {
 const signedDays = (days: number) =>
   `${signedText(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
 
+/** What an Adjustment to an Arrival did to its Window, if anything. */
+const windowChangeText = (extension: number | null) =>
+  extension === null
+    ? ""
+    : `, Window ${extension < 0 ? "shortened" : "extended"} by ${countedText(extension, "weeks")}`;
+
 /**
  * The status line of a cell on `today`: of the Carry-over into its Leave
  * year, the one thing most worth knowing.
@@ -84,6 +97,59 @@ function statusOf({ carryOvers = [], uses }: Entitlement, today: string) {
   return index < 0
     ? undefined
     : carryOverStatusOf(carryOvers[index]!, uses?.[index], today);
+}
+
+type ListedArrival = AdjustedArrival["arrival"];
+
+/**
+ * A Worker's Arrivals beside their yearly Types: a button for each Type
+ * and Arrival with a fixed setting, opening its Adjustment dialog, those
+ * whose Window has ended behind "Ended Arrivals".
+ */
+function ArrivalsCell({
+  row,
+  adjust,
+}: {
+  row: { name: string; arrivals: ListedArrival[] };
+  adjust: (arrival: ListedArrival) => void;
+}) {
+  if (row.arrivals.length === 0) {
+    return <span className="block px-2 py-1.5 text-muted-foreground">–</span>;
+  }
+  const button = (arrival: ListedArrival) => (
+    <button
+      key={`${arrival.arrivalId}-${arrival.typeId}`}
+      type="button"
+      aria-label={`Adjust ${row.name}’s ${arrival.typeName}, ${arrival.arrival}: ${arrival.figure}`}
+      className="block w-full rounded px-2 py-1.5 text-left hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
+      onClick={() => adjust(arrival)}
+    >
+      <span className="block font-medium whitespace-nowrap">
+        {arrival.typeName}
+      </span>
+      <span className="block text-xs whitespace-nowrap text-muted-foreground">
+        {arrival.when}
+      </span>
+      <span className="block text-xs whitespace-nowrap tabular-nums">
+        {arrival.figure}
+      </span>
+    </button>
+  );
+  const current = row.arrivals.filter(({ ended }) => !ended);
+  const ended = row.arrivals.filter(({ ended }) => ended);
+  return (
+    <div className="flex flex-col">
+      {current.map(button)}
+      {ended.length > 0 && (
+        <details>
+          <summary className="cursor-pointer px-2 py-1 text-xs text-muted-foreground">
+            Ended Arrivals
+          </summary>
+          {ended.map(button)}
+        </details>
+      )}
+    </div>
+  );
 }
 
 /**
@@ -103,6 +169,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
     filter,
     types,
     rows,
+    anyArrivals,
     made,
     carryOvers,
     today,
@@ -111,6 +178,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [cell, setCell] = useState<AdjustedCell>();
+  const [arrivalCell, setArrivalCell] = useState<AdjustedArrival>();
   const search: EntitlementsSearch = {
     query,
     page,
@@ -223,6 +291,11 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                           {type.name}
                         </th>
                       ))}
+                      {anyArrivals && (
+                        <th className="py-2 pr-4 font-medium whitespace-nowrap">
+                          Arrivals
+                        </th>
+                      )}
                     </tr>
                   </thead>
                   <tbody className="divide-y">
@@ -310,6 +383,19 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                             </td>
                           );
                         })}
+                        {anyArrivals && (
+                          <td className="p-0.5 pr-4 align-top">
+                            <ArrivalsCell
+                              row={row}
+                              adjust={(arrival) =>
+                                setArrivalCell({
+                                  worker: { id: row.id, name: row.name },
+                                  arrival,
+                                })
+                              }
+                            />
+                          </td>
+                        )}
                       </tr>
                     ))}
                   </tbody>
@@ -358,11 +444,17 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                     className="flex items-baseline gap-3 py-2"
                   >
                     <span className="w-20 shrink-0 font-medium tabular-nums">
-                      {signedDays(adjustment.days)}
+                      {"arrival" in adjustment
+                        ? adjustment.amount === null
+                          ? "–"
+                          : `${adjustment.amount < 0 ? "−" : "+"}${countedText(adjustment.amount, adjustment.unit)}`
+                        : signedDays(adjustment.days)}
                     </span>
                     <span className="flex-1">
-                      {adjustment.workerName}, {adjustment.typeName}, Leave year
-                      from {shortDayText(adjustment.leaveYearStart)}
+                      {adjustment.workerName}, {adjustment.typeName},{" "}
+                      {"arrival" in adjustment
+                        ? `${adjustment.arrival}${windowChangeText(adjustment.extension)}`
+                        : `Leave year from ${shortDayText(adjustment.leaveYearStart)}`}
                       <span className="block text-xs text-muted-foreground">
                         “{adjustment.reason}”, {adjustment.madeBy.name},{" "}
                         {shortDayText(adjustment.madeAt.slice(0, 10))}
@@ -385,6 +477,10 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
         </>
       )}
       <AdjustmentDialog cell={cell} onClose={() => setCell(undefined)} />
+      <ArrivalAdjustmentDialog
+        adjusted={arrivalCell}
+        onClose={() => setArrivalCell(undefined)}
+      />
     </div>
   );
 }

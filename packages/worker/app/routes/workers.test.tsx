@@ -163,7 +163,7 @@ describe("Workers", () => {
     });
     fireEvent.submit(screen.getByRole("search"));
 
-    // The list holds all 54 Workers before the search, 9 Plumbers after.
+    // The list holds all 63 Workers before the search, 9 Plumbers after.
     await waitFor(() =>
       expect(within(workerList()).getAllByRole("link")).toHaveLength(9),
     );

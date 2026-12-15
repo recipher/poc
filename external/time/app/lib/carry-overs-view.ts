@@ -12,6 +12,7 @@ import {
   unusedExpiring,
   type CarriedUse,
   type CarryOver,
+  protectedTotalOf,
   type YearEnd,
 } from "./carry-overs.ts";
 import {
@@ -20,7 +21,7 @@ import {
   type CarryOverHistory,
   carryOverStatusOf,
   missedOf,
-  sameRule,
+  policyChangedText,
 } from "./carry-overs-explained.ts";
 import type { TypeEntitlement, WorkerEntitlements } from "./entitlements.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
@@ -42,7 +43,8 @@ export interface CarryOverSource extends WorkerEntitlements {
 
 /**
  * A row of the Carry-overs view: one Worker's Carry-over of one Type into
- * the Leave year they're in, how it's used, its History, whether today's
+ * the Leave year they're in, how it and each part of its Protected days
+ * are used, its History, whether today's
  * Policy has changed since it was fixed, the Adjustments of that year
  * made since, whether it wants a look, and the fix the dialog fills in.
  */
@@ -56,13 +58,23 @@ export interface CarryOverRow {
   histories: CarryOverHistory[];
   carryOver: CarryOver;
   use?: CarriedUse;
+  /** How each part of its Protected days is used, in their order. */
+  partUses: CarriedUse[];
   history?: CarryOverHistory;
-  policyChanged: boolean;
+  /** What's changed of the rule in today's Policy since it was fixed, if anything. */
+  policyChanged?: string;
   adjustedSince: Adjustment[];
-  /** Some days carried are unused near their expiry date: about to lapse. */
+  /**
+   * Some days carried, or of a part of its Protected days, are unused
+   * near their date: about to lapse.
+   */
   expiring: boolean;
+  /** The days lapsed, its Protected days' included. */
+  lapse: number;
   /** Days lapsed, or `expiring`. */
   wantsLook: boolean;
+  /** Whether the days carried by the ordinary rule want a look, and each part. */
+  looks: { ordinary: boolean; parts: boolean[] };
   fix?: CarryOverFix;
 }
 
@@ -77,11 +89,41 @@ export function carryOverRowsOf(
 ): CarryOverRow[] {
   return sources.flatMap(({ worker, entitlements, histories, current, next }) =>
     entitlements.flatMap((entitlement) => {
-      const { carryOvers = [], uses, adjustments = [] } = entitlement.current;
+      const {
+        carryOvers = [],
+        uses,
+        partUses,
+        adjustments = [],
+      } = entitlement.current;
       const index = carryOvers.length - 1;
       if (index < 0) return [];
       const carryOver = carryOvers[index]!;
       const use = uses?.[index];
+      // Each part's use, worked out with the ordinary days' where there
+      // are parts, otherwise as it was fixed, none used.
+      const parts = (carryOver.protectedDays ?? []).map(
+        (part, partIndex): CarriedUse =>
+          partUses?.[index]?.[partIndex] ?? {
+            expiryDate: part.useBy,
+            used: 0,
+            unused: part.days,
+            expired: false,
+            lapse: 0,
+          },
+      );
+      const expiring =
+        unusedExpiring(use, today) ||
+        parts.some((part) => unusedExpiring(part, today));
+      const lapse =
+        (use?.lapse ?? 0) +
+        parts.reduce((total, part) => total + part.lapse, 0);
+      const looks = {
+        ordinary: carryOverStatusOf(carryOver, use, today)?.amber ?? false,
+        parts: parts.map(
+          (part) => part.lapse > 0 || unusedExpiring(part, today),
+        ),
+      };
+      const policyChanged = policyChangedText(carryOver.rule, entitlement.rule);
       const history = histories.find(
         ({ carryOverId }) => carryOverId === carryOver.id,
       );
@@ -94,14 +136,17 @@ export function carryOverRowsOf(
           histories,
           carryOver,
           ...(use ? { use } : {}),
+          partUses: parts,
           ...(history ? { history } : {}),
-          policyChanged: !sameRule(carryOver.rule, entitlement.rule),
+          ...(policyChanged ? { policyChanged } : {}),
           adjustedSince: adjustments.filter(
             ({ madeAt }) => !history || madeAt > history.madeAt,
           ),
-          expiring: unusedExpiring(use, today),
-          wantsLook: carryOverStatusOf(carryOver, use, today)?.amber ?? false,
-          fix: carryOverFixesOf(carryOver, use)[0],
+          expiring,
+          lapse,
+          wantsLook: looks.ordinary || looks.parts.some(Boolean),
+          looks,
+          fix: carryOverFixesOf(carryOver, use, parts)[0],
         },
       ];
     }),
@@ -123,7 +168,7 @@ export const carryOverFilters = [
   {
     key: "lapsed",
     name: "Lapsed",
-    test: ({ use }: CarryOverRow) => (use?.lapse ?? 0) > 0,
+    test: ({ lapse }: CarryOverRow) => lapse > 0,
   },
   {
     key: "over",
@@ -139,6 +184,11 @@ export const carryOverFilters = [
     key: "adjusted",
     name: "Adjusted since",
     test: ({ adjustedSince }: CarryOverRow) => adjustedSince.length > 0,
+  },
+  {
+    key: "protected",
+    name: "Protected",
+    test: ({ carryOver }: CarryOverRow) => protectedTotalOf(carryOver) > 0,
   },
 ] as const;
 
