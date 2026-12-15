@@ -90,6 +90,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     year,
     bounds,
     balances,
+    arrivalCards,
     today,
     calendar,
     offered,
@@ -193,6 +194,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       </header>
       <BalancesStrip
         balances={balances.filter((balance) => balance.year === year)}
+        arrivals={arrivalCards}
         today={today}
       />
       <OutsideNotes notes={outside} />

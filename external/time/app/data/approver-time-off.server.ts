@@ -146,6 +146,17 @@ export interface ApproverTimeOffWrites {
    * lock.
    */
   decideTimeOff(input: Decision, today: string): Promise<DecideTimeOffResult>;
+  /**
+   * Decides each of `decisions` as `decideTimeOff` does, one after
+   * another, each its own write with its own Change and Event, as
+   * "Approve all" and "Decline all" on an Arrival's card do: one refused,
+   * withdrawn or decided meanwhile, leaves the rest decided. Results come
+   * in the order of `decisions`.
+   */
+  decideTimeOffs(
+    decisions: readonly Decision[],
+    today: string,
+  ): Promise<DecideTimeOffResult[]>;
 }
 
 /**
@@ -163,7 +174,7 @@ export function createApproverTimeOffWrites(
     author,
     publisher,
   );
-  return {
+  const writes: ApproverTimeOffWrites = {
     async correctTimeOff(input, today) {
       if (spanProblem(input)) return { ok: false, failure: "notASpan" };
       const current = await reads.ownTimeOff(input.workerId, input.id, today);
@@ -262,5 +273,14 @@ export function createApproverTimeOffWrites(
       if (announced) await drainAfterWrite(db, publisher);
       return result;
     },
+
+    async decideTimeOffs(decisions, today) {
+      const results: DecideTimeOffResult[] = [];
+      for (const decision of decisions) {
+        results.push(await writes.decideTimeOff(decision, today));
+      }
+      return results;
+    },
   };
+  return writes;
 }

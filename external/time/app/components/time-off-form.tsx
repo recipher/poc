@@ -17,9 +17,10 @@ import { Input } from "@poc/ui/components/input";
 
 import {
   allowanceOf,
-  arrivalLeavesText,
+  arrivalLeavesOf,
   type ArrivalShown,
   arrivalWindowOf,
+  blocksOf,
   countedText,
   outsideWindowOf,
   windowRefusalText,
@@ -80,8 +81,9 @@ export interface TimeOffDraft {
  * takes a first day and a number of weeks, filling in the last day, which
  * can be changed, and has no Half days. It says what it counts, what that
  * leaves and the last day to take it, by the setting the Arrival fixed for
- * the Type or, until then, the Policy's, and refuses days outside the
- * Window, as the server does.
+ * the Type or, until then, the Policy's, warning (never refusing) when it
+ * goes over the Allowance or makes more Blocks than the setting expects,
+ * and refuses days outside the Window, as the server does.
  */
 export function TimeOffForm({
   types,
@@ -200,12 +202,15 @@ export function TimeOffForm({
       ? windowRefusalText(type.name, window, outsideWindow)
       : undefined;
   const arrivalLeaves =
-    counted && setting && window && !refusal
-      ? arrivalLeavesText({
+    counted && span && setting && window && type && !refusal
+      ? arrivalLeavesOf({
+          typeName: type.name,
           unit: setting.unit,
           allowance: allowanceOf(setting, children > 0 ? children : 1),
+          mostBlocks: setting.mostBlocks,
           counted: fixed?.counted ?? 0,
           asking: counted.total,
+          blocks: blocksOf([...(fixed?.standing ?? []), span], calendar).length,
           window,
         })
       : undefined;
@@ -442,9 +447,11 @@ export function TimeOffForm({
                 {refusal}
               </p>
             )}
-            {arrivalLeaves && (
-              <p className="text-muted-foreground">{arrivalLeaves}</p>
-            )}
+            {arrivalLeaves?.leaves.map((sentence) => (
+              <p key={sentence} className="text-muted-foreground">
+                {sentence}
+              </p>
+            ))}
             {leaves?.leaves.map((sentence) => (
               <p key={sentence} className="text-muted-foreground">
                 {sentence}
@@ -453,6 +460,7 @@ export function TimeOffForm({
             {[
               ...(backdated ? [backdated] : []),
               ...(leaves?.warnings ?? []),
+              ...(arrivalLeaves?.warnings ?? []),
             ].map((warning) => (
               <p
                 key={warning}

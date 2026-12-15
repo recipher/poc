@@ -16,12 +16,15 @@ import type { FloatingInto } from "./floating-holidays";
 import { leaveYearBounds, leaveYearOn } from "./leave-year";
 import {
   allowanceOf,
-  arrivalLeavesText,
+  arrivalLeavesOf,
+  type ArrivalShown,
   arrivalText,
   arrivalWindowOf,
+  blocksOf,
   countedText,
 } from "./arrivals";
 import { todayContext } from "./today.server";
+import type { WorkingCalendar } from "./working-days";
 
 /**
  * A Worker's Requested requests as Team's cards show them, each with what
@@ -29,7 +32,7 @@ import { todayContext } from "./today.server";
  * days it uses that would otherwise lapse, and the clash it makes with
  * the rest of the Worker's Account: none for an Unallocated Worker. A
  * request for an Arrival says which, what it counts in its own unit and
- * what it leaves of the Arrival's Allowance, never of a Balance. `colours` are each Type's place in the palette, `adjustments`
+ * what it leaves of the Arrival's Allowance, never of a Balance, warning of a deficit or Blocks past the most. `colours` are each Type's place in the palette, `adjustments`
  * and `carryOvers` the Worker's Adjustments and Carry-overs, and
  * `floatingInto` the Type their Holidays float into, which their Entitlements include.
  */
@@ -42,6 +45,7 @@ export async function requestsToDecideOf(
     adjustments,
     carryOvers,
     floatingInto,
+    view: { arrivals, calendar },
   }: {
     worker: TimeOffWorker;
     policy: EffectivePolicy;
@@ -49,15 +53,14 @@ export async function requestsToDecideOf(
     adjustments: readonly Adjustment[];
     carryOvers: readonly CarryOver[];
     floatingInto?: FloatingInto | undefined;
+    /** Their Arrivals, and their Working days, which join Blocks. */
+    view: { arrivals: readonly ArrivalShown[]; calendar: WorkingCalendar };
   },
 ) {
   const today = context.get(todayContext);
   const timeOffData = context.get(timeOffDataContext);
   const requests = await timeOffData.requestsToDecide(worker.id);
   if (requests.length === 0) return [];
-  const arrivals = requests.some(({ arrivalId }) => arrivalId !== null)
-    ? await timeOffData.arrivals(worker.id)
-    : [];
   // Every Leave year the requests fall in, and its Balances as they stand.
   const years = new Set<number>();
   for (const request of requests) {
@@ -109,16 +112,17 @@ export async function requestsToDecideOf(
           daysText: amount,
           arrival: arrivalText(arrival),
           counts: true,
-          leaves: [
-            arrivalLeavesText({
-              unit: fixed.setting.unit,
-              allowance: allowanceOf(fixed.setting, arrival.children),
-              counted: fixed.counted - asking,
-              asking,
-              window: arrivalWindowOf(arrival, fixed.setting),
-            }),
-          ],
-          warnings: [] as string[],
+          // Its own days are among the Arrival's Standing Time off already.
+          ...arrivalLeavesOf({
+            typeName: request.typeName,
+            unit: fixed.setting.unit,
+            allowance: allowanceOf(fixed.setting, arrival.children),
+            mostBlocks: fixed.setting.mostBlocks,
+            counted: fixed.counted - asking,
+            asking,
+            blocks: blocksOf(fixed.standing, calendar).length,
+            window: arrivalWindowOf(arrival, fixed.setting),
+          }),
           carriedUsed: [] as string[],
           clash,
         };
@@ -151,3 +155,58 @@ export async function requestsToDecideOf(
 export type RequestToDecideView = Awaited<
   ReturnType<typeof requestsToDecideOf>
 >[number];
+
+/**
+ * A card in "To decide": a request of its own, or everything Requested
+ * for one Arrival, of any Type, earliest first, decided together or one
+ * by one. `accepts` while none of the Arrival's leave is Approved, as
+ * approving any of it accepts the Arrival too.
+ */
+export type DecisionCard =
+  | { kind: "request"; request: RequestToDecideView }
+  | {
+      kind: "arrival";
+      arrivalId: string;
+      arrival: string;
+      accepts: boolean;
+      requests: RequestToDecideView[];
+    };
+
+/**
+ * `requests` as cards, in their order: one for each Arrival, where its
+ * first request was, holding all of that Arrival's, and one for each
+ * other request. `arrivals` are the Worker's.
+ */
+export function decisionCardsOf(
+  requests: readonly RequestToDecideView[],
+  arrivals: readonly ArrivalShown[],
+): DecisionCard[] {
+  const cards: DecisionCard[] = [];
+  const byArrival = new Map<
+    string,
+    Extract<DecisionCard, { kind: "arrival" }>
+  >();
+  for (const request of requests) {
+    const arrival = arrivals.find(({ id }) => id === request.arrivalId);
+    if (!arrival) {
+      cards.push({ kind: "request", request });
+      continue;
+    }
+    const card = byArrival.get(arrival.id);
+    if (card) {
+      card.requests.push(request);
+      continue;
+    }
+    const added = {
+      kind: "arrival" as const,
+      arrivalId: arrival.id,
+      arrival: arrivalText(arrival),
+      // Approved (or Recorded) leave is all that's taken or booked.
+      accepts: !arrival.types.some(({ taken, booked }) => taken + booked > 0),
+      requests: [request],
+    };
+    byArrival.set(arrival.id, added);
+    cards.push(added);
+  }
+  return cards;
+}

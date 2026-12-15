@@ -61,11 +61,14 @@ const typeColumns = [
 
 /**
  * The Worker with `workerId`'s Arrivals, oldest first, each with the
- * settings it fixed: those no longer shown too, for "Which arrival?".
+ * settings it fixed and what its Standing Time off of each Type counts,
+ * split by `today` (ISO) into taken, booked and awaiting a decision, with
+ * that Time off's days: those no longer shown too, for "Which arrival?".
  */
 export async function readArrivals(
   on: Kysely<DB>,
   workerId: string,
+  today: string,
 ): Promise<Arrival[]> {
   const rows = await on
     .selectFrom("arrivals")
@@ -92,37 +95,76 @@ export async function readArrivals(
     .orderBy("arrivals.id")
     .execute();
   if (rows.length === 0) return [];
-  const types = await on
-    .selectFrom("arrivalTypes")
-    .select((eb) => [
-      "arrivalTypes.arrivalId",
-      ...typeColumns,
-      eb
-        .selectFrom("timeOffDays")
-        .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
-        .select((days) => days.fn.sum<string>("timeOffDays.amount").as("n"))
-        .whereRef("timeOff.arrivalId", "=", "arrivalTypes.arrivalId")
-        .whereRef("timeOff.typeId", "=", "arrivalTypes.typeId")
-        .where("timeOff.state", "in", standingStates)
-        .as("counted"),
-    ])
-    .where(
-      "arrivalTypes.arrivalId",
-      "in",
-      rows.map(({ id }) => id),
-    )
-    .orderBy("arrivalTypes.fixedAt")
-    .execute();
+  const ids = rows.map(({ id }) => id);
+  const [types, standing, sums] = await Promise.all([
+    on
+      .selectFrom("arrivalTypes")
+      .select(["arrivalTypes.arrivalId", ...typeColumns])
+      .where("arrivalTypes.arrivalId", "in", ids)
+      .orderBy("arrivalTypes.fixedAt")
+      .execute(),
+    on
+      .selectFrom("timeOff")
+      .select([
+        "timeOff.arrivalId",
+        "timeOff.typeId",
+        "timeOff.firstDay",
+        "timeOff.lastDay",
+      ])
+      .where("timeOff.arrivalId", "in", ids)
+      .where("timeOff.state", "in", standingStates)
+      .orderBy("timeOff.firstDay")
+      .orderBy("timeOff.id")
+      .execute(),
+    on
+      .selectFrom("timeOffDays")
+      .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
+      .select((eb) => [
+        "timeOff.arrivalId",
+        "timeOff.typeId",
+        "timeOff.state",
+        eb("timeOffDays.date", "<", today).as("gone"),
+        eb.fn.sum<string>("timeOffDays.amount").as("n"),
+      ])
+      .where("timeOff.arrivalId", "in", ids)
+      .where("timeOff.state", "in", standingStates)
+      .groupBy(["timeOff.arrivalId", "timeOff.typeId", "timeOff.state", "gone"])
+      .execute(),
+  ]);
+  const ofType =
+    (arrivalId: string, typeId: string) =>
+    (row: { arrivalId: string | null; typeId: string }) =>
+      row.arrivalId === arrivalId && row.typeId === typeId;
   return rows.map((row) => ({
     ...row,
     shown: Boolean(row.shown),
     types: types
       .filter(({ arrivalId }) => arrivalId === row.id)
-      .map((type) => ({
-        typeId: type.typeId,
-        setting: settingOf(type),
-        counted: Number(type.counted ?? 0),
-      })),
+      .map((type) => {
+        const its = ofType(row.id, type.typeId);
+        let taken = 0;
+        let booked = 0;
+        let awaiting = 0;
+        for (const sum of sums.filter(its)) {
+          const n = Number(sum.n);
+          if (sum.state === "requested") awaiting += n;
+          else if (sum.gone) taken += n;
+          else booked += n;
+        }
+        return {
+          typeId: type.typeId,
+          setting: settingOf(type),
+          counted: taken + booked + awaiting,
+          taken,
+          booked,
+          awaiting,
+          standing: standing.filter(its).map(({ firstDay, lastDay }) => ({
+            firstDay,
+            // Leave for an Arrival is never Open.
+            lastDay: lastDay ?? firstDay,
+          })),
+        };
+      }),
   }));
 }
 

@@ -162,7 +162,7 @@ describe("asking for leave for a new Arrival", () => {
       arrivalId: ulid,
     });
     expect(await daysOf(leave.id)).toHaveLength(12);
-    expect(await data.arrivals(robin.id)).toEqual([
+    expect(await data.arrivals(robin.id, today)).toEqual([
       expect.objectContaining({
         id: leave.arrivalId,
         workerId: robin.id,
@@ -174,6 +174,10 @@ describe("asking for leave for a new Arrival", () => {
             typeId: maternity.id,
             setting: maternitySetting,
             counted: 12,
+            taken: 0,
+            booked: 0,
+            awaiting: 12,
+            standing: [{ firstDay: "2027-02-08", lastDay: "2027-02-19" }],
           },
         ],
       }),
@@ -236,7 +240,7 @@ describe("asking for leave for a new Arrival", () => {
         today,
       ),
     ).toMatchObject({ ok: false, failure: "overlaps" });
-    expect(await data.arrivals(robin.id)).toEqual([]);
+    expect(await data.arrivals(robin.id, today)).toEqual([]);
   });
 
   it("allows leave in weeks over only a weekend, and refuses Half days in it", async () => {
@@ -402,7 +406,7 @@ describe("the setting an Arrival fixes", () => {
       }),
     );
     expect(second).toMatchObject({ days: 7, unit: "weeks" });
-    const [arrival] = await data.arrivals(robin.id);
+    const [arrival] = await data.arrivals(robin.id, today);
     expect(arrival!.types).toEqual([
       expect.objectContaining({
         typeId: adoption.id,
@@ -427,7 +431,7 @@ describe("the setting an Arrival fixes", () => {
       }),
     );
 
-    const arrivals = await data.arrivals(robin.id);
+    const arrivals = await data.arrivals(robin.id, today);
     expect(arrivals).toHaveLength(1);
     expect(arrivals[0]!.types.map(({ typeId }) => typeId).sort()).toEqual(
       [maternity.id, parental.id].sort(),
@@ -565,11 +569,139 @@ describe("cancelling leave for an Arrival", () => {
     expect(
       await data.cancelOwnTimeOff({ id: leave.id, workerId: robin.id }, today),
     ).toMatchObject({ ok: true, value: { state: "cancelled" } });
-    expect(await data.arrivals(robin.id)).toEqual([
+    expect(await data.arrivals(robin.id, today)).toEqual([
       expect.objectContaining({ id: leave.arrivalId, shown: false }),
     ]);
     expect(publisher.published.at(-1)).toMatchObject({
       detail: { unit: "weeks" },
     });
+  });
+});
+
+describe("what's left for an Arrival", () => {
+  it("splits its Standing Time off of each Type into taken, booked and awaiting a decision, by today", async () => {
+    const robin = aWorker();
+    const data = asWorker("robin");
+    const approver = createTimeOffData(db, priya, publisher);
+    // Approved from Monday 1 to Sunday 14 March 2027; Requested from
+    // Monday 15 to Sunday 21; Declined from Monday 22 to Sunday 28.
+    const approved = await added(
+      data,
+      ask(robin.id, maternity.id, "2027-03-01", "2027-03-14", {
+        newArrival: birth,
+      }),
+    );
+    const arrivalId = approved.arrivalId!;
+    await approver.decideTimeOff(
+      { id: approved.id, workerId: robin.id, decision: "approved" },
+      today,
+    );
+    await added(
+      data,
+      ask(robin.id, maternity.id, "2027-03-15", "2027-03-21", { arrivalId }),
+    );
+    const declined = await added(
+      data,
+      ask(robin.id, maternity.id, "2027-03-22", "2027-03-28", { arrivalId }),
+    );
+    await approver.decideTimeOff(
+      { id: declined.id, workerId: robin.id, decision: "declined" },
+      today,
+    );
+
+    // On Monday 8 March, a week of the Approved is gone.
+    const [arrival] = await data.arrivals(robin.id, "2027-03-08");
+    expect(arrival!.types).toEqual([
+      expect.objectContaining({
+        counted: 21,
+        taken: 7,
+        booked: 7,
+        awaiting: 7,
+        standing: [
+          { firstDay: "2027-03-01", lastDay: "2027-03-14" },
+          { firstDay: "2027-03-15", lastDay: "2027-03-21" },
+        ],
+      }),
+    ]);
+  });
+});
+
+describe("deciding everything asked for an Arrival at once", () => {
+  it("decides each as its own Time off, with its own Change and Event, and leaves one withdrawn meanwhile undecided", async () => {
+    const robin = aWorker();
+    const data = asWorker("robin");
+    const maternityLeave = await added(
+      data,
+      ask(robin.id, maternity.id, "2027-03-01", "2027-03-14", {
+        newArrival: birth,
+      }),
+    );
+    const arrivalId = maternityLeave.arrivalId!;
+    const parentalLeave = await added(
+      data,
+      ask(robin.id, parental.id, "2027-04-05", "2027-04-09", { arrivalId }),
+    );
+    const withdrawn = await added(
+      data,
+      ask(robin.id, parental.id, "2027-04-19", "2027-04-20", { arrivalId }),
+    );
+    await data.cancelOwnTimeOff(
+      { id: withdrawn.id, workerId: robin.id },
+      today,
+    );
+    publisher = memoryPublisher<TimeEvent>();
+    const deciding = createTimeOffData(db, priya, publisher);
+
+    const results = await deciding.decideTimeOffs(
+      [maternityLeave, withdrawn, parentalLeave].map(({ id }) => ({
+        id,
+        workerId: robin.id,
+        decision: "declined" as const,
+        reason: "Send the certificate first",
+      })),
+      today,
+    );
+
+    expect(results).toEqual([
+      {
+        ok: true,
+        value: expect.objectContaining({
+          id: maternityLeave.id,
+          state: "declined",
+        }),
+      },
+      { ok: false, failure: "notRequested" },
+      {
+        ok: true,
+        value: expect.objectContaining({
+          id: parentalLeave.id,
+          state: "declined",
+        }),
+      },
+    ]);
+    expect(publisher.published).toEqual([
+      expect.objectContaining({
+        detail: expect.objectContaining({
+          timeOff: expect.objectContaining({ firstDay: "2027-03-01" }),
+          reason: "Send the certificate first",
+          unit: "weeks",
+        }),
+      }),
+      expect.objectContaining({
+        detail: expect.objectContaining({
+          timeOff: expect.objectContaining({ firstDay: "2027-04-05" }),
+          reason: "Send the certificate first",
+          unit: "days",
+        }),
+      }),
+    ]);
+    for (const { id } of [maternityLeave, parentalLeave]) {
+      const { changes } = await readHistory(db, { record: "time-off", id });
+      expect(changes[0]).toMatchObject({
+        kind: "edited",
+        reason: "Send the certificate first",
+        after: expect.objectContaining({ state: "declined" }),
+      });
+    }
   });
 });
