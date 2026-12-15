@@ -447,7 +447,29 @@ try {
     3000,
   );
   await step.end();
-  await say(page, "outro");
+
+  // Last, Tom on Team, opening Kenji's calendar under the closing line.
+  await cut(page, async () => {
+    await become(page, "Tom Hughes");
+    await page.goto(`${shell}/time/team`);
+    await app(page)
+      .getByRole("region", { name: "Upcoming time off" })
+      .waitFor();
+    await page.waitForTimeout(1000);
+  });
+  step = await begin(page, "outro");
+  const team = app(page);
+  await click(
+    page,
+    team.getByRole("link").filter({ hasText: "Kenji Watanabe" }).first(),
+    2000,
+  );
+  const leave = team.getByRole("button", { name: /^Monday 7 September 2026:/ });
+  if (await leave.isVisible().catch(() => false)) {
+    await leave.scrollIntoViewIfNeeded();
+    await hover(page, leave, 1000);
+  }
+  await step.end();
 } finally {
   await page.screenshot({ path: `${shots}/last.png` }).catch(() => {});
   writeFileSync(`${out}/cues.json`, JSON.stringify({ cues, cuts }, null, 2));
