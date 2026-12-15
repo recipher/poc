@@ -39,6 +39,8 @@ export interface MissingDaysInput {
     "date" | "stretches" | "notWorked"
   >[];
   now: Date;
+  /** Only the days from this one on, when given: Team's last 4 weeks, say. */
+  since?: string | undefined;
 }
 
 /** The latest day that is over everywhere at `now`: it ends in UTC−12, at 12:00 UTC the day after. */
@@ -50,25 +52,32 @@ export const lastDayGone = (now: Date) =>
 
 /**
  * The days that may be Missing at `now`: from the latest of the Required
- * date and the Start date to the latest day over everywhere, the Leaving
- * date at most; none unless the Timesheet is Required, or before it starts.
+ * date, the Start date and `since`, if given, to the latest day over
+ * everywhere, the Leaving date at most; none unless the Timesheet is
+ * Required, or before it starts.
  */
 export function daysThatMayBeMissing({
   timesheet,
   startDate,
   leavingDate,
   now,
-}: Pick<MissingDaysInput, "timesheet" | "startDate" | "leavingDate" | "now">):
-  { from: string; to: string } | undefined {
+  since,
+}: Pick<
+  MissingDaysInput,
+  "timesheet" | "startDate" | "leavingDate" | "now" | "since"
+>): { from: string; to: string } | undefined {
   if (timesheet.state !== "required") return undefined;
-  const from = timesheet.from > startDate ? timesheet.from : startDate;
+  const from = [timesheet.from, startDate, since ?? ""].reduce((a, b) =>
+    a > b ? a : b,
+  );
   const gone = lastDayGone(now);
   const to = leavingDate !== null && leavingDate < gone ? leavingDate : gone;
   return from <= to ? { from, to } : undefined;
 }
 
 /**
- * The Worker's Missing days, oldest first: each Working day by today's
+ * The Worker's Missing days, oldest first, those since `since` alone
+ * when it's given: each Working day by today's
  * calendars that may be Missing (`daysThatMayBeMissing`), whose halves
  * Standing Time off doesn't both hold, judged by the dates and Half days
  * it runs between, and that has no Stretches and isn't Not worked.
