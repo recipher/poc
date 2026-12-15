@@ -78,7 +78,7 @@ export function AdjustmentDialog({
 }
 
 /** One entry of how an Entitlement is made up: what, why, and its days. */
-function Entry({
+export function Entry({
   label,
   days,
   strong = false,

@@ -15,11 +15,11 @@ import type { EffectivePolicy } from "./effective-policy";
 import type { FloatingInto } from "./floating-holidays";
 import { leaveYearBounds, leaveYearOn } from "./leave-year";
 import {
-  allowanceOf,
   arrivalLeavesOf,
   type ArrivalShown,
   arrivalText,
-  arrivalWindowOf,
+  fixedAllowanceOf,
+  fixedWindowOf,
   blocksOf,
   countedText,
 } from "./arrivals";
@@ -116,12 +116,12 @@ export async function requestsToDecideOf(
           ...arrivalLeavesOf({
             typeName: request.typeName,
             unit: fixed.setting.unit,
-            allowance: allowanceOf(fixed.setting, arrival.children),
+            allowance: fixedAllowanceOf(fixed, arrival.children),
             mostBlocks: fixed.setting.mostBlocks,
             counted: fixed.counted - asking,
             asking,
             blocks: blocksOf(fixed.standing, calendar).length,
-            window: arrivalWindowOf(arrival, fixed.setting),
+            window: fixedWindowOf(arrival, fixed),
           }),
           carriedUsed: [] as string[],
           clash,

@@ -178,6 +178,7 @@ describe("asking for leave for a new Arrival", () => {
             booked: 0,
             awaiting: 12,
             standing: [{ firstDay: "2027-02-08", lastDay: "2027-02-19" }],
+            adjustments: [],
           },
         ],
       }),
