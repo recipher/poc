@@ -54,8 +54,7 @@ beforeAll(async () => {
   await policies.setPolicyType(defaultId, leave.value.id, {
     approval: true,
     backdating: "unlimited",
-    allowance: 25,
-    carryOver: noCarryOver,
+    counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
   });
   // Tuesday off, still Requested.
   const requested = await createTimeOffData(

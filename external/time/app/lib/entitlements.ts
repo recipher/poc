@@ -25,7 +25,7 @@ import {
   leaveYearOn,
   type LeaveYearBounds,
 } from "./leave-year.ts";
-import type { CarryOverRule, Type } from "./policies.ts";
+import { byCounting, type CarryOverRule, type Type } from "./policies.ts";
 
 /** One Type's Entitlement, this Leave year and the next. */
 export interface TypeEntitlement {
@@ -118,7 +118,11 @@ export function workerEntitlements({
     current,
     next,
     entitlements: policy.types.flatMap(({ type, settings }) => {
-      if (settings.allowance === null) return [];
+      const counting = byCounting(settings.counting, {
+        none: () => undefined,
+        leaveYear: (perYear) => perYear,
+      });
+      if (!counting) return [];
       const own = adjustments.filter(({ typeId }) => typeId === type.id);
       const carried = carryOvers.filter(({ typeId }) => typeId === type.id);
       const employment = {
@@ -132,7 +136,7 @@ export function workerEntitlements({
       const held =
         floatingInto?.typeId === type.id ? floatingInto.held : undefined;
       const entitlement = entitlementOf({
-        allowance: settings.allowance,
+        allowance: counting.allowance,
         bounds: current,
         employment,
         adjustments: own,
@@ -157,7 +161,7 @@ export function workerEntitlements({
           type: { id: type.id, name: type.name },
           current: entitlement,
           next: entitlementOf({
-            allowance: settings.allowance,
+            allowance: counting.allowance,
             bounds: next,
             employment,
             adjustments: own,
@@ -165,7 +169,7 @@ export function workerEntitlements({
             use,
             held,
           }),
-          rule: settings.carryOver,
+          rule: counting.carryOver,
           closed: { current: closedAt(current), next: closedAt(next) },
           ...(goLive !== undefined && !entitlement.carryOvers
             ? { none: noCarryOverText(current, employment, goLive) }
@@ -174,7 +178,7 @@ export function workerEntitlements({
             ? {
                 forecast: forecastOf(
                   entitlement.days - used,
-                  settings.carryOver,
+                  counting.carryOver,
                   current,
                 ),
               }

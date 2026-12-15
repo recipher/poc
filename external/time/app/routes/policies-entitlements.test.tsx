@@ -26,7 +26,7 @@ import { createTimeData } from "../data/workers.server";
 import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
 import { action } from "./policies-entitlements";
-import { noCarryOver } from "../lib/policies";
+import { doesNotCount, noCarryOver } from "../lib/policies";
 
 // The Entitlements tab and its Adjustments. Each case uses its own
 // Workers, so none clashes with another's.
@@ -65,20 +65,17 @@ beforeAll(async () => {
   await policies.setPolicyType(id, annual.id, {
     approval: true,
     backdating: "none",
-    allowance: 25,
-    carryOver: noCarryOver,
+    counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
   });
   await policies.setPolicyType(id, lieuAdded.value.id, {
     approval: true,
     backdating: "none",
-    allowance: 0,
-    carryOver: noCarryOver,
+    counting: { per: "leaveYear", allowance: 0, carryOver: noCarryOver },
   });
   await policies.setPolicyType(id, sickness.value.id, {
     approval: false,
     backdating: "unlimited",
-    allowance: null,
-    carryOver: noCarryOver,
+    counting: doesNotCount,
   });
 });
 

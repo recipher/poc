@@ -58,8 +58,7 @@ beforeAll(async () => {
     await policies.setPolicyType(id, typeId, {
       approval: true,
       backdating: "none",
-      allowance,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance, carryOver: noCarryOver },
     });
   }
   const gb = await policies.addPolicy("GB", null);

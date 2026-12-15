@@ -7,7 +7,11 @@ import { beforeAll, beforeEach, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
-import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import {
+  doesNotCount,
+  noCarryOver,
+  type TypeSettings,
+} from "../lib/policies.ts";
 import type { TimeOffState } from "../lib/time-off.ts";
 import type { NewOpenAbsence } from "./open-absence.server.ts";
 import type { NewTimeOff } from "./own-time-off.server.ts";
@@ -72,14 +76,12 @@ beforeAll(async () => {
   annual = await offered("Annual leave", "leave", {
     approval: true,
     backdating: "none",
-    allowance: 25,
-    carryOver: noCarryOver,
+    counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
   });
   sickness = await offered("Sickness", "absence", {
     approval: false,
     backdating: 7,
-    allowance: null,
-    carryOver: noCarryOver,
+    counting: doesNotCount,
   });
   const added = await policies.addType({ name: "Sabbatical", family: "leave" });
   if (!added.ok) throw new Error("Sabbatical was refused");

@@ -11,7 +11,7 @@ import { readCarryOvers } from "../app/data/carry-overs.server.ts";
 import { createPoliciesData } from "../app/data/policies.server.ts";
 import { createTimeOffReads } from "../app/data/time-off-reads.server.ts";
 import { carriedUseOf } from "../app/lib/carry-overs.ts";
-import { noCarryOver } from "../app/lib/policies.ts";
+import { doesNotCount, noCarryOver } from "../app/lib/policies.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { seededWorkers } from "./seeded-workers.ts";
 import { seedRecords } from "./seed-records.ts";
@@ -162,8 +162,7 @@ describe("Time's seeded records", () => {
     ) => ({
       approval: true,
       backdating: "none",
-      allowance,
-      carryOver,
+      counting: { per: "leaveYear", allowance, carryOver },
     });
 
     expect(held).toHaveLength(8);
@@ -174,14 +173,12 @@ describe("Time's seeded records", () => {
         Sickness: {
           approval: false,
           backdating: "unlimited",
-          allowance: null,
-          carryOver: noCarryOver,
+          counting: doesNotCount,
         },
         "Parental leave": {
           approval: true,
           backdating: "none",
-          allowance: null,
-          carryOver: noCarryOver,
+          counting: doesNotCount,
         },
         "Time off in lieu": annual(0),
       },
@@ -232,8 +229,7 @@ describe("Time's seeded records", () => {
         Sickness: {
           approval: false,
           backdating: 7,
-          allowance: null,
-          carryOver: noCarryOver,
+          counting: doesNotCount,
         },
       },
     });

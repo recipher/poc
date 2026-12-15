@@ -19,7 +19,7 @@ import { Link, useFetcher, useSearchParams } from "react-router";
 import type { Policy } from "../data/policies.server";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import {
-  countsIn,
+  countsPerLeaveYearIn,
   floatingHolidaysTrouble,
   resolveHolidays,
   resolveLeaveYear,
@@ -28,6 +28,7 @@ import {
   type Resolved,
 } from "../lib/effective-policy";
 import {
+  byCounting,
   allowanceText,
   approvalText,
   backdatingText,
@@ -88,13 +89,16 @@ function EntryCell({
         {approvalText(resolved.settings)} ·{" "}
         {backdatingText(resolved.settings).toLowerCase()}
       </span>
-      {resolved.settings.allowance !== null && (
-        <span
-          className={cn("block text-xs", setHere && "text-muted-foreground")}
-        >
-          {carryOverText(resolved.settings.carryOver)}
-        </span>
-      )}
+      {byCounting(resolved.settings.counting, {
+        none: () => null,
+        leaveYear: ({ carryOver }) => (
+          <span
+            className={cn("block text-xs", setHere && "text-muted-foreground")}
+          >
+            {carryOverText(carryOver)}
+          </span>
+        ),
+      })}
     </span>
   );
 }
@@ -559,7 +563,7 @@ export function PolicyGrid({
         policy={policy}
         above={above.length > 0 ? resolveHolidays(above) : undefined}
         types={types.filter(
-          (type) => !type.archived && countsIn(stack, type.id),
+          (type) => !type.archived && countsPerLeaveYearIn(stack, type.id),
         )}
         typeName={typeName}
         open={open?.dialog === "holidays"}

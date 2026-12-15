@@ -7,7 +7,11 @@ import { sql } from "kysely";
 import { describe, expect, it } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import {
+  doesNotCount,
+  noCarryOver,
+  type TypeSettings,
+} from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
 // Types and the Default Policy: each write, each refusal and its
@@ -25,8 +29,7 @@ const unknown = "01KZ00000000000000000000ZZ";
 const annual: TypeSettings = {
   approval: true,
   backdating: "none",
-  allowance: 25,
-  carryOver: noCarryOver,
+  counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
 };
 
 /** Adds a Type, failing the case if it's refused. */
@@ -295,11 +298,10 @@ describe("setting a Type in the Default", () => {
     const { id } = await data.defaultPolicy();
     await data.setPolicyType(id, type.id, annual);
 
-    const flexi = {
+    const flexi: TypeSettings = {
       approval: false,
       backdating: 7,
-      allowance: 2.5,
-      carryOver: noCarryOver,
+      counting: { per: "leaveYear", allowance: 2.5, carryOver: noCarryOver },
     };
     await data.setPolicyType(id, type.id, flexi);
 
@@ -340,15 +342,18 @@ describe("setting a Type in the Default", () => {
     const notCounted = {
       approval: false,
       backdating: "unlimited",
-      allowance: null,
-      carryOver: noCarryOver,
+      counting: doesNotCount,
     } as const;
     await data.setPolicyType(id, sick.id, notCounted);
-    await data.setPolicyType(id, lieu.id, { ...annual, allowance: 0 });
+    const none: TypeSettings = {
+      ...annual,
+      counting: { per: "leaveYear", allowance: 0, carryOver: noCarryOver },
+    };
+    await data.setPolicyType(id, lieu.id, none);
 
     const { entries } = await data.defaultPolicy();
     expect(entries[sick.id]).toEqual(notCounted);
-    expect(entries[lieu.id]).toEqual({ ...annual, allowance: 0 });
+    expect(entries[lieu.id]).toEqual(none);
   });
 
   it("writes nothing for the settings it has", async () => {
@@ -424,9 +429,13 @@ describe("a Type's carry-over rule", () => {
     const type = await added("Carried leave");
     const { id } = await data.defaultPolicy();
     await data.setPolicyType(id, type.id, annual);
-    const carried = {
+    const carried: TypeSettings = {
       ...annual,
-      carryOver: { cap: 5.5, expiryMonths: 3, deficitCarries: true },
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: { cap: 5.5, expiryMonths: 3, deficitCarries: true },
+      },
     };
 
     await data.setPolicyType(id, type.id, carried);
@@ -462,7 +471,11 @@ describe("a Type's carry-over rule", () => {
 
     await data.setPolicyType(id, type.id, {
       ...annual,
-      carryOver: { cap: 5, expiryMonths: null, deficitCarries: false },
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: { cap: 5, expiryMonths: null, deficitCarries: false },
+      },
     });
 
     expect((await data.defaultPolicy()).version).toBe(version + 1);

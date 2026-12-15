@@ -9,7 +9,14 @@ import {
   type HeldHolidays,
 } from "./floating-holidays.ts";
 import { leaveYearBounds } from "./leave-year.ts";
-import { noCarryOver, type Holidays, type Type } from "./policies.ts";
+import {
+  doesNotCount,
+  noCarryOver,
+  type Counting,
+  type Holidays,
+  type Type,
+  type TypeSettings,
+} from "./policies.ts";
 
 // Floating Holidays (ADR 0078): as many days as a Worker has Holidays in a
 // Leave year, worked out when read.
@@ -215,11 +222,10 @@ describe("The Type Floating Holidays join", () => {
     family: "absence",
     archived: false,
   };
-  const settings = (allowance: number | null) => ({
+  const settings = (counting: Counting): TypeSettings => ({
     approval: true,
-    backdating: "none" as const,
-    allowance,
-    carryOver: noCarryOver,
+    backdating: "none",
+    counting,
   });
   const held = gb([holiday("Good Friday", "2026-04-03")]);
   const under = (
@@ -231,7 +237,14 @@ describe("The Type Floating Holidays join", () => {
       country: null,
       accountId: null,
       leaveYear: { day: 1, month: 1 },
-      entries: { annual: settings(25), sickness: settings(null) },
+      entries: {
+        annual: settings({
+          per: "leaveYear",
+          allowance: 25,
+          carryOver: noCarryOver,
+        }),
+        sickness: settings(doesNotCount),
+      },
       holidays,
     };
     return floatingOf(

@@ -2,11 +2,11 @@ import { z } from "zod";
 
 import {
   carryOverExpiryMonths,
+  doesNotCount,
   families,
   mostAllowance,
   mostBackdatingDays,
   mostTypeNameCharacters,
-  noCarryOver,
   policyMessages as messages,
   timesheetStates,
   type Holidays,
@@ -154,16 +154,19 @@ export const typeSettingsInput = z
       ({
         approval,
         backdating: backdating === "days" ? backdatingDays! : backdating,
-        allowance: counts ? allowance! : null,
-        carryOver: !counts
-          ? noCarryOver
-          : carriesOver
-            ? {
-                cap: carryOverCap!,
-                expiryMonths: expiryMonthsOf(carryOverExpiry)!,
-                deficitCarries,
-              }
-            : { cap: null, expiryMonths: null, deficitCarries },
+        counting: !counts
+          ? doesNotCount
+          : {
+              per: "leaveYear",
+              allowance: allowance!,
+              carryOver: carriesOver
+                ? {
+                    cap: carryOverCap!,
+                    expiryMonths: expiryMonthsOf(carryOverExpiry)!,
+                    deficitCarries,
+                  }
+                : { cap: null, expiryMonths: null, deficitCarries },
+            },
       }) satisfies TypeSettings,
   );
 

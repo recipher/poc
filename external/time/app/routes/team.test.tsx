@@ -23,7 +23,7 @@ import { createTimeData } from "../data/workers.server";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { chooseOption } from "../test/select";
 import { action as teamWorkerAction } from "./team-worker-time-off";
-import { noCarryOver } from "../lib/policies";
+import { doesNotCount, noCarryOver } from "../lib/policies";
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -124,8 +124,7 @@ beforeAll(async () => {
       {
         approval: true,
         backdating: "none",
-        allowance: 25,
-        carryOver: noCarryOver,
+        counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
       },
     ],
     [
@@ -134,8 +133,7 @@ beforeAll(async () => {
       {
         approval: false,
         backdating: "unlimited",
-        allowance: null,
-        carryOver: noCarryOver,
+        counting: doesNotCount,
       },
     ],
   ] as const) {

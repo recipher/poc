@@ -15,8 +15,10 @@ import {
   type LeaveYearBounds,
 } from "../app/lib/leave-year.ts";
 import {
+  doesNotCount,
   noCarryOver,
   type CarryOverRule,
+  type Counting,
   type Family,
   type LeaveYear,
   type TypeSettings,
@@ -87,15 +89,18 @@ type SeededTypes = Record<
   string
 >;
 
-const leave = (
-  allowance: number | null,
-  carryOver: CarryOverRule = noCarryOver,
-): TypeSettings => ({
+/** Leave's settings: needing approval, never backdated, counting as `counting` says. */
+const leave = (counting: Counting): TypeSettings => ({
   approval: true,
   backdating: "none",
-  allowance,
-  carryOver,
+  counting,
 });
+
+/** Counting per Leave year: `allowance` a year, carried over by `carryOver`. */
+const perYear = (
+  allowance: number,
+  carryOver: CarryOverRule = noCarryOver,
+): Counting => ({ per: "leaveYear", allowance, carryOver });
 
 /** A carry-over rule: up to `cap` days, for `expiryMonths` or for good. */
 const carrying = (
@@ -157,45 +162,51 @@ async function seedTypesAndPolicies(
     ).id;
 
   const { id: defaultPolicy } = await policies.defaultPolicy();
-  await set(defaultPolicy, types.annual, leave(25));
+  await set(defaultPolicy, types.annual, leave(perYear(25)));
   await set(defaultPolicy, types.sickness, {
     approval: false,
     backdating: "unlimited",
-    allowance: null,
-    carryOver: noCarryOver,
+    counting: doesNotCount,
   });
-  await set(defaultPolicy, types.parental, leave(null));
-  await set(defaultPolicy, types.inLieu, leave(0));
+  await set(defaultPolicy, types.parental, leave(doesNotCount));
+  await set(defaultPolicy, types.inLieu, leave(perYear(0)));
 
-  await set(await policy("GB"), types.annual, leave(28, carrying(5, 3)));
-  await set(await policy("NL"), types.annual, leave(20));
+  await set(
+    await policy("GB"),
+    types.annual,
+    leave(perYear(28, carrying(5, 3))),
+  );
+  await set(await policy("NL"), types.annual, leave(perYear(20)));
   const japan = await policy("JP");
   valueOf(
     await policies.setLeaveYear(japan, fromApril),
     "set Japan's Leave year",
   );
-  await set(japan, types.annual, leave(10, carrying(3, 3)));
+  await set(japan, types.annual, leave(perYear(10, carrying(3, 3))));
   const guatemala = await policy("GT");
-  await set(guatemala, types.annual, leave(25, carrying(10, null, true)));
+  await set(
+    guatemala,
+    types.annual,
+    leave(perYear(25, carrying(10, null, true))),
+  );
   valueOf(
     await policies.withdrawPolicyType(guatemala, types.inLieu),
     "withdraw Time off in lieu in Guatemala",
   );
   const acme = seededAccount("Acme Construction");
   const acmeNetherlands = await policy("NL", acme);
-  await set(acmeNetherlands, types.annual, leave(27, carrying(5, 6)));
+  await set(acmeNetherlands, types.annual, leave(perYear(27, carrying(5, 6))));
   await set(acmeNetherlands, types.sickness, {
     approval: false,
     backdating: 7,
-    allowance: null,
-    carryOver: noCarryOver,
+    counting: doesNotCount,
   });
   const acmeIreland = await policy("IE", acme);
   valueOf(
     await policies.setLeaveYear(acmeIreland, fromMidJune),
     "set Acme Construction in Ireland's Leave year",
   );
-  await set(acmeIreland, types.annual, leave(25, carrying(5, 3)));
+  await set(acmeIreland, types.annual, leave(perYear(25, carrying(5, 3))));
   return types;
 }
 

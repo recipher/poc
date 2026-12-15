@@ -1368,7 +1368,8 @@ const carryOverId = "01KH00000000000000000000C1";
 function carryOverExpiring({
   unusedDays = 3,
   lastDay = "2027-03-31",
-}: { unusedDays?: number; lastDay?: string } = {}) {
+  protectedBy,
+}: { unusedDays?: number; lastDay?: string; protectedBy?: string } = {}) {
   return envelope("Carry-over expiring", "poc.time", {
     id: carryOverEventId,
     by: system,
@@ -1378,6 +1379,7 @@ function carryOverExpiring({
     typeName: "Annual leave",
     unusedDays,
     lastDay,
+    ...(protectedBy ? { protectedBy } : {}),
   });
 }
 
@@ -1440,6 +1442,35 @@ describe("InboxSubscriber, on Time's Carry-over expiring (ADR 0074)", () => {
       expect.objectContaining({ payload: expect.objectContaining({ body }) }),
     ]);
   });
+
+  it.each([
+    [
+      20,
+      "20 days of Annual leave protected by Maternity leave lapse after 31 December.",
+    ],
+    [
+      1,
+      "1 day of Annual leave protected by Maternity leave lapses after 31 December.",
+    ],
+  ])(
+    "says which Type protected %d days about to lapse",
+    async (unusedDays, body) => {
+      const fake = fakeNovu(novu);
+      const { users } = miasTeamAsked();
+
+      await handler({ users })(
+        carryOverExpiring({
+          unusedDays,
+          lastDay: "2027-12-31",
+          protectedBy: "Maternity leave",
+        }),
+      );
+
+      expect(fake.triggers).toEqual([
+        expect.objectContaining({ payload: expect.objectContaining({ body }) }),
+      ]);
+    },
+  );
 
   it("tells nobody when the Worker has no Owner, not even an Approver or Administrator", async () => {
     const fake = fakeNovu(novu);
