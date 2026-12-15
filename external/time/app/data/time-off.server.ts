@@ -6,6 +6,10 @@ import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import {
+  type ArrivalEdits,
+  createArrivalEdits,
+} from "./arrival-edits.server.ts";
+import {
   type ApproverTimeOffWrites,
   createApproverTimeOffWrites,
 } from "./approver-time-off.server.ts";
@@ -26,7 +30,8 @@ import {
 export type TimeOffData = TimeOffReads &
   OwnTimeOffWrites &
   ApproverTimeOffWrites &
-  OpenAbsenceWrites;
+  OpenAbsenceWrites &
+  ArrivalEdits;
 
 /** Each route's `TimeOffData`, which the root middleware sets for the request. */
 export const timeOffDataContext = createContext<TimeOffData>();
@@ -48,5 +53,6 @@ export function createTimeOffData(
     ...createOwnTimeOffWrites(db, author, publisher, reads),
     ...createApproverTimeOffWrites(db, author, publisher, reads),
     ...createOpenAbsenceWrites(db, author, publisher, reads),
+    ...createArrivalEdits(db, author, reads),
   };
 }

@@ -6,13 +6,14 @@
  */
 import { newId, type Author } from "@poc/db";
 import { addChange } from "@poc/history";
-import type { Kysely, Transaction } from "kysely";
+import { type Kysely, sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
   adjustedOf,
   type ArrivalAdjustment,
   type ArrivalFacts,
+  type ArrivalKind,
   type ArrivalShown,
 } from "../lib/arrivals.ts";
 import type { ArrivalSetting } from "../lib/policies.ts";
@@ -237,7 +238,7 @@ export async function lockedArrival(
 ) {
   const arrival = await trx
     .selectFrom("arrivals")
-    .select(["id", "kind", "children", "expectedDate", "actualDate"])
+    .select(["id", "version", "kind", "children", "expectedDate", "actualDate"])
     .where("id", "=", id)
     .where("workerId", "=", workerId)
     .forUpdate()
@@ -327,4 +328,55 @@ export async function fixSetting(
       mostBlocks: setting.mostBlocks,
     })
     .execute();
+}
+
+/** An Arrival as it's locked to be edited: its facts and `version`. */
+export interface LockedArrival extends ArrivalFacts {
+  id: string;
+  version: number;
+  kind: ArrivalKind;
+}
+
+/**
+ * Makes `next` of the Worker with `workerId`'s Arrival `current`, locked
+ * in `trx`, by `author`: one Edited Change on its History, keeping what
+ * it was, an actual date taken away included. Announces nothing (ADR
+ * 0083). Who may is the caller's to ask.
+ */
+export async function writeArrivalEdit(
+  trx: Transaction<DB>,
+  author: Author,
+  workerId: string,
+  current: LockedArrival,
+  next: ArrivalFacts,
+) {
+  const row = await trx
+    .updateTable("arrivals")
+    .set({
+      kind: next.kind,
+      children: next.children,
+      expectedDate: next.expectedDate,
+      actualDate: next.actualDate,
+      version: current.version + 1,
+      updatedAt: sql<Date>`now()`,
+      updatedBy: author,
+    })
+    .where("id", "=", current.id)
+    .returning([
+      "id",
+      "version",
+      "kind",
+      "children",
+      "expectedDate",
+      "actualDate",
+    ])
+    .executeTakeFirstOrThrow();
+  await addChange(trx, {
+    record: arrivalRecord,
+    kind: "edited",
+    by: author,
+    before: { ...current, workerId },
+    after: { ...row, workerId },
+  });
+  return row;
 }

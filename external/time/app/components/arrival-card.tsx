@@ -17,9 +17,16 @@ export type ShownArrivalCard = ArrivalCardFigures & {
  * taken, booked and awaiting a decision, the same three in words, each
  * Adjustment with its reason ("Extended by 6 weeks: “…”."), and a warning
  * of Blocks past the most. A list item, named by its Type and
- * Arrival, for the strip's list.
+ * Arrival, for the strip's list, with what may be done from it
+ * (`children`) last.
  */
-export function ArrivalCard({ card }: { card: ShownArrivalCard }) {
+export function ArrivalCard({
+  card,
+  children,
+}: {
+  card: ShownArrivalCard;
+  children?: React.ReactNode;
+}) {
   const colour = typeColour(card.colour);
   const negative = card.left !== null && card.left < 0;
   return (
@@ -61,6 +68,7 @@ export function ArrivalCard({ card }: { card: ShownArrivalCard }) {
           {card.warning}
         </span>
       )}
+      {children}
     </li>
   );
 }

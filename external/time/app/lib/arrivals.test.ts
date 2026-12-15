@@ -6,15 +6,20 @@ import {
   arrivalCardsIn,
   arrivalEntitlementsOf,
   arrivalLeavesOf,
+  type ArrivalFacts,
+  arrivalEditProblem,
   type ArrivalShown,
+  mayEditArrival,
   type FixedType,
   arrivalText,
   arrivalWindowOf,
   arrivalLessThan,
   blocksOf,
   countedText,
+  outsideArrivalWindowNotes,
   holidaysInside,
   outsideWindowOf,
+  windowsText,
   windowExampleText,
   windowOf,
   windowRefusalText,
@@ -456,6 +461,7 @@ describe("an Arrival's cards in a Leave year", () => {
     expect(cards).toEqual([
       {
         arrivalId: "a1",
+        first: true,
         typeId: "maternity",
         arrival: "Birth, due 10 Mar 2027",
         unit: "weeks",
@@ -474,6 +480,25 @@ describe("an Arrival's cards in a Leave year", () => {
         warning: undefined,
         adjusted: [],
       },
+    ]);
+  });
+
+  it("marks each Arrival's first card, which offers its date", () => {
+    const cards = arrivalCardsIn(
+      [
+        arrival([booked, { ...booked, typeId: "paternity" }]),
+        arrival([booked], { id: "a2" }),
+      ],
+      year2027,
+      calendar,
+      "2027-03-17",
+    );
+    expect(
+      cards.map(({ arrivalId, typeId, first }) => [arrivalId, typeId, first]),
+    ).toEqual([
+      ["a1", "maternity", true],
+      ["a1", "paternity", false],
+      ["a2", "maternity", true],
     ]);
   });
 
@@ -774,5 +799,163 @@ describe("Holidays inside leave for an Arrival", () => {
         },
       ),
     ).toBe(2);
+  });
+});
+
+describe("editing an Arrival", () => {
+  const facts: ArrivalFacts = {
+    kind: "birth",
+    children: 1,
+    expectedDate: "2027-03-10",
+    actualDate: null,
+  };
+  const today = "2027-03-17";
+
+  it("is the Worker's or an Approver's until the actual date is in, then an Approver's alone, and nobody's while the Worker is Archived", () => {
+    const born = { ...facts, actualDate: "2027-03-02" };
+    expect(mayEditArrival(facts, "worker", false)).toBe(true);
+    expect(mayEditArrival(facts, "approver", false)).toBe(true);
+    expect(mayEditArrival(born, "worker", false)).toBe(false);
+    expect(mayEditArrival(born, "approver", false)).toBe(true);
+    expect(mayEditArrival(facts, "worker", true)).toBe(false);
+    expect(mayEditArrival(born, "approver", true)).toBe(false);
+    expect(mayEditArrival(facts, undefined, false)).toBe(false);
+  });
+
+  it("lets the Worker put the actual date in, never after, and an Approver take it away", () => {
+    const born = { ...facts, actualDate: "2027-03-02" };
+    expect(arrivalEditProblem(facts, born, "worker", today)).toBeUndefined();
+    expect(arrivalEditProblem(born, facts, "worker", today)).toBe("notAllowed");
+    expect(
+      arrivalEditProblem(born, { ...born, children: 2 }, "worker", today),
+    ).toBe("notAllowed");
+    expect(arrivalEditProblem(born, facts, "approver", today)).toBeUndefined();
+  });
+
+  it("refuses an actual date in the future, and says when nothing changes", () => {
+    expect(
+      arrivalEditProblem(
+        facts,
+        { ...facts, actualDate: "2027-03-18" },
+        "approver",
+        today,
+      ),
+    ).toBe("actualInFuture");
+    expect(
+      arrivalEditProblem(
+        facts,
+        { ...facts, actualDate: today },
+        "worker",
+        today,
+      ),
+    ).toBeUndefined();
+    expect(arrivalEditProblem(facts, { ...facts }, "worker", today)).toBe(
+      "unchanged",
+    );
+  });
+});
+
+describe("an Arrival's Time off outside its Window", () => {
+  const born: ArrivalShown = {
+    id: "a1",
+    kind: "birth",
+    children: 1,
+    expectedDate: "2027-03-10",
+    // A late birth: the Window opens on 13 Jan 2027, 11 weeks before.
+    actualDate: "2027-03-31",
+    shown: true,
+    types: [
+      {
+        typeId: "maternity",
+        setting: setting(),
+        counted: 0,
+        taken: 0,
+        booked: 0,
+        awaiting: 0,
+        adjustments: [],
+        // Monday 4 to Sunday 17 January: 9 days before it opens.
+        standing: [piece("2027-01-04", "2027-01-17")],
+      },
+      {
+        typeId: "paternity",
+        setting: setting({
+          unit: "days",
+          window: closes(8, "weeks"),
+        }),
+        counted: 0,
+        taken: 0,
+        booked: 0,
+        awaiting: 0,
+        adjustments: [],
+        // Monday 24 May to Friday 4 June: from 26 May, 8 Working days
+        // after it ends on 25 May.
+        standing: [piece("2027-05-24", "2027-06-04")],
+      },
+    ],
+  };
+  const names = (id: string) =>
+    id === "maternity" ? "Maternity leave" : "Paternity leave";
+
+  it("is said in words, counted in its unit, as staying and counting", () => {
+    expect(outsideArrivalWindowNotes(born, names, calendar)).toEqual([
+      "1 week 2 days of Maternity leave are before 13 Jan 2027, when it may start. They stay and keep counting unless someone changes their dates.",
+      "8 days of Paternity leave are after 25 May 2027, when it must end. They stay and keep counting unless someone changes their dates.",
+    ]);
+  });
+
+  it("names the Arrival on the page", () => {
+    expect(
+      outsideArrivalWindowNotes(
+        { ...born, types: [born.types[0]!] },
+        names,
+        calendar,
+        { named: true },
+      ),
+    ).toEqual([
+      "Birth, 31 Mar 2027: 1 week 2 days of Maternity leave are before 13 Jan 2027, when it may start. They stay and keep counting unless someone changes their dates.",
+    ]);
+  });
+
+  it("is nothing when it all falls inside", () => {
+    expect(
+      outsideArrivalWindowNotes(
+        { ...born, actualDate: null, types: [born.types[0]!] },
+        names,
+        calendar,
+      ),
+    ).toEqual([]);
+  });
+
+  it("moves a Window its Adjustments extended by their extension too", () => {
+    const extended = {
+      ...born,
+      types: [
+        {
+          ...born.types[1]!,
+          adjustments: [
+            {
+              id: "j1",
+              amount: null,
+              extension: 14,
+              reason: "Born early",
+              madeAt: "2027-04-01T10:00:00.000Z",
+              madeBy: { name: "Alice" },
+            },
+          ],
+        },
+      ],
+    };
+    expect(windowsText(extended, names)).toEqual([
+      "Paternity leave may then be taken from 31 Mar 2027 to 8 Jun 2027.",
+    ]);
+    // Monday 24 May to Friday 4 June now falls inside.
+    expect(outsideArrivalWindowNotes(extended, names, calendar)).toEqual([]);
+  });
+
+  it("says what each Type's Window becomes", () => {
+    expect(windowsText(born, names)).toEqual([
+      "Maternity leave may then be taken from 13 Jan 2027 to 30 Mar 2028.",
+      "Paternity leave may then be taken from 31 Mar 2027 to 25 May 2027.",
+    ]);
   });
 });

@@ -2347,3 +2347,195 @@ describe("deciding a request for an Arrival", () => {
     });
   });
 });
+
+describe("putting an Arrival right as an Approver", () => {
+  const juliana = worker("Juliana Ospina");
+  const aoife = worker("Aoife Byrne");
+  const page = async () =>
+    within(await screen.findByRole("region", { name: "Selected worker" }));
+  const card = async (name: string) =>
+    within(
+      await (await page()).findByRole("region", { name: "Balances" }),
+    ).getByRole("listitem", { name });
+  /** A Birth due 6 Jul 2026, two weeks of leave from 22 June, born 3 July. */
+  const born = async (w: typeof juliana, maternityId: string) => {
+    const asWorker = createTimeOffData(
+      db,
+      { id: `auth0|${w.name}`, name: w.name, email: w.email },
+      memoryPublisher(),
+    );
+    const asked = await asWorker.addTimeOff(
+      {
+        workerId: w.id,
+        typeId: maternityId,
+        firstDay: "2026-06-22",
+        lastDay: "2026-07-05",
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: { kind: "birth", children: 1, expectedDate: "2026-07-06" },
+      },
+      "2026-06-15",
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    await asWorker.editArrival(
+      {
+        id: asked.value.arrivalId!,
+        workerId: w.id,
+        kind: "birth",
+        children: 1,
+        expectedDate: "2026-07-06",
+        actualDate: "2026-07-03",
+      },
+      "worker",
+      "2026-07-10",
+    );
+  };
+
+  beforeAll(async () => {
+    const added = await policies.addType({
+      name: "Maternity leave",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Maternity leave was refused");
+    for (const country of ["CO", "IE"] as const) {
+      const policy = await policies.addPolicy(country, null);
+      if (!policy.ok) throw new Error(`${country}'s Policy wasn't added`);
+      await policies.setPolicyType(policy.value.id, added.value.id, {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "arrival",
+          unit: "weeks",
+          allowance: 14,
+          allowanceForSeveral: null,
+          window: { opensWeeksBefore: 4, closes: { count: 1, unit: "years" } },
+          mostBlocks: null,
+        },
+      });
+    }
+    await born(juliana, added.value.id);
+    await born(aoife, added.value.id);
+  });
+
+  it("edits it after the date of birth is in, takes that date away, and keeps each edit in its History", async () => {
+    renderAt(`/team/${juliana.id}/2026`, data, {
+      ...approverOf(juliana.id),
+      today: "2026-07-10",
+    });
+
+    const before = await card("Maternity leave, Birth, 3 Jul 2026");
+    expect(
+      within(before).queryByRole("button", { name: "Add date of birth" }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(
+      within(before).getByRole("button", { name: "Edit arrival" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Edit arrival" });
+    expect(within(dialog).getByLabelText("Date of birth")).toHaveTextContent(
+      "3 Jul 2026",
+    );
+    fireEvent.click(within(dialog).getByLabelText("Date of birth"));
+    fireEvent.click(await screen.findByRole("button", { name: "Clear" }));
+    expect(
+      within(dialog).getByRole("region", { name: "What it does" }),
+    ).toHaveTextContent(
+      "Maternity leave may then be taken from 8 Jun 2026 to 5 Jul 2027.",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    const after = await card("Maternity leave, Birth, due 6 Jul 2026");
+    fireEvent.click(
+      within(after).getByRole("button", { name: "Edit arrival" }),
+    );
+    const reopened = await screen.findByRole("dialog", {
+      name: "Edit arrival",
+    });
+    const history = within(reopened).getByRole("region", { name: "History" });
+    expect(history).toHaveTextContent(
+      /Date of birth taken away \(it was 3 Jul 2026\) by Tom Owner/,
+    );
+    expect(history).toHaveTextContent(
+      /Date of birth put in as 3 Jul 2026 by Juliana Ospina/,
+    );
+  });
+
+  it("asks afresh who's editing: an Administrator who is the Worker counts as the Worker, and a User who's neither may not", async () => {
+    const [arrival] = await timeOff.arrivals(juliana.id, "2026-07-10");
+    const post = (grants: Grants) =>
+      teamWorkerAction({
+        request: new Request(`http://time.test/team/${juliana.id}`, {
+          method: "POST",
+          body: new URLSearchParams({
+            intent: "edit-arrival",
+            id: arrival!.id,
+            kind: "birth",
+            expectedDate: "2026-07-06",
+            actualDate: "2026-07-01",
+            children: "1",
+          }),
+        }),
+        params: { workerId: juliana.id },
+        context: contextOf(data, {
+          policies,
+          timeOff,
+          today: "2026-07-10",
+          grants,
+        }),
+      } as unknown as Parameters<typeof teamWorkerAction>[0]);
+    // Its date is in (put in again if an earlier case took it away).
+    await timeOff.editArrival(
+      { ...arrival!, workerId: juliana.id, actualDate: "2026-07-03" },
+      "approver",
+      "2026-07-10",
+    );
+
+    const asTheWorker = await post({
+      [`worker:${juliana.id}`]: ["can_view", "owner", "can_manage_time"],
+    });
+    expect(asTheWorker).toMatchObject({
+      data: {
+        errors: {
+          form: "Its date is in, so only an Approver can change it now",
+        },
+      },
+    });
+    await expect(
+      post({ [`worker:${juliana.id}`]: ["can_view"] }),
+    ).rejects.toMatchObject({ init: { status: 403 } });
+    expect((await timeOff.arrivals(juliana.id, "2026-07-10"))[0]).toMatchObject(
+      { actualDate: "2026-07-03" },
+    );
+  });
+
+  it("lets nobody edit it while the Worker is Archived", async () => {
+    await owner
+      .updateTable("workerCopies")
+      .set({ archived: true })
+      .where("id", "=", aoife.id)
+      .execute();
+    try {
+      renderAt(`/team/${aoife.id}/2026`, data, {
+        ...approverOf(aoife.id),
+        today: "2026-07-10",
+      });
+
+      const archivedCard = await card("Maternity leave, Birth, 3 Jul 2026");
+      expect(
+        within(archivedCard).queryByRole("button", { name: "Edit arrival" }),
+      ).not.toBeInTheDocument();
+      fireEvent.click(
+        within(archivedCard).getByRole("button", { name: "Arrival history" }),
+      );
+      const dialog = await screen.findByRole("dialog", { name: "Arrival" });
+      expect(dialog).toHaveTextContent(
+        "They’re Archived, so nobody can change it.",
+      );
+    } finally {
+      await owner
+        .updateTable("workerCopies")
+        .set({ archived: false })
+        .where("id", "=", aoife.id)
+        .execute();
+    }
+  });
+});

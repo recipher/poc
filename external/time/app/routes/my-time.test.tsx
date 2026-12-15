@@ -20,6 +20,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
+import { pickDate } from "@poc/ui/testing";
 import { doesNotCount, noCarryOver } from "../lib/policies";
 
 const db = await testDb<DB>();
@@ -2017,5 +2018,193 @@ describe("an Arrival's cards", () => {
         "Leaves 2 weeks of 4 weeks, to take by 15 Nov 2026.",
       ),
     );
+  });
+});
+
+describe("putting an Arrival right", () => {
+  const neema = worker("Neema Mushi");
+  const nimal = worker("Nimal Perera");
+  const userOf = (w: { name: string; email: string }) => ({
+    id: `auth0|${w.name}`,
+    name: w.name,
+    email: w.email,
+  });
+  let maternity: { id: string };
+  /** A Birth due 6 Jul 2026, and two weeks of leave from 22 June. */
+  const withArrival = async (w: typeof neema) => {
+    const asked = await createTimeOffData(
+      db,
+      userOf(w),
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId: w.id,
+        typeId: maternity.id,
+        firstDay: "2026-06-22",
+        lastDay: "2026-07-05",
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: { kind: "birth", children: 1, expectedDate: "2026-07-06" },
+      },
+      "2026-06-15",
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    return asked.value;
+  };
+  let neemas: { id: string; arrivalId: string | null };
+  let nimals: { id: string; arrivalId: string | null };
+
+  beforeAll(async () => {
+    const added = await policies.addType({
+      name: "Birth leave",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Birth leave was refused");
+    maternity = added.value;
+    for (const country of ["TZ", "LK"] as const) {
+      const policy = await policies.addPolicy(country, null);
+      if (!policy.ok) throw new Error(`${country}'s Policy wasn't added`);
+      await policies.setPolicyType(policy.value.id, maternity.id, {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "arrival",
+          unit: "weeks",
+          allowance: 14,
+          allowanceForSeveral: null,
+          window: { opensWeeksBefore: 4, closes: { count: 1, unit: "years" } },
+          mostBlocks: null,
+        },
+      });
+    }
+    neemas = await withArrival(neema);
+    nimals = await withArrival(nimal);
+  });
+
+  const card = async (name: RegExp) =>
+    within(await screen.findByRole("region", { name: "Balances" })).getByRole(
+      "listitem",
+      { name },
+    );
+
+  it("puts the date of birth in from its first card, saying what it does, and then only an Approver can change it", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(neema),
+      today: "2026-07-10",
+    });
+
+    fireEvent.click(
+      within(await card(/^Birth leave, Birth, due 6 Jul 2026$/)).getByRole(
+        "button",
+        { name: "Add date of birth" },
+      ),
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Add date of birth",
+    });
+    await pickDate(
+      within(dialog).getByLabelText("Date of birth"),
+      "2026-07-08",
+    );
+    const does = within(dialog).getByRole("region", { name: "What it does" });
+    expect(does).toHaveTextContent(
+      "Birth leave may then be taken from 10 Jun 2026 to 7 Jul 2027.",
+    );
+    expect(does).toHaveTextContent(
+      "Once it’s saved, only an Approver can change it.",
+    );
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    const born = await screen.findByRole("listitem", {
+      name: "Birth leave, Birth, 8 Jul 2026",
+    });
+    expect(born).toHaveTextContent("Birth, 8 Jul 2026 · take it by 7 Jul 2027");
+    expect(
+      within(born).queryByRole("button", { name: "Add date of birth" }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(born).queryByRole("button", { name: "Edit arrival" }),
+    ).not.toBeInTheDocument();
+
+    // Its History, by whom, but no more editing.
+    fireEvent.click(
+      within(born).getByRole("button", { name: "Arrival history" }),
+    );
+    const opened = await screen.findByRole("dialog", { name: "Arrival" });
+    expect(
+      within(opened).getByRole("region", { name: "History" }),
+    ).toHaveTextContent(/Date of birth put in as 8 Jul 2026 by Sanne Visser/);
+    expect(
+      within(opened).queryByRole("button", { name: "Save" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("edits it from its leave, saying what falls outside a moved Window, which stays and is said on the page", async () => {
+    renderAt(`/my-time-off/2026?timeoff=${nimals.id}`, data, ownerOf(nimal));
+
+    const leave = await screen.findByRole("dialog", { name: "Time off" });
+    fireEvent.click(
+      within(leave).getByRole("button", { name: "Edit arrival" }),
+    );
+    const dialog = await screen.findByRole("dialog", { name: "Edit arrival" });
+    await pickDate(within(dialog).getByLabelText("Due date"), "2026-09-14");
+    const does = within(dialog).getByRole("region", { name: "What it does" });
+    expect(does).toHaveTextContent(
+      "Birth leave may then be taken from 17 Aug 2026 to 13 Sept 2027.",
+    );
+    expect(does).toHaveTextContent(
+      "2 weeks of Birth leave are before 17 Aug 2026, when it may start. They stay and keep counting unless someone changes their dates.",
+    );
+    expect(does).not.toHaveTextContent("only an Approver");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Save" }));
+
+    expect(
+      await screen.findByRole("region", {
+        name: "Outside an arrival’s Window",
+      }),
+    ).toHaveTextContent(
+      "Birth, due 14 Sept 2026: 2 weeks of Birth leave are before 17 Aug 2026, when it may start.",
+    );
+    expect(
+      await card(/^Birth leave, Birth, due 14 Sept 2026$/),
+    ).toHaveTextContent("12 weeks left of 14 weeks");
+  });
+
+  it("shows one no longer shown in “Which arrival?”, with its details to put right, saved with the request", async () => {
+    await timeOff.cancelOwnTimeOff(
+      { id: neemas.id, workerId: neema.id },
+      "2026-06-15",
+    );
+    // Its date taken away again by an Approver, so Neema may edit it.
+    await createTimeOffData(db, tendaiUser, memoryPublisher()).editArrival(
+      {
+        id: neemas.arrivalId!,
+        workerId: neema.id,
+        kind: "birth",
+        children: 1,
+        expectedDate: "2026-07-06",
+        actualDate: null,
+      },
+      "approver",
+      "2026-06-15",
+    );
+    renderAt("/my-time-off/2026", data, ownerOf(neema));
+
+    const asking = await pick("Monday 3 August 2026", "Sunday 9 August 2026");
+    await chooseOption(asking, "Type", "Birth leave");
+    fireEvent.click(
+      asking.getByRole("radio", { name: /^Birth, due 6 Jul 2026/ }),
+    );
+    expect(asking.getByLabelText("Due date")).toHaveTextContent("6 Jul 2026");
+    fireEvent.change(asking.getByLabelText("How many children"), {
+      target: { value: "2" },
+    });
+    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+
+    expect(
+      await screen.findByRole("listitem", {
+        name: "Birth leave, Birth of twins, due 6 Jul 2026",
+      }),
+    ).toBeInTheDocument();
   });
 });
