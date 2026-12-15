@@ -93,7 +93,7 @@ function MadeUp({ arrival }: { arrival: ArrivalEntitlement }) {
           </Entry>
         ))}
         <Entry
-          label="For this arrival"
+          label="For this Arrival"
           days={allowance === null ? "No limit" : signedCountedText(allowance, unit)}
           strong
         >
@@ -281,7 +281,7 @@ function ArrivalAdjustmentForm({
       <div className="flex flex-col gap-1 text-sm text-muted-foreground">
         {allowance !== null && (
           <p>
-            {arrival.typeName} for this arrival: {signedCountedText(allowance, unit)}
+            {arrival.typeName} for this Arrival: {signedCountedText(allowance, unit)}
             {amount !== undefined && amount !== 0 && (
               <>
                 {" "}

@@ -45,13 +45,13 @@ test.describe(`${users.rhys.name}, expecting a child`, () => {
     await page.getByRole("option", { name: "Paternity leave" }).click();
     await expect(
       asking
-        .getByRole("group", { name: "Which arrival?" })
+        .getByRole("group", { name: "Which Arrival?" })
         .getByRole("radio", { name: "A new one" }),
     ).toBeChecked();
     await expect(asking.getByRole("radio", { name: "Birth" })).toBeChecked();
     await pickDate(page, asking, "Due date", "2026-06-22");
-    await expect(asking.getByText(/will see this arrival/)).toHaveText(
-      "All your Approvers will see this arrival: its kind, dates and how many children. That’s your Account’s owner and Workforce managers, and our Administrators. Nobody else will.",
+    await expect(asking.getByText(/will see this Arrival/)).toHaveText(
+      "All your Approvers will see this Arrival: its kind, dates and how many children. That’s your Account Owner and Workforce managers, and our Administrators. Nobody else will.",
     );
     await expect(asking.getByLabel("Weeks")).toHaveValue("2");
     const counts = asking.getByRole("region", { name: "What it counts" });
@@ -85,7 +85,7 @@ test.describe(`${users.rhys.name}, expecting a child`, () => {
         `${expectingWorker.name} asks for leave: Birth, due 22 Jun 2026`,
       );
       await expect(leave).toContainText(
-        "None of this arrival’s leave is Approved yet",
+        "None of this Arrival’s leave is Approved yet",
       );
       await expect(
         leave.getByRole("listitem", { name: /^Paternity leave, / }),

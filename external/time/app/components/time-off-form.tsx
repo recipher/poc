@@ -80,7 +80,7 @@ export interface TimeOffDraft {
  * Approved as recorded, and it warns where the Worker couldn't have
  * entered it themself, further back than the Type's backdating limit.
  *
- * A Type counted per Arrival (ADRs 0083, 0084) asks "Which arrival?",
+ * A Type counted per Arrival (ADRs 0083, 0084) asks "Which Arrival?",
  * offering the Worker's `arrivals` or a new one, whose kind, expected date
  * and number of children it takes, saying who will see it. In weeks it
  * takes a first day and a number of weeks, filling in the last day, which

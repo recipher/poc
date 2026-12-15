@@ -256,7 +256,7 @@ describe("days outside an Arrival's Window", () => {
         late: false,
       }),
     ).toBe(
-      "Maternity leave for this arrival can be taken from 23 Dec 2026 to 9 Mar 2028. Start on 23 Dec 2026 or later.",
+      "Maternity leave for this Arrival can be taken from 23 Dec 2026 to 9 Mar 2028. Start on 23 Dec 2026 or later.",
     );
     expect(
       windowRefusalText("Maternity leave", window, {
@@ -264,12 +264,12 @@ describe("days outside an Arrival's Window", () => {
         late: true,
       }),
     ).toBe(
-      "Maternity leave for this arrival can be taken from 23 Dec 2026 to 9 Mar 2028. End on 9 Mar 2028 or earlier.",
+      "Maternity leave for this Arrival can be taken from 23 Dec 2026 to 9 Mar 2028. End on 9 Mar 2028 or earlier.",
     );
     expect(
       windowRefusalText("Maternity leave", window, { early: true, late: true }),
     ).toBe(
-      "Maternity leave for this arrival can be taken from 23 Dec 2026 to 9 Mar 2028. Change both days.",
+      "Maternity leave for this Arrival can be taken from 23 Dec 2026 to 9 Mar 2028. Change both days.",
     );
   });
 });
@@ -307,7 +307,7 @@ describe("what leave for an Arrival leaves", () => {
     expect(arrivalLeavesOf({ ...asked, counted: 350, asking: 70 })).toEqual({
       leaves: [],
       warnings: [
-        "That’s 8 weeks more than the 52 weeks for this arrival, to take by 9 Mar 2028.",
+        "That’s 8 weeks more than the 52 weeks for this Arrival, to take by 9 Mar 2028.",
       ],
     });
     expect(
@@ -319,7 +319,7 @@ describe("what leave for an Arrival leaves", () => {
         asking: 4,
       }).warnings,
     ).toEqual([
-      "That’s 2 days more than the 10 days for this arrival, to take by 9 Mar 2028.",
+      "That’s 2 days more than the 10 days for this Arrival, to take by 9 Mar 2028.",
     ]);
   });
 

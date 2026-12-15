@@ -2150,7 +2150,7 @@ describe("deciding a request for an Arrival", () => {
     expect(card).not.toHaveTextContent("doesn’t count");
     expect(card).toHaveAccessibleName("Leave for Birth, due 7 Sept 2026");
     expect(card).toHaveTextContent(
-      "None of this arrival’s leave is Approved yet: approving it accepts the arrival too, so check any certificate first. Time doesn’t keep it.",
+      "None of this Arrival’s leave is Approved yet: approving it accepts the Arrival too, so check any certificate first. Time doesn’t keep it.",
     );
     expect(
       within(card).queryByRole("button", { name: "Approve all" }),
@@ -2217,7 +2217,7 @@ describe("deciding a request for an Arrival", () => {
       "Aminata Diop asks for leave: Birth, due 7 Sept 2026",
     );
     // Some of it's Approved already.
-    expect(cards[0]).not.toHaveTextContent("accepts the arrival");
+    expect(cards[0]).not.toHaveTextContent("accepts the Arrival");
     const rows = arrivalCard.getAllByRole("listitem");
     expect(rows.map((row) => row.getAttribute("aria-label"))).toEqual([
       "Paternity leave, 28 Sept 2026 – 29 Sept 2026",
@@ -2226,7 +2226,7 @@ describe("deciding a request for an Arrival", () => {
     for (const row of rows) {
       expect(row).toHaveTextContent("2 days");
       expect(row).toHaveTextContent(
-        "That’s 2 days more than the 2 weeks for this arrival, to take by 1 Nov 2026.",
+        "That’s 2 days more than the 2 weeks for this Arrival, to take by 1 Nov 2026.",
       );
       expect(row).toHaveTextContent(
         "That makes 3 Blocks of Paternity leave, and the Policy expects at most 2.",
@@ -2315,14 +2315,14 @@ describe("deciding a request for an Arrival", () => {
     const form = within(await screen.findByRole("form", { name: "Time off" }));
     await chooseOption(form, "Type", "Paternity leave");
     fireEvent.click(
-      within(form.getByRole("group", { name: "Which arrival?" })).getByRole(
+      within(form.getByRole("group", { name: "Which Arrival?" })).getByRole(
         "radio",
         { name: "A new one" },
       ),
     );
     expect(
       form.getByText(
-        /^Aminata Diop and all their Approvers will see this arrival/,
+        /^Aminata Diop and all their Approvers will see this Arrival/,
       ),
     ).toBeVisible();
 
@@ -2428,9 +2428,9 @@ describe("putting an Arrival right as an Approver", () => {
       within(before).queryByRole("button", { name: "Add date of birth" }),
     ).not.toBeInTheDocument();
     fireEvent.click(
-      within(before).getByRole("button", { name: "Edit arrival" }),
+      within(before).getByRole("button", { name: "Edit Arrival" }),
     );
-    const dialog = await screen.findByRole("dialog", { name: "Edit arrival" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit Arrival" });
     expect(within(dialog).getByLabelText("Date of birth")).toHaveTextContent(
       "3 Jul 2026",
     );
@@ -2445,10 +2445,10 @@ describe("putting an Arrival right as an Approver", () => {
 
     const after = await card("Maternity leave, Birth, due 6 Jul 2026");
     fireEvent.click(
-      within(after).getByRole("button", { name: "Edit arrival" }),
+      within(after).getByRole("button", { name: "Edit Arrival" }),
     );
     const reopened = await screen.findByRole("dialog", {
-      name: "Edit arrival",
+      name: "Edit Arrival",
     });
     const history = within(reopened).getByRole("region", { name: "History" });
     expect(history).toHaveTextContent(
@@ -2521,7 +2521,7 @@ describe("putting an Arrival right as an Approver", () => {
 
       const archivedCard = await card("Maternity leave, Birth, 3 Jul 2026");
       expect(
-        within(archivedCard).queryByRole("button", { name: "Edit arrival" }),
+        within(archivedCard).queryByRole("button", { name: "Edit Arrival" }),
       ).not.toBeInTheDocument();
       fireEvent.click(
         within(archivedCard).getByRole("button", { name: "Arrival history" }),

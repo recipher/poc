@@ -266,7 +266,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       <OutsideNotes notes={outside} />
       <OutsideNotes
         notes={arrivalOutside}
-        label="Outside an arrival’s Window"
+        label="Outside an Arrival’s Window"
       />
       {requests.length > 0 && (
         <section aria-labelledby="to-decide" className="flex flex-col gap-3">

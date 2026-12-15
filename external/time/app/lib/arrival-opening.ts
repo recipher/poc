@@ -52,7 +52,7 @@ export function useOpenArrival() {
 
 /**
  * How opened Time off opens the shown Arrival with `arrivalId` it's for:
- * "Edit arrival" where the User may, otherwise to see its History. None
+ * "Edit Arrival" where the User may, otherwise to see its History. None
  * for Time off for no Arrival, or one not shown.
  */
 export function openingArrival(
@@ -65,7 +65,7 @@ export function openingArrival(
   if (!arrival?.shown) return undefined;
   return {
     label: mayEditArrival(arrival, editing.role, editing.archived)
-      ? "Edit arrival"
+      ? "Edit Arrival"
       : "Arrival history",
     onOpen: () => onOpen(arrival.id),
   };

@@ -26,7 +26,7 @@ export const arrivalAdjustmentMessages = {
   reason: adjustmentMessages.reason,
   noLimit: "It has no limit but its Window: extend that instead",
   workerNotFound: "That Worker is Archived or isn’t there any more",
-  arrivalNotFound: "That arrival has fixed no such setting",
+  arrivalNotFound: "That Arrival has fixed no such setting",
   beforePolicyClose: "That would close the Window before the Policy does",
 } as const;
 

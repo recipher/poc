@@ -1235,7 +1235,7 @@ describe("Adjustments to an Arrival", () => {
       name: new RegExp(`^Adjust ${name}’s ${type}, ${arrival}`),
     });
 
-  it("lists each Type and Arrival beside the yearly Types, the ended ones behind Ended arrivals, and none no longer shown", async () => {
+  it("lists each Type and Arrival beside the yearly Types, the ended ones behind Ended Arrivals, and none no longer shown", async () => {
     open("/policies/entitlements?q=emily");
 
     const current = await arrivalCell(
@@ -1250,7 +1250,7 @@ describe("Adjustments to an Arrival", () => {
       "Birth, due 10 Jan 2024",
     );
     expect(ended).not.toBeVisible();
-    fireEvent.click((await table()).getByText("Ended arrivals"));
+    fireEvent.click((await table()).getByText("Ended Arrivals"));
     expect(ended).toBeVisible();
     expect(ended).toHaveTextContent(/50 weeks lapsed/);
     expect(
@@ -1288,7 +1288,7 @@ describe("Adjustments to an Arrival", () => {
       target: { value: "6" },
     });
     expect(
-      dialog.getByText(/Maternity leave for this arrival: 52 weeks/),
+      dialog.getByText(/Maternity leave for this Arrival: 52 weeks/),
     ).toHaveTextContent("52 weeks → 53 weeks 2 days");
     expect(dialog.getByText(/Last day to take it/)).toHaveTextContent(
       "30 Apr 2027 → 11 Jun 2027",

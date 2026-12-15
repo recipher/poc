@@ -69,7 +69,7 @@ const typeColumns = [
  * The Worker with `workerId`'s Arrivals, oldest first, each with the
  * settings it fixed and what its Standing Time off of each Type counts,
  * split by `today` (ISO) into taken, booked and awaiting a decision, with
- * that Time off's days: those no longer shown too, for "Which arrival?".
+ * that Time off's days: those no longer shown too, for "Which Arrival?".
  */
 export async function readArrivals(
   on: Kysely<DB>,

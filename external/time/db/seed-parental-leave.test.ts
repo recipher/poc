@@ -413,7 +413,7 @@ describe("Time's seeded parental leave", () => {
       ]);
       const view = await yearOf("Marcus Johnson");
       expect(view.arrivalCards).toEqual([]);
-      // Shown only in "Which arrival?".
+      // Shown only in "Which Arrival?".
       expect(
         view.arrivals.map(({ expectedDate, shown }) => ({
           expectedDate,

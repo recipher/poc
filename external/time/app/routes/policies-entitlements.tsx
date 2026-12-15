@@ -97,7 +97,7 @@ type ListedArrival = AdjustedArrival["arrival"];
 /**
  * A Worker's Arrivals beside their yearly Types: a button for each Type
  * and Arrival with a fixed setting, opening its Adjustment dialog, those
- * whose Window has ended behind "Ended arrivals".
+ * whose Window has ended behind "Ended Arrivals".
  */
 function ArrivalsCell({
   row,
@@ -136,7 +136,7 @@ function ArrivalsCell({
       {ended.length > 0 && (
         <details>
           <summary className="cursor-pointer px-2 py-1 text-xs text-muted-foreground">
-            Ended arrivals
+            Ended Arrivals
           </summary>
           {ended.map(button)}
         </details>

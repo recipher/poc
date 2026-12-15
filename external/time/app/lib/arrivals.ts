@@ -368,7 +368,7 @@ export function windowRefusalText(
       : early
         ? `Start on ${shortDayText(window.first)} or later.`
         : `End on ${shortDayText(window.last)} or earlier.`;
-  return `${typeName} for this arrival can be taken from ${shortDayText(window.first)} to ${shortDayText(window.last)}. ${fix}`;
+  return `${typeName} for this Arrival can be taken from ${shortDayText(window.first)} to ${shortDayText(window.last)}. ${fix}`;
 }
 
 /**
@@ -412,7 +412,7 @@ export function arrivalLeavesOf({
       );
     } else {
       warnings.push(
-        `That’s ${countedText(left, unit)} more than the ${countedText(allowance, unit)} for this arrival, to take by ${by}.`,
+        `That’s ${countedText(left, unit)} more than the ${countedText(allowance, unit)} for this Arrival, to take by ${by}.`,
       );
     }
   }

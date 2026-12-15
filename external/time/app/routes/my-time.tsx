@@ -233,7 +233,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       <OutsideNotes notes={outside} />
       <OutsideNotes
         notes={arrivalOutside}
-        label="Outside an arrival’s Window"
+        label="Outside an Arrival’s Window"
       />
       <div className="flex flex-col gap-6 xl:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-6">

@@ -103,7 +103,7 @@ export function timeOffInput(
 /**
  * The Arrival the form's `values` give, if any: one of the Worker's by
  * its id, with what its details become when `arrivalEdit` is sent (one no
- * longer shown, put right in "Which arrival?"), or a new one, whose kind,
+ * longer shown, put right in "Which Arrival?"), or a new one, whose kind,
  * expected date and number of children must all be given. Or each wrong
  * field's error.
  */
@@ -337,10 +337,10 @@ export function refusalText(
       return { arrival: timeOffMessages.arrival };
     case "arrivalNotFound":
       return {
-        arrival: `That arrival isn’t ${own ? "yours" : "theirs"}: choose another`,
+        arrival: `That Arrival isn’t ${own ? "yours" : "theirs"}: choose another`,
       };
     case "notPerArrival":
-      return { arrival: `${typeName ?? "That Type"} isn’t for an arrival` };
+      return { arrival: `${typeName ?? "That Type"} isn’t for an Arrival` };
     case "noHalfDays":
       return {
         form: `${typeName ?? "It"} counts in weeks, so it has no Half days`,
@@ -348,7 +348,7 @@ export function refusalText(
     case "arrivalNotEditable":
       return {
         arrival:
-          "Its date is in, so only an Approver can change this arrival now",
+          "Its date is in, so only an Approver can change this Arrival now",
       };
     case "actualInFuture":
       return { actualDate: futureText };
@@ -398,7 +398,7 @@ export function endRefusalText(
 }
 
 /**
- * Edits the Worker `workerId`'s Arrival as the "Edit arrival" form's
+ * Edits the Worker `workerId`'s Arrival as the "Edit Arrival" form's
  * `values` say (`edit-arrival`), as `role`, who the page has asked FGA
  * afresh the User is. An edit that changes nothing is saved; nothing is
  * announced (ADR 0083).
@@ -431,7 +431,7 @@ async function editArrivalAction(
       throw data(null, { status: 404 });
     case "workerArchived":
       return refused({
-        form: `${role === "worker" ? "You’re" : "They’re"} Archived, so nobody can change this arrival`,
+        form: `${role === "worker" ? "You’re" : "They’re"} Archived, so nobody can change this Arrival`,
       });
     case "notAllowed":
       return refused({
