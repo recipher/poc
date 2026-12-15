@@ -1,7 +1,7 @@
 // Makes the suite's database afresh, migrated and seeded with Time's Copies
 // of the platform's seeded Workers and Accounts and its own records, then
-// Archives one seeded Worker's Copy and adds alice's own, and lucia's and
-// diego's in Spain, through `receive`, and gives Kenji Watanabe a Timesheet
+// Archives one seeded Worker's Copy and adds alice's own, lucia's and
+// diego's in Spain, and rhys's on Cobalt Facilities, through `receive`, and gives Kenji Watanabe a Timesheet
 // with a day recorded:
 // run by the global setup, under `tsx`, since it imports the vendored
 // `@poc/db`.
@@ -28,6 +28,7 @@ import {
   archivedWorker,
   correctingWorker,
   e2eConnection,
+  expectingWorker,
   e2eDatabase,
   kenjisRecordedDay,
   recordingWorker,
@@ -52,8 +53,11 @@ await recreateDatabase({ ...time, seed: localSeedOn(today) }, e2eDatabase);
 // arrive: Callum Reid's Copy Archived, so every run starts with one
 // Archived Worker; alice's own Worker added, so the Administrator has
 // My time off too; and lucia's and diego's, in Spain, whose Timesheets the
-// seed's Spanish Policy makes Required, for `my-timesheet.spec.ts`. Time's Events go no further here: they wait in the outbox
-// until a write's drain publishes them to the stub.
+// seed's Spanish Policy makes Required, for `my-timesheet.spec.ts`; and
+// rhys's, on Cobalt Facilities in the United Kingdom, whose Policy there
+// offers Paternity leave, for `parental-leave.spec.ts`. Time's Events go
+// no further here: they wait in the outbox until a write's drain publishes
+// them to the stub.
 const by = { id: "alice", name: users.alice.name, email: users.alice.email };
 const worker = (fields: {
   id: string;
@@ -154,6 +158,30 @@ try {
       today,
     );
   }
+  await receive(
+    db,
+    {
+      source: workerSource,
+      detailType: workerDetailTypes.added,
+      detail: {
+        id: "01KH00000000000000000828E1",
+        by,
+        worker: worker({
+          id: expectingWorker.id,
+          name: expectingWorker.name,
+          role: "Electrician",
+          location: "Cardiff",
+          region: "GB-WLS",
+          email: users.rhys.email,
+          startDate: "2023-02-06",
+          accountId: seededAccount("Cobalt Facilities"),
+          archived: false,
+          version: 1,
+        }),
+      },
+    },
+    today,
+  );
 
   // Kenji's Timesheet, for tom's Correction from Team's Timesheet tab:
   // Brightside Homes' Policy in Japan makes it Required from 1 June,

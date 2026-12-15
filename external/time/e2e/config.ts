@@ -74,8 +74,14 @@ export const shellClientId = "poc-e2e-shell";
  *   alone, so has My time off and, Spain's Timesheet being Required, My
  *   timesheet: `my-timesheet.spec.ts` records a week as lucia and makes a
  *   Correction as diego.
+ * - sara is the Owner of Cobalt Facilities (`parentalLeaveAccount`), so
+ *   sees its Workers alone in Team, and decides their parental leave.
+ * - rhys is a Worker on Cobalt Facilities in the United Kingdom the
+ *   suite's database setup adds (`expectingWorker`), the Owner of his own
+ *   alone, so has only My time off: he asks for Paternity leave for a new
+ *   Arrival in `parental-leave.spec.ts`.
  *
- * tom's, sanne's, wendy's and kenji's emails are those Account's and
+ * tom's, sanne's, wendy's, kenji's and sara's emails are those Account's and
  * Worker's seeds give them.
  */
 export const users = {
@@ -88,6 +94,8 @@ export const users = {
   kenji: { name: "Kenji Watanabe", email: "kenjiwatanabe@recipher.co.uk" },
   lucia: { name: "Lucía Romero", email: "luciaromero@example.com" },
   diego: { name: "Diego Navarro", email: "diegonavarro@example.com" },
+  sara: { name: "Sara Nilsson", email: "saranilsson@recipher.co.uk" },
+  rhys: { name: "Rhys Morgan", email: "rhysmorgan@example.com" },
 } as const;
 
 export type UserName = keyof typeof users;
@@ -136,6 +144,42 @@ export const kenjisRecordedDay = {
   date: "2026-06-02",
   label: "Tue 2 Jun",
   stretch: { start: "09:00", end: "17:00" },
+};
+
+/**
+ * The seeded Account sara owns, whose nine seeded Workers in the United
+ * Kingdom, Germany, Sweden and the United States the seed gives parental
+ * leave, each of whom the suite's FGA store puts on it as Worker's drain
+ * would, with rhys's own (`expectingWorker`).
+ */
+export const parentalLeaveAccount = {
+  id: "01KHHVYC00NXFW6B26SM9D5VRJ",
+  name: "Cobalt Facilities",
+};
+
+/**
+ * rhys's own Worker, on Cobalt Facilities in the United Kingdom, which no
+ * seed holds: the suite's database setup adds its Copy by a hand-made
+ * `Worker added` through `receive` (`database.ts`), and `fga.ts` makes rhys
+ * its Owner and puts it on sara's Account. Cobalt's Policy there offers
+ * Paternity leave, 2 weeks for each Arrival, from the day itself to 52
+ * weeks after, in one Block: `parental-leave.spec.ts` asks for it. No other
+ * spec touches him.
+ */
+export const expectingWorker = {
+  id: "01KH00000000000000000828R1",
+  name: users.rhys.name,
+};
+
+/**
+ * The seeded Worker on Cobalt Facilities with two requests for one
+ * Arrival to decide: Adoption leave and Shared parental leave for a
+ * Placement expected 27 July 2026, which sara approves together in
+ * `parental-leave.spec.ts`. No other spec touches her.
+ */
+export const placingWorker = {
+  id: "01KZHX3E00XEZ1B6V24PDXE4KM",
+  name: "Priyanka Nair",
 };
 
 /**
