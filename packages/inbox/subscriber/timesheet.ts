@@ -53,6 +53,16 @@ export interface TimesheetMissingNotification {
   data: TimesheetMissingNotificationData;
 }
 
+/**
+ * Who a Worker's Timesheet Notifications go to: each `owner` of the Worker
+ * with `workerId`, by FGA's ListUsers (ADR 0072), as a subscriber id, once
+ * each. Throws whatever FGA throws.
+ */
+async function ownersOf(workerId: string, users: UserLister) {
+  const owners = await users.usersOf(`worker:${workerId}`, "owner");
+  return [...new Set(owners.map(subscriberId).filter(Boolean))];
+}
+
 /** The Monday of an ISO date's week, as an ISO date. */
 function mondayOf(date: string) {
   const day = new Date(`${date}T00:00:00Z`);
@@ -97,8 +107,7 @@ export async function timesheetDayNotifications(
   const { by, timesheetDay, reason } = event.detail;
   if (by.id === "system") return [];
   const { workerId, date } = timesheetDay;
-  const owners = await users.usersOf(`worker:${workerId}`, "owner");
-  const to = [...new Set(owners.map(subscriberId).filter(Boolean))];
+  const to = await ownersOf(workerId, users);
   if (to.includes(subscriberId(by.email))) return [];
   const when = dayOf(date, timesheetDay.updatedAt);
   const body = `${by.name} ${done(event.detail)} your timesheet for ${when}.${reasonGiven(reason)}`;
@@ -141,8 +150,7 @@ export async function timesheetMissingNotifications(
   users: UserLister,
 ): Promise<TimesheetMissingNotification[]> {
   const { workerId, dates } = event.detail;
-  const owners = await users.usersOf(`worker:${workerId}`, "owner");
-  const to = [...new Set(owners.map(subscriberId).filter(Boolean))];
+  const to = await ownersOf(workerId, users);
   const body = `Your timesheet has nothing recorded for ${daysText(dates)}.`;
   return to.map((each) => ({
     to: each,
