@@ -1,7 +1,7 @@
 import type { Page } from "@playwright/test";
 
 import { timeUrl, today } from "../config.ts";
-import { expect, open, test } from "../test.ts";
+import { expect, open, test, pickTime } from "../test.ts";
 
 // Two Workers' own Timesheets on the suite's fixed today (`TIME_TODAY`,
 // Monday 15 June 2026), each a Worker in Spain no other spec touches, added
@@ -43,11 +43,11 @@ test.describe("recording a week", () => {
     // Two Stretches, a 45-minute Break between them.
     await row(page, "Mon 1 Jun").click();
     const opened = row(page, "Mon 1 Jun");
-    await opened.getByLabel("Start").fill("09:00");
-    await opened.getByLabel("End").fill("13:00");
+    await pickTime(opened.getByLabel("Start"), "09:00");
+    await pickTime(opened.getByLabel("End"), "13:00");
     await opened.getByRole("button", { name: "+ Stretch" }).click();
-    await opened.getByLabel("Start").nth(1).fill("13:45");
-    await opened.getByLabel("End").nth(1).fill("17:30");
+    await pickTime(opened.getByLabel("Start").nth(1), "13:45");
+    await pickTime(opened.getByLabel("End").nth(1), "17:30");
     await expect(opened.getByText("45m break")).toBeVisible();
     await opened.getByRole("button", { name: "Save" }).click();
 
@@ -105,9 +105,11 @@ test.describe("a Correction", () => {
     await row(page, "Wed 10 Jun").click();
     let opened = row(page, "Wed 10 Jun");
     await expect(opened).not.toContainText("Changing a recorded day");
-    await opened.getByLabel("Start").fill("08:00");
-    await opened.getByLabel("End").fill("16:00");
+    await pickTime(opened.getByLabel("Start"), "08:00");
+    await pickTime(opened.getByLabel("End"), "16:00");
     await opened.getByRole("button", { name: "Save" }).click();
+    // Saved and closed: the open row's pickers show its times too.
+    await expect(opened.getByRole("button", { name: "Save" })).toHaveCount(0);
     await expect(row(page, "Wed 10 Jun")).toContainText("08:00–16:00");
     await expect(row(page, "Wed 10 Jun")).not.toContainText("Changed");
 
@@ -117,7 +119,7 @@ test.describe("a Correction", () => {
     await expect(opened).toContainText(
       "Changing a recorded day. It says 08:00–16:00.",
     );
-    await opened.getByLabel("End").fill("17:30");
+    await pickTime(opened.getByLabel("End"), "17:30");
     await opened.getByRole("button", { name: "Save" }).click();
     await expect(opened.getByRole("alert")).toHaveText(
       "Say why you’re changing this day.",

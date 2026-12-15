@@ -7,7 +7,7 @@ import {
   timeUrl,
   users,
 } from "../config.ts";
-import { expect, open, pageAs, test } from "../test.ts";
+import { expect, open, pageAs, test, pickTime } from "../test.ts";
 
 // An Approver's Correction (ADR 0080): tom, Brightside Homes'
 // Owner, corrects the day Kenji Watanabe recorded on Tuesday 2 June from
@@ -83,8 +83,8 @@ test("tom corrects Kenji's day from Team's Timesheet tab, announced at the Bus, 
     const day = dayRow(page);
     await day.click();
     await expect(page.getByText("Changing a recorded day")).toBeVisible();
-    await page.getByLabel("Start").first().fill("08:00");
-    await page.getByLabel("End").first().fill("16:00");
+    await pickTime(page.getByLabel("Start").first(), "08:00");
+    await pickTime(page.getByLabel("End").first(), "16:00");
     await page.getByLabel("Why").fill(reason);
     await page.getByRole("button", { name: "Save" }).click();
 

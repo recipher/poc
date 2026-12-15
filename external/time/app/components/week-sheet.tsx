@@ -1,7 +1,7 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 import { DocumentDuplicateIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
-import { Input } from "@poc/ui/components/input";
+import { TimePicker } from "@poc/ui/components/time-picker";
 import { Textarea } from "@poc/ui/components/textarea";
 import {
   Tooltip,
@@ -108,7 +108,7 @@ const filledText = (filled: number) =>
  * Closure, its total, and the period's total under them. Non-Working days
  * are greyed. When `writable`, clicking a day within the Worker's
  * employment and no later than the device's today opens it, one at a time,
- * into pairs of time fields with + Stretch, Not worked, Cancel and Save,
+ * into pairs of time pickers, each applied on OK, with + Stretch, Not worked, Cancel and Save,
  * which saves it to the route's action. Such a Working day left empty,
  * and not all taken by Time off, offers Same as <day>, the latest recorded day before it, and a Week
  * offers Copy last week into empty days: each saves the days it fills as
@@ -430,7 +430,7 @@ function DayRow({
 }
 
 /**
- * A day's row opened into its fields: a pair of time fields per Stretch,
+ * A day's row opened into its fields: a pair of time pickers per Stretch,
  * each with a remove, + Stretch, Not worked, Cancel and Save. The Breaks
  * between the Stretches filled in show as they're typed, and "overlaps"
  * where two do. Saved, it closes; refused, it says why and stays open.
@@ -498,25 +498,23 @@ function OpenRow({
           ) : (
             draft.stretches.map((stretch, i) => (
               <div key={i} className="flex items-center gap-2">
-                <Input
-                  type="time"
+                <TimePicker
                   name="start"
                   aria-label="Start"
-                  value={stretch.start}
-                  onChange={(event) =>
-                    setStretch(i, { start: event.target.value })
+                  value={stretch.start || null}
+                  onValueChange={(value) =>
+                    setStretch(i, { start: value ?? "" })
                   }
+                  requireConfirm
                   className="w-32"
                 />
                 <span aria-hidden>–</span>
-                <Input
-                  type="time"
+                <TimePicker
                   name="end"
                   aria-label="End"
-                  value={stretch.end}
-                  onChange={(event) =>
-                    setStretch(i, { end: event.target.value })
-                  }
+                  value={stretch.end || null}
+                  onValueChange={(value) => setStretch(i, { end: value ?? "" })}
+                  requireConfirm
                   className="w-32"
                 />
                 {isClockTime(stretch.start) &&
