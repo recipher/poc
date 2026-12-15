@@ -42,7 +42,8 @@ function unusedDaysText(days: number) {
  * The Notifications a `Carry-over expiring` makes: one to each `owner` of
  * the Worker, "3 days of Annual leave carried over lapse after 31 March",
  * or, for Protected days (ADR 0085), "20 days of Annual leave protected by
- * Maternity leave lapse after 31 December", on the `time-off` workflow,
+ * Maternity leave lapse after 31 December", subject "Your Annual leave
+ * carried over" or "… protected by Maternity leave", on the `time-off` workflow,
  * opening My time off. The year is never
  * given: a reminder comes at most 28 days before. Throws whatever FGA
  * throws, so the Event is retried.
@@ -64,7 +65,7 @@ export async function carryOverNotifications(
   const body = `${text} of ${type} ${kept} ${plural ? "lapse" : "lapses"} after ${day} ${month}.`;
   return to.map((each) => ({
     to: each,
-    subject: `Your ${type} carried over`,
+    subject: `Your ${type} ${kept}`,
     body,
     data: { app: "time", path: "/my-time-off", carryOverId },
   }));
