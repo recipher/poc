@@ -83,7 +83,7 @@ function AddPolicyDialog({
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>Add a Policy</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="text-[13px]">
             It starts empty, changing nothing, until it sets a Type or a Leave
             year. An Account’s Policy sits under its Country’s, added too if
             there’s none.

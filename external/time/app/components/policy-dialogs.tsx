@@ -95,7 +95,11 @@ export function FormDialog({
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
-          {description && <DialogDescription>{description}</DialogDescription>}
+          {description && (
+            <DialogDescription className="text-[13px]">
+              {description}
+            </DialogDescription>
+          )}
         </DialogHeader>
         {children}
       </DialogContent>
@@ -405,63 +409,15 @@ function TypeSettingsForm({
       <input type="hidden" name="typeId" value={type.id} />
       <div className="-mx-1 flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-1">
         {counts !== "arrival" && (
-          <>
-            <label className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                name="approval"
-                className={tickClass}
-                defaultChecked={approval}
-              />
-              Needs approval in advance
-            </label>
-            <div className="flex flex-wrap items-start gap-3">
-              <div className="flex flex-col gap-1.5">
-                <label
-                  htmlFor={`${id}-backdating`}
-                  className="text-sm font-medium"
-                >
-                  Backdating
-                </label>
-                <input type="hidden" name="backdating" value={backdating} />
-                <Select value={backdating} onValueChange={setBackdating}>
-                  <SelectTrigger id={`${id}-backdating`}>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Not allowed</SelectItem>
-                    <SelectItem value="days">
-                      Allowed up to some days
-                    </SelectItem>
-                    <SelectItem value="unlimited">
-                      Allowed, with no limit
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-              {backdating === "days" && (
-                <FormField
-                  name="backdatingDays"
-                  id={`${id}-days`}
-                  label="Days back"
-                  hint={`1 to ${mostBackdatingDays}`}
-                  error={errors.backdatingDays}
-                >
-                  {(control) => (
-                    <Input
-                      {...control}
-                      name="backdatingDays"
-                      type="number"
-                      min={1}
-                      max={mostBackdatingDays}
-                      className="w-24"
-                      defaultValue={days}
-                    />
-                  )}
-                </FormField>
-              )}
-            </div>
-          </>
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              name="approval"
+              className={tickClass}
+              defaultChecked={approval}
+            />
+            Needs approval in advance
+          </label>
         )}
         <fieldset aria-labelledby={legend} className="flex flex-col gap-1.5">
           <legend id={legend} className="mb-1.5 text-sm font-medium">
@@ -482,28 +438,91 @@ function TypeSettingsForm({
             </label>
           ))}
         </fieldset>
-        {counts === "leaveYear" && (
-          <>
+        {/* Backdating, its days and the Allowance share a line, each a
+            FormField, so their labels, controls and hints line up. */}
+        {counts !== "arrival" && (
+          <div className="flex flex-wrap items-start gap-3">
             <FormField
-              name="allowance"
-              id={`${id}-allowance`}
-              label="Allowance"
-              hint="Days a Leave year, in halves; 0 for none"
-              error={errors.allowance}
+              name="backdating"
+              id={`${id}-backdating`}
+              label="Backdating"
+              error={errors.backdating}
             >
               {(control) => (
-                <Input
-                  {...control}
-                  name="allowance"
-                  type="number"
-                  min={0}
-                  step={0.5}
-                  className="w-24"
-                  value={allowance}
-                  onChange={(event) => setAllowance(event.target.value)}
-                />
+                <>
+                  <input type="hidden" name="backdating" value={backdating} />
+                  <Select value={backdating} onValueChange={setBackdating}>
+                    <SelectTrigger
+                      id={control.id}
+                      aria-describedby={control["aria-describedby"]}
+                      aria-invalid={control["aria-invalid"]}
+                    >
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="none">Not allowed</SelectItem>
+                      <SelectItem value="days">
+                        Allowed up to some days
+                      </SelectItem>
+                      <SelectItem value="unlimited">
+                        Allowed, with no limit
+                      </SelectItem>
+                    </SelectContent>
+                  </Select>
+                </>
               )}
             </FormField>
+            {backdating === "days" && (
+              <div className="w-24">
+                <FormField
+                  name="backdatingDays"
+                  id={`${id}-days`}
+                  label="Days back"
+                  hint={`1 to ${mostBackdatingDays}`}
+                  error={errors.backdatingDays}
+                >
+                  {(control) => (
+                    <Input
+                      {...control}
+                      name="backdatingDays"
+                      type="number"
+                      min={1}
+                      max={mostBackdatingDays}
+                      className="w-24"
+                      defaultValue={days}
+                    />
+                  )}
+                </FormField>
+              </div>
+            )}
+            {counts === "leaveYear" && (
+              <div className="w-36">
+                <FormField
+                  name="allowance"
+                  id={`${id}-allowance`}
+                  label="Allowance"
+                  hint="Days a Leave year, in halves; 0 for none"
+                  error={errors.allowance}
+                >
+                  {(control) => (
+                    <Input
+                      {...control}
+                      name="allowance"
+                      type="number"
+                      min={0}
+                      step={0.5}
+                      className="w-24"
+                      value={allowance}
+                      onChange={(event) => setAllowance(event.target.value)}
+                    />
+                  )}
+                </FormField>
+              </div>
+            )}
+          </div>
+        )}
+        {counts === "leaveYear" && (
+          <>
             <CarryOverFields
               initial={perYear?.carryOver ?? noCarryOver}
               values={values}
@@ -524,7 +543,7 @@ function TypeSettingsForm({
             }
           />
         )}
-        {errors.backdating && (
+        {counts === "arrival" && errors.backdating && (
           <p className="text-xs font-medium text-destructive">
             {errors.backdating}
           </p>
@@ -685,8 +704,9 @@ function ArrivalFields({
     label: string,
     checked: boolean,
     onChange: (checked: boolean) => void,
+    height = "h-9",
   ) => (
-    <label className="flex h-9 items-center gap-2">
+    <label className={`flex ${height} items-center gap-2`}>
       <input
         type="checkbox"
         name={name}
@@ -727,57 +747,72 @@ function ArrivalFields({
             )}
           </FormField>
         )}
-        <div className="flex flex-col gap-1.5">
-          <span className="text-sm font-medium">In</span>
-          <input type="hidden" name="arrivalUnit" value={unit} />
-          <Select
-            value={unit}
-            onValueChange={(next) => setUnit(next as ArrivalUnit)}
-          >
-            <SelectTrigger aria-label="Unit" className="w-56">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="weeks">weeks, every day counting</SelectItem>
-              <SelectItem value="days">Working days</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
+        {/* A FormField like the Allowance's, so the two line up. */}
+        <FormField name="arrivalUnit" id={`${id}-unit`} label="In">
+          {(control) => (
+            <>
+              <input type="hidden" name="arrivalUnit" value={unit} />
+              <Select
+                value={unit}
+                onValueChange={(next) => setUnit(next as ArrivalUnit)}
+              >
+                <SelectTrigger
+                  id={control.id}
+                  aria-describedby={control["aria-describedby"]}
+                  aria-label="Unit"
+                  className="w-56"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="weeks">
+                    weeks, every day counting
+                  </SelectItem>
+                  <SelectItem value="days">Working days</SelectItem>
+                </SelectContent>
+              </Select>
+            </>
+          )}
+        </FormField>
       </div>
-      {tick("noLimit", "No limit but the Window", noLimit, setNoLimit)}
-      {!noLimit && (
-        <div className="flex flex-wrap items-start gap-3">
-          {tick(
-            "several",
-            "A different Allowance for two or more children",
-            several,
-            setSeveral,
-          )}
-          {several && (
-            <div className="flex flex-col gap-1">
-              <Input
-                name="arrivalAllowanceForSeveral"
-                type="number"
-                aria-label="Allowance for two or more children"
-                aria-invalid={
-                  errors.arrivalAllowanceForSeveral ? true : undefined
-                }
-                min={0}
-                step={unit === "weeks" ? 1 : 0.5}
-                className="w-24"
-                value={forSeveral}
-                onChange={(event) => setForSeveral(event.target.value)}
-              />
-              {errors.arrivalAllowanceForSeveral && (
-                <p className="text-xs font-medium text-destructive">
-                  {errors.arrivalAllowanceForSeveral}
-                </p>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-      <div className="flex flex-wrap items-start gap-6">
+      {/* The two ticks sit close, as one choice about the Allowance. */}
+      <div className="-mt-2 flex flex-col">
+        {tick("noLimit", "No limit but the Window", noLimit, setNoLimit, "h-7")}
+        {!noLimit && (
+          <div className="flex flex-wrap items-start gap-3">
+            {tick(
+              "several",
+              "A different Allowance for two or more children",
+              several,
+              setSeveral,
+            )}
+            {several && (
+              <div className="flex flex-col gap-1">
+                <Input
+                  name="arrivalAllowanceForSeveral"
+                  type="number"
+                  aria-label="Allowance for two or more children"
+                  aria-invalid={
+                    errors.arrivalAllowanceForSeveral ? true : undefined
+                  }
+                  min={0}
+                  step={unit === "weeks" ? 1 : 0.5}
+                  className="w-24"
+                  value={forSeveral}
+                  onChange={(event) => setForSeveral(event.target.value)}
+                />
+                {errors.arrivalAllowanceForSeveral && (
+                  <p className="text-xs font-medium text-destructive">
+                    {errors.arrivalAllowanceForSeveral}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+      {/* The Window's open and close, side by side in two columns. */}
+      <div className="grid grid-cols-2 items-start gap-4">
         <FormField
           name="windowOpensWeeks"
           id={`${id}-opens`}
@@ -812,7 +847,7 @@ function ArrivalFields({
                 name="windowCloses"
                 type="number"
                 min={1}
-                className="w-20"
+                className="w-16"
                 value={closes}
                 onChange={(event) => setCloses(event.target.value)}
               />
@@ -821,7 +856,7 @@ function ArrivalFields({
                 value={closesUnit}
                 onValueChange={(next) => setClosesUnit(next as WindowCloseUnit)}
               >
-                <SelectTrigger aria-label="Window closes in" className="w-28">
+                <SelectTrigger aria-label="Window closes in" className="w-24">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
