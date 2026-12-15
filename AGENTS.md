@@ -5,14 +5,14 @@ SST v4 monorepo on AWS (`eu-west-2`): the Shell and the Apps it frames, plus sha
 - **Vocabulary**: use the terms in the glossaries `GLOSSARY-MAP.md` lists.
 - **Changing how the Shell and Apps fit together** (framing, sign-in, sign-out, Isolation, FGA permissions, the theme): read the ADRs in `docs/adr/` first.
 - **Working in a package** (`packages/<name>/`): read its `README.md` first, where it has one.
-- **Working in an External App** (`external/<slug>/`, e.g. `external/holidays`): it has its own SST app, lockfile and checks, run from its directory. Read its `README.md` and ADRs 0023–0030 first.
+- **Working in an External App** (`external/<slug>/`, e.g. `external/holidays`): it has its own SST app, lockfile and checks, run from its directory. Read its `README.md` and `AGENTS.md` first.
 - **Running locally, Isolation, databases, or setting up a stage or Auth0 tenant**: `docs/development.md`.
 
 ## Checks
 
 Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm run knip`, `npm test`, `npm run format:check`; CI runs them on every pull request (`.github/workflows/ci.yml`). Run the e2e suite on demand with `npm run e2e`, one run per machine (see `packages/e2e/README.md`), and coverage with `npm run test:coverage` (see `docs/development.md`). `npm test` and `npm run e2e` need Docker running, for the local Postgres.
 
-The root checks don't cover `external/`: run an External App's own checks from its directory (see its `README.md`).
+The root checks don't cover `external/`: run an External App's own checks from its directory (see its `AGENTS.md`).
 
 ## Conventions
 

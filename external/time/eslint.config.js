@@ -6,6 +6,43 @@ import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
 
+/** `no-restricted-imports` patterns, as the platform's root config has them. */
+const restricted = {
+  // Heroicons at 16/solid (size-4) or 20/solid (size-5); shadcn brings lucide.
+  icons: [
+    {
+      group: ["lucide-react", "lucide-react/*"],
+      message:
+        "Icons are Heroicons: @heroicons/react/16/solid (size-4) or 20/solid (size-5).",
+    },
+    {
+      group: [
+        "@heroicons/react/24/*",
+        "@heroicons/react/outline",
+        "@heroicons/react/solid",
+      ],
+      message: "Use @heroicons/react/16/solid (size-4) or 20/solid (size-5).",
+    },
+  ],
+  // Loaders and components read through the App's `app/data` factory.
+  data: [
+    {
+      group: ["kysely", "@poc/db", "@poc/db/*", "**/lib/db.server"],
+      // Types carry no database access, so loaders and components may name them.
+      allowTypeImports: true,
+      message:
+        "Read data through the App's app/data factory, from the router context.",
+    },
+  ],
+};
+
+/** Flat config replaces a rule per block, so each block lists every set. */
+function restrictImports(...sets) {
+  return {
+    "no-restricted-imports": ["error", { patterns: sets.flat() }],
+  };
+}
+
 // The platform's rules, as they apply to an App.
 export default defineConfig([
   globalIgnores([
@@ -68,6 +105,23 @@ export default defineConfig([
         },
       ],
     },
+  },
+  {
+    files: ["**/*.{ts,tsx}"],
+    rules: restrictImports(restricted.icons),
+  },
+  {
+    // Only the App's data layer, its database wiring and the root middleware
+    // that puts the factory on the context reach the database.
+    files: ["app/**/*.{ts,tsx}"],
+    ignores: [
+      "app/data/**",
+      "app/lib/**",
+      "app/test/**",
+      "app/root.tsx",
+      "**/*.test.{ts,tsx}",
+    ],
+    rules: restrictImports(restricted.icons, restricted.data),
   },
   prettier,
 ]);
