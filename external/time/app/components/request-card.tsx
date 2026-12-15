@@ -243,7 +243,7 @@ const decideAllKey = "decide-all";
 
 /**
  * Which requests "Approve all" or "Decline all" couldn't decide, as
- * they'd been withdrawn or decided meanwhile, said where the page stays,
+ * they'd been Cancelled or decided meanwhile, said where the page stays,
  * since their card may be gone.
  */
 export function UndecidedNotice() {

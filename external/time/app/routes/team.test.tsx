@@ -2246,7 +2246,7 @@ describe("deciding a request for an Arrival", () => {
     ).toBeVisible();
   });
 
-  it("keeps other requests on their own cards, counts each to decide, and approves the rest of an Arrival's when one was withdrawn meanwhile", async () => {
+  it("keeps other requests on their own cards, counts each to decide, and approves the rest of an Arrival's when one was Cancelled meanwhile", async () => {
     const asked = await timeOff.addTimeOff(
       {
         workerId: aminata.id,
@@ -2290,7 +2290,7 @@ describe("deciding a request for an Arrival", () => {
     );
 
     expect(await screen.findByRole("status")).toHaveTextContent(
-      "Paternity leave, 12 Oct 2026 – 13 Oct 2026 wasn’t decided: it was withdrawn meanwhile.",
+      "Paternity leave, 12 Oct 2026 – 13 Oct 2026 wasn’t decided: it was Cancelled meanwhile.",
     );
     expect(
       await screen.findByLabelText(

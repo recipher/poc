@@ -15,6 +15,7 @@ import {
   spanText,
   stateNames,
   type TimeOffSpan,
+  type TimeOffState,
 } from "../lib/time-off";
 import {
   mostReasonCharacters,
@@ -533,7 +534,7 @@ export async function ownTimeOffAction(
 
 /**
  * Why a request among several decided at once wasn't: "Paternity leave,
- * 12 Oct 2026 – 13 Oct 2026 wasn’t decided: it was withdrawn meanwhile.",
+ * 12 Oct 2026 – 13 Oct 2026 wasn’t decided: it was Cancelled meanwhile.",
  * or decided by someone else; or gone, when the Worker has no such Time
  * off now.
  */
@@ -554,8 +555,8 @@ function undecidedText(
     ...timeOff,
     lastDay: timeOff.lastDay ?? timeOff.firstDay,
   });
-  const what = timeOff.state === "cancelled" ? "withdrawn" : timeOff.state;
-  return `${timeOff.typeName}, ${dates} wasn’t decided: it was ${what} meanwhile.`;
+  const state = stateNames[timeOff.state as TimeOffState];
+  return `${timeOff.typeName}, ${dates} wasn’t decided: it was ${state} meanwhile.`;
 }
 
 /**
