@@ -407,15 +407,11 @@ try {
     await page.waitForTimeout(2500);
     const luka = upcoming.getByRole("link", { name: /^Luka Kova/ }).first();
     await hover(page, luka);
-    // His page, then the request itself on his calendar.
+    // His page, approving from its To decide panel.
     await click(page, luka, 1500);
-    await click(
-      page,
-      tom.getByRole("button", { name: /^Monday 29 June 2026:/ }),
-      2000,
-    );
+    const toDecide = tom.getByRole("region", { name: "To decide" });
+    await click(page, toDecide.getByRole("button", { name: "Approve" }), 2000);
     await step.end();
-    await page.keyboard.press("Escape");
 
     // Kenji, told of both.
     await cut(page, async () => {
