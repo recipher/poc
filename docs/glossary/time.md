@@ -29,7 +29,7 @@ A kind of time off **Workers** may take, such as Annual leave or Sickness, in on
 _Avoid_: Leave type, absence code, reason, category
 
 **Arrival**:
-One child or several coming to one **Worker** at once, by birth or by placement, that their parental leave is taken for: its kind, **Birth** or **Placement**, how many children, an expected date and, once it has happened, its actual date. Twins are one Arrival; a second child is another. It is made with the first **Leave** asked for or recorded for it, and nobody decides it on its own: an **Approver** deciding that **Leave** judges it too. Only the **Worker** and their **Approvers** see it, and once all its Time off is **Declined** or **Cancelled** it is shown only as a choice when the **Worker** or an **Approver** enters **Leave** for an Arrival.
+One child or several coming to one **Worker** at once, by birth or by placement, that their parental leave is taken for: its kind, **Birth** or **Placement**, how many children, an expected date and, once it has happened, its actual date. Twins are one Arrival; a second child is another. It is made with the first **Leave** asked for or recorded for it, and nobody decides it on its own: an **Approver** deciding that **Leave** judges it too. The **Worker** and their **Approvers** may put it right until it has its actual date; from then only an **Approver** may, who may also take that date away. Nobody may while the **Worker** is **Archived**. Only the **Worker** and their **Approvers** see it, and once all its Time off is **Declined** or **Cancelled** it is shown only as a choice when the **Worker** or an **Approver** enters **Leave** for an Arrival.
 _Avoid_: Occasion, child, birth record, family event, life event, Event (a **Records** term)
 
 ### Sections
@@ -155,7 +155,7 @@ What a **Policy** gives of a **Type** for a full **Leave year**, in whole and ha
 _Avoid_: Quota, allocation, accrual, parental allowance (in some **Countries** a payment)
 
 **Window**:
-When **Leave** for an **Arrival** may be taken, for one **Type**: from some weeks before the **Arrival**'s date, or that date itself, to the last day of some weeks, months or years after it. The date is the actual one, or the expected one until there is one. Days outside it are refused, though Time off already **Standing** there when the date moves stays.
+When **Leave** for an **Arrival** may be taken, for one **Type**: from some weeks before the **Arrival**'s date, or that date itself, to the last day of some weeks, months or years after it. The date is the actual one, or the expected one until there is one. An **Adjustment** may make it close later for one **Arrival**, even once it has ended. Days outside it are refused, though Time off already **Standing** there when it moves stays.
 _Avoid_: Period, deadline, expiry (a **Carry-over**'s)
 
 **Block**:
@@ -175,7 +175,7 @@ What one **Worker** may take of a **Type** in one **Leave year**, or for one **A
 _Avoid_: Allowance (the **Policy**'s figure), accrual, quota
 
 **Adjustment**:
-Days an **Administrator** adds to or takes from one **Worker**'s **Entitlement** for one **Type** in one **Leave year**, or, for a **Type** counted per **Arrival**, for one **Arrival** that has had Time off of that **Type**, in the unit it's counted in, with a reason the **Worker** can read. A **Leave year** that has ended and has a **Carry-over** takes no new ones: what the **Worker** has is put right in the year they are in. It is countered by another Adjustment, never changed or removed, and making one is not a **Change**: it names its own **Author**.
+Days an **Administrator** adds to or takes from one **Worker**'s **Entitlement** for one **Type** in one **Leave year**, or, for a **Type** counted per **Arrival**, for one **Arrival** that has had Time off of that **Type**, in the unit it's counted in, with a reason the **Worker** can read. For an **Arrival** it may instead, or as well, make that **Type**'s **Window** close some weeks and days later; a later one may take that back, but never so that the **Window** closes before its **Policy** had it. A **Leave year** that has ended and has a **Carry-over** takes no new ones: what the **Worker** has is put right in the year they are in. It is countered by another Adjustment, never changed or removed, and making one is not a **Change**: it names its own **Author**.
 _Avoid_: Override, correction, carry-over, manual entry
 
 **Carry-over**:
