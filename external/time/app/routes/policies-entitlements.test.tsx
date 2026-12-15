@@ -954,7 +954,9 @@ describe("the Carry-overs view", () => {
     );
     expect(adjust.querySelector("svg")).not.toBeNull();
     expect(adjust).toHaveClass("opacity-0", "group-hover:opacity-100");
-    expect(adjust.closest("tr")).toHaveClass("group", "hover:bg-muted/50");
+    expect(adjust.closest("tr")).toHaveClass("group");
+    // A Worker's rows are grouped, so no one row is highlighted.
+    expect(adjust.closest("tr")).not.toHaveClass("hover:bg-muted/50");
   });
 
   it("opens the Adjustment dialog from Adjust, with the first fix filled in", async () => {

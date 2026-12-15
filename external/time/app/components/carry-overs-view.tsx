@@ -220,9 +220,9 @@ export function CarryOversView({
 
 /**
  * One Worker's Carry-over of one Type: the Worker named on their first
- * row, spanning `span` rows, none on the rest. The row is highlighted
- * while hovered, and its Adjust, an icon alone named by its label, shows
- * while the row is hovered or focused.
+ * row, spanning `span` rows, none on the rest. Its Adjust, an icon alone
+ * named by its label, shows while the row is hovered or focused; the row
+ * itself isn't highlighted, as a Worker's rows are grouped.
  */
 function CarryOverTableRow({
   row,
@@ -250,7 +250,7 @@ function CarryOverTableRow({
     <tr
       aria-label={`${worker.name}, ${entitlement.type.name}`}
       className={cn(
-        "group hover:bg-muted/50",
+        "group",
         span > 0 ? "border-t" : "border-t border-dashed border-border/60",
       )}
     >
