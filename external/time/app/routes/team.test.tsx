@@ -2201,7 +2201,7 @@ describe("deciding a request for an Arrival", () => {
     });
     expect(card).toHaveTextContent("2 days over");
     expect(card).toHaveTextContent(
-      "0 days taken · 1 week 5 days booked · 4 days awaiting a decision",
+      "0 weeks taken · 1 week 5 days booked · 4 days awaiting a decision",
     );
     expect(card).toHaveTextContent(
       "In 3 Blocks: the Policy expects at most 2.",

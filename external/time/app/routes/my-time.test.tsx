@@ -2081,7 +2081,7 @@ describe("an Arrival's cards", () => {
       "Birth, due 7 Sept 2026 · take it by 1 Nov 2026",
     );
     expect(card).toHaveTextContent(
-      "0 days taken · 0 days booked · 1 week awaiting a decision",
+      "0 weeks taken · 0 weeks booked · 1 week awaiting a decision",
     );
     expect(
       within(balances).queryByRole("listitem", {

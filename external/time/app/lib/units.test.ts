@@ -11,6 +11,11 @@ describe("an amount counted for an Arrival", () => {
     expect(countedText(-9, "weeks")).toBe("1 week 2 days");
   });
 
+  it("reads nothing in weeks as weeks", () => {
+    expect(countedText(0, "weeks")).toBe("0 weeks");
+    expect(countedText(0, "days")).toBe("0 days");
+  });
+
   it("reads in days for leave counted in Working days, halves included", () => {
     expect(countedText(10, "days")).toBe("10 days");
     expect(countedText(1, "days")).toBe("1 day");

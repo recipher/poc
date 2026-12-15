@@ -11,7 +11,8 @@ import { dayOf, type WorkingCalendar } from "./working-days.ts";
 /**
  * What leave counted in `unit` comes to, in words: in weeks and days for
  * leave counted in weeks, whose `count` is calendar days ("1 week 5
- * days", never rounded); in days for leave counted in Working days. The
+ * days", never rounded, and none as "0 weeks"); in days for leave
+ * counted in Working days. The
  * amount's size: a deficit reads as its days over.
  */
 export function countedText(count: number, unit: ArrivalUnit) {
@@ -19,7 +20,7 @@ export function countedText(count: number, unit: ArrivalUnit) {
   if (unit === "days") return daysText(amount);
   const weeks = Math.floor(amount / 7);
   const days = amount % 7;
-  if (weeks === 0) return daysText(days);
+  if (weeks === 0) return days === 0 ? weeksText(0) : daysText(days);
   return days === 0
     ? weeksText(weeks)
     : `${weeksText(weeks)} ${daysText(days)}`;
