@@ -1,6 +1,17 @@
-import { PlusIcon } from "@heroicons/react/16/solid";
+import {
+  ArchiveBoxIcon,
+  ArrowUturnLeftIcon,
+  PencilIcon,
+  PlusIcon,
+} from "@heroicons/react/16/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@poc/ui/components/tooltip";
 import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
@@ -105,8 +116,36 @@ function entryLabel(
 }
 
 /**
- * A Type's row heading: its name, Rename, and Archive or Restore, with why
- * an Archive was refused.
+ * An icon-only button, `label` its name and its tooltip: grey at rest,
+ * darkening on hover, with no background, as Account's Holidays' are.
+ */
+function IconAction({
+  label,
+  children,
+  ...props
+}: React.ComponentProps<typeof Button> & { label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+          aria-label={label}
+          {...props}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * A Type's row heading: its name, then Rename, and Archive or Restore, as
+ * icons named by their tooltips, shown while the heading is hovered or
+ * focused, with why an Archive was refused.
  */
 function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
   const fetcher = useFetcher<PolicyFormResult>();
@@ -118,41 +157,43 @@ function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
   return (
     <th
       scope="row"
-      className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left align-top font-medium"
+      className="group sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left align-top font-medium"
     >
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={cn(type.archived && "text-muted-foreground")}>
           {type.name}
         </span>
         {type.archived && <ArchivedBadge />}
-        <span className="flex gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            aria-label={`Rename ${type.name}`}
-            onClick={onRename}
-          >
-            Rename
-          </Button>
-          <fetcher.Form method="post">
-            <input
-              type="hidden"
-              name="intent"
-              value={type.archived ? "restore-type" : "archive-type"}
-            />
-            <input type="hidden" name="typeId" value={type.id} />
-            <Button
-              type="submit"
-              variant="ghost"
-              size="xs"
-              disabled={archiving}
-              aria-label={`${type.archived ? "Restore" : "Archive"} ${type.name}`}
+        <TooltipProvider>
+          <span className="flex gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+            <IconAction
+              type="button"
+              label={`Rename ${type.name}`}
+              onClick={onRename}
             >
-              {type.archived ? "Restore" : "Archive"}
-            </Button>
-          </fetcher.Form>
-        </span>
+              <PencilIcon className="size-4" />
+            </IconAction>
+            <fetcher.Form method="post">
+              <input
+                type="hidden"
+                name="intent"
+                value={type.archived ? "restore-type" : "archive-type"}
+              />
+              <input type="hidden" name="typeId" value={type.id} />
+              <IconAction
+                type="submit"
+                disabled={archiving}
+                label={`${type.archived ? "Restore" : "Archive"} ${type.name}`}
+              >
+                {type.archived ? (
+                  <ArrowUturnLeftIcon className="size-4" />
+                ) : (
+                  <ArchiveBoxIcon className="size-4" />
+                )}
+              </IconAction>
+            </fetcher.Form>
+          </span>
+        </TooltipProvider>
       </span>
       <FormError>{refused}</FormError>
     </th>
