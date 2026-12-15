@@ -14,3 +14,6 @@
 - The Window refuses days outside it, so without a way to extend it a wrong or outdated close would have no remedy but cancelling all the leave and asking again against a new Arrival. The Adjustment adds weeks and days to the close, not a new last day, so it moves with the Arrival's date. It never brings the close before the stored setting's.
 - Nothing makes a Window open earlier: a wrong opening shows before any leave is taken, when cancelling and asking against a new Arrival costs little.
 - A statutory change applies to an Arrival only if the Policy changed before that Type's first Time off against it; otherwise an Adjustment.
+- The stored setting is written once and never changed, so it has no Change of its own. The Arrival's **History** holds its kind, dates and number of children, an actual date taken away included.
+- An Arrival is never in an Event, not even by its id on a Time off's: nothing outside Time needs it, and it would show which leave is for the same child. So a change to one notifies nobody; the **Worker** sees it on its card and in its History.
+- Nobody is reminded to put in the actual date. After a stillbirth, or a placement that fell through, Time holds no outcome and would be asking about a child who didn't come; without the date, the **Window** runs from the expected one.

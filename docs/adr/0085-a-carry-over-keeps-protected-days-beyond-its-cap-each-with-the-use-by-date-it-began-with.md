@@ -27,3 +27,4 @@ The law in several **Countries** Time serves says annual leave a **Worker** coul
 - An ordinary expiry is under 12 months, so nothing before this outlived the Leave year it was carried into. Code that works out a Carry-over's use within one Leave year can't be reused as it is for Protected days.
 - A forecast of a year's end must count as lapsed the days that expire by then.
 - Time can't see an employer's failure to let a Worker take leave, which some Countries also protect: an **Adjustment** puts it right.
+- The reminder ([0074](./0074-a-reminder-is-an-event-the-owning-apps-job-announces-once-marking-the-record-it-reminded.md)) is marked on each part, and the mark goes with a part that passes into the next Carry-over. Otherwise days to use by 10 January would be reminded in December and again in January.
