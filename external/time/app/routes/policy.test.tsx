@@ -90,6 +90,55 @@ describe("the list of Policies", () => {
     ).toHaveAttribute("href", `/policies/BE/${cobalt}`);
   });
 
+  it("shows 12 Countries a page, the Default above each, opening on the Policy's page", async () => {
+    for (const country of [
+      "AL",
+      "AM",
+      "AZ",
+      "BA",
+      "BY",
+      "CY",
+      "EE",
+      "GE",
+      "IS",
+      "LI",
+      "LU",
+      "MD",
+      "ME",
+      "MK",
+      "MT",
+      "YE",
+    ] as const)
+      await addedPolicy(country);
+    open("/policies/YE");
+
+    const list = within(
+      await screen.findByRole("navigation", { name: "Policies list" }),
+    );
+    const pager = within(
+      list.getByRole("navigation", { name: "Pages of Countries" }),
+    );
+    const [, at, last] = /Page (\d+) of (\d+)/.exec(
+      pager.getByText(/^Page \d+ of \d+$/).textContent ?? "",
+    )!;
+    // Yemen comes after the 15 Countries added before it.
+    expect(Number(at)).toBeGreaterThan(1);
+    expect(list.getByRole("link", { name: /^Yemen/ })).toBeInTheDocument();
+    expect(list.getAllByRole("link")[0]).toHaveAccessibleName(
+      "Default, 63 Workers",
+    );
+
+    fireEvent.click(pager.getByRole("button", { name: "Previous page" }));
+
+    expect(
+      await pager.findByText(`Page ${Number(at) - 1} of ${last}`),
+    ).toBeInTheDocument();
+    expect(list.queryByRole("link", { name: /^Yemen/ })).toBeNull();
+    expect(list.getAllByRole("link")[0]).toHaveAccessibleName(
+      "Default, 63 Workers",
+    );
+  });
+
   it("searches by Account name, keeping its Country", async () => {
     await addedPolicy("PT", acme);
     await addedPolicy("ES");
@@ -103,10 +152,11 @@ describe("the list of Policies", () => {
     const list = within(
       screen.getByRole("navigation", { name: "Policies list" }),
     );
-    await waitFor(() =>
-      expect(list.queryByRole("link", { name: /^Spain/ })).toBeNull(),
-    );
-    expect(list.getByRole("link", { name: /^Portugal/ })).toBeInTheDocument();
+    // Portugal may start on a later page: it shows once the search applies.
+    expect(
+      await list.findByRole("link", { name: /^Portugal/ }),
+    ).toBeInTheDocument();
+    expect(list.queryByRole("link", { name: /^Spain/ })).toBeNull();
     expect(
       list.getAllByRole("link", { name: /^Acme Construction/ }).length,
     ).toBeGreaterThan(0);

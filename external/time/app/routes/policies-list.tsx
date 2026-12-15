@@ -9,6 +9,7 @@ import {
   DialogTitle,
 } from "@poc/ui/components/dialog";
 import { CountrySelect } from "@poc/ui/components/country-select";
+import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import {
   Select,
@@ -47,6 +48,28 @@ export async function loader({ context }: Route.LoaderArgs) {
 /** A Country's name, or its code for one the platform doesn't know. */
 const placeName = (country: string) =>
   isCountry(country) ? countryName(country) : country;
+
+/** How many Countries the list shows a page, each with its Accounts. */
+const countriesPerPage = 12;
+
+/**
+ * `policies` split into pages of `countriesPerPage` Countries, each Country
+ * with the Account Policies under it. The Default stays above every page.
+ */
+function pagesOf(policies: ListedPolicy[]) {
+  const top = policies.filter((policy) => policy.country === null);
+  const countries: ListedPolicy[][] = [];
+  for (const policy of policies) {
+    if (policy.country === null) continue;
+    const last = countries.at(-1);
+    if (last?.[0]!.country === policy.country) last.push(policy);
+    else countries.push([policy]);
+  }
+  const pages: ListedPolicy[][] = [];
+  for (let at = 0; at < countries.length; at += countriesPerPage)
+    pages.push([...top, ...countries.slice(at, at + countriesPerPage).flat()]);
+  return pages.length > 0 ? pages : [top];
+}
 
 /** Whether `policy` matches what's typed, by its Country's or Account's name. */
 function matches(policy: ListedPolicy, query: string) {
@@ -200,6 +223,17 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
     accountId: string | null;
   }>();
   const selected = pathname.replace(/\/+$/, "") !== "/policies";
+  // Opens on the page with the Policy open, if it's listed.
+  const [page, setPage] = useState(() => {
+    const at = pagesOf(listed).findIndex((onPage) =>
+      onPage.some(
+        (policy) =>
+          policy.country !== null &&
+          pathname.replace(/\/+$/, "") === policyHref(policy),
+      ),
+    );
+    return at < 0 ? 1 : at + 1;
+  });
 
   const shown = listed.filter((policy) => {
     if (matches(policy, query)) return true;
@@ -215,6 +249,8 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
       )
     );
   });
+  const pages = pagesOf(shown);
+  const current = Math.min(page, pages.length);
 
   return (
     <div className="flex flex-1 flex-col gap-6 md:flex-row">
@@ -229,7 +265,10 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
           label="Search Policies"
           placeholder="Country or account"
           value={query}
-          onSearch={setQuery}
+          onSearch={(typed) => {
+            setQuery(typed);
+            setPage(1);
+          }}
         />
         {shown.length === 0 ? (
           <p className="px-2 text-sm text-muted-foreground">
@@ -238,7 +277,7 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
           </p>
         ) : (
           <ul className="flex flex-col">
-            {shown.map((policy) => {
+            {pages[current - 1]!.map((policy) => {
               const account = policy.accountId !== null;
               const name =
                 policy.country === null
@@ -280,6 +319,21 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
               );
             })}
           </ul>
+        )}
+        {pages.length > 1 && (
+          <Pager
+            label="Pages of Countries"
+            page={current}
+            pages={pages.length}
+            href={String}
+            renderLink={({ href, ...props }) => (
+              <button
+                type="button"
+                {...props}
+                onClick={() => setPage(Number(href))}
+              />
+            )}
+          />
         )}
         <Button
           variant="outline"
