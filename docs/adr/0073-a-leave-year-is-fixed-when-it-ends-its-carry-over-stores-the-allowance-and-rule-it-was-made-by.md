@@ -31,4 +31,4 @@
 - After a Leave year start moves, or a Worker moves to a Country whose Leave year starts elsewhere, a Carry-over keeps its own bounds and anchor, so some days can count both in a closed year's Carry-over and in a redrawn year's Balance. An Adjustment is the remedy.
 - For the minutes between a year's end and the job's run, the new year reads without its Carry-over.
 - Days carried can change after a Worker has seen them, and after the expiry: late or cancelled Time off in the closed year fixes the Carry-over again, and Time off before the expiry moves the Lapse.
-- A later, protected rule (days untaken because of extended leave) adds its own rule, days and expiry beside these: a Carry-over's days are those carried under the ordinary rule alone, and one made before then reads as having no protected part.
+- **Protected days**, untaken because of parental leave or sickness, have their own rule, days and expiry beside these ([0085](./0085-a-carry-over-keeps-protected-days-beyond-its-cap-each-with-the-use-by-date-it-began-with.md)): a Carry-over made before then has none.
