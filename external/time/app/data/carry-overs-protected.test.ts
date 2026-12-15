@@ -458,4 +458,22 @@ describe("The server a deploy behind", () => {
 
     expect(await carryOverOf(luka.id)).toMatchObject({ days: 5 });
   });
+
+  it("can still fix a Carry-over again after a late change leaves less than its Protected days", async () => {
+    const carryOver = await carryOverOf(lotte.id);
+
+    // 5 left, all protected; then 2 more days of Annual leave in the
+    // closed year. It knows nothing of Protected days: 3 left, carried
+    // by the ordinary rule.
+    await db
+      .updateTable("carryOvers")
+      .set({ leftOver: "3", days: "3" })
+      .where("id", "=", carryOver.id)
+      .execute();
+
+    expect(await carryOverOf(lotte.id)).toMatchObject({
+      leftOver: 3,
+      days: 3,
+    });
+  });
 });
