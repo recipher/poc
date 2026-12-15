@@ -203,6 +203,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       calendar={calendar}
       today={today}
       arrival={openingArrival(arrivals, opened.arrivalId, editing, openArrival)}
+      onClose={() => open(undefined)}
     />
   );
 

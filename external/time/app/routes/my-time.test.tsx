@@ -632,7 +632,7 @@ describe("what a Worker does to their Time off", () => {
     expect(
       shown.getByText(/^Withdrawn by Sanne Visser, \d+ \w+ \d{4}$/),
     ).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(shown.getByRole("button", { name: "Close" }));
     const list = await screen.findByRole("region", {
       name: "Declined and cancelled",
     });
@@ -1486,7 +1486,7 @@ describe("Open Absence", () => {
         "It runs into your Annual leave, 11 Jun 2026 (Approved): those days stay Annual leave and aren’t counted here.",
       ),
     ).toBeVisible();
-    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    fireEvent.click(shown.getByRole("button", { name: "Close" }));
     expect(
       await screen.findByLabelText(
         "Thursday 11 June 2026: Working day, Annual leave (Approved)",

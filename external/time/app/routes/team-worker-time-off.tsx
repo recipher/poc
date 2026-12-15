@@ -352,6 +352,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                 editing,
                 openArrival,
               )}
+              onClose={() => open(undefined)}
               {...(may
                 ? {
                     approver: { may, workerName: worker.name, onOpen: open },
