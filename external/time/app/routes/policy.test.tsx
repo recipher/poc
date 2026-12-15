@@ -615,11 +615,34 @@ describe("a Policy's Holidays", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "A Policy’s Holidays float into that Type: make them Fixed, or float them into another Type, first",
+      "The Lesotho Policy floats its Holidays into that Type: make them Fixed there, or float them into another Type, first",
     );
     expect(
       (await policies.listTypes()).find(({ id }) => id === type.id)?.archived,
     ).toBe(false);
+  });
+
+  it("names the first of several Policies floating into the Type, and how many more", async () => {
+    const type = await offered("Doubly floated leave");
+    for (const country of ["LR", "LY"] as const) {
+      const policy = await addedPolicy(country);
+      await policies.setHolidays(
+        policy.id,
+        { kind: "floating", typeId: type.id },
+        "2026-06-15",
+      );
+    }
+    open("/policies/LR");
+
+    fireEvent.click(
+      await (
+        await grid("Liberia")
+      ).findByRole("button", { name: "Archive Doubly floated leave" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The Liberia Policy and 1 more float their Holidays into that Type: make them Fixed there, or float them into another Type, first",
+    );
   });
 
   it("refuses withdrawing the Type they float into, saying why", async () => {
@@ -644,7 +667,7 @@ describe("a Policy's Holidays", () => {
     fireEvent.click(form.getByRole("button", { name: "Withdraw in Cambodia" }));
 
     expect(await form.findByRole("alert")).toHaveTextContent(
-      "A Policy’s Holidays float into that Type: make them Fixed, or float them into another Type, first",
+      "The Cambodia Policy floats its Holidays into that Type: make them Fixed there, or float them into another Type, first",
     );
   });
 
@@ -675,6 +698,153 @@ describe("a Policy's Holidays", () => {
     ).getAllByRole("listitem");
     expect(edited).toHaveTextContent(
       "HolidaysFrom the layer above → Floating into Historic leave",
+    );
+  });
+});
+
+describe("a Policy's Timesheet", () => {
+  /** The Timesheet cells in the grid named `name`. */
+  const timesheetCells = async (name: string) =>
+    within(
+      (await grid(name))
+        .getByRole("rowheader", { name: "Timesheet" })
+        .closest("tr")!,
+    ).getAllByRole("cell");
+
+  /** Opens the Timesheet cell of the grid named `name`. */
+  const openTimesheet = async (name: string) =>
+    fireEvent.click(
+      await (await grid(name)).findByRole("button", { name: /^Timesheet: / }),
+    );
+
+  it("shows each layer's, Off from the Default, and where it comes from", async () => {
+    const country = await addedPolicy("TT");
+    await addedPolicy("TT", acme);
+    await policies.setTimesheet(country.id, {
+      state: "required",
+      from: "2027-01-04",
+    });
+    open(`/policies/TT/${acme}`);
+
+    const cells = await timesheetCells(
+      "Acme Construction in Trinidad & Tobago",
+    );
+    expect(cells[0]).toHaveTextContent("Off");
+    expect(cells[1]).toHaveTextContent("Required from 4 Jan 2027");
+    expect(
+      within(cells[2]).getByRole("button", { name: /^Timesheet: / }),
+    ).toHaveAccessibleName(
+      "Timesheet: Required from 4 Jan 2027, from Trinidad & Tobago",
+    );
+  });
+
+  it("makes it Required from today, edits the date into the future, makes it Optional, then leaves it to the layer above", async () => {
+    await addedPolicy("JM");
+    open("/policies/JM");
+
+    await openTimesheet("Jamaica");
+    let form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Required/ }));
+    // The renderer's today.
+    expect(form.getByLabelText("Applies from")).toHaveValue("2026-06-15");
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    fireEvent.click(
+      await (
+        await grid("Jamaica")
+      ).findByRole("button", {
+        name: "Timesheet: Required from 15 Jun 2026",
+      }),
+    );
+    form = await dialog();
+    fireEvent.change(form.getByLabelText("Applies from"), {
+      target: { value: "2027-02-01" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    fireEvent.click(
+      await (
+        await grid("Jamaica")
+      ).findByRole("button", { name: "Timesheet: Required from 1 Feb 2027" }),
+    );
+    form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Optional/ }));
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    fireEvent.click(
+      await (
+        await grid("Jamaica")
+      ).findByRole("button", { name: "Timesheet: Optional" }),
+    );
+    form = await dialog();
+    fireEvent.click(form.getByRole("button", { name: "Use Default’s" }));
+    expect(
+      await (
+        await grid("Jamaica")
+      ).findByRole("button", { name: "Timesheet: Off, from Default" }),
+    ).toBeInTheDocument();
+    expect((await policies.policyAt("JM", null))?.timesheet).toBeNull();
+  });
+
+  it("refuses Required without a date, saving nothing", async () => {
+    await addedPolicy("BB");
+    open("/policies/BB");
+
+    await openTimesheet("Barbados");
+    const form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Required/ }));
+    fireEvent.change(form.getByLabelText("Applies from"), {
+      target: { value: "" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await form.findByText("Give the date it applies from"),
+    ).toBeVisible();
+    expect((await policies.policyAt("BB", null))?.timesheet).toBeNull();
+  });
+
+  it("refuses an Account Policy a setting lower than its Country's, saving nothing", async () => {
+    const country = await addedPolicy("BS");
+    await policies.setTimesheet(country.id, { state: "optional" });
+    await addedPolicy("BS", acme);
+    open(`/policies/BS/${acme}`);
+
+    await openTimesheet("Acme Construction in Bahamas");
+    const form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Off/ }));
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await form.findByText(
+        "An Account Policy may raise its Country’s Timesheet, never lower it",
+      ),
+    ).toBeVisible();
+    expect((await policies.policyAt("BS", acme))?.timesheet).toBeNull();
+  });
+
+  it("offers no Remove for a Policy that sets only its Timesheet", async () => {
+    const policy = await addedPolicy("BZ");
+    await policies.setTimesheet(policy.id, { state: "off" });
+    open("/policies/BZ");
+
+    await grid("Belize");
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+  });
+
+  it("is said in the Policy's Changes", async () => {
+    const policy = await addedPolicy("GY");
+    await policies.setTimesheet(policy.id, {
+      state: "required",
+      from: "2027-01-04",
+    });
+    open("/policies/GY?view=changes");
+
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      "TimesheetFrom the layer above → Required from 4 Jan 2027",
     );
   });
 });

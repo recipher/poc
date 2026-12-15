@@ -53,6 +53,10 @@ import {
   policiesDataContext,
 } from "./data/policies.server";
 import { createTimeOffData, timeOffDataContext } from "./data/time-off.server";
+import {
+  createTimesheetData,
+  timesheetDataContext,
+} from "./data/timesheet.server";
 import { createTimeData, timeDataContext } from "./data/workers.server";
 import { auth } from "./lib/auth.server";
 import { timeDb } from "./lib/db.server";
@@ -110,6 +114,13 @@ export const middleware: Route.MiddlewareFunction[] = [
     context.set(
       timeOffDataContext,
       createTimeOffData(timeDb(), user, publisher),
+    ),
+  ),
+  // Timesheets, saved as the User, each real save announcing the day.
+  withUser((user, context) =>
+    context.set(
+      timesheetDataContext,
+      createTimesheetData(timeDb(), user, publisher),
     ),
   ),
   // Today, read once a request: the clock's day in UTC, or `TIME_TODAY`

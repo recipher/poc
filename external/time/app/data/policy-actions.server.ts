@@ -2,6 +2,7 @@ import { data, type RouterContextProvider } from "react-router";
 
 import {
   holidaysFields,
+  timesheetFields,
   leaveYearFields,
   settingsFields,
   typeFields,
@@ -10,11 +11,16 @@ import {
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
-import { policiesDataContext, type PoliciesData } from "./policies.server";
+import {
+  policiesDataContext,
+  type HolidaysFloatInto,
+  type PoliciesData,
+} from "./policies.server";
 import {
   addTypeInput,
   fieldErrors,
   holidaysInput,
+  timesheetInput,
   leaveYearInput,
   renameTypeInput,
   typeSettingsInput,
@@ -29,10 +35,11 @@ const refusals = {
   typeNotCounting:
     "That Type doesn’t count against an Entitlement in this Policy",
   notCountryPolicy: "Only a Country Policy can withdraw a Type",
-  holidaysFloatInto:
-    "A Policy’s Holidays float into that Type: make them Fixed, or float them into another Type, first",
+  timesheetRequired: "The Default Policy always has a Timesheet",
+  belowCountry:
+    "An Account Policy may raise its Country’s Timesheet, never lower it",
   notEmpty:
-    "Only an empty Policy can be removed: hand back its Types, Leave year and Holidays, and remove its Account Policies, first",
+    "Only an empty Policy can be removed: hand back its Types, Leave year, Holidays and Timesheet, and remove its Account Policies, first",
 } as const;
 
 /** A form's answer, without its `intent`. */
@@ -50,12 +57,32 @@ type Write = (
   today: string,
 ) => Promise<Answer | undefined>;
 
+/**
+ * Why a Type can't be Archived, or stop counting, while `policies` float
+ * their Holidays into it: the first named, and how many more.
+ */
+const holidaysFloatInto = ([first, ...more]: string[]) =>
+  more.length === 0
+    ? `The ${first} Policy floats its Holidays into that Type: make them Fixed there, or float them into another Type, first`
+    : `The ${first} Policy and ${more.length} more float their Holidays into that Type: make them Fixed there, or float them into another Type, first`;
+
 /** A refusal for the form as a whole, or `ok`. */
-const answerOf = (result: {
-  ok: boolean;
-  failure?: keyof typeof refusals;
-}): Answer =>
-  result.ok ? { ok: true } : { errors: { form: refusals[result.failure!] } };
+const answerOf = (
+  result:
+    | { ok: true }
+    | { ok: false; failure: keyof typeof refusals }
+    | HolidaysFloatInto,
+): Answer => {
+  if (result.ok) return { ok: true };
+  return {
+    errors: {
+      form:
+        result.failure === "holidaysFloatInto"
+          ? holidaysFloatInto(result.policies)
+          : refusals[result.failure],
+    },
+  };
+};
 
 /** The answer for a write to a Policy that isn't in use. */
 const policyGone: Answer = { errors: { form: refusals.notFound } };
@@ -144,6 +171,18 @@ const writes: Record<string, Write> = {
   async "clear-holidays"(policies, _values, policyId, today) {
     if (!policyId) return policyGone;
     return answerOf(await policies.setHolidays(policyId, null, today));
+  },
+  async "set-timesheet"(policies, values, policyId) {
+    const parsed = timesheetInput.safeParse(values);
+    if (!parsed.success) {
+      return { errors: fieldErrors(parsed.error, timesheetFields) };
+    }
+    if (!policyId) return policyGone;
+    return answerOf(await policies.setTimesheet(policyId, parsed.data));
+  },
+  async "clear-timesheet"(policies, _values, policyId) {
+    if (!policyId) return policyGone;
+    return answerOf(await policies.setTimesheet(policyId, null));
   },
   async "remove-policy"(policies, _values, policyId) {
     if (!policyId) return policyGone;

@@ -8,8 +8,10 @@ import type {
   BackdatingKind,
   Family,
   HolidaysKind,
+  TimesheetState,
 } from "../app/lib/policies.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
+import type { Stretch } from "../app/lib/timesheet.ts";
 import type { Author } from "@poc/db";
 import type { Closure, SnapshotHoliday } from "@poc/events";
 import type { Country } from "@poc/ui/lib/countries";
@@ -150,6 +152,8 @@ export interface Policies {
   leaveYearDay: number | null;
   leaveYearMonth: number | null;
   removed: Generated<boolean>;
+  timesheet: TimesheetState | null;
+  timesheetFrom: string | null;
   updatedAt: Generated<Timestamp>;
   updatedBy: Author;
   version: Generated<number>;
@@ -191,6 +195,26 @@ export interface TimeOffDays {
   amount: Numeric;
   date: string;
   timeOffId: string;
+}
+
+export interface TimesheetDays {
+  changed: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  date: string;
+  id: string;
+  notWorked: Generated<boolean>;
+  stretches: ColumnType<Stretch[], string | undefined, string>;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+  workerId: string;
+}
+
+export interface TimesheetReminders {
+  date: string;
+  remindedAt: Generated<Timestamp>;
+  workerId: string;
 }
 
 export interface Types {
@@ -245,6 +269,8 @@ export interface DB {
   policyTypes: PolicyTypes;
   timeOff: TimeOff;
   timeOffDays: TimeOffDays;
+  timesheetDays: TimesheetDays;
+  timesheetReminders: TimesheetReminders;
   types: Types;
   workerCopies: WorkerCopies;
   workingWeekCopies: WorkingWeekCopies;

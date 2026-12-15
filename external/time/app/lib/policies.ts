@@ -5,6 +5,8 @@
  */
 import { countryName, isCountry } from "@poc/ui/lib/countries";
 
+import { shortDayText } from "./days.ts";
+
 /** The two Families of time off, as `types.family` stores them. */
 export const families = ["leave", "absence"] as const;
 
@@ -154,6 +156,42 @@ export const floatingHolidaysWarning = (
     }[trouble]
   }, so they add nothing.`;
 
+/**
+ * What a Policy makes a Worker's Timesheet (ADR 0075): Off, Optional, or
+ * Required from the day `from` (ISO), the one dated setting on a Policy.
+ */
+export type Timesheet =
+  | { state: "off" }
+  | { state: "optional" }
+  | { state: "required"; from: string };
+
+/** A Timesheet's three states, as `policies.timesheet` stores them. */
+export type TimesheetState = Timesheet["state"];
+
+/** The Timesheet where no Policy sets it, and as the Default ships. */
+export const timesheetOff = { state: "off" } as const satisfies Timesheet;
+
+/** The states from lowest to highest: an Account Policy may only raise. */
+export const timesheetStates = [
+  "off",
+  "optional",
+  "required",
+] as const satisfies readonly TimesheetState[];
+
+/** Whether `timesheet` is lower than `than`: Off, then Optional, then Required. */
+export const timesheetLower = (timesheet: Timesheet, than: Timesheet) =>
+  timesheetStates.indexOf(timesheet.state) <
+  timesheetStates.indexOf(than.state);
+
+/**
+ * A Timesheet as the pages say it: "Off", "Optional", or "Required from
+ * 4 Jan 2027".
+ */
+export const timesheetText = (timesheet: Timesheet) =>
+  timesheet.state === "required"
+    ? `Required from ${shortDayText(timesheet.from)}`
+    : { off: "Off", optional: "Optional" }[timesheet.state];
+
 /** The months, January first, as a Leave year's start names them. */
 export const monthNames = [
   "January",
@@ -286,6 +324,9 @@ export const leaveYearFields = ["day", "month"] as const;
 /** The fields of the form that sets a Policy's Holidays. */
 export const holidaysFields = ["holidays", "holidaysTypeId"] as const;
 
+/** The fields of the form that sets a Policy's Timesheet. */
+export const timesheetFields = ["timesheet", "timesheetFrom"] as const;
+
 /** What a form's fields say when they're wrong. */
 export const policyMessages = {
   typeName: "Give the Type a name",
@@ -300,6 +341,8 @@ export const policyMessages = {
   month: "Choose a month",
   holidays: "Choose Fixed or Floating",
   holidaysTypeId: "Choose the Type they’re added to",
+  timesheet: "Choose Off, Optional or Required",
+  timesheetFrom: "Give the date it applies from",
 } as const;
 
 /** What a name already taken says, naming whether its holder is Archived. */

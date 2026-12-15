@@ -5,6 +5,8 @@ import {
   isOwningAppAnnouncedEvent,
   timeOffDetailTypes,
   timeOffRecord,
+  timesheetDayChangedDetailType,
+  timesheetDayRecord,
   timeSource,
   workerNoteAddedDetail,
   workerRecord,
@@ -62,18 +64,32 @@ const timeOffWorkerIds = z
   .object({ timeOff: timeOffRecord.pick({ workerId: true }) })
   .transform(({ timeOff }) => timeOff.workerId);
 
+/**
+ * The id of the Worker whose Timesheet day a `Timesheet day changed`
+ * saved, from its `detail`'s `timesheetDay`. Only the id is checked.
+ */
+const timesheetWorkerIds = z
+  .object({ timesheetDay: timesheetDayRecord.pick({ workerId: true }) })
+  .transform(({ timesheetDay }) => timesheetDay.workerId);
+
 /** `Time off added` and `Time off changed`: the Time off Events that change one. */
 const timeOffChanges: readonly string[] = Object.values(timeOffDetailTypes);
 
 /**
- * The Nudge for Time's pages about a Time off Event (ADR 0068): named for
- * the Worker, not the Time off, since Team's list and a Worker's page are
- * keyed by Worker. A Type's Events, and `Time off announced`, which changes
- * no Time off, nudge nobody.
+ * The Nudge for Time's pages about a Time off Event or a `Timesheet day
+ * changed` (ADR 0068): named for the Worker, not the Time off or the day,
+ * since Team's list, a Worker's page and My timesheet are keyed by Worker.
+ * A Type's Events, `Time off announced`, which changes no Time off, and
+ * `Carry-over expiring` and `Timesheet missing` nudge nobody.
  */
 function timeNudge(detailType: string, detail: unknown): Nudged | undefined {
-  if (!timeOffChanges.includes(detailType)) return undefined;
-  const id = timeOffWorkerIds.safeParse(detail);
+  const workerIds = timeOffChanges.includes(detailType)
+    ? timeOffWorkerIds
+    : detailType === timesheetDayChangedDetailType
+      ? timesheetWorkerIds
+      : undefined;
+  if (!workerIds) return undefined;
+  const id = workerIds.safeParse(detail);
   if (!id.success) return undefined;
   return { app: "time", nudge: { kind: "worker", id: id.data } };
 }
@@ -83,7 +99,8 @@ function timeNudge(detailType: string, detail: unknown): Nudged | undefined {
  * or a Note was added to, or `undefined` for an Event from no owning App,
  * one with no record id, or `Account announced` or `Worker announced`, which
  * change no record (ADR 0045), so no page need refetch. Time's Time off
- * Events nudge Time's pages about their Worker (ADR 0068).
+ * Events and Timesheet day saves nudge Time's pages about their Worker
+ * (ADR 0068).
  */
 export function forwardedNudge({
   source,

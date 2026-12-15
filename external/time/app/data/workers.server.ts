@@ -17,10 +17,14 @@ import { workingWeekOf } from "./working-weeks.server.ts";
 export interface TeamSearch {
   /** The Worker ids the User may manage the time of, or `"all"` for an Administrator. */
   managed: Viewable;
+  /** Only the Workers of the Account with this id. */
+  account?: string;
   /** Only Archived Workers, rather than only those in use. */
   archived?: boolean;
   /** Only Workers with a request to decide. */
   decide?: boolean;
+  /** Only the Workers with these ids: those with Missing days, say. */
+  only?: readonly string[];
   /** The User's own Worker, whose requests aren't theirs to decide. */
   own?: string;
   page?: number;
@@ -116,7 +120,8 @@ export function createTimeData(db: Kysely<DB>) {
      * The page `page` (the last, if past it) of `size` Workers among
      * `managed` whose name, role or Account's name contains `query`, in use
      * or, with `archived`, only Archived, and, with `decide`, only those
-     * with a request to decide; and how many pages there are. By Account
+     * with a request to decide, and, with `only`, only those Workers; and
+     * how many pages there are. By Account
      * name, then name: a Worker whose Account the Copy doesn't hold yet
      * after those it does, and the Unallocated last. Each Worker comes with
      * how many requests they have to decide (`toDecide`), and `waiting` is
@@ -127,8 +132,10 @@ export function createTimeData(db: Kysely<DB>) {
       query: string,
       {
         managed,
+        account,
         archived = false,
         decide = false,
+        only,
         own,
         page = 1,
         size = pageSize,
@@ -152,6 +159,12 @@ export function createTimeData(db: Kysely<DB>) {
           ),
         )
         .where("workerCopies.archived", "=", archived)
+        .$if(account !== undefined, (qb) =>
+          qb.where("workerCopies.accountId", "=", account!),
+        )
+        .$if(only !== undefined, (qb) =>
+          qb.where("workerCopies.id", "=", sql<string>`any(${only}::text[])`),
+        )
         .$if(decide, (qb) =>
           qb.where((eb) =>
             eb.exists(
@@ -277,6 +290,15 @@ export function createTimeData(db: Kysely<DB>) {
         }),
         countryYears,
       };
+    },
+
+    /** The Account with `id` from the Copy, or `undefined` when it doesn't hold it. */
+    async findAccount(id: string) {
+      return db
+        .selectFrom("accountCopies")
+        .select(["id", "name"])
+        .where("id", "=", id)
+        .executeTakeFirst();
     },
 
     /**

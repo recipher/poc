@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
 
-import { localTodayOf, todayOf } from "./today.server.ts";
+import { localTodayOf, nowOn, todayOf } from "./today.server.ts";
 
 // Time's today: the clock's day in UTC, or a fixed one from
 // `TIME_TODAY` on a dev server, as the e2e run sets it.
@@ -37,5 +37,13 @@ describe("Today", () => {
     expect(() => localTodayOf({ TIME_TODAY: "15/06/2026" }, now)).toThrow(
       /TIME_TODAY/,
     );
+  });
+});
+
+describe("now on today", () => {
+  it("is the clock's time of day, on the request's today", () => {
+    expect(
+      nowOn("2026-06-15", new Date("2026-12-14T21:30:05.250Z")).toISOString(),
+    ).toBe("2026-06-15T21:30:05.250Z");
   });
 });

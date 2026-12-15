@@ -35,6 +35,8 @@ export interface PolicyPageData {
   workersPaging: { page: number; pages: number; total: number };
   /** For a Country Policy, its Account Policies, named, with their addresses. */
   accounts: { id: string; name: string; href: string }[];
+  /** Today, which a Required Timesheet's date starts from. */
+  today: string;
   /** Whether it's empty, so it can be removed. */
   removable: boolean;
   view: PolicyView;
@@ -171,6 +173,7 @@ export async function policyPageData(
     policy.country !== null &&
     policy.leaveYear === null &&
     policy.holidays === null &&
+    policy.timesheet === null &&
     Object.keys(policy.entries).length === 0 &&
     accounts.length === 0;
 
@@ -201,6 +204,7 @@ export async function policyPageData(
     workers,
     workersPaging,
     accounts,
+    today,
     removable,
     view,
     changes,

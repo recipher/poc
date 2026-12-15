@@ -520,6 +520,31 @@ describe("the Default's Holidays", () => {
   });
 });
 
+describe("the Default's Timesheet", () => {
+  it("ships as Off, and is set Optional, never left blank", async () => {
+    open();
+
+    expect(await cell("Timesheet")).toHaveAccessibleName("Timesheet: Off");
+    fireEvent.click(await cell("Timesheet"));
+    const form = await dialog();
+    expect(form.queryByRole("button", { name: /^Use / })).toBeNull();
+    fireEvent.click(form.getByRole("radio", { name: /^Optional/ }));
+    await save();
+
+    expect(
+      await (
+        await grid()
+      ).findByRole("button", { name: "Timesheet: Optional" }),
+    ).toBeInTheDocument();
+    expect((await policies.defaultPolicy()).timesheet).toEqual({
+      state: "optional",
+    });
+    await policies.setTimesheet((await policies.defaultPolicy()).id, {
+      state: "off",
+    });
+  });
+});
+
 describe("renaming, Archiving and restoring a Type", () => {
   it("renames it from its row", async () => {
     await policies.addType({ name: "Moving house", family: "leave" });

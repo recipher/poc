@@ -22,7 +22,7 @@ import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { contextOf, location, renderAt as renderPage } from "../test/render";
 import { chooseOption } from "../test/select";
-import { action as teamWorkerAction } from "./team-worker";
+import { action as teamWorkerAction } from "./team-worker-time-off";
 import { noCarryOver } from "../lib/policies";
 
 const db = await testDb<DB>();
@@ -501,6 +501,64 @@ describe("a Worker's page in Team", () => {
 
     expect(
       await screen.findByRole("heading", { name: "Error page" }),
+    ).toBeVisible();
+  });
+});
+
+describe("a Worker's tabs in Team", () => {
+  /** The Worker's tab bar, once it shows. */
+  const tabs = async () =>
+    within(await screen.findByRole("navigation", { name: "Worker" }));
+
+  it("opens the Worker's page on the Time off tab, which has its own address keeping Team's query", async () => {
+    renderAt(`/team/${sanne.id}?q=s&timeoff`, data, approverOf(sanne.id));
+
+    const timeOffTab = (await tabs()).getByRole("link", { name: "Time off" });
+    expect(timeOffTab).toHaveAttribute("aria-current", "page");
+    expect(timeOffTab).toHaveAttribute(
+      "href",
+      `/team/${sanne.id}/time-off?q=s`,
+    );
+  });
+
+  it("shows the Leave year at the Time off tab's address, switching years under it", async () => {
+    renderAt(`/team/${sanne.id}/time-off/2026?q=s`, data, approverOf(sanne.id));
+
+    expect(
+      (await tabs()).getByRole("link", { name: "Time off" }),
+    ).toHaveAttribute("aria-current", "page");
+    const years = await screen.findByRole("navigation", {
+      name: "Leave years",
+    });
+    expect(
+      within(years).getByRole("link", { name: "Previous Leave year" }),
+    ).toHaveAttribute("href", `/team/${sanne.id}/time-off/2025?q=s`);
+    expect(
+      screen.getByText("Leave year 1 Jan 2026 – 31 Dec 2026"),
+    ).toBeVisible();
+  });
+
+  it("goes to the Leave year opened Time off is in, under the tab's address", async () => {
+    const next = await held(sanne, annual, "2027-06-07", "2027-06-08");
+
+    renderAt(
+      `/team/${sanne.id}/time-off?q=s&timeoff=${next.id}`,
+      data,
+      approverOf(sanne.id),
+    );
+
+    await waitFor(() =>
+      expect(location()).toBe(
+        `/team/${sanne.id}/time-off/2027?q=s&timeoff=${next.id}`,
+      ),
+    );
+  });
+
+  it("is Not found at the tab's address for a Worker the User can't manage", async () => {
+    renderAt(`/team/${sanne.id}/time-off`, data, tom);
+
+    expect(
+      await screen.findByRole("heading", { name: "Not found" }),
     ).toBeVisible();
   });
 });

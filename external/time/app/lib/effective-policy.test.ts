@@ -6,6 +6,7 @@ import {
   floatingHolidaysTrouble,
   resolveHolidays,
   resolveLeaveYear,
+  resolveTimesheet,
   resolveType,
   type PolicyLayer,
 } from "./effective-policy.ts";
@@ -473,5 +474,118 @@ describe("what's wrong with a stack's Floating Holidays", () => {
     expect(
       floatingHolidaysTrouble([{ ...floatingInto("annual"), entries: {} }]),
     ).toBe("notOffered");
+  });
+});
+
+describe("resolving the Timesheet down a stack", () => {
+  const off = { state: "off" } as const;
+  const optional = { state: "optional" } as const;
+  const required = (from: string) => ({ state: "required", from }) as const;
+
+  it("is Off, from no layer, where no Policy sets it", () => {
+    expect(resolveTimesheet([defaultPolicy, japan])).toEqual({
+      timesheet: off,
+      from: undefined,
+    });
+  });
+
+  it("is the lowest layer's that sets it, with its Required date", () => {
+    const offDefault = { ...defaultPolicy, timesheet: off };
+    const requiredNetherlands = {
+      ...netherlands,
+      timesheet: required("2027-01-04"),
+    };
+
+    expect(resolveTimesheet([offDefault, requiredNetherlands])).toEqual({
+      timesheet: required("2027-01-04"),
+      from: requiredNetherlands,
+    });
+  });
+
+  it("inherits the state and its date past a layer that leaves it blank", () => {
+    const requiredDefault = {
+      ...defaultPolicy,
+      timesheet: required("2026-11-02"),
+    };
+
+    expect(
+      resolveTimesheet([
+        requiredDefault,
+        { ...netherlands, timesheet: null },
+        acmeInNetherlands,
+      ]),
+    ).toEqual({ timesheet: required("2026-11-02"), from: requiredDefault });
+  });
+
+  it("lets an Account raise its Country's setting", () => {
+    const optionalNetherlands = { ...netherlands, timesheet: optional };
+    const requiredAcme = {
+      ...acmeInNetherlands,
+      timesheet: required("2027-02-01"),
+    };
+
+    expect(
+      resolveTimesheet([defaultPolicy, optionalNetherlands, requiredAcme]),
+    ).toEqual({ timesheet: required("2027-02-01"), from: requiredAcme });
+  });
+
+  it("lifts an Account lower than its Country to the Country's, date and all", () => {
+    const requiredNetherlands = {
+      ...netherlands,
+      timesheet: required("2027-01-04"),
+    };
+
+    for (const lower of [off, optional]) {
+      expect(
+        resolveTimesheet([
+          defaultPolicy,
+          requiredNetherlands,
+          { ...acmeInNetherlands, timesheet: lower },
+        ]),
+      ).toEqual({
+        timesheet: required("2027-01-04"),
+        from: requiredNetherlands,
+      });
+    }
+  });
+
+  it("lifts an Account lower than what its Country inherits from the Default", () => {
+    const optionalDefault = { ...defaultPolicy, timesheet: optional };
+
+    expect(
+      resolveTimesheet([
+        optionalDefault,
+        netherlands,
+        { ...acmeInNetherlands, timesheet: off },
+      ]),
+    ).toEqual({ timesheet: optional, from: optionalDefault });
+  });
+
+  it("lets a Country lower the Default's", () => {
+    const requiredDefault = {
+      ...defaultPolicy,
+      timesheet: required("2026-11-02"),
+    };
+    const offBrazil = { ...netherlands, country: "BR", timesheet: off };
+
+    expect(resolveTimesheet([requiredDefault, offBrazil])).toEqual({
+      timesheet: off,
+      from: offBrazil,
+    });
+  });
+
+  it("is part of a Worker's Effective Policy", () => {
+    const optionalNetherlands = { ...netherlands, timesheet: optional };
+    const policy = effectivePolicy({
+      policies: [defaultPolicy, optionalNetherlands, acmeInNetherlands],
+      types,
+      worker: { country: "NL", accountId: "acme" },
+      accountArchived: false,
+    });
+
+    expect(policy.timesheet).toEqual({
+      timesheet: optional,
+      from: optionalNetherlands,
+    });
   });
 });

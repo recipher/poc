@@ -8,8 +8,8 @@
 // announce to ask Settings for an Email change (ADR 0042), what Settings
 // announces when a User's Email change is confirmed (ADR 0031) or when it
 // can't start one it was asked for (ADR 0042), what Time, another
-// External App, announces when a Type or Time off changes (ADR 0044) or a
-// Carry-over is about to expire (ADR 0074), and
+// External App, announces when a Type, Time off or a Timesheet day changes
+// (ADR 0044) or a Carry-over is about to expire (ADR 0074), and
 // what the Shell announces for each Page view (ADR 0037). Shapes only, safe to import anywhere;
 // publishing is in `@poc/events/server`.
 //
@@ -345,6 +345,63 @@ export const carryOverExpiringDetail = z.object({
   lastDay: z.iso.date(),
 });
 
+/** A time on a wall clock, `HH:MM`, `00:00` to `23:59`, with no zone. */
+const clockTime = z.string().regex(/^([01][0-9]|2[0-3]):[0-5][0-9]$/);
+
+/**
+ * A Stretch of a Timesheet day (ADR 0077): a start and an end on the
+ * Worker's own clock, with no zone. An end at or before its start is on
+ * the next day, as a night shift's is.
+ */
+export const timesheetStretch = z.object({
+  start: clockTime,
+  end: clockTime,
+});
+
+/**
+ * A Timesheet day after the save, as Time keeps it: the Worker's, on its
+ * date, with its Stretches in order (none when it's Not worked or
+ * emptied) and whether it's marked Not worked. It has no id of its own
+ * that a receiver needs: the Worker and date name it.
+ */
+export const timesheetDayRecord = z.object({
+  workerId: ulid,
+  date: z.iso.date(),
+  /** Bumped by every real change; receivers apply only a higher one. */
+  version: z.int().positive(),
+  stretches: z.array(timesheetStretch),
+  notWorked: z.boolean(),
+  updatedAt: z.iso.datetime(),
+  updatedBy: author,
+});
+
+/**
+ * A `Timesheet day changed` Event's `detail`: its own id, its Author, the
+ * day after the save, and, for a day that had been saved before, the
+ * changed fields' `before`, as its Change holds them (ADR 0019); and the
+ * Correction's `reason`, when it is one (ADR 0080).
+ */
+export const timesheetDayChangedDetail = z.object({
+  id: ulid,
+  by: author,
+  timesheetDay: timesheetDayRecord,
+  before: before.optional(),
+  reason: z.string().optional(),
+});
+
+/**
+ * A `Timesheet missing` Event's `detail` (ADR 0079): its own id, its
+ * Author (always System), the Worker's id and the dates of theirs newly
+ * reminded as Missing, oldest first, at least one. Not a record Event:
+ * nothing keeps a Copy of a reminder.
+ */
+export const timesheetMissingDetail = z.object({
+  id: ulid,
+  by: author,
+  workerId: ulid,
+  dates: z.array(z.iso.date()).min(1),
+});
+
 /**
  * A `Worker note added` Event's `detail`: its id, the Note's ULID; the
  * Note's Author; and the Worker's id. Never the Note's text, which stays in
@@ -605,6 +662,12 @@ export type TimeTypeDetail = z.infer<typeof timeTypeDetail>;
 export type TimeOffRecord = z.infer<typeof timeOffRecord>;
 export type TimeOffDetail = z.infer<typeof timeOffDetail>;
 export type CarryOverExpiringDetail = z.infer<typeof carryOverExpiringDetail>;
+export type TimesheetStretch = z.infer<typeof timesheetStretch>;
+export type TimesheetDayRecord = z.infer<typeof timesheetDayRecord>;
+export type TimesheetDayChangedDetail = z.infer<
+  typeof timesheetDayChangedDetail
+>;
+export type TimesheetMissingDetail = z.infer<typeof timesheetMissingDetail>;
 export type WorkerNoteAddedDetail = z.infer<typeof workerNoteAddedDetail>;
 export type AccountNoteAddedDetail = z.infer<typeof accountNoteAddedDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
@@ -787,6 +850,19 @@ export const timeOffAnnouncedDetailType = "Time off announced";
  */
 export const carryOverExpiringDetailType = "Carry-over expiring";
 
+/**
+ * Each real save of a Timesheet day, by its Worker or an Approver
+ * (ADR 0077), for pages to be nudged and the Inbox to tell the Worker.
+ */
+export const timesheetDayChangedDetailType = "Timesheet day changed";
+
+/**
+ * Time's daily job's reminder of a Worker's days newly Missing, one per
+ * Worker per run, each day reminded once (ADR 0079), for the Inbox to
+ * tell the Worker.
+ */
+export const timesheetMissingDetailType = "Timesheet missing";
+
 /** Worker's Events' `detail-type`s, by kind of Event. */
 export const workerDetailTypes = {
   added: "Worker added",
@@ -961,9 +1037,24 @@ export type CarryOverExpiringEvent = {
   detail: CarryOverExpiringDetail;
 };
 
+/** The Event Time announces for each real save of a Timesheet day. */
+export type TimesheetDayChangedEvent = {
+  source: typeof timeSource;
+  detailType: typeof timesheetDayChangedDetailType;
+  detail: TimesheetDayChangedDetail;
+};
+
+/** The Event Time's daily job announces to remind a Worker of Missing days (ADR 0079). */
+export type TimesheetMissingEvent = {
+  source: typeof timeSource;
+  detailType: typeof timesheetMissingDetailType;
+  detail: TimesheetMissingDetail;
+};
+
 /**
- * Every Event Time announces: about a Type or Time off, or one announced
- * again, or a Carry-over about to expire. None is a record Event
+ * Every Event Time announces: about a Type, Time off or a Timesheet day,
+ * or one announced again, or a Carry-over about to expire, or Missing
+ * days. None is a record Event
  * (`isRecordEvent`): no App keeps a Copy of them.
  */
 export type TimeEvent =
@@ -971,7 +1062,9 @@ export type TimeEvent =
   | TimeTypeAnnouncedEvent
   | TimeOffEvent
   | TimeOffAnnouncedEvent
-  | CarryOverExpiringEvent;
+  | CarryOverExpiringEvent
+  | TimesheetDayChangedEvent
+  | TimesheetMissingEvent;
 
 /** An Event Worker announces. */
 export type WorkerEvent = {
@@ -1327,6 +1420,14 @@ export const detailSchemas = {
     source: timeSource,
     schema: carryOverExpiringDetail,
   },
+  [timesheetDayChangedDetailType]: {
+    source: timeSource,
+    schema: timesheetDayChangedDetail,
+  },
+  [timesheetMissingDetailType]: {
+    source: timeSource,
+    schema: timesheetMissingDetail,
+  },
   [noteDetailTypes.workerNoteAdded]: {
     source: workerSource,
     schema: workerNoteAddedDetail,
@@ -1406,6 +1507,16 @@ export const detailSchemas = {
   [T in typeof carryOverExpiringDetailType]: {
     source: typeof timeSource;
     schema: typeof carryOverExpiringDetail;
+  };
+} & {
+  [T in typeof timesheetDayChangedDetailType]: {
+    source: typeof timeSource;
+    schema: typeof timesheetDayChangedDetail;
+  };
+} & {
+  [T in typeof timesheetMissingDetailType]: {
+    source: typeof timeSource;
+    schema: typeof timesheetMissingDetail;
   };
 } & {
   [T in typeof noteDetailTypes.workerNoteAdded]: {

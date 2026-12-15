@@ -11,10 +11,22 @@ export default [
   // The sections strip across the top of every section's pages.
   layout("routes/sections.tsx", [
     route("my-time-off/:year?", "routes/my-time.tsx"),
+    // A Worker's own Timesheet, a week at a time.
+    route("my-timesheet", "routes/my-timesheet.tsx"),
     // Team's list, beside a Worker's page.
     route("team", "routes/team.tsx", [
       index("routes/team-index.tsx"),
-      route(":workerId/:year?", "routes/team-worker.tsx"),
+      // A Worker's page: their header above their tabs, Time off and
+      // Timesheet, each at its own address. The page's own address shows
+      // the Time off tab.
+      route(":workerId", "routes/team-worker.tsx", [
+        route("time-off/:year?", "routes/team-worker-time-off.tsx"),
+        // Their Timesheet: a static segment, so it wins over `:year?`.
+        route("timesheet", "routes/team-worker-timesheet.tsx"),
+        route(":year?", "routes/team-worker-time-off.tsx", {
+          id: "routes/team-worker-page",
+        }),
+      ]),
     ]),
     // Policies and its tabs: a Policy, by its layer, beside the list of
     // them, and Entitlements.
@@ -30,6 +42,9 @@ export default [
   // The old Worker list and pages, now Team's.
   route("workers", "routes/workers-redirect.tsx"),
   route("workers/:id", "routes/worker-redirect.tsx"),
+  // A Timesheet export: a CSV copy of one Worker's Timesheet, or of an
+  // Account's Workers' Timesheets.
+  route("timesheet-export", "routes/timesheet-export.ts"),
   // A token for a page to hear Time's Nudges: outside `/auth/`, so only a
   // live Session reaches it.
   route("nudges/token", "routes/nudge-token.ts"),

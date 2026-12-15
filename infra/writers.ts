@@ -77,7 +77,7 @@ export const writers = {
   },
   time: {
     subscribers: [{ name: "TimeSubscriber", buffered: true }],
-    jobs: ["TimeOutboxSweep", "TimeCarryOverJob"],
+    jobs: ["TimeOutboxSweep", "TimeCarryOverJob", "TimeTimesheetReminderJob"],
     external: true,
   },
 } as const satisfies Record<WriterOwner, Writers>;

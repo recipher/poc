@@ -22,6 +22,7 @@ Every write that changes a record adds exactly one Change, in its own transactio
 
 - `before` is the whole record as it was (`null` for one just added) and `after` the whole row, whose `id` and `version` say which record and version the Change is to.
 - `addChange` keeps only the fields whose values differ, never the bookkeeping ones (`id`, `version`, `created_*`, `updated_*`), and resolves to the Change's `before` for an Event to carry ([ADR 0019](../../docs/adr/0019-inbox-makes-notifications-from-events-that-carry-their-before-state.md)).
+- With `whole: true` it keeps every field of `after` in both `before` and `after`, changed or not, for a record whose whole state is the evidence, such as Time's Timesheet day ([ADR 0080](../../docs/adr/0080-a-timesheet-correction-is-a-change-after-the-days-missing-line-with-a-reason-kept-in-history.md)).
 - A no-op write adds nothing. A second Change at the same `version` of a record is refused.
 
 ## Reading a History

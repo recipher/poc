@@ -37,6 +37,8 @@ export default $config({
     const { timeAuth } = await import("./infra/auth");
     const { declareCarryOverJob } = await import("./infra/carry-over");
     const { timeFga } = await import("./infra/fga");
+    const { declareTimesheetReminderJob } =
+      await import("./infra/timesheet-reminder");
     const {
       declareDatabase,
       declareLocalDatabase,
@@ -65,7 +67,7 @@ export default $config({
     // The platform's Bus, with only `events:PutEvents` on it, linked to
     // what drains Time's outbox and nothing else: the site, after each
     // write; the subscriber, after each Event; the migrator, after the
-    // seed; and the sweep (ADR 0044).
+    // seed; the sweep; and the daily jobs (ADR 0044).
     const bus = platformBus({ stage: $app.stage });
     const { database, migration } = declareDatabase(bus, network);
 
@@ -78,6 +80,16 @@ export default $config({
     // then drains the outbox, as the sweep does, on deployed stages
     // (ADR 0073).
     declareCarryOverJob({ database, bus, network, migration, maintenance });
+
+    // Reminds Workers of their days newly Missing at five past noon UTC
+    // every day, then drains the outbox, on deployed stages (ADR 0079).
+    declareTimesheetReminderJob({
+      database,
+      bus,
+      network,
+      migration,
+      maintenance,
+    });
 
     // Hears Worker's and Account's Events by a rule on the platform's Bus,
     // through `TimeEvents`, keeping Time's Copies (ADR 0043), retrying into
