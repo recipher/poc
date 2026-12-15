@@ -703,6 +703,24 @@ describe("a Time off Event's detail", () => {
     expect(timeOffDetail.parse(named)).toEqual(named);
   });
 
+  it.each(["weeks", "days"])(
+    "accepts the unit its days are counted in: %s",
+    (unit) => {
+      const counted = { ...detail, unit };
+      expect(timeOffDetail.parse(counted)).toEqual(counted);
+    },
+  );
+
+  it("leaves the unit out when the publisher does, which means Working days", () => {
+    expect(timeOffDetail.parse(detail)).not.toHaveProperty("unit");
+  });
+
+  it("refuses a unit that isn't weeks or days", () => {
+    for (const unit of ["months", "hours", ""]) {
+      expect(timeOffDetail.safeParse({ ...detail, unit }).success).toBe(false);
+    }
+  });
+
   it("accepts Open Absence: no last day, and no days counted", () => {
     const open = {
       ...detail,
@@ -774,6 +792,17 @@ describe("a Carry-over expiring Event's detail (ADR 0074)", () => {
 
   it("accepts the Carry-over, its Worker and Type, the days unused and the last day to use them, by System", () => {
     expect(carryOverExpiringDetail.parse(detail)).toEqual(detail);
+  });
+
+  it("accepts the name of the Type whose Time off protects the days", () => {
+    const part = { ...detail, protectedBy: "Maternity leave" };
+    expect(carryOverExpiringDetail.parse(part)).toEqual(part);
+  });
+
+  it("leaves protectedBy out when the days aren't protected", () => {
+    expect(carryOverExpiringDetail.parse(detail)).not.toHaveProperty(
+      "protectedBy",
+    );
   });
 
   it("takes half days", () => {
