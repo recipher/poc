@@ -21,8 +21,8 @@ import {
   fixedAllowanceOf,
   fixedWindowOf,
   blocksOf,
-  countedText,
 } from "./arrivals";
+import { countedText } from "./units";
 import { todayContext } from "./today.server";
 import type { WorkingCalendar } from "./working-days";
 

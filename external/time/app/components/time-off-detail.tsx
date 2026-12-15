@@ -8,7 +8,7 @@ import { useFetcher } from "react-router";
 import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
 import type { WorkerMay } from "../lib/own-time-off";
-import { countedText } from "../lib/arrivals";
+import { countedText } from "../lib/units";
 import { type ArrivalUnit, daysText } from "../lib/policies";
 import {
   countTimeOff,

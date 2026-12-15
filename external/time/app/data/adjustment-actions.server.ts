@@ -3,6 +3,7 @@ import { data, type RouterContextProvider } from "react-router";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
+import { weeksAndDaysOf } from "../lib/units";
 import { entitlementsDataContext } from "./entitlements.server";
 import { formValues } from "./policy-actions.server";
 
@@ -28,26 +29,6 @@ export const arrivalAdjustmentMessages = {
   arrivalNotFound: "That arrival has fixed no such setting",
   beforePolicyClose: "That would close the Window before the Policy does",
 } as const;
-
-/**
- * Weeks and days as typed, both signed alike, as days; 0 for neither;
- * nothing when either isn't a number, whole where `whole` says, or they
- * differ in sign.
- */
-function weeksAndDaysOf(
-  weeks: string | undefined,
-  days: string | undefined,
-  whole: boolean,
-) {
-  const numberOf = (value: string | undefined) =>
-    value === undefined || value.trim() === "" ? 0 : Number(value);
-  const w = numberOf(weeks);
-  const d = numberOf(days);
-  if (!Number.isInteger(w) || !Number.isFinite(d)) return undefined;
-  if (!Number.isInteger(d * (whole ? 1 : 2))) return undefined;
-  if ((w < 0 && d > 0) || (w > 0 && d < 0)) return undefined;
-  return w * 7 + d;
-}
 
 /**
  * Makes the Adjustment to an Arrival the Entitlements tab's dialog sends,

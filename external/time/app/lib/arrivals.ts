@@ -8,14 +8,13 @@ import { addDays, shortDayText } from "./days.ts";
 import {
   arrivalAmountText,
   type ArrivalUnit,
-  daysText,
-  weeksText,
   blocksText,
   windowClosesText,
   windowOpensText,
   type ArrivalSetting,
   type WindowSetting,
 } from "./policies.ts";
+import { countedText } from "./units.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /** A Window by dates: its first and last days, inclusive, ISO. */
@@ -139,23 +138,6 @@ export interface ArrivalFacts {
   children: number;
   expectedDate: string;
   actualDate: string | null;
-}
-
-/**
- * What leave counted for an Arrival comes to, in words: in weeks and days
- * for leave counted in weeks, whose `count` is calendar days ("1 week 5
- * days", never rounded); in days for leave counted in Working days. The
- * amount's size: a deficit reads as its days over.
- */
-export function countedText(count: number, unit: ArrivalUnit) {
-  const amount = Math.abs(count);
-  if (unit === "days") return daysText(amount);
-  const weeks = Math.floor(amount / 7);
-  const days = amount % 7;
-  if (weeks === 0) return daysText(days);
-  return days === 0
-    ? weeksText(weeks)
-    : `${weeksText(weeks)} ${daysText(days)}`;
 }
 
 const childrenText = (children: number) =>

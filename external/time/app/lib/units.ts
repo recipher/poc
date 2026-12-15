@@ -1,0 +1,52 @@
+/**
+ * Counted days in their unit (ADR 0084): leave counted in weeks counts
+ * calendar days, every other Time off Working days, never added together.
+ * How an amount in either reads, and how weeks and days typed are read.
+ * Pure and client-safe.
+ */
+import { type ArrivalUnit, daysText, weeksText } from "./policies.ts";
+
+/**
+ * What leave counted in `unit` comes to, in words: in weeks and days for
+ * leave counted in weeks, whose `count` is calendar days ("1 week 5
+ * days", never rounded); in days for leave counted in Working days. The
+ * amount's size: a deficit reads as its days over.
+ */
+export function countedText(count: number, unit: ArrivalUnit) {
+  const amount = Math.abs(count);
+  if (unit === "days") return daysText(amount);
+  const weeks = Math.floor(amount / 7);
+  const days = amount % 7;
+  if (weeks === 0) return daysText(days);
+  return days === 0
+    ? weeksText(weeks)
+    : `${weeksText(weeks)} ${daysText(days)}`;
+}
+
+/** As `countedText`, with a minus sign below nothing: "−1 week 2 days". */
+export const signedCountedText = (count: number, unit: ArrivalUnit) =>
+  `${count < 0 ? "−" : ""}${countedText(count, unit)}`;
+
+/** Whether `count` in `unit` reads as one: "1 day", "1 week". */
+export const isOne = (count: number, unit: ArrivalUnit) =>
+  count === 1 || (unit === "weeks" && count === 7);
+
+/**
+ * Weeks and days as typed, both signed alike, as days; 0 for neither;
+ * nothing when either isn't a number, the weeks aren't whole, the days
+ * aren't whole (or, unless `whole`, half), or they differ in sign.
+ */
+export function weeksAndDaysOf(
+  weeks: string | undefined,
+  days: string | undefined,
+  whole: boolean,
+) {
+  const numberOf = (value: string | undefined) =>
+    value === undefined || value.trim() === "" ? 0 : Number(value);
+  const w = numberOf(weeks);
+  const d = numberOf(days);
+  if (!Number.isInteger(w) || !Number.isFinite(d)) return undefined;
+  if (!Number.isInteger(d * (whole ? 1 : 2))) return undefined;
+  if ((w < 0 && d > 0) || (w > 0 && d < 0)) return undefined;
+  return w * 7 + d;
+}

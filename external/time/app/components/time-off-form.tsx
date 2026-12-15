@@ -24,10 +24,10 @@ import {
   fixedAllowanceOf,
   fixedWindowOf,
   blocksOf,
-  countedText,
   outsideWindowOf,
   windowRefusalText,
 } from "../lib/arrivals";
+import { countedText } from "../lib/units";
 import { type Balance, leavesOf, leavesText } from "../lib/balances";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
 import { daysText, families, familyNames } from "../lib/policies";

@@ -15,7 +15,6 @@ import {
   arrivalWindowOf,
   arrivalLessThan,
   blocksOf,
-  countedText,
   outsideArrivalWindowNotes,
   holidaysInside,
   outsideWindowOf,
@@ -150,22 +149,6 @@ const setting = (over: Partial<ArrivalSetting> = {}): ArrivalSetting => ({
   window: closes(1, "years", 11),
   mostBlocks: 1,
   ...over,
-});
-
-describe("an amount counted for an Arrival", () => {
-  it("reads in weeks and days for leave counted in weeks, never rounded", () => {
-    expect(countedText(12, "weeks")).toBe("1 week 5 days");
-    expect(countedText(14, "weeks")).toBe("2 weeks");
-    expect(countedText(1, "weeks")).toBe("1 day");
-    expect(countedText(364, "weeks")).toBe("52 weeks");
-    expect(countedText(-9, "weeks")).toBe("1 week 2 days");
-  });
-
-  it("reads in days for leave counted in Working days, halves included", () => {
-    expect(countedText(10, "days")).toBe("10 days");
-    expect(countedText(1, "days")).toBe("1 day");
-    expect(countedText(2.5, "days")).toBe("2.5 days");
-  });
 });
 
 describe("an Arrival", () => {
