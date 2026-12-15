@@ -56,7 +56,9 @@ function Cell({
           {windowText(settings.arrival)} · {blocksText(settings.arrival)}
         </span>
       )}
-      <span className={small}>{approvalText(settings)}</span>
+      {!(protectRow && settings.counts === "arrival") && (
+        <span className={small}>{approvalText(settings)}</span>
+      )}
       {settings.counts === "year" && (
         <>
           <span className={small}>{carryText(settings.year)}</span>
@@ -258,26 +260,30 @@ function Settle({
       }}
     >
       <div className="-mx-1 flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-1">
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            className={tickClass}
-            checked={draft.approval}
-            onChange={(event) => patch({ approval: event.target.checked })}
-          />
-          Needs approval in advance
-        </label>
-        <Field label="Backdating">
-          <Pick
-            label="Backdating"
-            value={draft.backdating}
-            options={[
-              ["none", "Not allowed"],
-              ["unlimited", "Allowed, with no limit"],
-            ]}
-            onChange={(backdating) => patch({ backdating })}
-          />
-        </Field>
+        {!(protectRow && draft.counts === "arrival") && (
+          <>
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                className={tickClass}
+                checked={draft.approval}
+                onChange={(event) => patch({ approval: event.target.checked })}
+              />
+              Needs approval in advance
+            </label>
+            <Field label="Backdating">
+              <Pick
+                label="Backdating"
+                value={draft.backdating}
+                options={[
+                  ["none", "Not allowed"],
+                  ["unlimited", "Allowed, with no limit"],
+                ]}
+                onChange={(backdating) => patch({ backdating })}
+              />
+            </Field>
+          </>
+        )}
         <fieldset className="flex flex-col gap-1.5">
           <legend className="mb-1.5 text-sm font-medium">Counts</legend>
           {ways.map(([value, label, hint]) => (
