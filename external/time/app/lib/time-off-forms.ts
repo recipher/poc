@@ -2,7 +2,12 @@
  * The Time off form as its component and its action share it: its fields,
  * what each says when it's wrong, and what the action answers. Client-safe.
  */
-import type { ArrivalKind } from "./arrivals.ts";
+import {
+  type ArrivalFacts,
+  type ArrivalKind,
+  mostChildren,
+} from "./arrivals.ts";
+import { isIsoDate } from "./days.ts";
 import type { ArrivalSetting, Backdating, Family } from "./policies.ts";
 
 /** The form's fields. */
@@ -16,6 +21,7 @@ export const timeOffFields = [
   "arrival",
   "kind",
   "expectedDate",
+  "actualDate",
   "children",
 ] as const;
 
@@ -39,6 +45,7 @@ export const timeOffMessages = {
   lastDay: "Give a last day",
   arrival: "Choose which arrival it’s for",
   expectedDate: "Give the expected date",
+  actualDate: "Give the date it happened, or none",
   children: "Give how many children, from 1 to 9",
 } as const;
 
@@ -46,6 +53,8 @@ export const timeOffMessages = {
 export interface ArrivalDraft {
   kind: ArrivalKind;
   expectedDate: string;
+  /** Its actual date, "" for none yet. */
+  actualDate: string;
   children: string;
 }
 
@@ -53,8 +62,40 @@ export interface ArrivalDraft {
 export const emptyArrival: ArrivalDraft = {
   kind: "birth",
   expectedDate: "",
+  actualDate: "",
   children: "1",
 };
+
+/** An Arrival as a form putting it right starts. */
+export const arrivalDraftOf = (arrival: ArrivalFacts): ArrivalDraft => ({
+  kind: arrival.kind,
+  expectedDate: arrival.expectedDate,
+  actualDate: arrival.actualDate ?? "",
+  children: String(arrival.children),
+});
+
+/**
+ * What `draft` makes of an Arrival, once its dates and number of
+ * children are given; none before.
+ */
+export function arrivalFactsOf(draft: ArrivalDraft): ArrivalFacts | undefined {
+  const children = Number(draft.children);
+  if (
+    !isIsoDate(draft.expectedDate) ||
+    (draft.actualDate !== "" && !isIsoDate(draft.actualDate)) ||
+    !Number.isInteger(children) ||
+    children < 1 ||
+    children > mostChildren
+  ) {
+    return undefined;
+  }
+  return {
+    kind: draft.kind,
+    expectedDate: draft.expectedDate,
+    actualDate: draft.actualDate === "" ? null : draft.actualDate,
+    children,
+  };
+}
 
 /** "Which arrival?"'s choice of a new one, as the form sends it. */
 export const newArrivalChoice = "new";

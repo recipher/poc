@@ -20,6 +20,7 @@ import {
   arrivalLeavesOf,
   type ArrivalShown,
   arrivalWindowOf,
+  mayEditArrival,
   blocksOf,
   countedText,
   outsideWindowOf,
@@ -40,6 +41,8 @@ import {
 import {
   type ArrivalDraft,
   defaultTypeOf,
+  arrivalDraftOf,
+  arrivalFactsOf,
   emptyArrival,
   newArrivalChoice,
   type OfferedType,
@@ -83,7 +86,10 @@ export interface TimeOffDraft {
  * leaves and the last day to take it, by the setting the Arrival fixed for
  * the Type or, until then, the Policy's, warning (never refusing) when it
  * goes over the Allowance or makes more Blocks than the setting expects,
- * and refuses days outside the Window, as the server does.
+ * and refuses days outside the Window, as the server does. An Arrival no
+ * longer shown, once chosen, shows its details, for the Worker to put
+ * right until its actual date is in and an Approver recording at any
+ * time, saved with the request (`arrivalEdit`).
  */
 export function TimeOffForm({
   types,
@@ -139,6 +145,8 @@ export function TimeOffForm({
       newArrivalChoice,
   );
   const [fresh, setFresh] = useState<ArrivalDraft>(emptyArrival);
+  // Arrivals no longer shown, put right while they're chosen.
+  const [edits, setEdits] = useState<Record<string, ArrivalDraft>>({});
   const [weeks, setWeeks] = useState("");
 
   const { firstDay, lastDay } = draft;
@@ -150,15 +158,28 @@ export function TimeOffForm({
   const fixed = arrival?.types.find(({ typeId }) => typeId === type?.id);
   const setting = fixed?.setting ?? perArrival;
   const inWeeks = setting?.unit === "weeks";
-  const arrivalDates = arrival ?? {
-    expectedDate: fresh.expectedDate,
-    actualDate: null,
-  };
+  // One no longer shown shows its details, for whoever may to put right.
+  const hidden = arrival && !arrival.shown ? arrival : undefined;
+  const mayEdit =
+    hidden !== undefined &&
+    mayEditArrival(
+      hidden,
+      recordingFor === undefined ? "worker" : "approver",
+      false,
+    );
+  const editDraft = hidden && (edits[hidden.id] ?? arrivalDraftOf(hidden));
+  const edited = mayEdit && editDraft ? arrivalFactsOf(editDraft) : undefined;
+  const arrivalDates = edited ??
+    arrival ?? {
+      expectedDate: fresh.expectedDate,
+      actualDate: null,
+    };
   const window =
     setting && isIsoDate(arrivalDates.expectedDate)
       ? arrivalWindowOf(arrivalDates, setting)
       : undefined;
-  const children = arrival?.children ?? Number(fresh.children);
+  const children =
+    edited?.children ?? arrival?.children ?? Number(fresh.children);
   const openOffered =
     type !== undefined &&
     isIsoDate(firstDay) &&
@@ -360,6 +381,25 @@ export function TimeOffForm({
               />
               <WhoSees recordingFor={recordingFor} />
             </>
+          )}
+          {hidden && editDraft && mayEdit && (
+            <>
+              <input type="hidden" name="arrivalEdit" value="on" />
+              <NewArrivalFields
+                id={id}
+                value={editDraft}
+                onChange={(draft) =>
+                  setEdits((all) => ({ ...all, [hidden.id]: draft }))
+                }
+                errors={errors}
+                actualMax={today}
+              />
+            </>
+          )}
+          {hidden && !mayEdit && (
+            <p className="text-sm text-muted-foreground">
+              Its date is in, so only an Approver can change its details.
+            </p>
           )}
         </>
       )}

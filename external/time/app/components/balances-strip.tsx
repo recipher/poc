@@ -43,11 +43,14 @@ export function BalancesStrip({
   arrivals = [],
   today,
   forApprover = false,
+  arrivalActions,
 }: {
   balances: readonly ShownBalance[];
   arrivals?: readonly ShownArrivalCard[];
   today: string;
   forApprover?: boolean;
+  /** What may be done from an Arrival's card, under it. */
+  arrivalActions?: (card: ShownArrivalCard) => React.ReactNode;
 }) {
   if (balances.length === 0 && arrivals.length === 0) return null;
   return (
@@ -63,7 +66,9 @@ export function BalancesStrip({
           </li>
         ))}
         {arrivals.map((card) => (
-          <ArrivalCard key={`${card.arrivalId} ${card.typeId}`} card={card} />
+          <ArrivalCard key={`${card.arrivalId} ${card.typeId}`} card={card}>
+            {arrivalActions?.(card)}
+          </ArrivalCard>
         ))}
       </ul>
     </section>

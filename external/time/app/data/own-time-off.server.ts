@@ -20,6 +20,8 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
+  arrivalEditProblem,
+  type ArrivalFacts,
   arrivalWindowOf,
   outsideWindowOf,
   type WindowDates,
@@ -41,8 +43,10 @@ import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
 import {
   fixSetting,
   lockedArrival,
+  type LockedArrival,
   makeArrival,
   type NewArrival,
+  writeArrivalEdit,
 } from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
 import {
@@ -78,6 +82,12 @@ export interface NewTimeOff extends TimeOffSpan {
   typeId: string;
   arrivalId?: string;
   newArrival?: NewArrival;
+  /**
+   * What the Arrival `arrivalId` becomes, saved with the Time off: its
+   * details, shown in "Which arrival?" once it's no longer shown, put
+   * right by whoever may (`arrivalEditProblem`).
+   */
+  arrivalEdit?: ArrivalFacts;
 }
 
 /**
@@ -98,7 +108,10 @@ export interface OutsideWindowFailure {
  * their Effective Policy doesn’t offer the Type (`typeNotOffered`); it
  * counts the Type per Arrival and none is given (`arrivalNeeded`), or
  * doesn't and one is (`notPerArrival`); the Arrival isn't the Worker's
- * (`arrivalNotFound`); it's counted in weeks and has a Half day
+ * (`arrivalNotFound`); its Arrival's details are edited by someone who
+ * may not (`arrivalNotEditable`), or to an actual date in the future
+ * (`actualInFuture`);
+ * it's counted in weeks and has a Half day
  * (`noHalfDays`); a day of it falls outside the Arrival's Window
  * (`outsideWindow`); the dates aren't a span (`notASpan`); it starts
  * before the `earliest` day
@@ -116,6 +129,8 @@ export type AddTimeOffResult =
       | "arrivalNeeded"
       | "notPerArrival"
       | "arrivalNotFound"
+      | "arrivalNotEditable"
+      | "actualInFuture"
       | "noHalfDays"
       | "notASpan"
       | "noWorkingDays"
@@ -269,8 +284,12 @@ export function createOwnTimeOffWrites(
             setting: ArrivalSetting;
             toFix: boolean;
             dates: { expectedDate: string; actualDate: string | null };
+            edit?: { current: LockedArrival; next: ArrivalFacts };
           }
-        | { failure: "arrivalNotFound" }
+        | {
+            failure:
+              "arrivalNotFound" | "arrivalNotEditable" | "actualInFuture";
+          }
         | undefined
       > => {
         if (counting.per !== "arrival") return undefined;
@@ -288,11 +307,29 @@ export function createOwnTimeOffWrites(
             typeId: input.typeId,
           });
           if (!found) return { failure: "arrivalNotFound" };
+          const edit = input.arrivalEdit;
+          const problem =
+            edit &&
+            arrivalEditProblem(
+              found.arrival,
+              edit,
+              recording ? "approver" : "worker",
+              today,
+            );
+          if (problem === "actualInFuture") return { failure: problem };
+          if (problem === "notAllowed") {
+            return { failure: "arrivalNotEditable" };
+          }
+          // Written with the Time off, once nothing refuses it.
+          const edited = edit && problem === undefined ? edit : undefined;
           return {
             arrivalId: found.arrival.id,
             setting: found.fixed ?? current,
             toFix: found.fixed === undefined,
-            dates: found.arrival,
+            dates: edited ?? found.arrival,
+            ...(edited
+              ? { edit: { current: found.arrival, next: edited } }
+              : {}),
           };
         }
         return {
@@ -348,6 +385,15 @@ export function createOwnTimeOffWrites(
                 input.newArrival !== undefined && input.arrivalId === undefined
                   ? await makeArrival(trx, author, worker.id, input.newArrival)
                   : arrival.arrivalId;
+              if (arrival.edit) {
+                await writeArrivalEdit(
+                  trx,
+                  author,
+                  worker.id,
+                  arrival.edit.current,
+                  arrival.edit.next,
+                );
+              }
               if (arrival.toFix) {
                 await fixSetting(trx, arrivalId, input.typeId, arrival.setting);
               }

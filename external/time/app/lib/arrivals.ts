@@ -123,6 +123,10 @@ export const arrivalKinds = ["birth", "placement"] as const;
 /** A kind of Arrival. */
 export type ArrivalKind = (typeof arrivalKinds)[number];
 
+/** What an Arrival's actual date is called, by its kind. */
+export const actualDateName = (kind: ArrivalKind) =>
+  kind === "birth" ? "Date of birth" : "Placement date";
+
 /** The most children one Arrival may have. */
 export const mostChildren = 9;
 
@@ -381,10 +385,13 @@ export function blocksOf(
  * Lapse. In words, its `figure` ("24 weeks left", "1 week 2 days over",
  * "24 weeks lapsed", "No limit but the Window") and what it's `of`, its
  * Arrival and last day (`when`), the three amounts (`split`), and a
- * `warning` of Blocks past the most its setting expects.
+ * `warning` of Blocks past the most its setting expects. Its Arrival's
+ * `first` card offers to put the actual date in.
  */
 export interface ArrivalCard {
   arrivalId: string;
+  /** Whether it's its Arrival's first card, which offers its date. */
+  first: boolean;
   typeId: string;
   arrival: string;
   unit: ArrivalUnit;
@@ -417,8 +424,9 @@ export function arrivalCardsIn(
   calendar: WorkingCalendar,
   today: string,
 ): ArrivalCard[] {
-  return arrivals.flatMap((arrival) =>
-    arrival.types.flatMap((fixed): ArrivalCard[] => {
+  return arrivals.flatMap((arrival) => {
+    let first = true;
+    return arrival.types.flatMap((fixed): ArrivalCard[] => {
       if (fixed.standing.length === 0) return [];
       const window = arrivalWindowOf(arrival, fixed.setting);
       const ended = window.last < today;
@@ -434,9 +442,12 @@ export function arrivalCardsIn(
         allowance === null ? null : allowance - taken - booked - awaiting;
       const blocks = blocksOf(fixed.standing, calendar).length;
       const text = arrivalText(arrival);
+      const isFirst = first;
+      first = false;
       return [
         {
           arrivalId: arrival.id,
+          first: isFirst,
           typeId: fixed.typeId,
           arrival: text,
           unit,
@@ -467,6 +478,147 @@ export function arrivalCardsIn(
               : undefined,
         },
       ];
-    }),
-  );
+    });
+  });
+}
+
+/**
+ * Who edits an Arrival (#793, #807): its Worker, an Administrator who is
+ * the Worker included, or an Approver. Asked afresh on every write.
+ */
+export type ArrivalRole = "worker" | "approver";
+
+/**
+ * Whether `role` may edit an Arrival: the Worker until its actual date is
+ * in, an Approver at any time, and nobody while the Worker is
+ * `archived`, nor anyone neither.
+ */
+export function mayEditArrival(
+  arrival: { actualDate: string | null },
+  role: ArrivalRole | undefined,
+  archived: boolean,
+) {
+  if (archived || role === undefined) return false;
+  return role === "approver" || arrival.actualDate === null;
+}
+
+/**
+ * Why `role` may not make `next` of an Arrival that's `current`, today
+ * being `today`: the Worker once the actual date is in (`notAllowed`),
+ * so only an Approver takes it away; an actual date in the future
+ * (`actualInFuture`); or that it changes nothing (`unchanged`). Nothing
+ * when it may. The Worker's being Archived is the caller's to ask.
+ */
+export function arrivalEditProblem(
+  current: ArrivalFacts,
+  next: ArrivalFacts,
+  role: ArrivalRole,
+  today: string,
+): "notAllowed" | "actualInFuture" | "unchanged" | undefined {
+  if (!mayEditArrival(current, role, false)) return "notAllowed";
+  if (next.actualDate !== null && next.actualDate > today) {
+    return "actualInFuture";
+  }
+  if (
+    current.kind === next.kind &&
+    current.children === next.children &&
+    current.expectedDate === next.expectedDate &&
+    current.actualDate === next.actualDate
+  ) {
+    return "unchanged";
+  }
+  return undefined;
+}
+
+/**
+ * What each Type of an Arrival with Standing Time off may be taken
+ * between, by its dates as `arrival` gives them, in words, as an edit
+ * says it before it's saved: "Maternity leave may then be taken from 13
+ * Jan 2027 to 30 Mar 2028." `typeName` names a Type by its id.
+ */
+export function windowsText(
+  arrival: ArrivalShown,
+  typeName: (typeId: string) => string,
+): string[] {
+  return arrival.types
+    .filter(({ standing }) => standing.length > 0)
+    .map(({ typeId, setting }) => {
+      const { first, last } = arrivalWindowOf(arrival, setting);
+      return `${typeName(typeId)} may then be taken from ${shortDayText(first)} to ${shortDayText(last)}.`;
+    });
+}
+
+/** The days of `from` to `to` an Arrival's leave in `unit` counts. */
+function daysCounted(
+  unit: ArrivalUnit,
+  calendar: WorkingCalendar,
+  from: string,
+  to: string,
+) {
+  let count = 0;
+  for (let day = from; day <= to; day = addDays(day, 1)) {
+    if (unit === "weeks" || dayOf(calendar, day).kind === "working") count++;
+  }
+  return count;
+}
+
+/**
+ * The Standing Time off of each Type of `arrival` that falls outside
+ * the Window its dates give it now, said in words for each Type and end:
+ * it stays and keeps counting, as Time off outside employment does, so
+ * it's said for someone to change. Counted in the Type's unit, Working
+ * days by `calendar`, which must hold the years it falls in, Half days
+ * counted whole. `named`, for the page, starts each with the Arrival.
+ */
+export function outsideArrivalWindowNotes(
+  arrival: ArrivalShown,
+  typeName: (typeId: string) => string,
+  calendar: WorkingCalendar,
+  { named = false }: { named?: boolean } = {},
+): string[] {
+  const prefix = named ? `${arrivalText(arrival)}: ` : "";
+  return arrival.types.flatMap(({ typeId, setting, standing }) => {
+    const window = arrivalWindowOf(arrival, setting);
+    let early = 0;
+    let late = 0;
+    for (const { firstDay, lastDay } of standing) {
+      const beforeEnd = addDays(window.first, -1);
+      if (firstDay <= beforeEnd) {
+        early += daysCounted(
+          setting.unit,
+          calendar,
+          firstDay,
+          lastDay < beforeEnd ? lastDay : beforeEnd,
+        );
+      }
+      const afterStart = addDays(window.last, 1);
+      if (lastDay >= afterStart) {
+        late += daysCounted(
+          setting.unit,
+          calendar,
+          firstDay > afterStart ? firstDay : afterStart,
+          lastDay,
+        );
+      }
+    }
+    const said = (count: number, where: string) => {
+      const one = count === 1;
+      return `${prefix}${countedText(count, setting.unit)} of ${typeName(typeId)} ${one ? "is" : "are"} ${where}. ${
+        one ? "It stays and keeps" : "They stay and keep"
+      } counting unless someone changes ${one ? "its" : "their"} dates.`;
+    };
+    return [
+      ...(early > 0
+        ? [
+            said(
+              early,
+              `before ${shortDayText(window.first)}, when it may start`,
+            ),
+          ]
+        : []),
+      ...(late > 0
+        ? [said(late, `after ${shortDayText(window.last)}, when it must end`)]
+        : []),
+    ];
+  });
 }
