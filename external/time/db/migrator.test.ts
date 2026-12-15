@@ -96,7 +96,7 @@ describe("Time's migrator", { timeout: 30_000 }, () => {
     logged.mockRestore();
     // The seed's own records, whose Events it never sends.
     expect(await owner.selectFrom("types").select("id").execute()).toHaveLength(
-      5,
+      9,
     );
     expect(
       await owner.selectFrom("outbox").select("detailType").execute(),
