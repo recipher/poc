@@ -17,7 +17,7 @@ The root checks don't cover `external/`: run an External App's own checks from i
 ## Conventions
 
 - Shared UI goes in `packages/ui`, the navigation and header in `packages/chrome`; app-specific components go in that app's `app/components`. Import shared pieces as `@poc/ui/components/<name>`, `@poc/ui/lib/utils` and `@poc/ui/globals.css`.
-- Add a shadcn component with `npx shadcn add <name> -c packages/shell`, which routes it into `packages/ui`, then swap its `lucide-react` icons for Heroicons: `16/solid` at `size-4`, `20/solid` at `size-5`. Lint rejects lucide and 24px icons, and database imports outside an App's `app/data`.
+- Add a shadcn component with `npx shadcn add <name> -c packages/shell`, which routes it into `packages/ui`, then swap its `lucide-react` icons for Heroicons: `16/solid` at `size-4`, `20/solid` at `size-5`, and add it to the coverage excludes in `packages/ui/vitest.config.ts`. Lint rejects lucide and 24px icons, and database imports outside an App's `app/data`.
 - Apps keep `vitest.config.ts` separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code.
 
 ## Gotchas

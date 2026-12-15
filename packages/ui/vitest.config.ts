@@ -4,7 +4,36 @@ import { testTimeout } from "../../vitest.timeouts.ts";
 
 export default defineConfig({
   test: {
-    coverage: coverage(["src/**/*.{ts,tsx}"]),
+    // shadcn's components, as `npx shadcn add` wrote them, are left out:
+    // they're shadcn's code, not ours. Those we've added behaviour to and
+    // test (button, sonner, spinner, tooltip) still count.
+    coverage: coverage(["src/**/*.{ts,tsx}"], {
+      exclude: [
+        ...[
+          "alert",
+          "badge",
+          "calendar",
+          "card",
+          "checkbox",
+          "command",
+          "dialog",
+          "dropdown-menu",
+          "input-group",
+          "input",
+          "label",
+          "popover",
+          "select",
+          "separator",
+          "sheet",
+          "sidebar",
+          "skeleton",
+          "switch",
+          "table",
+          "textarea",
+        ].map((name) => `src/components/${name}.tsx`),
+        "src/hooks/use-mobile.ts",
+      ],
+    }),
     testTimeout,
     environment: "jsdom",
     setupFiles: ["../../vitest.console.ts", "./vitest.setup.ts"],

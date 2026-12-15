@@ -334,7 +334,9 @@ It runs itself through `sst shell --stage <stage>`, as the `deploy` client (the 
 `npm run test:coverage` runs `npm test`'s suites with coverage, on demand, one package at a time rather than in `npm test`'s single run (under Vitest's projects, coverage settings are the whole run's, not each package's): it's not one of the checks, and it reports without failing on low numbers. Like `npm test`, it needs Docker. `npm run test:coverage -w @poc/<name>` runs one package's.
 
 - **One report per package**, in `packages/<name>/coverage/`: open `index.html`, or point an editor at `lcov.info`. The terminal shows a summary table for each. `infra/`'s lands in `coverage/` at the root.
-- **Every source file counts**, tested or not: each package's `vitest.config.ts` passes its source globs to `coverage()` in the root's `vitest.coverage.ts`, which holds the settings they share. Generated output and test scaffolding are left out.
+- **Every source file counts**, tested or not: each package's `vitest.config.ts` passes its source globs to `coverage()` in the root's `vitest.coverage.ts`, which holds the settings they share. Generated output and test scaffolding are left out, and so is code that isn't ours to measure:
+  - **`infra/`'s SST resource declarations**, which only run under SST. Its modules with logic of their own count: those the test beside them imports.
+  - **shadcn's components in `@poc/ui`**, listed in its `vitest.config.ts`, except those we've added behaviour to and test. Add a component there when `npx shadcn add` brings one in.
 - The e2e suite isn't covered.
 
 ## `qa`'s tenant is its own
