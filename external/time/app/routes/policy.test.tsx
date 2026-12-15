@@ -615,11 +615,34 @@ describe("a Policy's Holidays", () => {
     );
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "A Policy’s Holidays float into that Type: make them Fixed, or float them into another Type, first",
+      "The Lesotho Policy floats its Holidays into that Type: make them Fixed there, or float them into another Type, first",
     );
     expect(
       (await policies.listTypes()).find(({ id }) => id === type.id)?.archived,
     ).toBe(false);
+  });
+
+  it("names the first of several Policies floating into the Type, and how many more", async () => {
+    const type = await offered("Doubly floated leave");
+    for (const country of ["LR", "LY"] as const) {
+      const policy = await addedPolicy(country);
+      await policies.setHolidays(
+        policy.id,
+        { kind: "floating", typeId: type.id },
+        "2026-06-15",
+      );
+    }
+    open("/policies/LR");
+
+    fireEvent.click(
+      await (
+        await grid("Liberia")
+      ).findByRole("button", { name: "Archive Doubly floated leave" }),
+    );
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The Liberia Policy and 1 more float their Holidays into that Type: make them Fixed there, or float them into another Type, first",
+    );
   });
 
   it("refuses withdrawing the Type they float into, saying why", async () => {
@@ -644,7 +667,7 @@ describe("a Policy's Holidays", () => {
     fireEvent.click(form.getByRole("button", { name: "Withdraw in Cambodia" }));
 
     expect(await form.findByRole("alert")).toHaveTextContent(
-      "A Policy’s Holidays float into that Type: make them Fixed, or float them into another Type, first",
+      "The Cambodia Policy floats its Holidays into that Type: make them Fixed there, or float them into another Type, first",
     );
   });
 

@@ -27,6 +27,7 @@ import {
   type StackWorker,
 } from "../lib/effective-policy.ts";
 import {
+  policyName,
   timesheetLower,
   type Family,
   type Holidays,
@@ -72,23 +73,32 @@ export type AddTypeResult = Result<Type> | NameTaken;
 export type RenameTypeResult = Result<Type, "notFound"> | NameTaken;
 
 /**
- * What Archiving or restoring a Type did, or why it refused: there's no
- * such Type (`notFound`), or a Policy in use floats its Holidays into it
- * (`holidaysFloatInto`).
+ * A refusal because Policies in use float their Holidays into a Type: their
+ * names, the Default first, then by Country and Account.
  */
-export type ArchiveTypeResult = Result<Type, "notFound" | "holidaysFloatInto">;
+export interface HolidaysFloatInto {
+  ok: false;
+  failure: "holidaysFloatInto";
+  policies: string[];
+}
+
+/**
+ * What Archiving or restoring a Type did, or why it refused: there's no
+ * such Type (`notFound`), or Policies in use float their Holidays into it
+ * (`holidaysFloatInto`), named.
+ */
+export type ArchiveTypeResult = Result<Type, "notFound"> | HolidaysFloatInto;
 
 /**
  * What setting or clearing a Type in a Policy did: gave the Policy as it is
  * now, or refused it because there's no such Policy (`notFound`), no such
  * Type (`typeNotFound`), the Type is Archived (`typeArchived`), which no
  * Policy newly sets, or it would stop counting in the own stack of a
- * Policy in use whose Holidays float into it (`holidaysFloatInto`).
+ * Policy in use whose Holidays float into it (`holidaysFloatInto`), named.
  */
-export type SetPolicyTypeResult = Result<
-  Policy,
-  "notFound" | "typeNotFound" | "typeArchived" | "holidaysFloatInto"
->;
+export type SetPolicyTypeResult =
+  | Result<Policy, "notFound" | "typeNotFound" | "typeArchived">
+  | HolidaysFloatInto;
 
 /**
  * What setting a Policy's Leave year did: gave the Policy as it is now, or
@@ -763,9 +773,13 @@ export function createPoliciesData(
         const was = changeValueOf(await entryIn(trx, policyId, typeId));
         const now = changeValueOf(entry);
         if (JSON.stringify(was) !== JSON.stringify(now)) {
-          if (await leavesFloatingWithout(trx, policyId, typeId, entry)) {
-            return { ok: false, failure: "holidaysFloatInto" };
-          }
+          const refusal = await leavesFloatingWithout(
+            trx,
+            policyId,
+            typeId,
+            entry,
+          );
+          if (refusal) return refusal;
           const stored =
             entry === "withdrawn" ? withdrawnRow : storedSettings(entry);
           await trx
@@ -815,10 +829,53 @@ export function createPoliciesData(
   }
 
   /**
-   * Whether writing `entry`, or nothing to clear it, for the Type with
-   * `typeId` in the Policy with `policyId` would stop it counting against
-   * an Entitlement in the own stack of a Policy in use whose Holidays float
-   * into it, where it counted before, read in `trx`.
+   * The refusal naming `floating`, Policies in use whose Holidays float
+   * into a Type, or nothing when there are none, their Accounts' names read
+   * in `trx`.
+   */
+  async function floatIntoRefusal(
+    trx: Transaction<DB>,
+    floating: Pick<Policy, "country" | "accountId">[],
+  ): Promise<HolidaysFloatInto | undefined> {
+    if (floating.length === 0) return undefined;
+    const accountIds = floating.flatMap(({ accountId }) =>
+      accountId === null ? [] : [accountId],
+    );
+    const accounts = new Map(
+      accountIds.length === 0
+        ? []
+        : (
+            await trx
+              .selectFrom("accountCopies")
+              .select(["id", "name"])
+              .where("id", "in", accountIds)
+              .execute()
+          ).map(({ id, name }) => [id, name]),
+    );
+    const accountOf = ({ accountId }: { accountId: string | null }) =>
+      accountId === null ? null : (accounts.get(accountId) ?? null);
+    const sorted = [...floating].sort(
+      (a, b) =>
+        Number(a.country !== null) - Number(b.country !== null) ||
+        (a.country !== null && b.country !== null
+          ? byCountryName(a.country, b.country)
+          : 0) ||
+        Number(a.accountId !== null) - Number(b.accountId !== null) ||
+        (accountOf(a) ?? "").localeCompare(accountOf(b) ?? ""),
+    );
+    return {
+      ok: false,
+      failure: "holidaysFloatInto",
+      policies: sorted.map((policy) => policyName(policy, accountOf(policy))),
+    };
+  }
+
+  /**
+   * The refusal naming the Policies in use whose Holidays float into the
+   * Type with `typeId` that writing `entry`, or nothing to clear it, in the
+   * Policy with `policyId` would stop it counting against an Entitlement
+   * in their own stacks, where it counted before, read in `trx`; nothing
+   * when it would leave none so.
    */
   async function leavesFloatingWithout(
     trx: Transaction<DB>,
@@ -838,11 +895,14 @@ export function createPoliciesData(
           }
         : policy,
     );
-    return before.some(
-      (policy) =>
-        floatsInto(policy, typeId) &&
-        countsIn(ownStack(before, policy), typeId) &&
-        !countsIn(ownStack(after, policy), typeId),
+    return floatIntoRefusal(
+      trx,
+      before.filter(
+        (policy) =>
+          floatsInto(policy, typeId) &&
+          countsIn(ownStack(before, policy), typeId) &&
+          !countsIn(ownStack(after, policy), typeId),
+      ),
     );
   }
 
@@ -1127,14 +1187,15 @@ export function createPoliciesData(
         if (current.archived === archived) {
           return { ok: true, value: typeOf(current) };
         }
-        if (
+        const refusal =
           archived &&
-          (await readPoliciesInUse(trx)).some((policy) =>
-            floatsInto(policy, id),
-          )
-        ) {
-          return { ok: false, failure: "holidaysFloatInto" };
-        }
+          (await floatIntoRefusal(
+            trx,
+            (await readPoliciesInUse(trx)).filter((policy) =>
+              floatsInto(policy, id),
+            ),
+          ));
+        if (refusal) return refusal;
         const row = await trx
           .updateTable("types")
           .set({ archived, ...updatedBy })
@@ -1176,9 +1237,13 @@ export function createPoliciesData(
               .where("id", "=", typeId)
               .forShare()
               .execute();
-            if (await leavesFloatingWithout(trx, policyId, typeId, undefined)) {
-              return { ok: false, failure: "holidaysFloatInto" };
-            }
+            const refusal = await leavesFloatingWithout(
+              trx,
+              policyId,
+              typeId,
+              undefined,
+            );
+            if (refusal) return refusal;
             await trx
               .deleteFrom("policyTypes")
               .where("policyId", "=", policyId)

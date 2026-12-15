@@ -267,6 +267,7 @@ describe("a Type a Policy's Holidays float into", () => {
     expect(await data.setTypeArchived(type.id, true)).toEqual({
       ok: false,
       failure: "holidaysFloatInto",
+      policies: ["Ghana"],
     });
 
     await data.setHolidays(policy.id, fixed, "2026-06-15");
@@ -286,6 +287,7 @@ describe("a Type a Policy's Holidays float into", () => {
     expect(await data.withdrawPolicyType(country.id, type.id)).toEqual({
       ok: false,
       failure: "holidaysFloatInto",
+      policies: ["Acme Construction in Sweden"],
     });
     expect((await data.policyAt("SE", null))?.entries[type.id]).toMatchObject({
       allowance: 20,
@@ -309,10 +311,12 @@ describe("a Type a Policy's Holidays float into", () => {
     expect(await data.setPolicyType(policy.id, type.id, notCounting)).toEqual({
       ok: false,
       failure: "holidaysFloatInto",
+      policies: ["Norway"],
     });
     expect(await data.clearPolicyType(policy.id, type.id)).toEqual({
       ok: false,
       failure: "holidaysFloatInto",
+      policies: ["Norway"],
     });
     expect(
       await data.setPolicyType(policy.id, type.id, {
