@@ -434,6 +434,43 @@ describe("asking for time off", () => {
     ).toBeInTheDocument();
   });
 
+  it("doesn't offer a Type counted per Arrival, until Time off can be for an Arrival", async () => {
+    const grace = worker("Grace Nakato");
+    const uganda = await policies.addPolicy("UG", null);
+    if (!uganda.ok) throw new Error("Uganda's Policy wasn't added");
+    const maternity = await policies.addType({
+      name: "Maternity leave",
+      family: "leave",
+    });
+    if (!maternity.ok) throw new Error("Maternity leave was refused");
+    await policies.setPolicyType(uganda.value.id, maternity.value.id, {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "arrival",
+        unit: "weeks",
+        allowance: 14,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 4, closes: { count: 1, unit: "years" } },
+        mostBlocks: null,
+      },
+    });
+    renderAt("/my-time-off/2026", data, ownerOf(grace));
+
+    const asking = await pick(
+      "Monday 7 September 2026",
+      "Friday 11 September 2026",
+    );
+    const type = asking.getByRole("combobox", { name: "Type" });
+    fireEvent.click(type);
+    fireEvent.keyDown(type, { key: "Enter" });
+    const options = within(await screen.findByRole("listbox"))
+      .getAllByRole("option")
+      .map((option) => option.textContent);
+    expect(options).toContain("Annual leave");
+    expect(options).not.toContain("Maternity leave");
+  });
+
   it("opens the same form from the button, with date pickers", async () => {
     renderAt("/my-time-off/2026", data, ownerOf(sanne));
     await months();

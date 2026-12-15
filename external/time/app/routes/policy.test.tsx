@@ -599,6 +599,285 @@ describe("a Type's Protected days", () => {
   });
 });
 
+describe("a Type counted per Arrival", () => {
+  /** Leave counted per Arrival, in weeks, as a Country may set it. */
+  const perArrival = (
+    setting: Partial<
+      Extract<TypeSettings["counting"], { per: "arrival" }>
+    > = {},
+  ): TypeSettings => ({
+    approval: true,
+    backdating: "unlimited",
+    counting: {
+      per: "arrival",
+      unit: "weeks",
+      allowance: 52,
+      allowanceForSeveral: null,
+      window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
+      mostBlocks: 2,
+      ...setting,
+    },
+  });
+
+  /** The cells of the row of the Type named `name` in `table`. */
+  const cells = (table: ReturnType<typeof within>, name: string) =>
+    within(
+      table
+        .getByRole("rowheader", { name: new RegExp(`^${name}`) })
+        .closest("tr")!,
+    ).getAllByRole("cell");
+
+  it("is set in the Type's one dialog, with its Window as an example in dates, and its cell says it", async () => {
+    await offered("Born leave");
+    await addedPolicy("LI");
+    open("/policies/LI");
+
+    fireEvent.click(
+      await (
+        await grid("Liechtenstein")
+      ).findByRole("button", {
+        name: /^Born leave: /,
+      }),
+    );
+    const form = await dialog();
+    expect(form.getByRole("radio", { name: /^Per Leave year/ })).toBeChecked();
+    fireEvent.click(form.getByRole("radio", { name: /^Per Arrival/ }));
+    expect(
+      form.queryByRole("checkbox", { name: "Needs approval in advance" }),
+    ).toBeNull();
+    expect(form.queryByRole("combobox", { name: "Backdating" })).toBeNull();
+    expect(form.queryByRole("group", { name: "Carry-over" })).toBeNull();
+    fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "39" },
+    });
+    fireEvent.change(form.getByRole("spinbutton", { name: "Window opens" }), {
+      target: { value: "11" },
+    });
+    fireEvent.change(form.getByRole("spinbutton", { name: "Window closes" }), {
+      target: { value: "18" },
+    });
+    await chooseOption(form, "Window closes in", "months");
+    expect(
+      form.getByText(
+        "For a child due 10 Mar 2027, leave may be taken from 23 Dec 2026 to 9 Sept 2028.",
+        { exact: false },
+      ),
+    ).toBeVisible();
+    fireEvent.click(
+      form.getByRole("checkbox", {
+        name: "A different Allowance for two or more children",
+      }),
+    );
+    fireEvent.change(
+      form.getByRole("spinbutton", {
+        name: "Allowance for two or more children",
+      }),
+      { target: { value: "52" } },
+    );
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Warn past a number of Blocks" }),
+    );
+    fireEvent.change(form.getByRole("spinbutton", { name: "Most Blocks" }), {
+      target: { value: "3" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    const set = await (
+      await grid("Liechtenstein")
+    ).findByRole("button", {
+      name: "Born leave: 39 weeks an Arrival, 52 for two or more children, from 11 weeks before to 18 months after, up to 3 Blocks",
+    });
+    expect(set).toHaveTextContent(
+      "39 weeks an Arrival, 52 for two or more childrenFrom 11 weeks before to 18 months after · up to 3 Blocks",
+    );
+    expect(set).not.toHaveTextContent(/approval/i);
+  });
+
+  it("counts in Working days, or has no limit but the Window", async () => {
+    await offered("Days leave");
+    await offered("Unlimited leave");
+    await addedPolicy("SM");
+    open("/policies/SM");
+
+    fireEvent.click(
+      await (
+        await grid("San Marino")
+      ).findByRole("button", {
+        name: /^Days leave: /,
+      }),
+    );
+    let form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Per Arrival/ }));
+    await chooseOption(form, "Unit", "Working days");
+    fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "10.5" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(
+      await (
+        await grid("San Marino")
+      ).findByRole("button", {
+        name: /^Days leave: 10.5 days an Arrival, from the day to 1 year after/,
+      }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(
+      await (
+        await grid("San Marino")
+      ).findByRole("button", {
+        name: /^Unlimited leave: /,
+      }),
+    );
+    form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Per Arrival/ }));
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "No limit but the Window" }),
+    );
+    expect(form.queryByRole("spinbutton", { name: "Allowance" })).toBeNull();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(
+      await (
+        await grid("San Marino")
+      ).findByRole("button", {
+        name: "Unlimited leave: No limit but the Window, from the day to 1 year after, any number of Blocks",
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("refuses a Window that closes more than 18 years after, or not at all, and half weeks, saving nothing", async () => {
+    await offered("Long leave");
+    await addedPolicy("AD");
+    open("/policies/AD");
+
+    fireEvent.click(
+      await (
+        await grid("Andorra")
+      ).findByRole("button", {
+        name: /^Long leave: /,
+      }),
+    );
+    const form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Per Arrival/ }));
+    fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "2.5" },
+    });
+    fireEvent.change(form.getByRole("spinbutton", { name: "Window closes" }), {
+      target: { value: "19" },
+    });
+    await chooseOption(form, "Window closes in", "years");
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await form.findByText("Give the Window’s close, at most 18 years after"),
+    ).toBeVisible();
+    expect(
+      form.getByText("Give an Allowance in whole weeks, from 0 to 366"),
+    ).toBeVisible();
+    expect((await policies.policyAt("AD", null))?.entries).toEqual({});
+  });
+
+  it("notes where an Account Policy gives less than its Country's, and saves it all the same", async () => {
+    const type = await offered("Lesser leave");
+    const country = await addedPolicy("MC");
+    await policies.setPolicyType(country.id, type.id, perArrival());
+    await addedPolicy("MC", acme);
+    open(`/policies/MC/${acme}`);
+
+    const table = await grid("Acme Construction in Monaco");
+    fireEvent.click(
+      within(cells(table, "Lesser leave")[2]).getByRole("button", {
+        name: /^Lesser leave: /,
+      }),
+    );
+    const form = await dialog();
+    expect(form.getByRole("radio", { name: /^Per Arrival/ })).toBeChecked();
+    fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "26" },
+    });
+    expect(
+      form.getByText(
+        "Less than Monaco gives: 26 weeks, not 52 weeks. Allowed, but is it meant?",
+      ),
+    ).toBeVisible();
+    await chooseOption(form, "Unit", "Working days");
+    expect(
+      form.getByText(
+        "Less than Monaco gives: counts in Working days, not weeks, so the Allowances can’t be compared. Allowed, but is it meant?",
+      ),
+    ).toBeVisible();
+    await chooseOption(form, "Unit", "weeks, every day counting");
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await (
+        await grid("Acme Construction in Monaco")
+      ).findByRole("button", {
+        name: /^Lesser leave: 26 weeks an Arrival/,
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it("replaces every setting of its Type, a Leave year's Allowance and carry-over too", async () => {
+    const type = await offered(
+      "Replaced leave",
+      perYear(25, {
+        cap: 5,
+        expiryMonths: 3,
+        deficitCarries: false,
+        protectedBy: [],
+      }),
+    );
+    const country = await addedPolicy("LU");
+    await policies.setPolicyType(country.id, type.id, perArrival());
+    open("/policies/LU");
+
+    const [byDefault, inCountry] = cells(
+      await grid("Luxembourg"),
+      "Replaced leave",
+    );
+    expect(byDefault).toHaveTextContent("Up to 5 days carry over");
+    expect(inCountry).toHaveTextContent(
+      "52 weeks an ArrivalFrom 11 weeks before to 1 year after · up to 2 Blocks",
+    );
+    expect(inCountry).not.toHaveTextContent(/carr/);
+  });
+
+  it("is said in the Policy's Changes", async () => {
+    const type = await offered("Changed arrival leave");
+    const policy = await addedPolicy("MT");
+    await policies.setPolicyType(
+      policy.id,
+      type.id,
+      perArrival({ allowance: null, mostBlocks: null }),
+    );
+    open("/policies/MT?view=changes");
+
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      "Changed arrival leaveNot set here → No limit but the Window, from 11 weeks before to 1 year after, any number of Blocks",
+    );
+  });
+
+  it("isn't one Holidays may float into, and the page warns as it does for one that doesn't count", async () => {
+    const type = await offered("Floated arrival leave");
+    const country = await addedPolicy("CY");
+    await policies.setHolidays(
+      country.id,
+      { kind: "floating", typeId: type.id },
+      "2026-06-15",
+    );
+    const account = await addedPolicy("CY", acme);
+    await policies.setPolicyType(account.id, type.id, perArrival());
+    open(`/policies/CY/${acme}`);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Holidays float into Floated arrival leave, which counts per Arrival here, so they add nothing.",
+    );
+  });
+});
+
 describe("a Policy's Changes", () => {
   it("lists its own and every Type's, a cell's by its Type's name", async () => {
     const type = await offered("Chronicled leave");

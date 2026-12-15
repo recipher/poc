@@ -172,9 +172,7 @@ describe("setting a Type in the Default", () => {
     expect(
       form.getByRole("combobox", { name: "Backdating" }),
     ).toHaveTextContent("Not allowed");
-    expect(
-      form.getByRole("checkbox", { name: "Counts against an Entitlement" }),
-    ).toBeChecked();
+    expect(form.getByRole("radio", { name: /^Per Leave year/ })).toBeChecked();
     expect(form.getByRole("spinbutton", { name: "Allowance" })).toHaveValue(20);
     fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
       target: { value: "25.5" },
@@ -199,9 +197,7 @@ describe("setting a Type in the Default", () => {
     expect(
       form.getByRole("combobox", { name: "Backdating" }),
     ).toHaveTextContent("Allowed, with no limit");
-    expect(
-      form.getByRole("checkbox", { name: "Counts against an Entitlement" }),
-    ).not.toBeChecked();
+    expect(form.getByRole("radio", { name: /^Doesn’t count/ })).toBeChecked();
     await save();
 
     expect(
@@ -336,9 +332,7 @@ describe("a Type's carry-over rule", () => {
 
     fireEvent.click(await cell("Uncounted leave"));
     const form = await dialog();
-    fireEvent.click(
-      form.getByRole("checkbox", { name: "Counts against an Entitlement" }),
-    );
+    fireEvent.click(form.getByRole("radio", { name: /^Doesn’t count/ }));
 
     expect(form.queryByRole("group", { name: "Carry-over" })).toBeNull();
   });

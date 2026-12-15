@@ -433,6 +433,7 @@ export function createEntitlementsData(
         byCounting(offered.settings.counting, {
           none: () => false,
           leaveYear: () => true,
+          arrival: () => false,
         });
       if (!counted) {
         return { ok: false, failure: "typeNotCounted" };

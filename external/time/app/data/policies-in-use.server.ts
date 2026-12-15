@@ -7,12 +7,15 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   doesNotCount,
+  type ArrivalUnit,
+  type Counting,
   type Holidays,
   type HolidaysKind,
   type PolicyEntry,
   type Protector,
   type Timesheet,
   type TimesheetState,
+  type WindowCloseUnit,
 } from "../lib/policies.ts";
 import type { Policy } from "./policies.server.ts";
 
@@ -28,6 +31,13 @@ interface PolicyTypeRow {
   carryOverCap: string | null;
   carryOverExpiryMonths: number | null;
   carryOverDeficit: boolean;
+  arrivalUnit: ArrivalUnit | null;
+  arrivalAllowance: string | null;
+  arrivalAllowanceSeveral: string | null;
+  windowOpensWeeks: number | null;
+  windowCloses: number | null;
+  windowClosesUnit: WindowCloseUnit | null;
+  mostBlocks: number | null;
 }
 
 /** A `policy_type_protectors` row as the database gives it. */
@@ -38,10 +48,47 @@ export interface ProtectorRow {
   expiryMonths: number | null;
 }
 
+/** How a Type counts, from its `policy_types` row. */
+function countingOf(
+  row: PolicyTypeRow,
+  protectors: readonly ProtectorRow[],
+): Counting {
+  if (row.arrivalUnit !== null) {
+    return {
+      per: "arrival",
+      unit: row.arrivalUnit,
+      allowance:
+        row.arrivalAllowance === null ? null : Number(row.arrivalAllowance),
+      allowanceForSeveral:
+        row.arrivalAllowanceSeveral === null
+          ? null
+          : Number(row.arrivalAllowanceSeveral),
+      window: {
+        opensWeeksBefore: row.windowOpensWeeks!,
+        closes: { count: row.windowCloses!, unit: row.windowClosesUnit! },
+      },
+      mostBlocks: row.mostBlocks,
+    };
+  }
+  if (!row.counts) return doesNotCount;
+  return {
+    per: "leaveYear",
+    allowance: Number(row.allowance),
+    carryOver: {
+      cap: row.carryOverCap === null ? null : Number(row.carryOverCap),
+      expiryMonths: row.carryOverExpiryMonths,
+      deficitCarries: row.carryOverDeficit,
+      protectedBy: protectorsOf(protectors),
+    },
+  };
+}
+
 /**
  * What a Policy says of a Type, from its `policy_types` row and the
  * `policy_type_protectors` rows of its protecting Types, read only for a
- * Type that counts per Leave year, by the protecting Type's id.
+ * Type that counts per Leave year, by the protecting Type's id. A row with
+ * per-Arrival columns counts per Arrival, though it says it doesn't count
+ * for the server a deploy behind.
  */
 export function entryOf(
   row: PolicyTypeRow,
@@ -52,18 +99,7 @@ export function entryOf(
     approval: row.approval!,
     backdating:
       row.backdating === "days" ? row.backdatingDays! : row.backdating!,
-    counting: row.counts
-      ? {
-          per: "leaveYear",
-          allowance: Number(row.allowance),
-          carryOver: {
-            cap: row.carryOverCap === null ? null : Number(row.carryOverCap),
-            expiryMonths: row.carryOverExpiryMonths,
-            deficitCarries: row.carryOverDeficit,
-            protectedBy: protectorsOf(protectors),
-          },
-        }
-      : doesNotCount,
+    counting: countingOf(row, protectors),
   };
 }
 

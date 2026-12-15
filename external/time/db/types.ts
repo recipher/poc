@@ -5,10 +5,12 @@
 
 import type { IsoWeekday } from "../app/lib/days.ts";
 import type {
+  ArrivalUnit,
   BackdatingKind,
   Family,
   HolidaysKind,
   TimesheetState,
+  WindowCloseUnit,
 } from "../app/lib/policies.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
 import type { Stretch } from "../app/lib/timesheet.ts";
@@ -169,14 +171,21 @@ export interface PolicyTypeProtectors {
 export interface PolicyTypes {
   allowance: Numeric | null;
   approval: boolean | null;
+  arrivalAllowance: Numeric | null;
+  arrivalAllowanceSeveral: Numeric | null;
+  arrivalUnit: ArrivalUnit | null;
   backdating: BackdatingKind | null;
   backdatingDays: number | null;
   carryOverCap: Numeric | null;
   carryOverDeficit: Generated<boolean>;
   carryOverExpiryMonths: number | null;
   counts: boolean | null;
+  mostBlocks: number | null;
   policyId: string;
   typeId: string;
+  windowCloses: number | null;
+  windowClosesUnit: WindowCloseUnit | null;
+  windowOpensWeeks: number | null;
   withdrawn: Generated<boolean>;
 }
 

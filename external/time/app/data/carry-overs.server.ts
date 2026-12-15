@@ -227,6 +227,7 @@ export async function makeCarryOvers(
       byCounting(settings.counting, {
         none: () => false,
         leaveYear: () => true,
+        arrival: () => false,
       }),
     );
     const there = await db
@@ -292,6 +293,7 @@ async function makeWorkerCarryOvers(
     const counting = byCounting(settings.counting, {
       none: () => undefined,
       leaveYear: (perYear) => perYear,
+      arrival: () => undefined,
     });
     if (!balance || !counting) continue;
     const rule = counting.carryOver;

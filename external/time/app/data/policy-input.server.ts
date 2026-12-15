@@ -1,20 +1,28 @@
 import { z } from "zod";
 
 import {
+  arrivalUnits,
   carryOverExpiryMonths,
   doesNotCount,
   families,
   mostAllowance,
   mostBackdatingDays,
+  mostBlocksLimit,
   mostProtectedMonths,
   protectorField,
   mostTypeNameCharacters,
+  mostWindowClose,
+  mostWindowOpensWeeks,
   policyMessages as messages,
+  settingsFields,
   timesheetStates,
+  windowCloseUnits,
+  type ArrivalUnit,
   type Holidays,
   type Protector,
   type Timesheet,
   type TypeSettings,
+  type WindowCloseUnit,
 } from "../lib/policies";
 import { isIsoDate } from "../lib/days";
 
@@ -98,12 +106,31 @@ function protectedMonthsOf(value: string) {
     : undefined;
 }
 
+/** Whether `value` is a whole or half number from 0 to `most`. */
+const inHalves = (value: number | undefined, most = mostAllowance) =>
+  value !== undefined &&
+  Number.isInteger(value * 2) &&
+  value >= 0 &&
+  value <= most;
+
+/** Whether `value` is a whole number from `least` to `most`. */
+const wholeIn = (value: number | undefined, least: number, most: number) =>
+  value !== undefined &&
+  Number.isInteger(value) &&
+  value >= least &&
+  value <= most;
+
 /**
  * What an Administrator submits to set all of a Type's settings in a
- * Policy: `approval` and `counts` ticked or not, `backdating` `none`,
- * `days` with `backdatingDays`, or `unlimited`, and, when it counts, its
+ * Policy: `counts`, `none`, `leaveYear` or `arrival`. For any but a Type
+ * counted per Arrival, `approval` ticked or not and `backdating` `none`,
+ * `days` with `backdatingDays`, or `unlimited`; per Leave year, its
  * `allowance` in whole and half days, 0 allowed, its carry-over rule and
- * its protecting Types, a field for each by `protectorField`.
+ * its protecting Types, a field for each by `protectorField`;
+ * per Arrival, its unit, Allowance (unless `noLimit`), another for two or
+ * more children (when `several`), Window and most Blocks (when
+ * `blocksLimited`). A Type counted per Arrival always needs approval and
+ * is backdated without limit, whatever's sent.
  */
 export const typeSettingsInput = z
   .preprocess(
@@ -112,118 +139,108 @@ export const typeSettingsInput = z
       protectedBy: protectorsSent(values),
     }),
     z.object({
-      approval: ticked,
-      backdating: z.enum(["none", "days", "unlimited"], {
-        error: messages.backdating,
+      counts: z.enum(["none", "leaveYear", "arrival"], {
+        error: messages.counts,
       }),
+      approval: ticked,
+      backdating: z.enum(["none", "days", "unlimited"]).optional(),
       backdatingDays: typedNumber,
-      counts: ticked,
       allowance: typedNumber,
       carriesOver: ticked,
       carryOverCap: typedNumber,
       carryOverExpiry: z.string().optional(),
       deficitCarries: ticked,
+      arrivalUnit: z.enum(arrivalUnits).optional(),
+      noLimit: ticked,
+      arrivalAllowance: typedNumber,
+      several: ticked,
+      arrivalAllowanceForSeveral: typedNumber,
+      windowOpensWeeks: typedNumber,
+      windowCloses: typedNumber,
+      windowClosesUnit: z.enum(windowCloseUnits).optional(),
+      blocksLimited: ticked,
+      mostBlocks: typedNumber,
       protectedBy: z.array(
         z.object({ typeId: z.string(), expiry: z.string() }),
       ),
     }),
   )
   .superRefine((input, ctx) => {
+    const issue = (field: (typeof settingsFields)[number], message: string) =>
+      ctx.addIssue({ code: "custom", path: [field], message });
+    if (input.counts === "arrival") {
+      arrivalIssues(input, issue);
+      return;
+    }
     const { backdating, backdatingDays, counts, allowance } = input;
+    if (backdating === undefined) issue("backdating", messages.backdating);
     if (
       backdating === "days" &&
-      !(
-        backdatingDays !== undefined &&
-        Number.isInteger(backdatingDays) &&
-        backdatingDays >= 1 &&
-        backdatingDays <= mostBackdatingDays
-      )
+      !wholeIn(backdatingDays, 1, mostBackdatingDays)
     ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["backdatingDays"],
-        message: messages.backdatingDays,
-      });
+      issue("backdatingDays", messages.backdatingDays);
     }
+    if (counts === "none") return;
+    if (!inHalves(allowance)) issue("allowance", messages.allowance);
     if (
-      counts &&
-      !(
-        allowance !== undefined &&
-        Number.isInteger(allowance * 2) &&
-        allowance >= 0 &&
-        allowance <= mostAllowance
-      )
-    ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["allowance"],
-        message: messages.allowance,
-      });
-    }
-    if (
-      counts &&
       input.protectedBy.some(
         ({ expiry }) => protectedMonthsOf(expiry) === undefined,
       )
     ) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["protectedBy"],
-        message: messages.protectedBy,
-      });
+      issue("protectedBy", messages.protectedBy);
     }
-    if (!counts || !input.carriesOver) return;
+    if (!input.carriesOver) return;
     const cap = input.carryOverCap;
-    if (!(
-      cap !== undefined &&
-      Number.isInteger(cap * 2) &&
-      cap >= 0.5 &&
-      cap <= mostAllowance
-    )) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["carryOverCap"],
-        message: messages.carryOverCap,
-      });
+    if (!(inHalves(cap) && cap! >= 0.5)) {
+      issue("carryOverCap", messages.carryOverCap);
     }
     if (expiryMonthsOf(input.carryOverExpiry) === undefined) {
-      ctx.addIssue({
-        code: "custom",
-        path: ["carryOverExpiry"],
-        message: messages.carryOverExpiry,
-      });
+      issue("carryOverExpiry", messages.carryOverExpiry);
     }
   })
-  .transform(
-    ({
+  .transform((input): TypeSettings => {
+    if (input.counts === "arrival") {
+      return {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "arrival",
+          unit: input.arrivalUnit!,
+          allowance: input.noLimit ? null : input.arrivalAllowance!,
+          allowanceForSeveral:
+            input.noLimit || !input.several
+              ? null
+              : input.arrivalAllowanceForSeveral!,
+          window: {
+            opensWeeksBefore: input.windowOpensWeeks ?? 0,
+            closes: {
+              count: input.windowCloses!,
+              unit: input.windowClosesUnit!,
+            },
+          },
+          mostBlocks: input.blocksLimited ? input.mostBlocks! : null,
+        },
+      };
+    }
+    const { approval, backdating, backdatingDays, allowance } = input;
+    return {
       approval,
-      backdating,
-      backdatingDays,
-      counts,
-      allowance,
-      carriesOver,
-      carryOverCap,
-      carryOverExpiry,
-      deficitCarries,
-      protectedBy,
-    }) =>
-      ({
-        approval,
-        backdating: backdating === "days" ? backdatingDays! : backdating,
-        counting: !counts
+      backdating: backdating === "days" ? backdatingDays! : backdating!,
+      counting:
+        input.counts === "none"
           ? doesNotCount
           : {
               per: "leaveYear",
               allowance: allowance!,
               carryOver: {
-                ...(carriesOver
+                ...(input.carriesOver
                   ? {
-                      cap: carryOverCap!,
-                      expiryMonths: expiryMonthsOf(carryOverExpiry)!,
+                      cap: input.carryOverCap!,
+                      expiryMonths: expiryMonthsOf(input.carryOverExpiry)!,
                     }
                   : { cap: null, expiryMonths: null }),
-                deficitCarries,
-                protectedBy: protectedBy.map(
+                deficitCarries: input.deficitCarries,
+                protectedBy: input.protectedBy.map(
                   ({ typeId, expiry }): Protector => ({
                     typeId,
                     expiryMonths: protectedMonthsOf(expiry)!,
@@ -231,8 +248,60 @@ export const typeSettingsInput = z
                 ),
               },
             },
-      }) satisfies TypeSettings,
-  );
+    };
+  });
+
+/**
+ * What's wrong with a per-Arrival setting, each said to `issue`: its unit,
+ * its Allowances, in whole weeks or whole and half days, its Window's
+ * opening, from 0 to 52 weeks, and close, required and at most 18 years
+ * after, and its most Blocks.
+ */
+function arrivalIssues(
+  input: {
+    arrivalUnit?: ArrivalUnit;
+    noLimit: boolean;
+    arrivalAllowance?: number;
+    several: boolean;
+    arrivalAllowanceForSeveral?: number;
+    windowOpensWeeks?: number;
+    windowCloses?: number;
+    windowClosesUnit?: WindowCloseUnit;
+    blocksLimited: boolean;
+    mostBlocks?: number;
+  },
+  issue: (field: (typeof settingsFields)[number], message: string) => void,
+) {
+  const unit = input.arrivalUnit;
+  if (unit === undefined) issue("arrivalUnit", messages.arrivalUnit);
+  const amount = (value: number | undefined) =>
+    unit === "weeks" ? wholeIn(value, 0, mostAllowance) : inHalves(value);
+  const amountMessage =
+    unit === "weeks" ? messages.arrivalWeeks : messages.allowance;
+  if (!input.noLimit) {
+    if (!amount(input.arrivalAllowance)) {
+      issue("arrivalAllowance", amountMessage);
+    }
+    if (input.several && !amount(input.arrivalAllowanceForSeveral)) {
+      issue("arrivalAllowanceForSeveral", amountMessage);
+    }
+  }
+  if (
+    input.windowOpensWeeks !== undefined &&
+    !wholeIn(input.windowOpensWeeks, 0, mostWindowOpensWeeks)
+  ) {
+    issue("windowOpensWeeks", messages.windowOpensWeeks);
+  }
+  const closesUnit = input.windowClosesUnit;
+  if (closesUnit === undefined) {
+    issue("windowClosesUnit", messages.windowClosesUnit);
+  } else if (!wholeIn(input.windowCloses, 1, mostWindowClose[closesUnit])) {
+    issue("windowCloses", messages.windowCloses);
+  }
+  if (input.blocksLimited && !wholeIn(input.mostBlocks, 1, mostBlocksLimit)) {
+    issue("mostBlocks", messages.mostBlocks);
+  }
+}
 
 /**
  * How long carried days last, as the form sends it: `never`, or a number

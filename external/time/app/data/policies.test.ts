@@ -721,6 +721,219 @@ describe("a Type's Protected days", () => {
   });
 });
 
+describe("a Type counted per Arrival", () => {
+  /** Maternity leave as the UK sets it: 52 weeks, from 11 weeks before to a year after, one Block. */
+  const maternity: TypeSettings = {
+    approval: true,
+    backdating: "unlimited",
+    counting: {
+      per: "arrival",
+      unit: "weeks",
+      allowance: 52,
+      allowanceForSeveral: null,
+      window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
+      mostBlocks: 1,
+    },
+  };
+
+  it("is set with its unit, Allowances, Window and Blocks, and said in the Policy's Change", async () => {
+    const type = await added("Arrival maternity leave");
+    const { id } = await data.defaultPolicy();
+    const parental: TypeSettings = {
+      ...maternity,
+      counting: {
+        per: "arrival",
+        unit: "days",
+        allowance: 60.5,
+        allowanceForSeveral: 90,
+        window: { opensWeeksBefore: 0, closes: { count: 18, unit: "months" } },
+        mostBlocks: null,
+      },
+    };
+
+    await data.setPolicyType(id, type.id, parental);
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(parental);
+    const [change] = await policyHistory(id);
+    expect(change.after).toEqual({
+      [type.id]: {
+        approval: true,
+        backdating: "unlimited",
+        backdatingDays: null,
+        counts: false,
+        allowance: null,
+        carryOverCap: null,
+        carryOverExpiryMonths: null,
+        carryOverDeficit: false,
+        arrivalUnit: "days",
+        arrivalAllowance: 60.5,
+        arrivalAllowanceForSeveral: 90,
+        windowOpensWeeks: 0,
+        windowCloses: 18,
+        windowClosesUnit: "months",
+        mostBlocks: null,
+      },
+    });
+  });
+
+  it("always needs approval and is backdated without limit, whatever's asked", async () => {
+    const type = await added("Arrival paternity leave");
+    const { id } = await data.defaultPolicy();
+
+    await data.setPolicyType(id, type.id, {
+      ...maternity,
+      approval: false,
+      backdating: "none",
+    });
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(maternity);
+  });
+
+  it("has no limit but the Window, or an Allowance of none", async () => {
+    const childcare = await added("Arrival childcare leave");
+    const given = await added("Arrival given leave");
+    const { id } = await data.defaultPolicy();
+    const unlimited: TypeSettings = {
+      ...maternity,
+      counting: {
+        ...maternity.counting,
+        allowance: null,
+      } as TypeSettings["counting"],
+    };
+    const none: TypeSettings = {
+      ...maternity,
+      counting: {
+        ...maternity.counting,
+        allowance: 0,
+      } as TypeSettings["counting"],
+    };
+
+    await data.setPolicyType(id, childcare.id, unlimited);
+    await data.setPolicyType(id, given.id, none);
+
+    const { entries } = await data.defaultPolicy();
+    expect(entries[childcare.id]).toEqual(unlimited);
+    expect(entries[given.id]).toEqual(none);
+  });
+
+  it("turns back into a Type counted per Leave year, losing its per-Arrival settings", async () => {
+    const type = await added("Arrival turned leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, maternity);
+
+    await data.setPolicyType(id, type.id, annual);
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(annual);
+  });
+
+  it("reads to the server a deploy behind as needing approval, backdated without limit and not counting", async () => {
+    const type = await added("Arrival older leave");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, type.id, maternity);
+
+    const row = await owner
+      .selectFrom("policyTypes")
+      .select(["withdrawn", "approval", "backdating", "counts", "allowance"])
+      .where("policyId", "=", id)
+      .where("typeId", "=", type.id)
+      .executeTakeFirstOrThrow();
+
+    expect(row).toEqual({
+      withdrawn: false,
+      approval: true,
+      backdating: "unlimited",
+      counts: false,
+      allowance: null,
+    });
+  });
+
+  it("takes the server a deploy behind's writes, which replace it wholly", async () => {
+    const counted = await added("Arrival recounted leave");
+    const dropped = await added("Arrival dropped leave");
+    const country = await data.addPolicy("BW", null);
+    if (!country.ok) throw new Error("Botswana was refused");
+    const { id } = await data.defaultPolicy();
+    await data.setPolicyType(id, counted.id, maternity);
+    await data.setPolicyType(id, dropped.id, annual);
+    await data.setPolicyType(country.value.id, dropped.id, maternity);
+
+    // As the server a deploy behind writes them, without the per-Arrival
+    // columns: an upsert of a whole set, and a withdrawal.
+    const older = {
+      withdrawn: false,
+      approval: true,
+      backdating: "none",
+      backdatingDays: null,
+      counts: true,
+      allowance: "25",
+    } as const;
+    await owner
+      .insertInto("policyTypes")
+      .values({ policyId: id, typeId: counted.id, ...older })
+      .onConflict((oc) => oc.columns(["policyId", "typeId"]).doUpdateSet(older))
+      .execute();
+    const withdrawn = {
+      withdrawn: true,
+      approval: null,
+      backdating: null,
+      backdatingDays: null,
+      counts: null,
+      allowance: null,
+    };
+    await owner
+      .insertInto("policyTypes")
+      .values({ policyId: country.value.id, typeId: dropped.id, ...withdrawn })
+      .onConflict((oc) =>
+        oc.columns(["policyId", "typeId"]).doUpdateSet(withdrawn),
+      )
+      .execute();
+
+    expect((await data.defaultPolicy()).entries[counted.id]).toEqual(annual);
+    const policy = await data.policyAt("BW", null);
+    expect(policy?.entries[dropped.id]).toBe("withdrawn");
+  });
+
+  it("is had whole, and only by a row that needs approval, backdated without limit and not counting, by the check", async () => {
+    const type = await added("Arrival checked leave");
+    const { id } = await data.defaultPolicy();
+    const row = {
+      policyId: id,
+      typeId: type.id,
+      approval: true,
+      backdating: "unlimited",
+      counts: false,
+      arrivalUnit: "weeks",
+      arrivalAllowance: "52",
+      windowOpensWeeks: 11,
+      windowCloses: 1,
+      windowClosesUnit: "years",
+    } as const;
+    const refused = (
+      values: Record<string, unknown>,
+      check = /policy_types_arrival_check/,
+    ) =>
+      expect(
+        owner
+          .insertInto("policyTypes")
+          .values({ ...row, ...values })
+          .execute(),
+      ).rejects.toThrow(check);
+
+    await refused({ approval: false });
+    await refused({ backdating: "none" });
+    await refused({ counts: true, allowance: "20" });
+    await refused({ windowCloses: null });
+    await refused({ windowOpensWeeks: null });
+    await refused({ arrivalAllowance: "1.5" });
+    await refused({ arrivalAllowance: null, arrivalAllowanceSeveral: "60" });
+    await refused({ windowCloses: 19 });
+    await refused({ windowClosesUnit: "months", windowCloses: 217 });
+    await refused({ windowClosesUnit: "weeks", windowCloses: 940 });
+    await refused({ mostBlocks: 0 }, /policy_types_most_blocks_check/);
+    await refused({ arrivalUnit: null });
+  });
+});
+
 describe("the Default no longer offering a Type", () => {
   it("deletes its row, as one Edited Change on the Policy", async () => {
     const type = await added("Gone leave");

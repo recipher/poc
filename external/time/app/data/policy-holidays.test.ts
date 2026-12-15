@@ -259,6 +259,44 @@ describe("removing a Policy that sets its Holidays", () => {
   });
 });
 
+describe("a Type counted per Arrival", () => {
+  const perArrival: TypeSettings = {
+    approval: true,
+    backdating: "unlimited",
+    counting: {
+      per: "arrival",
+      unit: "weeks",
+      allowance: 52,
+      allowanceForSeveral: null,
+      window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
+      mostBlocks: null,
+    },
+  };
+
+  it("is no Type Holidays may float into", async () => {
+    const type = await added("Arrival floated leave");
+    const policy = await addedPolicy("DK");
+    await data.setPolicyType(policy.id, type.id, perArrival);
+
+    expect(
+      await data.setHolidays(policy.id, floating(type.id), "2026-06-15"),
+    ).toEqual({ ok: false, failure: "typeNotCounting" });
+  });
+
+  it("can't replace a Type a Policy's Holidays float into", async () => {
+    const type = await added("Arrival guarded leave");
+    const policy = await addedPolicy("FI");
+    await data.setPolicyType(policy.id, type.id, counting);
+    await data.setHolidays(policy.id, floating(type.id), "2026-06-15");
+
+    expect(await data.setPolicyType(policy.id, type.id, perArrival)).toEqual({
+      ok: false,
+      failure: "holidaysFloatInto",
+      policies: ["Finland"],
+    });
+  });
+});
+
 describe("a Type a Policy's Holidays float into", () => {
   it("refuses Archiving it, and Archives it once no Policy floats into it", async () => {
     const type = await added("Archive-guarded leave");

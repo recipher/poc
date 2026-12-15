@@ -65,7 +65,8 @@ export interface NewTimeOff extends TimeOffSpan {
 /**
  * What adding Time off did: gave it, or refused it, because Time holds no
  * such Worker (`workerNotFound`) or they're Archived (`workerArchived`);
- * their Effective Policy doesn't offer the Type (`typeNotOffered`); the
+ * their Effective Policy doesn’t offer the Type, or counts it per Arrival,
+ * which Time off can’t be for yet (`typeNotOffered`); the
  * dates aren't a span (`notASpan`); it starts before the `earliest` day
  * its Type may be backdated to (`tooFarBack`); it counts no Working day
  * (`noWorkingDays`); it shares a half day with `other` Standing Time off
@@ -174,7 +175,11 @@ export function createOwnTimeOffWrites(
       const { worker, policy } = found;
       if (worker.archived) return { ok: false, failure: "workerArchived" };
       const offered = policy.types.find(({ type }) => type.id === input.typeId);
-      if (!offered) return { ok: false, failure: "typeNotOffered" };
+      // Time off can't be for an Arrival yet (#819), so a Type counted per
+      // Arrival isn't offered.
+      if (!offered || offered.settings.counting.per === "arrival") {
+        return { ok: false, failure: "typeNotOffered" };
+      }
       const outside = outsideEmployment(input, worker);
       if (outside) return outsideFailure(outside);
       const earliest = earliestFirstDay(offered.settings.backdating, today);

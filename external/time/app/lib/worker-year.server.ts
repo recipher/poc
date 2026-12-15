@@ -128,13 +128,17 @@ export async function workerYearOf(
       typeName: typeNames.get(typeId) ?? "Time off",
     }));
   const employed = { startDate, leavingDate };
-  const offered = policy.types.map(({ type, settings }): OfferedType => ({
-    id: type.id,
-    name: type.name,
-    family: type.family,
-    approval: settings.approval,
-    backdating: settings.backdating,
-  }));
+  // Time off can't be for an Arrival yet (#819), so a Type counted per
+  // Arrival isn't offered in the form.
+  const offered = policy.types
+    .filter(({ settings }) => settings.counting.per !== "arrival")
+    .map(({ type, settings }): OfferedType => ({
+      id: type.id,
+      name: type.name,
+      family: type.family,
+      approval: settings.approval,
+      backdating: settings.backdating,
+    }));
   const shownTypes = new Set([
     ...offered.map(({ id }) => id),
     ...standing.map(({ typeId }) => typeId),

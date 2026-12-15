@@ -79,14 +79,69 @@ export const noCarryOver = {
 } as const satisfies CarryOverRule;
 
 /**
+ * The units a Type counted per Arrival counts in (ADR 0084): weeks, where
+ * every calendar day counts and seven make a week, or Working days.
+ */
+export const arrivalUnits = ["weeks", "days"] as const;
+
+/** The unit a Type counted per Arrival counts in. */
+export type ArrivalUnit = (typeof arrivalUnits)[number];
+
+/** What a Window's close after an Arrival's date is counted in. */
+export const windowCloseUnits = ["weeks", "months", "years"] as const;
+
+/** What a Window's close is counted in: weeks, months or years. */
+export type WindowCloseUnit = (typeof windowCloseUnits)[number];
+
+/** The most a Window may close after its Arrival's date, by its unit: 18 years. */
+export const mostWindowClose = {
+  weeks: 939,
+  months: 216,
+  years: 18,
+} as const satisfies Record<WindowCloseUnit, number>;
+
+/** The most weeks before its Arrival's date a Window may open. */
+export const mostWindowOpensWeeks = 52;
+
+/** The most Blocks a Policy may set as usual. */
+export const mostBlocksLimit = 99;
+
+/**
+ * When Leave for an Arrival may be taken, as a Policy sets it: from
+ * `opensWeeksBefore` weeks before the Arrival's date, 0 for the date
+ * itself, to the day before `closes` after it.
+ */
+export interface WindowSetting {
+  opensWeeksBefore: number;
+  closes: { count: number; unit: WindowCloseUnit };
+}
+
+/**
+ * A Type's per-Arrival setting (ADR 0083): its unit; its Allowance for one
+ * Arrival, in whole weeks or whole and half Working days, 0 allowed, or
+ * `null`, no limit but the Window; another for two or more children, or
+ * `null`, the same; its Window; and the most Blocks it's usually taken
+ * in, or `null`, any number. An Arrival stores it whole for each Type.
+ */
+export interface ArrivalSetting {
+  unit: ArrivalUnit;
+  allowance: number | null;
+  allowanceForSeveral: number | null;
+  window: WindowSetting;
+  mostBlocks: number | null;
+}
+
+/**
  * How a Type counts against an Entitlement, as a Policy sets it: not at
- * all, or per Leave year, with an Allowance a Leave year in whole and half
- * days, 0 allowed, and a carry-over rule. Only a Type that counts per
- * Leave year has either.
+ * all; per Leave year, with an Allowance a Leave year in whole and half
+ * days, 0 allowed, and a carry-over rule; or per Arrival, by its
+ * per-Arrival setting. Only a Type that counts per Leave year has a
+ * carry-over rule.
  */
 export type Counting =
   | { per: "none" }
-  | { per: "leaveYear"; allowance: number; carryOver: CarryOverRule };
+  | { per: "leaveYear"; allowance: number; carryOver: CarryOverRule }
+  | ({ per: "arrival" } & ArrivalSetting);
 
 /** The ways a Type may count, as `Counting`'s `per` names them. */
 export type CountingPer = Counting["per"];
@@ -177,7 +232,7 @@ export const holidaysText = (
 
 /** Why Floating Holidays add nothing, as `floatingHolidaysTrouble` says it. */
 export type FloatingHolidaysTrouble =
-  "withdrawn" | "notCounting" | "notOffered";
+  "withdrawn" | "notCounting" | "countsPerArrival" | "notOffered";
 
 /** The warning a Policy's page gives when its Floating Holidays add nothing. */
 export const floatingHolidaysWarning = (
@@ -188,6 +243,7 @@ export const floatingHolidaysWarning = (
     {
       withdrawn: "is withdrawn here",
       notCounting: "doesn’t count against an Entitlement here",
+      countsPerArrival: "counts per Arrival here",
       notOffered: "isn’t offered here",
     }[trouble]
   }, so they add nothing.`;
@@ -264,6 +320,67 @@ export const backdatingText = ({ backdating }: TypeSettings) =>
       ? "Backdated without limit"
       : `Backdated up to ${daysText(backdating)}`;
 
+/** Weeks as the pages say them: "1 week", "52 weeks". */
+export const weeksText = (weeks: number) =>
+  `${weeks} ${weeks === 1 ? "week" : "weeks"}`;
+
+/** An amount in a per-Arrival unit: "52 weeks", "10 days". */
+export const arrivalAmountText = (amount: number, unit: ArrivalUnit) =>
+  unit === "weeks" ? weeksText(amount) : daysText(amount);
+
+/**
+ * A per-Arrival Allowance as a cell says it: "52 weeks an Arrival", "60
+ * days an Arrival, 90 for two or more children", or "No limit but the
+ * Window".
+ */
+export function arrivalAllowanceText({
+  unit,
+  allowance,
+  allowanceForSeveral,
+}: ArrivalSetting) {
+  if (allowance === null) return "No limit but the Window";
+  const several =
+    allowanceForSeveral === null
+      ? ""
+      : `, ${allowanceForSeveral} for two or more children`;
+  return `${arrivalAmountText(allowance, unit)} an Arrival${several}`;
+}
+
+/** Years and months as the pages say them: "1 year", "18 months". */
+const closesText = ({ count, unit }: WindowSetting["closes"]) =>
+  unit === "weeks"
+    ? weeksText(count)
+    : unit === "months"
+      ? monthsText(count)
+      : `${count} ${count === 1 ? "year" : "years"}`;
+
+/** When a Window opens, as the pages say it: "on the day", "11 weeks before". */
+export const windowOpensText = ({ opensWeeksBefore }: WindowSetting) =>
+  opensWeeksBefore === 0
+    ? "on the day"
+    : `${weeksText(opensWeeksBefore)} before`;
+
+/** When a Window closes, as the pages say it: "1 year after". */
+export const windowClosesText = ({ closes }: WindowSetting) =>
+  `${closesText(closes)} after`;
+
+/**
+ * A Window as a cell says it: "From 11 weeks before to 1 year after",
+ * "From the day to 52 weeks after".
+ */
+export const windowText = (window: WindowSetting) =>
+  `From ${
+    window.opensWeeksBefore === 0 ? "the day" : windowOpensText(window)
+  } to ${windowClosesText(window)}`;
+
+/** The most Blocks, as a cell says it: "up to 2 Blocks", "any number of Blocks". */
+export const blocksText = ({
+  mostBlocks,
+}: Pick<ArrivalSetting, "mostBlocks">) =>
+  mostBlocks === null
+    ? "any number of Blocks"
+    : `up to ${mostBlocks} ${mostBlocks === 1 ? "Block" : "Blocks"}`;
+
 /** Whether a Type counts, and its Allowance, as a cell says it. */
 export const allowanceText = ({ counting }: TypeSettings) =>
   byCounting(counting, {
@@ -272,6 +389,7 @@ export const allowanceText = ({ counting }: TypeSettings) =>
       allowance === 0
         ? "Counts, no Allowance"
         : `${daysText(allowance)} a year`,
+    arrival: arrivalAllowanceText,
   });
 
 /** Months as the pages say them: "1 month", "3 months". */
@@ -370,6 +488,9 @@ export function entrySummary(
           ? ""
           : `, its Protected days kept by ${protectedDaysText(carryOver.protectedBy, typeName)}`
       }`,
+    // Approval and backdating are fixed for it, so go unsaid.
+    arrival: (setting) =>
+      `${allowanceText(entry)}, ${windowText(setting.window).toLowerCase()}, ${blocksText(setting)}`,
   });
 }
 
@@ -396,16 +517,26 @@ export const protectorField = (typeId: string) => `protectedBy.${typeId}`;
 
 /** The fields of the form that sets a Type's settings in a Policy. */
 export const settingsFields = [
+  "counts",
   "approval",
   "backdating",
   "backdatingDays",
-  "counts",
   "allowance",
   "carriesOver",
   "carryOverCap",
   "carryOverExpiry",
   "deficitCarries",
   "protectedBy",
+  "arrivalUnit",
+  "noLimit",
+  "arrivalAllowance",
+  "several",
+  "arrivalAllowanceForSeveral",
+  "windowOpensWeeks",
+  "windowCloses",
+  "windowClosesUnit",
+  "blocksLimited",
+  "mostBlocks",
 ] as const;
 
 /** The form's fields for each of `protectedBy`, as `protectorField` names them. */
@@ -434,10 +565,10 @@ export function settingsValues({
     ...(typeof backdating === "number" && {
       backdatingDays: String(backdating),
     }),
+    counts: counting.per,
     ...byCounting<Record<string, string>>(counting, {
       none: () => ({}),
       leaveYear: ({ allowance, carryOver }) => ({
-        counts: "on",
         allowance: String(allowance),
         ...(carryOver.cap !== null && {
           carriesOver: "on",
@@ -449,6 +580,30 @@ export function settingsValues({
         }),
         ...(carryOver.deficitCarries && { deficitCarries: "on" }),
         ...protectorValues(carryOver.protectedBy),
+      }),
+      arrival: ({
+        unit,
+        allowance,
+        allowanceForSeveral,
+        window,
+        mostBlocks,
+      }) => ({
+        arrivalUnit: unit,
+        ...(allowance === null
+          ? { noLimit: "on" }
+          : { arrivalAllowance: String(allowance) }),
+        ...(allowance !== null &&
+          allowanceForSeveral !== null && {
+            several: "on",
+            arrivalAllowanceForSeveral: String(allowanceForSeveral),
+          }),
+        windowOpensWeeks: String(window.opensWeeksBefore),
+        windowCloses: String(window.closes.count),
+        windowClosesUnit: window.closes.unit,
+        ...(mostBlocks !== null && {
+          blocksLimited: "on",
+          mostBlocks: String(mostBlocks),
+        }),
       }),
     }),
   };
@@ -476,6 +631,13 @@ export const policyMessages = {
   allowance: `Give an Allowance in whole or half days, from 0 to ${mostAllowance}`,
   carryOverCap: `Give the most days carried over in whole or half days, from 0.5 to ${mostAllowance}`,
   carryOverExpiry: "Choose how long carried days last",
+  counts: "Choose how it counts",
+  arrivalUnit: "Choose weeks or Working days",
+  arrivalWeeks: `Give an Allowance in whole weeks, from 0 to ${mostAllowance}`,
+  windowOpensWeeks: `Give whole weeks from 0 to ${mostWindowOpensWeeks}`,
+  windowCloses: "Give the Window’s close, at most 18 years after",
+  windowClosesUnit: "Choose weeks, months or years",
+  mostBlocks: `Give a whole number of Blocks from 1 to ${mostBlocksLimit}`,
   protectedBy: `Choose how long each Type keeps them: 1 to ${mostProtectedMonths} months, or for good`,
   day: "Give a day from 1 to 28",
   month: "Choose a month",
