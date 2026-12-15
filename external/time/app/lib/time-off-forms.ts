@@ -2,7 +2,8 @@
  * The Time off form as its component and its action share it: its fields,
  * what each says when it's wrong, and what the action answers. Client-safe.
  */
-import type { Backdating, Family } from "./policies.ts";
+import type { ArrivalKind } from "./arrivals.ts";
+import type { ArrivalSetting, Backdating, Family } from "./policies.ts";
 
 /** The form's fields. */
 export const timeOffFields = [
@@ -12,6 +13,10 @@ export const timeOffFields = [
   "half",
   "from",
   "to",
+  "arrival",
+  "kind",
+  "expectedDate",
+  "children",
 ] as const;
 
 /** A field of the form, or `form` for an error of the whole. */
@@ -32,7 +37,27 @@ export const timeOffMessages = {
   typeId: "Choose a Type",
   firstDay: "Give a first day",
   lastDay: "Give a last day",
+  arrival: "Choose which arrival it’s for",
+  expectedDate: "Give the expected date",
+  children: "Give how many children, from 1 to 9",
 } as const;
+
+/** A new Arrival as the form holds it while it's filled in. */
+export interface ArrivalDraft {
+  kind: ArrivalKind;
+  expectedDate: string;
+  children: string;
+}
+
+/** A new Arrival, nothing given yet but that it's a Birth of one child. */
+export const emptyArrival: ArrivalDraft = {
+  kind: "birth",
+  expectedDate: "",
+  children: "1",
+};
+
+/** "Which arrival?"'s choice of a new one, as the form sends it. */
+export const newArrivalChoice = "new";
 
 /** The most an Approver's reason for a decision may say. */
 export const mostReasonCharacters = 500;
@@ -44,6 +69,8 @@ export interface OfferedType {
   family: Family;
   approval: boolean;
   backdating: Backdating;
+  /** How its Effective Policy counts it per Arrival, when it does. */
+  arrival?: ArrivalSetting;
 }
 
 /**

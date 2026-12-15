@@ -488,6 +488,7 @@ export function createOpenAbsenceWrites(
                 by: author,
                 timeOff: timeOffRecordOf(row, null),
                 typeName: offered.type.name,
+                unit: "days",
               },
             } satisfies TimeOffEvent);
             announced = true;
@@ -498,6 +499,8 @@ export function createOpenAbsenceWrites(
                 workerId: row.workerId,
                 typeId: row.typeId,
                 typeName: offered.type.name,
+                unit: "days",
+                arrivalId: null,
                 family: offered.type.family,
                 state: row.state,
                 firstDay: row.firstDay,

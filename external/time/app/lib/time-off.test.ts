@@ -5,6 +5,7 @@ import {
   correctedDays,
   countOpenAbsence,
   countTimeOff,
+  countTimeOffIn,
   earliestFirstDay,
   halvesOn,
   mayBeOpen,
@@ -440,5 +441,52 @@ describe("Time off standing outside the Start date and the Leaving date, in word
         "2026-06-15",
       ),
     ).toEqual([]);
+  });
+});
+
+describe("counting leave in weeks (ADR 0084)", () => {
+  it("counts every calendar day 1, weekends, Holidays and Closures included", () => {
+    // Wednesday 23 December 2026 to Sunday 3 January 2027.
+    const counted = countTimeOffIn(
+      "weeks",
+      calendar,
+      span("2026-12-23", "2027-01-03"),
+    );
+
+    expect(counted.total).toBe(12);
+    expect(counted.days).toHaveLength(12);
+    expect(counted.days.every(({ amount }) => amount === 1)).toBe(true);
+    expect(counted.passedOver).toEqual({
+      weekend: 0,
+      holidays: [],
+      closures: [],
+    });
+  });
+
+  it("counts a weekend alone", () => {
+    expect(
+      countTimeOffIn("weeks", calendar, span("2026-12-26", "2026-12-27")).total,
+    ).toBe(2);
+  });
+
+  it("counts Working days as ever for leave counted in days", () => {
+    expect(
+      countTimeOffIn("days", calendar, span("2026-12-21", "2026-12-27")),
+    ).toEqual(countTimeOff(calendar, span("2026-12-21", "2026-12-27")));
+  });
+
+  it("keeps the days still covered and counts each newly covered day 1 when the dates change", () => {
+    const before = span("2026-12-21", "2026-12-27");
+    const counted = countTimeOffIn("weeks", calendar, before).days;
+
+    const corrected = correctedDays(
+      before,
+      counted,
+      span("2026-12-24", "2027-01-02"),
+      calendar,
+      "weeks",
+    );
+
+    expect(corrected.total).toBe(10);
   });
 });

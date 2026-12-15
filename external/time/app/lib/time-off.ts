@@ -5,7 +5,7 @@
  * worded. Pure and client-safe; today is always an argument.
  */
 import { addDays, dayNumber, isoOf, shortDayText } from "./days.ts";
-import { type Backdating, daysText } from "./policies.ts";
+import { type ArrivalUnit, type Backdating, daysText } from "./policies.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /** Time off's five states, as `time_off.state` stores them. */
@@ -116,6 +116,32 @@ export function countTimeOff(calendar: WorkingCalendar, span: TimeOffSpan) {
     days,
     total: days.reduce((total, { amount }) => total + amount, 0),
     passedOver,
+  };
+}
+
+/**
+ * What `span` counts in `unit` (ADR 0084): in weeks, a row of 1 for every
+ * calendar day, passing over nothing, as leave in weeks has no Half days;
+ * in Working days, as `countTimeOff` counts.
+ */
+export function countTimeOffIn(
+  unit: ArrivalUnit,
+  calendar: WorkingCalendar,
+  span: TimeOffSpan,
+) {
+  if (unit === "days") return countTimeOff(calendar, span);
+  const days: CountedDay[] = [];
+  for (
+    let day = dayNumber(span.firstDay);
+    day <= dayNumber(span.lastDay);
+    day++
+  ) {
+    days.push({ date: isoOf(day), amount: 1 });
+  }
+  return {
+    days,
+    total: days.length,
+    passedOver: { weekend: 0, holidays: [], closures: [] } as PassedOver,
   };
 }
 
@@ -314,17 +340,18 @@ export function spanText(span: TimeOffSpan) {
  * counted `counted`, to `after` (ADR 0066): a day still covered, with the
  * same halves, keeps its row (or its lack of one) as it was; a day newly
  * covered, or whose halves change, is counted by `calendar` now; the rest
- * are gone.
+ * are gone. Leave counted in weeks (`unit`) counts every newly covered day.
  */
 export function correctedDays(
   before: TimeOffSpan,
   counted: readonly CountedDay[],
   after: TimeOffSpan,
   calendar: WorkingCalendar,
+  unit: ArrivalUnit = "days",
 ) {
   const kept = new Map(counted.map(({ date, amount }) => [date, amount]));
   const fresh = new Map(
-    countTimeOff(calendar, after).days.map(({ date, amount }) => [
+    countTimeOffIn(unit, calendar, after).days.map(({ date, amount }) => [
       date,
       amount,
     ]),

@@ -2080,3 +2080,67 @@ describe("recording, correcting, cancelling and ending", () => {
     });
   });
 });
+
+describe("deciding a request for an Arrival", () => {
+  const aminata = worker("Aminata Diop");
+  const aminatasApprover = approverOf(aminata.id);
+  const page = async () =>
+    within(await screen.findByRole("region", { name: "Selected worker" }));
+
+  it("shows its Arrival, its count in weeks and what it leaves, and approves it", async () => {
+    const senegal = await policies.addPolicy("SN", null);
+    if (!senegal.ok) throw new Error("Senegal's Policy wasn't added");
+    const paternity = await policies.addType({
+      name: "Paternity leave",
+      family: "leave",
+    });
+    if (!paternity.ok) throw new Error("Paternity leave was refused");
+    await policies.setPolicyType(senegal.value.id, paternity.value.id, {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "arrival",
+        unit: "weeks",
+        allowance: 2,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 0, closes: { count: 8, unit: "weeks" } },
+        mostBlocks: 2,
+      },
+    });
+    // Monday 7 to Friday 18 September 2026: 1 week 5 days.
+    const asked = await timeOff.addTimeOff(
+      {
+        workerId: aminata.id,
+        typeId: paternity.value.id,
+        firstDay: "2026-09-07",
+        lastDay: "2026-09-18",
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: { kind: "birth", children: 1, expectedDate: "2026-09-07" },
+      },
+      "2026-06-15",
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
+
+    const card = within(
+      await (await page()).findByRole("region", { name: "To decide" }),
+    ).getByRole("article");
+    expect(card).toHaveTextContent("Paternity leave");
+    expect(card).toHaveTextContent(
+      "7 Sept 2026 – 18 Sept 2026 · 1 week 5 days",
+    );
+    expect(card).toHaveTextContent("Birth, due 7 Sept 2026");
+    expect(card).toHaveTextContent(
+      "Leaves 2 days of 2 weeks, to take by 1 Nov 2026.",
+    );
+    expect(card).not.toHaveTextContent("doesn’t count");
+    fireEvent.click(within(card).getByRole("button", { name: "Approve" }));
+
+    expect(
+      await screen.findByLabelText(
+        "Saturday 12 September 2026: Weekend, Paternity leave (Approved)",
+      ),
+    ).toBeInTheDocument();
+  });
+});

@@ -8,9 +8,11 @@ import { useFetcher } from "react-router";
 import type { ApproverMay } from "../lib/approver-time-off";
 import { isIsoDate, shortDayText } from "../lib/days";
 import type { WorkerMay } from "../lib/own-time-off";
-import { daysText } from "../lib/policies";
+import { countedText } from "../lib/arrivals";
+import { type ArrivalUnit, daysText } from "../lib/policies";
 import {
   countTimeOff,
+  countTimeOffIn,
   spanProblem,
   spanText,
   stateNames,
@@ -38,6 +40,10 @@ export interface OpenedTimeOff {
   startsAfternoon: boolean;
   endsMorning: boolean;
   days: number | null;
+  /** What its days count: calendar days for leave in weeks (ADR 0084). */
+  unit: ArrivalUnit;
+  /** The Arrival it's for, in words, if it's for one. */
+  arrival?: string;
   /** Its Type's place in the palette (`colourIndexes`). */
   colour: number;
   /** Its History, newest first. */
@@ -127,12 +133,13 @@ export function TimeOffDetail({
         <span className="text-muted-foreground">
           {" · "}
           {timeOff.days !== null
-            ? daysText(timeOff.days)
+            ? countedText(timeOff.days, timeOff.unit)
             : timeOff.open
               ? `${daysText(timeOff.open.soFar)} so far`
               : "counting so far"}
         </span>
       </p>
+      {timeOff.arrival && <p>{timeOff.arrival}</p>}
       {timeOff.open?.runsInto.map((other) => {
         const what = `${other.typeName}, ${
           other.lastDay === null
@@ -420,16 +427,21 @@ function ChangeDates({
   const [to, setTo] = useState(timeOff.endsMorning ? "midday" : "end");
 
   const datesGiven = isIsoDate(firstDay) && isIsoDate(lastDay);
-  const span: TimeOffSpan | undefined = datesGiven
-    ? {
-        firstDay,
-        lastDay,
-        startsAfternoon: oneDay ? half === "afternoon" : from === "afternoon",
-        endsMorning: oneDay ? half === "morning" : to === "midday",
-      }
-    : undefined;
+  // Leave counted in weeks has no Half days (ADR 0084).
+  const inWeeks = timeOff.unit === "weeks";
+  const span: TimeOffSpan | undefined = !datesGiven
+    ? undefined
+    : inWeeks
+      ? { firstDay, lastDay, startsAfternoon: false, endsMorning: false }
+      : {
+          firstDay,
+          lastDay,
+          startsAfternoon: oneDay ? half === "afternoon" : from === "afternoon",
+          endsMorning: oneDay ? half === "morning" : to === "midday",
+        };
   const problem = span && spanProblem(span);
-  const counted = span && !problem ? countTimeOff(calendar, span) : undefined;
+  const counted =
+    span && !problem ? countTimeOffIn(timeOff.unit, calendar, span) : undefined;
   const within = giveBack
     ? { min: timeOff.firstDay, max: timeOff.lastDay ?? undefined }
     : {};
@@ -469,7 +481,7 @@ function ChangeDates({
           />
         </Field>
       </div>
-      {oneDay ? (
+      {inWeeks ? null : oneDay ? (
         <Choice
           name="half"
           legend="Half days"
@@ -510,7 +522,7 @@ function ChangeDates({
           <span className="text-destructive">{problem}</span>
         ) : counted ? (
           <>
-            Counts <strong>{daysText(counted.total)}</strong>
+            Counts <strong>{countedText(counted.total, timeOff.unit)}</strong>
             {giveBack
               ? ". Giving days back needs no approval."
               : correcting || timeOff.state === "requested"

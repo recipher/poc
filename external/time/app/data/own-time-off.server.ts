@@ -16,13 +16,19 @@ import {
   type Publisher,
 } from "@poc/events/server";
 import { addChange } from "@poc/history";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import {
+  arrivalWindowOf,
+  outsideWindowOf,
+  type WindowDates,
+} from "../lib/arrivals.ts";
 import { partsOf } from "../lib/days.ts";
+import type { ArrivalSetting } from "../lib/policies.ts";
 import { ownChangeProblem, workerMay } from "../lib/own-time-off.ts";
 import {
-  countTimeOff,
+  countTimeOffIn,
   earliestFirstDay,
   outsideEmployment,
   slotsOf,
@@ -32,6 +38,12 @@ import {
 } from "../lib/time-off.ts";
 import { workingCalendarOf } from "../lib/working-days.ts";
 import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
+import {
+  fixSetting,
+  lockedArrival,
+  makeArrival,
+  type NewArrival,
+} from "./arrivals.server.ts";
 import { violates } from "./constraints.server.ts";
 import {
   type TimeOff,
@@ -56,18 +68,40 @@ import {
 } from "./time-off-rewrites.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-/** Time off a Worker asks for: theirs, of a Type, over a span. */
+/**
+ * Time off a Worker asks for: theirs, of a Type, over a span; for a Type
+ * counted per Arrival, against one of their Arrivals (`arrivalId`) or a
+ * new one, made with it (`newArrival`).
+ */
 export interface NewTimeOff extends TimeOffSpan {
   workerId: string;
   typeId: string;
+  arrivalId?: string;
+  newArrival?: NewArrival;
+}
+
+/**
+ * Days refused for falling outside the Window of the Arrival they're for:
+ * its dates, and which ends fall outside it.
+ */
+export interface OutsideWindowFailure {
+  ok: false;
+  failure: "outsideWindow";
+  window: WindowDates;
+  early: boolean;
+  late: boolean;
 }
 
 /**
  * What adding Time off did: gave it, or refused it, because Time holds no
  * such Worker (`workerNotFound`) or they're Archived (`workerArchived`);
- * their Effective Policy doesn’t offer the Type, or counts it per Arrival,
- * which Time off can’t be for yet (`typeNotOffered`); the
- * dates aren't a span (`notASpan`); it starts before the `earliest` day
+ * their Effective Policy doesn’t offer the Type (`typeNotOffered`); it
+ * counts the Type per Arrival and none is given (`arrivalNeeded`), or
+ * doesn't and one is (`notPerArrival`); the Arrival isn't the Worker's
+ * (`arrivalNotFound`); it's counted in weeks and has a Half day
+ * (`noHalfDays`); a day of it falls outside the Arrival's Window
+ * (`outsideWindow`); the dates aren't a span (`notASpan`); it starts
+ * before the `earliest` day
  * its Type may be backdated to (`tooFarBack`); it counts no Working day
  * (`noWorkingDays`); it shares a half day with `other` Standing Time off
  * (`overlaps`); or a day of it falls before the Worker's Start date
@@ -79,11 +113,16 @@ export type AddTimeOffResult =
       | "workerNotFound"
       | "workerArchived"
       | "typeNotOffered"
+      | "arrivalNeeded"
+      | "notPerArrival"
+      | "arrivalNotFound"
+      | "noHalfDays"
       | "notASpan"
       | "noWorkingDays"
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
+  | OutsideWindowFailure
   | OutsideEmploymentFailure;
 
 /**
@@ -94,9 +133,11 @@ export type AddTimeOffResult =
  * of Approved Leave, or give back days gone (`notGivingBack`); it would
  * start before the `earliest` day they could have entered it
  * (`tooFarBack`); it would count no Working day (`noWorkingDays`); it
- * would share a half day with `other` Standing Time off (`overlaps`); or
- * it would newly cover a day before the Start date or after the Leaving
- * date (`beforeStartDate`, `afterLeavingDate`).
+ * would share a half day with `other` Standing Time off (`overlaps`); it
+ * would newly cover a day before the Start date or after the Leaving
+ * date (`beforeStartDate`, `afterLeavingDate`); or, for leave for an
+ * Arrival, it would newly cover a day outside its Window (`outsideWindow`)
+ * or, counted in weeks, have a Half day (`noHalfDays`).
  */
 export type ChangeTimeOffResult =
   | Result<
@@ -107,9 +148,11 @@ export type ChangeTimeOffResult =
       | "unchanged"
       | "notGivingBack"
       | "noWorkingDays"
+      | "noHalfDays"
     >
   | { ok: false; failure: "tooFarBack"; earliest: string }
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
+  | OutsideWindowFailure
   | OutsideEmploymentFailure;
 
 /** What `createTimeOffData` writes of a Worker's own Time off. */
@@ -175,10 +218,15 @@ export function createOwnTimeOffWrites(
       const { worker, policy } = found;
       if (worker.archived) return { ok: false, failure: "workerArchived" };
       const offered = policy.types.find(({ type }) => type.id === input.typeId);
-      // Time off can't be for an Arrival yet (#819), so a Type counted per
-      // Arrival isn't offered.
-      if (!offered || offered.settings.counting.per === "arrival") {
-        return { ok: false, failure: "typeNotOffered" };
+      if (!offered) return { ok: false, failure: "typeNotOffered" };
+      const { counting } = offered.settings;
+      const forArrival =
+        input.arrivalId !== undefined || input.newArrival !== undefined;
+      if (counting.per === "arrival" && !forArrival) {
+        return { ok: false, failure: "arrivalNeeded" };
+      }
+      if (counting.per !== "arrival" && forArrival) {
+        return { ok: false, failure: "notPerArrival" };
       }
       const outside = outsideEmployment(input, worker);
       if (outside) return outsideFailure(outside);
@@ -199,14 +247,63 @@ export function createOwnTimeOffWrites(
         years,
       );
       if (!calendarInput) return { ok: false, failure: "workerNotFound" };
-      const counted = countTimeOff(workingCalendarOf(calendarInput), input);
-      if (counted.total === 0) return { ok: false, failure: "noWorkingDays" };
+      const calendar = workingCalendarOf(calendarInput);
 
       const refusedOverlap = async (trx: Kysely<DB>) => {
         const other = await overlapping(trx, worker.id, slotsOf(input), today);
         return other
           ? ({ ok: false, failure: "overlaps", other } as const)
           : undefined;
+      };
+
+      /**
+       * The Arrival the Time off is for, made if it's new, the setting it
+       * fixes, or has fixed, for the Type, and whether that's still to be
+       * fixed; or why it's refused.
+       */
+      const arrivalFor = async (
+        trx: Transaction<DB>,
+      ): Promise<
+        | {
+            arrivalId: string;
+            setting: ArrivalSetting;
+            toFix: boolean;
+            dates: { expectedDate: string; actualDate: string | null };
+          }
+        | { failure: "arrivalNotFound" }
+        | undefined
+      > => {
+        if (counting.per !== "arrival") return undefined;
+        const current: ArrivalSetting = {
+          unit: counting.unit,
+          allowance: counting.allowance,
+          allowanceForSeveral: counting.allowanceForSeveral,
+          window: counting.window,
+          mostBlocks: counting.mostBlocks,
+        };
+        if (input.arrivalId !== undefined) {
+          const found = await lockedArrival(trx, {
+            id: input.arrivalId,
+            workerId: worker.id,
+            typeId: input.typeId,
+          });
+          if (!found) return { failure: "arrivalNotFound" };
+          return {
+            arrivalId: found.arrival.id,
+            setting: found.fixed ?? current,
+            toFix: found.fixed === undefined,
+            dates: found.arrival,
+          };
+        }
+        return {
+          arrivalId: "",
+          setting: current,
+          toFix: true,
+          dates: {
+            expectedDate: input.newArrival!.expectedDate,
+            actualDate: null,
+          },
+        };
       };
 
       let announced = false;
@@ -216,14 +313,52 @@ export function createOwnTimeOffWrites(
           .transaction()
           .execute(async (trx): Promise<AddTimeOffResult> => {
             await lockWorker(trx, worker.id);
+            const arrival = await arrivalFor(trx);
+            if (arrival && "failure" in arrival) {
+              return { ok: false, failure: arrival.failure };
+            }
+            const unit = arrival?.setting.unit ?? "days";
+            if (
+              unit === "weeks" &&
+              (input.startsAfternoon || input.endsMorning)
+            ) {
+              return { ok: false, failure: "noHalfDays" };
+            }
+            if (arrival) {
+              const window = arrivalWindowOf(arrival.dates, arrival.setting);
+              const outsideWindow = outsideWindowOf(input, window);
+              if (outsideWindow) {
+                return {
+                  ok: false,
+                  failure: "outsideWindow",
+                  window,
+                  ...outsideWindow,
+                };
+              }
+            }
+            const counted = countTimeOffIn(unit, calendar, input);
+            if (counted.total === 0) {
+              return { ok: false, failure: "noWorkingDays" };
+            }
             const overlap = await refusedOverlap(trx);
             if (overlap) return overlap;
+            let arrivalId: string | null = null;
+            if (arrival) {
+              arrivalId =
+                input.newArrival !== undefined && input.arrivalId === undefined
+                  ? await makeArrival(trx, author, worker.id, input.newArrival)
+                  : arrival.arrivalId;
+              if (arrival.toFix) {
+                await fixSetting(trx, arrivalId, input.typeId, arrival.setting);
+              }
+            }
             const row = await trx
               .insertInto("timeOff")
               .values({
                 id: newId(),
                 workerId: worker.id,
                 typeId: input.typeId,
+                arrivalId,
                 state: startingState(offered.settings.approval, recording),
                 firstDay: input.firstDay,
                 lastDay: input.lastDay,
@@ -256,7 +391,7 @@ export function createOwnTimeOffWrites(
               kind: "added",
               by: author,
               before: null,
-              after: changeFields(row, counted.total),
+              after: changeFields(row, counted.total, unit),
             });
             await addToOutbox(trx, {
               source: timeSource,
@@ -266,6 +401,7 @@ export function createOwnTimeOffWrites(
                 by: author,
                 timeOff: timeOffRecordOf(row, counted.total),
                 typeName: offered.type.name,
+                unit,
               },
             } satisfies TimeOffEvent);
             announced = true;
@@ -283,6 +419,8 @@ export function createOwnTimeOffWrites(
                 startsAfternoon: row.startsAfternoon,
                 endsMorning: row.endsMorning,
                 days: counted.total,
+                unit,
+                arrivalId,
               },
             };
           });

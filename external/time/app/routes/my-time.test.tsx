@@ -434,43 +434,6 @@ describe("asking for time off", () => {
     ).toBeInTheDocument();
   });
 
-  it("doesn't offer a Type counted per Arrival, until Time off can be for an Arrival", async () => {
-    const grace = worker("Grace Nakato");
-    const uganda = await policies.addPolicy("UG", null);
-    if (!uganda.ok) throw new Error("Uganda's Policy wasn't added");
-    const maternity = await policies.addType({
-      name: "Maternity leave",
-      family: "leave",
-    });
-    if (!maternity.ok) throw new Error("Maternity leave was refused");
-    await policies.setPolicyType(uganda.value.id, maternity.value.id, {
-      approval: true,
-      backdating: "unlimited",
-      counting: {
-        per: "arrival",
-        unit: "weeks",
-        allowance: 14,
-        allowanceForSeveral: null,
-        window: { opensWeeksBefore: 4, closes: { count: 1, unit: "years" } },
-        mostBlocks: null,
-      },
-    });
-    renderAt("/my-time-off/2026", data, ownerOf(grace));
-
-    const asking = await pick(
-      "Monday 7 September 2026",
-      "Friday 11 September 2026",
-    );
-    const type = asking.getByRole("combobox", { name: "Type" });
-    fireEvent.click(type);
-    fireEvent.keyDown(type, { key: "Enter" });
-    const options = within(await screen.findByRole("listbox"))
-      .getAllByRole("option")
-      .map((option) => option.textContent);
-    expect(options).toContain("Annual leave");
-    expect(options).not.toContain("Maternity leave");
-  });
-
   it("opens the same form from the button, with date pickers", async () => {
     renderAt("/my-time-off/2026", data, ownerOf(sanne));
     await months();
@@ -1658,5 +1621,163 @@ describe("the Start date and the Leaving date", () => {
     expect(
       await screen.findByText(/^The Start date, 13 Apr 2026, leaves 263/),
     ).toBeVisible();
+  });
+});
+
+describe("asking for leave for an Arrival", () => {
+  const grace = worker("Grace Nakato");
+  const graceUser = {
+    id: "auth0|grace",
+    name: "Grace Nakato",
+    email: grace.email,
+  };
+  let maternity: { id: string };
+  let arrivalId: string;
+
+  beforeAll(async () => {
+    const uganda = await policies.addPolicy("UG", null);
+    if (!uganda.ok) throw new Error("Uganda's Policy wasn't added");
+    const added = await policies.addType({
+      name: "Maternity leave",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Maternity leave was refused");
+    maternity = added.value;
+    await policies.setPolicyType(uganda.value.id, maternity.id, {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "arrival",
+        unit: "weeks",
+        allowance: 14,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 4, closes: { count: 1, unit: "years" } },
+        mostBlocks: null,
+      },
+    });
+    // Her first Maternity leave, asked for in June, makes the Arrival.
+    const first = await createTimeOffData(
+      db,
+      graceUser,
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId: grace.id,
+        typeId: maternity.id,
+        firstDay: "2026-09-21",
+        lastDay: "2026-10-04",
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: { kind: "birth", children: 1, expectedDate: "2026-10-05" },
+      },
+      "2026-06-15",
+    );
+    if (!first.ok) throw new Error(`Refused: ${JSON.stringify(first)}`);
+    arrivalId = first.value.arrivalId!;
+  });
+
+  it("asks which arrival, takes a number of weeks, and says what it counts, what that leaves and the last day to take it", async () => {
+    renderAt("/my-time-off/2026", data, ownerOf(grace));
+
+    // Monday 5 to Saturday 10 October: no whole number of weeks.
+    const asking = await pick(
+      "Monday 5 October 2026",
+      "Saturday 10 October 2026",
+    );
+    await chooseOption(asking, "Type", "Maternity leave");
+    const which = asking.getByRole("group", { name: "Which arrival?" });
+    expect(
+      within(which).getByRole("radio", { name: "Birth, due 5 Oct 2026" }),
+    ).toBeChecked();
+    expect(
+      within(which).getByRole("radio", { name: "A new one" }),
+    ).not.toBeChecked();
+    expect(asking.queryByLabelText("Half days")).not.toBeInTheDocument();
+    expect(asking.getByLabelText("Weeks")).toHaveValue(null);
+
+    const counts = asking.getByRole("region", { name: "What it counts" });
+    await waitFor(() =>
+      expect(counts).toHaveTextContent(
+        "Counts 6 days, weekends and Holidays included",
+      ),
+    );
+    expect(counts).toHaveTextContent(
+      "Leaves 11 weeks 1 day of 14 weeks, to take by 4 Oct 2027.",
+    );
+    fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
+
+    await screen.findByLabelText(
+      "Saturday 10 October 2026: Weekend, Maternity leave (Requested)",
+    );
+    const arrivals = await timeOff.arrivals(grace.id);
+    expect(arrivals).toEqual([
+      expect.objectContaining({
+        id: arrivalId,
+        types: [expect.objectContaining({ counted: 20 })],
+      }),
+    ]);
+  });
+
+  it("fills in the last day from a number of weeks", async () => {
+    renderAt("/my-time-off/2026", data, ownerOf(grace));
+
+    const asking = await pick(
+      "Monday 12 October 2026",
+      "Monday 12 October 2026",
+    );
+    await chooseOption(asking, "Type", "Maternity leave");
+    fireEvent.change(asking.getByLabelText("Weeks"), {
+      target: { value: "2" },
+    });
+
+    expect(asking.getByLabelText("Last day")).toHaveTextContent("25 Oct 2026");
+    expect(
+      asking.getByRole("region", { name: "What it counts" }),
+    ).toHaveTextContent("Counts 2 weeks");
+  });
+
+  it("refuses days outside the Window, saying its dates", async () => {
+    renderAt("/my-time-off/2026", data, ownerOf(grace));
+
+    const asking = await pick(
+      "Monday 31 August 2026",
+      "Sunday 6 September 2026",
+    );
+    await chooseOption(asking, "Type", "Maternity leave");
+
+    expect(
+      asking.getByRole("region", { name: "What it counts" }),
+    ).toHaveTextContent(
+      "Maternity leave for this arrival can be taken from 7 Sept 2026 to 4 Oct 2027. Start on 7 Sept 2026 or later.",
+    );
+    expect(
+      asking.getByRole("button", { name: "Request leave" }),
+    ).toBeDisabled();
+  });
+
+  it("takes a new one's kind, expected date and children, saying who will see it", async () => {
+    renderAt("/my-time-off/2026", data, ownerOf(grace));
+
+    const asking = await pick(
+      "Monday 16 November 2026",
+      "Monday 16 November 2026",
+    );
+    await chooseOption(asking, "Type", "Maternity leave");
+    fireEvent.click(asking.getByRole("radio", { name: "A new one" }));
+
+    expect(asking.getByRole("radio", { name: "Birth" })).toBeChecked();
+    expect(asking.getByLabelText("Due date")).toBeInTheDocument();
+    expect(asking.getByLabelText("How many children")).toHaveValue(1);
+    expect(
+      asking.getByText(/All your Approvers will see this arrival/),
+    ).toHaveTextContent(
+      "All your Approvers will see this arrival: its kind, dates and how many children. That’s your Account’s owner and Workforce managers, and our Administrators. Nobody else will.",
+    );
+    fireEvent.click(
+      asking.getByRole("radio", {
+        name: "Placement (adoption or fostering to adopt)",
+      }),
+    );
+    expect(asking.getByLabelText("Expected date")).toBeInTheDocument();
   });
 });
