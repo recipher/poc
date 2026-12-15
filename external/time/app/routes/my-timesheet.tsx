@@ -5,18 +5,10 @@ import { MissingDays } from "../components/missing-days";
 import { TimesheetExport } from "../components/timesheet-export";
 import { WeekSheet } from "../components/week-sheet";
 import { saveDayAction } from "../data/timesheet-actions.server";
-import { timesheetDataContext } from "../data/timesheet.server";
-import { timesheetText } from "../lib/policies";
 import { sectionPaths } from "../lib/sections";
 import { myTimesheetOf, notPermitted } from "../lib/sections.server";
-import {
-  mondayOf,
-  type Period,
-  periodDays,
-  periodOf,
-  periodQuery,
-} from "../lib/timesheet";
-import { nowOn, todayContext } from "../lib/today.server";
+import { mondayOf, type Period, periodQuery } from "../lib/timesheet";
+import { weekSheetOf } from "../lib/week-sheet.server";
 
 import type { Route } from "./+types/my-timesheet";
 
@@ -29,23 +21,10 @@ import type { Route } from "./+types/my-timesheet";
 export async function loader({ request, context }: Route.LoaderArgs) {
   const mine = await myTimesheetOf(context);
   if (!mine) throw redirect("/");
-  const today = context.get(todayContext);
-  const period = periodOf(new URL(request.url).searchParams, today);
-  const { from, to } = periodDays(period);
-  const timesheets = context.get(timesheetDataContext);
-  const [days, missing] = await Promise.all([
-    timesheets.days(mine.workerId, from, to),
-    timesheets.missingDays(mine.workerId, nowOn(today)),
-  ]);
   return {
     workerId: mine.workerId,
-    period,
-    today,
-    now: nowOn(today).toISOString(),
-    days,
-    missing,
+    ...(await weekSheetOf(request, context, mine.workerId, mine.access)),
     writable: mine.access.writable,
-    timesheet: timesheetText(mine.access.timesheet),
   };
 }
 
