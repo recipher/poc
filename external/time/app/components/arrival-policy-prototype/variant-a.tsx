@@ -1,6 +1,7 @@
 /**
  * PROTOTYPE (#802), variant A, "One dialog, as today": a cell says it in
  * three lines, and the Type's one settings dialog chooses how it counts.
+ * Variant D is A with `protectRow`: Protected days in a row of their own.
  */
 import { PlusIcon, XMarkIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
@@ -11,12 +12,15 @@ import { tickClass } from "../../lib/dialog-form";
 import { Buttons, FormDialog } from "../policy-dialogs";
 import { Num, Pick } from "./fields";
 import { Family, Grid, Row } from "./grid";
+import { ProtectForm } from "./variant-b";
 import {
   approvalText,
   blocksText,
   carryText,
   exampleText,
+  forText,
   fresh,
+  typeName,
   headline,
   lessThan,
   protectedText,
@@ -31,7 +35,15 @@ import {
 } from "./model";
 import { expiries, expiryOf, monthsOf, spanUnits } from "./options";
 
-function Cell({ settings, here }: { settings?: Settings; here: boolean }) {
+function Cell({
+  settings,
+  here,
+  protectRow,
+}: {
+  settings?: Settings;
+  here: boolean;
+  protectRow: boolean;
+}) {
   if (!settings) return <>–</>;
   const small = cn("block text-xs", here && "text-muted-foreground");
   return (
@@ -48,7 +60,7 @@ function Cell({ settings, here }: { settings?: Settings; here: boolean }) {
       {settings.counts === "year" && (
         <>
           <span className={small}>{carryText(settings.year)}</span>
-          {settings.year.protectedBy.length > 0 && (
+          {!protectRow && settings.year.protectedBy.length > 0 && (
             <span className={small}>
               Protected by {protectedText(settings.year.protectedBy)}
             </span>
@@ -59,7 +71,13 @@ function Cell({ settings, here }: { settings?: Settings; here: boolean }) {
   );
 }
 
-export function VariantA({ book, set, stack }: VariantProps) {
+export function VariantA({
+  book,
+  set,
+  stack,
+  protectRow = false,
+}: VariantProps & { protectRow?: boolean }) {
+  const [protecting, setProtecting] = useState<FakeType>();
   const [open, setOpen] = useState<FakeType>();
   const policy = stack.at(-1)!;
   const above = open && resolve(book, stack.slice(0, -1), open.id);
@@ -73,18 +91,39 @@ export function VariantA({ book, set, stack }: VariantProps) {
             {types
               .filter((type) => type.family === family)
               .map((type) => (
-                <Row
-                  key={type.id}
-                  heading={type.name}
-                  stack={stack}
-                  onOpen={() => setOpen(type)}
-                  cell={(layer, upTo) => (
-                    <Cell
-                      settings={resolve(book, upTo, type.id)?.settings}
-                      here={book[layer.key][type.id] !== undefined}
-                    />
-                  )}
-                />
+                <Fragment key={type.id}>
+                  <Row
+                    heading={type.name}
+                    stack={stack}
+                    onOpen={() => setOpen(type)}
+                    cell={(layer, upTo) => (
+                      <Cell
+                        settings={resolve(book, upTo, type.id)?.settings}
+                        here={book[layer.key][type.id] !== undefined}
+                        protectRow={protectRow}
+                      />
+                    )}
+                  />
+                  {protectRow &&
+                    resolve(book, stack, type.id)?.settings.counts ===
+                      "year" && (
+                      <Row
+                        heading={
+                          <span className="block pl-4 font-normal">
+                            Protected days
+                          </span>
+                        }
+                        stack={stack}
+                        onOpen={() => setProtecting(type)}
+                        cell={(layer, upTo) => (
+                          <ProtectedCell
+                            settings={resolve(book, upTo, type.id)?.settings}
+                            here={book[layer.key][type.id] !== undefined}
+                          />
+                        )}
+                      />
+                    )}
+                </Fragment>
               ))}
           </Fragment>
         ))}
@@ -106,11 +145,77 @@ export function VariantA({ book, set, stack }: VariantProps) {
             above={above}
             close={() => setOpen(undefined)}
             save={(next) => set(policy.key, open.id, next)}
+            protectRow={protectRow}
             handBack={entry && above && `Use ${above.from.name}’s`}
           />
         </FormDialog>
       )}
+      {protecting && (
+        <ProtectDialog
+          type={protecting}
+          book={book}
+          set={set}
+          stack={stack}
+          close={() => setProtecting(undefined)}
+        />
+      )}
     </>
+  );
+}
+
+/** What keeps a Type's days, a line for each protecting Type. */
+function ProtectedCell({
+  settings,
+  here,
+}: {
+  settings?: Settings;
+  here: boolean;
+}) {
+  if (settings?.counts !== "year") return <>–</>;
+  const rules = settings.year.protectedBy;
+  return (
+    <span className={cn("block text-xs", !here && "text-muted-foreground/70")}>
+      {rules.length === 0
+        ? "None"
+        : rules.map((rule) => (
+            <span key={rule.typeId} className="block">
+              {typeName(rule.typeId)}, {forText(rule.months)}
+            </span>
+          ))}
+    </span>
+  );
+}
+
+function ProtectDialog({
+  type,
+  book,
+  set,
+  stack,
+  close,
+}: VariantProps & { type: FakeType; close: () => void }) {
+  const policy = stack.at(-1)!;
+  const entry = book[policy.key][type.id];
+  const above = resolve(book, stack.slice(0, -1), type.id);
+  const note =
+    above &&
+    (entry
+      ? `${type.name} is set in ${policy.name}. To use ${above.from.name}’s Protected days again, hand back all of its settings from its own cell.`
+      : `Saving sets all of ${type.name}’s settings in ${policy.name}, copied from ${above.from.name}: later changes there won’t reach it.`);
+  return (
+    <FormDialog
+      open
+      onOpenChange={close}
+      title={`${type.name}’s Protected days in ${policy.name}`}
+      description={`${type.name} a Worker couldn’t take because they were off on one of these is kept beyond the most carried over, counted from the start of the next Leave year.`}
+    >
+      <ProtectForm
+        own={type.id}
+        initial={(entry ?? above?.settings)!}
+        close={close}
+        save={(next) => set(policy.key, type.id, next)}
+        note={note}
+      />
+    </FormDialog>
   );
 }
 
@@ -127,7 +232,9 @@ function Settle({
   close,
   save,
   handBack,
+  protectRow,
 }: {
+  protectRow: boolean;
   type: FakeType;
   initial: Settings;
   above: ReturnType<typeof resolve>;
@@ -195,6 +302,7 @@ function Settle({
         )}
         {draft.counts === "year" && (
           <YearFields
+            protectRow={protectRow}
             own={type.id}
             rule={draft.year}
             onChange={(year) => patch({ year })}
@@ -359,7 +467,9 @@ function YearFields({
   own,
   rule,
   onChange,
+  protectRow,
 }: {
+  protectRow: boolean;
   own: string;
   rule: YearRule;
   onChange: (rule: YearRule) => void;
@@ -411,71 +521,75 @@ function YearFields({
           checked={rule.deficit}
           onChange={(deficit) => patch({ deficit })}
         />
-        <div className="flex flex-col gap-2 rounded-md border p-3">
-          <p className="text-sm font-medium">Protected days</p>
-          <p className="text-xs text-muted-foreground">
-            Days a Worker couldn’t take because they were off are kept beyond
-            the most carried over.
-          </p>
-          {rule.protectedBy.map((protect) => (
-            <div
-              key={protect.typeId}
-              className="flex items-center gap-2 text-sm"
-            >
-              <span className="w-36">
-                {types.find(({ id }) => id === protect.typeId)?.name}
-              </span>
-              <Pick
-                label="Kept"
-                value={expiryOf(protect.months)}
-                options={expiries}
-                onChange={(expiry) =>
-                  patch({
-                    protectedBy: rule.protectedBy.map((p) =>
-                      p === protect ? { ...p, months: monthsOf(expiry) } : p,
-                    ),
-                  })
-                }
-              />
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-sm"
-                aria-label="Remove"
-                onClick={() =>
-                  patch({
-                    protectedBy: rule.protectedBy.filter((p) => p !== protect),
-                  })
-                }
+        {!protectRow && (
+          <div className="flex flex-col gap-2 rounded-md border p-3">
+            <p className="text-sm font-medium">Protected days</p>
+            <p className="text-xs text-muted-foreground">
+              Days a Worker couldn’t take because they were off are kept beyond
+              the most carried over.
+            </p>
+            {rule.protectedBy.map((protect) => (
+              <div
+                key={protect.typeId}
+                className="flex items-center gap-2 text-sm"
               >
-                <XMarkIcon className="size-4" />
-              </Button>
-            </div>
-          ))}
-          {left.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {left.map(({ id, name }) => (
+                <span className="w-36">
+                  {types.find(({ id }) => id === protect.typeId)?.name}
+                </span>
+                <Pick
+                  label="Kept"
+                  value={expiryOf(protect.months)}
+                  options={expiries}
+                  onChange={(expiry) =>
+                    patch({
+                      protectedBy: rule.protectedBy.map((p) =>
+                        p === protect ? { ...p, months: monthsOf(expiry) } : p,
+                      ),
+                    })
+                  }
+                />
                 <Button
-                  key={id}
                   type="button"
-                  variant="outline"
-                  size="sm"
+                  variant="ghost"
+                  size="icon-sm"
+                  aria-label="Remove"
                   onClick={() =>
                     patch({
-                      protectedBy: [
-                        ...rule.protectedBy,
-                        { typeId: id, months: 12 },
-                      ],
+                      protectedBy: rule.protectedBy.filter(
+                        (p) => p !== protect,
+                      ),
                     })
                   }
                 >
-                  <PlusIcon className="size-4" />
-                  {name}
+                  <XMarkIcon className="size-4" />
                 </Button>
-              ))}
-            </div>
-          )}
-        </div>
+              </div>
+            ))}
+            {left.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {left.map(({ id, name }) => (
+                  <Button
+                    key={id}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      patch({
+                        protectedBy: [
+                          ...rule.protectedBy,
+                          { typeId: id, months: 12 },
+                        ],
+                      })
+                    }
+                  >
+                    <PlusIcon className="size-4" />
+                    {name}
+                  </Button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
       </fieldset>
     </>
   );

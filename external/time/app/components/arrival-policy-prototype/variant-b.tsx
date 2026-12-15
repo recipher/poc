@@ -397,12 +397,14 @@ function SentenceForm({
   );
 }
 
-function ProtectForm({
+export function ProtectForm({
   own,
   initial,
   close,
   save,
+  note,
 }: {
+  note?: string;
   own: string;
   initial: Settings;
   close: () => void;
@@ -456,6 +458,7 @@ function ProtectForm({
             </div>
           );
         })}
+      {note && <p className="text-xs font-medium text-amber-700">{note}</p>}
       <Buttons saving={false} onCancel={close} />
     </form>
   );
