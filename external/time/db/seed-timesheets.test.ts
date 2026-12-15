@@ -13,7 +13,7 @@ import { seedRecords } from "./seed-records.ts";
 import { seedTimesheets } from "./seed-timesheets.ts";
 import type { DB } from "./types.ts";
 
-// Time's seeded Timesheets (#760), written through the Timesheet data
+// Time's seeded Timesheets, written through the Timesheet data
 // module on the suite's fixed today, Monday 15 June 2026, as the e2e run
 // seeds them, over the records `seedRecords` writes first.
 
