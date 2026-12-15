@@ -10,5 +10,6 @@ Time counts **Time off**, **Allowances**, **Carry-overs**, **Adjustments** and *
 ## Consequences
 
 - Working patterns, when they come, bring hours with them. Amounts in days don't convert to hours by a fixed rule, so the change rewrites every stored count, **Allowance**, **Carry-over** and **Adjustment**, expanding and contracting across deploys ([0012](./0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)).
+- Leave for an **Arrival** may count in weeks of calendar days instead ([0084](./0084-leave-for-an-arrival-counts-in-weeks-of-calendar-days-or-in-working-days.md)), which need no working pattern.
 - Leave that grows with time worked, as Dutch leave does through the year and some countries' sick leave does by the hour, is not an **Entitlement** as Time has it, and is decided apart from this.
 - Still open for the Netherlands, and unrelated to the unit: statutory days lapse six months after the year they were earned in, extra-statutory days five years after, so a Dutch **Balance** for one **Type** needs two **Carry-overs** with different expiries, and an order in which they're used. A **Carry-over** today is one amount with one expiry.
