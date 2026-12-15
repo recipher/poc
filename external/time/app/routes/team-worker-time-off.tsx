@@ -10,6 +10,10 @@ import {
 import { useCallback, useState } from "react";
 import { data, Link, useLocation, useSearchParams } from "react-router";
 
+import {
+  ArrivalCardActions,
+  ArrivalDialog,
+} from "../components/arrival-dialogs";
 import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
@@ -27,6 +31,11 @@ import {
 import { approverTimeOffAction } from "../data/time-off-actions.server";
 import { timeDataContext } from "../data/workers.server";
 import { approverMay } from "../lib/approver-time-off";
+import {
+  type ArrivalEditing,
+  openingArrival,
+  useOpenArrival,
+} from "../lib/arrival-opening";
 import { shortDayText } from "../lib/days";
 import { keepTeamSearch } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
@@ -128,6 +137,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
  * and a last free day on the calendar, records Time off for the Worker in
  * a dialog with My time off's form. On the User's own page, it says it isn't
  * theirs to decide or record, and an Archived Worker gets no new Time off.
+ * An Approver puts each Arrival's actual date in and edits it from its
+ * cards or its leave (`?arrival=<id>`), as the Worker does on their own.
  */
 export default function TeamWorker({ loaderData }: Route.ComponentProps) {
   const {
@@ -149,6 +160,10 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     opened,
     employed,
     outside,
+    arrivalOutside,
+    archived,
+    typeNames,
+    openedArrival,
     recordable,
     approverMay: may,
   } = loaderData;
@@ -161,6 +176,15 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     setDraft(noDays);
     setAwaitingLast(false);
   }, []);
+  const openArrival = useOpenArrival();
+  // An Approver edits their Arrivals; on their own page, the Worker.
+  const editing: ArrivalEditing = {
+    role: decider === "decide" ? "approver" : own ? "worker" : undefined,
+    archived,
+    typeNames,
+    calendar,
+    today,
+  };
   const search = keepTeamSearch(useLocation().search);
   const [, setSearchParams] = useSearchParams();
   const open = useCallback(
@@ -230,8 +254,20 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
         arrivals={arrivalCards}
         today={today}
         forApprover
+        arrivalActions={(card) => (
+          <ArrivalCardActions
+            arrival={arrivals.find(({ id }) => id === card.arrivalId)}
+            first={card.first}
+            editing={editing}
+            onOpen={openArrival}
+          />
+        )}
       />
       <OutsideNotes notes={outside} />
+      <OutsideNotes
+        notes={arrivalOutside}
+        label="Outside an arrival’s Window"
+      />
       {requests.length > 0 && (
         <section aria-labelledby="to-decide" className="flex flex-col gap-3">
           <h2 id="to-decide" className="font-medium">
@@ -310,6 +346,12 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
               timeOff={opened}
               calendar={calendar}
               today={today}
+              arrival={openingArrival(
+                arrivals,
+                opened.arrivalId,
+                editing,
+                openArrival,
+              )}
               {...(may
                 ? {
                     approver: { may, workerName: worker.name, onOpen: open },
@@ -338,6 +380,12 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
           )}
         </DialogContent>
       </Dialog>
+      <ArrivalDialog
+        arrival={arrivals.find(({ id }) => id === openedArrival?.id)}
+        history={openedArrival?.history ?? []}
+        editing={editing}
+        onClose={() => openArrival(undefined)}
+      />
       <Dialog
         open={recording}
         onOpenChange={(isOpen) => {

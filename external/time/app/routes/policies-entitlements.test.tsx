@@ -22,6 +22,7 @@ import {
   entitlementsDataContext,
 } from "../data/entitlements.server";
 import { createPoliciesData } from "../data/policies.server";
+import { createTimeOffData } from "../data/time-off.server";
 import { createTimeData } from "../data/workers.server";
 import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
@@ -1151,6 +1152,222 @@ describe("who may make or list Adjustments", () => {
       } as unknown as Parameters<typeof action>[0]),
     ).rejects.toMatchObject({ init: { status: 403 } });
     expect(await entitlements.adjustmentsOf([sanne.id])).toEqual([]);
+  });
+});
+
+describe("Adjustments to an Arrival", () => {
+  const emily = worker("Emily Carter");
+  const daniel = worker("Daniel Okafor");
+  let maternity: { id: string };
+  let parental: { id: string };
+
+  /** Asks, as `who`, for leave of `typeId` for a new Birth due `due`. */
+  async function asked(
+    who: { id: string },
+    typeId: string,
+    due: string,
+    lastDay: string,
+  ) {
+    const made = await createTimeOffData(
+      db,
+      alice,
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId: who.id,
+        typeId,
+        firstDay: due,
+        lastDay,
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: { kind: "birth", children: 1, expectedDate: due },
+      },
+      "2026-06-15",
+    );
+    if (!made.ok) throw new Error(`Refused: ${JSON.stringify(made)}`);
+    return made.value;
+  }
+
+  beforeAll(async () => {
+    const { id } = await policies.defaultPolicy();
+    const perArrival = async (
+      name: string,
+      allowance: number | null,
+    ): Promise<{ id: string }> => {
+      const added = await policies.addType({ name, family: "leave" });
+      if (!added.ok) throw new Error(`${name} was refused`);
+      await policies.setPolicyType(id, added.value.id, {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "arrival",
+          unit: "weeks",
+          allowance,
+          allowanceForSeveral: null,
+          window: { opensWeeksBefore: 11, closes: { count: 1, unit: "years" } },
+          mostBlocks: null,
+        },
+      });
+      return added.value;
+    };
+    maternity = await perArrival("Maternity leave", 52);
+    parental = await perArrival("Parental leave", null);
+    // Over the Early May and Spring bank holidays; one ended in January
+    // 2025; and one all Cancelled.
+    await asked(emily, maternity.id, "2026-05-01", "2026-06-11");
+    await asked(emily, maternity.id, "2024-01-10", "2024-01-23");
+    const cancelled = await asked(
+      emily,
+      maternity.id,
+      "2026-09-01",
+      "2026-09-07",
+    );
+    await createTimeOffData(db, alice, memoryPublisher()).cancelOwnTimeOff(
+      { id: cancelled.id, workerId: emily.id },
+      "2026-06-15",
+    );
+    await asked(daniel, parental.id, "2026-05-01", "2026-05-14");
+  });
+
+  /** The button that adjusts `name`'s `type` for `arrival`. */
+  const arrivalCell = async (name: string, type: string, arrival: string) =>
+    (await table()).getByRole("button", {
+      name: new RegExp(`^Adjust ${name}’s ${type}, ${arrival}`),
+    });
+
+  it("lists each Type and Arrival beside the yearly Types, the ended ones behind Ended arrivals, and none no longer shown", async () => {
+    open("/policies/entitlements?q=emily");
+
+    const current = await arrivalCell(
+      "Emily Carter",
+      "Maternity leave",
+      "Birth, due 1 May 2026",
+    );
+    expect(current).toHaveTextContent(/46 weeks left/);
+    const ended = await arrivalCell(
+      "Emily Carter",
+      "Maternity leave",
+      "Birth, due 10 Jan 2024",
+    );
+    expect(ended).not.toBeVisible();
+    fireEvent.click((await table()).getByText("Ended arrivals"));
+    expect(ended).toBeVisible();
+    expect(ended).toHaveTextContent(/50 weeks lapsed/);
+    expect(
+      (await table()).queryByRole("button", { name: /due 1 Sept 2026/ }),
+    ).toBeNull();
+  });
+
+  it("makes one of an amount in weeks and days and an extension, showing the last day it comes to", async () => {
+    open("/policies/entitlements?q=emily");
+
+    fireEvent.click(
+      await arrivalCell(
+        "Emily Carter",
+        "Maternity leave",
+        "Birth, due 1 May 2026",
+      ),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(
+      dialog.getByRole("heading", {
+        name: "Adjust Emily Carter’s Maternity leave, Birth, due 1 May 2026",
+      }),
+    ).toBeVisible();
+    const amount = within(dialog.getByRole("group", { name: "Amount" }));
+    fireEvent.change(amount.getByRole("spinbutton", { name: "Weeks" }), {
+      target: { value: "1" },
+    });
+    fireEvent.change(amount.getByRole("spinbutton", { name: "Days" }), {
+      target: { value: "2" },
+    });
+    const extension = within(
+      dialog.getByRole("group", { name: "Extend the Window" }),
+    );
+    fireEvent.change(extension.getByRole("spinbutton", { name: "Weeks" }), {
+      target: { value: "6" },
+    });
+    expect(
+      dialog.getByText(/Maternity leave for this arrival: 52 weeks/),
+    ).toHaveTextContent("52 weeks → 53 weeks 2 days");
+    expect(dialog.getByText(/Last day to take it/)).toHaveTextContent(
+      "30 Apr 2027 → 11 Jun 2027",
+    );
+    fireEvent.change(dialog.getByRole("textbox", { name: "Reason" }), {
+      target: { value: "Born at 30 weeks" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Adjust" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(
+      await arrivalCell(
+        "Emily Carter",
+        "Maternity leave",
+        "Birth, due 1 May 2026",
+      ),
+    ).toHaveTextContent(/47 weeks 2 days left/);
+    const [arrival] = (await entitlements.arrivalsOf([emily.id], "2026-06-15"))
+      .get(emily.id)!
+      .filter(({ expectedDate }) => expectedDate === "2026-05-01");
+    expect(arrival!.types[0]!.adjustments).toMatchObject([
+      { amount: 9, extension: 42, reason: "Born at 30 weeks", madeBy: alice },
+    ]);
+  });
+
+  it("counts the Holidays inside leave in weeks and offers the Adjustment filled in, making none by itself", async () => {
+    open("/policies/entitlements?q=emily");
+
+    fireEvent.click(
+      await arrivalCell(
+        "Emily Carter",
+        "Maternity leave",
+        "Birth, due 1 May 2026",
+      ),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(
+      dialog.getByText("2 Holidays fall inside this leave."),
+    ).toBeVisible();
+    fireEvent.click(dialog.getByRole("button", { name: "Give them back" }));
+
+    const amount = within(dialog.getByRole("group", { name: "Amount" }));
+    expect(amount.getByRole("spinbutton", { name: "Days" })).toHaveValue(2);
+    expect(dialog.getByRole("textbox", { name: "Reason" })).toHaveValue(
+      "2 Holidays fall inside this leave",
+    );
+  });
+
+  it("takes an extension alone for a Type with no limit but its Window, and refuses closing it before the Policy does", async () => {
+    open("/policies/entitlements?q=daniel");
+
+    fireEvent.click(
+      await arrivalCell(
+        "Daniel Okafor",
+        "Parental leave",
+        "Birth, due 1 May 2026",
+      ),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.queryByRole("group", { name: "Amount" })).toBeNull();
+    const extension = within(
+      dialog.getByRole("group", { name: "Extend the Window" }),
+    );
+    fireEvent.change(extension.getByRole("spinbutton", { name: "Days" }), {
+      target: { value: "-3" },
+    });
+    fireEvent.change(dialog.getByRole("textbox", { name: "Reason" }), {
+      target: { value: "Too long" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Adjust" }));
+
+    expect(
+      await dialog.findByText(
+        "That would close the Window before the Policy does",
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("dialog")).toBeVisible();
   });
 });
 

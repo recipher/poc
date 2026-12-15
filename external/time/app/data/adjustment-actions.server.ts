@@ -16,6 +16,107 @@ export const adjustmentMessages = {
     "That Leave year has ended and its Carry-over is fixed: it takes no Adjustments",
 } as const;
 
+/** What the Adjustment dialog for an Arrival says of each field it refuses. */
+export const arrivalAdjustmentMessages = {
+  nothing: "Give an amount, an extension or both",
+  amount: "Whole weeks and days, both added or both taken away",
+  amountDays: "Days in halves, added or taken away",
+  extension: "Whole weeks and days, both added or both taken away",
+  reason: adjustmentMessages.reason,
+  noLimit: "It has no limit but its Window: extend that instead",
+  workerNotFound: "That Worker is Archived or isn’t there any more",
+  arrivalNotFound: "That arrival has fixed no such setting",
+  beforePolicyClose: "That would close the Window before the Policy does",
+} as const;
+
+/**
+ * Weeks and days as typed, both signed alike, as days; 0 for neither;
+ * nothing when either isn't a number, whole where `whole` says, or they
+ * differ in sign.
+ */
+function weeksAndDaysOf(
+  weeks: string | undefined,
+  days: string | undefined,
+  whole: boolean,
+) {
+  const numberOf = (value: string | undefined) =>
+    value === undefined || value.trim() === "" ? 0 : Number(value);
+  const w = numberOf(weeks);
+  const d = numberOf(days);
+  if (!Number.isInteger(w) || !Number.isFinite(d)) return undefined;
+  if (!Number.isInteger(d * (whole ? 1 : 2))) return undefined;
+  if ((w < 0 && d > 0) || (w > 0 && d < 0)) return undefined;
+  return w * 7 + d;
+}
+
+/**
+ * Makes the Adjustment to an Arrival the Entitlements tab's dialog sends,
+ * for an Administrator alone, asked afresh, answered as the other
+ * Adjustment is.
+ */
+async function arrivalAdjustmentAction(
+  context: Readonly<RouterContextProvider>,
+  values: Record<string, string>,
+) {
+  const { intent = "", workerId, arrivalId, typeId, reason = "" } = values;
+  if (!workerId || !arrivalId || !typeId) throw data(null, { status: 400 });
+  const refused = (errors: Partial<Record<string, string>>) =>
+    data({ intent, errors, values } satisfies PolicyFormResult, {
+      status: 400,
+    });
+  const inDays = values.unit === "days";
+  const amount = weeksAndDaysOf(values.amountWeeks, values.amountDays, !inDays);
+  const extension = weeksAndDaysOf(
+    values.extensionWeeks,
+    values.extensionDays,
+    true,
+  );
+  const errors: Partial<Record<string, string>> = {};
+  if (amount === undefined) {
+    errors.amount = inDays
+      ? arrivalAdjustmentMessages.amountDays
+      : arrivalAdjustmentMessages.amount;
+  }
+  if (extension === undefined) {
+    errors.extension = arrivalAdjustmentMessages.extension;
+  }
+  if (reason.trim() === "") errors.reason = arrivalAdjustmentMessages.reason;
+  if (amount === 0 && extension === 0) {
+    errors.form = arrivalAdjustmentMessages.nothing;
+  }
+  if (Object.keys(errors).length > 0) return refused(errors);
+
+  const made = await context.get(entitlementsDataContext).addArrivalAdjustment({
+    workerId,
+    arrivalId,
+    typeId,
+    amount: amount ?? null,
+    extension: extension ?? null,
+    reason,
+  });
+  if (made.ok) return { intent, ok: true } satisfies PolicyFormResult;
+  switch (made.failure) {
+    case "nothing":
+      return refused({ form: arrivalAdjustmentMessages.nothing });
+    case "notWhole":
+      return refused({
+        amount: inDays
+          ? arrivalAdjustmentMessages.amountDays
+          : arrivalAdjustmentMessages.amount,
+      });
+    case "noReason":
+      return refused({ reason: arrivalAdjustmentMessages.reason });
+    case "noLimit":
+      return refused({ amount: arrivalAdjustmentMessages.noLimit });
+    case "beforePolicyClose":
+      return refused({
+        extension: arrivalAdjustmentMessages.beforePolicyClose,
+      });
+    default:
+      return refused({ form: arrivalAdjustmentMessages[made.failure] });
+  }
+}
+
 /** Signed days in halves, never 0, as typed, or nothing. */
 function daysOf(value: string | undefined) {
   if (value === undefined || value.trim() === "") return undefined;
@@ -26,7 +127,8 @@ function daysOf(value: string | undefined) {
 }
 
 /**
- * Makes the Adjustment the Entitlements tab's dialog sends, for an
+ * Makes the Adjustment the Entitlements tab's dialog sends, to a Leave
+ * year or, by its intent, to an Arrival, for an
  * Administrator alone, asked afresh: answered as the Policy pages' forms
  * are, with each wrong field's error, keeping the dialog open.
  */
@@ -36,6 +138,9 @@ export async function adjustmentAction(
 ) {
   await requireAdministratorToWrite(context);
   const values = await formValues(request);
+  if (values.intent === "add-arrival-adjustment") {
+    return arrivalAdjustmentAction(context, values);
+  }
   const { intent = "", workerId, typeId, leaveYear, reason = "" } = values;
   if (
     intent !== "add-adjustment" ||

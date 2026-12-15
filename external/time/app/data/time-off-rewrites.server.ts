@@ -10,6 +10,7 @@ import { sql, type Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   arrivalWindowOf,
+  extendedWindow,
   outsideWindowOf,
   type WindowDates,
 } from "../lib/arrivals.ts";
@@ -133,7 +134,10 @@ export function createTimeOffRewrites(
               typeId: before.typeId,
             });
             if (found?.fixed) {
-              const window = arrivalWindowOf(found.arrival, found.fixed);
+              const window = extendedWindow(
+                arrivalWindowOf(found.arrival, found.fixed),
+                found.extension,
+              );
               const outside = outsideWindowOf(input, window, {
                 firstDay: before.firstDay,
                 lastDay: before.lastDay,

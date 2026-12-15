@@ -123,6 +123,10 @@ export const arrivalKinds = ["birth", "placement"] as const;
 /** A kind of Arrival. */
 export type ArrivalKind = (typeof arrivalKinds)[number];
 
+/** What an Arrival's actual date is called, by its kind. */
+export const actualDateName = (kind: ArrivalKind) =>
+  kind === "birth" ? "Date of birth" : "Placement date";
+
 /** The most children one Arrival may have. */
 export const mostChildren = 9;
 
@@ -190,6 +194,116 @@ export interface FixedType {
   booked: number;
   awaiting: number;
   standing: DaySpan[];
+  /** The Adjustments made to it, oldest first. */
+  adjustments: ArrivalAdjustment[];
+}
+
+/**
+ * An Adjustment to one Type of one Arrival (ADR 0083): an `amount` added
+ * or taken away, in the days its setting counts (calendar days for weeks,
+ * Working days in halves otherwise), an `extension` of days added to or
+ * taken from its Window's close, or both, with a reason the Worker reads.
+ * Countered by another, never changed.
+ */
+export interface ArrivalAdjustment {
+  id: string;
+  amount: number | null;
+  extension: number | null;
+  reason: string;
+  /** When it was made, an ISO timestamp. */
+  madeAt: string;
+  /** The Administrator who made it. */
+  madeBy: { name: string };
+}
+
+/**
+ * What `adjustments` add up to: the days added to the Allowance, and to
+ * the Window's close, which never comes before the setting's.
+ */
+export function adjustedOf(adjustments: readonly ArrivalAdjustment[]) {
+  let amount = 0;
+  let extension = 0;
+  for (const adjustment of adjustments) {
+    amount += adjustment.amount ?? 0;
+    extension += adjustment.extension ?? 0;
+  }
+  return { amount, extension: Math.max(0, extension) };
+}
+
+/**
+ * The Allowance an Arrival of `children` has of a Type it fixed, in
+ * counted days, with its Adjustments; `null` for no limit but the Window.
+ */
+export function fixedAllowanceOf(
+  fixed: Pick<FixedType, "setting" | "adjustments">,
+  children: number,
+) {
+  const allowance = allowanceOf(fixed.setting, children);
+  return allowance === null
+    ? null
+    : allowance + adjustedOf(fixed.adjustments).amount;
+}
+
+/** The Window of a Type an Arrival fixed, by its date, with its Adjustments. */
+export function fixedWindowOf(
+  arrival: { expectedDate: string; actualDate: string | null },
+  fixed: Pick<FixedType, "setting" | "adjustments">,
+): WindowDates {
+  return extendedWindow(
+    arrivalWindowOf(arrival, fixed.setting),
+    adjustedOf(fixed.adjustments).extension,
+  );
+}
+
+/** `window` closing `extension` days later. */
+export const extendedWindow = (
+  window: WindowDates,
+  extension: number,
+): WindowDates => ({
+  first: window.first,
+  last: addDays(window.last, extension),
+});
+
+/**
+ * An Adjustment to an Arrival in a sentence, for a Type counted in `unit`:
+ * "Added 1 week 1 day: “8 Holidays fall inside this leave”.", "Extended
+ * by 6 weeks: “Born at 30 weeks”.", or both, joined.
+ */
+export function arrivalAdjustmentText(
+  { amount, extension, reason }: ArrivalAdjustment,
+  unit: ArrivalUnit,
+) {
+  const parts: string[] = [];
+  if (amount !== null) {
+    parts.push(
+      `${amount < 0 ? "took away" : "added"} ${countedText(amount, unit)}`,
+    );
+  }
+  if (extension !== null) {
+    parts.push(
+      `${extension < 0 ? "shortened" : "extended"} by ${countedText(extension, "weeks")}`,
+    );
+  }
+  const said = parts.join(" and ");
+  return `${said.charAt(0).toUpperCase()}${said.slice(1)}: “${reason}”.`;
+}
+
+/**
+ * How many of a Worker's Holidays fall on Working days the `pieces` cover:
+ * those leave in weeks uses up, which an Adjustment may give back. None
+ * when their Holidays float, or fall on a weekend.
+ */
+export function holidaysInside(
+  pieces: readonly DaySpan[],
+  calendar: WorkingCalendar,
+) {
+  let count = 0;
+  for (const { firstDay, lastDay } of pieces) {
+    for (let day = firstDay; day <= lastDay; day = addDays(day, 1)) {
+      if (dayOf(calendar, day).kind === "holiday") count += 1;
+    }
+  }
+  return count;
 }
 
 /**
@@ -385,6 +499,8 @@ export function blocksOf(
  */
 export interface ArrivalCard {
   arrivalId: string;
+  /** Whether it's its Arrival's first card, which offers its date. */
+  first: boolean;
   typeId: string;
   arrival: string;
   unit: ArrivalUnit;
@@ -400,6 +516,8 @@ export interface ArrivalCard {
   when: string;
   split: string;
   warning: string | undefined;
+  /** Each Adjustment made to it, in a sentence with its reason. */
+  adjusted: string[];
 }
 
 /**
@@ -407,8 +525,9 @@ export interface ArrivalCard {
  * `bounds.end` shows, today `today`: one for each Type with Standing Time
  * off for each Arrival, oldest Arrival first, in the order its settings
  * were fixed. A Type not asked for has none, nor one whose Time off was
- * all Declined or Cancelled. Once its Window has ended, a card shows only
- * in the Leave years its Standing Time off touches. Blocks are joined by
+ * all Declined or Cancelled. Its Allowance and Window are the setting the
+ * Arrival fixed, with its Adjustments. Once its Window has ended, a card
+ * shows only in the Leave years its Standing Time off touches. Blocks are joined by
  * `calendar`, the Worker's Working days.
  */
 export function arrivalCardsIn(
@@ -417,56 +536,263 @@ export function arrivalCardsIn(
   calendar: WorkingCalendar,
   today: string,
 ): ArrivalCard[] {
-  return arrivals.flatMap((arrival) =>
-    arrival.types.flatMap((fixed): ArrivalCard[] => {
+  return arrivals.flatMap((arrival) => {
+    let first = true;
+    return arrival.types.flatMap((fixed): ArrivalCard[] => {
       if (fixed.standing.length === 0) return [];
-      const window = arrivalWindowOf(arrival, fixed.setting);
-      const ended = window.last < today;
+      const card = arrivalCardOf(arrival, fixed, calendar, today);
       const touches = fixed.standing.some(
         ({ firstDay, lastDay }) =>
           firstDay <= bounds.end && lastDay >= bounds.start,
       );
-      if (ended && !touches) return [];
-      const { unit, mostBlocks } = fixed.setting;
-      const { taken, booked, awaiting } = fixed;
-      const allowance = allowanceOf(fixed.setting, arrival.children);
-      const left =
-        allowance === null ? null : allowance - taken - booked - awaiting;
-      const blocks = blocksOf(fixed.standing, calendar).length;
-      const text = arrivalText(arrival);
-      return [
-        {
-          arrivalId: arrival.id,
-          typeId: fixed.typeId,
-          arrival: text,
-          unit,
-          allowance,
-          taken,
-          booked,
-          awaiting,
-          left,
-          window,
-          ended,
-          figure:
-            left === null
-              ? "No limit but the Window"
-              : `${countedText(left, unit)} ${
-                  left < 0 ? "over" : ended ? "lapsed" : "left"
-                }`,
-          of:
-            allowance === null || left === null || left < 0
-              ? undefined
-              : `of ${countedText(allowance, unit)}`,
-          when: `${text} · ${ended ? "ended" : "take it by"} ${shortDayText(window.last)}`,
-          split: `${countedText(taken, unit)} taken · ${countedText(booked, unit)} booked · ${countedText(awaiting, unit)} awaiting a decision`,
-          warning:
-            mostBlocks !== null && blocks > mostBlocks
-              ? `In ${blocks} Blocks: the Policy expects ${
-                  mostBlocks === 1 ? "one" : `at most ${mostBlocks}`
-                }.`
-              : undefined,
-        },
-      ];
-    }),
-  );
+      if (card.ended && !touches) return [];
+      const shown = { ...card, first };
+      first = false;
+      return [shown];
+    });
+  });
+}
+
+/**
+ * One Type `fixed` of `arrival` as its card shows it on `today`, its
+ * Blocks joined by `calendar`: by the setting it fixed and its
+ * Adjustments.
+ */
+function arrivalCardOf(
+  arrival: ArrivalShown,
+  fixed: FixedType,
+  calendar: WorkingCalendar,
+  today: string,
+): ArrivalCard {
+  const window = fixedWindowOf(arrival, fixed);
+  const ended = window.last < today;
+  const { unit, mostBlocks } = fixed.setting;
+  const { taken, booked, awaiting } = fixed;
+  const allowance = fixedAllowanceOf(fixed, arrival.children);
+  const left =
+    allowance === null ? null : allowance - taken - booked - awaiting;
+  const blocks = blocksOf(fixed.standing, calendar).length;
+  const text = arrivalText(arrival);
+  return {
+    arrivalId: arrival.id,
+    first: false,
+    typeId: fixed.typeId,
+    arrival: text,
+    unit,
+    allowance,
+    taken,
+    booked,
+    awaiting,
+    left,
+    window,
+    ended,
+    figure:
+      left === null
+        ? "No limit but the Window"
+        : `${countedText(left, unit)} ${
+            left < 0 ? "over" : ended ? "lapsed" : "left"
+          }`,
+    of:
+      allowance === null || left === null || left < 0
+        ? undefined
+        : `of ${countedText(allowance, unit)}`,
+    when: `${text} · ${ended ? "ended" : "take it by"} ${shortDayText(window.last)}`,
+    split: `${countedText(taken, unit)} taken · ${countedText(booked, unit)} booked · ${countedText(awaiting, unit)} awaiting a decision`,
+    warning:
+      mostBlocks !== null && blocks > mostBlocks
+        ? `In ${blocks} Blocks: the Policy expects ${
+            mostBlocks === 1 ? "one" : `at most ${mostBlocks}`
+          }.`
+        : undefined,
+    adjusted: fixed.adjustments.map((adjustment) =>
+      arrivalAdjustmentText(adjustment, unit),
+    ),
+  };
+}
+
+/**
+ * One Type of one Arrival as the Entitlements tab lists it, to adjust: its
+ * card's figures, with the Allowance the setting gives before any
+ * Adjustment (`given`, in counted days, `null` for no limit), the last
+ * day of the Window the setting gives (`policyLast`), the days the
+ * Adjustments add to it (`extension`), each Adjustment, and how many of
+ * the Worker's Holidays its leave in weeks covers (`holidays`).
+ */
+export interface ArrivalEntitlement extends ArrivalCard {
+  given: number | null;
+  policyLast: string;
+  extension: number;
+  adjustments: ArrivalAdjustment[];
+  holidays: number;
+}
+
+/**
+ * Each Type every one of `arrivals` still shown has fixed, oldest Arrival
+ * first, ended or not, as the Entitlements tab lists them on `today`, by
+ * the Worker's `calendar`.
+ */
+export function arrivalEntitlementsOf(
+  arrivals: readonly ArrivalShown[],
+  calendar: WorkingCalendar,
+  today: string,
+): ArrivalEntitlement[] {
+  return arrivals
+    .filter(({ shown }) => shown)
+    .flatMap((arrival) =>
+      arrival.types.map((fixed) => ({
+        ...arrivalCardOf(arrival, fixed, calendar, today),
+        given: allowanceOf(fixed.setting, arrival.children),
+        policyLast: arrivalWindowOf(arrival, fixed.setting).last,
+        extension: adjustedOf(fixed.adjustments).extension,
+        adjustments: fixed.adjustments,
+        holidays:
+          fixed.setting.unit === "weeks"
+            ? holidaysInside(fixed.standing, calendar)
+            : 0,
+      })),
+    );
+}
+
+/**
+ * Who edits an Arrival (#793, #807): its Worker, an Administrator who is
+ * the Worker included, or an Approver. Asked afresh on every write.
+ */
+export type ArrivalRole = "worker" | "approver";
+
+/**
+ * Whether `role` may edit an Arrival: the Worker until its actual date is
+ * in, an Approver at any time, and nobody while the Worker is
+ * `archived`, nor anyone neither.
+ */
+export function mayEditArrival(
+  arrival: { actualDate: string | null },
+  role: ArrivalRole | undefined,
+  archived: boolean,
+) {
+  if (archived || role === undefined) return false;
+  return role === "approver" || arrival.actualDate === null;
+}
+
+/**
+ * Why `role` may not make `next` of an Arrival that's `current`, today
+ * being `today`: the Worker once the actual date is in (`notAllowed`),
+ * so only an Approver takes it away; an actual date in the future
+ * (`actualInFuture`); or that it changes nothing (`unchanged`). Nothing
+ * when it may. The Worker's being Archived is the caller's to ask.
+ */
+export function arrivalEditProblem(
+  current: ArrivalFacts,
+  next: ArrivalFacts,
+  role: ArrivalRole,
+  today: string,
+): "notAllowed" | "actualInFuture" | "unchanged" | undefined {
+  if (!mayEditArrival(current, role, false)) return "notAllowed";
+  if (next.actualDate !== null && next.actualDate > today) {
+    return "actualInFuture";
+  }
+  if (
+    current.kind === next.kind &&
+    current.children === next.children &&
+    current.expectedDate === next.expectedDate &&
+    current.actualDate === next.actualDate
+  ) {
+    return "unchanged";
+  }
+  return undefined;
+}
+
+/**
+ * What each Type of an Arrival with Standing Time off may be taken
+ * between, by its dates as `arrival` gives them and its Adjustments'
+ * extensions, in words, as an edit
+ * says it before it's saved: "Maternity leave may then be taken from 13
+ * Jan 2027 to 30 Mar 2028." `typeName` names a Type by its id.
+ */
+export function windowsText(
+  arrival: ArrivalShown,
+  typeName: (typeId: string) => string,
+): string[] {
+  return arrival.types
+    .filter(({ standing }) => standing.length > 0)
+    .map((fixed) => {
+      const { first, last } = fixedWindowOf(arrival, fixed);
+      const { typeId } = fixed;
+      return `${typeName(typeId)} may then be taken from ${shortDayText(first)} to ${shortDayText(last)}.`;
+    });
+}
+
+/** The days of `from` to `to` an Arrival's leave in `unit` counts. */
+function daysCounted(
+  unit: ArrivalUnit,
+  calendar: WorkingCalendar,
+  from: string,
+  to: string,
+) {
+  let count = 0;
+  for (let day = from; day <= to; day = addDays(day, 1)) {
+    if (unit === "weeks" || dayOf(calendar, day).kind === "working") count++;
+  }
+  return count;
+}
+
+/**
+ * The Standing Time off of each Type of `arrival` that falls outside
+ * the Window its dates and Adjustments give it now, said in words for each Type and end:
+ * it stays and keeps counting, as Time off outside employment does, so
+ * it's said for someone to change. Counted in the Type's unit, Working
+ * days by `calendar`, which must hold the years it falls in, Half days
+ * counted whole. `named`, for the page, starts each with the Arrival.
+ */
+export function outsideArrivalWindowNotes(
+  arrival: ArrivalShown,
+  typeName: (typeId: string) => string,
+  calendar: WorkingCalendar,
+  { named = false }: { named?: boolean } = {},
+): string[] {
+  const prefix = named ? `${arrivalText(arrival)}: ` : "";
+  return arrival.types.flatMap((fixed) => {
+    const { typeId, setting, standing } = fixed;
+    const window = fixedWindowOf(arrival, fixed);
+    let early = 0;
+    let late = 0;
+    for (const { firstDay, lastDay } of standing) {
+      const beforeEnd = addDays(window.first, -1);
+      if (firstDay <= beforeEnd) {
+        early += daysCounted(
+          setting.unit,
+          calendar,
+          firstDay,
+          lastDay < beforeEnd ? lastDay : beforeEnd,
+        );
+      }
+      const afterStart = addDays(window.last, 1);
+      if (lastDay >= afterStart) {
+        late += daysCounted(
+          setting.unit,
+          calendar,
+          firstDay > afterStart ? firstDay : afterStart,
+          lastDay,
+        );
+      }
+    }
+    const said = (count: number, where: string) => {
+      const one = count === 1;
+      return `${prefix}${countedText(count, setting.unit)} of ${typeName(typeId)} ${one ? "is" : "are"} ${where}. ${
+        one ? "It stays and keeps" : "They stay and keep"
+      } counting unless someone changes ${one ? "its" : "their"} dates.`;
+    };
+    return [
+      ...(early > 0
+        ? [
+            said(
+              early,
+              `before ${shortDayText(window.first)}, when it may start`,
+            ),
+          ]
+        : []),
+      ...(late > 0
+        ? [said(late, `after ${shortDayText(window.last)}, when it must end`)]
+        : []),
+    ];
+  });
 }

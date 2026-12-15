@@ -6,10 +6,16 @@
  */
 import { newId, type Author } from "@poc/db";
 import { addChange } from "@poc/history";
-import type { Kysely, Transaction } from "kysely";
+import { type Kysely, sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { ArrivalFacts, ArrivalShown } from "../lib/arrivals.ts";
+import {
+  adjustedOf,
+  type ArrivalAdjustment,
+  type ArrivalFacts,
+  type ArrivalKind,
+  type ArrivalShown,
+} from "../lib/arrivals.ts";
 import type { ArrivalSetting } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
 
@@ -96,7 +102,7 @@ export async function readArrivals(
     .execute();
   if (rows.length === 0) return [];
   const ids = rows.map(({ id }) => id);
-  const [types, standing, sums] = await Promise.all([
+  const [types, standing, sums, adjustments] = await Promise.all([
     on
       .selectFrom("arrivalTypes")
       .select(["arrivalTypes.arrivalId", ...typeColumns])
@@ -130,6 +136,7 @@ export async function readArrivals(
       .where("timeOff.state", "in", standingStates)
       .groupBy(["timeOff.arrivalId", "timeOff.typeId", "timeOff.state", "gone"])
       .execute(),
+    readArrivalAdjustments(on, ids),
   ]);
   const ofType =
     (arrivalId: string, typeId: string) =>
@@ -163,14 +170,67 @@ export async function readArrivals(
             // Leave for an Arrival is never Open.
             lastDay: lastDay ?? firstDay,
           })),
+          adjustments: adjustments
+            .filter(its)
+            .map(({ adjustment }) => adjustment),
         };
       }),
   }));
 }
 
+/** The columns an Adjustment to an Arrival is read with. */
+export const arrivalAdjustmentColumns = [
+  "arrivalAdjustments.id",
+  "arrivalAdjustments.arrivalId",
+  "arrivalAdjustments.typeId",
+  "arrivalAdjustments.amount",
+  "arrivalAdjustments.extensionDays",
+  "arrivalAdjustments.reason",
+  "arrivalAdjustments.madeAt",
+  "arrivalAdjustments.madeBy",
+] as const;
+
+/** An Adjustment to an Arrival from its row. */
+export const arrivalAdjustmentOf = (row: {
+  id: string;
+  amount: string | null;
+  extensionDays: number | null;
+  reason: string;
+  madeAt: Date;
+  madeBy: Author;
+}): ArrivalAdjustment => ({
+  id: row.id,
+  amount: row.amount === null ? null : Number(row.amount),
+  extension: row.extensionDays,
+  reason: row.reason,
+  madeAt: row.madeAt.toISOString(),
+  madeBy: row.madeBy,
+});
+
+/** Every Adjustment to the Arrivals with `arrivalIds`, oldest first. */
+async function readArrivalAdjustments(
+  on: Kysely<DB>,
+  arrivalIds: readonly string[],
+) {
+  const rows = await on
+    .selectFrom("arrivalAdjustments")
+    .select(arrivalAdjustmentColumns)
+    .where("arrivalAdjustments.arrivalId", "in", [...arrivalIds])
+    .orderBy("arrivalAdjustments.madeAt")
+    .orderBy("arrivalAdjustments.id")
+    .execute();
+  return rows.map((row) => ({
+    arrivalId: row.arrivalId,
+    typeId: row.typeId,
+    adjustment: arrivalAdjustmentOf(row),
+  }));
+}
+
 /**
  * The Worker's Arrival with `id` and the setting it fixed for `typeId`,
- * if it has, locked in `trx`; none when they have no such Arrival.
+ * if it has, with the days its Adjustments add to that Type's Window's
+ * close (`extension`), locked in `trx`; none when they have no such
+ * Arrival.
  */
 export async function lockedArrival(
   trx: Transaction<DB>,
@@ -178,7 +238,7 @@ export async function lockedArrival(
 ) {
   const arrival = await trx
     .selectFrom("arrivals")
-    .select(["id", "kind", "children", "expectedDate", "actualDate"])
+    .select(["id", "version", "kind", "children", "expectedDate", "actualDate"])
     .where("id", "=", id)
     .where("workerId", "=", workerId)
     .forUpdate()
@@ -190,7 +250,17 @@ export async function lockedArrival(
     .where("arrivalId", "=", id)
     .where("typeId", "=", typeId)
     .executeTakeFirst();
-  return { arrival, fixed: type && settingOf(type) };
+  const adjustments = type
+    ? (await readArrivalAdjustments(trx, [id]))
+        .filter((made) => made.typeId === typeId)
+        .map(({ adjustment }) => adjustment)
+    : [];
+  return {
+    arrival,
+    fixed: type && settingOf(type),
+    adjustments,
+    extension: adjustedOf(adjustments).extension,
+  };
 }
 
 /** Makes a new Arrival of `workerId`'s, by `author`, with its Added Change. */
@@ -258,4 +328,55 @@ export async function fixSetting(
       mostBlocks: setting.mostBlocks,
     })
     .execute();
+}
+
+/** An Arrival as it's locked to be edited: its facts and `version`. */
+export interface LockedArrival extends ArrivalFacts {
+  id: string;
+  version: number;
+  kind: ArrivalKind;
+}
+
+/**
+ * Makes `next` of the Worker with `workerId`'s Arrival `current`, locked
+ * in `trx`, by `author`: one Edited Change on its History, keeping what
+ * it was, an actual date taken away included. Announces nothing (ADR
+ * 0083). Who may is the caller's to ask.
+ */
+export async function writeArrivalEdit(
+  trx: Transaction<DB>,
+  author: Author,
+  workerId: string,
+  current: LockedArrival,
+  next: ArrivalFacts,
+) {
+  const row = await trx
+    .updateTable("arrivals")
+    .set({
+      kind: next.kind,
+      children: next.children,
+      expectedDate: next.expectedDate,
+      actualDate: next.actualDate,
+      version: current.version + 1,
+      updatedAt: sql<Date>`now()`,
+      updatedBy: author,
+    })
+    .where("id", "=", current.id)
+    .returning([
+      "id",
+      "version",
+      "kind",
+      "children",
+      "expectedDate",
+      "actualDate",
+    ])
+    .executeTakeFirstOrThrow();
+  await addChange(trx, {
+    record: arrivalRecord,
+    kind: "edited",
+    by: author,
+    before: { ...current, workerId },
+    after: { ...row, workerId },
+  });
+  return row;
 }

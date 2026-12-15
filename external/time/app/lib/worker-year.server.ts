@@ -3,7 +3,12 @@ import { data, redirect, type RouterContextProvider } from "react-router";
 import { policiesDataContext } from "../data/policies.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { timeDataContext } from "../data/workers.server";
-import { arrivalCardsIn, arrivalText } from "./arrivals";
+import { arrivalHistoryLines } from "./arrival-history";
+import {
+  arrivalCardsIn,
+  arrivalText,
+  outsideArrivalWindowNotes,
+} from "./arrivals";
 import { balancesOf } from "./balances";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
@@ -32,7 +37,10 @@ import { workingCalendarOf } from "./working-days";
  * Leave year's address, keeping the query. Their Arrivals, each with the
  * setting it fixed for a Type and what it counts, for the form's "Which
  * arrival?", and the cards of each Type and Arrival the Leave year shows
- * beside the Balances (`arrivalCards`).
+ * beside the Balances (`arrivalCards`). The Arrival `?arrival=<id>` opens,
+ * with its History, while it's shown (an id it isn't drops the
+ * parameter quietly), and what of their Standing Time off falls outside
+ * its Arrival's Window, in words (`arrivalOutside`).
  */
 export async function workerYearOf(
   context: Readonly<RouterContextProvider>,
@@ -70,6 +78,15 @@ export async function workerYearOf(
     if (itsYear !== year || param === undefined) {
       throw redirect(`${path}/${itsYear}${url.search}`);
     }
+  }
+  const arrivalId = url.searchParams.get("arrival");
+  const openedArrival =
+    arrivalId === null
+      ? undefined
+      : await timeOffData.openedArrival(workerId, arrivalId, today);
+  if (arrivalId !== null && !openedArrival) {
+    url.searchParams.delete("arrival");
+    throw redirect(`${url.pathname}${url.search}`);
   }
   const arrivals = await timeOffData.arrivals(workerId, today);
   // The year after too, so the form counts days picked past the Leave year,
@@ -207,6 +224,24 @@ export async function workerYearOf(
       { before: named(before), after: named(after) },
       today,
     ),
+    // Their Standing Time off a moved Window left outside, in words.
+    arrivalOutside: arrivals
+      .filter(({ shown }) => shown)
+      .flatMap((arrival) =>
+        outsideArrivalWindowNotes(
+          arrival,
+          (id) => typeNames.get(id) ?? "Time off",
+          calendar,
+          { named: true },
+        ),
+      ),
+    // Whether they're Archived, when nobody edits their Arrivals.
+    archived: worker.archived,
+    typeNames: Object.fromEntries(typeNames),
+    openedArrival: openedArrival && {
+      id: openedArrival.arrival.id,
+      history: arrivalHistoryLines(openedArrival.history),
+    },
     calendar,
     offered,
     // Theirs, so for the Worker and their Approvers alone: the pages that

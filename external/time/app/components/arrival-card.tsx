@@ -14,11 +14,19 @@ export type ShownArrivalCard = ArrivalCardFigures & {
  * what's left of what the Arrival fixed ("N over" below nothing, "N
  * lapsed" once the Window has ended, "No limit but the Window" with no
  * Allowance), the Arrival and the last day to take it, one bar split into
- * taken, booked and awaiting a decision, the same three in words, and a
- * warning of Blocks past the most. A list item, named by its Type and
- * Arrival, for the strip's list.
+ * taken, booked and awaiting a decision, the same three in words, each
+ * Adjustment with its reason ("Extended by 6 weeks: “…”."), and a warning
+ * of Blocks past the most. A list item, named by its Type and
+ * Arrival, for the strip's list, with what may be done from it
+ * (`children`) last.
  */
-export function ArrivalCard({ card }: { card: ShownArrivalCard }) {
+export function ArrivalCard({
+  card,
+  children,
+}: {
+  card: ShownArrivalCard;
+  children?: React.ReactNode;
+}) {
   const colour = typeColour(card.colour);
   const negative = card.left !== null && card.left < 0;
   return (
@@ -50,11 +58,17 @@ export function ArrivalCard({ card }: { card: ShownArrivalCard }) {
       <span className="text-xs text-muted-foreground">{card.when}</span>
       <ArrivalBar card={card} />
       <span className="text-xs text-muted-foreground">{card.split}</span>
+      {card.adjusted.map((sentence, index) => (
+        <span key={index} className="text-xs text-muted-foreground">
+          {sentence}
+        </span>
+      ))}
       {card.warning && (
         <span className="text-xs font-medium text-amber-700 dark:text-amber-400">
           {card.warning}
         </span>
       )}
+      {children}
     </li>
   );
 }

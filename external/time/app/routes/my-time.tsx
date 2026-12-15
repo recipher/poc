@@ -10,6 +10,10 @@ import {
 import { useCallback, useState } from "react";
 import { redirect, useSearchParams } from "react-router";
 
+import {
+  ArrivalCardActions,
+  ArrivalDialog,
+} from "../components/arrival-dialogs";
 import { BalancesStrip } from "../components/balances-strip";
 import { DeclinedAndCancelled } from "../components/declined-and-cancelled";
 import { LeaveYears } from "../components/leave-years";
@@ -18,6 +22,11 @@ import { TimeOffDetail } from "../components/time-off-detail";
 import { TimeOffForm, type TimeOffDraft } from "../components/time-off-form";
 import { CalendarKey, YearCalendar } from "../components/year-calendar";
 import { ownTimeOffAction } from "../data/time-off-actions.server";
+import {
+  type ArrivalEditing,
+  openingArrival,
+  useOpenArrival,
+} from "../lib/arrival-opening";
 import { shortDayText } from "../lib/days";
 import { workerMay } from "../lib/own-time-off";
 import { sectionPaths } from "../lib/sections";
@@ -82,7 +91,10 @@ const noDays: TimeOffDraft = { firstDay: "", lastDay: "" };
  * time off", opens the Time off form in a dialog; clicking Time off, or one
  * in the list, opens it in a dialog too (`?timeoff=<id>`). Below `xl` the
  * key sits under the calendar. It refetches when a Nudge names the Worker
- * (ADR 0068): their request decided while they look.
+ * (ADR 0068): their request decided while they look. Each Arrival's
+ * cards put its actual date in and open it (`?arrival=<id>`), to edit
+ * while they may, as its leave does when opened; what of its leave a
+ * moved Window leaves outside is said under the Balances.
  */
 export default function MyTime({ loaderData }: Route.ComponentProps) {
   const {
@@ -101,6 +113,10 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
     opened,
     employed,
     outside,
+    arrivalOutside,
+    archived,
+    typeNames,
+    openedArrival,
   } = loaderData;
   useNudges({ kinds: ["worker"], id: workerId });
   const isWide = useMatches(wide);
@@ -122,6 +138,14 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       ),
     [setSearchParams],
   );
+  const openArrival = useOpenArrival();
+  const editing: ArrivalEditing = {
+    role: "worker",
+    archived,
+    typeNames,
+    calendar,
+    today,
+  };
   const close = useCallback(() => {
     setComposing(false);
     setDraft(noDays);
@@ -178,6 +202,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       timeOff={opened}
       calendar={calendar}
       today={today}
+      arrival={openingArrival(arrivals, opened.arrivalId, editing, openArrival)}
     />
   );
 
@@ -196,8 +221,20 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
         balances={balances.filter((balance) => balance.year === year)}
         arrivals={arrivalCards}
         today={today}
+        arrivalActions={(card) => (
+          <ArrivalCardActions
+            arrival={arrivals.find(({ id }) => id === card.arrivalId)}
+            first={card.first}
+            editing={editing}
+            onOpen={openArrival}
+          />
+        )}
       />
       <OutsideNotes notes={outside} />
+      <OutsideNotes
+        notes={arrivalOutside}
+        label="Outside an arrival’s Window"
+      />
       <div className="flex flex-col gap-6 xl:flex-row">
         <div className="flex min-w-0 flex-1 flex-col gap-6">
           <div className="-mb-3 flex">
@@ -253,6 +290,12 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
           {detail}
         </DialogContent>
       </Dialog>
+      <ArrivalDialog
+        arrival={arrivals.find(({ id }) => id === openedArrival?.id)}
+        history={openedArrival?.history ?? []}
+        editing={editing}
+        onClose={() => openArrival(undefined)}
+      />
       <Dialog
         // Opened once the last day is clicked, so the calendar can be.
         open={composing && !awaitingLast}

@@ -3,6 +3,7 @@ import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
 
 import {
+  actualDateName,
   type ArrivalKind,
   type ArrivalShown,
   arrivalText,
@@ -75,17 +76,23 @@ export function WhichArrival({
   );
 }
 
-/** A new Arrival's kind, expected date and how many children. */
+/**
+ * An Arrival's kind, expected date and how many children, a new one's or
+ * one being put right; with `actualMax`, its actual date too, which may
+ * be cleared, up to that day.
+ */
 export function NewArrivalFields({
   id,
   value,
   onChange,
   errors,
+  actualMax,
 }: {
   id: string;
   value: ArrivalDraft;
   onChange: (value: ArrivalDraft) => void;
   errors: Partial<Record<TimeOffField, string>>;
+  actualMax?: string;
 }) {
   return (
     <div className="flex flex-col gap-3">
@@ -134,6 +141,23 @@ export function NewArrivalFields({
             aria-invalid={errors.children ? true : undefined}
           />
         </Field>
+        {actualMax !== undefined && (
+          <Field
+            id={`${id}-actual`}
+            label={actualDateName(value.kind)}
+            error={errors.actualDate}
+          >
+            <DatePicker
+              id={`${id}-actual`}
+              name="actualDate"
+              value={value.actualDate}
+              max={actualMax}
+              placeholder="Not yet"
+              onValueChange={(actualDate) => onChange({ ...value, actualDate })}
+              aria-invalid={errors.actualDate ? true : undefined}
+            />
+          </Field>
+        )}
       </div>
     </div>
   );

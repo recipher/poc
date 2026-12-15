@@ -65,6 +65,17 @@ export interface Adjustments {
   workerId: string;
 }
 
+export interface ArrivalAdjustments {
+  amount: Numeric | null;
+  arrivalId: string;
+  extensionDays: number | null;
+  id: string;
+  madeAt: Generated<Timestamp>;
+  madeBy: Author;
+  reason: string;
+  typeId: string;
+}
+
 export interface Arrivals {
   actualDate: string | null;
   children: number;
@@ -316,6 +327,7 @@ export interface WorkingWeekCopies {
 export interface DB {
   accountCopies: AccountCopies;
   adjustments: Adjustments;
+  arrivalAdjustments: ArrivalAdjustments;
   arrivals: Arrivals;
   arrivalTypes: ArrivalTypes;
   carryOverGoLive: CarryOverGoLive;
