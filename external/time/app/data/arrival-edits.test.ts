@@ -13,7 +13,7 @@ import type { NewTimeOff } from "./own-time-off.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 
-// Putting an Arrival right (#821, ADR 0083): its kind, dates and number
+// Putting an Arrival right (ADR 0083): its kind, dates and number
 // of children edited by the Worker until the actual date is in, then by
 // an Approver alone, nobody while the Worker is Archived; each edit one
 // Change in its History, and nothing announced. Each case takes its own

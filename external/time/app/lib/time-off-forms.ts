@@ -43,7 +43,7 @@ export const timeOffMessages = {
   typeId: "Choose a Type",
   firstDay: "Give a first day",
   lastDay: "Give a last day",
-  arrival: "Choose which arrival it’s for",
+  arrival: "Choose which Arrival it’s for",
   expectedDate: "Give the expected date",
   actualDate: "Give the date it happened, or none",
   children: "Give how many children, from 1 to 9",
@@ -97,7 +97,7 @@ export function arrivalFactsOf(draft: ArrivalDraft): ArrivalFacts | undefined {
   };
 }
 
-/** "Which arrival?"'s choice of a new one, as the form sends it. */
+/** "Which Arrival?"'s choice of a new one, as the form sends it. */
 export const newArrivalChoice = "new";
 
 /** The most an Approver's reason for a decision may say. */

@@ -1596,6 +1596,72 @@ describe("the Start date and the Leaving date", () => {
     expect(dayButton("Monday 5 April 2027")).toBeEnabled();
   });
 
+  it("says in words of leave for an Arrival standing after the Leaving date, in its unit", async () => {
+    // Rodrigo asks for two weeks of Placement leave, then a Leaving date
+    // in the middle of it is set.
+    const rodrigo = worker("Rodrigo Benítez");
+    const paraguay = await policies.addPolicy("PY", null);
+    if (!paraguay.ok) throw new Error("Paraguay's Policy wasn't added");
+    const placement = await policies.addType({
+      name: "Placement leave",
+      family: "leave",
+    });
+    if (!placement.ok) throw new Error("Placement leave was refused");
+    await policies.setPolicyType(paraguay.value.id, placement.value.id, {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "arrival",
+        unit: "weeks",
+        allowance: 14,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
+        mostBlocks: null,
+      },
+    });
+    const asked = await timeOff.addTimeOff(
+      {
+        workerId: rodrigo.id,
+        typeId: placement.value.id,
+        firstDay: "2026-08-03",
+        lastDay: "2026-08-21",
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: {
+          kind: "placement",
+          children: 1,
+          expectedDate: "2026-08-03",
+        },
+      },
+      "2026-06-15",
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    await owner
+      .updateTable("workerCopies")
+      .set({ leavingDate: "2026-08-09" })
+      .where("id", "=", rodrigo.id)
+      .execute();
+    try {
+      renderAt("/my-time-off/2026", data, {
+        ...ownerOf(rodrigo),
+        today: "2026-06-15",
+      });
+      await months();
+
+      expect(
+        screen.getByRole("region", { name: "Outside employment" }),
+      ).toHaveTextContent(
+        "Leaving 9 Aug 2026: 1 week 5 days of Requested Placement leave fall after it.",
+      );
+    } finally {
+      await owner
+        .updateTable("workerCopies")
+        .set({ leavingDate: null })
+        .where("id", "=", rodrigo.id)
+        .execute();
+    }
+  });
+
   it("can't pick days before the Start date, and pro-rates the Balance from it", async () => {
     const moussa = worker("Moussa Ndiaye");
     renderAt("/my-time-off/2026", data, {
@@ -1677,7 +1743,7 @@ describe("asking for leave for an Arrival", () => {
     arrivalId = first.value.arrivalId!;
   });
 
-  it("asks which arrival, takes a number of weeks, and says what it counts, what that leaves and the last day to take it", async () => {
+  it("asks which Arrival, takes a number of weeks, and says what it counts, what that leaves and the last day to take it", async () => {
     renderAt("/my-time-off/2026", data, ownerOf(grace));
 
     // Monday 5 to Saturday 10 October: no whole number of weeks.
@@ -1686,7 +1752,7 @@ describe("asking for leave for an Arrival", () => {
       "Saturday 10 October 2026",
     );
     await chooseOption(asking, "Type", "Maternity leave");
-    const which = asking.getByRole("group", { name: "Which arrival?" });
+    const which = asking.getByRole("group", { name: "Which Arrival?" });
     expect(
       within(which).getByRole("radio", { name: "Birth, due 5 Oct 2026" }),
     ).toBeChecked();
@@ -1749,7 +1815,7 @@ describe("asking for leave for an Arrival", () => {
     expect(
       asking.getByRole("region", { name: "What it counts" }),
     ).toHaveTextContent(
-      "Maternity leave for this arrival can be taken from 7 Sept 2026 to 4 Oct 2027. Start on 7 Sept 2026 or later.",
+      "Maternity leave for this Arrival can be taken from 7 Sept 2026 to 4 Oct 2027. Start on 7 Sept 2026 or later.",
     );
     expect(
       asking.getByRole("button", { name: "Request leave" }),
@@ -1770,9 +1836,9 @@ describe("asking for leave for an Arrival", () => {
     expect(asking.getByLabelText("Due date")).toBeInTheDocument();
     expect(asking.getByLabelText("How many children")).toHaveValue(1);
     expect(
-      asking.getByText(/All your Approvers will see this arrival/),
+      asking.getByText(/All your Approvers will see this Arrival/),
     ).toHaveTextContent(
-      "All your Approvers will see this arrival: its kind, dates and how many children. That’s your Account’s owner and Workforce managers, and our Administrators. Nobody else will.",
+      "All your Approvers will see this Arrival: its kind, dates and how many children. That’s your Account Owner and Workforce managers, and our Administrators. Nobody else will.",
     );
     fireEvent.click(
       asking.getByRole("radio", {
@@ -1780,6 +1846,79 @@ describe("asking for leave for an Arrival", () => {
       }),
     );
     expect(asking.getByLabelText("Expected date")).toBeInTheDocument();
+  });
+});
+
+describe("a forecast with leave for an Arrival", () => {
+  it("includes the Annual leave the year's Adoption leave would newly protect at its end", async () => {
+    // Cameroon's Annual leave carries 5 days, and Adoption leave, counted
+    // per Arrival in weeks, protects it for 12 months.
+    const brice = worker("Brice Ngono");
+    const cameroon = await policies.addPolicy("CM", null);
+    if (!cameroon.ok) throw new Error("Cameroon's Policy wasn't added");
+    const adoption = await policies.addType({
+      name: "Adoption leave",
+      family: "leave",
+    });
+    if (!adoption.ok) throw new Error("Adoption leave was refused");
+    await policies.setPolicyType(cameroon.value.id, adoption.value.id, {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "arrival",
+        unit: "weeks",
+        allowance: 14,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
+        mostBlocks: null,
+      },
+    });
+    await policies.setPolicyType(cameroon.value.id, annual.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: {
+          cap: 5,
+          expiryMonths: 3,
+          deficitCarries: false,
+          protectedBy: [{ typeId: adoption.value.id, expiryMonths: 12 }],
+        },
+      },
+    });
+    // Monday 7 to Sunday 20 September: 2 weeks, 10 Working days.
+    const asked = await timeOff.addTimeOff(
+      {
+        workerId: brice.id,
+        typeId: adoption.value.id,
+        firstDay: "2026-09-07",
+        lastDay: "2026-09-20",
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: {
+          kind: "placement",
+          children: 1,
+          expectedDate: "2026-09-07",
+        },
+      },
+      "2026-06-15",
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(brice),
+      today: "2026-10-01",
+    });
+
+    const balances = within(
+      await screen.findByRole("region", { name: "Balances" }),
+    );
+    // 25 left: 10 newly protected, then 5 carried by the cap.
+    expect(
+      balances.getByText(
+        "10 Protected days will carry over · 5 days will carry over · 10 days will lapse",
+      ),
+    ).toBeVisible();
   });
 });
 
@@ -1942,7 +2081,7 @@ describe("an Arrival's cards", () => {
       "Birth, due 7 Sept 2026 · take it by 1 Nov 2026",
     );
     expect(card).toHaveTextContent(
-      "0 days taken · 0 days booked · 1 week awaiting a decision",
+      "0 weeks taken · 0 weeks booked · 1 week awaiting a decision",
     );
     expect(
       within(balances).queryByRole("listitem", {
@@ -1964,7 +2103,7 @@ describe("an Arrival's cards", () => {
     await waitFor(() => expect(counts).toHaveTextContent("Counts 2 weeks"));
     expect(
       within(counts).getByText(
-        "That’s 1 week more than the 2 weeks for this arrival, to take by 1 Nov 2026.",
+        "That’s 1 week more than the 2 weeks for this Arrival, to take by 1 Nov 2026.",
       ),
     ).toHaveClass("text-amber-700");
     expect(
@@ -2123,7 +2262,7 @@ describe("putting an Arrival right", () => {
       within(born).queryByRole("button", { name: "Add date of birth" }),
     ).not.toBeInTheDocument();
     expect(
-      within(born).queryByRole("button", { name: "Edit arrival" }),
+      within(born).queryByRole("button", { name: "Edit Arrival" }),
     ).not.toBeInTheDocument();
 
     // Its History, by whom, but no more editing.
@@ -2144,9 +2283,9 @@ describe("putting an Arrival right", () => {
 
     const leave = await screen.findByRole("dialog", { name: "Time off" });
     fireEvent.click(
-      within(leave).getByRole("button", { name: "Edit arrival" }),
+      within(leave).getByRole("button", { name: "Edit Arrival" }),
     );
-    const dialog = await screen.findByRole("dialog", { name: "Edit arrival" });
+    const dialog = await screen.findByRole("dialog", { name: "Edit Arrival" });
     await pickDate(within(dialog).getByLabelText("Due date"), "2026-09-14");
     const does = within(dialog).getByRole("region", { name: "What it does" });
     expect(does).toHaveTextContent(
@@ -2160,7 +2299,7 @@ describe("putting an Arrival right", () => {
 
     expect(
       await screen.findByRole("region", {
-        name: "Outside an arrival’s Window",
+        name: "Outside an Arrival’s Window",
       }),
     ).toHaveTextContent(
       "Birth, due 14 Sept 2026: 2 weeks of Birth leave are before 17 Aug 2026, when it may start.",
@@ -2170,7 +2309,7 @@ describe("putting an Arrival right", () => {
     ).toHaveTextContent("12 weeks left of 14 weeks");
   });
 
-  it("shows one no longer shown in “Which arrival?”, with its details to put right, saved with the request", async () => {
+  it("shows one no longer shown in “Which Arrival?”, with its details to put right, saved with the request", async () => {
     await timeOff.cancelOwnTimeOff(
       { id: neemas.id, workerId: neema.id },
       "2026-06-15",

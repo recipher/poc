@@ -98,7 +98,7 @@ function useArrivalFetcher(onDone: () => void) {
 }
 
 /**
- * "Edit arrival": its kind, both dates and number of children, saying
+ * "Edit Arrival": its kind, both dates and number of children, saying
  * what the edit does before it's saved. Posts `edit-arrival` to the
  * page's action, and `onDone` once saved.
  */
@@ -118,7 +118,7 @@ function EditArrivalForm({
     <fetcher.Form
       method="post"
       noValidate
-      aria-label="Edit arrival"
+      aria-label="Edit Arrival"
       className="flex flex-col gap-4"
     >
       <input type="hidden" name="intent" value="edit-arrival" />
@@ -150,7 +150,7 @@ function EditArrivalForm({
 }
 
 /**
- * The Arrival `?arrival=<id>` opens, in a dialog: "Edit arrival" for
+ * The Arrival `?arrival=<id>` opens, in a dialog: "Edit Arrival" for
  * whoever may change it, its details otherwise, and its History.
  */
 export function ArrivalDialog({
@@ -176,7 +176,7 @@ export function ArrivalDialog({
     >
       <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{may ? "Edit arrival" : "Arrival"}</DialogTitle>
+          <DialogTitle>{may ? "Edit Arrival" : "Arrival"}</DialogTitle>
           <DialogDescription>
             {arrival && arrivalText(arrival)}
           </DialogDescription>
@@ -320,7 +320,7 @@ export function ArrivalCardActions({
         <ActualDateDialog arrival={arrival} editing={editing} />
       )}
       <Button size="sm" variant="ghost" onClick={() => onOpen(arrival.id)}>
-        {may ? "Edit arrival" : "Arrival history"}
+        {may ? "Edit Arrival" : "Arrival history"}
       </Button>
     </span>
   );

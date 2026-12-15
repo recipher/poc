@@ -21,8 +21,8 @@ import {
   fixedAllowanceOf,
   fixedWindowOf,
   blocksOf,
-  countedText,
 } from "./arrivals";
+import { countedText } from "./units";
 import { todayContext } from "./today.server";
 import type { WorkingCalendar } from "./working-days";
 
@@ -97,7 +97,7 @@ export async function requestsToDecideOf(
       const dates = counted.map(({ date }) => date);
       const clashes = await timeOffData.accountClashes(worker.id, dates, today);
       const clash: Clash | null = clashes
-        ? clashOf({ ...clashes, dates })
+        ? clashOf({ ...clashes, dates, calendar })
         : null;
       const arrival = arrivals.find(({ id }) => id === request.arrivalId);
       const fixed = arrival?.types.find(

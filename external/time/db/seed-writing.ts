@@ -1,7 +1,7 @@
 import type { Author, Result } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import { PublishError, type Publisher } from "@poc/events/server";
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 
 import { createTimeOffData } from "../app/data/time-off.server.ts";
 import { createTimeData } from "../app/data/workers.server.ts";
@@ -86,6 +86,25 @@ function sendingNothing(before: ReadonlySet<string>): Publisher<TimeEvent> {
       }
     },
   };
+}
+
+/**
+ * Dates the Changes of the Carry-overs this seed's transaction made in its
+ * own world, not by the clock it runs on: each made on its anchor day, as
+ * the job would have, and each fixed again on `today`. Its Changes are
+ * those stamped with the transaction's time.
+ */
+export async function dateCarryOverChanges(db: Kysely<DB>, today: string) {
+  await sql`
+    update history set at = case history.kind
+      when 'added' then carry_overs.anchor::timestamp at time zone 'UTC'
+      else (${today}::date + time '12:00') at time zone 'UTC'
+    end
+    from carry_overs
+    where history.record_kind = 'carry-over'
+      and history.record_id = carry_overs.id
+      and history.at = now()
+  `.execute(db);
 }
 
 /** The value of a write the seed counts on, or throws. */

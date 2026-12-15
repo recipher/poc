@@ -231,10 +231,10 @@ describe("Time's seeded parental leave", () => {
     it("Emily Carter: 52 weeks of Maternity leave across two Leave years, and 18 Protected days to use by 31 Dec 2026", async () => {
       const maternity = card(
         "Maternity leave",
-        "0 days left",
+        "0 weeks left",
         "of 52 weeks",
         "Birth, 5 Nov 2025 · take it by 4 Nov 2026",
-        "35 weeks taken · 17 weeks booked · 0 days awaiting a decision",
+        "35 weeks taken · 17 weeks booked · 0 weeks awaiting a decision",
       );
       expect(await cardsOf("Emily Carter", 2025)).toEqual([maternity]);
       expect(await cardsOf("Emily Carter")).toEqual([maternity]);
@@ -261,10 +261,10 @@ describe("Time's seeded parental leave", () => {
       expect(await cardsOf("Daniel Okafor")).toEqual([
         card(
           "Paternity leave",
-          "0 days left",
+          "0 weeks left",
           "of 2 weeks",
           "Birth, 30 Jun 2025 · take it by 28 Jun 2026",
-          "1 week taken · 0 days booked · 1 week awaiting a decision",
+          "1 week taken · 0 weeks booked · 1 week awaiting a decision",
           { warning: "In 2 Blocks: the Policy expects one." },
         ),
       ]);
@@ -285,14 +285,14 @@ describe("Time's seeded parental leave", () => {
           "32 weeks left",
           "of 52 weeks",
           "Placement, expected 27 Jul 2026 · take it by 26 Jul 2027",
-          "0 days taken · 0 days booked · 20 weeks awaiting a decision",
+          "0 weeks taken · 0 weeks booked · 20 weeks awaiting a decision",
         ),
         card(
           "Shared parental leave",
           "42 weeks left",
           "of 50 weeks",
           "Placement, expected 27 Jul 2026 · take it by 26 Jul 2027",
-          "0 days taken · 0 days booked · 8 weeks awaiting a decision",
+          "0 weeks taken · 0 weeks booked · 8 weeks awaiting a decision",
         ),
       ]);
       // One Arrival, so one decision card in Team.
@@ -314,14 +314,14 @@ describe("Time's seeded parental leave", () => {
           "1 week 3 days over",
           undefined,
           "Birth, 30 Apr 2026 · take it by 22 Jul 2026",
-          "14 weeks taken · 1 week 3 days booked · 0 days awaiting a decision",
+          "14 weeks taken · 1 week 3 days booked · 0 weeks awaiting a decision",
         ),
         card(
           "Parental leave",
           "104 weeks left",
           "of 156 weeks",
           "Birth, 30 Apr 2026 · take it by 29 Apr 2034",
-          "0 days taken · 52 weeks booked · 0 days awaiting a decision",
+          "0 weeks taken · 52 weeks booked · 0 weeks awaiting a decision",
         ),
       ]);
       expect(view.arrivalOutside).toEqual([
@@ -380,17 +380,17 @@ describe("Time's seeded parental leave", () => {
       expect(await cardsOf("Maja Nyström")).toEqual([
         card(
           "Maternity leave",
-          "0 days left",
+          "0 weeks left",
           "of 14 weeks",
           "Birth, due 29 Jun 2026 · take it by 16 Aug 2026",
-          "5 weeks taken · 9 weeks booked · 0 days awaiting a decision",
+          "5 weeks taken · 9 weeks booked · 0 weeks awaiting a decision",
         ),
         card(
           "Parental leave",
           "No limit but the Window",
           undefined,
           "Birth, due 29 Jun 2026 · take it by 28 Dec 2027",
-          "0 days taken · 52 weeks booked · 0 days awaiting a decision",
+          "0 weeks taken · 52 weeks booked · 0 weeks awaiting a decision",
         ),
       ]);
       expect((await yearOf("Maja Nyström")).timeOff).toContainEqual(
@@ -413,7 +413,7 @@ describe("Time's seeded parental leave", () => {
       ]);
       const view = await yearOf("Marcus Johnson");
       expect(view.arrivalCards).toEqual([]);
-      // Shown only in "Which arrival?".
+      // Shown only in "Which Arrival?".
       expect(
         view.arrivals.map(({ expectedDate, shown }) => ({
           expectedDate,

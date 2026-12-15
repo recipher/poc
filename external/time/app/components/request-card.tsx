@@ -219,8 +219,8 @@ export function ArrivalRequestsCard({
       </ul>
       {card.accepts && (
         <p className="text-muted-foreground">
-          None of this arrival’s leave is Approved yet: approving{" "}
-          {several ? "any of it" : "it"} accepts the arrival too, so check any
+          None of this Arrival’s leave is Approved yet: approving{" "}
+          {several ? "any of it" : "it"} accepts the Arrival too, so check any
           certificate first. Time doesn’t keep it.
         </p>
       )}
@@ -243,7 +243,7 @@ const decideAllKey = "decide-all";
 
 /**
  * Which requests "Approve all" or "Decline all" couldn't decide, as
- * they'd been withdrawn or decided meanwhile, said where the page stays,
+ * they'd been Cancelled or decided meanwhile, said where the page stays,
  * since their card may be gone.
  */
 export function UndecidedNotice() {

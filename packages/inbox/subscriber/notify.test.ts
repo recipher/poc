@@ -1472,6 +1472,27 @@ describe("InboxSubscriber, on Time's Carry-over expiring (ADR 0074)", () => {
     },
   );
 
+  it("names the protecting Type in the subject of Protected days about to lapse", async () => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+
+    await handler({ users })(
+      carryOverExpiring({
+        unusedDays: 20,
+        lastDay: "2027-12-31",
+        protectedBy: "Maternity leave",
+      }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          subject: "Your Annual leave protected by Maternity leave",
+        }),
+      }),
+    ]);
+  });
+
   it("tells nobody when the Worker has no Owner, not even an Approver or Administrator", async () => {
     const fake = fakeNovu(novu);
     const asked: string[] = [];

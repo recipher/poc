@@ -13,6 +13,7 @@ import { sql, type Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import type { CarryOver } from "../lib/carry-overs.ts";
+import type { ArrivalUnit } from "../lib/policies.ts";
 import type { ClashingTimeOff } from "../lib/clash.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import {
@@ -123,6 +124,17 @@ export interface TimeOffReads {
     to: string,
     today: string,
   ): Promise<StandingDay[]>;
+  /**
+   * Each counted day, from `from` to `to`, of the Worker with `workerId`'s
+   * Standing leave for an Arrival, by date, with its Type, state and the
+   * unit its Arrival fixed: calendar days for weeks, else Working days.
+   * Nothing of the Arrival itself.
+   */
+  arrivalDays(
+    workerId: string,
+    from: string,
+    to: string,
+  ): Promise<(StandingDay & { unit: ArrivalUnit })[]>;
   /**
    * Each day from `from` to `to` that Standing Time off of a Worker in use
    * among `managed` (`"all"` for every Worker) counts, by date then the
@@ -464,6 +476,38 @@ export function createTimeOffReads(
       return [...stored, ...workedOut].sort((a, b) =>
         a.date.localeCompare(b.date),
       );
+    },
+
+    async arrivalDays(workerId, from, to) {
+      const rows = await db
+        .selectFrom("timeOffDays")
+        .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
+        .innerJoin("arrivalTypes", (join) =>
+          join
+            .onRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
+            .onRef("arrivalTypes.typeId", "=", "timeOff.typeId"),
+        )
+        .select([
+          "timeOff.typeId",
+          "timeOff.state",
+          "timeOffDays.date",
+          "timeOffDays.amount",
+          "arrivalTypes.unit",
+        ])
+        .where("timeOff.workerId", "=", workerId)
+        .where("timeOff.state", "in", standingStates)
+        .where("timeOffDays.date", ">=", from)
+        .where("timeOffDays.date", "<=", to)
+        .orderBy("timeOffDays.date")
+        .orderBy("timeOff.id")
+        .execute();
+      return rows.map((row) => ({
+        typeId: row.typeId,
+        state: row.state as StandingDay["state"],
+        date: row.date,
+        amount: Number(row.amount),
+        unit: row.unit as ArrivalUnit,
+      }));
     },
 
     async offAmong(managed, from, to, today) {

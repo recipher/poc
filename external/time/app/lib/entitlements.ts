@@ -9,6 +9,7 @@ import {
   type Adjustment,
   type Entitlement,
   entitlementOf,
+  coveredOf,
   protectedAtEndOf,
   type StandingDay,
 } from "./balances.ts";
@@ -194,7 +195,11 @@ export function workerEntitlements({
                   entitlement.days - used,
                   counting.carryOver,
                   current,
-                  protectedAtEndOf(entitlement, current),
+                  protectedAtEndOf(
+                    entitlement,
+                    current,
+                    coveredOf(counting.carryOver, current, days ?? []),
+                  ),
                 ),
               }
             : {}),

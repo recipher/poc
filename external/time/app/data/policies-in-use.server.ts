@@ -78,7 +78,7 @@ function countingOf(
       cap: row.carryOverCap === null ? null : Number(row.carryOverCap),
       expiryMonths: row.carryOverExpiryMonths,
       deficitCarries: row.carryOverDeficit,
-      protectedBy: protectorsOf(protectors),
+      protectedBy: protectorsFromRows(protectors),
     },
   };
 }
@@ -104,7 +104,7 @@ export function entryOf(
 }
 
 /** Protecting Types from their rows, by the protecting Type's id. */
-const protectorsOf = (rows: readonly ProtectorRow[]): Protector[] =>
+const protectorsFromRows = (rows: readonly ProtectorRow[]): Protector[] =>
   rows
     .map(({ protectorTypeId, expiryMonths }) => ({
       typeId: protectorTypeId,

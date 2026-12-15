@@ -20,6 +20,7 @@ import type {
 import type { TimeOffSpan } from "../app/lib/time-off.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import {
+  dateCarryOverChanges,
   seededUser,
   seededWorker,
   seedingInOne,
@@ -30,7 +31,8 @@ import {
 import type { DB } from "./types.ts";
 
 /**
- * Parental leave and Protected days off production (#812), on the nine
+ * Parental leave and Protected days off production, as #812's tables of
+ * Policies and Workers set them, on the nine
  * Workers on Cobalt Facilities, so Impersonating its Owner, Sara Nilsson,
  * shows every state: written once, under a guard of its own, only while
  * no Policy counts a Type per Arrival and Time holds no Arrival, so a
@@ -43,11 +45,12 @@ export async function seedParentalLeave(
   db: Kysely<DB>,
   today: string,
 ): Promise<void> {
-  await seedingInOne(db, noParentalLeaveYet, (db, publisher) =>
-    writeParentalLeave(db, publisher, today, () =>
+  await seedingInOne(db, noParentalLeaveYet, async (db, publisher) => {
+    await writeParentalLeave(db, publisher, today, () =>
       makeCarryOvers(db, addDays(today, -1)),
-    ),
-  );
+    );
+    await dateCarryOverChanges(db, today);
+  });
 }
 
 /** Whether no Policy counts a Type per Arrival and Time holds no Arrival. */
@@ -637,7 +640,7 @@ function parentalWriting(
             typeId: types.annual,
             days: -15,
             reason:
-              "A twelfth of the year's 30 days for each of the 6 full months of Parental leave",
+              "A twelfth of the year’s 30 days for each of the 6 full months of Parental leave",
             leaveYear: "this",
           },
           today,
@@ -711,7 +714,7 @@ function parentalWriting(
           birth(due),
           {
             decision: "declined",
-            reason: "The site's handover runs to the end of September.",
+            reason: "The site’s handover runs to the end of September.",
           },
         );
       }),

@@ -75,9 +75,13 @@ export interface ProtectedPart {
   remindedAt: string | null;
 }
 
+/** The days of Protected `parts`, in all. */
+export const partsTotalOf = (parts: readonly Pick<ProtectedPart, "days">[]) =>
+  parts.reduce((total, { days }) => total + days, 0);
+
 /** A Carry-over's Protected days, in all. */
 export const protectedTotalOf = ({ protectedDays = [] }: CarryOver) =>
-  protectedDays.reduce((total, { days }) => total + days, 0);
+  partsTotalOf(protectedDays);
 
 /**
  * The carry sum: of `left`, what a Leave year ended with, the days that
@@ -236,11 +240,14 @@ function yearEndOf(
 /**
  * What a Leave year's Protected days come to at its end: the days unused
  * of the parts that lapse by then (`lapsing`) and of those that outlast it
- * (`outlasting`), which pass through.
+ * (`outlasting`), which pass through, and the Working days the rule's
+ * protecting Types covered in it (`covered`), which its end would newly
+ * protect.
  */
 export interface ProtectedAtEnd {
   lapsing: number;
   outlasting: number;
+  covered: number;
 }
 
 /**
@@ -248,8 +255,8 @@ export interface ProtectedAtEnd {
  * `left`, the Balance with Requested Leave counted as used, what would
  * carry over by today's `rule` (`carriedOf`) and what would lapse. Given
  * its Protected days (`protectedAtEnd`), those that lapse by the end are
- * left out, and those that outlast it carry over first (ADR 0085). Days
- * newly Protected at the end aren't forecast.
+ * left out, and those that outlast it carry over first, then those the
+ * end would newly protect, then the ordinary rule's (ADR 0085).
  */
 export function forecastOf(
   left: number,
@@ -261,9 +268,13 @@ export function forecastOf(
     return yearEndOf(bounds.end, left, carriedOf(left, rule), rule, false);
   }
   // Protected days that lapse by the end are gone; those that outlast it
-  // pass through first, then the ordinary rule carries what's left.
+  // pass through first, then the newly Protected, then the ordinary rule
+  // carries what's left.
   const atEnd = left - protectedAtEnd.lapsing;
-  const kept = atEnd > 0 ? Math.min(protectedAtEnd.outlasting, atEnd) : 0;
+  const kept =
+    atEnd > 0
+      ? Math.min(protectedAtEnd.outlasting + protectedAtEnd.covered, atEnd)
+      : 0;
   const carried = carriedOf(atEnd < 0 ? left : atEnd - kept, rule);
   return yearEndOf(bounds.end, left, carried, rule, false, kept);
 }

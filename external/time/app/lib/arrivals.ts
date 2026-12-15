@@ -8,14 +8,13 @@ import { addDays, shortDayText } from "./days.ts";
 import {
   arrivalAmountText,
   type ArrivalUnit,
-  daysText,
-  weeksText,
   blocksText,
   windowClosesText,
   windowOpensText,
   type ArrivalSetting,
   type WindowSetting,
 } from "./policies.ts";
+import { countedText } from "./units.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /** A Window by dates: its first and last days, inclusive, ISO. */
@@ -139,23 +138,6 @@ export interface ArrivalFacts {
   children: number;
   expectedDate: string;
   actualDate: string | null;
-}
-
-/**
- * What leave counted for an Arrival comes to, in words: in weeks and days
- * for leave counted in weeks, whose `count` is calendar days ("1 week 5
- * days", never rounded); in days for leave counted in Working days. The
- * amount's size: a deficit reads as its days over.
- */
-export function countedText(count: number, unit: ArrivalUnit) {
-  const amount = Math.abs(count);
-  if (unit === "days") return daysText(amount);
-  const weeks = Math.floor(amount / 7);
-  const days = amount % 7;
-  if (weeks === 0) return daysText(days);
-  return days === 0
-    ? weeksText(weeks)
-    : `${weeksText(weeks)} ${daysText(days)}`;
 }
 
 const childrenText = (children: number) =>
@@ -386,7 +368,7 @@ export function windowRefusalText(
       : early
         ? `Start on ${shortDayText(window.first)} or later.`
         : `End on ${shortDayText(window.last)} or earlier.`;
-  return `${typeName} for this arrival can be taken from ${shortDayText(window.first)} to ${shortDayText(window.last)}. ${fix}`;
+  return `${typeName} for this Arrival can be taken from ${shortDayText(window.first)} to ${shortDayText(window.last)}. ${fix}`;
 }
 
 /**
@@ -430,7 +412,7 @@ export function arrivalLeavesOf({
       );
     } else {
       warnings.push(
-        `That’s ${countedText(left, unit)} more than the ${countedText(allowance, unit)} for this arrival, to take by ${by}.`,
+        `That’s ${countedText(left, unit)} more than the ${countedText(allowance, unit)} for this Arrival, to take by ${by}.`,
       );
     }
   }
@@ -654,7 +636,7 @@ export function arrivalEntitlementsOf(
 }
 
 /**
- * Who edits an Arrival (#793, #807): its Worker, an Administrator who is
+ * Who edits an Arrival (ADR 0083): its Worker, an Administrator who is
  * the Worker included, or an Approver. Asked afresh on every write.
  */
 export type ArrivalRole = "worker" | "approver";

@@ -30,6 +30,7 @@ import * as addPolicyTypesPerArrival from "./2026123121_add_policy_types_per_arr
 import * as createArrivals from "./2026123122_create_arrivals.ts";
 import * as createCarryOverProtectedDays from "./2026123125_create_carry_over_protected_days.ts";
 import * as createArrivalAdjustments from "./2026123126_create_arrival_adjustments.ts";
+import * as letCarryOversLoseProtectedDays from "./2026123127_let_carry_overs_lose_protected_days.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -65,4 +66,6 @@ export const migrations: Migrations = {
   "2026123122_create_arrivals": createArrivals,
   "2026123125_create_carry_over_protected_days": createCarryOverProtectedDays,
   "2026123126_create_arrival_adjustments": createArrivalAdjustments,
+  "2026123127_let_carry_overs_lose_protected_days":
+    letCarryOversLoseProtectedDays,
 };

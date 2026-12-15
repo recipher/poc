@@ -1,5 +1,5 @@
 /**
- * Putting an Arrival right (#821, ADR 0083): its kind, expected and
+ * Putting an Arrival right (ADR 0083): its kind, expected and
  * actual dates and number of children, edited as `arrivalEditProblem`
  * lets the Worker or an Approver, and its History read while it's shown.
  * Nothing is announced: another open page shows it on its next load.

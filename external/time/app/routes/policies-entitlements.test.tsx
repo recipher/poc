@@ -1235,7 +1235,7 @@ describe("Adjustments to an Arrival", () => {
       name: new RegExp(`^Adjust ${name}’s ${type}, ${arrival}`),
     });
 
-  it("lists each Type and Arrival beside the yearly Types, the ended ones behind Ended arrivals, and none no longer shown", async () => {
+  it("lists each Type and Arrival beside the yearly Types, the ended ones behind Ended Arrivals, and none no longer shown", async () => {
     open("/policies/entitlements?q=emily");
 
     const current = await arrivalCell(
@@ -1250,7 +1250,7 @@ describe("Adjustments to an Arrival", () => {
       "Birth, due 10 Jan 2024",
     );
     expect(ended).not.toBeVisible();
-    fireEvent.click((await table()).getByText("Ended arrivals"));
+    fireEvent.click((await table()).getByText("Ended Arrivals"));
     expect(ended).toBeVisible();
     expect(ended).toHaveTextContent(/50 weeks lapsed/);
     expect(
@@ -1288,7 +1288,7 @@ describe("Adjustments to an Arrival", () => {
       target: { value: "6" },
     });
     expect(
-      dialog.getByText(/Maternity leave for this arrival: 52 weeks/),
+      dialog.getByText(/Maternity leave for this Arrival: 52 weeks/),
     ).toHaveTextContent("52 weeks → 53 weeks 2 days");
     expect(dialog.getByText(/Last day to take it/)).toHaveTextContent(
       "30 Apr 2027 → 11 Jun 2027",
@@ -1369,6 +1369,28 @@ describe("Adjustments to an Arrival", () => {
     ).toBeVisible();
     expect(screen.getByRole("dialog")).toBeVisible();
   });
+
+  it("lists them among the Adjustments made, newest first, with their Arrival", async () => {
+    const [arrival] = (await entitlements.arrivalsOf([daniel.id], "2026-06-15"))
+      .get(daniel.id)!
+      .filter(({ expectedDate }) => expectedDate === "2026-05-01");
+    const made = await entitlements.addArrivalAdjustment({
+      workerId: daniel.id,
+      arrivalId: arrival!.id,
+      typeId: parental.id,
+      amount: null,
+      extension: 14,
+      reason: "Back in hospital",
+    });
+    if (!made.ok) throw new Error(`Refused: ${JSON.stringify(made)}`);
+    open(`/policies/entitlements?worker=${daniel.id}`);
+
+    expect(await listed()).toEqual([
+      expect.stringMatching(
+        /^–Daniel Okafor, Parental leave, Birth, due 1 May 2026, Window extended by 2 weeks“Back in hospital”, Alice, \d+ \w+ \d{4}$/,
+      ),
+    ]);
+  });
 });
 
 describe("a Policy's Workers", () => {
@@ -1437,6 +1459,18 @@ describe("Protected days in the Entitlements tab", () => {
           coveredInWeeks: "0",
           days: "20",
         },
+        // Time off in lieu protects too, but he took none: it kept nothing.
+        {
+          id: "01KH000000000000000000EP05",
+          carryOverId: "01KH000000000000000000EP01",
+          protectorTypeId: lieu.id,
+          passing: false,
+          expiryMonths: 12,
+          useBy: "2026-12-31",
+          covered: "0",
+          coveredInWeeks: "0",
+          days: "0",
+        },
       ])
       .execute();
     await recorded(robert.id, "01KH000000000000000000EP04", ["2026-01-19"]);
@@ -1467,8 +1501,10 @@ describe("Protected days in the Entitlements tab", () => {
     expect(entries[1]).toContain(
       "Protected by Sickness: 20 days of the 40 Working days it covered, to use by 31 Dec 2027.",
     );
+    // A part that kept nothing isn't shown, but its Type is in the rule.
+    expect(entries[1]).not.toContain("Protected by Time off in lieu");
     expect(entries[1]).toContain(
-      "Fixed on 1 Jan 2026 by: Up to 5 days carry over, for 3 months; Protected days kept by Sickness, for 24 months; an Allowance of 25 days.",
+      "Fixed on 1 Jan 2026 by: Up to 5 days carry over, for 3 months; Protected days kept by Time off in lieu, for 12 months; Sickness, for 24 months; an Allowance of 25 days.",
     );
     expect(entries[1]).toContain(
       "The Policy now says: Nothing carries over; no Protected days. That applies from the next Carry-over.",
@@ -1501,7 +1537,7 @@ describe("Protected days in the Entitlements tab", () => {
     expect(didnt).toBe("–");
     expect(useBy).toBe("31 Mar4 unused30 Jun3 unused31 Dec 202720 unused");
     expect(fixedBy).toBe(
-      "Up to 5 days carry over, for 3 monthsProtected days kept by Sickness, for 24 monthsThe Policy has changed since",
+      "Up to 5 days carry over, for 3 monthsProtected days kept by Time off in lieu, for 12 months; Sickness, for 24 monthsThe Policy has changed since",
     );
   });
 

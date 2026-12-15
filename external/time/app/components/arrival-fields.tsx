@@ -15,7 +15,7 @@ import { Choice, Field } from "./time-off-form";
 import type { ArrivalDraft } from "../lib/time-off-forms";
 
 /**
- * "Which arrival?": the Worker's Arrivals, one no longer shown with a word
+ * "Which Arrival?": the Worker's Arrivals, one no longer shown with a word
  * that choosing it shows it again, or "A new one". Sent as `arrival`.
  */
 export function WhichArrival({
@@ -41,7 +41,7 @@ export function WhichArrival({
   ];
   return (
     <fieldset className="flex flex-col gap-1.5">
-      <legend className="mb-1.5 text-sm font-medium">Which arrival?</legend>
+      <legend className="mb-1.5 text-sm font-medium">Which Arrival?</legend>
       {options.map(([id, label, note]) => (
         <label
           key={id}
@@ -171,8 +171,8 @@ export function WhoSees({ recordingFor }: { recordingFor?: string }) {
   return (
     <p className="rounded-md bg-muted/60 p-2 text-xs">
       {recordingFor === undefined
-        ? "All your Approvers will see this arrival: its kind, dates and how many children. That’s your Account’s owner and Workforce managers, and our Administrators. Nobody else will."
-        : `${recordingFor} and all their Approvers will see this arrival: its kind, dates and how many children. Nobody else will.`}
+        ? "All your Approvers will see this Arrival: its kind, dates and how many children. That’s your Account Owner and Workforce managers, and our Administrators. Nobody else will."
+        : `${recordingFor} and all their Approvers will see this Arrival: its kind, dates and how many children. Nobody else will.`}
     </p>
   );
 }

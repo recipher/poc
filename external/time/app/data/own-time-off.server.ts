@@ -85,7 +85,7 @@ export interface NewTimeOff extends TimeOffSpan {
   newArrival?: NewArrival;
   /**
    * What the Arrival `arrivalId` becomes, saved with the Time off: its
-   * details, shown in "Which arrival?" once it's no longer shown, put
+   * details, shown in "Which Arrival?" once it's no longer shown, put
    * right by whoever may (`arrivalEditProblem`).
    */
   arrivalEdit?: ArrivalFacts;

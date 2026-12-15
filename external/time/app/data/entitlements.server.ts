@@ -20,7 +20,12 @@ import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
 import { byCounting } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
-import type { ArrivalAdjustment } from "../lib/arrivals.ts";
+import {
+  type ArrivalAdjustment,
+  type ArrivalKind,
+  arrivalText,
+} from "../lib/arrivals.ts";
+import type { ArrivalUnit } from "../lib/policies.ts";
 import {
   type Arrival,
   arrivalAdjustmentColumns,
@@ -109,12 +114,19 @@ export interface EntitlementsWorker {
   leavingDate: string | null;
 }
 
-/** An Adjustment as the list beneath the Entitlements tab shows it. */
-export interface MadeAdjustment extends Adjustment {
-  workerId: string;
-  workerName: string;
-  typeName: string;
-}
+/**
+ * An Adjustment as the list beneath the Entitlements tab shows it: to an
+ * Entitlement in a Leave year, or to one Type of an Arrival (`arrival`,
+ * the Arrival in words, with the `unit` its amount counts in).
+ */
+export type MadeAdjustment = { workerName: string; typeName: string } & (
+  | (Adjustment & { workerId: string })
+  | (ArrivalAdjustment & {
+      workerId: string;
+      arrival: string;
+      unit: ArrivalUnit;
+    })
+);
 
 /** What the Entitlements tab reads, and the Adjustments it makes. */
 export interface EntitlementsData {
@@ -443,18 +455,87 @@ export function createEntitlementsData(
         workerId !== undefined
           ? read.where("adjustments.workerId", "=", workerId)
           : matching(read, query);
-      const rows = await read
-        .orderBy("adjustments.madeAt", "desc")
-        .orderBy("adjustments.id", "desc")
-        .limit(limit + 1)
-        .execute();
-      return {
-        adjustments: rows.slice(0, limit).map((row) => ({
+      // And those to an Arrival, of the same Workers.
+      const workers = matching(
+        db
+          .selectFrom("workerCopies")
+          .leftJoin(
+            "accountCopies",
+            "accountCopies.id",
+            "workerCopies.accountId",
+          )
+          .select("workerCopies.id"),
+        query,
+      );
+      const [rows, arrivalRows] = await Promise.all([
+        read
+          .orderBy("adjustments.madeAt", "desc")
+          .orderBy("adjustments.id", "desc")
+          .limit(limit + 1)
+          .execute(),
+        db
+          .selectFrom("arrivalAdjustments")
+          .innerJoin("arrivals", "arrivals.id", "arrivalAdjustments.arrivalId")
+          .innerJoin("arrivalTypes", (join) =>
+            join
+              .onRef(
+                "arrivalTypes.arrivalId",
+                "=",
+                "arrivalAdjustments.arrivalId",
+              )
+              .onRef("arrivalTypes.typeId", "=", "arrivalAdjustments.typeId"),
+          )
+          .innerJoin("workerCopies", "workerCopies.id", "arrivals.workerId")
+          .innerJoin("types", "types.id", "arrivalAdjustments.typeId")
+          .select(arrivalAdjustmentColumns)
+          .select([
+            "arrivals.workerId",
+            "arrivals.kind",
+            "arrivals.children",
+            "arrivals.expectedDate",
+            "arrivals.actualDate",
+            "arrivalTypes.unit",
+            "workerCopies.name as workerName",
+            "types.name as typeName",
+          ])
+          .$if(workerId !== undefined, (qb) =>
+            qb.where("arrivals.workerId", "=", workerId!),
+          )
+          .$if(workerId === undefined, (qb) =>
+            qb.where("arrivals.workerId", "in", workers),
+          )
+          .orderBy("arrivalAdjustments.madeAt", "desc")
+          .orderBy("arrivalAdjustments.id", "desc")
+          .limit(limit + 1)
+          .execute(),
+      ]);
+      const made: MadeAdjustment[] = [
+        ...rows.map((row) => ({
           ...adjustmentOf(row),
           workerName: row.workerName,
           typeName: row.typeName,
         })),
-        more: rows.length > limit,
+        ...arrivalRows.map((row) => ({
+          ...arrivalAdjustmentOf(row),
+          workerId: row.workerId,
+          workerName: row.workerName,
+          typeName: row.typeName,
+          arrival: arrivalText({
+            kind: row.kind as ArrivalKind,
+            children: row.children,
+            expectedDate: row.expectedDate,
+            actualDate: row.actualDate,
+          }),
+          unit: row.unit as ArrivalUnit,
+        })),
+      ].sort((a, b) =>
+        a.madeAt === b.madeAt
+          ? b.id.localeCompare(a.id)
+          : b.madeAt.localeCompare(a.madeAt),
+      );
+      return {
+        adjustments: made.slice(0, limit),
+        more: made.length > limit,
       };
     },
 

@@ -12,7 +12,7 @@ const cobalt = "01KHHVYC00NXFW6B26SM9D5VRJ";
 
 /**
  * The nine Workers on Cobalt Facilities that Time's parental leave is seen
- * with (#812), each Active, with no Leaving date, and started before the
+ * with, as #812's Workers table lists them, each Active, with no Leaving date, and started before the
  * Leave year their leave begins in.
  */
 const parentalLeaveWorkers = [

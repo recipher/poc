@@ -552,6 +552,24 @@ describe("Time's seeded records", () => {
       ]);
     });
 
+    it("dates each Carry-over's Changes in the seed's world, made on its anchor day, not by the clock", async () => {
+      const carried = await annualCarriedOf("Hannah Price", "2026-12-31");
+      const { changes } = await readHistory(owner, {
+        record: "carry-over",
+        id: carried!.carryOver.id,
+      });
+
+      expect(
+        changes.map(({ kind, at }) => [
+          kind,
+          new Date(at).toISOString().slice(0, 10),
+        ]),
+      ).toEqual([
+        ["edited", today],
+        ["added", "2026-01-01"],
+      ]);
+    });
+
     it("leaves Sanne Visser's in the reminder window, to use by 30 June, with days still unused", async () => {
       expect(await annualCarriedOf("Sanne Visser", "2026-12-31")).toEqual({
         carryOver: expect.objectContaining({

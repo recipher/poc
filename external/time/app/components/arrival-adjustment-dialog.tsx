@@ -9,8 +9,8 @@ import { useId, useState } from "react";
 import {
   type ArrivalEntitlement,
   arrivalAdjustmentText,
-  countedText,
 } from "../lib/arrivals";
+import { countedText, signedCountedText, weeksAndDaysOf } from "../lib/units";
 import { addDays, shortDayText } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
 import { Entry } from "./adjustment-dialog";
@@ -56,10 +56,6 @@ export function ArrivalAdjustmentDialog({
   );
 }
 
-/** An amount counted for an Arrival, signed below nothing. */
-const amountText = (days: number, unit: ArrivalEntitlement["unit"]) =>
-  `${days < 0 ? "−" : ""}${countedText(days, unit)}`;
-
 /**
  * How the Arrival's Type is made up: the Allowance its setting gives,
  * each Adjustment, the total and the Window's last day.
@@ -97,8 +93,10 @@ function MadeUp({ arrival }: { arrival: ArrivalEntitlement }) {
           </Entry>
         ))}
         <Entry
-          label="For this arrival"
-          days={allowance === null ? "No limit" : amountText(allowance, unit)}
+          label="For this Arrival"
+          days={
+            allowance === null ? "No limit" : signedCountedText(allowance, unit)
+          }
           strong
         >
           {`To take by ${shortDayText(arrival.window.last)}.`}
@@ -106,13 +104,6 @@ function MadeUp({ arrival }: { arrival: ArrivalEntitlement }) {
       </ul>
     </div>
   );
-}
-
-/** Two numbers typed, weeks and days, as days; nothing if either isn't one. */
-function typedDays(weeks: string, days: string) {
-  const w = weeks.trim() === "" ? 0 : Number(weeks);
-  const d = days.trim() === "" ? 0 : Number(days);
-  return Number.isFinite(w) && Number.isFinite(d) ? w * 7 + d : undefined;
 }
 
 /** Weeks and days, each a field of `name`, in a group with its error. */
@@ -200,8 +191,12 @@ function ArrivalAdjustmentForm({
   const extensionWeeks = useState(values?.extensionWeeks ?? "");
   const extensionDays = useState(values?.extensionDays ?? "");
   const [reason, setReason] = useState(values?.reason ?? "");
-  const amount = typedDays(inWeeks ? amountWeeks[0] : "", amountDays[0]);
-  const extension = typedDays(extensionWeeks[0], extensionDays[0]);
+  const amount = weeksAndDaysOf(
+    inWeeks ? amountWeeks[0] : "",
+    amountDays[0],
+    inWeeks,
+  );
+  const extension = weeksAndDaysOf(extensionWeeks[0], extensionDays[0], true);
   const lastDay =
     extension === undefined || extension === 0
       ? undefined
@@ -284,13 +279,14 @@ function ArrivalAdjustmentForm({
       <div className="flex flex-col gap-1 text-sm text-muted-foreground">
         {allowance !== null && (
           <p>
-            {arrival.typeName} for this arrival: {amountText(allowance, unit)}
+            {arrival.typeName} for this Arrival:{" "}
+            {signedCountedText(allowance, unit)}
             {amount !== undefined && amount !== 0 && (
               <>
                 {" "}
                 →{" "}
                 <strong className="text-foreground">
-                  {amountText(allowance + amount, unit)}
+                  {signedCountedText(allowance + amount, unit)}
                 </strong>
               </>
             )}
