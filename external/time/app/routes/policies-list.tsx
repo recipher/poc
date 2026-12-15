@@ -23,6 +23,11 @@ import { useId, useState } from "react";
 import { NavLink, Outlet, useLocation, useSubmit } from "react-router";
 
 import {
+  AddPolicySetup,
+  setupVariants,
+} from "../components/add-policy-setup.prototype";
+import { PrototypeSwitcher } from "../components/prototype-switcher";
+import {
   policiesDataContext,
   type ListedPolicy,
   type PolicyAccount,
@@ -69,10 +74,13 @@ function AddPolicyDialog({
   accounts,
   open,
   onOpenChange,
+  onSetUp,
 }: {
   accounts: PolicyAccount[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** PROTOTYPE: opens the set-up variants instead of adding it empty. */
+  onSetUp: (country: string, accountId: string | null) => void;
 }) {
   const id = useId();
   const submit = useSubmit();
@@ -151,6 +159,18 @@ function AddPolicyDialog({
             >
               Cancel
             </Button>
+            {/* PROTOTYPE: set it up in one go. */}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!country}
+              onClick={() => {
+                onOpenChange(false);
+                onSetUp(country, accountId || null);
+              }}
+            >
+              Set it up…
+            </Button>
             <Button type="submit" disabled={!country}>
               Add
             </Button>
@@ -173,6 +193,11 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
   const { pathname } = useLocation();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
+  // PROTOTYPE: the Policy being set up in one go.
+  const [settingUp, setSettingUp] = useState<{
+    country: string;
+    accountId: string | null;
+  }>();
   const selected = pathname.replace(/\/+$/, "") !== "/policies";
 
   const shown = listed.filter((policy) => {
@@ -268,7 +293,19 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
           accounts={accounts}
           open={adding}
           onOpenChange={setAdding}
+          onSetUp={(country, accountId) => setSettingUp({ country, accountId })}
         />
+        {settingUp && (
+          <AddPolicySetup
+            {...settingUp}
+            accountName={
+              accounts.find(({ id }) => id === settingUp.accountId)?.name
+            }
+            listed={listed}
+            onClose={() => setSettingUp(undefined)}
+          />
+        )}
+        <PrototypeSwitcher variants={setupVariants} />
       </nav>
       <section className={cn("min-w-0 flex-1", !selected && "hidden md:block")}>
         <Outlet />
