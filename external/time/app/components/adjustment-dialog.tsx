@@ -1,5 +1,4 @@
 import { Button } from "@poc/ui/components/button";
-import { DialogFooter } from "@poc/ui/components/dialog";
 import { FormField } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import { Textarea } from "@poc/ui/components/textarea";
@@ -295,18 +294,11 @@ function AdjustmentForm({
         )}
       </fieldset>
       {closed ? (
-        <>
-          <p className="text-sm text-muted-foreground">
-            The Leave year{" "}
-            {yearText(leaveYear === "next" ? cell.next : cell.current)} has a
-            Carry-over, so it takes no Adjustments.
-          </p>
-          <DialogFooter>
-            <Button type="button" variant="ghost" onClick={close}>
-              Close
-            </Button>
-          </DialogFooter>
-        </>
+        <p className="text-sm text-muted-foreground">
+          The Leave year{" "}
+          {yearText(leaveYear === "next" ? cell.next : cell.current)} has a
+          Carry-over, so it takes no Adjustments.
+        </p>
       ) : (
         <>
           {fixes.length > 0 && (

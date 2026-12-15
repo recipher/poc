@@ -1847,6 +1847,7 @@ describe("recording, correcting, cancelling and ending", () => {
       ),
     ).toBeVisible();
     expect(shown.getByText("Approved")).toBeVisible();
+    expect(shown.getByText("Approved")).toHaveClass("bg-green-100");
   });
 
   it("cancels Approved Leave with a reason, shown in its History", async () => {

@@ -354,11 +354,12 @@ describe("asking for time off", () => {
     );
     fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
 
-    expect(
-      await screen.findByLabelText(
-        "Monday 7 September 2026: Working day, Annual leave (Requested)",
-      ),
-    ).toBeInTheDocument();
+    const day = await screen.findByLabelText(
+      "Monday 7 September 2026: Working day, Annual leave (Requested)",
+    );
+    // One edge round the whole day, not one round each half.
+    expect(day.querySelectorAll(".border-dashed")).toHaveLength(1);
+    expect(day.querySelector(".border-dashed")).toHaveClass("inset-x-0");
     await waitFor(() =>
       expect(
         screen.queryByRole("form", { name: "Time off" }),
@@ -400,11 +401,13 @@ describe("asking for time off", () => {
     ).toHaveTextContent("Counts 0.5 days");
     fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
 
-    expect(
-      await screen.findByLabelText(
-        "Monday 21 September 2026: Working day, Annual leave (Requested) in the afternoon",
-      ),
-    ).toBeInTheDocument();
+    const halfDay = await screen.findByLabelText(
+      "Monday 21 September 2026: Working day, Annual leave (Requested) in the afternoon",
+    );
+    expect(halfDay.querySelector(".border-dashed")).toHaveClass(
+      "right-0",
+      "w-1/2",
+    );
   });
 
   it("defaults days gone to an Absence Type, recorded straight away", async () => {
@@ -630,7 +633,7 @@ describe("what a Worker does to their Time off", () => {
     expect(
       shown.getByText(/^Withdrawn by Sanne Visser, \d+ \w+ \d{4}$/),
     ).toBeVisible();
-    fireEvent.click(shown.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     const list = await screen.findByRole("region", {
       name: "Declined and cancelled",
     });
@@ -728,7 +731,9 @@ describe("what a Worker does to their Time off", () => {
       within(list).getByRole("link", { name: /Annual leave, 15 Dec 2026/ }),
     );
 
-    expect(await (await opened()).findByText("Declined")).toBeVisible();
+    const badge = await (await opened()).findByText("Declined");
+    expect(badge).toBeVisible();
+    expect(badge).toHaveClass("bg-red-100");
   });
 });
 
@@ -1475,7 +1480,7 @@ describe("Open Absence", () => {
         "It runs into your Annual leave, 11 Jun 2026 (Approved): those days stay Annual leave and aren’t counted here.",
       ),
     ).toBeVisible();
-    fireEvent.click(shown.getByRole("button", { name: "Close" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
     expect(
       await screen.findByLabelText(
         "Thursday 11 June 2026: Working day, Annual leave (Approved)",

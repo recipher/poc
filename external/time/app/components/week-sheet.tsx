@@ -405,6 +405,8 @@ function DayRow({
               type="button"
               variant="ghost"
               size="sm"
+              // First on its row, its icon lines up with the column.
+              className="text-xs first:-ml-2.5"
               disabled={fetcher.state !== "idle"}
               onClick={(event) => {
                 event.stopPropagation();
