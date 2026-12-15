@@ -195,6 +195,19 @@ export interface TimesheetData {
     now?: Date,
   ): Promise<ExportRow[]>;
   /**
+   * The Account with `accountId`'s Timesheet export from `from` to `to`, at
+   * `now`: its name, and the export rows of each of its Workers among
+   * `managed` (`"all"` for every Worker) who has any, whatever their
+   * Timesheet is now, Archived Workers and leavers included, one Worker
+   * after another by name; and how many of its Workers are among
+   * `managed`, rows or none. None when Time doesn't hold the Account. Who
+   * may export is the route's to ask.
+   */
+  accountExportRows(
+    range: { accountId: string; from: string; to: string; managed: Viewable },
+    now?: Date,
+  ): Promise<{ name: string; workers: number; rows: ExportRow[] } | undefined>;
+  /**
    * Saves a day whole, by the User, at `now`: its Stretches in order of
    * their starts, or Not worked, or neither, emptying it. A save that
    * changes something bumps its version and adds its Change and `Timesheet
@@ -526,6 +539,40 @@ export function createTimesheetData(
         timesheet.missingDays(workerId, now),
       ]);
       return exportRowsOf(worker, days, new Set(missing));
+    },
+
+    async accountExportRows(
+      { accountId, from, to, managed },
+      now = new Date(),
+    ) {
+      if (!ulid.test(accountId)) return undefined;
+      const account = await db
+        .selectFrom("accountCopies")
+        .select("name")
+        .where("id", "=", accountId)
+        .executeTakeFirst();
+      if (!account) return undefined;
+      if (managed !== "all" && managed.length === 0) {
+        return { name: account.name, workers: 0, rows: [] };
+      }
+      const workers = await db
+        .selectFrom("workerCopies")
+        .select("id")
+        .where("accountId", "=", accountId)
+        .$if(managed !== "all", (qb) =>
+          qb.where("id", "=", sql<string>`any(${managed}::text[])`),
+        )
+        .orderBy("name")
+        .orderBy("id")
+        .execute();
+      // A Worker at a time, so an Account's many don't hold the pool.
+      const rows: ExportRow[] = [];
+      for (const { id } of workers) {
+        rows.push(
+          ...(await timesheet.exportRows({ workerId: id, from, to }, now)),
+        );
+      }
+      return { name: account.name, workers: workers.length, rows };
     },
 
     async saveDay(day, now = new Date()) {

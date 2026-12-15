@@ -91,6 +91,7 @@ const noTimesheets: TimesheetData = {
   missingDays: async () => [],
   missingCounts: async () => ({}),
   exportRows: async () => [],
+  accountExportRows: async () => undefined,
   saveDay: async () => ({ ok: false, failure: "readOnly" }),
   sameAs: async () => ({ ok: false, failure: "readOnly" }),
   copyLastWeek: async () => ({ ok: false, failure: "readOnly" }),

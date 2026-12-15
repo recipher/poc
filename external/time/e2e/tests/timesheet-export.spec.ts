@@ -1,6 +1,12 @@
 import { readFile } from "node:fs/promises";
 
-import { timeUrl, today } from "../config.ts";
+import {
+  accountOwnerOf,
+  archivedWorker,
+  timeUrl,
+  today,
+  users,
+} from "../config.ts";
 import { expect, open, test } from "../test.ts";
 
 // A Timesheet export of one Worker (#779): sanne downloads her own from My
@@ -8,8 +14,10 @@ import { expect, open, test } from "../test.ts";
 // Construction's Policy in the Netherlands, from Monday 18 May, four
 // Mondays before the suite's today, and records her days from then to
 // yesterday: Stretches, a night shift, a day Not worked, a Correction by
-// her Account's Owner, and three days left Missing. Nothing here writes,
-// and no other spec touches her Timesheet.
+// her Account's Owner, and three days left Missing. And an Account's
+// (#780): tom filters Team's list to Brightside Homes and downloads its
+// Workers' last week. Nothing here writes, and no other spec touches
+// Sanne's or Callum Reid's Timesheet.
 
 test.use({ user: "sanne" });
 
@@ -76,4 +84,58 @@ test("downloads one Worker's CSV, with its Stretch, Not worked, Missing and Chan
     "330",
     "Recorded",
   ]);
+});
+
+test.describe(`${users.tom.name}, the Owner of ${accountOwnerOf.name}`, () => {
+  test.use({ user: "tom" });
+
+  test("downloads his Account's CSV from Team's list, an Archived Worker's Off Timesheet included", async ({
+    page,
+  }) => {
+    await page.clock.setFixedTime(new Date(`${today}T10:00:00`));
+    await open(page, `${timeUrl}/team`);
+    const list = page.getByRole("region", { name: "Team" });
+    // Unfiltered, the list offers no Export.
+    await expect(list.getByRole("button", { name: "Export" })).toHaveCount(0);
+
+    await list
+      .getByRole("link", { name: `Only ${accountOwnerOf.name}` })
+      .click();
+    await expect(page).toHaveURL(
+      `${timeUrl}/team?account=${accountOwnerOf.id}`,
+    );
+    const filter = list.getByRole("group", { name: "Account" });
+    await expect(filter).toContainText(accountOwnerOf.name);
+    await filter.getByRole("button", { name: "Export" }).click();
+    const dialog = page.getByRole("dialog", { name: "Export timesheet" });
+    // Last week, Monday to Sunday.
+    await dialog.getByLabel("From").fill("2026-06-08");
+    await dialog.getByLabel("To").fill("2026-06-14");
+
+    const [download] = await Promise.all([
+      page.waitForEvent("download"),
+      dialog.getByRole("button", { name: "Download" }).click(),
+    ]);
+    expect(download.suggestedFilename()).toBe(
+      "timesheet-brightside-homes-2026-06-08-to-2026-06-14.csv",
+    );
+    const text = (await readFile(await download.path(), "utf8")).replace(
+      /^\uFEFF/,
+      "",
+    );
+    const rows = text
+      .split("\r\n")
+      .filter(Boolean)
+      .slice(1)
+      .map((line) => line.split(","));
+    expect(new Set(rows.map(([, , account]) => account))).toEqual(
+      new Set([accountOwnerOf.name]),
+    );
+    // Callum Reid, Archived, his Timesheet Off since he recorded last week.
+    const callums = rows.filter(([name]) => name === archivedWorker.name);
+    expect(callums.length).toBeGreaterThan(0);
+    expect(callums.every((row) => row[8] === "Recorded")).toBe(true);
+    // None from another Account: Sanne Visser is Acme Construction's.
+    expect(rows.some(([name]) => name === users.sanne.name)).toBe(false);
+  });
 });
