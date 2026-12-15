@@ -70,6 +70,7 @@ export async function beforeCalendarChange(
 
 /**
  * Recounts the Standing Time off of `workerIds` with days after `today`,
+ * but leave counted in weeks,
  * by the calendar as it now stands in `trx`: rows of days up to today
  * stay, those after are rewritten. Time off whose total changes gets
  * its version bumped, an Edited Change by System with `cause`, and `Time
@@ -93,6 +94,19 @@ export async function recount(
     .where("timeOff.workerId", "in", [...workerIds])
     .where("timeOff.state", "in", standingStates)
     .where("timeOff.lastDay", ">", today)
+    // Leave counted in weeks counts calendar days: no Recount touches it
+    // (ADR 0084).
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom("arrivalTypes")
+            .select("arrivalTypes.unit")
+            .whereRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
+            .whereRef("arrivalTypes.typeId", "=", "timeOff.typeId")
+            .where("arrivalTypes.unit", "=", "weeks"),
+        ),
+      ),
+    )
     .orderBy("timeOff.id")
     .forUpdate()
     .execute();

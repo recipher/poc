@@ -27,6 +27,7 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import { ulid } from "../lib/ulid.ts";
+import { type Arrival, readArrivals } from "./arrivals.server.ts";
 import { readCarryOvers } from "./carry-overs.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
@@ -103,9 +104,16 @@ export interface TimeOffReads {
     to: string,
   ): Promise<TimeOff[]>;
   /**
+   * The Worker with `workerId`'s Arrivals, oldest first, with the setting
+   * each fixed for a Type, those no longer shown too. Only the Worker and
+   * their Approvers may read them: the caller's to ask.
+   */
+  arrivals(workerId: string): Promise<Arrival[]>;
+  /**
    * Each counted day, from `from` to `to`, of the Worker with `workerId`'s
-   * Standing Time off, by date, with its Type and state: what their
-   * Balances are worked out from (ADR 0069). Open Absence's days since its
+   * Standing Time off counted per Leave year or not at all, never for an
+   * Arrival, so always Working days (ADR 0084), by date, with its Type and
+   * state: what their Balances are worked out from (ADR 0069). Open Absence's days since its
    * last write, through `today`, are worked out now (ADR 0066).
    */
   standingDays(
@@ -428,6 +436,8 @@ export function createTimeOffReads(
           ])
           .where("timeOff.workerId", "=", workerId)
           .where("timeOff.state", "in", standingStates)
+          // Leave for an Arrival counts against it alone, in its own unit.
+          .where("timeOff.arrivalId", "is", null)
           .where("timeOffDays.date", ">=", from)
           .where("timeOffDays.date", "<=", to)
           .orderBy("timeOffDays.date")
@@ -539,6 +549,11 @@ export function createTimeOffReads(
           a.workerId.localeCompare(b.workerId) ||
           (a.half === "afternoon" ? 1 : 0) - (b.half === "afternoon" ? 1 : 0),
       );
+    },
+
+    async arrivals(workerId) {
+      if (!ulid.test(workerId)) return [];
+      return readArrivals(db, workerId);
     },
 
     async adjustments(workerId) {

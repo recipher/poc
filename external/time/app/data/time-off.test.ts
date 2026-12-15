@@ -231,6 +231,7 @@ describe("adding Time off", () => {
           id: ulid,
           by: sanneUser,
           typeName: "Annual leave",
+          unit: "days",
           timeOff: {
             id: requested.id,
             workerId: sanne.id,
@@ -348,7 +349,7 @@ describe("refusing Time off", () => {
     ).toEqual({ ok: false, failure: "typeNotOffered" });
   });
 
-  it("refuses a Type counted per Arrival, asked for or recorded, until Time off can be for an Arrival", async () => {
+  it("refuses a Type counted per Arrival asked for, or recorded, with no Arrival", async () => {
     const paternity = await offered("Arrival-only leave", "leave", {
       approval: true,
       backdating: "unlimited",
@@ -365,11 +366,11 @@ describe("refusing Time off", () => {
 
     expect(await addOn(asked)).toEqual({
       ok: false,
-      failure: "typeNotOffered",
+      failure: "arrivalNeeded",
     });
     expect(await data.addTimeOff(asked, today, { recording: true })).toEqual({
       ok: false,
-      failure: "typeNotOffered",
+      failure: "arrivalNeeded",
     });
   });
 
@@ -844,6 +845,7 @@ describe("an Approver deciding a request", () => {
           id: ulid,
           by: tom,
           before: { state: "requested" },
+          unit: "days",
           typeName: "Annual leave",
           timeOff: expect.objectContaining({
             id: requested.id,

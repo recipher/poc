@@ -3,6 +3,7 @@
  * Please do not edit it manually.
  */
 
+import type { ArrivalKind } from "../app/lib/arrivals.ts";
 import type { IsoWeekday } from "../app/lib/days.ts";
 import type {
   ArrivalUnit,
@@ -62,6 +63,33 @@ export interface Adjustments {
   reason: string;
   typeId: string;
   workerId: string;
+}
+
+export interface Arrivals {
+  actualDate: string | null;
+  children: number;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  expectedDate: string;
+  id: string;
+  kind: ArrivalKind;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+  workerId: string;
+}
+
+export interface ArrivalTypes {
+  allowance: Numeric | null;
+  allowanceSeveral: Numeric | null;
+  arrivalId: string;
+  fixedAt: Generated<Timestamp>;
+  mostBlocks: number | null;
+  typeId: string;
+  unit: ArrivalUnit;
+  windowCloses: number;
+  windowClosesUnit: WindowCloseUnit;
+  windowOpensWeeks: number;
 }
 
 export interface CarryOverGoLive {
@@ -190,6 +218,7 @@ export interface PolicyTypes {
 }
 
 export interface TimeOff {
+  arrivalId: string | null;
   countedTo: string | null;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
@@ -273,6 +302,8 @@ export interface WorkingWeekCopies {
 export interface DB {
   accountCopies: AccountCopies;
   adjustments: Adjustments;
+  arrivals: Arrivals;
+  arrivalTypes: ArrivalTypes;
   carryOverGoLive: CarryOverGoLive;
   carryOvers: CarryOvers;
   history: History;

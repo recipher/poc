@@ -1,6 +1,7 @@
 import { askFga } from "@poc/fga/react-router.server";
 import { data, type RouterContextProvider } from "react-router";
 
+import { arrivalKinds, mostChildren, windowRefusalText } from "../lib/arrivals";
 import { isIsoDate, shortDayText } from "../lib/days";
 import { notPermitted } from "../lib/sections.server";
 import {
@@ -11,6 +12,7 @@ import {
 } from "../lib/time-off";
 import {
   mostReasonCharacters,
+  newArrivalChoice,
   oneDayHalves,
   rangeEnds,
   rangeStarts,
@@ -69,7 +71,9 @@ export function spanInput(
 
 /**
  * The Time off the form's `values` give for the Worker with `workerId`,
- * or each wrong field's error, its days as `spanInput` reads them.
+ * or each wrong field's error, its days as `spanInput` reads them. Sent
+ * with `arrival`, it's for that Arrival of theirs, or, `new`, for a new
+ * one of the `kind`, `expectedDate` and `children` sent.
  */
 export function timeOffInput(
   workerId: string,
@@ -77,17 +81,54 @@ export function timeOffInput(
 ): { ok: true; value: NewTimeOff } | { ok: false; errors: Errors } {
   const { typeId = "" } = values;
   const span = spanInput(values);
-  if (!typeId) {
-    return {
-      ok: false,
-      errors: {
-        typeId: timeOffMessages.typeId,
-        ...(span.ok ? {} : span.errors),
-      },
-    };
+  const arrival = arrivalInput(values);
+  const errors: Errors = {
+    ...(typeId ? {} : { typeId: timeOffMessages.typeId }),
+    ...(span.ok ? {} : span.errors),
+    ...(arrival.ok ? {} : arrival.errors),
+  };
+  if (!span.ok || !arrival.ok || !typeId) return { ok: false, errors };
+  return {
+    ok: true,
+    value: { workerId, typeId, ...span.value, ...arrival.value },
+  };
+}
+
+/**
+ * The Arrival the form's `values` give, if any: one of the Worker's by
+ * its id, or a new one, whose kind, expected date and number of children
+ * must all be given. Or each wrong field's error.
+ */
+function arrivalInput(
+  values: Record<string, string>,
+):
+  | { ok: true; value: Pick<NewTimeOff, "arrivalId" | "newArrival"> }
+  | { ok: false; errors: Errors } {
+  const { arrival = "" } = values;
+  if (arrival === "") return { ok: true, value: {} };
+  if (arrival !== newArrivalChoice) {
+    return { ok: true, value: { arrivalId: arrival } };
   }
-  if (!span.ok) return span;
-  return { ok: true, value: { workerId, typeId, ...span.value } };
+  const { expectedDate = "", children = "" } = values;
+  const count = Number(children);
+  const errors: Errors = {};
+  if (!isIsoDate(expectedDate)) {
+    errors.expectedDate = timeOffMessages.expectedDate;
+  }
+  if (!Number.isInteger(count) || count < 1 || count > mostChildren) {
+    errors.children = timeOffMessages.children;
+  }
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
+  return {
+    ok: true,
+    value: {
+      newArrival: {
+        kind: oneOf(arrivalKinds, values.kind, "birth"),
+        expectedDate,
+        children: count,
+      },
+    },
+  };
 }
 
 /**
@@ -258,6 +299,22 @@ export function refusalText(
       return {
         form: "Only days still to come can be given back: adding or moving days is a new request",
       };
+    case "arrivalNeeded":
+      return { arrival: timeOffMessages.arrival };
+    case "arrivalNotFound":
+      return {
+        arrival: `That arrival isn’t ${own ? "yours" : "theirs"}: choose another`,
+      };
+    case "notPerArrival":
+      return { arrival: `${typeName ?? "That Type"} isn’t for an arrival` };
+    case "noHalfDays":
+      return {
+        form: `${typeName ?? "It"} counts in weeks, so it has no Half days`,
+      };
+    case "outsideWindow":
+      return {
+        form: windowRefusalText(typeName ?? "Leave", result.window, result),
+      };
     case "workerNotFound":
     case "notFound":
       throw data(null, { status: 404 });
@@ -349,11 +406,7 @@ export async function ownTimeOffAction(
       if (!input.ok) return refused(input.errors);
       const result = await timeOff.addTimeOff(input.value, today);
       if (result.ok) return saved;
-      const typeName =
-        result.failure === "tooFarBack"
-          ? await typeNameOf(input.value.typeId)
-          : undefined;
-      return refused(refusalText(result, typeName));
+      return refused(refusalText(result, await typeNameOf(input.value.typeId)));
     }
     case "change-time-off": {
       const span = spanInput(values);
@@ -363,10 +416,8 @@ export async function ownTimeOffAction(
         today,
       );
       if (result.ok) return saved;
-      const typeName =
-        result.failure === "tooFarBack"
-          ? (await timeOff.ownTimeOff(workerId, id, today))?.timeOff.typeName
-          : undefined;
+      const typeName = (await timeOff.ownTimeOff(workerId, id, today))?.timeOff
+        .typeName;
       return refused(refusalText(result, typeName));
     }
     case "end-time-off": {
@@ -501,7 +552,9 @@ export async function approverTimeOffAction(
         today,
       );
       if (result.ok) return saved;
-      return refused(refusalText(result, undefined, "their"));
+      const typeName = (await timeOff.ownTimeOff(workerId, id, today))?.timeOff
+        .typeName;
+      return refused(refusalText(result, typeName, "their"));
     }
     case "cancel-time-off": {
       await may("can_decide_time");

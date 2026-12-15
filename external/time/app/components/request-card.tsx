@@ -4,7 +4,6 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 import { useFetcher } from "react-router";
 
-import { daysText } from "../lib/policies";
 import type { RequestToDecideView } from "../lib/requests-to-decide.server";
 import { spanText } from "../lib/time-off";
 import {
@@ -66,9 +65,10 @@ export function RequestCard({
           {dates}
           <span className="text-muted-foreground">
             {" · "}
-            {daysText(request.days ?? 0)}
+            {request.daysText}
           </span>
         </p>
+        {request.arrival && <p>{request.arrival}</p>}
       </div>
       <div className="flex flex-col gap-1">
         {request.counts ? (

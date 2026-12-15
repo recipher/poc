@@ -129,6 +129,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     year,
     bounds,
     balances,
+    arrivals,
     today,
     calendar,
     timeOff,
@@ -335,6 +336,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
               calendar={calendar}
               today={today}
               balances={balances}
+              arrivals={arrivals}
               employed={employed}
               draft={draft}
               onDraftChange={setDraft}

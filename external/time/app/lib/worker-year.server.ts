@@ -3,6 +3,7 @@ import { data, redirect, type RouterContextProvider } from "react-router";
 import { policiesDataContext } from "../data/policies.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { timeDataContext } from "../data/workers.server";
+import { arrivalText } from "./arrivals";
 import { balancesOf } from "./balances";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
@@ -28,7 +29,8 @@ import { workingCalendarOf } from "./working-days";
  * Not found for a Worker Time doesn't hold or a `:year` that isn't a year.
  * An opened id the Worker has no Time off with drops the parameter
  * quietly; one in another Leave year, or with no `:year`, goes to that
- * Leave year's address, keeping the query.
+ * Leave year's address, keeping the query. Their Arrivals, each with the
+ * setting it fixed for a Type, for the form's "Which arrival?".
  */
 export async function workerYearOf(
   context: Readonly<RouterContextProvider>,
@@ -89,6 +91,7 @@ export async function workerYearOf(
     before,
     after,
     held,
+    arrivals,
   ] = await Promise.all([
     context.get(timeDataContext).workingCalendarInput(workerId, years),
     context.get(policiesDataContext).listTypes(),
@@ -117,6 +120,7 @@ export async function workerYearOf(
           today,
         ),
     timeOffData.heldHolidays(workerId),
+    timeOffData.arrivals(workerId),
   ]);
   if (!input) throw data(null, { status: 404 });
   const floatingInto = held && floatingOf(policy, held);
@@ -128,17 +132,30 @@ export async function workerYearOf(
       typeName: typeNames.get(typeId) ?? "Time off",
     }));
   const employed = { startDate, leavingDate };
-  // Time off can't be for an Arrival yet (#819), so a Type counted per
-  // Arrival isn't offered in the form.
-  const offered = policy.types
-    .filter(({ settings }) => settings.counting.per !== "arrival")
-    .map(({ type, settings }): OfferedType => ({
+  const arrivalOf = (arrivalId: string | null) => {
+    const arrival = arrivals.find(({ id }) => id === arrivalId);
+    return arrival ? { arrival: arrivalText(arrival) } : {};
+  };
+  const offered = policy.types.map(
+    ({ type, settings: { counting, ...settings } }): OfferedType => ({
       id: type.id,
       name: type.name,
       family: type.family,
       approval: settings.approval,
       backdating: settings.backdating,
-    }));
+      ...(counting.per === "arrival"
+        ? {
+            arrival: {
+              unit: counting.unit,
+              allowance: counting.allowance,
+              allowanceForSeveral: counting.allowanceForSeveral,
+              window: counting.window,
+              mostBlocks: counting.mostBlocks,
+            },
+          }
+        : {}),
+    }),
+  );
   const shownTypes = new Set([
     ...offered.map(({ id }) => id),
     ...standing.map(({ typeId }) => typeId),
@@ -173,6 +190,19 @@ export async function workerYearOf(
     ),
     calendar: workingCalendarOf(input),
     offered,
+    // Theirs, so for the Worker and their Approvers alone: the pages that
+    // read this ask `owner` or `can_manage_time` first.
+    arrivals: arrivals.map(
+      ({ id, kind, children, expectedDate, actualDate, shown, types }) => ({
+        id,
+        kind,
+        children,
+        expectedDate,
+        actualDate,
+        shown,
+        types,
+      }),
+    ),
     timeOff: standing.map((piece) => ({
       ...piece,
       colour: colours[piece.typeId] ?? 0,
@@ -180,6 +210,7 @@ export async function workerYearOf(
     declinedAndCancelled: settled,
     opened: opened && {
       ...opened.timeOff,
+      ...arrivalOf(opened.timeOff.arrivalId),
       ...(opened.open ? { open: opened.open } : {}),
       colour: colours[opened.timeOff.typeId] ?? 0,
       history: historyLines(opened.history),

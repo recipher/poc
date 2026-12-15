@@ -13,11 +13,22 @@ import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useId, useState } from "react";
 import { useFetcher } from "react-router";
 
+import { Input } from "@poc/ui/components/input";
+
+import {
+  allowanceOf,
+  arrivalLeavesText,
+  type ArrivalShown,
+  arrivalWindowOf,
+  countedText,
+  outsideWindowOf,
+  windowRefusalText,
+} from "../lib/arrivals";
 import { type Balance, leavesOf, leavesText } from "../lib/balances";
-import { isIsoDate, shortDayText } from "../lib/days";
+import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
 import { daysText, families, familyNames } from "../lib/policies";
 import {
-  countTimeOff,
+  countTimeOffIn,
   type EmployedDays,
   earliestFirstDay,
   mayBeOpen,
@@ -26,12 +37,16 @@ import {
   type TimeOffSpan,
 } from "../lib/time-off";
 import {
+  type ArrivalDraft,
   defaultTypeOf,
+  emptyArrival,
+  newArrivalChoice,
   type OfferedType,
   type TimeOffField,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
 import type { WorkingCalendar } from "../lib/working-days";
+import { NewArrivalFields, WhichArrival, WhoSees } from "./arrival-fields";
 
 /** The days a form is for, as the calendar or its pickers give them. */
 export interface TimeOffDraft {
@@ -58,12 +73,22 @@ export interface TimeOffDraft {
  * Recording for the Worker `recordingFor` names, as an Approver, Leave is
  * Approved as recorded, and it warns where the Worker couldn't have
  * entered it themself, further back than the Type's backdating limit.
+ *
+ * A Type counted per Arrival (ADRs 0083, 0084) asks "Which arrival?",
+ * offering the Worker's `arrivals` or a new one, whose kind, expected date
+ * and number of children it takes, saying who will see it. In weeks it
+ * takes a first day and a number of weeks, filling in the last day, which
+ * can be changed, and has no Half days. It says what it counts, what that
+ * leaves and the last day to take it, by the setting the Arrival fixed for
+ * the Type or, until then, the Policy's, and refuses days outside the
+ * Window, as the server does.
  */
 export function TimeOffForm({
   types,
   calendar,
   today,
   balances = [],
+  arrivals = [],
   employed,
   draft,
   onDraftChange,
@@ -77,6 +102,8 @@ export function TimeOffForm({
   today: string;
   /** The Worker's Balances in the Leave years a request may fall in. */
   balances?: readonly Balance[];
+  /** The Worker's Arrivals, for a Type counted per Arrival. */
+  arrivals?: readonly ArrivalShown[];
   /** The Worker's Start date and Leaving date, between which days are picked. */
   employed?: EmployedDays;
   draft: TimeOffDraft;
@@ -104,8 +131,32 @@ export function TimeOffForm({
   const [from, setFrom] = useState("morning");
   const [to, setTo] = useState("end");
   const [openChosen, setOpenChosen] = useState(false);
+  const [which, setWhich] = useState(
+    () =>
+      [...arrivals].reverse().find(({ shown }) => shown)?.id ??
+      newArrivalChoice,
+  );
+  const [fresh, setFresh] = useState<ArrivalDraft>(emptyArrival);
+  const [weeks, setWeeks] = useState("");
 
   const { firstDay, lastDay } = draft;
+  const perArrival = type?.arrival;
+  const arrival =
+    perArrival && which !== newArrivalChoice
+      ? arrivals.find(({ id }) => id === which)
+      : undefined;
+  const fixed = arrival?.types.find(({ typeId }) => typeId === type?.id);
+  const setting = fixed?.setting ?? perArrival;
+  const inWeeks = setting?.unit === "weeks";
+  const arrivalDates = arrival ?? {
+    expectedDate: fresh.expectedDate,
+    actualDate: null,
+  };
+  const window =
+    setting && isIsoDate(arrivalDates.expectedDate)
+      ? arrivalWindowOf(arrivalDates, setting)
+      : undefined;
+  const children = arrival?.children ?? Number(fresh.children);
   const openOffered =
     type !== undefined &&
     isIsoDate(firstDay) &&
@@ -122,19 +173,53 @@ export function TimeOffForm({
           startsAfternoon: from === "afternoon",
           endsMorning: false,
         }
-      : {
-          firstDay,
-          lastDay,
-          startsAfternoon: oneDay ? half === "afternoon" : from === "afternoon",
-          endsMorning: oneDay ? half === "morning" : to === "midday",
-        };
+      : inWeeks
+        ? { firstDay, lastDay, startsAfternoon: false, endsMorning: false }
+        : {
+            firstDay,
+            lastDay,
+            startsAfternoon: oneDay
+              ? half === "afternoon"
+              : from === "afternoon",
+            endsMorning: oneDay ? half === "morning" : to === "midday",
+          };
   const problem = span && spanProblem(span);
-  const counted = span && !problem ? countTimeOff(calendar, span) : undefined;
+  const counted =
+    span && !problem
+      ? countTimeOffIn(setting?.unit ?? "days", calendar, span)
+      : undefined;
   const passedOver = counted && passedOverText(counted.passedOver);
   const leaves =
-    counted && type
+    counted && type && !perArrival
       ? leavesText(type.name, leavesOf(balances, type.id, counted.days))
       : undefined;
+  const outsideWindow =
+    span && window ? outsideWindowOf(span, window) : undefined;
+  const refusal =
+    outsideWindow && window && type
+      ? windowRefusalText(type.name, window, outsideWindow)
+      : undefined;
+  const arrivalLeaves =
+    counted && setting && window && !refusal
+      ? arrivalLeavesText({
+          unit: setting.unit,
+          allowance: allowanceOf(setting, children > 0 ? children : 1),
+          counted: fixed?.counted ?? 0,
+          asking: counted.total,
+          window,
+        })
+      : undefined;
+  const countedWords = (total: number) =>
+    setting ? countedText(total, setting.unit) : daysText(total);
+  /** The last day `n` weeks from the first day fill in. */
+  const fromWeeks = (first: string, n: string) =>
+    Number(n) > 0 && isIsoDate(first) ? addDays(first, 7 * Number(n) - 1) : "";
+  const spanDays =
+    isIsoDate(firstDay) && isIsoDate(lastDay) && lastDay >= firstDay
+      ? dayNumber(lastDay) - dayNumber(firstDay) + 1
+      : 0;
+  const shownWeeks =
+    spanDays > 0 ? (spanDays % 7 === 0 ? String(spanDays / 7) : "") : weeks;
   const earliest =
     recordingFor !== undefined && type
       ? earliestFirstDay(type.backdating, today)
@@ -162,7 +247,12 @@ export function TimeOffForm({
       className="flex flex-col gap-4"
     >
       <input type="hidden" name="intent" value="add-time-off" />
-      <div className="grid grid-cols-2 gap-3">
+      <div
+        className={cn(
+          "grid gap-3",
+          inWeeks ? "grid-cols-[1fr_5rem_1fr]" : "grid-cols-2",
+        )}
+      >
         <Field id={`${id}-first`} label="First day" error={errors.firstDay}>
           <DatePicker
             id={`${id}-first`}
@@ -173,13 +263,36 @@ export function TimeOffForm({
             onValueChange={(value) =>
               onDraftChange({
                 firstDay: value,
-                lastDay: lastDay === "" || lastDay < value ? value : lastDay,
+                lastDay:
+                  inWeeks && (spanDays > 0 || Number(weeks) > 0)
+                    ? spanDays > 0
+                      ? addDays(value, spanDays - 1)
+                      : fromWeeks(value, weeks)
+                    : lastDay === "" || lastDay < value
+                      ? value
+                      : lastDay,
               })
             }
             required
             aria-invalid={errors.firstDay ? true : undefined}
           />
         </Field>
+        {inWeeks && (
+          <Field id={`${id}-weeks`} label="Weeks">
+            <Input
+              id={`${id}-weeks`}
+              type="number"
+              min={1}
+              placeholder={spanDays > 0 ? "–" : ""}
+              value={shownWeeks}
+              onChange={(event) => {
+                setWeeks(event.target.value);
+                const last = fromWeeks(firstDay, event.target.value);
+                if (last) onDraftChange({ firstDay, lastDay: last });
+              }}
+            />
+          </Field>
+        )}
         {!open && (
           <Field id={`${id}-last`} label="Last day" error={errors.lastDay}>
             <DatePicker
@@ -224,6 +337,27 @@ export function TimeOffForm({
           </SelectContent>
         </Select>
       </Field>
+      {perArrival && (
+        <>
+          <WhichArrival
+            arrivals={arrivals}
+            value={which}
+            onChange={setWhich}
+            error={errors.arrival}
+          />
+          {which === newArrivalChoice && (
+            <>
+              <NewArrivalFields
+                id={id}
+                value={fresh}
+                onChange={setFresh}
+                errors={errors}
+              />
+              <WhoSees recordingFor={recordingFor} />
+            </>
+          )}
+        </>
+      )}
       {openOffered && (
         <label className="flex items-center gap-2 text-sm">
           <input
@@ -237,7 +371,7 @@ export function TimeOffForm({
             : "They don’t know when they’ll be back"}
         </label>
       )}
-      {open ? (
+      {inWeeks ? null : open ? (
         <Choice
           name="from"
           legend="Starts"
@@ -293,13 +427,23 @@ export function TimeOffForm({
         ) : counted ? (
           <>
             <p>
-              Counts <strong>{daysText(counted.total)}</strong>
-              {open
-                ? ` so far, growing each Working day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
-                : counted.total === 0 && ": it has no Working days"}
+              Counts <strong>{countedWords(counted.total)}</strong>
+              {inWeeks
+                ? ", weekends and Holidays included"
+                : open
+                  ? ` so far, growing each Working day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
+                  : counted.total === 0 && ": it has no Working days"}
             </p>
             {passedOver && (
               <p className="text-muted-foreground">Not counted: {passedOver}</p>
+            )}
+            {refusal && (
+              <p role="alert" className="font-medium text-destructive">
+                {refusal}
+              </p>
+            )}
+            {arrivalLeaves && (
+              <p className="text-muted-foreground">{arrivalLeaves}</p>
             )}
             {leaves?.leaves.map((sentence) => (
               <p key={sentence} className="text-muted-foreground">
@@ -344,7 +488,10 @@ export function TimeOffForm({
         <Button type="button" variant="ghost" onClick={onCancel}>
           Cancel
         </Button>
-        <Button type="submit" disabled={fetcher.state !== "idle"}>
+        <Button
+          type="submit"
+          disabled={fetcher.state !== "idle" || refusal !== undefined}
+        >
           {recordingFor !== undefined
             ? type?.family === "absence"
               ? "Record absence"

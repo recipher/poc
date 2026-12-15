@@ -197,6 +197,107 @@ describe("time_app", () => {
     ]);
   });
 
+  it("can add to and change Arrivals, and add the settings they fix, but never delete either or change a setting fixed, nor any Time off's Arrival", async () => {
+    await grantAppRole(owner, "time", "time_app");
+
+    const { rows } = await sql<{
+      table: string;
+      inserts: boolean;
+      updates: boolean;
+      deletes: boolean;
+    }>`
+      select t as table,
+        has_table_privilege('time_app', t, 'insert') as inserts,
+        has_table_privilege('time_app', t, 'update') as updates,
+        has_table_privilege('time_app', t, 'delete') as deletes
+      from unnest(array['arrival_types', 'arrivals']) as t
+      order by t
+    `.execute(owner);
+    expect(rows).toEqual([
+      { table: "arrivals", inserts: true, updates: true, deletes: false },
+      { table: "arrival_types", inserts: true, updates: true, deletes: false },
+    ]);
+
+    const by = JSON.stringify({ id: "system", name: "System", email: "" });
+    const workerId = "01KH00000000000000000000AW";
+    const arrivalId = "01KH00000000000000000000AR";
+    const typeId = "01KH00000000000000000000AT";
+    await sql`insert into types (id, name, family, created_by, updated_by) values (${typeId}, 'Arrival roles leave', 'leave', ${by}, ${by})`.execute(
+      owner,
+    );
+    await app
+      .insertInto("arrivals")
+      .values({
+        id: arrivalId,
+        workerId,
+        kind: "birth",
+        children: 1,
+        expectedDate: "2027-03-10",
+        createdBy: { id: "system", name: "System", email: "" },
+        updatedBy: { id: "system", name: "System", email: "" },
+      })
+      .execute();
+    await app
+      .insertInto("arrivalTypes")
+      .values({
+        arrivalId,
+        typeId,
+        unit: "weeks",
+        allowance: "52",
+        windowOpensWeeks: 11,
+        windowCloses: 1,
+        windowClosesUnit: "years",
+      })
+      .execute();
+    // Written once: not even the owner changes it.
+    await expect(
+      owner
+        .updateTable("arrivalTypes")
+        .set({ allowance: "26" })
+        .where("arrivalId", "=", arrivalId)
+        .execute(),
+    ).rejects.toThrow(/never changed/);
+    const timeOffId = "01KH00000000000000000000A1";
+    await app
+      .insertInto("timeOff")
+      .values({
+        id: timeOffId,
+        workerId,
+        typeId,
+        arrivalId,
+        state: "requested",
+        firstDay: "2027-03-01",
+        lastDay: "2027-03-07",
+        createdBy: { id: "system", name: "System", email: "" },
+        updatedBy: { id: "system", name: "System", email: "" },
+      })
+      .execute();
+    await expect(
+      app
+        .updateTable("timeOff")
+        .set({ arrivalId: null })
+        .where("id", "=", timeOffId)
+        .execute(),
+    ).rejects.toThrow(/never changes/);
+    // Another Worker's Arrival is no Time off's.
+    await expect(
+      app
+        .insertInto("timeOff")
+        .values({
+          id: "01KH00000000000000000000A2",
+          workerId: "01KH00000000000000000000AX",
+          typeId,
+          arrivalId,
+          state: "requested",
+          firstDay: "2027-03-01",
+          lastDay: "2027-03-07",
+          createdBy: { id: "system", name: "System", email: "" },
+          updatedBy: { id: "system", name: "System", email: "" },
+        })
+        .execute(),
+    ).rejects.toThrow(/time_off_arrival_worker_fkey/);
+  });
+
   it("can add to and change Timesheet days but never delete them", async () => {
     await grantAppRole(owner, "time", "time_app");
 

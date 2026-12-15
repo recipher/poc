@@ -29,6 +29,7 @@ import {
   announceChanged,
   lockWorker,
 } from "./time-off-core.server.ts";
+import type { OutsideWindowFailure } from "./own-time-off.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
 import {
   type OwnTimeOffChange,
@@ -46,7 +47,9 @@ import {
  * (`unchanged`); it would count no Working day (`noWorkingDays`); it
  * would share a half day with `other` Standing Time off (`overlaps`); or
  * it would newly cover a day before the Start date or after the Leaving
- * date (`beforeStartDate`, `afterLeavingDate`).
+ * date (`beforeStartDate`, `afterLeavingDate`); or, for leave for an
+ * Arrival, newly cover a day outside its Window (`outsideWindow`) or,
+ * counted in weeks, have a Half day (`noHalfDays`).
  */
 export type CorrectTimeOffResult =
   | Result<
@@ -57,8 +60,10 @@ export type CorrectTimeOffResult =
       | "notASpan"
       | "unchanged"
       | "noWorkingDays"
+      | "noHalfDays"
     >
   | { ok: false; failure: "overlaps"; other: OverlappingTimeOff }
+  | OutsideWindowFailure
   | OutsideEmploymentFailure;
 
 /**
