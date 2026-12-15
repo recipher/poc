@@ -363,7 +363,7 @@ function AdjustmentForm({
             name="days"
             id={`${id}-days`}
             label="Days"
-            hint="In halves: 2 to add, or -1.5 to take away"
+            hint="In half days: 2 to add, or -1.5 to take away"
             error={errors.days}
           >
             {(control) => (

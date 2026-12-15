@@ -303,7 +303,7 @@ describe("a Policy's grid", () => {
     });
     fireEvent.click(set);
     fireEvent.click(
-      (await dialog()).getByRole("button", { name: "Use Default’s" }),
+      (await dialog()).getByRole("button", { name: "Use Default" }),
     );
 
     expect(
@@ -375,7 +375,7 @@ describe("a Policy's grid", () => {
 
     fireEvent.click(set);
     form = await dialog();
-    fireEvent.click(form.getByRole("button", { name: "Use Default’s" }));
+    fireEvent.click(form.getByRole("button", { name: "Use Default" }));
 
     expect(
       await (
@@ -610,7 +610,7 @@ describe("a Type's Protected days", () => {
     const form = await dialog();
     expect(
       form.getByText(
-        "“Use Default’s” drops all of Lasting leave’s settings here, its Protected days too.",
+        "“Use Default” drops all of Lasting leave’s settings here, its Protected days too.",
       ),
     ).toBeVisible();
     fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
@@ -1060,7 +1060,7 @@ describe("a Policy's Holidays", () => {
       ).findByRole("button", { name: "Holidays: Fixed" }),
     );
     form = await dialog();
-    fireEvent.click(form.getByRole("button", { name: "Use Default’s" }));
+    fireEvent.click(form.getByRole("button", { name: "Use Default" }));
     expect(
       await (
         await grid("Tanzania")
@@ -1295,7 +1295,7 @@ describe("a Policy's Timesheet", () => {
       ).findByRole("button", { name: "Timesheet: Optional" }),
     );
     form = await dialog();
-    fireEvent.click(form.getByRole("button", { name: "Use Default’s" }));
+    fireEvent.click(form.getByRole("button", { name: "Use Default" }));
     expect(
       await (
         await grid("Jamaica")
