@@ -2,6 +2,7 @@ import { useNudges } from "@poc/nudge/react-router";
 import { redirect } from "react-router";
 
 import { MissingDays } from "../components/missing-days";
+import { TimesheetExport } from "../components/timesheet-export";
 import { WeekSheet } from "../components/week-sheet";
 import { saveDayAction } from "../data/timesheet-actions.server";
 import { timesheetDataContext } from "../data/timesheet.server";
@@ -68,7 +69,8 @@ const periodHref = (period: Period) =>
 
 /**
  * My timesheet: the Worker's Week sheet, read-only when their Timesheet is
- * Off or they're Archived, under their Missing days, each opening its week. It refetches when a Nudge names the Worker
+ * Off or they're Archived, under their Missing days, each opening its
+ * week, with an Export of it. It refetches when a Nudge names the Worker
  * (ADR 0068).
  */
 export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
@@ -77,13 +79,16 @@ export default function MyTimesheet({ loaderData }: Route.ComponentProps) {
   useNudges({ kinds: ["worker"], id: workerId });
   return (
     <main className="flex flex-col gap-4 p-6">
-      <div className="flex flex-col gap-1">
-        <h1 className="text-2xl font-semibold">My timesheet</h1>
-        <p className="text-sm text-muted-foreground">
-          {writable
-            ? `${timesheet}. Click a day to record when you worked.`
-            : "Your timesheet is read-only."}
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h1 className="text-2xl font-semibold">My timesheet</h1>
+          <p className="text-sm text-muted-foreground">
+            {writable
+              ? `${timesheet}. Click a day to record when you worked.`
+              : "Your timesheet is read-only."}
+          </p>
+        </div>
+        <TimesheetExport of={{ worker: workerId }} today={today} />
       </div>
       <MissingDays
         missing={missing}

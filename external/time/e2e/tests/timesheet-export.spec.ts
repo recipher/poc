@@ -1,0 +1,79 @@
+import { readFile } from "node:fs/promises";
+
+import { timeUrl, today } from "../config.ts";
+import { expect, open, test } from "../test.ts";
+
+// A Timesheet export of one Worker (#779): sanne downloads her own from My
+// timesheet. The seed makes her Timesheet Required, through Acme
+// Construction's Policy in the Netherlands, from Monday 18 May, four
+// Mondays before the suite's today, and records her days from then to
+// yesterday: Stretches, a night shift, a day Not worked, a Correction by
+// her Account's Owner, and three days left Missing. Nothing here writes,
+// and no other spec touches her Timesheet.
+
+test.use({ user: "sanne" });
+
+test("downloads one Worker's CSV, with its Stretch, Not worked, Missing and Changed rows", async ({
+  page,
+}) => {
+  await page.clock.setFixedTime(new Date(`${today}T10:00:00`));
+  await open(page, `${timeUrl}/my-timesheet`);
+  const missing = page.getByRole("region", { name: "Missing" });
+  await expect(missing).toContainText("3 days need a record.");
+
+  await page.getByRole("button", { name: "Export" }).click();
+  const dialog = page.getByRole("dialog", { name: "Export timesheet" });
+  // The previous calendar month, To no later than today.
+  await expect(dialog.getByLabel("From")).toHaveValue("2026-05-01");
+  await expect(dialog.getByLabel("To")).toHaveValue("2026-05-31");
+  await expect(dialog.getByLabel("To")).toHaveAttribute("max", today);
+  await dialog.getByLabel("To").fill(today);
+
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    dialog.getByRole("button", { name: "Download" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe(
+    `timesheet-sanne-visser-2026-05-01-to-${today}.csv`,
+  );
+  const text = (await readFile(await download.path(), "utf8")).replace(
+    /^\uFEFF/,
+    "",
+  );
+  const [header, ...lines] = text.split("\r\n").filter(Boolean);
+  expect(header).toBe(
+    "Worker,Worker reference,Account,Date,Start,End,Ends next day,Minutes worked,Day status,Time off,Changed",
+  );
+  const rows = lines.map((line) => line.split(","));
+
+  // Hers alone, and none before her Required date needs a record.
+  expect(
+    new Set(rows.map(([name, , account]) => `${name} ${account}`)),
+  ).toEqual(new Set(["Sanne Visser Acme Construction"]));
+  expect(rows.every(([, , , date]) => date! >= "2026-05-18")).toBe(true);
+
+  const withStatus = (status: string) =>
+    rows.filter((row) => row[8] === status);
+  // A Stretch, and the night shift ending the next day.
+  expect(withStatus("Recorded")).toContainEqual(
+    expect.arrayContaining(["08:30", "17:00", "No", "510", "Recorded"]),
+  );
+  expect(withStatus("Recorded")).toContainEqual(
+    expect.arrayContaining(["22:00", "06:00", "Yes", "480", "Recorded"]),
+  );
+  // A day Not worked.
+  expect(withStatus("Not worked")).toHaveLength(1);
+  expect(withStatus("Not worked")[0]!.slice(4, 8)).toEqual(["", "", "", "0"]);
+  // The three Missing days, as the page lists them.
+  expect(withStatus("Missing")).toHaveLength(3);
+  // The Owner's Correction, which left at 14:00: Changed.
+  const changed = rows.filter((row) => row[10] === "Yes");
+  expect(changed).toHaveLength(1);
+  expect(changed[0]!.slice(4, 9)).toEqual([
+    "08:30",
+    "14:00",
+    "No",
+    "330",
+    "Recorded",
+  ]);
+});

@@ -26,6 +26,7 @@ import type { DB } from "../../db/types.ts";
 import { addDays, isIsoDate } from "../lib/days.ts";
 import { resolveTimesheet, stackOf } from "../lib/effective-policy.ts";
 import { daysThatMayBeMissing, missingDays } from "../lib/missing-days.ts";
+import { type ExportRow, exportRowsOf } from "../lib/timesheet-export.ts";
 import type { Timesheet } from "../lib/policies.ts";
 import { halvesOn, type StandingState } from "../lib/time-off.ts";
 import {
@@ -183,6 +184,16 @@ export interface TimesheetData {
     managed: Viewable,
     counting: { since: string; own?: string | undefined; now?: Date },
   ): Promise<Record<string, number>>;
+  /**
+   * The Worker with `workerId`'s Timesheet export rows from `from` to `to`,
+   * at `now` (`exportRowsOf`): each Stretch, each day Not worked, and each
+   * Missing day, none outside their employment; none when Time doesn't
+   * hold them. Who may export is the route's to ask.
+   */
+  exportRows(
+    range: { workerId: string; from: string; to: string },
+    now?: Date,
+  ): Promise<ExportRow[]>;
   /**
    * Saves a day whole, by the User, at `now`: its Stretches in order of
    * their starts, or Not worked, or neither, emptying it. A save that
@@ -495,6 +506,26 @@ export function createTimesheetData(
         ),
       );
       return Object.fromEntries(counts.filter(([, count]) => count > 0));
+    },
+
+    async exportRows({ workerId, from, to }, now = new Date()) {
+      if (!ulid.test(workerId)) return [];
+      const worker = await db
+        .selectFrom("workerCopies")
+        .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+        .select([
+          "workerCopies.id",
+          "workerCopies.name",
+          "accountCopies.name as account",
+        ])
+        .where("workerCopies.id", "=", workerId)
+        .executeTakeFirst();
+      if (!worker) return [];
+      const [days, missing] = await Promise.all([
+        timesheet.days(workerId, from, to),
+        timesheet.missingDays(workerId, now),
+      ]);
+      return exportRowsOf(worker, days, new Set(missing));
     },
 
     async saveDay(day, now = new Date()) {

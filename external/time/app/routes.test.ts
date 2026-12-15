@@ -114,6 +114,7 @@ describe("Time's routes", () => {
     ],
     ["/workers", ["routes/workers-redirect.tsx"]],
     ["/workers/x", ["routes/worker-redirect.tsx"]],
+    ["/timesheet-export", ["routes/timesheet-export.ts"]],
     ["/nudges/token", ["routes/nudge-token.ts"]],
     ["/auth/callback", ["routes/auth.ts"]],
   ])("serve %s", (path, files) => {
