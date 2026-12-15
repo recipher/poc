@@ -83,6 +83,7 @@ export function TimeOffDetail({
   timeOff,
   calendar,
   today,
+  onClose,
   approver,
   children,
 }: {
@@ -90,6 +91,7 @@ export function TimeOffDetail({
   /** The Worker's Working days, to count changed dates before they're sent. */
   calendar: WorkingCalendar;
   today: string;
+  onClose: () => void;
   /** On a Worker's page in Team: what the Approver may do, and to whom. */
   approver?: {
     may: ApproverMay;
@@ -270,6 +272,11 @@ export function TimeOffDetail({
             : "Nothing more can happen to this: ask again with a new request."}
         </p>
       )}
+      <div className="flex justify-end">
+        <Button size="sm" variant="ghost" onClick={onClose}>
+          Close
+        </Button>
+      </div>
     </section>
   );
 }

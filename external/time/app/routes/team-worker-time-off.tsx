@@ -287,6 +287,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
               timeOff={opened}
               calendar={calendar}
               today={today}
+              onClose={() => open(undefined)}
               {...(may
                 ? {
                     approver: { may, workerName: worker.name, onOpen: open },

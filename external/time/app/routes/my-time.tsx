@@ -175,6 +175,7 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
       timeOff={opened}
       calendar={calendar}
       today={today}
+      onClose={() => open(undefined)}
     />
   );
 
