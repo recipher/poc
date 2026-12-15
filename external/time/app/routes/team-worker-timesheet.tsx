@@ -2,6 +2,7 @@ import { askFga } from "@poc/fga/react-router.server";
 import { data, Link, useLocation } from "react-router";
 
 import { MissingDays } from "../components/missing-days";
+import { TimesheetExport } from "../components/timesheet-export";
 import { WeekSheet } from "../components/week-sheet";
 import { approverSaveDayAction } from "../data/timesheet-actions.server";
 import { timesheetDataContext } from "../data/timesheet.server";
@@ -77,7 +78,8 @@ export async function action({ request, params, context }: Route.ActionArgs) {
 
 /**
  * The Worker's Week sheet, as My timesheet shows it, under every Missing
- * day of theirs, each opening its week, keeping Team's query. On the
+ * day of theirs, each opening its week, keeping Team's query, with an
+ * Export of it. On the
  * User's own page it's read-only and points to My timesheet. It refetches
  * on the Worker's Nudge, which the Worker's page listens for (ADR 0068).
  */
@@ -106,25 +108,28 @@ export default function TeamWorkerTimesheet({
 
   return (
     <div className="flex flex-col gap-4">
-      {own ? (
-        <p className="rounded-md border bg-muted/40 p-3 text-sm">
-          This is you. Your timesheet isn’t yours to keep here: another Approver
-          does that. Record your own days on{" "}
-          <Link
-            to={`${sectionPaths.myTimesheet}?${periodQuery(period)}`}
-            className="font-medium underline"
-          >
-            My timesheet
-          </Link>
-          .
-        </p>
-      ) : (
-        <p className="text-sm text-muted-foreground">
-          {writable
-            ? `${timesheet}. Click a day to record or correct when ${worker.name} worked.`
-            : `${worker.name}’s timesheet is read-only.`}
-        </p>
-      )}
+      <div className="flex items-start justify-between gap-4">
+        {own ? (
+          <p className="rounded-md border bg-muted/40 p-3 text-sm">
+            This is you. Your timesheet isn’t yours to keep here: another
+            Approver does that. Record your own days on{" "}
+            <Link
+              to={`${sectionPaths.myTimesheet}?${periodQuery(period)}`}
+              className="font-medium underline"
+            >
+              My timesheet
+            </Link>
+            .
+          </p>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {writable
+              ? `${timesheet}. Click a day to record or correct when ${worker.name} worked.`
+              : `${worker.name}’s timesheet is read-only.`}
+          </p>
+        )}
+        <TimesheetExport of={{ worker: worker.id }} today={today} />
+      </div>
       <MissingDays
         missing={missing}
         hrefOf={(date) => periodHref({ view: "week", monday: mondayOf(date) })}

@@ -17,11 +17,7 @@ import type {
   CopyLastWeekFormResult,
   SaveDayFormResult,
 } from "../data/timesheet-actions.server";
-import type {
-  CorrectionOfDay,
-  TimeOffOnDay,
-  TimesheetDay,
-} from "../data/timesheet.server";
+import type { CorrectionOfDay, TimesheetDay } from "../data/timesheet.server";
 import {
   addDays,
   dayMonthText,
@@ -42,6 +38,7 @@ import {
   stretchText,
   totalWorked,
 } from "../lib/timesheet";
+import { timeOffText } from "../lib/timesheet-export";
 
 /** Today on the device's own clock, as an ISO date. */
 function deviceToday() {
@@ -60,12 +57,6 @@ const unchanging = () => () => {};
  */
 const useDeviceToday = (fallback: string) =>
   useSyncExternalStore(unchanging, deviceToday, () => fallback);
-
-/** Time off on a day as its row tags it: "Annual leave, morning off (requested)". */
-const timeOffText = ({ typeName, half, state }: TimeOffOnDay) =>
-  `${typeName}${half ? `, ${half} off` : ""}${
-    state === "requested" ? " (requested)" : ""
-  }`;
 
 /** A Break, or two Stretches that overlap, as a row says it. */
 const breakText = (gap: number | "overlaps") =>
