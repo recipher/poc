@@ -1,3 +1,4 @@
+import type { Country } from "@poc/ui/lib/countries";
 import { data, type RouterContextProvider } from "react-router";
 
 import {
@@ -24,6 +25,7 @@ import {
   holidaysInput,
   timesheetInput,
   leaveYearInput,
+  policySetupInput,
   renameTypeInput,
   typeSettingsInput,
 } from "./policy-input.server";
@@ -44,7 +46,8 @@ const refusals = {
 } as const;
 
 /** A form's answer, without its `intent`. */
-type Answer = { ok: true } | { errors: Partial<Record<string, string>> };
+type Answer =
+  { ok: true; checked?: unknown } | { errors: Partial<Record<string, string>> };
 
 /**
  * What a form's `intent` writes, from what it submitted and the id of the
@@ -67,23 +70,22 @@ const holidaysFloatInto = ([first, ...more]: string[]) =>
     ? `The ${first} Policy floats its Holidays into that Type: make them Fixed there, or float them into another Type, first`
     : `The ${first} Policy and ${more.length} more float their Holidays into that Type: make them Fixed there, or float them into another Type, first`;
 
+/** Why a write was refused, as its form says it. */
+const refusalText = (
+  result: { ok: false; failure: keyof typeof refusals } | HolidaysFloatInto,
+) =>
+  result.failure === "holidaysFloatInto"
+    ? holidaysFloatInto(result.policies)
+    : refusals[result.failure];
+
 /** A refusal for the form as a whole, or `ok`. */
 const answerOf = (
   result:
     | { ok: true }
     | { ok: false; failure: keyof typeof refusals }
     | HolidaysFloatInto,
-): Answer => {
-  if (result.ok) return { ok: true };
-  return {
-    errors: {
-      form:
-        result.failure === "holidaysFloatInto"
-          ? holidaysFloatInto(result.policies)
-          : refusals[result.failure],
-    },
-  };
-};
+): Answer =>
+  result.ok ? { ok: true } : { errors: { form: refusalText(result) } };
 
 /** The answer for a write to a Policy that isn't in use. */
 const policyGone: Answer = { errors: { form: refusals.notFound } };
@@ -160,6 +162,35 @@ const writes: Record<string, Write> = {
     if (!policyId) return policyGone;
     return answerOf(await policies.withdrawPolicyType(policyId, typeId));
   },
+  // Each `check-…` checks one part of a Policy set up in one go, as its
+  // `set-…` would, writing nothing, and answers what it comes to.
+  async "check-type"(_policies, { typeId, ...values }) {
+    if (!typeId) return undefined;
+    const parsed = typeSettingsInput.safeParse(values);
+    if (!parsed.success) {
+      return { errors: fieldErrors(parsed.error, settingsFields) };
+    }
+    if (protectsItself(parsed.data, typeId)) return undefined;
+    return { ok: true, checked: parsed.data };
+  },
+  async "check-leave-year"(_policies, values) {
+    const parsed = leaveYearInput.safeParse(values);
+    return parsed.success
+      ? { ok: true, checked: parsed.data }
+      : { errors: fieldErrors(parsed.error, leaveYearFields) };
+  },
+  async "check-holidays"(_policies, values) {
+    const parsed = holidaysInput.safeParse(values);
+    return parsed.success
+      ? { ok: true, checked: parsed.data }
+      : { errors: fieldErrors(parsed.error, holidaysFields) };
+  },
+  async "check-timesheet"(_policies, values) {
+    const parsed = timesheetInput.safeParse(values);
+    return parsed.success
+      ? { ok: true, checked: parsed.data }
+      : { errors: fieldErrors(parsed.error, timesheetFields) };
+  },
   async "set-leave-year"(policies, values, policyId) {
     const parsed = leaveYearInput.safeParse(values);
     if (!parsed.success) {
@@ -226,11 +257,72 @@ export async function policyAction(
     context.get(todayContext),
   );
   if (!answer) throw data(null, { status: 400 });
-  if ("ok" in answer) return { intent, ok: true } satisfies PolicyFormResult;
+  if ("ok" in answer) {
+    return {
+      intent,
+      ok: true,
+      ...(answer.checked !== undefined && { checked: answer.checked }),
+    } satisfies PolicyFormResult;
+  }
   return data(
     { intent, errors: answer.errors, values } satisfies PolicyFormResult,
     { status: 400 },
   );
+}
+
+/** Each of a Policy's own settings, as a refusal of one in a setup names it. */
+const setupPartNames: Record<string, string> = {
+  leaveYear: "Leave year",
+  holidays: "Holidays",
+  timesheet: "Timesheet",
+};
+
+/**
+ * Adds the Policy at `country`'s layer, or `accountId`'s in it, set up in
+ * one go as the form's `setup` says, as an Administrator, asked afresh, on
+ * `today`. Answers what a Policy page's form does, `add-policy` its
+ * intent: refused, adding nothing, with one error for the form, naming
+ * the part refused; or `accountNotFound`, for the page to say not found.
+ */
+export async function addPolicySetUp(
+  context: Readonly<RouterContextProvider>,
+  values: Record<string, string>,
+  country: Country,
+  accountId: string | null,
+): Promise<PolicyFormResult | "accountNotFound"> {
+  await requireAdministratorToWrite(context);
+  const intent = "add-policy";
+  const refused = (form: string) => ({ intent, errors: { form }, values });
+  const parsed = policySetupInput.safeParse(values.setup);
+  if (
+    !parsed.success ||
+    Object.entries(parsed.data.entries).some(
+      ([typeId, entry]) =>
+        entry !== "withdrawn" && protectsItself(entry, typeId),
+    )
+  ) {
+    return refused(
+      "Something in the setup isn’t right any more: check each step again",
+    );
+  }
+  const policies = context.get(policiesDataContext);
+  const added = await policies.addPolicyWith(
+    country,
+    accountId,
+    parsed.data,
+    context.get(todayContext),
+  );
+  if (added.ok) return { intent, ok: true };
+  if (added.failure !== "refused") {
+    return added.failure === "accountNotFound"
+      ? "accountNotFound"
+      : refused("There’s a Policy there already: open it to change it");
+  }
+  const part =
+    setupPartNames[added.part] ??
+    (await policies.listTypes()).find(({ id }) => id === added.part)?.name ??
+    "A Type";
+  return refused(`${part}: ${refusalText(added.refusal)}`);
 }
 
 /** A form's text fields, by name. */

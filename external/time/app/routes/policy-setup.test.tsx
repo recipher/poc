@@ -1,0 +1,273 @@
+import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { seededAccount } from "../../db/seeded-accounts.ts";
+import type { DB } from "../../db/types.ts";
+import { createEntitlementsData } from "../data/entitlements.server";
+import { createPoliciesData } from "../data/policies.server";
+import { createTimeData } from "../data/workers.server";
+import { noCarryOver, type TypeSettings } from "../lib/policies";
+import { location, renderAt } from "../test/render";
+import { chooseOption } from "../test/select";
+
+// Adding a Policy set up in one go, from Add a Policy's "Set it up…".
+// Each case uses its own Countries and Types, so none clashes with
+// another's.
+
+const db = await testDb<DB>();
+const data = createTimeData(db);
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const policies = createPoliciesData(db, alice, memoryPublisher());
+const entitlements = createEntitlementsData(db, alice, memoryPublisher());
+
+const acme = seededAccount("Acme Construction");
+
+const perYear = (allowance: number): TypeSettings => ({
+  approval: true,
+  backdating: "none",
+  counting: { per: "leaveYear", allowance, carryOver: noCarryOver },
+});
+
+/** Adds a Leave Type offered in the Default as `settings`. */
+async function offered(name: string, settings: TypeSettings = perYear(20)) {
+  const added = await policies.addType({ name, family: "leave" });
+  if (!added.ok) throw new Error(`${name} was refused`);
+  const { id } = await policies.defaultPolicy();
+  await policies.setPolicyType(id, added.value.id, settings);
+  return added.value;
+}
+
+/** The open dialog. */
+const dialog = async () => within(await screen.findByRole("dialog"));
+
+/** Opens Add a Policy, picks `country` and maybe an Account, and Sets it up. */
+async function setUp(country: string, account?: string) {
+  renderAt("/policies", data, {
+    email: alice.email,
+    policies,
+    entitlements,
+  });
+  fireEvent.click(await screen.findByRole("button", { name: "Add a Policy" }));
+  const form = await dialog();
+  fireEvent.click(form.getByRole("combobox", { name: "Country" }));
+  fireEvent.click(await screen.findByRole("option", { name: country }));
+  if (account) await chooseOption(form, "Account", account);
+  fireEvent.click(form.getByRole("button", { name: "Set it up…" }));
+  const wizard = await dialog();
+  await wizard.findByRole("heading", { name: new RegExp(`Set up the`) });
+  return wizard;
+}
+
+/** Goes on to the next step, once its button can be pressed. */
+async function next(wizard: Awaited<ReturnType<typeof dialog>>) {
+  const button = wizard.getByRole("button", { name: "Next" });
+  await waitFor(() => expect(button).toBeEnabled());
+  fireEvent.click(button);
+}
+
+/** The dialog named `name`, open in front of the wizard. */
+const editor = async (name: string) =>
+  within(await screen.findByRole("dialog", { name }));
+
+/** Presses Done in the dialog named `name`, and waits for it to close. */
+async function done(name: string) {
+  fireEvent.click((await editor(name)).getByRole("button", { name: "Done" }));
+  await waitFor(() =>
+    expect(screen.queryByRole("dialog", { name })).toBeNull(),
+  );
+}
+
+/** The row of the setting named `name` in the step shown. */
+const row = (wizard: Awaited<ReturnType<typeof dialog>>, name: string) =>
+  within(wizard.getByRole("listitem", { name }));
+
+describe("setting a Policy up in one go", () => {
+  it("adds a Country Policy with a new Leave year and a Type's settings, each checked as it's changed", async () => {
+    const leave = await offered("Wizard annual leave");
+    const wizard = await setUp("Rwanda");
+
+    await next(wizard);
+    fireEvent.click(
+      row(wizard, "Leave year starts").getByRole("button", { name: "Change" }),
+    );
+    const leaveYear = await editor("Leave year in Rwanda");
+    fireEvent.change(leaveYear.getByRole("spinbutton", { name: "Day" }), {
+      target: { value: "6" },
+    });
+    await chooseOption(leaveYear, "Month", "April");
+    await done("Leave year in Rwanda");
+    expect(
+      await row(wizard, "Leave year starts").findByText("6 April"),
+    ).toBeInTheDocument();
+
+    await next(wizard);
+    fireEvent.click(
+      row(wizard, leave.name).getByRole("button", { name: "Change" }),
+    );
+    const settings = await editor(`${leave.name} in Rwanda`);
+    fireEvent.change(settings.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "30" },
+    });
+    await done(`${leave.name} in Rwanda`);
+    expect(
+      await row(wizard, leave.name).findByText(/^30 days a year/),
+    ).toBeInTheDocument();
+    // Changed, it may still be withdrawn instead.
+    expect(
+      row(wizard, leave.name).getByRole("button", { name: "Withdraw" }),
+    ).toBeInTheDocument();
+
+    await next(wizard);
+    await next(wizard);
+    const changes = within(wizard.getByRole("list", { name: "Changes" }));
+    expect(changes.getAllByRole("listitem")).toHaveLength(2);
+    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+
+    await waitFor(() => expect(location()).toBe("/policies/RW"));
+    expect(await policies.policyAt("RW", null)).toMatchObject({
+      leaveYear: { day: 6, month: 4 },
+      entries: { [leave.id]: perYear(30) },
+    });
+  });
+
+  it("shows a field the action refuses by its field, keeping the step open", async () => {
+    const leave = await offered("Wizard refused allowance");
+    const wizard = await setUp("Thailand");
+
+    await next(wizard);
+    await next(wizard);
+    fireEvent.click(
+      row(wizard, leave.name).getByRole("button", { name: "Change" }),
+    );
+    const settings = await editor(`${leave.name} in Thailand`);
+    fireEvent.change(settings.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "1000" },
+    });
+    fireEvent.click(settings.getByRole("button", { name: "Done" }));
+
+    expect(
+      await settings.findByRole("spinbutton", {
+        name: "Allowance",
+        description: /366/,
+      }),
+    ).toBeInvalid();
+    // Its dialog stays open in front of the wizard.
+    expect(
+      screen.getByRole("dialog", { name: `${leave.name} in Thailand` }),
+    ).toBeInTheDocument();
+  });
+
+  it("withdraws a Type in a Country Policy, and starts from a copy of what another Policy sets itself", async () => {
+    const leave = await offered("Wizard withdrawn leave");
+    const tunisia = await policies.addPolicy("TN", null);
+    if (!tunisia.ok) throw new Error("Tunisia was refused");
+    await policies.setLeaveYear(tunisia.value.id, { day: 1, month: 9 });
+    const wizard = await setUp("Trinidad & Tobago");
+
+    fireEvent.click(
+      await wizard.findByRole("radio", {
+        name: "A copy of what another Policy sets itself",
+      }),
+    );
+    await chooseOption(wizard, "Policy to copy", "Tunisia");
+    expect(
+      await wizard.findByText(/^Copies 1 setting from Tunisia/),
+    ).toBeInTheDocument();
+
+    await next(wizard);
+    expect(
+      row(wizard, "Leave year starts").getByText("1 September"),
+    ).toBeInTheDocument();
+    await next(wizard);
+    fireEvent.click(
+      row(wizard, leave.name).getByRole("button", { name: "Withdraw" }),
+    );
+    expect(
+      row(wizard, leave.name).getByText("Withdrawn here"),
+    ).toBeInTheDocument();
+    // Withdrawn, it may be set afresh, or handed back; not withdrawn again.
+    expect(
+      row(wizard, leave.name).getByRole("button", { name: "Change" }),
+    ).toBeInTheDocument();
+    expect(
+      row(wizard, leave.name).queryByRole("button", { name: "Withdraw" }),
+    ).toBeNull();
+    await next(wizard);
+    await next(wizard);
+    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+
+    await waitFor(() => expect(location()).toBe("/policies/TT"));
+    expect(await policies.policyAt("TT", null)).toMatchObject({
+      leaveYear: { day: 1, month: 9 },
+      entries: { [leave.id]: "withdrawn" },
+    });
+  });
+
+  it("can't Withdraw in an Account Policy, saying why, and adds its Country's too", async () => {
+    const leave = await offered("Wizard account leave");
+    const wizard = await setUp("Zambia", "Acme Construction");
+
+    await next(wizard);
+    await next(wizard);
+    expect(
+      row(wizard, leave.name).getByRole("button", { name: "Withdraw" }),
+    ).toHaveAccessibleDescription("Only a Country Policy can withdraw a Type");
+    expect(
+      row(wizard, leave.name).getByRole("button", { name: "Withdraw" }),
+    ).toBeDisabled();
+    await next(wizard);
+    await next(wizard);
+    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+
+    await waitFor(() => expect(location()).toBe(`/policies/ZM/${acme}`));
+    expect(await policies.policyAt("ZM", null)).toBeDefined();
+  });
+
+  it("says why the action refused the setup on the review, naming the part, and adds nothing", async () => {
+    const leave = await offered("Wizard floated leave");
+    const wizard = await setUp("Qatar");
+
+    await next(wizard);
+    fireEvent.click(
+      row(wizard, "Holidays").getByRole("button", { name: "Change" }),
+    );
+    const holidays = await editor("Holidays in Qatar");
+    fireEvent.click(holidays.getByRole("radio", { name: /^Floating/ }));
+    await chooseOption(holidays, "Type", leave.name);
+    await done("Holidays in Qatar");
+    await row(wizard, "Holidays").findByText(`Floating into ${leave.name}`);
+    await next(wizard);
+    fireEvent.click(
+      row(wizard, leave.name).getByRole("button", { name: "Change" }),
+    );
+    const settings = await editor(`${leave.name} in Qatar`);
+    fireEvent.click(settings.getByRole("radio", { name: /^Doesn’t count/ }));
+    await done(`${leave.name} in Qatar`);
+    await row(wizard, leave.name).findByText(/^Doesn’t count/);
+    await next(wizard);
+    await next(wizard);
+    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+
+    expect(await wizard.findByRole("alert")).toHaveTextContent(
+      /^Holidays: That Type doesn’t count per Leave year in this Policy/,
+    );
+    expect(location()).not.toBe("/policies/QA");
+    expect(await policies.policyAt("QA", null)).toBeUndefined();
+  });
+
+  it("can't set up a layer that has a Policy already: Add opens it", async () => {
+    await policies.addPolicy("BJ", null);
+    renderAt("/policies", data, { email: alice.email, policies, entitlements });
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add a Policy" }),
+    );
+    const form = await dialog();
+    fireEvent.click(form.getByRole("combobox", { name: "Country" }));
+    fireEvent.click(await screen.findByRole("option", { name: "Benin" }));
+
+    expect(form.getByRole("button", { name: "Set it up…" })).toBeDisabled();
+    expect(form.getByRole("button", { name: "Open" })).toBeEnabled();
+  });
+});

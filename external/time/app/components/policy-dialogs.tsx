@@ -52,17 +52,19 @@ import {
   type CarryOverRule,
   type CountingPer,
   type Family,
+  type Holidays,
   type HolidaysKind,
   type LeaveYear,
   type PolicyEntry,
   type Protector,
+  type Timesheet,
   type TimesheetState,
   type TypeSettings,
   type Type,
   type WindowCloseUnit,
   type WindowSetting,
 } from "../lib/policies";
-import { tickClass, useDialogForm } from "../lib/dialog-form";
+import { tickClass, useDialogForm, type FormCheck } from "../lib/dialog-form";
 import type { GridLayer } from "./policy-grid";
 
 /** A refusal that belongs to no one field, above the form's buttons. */
@@ -261,6 +263,7 @@ export function TypeSettingsDialog({
   typeName,
   open,
   onOpenChange,
+  check,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -272,6 +275,8 @@ export function TypeSettingsDialog({
   typeName: (typeId: string) => string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Checks its fields, writing nothing, for a Policy set up in one go. */
+  check?: FormCheck<TypeSettings>;
 }) {
   const close = () => onOpenChange(false);
   const isDefault = policy.country === null;
@@ -299,6 +304,7 @@ export function TypeSettingsDialog({
           entry={entry}
           above={above}
           close={close}
+          check={check}
         />
       )}
     </FormDialog>
@@ -340,21 +346,28 @@ const countingChoices = [
   ["arrival", "Per Arrival", "An Allowance for each birth or placement"],
 ] as const satisfies readonly (readonly [CountingPer, string, string])[];
 
+/**
+ * The form inside `TypeSettingsDialog`, or, with `check`, checking its
+ * fields for a Policy set up in one go, writing nothing, with no hand
+ * back or withdraw.
+ */
 function TypeSettingsForm({
   type,
   policy,
   entry,
   above,
   close,
+  check,
 }: {
   type: Type;
   policy: NamedPolicy;
   entry: PolicyEntry | undefined;
   above: Resolved<NamedPolicy> | undefined;
   close: () => void;
+  check?: FormCheck<TypeSettings>;
 }) {
   const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const { fetcher, saving, errors, values } = useDialogForm(close, check);
   const initial =
     entry && entry !== "withdrawn"
       ? entry
@@ -400,12 +413,17 @@ function TypeSettingsForm({
   return (
     <fetcher.Form
       method="post"
+      action={check?.action}
       // The action is the authority, its errors shown by each field.
       noValidate
       aria-label={`${type.name}’s settings`}
       className="flex flex-col gap-4"
     >
-      <input type="hidden" name="intent" value="set-type" />
+      <input
+        type="hidden"
+        name="intent"
+        value={check ? "check-type" : "set-type"}
+      />
       <input type="hidden" name="typeId" value={type.id} />
       <div className="-mx-1 flex max-h-[60vh] flex-col gap-4 overflow-y-auto px-1">
         {counts !== "arrival" && (
@@ -557,15 +575,15 @@ function TypeSettingsForm({
       ).map(([field, value]) => (
         <input key={field} type="hidden" name={field} value={value} />
       ))}
-      {entry !== undefined && countsPerYear(entry) && (
+      {!check && entry !== undefined && countsPerYear(entry) && (
         <p className="text-xs text-muted-foreground">
           “{handBackLabel(policy, entry, above)}” drops all of {type.name}’s
           settings here, its Protected days too.
         </p>
       )}
       <FormError>{errors.form}</FormError>
-      <Buttons saving={saving} onCancel={close}>
-        {entry !== undefined && (
+      <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
+        {!check && entry !== undefined && (
           <Button
             type="button"
             variant="outline"
@@ -580,7 +598,7 @@ function TypeSettingsForm({
             {handBackLabel(policy, entry, above)}
           </Button>
         )}
-        {withdraws && (
+        {!check && withdraws && (
           <Button
             type="button"
             variant="outline"
@@ -1050,12 +1068,15 @@ export function LeaveYearDialog({
   above,
   open,
   onOpenChange,
+  check,
 }: {
   policy: NamedPolicy;
   /** When the layers above start it, and which Policy says so. */
   above: { leaveYear: LeaveYear; from: NamedPolicy } | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Checks its fields, writing nothing, for a Policy set up in one go. */
+  check?: FormCheck<LeaveYear>;
 }) {
   const close = () => onOpenChange(false);
   const moving =
@@ -1076,37 +1097,48 @@ export function LeaveYearDialog({
           // The Default always has one; below it, the layer above's to start from.
           leaveYear={policy.leaveYear ?? above!.leaveYear}
           handBack={
-            policy.leaveYear && above ? `Use ${above.from.name}’s` : undefined
+            !check && policy.leaveYear && above
+              ? `Use ${above.from.name}’s`
+              : undefined
           }
           close={close}
+          check={check}
         />
       )}
     </FormDialog>
   );
 }
 
+/** The form inside `LeaveYearDialog`, or, with `check`, checking its fields. */
 function LeaveYearForm({
   leaveYear,
   handBack,
   close,
+  check,
 }: {
   leaveYear: LeaveYear;
   /** What the button that leaves it to the layer above says, if it shows. */
   handBack: string | undefined;
   close: () => void;
+  check?: FormCheck<LeaveYear>;
 }) {
   const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const { fetcher, saving, errors, values } = useDialogForm(close, check);
   const [month, setMonth] = useState(String(values?.month ?? leaveYear.month));
   return (
     <fetcher.Form
       method="post"
       // The action is the authority, its errors shown by each field.
       noValidate
+      action={check?.action}
       aria-label="Leave year"
       className="flex flex-col gap-4"
     >
-      <input type="hidden" name="intent" value="set-leave-year" />
+      <input
+        type="hidden"
+        name="intent"
+        value={check ? "check-leave-year" : "set-leave-year"}
+      />
       <div className="flex flex-wrap items-start gap-3">
         <FormField
           name="day"
@@ -1153,7 +1185,7 @@ function LeaveYearForm({
         </FormField>
       </div>
       <FormError>{errors.form}</FormError>
-      <Buttons saving={saving} onCancel={close}>
+      <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
         {handBack && (
           <Button
             type="button"
@@ -1187,6 +1219,7 @@ export function HolidaysDialog({
   typeName,
   open,
   onOpenChange,
+  check,
 }: {
   policy: NamedPolicy;
   /** What the layers above make them, and which Policy says so, if any. */
@@ -1196,13 +1229,15 @@ export function HolidaysDialog({
   typeName: (typeId: string) => string | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Checks its fields, writing nothing, for a Policy set up in one go. */
+  check?: FormCheck<Holidays>;
 }) {
   const close = () => onOpenChange(false);
   const switching =
     "Fixed Holidays are days off on their dates. Floating ones are Working days, and as many days as each Worker has Holidays in a Leave year are added to one Type’s Entitlement.";
   const aboveName = above?.from?.name ?? "Default";
   const handBack =
-    policy.holidays === null
+    check || policy.holidays === null
       ? undefined
       : policy.country === null
         ? "Unset, so Fixed"
@@ -1231,18 +1266,21 @@ export function HolidaysDialog({
           types={types}
           handBack={handBack}
           close={close}
+          check={check}
         />
       )}
     </FormDialog>
   );
 }
 
+/** The form inside `HolidaysDialog`, or, with `check`, checking its fields. */
 function HolidaysForm({
   kind: initialKind,
   typeId: initialTypeId,
   types,
   handBack,
   close,
+  check,
 }: {
   kind: HolidaysKind;
   typeId: string | undefined;
@@ -1250,9 +1288,10 @@ function HolidaysForm({
   /** What the button that unsets them says, if it shows. */
   handBack: string | undefined;
   close: () => void;
+  check?: FormCheck<Holidays>;
 }) {
   const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const { fetcher, saving, errors, values } = useDialogForm(close, check);
   const [kind, setKind] = useState<HolidaysKind>(
     (values?.holidays as HolidaysKind | undefined) ?? initialKind,
   );
@@ -1273,10 +1312,15 @@ function HolidaysForm({
       method="post"
       // The action is the authority, its errors shown by each field.
       noValidate
+      action={check?.action}
       aria-label="Holidays"
       className="flex flex-col gap-4"
     >
-      <input type="hidden" name="intent" value="set-holidays" />
+      <input
+        type="hidden"
+        name="intent"
+        value={check ? "check-holidays" : "set-holidays"}
+      />
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-sm font-medium">Holidays are</legend>
         {options.map((option) => (
@@ -1331,7 +1375,7 @@ function HolidaysForm({
         </FormField>
       )}
       <FormError>{errors.form}</FormError>
-      <Buttons saving={saving} onCancel={close}>
+      <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
         {handBack && (
           <Button
             type="button"
@@ -1366,6 +1410,7 @@ export function TimesheetDialog({
   today,
   open,
   onOpenChange,
+  check,
 }: {
   policy: NamedPolicy;
   /** What the layers above make it, and which Policy says so, if any. */
@@ -1373,12 +1418,14 @@ export function TimesheetDialog({
   today: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Checks its fields, writing nothing, for a Policy set up in one go. */
+  check?: FormCheck<Timesheet>;
 }) {
   const close = () => onOpenChange(false);
   const meaning =
     "Required: each Working day from the date needs a record. Optional: Workers may record. Off: they can’t.";
   const handBack =
-    policy.timesheet === null || policy.country === null
+    check || policy.timesheet === null || policy.country === null
       ? undefined
       : `Use ${above?.from?.name ?? "Default"}’s`;
   const fromAbove =
@@ -1408,26 +1455,30 @@ export function TimesheetDialog({
           }
           handBack={handBack}
           close={close}
+          check={check}
         />
       )}
     </FormDialog>
   );
 }
 
+/** The form inside `TimesheetDialog`, or, with `check`, checking its fields. */
 function TimesheetForm({
   state: initialState,
   from: initialFrom,
   handBack,
   close,
+  check,
 }: {
   state: TimesheetState;
   from: string;
   /** What the button that leaves it to the layer above says, if it shows. */
   handBack: string | undefined;
   close: () => void;
+  check?: FormCheck<Timesheet>;
 }) {
   const id = useId();
-  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const { fetcher, saving, errors, values } = useDialogForm(close, check);
   const [state, setState] = useState<TimesheetState>(
     (values?.timesheet as TimesheetState | undefined) ?? initialState,
   );
@@ -1446,10 +1497,15 @@ function TimesheetForm({
       method="post"
       // The action is the authority, its errors shown by each field.
       noValidate
+      action={check?.action}
       aria-label="Timesheet"
       className="flex flex-col gap-4"
     >
-      <input type="hidden" name="intent" value="set-timesheet" />
+      <input
+        type="hidden"
+        name="intent"
+        value={check ? "check-timesheet" : "set-timesheet"}
+      />
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-sm font-medium">Timesheet is</legend>
         {options.map((option) => (
@@ -1493,7 +1549,7 @@ function TimesheetForm({
         </FormField>
       )}
       <FormError>{errors.form}</FormError>
-      <Buttons saving={saving} onCancel={close}>
+      <Buttons saving={saving} label={check ? "Done" : "Save"} onCancel={close}>
         {handBack && (
           <Button
             type="button"

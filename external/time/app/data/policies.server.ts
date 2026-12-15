@@ -153,6 +153,49 @@ export type WithdrawPolicyTypeResult =
 export type AddPolicyResult = Result<Policy, "accountNotFound">;
 
 /**
+ * What a Policy is given as it's added, set up in one go: its Leave year,
+ * Holidays and Timesheet, each `null` to leave it to the layer above, and
+ * what it sets or withdraws, by Type id.
+ */
+export interface PolicySetup {
+  leaveYear: LeaveYear | null;
+  holidays: Holidays | null;
+  timesheet: Timesheet | null;
+  entries: Record<string, PolicyEntry>;
+}
+
+/** One of a Policy setup's parts: a Type's id, or one of the Policy's own settings. */
+export type SetupPart = "leaveYear" | "holidays" | "timesheet" | (string & {});
+
+/** Why setting one part of a Policy setup was refused, as setting it alone would be. */
+export type SetupRefusal = Exclude<
+  | WithdrawPolicyTypeResult
+  | SetLeaveYearResult
+  | SetHolidaysResult
+  | SetTimesheetResult,
+  { ok: true }
+>;
+
+/**
+ * What adding a Policy set up in one go did: gave it, or refused it, adding
+ * nothing, for an Account Time holds no Copy of (`accountNotFound`), a
+ * Policy already in use there (`inUse`), or a part of its setup refused
+ * (`refused`), named, with the refusal setting it alone would give.
+ */
+export type AddPolicyWithResult =
+  | Result<Policy, "accountNotFound" | "inUse">
+  | { ok: false; failure: "refused"; part: SetupPart; refusal: SetupRefusal };
+
+/** Rolls a Policy setup's transaction back, carrying why. */
+class SetupRefused extends Error {
+  readonly result: AddPolicyWithResult;
+  constructor(result: AddPolicyWithResult) {
+    super("A Policy setup was refused");
+    this.result = result;
+  }
+}
+
+/**
  * What removing a Policy did, or why it refused: there's no such Policy in
  * use (`notFound`), or it isn't empty (`notEmpty`): it sets a Type, a
  * Leave year, its Holidays or its Timesheet, has Account Policies under it, or is the
@@ -277,6 +320,20 @@ export interface PoliciesData {
     country: Country,
     accountId: string | null,
   ): Promise<AddPolicyResult>;
+  /**
+   * Adds `country`'s Policy, or with `accountId` that Account's in it, as
+   * `addPolicy` does, set up as `setup` says, in one transaction: its Types
+   * first, so its Holidays may float into one it sets counting, then its
+   * Leave year, Timesheet and Holidays, each as its own setter writes it,
+   * a Change apiece, on `today`. Refused, adding nothing, for a Policy
+   * already in use there, or for any part its own setter would refuse.
+   */
+  addPolicyWith(
+    country: Country,
+    accountId: string | null,
+    setup: PolicySetup,
+    today: string,
+  ): Promise<AddPolicyWithResult>;
   /**
    * Removes the empty Policy with `id`, by the User, with an Edited Change:
    * one that sets no Type, Leave year or Holidays and, for a Country Policy, has
@@ -877,77 +934,187 @@ export function createPoliciesData(
   ): Promise<WithdrawPolicyTypeResult> {
     return db
       .transaction()
-      .execute(async (trx): Promise<WithdrawPolicyTypeResult> => {
-        const current = await lockedPolicy(trx, policyId);
-        if (!current) return { ok: false, failure: "notFound" };
-        if (
-          entry === "withdrawn" &&
-          (current.country === null || current.accountId !== null)
-        ) {
-          return { ok: false, failure: "notCountryPolicy" };
-        }
-        // Share-locked, so an Archive waits for this write, and this for
-        // an Archive.
-        const type = ulid.test(typeId)
-          ? await trx
-              .selectFrom("types")
-              .select("archived")
-              .where("id", "=", typeId)
-              .forShare()
-              .executeTakeFirst()
-          : undefined;
-        if (!type) return { ok: false, failure: "typeNotFound" };
-        if (type.archived) return { ok: false, failure: "typeArchived" };
-        const protectors = entry === "withdrawn" ? [] : protectorsIn(entry);
-        if (!(await allTypes(trx, protectors))) {
-          return { ok: false, failure: "typeNotFound" };
-        }
-        const was = changeValueOf(await entryIn(trx, policyId, typeId));
-        const now = changeValueOf(entry);
-        if (JSON.stringify(was) !== JSON.stringify(now)) {
-          const refusal = await leavesFloatingWithout(
-            trx,
-            policyId,
-            typeId,
-            entry,
-          );
-          if (refusal) return refusal;
-          const stored =
-            entry === "withdrawn" ? withdrawnRow : storedSettings(entry);
-          await trx
-            .insertInto("policyTypes")
-            .values({ policyId, typeId, ...stored })
-            .onConflict((oc) =>
-              oc.columns(["policyId", "typeId"]).doUpdateSet(stored),
-            )
-            .execute();
-          await trx
-            .deleteFrom("policyTypeProtectors")
-            .where("policyId", "=", policyId)
-            .where("typeId", "=", typeId)
-            .execute();
-          if (protectors.length > 0) {
-            await trx
-              .insertInto("policyTypeProtectors")
-              .values(
-                protectors.map(({ typeId: protectorTypeId, expiryMonths }) => ({
-                  policyId,
-                  typeId,
-                  protectorTypeId,
-                  expiryMonths,
-                })),
-              )
-              .execute();
-          }
-          await recordPolicyEdit(
-            trx,
-            current,
-            { [typeId]: was },
-            { [typeId]: now },
-          );
-        }
-        return { ok: true, value: await readPolicy(trx, policyId) };
-      });
+      .execute((trx) => writeEntryIn(trx, policyId, typeId, entry));
+  }
+
+  /** Whether `accountId` is an Account Time holds a Copy of, or none is named. */
+  async function accountKnown(accountId: string | null) {
+    if (accountId === null) return true;
+    if (!ulid.test(accountId)) return false;
+    const account = await db
+      .selectFrom("accountCopies")
+      .select("id")
+      .where("id", "=", accountId)
+      .executeTakeFirst();
+    return account !== undefined;
+  }
+
+  /** What `writeEntry` writes, in `trx`. */
+  async function writeEntryIn(
+    trx: Transaction<DB>,
+    policyId: string,
+    typeId: string,
+    entry: PolicyEntry,
+  ): Promise<WithdrawPolicyTypeResult> {
+    const current = await lockedPolicy(trx, policyId);
+    if (!current) return { ok: false, failure: "notFound" };
+    if (
+      entry === "withdrawn" &&
+      (current.country === null || current.accountId !== null)
+    ) {
+      return { ok: false, failure: "notCountryPolicy" };
+    }
+    // Share-locked, so an Archive waits for this write, and this for
+    // an Archive.
+    const type = ulid.test(typeId)
+      ? await trx
+          .selectFrom("types")
+          .select("archived")
+          .where("id", "=", typeId)
+          .forShare()
+          .executeTakeFirst()
+      : undefined;
+    if (!type) return { ok: false, failure: "typeNotFound" };
+    if (type.archived) return { ok: false, failure: "typeArchived" };
+    const protectors = entry === "withdrawn" ? [] : protectorsIn(entry);
+    if (!(await allTypes(trx, protectors))) {
+      return { ok: false, failure: "typeNotFound" };
+    }
+    const was = changeValueOf(await entryIn(trx, policyId, typeId));
+    const now = changeValueOf(entry);
+    if (JSON.stringify(was) !== JSON.stringify(now)) {
+      const refusal = await leavesFloatingWithout(trx, policyId, typeId, entry);
+      if (refusal) return refusal;
+      const stored =
+        entry === "withdrawn" ? withdrawnRow : storedSettings(entry);
+      await trx
+        .insertInto("policyTypes")
+        .values({ policyId, typeId, ...stored })
+        .onConflict((oc) =>
+          oc.columns(["policyId", "typeId"]).doUpdateSet(stored),
+        )
+        .execute();
+      await trx
+        .deleteFrom("policyTypeProtectors")
+        .where("policyId", "=", policyId)
+        .where("typeId", "=", typeId)
+        .execute();
+      if (protectors.length > 0) {
+        await trx
+          .insertInto("policyTypeProtectors")
+          .values(
+            protectors.map(({ typeId: protectorTypeId, expiryMonths }) => ({
+              policyId,
+              typeId,
+              protectorTypeId,
+              expiryMonths,
+            })),
+          )
+          .execute();
+      }
+      await recordPolicyEdit(
+        trx,
+        current,
+        { [typeId]: was },
+        { [typeId]: now },
+      );
+    }
+    return { ok: true, value: await readPolicy(trx, policyId) };
+  }
+
+  /** What `setLeaveYear` writes, in `trx`. */
+  async function setLeaveYearIn(
+    trx: Transaction<DB>,
+    policyId: string,
+    leaveYear: LeaveYear | null,
+  ): Promise<SetLeaveYearResult> {
+    const current = await lockedPolicy(trx, policyId);
+    if (!current) return { ok: false, failure: "notFound" };
+    if (leaveYear === null && current.country === null) {
+      return { ok: false, failure: "leaveYearRequired" };
+    }
+    const set = {
+      leaveYearMonth: leaveYear?.month ?? null,
+      leaveYearDay: leaveYear?.day ?? null,
+    };
+    if (
+      set.leaveYearMonth !== current.leaveYearMonth ||
+      set.leaveYearDay !== current.leaveYearDay
+    ) {
+      await recordPolicyEdit(trx, current, {}, {}, set);
+    }
+    return { ok: true, value: await readPolicy(trx, policyId) };
+  }
+
+  /**
+   * What `setHolidays` writes, in `trx`, and how many Workers' Time off it
+   * Recounted, so the outbox is drained once it commits.
+   */
+  async function setHolidaysIn(
+    trx: Transaction<DB>,
+    policyId: string,
+    holidays: Holidays | null,
+    today: string,
+  ): Promise<[SetHolidaysResult, number]> {
+    let recounted = 0;
+    const current = await lockedPolicy(trx, policyId);
+    if (!current) return [{ ok: false, failure: "notFound" }, 0];
+    if (holidays?.kind === "floating") {
+      const refused = await floatingRefusal(trx, current, holidays.typeId);
+      if (refused) return [{ ok: false, failure: refused }, 0];
+    }
+    const set = {
+      holidays: holidays?.kind ?? null,
+      holidaysTypeId: holidays?.kind === "floating" ? holidays.typeId : null,
+    };
+    if (
+      set.holidays !== current.holidays ||
+      set.holidaysTypeId !== current.holidaysTypeId
+    ) {
+      const switched = await workersSwitched(trx, current, set);
+      await beforeCalendarChange(trx, switched, today);
+      await recordPolicyEdit(trx, current, {}, {}, set);
+      recounted = await recount(
+        trx,
+        switched,
+        today,
+        systemCauses.holidaysSwitched,
+      );
+    }
+    return [{ ok: true, value: await readPolicy(trx, policyId) }, recounted];
+  }
+
+  /** What `setTimesheet` writes, in `trx`. */
+  async function setTimesheetIn(
+    trx: Transaction<DB>,
+    policyId: string,
+    timesheet: Timesheet | null,
+  ): Promise<SetTimesheetResult> {
+    const current = await lockedPolicy(trx, policyId);
+    if (!current) return { ok: false, failure: "notFound" };
+    if (timesheet === null && current.country === null) {
+      return { ok: false, failure: "timesheetRequired" };
+    }
+    if (timesheet !== null && current.accountId !== null) {
+      const above = stackOf(
+        await readPoliciesInUse(trx, current.country as Country),
+        { country: current.country!, accountId: null },
+      );
+      if (timesheetLower(timesheet, resolveTimesheet(above).timesheet)) {
+        return { ok: false, failure: "belowCountry" };
+      }
+    }
+    const set = {
+      timesheet: timesheet?.state ?? null,
+      timesheetFrom: timesheet?.state === "required" ? timesheet.from : null,
+    };
+    if (
+      set.timesheet !== current.timesheet ||
+      set.timesheetFrom !== current.timesheetFrom
+    ) {
+      await recordPolicyEdit(trx, current, {}, {}, set);
+    }
+    return { ok: true, value: await readPolicy(trx, policyId) };
   }
 
   /** Whether each of `protectors` is a Type, Archived or not, read in `trx`. */
@@ -1247,15 +1414,8 @@ export function createPoliciesData(
     },
 
     async addPolicy(country, accountId) {
-      if (accountId !== null) {
-        const account = ulid.test(accountId)
-          ? await db
-              .selectFrom("accountCopies")
-              .select("id")
-              .where("id", "=", accountId)
-              .executeTakeFirst()
-          : undefined;
-        if (!account) return { ok: false, failure: "accountNotFound" };
+      if (!(await accountKnown(accountId))) {
+        return { ok: false, failure: "accountNotFound" };
       }
       return db.transaction().execute(async (trx): Promise<AddPolicyResult> => {
         // An Account Policy sits under its Country's, added if need be.
@@ -1266,6 +1426,68 @@ export function createPoliciesData(
             : await policyInUse(trx, country, accountId);
         return { ok: true, value: await readPolicy(trx, id) };
       });
+    },
+
+    async addPolicyWith(country, accountId, setup, today) {
+      if (!(await accountKnown(accountId))) {
+        return { ok: false, failure: "accountNotFound" };
+      }
+      let recounted = 0;
+      try {
+        const added = await db
+          .transaction()
+          .execute(async (trx): Promise<AddPolicyWithResult> => {
+            const inUse = await trx
+              .selectFrom("policies")
+              .select("id")
+              .where("country", "=", country)
+              .where("accountId", accountId === null ? "is" : "=", accountId)
+              .where("removed", "=", false)
+              .executeTakeFirst();
+            if (inUse) return { ok: false, failure: "inUse" };
+            const countryId = await policyInUse(trx, country, null);
+            const id =
+              accountId === null
+                ? countryId
+                : await policyInUse(trx, country, accountId);
+            const refuse = (part: SetupPart, refusal: SetupRefusal) => {
+              throw new SetupRefused({
+                ok: false,
+                failure: "refused",
+                part,
+                refusal,
+              });
+            };
+            for (const [typeId, entry] of Object.entries(setup.entries)) {
+              const set = await writeEntryIn(trx, id, typeId, entry);
+              if (!set.ok) refuse(typeId, set);
+            }
+            if (setup.leaveYear) {
+              const set = await setLeaveYearIn(trx, id, setup.leaveYear);
+              if (!set.ok) refuse("leaveYear", set);
+            }
+            if (setup.timesheet) {
+              const set = await setTimesheetIn(trx, id, setup.timesheet);
+              if (!set.ok) refuse("timesheet", set);
+            }
+            if (setup.holidays) {
+              const [set, workers] = await setHolidaysIn(
+                trx,
+                id,
+                setup.holidays,
+                today,
+              );
+              if (!set.ok) refuse("holidays", set);
+              recounted = workers;
+            }
+            return { ok: true, value: await readPolicy(trx, id) };
+          });
+        if (recounted > 0) await drainAfterWrite(db, publisher);
+        return added;
+      } catch (error) {
+        if (error instanceof SetupRefused) return error.result;
+        throw error;
+      }
     },
 
     removePolicy(id) {
@@ -1429,62 +1651,13 @@ export function createPoliciesData(
     setLeaveYear(policyId, leaveYear) {
       return db
         .transaction()
-        .execute(async (trx): Promise<SetLeaveYearResult> => {
-          const current = await lockedPolicy(trx, policyId);
-          if (!current) return { ok: false, failure: "notFound" };
-          if (leaveYear === null && current.country === null) {
-            return { ok: false, failure: "leaveYearRequired" };
-          }
-          const set = {
-            leaveYearMonth: leaveYear?.month ?? null,
-            leaveYearDay: leaveYear?.day ?? null,
-          };
-          if (
-            set.leaveYearMonth !== current.leaveYearMonth ||
-            set.leaveYearDay !== current.leaveYearDay
-          ) {
-            await recordPolicyEdit(trx, current, {}, {}, set);
-          }
-          return { ok: true, value: await readPolicy(trx, policyId) };
-        });
+        .execute((trx) => setLeaveYearIn(trx, policyId, leaveYear));
     },
 
     async setHolidays(policyId, holidays, today) {
-      let recounted = 0;
-      const result = await db
+      const [result, recounted] = await db
         .transaction()
-        .execute(async (trx): Promise<SetHolidaysResult> => {
-          const current = await lockedPolicy(trx, policyId);
-          if (!current) return { ok: false, failure: "notFound" };
-          if (holidays?.kind === "floating") {
-            const refused = await floatingRefusal(
-              trx,
-              current,
-              holidays.typeId,
-            );
-            if (refused) return { ok: false, failure: refused };
-          }
-          const set = {
-            holidays: holidays?.kind ?? null,
-            holidaysTypeId:
-              holidays?.kind === "floating" ? holidays.typeId : null,
-          };
-          if (
-            set.holidays !== current.holidays ||
-            set.holidaysTypeId !== current.holidaysTypeId
-          ) {
-            const switched = await workersSwitched(trx, current, set);
-            await beforeCalendarChange(trx, switched, today);
-            await recordPolicyEdit(trx, current, {}, {}, set);
-            recounted = await recount(
-              trx,
-              switched,
-              today,
-              systemCauses.holidaysSwitched,
-            );
-          }
-          return { ok: true, value: await readPolicy(trx, policyId) };
-        });
+        .execute((trx) => setHolidaysIn(trx, policyId, holidays, today));
       if (recounted > 0) await drainAfterWrite(db, publisher);
       return result;
     },
@@ -1492,34 +1665,7 @@ export function createPoliciesData(
     setTimesheet(policyId, timesheet) {
       return db
         .transaction()
-        .execute(async (trx): Promise<SetTimesheetResult> => {
-          const current = await lockedPolicy(trx, policyId);
-          if (!current) return { ok: false, failure: "notFound" };
-          if (timesheet === null && current.country === null) {
-            return { ok: false, failure: "timesheetRequired" };
-          }
-          if (timesheet !== null && current.accountId !== null) {
-            const above = stackOf(
-              await readPoliciesInUse(trx, current.country as Country),
-              { country: current.country!, accountId: null },
-            );
-            if (timesheetLower(timesheet, resolveTimesheet(above).timesheet)) {
-              return { ok: false, failure: "belowCountry" };
-            }
-          }
-          const set = {
-            timesheet: timesheet?.state ?? null,
-            timesheetFrom:
-              timesheet?.state === "required" ? timesheet.from : null,
-          };
-          if (
-            set.timesheet !== current.timesheet ||
-            set.timesheetFrom !== current.timesheetFrom
-          ) {
-            await recordPolicyEdit(trx, current, {}, {}, set);
-          }
-          return { ok: true, value: await readPolicy(trx, policyId) };
-        });
+        .execute((trx) => setTimesheetIn(trx, policyId, timesheet));
     },
   };
 }
