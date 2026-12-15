@@ -14,11 +14,12 @@ import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { addDays } from "../lib/days.ts";
-import { effectivePolicy } from "../lib/effective-policy.ts";
 import { lastDayGone } from "../lib/missing-days.ts";
 import { announcesNothing, eachApart } from "./carry-overs.server.ts";
-import { createPoliciesData } from "./policies.server.ts";
-import { createTimesheetData } from "./timesheet.server.ts";
+import {
+  createTimesheetData,
+  withRequiredTimesheet,
+} from "./timesheet.server.ts";
 
 /** How many days gone a run looks back over: a week. */
 export const reminderWindow = 7;
@@ -62,20 +63,7 @@ export async function remindTimesheets(
     )
     .orderBy("workerCopies.id")
     .execute();
-  const policies = createPoliciesData(db, SYSTEM, announcesNothing);
-  const [inUse, types] = await Promise.all([
-    policies.policiesInUse(),
-    policies.listTypes(),
-  ]);
-  const required = rows.filter(
-    (worker) =>
-      effectivePolicy({
-        policies: inUse,
-        types,
-        worker,
-        accountArchived: worker.accountArchived,
-      }).timesheet.timesheet.state === "required",
-  );
+  const required = await withRequiredTimesheet(db, rows);
   return eachApart(
     db,
     required,

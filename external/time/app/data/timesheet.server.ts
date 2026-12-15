@@ -19,12 +19,17 @@ import {
   type Publisher,
 } from "@poc/events/server";
 import type { Viewable } from "@poc/fga";
+import { addChange } from "@poc/history";
 import { sql, type Kysely } from "kysely";
 import { createContext } from "react-router";
 
 import type { DB } from "../../db/types.ts";
 import { addDays, isIsoDate } from "../lib/days.ts";
-import { resolveTimesheet, stackOf } from "../lib/effective-policy.ts";
+import {
+  resolveTimesheet,
+  stackOf,
+  type StackWorker,
+} from "../lib/effective-policy.ts";
 import { daysThatMayBeMissing, missingDays } from "../lib/missing-days.ts";
 import { type ExportRow, exportRowsOf } from "../lib/timesheet-export.ts";
 import type { Timesheet } from "../lib/policies.ts";
@@ -61,13 +66,24 @@ export interface TimeOffOnDay {
   state: StandingState;
 }
 
+/**
+ * What a day of a Timesheet holds: its Stretches, or Not worked, or
+ * neither while it holds no record. A save keeps it whole, and its Change
+ * holds it whole before and after (ADR 0080).
+ */
+// A type, not an interface, so a Change's and an Event's fields take it.
+export type DayHolding = {
+  stretches: Stretch[];
+  notWorked: boolean;
+};
+
 /** What a day said before a Correction, who made it, when, and why (ADR 0080). */
 export interface CorrectionOfDay {
   by: Author;
   /** When it was made, as an ISO instant. */
   at: string;
   reason: string;
-  before: { stretches: Stretch[]; notWorked: boolean };
+  before: DayHolding;
 }
 
 /** A day of a Worker's Week sheet. */
@@ -92,11 +108,9 @@ export interface TimesheetDay {
 }
 
 /** A day as a save sends it, with the version it read. */
-export interface DayToSave {
+export interface DayToSave extends DayHolding {
   workerId: string;
   date: string;
-  stretches: Stretch[];
-  notWorked: boolean;
   /** The version read: `0` for a day never recorded. */
   version: number;
   /** Why, which a Correction needs and any other save ignores (ADR 0080). */
@@ -104,13 +118,11 @@ export interface DayToSave {
 }
 
 /** A day as a save leaves it. */
-export interface SavedDay {
+export interface SavedDay extends DayHolding {
   workerId: string;
   date: string;
   /** `0` for a day never recorded and still empty. */
   version: number;
-  stretches: Stretch[];
-  notWorked: boolean;
 }
 
 /**
@@ -175,10 +187,11 @@ export interface TimesheetData {
    */
   missingDays(workerId: string, now?: Date, since?: string): Promise<string[]>;
   /**
-   * How many Missing days at `now`, from `since` on, each Worker in use
-   * among `managed` (`"all"` for every Worker) has, by Worker id: only
-   * those with any, and never the User's `own` Worker. Team's list's "N
-   * missing", the same rule as `missingDays`.
+   * How many Missing days at `now`, from `since` on, each Worker among
+   * `managed` (`"all"` for every Worker) has, Archived Workers included, by
+   * Worker id: only those with any, and never the User's `own` Worker.
+   * Team's list's "N missing", the same rule as `missingDays`, so it agrees
+   * with the Timesheet tab and the export.
    */
   missingCounts(
     managed: Viewable,
@@ -251,24 +264,18 @@ const record = "timesheet-day";
 const latestToday = (now: Date) =>
   new Date(now.getTime() + 14 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
-/**
- * What a Timesheet day's Change holds of it: its whole set of Stretches
- * and Not worked, changed or not (ADR 0080).
- */
-const dayFields = (row: { stretches: Stretch[]; notWorked: boolean }) => ({
+/** What a row holds of its day, and nothing else of the row. */
+const holdingOf = (row: DayHolding): DayHolding => ({
   stretches: row.stretches,
   notWorked: row.notWorked,
 });
 
 /** Whether a day holds no record: no Stretches, and not Not worked. */
-const isEmpty = (day: { stretches: readonly Stretch[]; notWorked: boolean }) =>
+const isEmpty = (day: DayHolding) =>
   day.stretches.length === 0 && !day.notWorked;
 
 /** Whether two days hold the same Stretches, in the same order, and Not worked. */
-const sameDay = (
-  a: { stretches: readonly Stretch[]; notWorked: boolean },
-  b: { stretches: readonly Stretch[]; notWorked: boolean },
-) =>
+const sameDay = (a: DayHolding, b: DayHolding) =>
   a.notWorked === b.notWorked &&
   a.stretches.length === b.stretches.length &&
   a.stretches.every(
@@ -296,19 +303,46 @@ export function createTimesheetData(
       .limit(1)
       .executeTakeFirst()) !== undefined;
 
-  const access = async (workerId: string) => {
+  /**
+   * The Worker with `workerId`, with their Timesheet as their Effective
+   * Policy makes it: none when Time doesn't hold them.
+   */
+  const workerOf = async (workerId: string) => {
     const found = await timeOff.workerPolicy(workerId);
     if (!found) return undefined;
     const { timesheet } = found.policy.timesheet;
-    const on = timesheet.state !== "off";
-    return {
-      found,
-      access: {
-        shown: on || (await hasRecords(workerId)),
-        writable: on && !found.worker.archived,
-        timesheet,
-      },
+    return { ...found.worker, timesheet };
+  };
+
+  /** The Worker with `workerId` and who may see and write their Timesheet. */
+  const accessOf = async (workerId: string) => {
+    const worker = await workerOf(workerId);
+    if (!worker) return undefined;
+    const on = worker.timesheet.state !== "off";
+    const access: TimesheetAccess = {
+      shown: on || (await hasRecords(workerId)),
+      writable: on && !worker.archived,
+      timesheet: worker.timesheet,
     };
+    return { worker, access };
+  };
+
+  /**
+   * The Worker with `workerId`, if their Timesheet may be saved; or why
+   * not: Time holds no such Worker, or it's read-only.
+   */
+  const writableWorker = async (
+    workerId: string,
+  ): Promise<
+    Result<
+      NonNullable<Awaited<ReturnType<typeof workerOf>>>,
+      "workerNotFound" | "readOnly"
+    >
+  > => {
+    const held = await accessOf(workerId);
+    if (!held) return { ok: false, failure: "workerNotFound" };
+    if (!held.access.writable) return { ok: false, failure: "readOnly" };
+    return { ok: true, value: held.worker };
   };
 
   /** The rows of `workerId`'s days from `from` to `to`, by date. */
@@ -338,9 +372,7 @@ export function createTimesheetData(
       .selectFrom("history")
       .select(["recordId", "at", "reason"])
       .select(sql<Author>`author`.as("author"))
-      .select(
-        sql<{ stretches: Stretch[]; notWorked: boolean }>`before`.as("before"),
-      )
+      .select(sql<DayHolding>`before`.as("before"))
       .where("recordKind", "=", record)
       .where("recordId", "in", ids)
       .where("reason", "is not", null)
@@ -352,7 +384,7 @@ export function createTimesheetData(
         by: row.author,
         at: new Date(row.at).toISOString(),
         reason: row.reason!,
-        before: dayFields(row.before),
+        before: holdingOf(row.before),
       });
       byDay.set(row.recordId, corrections);
     }
@@ -400,15 +432,15 @@ export function createTimesheetData(
     });
   };
 
-  const timesheet: TimesheetData = {
+  const data: TimesheetData = {
     async access(workerId) {
-      return (await access(workerId))?.access;
+      return (await accessOf(workerId))?.access;
     },
 
     async days(workerId, from, to) {
-      const found = await timeOff.workerPolicy(workerId);
-      if (!found) return [];
-      const { startDate, leavingDate } = found.worker;
+      const worker = await workerOf(workerId);
+      if (!worker) return [];
+      const { startDate, leavingDate } = worker;
       const [rows, calendar, standing] = await Promise.all([
         rowsOf(db, workerId, from, to),
         calendarFor(db, workerId, from, to),
@@ -457,68 +489,41 @@ export function createTimesheetData(
     },
 
     async missingDays(workerId, now = new Date(), since) {
-      const found = await timeOff.workerPolicy(workerId);
-      if (!found) return [];
-      return missingOf(
-        {
-          ...found.worker,
-          timesheet: found.policy.timesheet.timesheet,
-        },
-        now,
-        since,
-      );
+      const worker = await workerOf(workerId);
+      return worker ? missingOf(worker, now, since) : [];
     },
 
     async missingCounts(managed, { since, own, now = new Date() }) {
       if (managed !== "all" && managed.length === 0) return {};
-      const [workers, inUse] = await Promise.all([
-        db
-          .selectFrom("workerCopies")
-          .leftJoin(
-            "accountCopies",
-            "accountCopies.id",
-            "workerCopies.accountId",
-          )
-          .select([
+      const workers = await db
+        .selectFrom("workerCopies")
+        .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+        .select((eb) => [
+          "workerCopies.id",
+          "workerCopies.country",
+          "workerCopies.accountId",
+          "workerCopies.startDate",
+          "workerCopies.leavingDate",
+          eb.fn
+            .coalesce("accountCopies.archived", eb.val(false))
+            .as("accountArchived"),
+        ])
+        .$if(managed !== "all", (qb) =>
+          qb.where(
             "workerCopies.id",
-            "workerCopies.country",
-            "workerCopies.accountId",
-            "workerCopies.startDate",
-            "workerCopies.leavingDate",
-            "accountCopies.archived as accountArchived",
-          ])
-          .where("workerCopies.archived", "=", false)
-          .$if(managed !== "all", (qb) =>
-            qb.where(
-              "workerCopies.id",
-              "=",
-              sql<string>`any(${managed}::text[])`,
-            ),
-          )
-          .$if(own !== undefined, (qb) =>
-            qb.where("workerCopies.id", "!=", own!),
-          )
-          .execute(),
-        readPoliciesInUse(db),
-      ]);
-      // Only a Required Timesheet has Missing days: the others aren't read.
-      const required = workers.flatMap((worker) => {
-        const { timesheet } = resolveTimesheet(
-          stackOf(inUse, {
-            country: worker.country,
-            accountId: worker.accountId,
-            accountArchived: worker.accountArchived ?? false,
-          }),
-        );
-        return timesheet.state === "required" ? [{ ...worker, timesheet }] : [];
-      });
-      const counts = await Promise.all(
-        required.map(
-          async (worker) =>
-            [worker.id, (await missingOf(worker, now, since)).length] as const,
-        ),
-      );
-      return Object.fromEntries(counts.filter(([, count]) => count > 0));
+            "=",
+            sql<string>`any(${managed}::text[])`,
+          ),
+        )
+        .$if(own !== undefined, (qb) => qb.where("workerCopies.id", "!=", own!))
+        .execute();
+      // A Worker at a time, so many Workers don't hold the pool.
+      const counts: Record<string, number> = {};
+      for (const worker of await withRequiredTimesheet(db, workers)) {
+        const count = (await missingOf(worker, now, since)).length;
+        if (count > 0) counts[worker.id] = count;
+      }
+      return counts;
     },
 
     async exportRows({ workerId, from, to }, now = new Date()) {
@@ -535,8 +540,8 @@ export function createTimesheetData(
         .executeTakeFirst();
       if (!worker) return [];
       const [days, missing] = await Promise.all([
-        timesheet.days(workerId, from, to),
-        timesheet.missingDays(workerId, now),
+        data.days(workerId, from, to),
+        data.missingDays(workerId, now),
       ]);
       return exportRowsOf(worker, days, new Set(missing));
     },
@@ -568,16 +573,12 @@ export function createTimesheetData(
       // A Worker at a time, so an Account's many don't hold the pool.
       const rows: ExportRow[] = [];
       for (const { id } of workers) {
-        rows.push(
-          ...(await timesheet.exportRows({ workerId: id, from, to }, now)),
-        );
+        rows.push(...(await data.exportRows({ workerId: id, from, to }, now)));
       }
       return { name: account.name, workers: workers.length, rows };
     },
 
     async saveDay(day, now = new Date()) {
-      if (!ulid.test(day.workerId))
-        return { ok: false, failure: "workerNotFound" };
       if (!isIsoDate(day.date)) return { ok: false, failure: "notADate" };
       if (
         day.stretches.some(
@@ -589,10 +590,9 @@ export function createTimesheetData(
       if (day.notWorked && day.stretches.length > 0) {
         return { ok: false, failure: "stretchesAndNotWorked" };
       }
-      const found = await access(day.workerId);
-      if (!found) return { ok: false, failure: "workerNotFound" };
-      if (!found.access.writable) return { ok: false, failure: "readOnly" };
-      const { startDate, leavingDate } = found.found.worker;
+      const writable = await writableWorker(day.workerId);
+      if (!writable.ok) return writable;
+      const { startDate, leavingDate } = writable.value;
       if (day.date < startDate) {
         return { ok: false, failure: "beforeStartDate", startDate };
       }
@@ -625,7 +625,7 @@ export function createTimesheetData(
           if (stretchesProblem(day.date, stretches, around)) {
             return { ok: false, failure: "overlaps" };
           }
-          const wanted = { stretches, notWorked: day.notWorked };
+          const wanted: DayHolding = { stretches, notWorked: day.notWorked };
           const before = current ?? {
             version: 0,
             stretches: [] as Stretch[],
@@ -686,33 +686,21 @@ export function createTimesheetData(
                 .executeTakeFirstOrThrow();
           // Its Change holds the whole day before and after, Stretches
           // and Not worked, not only what changed (ADR 0080).
-          const changedBefore = current ? dayFields(current) : null;
-          await trx
-            .insertInto("history")
-            .values({
-              id: newId(),
-              recordKind: record,
-              recordId: row.id,
+          const changedBefore = current ? holdingOf(current) : null;
+          await addChange(trx, {
+            record,
+            kind: current ? "edited" : "added",
+            by: author,
+            whole: true,
+            before: changedBefore,
+            after: {
+              id: row.id,
               version: row.version,
-              kind: current ? "edited" : "added",
-              author: JSON.stringify({
-                id: author.id,
-                name: author.name,
-                email: author.email,
-              }),
-              before: changedBefore && JSON.stringify(changedBefore),
-              after: JSON.stringify(
-                current
-                  ? dayFields(row)
-                  : {
-                      workerId: row.workerId,
-                      date: row.date,
-                      ...dayFields(row),
-                    },
-              ),
-              ...(correction ? { reason } : {}),
-            })
-            .execute();
+              ...(current ? {} : { workerId: row.workerId, date: row.date }),
+              ...holdingOf(row),
+            },
+            ...(correction ? { reason } : {}),
+          });
           const timesheetDay: TimesheetDayRecord = {
             workerId: row.workerId,
             date: row.date,
@@ -750,13 +738,11 @@ export function createTimesheetData(
     },
 
     async sameAs({ workerId, from, to }, now = new Date()) {
-      if (!ulid.test(workerId)) return { ok: false, failure: "workerNotFound" };
       if (!isIsoDate(from) || !isIsoDate(to)) {
         return { ok: false, failure: "notADate" };
       }
-      const found = await access(workerId);
-      if (!found) return { ok: false, failure: "workerNotFound" };
-      if (!found.access.writable) return { ok: false, failure: "readOnly" };
+      const writable = await writableWorker(workerId);
+      if (!writable.ok) return writable;
       const [[source], [target]] = await Promise.all([
         rowsOf(db, workerId, from, from),
         rowsOf(db, workerId, to, to),
@@ -765,7 +751,7 @@ export function createTimesheetData(
       if (!source || isEmpty(source)) {
         return { ok: false, failure: "nothingToCopy" };
       }
-      return timesheet.saveDay(
+      return data.saveDay(
         {
           workerId,
           date: to,
@@ -778,13 +764,11 @@ export function createTimesheetData(
     },
 
     async copyLastWeek({ workerId, monday, today }, now = new Date()) {
-      if (!ulid.test(workerId)) return { ok: false, failure: "workerNotFound" };
       if (!isIsoDate(monday) || !isIsoDate(today)) {
         return { ok: false, failure: "notADate" };
       }
-      const found = await access(workerId);
-      if (!found) return { ok: false, failure: "workerNotFound" };
-      if (!found.access.writable) return { ok: false, failure: "readOnly" };
+      const writable = await writableWorker(workerId);
+      if (!writable.ok) return writable;
       const first = mondayOf(monday);
       const rows = await rowsOf(
         db,
@@ -802,7 +786,7 @@ export function createTimesheetData(
         if (!source || isEmpty(source) || (target && !isEmpty(target))) {
           continue;
         }
-        const saved = await timesheet.saveDay(
+        const saved = await data.saveDay(
           {
             workerId,
             date: to,
@@ -817,5 +801,23 @@ export function createTimesheetData(
       return { ok: true, value: { filled } };
     },
   };
-  return timesheet;
+  return data;
+}
+
+/**
+ * Those of `workers` whose Effective Policy, by the Policies in use, makes
+ * their Timesheet Required, each with it: the only Timesheets with Missing
+ * days. Team's "N missing" and the Timesheet reminders pick their Workers
+ * by it alike.
+ */
+export async function withRequiredTimesheet<W extends StackWorker>(
+  db: Kysely<DB>,
+  workers: readonly W[],
+): Promise<(W & { timesheet: Timesheet })[]> {
+  if (workers.length === 0) return [];
+  const inUse = await readPoliciesInUse(db);
+  return workers.flatMap((worker) => {
+    const { timesheet } = resolveTimesheet(stackOf(inUse, worker));
+    return timesheet.state === "required" ? [{ ...worker, timesheet }] : [];
+  });
 }

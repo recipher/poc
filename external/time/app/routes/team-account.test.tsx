@@ -11,9 +11,9 @@ import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
 import { location, renderAt as renderPage } from "../test/render";
 
-// Team's list filtered to one Account (#780): each Account's heading
+// Team's list filtered to one Account: each Account's heading
 // narrows the list to it, and the list so filtered offers Export, an
-// Account's Timesheet export, downloaded from `/timesheet-export?account=`.
+// Account's Timesheet export, from `/timesheet-export?account=`.
 
 const db = await testDb<DB>();
 const data = createTimeData(db);

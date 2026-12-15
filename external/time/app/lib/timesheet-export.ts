@@ -1,6 +1,6 @@
 /**
  * A Timesheet export's rows and its CSV (the glossary's **Timesheet
- * export**, #743): a copy of a Worker's record as it stands, one row per
+ * export**): a copy of a Worker's record as it stands, one row per
  * Stretch and one per day Not worked or Missing, with the columns an
  * inspector reads and no other personal data. Rows are made a Worker at a
  * time, so an Account's export is its Workers' rows one after another.

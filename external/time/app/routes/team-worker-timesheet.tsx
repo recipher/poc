@@ -7,18 +7,11 @@ import { WeekSheet } from "../components/week-sheet";
 import { approverSaveDayAction } from "../data/timesheet-actions.server";
 import { timesheetDataContext } from "../data/timesheet.server";
 import { timeDataContext } from "../data/workers.server";
-import { timesheetText } from "../lib/policies";
 import { keepTeamSearch } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
 import { sectionsOf } from "../lib/sections.server";
-import {
-  mondayOf,
-  type Period,
-  periodDays,
-  periodOf,
-  periodQuery,
-} from "../lib/timesheet";
-import { nowOn, todayContext } from "../lib/today.server";
+import { mondayOf, type Period, periodQuery } from "../lib/timesheet";
+import { weekSheetOf } from "../lib/week-sheet.server";
 
 import type { Route } from "./+types/team-worker-timesheet";
 
@@ -43,28 +36,18 @@ export async function loader({ request, params, context }: Route.LoaderArgs) {
   if (!manages) throw data(null, { status: 404 });
   const worker = await context.get(timeDataContext).findWorker(workerId);
   if (!worker) throw data(null, { status: 404 });
-  const timesheets = context.get(timesheetDataContext);
-  const access = await timesheets.access(workerId);
+  const access = await context.get(timesheetDataContext).access(workerId);
   if (!access?.shown) throw data(null, { status: 404 });
-  const today = context.get(todayContext);
-  const period = periodOf(new URL(request.url).searchParams, today);
-  const { from, to } = periodDays(period);
-  const [days, missing, { myTime }] = await Promise.all([
-    timesheets.days(workerId, from, to),
-    timesheets.missingDays(workerId, nowOn(today)),
+  const [sheet, { myTime }] = await Promise.all([
+    weekSheetOf(request, context, workerId, access),
     sectionsOf(context),
   ]);
   const own = myTime === workerId;
   return {
     worker,
     own,
-    period,
-    today,
-    now: nowOn(today).toISOString(),
-    days,
-    missing,
+    ...sheet,
     writable: access.writable && decides && !own,
-    timesheet: timesheetText(access.timesheet),
   };
 }
 

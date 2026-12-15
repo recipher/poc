@@ -9,13 +9,13 @@ import {
 } from "../config.ts";
 import { expect, open, test } from "../test.ts";
 
-// A Timesheet export of one Worker (#779): sanne downloads her own from My
+// A Timesheet export of one Worker: sanne exports her own from My
 // timesheet. The seed makes her Timesheet Required, through Acme
 // Construction's Policy in the Netherlands, from Monday 18 May, four
 // Mondays before the suite's today, and records her days from then to
 // yesterday: Stretches, a night shift, a day Not worked, a Correction by
 // her Account's Owner, and three days left Missing. And an Account's
-// (#780): tom filters Team's list to Brightside Homes and downloads its
+// too: tom filters Team's list to Brightside Homes and exports its
 // Workers' last week. Nothing here writes, and no other spec touches
 // Sanne's or Callum Reid's Timesheet.
 
@@ -39,7 +39,7 @@ test("downloads one Worker's CSV, with its Stretch, Not worked, Missing and Chan
 
   const [download] = await Promise.all([
     page.waitForEvent("download"),
-    dialog.getByRole("button", { name: "Download" }).click(),
+    dialog.getByRole("button", { name: "Export" }).click(),
   ]);
   expect(download.suggestedFilename()).toBe(
     `timesheet-sanne-visser-2026-05-01-to-${today}.csv`,
@@ -114,7 +114,7 @@ test.describe(`${users.tom.name}, the Owner of ${accountOwnerOf.name}`, () => {
 
     const [download] = await Promise.all([
       page.waitForEvent("download"),
-      dialog.getByRole("button", { name: "Download" }).click(),
+      dialog.getByRole("button", { name: "Export" }).click(),
     ]);
     expect(download.suggestedFilename()).toBe(
       "timesheet-brightside-homes-2026-06-08-to-2026-06-14.csv",

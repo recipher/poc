@@ -99,7 +99,7 @@ describe("the Timesheet export's dialog", () => {
     expect(
       Object.fromEntries(new FormData(form) as unknown as [string, string][]),
     ).toEqual({ worker: inigo.id, from: "2026-06-03", to: "2026-05-31" });
-    expect(dialog.getByRole("button", { name: "Download" })).toBeEnabled();
+    expect(dialog.getByRole("button", { name: "Export" })).toBeEnabled();
   });
 
   it("is on My timesheet read-only after it turns Off", async () => {

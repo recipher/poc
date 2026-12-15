@@ -96,6 +96,36 @@ describe("a record's History", () => {
     ]);
   });
 
+  it("keeps the whole record before and after when asked, changed or not", async () => {
+    const holiday = christmas();
+    await addChange(db, {
+      record: "holiday",
+      kind: "added",
+      by,
+      before: null,
+      after: holiday,
+    });
+
+    const before = await addChange(db, {
+      record: "holiday",
+      kind: "edited",
+      by,
+      whole: true,
+      before: { name: "Christmas Day", regions: [] },
+      after: { id: holiday.id, version: 2, name: "Xmas", regions: [] },
+    });
+
+    expect(before).toEqual({ name: "Christmas Day", regions: [] });
+    const { changes } = await readHistory(db, {
+      record: "holiday",
+      id: holiday.id,
+    });
+    expect(changes[0]).toMatchObject({
+      before: { name: "Christmas Day", regions: [] },
+      after: { name: "Xmas", regions: [] },
+    });
+  });
+
   it("keeps each kind of record's History apart", async () => {
     const id = newId();
     await addChange(db, {

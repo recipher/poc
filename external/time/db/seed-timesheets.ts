@@ -14,7 +14,6 @@ import { addDays, isoWeekdayOf } from "../app/lib/days.ts";
 import { mondayOf, type Stretch } from "../app/lib/timesheet.ts";
 import { nowOn } from "../app/lib/today.server.ts";
 import { seededAccount } from "./seeded-accounts.ts";
-import { seededWorkers } from "./seeded-workers.ts";
 import {
   seededUser,
   seededWorker,
@@ -25,7 +24,7 @@ import {
 import type { DB } from "./types.ts";
 
 /**
- * Time's Timesheets off production (#760), written through the Timesheet
+ * Time's Timesheets off production, written through the Timesheet
  * data module, each day by its Worker and a Correction by their Approver,
  * dated relative to `today` (the e2e run's fixed today, Monday 15 June
  * 2026, on which each state holds), at the clock's time of day on it
@@ -40,12 +39,11 @@ import type { DB } from "./types.ts";
  *   their Account's Owner, a day of Annual leave left unrecorded and an
  *   afternoon of Sickness with a morning Stretch, two Missing days in the last 7 and one
  *   older.
- * - Any other seeded Worker whose Timesheet comes to Optional, a scattering
- *   of recorded days.
  * - Callum Reid, last week recorded, through a Policy of Brightside Homes'
  *   in the United Kingdom made Optional for it and then removed, so his
  *   Timesheet is Off with days recorded: read-only, as it is once the e2e
- *   setup Archives him.
+ *   setup Archives him. Left out where Brightside Homes already has a
+ *   Policy there, which it leaves as it is.
  *
  * It writes only while no Policy sets a Timesheet (the Default's shipped
  * Off aside) and Time holds no Timesheet day, whatever Types it holds, so a
@@ -166,30 +164,45 @@ async function writeTimesheets(
     });
   }
 
-  for (const { name } of seededWorkers) {
-    if (name === switchedOff || required.some((each) => each.name === name)) {
-      continue;
-    }
-    const worker = seededWorker(name);
-    const sheet = as(worker.author);
-    const access = await sheet.access(worker.id);
-    if (access?.timesheet.state !== "optional" || !access.writable) continue;
-    const days = await sheet.days(
-      worker.id,
-      addDays(today, -14),
-      addDays(today, -1),
-    );
-    const free = days.filter(isFree).filter((_, index) => index % 3 === 0);
-    for (const { date } of free) {
-      await save(sheet, worker.id, date, oneStretch, now);
-    }
-  }
-
-  const callum = seededWorker(switchedOff);
-  const brightside = await set("GB", seededAccount("Brightside Homes"), {
-    state: "optional",
+  await writeSwitchedOff(policies, as(seededWorker(switchedOff).author), {
+    set,
+    today,
+    now,
   });
-  const sheet = as(callum.author);
+}
+
+/**
+ * Callum Reid's last week, recorded through a Policy of Brightside Homes'
+ * in the United Kingdom made Optional for it and then removed, so his
+ * Timesheet is Off with days recorded. A stage that already has such a
+ * Policy keeps it as it is, and goes without his week.
+ */
+async function writeSwitchedOff(
+  policies: ReturnType<typeof createPoliciesData>,
+  sheet: TimesheetData,
+  {
+    set,
+    today,
+    now,
+  }: {
+    set: (
+      country: "GB",
+      accountId: string,
+      timesheet: { state: "optional" },
+    ) => Promise<string>;
+    today: string;
+    now: Date;
+  },
+) {
+  const account = seededAccount("Brightside Homes");
+  if (await policies.policyAt("GB", account)) {
+    return skipped(
+      `${switchedOff}'s Timesheet`,
+      "Brightside Homes already has a Policy in the United Kingdom",
+    );
+  }
+  const callum = seededWorker(switchedOff);
+  const brightside = await set("GB", account, { state: "optional" });
   const monday = addDays(mondayOf(today), -7);
   for (const { date } of (
     await sheet.days(callum.id, monday, addDays(monday, 6))

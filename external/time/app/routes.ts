@@ -42,7 +42,8 @@ export default [
   // The old Worker list and pages, now Team's.
   route("workers", "routes/workers-redirect.tsx"),
   route("workers/:id", "routes/worker-redirect.tsx"),
-  // A Timesheet export: a CSV of one Worker's Timesheet, downloaded.
+  // A Timesheet export: a CSV copy of one Worker's Timesheet, or of an
+  // Account's Workers' Timesheets.
   route("timesheet-export", "routes/timesheet-export.ts"),
   // A token for a page to hear Time's Nudges: outside `/auth/`, so only a
   // live Session reaches it.

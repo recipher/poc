@@ -12,7 +12,8 @@ import { createTimesheetData } from "./timesheet.server.ts";
 
 // How many Missing days each Worker an Approver manages has, as Team's list
 // counts them (ADR 0076): over a window, worked out when read, never the
-// User's own, and only for Workers whose Timesheet is Required.
+// User's own, and only for Workers whose Timesheet is Required, Archived
+// Workers included, so it agrees with their Timesheet tab.
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -91,13 +92,16 @@ describe("Missing counts for Team's list", () => {
     ).toEqual({ [inigo.id]: 4 });
   });
 
-  it("count every Worker in use for an Administrator, none Archived", async () => {
+  it("count every Worker for an Administrator, Archived Workers too, as their Timesheet tab does", async () => {
     const counts = await data.missingCounts("all", {
       since: "2026-06-15",
       now,
     });
-    expect(counts).toMatchObject({ [inigo.id]: 4, [kenji.id]: 5 });
-    expect(counts).not.toHaveProperty(archived.id);
+    expect(counts).toMatchObject({
+      [inigo.id]: 4,
+      [kenji.id]: 5,
+      [archived.id]: 5,
+    });
     expect(counts).not.toHaveProperty(sanne.id);
   });
 

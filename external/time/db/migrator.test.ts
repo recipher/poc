@@ -31,7 +31,9 @@ beforeAll(async () => {
   });
 });
 
-describe("Time's migrator", () => {
+// Each test may run every migration and the seed, more than the suite's
+// default timeout allows on a busy machine.
+describe("Time's migrator", { timeout: 30_000 }, () => {
   it("migrates Time's database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
       migration: "2026123110_create_timesheet_reminders",

@@ -112,6 +112,13 @@ export interface NewChange {
    */
   reason?: string;
   /**
+   * Whether the Change keeps every field of `after` before and after, not
+   * only those whose values differ: for a record whose whole state is the
+   * evidence, such as a Timesheet day's (ADR 0080). Only `after`'s fields
+   * are kept, so `before` and `after` may give just those.
+   */
+  whole?: boolean;
+  /**
    * The record before the write, every field of it, or `null` for one the
    * write added. Bookkeeping fields are ignored.
    */
@@ -142,6 +149,7 @@ const isBookkeeping = (field: string) =>
  * the fields whose values differ go in `before` and `after`, and with no
  * `before` (an `added` or `started` Change) every field goes in `after`.
  * Bookkeeping fields (`id`, `version`, `created_*`, `updated_*`) never do.
+ * With `whole`, every field of `after` goes in both, changed or not.
  * The Change's time is the transaction's, as the record's `updated_at`.
  *
  * Resolves to the Change's `before`, as it holds it (`null` with no
@@ -149,15 +157,16 @@ const isBookkeeping = (field: string) =>
  */
 export async function addChange(
   trx: WithHistory,
-  { record, kind, by, reason, before, after }: NewChange,
+  { record, kind, by, reason, whole = false, before, after }: NewChange,
 ): Promise<ChangeFields | null> {
   const fields = Object.keys(after).filter((field) => !isBookkeeping(field));
-  const changed = before
-    ? fields.filter(
-        (field) =>
-          JSON.stringify(before[field]) !== JSON.stringify(after[field]),
-      )
-    : fields;
+  const changed =
+    before && !whole
+      ? fields.filter(
+          (field) =>
+            JSON.stringify(before[field]) !== JSON.stringify(after[field]),
+        )
+      : fields;
   const pick = (from: ChangeFields) =>
     Object.fromEntries(changed.map((field) => [field, from[field] ?? null]));
 
