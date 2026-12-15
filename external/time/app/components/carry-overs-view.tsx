@@ -43,7 +43,9 @@ function UseBy({ row }: { row: CarryOverRow }) {
   const { carryOver, use, looks, partUses, current } = row;
   const parts = carryOver.protectedDays ?? [];
   const ordinary = carryOver.days > 0 && use;
-  if (!ordinary && parts.length === 0) return <>–</>;
+  // A part that kept nothing is stored, as the rule it was fixed by, but
+  // not shown.
+  if (!ordinary && parts.every(({ days }) => days === 0)) return <>–</>;
   return (
     <>
       {ordinary && (
@@ -63,6 +65,7 @@ function UseBy({ row }: { row: CarryOverRow }) {
       )}
       {parts.map((part, index) => {
         const partUse = partUses[index]!;
+        if (part.days === 0) return null;
         return (
           <span
             key={`${part.protectorTypeId}-${part.useBy}-${part.passing}`}
@@ -276,17 +279,19 @@ function CarryOverTableRow({
         <span className="font-medium">
           {carryOver.days === 0 ? "0" : signedText(carryOver.days)}
         </span>
-        {(carryOver.protectedDays ?? []).map((part) => (
-          <span
-            key={`${part.protectorTypeId}-${part.useBy}-${part.passing}`}
-            className="block"
-          >
-            <span className="font-medium">{signedText(part.days)}</span>{" "}
-            <span className="text-xs text-muted-foreground">
-              protected by {part.protectorName}
+        {(carryOver.protectedDays ?? [])
+          .filter(({ days }) => days > 0)
+          .map((part) => (
+            <span
+              key={`${part.protectorTypeId}-${part.useBy}-${part.passing}`}
+              className="block"
+            >
+              <span className="font-medium">{signedText(part.days)}</span>{" "}
+              <span className="text-xs text-muted-foreground">
+                protected by {part.protectorName}
+              </span>
             </span>
-          </span>
-        ))}
+          ))}
       </td>
       <td className={cn(td, "whitespace-nowrap")}>
         {cappedOff > 0

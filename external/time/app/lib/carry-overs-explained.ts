@@ -287,7 +287,12 @@ export function carryOverEntryText(
       );
     }
   }
-  sentences.push(...(carryOver.protectedDays ?? []).map(partText));
+  // A part that kept nothing is in the rule below, not said on its own.
+  sentences.push(
+    ...(carryOver.protectedDays ?? [])
+      .filter(({ days }) => days > 0)
+      .map(partText),
+  );
   const when = history
     ? ` on ${shortDayText(history.madeAt.slice(0, 10))}`
     : "";

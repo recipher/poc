@@ -1459,6 +1459,18 @@ describe("Protected days in the Entitlements tab", () => {
           coveredInWeeks: "0",
           days: "20",
         },
+        // Time off in lieu protects too, but he took none: it kept nothing.
+        {
+          id: "01KH000000000000000000EP05",
+          carryOverId: "01KH000000000000000000EP01",
+          protectorTypeId: lieu.id,
+          passing: false,
+          expiryMonths: 12,
+          useBy: "2026-12-31",
+          covered: "0",
+          coveredInWeeks: "0",
+          days: "0",
+        },
       ])
       .execute();
     await recorded(robert.id, "01KH000000000000000000EP04", ["2026-01-19"]);
@@ -1489,8 +1501,10 @@ describe("Protected days in the Entitlements tab", () => {
     expect(entries[1]).toContain(
       "Protected by Sickness: 20 days of the 40 Working days it covered, to use by 31 Dec 2027.",
     );
+    // A part that kept nothing isn't shown, but its Type is in the rule.
+    expect(entries[1]).not.toContain("Protected by Time off in lieu");
     expect(entries[1]).toContain(
-      "Fixed on 1 Jan 2026 by: Up to 5 days carry over, for 3 months; Protected days kept by Sickness, for 24 months; an Allowance of 25 days.",
+      "Fixed on 1 Jan 2026 by: Up to 5 days carry over, for 3 months; Protected days kept by Time off in lieu, for 12 months; Sickness, for 24 months; an Allowance of 25 days.",
     );
     expect(entries[1]).toContain(
       "The Policy now says: Nothing carries over; no Protected days. That applies from the next Carry-over.",
@@ -1523,7 +1537,7 @@ describe("Protected days in the Entitlements tab", () => {
     expect(didnt).toBe("–");
     expect(useBy).toBe("31 Mar4 unused30 Jun3 unused31 Dec 202720 unused");
     expect(fixedBy).toBe(
-      "Up to 5 days carry over, for 3 monthsProtected days kept by Sickness, for 24 monthsThe Policy has changed since",
+      "Up to 5 days carry over, for 3 monthsProtected days kept by Time off in lieu, for 12 months; Sickness, for 24 monthsThe Policy has changed since",
     );
   });
 
