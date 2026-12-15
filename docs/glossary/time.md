@@ -28,6 +28,10 @@ _Avoid_: Category, kind, class
 A kind of time off **Workers** may take, such as Annual leave or Sickness, in one **Family** and the same in every **Country**. A **Type** is **Archived** rather than deleted.
 _Avoid_: Leave type, absence code, reason, category
 
+**Arrival**:
+One child or several coming to one **Worker** at once, by birth or by placement, that their parental leave is taken for: its kind, **Birth** or **Placement**, how many children, an expected date and, once it has happened, its actual date. Twins are one Arrival; a second child is another. It is made with the first **Leave** asked for or recorded for it, and nobody decides it on its own: an **Approver** deciding that **Leave** judges it too.
+_Avoid_: Occasion, child, birth record, family event, life event, Event (a **Records** term)
+
 ### Sections
 
 **My time off**:
@@ -163,7 +167,7 @@ The days of a **Type** one **Worker** may take in one **Leave year**: the **Allo
 _Avoid_: Allowance (the **Policy**'s figure), accrual, quota
 
 **Adjustment**:
-Days an **Administrator** adds to or takes from one **Worker**'s **Entitlement** for one **Type** in one **Leave year**, with a reason the **Worker** can read. A **Leave year** that has ended and has a **Carry-over** takes no new ones: what the **Worker** has is put right in the year they are in. It is countered by another Adjustment, never changed or removed, and making one is not a **Change**: it names its own **Author**.
+Days an **Administrator** adds to or takes from one **Worker**'s **Entitlement** for one **Type** in one **Leave year**, or, for a **Type** counted per **Arrival**, for one **Arrival**, with a reason the **Worker** can read. A **Leave year** that has ended and has a **Carry-over** takes no new ones: what the **Worker** has is put right in the year they are in. It is countered by another Adjustment, never changed or removed, and making one is not a **Change**: it names its own **Author**.
 _Avoid_: Override, correction, carry-over, manual entry
 
 **Carry-over**:
@@ -171,7 +175,7 @@ What's left of one **Worker**'s **Balance** for one **Type** when a **Leave year
 _Avoid_: Rollover, carry-forward, banked leave, Adjustment
 
 **Lapse**:
-Days a **Worker** loses unused: what's left of an **Entitlement** when its **Leave year** ends and doesn't carry over, or what's left of a **Carry-over** when it expires, counting every day of **Standing** Time off up to and including the day it expires as use of it. A **Carry-over** expires on a date; its unused days are the Lapse, from the day after.
+Days a **Worker** loses unused: what's left of an **Entitlement** when its **Leave year** ends and doesn't carry over, or what's left of a **Carry-over** when it expires, or what's left of a **Type**'s days for an **Arrival** when the time to take them ends, counting every day of **Standing** Time off up to and including the day it expires as use of it. A **Carry-over** expires on a date; its unused days are the Lapse, from the day after.
 _Avoid_: Forfeit, lost days, expired days, write-off (what happens to a deficit that doesn't carry)
 
 **Balance**:
