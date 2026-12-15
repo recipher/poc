@@ -159,6 +159,13 @@ export interface Policies {
   version: Generated<number>;
 }
 
+export interface PolicyTypeProtectors {
+  expiryMonths: number | null;
+  policyId: string;
+  protectorTypeId: string;
+  typeId: string;
+}
+
 export interface PolicyTypes {
   allowance: Numeric | null;
   approval: boolean | null;
@@ -266,6 +273,7 @@ export interface DB {
   outbox: Outbox;
   payGroupCopies: PayGroupCopies;
   policies: Policies;
+  policyTypeProtectors: PolicyTypeProtectors;
   policyTypes: PolicyTypes;
   timeOff: TimeOff;
   timeOffDays: TimeOffDays;

@@ -35,6 +35,7 @@ import {
   type HolidaysKind,
   type LeaveYear,
   type PolicyEntry,
+  type Protector,
   type Timesheet,
   type TimesheetState,
   type Type,
@@ -483,8 +484,21 @@ const withdrawnRow = {
 };
 
 /**
+ * The Types that protect a Type's days in `entry` (ADR 0085): none unless
+ * it counts per Leave year.
+ */
+const protectorsIn = (entry: PolicyEntry): readonly Protector[] =>
+  entry === "withdrawn"
+    ? []
+    : byCounting(entry.counting, {
+        none: () => [],
+        leaveYear: ({ carryOver }) => carryOver.protectedBy,
+      });
+
+/**
  * What a Policy's Change holds of a Type it touched: `withdrawn`, the whole
- * set as `policy_types` keeps it, or `null` when it sets nothing.
+ * set as `policy_types` keeps it, with its protecting Types as
+ * `protectedBy` where it has any, or `null` when it sets nothing.
  */
 function changeValueOf(entry: PolicyEntry | undefined) {
   if (entry === undefined) return null;
@@ -499,6 +513,7 @@ function changeValueOf(entry: PolicyEntry | undefined) {
     carryOverExpiryMonths,
     carryOverDeficit,
   } = storedSettings(entry);
+  const protectedBy = protectorsIn(entry);
   return {
     approval,
     backdating,
@@ -508,6 +523,12 @@ function changeValueOf(entry: PolicyEntry | undefined) {
     carryOverCap: carryOverCap === null ? null : Number(carryOverCap),
     carryOverExpiryMonths,
     carryOverDeficit,
+    ...(protectedBy.length > 0 && {
+      // By id, as they're read back, so the same ones write nothing.
+      protectedBy: protectedBy
+        .map(({ typeId, expiryMonths }) => ({ typeId, expiryMonths }))
+        .sort((a, b) => (a.typeId < b.typeId ? -1 : 1)),
+    }),
   };
 }
 
@@ -566,7 +587,12 @@ export function createPoliciesData(
       .selectAll()
       .where("policyId", "=", id)
       .execute();
-    return policyOf(row, types);
+    const protectors = await trx
+      .selectFrom("policyTypeProtectors")
+      .selectAll()
+      .where("policyId", "=", id)
+      .execute();
+    return policyOf(row, types, protectors);
   }
 
   /**
@@ -597,7 +623,14 @@ export function createPoliciesData(
       .where("policyId", "=", policyId)
       .where("typeId", "=", typeId)
       .executeTakeFirst();
-    return row && entryOf(row);
+    if (!row) return undefined;
+    const protectors = await trx
+      .selectFrom("policyTypeProtectors")
+      .selectAll()
+      .where("policyId", "=", policyId)
+      .where("typeId", "=", typeId)
+      .execute();
+    return entryOf(row, protectors);
   };
 
   /**
@@ -786,6 +819,10 @@ export function createPoliciesData(
           : undefined;
         if (!type) return { ok: false, failure: "typeNotFound" };
         if (type.archived) return { ok: false, failure: "typeArchived" };
+        const protectors = entry === "withdrawn" ? [] : protectorsIn(entry);
+        if (!(await allTypes(trx, protectors))) {
+          return { ok: false, failure: "typeNotFound" };
+        }
         const was = changeValueOf(await entryIn(trx, policyId, typeId));
         const now = changeValueOf(entry);
         if (JSON.stringify(was) !== JSON.stringify(now)) {
@@ -805,6 +842,24 @@ export function createPoliciesData(
               oc.columns(["policyId", "typeId"]).doUpdateSet(stored),
             )
             .execute();
+          await trx
+            .deleteFrom("policyTypeProtectors")
+            .where("policyId", "=", policyId)
+            .where("typeId", "=", typeId)
+            .execute();
+          if (protectors.length > 0) {
+            await trx
+              .insertInto("policyTypeProtectors")
+              .values(
+                protectors.map(({ typeId: protectorTypeId, expiryMonths }) => ({
+                  policyId,
+                  typeId,
+                  protectorTypeId,
+                  expiryMonths,
+                })),
+              )
+              .execute();
+          }
           await recordPolicyEdit(
             trx,
             current,
@@ -814,6 +869,22 @@ export function createPoliciesData(
         }
         return { ok: true, value: await readPolicy(trx, policyId) };
       });
+  }
+
+  /** Whether each of `protectors` is a Type, Archived or not, read in `trx`. */
+  async function allTypes(
+    trx: Transaction<DB>,
+    protectors: readonly Protector[],
+  ) {
+    const ids = protectors.map(({ typeId }) => typeId);
+    if (ids.length === 0) return true;
+    if (!ids.every((id) => ulid.test(id))) return false;
+    const found = await trx
+      .selectFrom("types")
+      .select("id")
+      .where("id", "in", ids)
+      .execute();
+    return found.length === new Set(ids).size;
   }
 
   /**

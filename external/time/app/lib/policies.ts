@@ -41,27 +41,41 @@ export type BackdatingKind = "none" | "days" | "unlimited";
 export type Backdating = "none" | "unlimited" | number;
 
 /**
+ * A Type that protects another's unused days when its Leave year ends
+ * (ADR 0085), and for how many months from the next Leave year's start
+ * its Protected days last, 1 to 60, or `null`, for good.
+ */
+export interface Protector {
+  typeId: string;
+  expiryMonths: number | null;
+}
+
+/**
  * What a Type that counts per Leave year does with a Worker's Balance
  * when their Leave year ends: the most days that carry over, in whole and
  * half days from 0.5, or `null`, nothing carrying and everything left a
  * Lapse; for how many months into the next Leave year they last, 1 to 11,
- * or `null`, for good, only with a cap; and whether a deficit carries
- * over, or is written off, whatever the cap.
+ * or `null`, for good, only with a cap; whether a deficit carries over,
+ * or is written off, whatever the cap; and the Types that protect its
+ * days beyond the cap (ADR 0085), any of them but itself, none by default.
  */
 export interface CarryOverRule {
   cap: number | null;
   expiryMonths: number | null;
   deficitCarries: boolean;
+  protectedBy: readonly Protector[];
 }
 
 /**
- * The rule of a Type that carries nothing and writes a deficit off, as
- * the seeded Default Policy's Types that count per Leave year have it.
+ * The rule of a Type that carries nothing, writes a deficit off and has
+ * no Protected days, as the seeded Default Policy's Types that count per
+ * Leave year have it.
  */
 export const noCarryOver = {
   cap: null,
   expiryMonths: null,
   deficitCarries: false,
+  protectedBy: [],
 } as const satisfies CarryOverRule;
 
 /**
@@ -308,18 +322,54 @@ export function carryOverExample({
   }.`;
 }
 
+/** How long days last, as the pages say it: "for 12 months", "for good". */
+export const forMonthsText = (months: number | null) =>
+  months === null ? "for good" : `for ${monthsText(months)}`;
+
+/**
+ * A protecting Type as a line of the Protected days row says it:
+ * "Maternity leave, for 12 months", naming the Type by `typeName` (by its
+ * id when it has none).
+ */
+export const protectorText = (
+  { typeId, expiryMonths }: Protector,
+  typeName: (typeId: string) => string | undefined,
+) => `${typeName(typeId) ?? typeId}, ${forMonthsText(expiryMonths)}`;
+
+/**
+ * A Type's protecting Types in a line: "Maternity leave, for 12 months;
+ * Sickness, for good", or "None".
+ */
+export const protectedDaysText = (
+  protectedBy: readonly Protector[],
+  typeName: (typeId: string) => string | undefined,
+) =>
+  protectedBy.length === 0
+    ? "None"
+    : protectedBy
+        .map((protector) => protectorText(protector, typeName))
+        .join("; ");
+
 /**
  * A Policy's settings for a Type, in a sentence: its Allowance, approval
- * and backdating, and, for a Type that counts, its carry-over rule.
+ * and backdating, and, for a Type that counts, its carry-over rule, then
+ * its protecting Types if it has any, named by `typeName`.
  */
-export function entrySummary(entry: PolicyEntry | undefined) {
+export function entrySummary(
+  entry: PolicyEntry | undefined,
+  typeName: (typeId: string) => string | undefined = () => undefined,
+) {
   if (entry === undefined) return "Not offered";
   if (entry === "withdrawn") return "Withdrawn";
   const settings = `${allowanceText(entry)}, ${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
   return byCounting(entry.counting, {
     none: () => settings,
     leaveYear: ({ carryOver }) =>
-      `${settings}, ${carryOverText(carryOver, ", ").toLowerCase()}`,
+      `${settings}, ${carryOverText(carryOver, ", ").toLowerCase()}${
+        carryOver.protectedBy.length === 0
+          ? ""
+          : `, its Protected days kept by ${protectedDaysText(carryOver.protectedBy, typeName)}`
+      }`,
   });
 }
 
@@ -327,6 +377,22 @@ export function entrySummary(entry: PolicyEntry | undefined) {
 export const carryOverExpiryMonths = [
   1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
 ] as const;
+
+/** The most months a protecting Type keeps Protected days, short of for good. */
+export const mostProtectedMonths = 60;
+
+/** The months a protecting Type may keep Protected days, short of for good. */
+export const protectedExpiryMonths = Array.from(
+  { length: mostProtectedMonths },
+  (_, index) => index + 1,
+);
+
+/**
+ * The form field that says how long the Type with `typeId` keeps
+ * Protected days, `never` or a number of months, sent only while it's
+ * ticked.
+ */
+export const protectorField = (typeId: string) => `protectedBy.${typeId}`;
 
 /** The fields of the form that sets a Type's settings in a Policy. */
 export const settingsFields = [
@@ -339,7 +405,54 @@ export const settingsFields = [
   "carryOverCap",
   "carryOverExpiry",
   "deficitCarries",
+  "protectedBy",
 ] as const;
+
+/** The form's fields for each of `protectedBy`, as `protectorField` names them. */
+export const protectorValues = (
+  protectedBy: readonly Protector[],
+): Record<string, string> =>
+  Object.fromEntries(
+    protectedBy.map(({ typeId, expiryMonths }) => [
+      protectorField(typeId),
+      expiryMonths === null ? "never" : String(expiryMonths),
+    ]),
+  );
+
+/**
+ * The form's fields that set `settings` whole, as the settings form sends
+ * them: a field ticked is present, one not ticked absent.
+ */
+export function settingsValues({
+  approval,
+  backdating,
+  counting,
+}: TypeSettings): Record<string, string> {
+  return {
+    ...(approval && { approval: "on" }),
+    backdating: typeof backdating === "number" ? "days" : backdating,
+    ...(typeof backdating === "number" && {
+      backdatingDays: String(backdating),
+    }),
+    ...byCounting<Record<string, string>>(counting, {
+      none: () => ({}),
+      leaveYear: ({ allowance, carryOver }) => ({
+        counts: "on",
+        allowance: String(allowance),
+        ...(carryOver.cap !== null && {
+          carriesOver: "on",
+          carryOverCap: String(carryOver.cap),
+          carryOverExpiry:
+            carryOver.expiryMonths === null
+              ? "never"
+              : String(carryOver.expiryMonths),
+        }),
+        ...(carryOver.deficitCarries && { deficitCarries: "on" }),
+        ...protectorValues(carryOver.protectedBy),
+      }),
+    }),
+  };
+}
 
 /** The fields of the form that adds or renames a Type. */
 export const typeFields = ["typeName", "family"] as const;
@@ -363,6 +476,7 @@ export const policyMessages = {
   allowance: `Give an Allowance in whole or half days, from 0 to ${mostAllowance}`,
   carryOverCap: `Give the most days carried over in whole or half days, from 0.5 to ${mostAllowance}`,
   carryOverExpiry: "Choose how long carried days last",
+  protectedBy: `Choose how long each Type keeps them: 1 to ${mostProtectedMonths} months, or for good`,
   day: "Give a day from 1 to 28",
   month: "Choose a month",
   holidays: "Choose Fixed or Floating",

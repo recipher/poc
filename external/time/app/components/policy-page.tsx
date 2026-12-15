@@ -22,6 +22,7 @@ import {
   isFamily,
   monthNames,
   timesheetText,
+  type Protector,
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { PolicyGrid } from "./policy-grid";
@@ -40,10 +41,34 @@ export function BackToPolicies() {
 }
 
 /**
- * What a Policy Change holds of a Type, as the Changes view says it: its
- * settings, "Withdrawn", or "Not set here" once handed back.
+ * The protecting Types a Policy Change holds of a Type: none in a Change
+ * made before Protected days, or of a Type without them.
  */
-function typeChangeValue(value: unknown) {
+function protectorsOf(value: unknown): Protector[] {
+  if (!Array.isArray(value)) return [];
+  return value.flatMap((protector: unknown) => {
+    const { typeId, expiryMonths } = (protector ?? {}) as Record<
+      string,
+      unknown
+    >;
+    return typeof typeId === "string"
+      ? [
+          {
+            typeId,
+            expiryMonths:
+              typeof expiryMonths === "number" ? expiryMonths : null,
+          },
+        ]
+      : [];
+  });
+}
+
+/**
+ * What a Policy Change holds of a Type, as the Changes view says it: its
+ * settings, its protecting Types named by `typeNames`, "Withdrawn", or
+ * "Not set here" once handed back.
+ */
+function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
   if (value === null) return "Not set here";
   if (value === "withdrawn") return "Withdrawn";
   if (typeof value !== "object") return rawValue(value);
@@ -56,6 +81,7 @@ function typeChangeValue(value: unknown) {
     carryOverCap = null,
     carryOverExpiryMonths = null,
     carryOverDeficit = false,
+    protectedBy,
   } = value as Record<string, unknown>;
   if (
     typeof approval !== "boolean" ||
@@ -64,29 +90,33 @@ function typeChangeValue(value: unknown) {
   ) {
     return rawValue(value);
   }
-  return entrySummary({
-    approval,
-    backdating:
-      backdating === "days"
-        ? Number(backdatingDays)
-        : (backdating as "none" | "unlimited"),
-    counting: counts
-      ? {
-          per: "leaveYear",
-          allowance: Number(allowance),
-          // A Change made before carry-over has none of the rule's fields:
-          // the Type carried nothing and wrote a deficit off.
-          carryOver: {
-            cap: carryOverCap === null ? null : Number(carryOverCap),
-            expiryMonths:
-              carryOverExpiryMonths === null
-                ? null
-                : Number(carryOverExpiryMonths),
-            deficitCarries: carryOverDeficit === true,
-          },
-        }
-      : doesNotCount,
-  });
+  return entrySummary(
+    {
+      approval,
+      backdating:
+        backdating === "days"
+          ? Number(backdatingDays)
+          : (backdating as "none" | "unlimited"),
+      counting: counts
+        ? {
+            per: "leaveYear",
+            allowance: Number(allowance),
+            // A Change made before carry-over has none of the rule's fields:
+            // the Type carried nothing and wrote a deficit off.
+            carryOver: {
+              cap: carryOverCap === null ? null : Number(carryOverCap),
+              expiryMonths:
+                carryOverExpiryMonths === null
+                  ? null
+                  : Number(carryOverExpiryMonths),
+              deficitCarries: carryOverDeficit === true,
+              protectedBy: protectorsOf(protectedBy),
+            },
+          }
+        : doesNotCount,
+    },
+    (id) => typeNames[id],
+  );
 }
 
 /**
@@ -160,7 +190,7 @@ function fieldsOf({
     ...Object.fromEntries(
       Object.entries(typeNames).map(([id, name]) => [
         id,
-        { label: name, format: typeChangeValue },
+        { label: name, format: (value) => typeChangeValue(value, typeNames) },
       ]),
     ),
   };

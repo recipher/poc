@@ -70,7 +70,12 @@ const notCounting: TypeSettings = {
   backdating: "unlimited",
   counting: doesNotCount,
 };
-const fiveForThreeMonths = { cap: 5, expiryMonths: 3, deficitCarries: false };
+const fiveForThreeMonths = {
+  cap: 5,
+  expiryMonths: 3,
+  deficitCarries: false,
+  protectedBy: [],
+};
 
 let annual: { id: string };
 let sickness: { id: string };
@@ -191,7 +196,12 @@ beforeAll(async () => {
     counting: {
       per: "leaveYear",
       allowance: 10,
-      carryOver: { cap: 2, expiryMonths: null, deficitCarries: false },
+      carryOver: {
+        cap: 2,
+        expiryMonths: null,
+        deficitCarries: false,
+        protectedBy: [],
+      },
     },
   });
   await sql`update carry_over_go_live set go_live = '2026-12-01'`.execute(
@@ -203,7 +213,12 @@ beforeAll(async () => {
   await policies.setPolicyType(
     defaultPolicy,
     annual.id,
-    settings(30, { cap: 10, expiryMonths: 6, deficitCarries: false }),
+    settings(30, {
+      cap: 10,
+      expiryMonths: 6,
+      deficitCarries: false,
+      protectedBy: [],
+    }),
   );
 });
 
@@ -378,7 +393,12 @@ describe("Fixing a Carry-over again", () => {
     await policies.setPolicyType(
       defaultPolicy,
       annual.id,
-      settings(30, { cap: 10, expiryMonths: 6, deficitCarries: false }),
+      settings(30, {
+        cap: 10,
+        expiryMonths: 6,
+        deficitCarries: false,
+        protectedBy: [],
+      }),
     );
   });
 });
@@ -482,7 +502,12 @@ describe("What doesn't fix a Carry-over again", () => {
     await policies.setPolicyType(
       defaultPolicy,
       annual.id,
-      settings(30, { cap: 10, expiryMonths: 6, deficitCarries: false }),
+      settings(30, {
+        cap: 10,
+        expiryMonths: 6,
+        deficitCarries: false,
+        protectedBy: [],
+      }),
     );
     // 30 by today's Policy, and the 3 Luka carried out of 2026.
     expect(await into2027()).toMatchObject({ allowance: 30, days: 33 });

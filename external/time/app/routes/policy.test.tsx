@@ -371,7 +371,12 @@ describe("a Type's carry-over rule in the grid", () => {
     await policies.setPolicyType(
       country.id,
       type.id,
-      perYear(25, { cap: 5, expiryMonths: 3, deficitCarries: true }),
+      perYear(25, {
+        cap: 5,
+        expiryMonths: 3,
+        deficitCarries: true,
+        protectedBy: [],
+      }),
     );
     open("/policies/UZ");
 
@@ -402,7 +407,12 @@ describe("a Type's carry-over rule in the grid", () => {
     await policies.setPolicyType(
       policy.id,
       type.id,
-      perYear(25, { cap: 2, expiryMonths: null, deficitCarries: false }),
+      perYear(25, {
+        cap: 2,
+        expiryMonths: null,
+        deficitCarries: false,
+        protectedBy: [],
+      }),
     );
     open("/policies/UG?view=changes");
 
@@ -411,6 +421,180 @@ describe("a Type's carry-over rule in the grid", () => {
     ).getAllByRole("listitem");
     expect(edited).toHaveTextContent(
       "Recorded leaveNot set here → 25 days a year, approval in advance, no backdating, up to 2 days carry over",
+    );
+  });
+});
+
+describe("a Type's Protected days", () => {
+  /** Adds a Type of `family`, offered in no Policy. */
+  async function addedType(name: string, family: "leave" | "absence") {
+    const added = await policies.addType({ name, family });
+    if (!added.ok) throw new Error(`${name} was refused`);
+    return added.value;
+  }
+
+  it("are a row under each Type that counts per Leave year, a line for each protecting Type, or None", async () => {
+    const maternity = await addedType("Shielding maternity leave", "leave");
+    const sickness = await addedType("Shielding sickness", "absence");
+    const type = await offered("Shielded leave");
+    const { id } = await policies.defaultPolicy();
+    await policies.setPolicyType(id, sickness.id, {
+      approval: false,
+      backdating: "unlimited",
+      counting: doesNotCount,
+    });
+    const country = await addedPolicy("MZ");
+    await policies.setPolicyType(
+      country.id,
+      type.id,
+      perYear(25, {
+        ...noCarryOver,
+        protectedBy: [
+          { typeId: maternity.id, expiryMonths: 12 },
+          { typeId: sickness.id, expiryMonths: null },
+        ],
+      }),
+    );
+    open("/policies/MZ");
+
+    const table = await grid("Mozambique");
+    const rows = table
+      .getAllByRole("rowheader")
+      .map((header) => header.textContent);
+    expect(rows.indexOf("Protected days", rows.indexOf("Shielded leave"))).toBe(
+      rows.indexOf("Shielded leave") + 1,
+    );
+    const shielded = table
+      .getByRole("rowheader", { name: "Shielded leave" })
+      .closest("tr")!.nextElementSibling as HTMLElement;
+    const [byDefault, inCountry] = within(shielded).getAllByRole("cell");
+    expect(byDefault).toHaveTextContent("None");
+    expect(inCountry).toHaveTextContent(
+      "Shielding maternity leave, for 12 monthsShielding sickness, for good",
+    );
+    expect(within(inCountry).getByRole("button")).toHaveAccessibleName(
+      "Shielded leave’s Protected days: Shielding maternity leave, for 12 months; Shielding sickness, for good",
+    );
+    // Sickness doesn't count, so has no Protected days of its own.
+    expect(rows[rows.indexOf("Shielding sickness") + 1]).not.toBe(
+      "Protected days",
+    );
+  });
+
+  it("are set in their own dialog, any other Type ticked with how long it keeps them, copying the Type's other settings into the Policy", async () => {
+    const maternity = await addedType("Keeping maternity leave", "leave");
+    const sickness = await addedType("Keeping sickness", "absence");
+    const type = await offered(
+      "Kept leave",
+      perYear(28, {
+        cap: 5,
+        expiryMonths: 3,
+        deficitCarries: false,
+        protectedBy: [],
+      }),
+    );
+    await addedPolicy("RW");
+    open("/policies/RW");
+
+    fireEvent.click(
+      await (
+        await grid("Rwanda")
+      ).findByRole("button", { name: /^Kept leave’s Protected days: None/ }),
+    );
+    const form = await dialog();
+    expect(
+      form.getByText(
+        "Saving sets all of Kept leave’s settings in Rwanda, copied from Default: later changes there won’t reach it.",
+      ),
+    ).toBeVisible();
+    expect(form.queryByRole("checkbox", { name: "Kept leave" })).toBeNull();
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Keeping maternity leave" }),
+    );
+    await chooseOption(
+      form,
+      "Keeping maternity leave keeps them",
+      "For 12 months",
+    );
+    fireEvent.click(form.getByRole("checkbox", { name: "Keeping sickness" }));
+    await chooseOption(form, "Keeping sickness keeps them", "For 60 months");
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await (
+        await grid("Rwanda")
+      ).findByRole("button", {
+        name: "Kept leave’s Protected days: Keeping maternity leave, for 12 months; Keeping sickness, for 60 months",
+      }),
+    ).toBeInTheDocument();
+    const policy = await policies.policyAt("RW", null);
+    expect(policy?.entries[type.id]).toEqual(
+      perYear(28, {
+        cap: 5,
+        expiryMonths: 3,
+        deficitCarries: false,
+        protectedBy: [
+          { typeId: maternity.id, expiryMonths: 12 },
+          { typeId: sickness.id, expiryMonths: 60 },
+        ],
+      }),
+    );
+  });
+
+  it("are kept when the Type's settings are saved, and the settings dialog says handing it back takes them too", async () => {
+    const maternity = await addedType("Lasting maternity leave", "leave");
+    const type = await offered("Lasting leave");
+    const country = await addedPolicy("MG");
+    const kept = {
+      ...noCarryOver,
+      protectedBy: [{ typeId: maternity.id, expiryMonths: 18 }],
+    };
+    await policies.setPolicyType(country.id, type.id, perYear(25, kept));
+    open("/policies/MG");
+
+    fireEvent.click(
+      await (
+        await grid("Madagascar")
+      ).findByRole("button", { name: /^Lasting leave: / }),
+    );
+    const form = await dialog();
+    expect(
+      form.getByText(
+        "“Use Default’s” drops all of Lasting leave’s settings here, its Protected days too.",
+      ),
+    ).toBeVisible();
+    fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "30" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    await (
+      await grid("Madagascar")
+    ).findByRole("button", { name: /^Lasting leave: 30 days a year/ });
+    expect((await policies.policyAt("MG", null))?.entries[type.id]).toEqual(
+      perYear(30, kept),
+    );
+  });
+
+  it("are said in the Policy's Changes", async () => {
+    const maternity = await addedType("Logged maternity leave", "leave");
+    const type = await offered("Logged leave");
+    const policy = await addedPolicy("AO");
+    await policies.setPolicyType(
+      policy.id,
+      type.id,
+      perYear(25, {
+        ...noCarryOver,
+        protectedBy: [{ typeId: maternity.id, expiryMonths: 15 }],
+      }),
+    );
+    open("/policies/AO?view=changes");
+
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      "Logged leaveNot set here → 25 days a year, approval in advance, no backdating, nothing carries over, its Protected days kept by Logged maternity leave, for 15 months",
     );
   });
 });

@@ -115,6 +115,8 @@ const carryOverOf = (row: CarryOverRow): CarryOver & { workerId: string } => ({
     cap: row.cap === null ? null : Number(row.cap),
     expiryMonths: row.expiryMonths,
     deficitCarries: row.deficitCarries,
+    // Carry-overs don't store their protecting Types yet (ADR 0085).
+    protectedBy: [],
   },
   allowance: Number(row.allowance),
   ...floatingHolidaysOf(row),
