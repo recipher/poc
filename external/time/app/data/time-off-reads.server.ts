@@ -105,10 +105,11 @@ export interface TimeOffReads {
   ): Promise<TimeOff[]>;
   /**
    * The Worker with `workerId`'s Arrivals, oldest first, with the setting
-   * each fixed for a Type, those no longer shown too. Only the Worker and
-   * their Approvers may read them: the caller's to ask.
+   * each fixed for a Type and what it counts by `today`, those no longer
+   * shown too. Only the Worker and their Approvers may read them: the
+   * caller's to ask.
    */
-  arrivals(workerId: string): Promise<Arrival[]>;
+  arrivals(workerId: string, today: string): Promise<Arrival[]>;
   /**
    * Each counted day, from `from` to `to`, of the Worker with `workerId`'s
    * Standing Time off counted per Leave year or not at all, never for an
@@ -551,9 +552,9 @@ export function createTimeOffReads(
       );
     },
 
-    async arrivals(workerId) {
+    async arrivals(workerId, today) {
       if (!ulid.test(workerId)) return [];
-      return readArrivals(db, workerId);
+      return readArrivals(db, workerId, today);
     },
 
     async adjustments(workerId) {

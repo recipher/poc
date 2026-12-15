@@ -2143,4 +2143,60 @@ describe("deciding a request for an Arrival", () => {
       ),
     ).toBeInTheDocument();
   });
+
+  it("shows the Arrival's card, and warns the Approver of a deficit and a Block past the most", async () => {
+    const [paternity] = await policies
+      .listTypes()
+      .then((types) => types.filter(({ name }) => name === "Paternity leave"));
+    const [arrival] = await timeOff.arrivals(aminata.id, "2026-06-15");
+    // Two days from Monday 28 September, and two from Monday 12 October:
+    // three Blocks of at most two, and 2 days past the 2 weeks.
+    for (const [firstDay, lastDay] of [
+      ["2026-09-28", "2026-09-29"],
+      ["2026-10-12", "2026-10-13"],
+    ] as const) {
+      const asked = await timeOff.addTimeOff(
+        {
+          workerId: aminata.id,
+          typeId: paternity!.id,
+          firstDay,
+          lastDay,
+          startsAfternoon: false,
+          endsMorning: false,
+          arrivalId: arrival!.id,
+        },
+        "2026-06-15",
+      );
+      if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+    }
+    renderAt(`/team/${aminata.id}/2026`, data, aminatasApprover);
+
+    const balances = await (
+      await page()
+    ).findByRole("region", {
+      name: "Balances",
+    });
+    const card = within(balances).getByRole("listitem", {
+      name: "Paternity leave, Birth, due 7 Sept 2026",
+    });
+    expect(card).toHaveTextContent("2 days over");
+    expect(card).toHaveTextContent(
+      "0 days taken · 1 week 5 days booked · 4 days awaiting a decision",
+    );
+    expect(card).toHaveTextContent(
+      "In 3 Blocks: the Policy expects at most 2.",
+    );
+    const requests = within(
+      (await page()).getByRole("region", { name: "To decide" }),
+    ).getAllByRole("article");
+    expect(requests).toHaveLength(2);
+    for (const request of requests) {
+      expect(request).toHaveTextContent(
+        "That’s 2 days more than the 2 weeks for this arrival, to take by 1 Nov 2026.",
+      );
+      expect(request).toHaveTextContent(
+        "That makes 3 Blocks of Paternity leave, and the Policy expects at most 2.",
+      );
+    }
+  });
 });

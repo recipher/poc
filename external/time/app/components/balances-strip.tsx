@@ -17,6 +17,7 @@ import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
 import { daysText } from "../lib/policies";
 import { typeColour } from "../lib/type-colours";
+import { ArrivalCard, type ShownArrivalCard } from "./arrival-card";
 
 /** A Balance as the strip draws it, with its Type's colour. */
 export type ShownBalance = Balance & { colour: number };
@@ -34,17 +35,21 @@ export type ShownBalance = Balance & { colour: number };
  * nothing when no Type counts. `forApprover`, under a card with days
  * carried over, it says that only an Administrator can extend an expiry
  * or give back lapsed days, so that an Approver sends the Worker to one.
+ * After them, a card for each Type and Arrival the Leave year shows
+ * (`arrivals`).
  */
 export function BalancesStrip({
   balances,
+  arrivals = [],
   today,
   forApprover = false,
 }: {
   balances: readonly ShownBalance[];
+  arrivals?: readonly ShownArrivalCard[];
   today: string;
   forApprover?: boolean;
 }) {
-  if (balances.length === 0) return null;
+  if (balances.length === 0 && arrivals.length === 0) return null;
   return (
     <section aria-label="Balances">
       <ul className="flex flex-wrap gap-x-10 gap-y-4">
@@ -56,6 +61,9 @@ export function BalancesStrip({
               forApprover={forApprover}
             />
           </li>
+        ))}
+        {arrivals.map((card) => (
+          <ArrivalCard key={`${card.arrivalId} ${card.typeId}`} card={card} />
         ))}
       </ul>
     </section>

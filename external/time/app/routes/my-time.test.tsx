@@ -1709,7 +1709,7 @@ describe("asking for leave for an Arrival", () => {
     await screen.findByLabelText(
       "Saturday 10 October 2026: Weekend, Maternity leave (Requested)",
     );
-    const arrivals = await timeOff.arrivals(grace.id);
+    const arrivals = await timeOff.arrivals(grace.id, "2026-06-15");
     expect(arrivals).toEqual([
       expect.objectContaining({
         id: arrivalId,
@@ -1779,5 +1779,97 @@ describe("asking for leave for an Arrival", () => {
       }),
     );
     expect(asking.getByLabelText("Expected date")).toBeInTheDocument();
+  });
+});
+
+describe("an Arrival's cards", () => {
+  const sita = worker("Sita Gurung");
+  const sitaUser = { id: "auth0|sita", name: "Sita Gurung", email: sita.email };
+
+  beforeAll(async () => {
+    const nepal = await policies.addPolicy("NP", null);
+    if (!nepal.ok) throw new Error("Nepal's Policy wasn't added");
+    const perArrival = async (name: string, mostBlocks: number | null) => {
+      const added = await policies.addType({ name, family: "leave" });
+      if (!added.ok) throw new Error(`${name} was refused`);
+      await policies.setPolicyType(nepal.value.id, added.value.id, {
+        approval: true,
+        backdating: "unlimited",
+        counting: {
+          per: "arrival",
+          unit: "weeks",
+          allowance: 2,
+          allowanceForSeveral: null,
+          window: { opensWeeksBefore: 0, closes: { count: 8, unit: "weeks" } },
+          mostBlocks,
+        },
+      });
+      return added.value;
+    };
+    const paternity = await perArrival("Paternity leave", 1);
+    await perArrival("Shared parental leave", null);
+    // A week of Paternity leave asked for from Monday 7 September 2026.
+    const asked = await createTimeOffData(
+      db,
+      sitaUser,
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId: sita.id,
+        typeId: paternity.id,
+        firstDay: "2026-09-07",
+        lastDay: "2026-09-13",
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: { kind: "birth", children: 1, expectedDate: "2026-09-07" },
+      },
+      "2026-06-15",
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+  });
+
+  it("shows one beside the Balances for each Type asked for, with what's left and the last day to take it", async () => {
+    renderAt("/my-time-off/2026", data, ownerOf(sita));
+
+    const balances = await screen.findByRole("region", { name: "Balances" });
+    const card = within(balances).getByRole("listitem", {
+      name: "Paternity leave, Birth, due 7 Sept 2026",
+    });
+    expect(card).toHaveTextContent("1 week left of 2 weeks");
+    expect(card).toHaveTextContent(
+      "Birth, due 7 Sept 2026 · take it by 1 Nov 2026",
+    );
+    expect(card).toHaveTextContent(
+      "0 days taken · 0 days booked · 1 week awaiting a decision",
+    );
+    expect(
+      within(balances).queryByRole("listitem", {
+        name: /^Shared parental leave/,
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("warns, before it's sent, of going over and of a Block past the most, and still sends it", async () => {
+    renderAt("/my-time-off/2026", data, ownerOf(sita));
+
+    // Two weeks from Monday 21 September: Working days since the first.
+    const asking = await pick(
+      "Monday 21 September 2026",
+      "Sunday 4 October 2026",
+    );
+    await chooseOption(asking, "Type", "Paternity leave");
+    const counts = asking.getByRole("region", { name: "What it counts" });
+    await waitFor(() => expect(counts).toHaveTextContent("Counts 2 weeks"));
+    expect(
+      within(counts).getByText(
+        "That’s 1 week more than the 2 weeks for this arrival, to take by 1 Nov 2026.",
+      ),
+    ).toHaveClass("text-amber-700");
+    expect(
+      within(counts).getByText(
+        "That makes 2 Blocks of Paternity leave, and the Policy expects one.",
+      ),
+    ).toHaveClass("text-amber-700");
+    expect(asking.getByRole("button", { name: "Request leave" })).toBeEnabled();
   });
 });

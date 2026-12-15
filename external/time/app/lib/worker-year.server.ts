@@ -3,7 +3,7 @@ import { data, redirect, type RouterContextProvider } from "react-router";
 import { policiesDataContext } from "../data/policies.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { timeDataContext } from "../data/workers.server";
-import { arrivalText } from "./arrivals";
+import { arrivalCardsIn, arrivalText } from "./arrivals";
 import { balancesOf } from "./balances";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
@@ -30,7 +30,9 @@ import { workingCalendarOf } from "./working-days";
  * An opened id the Worker has no Time off with drops the parameter
  * quietly; one in another Leave year, or with no `:year`, goes to that
  * Leave year's address, keeping the query. Their Arrivals, each with the
- * setting it fixed for a Type, for the form's "Which arrival?".
+ * setting it fixed for a Type and what it counts, for the form's "Which
+ * arrival?", and the cards of each Type and Arrival the Leave year shows
+ * beside the Balances (`arrivalCards`).
  */
 export async function workerYearOf(
   context: Readonly<RouterContextProvider>,
@@ -69,11 +71,21 @@ export async function workerYearOf(
       throw redirect(`${path}/${itsYear}${url.search}`);
     }
   }
-  // The year after too, so the form counts days picked past the Leave year.
+  const arrivals = await timeOffData.arrivals(workerId, today);
+  // The year after too, so the form counts days picked past the Leave year,
+  // and every year an Arrival's Standing Time off spans, to join its Blocks.
+  const spanned = arrivals.flatMap(({ types }) =>
+    types.flatMap(({ standing }) =>
+      standing.flatMap(({ firstDay, lastDay }) => [
+        partsOf(firstDay).year,
+        partsOf(lastDay).year,
+      ]),
+    ),
+  );
   const years = [];
   for (
-    let calendarYear = partsOf(bounds.start).year;
-    calendarYear <= partsOf(bounds.end).year + 1;
+    let calendarYear = Math.min(partsOf(bounds.start).year, ...spanned);
+    calendarYear <= Math.max(partsOf(bounds.end).year + 1, ...spanned);
     calendarYear++
   ) {
     years.push(calendarYear);
@@ -91,7 +103,6 @@ export async function workerYearOf(
     before,
     after,
     held,
-    arrivals,
   ] = await Promise.all([
     context.get(timeDataContext).workingCalendarInput(workerId, years),
     context.get(policiesDataContext).listTypes(),
@@ -120,7 +131,6 @@ export async function workerYearOf(
           today,
         ),
     timeOffData.heldHolidays(workerId),
-    timeOffData.arrivals(workerId),
   ]);
   if (!input) throw data(null, { status: 404 });
   const floatingInto = held && floatingOf(policy, held);
@@ -177,10 +187,19 @@ export async function workerYearOf(
       colour: colours[balance.type.id] ?? 0,
     })),
   );
+  const calendar = workingCalendarOf(input);
   const view = {
     year,
     bounds,
     balances,
+    // Beside the Balances: a card for each Type and Arrival of theirs.
+    arrivalCards: arrivalCardsIn(arrivals, bounds, calendar, today).map(
+      (card) => ({
+        ...card,
+        typeName: typeNames.get(card.typeId) ?? "Time off",
+        colour: colours[card.typeId] ?? 0,
+      }),
+    ),
     today,
     employed,
     outside: outsideNotes(
@@ -188,7 +207,7 @@ export async function workerYearOf(
       { before: named(before), after: named(after) },
       today,
     ),
-    calendar: workingCalendarOf(input),
+    calendar,
     offered,
     // Theirs, so for the Worker and their Approvers alone: the pages that
     // read this ask `owner` or `can_manage_time` first.

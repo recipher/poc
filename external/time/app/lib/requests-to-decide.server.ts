@@ -16,12 +16,15 @@ import type { FloatingInto } from "./floating-holidays";
 import { leaveYearBounds, leaveYearOn } from "./leave-year";
 import {
   allowanceOf,
-  arrivalLeavesText,
+  arrivalLeavesOf,
+  type ArrivalShown,
   arrivalText,
   arrivalWindowOf,
+  blocksOf,
   countedText,
 } from "./arrivals";
 import { todayContext } from "./today.server";
+import type { WorkingCalendar } from "./working-days";
 
 /**
  * A Worker's Requested requests as Team's cards show them, each with what
@@ -29,7 +32,7 @@ import { todayContext } from "./today.server";
  * days it uses that would otherwise lapse, and the clash it makes with
  * the rest of the Worker's Account: none for an Unallocated Worker. A
  * request for an Arrival says which, what it counts in its own unit and
- * what it leaves of the Arrival's Allowance, never of a Balance. `colours` are each Type's place in the palette, `adjustments`
+ * what it leaves of the Arrival's Allowance, never of a Balance, warning of a deficit or Blocks past the most. `colours` are each Type's place in the palette, `adjustments`
  * and `carryOvers` the Worker's Adjustments and Carry-overs, and
  * `floatingInto` the Type their Holidays float into, which their Entitlements include.
  */
@@ -42,6 +45,7 @@ export async function requestsToDecideOf(
     adjustments,
     carryOvers,
     floatingInto,
+    view: { arrivals, calendar },
   }: {
     worker: TimeOffWorker;
     policy: EffectivePolicy;
@@ -49,15 +53,14 @@ export async function requestsToDecideOf(
     adjustments: readonly Adjustment[];
     carryOvers: readonly CarryOver[];
     floatingInto?: FloatingInto | undefined;
+    /** Their Arrivals, and their Working days, which join Blocks. */
+    view: { arrivals: readonly ArrivalShown[]; calendar: WorkingCalendar };
   },
 ) {
   const today = context.get(todayContext);
   const timeOffData = context.get(timeOffDataContext);
   const requests = await timeOffData.requestsToDecide(worker.id);
   if (requests.length === 0) return [];
-  const arrivals = requests.some(({ arrivalId }) => arrivalId !== null)
-    ? await timeOffData.arrivals(worker.id)
-    : [];
   // Every Leave year the requests fall in, and its Balances as they stand.
   const years = new Set<number>();
   for (const request of requests) {
@@ -109,16 +112,17 @@ export async function requestsToDecideOf(
           daysText: amount,
           arrival: arrivalText(arrival),
           counts: true,
-          leaves: [
-            arrivalLeavesText({
-              unit: fixed.setting.unit,
-              allowance: allowanceOf(fixed.setting, arrival.children),
-              counted: fixed.counted - asking,
-              asking,
-              window: arrivalWindowOf(arrival, fixed.setting),
-            }),
-          ],
-          warnings: [] as string[],
+          // Its own days are among the Arrival's Standing Time off already.
+          ...arrivalLeavesOf({
+            typeName: request.typeName,
+            unit: fixed.setting.unit,
+            allowance: allowanceOf(fixed.setting, arrival.children),
+            mostBlocks: fixed.setting.mostBlocks,
+            counted: fixed.counted - asking,
+            asking,
+            blocks: blocksOf(fixed.standing, calendar).length,
+            window: arrivalWindowOf(arrival, fixed.setting),
+          }),
           carriedUsed: [] as string[],
           clash,
         };

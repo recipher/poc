@@ -129,6 +129,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
     year,
     bounds,
     balances,
+    arrivalCards,
     arrivals,
     today,
     calendar,
@@ -216,6 +217,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
       </div>
       <BalancesStrip
         balances={balances.filter((balance) => balance.year === year)}
+        arrivals={arrivalCards}
         today={today}
         forApprover
       />
