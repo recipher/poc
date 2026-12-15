@@ -348,6 +348,31 @@ describe("refusing Time off", () => {
     ).toEqual({ ok: false, failure: "typeNotOffered" });
   });
 
+  it("refuses a Type counted per Arrival, asked for or recorded, until Time off can be for an Arrival", async () => {
+    const paternity = await offered("Arrival-only leave", "leave", {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "arrival",
+        unit: "weeks",
+        allowance: 2,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 0, closes: { count: 52, unit: "weeks" } },
+        mostBlocks: 2,
+      },
+    });
+    const asked = timeOff(sanne.id, paternity.id, "2026-09-07", "2026-09-11");
+
+    expect(await addOn(asked)).toEqual({
+      ok: false,
+      failure: "typeNotOffered",
+    });
+    expect(await data.addTimeOff(asked, today, { recording: true })).toEqual({
+      ok: false,
+      failure: "typeNotOffered",
+    });
+  });
+
   it("refuses new Time off for an Archived Worker", async () => {
     await owner
       .updateTable("workerCopies")

@@ -13,7 +13,7 @@ import {
   TooltipTrigger,
 } from "@poc/ui/components/tooltip";
 import { cn } from "@poc/ui/lib/utils";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 
 import type { Policy } from "../data/policies.server";
@@ -32,7 +32,9 @@ import {
   allowanceText,
   approvalText,
   backdatingText,
+  blocksText,
   carryOverText,
+  windowText,
   entrySummary,
   familyNames,
   families,
@@ -85,20 +87,46 @@ function EntryCell({
       <span className={cn("block", setHere && "font-medium text-foreground")}>
         {allowanceText(resolved.settings)}
       </span>
-      <span className={cn("block text-xs", setHere && "text-muted-foreground")}>
-        {approvalText(resolved.settings)} ·{" "}
-        {backdatingText(resolved.settings).toLowerCase()}
-      </span>
-      {byCounting(resolved.settings.counting, {
-        none: () => null,
+      {byCounting<ReactNode>(resolved.settings.counting, {
+        none: () => <ApprovalLine resolved={resolved} setHere={setHere} />,
         leaveYear: ({ carryOver }) => (
+          <>
+            <ApprovalLine resolved={resolved} setHere={setHere} />
+            <span
+              className={cn(
+                "block text-xs",
+                setHere && "text-muted-foreground",
+              )}
+            >
+              {carryOverText(carryOver)}
+            </span>
+          </>
+        ),
+        // Approval and backdating are fixed for it, so go unsaid.
+        arrival: (setting) => (
           <span
             className={cn("block text-xs", setHere && "text-muted-foreground")}
           >
-            {carryOverText(carryOver)}
+            {windowText(setting.window)} · {blocksText(setting)}
           </span>
         ),
       })}
+    </span>
+  );
+}
+
+/** A cell's second line: whether its Type needs approval, and its backdating. */
+function ApprovalLine({
+  resolved,
+  setHere,
+}: {
+  resolved: Resolved;
+  setHere: boolean;
+}) {
+  return (
+    <span className={cn("block text-xs", setHere && "text-muted-foreground")}>
+      {approvalText(resolved.settings)} ·{" "}
+      {backdatingText(resolved.settings).toLowerCase()}
     </span>
   );
 }

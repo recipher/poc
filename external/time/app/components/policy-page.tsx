@@ -22,6 +22,8 @@ import {
   isFamily,
   monthNames,
   timesheetText,
+  windowCloseUnits,
+  type WindowCloseUnit,
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { PolicyGrid } from "./policy-grid";
@@ -38,6 +40,14 @@ export function BackToPolicies() {
     </Link>
   );
 }
+
+/** A stored number, or `null`. */
+const numberOrNull = (value: unknown) =>
+  value === null ? null : Number(value);
+
+/** Whether `value` is what a Window's close is counted in. */
+const isWindowCloseUnit = (value: unknown): value is WindowCloseUnit =>
+  (windowCloseUnits as readonly unknown[]).includes(value);
 
 /**
  * What a Policy Change holds of a Type, as the Changes view says it: its
@@ -56,6 +66,13 @@ function typeChangeValue(value: unknown) {
     carryOverCap = null,
     carryOverExpiryMonths = null,
     carryOverDeficit = false,
+    arrivalUnit = null,
+    arrivalAllowance = null,
+    arrivalAllowanceForSeveral = null,
+    windowOpensWeeks = null,
+    windowCloses = null,
+    windowClosesUnit = null,
+    mostBlocks = null,
   } = value as Record<string, unknown>;
   if (
     typeof approval !== "boolean" ||
@@ -70,22 +87,41 @@ function typeChangeValue(value: unknown) {
       backdating === "days"
         ? Number(backdatingDays)
         : (backdating as "none" | "unlimited"),
-    counting: counts
-      ? {
-          per: "leaveYear",
-          allowance: Number(allowance),
-          // A Change made before carry-over has none of the rule's fields:
-          // the Type carried nothing and wrote a deficit off.
-          carryOver: {
-            cap: carryOverCap === null ? null : Number(carryOverCap),
-            expiryMonths:
-              carryOverExpiryMonths === null
-                ? null
-                : Number(carryOverExpiryMonths),
-            deficitCarries: carryOverDeficit === true,
-          },
-        }
-      : doesNotCount,
+    // Only a Change of a Type counted per Arrival has its settings.
+    counting:
+      arrivalUnit !== null
+        ? {
+            per: "arrival",
+            unit: arrivalUnit === "days" ? "days" : "weeks",
+            allowance: numberOrNull(arrivalAllowance),
+            allowanceForSeveral: numberOrNull(arrivalAllowanceForSeveral),
+            window: {
+              opensWeeksBefore: Number(windowOpensWeeks),
+              closes: {
+                count: Number(windowCloses),
+                unit: isWindowCloseUnit(windowClosesUnit)
+                  ? windowClosesUnit
+                  : "years",
+              },
+            },
+            mostBlocks: numberOrNull(mostBlocks),
+          }
+        : counts
+          ? {
+              per: "leaveYear",
+              allowance: Number(allowance),
+              // A Change made before carry-over has none of the rule's fields:
+              // the Type carried nothing and wrote a deficit off.
+              carryOver: {
+                cap: carryOverCap === null ? null : Number(carryOverCap),
+                expiryMonths:
+                  carryOverExpiryMonths === null
+                    ? null
+                    : Number(carryOverExpiryMonths),
+                deficitCarries: carryOverDeficit === true,
+              },
+            }
+          : doesNotCount,
   });
 }
 

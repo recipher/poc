@@ -7,11 +7,14 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   doesNotCount,
+  type ArrivalUnit,
+  type Counting,
   type Holidays,
   type HolidaysKind,
   type PolicyEntry,
   type Timesheet,
   type TimesheetState,
+  type WindowCloseUnit,
 } from "../lib/policies.ts";
 import type { Policy } from "./policies.server.ts";
 
@@ -27,26 +30,58 @@ interface PolicyTypeRow {
   carryOverCap: string | null;
   carryOverExpiryMonths: number | null;
   carryOverDeficit: boolean;
+  arrivalUnit: ArrivalUnit | null;
+  arrivalAllowance: string | null;
+  arrivalAllowanceSeveral: string | null;
+  windowOpensWeeks: number | null;
+  windowCloses: number | null;
+  windowClosesUnit: WindowCloseUnit | null;
+  mostBlocks: number | null;
 }
 
-/** What a Policy says of a Type, from its `policy_types` row. */
+/** How a Type counts, from its `policy_types` row. */
+function countingOf(row: PolicyTypeRow): Counting {
+  if (row.arrivalUnit !== null) {
+    return {
+      per: "arrival",
+      unit: row.arrivalUnit,
+      allowance:
+        row.arrivalAllowance === null ? null : Number(row.arrivalAllowance),
+      allowanceForSeveral:
+        row.arrivalAllowanceSeveral === null
+          ? null
+          : Number(row.arrivalAllowanceSeveral),
+      window: {
+        opensWeeksBefore: row.windowOpensWeeks!,
+        closes: { count: row.windowCloses!, unit: row.windowClosesUnit! },
+      },
+      mostBlocks: row.mostBlocks,
+    };
+  }
+  if (!row.counts) return doesNotCount;
+  return {
+    per: "leaveYear",
+    allowance: Number(row.allowance),
+    carryOver: {
+      cap: row.carryOverCap === null ? null : Number(row.carryOverCap),
+      expiryMonths: row.carryOverExpiryMonths,
+      deficitCarries: row.carryOverDeficit,
+    },
+  };
+}
+
+/**
+ * What a Policy says of a Type, from its `policy_types` row. A row with
+ * per-Arrival columns counts per Arrival, though it says it doesn't count
+ * for the server a deploy behind.
+ */
 export function entryOf(row: PolicyTypeRow): PolicyEntry {
   if (row.withdrawn) return "withdrawn";
   return {
     approval: row.approval!,
     backdating:
       row.backdating === "days" ? row.backdatingDays! : row.backdating!,
-    counting: row.counts
-      ? {
-          per: "leaveYear",
-          allowance: Number(row.allowance),
-          carryOver: {
-            cap: row.carryOverCap === null ? null : Number(row.carryOverCap),
-            expiryMonths: row.carryOverExpiryMonths,
-            deficitCarries: row.carryOverDeficit,
-          },
-        }
-      : doesNotCount,
+    counting: countingOf(row),
   };
 }
 

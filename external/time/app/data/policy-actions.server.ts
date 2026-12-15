@@ -32,8 +32,7 @@ const refusals = {
   typeNotFound: "That Type isn’t there any more",
   typeArchived: "That Type is Archived: restore it first",
   leaveYearRequired: "The Default Policy always has a Leave year",
-  typeNotCounting:
-    "That Type doesn’t count against an Entitlement in this Policy",
+  typeNotCounting: "That Type doesn’t count per Leave year in this Policy",
   notCountryPolicy: "Only a Country Policy can withdraw a Type",
   timesheetRequired: "The Default Policy always has a Timesheet",
   belowCountry:

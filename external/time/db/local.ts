@@ -42,6 +42,8 @@ export const time: LocalApp = {
       "policies.holidays": "HolidaysKind | null",
       "policies.timesheet": "TimesheetState | null",
       "policy_types.backdating": "BackdatingKind | null",
+      "policy_types.arrival_unit": "ArrivalUnit | null",
+      "policy_types.window_closes_unit": "WindowCloseUnit | null",
       "time_off.state": "TimeOffState",
       "time_off.created_by": "Author",
       "time_off.updated_by": "Author",
@@ -55,7 +57,9 @@ export const time: LocalApp = {
     },
     imports: {
       Author: "@poc/db#Author",
+      ArrivalUnit: "../app/lib/policies.ts#ArrivalUnit",
       BackdatingKind: "../app/lib/policies.ts#BackdatingKind",
+      WindowCloseUnit: "../app/lib/policies.ts#WindowCloseUnit",
       Family: "../app/lib/policies.ts#Family",
       HolidaysKind: "../app/lib/policies.ts#HolidaysKind",
       TimesheetState: "../app/lib/policies.ts#TimesheetState",

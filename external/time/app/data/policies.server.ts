@@ -30,6 +30,8 @@ import {
   byCounting,
   policyName,
   timesheetLower,
+  type ArrivalUnit,
+  type Backdating,
   type Family,
   type Holidays,
   type HolidaysKind,
@@ -39,6 +41,7 @@ import {
   type TimesheetState,
   type Type,
   type TypeSettings,
+  type WindowCloseUnit,
 } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import { violates } from "./constraints.server.ts";
@@ -441,29 +444,81 @@ interface StoredCounting {
   carryOverCap: string | null;
   carryOverExpiryMonths: number | null;
   carryOverDeficit: boolean;
+  arrivalUnit: ArrivalUnit | null;
+  arrivalAllowance: string | null;
+  arrivalAllowanceSeveral: string | null;
+  windowOpensWeeks: number | null;
+  windowCloses: number | null;
+  windowClosesUnit: WindowCloseUnit | null;
+  mostBlocks: number | null;
 }
 
-/** A Type's settings as its `policy_types` row stores them. */
+/** The per-Arrival columns of a row that doesn't count per Arrival. */
+const noArrival = {
+  arrivalUnit: null,
+  arrivalAllowance: null,
+  arrivalAllowanceSeveral: null,
+  windowOpensWeeks: null,
+  windowCloses: null,
+  windowClosesUnit: null,
+  mostBlocks: null,
+} as const;
+
+/** The carry-over columns of a row that doesn't count per Leave year. */
+const noCarryOverColumns = {
+  carryOverCap: null,
+  carryOverExpiryMonths: null,
+  carryOverDeficit: false,
+} as const;
+
+/** A number of days or weeks as `numeric` stores it, or `null`. */
+const storedNumber = (value: number | null) =>
+  value === null ? null : String(value);
+
+/**
+ * A Type's settings as its `policy_types` row stores them. A Type counted
+ * per Arrival always needs approval and is backdated without limit (its
+ * Window limits it), and its row says it doesn't count, so the server a
+ * deploy behind reads it safely.
+ */
 function storedSettings({ approval, backdating, counting }: TypeSettings) {
+  const perArrival = counting.per === "arrival";
+  const fixedBackdating: Backdating = perArrival ? "unlimited" : backdating;
   return {
     withdrawn: false,
-    approval,
-    backdating: typeof backdating === "number" ? ("days" as const) : backdating,
-    backdatingDays: typeof backdating === "number" ? backdating : null,
+    approval: perArrival || approval,
+    backdating:
+      typeof fixedBackdating === "number" ? ("days" as const) : fixedBackdating,
+    backdatingDays:
+      typeof fixedBackdating === "number" ? fixedBackdating : null,
     ...byCounting<StoredCounting>(counting, {
       none: () => ({
         counts: false,
         allowance: null,
-        carryOverCap: null,
-        carryOverExpiryMonths: null,
-        carryOverDeficit: false,
+        ...noCarryOverColumns,
+        ...noArrival,
       }),
       leaveYear: ({ allowance, carryOver }) => ({
         counts: true,
         allowance: String(allowance),
-        carryOverCap: carryOver.cap === null ? null : String(carryOver.cap),
+        carryOverCap: storedNumber(carryOver.cap),
         carryOverExpiryMonths: carryOver.expiryMonths,
         carryOverDeficit: carryOver.deficitCarries,
+        ...noArrival,
+      }),
+      arrival: (setting) => ({
+        counts: false,
+        allowance: null,
+        ...noCarryOverColumns,
+        arrivalUnit: setting.unit,
+        arrivalAllowance: storedNumber(setting.allowance),
+        arrivalAllowanceSeveral: storedNumber(
+          setting.allowance === null ? null : setting.allowanceForSeveral,
+        ),
+        windowOpensWeeks: setting.window.opensWeeksBefore,
+        windowCloses: setting.window.closes.count,
+        windowClosesUnit: setting.window.closes.unit,
+        mostBlocks: setting.mostBlocks,
       }),
     }),
   };
@@ -477,10 +532,13 @@ const withdrawnRow = {
   backdatingDays: null,
   counts: null,
   allowance: null,
-  carryOverCap: null,
-  carryOverExpiryMonths: null,
-  carryOverDeficit: false,
+  ...noCarryOverColumns,
+  ...noArrival,
 };
+
+/** A stored `numeric` as a number, or `null`. */
+const numberOf = (value: string | null) =>
+  value === null ? null : Number(value);
 
 /**
  * What a Policy's Change holds of a Type it touched: `withdrawn`, the whole
@@ -498,16 +556,36 @@ function changeValueOf(entry: PolicyEntry | undefined) {
     carryOverCap,
     carryOverExpiryMonths,
     carryOverDeficit,
+    arrivalUnit,
+    arrivalAllowance,
+    arrivalAllowanceSeveral,
+    windowOpensWeeks,
+    windowCloses,
+    windowClosesUnit,
+    mostBlocks,
   } = storedSettings(entry);
   return {
     approval,
     backdating,
     backdatingDays,
     counts,
-    allowance: allowance === null ? null : Number(allowance),
-    carryOverCap: carryOverCap === null ? null : Number(carryOverCap),
+    allowance: numberOf(allowance),
+    carryOverCap: numberOf(carryOverCap),
     carryOverExpiryMonths,
     carryOverDeficit,
+    // Only a Type counted per Arrival has these, so a Change of any other
+    // reads as it did before there were any.
+    ...(arrivalUnit === null
+      ? {}
+      : {
+          arrivalUnit,
+          arrivalAllowance: numberOf(arrivalAllowance),
+          arrivalAllowanceForSeveral: numberOf(arrivalAllowanceSeveral),
+          windowOpensWeeks,
+          windowCloses,
+          windowClosesUnit,
+          mostBlocks,
+        }),
   };
 }
 

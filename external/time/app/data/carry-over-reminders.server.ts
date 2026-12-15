@@ -109,6 +109,7 @@ export async function remindCarryOvers(
         byCounting(settings.counting, {
           none: () => false,
           leaveYear: () => true,
+          arrival: () => false,
         }),
     );
     if (!counts) return [];

@@ -308,6 +308,7 @@ export function balancesOf({
     const counting = byCounting(settings.counting, {
       none: () => undefined,
       leaveYear: (perYear) => perYear,
+      arrival: () => undefined,
     });
     if (!counting) return [];
     const entitlement = entitlementOf({

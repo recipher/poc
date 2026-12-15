@@ -121,6 +121,7 @@ export function workerEntitlements({
       const counting = byCounting(settings.counting, {
         none: () => undefined,
         leaveYear: (perYear) => perYear,
+        arrival: () => undefined,
       });
       if (!counting) return [];
       const own = adjustments.filter(({ typeId }) => typeId === type.id);
