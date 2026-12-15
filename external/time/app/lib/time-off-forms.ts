@@ -76,10 +76,11 @@ export interface OfferedType {
 /**
  * What the action answers the form: saved, or refused, with each wrong
  * field's error (`form` for one that belongs to no field) and what was
- * sent.
+ * sent. Deciding several at once saves, saying which of them weren't
+ * decided (`undecided`), each in words.
  */
 export type TimeOffFormResult =
-  | { intent: string; ok: true }
+  | { intent: string; ok: true; undecided?: string[] }
   | {
       intent: string;
       errors: Partial<Record<TimeOffField, string>>;
