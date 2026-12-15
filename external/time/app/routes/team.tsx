@@ -36,11 +36,11 @@ import type { Route } from "./+types/team";
  * requests they have to decide; an Administrator's is every Worker. With
  * `decide`, only those with something to decide. How many there are to
  * decide is across them all, whatever the search; the User's own Worker's
- * aren't theirs to decide, so aren't counted. Each Worker in use comes with
- * their Missing days in the last 4 weeks (`missingWindow`), and `missing`
- * is how many there are across every Worker the User manages, whatever the
- * search, never their own Worker's; with `missing`, only the Workers with
- * any. Who's off, each Worker "Off today" and who's off from last week to
+ * aren't theirs to decide, so aren't counted. Each Worker, Archived or
+ * not, comes with their Missing days in the last 4 weeks
+ * (`missingWindow`), and `missing` is how many there are across every
+ * Worker the User manages, whatever the search, never their own Worker's;
+ * with `missing`, only the Workers with any. Who's off, each Worker "Off today" and who's off from last week to
  * the week after next, is worked out across every Worker in use the User
  * manages, not only the page shown. With `account`, only that Account's
  * Workers, and `account` the Account, if the Copy holds it, whose
@@ -53,15 +53,14 @@ export async function loader({ request, context }: Route.LoaderArgs) {
     listSearchOfRequest(request);
   const today = context.get(todayContext);
   const weeks = fourWeeksOf(today);
-  const missingCounts = await context
-    .get(timesheetDataContext)
-    .missingCounts(managed, {
-      since: addDays(today, -missingWindow),
-      own: myTime,
-      now: nowOn(today),
-    });
+  const counting = context.get(timesheetDataContext).missingCounts(managed, {
+    since: addDays(today, -missingWindow),
+    own: myTime,
+    now: nowOn(today),
+  });
   const timeData = context.get(timeDataContext);
-  const [listed, off, types, filtered] = await Promise.all([
+  // Only the list filtered to those with Missing days waits for the counts.
+  const listing = async () =>
     timeData.searchTeam(query, {
       managed,
       ...(account ? { account } : {}),
@@ -69,8 +68,11 @@ export async function loader({ request, context }: Route.LoaderArgs) {
       decide,
       own: myTime,
       page,
-      ...(missing ? { only: Object.keys(missingCounts) } : {}),
-    }),
+      ...(missing ? { only: Object.keys(await counting) } : {}),
+    });
+  const [missingCounts, listed, off, types, filtered] = await Promise.all([
+    counting,
+    listing(),
     context
       .get(timeOffDataContext)
       .offAmong(managed, weeks[0]![0]!, weeks.at(-1)!.at(-1)!, today),
