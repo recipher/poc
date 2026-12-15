@@ -9,12 +9,12 @@ export const lines = {
   intro: {
     caption: "Time: the rules, then who's told what",
     narration:
-      "Here's the Time application. First, how the rules are set; then how people are kept in the loop, as every request, decision and change reaches the right person, in the notifications panel and their Inbox.",
+      "Here we'll demonstrate the basics of the Time application. First, how the policies are set; then how people are kept in the loop, as every request, decision and change reaches the right person, in the notifications panel and their Inbox.",
   },
   policies: {
-    caption: "As an HR Administrator: Policies stack Default, Country, Account",
+    caption: "As a HR Administrator: Policies stack Default, Country, Account",
     narration:
-      "As an HR Administrator, you set Policies in three layers: a Default for everyone, a Policy for each Country overrides the defaults, and then one for an Account within a Country can override that. Each layer only says what it changes. This is Japan's.",
+      "As an HR Administrator, you set Policies in three layers: a Default for everyone, a Policy for each Country can override the defaults, and then one for an Account within a Country can override again. Each layer only says what it changes. This is Japan's.",
   },
   policyType: {
     caption: "Each Type: approval, backdating, Allowance and carry-over",
@@ -65,12 +65,12 @@ export const lines = {
   correct: {
     caption: "Tom changes Kenji's day: Kenji will be told",
     narration:
-      "Tom also knows Kenji started early today, so he changes the day on Kenji's Timesheet. A past day can be corrected too, with a reason Kenji sees.",
+      "Tom also knows Kenji started early today, so he changes the hours on Kenji's Timesheet. A past day can be corrected too, with a reason Kenji sees.",
   },
   teamCalendar: {
     caption: "Team's calendar: who's off, week by week",
     narration:
-      "Back on Team, Tom's calendar shows who's off from last week to the week after next, day by day. Time off still waiting for a decision is in italics, with a question mark, so he can spot a clash before he decides.",
+      "Back on the Team view, Tom's calendar shows who's off from last week to the week after next, day by day. Time off still waiting for a decision is highlighted, so he can spot a clash before he decides.",
   },
   kenjiBell: {
     caption: "Back as Kenji: two updates are waiting",
@@ -95,7 +95,7 @@ export const lines = {
   outro: {
     caption: "Everyone hears what they need to, and nothing more",
     narration:
-      "Approvers are notified about requests, and Workers are notified when those requests are approved, declined or changed. That's just a brief look at Time, but it's been built to do much, much more.",
+      "Approvers are notified about requests, and Workers are notified when those requests are approved, declined or changed. That's just a brief look at Time, but it's been built to do much more.",
   },
 } as const satisfies Record<string, { caption: string; narration: string }>;
 

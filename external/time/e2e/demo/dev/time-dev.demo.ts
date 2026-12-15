@@ -116,7 +116,7 @@ async function pointAt(page: Page, x: number, y: number, pressed = false) {
     .catch(() => {});
 }
 
-let mouse = { x: 640, y: 360 };
+let mouse = { x: 640, y: 450 };
 async function click(page: Page, target: Locator, pause = 500) {
   await target.scrollIntoViewIfNeeded();
   const box = await target.boundingBox();
@@ -232,8 +232,8 @@ const bell = (page: Page) =>
 const browser = await chromium.launch();
 const context = await browser.newContext({
   storageState: "test-results/dev-auth.json",
-  viewport: { width: 1280, height: 720 },
-  recordVideo: { dir: out, size: { width: 1280, height: 720 } },
+  viewport: { width: 1280, height: 900 },
+  recordVideo: { dir: out, size: { width: 1280, height: 900 } },
 });
 await context.addInitScript(overlay);
 const page = await context.newPage();

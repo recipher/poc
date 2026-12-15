@@ -44,7 +44,7 @@ A take writes Time off, a Timesheet day and a Policy change to your local Time d
 ## Changing it
 
 - **Words**: edit the step's `narration` in `script.ts` or `dev/script.ts`, then run `voice.ts` again. Clips are cached by their text, voice and delivery, so only the changed lines are spoken afresh. Each step lasts as long as its line, so a longer line needs a new take, not just a new mix.
-- **Voice**: `DEMO_OPENAI_VOICE` (default `sage`), `DEMO_TEMPO` (default 1.1, pitch kept; 1 for as spoken), and `delivery` in `script.ts`, the instructions the voice is spoken by. `DEMO_VOICE=say` uses Daniel.
+- **Voice**: `DEMO_OPENAI_VOICE` (default `coral`), `DEMO_TEMPO` (default 1.2, pitch kept; 1 for as spoken), and `delivery` in `script.ts`, the instructions the voice is spoken by. `DEMO_VOICE=say` uses Daniel.
 - **Captions**: the local demo shows them; the dev demo shows them only with `DEMO_CAPTIONS=1`.
 
 ## Gotchas

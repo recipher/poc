@@ -9,9 +9,9 @@
  * OPENAI_API_KEY comes from the environment, else from `.env.demo`
  * (gitignored). OpenAI's clips are cached by their text, voice and
  * delivery, so a re-run only speaks the lines that changed. Options:
- * DEMO_OPENAI_VOICE (default `sage`), DEMO_OPENAI_MODEL (default
+ * DEMO_OPENAI_VOICE (default `coral`), DEMO_OPENAI_MODEL (default
  * `gpt-4o-mini-tts`) and DEMO_TEMPO, how much faster to play it (default
- * 1.1, pitch kept; 1 for as spoken). Needs ffmpeg and ffprobe.
+ * 1.2, pitch kept; 1 for as spoken). Needs ffmpeg and ffprobe.
  */
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -44,10 +44,10 @@ const key = apiKey();
 const provider = process.env.DEMO_VOICE ?? (key ? "openai" : "say");
 const model = process.env.DEMO_OPENAI_MODEL ?? "gpt-4o-mini-tts";
 const voice =
-  provider === "openai" ? (process.env.DEMO_OPENAI_VOICE ?? "sage") : "Daniel";
+  provider === "openai" ? (process.env.DEMO_OPENAI_VOICE ?? "coral") : "Daniel";
 
 /** How much faster than spoken to play the narration: DEMO_TEMPO. */
-const tempo = Number(process.env.DEMO_TEMPO ?? "1.1");
+const tempo = Number(process.env.DEMO_TEMPO ?? "1.2");
 
 function lengthOf(file: string): number {
   const seconds = execFileSync("ffprobe", [
