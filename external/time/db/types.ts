@@ -109,10 +109,12 @@ export interface HolidayCountryYears {
 export interface LegalEntityCopies {
   accountId: string | null;
   archived: boolean;
+  closures: ColumnType<Closure[], string | undefined, string>;
   country: string;
   id: string;
   legalName: string;
   version: number;
+  workedHolidays: ColumnType<string[], string | undefined, string>;
 }
 
 export interface ListCache {

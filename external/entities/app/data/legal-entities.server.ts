@@ -588,6 +588,30 @@ export function createEntitiesData(
   const updatedByAuthor = updatedBy(author);
 
   /**
+   * Adds to the outbox, in `trx`, the Event of a `kind` write by the User
+   * that left a Legal Entity as `row`: the whole Legal Entity, with its
+   * Closures and Worked Holidays as they stand in `trx`, and `before`
+   * unless it's `null`.
+   */
+  async function announceLegalEntity(
+    trx: Transaction<DB>,
+    kind: keyof typeof legalEntityDetailTypes,
+    row: WrittenLegalEntity,
+    before: LegalEntityEvent["detail"]["before"] | null,
+  ): Promise<void> {
+    await addToOutbox(trx, {
+      source: entitiesSource,
+      detailType: legalEntityDetailTypes[kind],
+      detail: {
+        id: newId(),
+        by: author,
+        legalEntity: recordOf(row, await daysOf(trx, row.id)),
+        ...(before && { before }),
+      },
+    } satisfies LegalEntityEvent);
+  }
+
+  /**
    * Runs `write` in one transaction, adding its Change to the History and
    * its Event to the outbox in that transaction, as `writeAndAnnounce` does
    * for the platform's Apps (ADR 0044), then, once it commits, drains the
@@ -616,16 +640,7 @@ export function createEntitiesData(
         if (change.kind === "edited" && !before) {
           return { ...outcome, announced: false };
         }
-        await addToOutbox(trx, {
-          source: entitiesSource,
-          detailType: legalEntityDetailTypes[eventKinds[change.kind]],
-          detail: {
-            id: newId(),
-            by: author,
-            legalEntity: recordOf(row),
-            ...(before && { before }),
-          },
-        } satisfies LegalEntityEvent);
+        await announceLegalEntity(trx, eventKinds[change.kind], row, before);
         for (const payGroup of outcome.written.payGroupsAdded ?? []) {
           await addToOutbox(trx, payGroupEventOf("added", author, payGroup));
         }
@@ -645,7 +660,24 @@ export function createEntitiesData(
     ...payGroupMilestoneSets,
     ...createWorkingWeeksData(db, author, publisher),
     ...createOperationsTeamsData(db, author),
-    ...createPartyHolidaysData(db, author),
+    ...createPartyHolidaysData(db, author, {
+      /**
+       * A Legal Entity's day write announces it, whole, as `Legal Entity
+       * changed`, with the changed list's `before` (ADR 0082): Time counts
+       * its Workers' days by them. A Payroll provider's announce nothing.
+       */
+      async announce(trx, party, before) {
+        if (party.party !== "legalEntity") return false;
+        const row = await trx
+          .selectFrom("legalEntities")
+          .select(writtenColumns)
+          .where("id", "=", party.id)
+          .executeTakeFirstOrThrow();
+        await announceLegalEntity(trx, "changed", row, before);
+        return true;
+      },
+      drain: () => drainAfterWrite(db, publisher),
+    }),
     ...createWorkersData(db),
     ...createSchedulesData(db, author, {
       ...milestoneSets,
@@ -1368,22 +1400,67 @@ const eventKinds = {
   Record<NewChange["kind"], keyof typeof legalEntityDetailTypes>
 >;
 
+/** A Legal Entity's Closures and Worked Holidays, as its Events carry them. */
+type LegalEntityDays = Pick<LegalEntityRecord, "closures" | "workedHolidays">;
+
 /**
- * A Legal Entity as its Events carry it: never its Payroll provider or
- * Operations team, so the Legal Entity Event stays as it was before them.
+ * The Closures and Worked Holidays of the Legal Entities `ids`, each by
+ * date, in `db`, by Legal Entity id: none for one that has none.
  */
-export function recordOf({
-  id,
-  legalName,
-  country,
-  region,
-  registrationNumber,
-  accountId,
-  archived,
-  version,
-  updatedAt,
-  updatedBy,
-}: WrittenLegalEntity): LegalEntityRecord {
+export async function legalEntityDaysIn(
+  db: Kysely<DB>,
+  ids: readonly string[],
+): Promise<(id: string) => Required<LegalEntityDays>> {
+  if (ids.length === 0) return () => ({ closures: [], workedHolidays: [] });
+  const [closures, workedHolidays] = await Promise.all([
+    db
+      .selectFrom("closures")
+      .select(["legalEntityId", "date", "name"])
+      .where("legalEntityId", "in", ids)
+      .orderBy("date")
+      .execute(),
+    db
+      .selectFrom("workedHolidays")
+      .select(["legalEntityId", "date"])
+      .where("legalEntityId", "in", ids)
+      .orderBy("date")
+      .execute(),
+  ]);
+  return (id) => ({
+    closures: closures
+      .filter(({ legalEntityId }) => legalEntityId === id)
+      .map(({ date, name }) => ({ date, name })),
+    workedHolidays: workedHolidays
+      .filter(({ legalEntityId }) => legalEntityId === id)
+      .map(({ date }) => ({ date })),
+  });
+}
+
+/** The Closures and Worked Holidays of the Legal Entity `id`, in `db`. */
+async function daysOf(db: Kysely<DB>, id: string) {
+  return (await legalEntityDaysIn(db, [id]))(id);
+}
+
+/**
+ * A Legal Entity as its Events carry it, with its Closures and Worked
+ * Holidays (`days`, ADR 0082): never its Payroll provider or Operations
+ * team, so the Legal Entity Event stays as it was before them.
+ */
+export function recordOf(
+  {
+    id,
+    legalName,
+    country,
+    region,
+    registrationNumber,
+    accountId,
+    archived,
+    version,
+    updatedAt,
+    updatedBy,
+  }: WrittenLegalEntity,
+  { closures, workedHolidays }: Required<LegalEntityDays>,
+): LegalEntityRecord {
   return {
     id,
     legalName,
@@ -1391,6 +1468,8 @@ export function recordOf({
     region,
     registrationNumber,
     accountId,
+    closures,
+    workedHolidays,
     archived,
     version,
     updatedAt: updatedAt.toISOString(),

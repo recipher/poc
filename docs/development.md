@@ -306,7 +306,7 @@ FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-
    | `entities` | Read and query                                                 | Entities alone: a secret in its own SST app, set by its own setup |
    | `time`     | Read and query                                                 | Time alone: a secret in its own SST app, set by its own setup     |
 
-3. **The secrets.** Put the store id and the `deploy`, `writer`, `reader` and `inbox` clients' ids and secrets in `.env.<stage>` (`FGA_STORE_ID`, `FGA_DEPLOY_CLIENT_ID`, …: see `.env.example` and [Secrets](#secrets)), and set them with `npm run secrets:set -- --stage <stage>`. Give the `holidays` client's to Holidays, as its `FgaHolidaysClientId` and `FgaHolidaysClientSecret` secrets (see `external/holidays/README.md`, "FGA"), and the `entities` client's to Entities, as its `FgaEntitiesClientId` and `FgaEntitiesClientSecret` secrets (see `external/entities/README.md`, "FGA"), and the `time` client's to Time, as its `FgaTimeClientId` and `FgaTimeClientSecret` secrets (see `external/time/README.md`, "FGA").
+3. **The secrets.** Put the store id and the `deploy`, `writer`, `reader` and `inbox` clients' ids and secrets in `.env.<stage>` (`FGA_STORE_ID`, `FGA_DEPLOY_CLIENT_ID`, …: see `.env.example` and [Secrets](#secrets)), and set them with `npm run secrets:set -- --stage <stage>`. Give the `holidays` client's to Holidays, as its `FgaHolidaysClientId` and `FgaHolidaysClientSecret` secrets, the `entities` client's to Entities, as its `FgaEntitiesClientId` and `FgaEntitiesClientSecret` secrets, and the `time` client's to Time, as its `FgaTimeClientId` and `FgaTimeClientSecret` secrets ([An External App's FGA](external-apps.md#fga)).
 4. **Deploy.** Every deploy of a stage with FGA sets its store up, on the deploying machine, as the `deploy` client, before anything that links `Fga`: it writes the model (`packages/fga/model/model.fga`) only if its meaning changed, writes the fixed tuples (`fixedTuples` in `packages/fga/src/model.ts`), and pins the model id in the `Fga` and `FgaWriter` links. If FGA refuses, the deploy fails there; `sst diff` doesn't run it, using the model id the last deploy published. The platform then publishes the store's API URL, issuer, store id and model id under `/poc/<stage>/platform/fga/…` (`api-url`, `issuer`, `store-id`, `model-id`: `platformFgaParameters(stage)` in `@poc/auth/infra`) for the External Apps. A model change follows expand and contract ([ADR 0012](adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)): servers one deploy behind still ask under the old model's id.
 5. **The first Administrators.** Straight after the stage's first deploy with FGA, make its first Administrators, by the email each signs in with:
 
@@ -378,7 +378,7 @@ The deploying client is the machine-to-machine application whose id is the `Auth
 - `read:actions`, `delete:actions`, `read:triggers`, `update:triggers`, and on `qa` `read:roles`, `delete:roles`: only while a stage on the tenant still has its post-login Action, which its deploy deletes, with its binding and `qa`'s `administrator` role ([The Auth0 roles' leftovers](#the-auth0-roles-leftovers))
 - `read:client_grants`, `create:client_grants`, `update:client_grants`, `delete:client_grants` (for Access's, Settings' and Service's Management API clients, and Impersonation's)
 
-An External App deploys its own Auth0 client with its own deploying client, `poc-<slug>-deploy`, scoped to the clients, client keys and connections scopes above only (see `external/holidays/README.md`).
+An External App deploys its own Auth0 client with its own deploying client, `poc-<slug>-deploy`, scoped to the clients, client keys and connections scopes above only ([An External App's deploy client](external-apps.md#the-deploy-client)).
 
 ## The Auth0 roles' leftovers
 
@@ -405,7 +405,7 @@ An Unmigrated Application is listed in the Shell's sidebar as a link that leaves
 
 ## External Apps
 
-An External App is an App the Shell frames that deploys from its own SST app, in `external/<slug>/`, outside the npm workspaces ([ADR 0025](adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). Holidays is the first.
+An External App is an App the Shell frames that deploys from its own SST app, in `external/<slug>/`, outside the npm workspaces ([ADR 0025](adr/0025-an-external-app-deploys-from-its-own-sst-app-and-rebuilds-the-platforms-links-from-ssm.md)). Holidays is the first. This section is the platform's side of one; the App's own side, from its setup to its checks, is [docs/external-apps.md](external-apps.md).
 
 ### Admission
 
@@ -430,7 +430,7 @@ So the platform's stage comes first: run the platform's `npm run dev` on your pe
 
 ### Shell mode
 
-An External App runs framed by the Shell under `sst dev` in **Shell mode**: the platform's `npm run dev`, then the External App's own `npm run dev`, which runs its own `sst dev`, in **its own terminal**, not a pane of the platform's `sst dev` multiplexer. Each `sst dev` runs its own multiplexer and its own dev servers. Both default to the same personal stage, and the Shell frames the External App at `platform.poc.localhost:5173/<slug>` from its fixed `devUrl`. Sign-in, sign-out, the theme, navigation and Impersonation work as for a Platform App. Its `npm run dev:isolated` runs it in [Isolation](#isolation) with no platform process. See `external/holidays/README.md`.
+An External App runs framed by the Shell under `sst dev` in **Shell mode**: the platform's `npm run dev`, then the External App's own `npm run dev`, which runs its own `sst dev`, in **its own terminal**, not a pane of the platform's `sst dev` multiplexer. Each `sst dev` runs its own multiplexer and its own dev servers. Both default to the same personal stage, and the Shell frames the External App at `platform.poc.localhost:5173/<slug>` from its fixed `devUrl`. Sign-in, sign-out, the theme, navigation and Impersonation work as for a Platform App. Its `npm run dev:isolated` runs it in [Isolation](#isolation) with no platform process. See [docs/external-apps.md](external-apps.md#shell-mode).
 
 ### Raising the Contract floor
 

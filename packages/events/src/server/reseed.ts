@@ -72,6 +72,18 @@ export interface ReseedOptions<Row extends { id: string }> {
    * Change records them. None by default.
    */
   unannounced?: readonly (keyof Row & string)[];
+  /**
+   * What a row's Events carry that isn't a column of `table`, as the App's
+   * own writes add it (a Legal Entity's Closures and Worked Holidays, say):
+   * given the seed's transaction and the ids of the rows held, it resolves
+   * to the fields to add to each one's Event record. Never in its `before`
+   * or its Change. Nothing by default.
+   */
+  carried?: (
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    trx: Kysely<any>,
+    ids: readonly string[],
+  ) => Promise<(id: string) => Record<string, unknown>>;
 }
 
 /**
@@ -95,11 +107,14 @@ export interface ReseedOptions<Row extends { id: string }> {
  *
  * An `unannounced` column is put back and recorded like any other, but no
  * Event carries it, and a row put back only for one announces nothing.
+ * What `carried` gives a row is added to its Event's record, read once in
+ * `trx` when the first Event is added, so an Event carries all it would
+ * from the App's own write.
  */
 export async function reseed<Row extends { id: string }>(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   trx: Kysely<any>,
-  { table, rows, seededAt, unannounced = [] }: ReseedOptions<Row>,
+  { table, rows, seededAt, unannounced = [], carried }: ReseedOptions<Row>,
 ): Promise<void> {
   const {
     source,
@@ -131,6 +146,14 @@ export async function reseed<Row extends { id: string }>(
         .execute()
     ).map((row) => [row.id, row]),
   );
+
+  let carriedOf: ((id: string) => Record<string, unknown>) | undefined;
+  /** What `carried` gives the row with `id`, read on first asking. */
+  const carriedFor = async (id: string) => {
+    if (!carried) return {};
+    carriedOf ??= await carried(trx, [...held.keys()]);
+    return carriedOf(id);
+  };
 
   const missing = rows.filter(({ id }) => !held.has(id));
   if (missing.length > 0) {
@@ -197,7 +220,10 @@ export async function reseed<Row extends { id: string }>(
       detail: {
         id: newId(),
         by: SYSTEM,
-        [key]: record(announced(written)),
+        [key]: {
+          ...record(announced(written)),
+          ...(await carriedFor(row.id)),
+        },
         ...(announcedBefore && { before: announcedBefore }),
       },
     } as BusEvent);

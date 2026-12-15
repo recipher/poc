@@ -290,6 +290,36 @@ describe("a Legal Entity Event's detail", () => {
     expect(legalEntityDetail.parse(internal)).toEqual(internal);
   });
 
+  it("accepts a Legal Entity with or without its Closures and Worked Holidays", () => {
+    for (const record of [
+      legalEntity,
+      { ...legalEntity, closures: [], workedHolidays: [] },
+      {
+        ...legalEntity,
+        closures: [
+          { date: "2026-12-24", name: "Christmas Eve" },
+          { date: "2026-12-31", name: null },
+          { date: "2027-01-02" },
+        ],
+        workedHolidays: [{ date: "2026-12-28" }],
+      },
+    ]) {
+      const withLists = { ...detail, legalEntity: record };
+      expect(legalEntityDetail.parse(withLists)).toEqual(withLists);
+    }
+  });
+
+  it("refuses a Legal Entity's Closure or Worked Holiday whose date isn't one", () => {
+    for (const record of [
+      { ...legalEntity, closures: [{ date: "24 Dec", name: null }] },
+      { ...legalEntity, workedHolidays: [{ date: "2026-13-01" }] },
+    ]) {
+      expect(
+        legalEntityDetail.safeParse({ ...detail, legalEntity: record }).success,
+      ).toBe(false);
+    }
+  });
+
   it("accepts a detail with or without the changed fields' before", () => {
     const changed = { ...detail, before: { legalName: "Acme Ltd" } };
     expect(legalEntityDetail.parse(changed)).toEqual(changed);

@@ -4,103 +4,28 @@ Time is the third **External App**: a React Router App the Shell frames at `/tim
 
 **Four sections** ([Sections](#sections)), each shown only to a User who has it:
 
-- **My time off**, for a User who owns a Worker: their Leave year as a calendar, their [Balances](#balances), and [Time off](#time-off) they ask for, report, change, withdraw and cancel themselves, Open Absence included ([My time off](#my-time)).
+- **My time off**, for a User who owns a Worker: their Leave year as a calendar, their [Balances](#balances), and [Time off](#time-off) they ask for, report, change, withdraw and cancel themselves, Open Absence included ([My time off](#my-time-off)).
 - **My timesheet**, for a User who owns a Worker whose Timesheet is Required or Optional, or Off with days recorded: their Week sheet, where they record when they worked, day by day ([My timesheet](#my-timesheet)).
 - **Team**, for an Approver (an Account Owner or Workforce manager) or an Administrator: the Workers whose time they manage, who's off from last week to the week after next, and on [a Worker's page](#a-workers-page-in-team) their requests to decide, with the clash, Time off to record, correct, cancel or end, and their Timesheet to keep ([Team's list](#teams-list)).
 - **Policies**, for an Administrator: the Types and the Policies that stack over them ([Types and Policies](#types-and-policies)), and the Entitlements, where an Adjustment is made ([Entitlements and Adjustments](#entitlements-and-adjustments)).
 
-**What Time owns**, in [its own database](#the-database): Types, Policies, Adjustments, Time off with its counted days and Timesheet days, each with its History. Balances and Entitlements are never stored, but worked out on every read ([ADR 0069](../../docs/adr/0069-entitlements-and-balances-are-worked-out-from-todays-policy-and-nothing-is-versioned.md)), on a **today** that the e2e run fixes ([My time off](#my-time)).
+**What Time owns**, in [its own database](#the-database): Types, Policies, Adjustments, Time off with its counted days and Timesheet days, each with its History. Balances and Entitlements are never stored, but worked out on every read ([ADR 0069](../../docs/adr/0069-entitlements-and-balances-are-worked-out-from-todays-policy-and-nothing-is-versioned.md)), on a **today** that the e2e run fixes ([My time off](#my-time-off)).
 
 **What it announces** ([Time's Events](#times-events)): Types, every write of Time off, and a reminder before carried days lapse, as `poc.time`, through an outbox. The platform's `NudgeForwarder` turns each Time off Event into a Nudge to Time's open pages ([Nudges](#nudges)), and the Inbox tells Approvers of a request and Workers of what others did to theirs, finding them in FGA ([ADR 0072](../../docs/adr/0072-the-inbox-finds-an-apps-recipients-by-asking-fgas-listusers.md)). Policies and Adjustments are never announced.
 
-**What it hears** ([Hearing Events](#hearing-events)): Worker's Workers (Start and Leaving dates included), Account's Accounts (Closures and Worked Holidays included), Entities' Legal Entities, Pay groups and Working weeks, and Holidays' Country-years, kept as **Copies**. A change to what a Worker's Working days rest on [Recounts](#recounts) their Time off still to come.
+**What it hears** ([Hearing Events](#hearing-events)): Worker's Workers (Start and Leaving dates included), Account's Accounts (their Closures and Worked Holidays kept but never counted), Entities' Legal Entities (Closures and Worked Holidays included), Pay groups and Working weeks, and Holidays' Country-years, kept as **Copies**. A change to what a Worker's Working days rest on [Recounts](#recounts) their Time off still to come.
 
 **Its seed** writes the Copies, and, off production, its own records once, only while it holds no Type ([The database](#the-database)). **Deploying** goes in an order across Apps ([Per stage](#per-stage)), and what only a deployed stage can show is [checked by hand on `qa`](#checking-qa-by-hand).
 
+What every External App shares, its setup, running it, its database, its Events' outbox, its checks and its vendored `@poc/*`, is in [docs/external-apps.md](../../docs/external-apps.md): this README holds what is Time's own.
+
 ## Setup
 
-From a clean checkout, with Node 24 (`.nvmrc`) and AWS credentials for the platform's account:
+Set up as [every External App is](../../docs/external-apps.md#setup), with `time` as its slug: its own SST app, `poc-time`, its deploy client, `poc-time-deploy`, and its FGA client, `time`, whose secrets are `FgaTimeClientId` and `FgaTimeClientSecret`. Its dev port is 5183. Beyond every External App's links, it links the server-side Nudge links `Realtime`, `Nudges` and `NudgesSecret` ([Nudges](#nudges)), which `platformLinks({ nudges: true })` rebuilds.
 
-```sh
-cd external/time
-# Its postinstall runs `sst install`: SST's platform types and providers,
-# which `npm run typecheck` needs. It deploys nothing.
-npm ci
-cp .env.example .env
-```
-
-Then, once per tenant, set the secrets (below), and run the platform's stage first ([Shell mode](#shell-mode)).
-
-Time has its own SST app, `poc-time`, in `sst.config.ts` and `infra/`: the platform's AWS account, `eu-west-2`, Auth0 tenants and stage names, with its own pinned `sst` version. It declares Time's site, `Time`, its own Auth0 client, linked as `TimeAuth`, where it asks FGA, linked as `TimeFga` ([FGA](#fga)), and its database, linked as `TimeDatabase` ([The database](#the-database)), and it links the platform's Bus, as `Bus`, with only `events:PutEvents` on it, from `platformBus()` ([Time's Events](#times-events)), and the platform's `Auth0`, `SignOutRecord`, off `qa` `ImpersonationRecord` and `ImpersonationLookup`, and the server-side Nudge links `Realtime`, `Nudges` and `NudgesSecret` ([Nudges](#nudges)), which `platformLinks()` rebuilds from what the platform publishes to SSM. The site gets `SHELL_URL` and `APP_URL` from the platform's hostname convention, repeated in `infra/domain.ts` (label `time`, dev port 5183), `POC_IMPERSONATE` from `impersonationEnvironment()`, and the Maintenance switch's name and read grant from `platformMaintenance()` ([Maintenance](#maintenance)).
-
-The AWS resources a deploy creates are Time's server (the `Time` site's Lambda and its assets, in the platform's private subnets), its database (`TimeSecurityGroup`, `TimeCluster`, `TimeMigrator` and its invocation, `TimeMigration`: [On deployed stages](#on-deployed-stages)), its outbox sweep (`TimeOutboxSweep`, a `CronV2` and its Lambda: [Time's Events](#times-events)), off `sst dev` its Carry-over job (`TimeCarryOverJob`, a `CronV2`, its Lambda and its role: [My time off](#my-time-off)) and its Timesheet reminder job (`TimeTimesheetReminderJob`, likewise: [Timesheet reminders](#timesheet-reminders)), its subscriber (`TimeSubscriber`, its queue `TimeEvents`, `TimeFailedEvents`, `TimeEventSourceMapping`, the queues' policies and the rule on the platform's Bus: [Hearing Events](#hearing-events)) and, on `qa`, its certificate, DNS record and CloudFront distribution. In Auth0 it creates Time's client, its credentials and its enablement on the database connection.
-
-### The deploy client
-
-Time's Auth0 client is deployed by its own `poc-time-deploy` machine-to-machine client on each tenant, which deploys Time's Auth0 client and nothing else.
-
-| Secret              | Value                                       |
-| ------------------- | ------------------------------------------- |
-| `Auth0Domain`       | the tenant's canonical `*.auth0.com` domain |
-| `Auth0ClientId`     | `poc-time-deploy`'s client id               |
-| `Auth0ClientSecret` | `poc-time-deploy`'s client secret           |
-
-Create `poc-time-deploy` in the tenant's dashboard (Applications → Create Application → Machine to Machine), authorized for the Auth0 Management API with only these scopes, as `poc-entities-deploy` is:
-
-- `read:clients`, `create:clients`, `update:clients`, `delete:clients`
-- `read:client_keys`, `update:client_keys` (reading the client's secret back, and setting how it authenticates)
-- `read:connections`, `update:connections` (looking `Global` up, and enabling the client on it)
-
-Set the secrets for every personal stage with `--fallback`:
-
-```sh
-npx sst secret set Auth0Domain <tenant>.auth0.com --fallback
-npx sst secret set Auth0ClientId <client id> --fallback
-npx sst secret set Auth0ClientSecret <client secret> --fallback
-```
-
-Time's client, in `infra/auth.ts`, is declared as the platform declares a Platform App's in its `infra/auth.ts`, and as Entities declares its own: `regular_web`, named `poc-<stage>-time`, RS256 pinned, `/auth/callback`, a logout URL back to its own `/` everywhere but `qa` ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)), `initiateLoginUri` on `qa`, `ClientCredentials`, a random cookie secret, and one `ConnectionClient` on the database connection. When the platform changes how it declares its Apps' clients, change Time's to match.
-
-### FGA
-
-Time asks FGA itself, with its own `time` client, read-only on the platform's store, so it can be revoked or rotated without touching anyone else's. `infra/fga.ts` links it to the site as `TimeFga`, in `@poc/fga`'s `FgaLink` shape, and `app/lib/fga.server.ts` builds an asker from it for each request, as the request's User, the Impersonated one while an Impersonation runs ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)):
-
-- **Under `sst dev`** (Shell mode and Isolation), it asks the local OpenFGA's `dev` store, with no credentials, reading the store's ids from the platform's `.fga-keys.json` at the repo root, which the platform's `npm run dev` writes. Without that file, `npm run dev` stops and says so.
-- **On `qa` and production**, it asks the stage's Auth0 FGA store, reading what the platform publishes under `/poc/<stage>/platform/fga/…`, as the `time` client, from two secrets:
-
-| Secret                | Value                      |
-| --------------------- | -------------------------- |
-| `FgaTimeClientId`     | the `time` client's id     |
-| `FgaTimeClientSecret` | the `time` client's secret |
-
-**Stage setup.** On each stage with FGA, make the `time` client by hand in Auth0 FGA's dashboard (Settings → Authorized Clients), with only the "Read and query" permission, beside the platform's `deploy`, `writer` and `reader`, Holidays' `holidays` and Entities' `entities` (the platform's docs/development.md, "A stage's FGA"). Set its secrets for the stage alone:
-
-```sh
-npx sst secret set FgaTimeClientId <client id> --stage qa
-npx sst secret set FgaTimeClientSecret <client secret> --stage qa
-```
-
-Personal stages need neither.
+The AWS resources a deploy creates are Time's server (the `Time` site's Lambda and its assets, in the platform's private subnets), its database (`TimeSecurityGroup`, `TimeCluster`, `TimeMigrator` and its invocation, `TimeMigration`: [On deployed stages](../../docs/external-apps.md#on-deployed-stages)), its outbox sweep (`TimeOutboxSweep`, a `CronV2` and its Lambda: [Time's Events](#times-events)), off `sst dev` its Carry-over job (`TimeCarryOverJob`, a `CronV2`, its Lambda and its role: [My time off](#my-time-off)) and its Timesheet reminder job (`TimeTimesheetReminderJob`, likewise: [Timesheet reminders](#timesheet-reminders)), its subscriber (`TimeSubscriber`, its queue `TimeEvents`, `TimeFailedEvents`, `TimeEventSourceMapping`, the queues' policies and the rule on the platform's Bus: [Hearing Events](#hearing-events)) and, on `qa`, its certificate, DNS record and CloudFront distribution. In Auth0 it creates Time's client, its credentials and its enablement on the database connection.
 
 **The gate.** The root's last middleware, the vendored `appGate`, checks `can_view` on `app:time`. The platform's model gives `app:time` the viewers of `app:worker` through one fixed tuple, `app:time#viewers_of@app:worker` ([ADR 0065](../../docs/adr/0065-an-app-can-share-another-apps-viewers-through-a-fixed-tuple.md)), so whoever may use Worker may use Time. Anyone else sees Not permitted with Worker's reason, "There are no workers here for you to see.", and when FGA doesn't answer, Time answers 503 with "Time couldn't check your access" and Try again, never a refusal. `/auth/*` goes through without asking.
-
-### Setting them from `.env`
-
-`npm run secrets:set` sets them from `.env` (`scripts/set-secrets.sh`), each from its upper-case variable, listed in `.env.example`: the deploy client's three on every stage, and the `time` FGA client's two only with `--stage qa` or `--stage production`:
-
-| Variable                 | Secret                |
-| ------------------------ | --------------------- |
-| `AUTH0_DOMAIN`           | `Auth0Domain`         |
-| `AUTH0_CLIENT_ID`        | `Auth0ClientId`       |
-| `AUTH0_CLIENT_SECRET`    | `Auth0ClientSecret`   |
-| `FGA_TIME_CLIENT_ID`     | `FgaTimeClientId`     |
-| `FGA_TIME_CLIENT_SECRET` | `FgaTimeClientSecret` |
-
-It fails, setting none, if any it needs is missing or empty, and passes its arguments on to `sst secret set`, so `npm run secrets:set -- --fallback` sets every personal stage's. With `--stage <stage>` it reads `.env.<stage>` instead of `.env`, if that exists.
-
-### `.env`
-
-`.env` (gitignored, from `.env.example`) holds the secrets' values for `npm run secrets:set`, and `POC_IMPERSONATE`, the emails an Administrator may impersonate ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)). Who is an Administrator, and so may start one in Isolation, FGA says, through `TimeFga` (`timeAdministratorCheck` in `app/lib/fga.server.ts`). In Shell mode, list the same emails as the platform's `.env`, so Time honours the Impersonations the Shell starts.
 
 ## Sections
 
@@ -145,7 +70,7 @@ Beneath the table are the Adjustments made, newest first, each with its reason, 
 
 `/my-time-off/:year?` (`app/routes/my-time.tsx`) shows the User's own Worker's **Leave year** as small months, with a switch above them, on the left, to the Leave year before or after, a panel beside it from `xl` up with a hint and the key under it (the key under the calendar when narrow). `:year` is the calendar year the Leave year starts in; without it, the one today falls in; anything but a four-digit year is Not found. The Leave year's start comes from the Worker's Effective Policy (`policiesInUse` and `app/lib/effective-policy.ts`), its bounds from `app/lib/leave-year.ts`.
 
-The calendar is `app/components/year-calendar.tsx`'s `YearCalendar` and `CalendarKey`, Time's own, used again on a Worker's page in Team. It draws each day from the Worker's **Working days** (`app/lib/working-days.ts`, pure, ADR 0066): their Country's Working week (`days` of Time's Copy of it, removed or not, else Monday to Friday: `heldWorkingWeek`), less their Country's and Region's Holidays on their Observed dates and their Account's Closures wherever the Account is, plus their Account's Worked Holidays only when the Account's Country is the Worker's; none of the Account's for an Unallocated Worker or while it's Archived. A year with no Country-year held goes by the Working week and Closures alone. When their Effective Policy makes their Holidays **Floating** (ADR 0078), every one of them is a Working day, Worked or not, and only the Closures are taken away. `createTimeData`'s `workingCalendarInput` reads it all from the Copies, and whether their Holidays float from the Policies in use (`holidaysFloatBy`). Weekends are faint, a Holiday greyed with a mark, a Closure hatched, a Worked Holiday or Floating Holiday drawn as a Working day, saying which Holiday it is, and today ringed; hovering a day names it and what it is. The months reflow by width, four across down to one.
+The calendar is `app/components/year-calendar.tsx`'s `YearCalendar` and `CalendarKey`, Time's own, used again on a Worker's page in Team. It draws each day from the Worker's **Working days** (`app/lib/working-days.ts`, pure, ADR 0066): their Country's Working week (`days` of Time's Copy of it, removed or not, else Monday to Friday: `heldWorkingWeek`), less their Country's and Region's Holidays on their Observed dates and the Closures of the **Legal Entity** of their **Pay group** wherever it is, plus its Worked Holidays only when its Country is the Worker's ([ADR 0082](../../docs/adr/0082-a-workers-working-days-take-their-legal-entitys-closures-and-worked-holidays-not-their-accounts.md)), so a **Misassigned** Worker keeps its Closures but not its Worked Holidays, and an **EOR worker**'s are their **Employer of record**'s. A Worker in no Pay group, or one whose Pay group or Legal Entity Time doesn't hold or is Archived, gets none. Their Account's Closures and Worked Holidays never count. A year with no Country-year held goes by the Working week and Closures alone. When their Effective Policy makes their Holidays **Floating** (ADR 0078), every one of them is a Working day, Worked or not, and only the Closures are taken away. `createTimeData`'s `workingCalendarInput` reads it all from the Copies, and whether their Holidays float from the Policies in use (`holidaysFloatBy`). Weekends are faint, a Holiday greyed with a mark, a Closure hatched, a Worked Holiday or Floating Holiday drawn as a Working day, saying which Holiday it is, and today ringed; hovering a day names it and what it is. The months reflow by width, four across down to one.
 
 **Today** is read once a request by `todayOf` (`app/lib/today.server.ts`), the root middleware putting it on `todayContext`: the day in UTC, or on a dev server alone `TIME_TODAY` (`YYYY-MM-DD`), which the e2e run sets (`today` in `e2e/config.ts`) and which is ignored anywhere deployed, production included. Every function that depends on today takes it as an argument; tests give their own (`renderAt`'s `today`).
 
@@ -226,7 +151,7 @@ The calendar draws Standing Time off in its Type's colour (`app/lib/type-colours
 
 ## A Worker's page in Team
 
-`/team/:workerId` (`app/routes/team-worker.tsx`) shows the Worker's header: the name, Archived badge, role, status badge and Account (flag and name, or "Not allocated"), with Country (flag, and Region where there is one), Started and, once they have a Leaving date, Leaving as details, as Worker's header shows them, and a back arrow to `/team` keeping Team's query. Pay group leaves the screen; its Copy stays.
+`/team/:workerId` (`app/routes/team-worker.tsx`) shows the Worker's header: the name, Archived badge, role, status badge and Account (flag and name, or "Not allocated"), with Country (flag, and Region where there is one), Started and, once they have a Leaving date, Leaving as details, as Worker's header shows them, then **Legal entity**, their Pay group's (`app/components/worker-legal-entity.tsx`), marked Archived when it or its Pay group is, "None" in no Pay group, and a back arrow to `/team` keeping Team's query. The Legal Entity links through the Shell to its page in Entities for a User who may open it there, as Worker's page links it ([ADR 0062](../../docs/adr/0062-account-roles-are-relations-on-the-account-and-entities-filters-by-account.md)): `can_view_legal_entities` on its Account, or, for an Internal one, an Administrator, asked in the header's one BatchCheck with the Account's (`app/lib/worker-links.server.ts`); otherwise its name shows as text. The Pay group's own name leaves the screen; its Copy stays.
 
 Under the header is a tab bar, each tab at its own address under the Worker's page, keeping Team's query: **Time off**, at `/team/:workerId/time-off/:year?` (`app/routes/team-worker-time-off.tsx`), and **Timesheet**, at `/team/:workerId/timesheet` ([The Timesheet tab](#the-timesheet-tab)), shown only while the Worker's Timesheet is. The Worker's page's own address, `/team/:workerId/:year?`, shows the Time off tab too, as the same route module, so the list's links and the old addresses' redirects land on it; the tab's year switch and its redirects keep to whichever of the two it's at. Every address under the page but the Timesheet tab's is Time off's. The header's loader asks `can_manage_time` and reads the Worker and whether their Timesheet shows for itself, and each tab's loader asks again, as either may be fetched alone.
 
@@ -248,43 +173,22 @@ The Time off tab is the Worker's Leave year as My time off shows it, read by the
 
 Loaders read only through `createTimeData(db)` (`app/data/workers.server.ts`), which the root's middleware puts on the router context, and which never writes.
 
-## Shell mode
+## Running it
 
-Time framed by the Shell at `http://platform.poc.localhost:5173/time`, with each on your personal stage. Both default to the same stage name, so they find each other with no configuration.
-
-1. In the platform's checkout, `npm run dev`, as usual. Its first run on a stage publishes the values Time rebuilds its links from, and it sets the local OpenFGA up and writes `.fga-keys.json`. Who may use Time is then whoever may use Worker in FGA's `dev` store.
-2. In **its own terminal** (a new window or tab, not a pane of the platform's `sst dev` multiplexer), from `external/time/`:
-
-   ```sh
-   npm run dev
-   ```
-
-   It runs `sst dev`, which deploys Time's Auth0 client and links, then runs `react-router dev` at `http://time.poc.localhost:5183`, on a strict port.
-
-Sign-in, sign-out, the theme, navigation and Impersonation then work as for Entities. Time's own URL, opened directly, puts you back in the Shell through its Bridge.
-
-## Isolation
-
-```sh
-npm run dev:isolated
-```
-
-It runs Time alone, without the Shell and with no platform process running ([ADR 0006](../../docs/adr/0006-an-isolated-app-runs-without-the-shell-and-signs-itself-out.md)): `sst shell --target Time` hands it its links, then `react-router dev` runs with `POC_ISOLATED=1`. It draws the navigation and header itself, its sidebar showing the Apps FGA says the User sees, and signs itself in and out. It uses the same port as `npm run dev`, so it can't run alongside it.
-
-`sst shell` hands out the links your stage had when `npm run dev` last deployed it, so on a new stage, or whenever a change adds a link, run `npm run dev` until it's up, then stop it, before `npm run dev:isolated`. Otherwise it fails on its first request with `"TimeFga" is not linked in your sst.config.ts`, naming whichever link is missing.
+[Shell mode](../../docs/external-apps.md#shell-mode) and [Isolation](../../docs/external-apps.md#isolation) run as for every External App. Who may use Time is then whoever may use Worker in FGA's `dev` store. Under `sst dev` there's no Carry-over or Timesheet reminder job: run `npm run carry-over` and `npm run timesheet-reminders` by hand.
 
 What Isolation shows, needing nothing beyond the platform's `npm run dev` having run since its FGA model last changed:
 
-- **Every section, filtered for real**: Time asks the platform's local `dev` FGA store, the one `npm run dev` in the platform's checkout sets up and seeds ([FGA](#fga)), so who has which section, and whom Team lists, is FGA's answer, as on a stage.
+- **Every section, filtered for real**: Time asks the platform's local `dev` FGA store, the one `npm run dev` in the platform's checkout sets up and seeds ([FGA](../../docs/external-apps.md#fga)), so who has which section, and whom Team lists, is FGA's answer, as on a stage.
 - **Who you see as**: an Administrator has Team and Policies, and sees every Worker. Impersonating a seeded Account Owner shows only that Account's Workers in Team, and Impersonating a seeded Worker shows only My time off. Only the emails in `.env`'s `POC_IMPERSONATE` can be Impersonated.
 - **Time's own records**: the seed's Types, Policies, Adjustments and Time off ([The database](#the-database)), and every write to them, with its History.
 - **Nudges from your own writes**: they announce on your personal stage's Bus, whose deployed forwarder nudges Time's topic ([Nudges](#nudges)).
 
 What Isolation **can't** show is anything arriving from another App, since an Isolated App receives no Events:
 
-- **The Copies are only the seed's.** A Worker added or renamed in Worker, a Leaving date set there, an Account's Closures, a Working week changed in Entities or a Holiday in Holidays doesn't show, and nothing is [Recounted](#recounts). The receivers are tested with hand-made Events instead (`app/data/receive-*.test.ts`).
+- **The Copies are only the seed's.** A Worker added or renamed in Worker, a Leaving date set there, a Legal Entity's Closures, a Working week changed in Entities or a Holiday in Holidays doesn't show, and nothing is [Recounted](#recounts). The receivers are tested with hand-made Events instead (`app/data/receive-*.test.ts`).
 - **No Notification.** The Inbox hears Time's Events only on a stage, so the Inbox's tests and [`qa`](#checking-qa-by-hand) cover them.
-- **No framing.** The header's links into other Apps are disabled, with no Shell to follow them through: a Worker's Account and Open in Worker show as text.
+- **No framing.** The header's links into other Apps are disabled, with no Shell to follow them through: a Worker's Account, Legal entity and Open in Worker show as text.
 
 ### Watching a Leave year end
 
@@ -313,13 +217,21 @@ A day of Time off counts by the Working days as they stood while it was still to
 
 The causes, from `systemCauses`, a fixed list in code:
 
-| Event                                                                                                                  | Whose Time off                           | Cause                                                                               |
-| ---------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ----------------------------------------------------------------------------------- |
-| A Country-year snapshot, `changed` or `announced`, for a year held or not                                              | the Country's Workers, touching the year | `Holiday changed`                                                                   |
-| An Account Event changing its Closures, Worked Holidays or Country, or Archiving or restoring it, `announced` included | the Account's Workers                    | `Account archived`, `Account restored`, `Closure changed`, `Worked Holiday changed` |
-| A Worker Event changing their Country, Region or Account, `announced` included                                         | theirs                                   | `Country changed`, `Region changed`, `Account changed`                              |
-| A Working week Event changing its Country's days, `announced` included                                                 | the Country's Workers                    | `Working week changed`                                                              |
-| A Policy edit switching Holidays between Fixed and Floating                                                            | the Workers whose Holidays it switches   | `Holidays switched`                                                                 |
+| Event                                                                                                | Whose Time off                                                | Cause                                                                       |
+| ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| A Country-year snapshot, `changed` or `announced`, for a year held or not                            | the Country's Workers, touching the year                      | `Holiday changed`                                                           |
+| A Legal Entity Event changing the dates of its Closures or Worked Holidays, `announced` included     | the Workers in its Pay groups                                 | `Closure changed`, `Worked Holiday changed`                                 |
+| A Legal Entity Event Archiving or restoring it, `announced` included                                 | the Workers in its Pay groups                                 | `Legal Entity archived`, `Legal Entity restored`                            |
+| A Legal Entity Event moving it to another Country while it has Worked Holidays, `announced` included | the Workers in its Pay groups                                 | `Legal Entity’s Country changed`                                            |
+| A Pay group Event Archiving or restoring it, `announced` included                                    | the Workers in it                                             | `Pay group archived`, `Pay group restored`                                  |
+| An Account Event Archiving or restoring it, `announced` included                                     | only the Account's Workers whose Holidays its Policy switches | `Account archived`, `Account restored`                                      |
+| A Worker Event changing their Country, Region, Account or Pay group, `announced` included            | theirs                                                        | `Country changed`, `Region changed`, `Account changed`, `Pay group changed` |
+| A Working week Event changing its Country's days, `announced` included                               | the Country's Workers                                         | `Working week changed`                                                      |
+| A Policy edit switching Holidays between Fixed and Floating                                          | the Workers whose Holidays it switches                        | `Holidays switched`                                                         |
+
+**A Legal Entity's dates** ([ADR 0082](../../docs/adr/0082-a-workers-working-days-take-their-legal-entitys-closures-and-worked-holidays-not-their-accounts.md)): `receive-entities.server.ts` compares the dates in its Copy with the Event's, never the Event's `before`, which `announced` lacks: `Legal Entity archived` or `Legal Entity restored` when that changes, else `Closure changed` when its Closures' dates differ, else `Worked Holiday changed`, else `Legal Entity’s Country changed` when it moves Country holding Worked Holidays, which apply only to its Workers in its Country. A Closure renamed, or a change while the Legal Entity stays Archived, Recounts nobody. A Pay group Archived or restored takes its Legal Entity's dates from its Workers or gives them back, so Recounts them (`Pay group archived`, `Pay group restored`), as does a Worker's move to another Pay group (`Pay group changed`, by the Worker receiver); a move between Pay groups with the same dates changes no total, so adds no Change. Nobody is told of a change to a Legal Entity's dates: Workers see it in their calendar.
+
+**An Account's dates count for nothing**: a change to its Closures or Worked Holidays Recounts nobody, nor does Archiving or restoring it, unless its own Policy switches some of its Workers' Holidays between Fixed and Floating, since its Policy plays no part while it's Archived: only those are Recounted. So `Account archived` and `Account restored` are given for that alone, never for Closures or Worked Holidays as they were before ADR 0082; History written with them for those stays as it was.
 
 **A Policy's Holidays** ([ADR 0078](../../docs/adr/0078-a-policy-makes-a-workers-holidays-fixed-or-floating-and-floating-ones-join-one-types-entitlement.md)): a Policy edit does the same three things in its own transaction for the Workers whose Holidays it switches (`setHolidays`). Changing only the Type they float into Recounts nobody, deliberately: no day stops or starts being a Working day, and the Entitlements follow when read. A Worker's move of Country or Account between a Fixed and a Floating Policy is a move like any other, Recounted by the Worker receiver.
 
@@ -329,27 +241,21 @@ The causes, from `systemCauses`, a fixed list in code:
 
 Time keeps its Copies of Workers, Accounts, Legal Entities, Pay groups, Working weeks and Country-years up to date from the platform's Bus, by a rule in its own SST app ([ADR 0043](../../docs/adr/0043-an-external-app-hears-the-platforms-bus-by-a-rule-in-its-own-sst-app.md)), as Entities does. It announces only its own records ([Time's Events](#times-events)), and a change to a Copy nudges nobody unless it makes a Time off Event ([Nudges](#nudges)): its pages refetch on navigation, and, throttled, when the tab becomes visible again, so a sign-out in another tab is noticed.
 
-- **`TimeSubscriber`** (`infra/subscriber.ts`): the rule hears `poc.worker`, `poc.account`, `poc.entities` and `poc.holidays` and puts each Event on `TimeEvents`, a queue kept 14 days, which feeds the Lambda (`db/subscriber.ts`) through `TimeEventSourceMapping`, at most two at once, as `time_app`. An Event that fails 5 times, or that EventBridge can't put on the queue, goes to `TimeFailedEvents`, kept 14 days for inspection. It doesn't hear `poc.settings`: an Email change arrives as `Worker changed` and `Account changed`.
-- **Maintenance** ([ADR 0048](../../docs/adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)) pauses it: `npm run maintenance` disables its mapping, found by its tags, and Events wait on `TimeEvents`. A batch that reaches it all the same is handed back, 15 minutes off ([Maintenance](#maintenance)).
-- **`receive`** (`app/data/receive.server.ts`) routes each Event by its `source`: Worker's to `worker_copies` (`receive-worker.server.ts`), Account's to `account_copies` (`receive-account.server.ts`), Entities' Legal Entity, Pay group and Working week Events to `legal_entity_copies`, `pay_group_copies` and `working_week_copies` (`receive-entities.server.ts`, `working-weeks.server.ts`), and Holidays' Country-year snapshots to `holiday_country_years` (`receive-holidays.server.ts`). Record Events and the `… announced` ones apply alike, with `@poc/events`' `applyToCopy`: a higher `version` wins, so an older version or a repeat changes nothing, Archived rows stay, and nothing is deleted. A snapshot (`Holidays changed` or `Holidays announced`) replaces its Country-year whole, by version, with `applyCountryYear`, and no Country-year is ever pruned ([ADR 0055](../../docs/adr/0055-holidays-announces-each-country-year-as-a-snapshot-that-replaces-entities-copy-of-it.md)). So a Legal Entity or Pay group renamed or Archived in Entities shows on a Worker's page after navigating. Worker's, Account's, Holidays' and Working week Events that change what a Worker's Working days rest on Recount their Time off, and Archiving a Worker cancels their Requested Time off, in the Copy's transaction ([Recounts](#recounts)); once each Event is applied, the handler drains the outbox those leave `Time off changed` in. It ignores everything else: Notes Events and `Sync finished` never reach it, and other sources it drops.
+- **`TimeSubscriber`** (`infra/subscriber.ts`), [as every External App hears the Bus](../../docs/external-apps.md#hearing-the-bus), hears `poc.worker`, `poc.account`, `poc.entities` and `poc.holidays`, at most two at once, as `time_app`. It doesn't hear `poc.settings`: an Email change arrives as `Worker changed` and `Account changed`.
+- **`receive`** (`app/data/receive.server.ts`) routes each Event by its `source`: Worker's to `worker_copies` (`receive-worker.server.ts`), Account's to `account_copies` (`receive-account.server.ts`), Entities' Legal Entity, Pay group and Working week Events to `legal_entity_copies`, `pay_group_copies` and `working_week_copies` (`receive-entities.server.ts`, `working-weeks.server.ts`), and Holidays' Country-year snapshots to `holiday_country_years` (`receive-holidays.server.ts`). Record Events and the `… announced` ones apply alike, with `@poc/events`' `applyToCopy`: a higher `version` wins, so an older version or a repeat changes nothing, Archived rows stay, and nothing is deleted. A snapshot (`Holidays changed` or `Holidays announced`) replaces its Country-year whole, by version, with `applyCountryYear`, and no Country-year is ever pruned ([ADR 0055](../../docs/adr/0055-holidays-announces-each-country-year-as-a-snapshot-that-replaces-entities-copy-of-it.md)). So a Legal Entity or Pay group renamed or Archived in Entities shows on a Worker's page after navigating. Worker's, Account's, Legal Entity, Pay group, Holidays' and Working week Events that change what a Worker's Working days rest on Recount their Time off, and Archiving a Worker cancels their Requested Time off, in the Copy's transaction ([Recounts](#recounts)); once each Event is applied, the handler drains the outbox those leave `Time off changed` in. It ignores everything else: Notes Events and `Sync finished` never reach it, and other sources it drops.
 - **Clearing the cache**, in the same transaction as the Copy, and only when the Copy changed, so who may see whom follows by the User's next request ([ADR 0035](../../docs/adr/0035-lists-filter-by-fgas-listobjects-answer-cached-per-user-in-the-apps-database.md)). Worker drains its tuples before it publishes, so FGA already has the change.
   - On a Worker Event, the Worker's email before and after, and the Owners and Account members of their Account before and after, read from Time's Copy of Accounts.
   - On an Account Event, the Owner and members before (from the Copy, and the Event's `before`) and after.
   - `… announced` Events clear nothing: they change no record, only fill a Copy.
   - Entities' and Holidays' Events clear nothing: who may see a Worker hangs on none of them.
 
-Under `sst dev` the handler runs on your laptop, hearing your personal stage's Bus, against the local container.
-
 ## Time's Events
 
 Time announces its own records on the platform's Bus as `poc.time`, in `@poc/events`' shapes, so other Apps can keep Copies of them and the Inbox can tell Users of them ([`@poc/events`' README](../../packages/events/README.md#time-events)). Since a lost Event would leave a Copy stale for good, it announces through an outbox, as Entities does ([ADR 0044](../../docs/adr/0044-an-external-app-whose-records-others-copy-announces-them-through-an-outbox.md)), with the outbox, drain and sweep from the vendored `@poc/events/server`.
 
 - **What it announces**: every Type add, rename, Archive and restore, as `Type added`, `changed`, `archived` or `restored`, each carrying the whole Type (id, name, Family, Archived, `version`, `updatedAt` and `updatedBy`), its Author, and, for a change, the changed fields' `before`, as its Change holds them; and `Type announced`, by `npm run announce` ([Refilling Copies of Types](#refilling-copies-of-types)). `@poc/events` also defines `Time off added`, `Time off changed` and `Time off announced`, each `{ id, by, timeOff, before?, reason? }` with the whole Time off and its counted `days`, announced by each write of Time off ([Time off](#time-off)), with the Type's name at the write as `typeName`. `npm run announce` announces Types only, not Time off. `Carry-over expiring` (`{ id, by, carryOverId, workerId, typeId, typeName, unusedDays, lastDay }`, by System) is `TimeCarryOverJob`'s reminder ([My time off](#my-time-off)), the only Event about a Carry-over. `Timesheet missing` (`{ id, by, workerId, dates }`, by System) is `TimeTimesheetReminderJob`'s reminder of a Worker's days newly Missing ([Timesheet reminders](#timesheet-reminders)). `Timesheet day changed` (`{ id, by, timesheetDay, before?, reason? }`, `timesheetDay` the day after the save, `workerId`, `date`, `version`, `stretches`, `notWorked`, `updatedAt` and `updatedBy`) is announced by each save of a day that changes it ([My timesheet](#my-timesheet)), with `before` the day's Stretches and Not worked before the save, as its Change holds them, absent on a first record, and `reason` on a Correction ([My timesheet](#my-timesheet)). **Policies, Adjustments and Carry-overs themselves are never announced.**
-- **Each write** (`announcingType` in `app/data/policies.server.ts`) adds its Change and its Event to the `outbox` in the transaction that writes the row, so a refused write, a name clash included, announces nothing, and one that changes nothing (the same name, Archiving an Archived one, restoring a live one) records and announces nothing. Once it commits, the request drains the outbox to `publisher` (`app/lib/publisher.server.ts`, `eventBridgePublisher` on the linked `Bus`), waiting about 2 s at most and never failing the write: what it couldn't publish stays in the outbox.
-- **`TimeOutboxSweep`** (`db/sweep.ts`, declared in `infra/database.ts` as the platform's `declareOutboxSweep`) drains what's left, as `time_app`, daily while the cluster's `minCapacity` is `0 ACU` and every minute once it's raised. A run that can't publish fails, and its Events wait for the next. It skips its runs under Maintenance ([Maintenance](#maintenance)).
-- **`TimeMigrator`** drains the outbox once it's migrated and seeded, logging a failure and leaving the Events to the sweep.
+- **Each write** announces through the outbox, [as every External App does](../../docs/external-apps.md#announcing-through-an-outbox): Types by `announcingType` in `app/data/policies.server.ts`, Time off and Timesheet days by their own writes. A refused write, a name clash included, and one that changes nothing (the same name, Archiving an Archived one, restoring a live one) record and announce nothing. `TimeOutboxSweep`, the migrator and the jobs drain what the requests left.
 - **The `Bus` link**, `platformBus()`'s, grants only `events:PutEvents` on the platform's Bus, and only these six have it: the site, the migrator, the sweep, `TimeCarryOverJob` and `TimeTimesheetReminderJob`, which drain the outbox after each run, and `TimeSubscriber`, which drains what its [Recounts](#recounts) leave in the outbox after each Event. Delivery is at least once, so a receiver applies a repeat or a late, older `version` as nothing.
-- **`time_app`** may delete from the outbox, so a drain can remove what it published: the role step grants it once the table exists.
 
 In Isolation (`dev:isolated`, under `sst shell`), the writes publish to your personal stage's Bus. The e2e suite links a `Bus` at its stub, which accepts every Event and forwards Time off Events as Nudges, as the platform's forwarder does, and keeps nothing ([e2e](#e2e)).
 
@@ -367,23 +273,8 @@ My time off and Team update while open, so an Approver sees a request arrive and
 A Copy fills only from the Events announced after its subscriber exists, so an App that starts keeping a Copy of Types where some already exist, or a Copy left stale by an Event in a failure queue, needs them all announced again ([ADR 0045](../../docs/adr/0045-a-copy-is-refilled-by-an-announced-event-that-a-hand-run-script-publishes.md)). `npm run announce` does that: `announceTime` (`app/data/announce.server.ts`, run by `db/announce-script.ts`) reads every Type as `time_app`, Archived ones included, and puts one `Type announced` for each on the stage's Bus, whole as its Events carry it, at its current `version`, by System, 10 at a time. It writes nothing: no `version`, Change or outbox row. Run it when an App starts keeping a Copy of Types.
 
 - **It's safe to run again.** A Copy already holding a `version` keeps it. If PutEvents refuses some, it carries on, then says how many it couldn't announce and exits non-zero: run it again.
-- **Its credentials**: `sst shell` hands it Time's `TimeDatabase` and `Bus` links, the stage's as Time's last deploy or `npm run dev` there left them, and runs it with your own AWS credentials, the ones you deploy with, not the site's: the `Bus` link's `events:PutEvents` is granted only to the site, the migrator and the sweep. It needs no IAM principal or AWS resource of its own.
 
-It runs under `sst shell`, from `external/time/`:
-
-1. **Locally**, on your own stage, once the platform's `npm run dev` and Time's have run there:
-
-   ```sh
-   npx sst shell -- npm run announce
-   ```
-
-2. **On `qa` and production**, through Session Manager, since the cluster is private ([On deployed stages](#on-deployed-stages)): read Time's connection with `npx sst shell --stage <stage> -- printenv SST_RESOURCE_TimeDatabase` (its `host`), forward a local port to that host through the platform's NAT instance, as [docs/development.md](../../docs/development.md) shows, and announce through it, `PGHOST` and `PGPORT` pointing at the forward (TLS isn't verified, as the certificate names the cluster's host):
-
-   ```sh
-   npx sst shell --stage <stage> -- env PGHOST=localhost PGPORT=15432 npm run announce
-   ```
-
-It ends by saying how many Types it announced, and on which Bus.
+Run it [as every External App runs a script against a stage](../../docs/external-apps.md#running-a-script-against-a-stage), from `external/time/`. It ends by saying how many Types it announced, and on which Bus.
 
 ## Per stage
 
@@ -393,7 +284,7 @@ Every step is by hand: nothing deploys or announces for you, and each announce i
 
 On `qa` and production, the hand-made clients first, since the deploys read their secrets:
 
-1. **Time's own**: `poc-time-deploy` in the stage's Auth0 tenant ([The deploy client](#the-deploy-client)) and the `time` client in the stage's Auth0 FGA store ([FGA](#fga)), their five secrets set for the stage ([`qa`](#qa)).
+1. **Time's own**: `poc-time-deploy` in the stage's Auth0 tenant ([The deploy client](../../docs/external-apps.md#the-deploy-client)) and the `time` client in the stage's Auth0 FGA store ([FGA](../../docs/external-apps.md#fga)), their five secrets set for the stage ([`qa`](#qa)).
 2. **The Inbox's**, for its Notifications of Time off: the `inbox` client in the stage's Auth0 FGA store (Settings → Authorized Clients), with only the "Read and query" permission, for `InboxSubscriber`'s ListUsers ([ADR 0072](../../docs/adr/0072-the-inbox-finds-an-apps-recipients-by-asking-fgas-listusers.md)). Put its id and secret in the platform's `.env.<stage>` as `FGA_INBOX_CLIENT_ID` and `FGA_INBOX_CLIENT_SECRET`, and set them from the repo root with `npm run secrets:set -- --stage <stage>`, which sets them as `FgaInboxClientId` and `FgaInboxClientSecret` ([docs/development.md](../../docs/development.md), "A stage's FGA" and "Secrets"). The platform's deploy links them to `InboxSubscriber` as `InboxFga`, so set them before it.
 
 Personal stages need none of these: they use the dev tenant's fallback secrets and the local OpenFGA.
@@ -401,10 +292,11 @@ Personal stages need none of these: they use the dev tenant's fallback secrets a
 ### The deploy order
 
 1. **The platform**, from a commit with all of Time's platform side. It brings the FGA model's `account_approver`, `can_manage_time` and `can_decide_time` on `worker` ([ADR 0071](../../docs/adr/0071-time-asks-two-derived-relations-on-the-worker-and-nobody-decides-their-own-request.md)), which its deploy writes to the store; Worker's Leaving date and its Event field; `NudgeForwarder`'s rule widened to `poc.time`, and the server-side Nudge links published to SSM under `/poc/<stage>/platform/realtime/…`, `…/nudges/…` and `…/nudges-secret/…` for Time's `platformLinks({ nudges: true })` ([Nudges](#nudges)); and the Inbox hearing `poc.time`, with its `InboxFga` link, the `time-off` workflow, which the deploy sets up in Novu, and Time's folder. It also publishes everything else Time rebuilds its links from, under `/poc/<stage>/platform/…`, so Time's deploy fails before it.
-2. **Entities**, from a commit with its Working week Events and their announce.
+2. **Entities**, from a commit with its Working week Events and their announce, and whose Legal Entity Events carry its Closures and Worked Holidays ([ADR 0082](../../docs/adr/0082-a-workers-working-days-take-their-legal-entitys-closures-and-worked-holidays-not-their-accounts.md)).
 3. **Time**. Its migrator migrates and, off production, [seeds](#the-database) its own records, once, only while it holds no Type; its deploy makes or updates its rule on the platform's Bus, hearing `poc.worker`, `poc.account`, `poc.entities` and `poc.holidays`.
 4. **Then the announces**, each from its own App, so Time's Copies hold what existed before its rule heard it:
    - **Entities' `npm run announce`** (`external/entities`), after Time's deploy, which is what makes Time keep Working weeks: a Time from before v2 drops `Working week announced`. Entities' seeded Working weeks are never announced by a write, so until this runs every Country counts Monday to Friday; once Time hears a Country's, the Time off still to come of its Workers is [Recounted](#recounts).
+   - **Entities' `npm run announce`** again, after the first deploy of a Time that counts a Legal Entity's dates ([ADR 0082](../../docs/adr/0082-a-workers-working-days-take-their-legal-entitys-closures-and-worked-holidays-not-their-accounts.md)): until then a Closure or Worked Holiday bumped its Legal Entity's `version` without announcing it, so Time's Copy of a Legal Entity with dates is a version behind; the announce fills it and Recounts its Workers. A Legal Entity announced since its last day write is held at its latest `version` without them, which the announce won't apply again: enter its dates again, or, on `qa`, reset Time's database to its seed.
    - On a new stage, also Worker's (`packages/worker`), Account's (`packages/account`) and Holidays' (`external/holidays`), in any order. On a stage where Time already ran, its Copies hold them, and Worker's Leaving dates arrive as they're set.
 
 Time's own `npm run announce`, of its Types ([Refilling Copies of Types](#refilling-copies-of-types)), is needed only by an App that keeps a Copy of them.
@@ -413,32 +305,18 @@ Time's own `npm run announce`, of its Types ([Refilling Copies of Types](#refill
 
 ## `qa`
 
-On `qa`, Time runs at `https://time.poc.qa.testglobal.net`, framed by the Shell at `https://platform.poc.qa.testglobal.net/time`. Its site declares that hostname on the `qa` zone (`poc.qa.testglobal.net`), with its own certificate, DNS record and CloudFront distribution, which SST creates and removes with Time's stage. On `qa` its Auth0 client has no logout URL, since only the Shell signs out there, and has `initiateLoginUri`. It links no Impersonation records: Impersonation is dev-only, so the checks below sign in as each User.
-
-1. **The secrets**: create `poc-time-deploy` on the `qa` tenant, with the scopes [above](#the-deploy-client), and the `time` FGA client on `qa`'s store ([FGA](#fga)), then set their five secrets for `qa` alone, by hand or from `.env.qa` with `npm run secrets:set -- --stage qa`:
-
-   ```sh
-   npx sst secret set Auth0Domain <qa tenant>.auth0.com --stage qa
-   npx sst secret set Auth0ClientId <client id> --stage qa
-   npx sst secret set Auth0ClientSecret <client secret> --stage qa
-   npx sst secret set FgaTimeClientId <client id> --stage qa
-   npx sst secret set FgaTimeClientSecret <client secret> --stage qa
-   ```
-
-   And the Inbox's `inbox` FGA client, in the platform's checkout ([Before the first deploy](#before-the-first-deploy)).
-
-2. **Deploy in the [order above](#the-deploy-order)**: the platform (`npm run deploy:qa` at the repo root), Entities (`npm run deploy:qa` in `external/entities`), Time (`npm run deploy:qa` here), then Entities' `npm run announce` through Session Manager, as its README shows.
+On `qa`, Time comes up as [every External App does](../../docs/external-apps.md#qa), with its own CloudFront distribution: its five secrets for `qa`, and the Inbox's `inbox` FGA client, in the platform's checkout ([Before the first deploy](#before-the-first-deploy)), then the [order above](#the-deploy-order). Impersonation is dev-only, so the checks below sign in as each User.
 
 ### Checking `qa` by hand
 
-The e2e suite runs Time alone ([e2e](#e2e)), and Isolation can't show anything arriving from another App ([Isolation](#isolation)), so after a deploy that changes how Time fits with the platform, and after Time v2's first, check on `qa`, signed in as each User, with a Worker, an Approver of their Account (an Account Owner or Workforce manager) and an Administrator to hand:
+The e2e suite runs Time alone ([e2e](#e2e)), and Isolation can't show anything arriving from another App ([Isolation](#running-it)), so after a deploy that changes how Time fits with the platform, and after Time v2's first, check on `qa`, signed in as each User, with a Worker, an Approver of their Account (an Account Owner or Workforce manager) and an Administrator to hand:
 
 **Framing in the Shell**
 
 - [ ] Time shows in the Shell's sidebar for the Worker, the Approver and the Administrator, and opens framed at `/time`; Time's own URL, opened directly, goes back into the Shell.
 - [ ] The Worker has only My time off, with no strip; the Approver has Team (and My time off if they're a Worker too), listing only their Account's Workers; the Administrator has Team and Policies, Team listing every Worker.
 - [ ] A Payroll manager who isn't also a Worker, Account Owner or Workforce manager doesn't see Time in the navigation, and `/time` says Not permitted.
-- [ ] On a Worker's page in Team, the Account and Open in Worker go through the Shell to Account's and Worker's pages.
+- [ ] On a Worker's page in Team, the Account, the Legal entity and Open in Worker go through the Shell to Account's, Entities' and Worker's pages.
 - [ ] Signing out of the Shell signs out of Time; the theme follows the Shell's.
 
 **Copies, from the announces**
@@ -455,6 +333,13 @@ The e2e suite runs Time alone ([e2e](#e2e)), and Isolation can't show anything a
 - [ ] After Entities' announce, a Worker in a Country with one of Entities' seeded Working weeks (Sunday to Thursday in Saudi Arabia, say) shows that week on their calendar, not Monday to Friday.
 - [ ] Change a Country's Working week in Entities' Settings, for a Country with a Worker who has Time off to come: after navigating, their calendar follows it, and Time off whose total changed says "Recounted to N days by System" in its History, with the cause "Working week changed". Change it back.
 
+**A Legal Entity's dates reaching Time**
+
+- [ ] After Entities' announce, Acme Construction Ireland Ltd's Closure on 15 January 2027 shows hatched on its Workers' calendars, on My time off and on their pages in Team, and isn't counted in a request over it.
+- [ ] Add a Worked Holiday on a Legal Entity in Entities, on one of its Country's Holidays, for a Worker in its Pay group with Time off over it: after navigating, the day shows as a Working day ("… is a Worked Holiday"), and the Time off says "Recounted to N days by System" in its History, with the cause "Worked Holiday changed". A Closure added or removed does the same with "Closure changed". Nobody gets a Notification. Take them off again.
+- [ ] With a Closure on a Legal Entity in Entities, Archive the Pay group of a Worker with Time off over it: after navigating, the day is a Working day again and the Time off's History has "Recounted to N days by System" with the cause "Pay group archived"; restore it for "Pay group restored". Archiving and restoring the Legal Entity does the same with "Legal Entity archived" and "Legal Entity restored", and moving the Worker to a Pay group of another Legal Entity in Worker with "Pay group changed".
+- [ ] A Closure on the Worker's Account, in Entities, changes nothing on their calendar.
+
 **A Notification reaching the Inbox**
 
 - [ ] The Worker asks for Annual leave on My time off: each Approver of their Account, not the Worker, gets "<Worker> asks for Annual leave, <dates> (<days>)" in the Inbox, and its link opens the request on the Worker's page in Team. For a Worker whose Account has no Approver (or an Unallocated one), every Administrator gets it instead.
@@ -469,9 +354,9 @@ The e2e suite runs Time alone ([e2e](#e2e)), and Isolation can't show anything a
 
 ## The database
 
-Time owns a Postgres database, as each App does ([ADR 0010](../../docs/adr/0010-each-app-owns-its-database.md), [ADR 0026](../../docs/adr/0026-an-external-app-owns-an-aurora-cluster-in-the-platforms-private-subnets.md)), reached through Kysely and `pg` with the vendored `@poc/db`, laid out as the platform's per-App pattern ([`@poc/db`'s README](../../packages/db/README.md#the-per-app-pattern)): `db/` holds its migrations (`migrations/index.ts` lists them), its seed, its generated `types.ts`, `local.ts`, `scripts.ts` and `migrator.ts`. It holds Copies, which Time never writes but to apply what it hears and to seed, and its own Types, Policies and Time off with their History, and an outbox, but no tuple outbox:
+Time's database is laid out as [every External App's](../../docs/external-apps.md#the-database). It holds Copies, which Time never writes but to apply what it hears and to seed, and its own Types, Policies and Time off with their History, and an outbox, but no tuple outbox:
 
-- **The Copies**: `worker_copies` (with each Worker's `leaving_date`, none until one is set), `account_copies`, `legal_entity_copies` and `pay_group_copies`, each holding what Time hears of the record with its `archived` and `version`, `working_week_copies`, a Country's Working week (`days`, ISO weekdays) with its `removed` and `version`, indexed but not unique by Country (the local seed's may sit beside Entities'), and `holiday_country_years`, exactly Entities' Copy of Holidays, one row per Country-year, which no page shows. Their columns are in the migrations and `db/types.ts`.
+- **The Copies**: `worker_copies` (with each Worker's `leaving_date`, none until one is set), `account_copies`, `legal_entity_copies` (with its Closures and Worked Holidays, none until an Event carries them) and `pay_group_copies`, each holding what Time hears of the record with its `archived` and `version`, `working_week_copies`, a Country's Working week (`days`, ISO weekdays) with its `removed` and `version`, indexed but not unique by Country (the local seed's may sit beside Entities'), and `holiday_country_years`, exactly Entities' Copy of Holidays, one row per Country-year, which no page shows. Their columns are in the migrations and `db/types.ts`.
 - **`list_cache`**: each User's cached ListObjects answer ([Team's list](#teams-list)).
 - **`types`**, **`policies`** and **`policy_types`** ([Types and Policies](#types-and-policies)): a Type's name (unique ignoring case), Family and `archived`; a Policy at one of three layers, told apart by which of `country` and `account_id` are null, with partial unique indexes (one Default, one per Country, one per Account in a Country), its Leave year's month and day set together, null meaning "from the layer above" but never for the Default, its `holidays` (`fixed`, `floating` or null for "from the layer above") with `holidays_type_id`, the Type Floating ones join, named by Floating alone (`policies_holidays_type_check`), and `removed`; and one row per Policy and Type, `withdrawn` or a whole set of settings, kept whole by checks, its carry-over rule among them (`carry_over_cap`, null when nothing carries; `carry_over_expiry_months`, null for good; `carry_over_deficit`), allowed only on a Type that counts, an expiry only with a cap. A row written without the rule, by the server a deploy behind, reads as carrying nothing and writing a deficit off. A migration seeds the Default Policy, its Leave year starting on 1 January, by System, with its `added` Change, production included.
 - **`time_off`** and **`time_off_days`** ([Time off](#time-off)): Time off's Type, state, first and last day (null for no end date, only when Recorded) and Half day flags, kept by checks, with a generated `slots` range of half days and an exclusion constraint (`time_off_no_overlap`, needing `btree_gist`) over Standing rows with an end date, and a partial unique index allowing one Open Absence per Worker; and one row per counted Working day. The migration creates `btree_gist` and the constraint only where the extension is available, as `npm run db:types`' in-memory PGlite has none.
@@ -508,98 +393,24 @@ On any other day the seed dates them from the day it runs, and which have expire
 
 A Worker whose Copy a stage refuses (Archived, say) is left out with a warning.
 
-### Locally
-
-Time's database is `time` in the platform's one local Postgres, the `poc` Docker container, started from the vendored `@poc/db/local`. Its owner role is `time` (password `time`), which migrates and seeds, and Time connects as `time_app` (password `time_app`).
-
-| Script                    | Runs                                                                        |
-| ------------------------- | --------------------------------------------------------------------------- |
-| `npm run db:dev`          | `db:up`, `db:migrate`, then `db:seed`: what `npm run dev`'s `Database` runs |
-| `npm run db:up`           | starts the shared container and provisions Time's roles and database        |
-| `npm run db:down`         | stops the shared container, every App's (`-- -v` deletes its data too)      |
-| `npm run db:migrate`      | runs the role step, then every pending migration                            |
-| `npm run db:migrate:down` | reverts the latest migration                                                |
-| `npm run db:seed`         | reseeds                                                                     |
-| `npm run db:reset`        | drops `time`, then creates, migrates and seeds it again                     |
-| `npm run db:types`        | regenerates `db/types.ts` from the migrations, without Docker               |
-
-To add a migration, add a timestamp-prefixed file to `db/migrations/`, list it in `index.ts`, run `npm run db:migrate`, then `npm run db:types`, and commit `db/types.ts`: `npm run typecheck` fails until you do. Each migration stays backwards-compatible with the code one deploy behind, and an applied one is never edited ([ADR 0012](../../docs/adr/0012-migrations-run-on-deploy-and-stay-backwards-compatible.md)).
-
-Tests get their own copies: `vitest.global-setup.ts` builds a migrated, seeded `time_test_…` template each run, and each test file's `testDb()` copies it. So `npm test` needs Docker running.
-
-### On deployed stages
-
-`infra/database.ts` copies Entities', and so the platform's `declareAppDatabase` and `withRdsCertificates`, which are the reference. On a deployed stage it declares:
-
-- **Time's network**: the platform's two private subnets, from `platformNetwork()`, and `TimeSecurityGroup`, Time's own, which lets in Postgres from itself and from the platform's NAT instance's group, for Session Manager. It never joins the platform's `StageSecurityGroup`, Holidays' or Entities'.
-- **`TimeCluster`**, an Aurora Serverless v2 cluster (Postgres 17, 0 to 2 ACU, pausing after 30 minutes idle), with production's protections as the platform's.
-- **`TimeDatabase`**, the link the site reads, as `time_app` with a `RandomPassword` (bump its `rotation` keeper to rotate it), over verified TLS.
-- **`TimeMigrator`**, run on every deploy by `TimeMigration`, before the site updates. As the cluster's master user, it runs the role step, setting `time_app`'s password, then the migrations, then, off production, the seed, so every non-production stage, `qa` included, starts from it, and production starts empty, then publishes what's in the outbox to the platform's Bus, logging a failure and leaving the Events to the sweep. A failed migration fails the deploy. It returns the latest migration's name, which the site gets as `TIME_DATABASE_MIGRATION`, so the site updates after its migrations.
-
-The site joins the same subnets and security group, with a 30-second timeout, as a paused cluster takes about 15 s to resume. Under `sst dev` there's no cluster: `TimeDatabase` points at the local container, and a `Database` dev command runs `npm run db:dev`.
+On deployed stages, the site joins Time's subnets and security group with a 30-second timeout, as a paused cluster takes about 15 s to resume.
 
 ## Maintenance
 
-Time honours **Maintenance** ([ADR 0048](../../docs/adr/0048-maintenance-is-a-runtime-switch-in-ssm-checked-before-sign-in-with-subscribers-paused-behind-sqs.md)) through the vendored `@poc/auth`. The platform's `npm run maintenance -- on time --stage <stage>`, or `on suite`, shuts it, and `off` reopens it: the root's maintenance middleware, first in its chain, answers every request, `/auth/*` included, with a 503 and the maintenance page, before Isolation and sign-in, framed, at its Own URL and in Isolation. The site reads the switch, `/poc/<stage>/platform/maintenance`, with `ssm:GetParameter` on it alone, from the vendored `platformMaintenance()` (`infra/maintenance.test.ts` holds it to that). In Isolation and tests, set `POC_MAINTENANCE` to the switch's JSON instead. **Planned Maintenance** ([ADR 0054](../../docs/adr/0054-planned-maintenance-is-announced-in-the-switch-under-its-own-key-and-never-starts-by-itself.md)) shuts nothing: in Isolation the root loader hands `plannedFor("time")` to `isolationData`, so the vendored chrome shows the suite's banner and Time's own above the page. Its background writers are paused with it, and read the switch too: `TimeSubscriber` ([Hearing Events](#hearing-events)), `TimeOutboxSweep`, which skips its runs, leaving the outbox as it is ([Time's Events](#times-events)), and `TimeCarryOverJob`, which skips its runs, making no Carry-overs until a run after Time reopens ([My time off](#my-time-off)). Its row in the platform's `infra/writers.ts` names all three, and the platform's `writers.test.ts` holds that row to `infra/`. `npm run maintenance` acts only on a row's buffered subscribers, by their event source mappings; it never looks a job up, since each job pauses itself by reading the switch. So a job listed in the row that a stage doesn't have deployed changes nothing the script does: it neither fails nor waits for it.
+Time honours Maintenance [as every External App does](../../docs/external-apps.md#maintenance). Its background writers are paused with it: `TimeSubscriber` ([Hearing Events](#hearing-events)), `TimeOutboxSweep`, and `TimeCarryOverJob` and `TimeTimesheetReminderJob`, which skip their runs, making nothing until a run after Time reopens. Its row in the platform's `infra/writers.ts` names them. A job listed in the row that a stage doesn't have deployed changes nothing the script does: it neither fails nor waits for it.
 
 ## Checks
 
-Run these from `external/time/` before calling work done. The platform's root checks don't cover `external/`; CI runs them in its `time` job.
-
-| Script                 | Runs                                                           |
-| ---------------------- | -------------------------------------------------------------- |
-| `npm run typecheck`    | `react-router typegen && tsc`, twice, then `db:types --verify` |
-| `npm run lint`         | `eslint .`                                                     |
-| `npm test`             | `vitest run`                                                   |
-| `npm run format`       | `prettier --write .`                                           |
-| `npm run format:check` | `prettier --check .`                                           |
-| `npm run vendor`       | re-vendors `@poc/*`, then runs the rest                        |
-| `npm run e2e`          | the Playwright suite, in Isolation ([e2e](#e2e))               |
-
-- TypeScript and its strictness match the platform's (`~6.0.3`, `strict`, `verbatimModuleSyntax`, `isolatedModules`), because `tsc` type-checks the vendored `@poc/*` source as well as Time's own. The SST app is type-checked apart, with `tsc -p tsconfig.sst.json`, which needs `.sst/platform`: `npm ci`'s postinstall installs it with `sst install`.
-- `vitest.config.ts` is kept separate from `vite.config.ts`, because the React Router Vite plugin doesn't run under Vitest. Tests sit beside the code: `app/root.test.tsx` the root gate (a User FGA lets in sees the page, anyone else Not permitted with Worker's reason and no page's loader run, FGA not answering a 503 with Try again, `/auth/*` let through) and the Isolated sidebar's Apps; `app/routes.test.ts` which paths `app/routes.ts` serves; `app/routes/sections.test.tsx` the sections (which each User has and where `/` lands, for a Worker, an Approver, an Approver who is also a Worker, an Administrator and a Payroll manager, Team's ListObjects, Not permitted, the strip's links, Policies' tabs); `app/routes/team.test.tsx` Team's list (filtered, grouped, an Administrator's, search, pager, Show archived, the query its links keep, a lagging Copy), a Worker's page in Team (the header, the way back, an Archived Worker, Not found, FGA unavailable), the Nudges Team and My time off listen for and Policies and Entitlements don't (`vitest.setup.ts` mocks `useNudges`, as no test has a Realtime), and the old `/workers` redirects, on the seeded Copies, through `app/test/render.tsx`'s `renderAt`; `app/routes/policies-default.test.tsx` the Default Policy's page (only an Administrator, a stale one refused a write, adding, setting, stopping offering, renaming, Archiving and restoring a Type, the Leave year, the Timesheet shipping Off and never blank, the carry-over rule's section, limits and line, and each form's errors); `app/routes/policy.test.tsx` the list of Policies, adding one, a layer with none, a Country or Account Policy's grid, handing back, withdrawing, its Leave year, removing and reviving, the carry-over rule's line from each layer, its Timesheet (each layer's, Required from today then a later date, the Account's refused lower than its Country's), and its Changes; `app/data/timesheet.test.ts` who may see and write a Worker's Timesheet, saving a day (one Stretch, two, a night shift, Not worked, replacing and emptying one, a no-op, today in UTC+14), each refusal, its History and `Timesheet day changed`, and the Week sheet's days with their Time off, Holidays, weekend and employment; `app/lib/missing-days.test.ts` which days are Missing on a fixed clock (the Required, Start and Leaving dates, Optional and Off, non-Working days and Holidays, records, each kind of Time off covering or not, and the 12:00 UTC line); `app/data/missing-days.test.ts` a Worker's Missing days as the data reads them, and a day recorded or Not worked leaving them; `app/lib/timesheet.test.ts` a Stretch's time worked, `(+1)`, the Breaks and overlaps, totals, the 24-hour and cross-day overlap checks, and a week's Monday; `app/data/timesheet-quick-entry.test.ts` Same as and Copy last week (what each fills, its Change and Event, never a recorded day, one to come or outside employment, an Archived Worker's); `app/routes/my-timesheet-quick-entry.test.tsx` the Month view, its arrows and the Week / Month switch, Same as in one click and never on a day all taken by Time off, and Copy last week with what it says; `app/routes/my-timesheet.test.tsx` who has My timesheet (Required, Optional, Off with and without records, Archived), the Week sheet's rows, arrows and tags, and recording a day by its open row (one Stretch, two with their Break and the week's total, a night shift, Not worked, one row at a time, Cancel, removing a Stretch, overlaps and a refusal, a day still to come on the device's clock, a day before the Start date), and the Missing days above the sheet, each opening its week and leaving once recorded or Not worked; `app/routes/team-worker-timesheet.test.tsx` the Timesheet tab (when it shows beside Time off and which tab is current, Not found when hidden or not managed, the Missing days, the arrows, its Nudges), an Approver recording and correcting a day, a write refused without `can_decide_time`, asked afresh, and on their own record, and its read-only states (Archived, Off with records, their own page, managing without deciding); `app/data/approver-timesheet.test.ts` an Approver's first record and Correction, the Approver the Author of its Change and Event; `app/lib/timesheet-export.test.ts` the export's rows and columns (Stretches, a night shift and minutes, Not worked, Missing, Time off, Changed, days outside employment), its CSV's quoting, and its dates' defaults and limits; `app/data/timesheet-export.test.ts` a Worker's export rows as the data reads them, an Archived leaver's; `app/routes/timesheet-export.test.ts` the export, who may make one and who's refused, a leaver's, To capped at today, and bad dates, for one Worker and for an Account; `app/routes/timesheet-export-dialog.test.tsx` the dialog on My timesheet, read-only after Off too, and on the Timesheet tab, its defaults and limits; `app/data/account-timesheet-export.test.ts` an Account's export rows (each Worker with rows, by name, an Archived leaver's and one since turned Off, only those the User manages, and an Account Time doesn't hold); `app/routes/team-account.test.tsx` Team's list filtered to one Account by its heading, its Export's dialog and All accounts; `app/data/policies.test.ts` each write to Types and the Default Policy, its refusals, its History and the checks behind them; `app/data/policy-timesheet.test.ts` setting a Policy's Timesheet, the Default's never blank, an Account Policy's refused lower than its Country's, its History and check, and removing a Policy that sets only it; `app/lib/carry-overs.test.ts` the carry sum, the Lapse and the forecast; `app/lib/balances.test.ts` a Balance's Carried over and This year's rows, its year's end, and what a request leaves of carried days; `app/routes/my-time.test.tsx` My time off's Balances with a Carry-over, the request form's pots and warning, and the forecast; `app/routes/team.test.tsx`'s carried days an Approver decides and records with; `app/routes/policies-entitlements.test.tsx` the Entitlements tab's Carry-overs, the Adjustments it offers, and the Carry-overs view with its filters, pages and forecast; `app/lib/carry-overs-view.test.ts` a page of the Carry-overs view; `app/data/carry-overs-fixed-again.test.ts` fixing a Carry-over again for each Time off write that changes its closed year, Open Absence included, down the chain, and what doesn't; `app/data/carry-overs-employment.test.ts` fixing it again for a changed Start date or Leaving date; `app/data/carry-overs-floating.test.ts` the Floating Holidays it stores, what a closed year reads of them after a Holiday or Policy change, and fixing it again with them; `db/carry-over-job.test.ts` `TimeCarryOverJob` under Maintenance, one Worker failing, and making good on the next run; `app/lib/today.server.test.ts` today, `TIME_TODAY` on a dev server and in local scripts alone; `app/data/carry-over-reminders.test.ts` the reminder's window, `reminded_at`, what counts as use, each case that gets none, a Type that no longer counts, a late or missed one, one fixed again and a failure; `db/carry-over-job-reminders.test.ts` the job's reminders and their Event against a fake EventBridge, and a second run sending nothing; `app/data/carry-overs.test.ts` making the missing Carry-overs (who gets one, go-live, run twice, the History), what a closed Leave year reads, the refused Adjustment and the table's checks; `app/data/policy-layers.test.ts` adding, removing, reviving and withdrawing in Country and Account Policies, the list and the Workers under each; `app/lib/effective-policy.test.ts` the Effective Policy's stacking, the carry-over rule's with the rest of a Type's settings, withdrawals, hand-backs, Leave year, Holidays, the Timesheet's inheritance and an Account lifted to its Country's, and Archived Types; `app/data/type-announce.test.ts` what each Type write leaves in the outbox and publishes, nothing for a refusal, a no-op or a Policy, and an Event the Bus refuses kept for the next drain; `app/data/announce.test.ts` `npm run announce`; `db/sweep.test.ts` `TimeOutboxSweep` against a fake EventBridge, and under Maintenance; `db/roles.test.ts` what `time_app` may do; `db/migrator.test.ts` the migrator, and its drain; `db/seed.test.ts` the seeded Copies; `db/seed-records.test.ts` the seeded records on the fixed today, each Carry-over's shape and nothing sent, and that they're seeded once; `db/migrations.test.ts` that `migrations/index.ts` lists every migration; `app/maintenance.test.ts` the maintenance page with a 503 under Time's entry or the suite's, framed, at its Own URL and in Isolation, `/auth/*` included; `infra/maintenance.test.ts` that the site, the sweep and the subscriber can read the switch; `app/data/receive-workers.test.ts`, `receive-accounts.test.ts`, `receive-entities.test.ts` and `receive-holidays.test.ts` `receive`, with hand-made Events (each kind and announced, an older version, a repeat, Archived, and the cache cleared or not); `receive-working-weeks.test.ts` the Working week Copy, counting by it, and its Recounts; `db/subscriber.test.ts` the subscriber's handler, from each source, Notes Events and `Sync finished` acknowledged, and Maintenance; `infra/subscriber.test.ts` its rule's sources and concurrency; `app/lib/fga.server.test.ts` the Administrator check; `infra/fga-link.test.ts` the `TimeFga` link's properties; and `app/routes/not-found.test.ts` that any other path is a 404.
+Run [every External App's checks](../../docs/external-apps.md#checks) from `external/time/`. `vitest.setup.ts` mocks `useNudges`, as no test has a Realtime. Every function that depends on today takes it as an argument, and a route test gives its own, through `app/test/render.tsx`'s `renderAt`.
 
 ### e2e
 
-A small Playwright suite of Time's own, in Isolation, against the vendored `@poc/stub` standing in for Auth0 and the sign-out record ([ADR 0029](../../docs/adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), as Entities' is: one journey per section, on a fixed today, and none across Apps. It needs no AWS and no Auth0, but it needs Docker, for the local OpenFGA and Postgres. Run it on demand, one run per machine: `npm run e2e` (`e2e/run.ts`) takes the lock the platform's `npm run e2e` takes, `poc-e2e.lock` in the OS's temp directory, and stops at once, saying whose run holds it, while another run does. Arguments after `--` go to Playwright.
+Time's suite runs as [every External App's](../../docs/external-apps.md#e2e) does: one journey per section, on a fixed today, and none across Apps. Run it one run per machine: `npm run e2e` (`e2e/run.ts`) takes the lock the platform's `npm run e2e` takes, `poc-e2e.lock` in the OS's temp directory, and stops at once, saying whose run holds it, while another run does, as they share the local Postgres and OpenFGA. Arguments after `--` go to Playwright.
 
-```sh
-npx playwright install chromium   # first time
-npm run e2e
-```
-
-- **Its servers** (`playwright.config.ts`, with ports, URLs, the client and Users in `e2e/config.ts`): the stub at `https://localhost:5385` (`e2e/stub.ts`), with a self-signed certificate `npm run e2e` makes first, and Time as `dev:isolated` runs it at `http://time.poc.localhost:5384`. Ports of their own, so it runs alongside `npm run dev`, though not beside the platform's e2e, whose lock it takes, as they share the local Postgres and OpenFGA.
+- **Its servers**: the stub at `https://localhost:5385`, and Time at `http://time.poc.localhost:5384`.
 - **Its today** is fixed: `TIME_TODAY` is `today` in `e2e/config.ts`, Monday 15 June 2026, mid-way through a Leave year the seeded Country-years cover, which Time's server honours on a dev server alone, and which the seed dates its records from.
 - **Its database** is `time_e2e`, in the local container beside Time's dev one: the global setup (`e2e/global-setup.ts`, running `e2e/database.ts`) drops, creates, migrates and seeds it on every run, Copies and Time's own records (`localSeedOn(today)`), then passes hand-made Worker Events through `receive`: `Worker archived` for Callum Reid, one of Brightside Homes' Workers (`archivedWorker`), `Worker added` for alice's own Worker (`administratorsWorker`), and `Worker added` for lucia's and diego's, Unallocated in Spain (`recordingWorker`, `correctingWorker`), whose Timesheets Spain's seeded Policy makes Required; and, written as the seed writes and sending nothing, Brightside Homes' Policy in Japan making Kenji Watanabe's Timesheet Required from 1 June, with a day he recorded (`kenjisRecordedDay`). Playwright hands it to Time as `TimeDatabase` (`e2eConnection`).
 - **Its FGA store** is `time-e2e`, in the local OpenFGA beside the platform's, Holidays' and Entities'. `npm run e2e` runs `e2e/fga.ts` first, which makes it up to date with the platform's model (from the vendored `@poc/fga`) and fixed tuples, empties it and seeds it with alice its only Administrator, then writes the other Users' tuples (below) and Aoife Byrne's `platform`, as Worker's drain would, so alice manages her time, then writes its ids to git-ignored `e2e/.fga.json`. Time's own relations follow from those tuples alone ([ADR 0071](../../docs/adr/0071-time-asks-two-derived-relations-on-the-worker-and-nobody-decides-their-own-request.md)). Run the suite through `npm run e2e`: Playwright alone fails without that file.
 - **Its Bus and Nudges** (`e2e/nudges.ts`): Time's `Bus` link points EventBridge at the stub, which accepts every `PutEvents` and hands each Event to the vendored forwarder's `forwardedNudge`, publishing the Nudge on Time's topic (`poc/time-e2e/time`) on a local MQTT broker (aedes) on the stub's server at `/mqtt`, where IoT has its own, and lists the Events it has accepted at `GET /__test/events`, for a spec to check what a write announced. The `Realtime`, `Nudges` and `NudgesSecret` links point there, so the pages connect as on a stage. Nothing else hears the Events.
 - **Its Users** (`users` in `e2e/config.ts`), whose tuples `e2e/fga.ts` writes as Worker's and Account's drains would: `alice`, an Administrator who owns a Worker too, so has all three sections, signs in by default; the others with `test.use({ user: … })`. `bob` has no tuples; `paula` is a Payroll manager of Acme Construction; `tom` owns Brightside Homes, with its six Workers on it; `sanne` is a seeded Worker on Acme Construction, in the Netherlands, the Owner of her own Worker alone; `kenji` is a seeded Worker on Brightside Homes, the Owner of his own; `wendy` is a Workforce manager of Acme Construction, managing only a Worker id Time's Copy doesn't hold; and `lucia` and `diego` each own a Worker in Spain the database setup adds, so have My timesheet.
-- **Its specs** (`e2e/tests/`), each test using records no other test changes, so they run in parallel:
-  - `sign-in.spec.ts`: alice gets in, to My time off, and signs out back to the stub's sign-in; bob and paula see Not permitted with Worker's reason.
-  - `sections.spec.ts`: sanne has only My time off, tom only Team, neither with a strip, and alice all three.
-  - `my-time.spec.ts`: sanne's Leave year with today and a Holiday marked; her Annual leave's Carried over row, 1.5 of 4 left to use by 30 June, and This year's, 22 of 27; she requests Annual leave in September, which shows Requested with her Balance down from 23.5 to 18.5 days, all from This year's, the carried days untouched, then reports Sickness from today with no end date.
-  - `team.spec.ts`: tom's Team lists only Brightside Homes' Workers, with search, Show archived, the search kept onto a Worker's page and back when narrow, and a Worker's header beside the list; alice sees Íñigo Fernández's seeded "3 missing" and narrows the list with Only with missing days; tom approves Luka Kovačević's seeded request and records Annual leave for Esther Maetala, Approved as recorded; the old `/workers/:id` links land in Team, or on My time off for sanne's own; and wendy sees an empty list.
-  - `policies.spec.ts`: alice changes the United Kingdom's Annual leave from 28 days to 30, then adjusts Hannah Price's Entitlement under it by 2 days, with a reason; and makes Japan's Timesheet Required from today, then moves its date to 6 July, the Changes view saying so.
-  - `carry-over.spec.ts`: across a Leave year's end, alice opens Aoife Byrne's page in Team, one row of 25 days, then runs the job's script (`db/carry-over-script.ts`) against `time_e2e` on the suite's today, with the links Time's server has, its Bus at the stub. The run succeeds, the stub accepting its one Event, Sanne Visser's `Carry-over expiring`; Aoife's page then shows 5 carried, all in use, of 30, and the Carry-overs view her row, to use by 14 Sept; a second run makes and sends nothing. No other spec touches Aoife, and none other runs the job.
-  - `timesheet-reminders.spec.ts`: runs the Timesheet reminder job's script (`db/timesheet-reminder-script.ts`) as `carry-over.spec.ts` runs its job, at 12:05 UTC on the suite's today: it reminds each Required Worker once, other specs' among them, and the stub's `GET /__test/events` lists one `Timesheet missing` apiece for Íñigo Fernández and Sanne Visser, each of their two days Missing in the 7 before today; a second run reminds nobody. None other runs the job.
-  - `team-timesheet.spec.ts`: Brightside Homes' Policy in Japan, which the global setup adds, makes Kenji Watanabe's Timesheet Required from 1 June, and the setup records his Tuesday 2 June; tom's list shows Kenji's "9 missing" and Only with missing days (9) narrows it to him; tom opens the Timesheet tab on Kenji's page, with his Missing days above it, and corrects that day with a reason, which shows Changed; kenji's My timesheet, open in another browser, shows the Correction without a reload, and the stub's Bus has the `Timesheet day changed`, by tom, with the reason and the day before. No other spec touches Kenji's Timesheet.
-  - `my-timesheet.spec.ts`, with the browser's clock fixed on the suite's today, as the Week sheet opens days by the device's: lucia, with 20 Missing days since Spain's Required date, opens a fortnight back from her Missing list, records Monday as two Stretches with a 45m break, Tuesday by Same as Mon, and the next week's Monday and Tuesday by Copy last week, and the four days leave the list; diego records last Wednesday, unasked for a reason, then changes it, is told he's changing a recorded day, refused without a reason, and with one the day shows Changed, what it was and why on hover. No other spec touches either.
-  - `timesheet-export.spec.ts`: sanne, whose seeded Timesheet is Required, opens Export on My timesheet, its dialog on last month, and exports hers to today: her name and Account on every row, a Stretch and the night shift `(+1)` with their minutes, one day Not worked, the three Missing days the page lists, and her Owner's Correction, Changed; and tom narrows Team's list to Brightside Homes by its heading and exports it for last week: every row Brightside Homes', Callum Reid's, Archived with his Timesheet Off since, among them, and no other Account's. It writes nothing.
-  - `nudges.spec.ts`: tom's Team, listening, shows "1 to decide" on Kenji Watanabe's row as soon as kenji, in another browser, asks for Leave, without a reload.
-
-## The vendored `@poc/*` packages
-
-Time depends on `@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history`, `@poc/events`, `@poc/fga` and `@poc/nudge`, and, as a dev dependency, `@poc/stub`, as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`, all from one platform commit that admits Time, whose full sha is in their names. They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
-
-- **Never edit `vendor/` by hand**, and never install a `@poc/*` package another way. Re-vendor instead.
-- **Styles:** the root imports `@poc/ui/globals.css`, whose `@source` lines find the classes in the vendored `@poc/ui` and `@poc/chrome` as well as Time's own.
-
-### Re-vendoring
-
-```sh
-npm run vendor
-```
-
-It runs the platform's `npm run pack:poc` in the platform checkout (`POC_PLATFORM`, by default `../..`), which refuses a dirty tree, so commit there first; replaces the tarballs in `vendor/`; rewrites the `file:vendor/…` specifiers in `package.json`; then runs `npm install`, `typecheck`, `lint`, `test` and `format:check`. Commit `vendor/`, `package.json` and `package-lock.json` together.
-
-Re-vendor when the platform raises the Contract floor above the Contract level you vendored, or when you want a newer `@poc/*`. The Shell–App contract changes only additively or by expand and contract ([ADR 0024](../../docs/adr/0024-the-shell-app-contract-changes-by-expand-and-contract-guarded-by-a-deploy-time-floor.md)), so a snapshot keeps working with the live Shell until then.
+- **Its specs** (`e2e/tests/`) each use records no other test changes, so they run in parallel: Aoife Byrne is `carry-over.spec.ts`'s, Kenji Watanabe's Timesheet `team-timesheet.spec.ts`'s, and lucia's and diego's `my-timesheet.spec.ts`'s. Only `carry-over.spec.ts` runs the Carry-over job, and only `timesheet-reminders.spec.ts` the Timesheet reminder job, against `time_e2e`, with the stub's `GET /__test/events` listing what each announced.

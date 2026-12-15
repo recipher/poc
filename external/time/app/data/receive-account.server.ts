@@ -1,7 +1,8 @@
 // Time's side of receiving Account's Events: applies them to Time's Copy of
 // Accounts, clears the cached lists of whoever the change moves, and
-// Recounts its Workers' Time off when what counting reads of it changes.
-// `receive` (`receive.server.ts`) hands it Account's Events.
+// Recounts its Workers' Time off when Archiving or restoring it switches
+// their Holidays between Fixed and Floating. `receive`
+// (`receive.server.ts`) hands it Account's Events.
 import {
   type AccountAnnouncedEvent,
   accountAnnouncedDetailType,
@@ -12,69 +13,43 @@ import {
 import { applyToCopy } from "@poc/events/server";
 import { listCache } from "@poc/fga/server";
 import type { Country } from "@poc/ui/lib/countries";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { holidaysFloatBy } from "../lib/effective-policy.ts";
 import { accountEmailKeys, emailKeys } from "./account-email-keys.server.ts";
-import {
-  beforeCalendarChange,
-  type RecountCause,
-  recount,
-  systemCauses,
-} from "./recount.server.ts";
-
-/** What counting reads of an Account: nothing while it's Archived. */
-interface Counted {
-  country: string;
-  archived: boolean;
-  closures: readonly string[];
-  workedHolidays: readonly string[];
-}
-
-/** What counting reads of an Account, its dates in order. */
-const countedOf = (account: {
-  country: string;
-  archived: boolean;
-  closures: readonly { date: string }[];
-  workedHolidays: readonly string[];
-}): Counted => ({
-  country: account.country,
-  archived: account.archived,
-  closures: account.closures.map(({ date }) => date).sort(),
-  workedHolidays: [...account.workedHolidays].sort(),
-});
+import { readPoliciesInUse } from "./policies-in-use.server.ts";
+import { recountAround, systemCauses } from "./recount.server.ts";
+import { workersIn } from "./workers-in.server.ts";
 
 /**
- * Why a change from `before` (none when the Copy didn't hold the Account)
- * to `after` Recounts its Workers' Time off, or `undefined` when counting
- * reads it no differently.
+ * The ids of the Account `accountId`'s Workers, Archived or not, whose
+ * Holidays switch between Fixed and Floating when it goes from Archived
+ * `was` to `is`: its Policy plays no part while it's Archived, so their
+ * Effective Policy may resolve differently (`holidaysFloatBy`).
  */
-function causeOf(
-  before: Counted | undefined,
-  after: Counted,
-): RecountCause | undefined {
-  const was = before ?? {
-    country: after.country,
-    archived: false,
-    closures: [],
-    workedHolidays: [],
-  };
-  if (was.archived !== after.archived) {
-    return after.archived
-      ? systemCauses.accountArchived
-      : systemCauses.accountRestored;
+async function workersSwitched(
+  trx: Transaction<DB>,
+  accountId: string,
+  was: boolean,
+  is: boolean,
+): Promise<string[]> {
+  const workers = await workersIn(trx, { accountId });
+  const switched: string[] = [];
+  for (const country of new Set(workers.map(({ country }) => country))) {
+    const policies = await readPoliciesInUse(trx, country);
+    for (const worker of workers) {
+      if (worker.country !== country) continue;
+      const placed = { country, accountId };
+      if (
+        holidaysFloatBy(policies, { ...placed, accountArchived: was }) !==
+        holidaysFloatBy(policies, { ...placed, accountArchived: is })
+      ) {
+        switched.push(worker.id);
+      }
+    }
   }
-  if (after.archived) return undefined;
-  if (was.closures.join() !== after.closures.join()) {
-    return systemCauses.closureChanged;
-  }
-  if (
-    was.country !== after.country ||
-    was.workedHolidays.join() !== after.workedHolidays.join()
-  ) {
-    return systemCauses.workedHolidayChanged;
-  }
-  return undefined;
+  return switched;
 }
 
 /**
@@ -84,8 +59,10 @@ function causeOf(
  * `announced` (ADR 0045) apply alike; Archived Accounts stay as rows, and it
  * never deletes. It keeps the Account's Closures and Worked Holidays
  * (ADR 0063) whole, as the Event carries them, where a missing list, from
- * before Accounts had them, means none. Its members it keeps as they were
- * from an Event that carries none, as Worker's Copy does.
+ * before Accounts had them, means none, though no Worker's Working days
+ * take them (ADR 0082): a change to them Recounts nothing. Its members it
+ * keeps as they were from an Event that carries none, as Worker's Copy
+ * does.
  *
  * When the Copy changes, in the same transaction, it clears the cached
  * Worker lists (ADR 0035) of the Account's Owner and members before, read
@@ -94,12 +71,12 @@ function causeOf(
  * Workers from one list to another. `Account announced` clears nothing: it
  * changes no record, only fills the Copy.
  *
- * When the Copy changes what counting reads of the Account (its Closures,
- * its Worked Holidays or Country, its being Archived), announced or not,
- * it first writes its Workers' Open Absence up to `today` by the Account
- * as it was, then applies the Event and Recounts their Time off to come
- * (`recount`), with the cause: `Account archived` or `restored`, else
- * `Closure changed`, else `Worked Holiday changed`.
+ * Archiving or restoring it, announced or not, counts none of its Workers'
+ * days differently, unless its Policy switches their Holidays between
+ * Fixed and Floating (`workersSwitched`): for those, it first writes their
+ * Open Absence up to `today`, then applies the Event and Recounts their
+ * Time off to come (`recount`), with the cause `Account archived` or
+ * `restored`.
  */
 export async function receiveAccount(
   db: Kysely<DB>,
@@ -110,39 +87,23 @@ export async function receiveAccount(
   await db.transaction().execute(async (trx) => {
     const held = await trx
       .selectFrom("accountCopies")
-      .select(["country", "archived", "closures", "workedHolidays", "version"])
+      .select(["archived", "version"])
       .where("id", "=", account.id)
       .forUpdate()
       .executeTakeFirst();
-    const cause =
-      held && held.version >= account.version
-        ? undefined
-        : causeOf(
-            held && countedOf(held),
-            countedOf({
-              country: account.country,
-              archived: account.archived,
-              closures: account.closures ?? [],
-              workedHolidays: (account.workedHolidays ?? []).map(
-                ({ date }) => date,
-              ),
-            }),
-          );
-    const workerIds = cause
-      ? (
-          await trx
-            .selectFrom("workerCopies")
-            .select("id")
-            .where("accountId", "=", account.id)
-            .execute()
-        ).map(({ id }) => id)
+    const switches =
+      held !== undefined &&
+      held.version < account.version &&
+      held.archived !== account.archived;
+    const workerIds = switches
+      ? await workersSwitched(trx, account.id, held.archived, account.archived)
       : [];
-    await beforeCalendarChange(trx, workerIds, today);
     const emailKeysBefore = await accountEmailKeys(trx, [account.id]);
-    const applied = await applyToCopy<DB, "accountCopies">(
-      trx,
-      "accountCopies",
-      {
+    const cause = account.archived
+      ? systemCauses.accountArchived
+      : systemCauses.accountRestored;
+    const applied = await recountAround(trx, { workerIds, today, cause }, () =>
+      applyToCopy<DB, "accountCopies">(trx, "accountCopies", {
         id: account.id,
         name: account.name,
         // A Country code, as Account keeps it: Events carry it as a string.
@@ -164,9 +125,8 @@ export async function receiveAccount(
         ),
         archived: account.archived,
         version: account.version,
-      },
+      }),
     );
-    if (applied && cause) await recount(trx, workerIds, today, cause);
     if (!applied || event.detailType === accountAnnouncedDetailType) return;
     await listCache<DB>(trx).clear([
       ...new Set([

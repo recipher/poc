@@ -1,12 +1,14 @@
 /**
  * A Worker's Working days (ADR 0066): their Country's Working week, less
- * their Country's and Region's Holidays and their Account's Closures
- * (wherever the Account is), plus their Account's Worked Holidays only when
- * the Account's Country is the Worker's. None of the Account's for an
- * Unallocated Worker or while the Account is Archived. A year with no
- * Country-year held goes by the Working week and Closures alone. When
- * their Holidays float (ADR 0078), every one of them is a Working day,
- * Worked or not, and only the Closures are taken away.
+ * their Country's and Region's Holidays and the Closures of the Legal
+ * Entity of their Pay group (wherever it is), plus its Worked Holidays only
+ * when its Country is the Worker's (ADR 0082), so a Misassigned Worker
+ * keeps its Closures but not its Worked Holidays. None for a Worker in no
+ * Pay group, or while their Pay group or Legal Entity is Archived; never
+ * their Account's. A year with no Country-year held goes by the Working
+ * week and Closures alone. When their Holidays float (ADR 0078), every one
+ * of them is a Working day, Worked or not, and only the Closures are taken
+ * away.
  *
  * Pure and client-safe: a loader builds a Worker's `WorkingCalendar` from
  * the Copies, which is plain data, and the pages read each day of it with
@@ -19,10 +21,13 @@ import { isoWeekdayOf, mondayToFriday, type IsoWeekday } from "./days.ts";
 /** What a Worker's Working days are made from, as Time's Copies hold it. */
 export interface WorkingCalendarInput {
   worker: { country: string; region: string | null };
-  /** Their Account, from the Copy, or `null` when Unallocated or not held. */
-  account: {
+  /**
+   * The Legal Entity of their Pay group, from the Copies, or `null` when
+   * they're in no Pay group, Time doesn't hold it or its Legal Entity, or
+   * either is Archived. An EOR worker's is their Employer of record.
+   */
+  legalEntity: {
     country: string;
-    archived: boolean;
     closures: readonly Closure[];
     /** The dates of the Holidays it works. */
     workedHolidays: readonly string[];
@@ -44,9 +49,9 @@ export interface WorkingCalendar {
   workingWeek: IsoWeekday[];
   /** Their Holidays' names, by the date each is observed on. */
   holidays: Record<string, string>;
-  /** Their Account's Closures' names, if any, by date. */
+  /** Their Legal Entity's Closures' names, if any, by date. */
   closures: Record<string, string | null>;
-  /** The Holidays their Account works, by date: Working days after all. */
+  /** The Holidays their Legal Entity works, by date: Working days after all. */
   workedHolidays: Record<string, string>;
   /** Their Holidays' names, by date, when they float: Working days, every one. */
   floatingHolidays: Record<string, string>;
@@ -56,7 +61,7 @@ export interface WorkingCalendar {
 export type Day =
   | {
       kind: "working";
-      /** The Holiday it is, which the Worker's Account works. */
+      /** The Holiday it is, which the Worker's Legal Entity works. */
       workedHoliday?: string;
       /** The Holiday it is, which floats for the Worker. */
       floatingHoliday?: string;
@@ -88,7 +93,7 @@ export function heldWorkingWeek(
 /** The Worker's Working days from what the Copies hold of them. */
 export function workingCalendarOf({
   worker,
-  account,
+  legalEntity,
   workingWeek,
   holidaysFloat,
   countryYears,
@@ -107,9 +112,8 @@ export function workingCalendarOf({
         : holiday.name;
     }
   }
-  const inUse = account && !account.archived ? account : undefined;
   const closures = Object.fromEntries(
-    (inUse?.closures ?? []).map(({ date, name }) => [date, name ?? null]),
+    (legalEntity?.closures ?? []).map(({ date, name }) => [date, name ?? null]),
   );
   const workedHolidays: Record<string, string> = {};
   if (holidaysFloat) {
@@ -121,8 +125,8 @@ export function workingCalendarOf({
       floatingHolidays: holidays,
     };
   }
-  if (inUse && inUse.country === worker.country) {
-    for (const date of inUse.workedHolidays) {
+  if (legalEntity && legalEntity.country === worker.country) {
+    for (const date of legalEntity.workedHolidays) {
       const name = holidays[date];
       if (name === undefined) continue;
       workedHolidays[date] = name;
@@ -141,8 +145,8 @@ export function workingCalendarOf({
 /**
  * What `date` is in `calendar`: a day outside the Working week is a
  * weekend day whatever else falls on it; then a Closure, even on a Holiday
- * the Account works; then a Holiday; otherwise a Working day, saying so
- * when it's a Holiday the Account works or a Floating one.
+ * the Legal Entity works; then a Holiday; otherwise a Working day, saying
+ * so when it's a Holiday the Legal Entity works or a Floating one.
  */
 export function dayOf(calendar: WorkingCalendar, date: string): Day {
   if (!calendar.workingWeek.includes(isoWeekdayOf(date))) {

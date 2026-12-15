@@ -30,6 +30,12 @@ export const systemCauses = {
   workingWeekChanged: "Working week changed",
   closureChanged: "Closure changed",
   workedHolidayChanged: "Worked Holiday changed",
+  payGroupChanged: "Pay group changed",
+  payGroupArchived: "Pay group archived",
+  payGroupRestored: "Pay group restored",
+  legalEntityArchived: "Legal Entity archived",
+  legalEntityRestored: "Legal Entity restored",
+  legalEntityCountryChanged: "Legal Entity’s Country changed",
   accountArchived: "Account archived",
   accountRestored: "Account restored",
   countryChanged: "Country changed",
@@ -149,6 +155,32 @@ export async function recount(
     announced += 1;
   }
   return announced;
+}
+
+/**
+ * A receiver's change to a Copy that `workerIds`' Working days rest on, in
+ * `trx`: writes their Open Absence up to `today` by the calendar as it was
+ * (`beforeCalendarChange`), runs `apply`, then, when it applied and there's
+ * a `cause`, Recounts their Time off to come (`recount`). With no `cause`,
+ * pass no `workerIds`. Resolves to whether `apply` applied.
+ */
+export async function recountAround(
+  trx: Transaction<DB>,
+  {
+    workerIds,
+    today,
+    cause,
+  }: {
+    workerIds: readonly string[];
+    today: string;
+    cause: RecountCause | undefined;
+  },
+  apply: () => Promise<boolean>,
+): Promise<boolean> {
+  await beforeCalendarChange(trx, workerIds, today);
+  const applied = await apply();
+  if (applied && cause) await recount(trx, workerIds, today, cause);
+  return applied;
 }
 
 /**

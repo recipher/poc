@@ -164,6 +164,61 @@ describe("Entities' seed", () => {
     ).toEqual([{ source: "poc.entities", detailType: "Legal Entity changed" }]);
   });
 
+  it("announces one it puts back with its Closures and Worked Holidays, as its own writes do", async () => {
+    /** Brightside Homes, Inc., which no other case here changes. */
+    const brightside = "01KJK1WYRTYSDK9DYGNKH26GH0";
+    const days = { createdBy: SYSTEM, legalEntityId: brightside };
+    await owner
+      .insertInto("closures")
+      .values([
+        { ...days, id: "01KJ0000000000000000000C02", date: "2027-01-15" },
+        {
+          ...days,
+          id: "01KJ0000000000000000000C01",
+          date: "2026-12-24",
+          name: "Christmas Eve",
+        },
+      ])
+      .execute();
+    await owner
+      .insertInto("workedHolidays")
+      .values({ ...days, id: "01KJ0000000000000000000W01", date: "2026-12-26" })
+      .execute();
+    await owner
+      .updateTable("legalEntities")
+      .set({ legalName: "Renamed" })
+      .where("id", "=", brightside)
+      .execute();
+
+    try {
+      await runSeed(owner, seed);
+
+      const [event] = await owner
+        .selectFrom("outbox")
+        .select("detail")
+        .execute();
+      expect(event!.detail).toMatchObject({
+        legalEntity: {
+          id: brightside,
+          closures: [
+            { date: "2026-12-24", name: "Christmas Eve" },
+            { date: "2027-01-15", name: null },
+          ],
+          workedHolidays: [{ date: "2026-12-26" }],
+        },
+      });
+    } finally {
+      await owner
+        .deleteFrom("closures")
+        .where("legalEntityId", "=", brightside)
+        .execute();
+      await owner
+        .deleteFrom("workedHolidays")
+        .where("legalEntityId", "=", brightside)
+        .execute();
+    }
+  });
+
   it("changes nothing when run again", async () => {
     const before = await legalEntities();
     const payGroupsBefore = await payGroups();
