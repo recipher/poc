@@ -72,6 +72,15 @@ const isEmpty = (day: TimesheetDay) =>
   day.stretches.length === 0 && !day.notWorked;
 
 /**
+ * Whether Time off holds all of a day: an all-day piece, or both its
+ * halves, so it needs no record (ADR 0076) and offers no Same as.
+ */
+const takenOff = (day: TimesheetDay) => {
+  const halves = new Set(day.timeOff.map((piece) => piece.half));
+  return halves.has(null) || (halves.has("morning") && halves.has("afternoon"));
+};
+
+/**
  * The day Same as <day> copies onto each of `days`: the latest one before
  * it that's recorded, among `days`.
  */
@@ -100,8 +109,8 @@ const filledText = (filled: number) =>
  * are greyed. When `writable`, clicking a day within the Worker's
  * employment and no later than the device's today opens it, one at a time,
  * into pairs of time fields with + Stretch, Not worked, Cancel and Save,
- * which saves it to the route's action. Such a Working day left empty
- * offers Same as <day>, the latest recorded day before it, and a Week
+ * which saves it to the route's action. Such a Working day left empty,
+ * and not all taken by Time off, offers Same as <day>, the latest recorded day before it, and a Week
  * offers Copy last week into empty days: each saves the days it fills as
  * the route's action does, Correction rules and all. A day already
  * recorded, opened from 12:00 UTC the day after by `now` (the server's,
@@ -219,7 +228,10 @@ export function WeekSheet({
                   day={day}
                   onOpen={openable(day) ? () => setOpened(day.date) : undefined}
                   sameAs={
-                    openable(day) && isEmpty(day) && day.day.kind === "working"
+                    openable(day) &&
+                    isEmpty(day) &&
+                    day.day.kind === "working" &&
+                    !takenOff(day)
                       ? sources.get(day.date)
                       : undefined
                   }

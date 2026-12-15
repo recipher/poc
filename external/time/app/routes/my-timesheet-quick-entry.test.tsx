@@ -9,9 +9,10 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server";
+import { createTimeOffData } from "../data/time-off.server";
 import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
-import type { Timesheet } from "../lib/policies";
+import { noCarryOver, type Timesheet } from "../lib/policies";
 import { location, renderAt } from "../test/render";
 
 // Quick entry on My timesheet's Week sheet: the Month view, Same as <day>
@@ -186,6 +187,51 @@ describe("Same as <day>", () => {
     await waitFor(() =>
       expect(within(row("Tue 19 May")).getByText("Not worked")).toBeVisible(),
     );
+  });
+
+  it("isn't offered on a day all taken by Time off, but is on a Half day", async () => {
+    const added = await policies.addType({
+      name: "Annual leave",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Annual leave was refused");
+    const { id: defaultId } = await policies.defaultPolicy();
+    await policies.setPolicyType(defaultId, added.value.id, {
+      approval: true,
+      backdating: "unlimited",
+      allowance: 25,
+      carryOver: noCarryOver,
+    });
+    const timeOff = createTimeOffData(db, userOf(inigo), memoryPublisher());
+    for (const [day, endsMorning] of [
+      ["2026-05-05", false],
+      ["2026-05-06", true],
+    ] as const) {
+      const result = await timeOff.addTimeOff(
+        {
+          workerId: inigo.id,
+          typeId: added.value.id,
+          firstDay: day,
+          lastDay: day,
+          startsAfternoon: false,
+          endsMorning,
+        },
+        "2026-05-01",
+      );
+      if (!result.ok) throw new Error(result.failure);
+    }
+    await recorded("2026-05-04", { stretches: [stretch("09:00", "17:00")] });
+    renderAt("/my-timesheet?week=2026-05-04", data, asInigo);
+
+    await screen.findByText("Mon 4 May");
+    expect(
+      within(row("Tue 5 May")).queryByRole("button", { name: /^Same as/ }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(row("Wed 6 May")).getByRole("button", {
+        name: "Same as Mon 4 May",
+      }),
+    ).toBeInTheDocument();
   });
 
   it("isn't offered on a day still to come on the device's clock", async () => {
