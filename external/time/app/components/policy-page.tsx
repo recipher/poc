@@ -302,20 +302,23 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
         </div>
         {removable && <RemovePolicy name={policy.name} />}
       </header>
-      <TabBar
-        label="This Policy"
-        tabs={[
-          { label: "Settings", href: pathname, current: view === "settings" },
-          {
-            label: "Changes",
-            href: `${pathname}?view=changes`,
-            current: view === "changes",
-          },
-        ]}
-        renderLink={({ href, ...props }) => (
-          <Link to={href} preventScrollReset {...props} />
-        )}
-      />
+      <div>
+        <TabBar
+          label="This Policy"
+          tabs={[
+            { label: "Settings", href: pathname, current: view === "settings" },
+            {
+              label: "Changes",
+              href: `${pathname}?view=changes`,
+              current: view === "changes",
+            },
+          ]}
+          renderLink={({ href, ...props }) => (
+            <Link to={href} preventScrollReset {...props} />
+          )}
+        />
+        {!changes && <PolicyGrid stack={stack} types={types} today={today} />}
+      </div>
       {changes ? (
         <ChangesTab
           changes={changes.changes}
@@ -330,7 +333,6 @@ export function PolicyPage({ data }: { data: PolicyPageData }) {
         />
       ) : (
         <>
-          <PolicyGrid stack={stack} types={types} today={today} />
           {accounts.length > 0 && (
             <section aria-labelledby="accounts-here">
               <h3 id="accounts-here" className="mb-1 text-sm font-medium">
