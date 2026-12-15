@@ -6,7 +6,7 @@
  * Worded here, in our code, so Novu's step only shows it.
  */
 
-import type { TimeOffEvent, TimeOffRecord } from "@poc/events";
+import type { TimeOffDetail, TimeOffEvent, TimeOffRecord } from "@poc/events";
 import { timeOffDetailTypes } from "@poc/events";
 import { platform, type UserLister } from "@poc/fga";
 import { subscriberId } from "@poc/notifications/server";
@@ -96,11 +96,24 @@ function dates({
   return `${first.day}–${last.day} ${last.month}${years.last}`;
 }
 
-/** Its days counted, in brackets, or nothing while it's Open. */
-function counted({ days }: TimeOffRecord) {
+/** "1 day", "5 days"; "1 week", "52 weeks". */
+function many(count: number, one: string) {
+  return `${count} ${count === 1 ? one : `${one}s`}`;
+}
+
+/**
+ * Its days counted, in brackets, or nothing while it's Open. In `weeks`
+ * (ADR 0084) they're calendar days, seven to a week: "(52 weeks)",
+ * "(1 week 5 days)"; otherwise Working days, as when the Event has no unit.
+ */
+function counted({ days }: TimeOffRecord, unit: TimeOffDetail["unit"]) {
   if (days === null) return "";
   if (days === 0.5) return " (half a day)";
-  return ` (${days} ${days === 1 ? "day" : "days"})`;
+  if (unit !== "weeks" || days < 7) return ` (${many(days, "day")})`;
+  const weeks = Math.floor(days / 7);
+  const rest = days % 7;
+  const extra = rest === 0 ? "" : ` ${many(rest, "day")}`;
+  return ` (${many(weeks, "week")}${extra})`;
 }
 
 /** A typed reason, trimmed and cut to 256 characters, or nothing. */
@@ -116,11 +129,11 @@ export function reasonGiven(reason: string | undefined) {
 
 /** What someone else did to the Worker's Time off, as told to them. */
 function toWorker(event: TimeOffEvent, type: string): string {
-  const { by, timeOff, before } = event.detail;
+  const { by, timeOff, before, unit } = event.detail;
   const when = dates(timeOff);
   if (event.detailType === timeOffDetailTypes.added) {
     const did = timeOff.state === "requested" ? "requested" : "recorded";
-    return `${by.name} ${did} ${type} for you, ${when}${counted(timeOff)}.`;
+    return `${by.name} ${did} ${type} for you, ${when}${counted(timeOff, unit)}.`;
   }
   const was = before?.state;
   if (typeof was === "string" && was !== timeOff.state) {
@@ -133,9 +146,9 @@ function toWorker(event: TimeOffEvent, type: string): string {
     return `${by.name} ${did} your ${type}, ${when}.`;
   }
   if (before && Object.hasOwn(before, "lastDay") && before.lastDay === null) {
-    return `${by.name} ended your ${type}, ${when}${counted(timeOff)}.`;
+    return `${by.name} ended your ${type}, ${when}${counted(timeOff, unit)}.`;
   }
-  return `${by.name} corrected your ${type}, now ${when}${counted(timeOff)}.`;
+  return `${by.name} corrected your ${type}, now ${when}${counted(timeOff, unit)}.`;
 }
 
 /** Emails as keys (ADR 0021), each once, less those in `less`. */
@@ -163,7 +176,7 @@ export async function timeOffNotifications(
   event: TimeOffEvent,
   users: UserLister,
 ): Promise<TimeOffNotification[]> {
-  const { by, timeOff, reason, typeName } = event.detail;
+  const { by, timeOff, reason, typeName, unit } = event.detail;
   if (by.id === "system") return [];
   const author = subscriberId(by.email);
   const worker = `worker:${timeOff.workerId}`;
@@ -186,7 +199,7 @@ export async function timeOffNotifications(
         notOwnerOrAuthor,
       );
     }
-    const body = `${by.name} asks for ${type}, ${dates(timeOff)}${counted(timeOff)}.`;
+    const body = `${by.name} asks for ${type}, ${dates(timeOff)}${counted(timeOff, unit)}.`;
     for (const to of approvers) {
       told.push({
         to,
