@@ -89,3 +89,55 @@ test("makes Japan's Timesheet Required from today, then moves the date into the 
     page.getByRole("list", { name: "Changes" }).getByRole("listitem").first(),
   ).toContainText("Required from 15 Jun 2026 → Required from 6 Jul 2026");
 });
+
+// Portugal has no seeded Policy, so the Default's Types reach it unchanged.
+// Nothing else in the suite reads Portugal's Policy.
+test("adds a Policy for Portugal, sets a Type per Arrival and Annual leave's Protected days, and reads both in its grid", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `${timeUrl}/policies/PT`);
+
+  await expect(
+    page.getByRole("heading", { name: "No Policy for Portugal yet" }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+
+  const grid = page.getByRole("table", { name: "Portugal Policy" });
+  await grid.getByRole("button", { name: /^Maternity leave: / }).click();
+  let setting = page.getByRole("dialog");
+  await setting.getByRole("radio", { name: /^Per Arrival/ }).check();
+  await setting.getByRole("spinbutton", { name: "Allowance" }).fill("17");
+  await setting.getByRole("spinbutton", { name: "Window opens" }).fill("6");
+  await expect(
+    setting.getByText(
+      "For a child due 10 Mar 2027, leave may be taken from 27 Jan 2027 to 9 Mar 2028.",
+      { exact: false },
+    ),
+  ).toBeVisible();
+  await setting.getByRole("button", { name: "Save" }).click();
+
+  await expect(
+    grid.getByRole("button", {
+      name: "Maternity leave: 17 weeks an Arrival, from 6 weeks before to 1 year after, any number of Blocks",
+    }),
+  ).toBeVisible();
+
+  await grid
+    .getByRole("button", { name: /^Annual leave’s Protected days: None/ })
+    .click();
+  setting = page.getByRole("dialog");
+  await setting.getByRole("checkbox", { name: "Maternity leave" }).check();
+  await setting.getByRole("button", { name: "Save" }).click();
+
+  await expect(
+    grid.getByRole("button", {
+      name: "Annual leave’s Protected days: Maternity leave, for 12 months",
+    }),
+  ).toBeVisible();
+  await expect(
+    grid.getByRole("button", {
+      name: "Maternity leave: 17 weeks an Arrival, from 6 weeks before to 1 year after, any number of Blocks",
+    }),
+  ).toBeVisible();
+});
