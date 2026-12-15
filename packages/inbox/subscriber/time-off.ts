@@ -104,7 +104,7 @@ function counted({ days }: TimeOffRecord) {
 }
 
 /** A typed reason, trimmed and cut to 256 characters, or nothing. */
-function reasonGiven(reason: string | undefined) {
+export function reasonGiven(reason: string | undefined) {
   const trimmed = reason?.trim();
   if (!trimmed) return "";
   const cut =

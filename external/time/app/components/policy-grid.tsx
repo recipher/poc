@@ -1,6 +1,17 @@
-import { PlusIcon } from "@heroicons/react/16/solid";
+import {
+  ArchiveBoxIcon,
+  ArrowUturnLeftIcon,
+  PencilIcon,
+  PlusIcon,
+} from "@heroicons/react/16/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@poc/ui/components/tooltip";
 import { cn } from "@poc/ui/lib/utils";
 import { useState } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
@@ -12,6 +23,7 @@ import {
   floatingHolidaysTrouble,
   resolveHolidays,
   resolveLeaveYear,
+  resolveTimesheet,
   resolveType,
   type Resolved,
 } from "../lib/effective-policy";
@@ -26,6 +38,7 @@ import {
   floatingHolidaysWarning,
   holidaysText,
   leaveYearText,
+  timesheetText,
   policyHref,
   type Type,
 } from "../lib/policies";
@@ -33,6 +46,7 @@ import {
   FormError,
   HolidaysDialog,
   LeaveYearDialog,
+  TimesheetDialog,
   TypeNameDialog,
   TypeSettingsDialog,
 } from "./policy-dialogs";
@@ -102,8 +116,36 @@ function entryLabel(
 }
 
 /**
- * A Type's row heading: its name, Rename, and Archive or Restore, with why
- * an Archive was refused.
+ * An icon-only button, `label` its name and its tooltip: grey at rest,
+ * darkening on hover, with no background, as Account's Holidays' are.
+ */
+function IconAction({
+  label,
+  children,
+  ...props
+}: React.ComponentProps<typeof Button> & { label: string }) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="text-muted-foreground hover:bg-transparent hover:text-foreground dark:hover:bg-transparent"
+          aria-label={label}
+          {...props}
+        >
+          {children}
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
+  );
+}
+
+/**
+ * A Type's row heading: its name, then Rename, and Archive or Restore, as
+ * icons named by their tooltips, shown while the heading is hovered or
+ * focused, with why an Archive was refused.
  */
 function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
   const fetcher = useFetcher<PolicyFormResult>();
@@ -115,41 +157,43 @@ function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
   return (
     <th
       scope="row"
-      className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left align-top font-medium"
+      className="group sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left align-top font-medium"
     >
       <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className={cn(type.archived && "text-muted-foreground")}>
           {type.name}
         </span>
         {type.archived && <ArchivedBadge />}
-        <span className="flex gap-1">
-          <Button
-            type="button"
-            variant="ghost"
-            size="xs"
-            aria-label={`Rename ${type.name}`}
-            onClick={onRename}
-          >
-            Rename
-          </Button>
-          <fetcher.Form method="post">
-            <input
-              type="hidden"
-              name="intent"
-              value={type.archived ? "restore-type" : "archive-type"}
-            />
-            <input type="hidden" name="typeId" value={type.id} />
-            <Button
-              type="submit"
-              variant="ghost"
-              size="xs"
-              disabled={archiving}
-              aria-label={`${type.archived ? "Restore" : "Archive"} ${type.name}`}
+        <TooltipProvider>
+          <span className="flex gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+            <IconAction
+              type="button"
+              label={`Rename ${type.name}`}
+              onClick={onRename}
             >
-              {type.archived ? "Restore" : "Archive"}
-            </Button>
-          </fetcher.Form>
-        </span>
+              <PencilIcon className="size-4" />
+            </IconAction>
+            <fetcher.Form method="post">
+              <input
+                type="hidden"
+                name="intent"
+                value={type.archived ? "restore-type" : "archive-type"}
+              />
+              <input type="hidden" name="typeId" value={type.id} />
+              <IconAction
+                type="submit"
+                disabled={archiving}
+                label={`${type.archived ? "Restore" : "Archive"} ${type.name}`}
+              >
+                {type.archived ? (
+                  <ArrowUturnLeftIcon className="size-4" />
+                ) : (
+                  <ArchiveBoxIcon className="size-4" />
+                )}
+              </IconAction>
+            </fetcher.Form>
+          </span>
+        </TooltipProvider>
       </span>
       <FormError>{refused}</FormError>
     </th>
@@ -159,13 +203,13 @@ function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
 /** Which of the grid's dialogs is open, and for which Type. */
 type Open =
   | { dialog: "settings" | "rename"; type: Type }
-  | { dialog: "add" | "leave-year" | "holidays" }
+  | { dialog: "add" | "leave-year" | "holidays" | "timesheet" }
   | undefined;
 
 /**
  * A Policy's grid of its own stack (Default, its Country, itself): a
- * column per layer, its rows the Leave year's start, its Holidays, and
- * then the Types by Family. Each cell is what the row comes to once that layer has had its
+ * column per layer, its rows the Leave year's start, its Holidays, its
+ * Timesheet, and then the Types by Family. Each cell is what the row comes to once that layer has had its
  * say. Only the Policy's own column, the last, is edited, a cell opening
  * the dialog that sets it; another column's heading opens that Policy.
  * Archived Types show only with "Show archived Types", which the address
@@ -175,10 +219,13 @@ type Open =
 export function PolicyGrid({
   stack,
   types,
+  today,
 }: {
   /** The Policy's stack, the Default first and the Policy itself last. */
   stack: GridLayer[];
   types: Type[];
+  /** Today, which a Required Timesheet's date starts from. */
+  today: string;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
   const showArchived = searchParams.get(archivedParam) === "true";
@@ -311,6 +358,52 @@ export function PolicyGrid({
                         className={cn(style, "hover:bg-muted")}
                         aria-label={label}
                         onClick={() => setOpen({ dialog: "holidays" })}
+                      >
+                        {text}
+                      </button>
+                    ) : (
+                      <span className={style} aria-label={label}>
+                        {text}
+                      </span>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+            <tr>
+              <th
+                scope="row"
+                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left font-medium"
+              >
+                Timesheet
+              </th>
+              {stack.map((layer, index) => {
+                const resolved = resolveTimesheet(stack.slice(0, index + 1));
+                const text = timesheetText(resolved.timesheet);
+                // An Account Policy lower than its Country is lifted to it.
+                const sets = resolved.from?.id === layer.id;
+                const label = `Timesheet: ${text}${
+                  sets
+                    ? ""
+                    : resolved.from
+                      ? `, from ${resolved.from.name}`
+                      : ", as no Policy sets it"
+                }`;
+                const style = cn(
+                  cell,
+                  sets ? "font-medium" : "text-muted-foreground/70",
+                );
+                return (
+                  <td
+                    key={layer.id}
+                    className={cn("border-b border-l p-0.5", column(layer))}
+                  >
+                    {own(layer) ? (
+                      <button
+                        type="button"
+                        className={cn(style, "hover:bg-muted")}
+                        aria-label={label}
+                        onClick={() => setOpen({ dialog: "timesheet" })}
                       >
                         {text}
                       </button>
@@ -470,6 +563,13 @@ export function PolicyGrid({
         )}
         typeName={typeName}
         open={open?.dialog === "holidays"}
+        onOpenChange={closing}
+      />
+      <TimesheetDialog
+        policy={policy}
+        above={above.length > 0 ? resolveTimesheet(above) : undefined}
+        today={today}
+        open={open?.dialog === "timesheet"}
         onOpenChange={closing}
       />
       <LeaveYearDialog

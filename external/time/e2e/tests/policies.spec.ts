@@ -53,3 +53,39 @@ test("changes one cell of the United Kingdom's Policy, then adjusts a Worker's E
       .getByText(/Carried over from last year/),
   ).toBeVisible();
 });
+
+// Japan's seeded Policy sets no Timesheet, so its own is the Default's Off.
+// Nothing else in the suite reads Japan's Timesheet.
+test("makes Japan's Timesheet Required from today, then moves the date into the future", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `${timeUrl}/policies/JP`);
+
+  const grid = page.getByRole("table", { name: "Japan Policy" });
+  await grid
+    .getByRole("button", { name: "Timesheet: Off, from Default" })
+    .click();
+  let setting = page.getByRole("dialog");
+  await setting.getByRole("radio", { name: /^Required/ }).check();
+  // The suite's today.
+  await expect(setting.getByLabel("Applies from")).toHaveValue("2026-06-15");
+  await setting.getByRole("button", { name: "Save" }).click();
+
+  const required = grid.getByRole("button", {
+    name: "Timesheet: Required from 15 Jun 2026",
+  });
+  await expect(required).toBeVisible();
+  await required.click();
+  setting = page.getByRole("dialog");
+  await setting.getByLabel("Applies from").fill("2026-07-06");
+  await setting.getByRole("button", { name: "Save" }).click();
+
+  await expect(
+    grid.getByRole("button", { name: "Timesheet: Required from 6 Jul 2026" }),
+  ).toBeVisible();
+  await open(page, `${timeUrl}/policies/JP?view=changes`);
+  await expect(
+    page.getByRole("list", { name: "Changes" }).getByRole("listitem").first(),
+  ).toContainText("Required from 15 Jun 2026 → Required from 6 Jul 2026");
+});

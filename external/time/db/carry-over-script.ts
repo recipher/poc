@@ -10,22 +10,13 @@
 // the dev server never runs it. The e2e's `carry-over.spec.ts` runs it
 // with the suite's links instead.
 import { writerPaused } from "@poc/auth/maintenance";
-import type { TimeEvent } from "@poc/events";
-import { eventBridgePublisher, type Publisher } from "@poc/events/server";
 import { Resource } from "sst";
 
 import { localTodayOf } from "../app/lib/today.server.ts";
 import { carryOverJob } from "./carry-over-job.ts";
+import { notingPublisher, publishedText } from "./noting-publisher.ts";
 
-const bus = eventBridgePublisher(() => Resource.Bus.name);
-const published: string[] = [];
-/** The Bus's publisher, noting each Event it publishes. */
-const publisher: Publisher<TimeEvent> = {
-  async publish(events, options) {
-    await bus.publish(events, options);
-    published.push(...events.map(({ detailType }) => detailType));
-  },
-};
+const { publisher, published } = notingPublisher();
 
 try {
   const today = localTodayOf();
@@ -44,12 +35,4 @@ try {
     "Run it again: it only ever makes the missing ones, and reminds each once.",
   );
   process.exitCode = 1;
-}
-
-/** "Published 3 Events, 1 Carry-over expiring.", by detail-type. */
-function publishedText(detailTypes: readonly string[]): string {
-  const counts = new Map<string, number>();
-  for (const type of detailTypes) counts.set(type, (counts.get(type) ?? 0) + 1);
-  const each = [...counts].map(([type, count]) => `, ${count} ${type}`);
-  return `Published ${detailTypes.length} Events${each.join("")}.`;
 }

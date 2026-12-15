@@ -1,4 +1,5 @@
 import {
+  type Locator,
   test as base,
   type Browser,
   type BrowserContext,
@@ -52,4 +53,14 @@ export async function pageAs(browser: Browser, user: UserName) {
 export async function open(page: Page, url: string) {
   await page.goto(url);
   await page.waitForLoadState("networkidle");
+}
+
+/**
+ * Types `time`, `HH:MM`, into a time picker's `field` and tabs on, which
+ * applies it, as a person moving between fields does (Enter would apply
+ * it too, but submit the form).
+ */
+export async function enterTime(field: Locator, time: string) {
+  await field.fill(time);
+  await field.press("Tab");
 }

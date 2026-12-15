@@ -7,6 +7,10 @@ import {
 } from "@poc/fga/react-router.server";
 import { data, type RouterContextProvider } from "react-router";
 
+import {
+  timesheetDataContext,
+  type TimesheetAccess,
+} from "../data/timesheet.server";
 import { timeDataContext } from "../data/workers.server";
 
 /** Which of Time's sections the request's User has. */
@@ -76,6 +80,20 @@ async function ask(
     const team = managed === "all" || managed.some((id) => !owned.includes(id));
     return { myTime: owned[0], team, policies: false, managed };
   });
+}
+
+/**
+ * The User's own Worker and who may see and write their Timesheet, for My
+ * timesheet (ADR 0075): none when they own no Worker, or their Timesheet
+ * isn't shown, Off with nothing recorded.
+ */
+export async function myTimesheetOf(
+  context: Readonly<RouterContextProvider>,
+): Promise<{ workerId: string; access: TimesheetAccess } | undefined> {
+  const { myTime } = await sectionsOf(context);
+  if (!myTime) return undefined;
+  const access = await context.get(timesheetDataContext).access(myTime);
+  return access?.shown ? { workerId: myTime, access } : undefined;
 }
 
 /** Those of `ids`, in order, whose Worker `owns` says the User owns. */

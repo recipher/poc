@@ -53,3 +53,12 @@ function runtime(): Runtime {
  * once, so a request's loaders all agree on it and tests give their own.
  */
 export const todayContext = createContext<string>();
+
+/**
+ * Now, moved onto `today`: the clock's time of day on the request's today,
+ * so a write that checks the time agrees with `todayOf` when `TIME_TODAY`
+ * fixes it on a dev server. The clock itself anywhere else.
+ */
+export function nowOn(today: string, now: Date = new Date()): Date {
+  return new Date(`${today}T${now.toISOString().slice(11)}`);
+}

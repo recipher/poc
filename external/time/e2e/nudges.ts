@@ -6,7 +6,9 @@
 // out on a local MQTT-over-WebSocket broker (aedes) at `/mqtt`, where IoT
 // has its own, which accepts any connection and lets browsers only
 // subscribe. Nothing else hears the Events, and nothing replays: a page
-// hears only what's published after it subscribes. Runs under `tsx`.
+// hears only what's published after it subscribes. The Events it accepted
+// are listed at `GET /__test/events`, for a spec to check what a write
+// announced. Runs under `tsx`.
 
 import type { Server } from "node:https";
 
@@ -49,6 +51,9 @@ interface Entry {
   Detail?: string;
 }
 
+/** Every Event the Bus has accepted since the stub started, oldest first. */
+const accepted: Entry[] = [];
+
 /** Publishes an Event as its Nudge, if the forwarder makes one of it. */
 async function forward(entry: Entry) {
   const forwarded = forwardedNudge({
@@ -84,6 +89,7 @@ export async function putEvents(ctx: StubContext) {
     FailedEntryCount: 0,
     Entries: Entries.map((_, index) => ({ EventId: `time-e2e-${index}` })),
   });
+  accepted.push(...Entries);
   ctx.res.once("finish", () => {
     for (const entry of Entries) {
       forward(entry).catch((error) =>
@@ -91,5 +97,24 @@ export async function putEvents(ctx: StubContext) {
       );
     }
   });
+  return true;
+}
+
+/**
+ * Answers `GET /__test/events` with the Events the Bus has accepted, each
+ * as `{ source, detailType, detail }`, oldest first. True when it answered
+ * the request.
+ */
+export async function acceptedEvents(ctx: StubContext) {
+  if (ctx.method !== "GET" || ctx.path !== "/__test/events") return false;
+  ctx.status = 200;
+  ctx.type = "application/json";
+  ctx.body = JSON.stringify(
+    accepted.map((entry) => ({
+      source: entry.Source,
+      detailType: entry.DetailType,
+      detail: JSON.parse(entry.Detail ?? "{}") as unknown,
+    })),
+  );
   return true;
 }

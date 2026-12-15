@@ -11,6 +11,9 @@ import {
   type Holidays,
   type LeaveYear,
   type PolicyEntry,
+  timesheetLower,
+  timesheetOff,
+  type Timesheet,
   type Type,
   type TypeSettings,
 } from "./policies.ts";
@@ -28,6 +31,8 @@ export interface PolicyLayer {
   entries: Record<string, PolicyEntry>;
   /** What it makes Holidays, or `null` (or nothing) to leave them to the layer above. */
   holidays?: Holidays | null;
+  /** What it makes the Timesheet, or `null` (or nothing) to leave it to the layer above. */
+  timesheet?: Timesheet | null;
 }
 
 /** What a stack comes to for one Type: its settings and the layer that set them. */
@@ -86,6 +91,39 @@ export function resolveHolidays<L extends PolicyLayer>(
 export interface ResolvedHolidays<L extends PolicyLayer = PolicyLayer> {
   holidays: Holidays;
   from: L | undefined;
+}
+
+/** What a stack's Timesheet comes to, and the layer that set it, if one did. */
+export interface ResolvedTimesheet<L extends PolicyLayer = PolicyLayer> {
+  timesheet: Timesheet;
+  from: L | undefined;
+}
+
+/**
+ * What `stack`'s Timesheet is (ADR 0075): the nearest layer to the bottom
+ * that sets it, with its Required date, and that layer, or Off, from no
+ * layer, where none does. An Account Policy lower than what the stack
+ * above it comes to is lifted to that, date and all: it may raise its
+ * Country's setting, never lower it.
+ */
+export function resolveTimesheet<L extends PolicyLayer>(
+  stack: readonly L[],
+): ResolvedTimesheet<L> {
+  let resolved: ResolvedTimesheet<L> = {
+    timesheet: timesheetOff,
+    from: undefined,
+  };
+  for (const layer of stack) {
+    if (!layer.timesheet) continue;
+    if (
+      layer.accountId !== null &&
+      timesheetLower(layer.timesheet, resolved.timesheet)
+    ) {
+      continue;
+    }
+    resolved = { timesheet: layer.timesheet, from: layer };
+  }
+  return resolved;
 }
 
 /**
@@ -164,6 +202,8 @@ export interface EffectivePolicy<L extends PolicyLayer = PolicyLayer> {
   leaveYear: LeaveYear;
   /** Whether their Holidays are Fixed or Floating, and the layer that says so. */
   holidays: ResolvedHolidays<L>;
+  /** Their Timesheet, with its Required date, and the layer that says so. */
+  timesheet: ResolvedTimesheet<L>;
   /**
    * The Types they may take, in `types`' order, with each one's settings
    * and the layer that set them. No Archived Type is offered.
@@ -192,6 +232,7 @@ export function effectivePolicy<L extends PolicyLayer>({
     stack,
     leaveYear: resolveLeaveYear(stack).leaveYear,
     holidays: resolveHolidays(stack),
+    timesheet: resolveTimesheet(stack),
     types: types
       .filter((type) => !type.archived)
       .flatMap((type) => {

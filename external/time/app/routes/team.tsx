@@ -6,9 +6,11 @@ import { countryName } from "@poc/ui/lib/countries";
 import { cn } from "@poc/ui/lib/utils";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router";
 
+import { TimesheetExport } from "../components/timesheet-export";
 import { OffTodayMark, WhosOffFolded } from "../components/whos-off";
 import { policiesDataContext } from "../data/policies.server";
 import { timeOffDataContext } from "../data/time-off.server";
+import { timesheetDataContext } from "../data/timesheet.server";
 import { timeDataContext, type ListedWorker } from "../data/workers.server";
 import {
   keepTeamSearch,
@@ -19,7 +21,8 @@ import {
 } from "../lib/search";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
-import { todayContext } from "../lib/today.server";
+import { addDays } from "../lib/days";
+import { nowOn, todayContext } from "../lib/today.server";
 import { colourIndexes } from "../lib/type-colours";
 import { fourWeeksOf, type WhosOff, whosOffOf } from "../lib/whos-off";
 
@@ -33,24 +36,48 @@ import type { Route } from "./+types/team";
  * requests they have to decide; an Administrator's is every Worker. With
  * `decide`, only those with something to decide. How many there are to
  * decide is across them all, whatever the search; the User's own Worker's
- * aren't theirs to decide, so aren't counted. Who's off, each Worker "Off
- * today" and who's off from last week to the week after next, is worked out across every Worker in use
- * the User manages, not only the page shown.
+ * aren't theirs to decide, so aren't counted. Each Worker, Archived or
+ * not, comes with their Missing days in the last 4 weeks
+ * (`missingWindow`), and `missing` is how many there are across every
+ * Worker the User manages, whatever the search, never their own Worker's;
+ * with `missing`, only the Workers with any. Who's off, each Worker "Off today" and who's off from last week to
+ * the week after next, is worked out across every Worker in use the User
+ * manages, not only the page shown. With `account`, only that Account's
+ * Workers, and `account` the Account, if the Copy holds it, whose
+ * Timesheets the list offers to export.
  */
 export async function loader({ request, context }: Route.LoaderArgs) {
   const { team, managed, myTime } = await sectionsOf(context);
   if (!team) notPermitted();
-  const { query, archived, decide, page } = listSearchOfRequest(request);
+  const { query, account, archived, decide, missing, page } =
+    listSearchOfRequest(request);
   const today = context.get(todayContext);
   const weeks = fourWeeksOf(today);
-  const [listed, off, types] = await Promise.all([
-    context
-      .get(timeDataContext)
-      .searchTeam(query, { managed, archived, decide, own: myTime, page }),
+  const counting = context.get(timesheetDataContext).missingCounts(managed, {
+    since: addDays(today, -missingWindow),
+    own: myTime,
+    now: nowOn(today),
+  });
+  const timeData = context.get(timeDataContext);
+  // Only the list filtered to those with Missing days waits for the counts.
+  const listing = async () =>
+    timeData.searchTeam(query, {
+      managed,
+      ...(account ? { account } : {}),
+      archived,
+      decide,
+      own: myTime,
+      page,
+      ...(missing ? { only: Object.keys(await counting) } : {}),
+    });
+  const [missingCounts, listed, off, types, filtered] = await Promise.all([
+    counting,
+    listing(),
     context
       .get(timeOffDataContext)
       .offAmong(managed, weeks[0]![0]!, weeks.at(-1)!.at(-1)!, today),
     context.get(policiesDataContext).listTypes(),
+    account ? timeData.findAccount(account) : undefined,
   ]);
   const { whosOff, offToday } = whosOffOf(
     off,
@@ -59,16 +86,25 @@ export async function loader({ request, context }: Route.LoaderArgs) {
   );
   return {
     query,
+    account,
+    filtered: filtered ?? null,
+    today,
     archived,
     decide,
+    missing,
     ...listed,
     workers: listed.workers.map((worker) => ({
       ...worker,
       offToday: offToday[worker.id],
+      missing: missingCounts[worker.id] ?? 0,
     })),
+    missingDays: Object.values(missingCounts).reduce((a, b) => a + b, 0),
     whosOff,
   };
 }
+
+/** How many days back Team's list counts Missing days: the last 4 weeks. */
+const missingWindow = 28;
 
 /** What Team gives the page beside its list: who's off, and its query. */
 export interface TeamOutlet {
@@ -85,8 +121,15 @@ function emptyMessage({
   query,
   archived,
   decide,
-}: Pick<ListSearch, "query" | "archived" | "decide">) {
-  const workers = `${archived ? "archived workers" : "workers"}${decide ? " with something to decide" : ""}`;
+  missing,
+}: Pick<ListSearch, "query" | "archived" | "decide" | "missing">) {
+  const workers = [
+    archived ? "archived workers" : "workers",
+    decide && "with something to decide",
+    missing && "with missing days",
+  ]
+    .filter(Boolean)
+    .join(" ");
   return query.trim() ? (
     <>
       No {workers} match{" "}
@@ -139,17 +182,31 @@ const filterLink =
  * `/team/…`.
  */
 export default function Team({ loaderData }: Route.ComponentProps) {
-  const { query, archived, decide, workers, waiting, page, pages, whosOff } =
-    loaderData;
+  const {
+    query,
+    account,
+    filtered,
+    today,
+    archived,
+    decide,
+    missing,
+    workers,
+    waiting,
+    missingDays,
+    page,
+    pages,
+    whosOff,
+  } = loaderData;
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const selected = pathname !== sectionPaths.team;
   const onSearch = useSearch();
-  const list: ListSearch = { query, archived, decide, page };
+  const list: ListSearch = { query, account, archived, decide, missing, page };
   const kept = keepTeamSearch(search);
-  // Any Worker's Time off may move how many there are to decide and who's
-  // off, so the list hears every Worker's Nudge (ADR 0068). Revalidating
-  // reruns the Worker's page beside it too.
+  // Any Worker's Time off may move how many there are to decide, who's
+  // off and who's missing days, as may any Timesheet day saved, so the
+  // list hears every Worker's Nudge (ADR 0068). Revalidating reruns the
+  // Worker's page beside it too.
   useNudges({ kinds: ["worker"] });
 
   return (
@@ -193,55 +250,120 @@ export default function Team({ loaderData }: Route.ComponentProps) {
           />
           Only with something to decide ({waiting})
         </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={missing}
+            onChange={(event) =>
+              void navigate(
+                {
+                  pathname,
+                  search: searchFor({
+                    ...list,
+                    missing: event.target.checked,
+                    page: 1,
+                  }),
+                },
+                { preventScrollReset: true },
+              )
+            }
+          />
+          Only with missing days ({missingDays})
+        </label>
+        {filtered && (
+          <div
+            role="group"
+            aria-labelledby="team-account"
+            className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md border px-3 py-2"
+          >
+            <span className="flex min-w-0 flex-1 flex-col">
+              <span id="team-account" className="text-xs text-muted-foreground">
+                Account
+              </span>
+              <span className="truncate font-semibold">{filtered.name}</span>
+            </span>
+            <TimesheetExport
+              of={{ account: filtered.id }}
+              today={today}
+              description="A CSV of each Stretch, and each day Not worked or Missing, of every one of the Account's Workers with any."
+            />
+            <Link
+              to={{
+                pathname: sectionPaths.team,
+                search: searchFor({ ...list, account: "", page: 1 }),
+              }}
+              className={filterLink}
+            >
+              All accounts
+            </Link>
+          </div>
+        )}
         {workers.length > 0 ? (
           <div className="flex flex-col gap-3">
             {groupsOf(workers).map((group) => (
-              <ul
-                key={group.key}
-                aria-label={group.name}
-                className="flex flex-col gap-1"
-              >
-                <li
-                  aria-hidden
-                  className="px-3 text-xs font-medium text-muted-foreground"
-                >
-                  {group.name}
-                </li>
-                {group.workers.map((worker) => (
-                  <li key={worker.id}>
-                    <NavLink
-                      to={{ pathname: `/team/${worker.id}`, search: kept }}
-                      className={({ isActive }) =>
-                        cn(
-                          "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",
-                          isActive && "bg-muted",
-                        )
-                      }
-                    >
-                      <Flag
-                        country={worker.country}
-                        className="h-4 w-auto shrink-0"
-                      />
-                      <span className="flex min-w-0 flex-1 flex-col">
-                        <span className="truncate font-medium">
-                          {worker.name}
+              <div key={group.key} className="flex flex-col gap-1">
+                {group.key && group.name !== "Unknown account" ? (
+                  <Link
+                    to={{
+                      pathname: sectionPaths.team,
+                      search: searchFor({
+                        ...list,
+                        account: group.key,
+                        page: 1,
+                      }),
+                    }}
+                    aria-label={`Only ${group.name}`}
+                    className="self-start px-3 text-xs font-medium text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+                  >
+                    {group.name}
+                  </Link>
+                ) : (
+                  <span className="px-3 text-xs font-medium text-muted-foreground">
+                    {group.name}
+                  </span>
+                )}
+                <ul aria-label={group.name} className="flex flex-col gap-1">
+                  {group.workers.map((worker) => (
+                    <li key={worker.id}>
+                      <NavLink
+                        to={{ pathname: `/team/${worker.id}`, search: kept }}
+                        className={({ isActive }) =>
+                          cn(
+                            "flex items-center gap-3 rounded-md px-3 py-2 hover:bg-muted",
+                            isActive && "bg-muted",
+                          )
+                        }
+                      >
+                        <Flag
+                          country={worker.country}
+                          className="h-4 w-auto shrink-0"
+                        />
+                        <span className="flex min-w-0 flex-1 flex-col">
+                          <span className="truncate font-medium">
+                            {worker.name}
+                          </span>
+                          <span className="truncate text-sm text-muted-foreground">
+                            {worker.role} · {countryName(worker.country)}
+                          </span>
                         </span>
-                        <span className="truncate text-sm text-muted-foreground">
-                          {worker.role} · {countryName(worker.country)}
-                        </span>
-                      </span>
-                      {worker.offToday && (
-                        <OffTodayMark off={worker.offToday} />
-                      )}
-                      {worker.toDecide > 0 && (
-                        <span className="shrink-0 rounded-full bg-amber-500 px-1.5 text-xs text-white">
-                          {worker.toDecide} to decide
-                        </span>
-                      )}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
+                        {worker.offToday && (
+                          <OffTodayMark off={worker.offToday} />
+                        )}
+                        {worker.toDecide > 0 && (
+                          <span className="shrink-0 rounded-full bg-amber-500 px-1.5 text-xs text-white">
+                            {worker.toDecide} to decide
+                          </span>
+                        )}
+                        {worker.missing > 0 && (
+                          <span className="shrink-0 rounded-full bg-rose-600 px-1.5 text-xs text-white">
+                            {worker.missing} missing
+                          </span>
+                        )}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
           </div>
         ) : (
