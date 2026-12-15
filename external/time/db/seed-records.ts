@@ -25,6 +25,7 @@ import type { TimeOffSpan } from "../app/lib/time-off.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import { writeParentalLeave } from "./seed-parental-leave.ts";
 import {
+  dateCarryOverChanges,
   seededUser,
   seededWorker,
   seedingInOne,
@@ -71,6 +72,7 @@ export async function seedRecords(
       );
       await seedAdjustments(db, publisher, types, today);
       await seedTimeOff(db, publisher, types, today);
+      await dateCarryOverChanges(db, today);
     },
   );
 }

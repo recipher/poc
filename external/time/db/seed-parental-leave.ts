@@ -20,6 +20,7 @@ import type {
 import type { TimeOffSpan } from "../app/lib/time-off.ts";
 import { seededAccount } from "./seeded-accounts.ts";
 import {
+  dateCarryOverChanges,
   seededUser,
   seededWorker,
   seedingInOne,
@@ -43,11 +44,12 @@ export async function seedParentalLeave(
   db: Kysely<DB>,
   today: string,
 ): Promise<void> {
-  await seedingInOne(db, noParentalLeaveYet, (db, publisher) =>
-    writeParentalLeave(db, publisher, today, () =>
+  await seedingInOne(db, noParentalLeaveYet, async (db, publisher) => {
+    await writeParentalLeave(db, publisher, today, () =>
       makeCarryOvers(db, addDays(today, -1)),
-    ),
-  );
+    );
+    await dateCarryOverChanges(db, today);
+  });
 }
 
 /** Whether no Policy counts a Type per Arrival and Time holds no Arrival. */
