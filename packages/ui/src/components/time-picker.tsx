@@ -27,6 +27,7 @@ import {
 import {
   Popover,
   PopoverContent,
+  PopoverAnchor,
   PopoverTrigger,
 } from "@poc/ui/components/popover";
 import { ClockIcon } from "@heroicons/react/16/solid";
@@ -998,78 +999,80 @@ export function TimePickerInput({
   };
 
   return (
-    <InputGroup
-      data-slot="time-picker-input"
-      data-disabled={context.disabled ? "" : undefined}
-      className={className}
-    >
-      <InputGroupInput
-        value={shown}
-        placeholder={placeholder ?? mask}
-        disabled={context.disabled}
-        readOnly={context.readOnly}
-        required={context.required}
-        autoComplete="off"
-        autoCorrect="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        aria-keyshortcuts="Alt+ArrowDown"
-        aria-label={context.label}
-        aria-labelledby={context.labelledBy}
-        aria-describedby={context.describedBy}
-        aria-invalid={context.invalid || undefined}
-        className="tabular-nums"
-        onChange={(event) => {
-          onChange?.(event);
-          setText(event.target.value);
-        }}
-        onBlur={(event) => {
-          onBlur?.(event);
-          read();
-        }}
-        onKeyDown={(event) => {
-          onKeyDown?.(event);
-          if (event.defaultPrevented) return;
-          if (event.key === "Enter") {
-            /* Flushed, so an implicit form submit reads the new value. */
-            flushSync(() => read());
-          } else if (event.key === "Escape" && text !== null) {
-            event.preventDefault();
-            setText(null);
-          } else if (event.altKey && event.key === "ArrowDown") {
-            event.preventDefault();
+    <PopoverAnchor asChild>
+      <InputGroup
+        data-slot="time-picker-input"
+        data-disabled={context.disabled ? "" : undefined}
+        className={className}
+      >
+        <InputGroupInput
+          value={shown}
+          placeholder={placeholder ?? mask}
+          disabled={context.disabled}
+          readOnly={context.readOnly}
+          required={context.required}
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          aria-keyshortcuts="Alt+ArrowDown"
+          aria-label={context.label}
+          aria-labelledby={context.labelledBy}
+          aria-describedby={context.describedBy}
+          aria-invalid={context.invalid || undefined}
+          className="tabular-nums"
+          onChange={(event) => {
+            onChange?.(event);
+            setText(event.target.value);
+          }}
+          onBlur={(event) => {
+            onBlur?.(event);
             read();
-            context.setOpen(true);
-          } else if (
-            (event.key === "ArrowUp" || event.key === "ArrowDown") &&
-            !event.altKey &&
-            !context.readOnly
-          ) {
-            event.preventDefault();
-            const direction = event.key === "ArrowUp" ? 1 : -1;
-            const from = (text !== null && parse(text)) || time;
-            const next = from
-              ? stepEnabled(grid, from, direction)
-              : direction === 1
-                ? context.firstEnabled
-                : walkEnabled(grid, gridSize(grid) - 1, -1, true);
-            setText(null);
-            if (next) context.commit(next);
-          }
-        }}
-        {...props}
-        id={context.id}
-        ref={(node: HTMLInputElement | null) => {
-          context.registerFocusTarget(node);
-          assignRef(ref, node);
-        }}
-      />
-      <InputGroupAddon align="inline-end">
-        <PopoverTrigger asChild>
-          <InputGroupButton {...clockProps}>{CLOCK_ICON}</InputGroupButton>
-        </PopoverTrigger>
-      </InputGroupAddon>
-    </InputGroup>
+          }}
+          onKeyDown={(event) => {
+            onKeyDown?.(event);
+            if (event.defaultPrevented) return;
+            if (event.key === "Enter") {
+              /* Flushed, so an implicit form submit reads the new value. */
+              flushSync(() => read());
+            } else if (event.key === "Escape" && text !== null) {
+              event.preventDefault();
+              setText(null);
+            } else if (event.altKey && event.key === "ArrowDown") {
+              event.preventDefault();
+              read();
+              context.setOpen(true);
+            } else if (
+              (event.key === "ArrowUp" || event.key === "ArrowDown") &&
+              !event.altKey &&
+              !context.readOnly
+            ) {
+              event.preventDefault();
+              const direction = event.key === "ArrowUp" ? 1 : -1;
+              const from = (text !== null && parse(text)) || time;
+              const next = from
+                ? stepEnabled(grid, from, direction)
+                : direction === 1
+                  ? context.firstEnabled
+                  : walkEnabled(grid, gridSize(grid) - 1, -1, true);
+              setText(null);
+              if (next) context.commit(next);
+            }
+          }}
+          {...props}
+          id={context.id}
+          ref={(node: HTMLInputElement | null) => {
+            context.registerFocusTarget(node);
+            assignRef(ref, node);
+          }}
+        />
+        <InputGroupAddon align="inline-end">
+          <PopoverTrigger asChild>
+            <InputGroupButton {...clockProps}>{CLOCK_ICON}</InputGroupButton>
+          </PopoverTrigger>
+        </InputGroupAddon>
+      </InputGroup>
+    </PopoverAnchor>
   );
 }
 
