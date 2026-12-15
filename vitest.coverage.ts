@@ -3,11 +3,18 @@ import type { CoverageOptions } from "vitest/node";
 // Coverage for `npm run test:coverage`, shared by every package's Vitest
 // config: each passes the globs for its own source, so files no test imports
 // still show, at 0%. Report only: no thresholds.
-export function coverage(include: string[]): CoverageOptions {
+//
+// `exclude` leaves out what a package doesn't measure, beside what every
+// package leaves out below.
+export function coverage(
+  include: string[],
+  { exclude = [] }: { exclude?: string[] } = {},
+): CoverageOptions {
   return {
     provider: "v8",
     include,
     exclude: [
+      ...exclude,
       // Generated output.
       "**/.react-router/**",
       "**/build/**",
