@@ -54,7 +54,12 @@ const settings = (allowance: number): TypeSettings => ({
   counting: {
     per: "leaveYear",
     allowance,
-    carryOver: { cap: 30, expiryMonths: null, deficitCarries: false },
+    carryOver: {
+      cap: 30,
+      expiryMonths: null,
+      deficitCarries: false,
+      protectedBy: [],
+    },
   },
 });
 

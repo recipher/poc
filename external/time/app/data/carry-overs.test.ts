@@ -72,7 +72,12 @@ const notCounting: TypeSettings = {
   backdating: "none",
   counting: doesNotCount,
 };
-const fiveForThreeMonths = { cap: 5, expiryMonths: 3, deficitCarries: false };
+const fiveForThreeMonths = {
+  cap: 5,
+  expiryMonths: 3,
+  deficitCarries: false,
+  protectedBy: [],
+};
 
 let annual: { id: string };
 let lieu: { id: string };
@@ -136,7 +141,12 @@ beforeAll(async () => {
   await policies.setPolicyType(
     netherlands,
     annual.id,
-    settings(2, { cap: null, expiryMonths: null, deficitCarries: true }),
+    settings(2, {
+      cap: null,
+      expiryMonths: null,
+      deficitCarries: true,
+      protectedBy: [],
+    }),
   );
   const japan = await policies.addPolicy("JP", null);
   if (!japan.ok) throw new Error("Japan was refused");
@@ -214,7 +224,12 @@ describe("Making the missing Carry-overs", () => {
 
   it("carries a deficit in full where the Policy carries one", async () => {
     expect((await carryOversOf(sanne.id)).get(annual.id)).toMatchObject({
-      rule: { cap: null, expiryMonths: null, deficitCarries: true },
+      rule: {
+        cap: null,
+        expiryMonths: null,
+        deficitCarries: true,
+        protectedBy: [],
+      },
       allowance: 2,
       leftOver: -1,
       days: -1,

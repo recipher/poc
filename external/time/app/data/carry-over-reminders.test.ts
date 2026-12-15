@@ -159,7 +159,12 @@ beforeAll(async () => {
     counting: {
       per: "leaveYear",
       allowance: 25,
-      carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+      carryOver: {
+        cap: 5,
+        expiryMonths: 3,
+        deficitCarries: false,
+        protectedBy: [],
+      },
     },
   });
 });
@@ -262,7 +267,12 @@ describe("Reminding a Worker before carried days lapse", () => {
       counting: {
         per: "leaveYear",
         allowance: 10,
-        carryOver: { cap: 5, expiryMonths: 3, deficitCarries: false },
+        carryOver: {
+          cap: 5,
+          expiryMonths: 3,
+          deficitCarries: false,
+          protectedBy: [],
+        },
       },
     });
     const graces = await carried(grace, { typeId: study.id });

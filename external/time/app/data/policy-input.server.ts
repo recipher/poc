@@ -6,10 +6,13 @@ import {
   families,
   mostAllowance,
   mostBackdatingDays,
+  mostProtectedMonths,
+  protectorField,
   mostTypeNameCharacters,
   policyMessages as messages,
   timesheetStates,
   type Holidays,
+  type Protector,
   type Timesheet,
   type TypeSettings,
 } from "../lib/policies";
@@ -65,26 +68,66 @@ const typedNumber = z
     value === undefined || value.trim() === "" ? undefined : Number(value),
   );
 
+/** The prefix of each protecting Type's field, before its id. */
+const protectorPrefix = protectorField("");
+
+/**
+ * The protecting Types a form sends, one field for each ticked, named by
+ * `protectorField`, holding how long it keeps Protected days as sent.
+ */
+const protectorsSent = (values: unknown) =>
+  Object.entries(values as Record<string, unknown>).flatMap(
+    ([field, expiry]) =>
+      field.startsWith(protectorPrefix) && typeof expiry === "string"
+        ? [{ typeId: field.slice(protectorPrefix.length), expiry }]
+        : [],
+  );
+
+/**
+ * How long a protecting Type keeps Protected days, as the form sends it:
+ * `never`, `null`, or a whole number of months from 1 to 60; `undefined`
+ * for anything else.
+ */
+function protectedMonthsOf(value: string) {
+  if (value === "never") return null;
+  const months = Number(value);
+  return Number.isInteger(months) &&
+    months >= 1 &&
+    months <= mostProtectedMonths
+    ? months
+    : undefined;
+}
+
 /**
  * What an Administrator submits to set all of a Type's settings in a
  * Policy: `approval` and `counts` ticked or not, `backdating` `none`,
  * `days` with `backdatingDays`, or `unlimited`, and, when it counts, its
- * `allowance` in whole and half days, 0 allowed.
+ * `allowance` in whole and half days, 0 allowed, its carry-over rule and
+ * its protecting Types, a field for each by `protectorField`.
  */
 export const typeSettingsInput = z
-  .object({
-    approval: ticked,
-    backdating: z.enum(["none", "days", "unlimited"], {
-      error: messages.backdating,
+  .preprocess(
+    (values) => ({
+      ...(values as object),
+      protectedBy: protectorsSent(values),
     }),
-    backdatingDays: typedNumber,
-    counts: ticked,
-    allowance: typedNumber,
-    carriesOver: ticked,
-    carryOverCap: typedNumber,
-    carryOverExpiry: z.string().optional(),
-    deficitCarries: ticked,
-  })
+    z.object({
+      approval: ticked,
+      backdating: z.enum(["none", "days", "unlimited"], {
+        error: messages.backdating,
+      }),
+      backdatingDays: typedNumber,
+      counts: ticked,
+      allowance: typedNumber,
+      carriesOver: ticked,
+      carryOverCap: typedNumber,
+      carryOverExpiry: z.string().optional(),
+      deficitCarries: ticked,
+      protectedBy: z.array(
+        z.object({ typeId: z.string(), expiry: z.string() }),
+      ),
+    }),
+  )
   .superRefine((input, ctx) => {
     const { backdating, backdatingDays, counts, allowance } = input;
     if (
@@ -115,6 +158,18 @@ export const typeSettingsInput = z
         code: "custom",
         path: ["allowance"],
         message: messages.allowance,
+      });
+    }
+    if (
+      counts &&
+      input.protectedBy.some(
+        ({ expiry }) => protectedMonthsOf(expiry) === undefined,
+      )
+    ) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["protectedBy"],
+        message: messages.protectedBy,
       });
     }
     if (!counts || !input.carriesOver) return;
@@ -150,6 +205,7 @@ export const typeSettingsInput = z
       carryOverCap,
       carryOverExpiry,
       deficitCarries,
+      protectedBy,
     }) =>
       ({
         approval,
@@ -159,13 +215,21 @@ export const typeSettingsInput = z
           : {
               per: "leaveYear",
               allowance: allowance!,
-              carryOver: carriesOver
-                ? {
-                    cap: carryOverCap!,
-                    expiryMonths: expiryMonthsOf(carryOverExpiry)!,
-                    deficitCarries,
-                  }
-                : { cap: null, expiryMonths: null, deficitCarries },
+              carryOver: {
+                ...(carriesOver
+                  ? {
+                      cap: carryOverCap!,
+                      expiryMonths: expiryMonthsOf(carryOverExpiry)!,
+                    }
+                  : { cap: null, expiryMonths: null }),
+                deficitCarries,
+                protectedBy: protectedBy.map(
+                  ({ typeId, expiry }): Protector => ({
+                    typeId,
+                    expiryMonths: protectedMonthsOf(expiry)!,
+                  }),
+                ),
+              },
             },
       }) satisfies TypeSettings,
   );

@@ -107,7 +107,7 @@ const carrying = (
   cap: number,
   expiryMonths: number | null,
   deficitCarries = false,
-): CarryOverRule => ({ cap, expiryMonths, deficitCarries });
+): CarryOverRule => ({ cap, expiryMonths, deficitCarries, protectedBy: [] });
 
 /** The Leave year from 15 June of Acme Construction in Ireland. */
 const fromMidJune: LeaveYear = { day: 15, month: 6 };
