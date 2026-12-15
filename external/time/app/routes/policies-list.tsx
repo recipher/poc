@@ -22,6 +22,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 import { NavLink, Outlet, useLocation, useSubmit } from "react-router";
 
+import { PolicySetupWizard } from "../components/policy-setup-wizard";
 import {
   policiesDataContext,
   type ListedPolicy,
@@ -63,21 +64,30 @@ const everyAccount = "every";
 
 /**
  * Picks a Country and, optionally, an Account, and adds the Policy there,
- * or opens the one already there.
+ * empty, or opens the one already there; or, for a layer with no Policy,
+ * goes on to set it up in one go with `onSetUp`.
  */
 function AddPolicyDialog({
   accounts,
+  listed,
   open,
   onOpenChange,
+  onSetUp,
 }: {
   accounts: PolicyAccount[];
+  listed: ListedPolicy[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSetUp: (layer: { country: string; accountId: string | null }) => void;
 }) {
   const id = useId();
   const submit = useSubmit();
   const [country, setCountry] = useState("");
   const [accountId, setAccountId] = useState("");
+  const inUse = listed.some(
+    (policy) =>
+      policy.country === country && policy.accountId === (accountId || null),
+  );
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="sm:max-w-lg">
@@ -86,7 +96,7 @@ function AddPolicyDialog({
           <DialogDescription className="text-[13px]">
             It starts empty, changing nothing, until it sets a Type or a Leave
             year. An Account’s Policy sits under its Country’s, added too if
-            there’s none.
+            there’s none. Set it up to make its changes in one go.
           </DialogDescription>
         </DialogHeader>
         <form
@@ -151,8 +161,20 @@ function AddPolicyDialog({
             >
               Cancel
             </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!country || inUse}
+              title={inUse ? "There’s a Policy there already" : undefined}
+              onClick={() => {
+                onOpenChange(false);
+                onSetUp({ country, accountId: accountId || null });
+              }}
+            >
+              Set it up…
+            </Button>
             <Button type="submit" disabled={!country}>
-              Add
+              {inUse ? "Open" : "Add"}
             </Button>
           </DialogFooter>
         </form>
@@ -173,6 +195,10 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
   const { pathname } = useLocation();
   const [query, setQuery] = useState("");
   const [adding, setAdding] = useState(false);
+  const [settingUp, setSettingUp] = useState<{
+    country: string;
+    accountId: string | null;
+  }>();
   const selected = pathname.replace(/\/+$/, "") !== "/policies";
 
   const shown = listed.filter((policy) => {
@@ -266,9 +292,26 @@ export default function PoliciesList({ loaderData }: Route.ComponentProps) {
         </Button>
         <AddPolicyDialog
           accounts={accounts}
+          listed={listed}
           open={adding}
           onOpenChange={setAdding}
+          onSetUp={setSettingUp}
         />
+        {settingUp && (
+          <PolicySetupWizard
+            {...settingUp}
+            title={
+              settingUp.accountId === null
+                ? placeName(settingUp.country)
+                : `${
+                    accounts.find(({ id }) => id === settingUp.accountId)
+                      ?.name ?? "Unknown account"
+                  } in ${placeName(settingUp.country)}`
+            }
+            listed={listed}
+            onClose={() => setSettingUp(undefined)}
+          />
+        )}
       </nav>
       <section className={cn("min-w-0 flex-1", !selected && "hidden md:block")}>
         <Outlet />

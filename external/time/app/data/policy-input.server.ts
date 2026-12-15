@@ -15,6 +15,7 @@ import {
   mostWindowOpensWeeks,
   policyMessages as messages,
   settingsFields,
+  settingsValues,
   timesheetStates,
   windowCloseUnits,
   type ArrivalUnit,
@@ -378,3 +379,65 @@ export const timesheetInput = z
       ? { state: "required", from: timesheetFrom! }
       : { state: timesheet },
   );
+
+/** `text` parsed as JSON, or `undefined` when it isn't. */
+function json(text: unknown) {
+  if (typeof text !== "string") return undefined;
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A Type's settings as their form's fields, or none when they're malformed. */
+function asSettingsValues(settings: unknown) {
+  try {
+    return settingsValues(settings as TypeSettings);
+  } catch {
+    return {};
+  }
+}
+
+/**
+ * What an Administrator submits to add a Policy set up in one go: its
+ * setup as JSON, each part checked as its own form's fields would be. A
+ * Type's settings are checked as their form would send them.
+ */
+export const policySetupInput = z.preprocess(
+  json,
+  z.object({
+    leaveYear: leaveYearInput.nullable(),
+    holidays: z
+      .preprocess(
+        (holidays) =>
+          holidays === null
+            ? null
+            : {
+                holidays: (holidays as Partial<Holidays>)?.kind,
+                holidaysTypeId: (holidays as { typeId?: string })?.typeId,
+              },
+        holidaysInput.nullable(),
+      )
+      .nullable(),
+    timesheet: z
+      .preprocess(
+        (timesheet) =>
+          timesheet === null
+            ? null
+            : {
+                timesheet: (timesheet as Partial<Timesheet>)?.state,
+                timesheetFrom: (timesheet as { from?: string })?.from,
+              },
+        timesheetInput.nullable(),
+      )
+      .nullable(),
+    entries: z.record(
+      z.string(),
+      z.union([
+        z.literal("withdrawn"),
+        z.preprocess(asSettingsValues, typeSettingsInput),
+      ]),
+    ),
+  }),
+);

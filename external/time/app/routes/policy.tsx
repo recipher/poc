@@ -3,7 +3,11 @@ import { data, redirect } from "react-router";
 
 import { NoPolicy, PolicyPage } from "../components/policy-page";
 import { entitlementsDataContext } from "../data/entitlements.server";
-import { policyAction } from "../data/policy-actions.server";
+import {
+  addPolicySetUp,
+  formValues,
+  policyAction,
+} from "../data/policy-actions.server";
 import {
   policiesDataContext,
   type PoliciesData,
@@ -85,6 +89,20 @@ export async function action({ request, context, params }: Route.ActionArgs) {
   const policies = context.get(policiesDataContext);
   const layer = await layerOf(policies, params);
   const intent = (await request.clone().formData()).get("intent");
+  if (
+    intent === "add-policy" &&
+    (await request.clone().formData()).has("setup")
+  ) {
+    const added = await addPolicySetUp(
+      context,
+      await formValues(request),
+      layer.country,
+      layer.accountId,
+    );
+    if (added === "accountNotFound") notFound();
+    if ("ok" in added) return redirect(policyHref(layer));
+    return data(added, { status: 400 });
+  }
   if (intent === "add-policy") {
     await requireAdministratorToWrite(context);
     const added = await policies.addPolicy(layer.country, layer.accountId);
