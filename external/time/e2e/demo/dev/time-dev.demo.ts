@@ -464,11 +464,6 @@ try {
     team.getByRole("link").filter({ hasText: "Kenji Watanabe" }).first(),
     2000,
   );
-  const leave = team.getByRole("button", { name: /^Monday 7 September 2026:/ });
-  if (await leave.isVisible().catch(() => false)) {
-    await leave.scrollIntoViewIfNeeded();
-    await hover(page, leave, 1000);
-  }
   await step.end();
 } finally {
   await page.screenshot({ path: `${shots}/last.png` }).catch(() => {});

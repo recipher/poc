@@ -12,9 +12,9 @@ export const lines = {
       "Here's the Time application. First, how the rules are set; then how people are kept in the loop, as every request, decision and change reaches the right person, in the notifications panel and their Inbox.",
   },
   policies: {
-    caption: "As a HR Administrator: Policies stack Default, Country, Account",
+    caption: "As an HR Administrator: Policies stack Default, Country, Account",
     narration:
-      "As a HR Administrator, you set Policies in three layers: a Default for everyone, a Policy for each Country overrides the defaults, and then one for an Account within a Country can override that. Each layer only says what it changes. This is Japan's.",
+      "As an HR Administrator, you set Policies in three layers: a Default for everyone, a Policy for each Country overrides the defaults, and then one for an Account within a Country can override that. Each layer only says what it changes. This is Japan's.",
   },
   policyType: {
     caption: "Each Type: approval, backdating, Allowance and carry-over",
