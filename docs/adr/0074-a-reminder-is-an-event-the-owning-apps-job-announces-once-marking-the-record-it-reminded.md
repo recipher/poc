@@ -22,3 +22,4 @@ A **Worker** is told before the days of a **Carry-over** **Lapse**. Nothing a **
 - A Worker who books the days after being reminded, cancels, and has them lapse is not reminded again.
 - A second reminder, or a lead time a **Policy** sets, outgrows the mark: that is when the table of reminders sent comes in.
 - The next reminder an App needs follows this: its own job, its own window, a mark on its own record, an Event of its own.
+- A Carry-over's **Protected days** ([0085](./0085-a-carry-over-keeps-protected-days-beyond-its-cap-each-with-the-use-by-date-it-began-with.md)) have dates of their own, so each part is a record with its own mark, reminded by its own Event.

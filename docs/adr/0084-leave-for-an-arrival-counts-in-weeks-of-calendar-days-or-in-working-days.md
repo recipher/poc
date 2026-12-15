@@ -17,3 +17,4 @@ Leave counted in weeks has one `time_off_days` row of 1 for every day from its f
 - Time off keeps the way it was entered when a Policy changes how its Type counts. With an Arrival, it counts against that Arrival only; without one, it never counts against an Arrival.
 - **Fixed Holidays** that fall inside leave counted in weeks are used up by it, and Time gives none back by itself.
 - A week is seven calendar days whatever the **Worker**'s working pattern, so leave taken Monday to Friday leaves two days of each week over.
+- A Time off's Event says which unit its days are in, and one without it is in Working days, so a year's leave is told to an **Approver** as 52 weeks, not 364 days.
