@@ -382,6 +382,19 @@ export const timesheetDayChangedDetail = z.object({
 });
 
 /**
+ * A `Timesheet missing` Event's `detail` (ADR 0079): its own id, its
+ * Author (always System), the Worker's id and the dates of theirs newly
+ * reminded as Missing, oldest first, at least one. Not a record Event:
+ * nothing keeps a Copy of a reminder.
+ */
+export const timesheetMissingDetail = z.object({
+  id: ulid,
+  by: author,
+  workerId: ulid,
+  dates: z.array(z.iso.date()).min(1),
+});
+
+/**
  * A `Worker note added` Event's `detail`: its id, the Note's ULID; the
  * Note's Author; and the Worker's id. Never the Note's text, which stays in
  * Worker.
@@ -646,6 +659,7 @@ export type TimesheetDayRecord = z.infer<typeof timesheetDayRecord>;
 export type TimesheetDayChangedDetail = z.infer<
   typeof timesheetDayChangedDetail
 >;
+export type TimesheetMissingDetail = z.infer<typeof timesheetMissingDetail>;
 export type WorkerNoteAddedDetail = z.infer<typeof workerNoteAddedDetail>;
 export type AccountNoteAddedDetail = z.infer<typeof accountNoteAddedDetail>;
 export type SyncOutcome = (typeof syncOutcomes)[number];
@@ -834,6 +848,13 @@ export const carryOverExpiringDetailType = "Carry-over expiring";
  */
 export const timesheetDayChangedDetailType = "Timesheet day changed";
 
+/**
+ * Time's daily job's reminder of a Worker's days newly Missing, one per
+ * Worker per run, each day reminded once (ADR 0079), for the Inbox to
+ * tell the Worker.
+ */
+export const timesheetMissingDetailType = "Timesheet missing";
+
 /** Worker's Events' `detail-type`s, by kind of Event. */
 export const workerDetailTypes = {
   added: "Worker added",
@@ -1015,9 +1036,17 @@ export type TimesheetDayChangedEvent = {
   detail: TimesheetDayChangedDetail;
 };
 
+/** The Event Time's daily job announces to remind a Worker of Missing days (ADR 0079). */
+export type TimesheetMissingEvent = {
+  source: typeof timeSource;
+  detailType: typeof timesheetMissingDetailType;
+  detail: TimesheetMissingDetail;
+};
+
 /**
  * Every Event Time announces: about a Type, Time off or a Timesheet day,
- * or one announced again, or a Carry-over about to expire. None is a record Event
+ * or one announced again, or a Carry-over about to expire, or Missing
+ * days. None is a record Event
  * (`isRecordEvent`): no App keeps a Copy of them.
  */
 export type TimeEvent =
@@ -1026,7 +1055,8 @@ export type TimeEvent =
   | TimeOffEvent
   | TimeOffAnnouncedEvent
   | CarryOverExpiringEvent
-  | TimesheetDayChangedEvent;
+  | TimesheetDayChangedEvent
+  | TimesheetMissingEvent;
 
 /** An Event Worker announces. */
 export type WorkerEvent = {
@@ -1386,6 +1416,10 @@ export const detailSchemas = {
     source: timeSource,
     schema: timesheetDayChangedDetail,
   },
+  [timesheetMissingDetailType]: {
+    source: timeSource,
+    schema: timesheetMissingDetail,
+  },
   [noteDetailTypes.workerNoteAdded]: {
     source: workerSource,
     schema: workerNoteAddedDetail,
@@ -1470,6 +1504,11 @@ export const detailSchemas = {
   [T in typeof timesheetDayChangedDetailType]: {
     source: typeof timeSource;
     schema: typeof timesheetDayChangedDetail;
+  };
+} & {
+  [T in typeof timesheetMissingDetailType]: {
+    source: typeof timeSource;
+    schema: typeof timesheetMissingDetail;
   };
 } & {
   [T in typeof noteDetailTypes.workerNoteAdded]: {

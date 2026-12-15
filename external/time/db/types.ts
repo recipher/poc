@@ -209,6 +209,12 @@ export interface TimesheetDays {
   workerId: string;
 }
 
+export interface TimesheetReminders {
+  date: string;
+  remindedAt: Generated<Timestamp>;
+  workerId: string;
+}
+
 export interface Types {
   archived: Generated<boolean>;
   createdAt: Generated<Timestamp>;
@@ -262,6 +268,7 @@ export interface DB {
   timeOff: TimeOff;
   timeOffDays: TimeOffDays;
   timesheetDays: TimesheetDays;
+  timesheetReminders: TimesheetReminders;
   types: Types;
   workerCopies: WorkerCopies;
   workingWeekCopies: WorkingWeekCopies;

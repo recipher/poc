@@ -3,12 +3,17 @@ import {
   type Author,
   type TimesheetDayChangedEvent,
   timesheetDayChangedDetailType,
+  type TimesheetMissingEvent,
+  timesheetMissingDetailType,
   timeSource,
 } from "@poc/events";
 import { FgaUnavailable, type UserLister } from "@poc/fga";
 import { describe, expect, it } from "vitest";
 
-import { timesheetDayNotifications } from "./timesheet.ts";
+import {
+  timesheetDayNotifications,
+  timesheetMissingNotifications,
+} from "./timesheet.ts";
 
 const sam = { id: "auth0|sam", name: "Sam Ortiz", email: "Sam@Example.com" };
 const priya = {
@@ -179,5 +184,79 @@ describe("FGA's silence", () => {
     await expect(timesheetDayNotifications(event(), users)).rejects.toThrow(
       FgaUnavailable,
     );
+  });
+});
+
+/** Time's reminder of Sam's days newly Missing (ADR 0079). */
+function missing(
+  dates: string[] = ["2027-03-03", "2027-03-04"],
+): TimesheetMissingEvent {
+  return {
+    source: timeSource,
+    detailType: timesheetMissingDetailType,
+    detail: { id: eventId, by: system, workerId, dates },
+  };
+}
+
+describe("Missing days reminded (ADR 0079)", () => {
+  it("tells the Worker alone, never an Approver, listing the days, opening the first one's week in My timesheet", async () => {
+    const { users, asked } = fga(team);
+
+    expect(await timesheetMissingNotifications(missing(), users)).toEqual([
+      {
+        to: "sam@example.com",
+        subject: "Your timesheet",
+        body: "Your timesheet has nothing recorded for 3 March and 4 March.",
+        data: {
+          app: "time",
+          path: "/my-timesheet?week=2027-03-01",
+          dates: ["2027-03-03", "2027-03-04"],
+        },
+      },
+    ]);
+    expect(asked).toEqual([`owner worker:${workerId}`]);
+  });
+
+  it.each([
+    [["2027-03-03"], "Your timesheet has nothing recorded for 3 March."],
+    [
+      ["2027-02-26", "2027-03-01", "2027-03-02"],
+      "Your timesheet has nothing recorded for 26 February, 1 March and 2 March.",
+    ],
+  ])("words %j", async (dates, body) => {
+    const { users } = fga(team);
+    const [told] = await timesheetMissingNotifications(missing(dates), users);
+
+    expect(told?.body).toBe(body);
+  });
+
+  it("names the years of days across a new year", async () => {
+    const { users } = fga(team);
+    const [told] = await timesheetMissingNotifications(
+      missing(["2026-12-31", "2027-01-01"]),
+      users,
+    );
+
+    expect(told?.body).toBe(
+      "Your timesheet has nothing recorded for 31 December 2026 and 1 January 2027.",
+    );
+  });
+
+  it("tells nobody when the Worker has no Owner", async () => {
+    const { users } = fga({
+      [`account_approver worker:${workerId}`]: ["priya@example.com"],
+    });
+
+    expect(await timesheetMissingNotifications(missing(), users)).toEqual([]);
+  });
+
+  it("throws when FGA doesn't answer, so the Event is retried", async () => {
+    const users: UserLister = {
+      usersOf: () => Promise.reject(new FgaUnavailable("down")),
+    };
+
+    await expect(
+      timesheetMissingNotifications(missing(), users),
+    ).rejects.toThrow(FgaUnavailable);
   });
 });

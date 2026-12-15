@@ -7,6 +7,7 @@ import {
   settingsSource,
   timeOffDetailTypes,
   timesheetDayChangedDetailType,
+  timesheetMissingDetailType,
   timeSource,
   workerSource,
 } from "@poc/events";
@@ -37,7 +38,9 @@ const shell = shellUrl();
  * FGA's ListUsers through its own reader, `InboxFga` (ADR 0072), and,
  * from Time's `Carry-over expiring`, tells the Worker alone that carried
  * days are about to Lapse (ADR 0074), and from Time's `Timesheet day
- * changed`, tells the Worker of a day someone else saved for them, so its
+ * changed`, tells the Worker of a day someone else saved for them, and
+ * from Time's `Timesheet missing`, tells the Worker alone of their days
+ * newly Missing (ADR 0079), so its
  * rule never takes Time off announced or a Type's Events. Failures are kept in
  * `InboxFailedEvents` after its queue's retries (`infra/subscriber.ts`). Only on stages with the `Novu` link. One at a time,
  * so every stage sharing a Novu environment stays far below its 60
@@ -59,6 +62,7 @@ if (novu.length > 0) {
         ...Object.values(timeOffDetailTypes),
         carryOverExpiringDetailType,
         timesheetDayChangedDetailType,
+        timesheetMissingDetailType,
       ],
     },
     handler: "packages/inbox/subscriber/handler.handler",

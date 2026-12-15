@@ -80,7 +80,7 @@ const timeOffChanges: readonly string[] = Object.values(timeOffDetailTypes);
  * changed` (ADR 0068): named for the Worker, not the Time off or the day,
  * since Team's list, a Worker's page and My timesheet are keyed by Worker.
  * A Type's Events, `Time off announced`, which changes no Time off, and
- * `Carry-over expiring` nudge nobody.
+ * `Carry-over expiring` and `Timesheet missing` nudge nobody.
  */
 function timeNudge(detailType: string, detail: unknown): Nudged | undefined {
   const workerIds = timeOffChanges.includes(detailType)

@@ -2,14 +2,29 @@
  * Who a `Timesheet day changed` is told to, and what: the Worker, found as
  * `owner` of their Worker by FGA's ListUsers (ADR 0072), of a day someone
  * else saved for them, a first record or a Correction. Their own saves
- * notify nobody, and Approvers are never told.
+ * notify nobody, and Approvers are never told. And a `Timesheet missing`
+ * (ADR 0079): the Worker alone, of the days Time reminds them of. Time
+ * decides which days are Missing and reminds each once; the Inbox only
+ * words them.
  */
 
-import type { TimesheetDayChangedEvent } from "@poc/events";
+import type {
+  TimesheetDayChangedEvent,
+  TimesheetMissingEvent,
+} from "@poc/events";
 import type { UserLister } from "@poc/fga";
 import { subscriberId } from "@poc/notifications/server";
 
 import { parts, reasonGiven } from "./time-off.ts";
+
+/** What `time-off` carries in a Missing days reminder's payload's `data`. */
+export interface TimesheetMissingNotificationData {
+  app: "time";
+  /** Where it opens in Time: the first day's week in My timesheet. */
+  path: string;
+  /** The days reminded, oldest first. */
+  dates: string[];
+}
 
 /** What `time-off` carries in a Timesheet day's payload's `data`. */
 export interface TimesheetNotificationData {
@@ -27,6 +42,15 @@ export interface TimesheetNotification {
   subject: string;
   body: string;
   data: TimesheetNotificationData;
+}
+
+/** The Worker's Notification of their days Missing. */
+export interface TimesheetMissingNotification {
+  /** The recipient: their email, trimmed and lowercased (ADR 0021). */
+  to: string;
+  subject: string;
+  body: string;
+  data: TimesheetMissingNotificationData;
 }
 
 /** The Monday of an ISO date's week, as an ISO date. */
@@ -86,6 +110,48 @@ export async function timesheetDayNotifications(
       app: "time",
       path: `/my-timesheet?week=${mondayOf(date)}`,
       date,
+    },
+  }));
+}
+
+/**
+ * Days in words, oldest first: "3 March", "3 March and 4 March", "26
+ * February, 1 March and 2 March", each with its year only when they cross
+ * one ("31 December 2026 and 1 January 2027").
+ */
+function daysText(dates: readonly string[]) {
+  const years = new Set(dates.map((date) => parts(date).year));
+  const words = dates.map((date) => {
+    const { year, month, day } = parts(date);
+    return years.size > 1 ? `${day} ${month} ${year}` : `${day} ${month}`;
+  });
+  const last = words.pop()!;
+  return words.length > 0 ? `${words.join(", ")} and ${last}` : last;
+}
+
+/**
+ * The Notifications a `Timesheet missing` makes: one to each `owner` of
+ * the Worker, "Your timesheet has nothing recorded for 11 June and 12
+ * June.", on the `time-off` workflow, opening the first day's week in My
+ * timesheet. Never an Approver (ADR 0079). Throws whatever FGA throws, so
+ * the Event is retried.
+ */
+export async function timesheetMissingNotifications(
+  event: TimesheetMissingEvent,
+  users: UserLister,
+): Promise<TimesheetMissingNotification[]> {
+  const { workerId, dates } = event.detail;
+  const owners = await users.usersOf(`worker:${workerId}`, "owner");
+  const to = [...new Set(owners.map(subscriberId).filter(Boolean))];
+  const body = `Your timesheet has nothing recorded for ${daysText(dates)}.`;
+  return to.map((each) => ({
+    to: each,
+    subject: "Your timesheet",
+    body,
+    data: {
+      app: "time",
+      path: `/my-timesheet?week=${mondayOf(dates[0]!)}`,
+      dates: [...dates],
     },
   }));
 }

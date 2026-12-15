@@ -145,6 +145,20 @@ describe("forwardedNudge", () => {
     ).toBeUndefined();
   });
 
+  it("nudges nobody about Timesheet missing, which changes nothing on a page (ADR 0079)", () => {
+    expect(
+      forwardedNudge({
+        source: "poc.time",
+        "detail-type": "Timesheet missing",
+        detail: {
+          id: "01JEVENT00000000000000000M",
+          workerId,
+          dates: ["2026-06-11"],
+        },
+      }),
+    ).toBeUndefined();
+  });
+
   const timesheetDayChanged = (timesheetDay: Record<string, unknown>) => ({
     source: "poc.time",
     "detail-type": "Timesheet day changed",

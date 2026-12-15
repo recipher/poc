@@ -44,7 +44,7 @@ export interface MissingDaysInput {
 }
 
 /** The latest day that is over everywhere at `now`: it ends in UTC−12, at 12:00 UTC the day after. */
-const lastDayGone = (now: Date) =>
+export const lastDayGone = (now: Date) =>
   addDays(
     new Date(now.getTime() - 12 * 60 * 60 * 1000).toISOString().slice(0, 10),
     -1,

@@ -39,12 +39,17 @@ describe("what writes or serves for Time", () => {
   const jobs = new Map([
     ...declared("infra/database.ts", ["sst.aws.CronV2"]),
     ...declared("infra/carry-over.ts", ["sst.aws.CronV2"]),
+    ...declared("infra/timesheet-reminder.ts", ["sst.aws.CronV2"]),
   ]);
   const subscribers = declared("infra/subscriber.ts", ["sst.aws.Function"]);
 
   it("is found", () => {
     expect([...servers.keys()]).toEqual(["Time"]);
-    expect([...jobs.keys()]).toEqual(["TimeOutboxSweep", "TimeCarryOverJob"]);
+    expect([...jobs.keys()]).toEqual([
+      "TimeOutboxSweep",
+      "TimeCarryOverJob",
+      "TimeTimesheetReminderJob",
+    ]);
     expect([...subscribers.keys()]).toEqual(["TimeSubscriber"]);
   });
 

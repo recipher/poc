@@ -23,6 +23,7 @@ import * as addCarryOversFloatingHolidays from "./2026123105_add_carry_overs_flo
 import * as addPoliciesTimesheet from "./2026123106_add_policies_timesheet.ts";
 import * as createTimesheetDays from "./2026123107_create_timesheet_days.ts";
 import * as addTimesheetDaysChanged from "./2026123108_add_timesheet_days_changed.ts";
+import * as createTimesheetReminders from "./2026123110_create_timesheet_reminders.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -51,4 +52,5 @@ export const migrations: Migrations = {
   "2026123106_add_policies_timesheet": addPoliciesTimesheet,
   "2026123107_create_timesheet_days": createTimesheetDays,
   "2026123108_add_timesheet_days_changed": addTimesheetDaysChanged,
+  "2026123110_create_timesheet_reminders": createTimesheetReminders,
 };
