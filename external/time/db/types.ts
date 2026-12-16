@@ -10,7 +10,6 @@ import type {
   BackdatingKind,
   Family,
   HolidaysKind,
-  StoredArrivalUnit,
   TimesheetState,
   Unit,
   WindowCloseUnit,
@@ -234,7 +233,6 @@ export interface PolicyTypes {
   arrivalAllowanceMinutes: number | null;
   arrivalAllowanceSeveral: Numeric | null;
   arrivalAllowanceSeveralMinutes: number | null;
-  arrivalUnit: StoredArrivalUnit | null;
   backdating: BackdatingKind | null;
   backdatingDays: number | null;
   carryOverCap: Numeric | null;

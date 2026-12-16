@@ -251,7 +251,8 @@ describe("the counted days' minutes", () => {
 });
 
 describe("a Type's unit in a Policy", () => {
-  const copy = migrations["2026123161_copy_policy_types_arrival_unit"]!;
+  const dropArrivalUnit =
+    migrations["2026123191_drop_policy_types_arrival_unit"]!;
   const policyId = "01KH00000000000000000000P1";
   const leaveId = "01KH00000000000000000000T2";
   const arrivalId = "01KH00000000000000000000T3";
@@ -292,8 +293,8 @@ describe("a Type's unit in a Policy", () => {
       .execute();
   });
 
-  /** A row as the server a deploy behind writes it: no unit, no minutes. */
-  const oldRows = () =>
+  /** A Type counting per Leave year in days, and one per Arrival in weeks. */
+  const rows = () =>
     owner
       .insertInto("policyTypes")
       .values([
@@ -312,7 +313,7 @@ describe("a Type's unit in a Policy", () => {
           approval: true,
           backdating: "unlimited",
           counts: false,
-          arrivalUnit: "weeks",
+          unit: "weeks",
           arrivalAllowance: "52",
           windowOpensWeeks: 11,
           windowCloses: 1,
@@ -329,19 +330,62 @@ describe("a Type's unit in a Policy", () => {
       .orderBy("typeId")
       .execute();
 
-  it("copies the Arrival unit into it, leaving any other row to inherit", async () => {
-    await oldRows();
-
-    await copy.up(owner);
+  it("drops the old Arrival unit, each Type counted per Arrival keeping its unit", async () => {
+    await dropArrivalUnit.down!(owner);
+    try {
+      // As the expand's servers write them: the old column beside the
+      // unit, days for a Type counted per Arrival in hours.
+      await sql`
+        insert into policy_types (policy_id, type_id, approval, backdating,
+          counts, unit, arrival_unit, arrival_allowance_minutes,
+          window_opens_weeks, window_closes, window_closes_unit)
+        values
+          (${policyId}, ${leaveId}, true, 'unlimited', false, 'weeks', 'weeks',
+            null, 11, 1, 'years'),
+          (${policyId}, ${arrivalId}, true, 'unlimited', false, 'hours', 'days',
+            6000, 11, 1, 'years')
+      `.execute(owner);
+    } finally {
+      await dropArrivalUnit.up(owner);
+    }
 
     expect(await units()).toEqual([
-      { typeId: leaveId, unit: null },
-      { typeId: arrivalId, unit: "weeks" },
+      { typeId: leaveId, unit: "weeks" },
+      { typeId: arrivalId, unit: "hours" },
     ]);
+    expect(
+      await sql`
+        select column_name from information_schema.columns
+        where table_name = 'policy_types' and column_name = 'arrival_unit'
+      `.execute(owner),
+    ).toMatchObject({ rows: [] });
+  });
+
+  it("asks a unit of a Type counted per Arrival", async () => {
+    await rows();
+
+    await expect(
+      sql`update policy_types set unit = null where type_id = ${arrivalId} and policy_id = ${policyId}`.execute(
+        owner,
+      ),
+    ).rejects.toThrow(/policy_types_arrival_check/);
+  });
+
+  it("keeps whole weeks for a Type counted per Arrival in weeks", async () => {
+    await rows();
+
+    await expect(
+      sql`update policy_types set arrival_allowance = 2.5 where type_id = ${arrivalId} and policy_id = ${policyId}`.execute(
+        owner,
+      ),
+    ).rejects.toThrow(/policy_types_arrival_check/);
+    await sql`update policy_types set unit = 'days', arrival_allowance = 2.5 where type_id = ${arrivalId} and policy_id = ${policyId}`.execute(
+      owner,
+    );
   });
 
   it("keeps the amounts of a row in hours in minutes, and only there", async () => {
-    await oldRows();
+    await rows();
 
     await expect(
       sql`update policy_types set unit = 'hours' where type_id = ${leaveId} and policy_id = ${policyId}`.execute(
@@ -358,57 +402,11 @@ describe("a Type's unit in a Policy", () => {
       sql`update policy_types set unit = 'days' where type_id = ${leaveId} and policy_id = ${policyId}`.execute(
         owner,
       ),
-    ).rejects.toThrow(/policy_types_whole_check/);
-  });
-
-  it("puts a row in hours back in days when the server a deploy behind writes days over it", async () => {
-    await oldRows();
-    await sql`
-      update policy_types set unit = 'hours', allowance = null,
-        carry_over_cap = null, allowance_minutes = 11250,
-        carry_over_cap_minutes = 300
-      where type_id = ${leaveId} and policy_id = ${policyId}
-    `.execute(owner);
-
-    await sql`
-      update policy_types set allowance = 20, carry_over_cap = 3
-      where type_id = ${leaveId} and policy_id = ${policyId}
-    `.execute(owner);
-
-    expect(
-      await owner
-        .selectFrom("policyTypes")
-        .select([
-          "unit",
-          "allowance",
-          "allowanceMinutes",
-          "carryOverCapMinutes",
-        ])
-        .where("policyId", "=", policyId)
-        .where("typeId", "=", leaveId)
-        .executeTakeFirstOrThrow(),
-    ).toEqual({
-      unit: "days",
-      allowance: "20.0",
-      allowanceMinutes: null,
-      carryOverCapMinutes: null,
-    });
-  });
-
-  it("follows the Arrival unit the server a deploy behind changes", async () => {
-    await oldRows();
-    await copy.up(owner);
-
-    await sql`
-      update policy_types set arrival_unit = 'days'
-      where type_id = ${arrivalId} and policy_id = ${policyId}
-    `.execute(owner);
-
-    expect((await units())[1]).toEqual({ typeId: arrivalId, unit: "days" });
+    ).rejects.toThrow(/policy_types_unit_amounts_check/);
   });
 
   it("takes weeks only for a Type counted per Arrival", async () => {
-    await oldRows();
+    await rows();
 
     await expect(
       sql`update policy_types set unit = 'weeks' where type_id = ${leaveId} and policy_id = ${policyId}`.execute(

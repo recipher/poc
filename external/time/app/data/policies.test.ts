@@ -847,52 +847,6 @@ describe("a Type counted per Arrival", () => {
     });
   });
 
-  it("takes the server a deploy behind's writes, which replace it wholly", async () => {
-    const counted = await added("Arrival recounted leave");
-    const dropped = await added("Arrival dropped leave");
-    const country = await data.addPolicy("BW", null);
-    if (!country.ok) throw new Error("Botswana was refused");
-    const { id } = await data.defaultPolicy();
-    await data.setPolicyType(id, counted.id, maternity);
-    await data.setPolicyType(id, dropped.id, annual);
-    await data.setPolicyType(country.value.id, dropped.id, maternity);
-
-    // As the server a deploy behind writes them, without the per-Arrival
-    // columns: an upsert of a whole set, and a withdrawal.
-    const older = {
-      withdrawn: false,
-      approval: true,
-      backdating: "none",
-      backdatingDays: null,
-      counts: true,
-      allowance: "25",
-    } as const;
-    await owner
-      .insertInto("policyTypes")
-      .values({ policyId: id, typeId: counted.id, ...older })
-      .onConflict((oc) => oc.columns(["policyId", "typeId"]).doUpdateSet(older))
-      .execute();
-    const withdrawn = {
-      withdrawn: true,
-      approval: null,
-      backdating: null,
-      backdatingDays: null,
-      counts: null,
-      allowance: null,
-    };
-    await owner
-      .insertInto("policyTypes")
-      .values({ policyId: country.value.id, typeId: dropped.id, ...withdrawn })
-      .onConflict((oc) =>
-        oc.columns(["policyId", "typeId"]).doUpdateSet(withdrawn),
-      )
-      .execute();
-
-    expect((await data.defaultPolicy()).entries[counted.id]).toEqual(annual);
-    const policy = await data.policyAt("BW", null);
-    expect(policy?.entries[dropped.id]).toBe("withdrawn");
-  });
-
   it("is had whole, and only by a row that needs approval, backdated without limit and not counting, by the check", async () => {
     const type = await added("Arrival checked leave");
     const { id } = await data.defaultPolicy();
@@ -902,7 +856,7 @@ describe("a Type counted per Arrival", () => {
       approval: true,
       backdating: "unlimited",
       counts: false,
-      arrivalUnit: "weeks",
+      unit: "weeks",
       arrivalAllowance: "52",
       windowOpensWeeks: 11,
       windowCloses: 1,
@@ -930,7 +884,7 @@ describe("a Type counted per Arrival", () => {
     await refused({ windowClosesUnit: "months", windowCloses: 217 });
     await refused({ windowClosesUnit: "weeks", windowCloses: 940 });
     await refused({ mostBlocks: 0 }, /policy_types_most_blocks_check/);
-    await refused({ arrivalUnit: null });
+    await refused({ unit: null });
   });
 });
 
