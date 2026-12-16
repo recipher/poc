@@ -446,25 +446,25 @@ function TypeSettingsForm({
       arrival: (counting) => counting,
     });
   /**
-   * What a Leave year's amounts start as in `inUnit`: the layer above's,
-   * or what the Policy sets, where either is in it; blank otherwise, as
+   * What a Leave year's amounts start as in `inUnit`: what the Policy
+   * sets, or the layer above's, where either is in it; blank otherwise, as
    * an amount is never carried across units.
    */
   const perYearIn = (inUnit: Unit) =>
-    abovePerYear && unitOf(above!.settings) === inUnit
-      ? abovePerYear
-      : perYear && unitOf(initial) === inUnit
-        ? perYear
+    perYear && unitOf(initial) === inUnit
+      ? perYear
+      : abovePerYear && unitOf(above!.settings) === inUnit
+        ? abovePerYear
         : undefined;
   /** As `perYearIn`, for a Type counted per Arrival, and whether it's blank. */
   const arrivalIn = (
     inUnit: Unit,
   ): { setting: ArrivalSetting; blank: boolean } => {
     const from =
-      aboveArrival?.unit === inUnit
-        ? aboveArrival
-        : perArrival?.unit === inUnit
-          ? perArrival
+      perArrival?.unit === inUnit
+        ? perArrival
+        : aboveArrival?.unit === inUnit
+          ? aboveArrival
           : freshArrival.unit === inUnit && !perArrival && !aboveArrival
             ? freshArrival
             : undefined;

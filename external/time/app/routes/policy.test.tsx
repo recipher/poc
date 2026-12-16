@@ -451,6 +451,44 @@ describe("a Type's carry-over rule in the grid", () => {
     expect(absenceCell).not.toHaveTextContent(/carr/);
   });
 
+  it("starts as the Policy's own in its dialog, not the layer above's, so changing the Allowance keeps it", async () => {
+    const type = await offered("Own-rule leave");
+    const country = await addedPolicy("TJ");
+    const rule = {
+      cap: 5,
+      expiryMonths: 3,
+      deficitCarries: false,
+      protectedBy: [],
+    };
+    await policies.setPolicyType(country.id, type.id, perYear(28, rule));
+    open("/policies/TJ");
+
+    fireEvent.click(
+      await (
+        await grid("Tajikistan")
+      ).findByRole("button", { name: /^Own-rule leave: / }),
+    );
+    const form = await dialog();
+    expect(
+      form.getByRole("checkbox", { name: "Unused days carry over" }),
+    ).toBeChecked();
+    expect(
+      form.getByRole("spinbutton", { name: "Most days carried over" }),
+    ).toHaveValue(5);
+    fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "30" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await (
+        await grid("Tajikistan")
+      ).findByRole("button", {
+        name: "Own-rule leave: 30 days a year, approval in advance, no backdating, up to 5 days carry over, for 3 months",
+      }),
+    ).toBeVisible();
+  });
+
   it("is said in the Policy's Changes, as part of the Type's settings", async () => {
     const type = await offered("Recorded leave");
     const policy = await addedPolicy("UG");
