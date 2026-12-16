@@ -1,0 +1,219 @@
+import { testDb } from "@poc/db/testing";
+import { memoryPublisher } from "@poc/events/server";
+import type { Grants } from "@poc/fga/testing";
+import { screen, within } from "@testing-library/react";
+import { beforeAll, describe, expect, it } from "vitest";
+
+import { seededWorkers } from "../../db/seeded-workers.ts";
+import type { DB } from "../../db/types.ts";
+import { createEntitlementsData } from "../data/entitlements.server";
+import { createPoliciesData } from "../data/policies.server";
+import { createTimeOffData } from "../data/time-off.server";
+import { createTimeData } from "../data/workers.server";
+import { createWorkingPatternsData } from "../data/working-patterns.server";
+import { noCarryOver } from "../lib/policies";
+import { renderAt } from "../test/render";
+
+// Each Balance a card that explains itself, with its Allowance drawn
+// across the Leave year. The Default Policy has a 7h 30m Standard day, so a
+// Full-time week of 37h 30m over five days, 187h 30m of Annual leave in
+// hours and 5 days of Volunteering. Oliver Bennett works the Working week
+// until 1 July 2026, then 28h over four days; he has an Adjustment of 4h
+// for Long service. Hannah Price has no Working pattern.
+
+const db = await testDb<DB>();
+const data = createTimeData(db);
+const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
+const policies = createPoliciesData(db, alice, memoryPublisher());
+const timeOff = createTimeOffData(db, alice, memoryPublisher());
+const patterns = createWorkingPatternsData(db, alice, memoryPublisher());
+const entitlements = createEntitlementsData(db, alice, memoryPublisher());
+
+const worker = (name: string) =>
+  seededWorkers.find((worker) => worker.name === name)!;
+const oliver = worker("Oliver Bennett");
+const hannah = worker("Hannah Price");
+const today = "2026-06-15";
+
+/** `worker`'s own User. */
+const ownerOf = (worker: { id: string; email: string }) => ({
+  email: worker.email,
+  grants: { [`worker:${worker.id}`]: ["can_view", "owner"] } as Grants,
+  policies,
+  timeOff,
+  today,
+});
+
+beforeAll(async () => {
+  const { id: defaultId } = await policies.defaultPolicy();
+  for (const [name, counting] of [
+    [
+      "Annual leave",
+      {
+        per: "leaveYear",
+        unit: "hours",
+        allowance: 187 * 60 + 30,
+        carryOver: noCarryOver,
+      },
+    ],
+    [
+      "Volunteering",
+      { per: "leaveYear", allowance: 5, carryOver: noCarryOver },
+    ],
+  ] as const) {
+    const added = await policies.addType({ name, family: "leave" });
+    if (!added.ok) throw new Error(`${name} was refused`);
+    await policies.setPolicyType(defaultId, added.value.id, {
+      approval: true,
+      backdating: "none",
+      counting,
+    });
+    if (name === "Annual leave") {
+      const adjusted = await entitlements.addAdjustment(
+        {
+          workerId: oliver.id,
+          typeId: added.value.id,
+          minutes: 4 * 60,
+          reason: "Long service",
+          leaveYear: "this",
+        },
+        today,
+      );
+      if (!adjusted.ok) throw new Error("The Adjustment was refused");
+    }
+  }
+  const set = await policies.setStandardDay(defaultId, 450, today);
+  if (!set.ok) throw new Error("The Standard day was refused");
+  const pattern = await patterns.addPattern(
+    {
+      workerId: oliver.id,
+      from: "2026-07-01",
+      weeks: 1,
+      minutes: [480, 480, 480, 240, 0, 0, 0],
+    },
+    today,
+  );
+  if (!pattern.ok) throw new Error(`Refused: ${pattern.failure}`);
+});
+
+/** The card of the Type `name`, once the Balances show. */
+const card = async (name: string) =>
+  within(
+    within(await screen.findByRole("region", { name: "Balances" }))
+      .getByText(name)
+      .closest("li")!,
+  );
+
+/**
+ * The strip's parts on `card`: each one's label, width and height, as the
+ * DOM rounds them: 181 and 184 of 365 days are 49.589% and 50.411%.
+ */
+const partsOf = (card: ReturnType<typeof within>) =>
+  within(
+    card.getByRole("list", { name: "Your Allowance across the Leave year" }),
+  )
+    .getAllByRole("listitem")
+    .map((part) => ({
+      label: part.textContent,
+      width: part.style.width,
+      height: (part.querySelector("[data-part=share]") as HTMLElement).style
+        .height,
+    }));
+
+describe("a Balance card", () => {
+  it("in hours, says what's left, then draws the Allowance split at each Working pattern's date", async () => {
+    renderAt("/my-time-off/2026", data, ownerOf(oliver));
+
+    const annual = await card("Annual leave");
+    expect(annual.getByText("in hours")).toBeVisible();
+    expect(annual.getByText("167h 34m left")).toBeVisible();
+    expect(annual.getByText("of 167h 34m")).toBeVisible();
+    expect(
+      annual.getByText("0h taken · 0h booked · 0h awaiting a decision"),
+    ).toBeVisible();
+    expect(partsOf(annual)).toEqual([
+      {
+        label: "from 1 Jan: 37h 30m/wk",
+        width: "49.589%",
+        height: "100%",
+      },
+      {
+        label: "from 1 Jul: 28h/wk · 74.7%",
+        width: "50.411%",
+        height: "74.6667%",
+      },
+    ]);
+    expect(
+      annual.getByText(
+        "187h 30m full-time, pro-rated to 163h 34m, + 4h Long service",
+      ),
+    ).toBeVisible();
+  });
+
+  it("in days, measures each part by its days a week", async () => {
+    renderAt("/my-time-off/2026", data, ownerOf(oliver));
+
+    const volunteering = await card("Volunteering");
+    expect(volunteering.getByText("in days")).toBeVisible();
+    expect(volunteering.getByText("4.5 days left")).toBeVisible();
+    expect(volunteering.getByText("of 4.5 days")).toBeVisible();
+    expect(partsOf(volunteering)).toEqual([
+      {
+        label: "from 1 Jan: 5 days/wk",
+        width: "49.589%",
+        height: "100%",
+      },
+      {
+        label: "from 1 Jul: 4 days/wk · 80%",
+        width: "50.411%",
+        height: "80%",
+      },
+    ]);
+    expect(
+      volunteering.getByText("5 days full-time, pro-rated to 4.5 days"),
+    ).toBeVisible();
+  });
+
+  it("draws a single full-height part for a Worker with no Working pattern", async () => {
+    renderAt("/my-time-off/2026", data, ownerOf(hannah));
+
+    const annual = await card("Annual leave");
+    expect(partsOf(annual)).toEqual([
+      { label: "from 1 Jan: 37h 30m/wk", width: "100%", height: "100%" },
+    ]);
+    expect(annual.getByText("187h 30m full-time")).toBeVisible();
+    const volunteering = await card("Volunteering");
+    expect(partsOf(volunteering)).toEqual([
+      { label: "from 1 Jan: 5 days/wk", width: "100%", height: "100%" },
+    ]);
+    expect(volunteering.getByText("5 days full-time")).toBeVisible();
+  });
+
+  it("shows the same on the Worker's page in Team", async () => {
+    renderAt(`/team/${oliver.id}/2026`, data, {
+      email: "approver@example.com",
+      grants: {
+        [`worker:${oliver.id}`]: [
+          "can_view",
+          "account_approver",
+          "can_manage_time",
+          "can_decide_time",
+        ],
+      } as Grants,
+      policies,
+      timeOff,
+      today,
+    });
+
+    const annual = await card("Annual leave");
+    expect(partsOf(annual).map(({ label }) => label)).toEqual([
+      "from 1 Jan: 37h 30m/wk",
+      "from 1 Jul: 28h/wk · 74.7%",
+    ]);
+    expect(
+      annual.getByText(
+        "187h 30m full-time, pro-rated to 163h 34m, + 4h Long service",
+      ),
+    ).toBeVisible();
+  });
+});

@@ -22,6 +22,7 @@ import {
 } from "../lib/effective-policy.ts";
 import type { TimeOffChange } from "../lib/time-off-history.ts";
 import {
+  type CountedDay,
   halvesOn,
   type StandingState,
   standingStates,
@@ -35,9 +36,11 @@ import { readHeldHolidays } from "./held-holidays.server.ts";
 import { openSince } from "./open-absence.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import {
+  countedOf,
   type TimeOff,
   type OverlappingTimeOff,
   type TimeOffWorker,
+  minutesOf,
   totalOf,
   spansOf,
   timeOffQuery,
@@ -48,13 +51,15 @@ import {
 export interface OpenSoFar {
   /** The Working days it counts so far, through today. */
   soFar: number;
+  /** Their minutes, for a Type counted in hours. */
+  soFarMinutes: number;
   /** The Standing Time off it runs into so far, whose days it doesn't count. */
   runsInto: OverlappingTimeOff[];
 }
 
 /** A Requested request, with the days it counts, for its card. */
 export interface RequestToDecide extends TimeOff {
-  counted: { date: string; amount: number }[];
+  counted: CountedDay[];
 }
 
 /**
@@ -175,6 +180,8 @@ export interface TimeOffReads {
   ): Promise<
     | {
         timeOff: TimeOff;
+        /** Its counted days, by date, each with its minutes. */
+        counted: CountedDay[];
         history: TimeOffHistoryChange[];
         /** For Standing Open Absence, how it stands today. */
         open?: OpenSoFar;
@@ -295,16 +302,19 @@ export function createTimeOffReads(
         size: 100,
       });
       const timeOff = timeOffOf(row);
+      const counted = await countedOf(db, id);
       const since =
         timeOff.lastDay === null && timeOff.state === "recorded"
           ? await openSince(db, workerId, today)
           : undefined;
       return {
         timeOff,
+        counted,
         ...(since && since.open.id === id
           ? {
               open: {
                 soFar: Number(row.days ?? 0) + totalOf(since.days),
+                soFarMinutes: minutesOf(counted) + minutesOf(since.days),
                 runsInto: since.runsInto,
               },
             }
@@ -333,7 +343,7 @@ export function createTimeOffReads(
       if (rows.length === 0) return [];
       const days = await db
         .selectFrom("timeOffDays")
-        .select(["timeOffId", "date", "amount"])
+        .select(["timeOffId", "date", "amount", "minutes"])
         .where(
           "timeOffId",
           "in",
@@ -345,7 +355,11 @@ export function createTimeOffReads(
         ...row,
         counted: days
           .filter(({ timeOffId }) => timeOffId === row.id)
-          .map(({ date, amount }) => ({ date, amount: Number(amount) })),
+          .map(({ date, amount, minutes }) => ({
+            date,
+            amount: Number(amount),
+            minutes,
+          })),
       }));
     },
 
@@ -495,6 +509,7 @@ export function createTimeOffReads(
           "timeOff.state",
           "timeOffDays.date",
           "timeOffDays.amount",
+          "timeOffDays.minutes",
           "arrivalTypes.unit",
         ])
         .where("timeOff.workerId", "=", workerId)
@@ -509,6 +524,7 @@ export function createTimeOffReads(
         state: row.state as StandingDay["state"],
         date: row.date,
         amount: Number(row.amount),
+        minutes: row.minutes,
         unit: row.unit as ArrivalUnit,
       }));
     },

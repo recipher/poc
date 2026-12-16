@@ -12,12 +12,15 @@ import {
   type CarriedUse,
   type CarryOver,
   type ProtectedPart,
+  amountsTextOf,
 } from "./carry-overs.ts";
 import { addDays, dayMonthText, shortDayText } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import {
+  amountText,
   carryOverText,
   daysText,
+  type DayUnit,
   protectedDaysText,
   type CarryOverRule,
 } from "./policies.ts";
@@ -30,7 +33,8 @@ export interface CarryOverFixing {
   /** An ISO timestamp. */
   at: string;
   cause: string;
-  before: { leftOver?: number; days?: number };
+  /** Its figures before, in their own unit, days where it names none. */
+  before: { leftOver?: number; days?: number; unit?: DayUnit };
 }
 
 /** When a Carry-over was made, and each fixing again, newest first. */
@@ -94,6 +98,8 @@ export function carryOverStatusOf(
   use: CarriedUse | undefined,
   today: string,
 ): CarryOverStatus | undefined {
+  // Its amounts in its unit: in hours, minutes.
+  const daysText = amountsTextOf(carryOver);
   const { cappedOff, writtenOff, notCarried } = missedOf(carryOver);
   if (use && use.lapse > 0 && use.expiryDate !== null) {
     return {
@@ -167,6 +173,8 @@ export function carryOverFixesOf(
   use: CarriedUse | undefined,
   partUses: readonly (CarriedUse | undefined)[] = [],
 ): CarryOverFix[] {
+  // Its amounts in its unit: in hours, minutes.
+  const daysText = amountsTextOf(carryOver);
   const { cappedOff, writtenOff } = missedOf(carryOver);
   const year = closedText(carryOver);
   const fixes: CarryOverFix[] = [];
@@ -229,6 +237,8 @@ export function carryOverEntryText(
   history?: CarryOverHistory,
   typeName: (typeId: string) => string | undefined = () => undefined,
 ): string[] {
+  // Its amounts in its unit: in hours, minutes.
+  const daysText = amountsTextOf(carryOver);
   const { leftOver, days, allowance } = carryOver;
   const kept = protectedTotalOf(carryOver);
   const { cappedOff, writtenOff } = missedOf(carryOver);
@@ -306,17 +316,16 @@ export function carryOverEntryText(
       ? `; Protected days kept by ${protectedDaysText(carryOver.rule.protectedBy, partName)}`
       : "";
   sentences.push(
-    `Fixed${when} by: ${carryOverText(carryOver.rule, ", ")}${storedProtectors}; an Allowance of ${daysText(allowance)}.`,
+    `Fixed${when} by: ${carryOverText(carryOver.rule, ", ", carryOver.unit)}${storedProtectors}; an Allowance of ${daysText(allowance)}.`,
   );
   for (const fixing of history?.fixings ?? []) {
+    const { leftOver, days: carriedBefore, unit = "days" } = fixing.before;
     const was = [
-      ...(fixing.before.leftOver !== undefined
-        ? [
-            `${daysText(fixing.before.leftOver)} ${were(fixing.before.leftOver)} left`,
-          ]
+      ...(leftOver !== undefined
+        ? [`${amountText(leftOver, unit)} ${were(leftOver)} left`]
         : []),
-      ...(fixing.before.days !== undefined
-        ? [`${daysText(fixing.before.days)} carried over`]
+      ...(carriedBefore !== undefined
+        ? [`${amountText(carriedBefore, unit)} carried over`]
         : []),
     ];
     sentences.push(

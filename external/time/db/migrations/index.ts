@@ -37,6 +37,9 @@ import * as addPoliciesStandardDay from "./2026123140_add_policies_standard_day.
 import * as createWorkingPatterns from "./2026123150_create_working_patterns.ts";
 import * as addPolicyTypesUnit from "./2026123160_add_policy_types_unit.ts";
 import * as copyPolicyTypesArrivalUnit from "./2026123161_copy_policy_types_arrival_unit.ts";
+import * as addAmountsInMinutes from "./2026123175_add_amounts_in_minutes.ts";
+import * as addPoliciesProRating from "./2026123180_add_policies_pro_rating.ts";
+import * as letInheritedUnitsHoldMinutes from "./2026123185_let_inherited_units_hold_minutes.ts";
 import * as requireTimeOffDaysMinutes from "./2026123190_require_time_off_days_minutes.ts";
 import * as dropPolicyTypesArrivalUnit from "./2026123191_drop_policy_types_arrival_unit.ts";
 
@@ -82,6 +85,9 @@ export const migrations: Migrations = {
   "2026123150_create_working_patterns": createWorkingPatterns,
   "2026123160_add_policy_types_unit": addPolicyTypesUnit,
   "2026123161_copy_policy_types_arrival_unit": copyPolicyTypesArrivalUnit,
+  "2026123175_add_amounts_in_minutes": addAmountsInMinutes,
+  "2026123180_add_policies_pro_rating": addPoliciesProRating,
+  "2026123185_let_inherited_units_hold_minutes": letInheritedUnitsHoldMinutes,
   "2026123190_require_time_off_days_minutes": requireTimeOffDaysMinutes,
   "2026123191_drop_policy_types_arrival_unit": dropPolicyTypesArrivalUnit,
 };

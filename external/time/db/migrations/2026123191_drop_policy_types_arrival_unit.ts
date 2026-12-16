@@ -1,12 +1,24 @@
 import { sql, type Kysely } from "kysely";
 
+/** Its amounts in hours: the minutes columns, and no day columns. */
+const amountsInHours = sql`allowance is null and carry_over_cap is null
+  and arrival_allowance is null and arrival_allowance_several is null
+  and (arrival_allowance_minutes is not null
+    or arrival_allowance_several_minutes is null)`;
+
+/** Its amounts in days or weeks: no minutes columns. */
+const amountsInDays = sql`allowance_minutes is null
+  and carry_over_cap_minutes is null and arrival_allowance_minutes is null
+  and arrival_allowance_several_minutes is null`;
+
 // Migrations are frozen in time: they use `Kysely<any>` and no App code.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
   // The contract of Time v5's single unit (ADR 0012): every server now
   // writes `unit`, so `arrival_unit` goes, with the triggers that kept the
   // old server's writes coherent. A Type counted per Arrival is the row
-  // with a Window; its unit is required, and only it may be in weeks.
+  // with a Window; its unit is required, and only it may be in weeks. A
+  // row with no unit may still hold minutes, in the unit it inherited.
   await sql`drop trigger policy_types_unit_kept on policy_types`.execute(db);
   await sql`drop function policy_types_unit_kept()`.execute(db);
   await sql`drop trigger policy_types_arrival_replaced on policy_types`.execute(
@@ -57,14 +69,10 @@ export async function up(db: Kysely<any>): Promise<void> {
       "policy_types_unit_amounts_check",
       sql`
         (unit is distinct from 'weeks' or window_opens_weeks is not null)
-        and case when unit = 'hours'
-          then allowance is null and carry_over_cap is null
-            and arrival_allowance is null and arrival_allowance_several is null
-            and (arrival_allowance_minutes is not null
-              or arrival_allowance_several_minutes is null)
-          else allowance_minutes is null and carry_over_cap_minutes is null
-            and arrival_allowance_minutes is null
-            and arrival_allowance_several_minutes is null
+        and case
+          when unit = 'hours' then ${amountsInHours}
+          when unit is null then (${amountsInHours}) or (${amountsInDays})
+          else ${amountsInDays}
         end
       `,
     )
@@ -120,14 +128,10 @@ export async function down(db: Kysely<any>): Promise<void> {
       "policy_types_unit_amounts_check",
       sql`
         (unit is distinct from 'weeks' or arrival_unit is not distinct from 'weeks')
-        and case when unit = 'hours'
-          then allowance is null and carry_over_cap is null
-            and arrival_allowance is null and arrival_allowance_several is null
-            and (arrival_allowance_minutes is not null
-              or arrival_allowance_several_minutes is null)
-          else allowance_minutes is null and carry_over_cap_minutes is null
-            and arrival_allowance_minutes is null
-            and arrival_allowance_several_minutes is null
+        and case
+          when unit = 'hours' then ${amountsInHours}
+          when unit is null then (${amountsInHours}) or (${amountsInDays})
+          else ${amountsInDays}
         end
       `,
     )
@@ -171,7 +175,10 @@ export async function down(db: Kysely<any>): Promise<void> {
           or new.arrival_allowance is not null) then
         new.unit := 'days';
       end if;
-      if new.unit is distinct from 'hours' then
+      if new.unit is distinct from 'hours'
+        and (new.unit is not null or new.allowance is not null
+          or new.carry_over_cap is not null
+          or not coalesce(new.counts, false)) then
         new.allowance_minutes := null;
         new.carry_over_cap_minutes := null;
         new.arrival_allowance_minutes := null;

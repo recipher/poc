@@ -10,7 +10,9 @@ import { isIsoDate, shortDayText } from "../lib/days";
 import type { WorkerMay } from "../lib/own-time-off";
 import { countedText } from "../lib/units";
 import { type ArrivalUnit, daysText } from "../lib/policies";
+import { daysSentence, spanDaysOf } from "../lib/day-lengths";
 import {
+  type CountedDay,
   countTimeOff,
   countTimeOffIn,
   spanProblem,
@@ -40,8 +42,13 @@ export interface OpenedTimeOff {
   startsAfternoon: boolean;
   endsMorning: boolean;
   days: number | null;
-  /** What its days count: calendar days for leave in weeks (ADR 0084). */
+  /**
+   * What its days count: calendar days for leave in weeks (ADR 0084), or
+   * in hours their minutes.
+   */
   unit: ArrivalUnit;
+  /** Its counted days, each with its minutes: none while it's Open. */
+  counted?: CountedDay[];
   /** The Arrival it's for, in words, if it's for one. */
   arrival?: string;
   /** Its Type's place in the palette (`colourIndexes`). */
@@ -56,6 +63,8 @@ export interface OpenedTimeOff {
   /** For Open Absence, how it stands today. */
   open?: {
     soFar: number;
+    /** Its minutes so far, for a Type counted in hours. */
+    soFarMinutes: number;
     runsInto: {
       id: string;
       typeName: string;
@@ -116,6 +125,14 @@ export function TimeOffDetail({
   const standing = ["requested", "approved", "recorded"].includes(
     timeOff.state,
   );
+  const { lastDay, counted } = timeOff;
+  const spanDays =
+    lastDay !== null && counted
+      ? spanDaysOf(calendar, { ...timeOff, lastDay }, counted)
+      : undefined;
+  const sentence =
+    spanDays &&
+    daysSentence(timeOff.typeName, timeOff.unit, calendar, spanDays);
   return (
     <section
       aria-label="Opened time off"
@@ -139,12 +156,22 @@ export function TimeOffDetail({
         <span className="text-muted-foreground">
           {" · "}
           {timeOff.days !== null
-            ? countedText(timeOff.days, timeOff.unit)
+            ? countedText(
+                timeOff.unit === "hours" && counted
+                  ? counted.reduce((total, { minutes }) => total + minutes, 0)
+                  : timeOff.days,
+                timeOff.unit,
+              )
             : timeOff.open
-              ? `${daysText(timeOff.open.soFar)} so far`
+              ? `${
+                  timeOff.unit === "hours"
+                    ? countedText(timeOff.open.soFarMinutes, "hours")
+                    : daysText(timeOff.open.soFar)
+                } so far`
               : "counting so far"}
         </span>
       </p>
+      {sentence && <p className="text-xs text-muted-foreground">{sentence}</p>}
       {timeOff.arrival && (
         <p className="flex flex-wrap items-center gap-2">
           {timeOff.arrival}

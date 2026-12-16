@@ -10,6 +10,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { balancesOf } from "../lib/balances.ts";
 import { addDays } from "../lib/days.ts";
+import { proRateByOf } from "../lib/effective-policy.ts";
 import { floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearOn } from "../lib/leave-year.ts";
 import type { PatternEffect } from "../lib/pattern-effect.ts";
@@ -17,7 +18,7 @@ import { standingStates, type StandingState } from "../lib/time-off.ts";
 import { announcesNothing, readCarryOvers } from "./carry-overs.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
-import { workingPatternsOf } from "./held-patterns.server.ts";
+import { readPatterns, workingPatternsOf } from "./held-patterns.server.ts";
 import { writeOpenAbsence } from "./open-absence.server.ts";
 import { recountPatternSpan } from "./recount.server.ts";
 import { lockWorker, unitOf } from "./time-off-core.server.ts";
@@ -187,12 +188,13 @@ async function figuresOf(
 ) {
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
   const timesheet = createTimesheetData(trx, SYSTEM, announcesNothing);
-  const [found, adjustments, carryOvers, held, totals, missing] =
+  const [found, adjustments, carryOvers, held, patterns, totals, missing] =
     await Promise.all([
       reads.workerPolicy(workerId),
       readAdjustments(trx, [workerId]),
       readCarryOvers(trx, [workerId]),
       readHeldHolidays(trx, [workerId]),
+      readPatterns(trx, [workerId]),
       totalsOf(trx, workerId),
       timesheet.missingDays(workerId, now),
     ]);
@@ -226,6 +228,9 @@ async function figuresOf(
       carryOvers,
       floatingInto,
       standardDay: policy.standardDay.minutes,
+      ...(holidays
+        ? proRateByOf(policy, { workingWeek: holidays.workingWeek, patterns })
+        : { patterns }),
     })) {
       balances.push({
         key: `${balance.type.id} ${year}`,

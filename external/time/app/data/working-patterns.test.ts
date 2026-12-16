@@ -580,11 +580,13 @@ describe("a closed Leave year's Carry-over", () => {
       )!;
     expect(await carryOverOf()).toMatchObject({ leftOver: 3, days: 3 });
 
-    // Monday to Thursday from June: 18 days of it, leaving 7.
+    // Monday to Thursday from June: 18 days of it, of 25 pro-rated to 4
+    // days of 5 from then, 22.5, leaving 4.5, under the cap of 5 pro-rated
+    // alike, 4.5.
     await added(ada.id, "2026-06-01", monToThu, "2027-01-11");
 
     const carryOver = await carryOverOf();
-    expect(carryOver).toMatchObject({ leftOver: 7, days: 5 });
+    expect(carryOver).toMatchObject({ leftOver: 4.5, days: 4.5 });
     expect(
       (await readHistory(db, { record: "carry-over", id: carryOver.id }))
         .changes[0],
@@ -593,7 +595,7 @@ describe("a closed Leave year's Carry-over", () => {
       by: system,
       reason: "Working pattern changed",
       before: { leftOver: 3 },
-      after: { leftOver: 7 },
+      after: { leftOver: 4.5 },
     });
   });
 });
@@ -789,8 +791,8 @@ describe("the Standard day", () => {
     const ada = await heldWorker({ country: "AQ" });
     await added(ada.id, "2026-06-29", week(480, 480, 480, 480, 480, 0, 0));
     const leave = await recorded(ada.id, "2026-06-22", "2026-07-03");
-    // No Type counts in hours yet, so the Policy edit itself Recounts
-    // nothing: Recount Annual leave as it will once one does.
+    // Annual leave counts in days, which a Standard day change doesn't
+    // Recount: Recount it here, to see which dates take the new length.
     await standardDay("AQ", 450);
     await db
       .transaction()

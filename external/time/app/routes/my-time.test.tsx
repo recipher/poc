@@ -308,7 +308,12 @@ describe("the calendar", () => {
     renderAt("/my-time-off", data, ownerOf(sanne));
 
     const key = await screen.findByRole("region", { name: "Key" });
-    for (const mark of ["Weekend", "Holiday", "Closure", "Today"]) {
+    for (const mark of [
+      "Weekend, or a day the Working pattern doesn’t work",
+      "Holiday",
+      "Closure",
+      "Today",
+    ]) {
       expect(within(key).getByText(mark)).toBeVisible();
     }
   });
@@ -797,7 +802,7 @@ describe("Balances", () => {
     });
 
     const balances = await strip();
-    const balance = within(balances.getByRole("listitem"));
+    const balance = within(balances.getByText("Annual leave").closest("li")!);
     expect(balance.getByText("Annual leave")).toBeVisible();
     expect(balance.getByText("1 Jan 2026 – 31 Dec 2026")).toBeVisible();
     expect(balance.getByText("20.5 days left")).toBeVisible();
@@ -1051,15 +1056,55 @@ describe("a Type counted in hours", () => {
       ),
     ).toBeVisible();
   });
+
+  it("opens Open Absence with what it counts so far in hours", async () => {
+    await hourly();
+    const country = (await policies.policiesInUse()).find(
+      ({ country }) => country === "DO",
+    )!;
+    const added = await policies.addType({
+      name: "Hourly sickness",
+      family: "absence",
+    });
+    if (!added.ok) throw new Error("Hourly sickness was refused");
+    await policies.setPolicyType(country.id, added.value.id, {
+      approval: false,
+      backdating: "unlimited",
+      counting: {
+        per: "leaveYear",
+        unit: "hours",
+        allowance: 80 * 60,
+        carryOver: noCarryOver,
+      },
+    });
+    // Wednesday 10 June to Monday 15 June: four 7h 30m days.
+    const open = await timeOff.addOpenAbsence(
+      {
+        workerId: rafael.id,
+        typeId: added.value.id,
+        firstDay: "2026-06-10",
+        startsAfternoon: false,
+      },
+      "2026-06-15",
+    );
+    if (!open.ok) throw new Error(`Refused: ${JSON.stringify(open)}`);
+
+    renderAt(`/my-time-off/2026?timeoff=${open.value.id}`, data, {
+      ...ownerOf(rafael),
+      today: "2026-06-15",
+    });
+
+    expect((await opened()).getByText(/30h so far/)).toBeVisible();
+  });
 });
 
 describe("Balances with a Carry-over", () => {
   /** The Annual leave card, once it shows. */
   const card = async () =>
     within(
-      within(await screen.findByRole("region", { name: "Balances" })).getByRole(
-        "listitem",
-      ),
+      within(await screen.findByRole("region", { name: "Balances" }))
+        .getByText("Annual leave")
+        .closest("li")!,
     );
   // 5 days carried of 7.5 left, to use by 31 March: Time off on 19
   // January and 2 March uses 2 of them.
@@ -1322,9 +1367,9 @@ describe("The forecast at the Leave year's end", () => {
   /** The Annual leave card, once it shows. */
   const card = async () =>
     within(
-      within(await screen.findByRole("region", { name: "Balances" })).getByRole(
-        "listitem",
-      ),
+      within(await screen.findByRole("region", { name: "Balances" }))
+        .getByText("Annual leave")
+        .closest("li")!,
     );
   const alice = {
     id: "auth0|alice",
@@ -2022,9 +2067,9 @@ describe("Balances with Protected days", () => {
   /** The Annual leave card, once it shows. */
   const card = async () =>
     within(
-      within(await screen.findByRole("region", { name: "Balances" })).getByRole(
-        "listitem",
-      ),
+      within(await screen.findByRole("region", { name: "Balances" }))
+        .getByText("Annual leave")
+        .closest("li")!,
     );
   // 5 days carried to use by 31 March, 3 kept for Sickness passing
   // through to use by 30 June, and 20 newly kept for Sickness to use by

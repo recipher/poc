@@ -8,7 +8,7 @@ import {
   DialogTitle,
 } from "@poc/ui/components/dialog";
 import { useCallback, useState } from "react";
-import { redirect, useSearchParams } from "react-router";
+import { Link, redirect, useSearchParams } from "react-router";
 
 import {
   ArrivalCardActions,
@@ -216,7 +216,17 @@ export default function MyTime({ loaderData }: Route.ComponentProps) {
             Leave year {shortDayText(bounds.start)} – {shortDayText(bounds.end)}
           </p>
         </div>
-        <Button onClick={() => compose(noDays, false)}>Request time off</Button>
+        <div className="flex flex-wrap items-center gap-4">
+          <Link
+            to={`${sectionPaths.myTime}/working-pattern`}
+            className="text-sm font-medium underline"
+          >
+            My Working pattern
+          </Link>
+          <Button onClick={() => compose(noDays, false)}>
+            Request time off
+          </Button>
+        </div>
       </header>
       <BalancesStrip
         balances={balances.filter((balance) => balance.year === year)}

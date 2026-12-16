@@ -3,13 +3,17 @@ import { data, type RouterContextProvider } from "react-router";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
-import { weeksAndDaysOf } from "../lib/units";
+import { hoursAndMinutesOf, weeksAndDaysOf } from "../lib/units";
 import { entitlementsDataContext } from "./entitlements.server";
 import { formValues } from "./policy-actions.server";
 
 /** What the Adjustment dialog says of each field it refuses. */
 export const adjustmentMessages = {
   days: "Days in halves, added or taken away, never 0",
+  hours: "Whole hours and minutes, both added or both taken away, never 0",
+  notWholeMinutes:
+    "Whole hours and minutes, both added or both taken away, never 0",
+  wrongUnit: "That Type is now counted in another unit: open it again",
   reason: "Say why: the Worker reads it",
   workerNotFound: "That Worker isn’t there any more",
   typeNotCounted: "That Type no longer counts against their Entitlement",
@@ -22,6 +26,7 @@ export const arrivalAdjustmentMessages = {
   nothing: "Give an amount, an extension or both",
   amount: "Whole weeks and days, both added or both taken away",
   amountDays: "Days in halves, added or taken away",
+  amountHours: "Whole hours and minutes, both added or both taken away",
   extension: "Whole weeks and days, both added or both taken away",
   reason: adjustmentMessages.reason,
   noLimit: "It has no limit but its Window: extend that instead",
@@ -46,18 +51,22 @@ async function arrivalAdjustmentAction(
       status: 400,
     });
   const inDays = values.unit === "days";
-  const amount = weeksAndDaysOf(values.amountWeeks, values.amountDays, !inDays);
+  const inHours = values.unit === "hours";
+  const amount = inHours
+    ? hoursAndMinutesOf(values.amountHours, values.amountMinutes)
+    : weeksAndDaysOf(values.amountWeeks, values.amountDays, !inDays);
   const extension = weeksAndDaysOf(
     values.extensionWeeks,
     values.extensionDays,
     true,
   );
   const errors: Partial<Record<string, string>> = {};
-  if (amount === undefined) {
-    errors.amount = inDays
+  const amountMessage = inHours
+    ? arrivalAdjustmentMessages.amountHours
+    : inDays
       ? arrivalAdjustmentMessages.amountDays
       : arrivalAdjustmentMessages.amount;
-  }
+  if (amount === undefined) errors.amount = amountMessage;
   if (extension === undefined) {
     errors.extension = arrivalAdjustmentMessages.extension;
   }
@@ -80,11 +89,7 @@ async function arrivalAdjustmentAction(
     case "nothing":
       return refused({ form: arrivalAdjustmentMessages.nothing });
     case "notWhole":
-      return refused({
-        amount: inDays
-          ? arrivalAdjustmentMessages.amountDays
-          : arrivalAdjustmentMessages.amount,
-      });
+      return refused({ amount: amountMessage });
     case "noReason":
       return refused({ reason: arrivalAdjustmentMessages.reason });
     case "noLimit":
@@ -105,6 +110,15 @@ function daysOf(value: string | undefined) {
   return Number.isFinite(days) && days !== 0 && Number.isInteger(days * 2)
     ? days
     : undefined;
+}
+
+/**
+ * Signed whole minutes, never 0, as typed in hours and minutes signed
+ * alike, or nothing.
+ */
+function minutesOf(hours: string | undefined, minutes: string | undefined) {
+  const total = hoursAndMinutesOf(hours, minutes);
+  return total === undefined || total === 0 ? undefined : total;
 }
 
 /**
@@ -135,21 +149,35 @@ export async function adjustmentAction(
     data({ intent, errors, values } satisfies PolicyFormResult, {
       status: 400,
     });
-  const days = daysOf(values.days);
+  // In hours and minutes for a Type counted in hours, else in days.
+  const inHours = values.unit === "hours";
+  const amount = inHours
+    ? minutesOf(values.hours, values.minutes)
+    : daysOf(values.days);
   const errors: Partial<Record<string, string>> = {};
-  if (days === undefined) errors.days = adjustmentMessages.days;
+  if (amount === undefined) {
+    if (inHours) errors.hours = adjustmentMessages.hours;
+    else errors.days = adjustmentMessages.days;
+  }
   if (reason.trim() === "") errors.reason = adjustmentMessages.reason;
-  if (days === undefined || errors.reason) return refused(errors);
+  if (amount === undefined || errors.reason) return refused(errors);
 
-  const made = await context
-    .get(entitlementsDataContext)
-    .addAdjustment(
-      { workerId, typeId, days, reason, leaveYear },
-      context.get(todayContext),
-    );
+  const made = await context.get(entitlementsDataContext).addAdjustment(
+    {
+      workerId,
+      typeId,
+      ...(inHours ? { minutes: amount } : { days: amount }),
+      reason,
+      leaveYear,
+    },
+    context.get(todayContext),
+  );
   if (made.ok) return { intent, ok: true } satisfies PolicyFormResult;
   if (made.failure === "notHalves") {
     return refused({ days: adjustmentMessages.days });
+  }
+  if (made.failure === "notWholeMinutes") {
+    return refused({ hours: adjustmentMessages.hours });
   }
   if (made.failure === "noReason") {
     return refused({ reason: adjustmentMessages.reason });

@@ -56,18 +56,21 @@ export interface AccountCopies {
 }
 
 export interface Adjustments {
-  days: Numeric;
+  days: Numeric | null;
   id: string;
   leaveYearStart: string;
   madeAt: Generated<Timestamp>;
   madeBy: Author;
+  minutes: number | null;
   reason: string;
   typeId: string;
+  unit: Generated<string>;
   workerId: string;
 }
 
 export interface ArrivalAdjustments {
   amount: Numeric | null;
+  amountMinutes: number | null;
   arrivalId: string;
   extensionDays: number | null;
   id: string;
@@ -75,6 +78,7 @@ export interface ArrivalAdjustments {
   madeBy: Author;
   reason: string;
   typeId: string;
+  unit: Generated<string>;
 }
 
 export interface Arrivals {
@@ -114,30 +118,40 @@ export interface CarryOverProtectedDays {
   carryOverId: string;
   covered: Numeric | null;
   coveredInWeeks: Numeric | null;
-  days: Numeric;
+  coveredInWeeksMinutes: number | null;
+  coveredMinutes: number | null;
+  days: Numeric | null;
   expiryMonths: number | null;
   id: string;
+  minutes: number | null;
   passing: boolean;
   protectorTypeId: string;
   remindedAt: Timestamp | null;
+  unit: Generated<string>;
   useBy: string | null;
 }
 
 export interface CarryOvers {
-  allowance: Numeric;
+  allowance: Numeric | null;
+  allowanceMinutes: number | null;
   anchor: string;
   cap: Numeric | null;
-  days: Numeric;
+  capMinutes: number | null;
+  days: Numeric | null;
   deficitCarries: boolean;
   expiryMonths: number | null;
   fixedAt: Timestamp | null;
   floatingHolidays: number | null;
   id: string;
-  leftOver: Numeric;
+  leftOver: Numeric | null;
+  leftOverMinutes: number | null;
   madeAt: Generated<Timestamp>;
-  protectedDays: Generated<Numeric>;
+  minutes: number | null;
+  protectedDays: Generated<Numeric | null>;
+  protectedMinutes: number | null;
   remindedAt: Timestamp | null;
   typeId: string;
+  unit: Generated<string>;
   version: Generated<number>;
   workerId: string;
   yearFirstDay: string;
@@ -204,6 +218,8 @@ export interface Policies {
   country: Country | null;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
+  fullTimeWeekDays: number | null;
+  fullTimeWeekMinutes: number | null;
   holidays: HolidaysKind | null;
   holidaysTypeId: string | null;
   id: string;
@@ -242,6 +258,7 @@ export interface PolicyTypes {
   counts: boolean | null;
   mostBlocks: number | null;
   policyId: string;
+  proRate: boolean | null;
   typeId: string;
   unit: Unit | null;
   windowCloses: number | null;

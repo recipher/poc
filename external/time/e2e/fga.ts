@@ -26,6 +26,7 @@ import {
   fgaStore,
   ownWorker,
   parentalLeaveAccount,
+  patternedWorker,
   payrollManagerOf,
   recordingWorker,
   unheldWorker,
@@ -129,6 +130,13 @@ const tuples = [
     relation: "platform",
     object: `worker:${yearEndingWorker.id}`,
   },
+  // And Sione Taufa, Unallocated, so alice is his Approver, for
+  // `working-pattern.spec.ts`.
+  {
+    user: "platform:poc",
+    relation: "platform",
+    object: `worker:${patternedWorker.id}`,
+  },
 ];
 
 // Through the local OpenFGA's API, which takes no credentials.
@@ -148,5 +156,5 @@ if (!written.ok) {
 
 writeFileSync(fgaFile, `${JSON.stringify(link, null, 2)}\n`);
 console.log(
-  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, lucia's, diego's, sara's and rhys's tuples and Aoife Byrne's platform`,
+  `FGA ${fgaStore}: reset, alice its only Administrator, with alice's, paula's, tom's, sanne's, wendy's, kenji's, lucia's, diego's, sara's and rhys's tuples and Aoife Byrne's and Sione Taufa's platform`,
 );

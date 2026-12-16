@@ -1,5 +1,5 @@
 /**
- * Counted days in their unit (ADR 0084, Time v5): leave counted in weeks
+ * Counted days in their unit (ADR 0084, 0086): leave counted in weeks
  * counts calendar days, every other Time off Working days, or in hours
  * their minutes, never added together. How an amount in any reads, and how
  * weeks and days typed are read. Pure and client-safe.
@@ -56,6 +56,25 @@ export function weeksAndDaysOf(
 }
 
 /**
+ * Hours and minutes as typed, both signed alike, as whole minutes; 0 for
+ * neither; nothing when either isn't a whole number, the minutes are 60
+ * or more, or they differ in sign.
+ */
+export function hoursAndMinutesOf(
+  hours: string | undefined,
+  minutes: string | undefined,
+) {
+  const numberOf = (value: string | undefined) =>
+    value === undefined || value.trim() === "" ? 0 : Number(value);
+  const h = numberOf(hours);
+  const m = numberOf(minutes);
+  if (!Number.isInteger(h) || !Number.isInteger(m)) return undefined;
+  if (Math.abs(m) >= 60) return undefined;
+  if ((h < 0 && m > 0) || (h > 0 && m < 0)) return undefined;
+  return h * 60 + m;
+}
+
+/**
  * The Working days of counted `days` in their units, by `calendar`, which
  * must hold their years: a day counted in Working days as it is, and one
  * of leave in weeks only where it's a Working day.
@@ -69,9 +88,19 @@ export const workingDaysOf = (
       ({ unit, date }) =>
         unit !== "weeks" || dayOf(calendar, date).kind === "working",
     )
-    .map(({ typeId, state, date, amount }) => ({
+    .map(({ typeId, state, date, amount, minutes }) => ({
       typeId,
       state,
       date,
       amount,
+      minutes,
     }));
+
+/**
+ * Counted days as a Balance in `unit` counts them: in hours each one's
+ * minutes, else its day count.
+ */
+export const dayInUnit =
+  (unit: Unit) =>
+  <T extends { amount: number; minutes: number }>(day: T): T =>
+    unit === "hours" ? { ...day, amount: day.minutes } : day;

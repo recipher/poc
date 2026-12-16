@@ -18,7 +18,7 @@ import type { CarryOverHistory } from "../lib/carry-overs-explained.ts";
 import { effectivePolicy } from "../lib/effective-policy.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
-import { byCounting } from "../lib/policies.ts";
+import { byCounting, unitOf } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
 import {
   type ArrivalAdjustment,
@@ -35,6 +35,7 @@ import {
 } from "./arrivals.server.ts";
 import { carryOverRecord, readCarryOvers } from "./carry-overs.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
+import { type HeldPattern, readPatterns } from "./held-patterns.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 
@@ -42,8 +43,10 @@ import { createTimeOffReads } from "./time-off-reads.server.ts";
 export interface NewAdjustment {
   workerId: string;
   typeId: string;
-  /** Signed days, in halves, never 0. */
-  days: number;
+  /** Signed days, in halves, never 0, for a Type counted in days. */
+  days?: number;
+  /** Signed whole minutes, never 0, for a Type counted in hours. */
+  minutes?: number;
   reason: string;
   /** The Leave year today falls in, or the one after. */
   leaveYear: "this" | "next";
@@ -51,7 +54,10 @@ export interface NewAdjustment {
 
 /**
  * What making an Adjustment did: made it, or refused it, because its days
- * aren't a non-zero number of halves (`notHalves`), it has no reason
+ * aren't a non-zero number of halves (`notHalves`), its minutes aren't a
+ * non-zero whole number (`notWholeMinutes`), it's in days for a Type
+ * counted in hours or the other way round, or in both or neither
+ * (`wrongUnit`), it has no reason
  * (`noReason`), Time holds no such Worker in use (`workerNotFound`), or the
  * Type doesn't count against an Entitlement in their Effective Policy
  * (`typeNotCounted`), or the Leave year it's for starts inside one that
@@ -60,7 +66,13 @@ export interface NewAdjustment {
  */
 export type AddAdjustmentResult = Result<
   Adjustment & { workerId: string; madeBy: Author },
-  "notHalves" | "noReason" | "workerNotFound" | "typeNotCounted" | "yearClosed"
+  | "notHalves"
+  | "notWholeMinutes"
+  | "wrongUnit"
+  | "noReason"
+  | "workerNotFound"
+  | "typeNotCounted"
+  | "yearClosed"
 >;
 
 /** An Adjustment to make to one Type of one of a Worker's Arrivals. */
@@ -70,7 +82,8 @@ export interface NewArrivalAdjustment {
   typeId: string;
   /**
    * Signed days added to the Allowance, in the unit the Arrival fixed:
-   * whole calendar days for weeks, halves of Working days for days.
+   * whole calendar days for weeks, halves of Working days for days, whole
+   * minutes for hours.
    * Nothing, or 0, for none.
    */
   amount: number | null;
@@ -154,6 +167,8 @@ export interface EntitlementsData {
   heldHolidaysOf(
     workerIds: readonly string[],
   ): Promise<Map<string, HeldHolidays>>;
+  /** The Working patterns of the Workers with `workerIds`, earliest first. */
+  patternsOf(workerIds: readonly string[]): Promise<HeldPattern[]>;
   /**
    * When each Carry-over with `ids` was made, and each time it was fixed
    * again, newest first, from its History (ADR 0073).
@@ -229,19 +244,23 @@ const adjustmentColumns = [
   "adjustments.id",
   "adjustments.workerId",
   "adjustments.typeId",
+  "adjustments.unit",
   "adjustments.days",
+  "adjustments.minutes",
   "adjustments.reason",
   "adjustments.leaveYearStart",
   "adjustments.madeAt",
   "adjustments.madeBy",
 ] as const;
 
-/** An Adjustment from its row. */
+/** An Adjustment from its row, its amount in the unit it was made in. */
 const adjustmentOf = (row: {
   id: string;
   workerId: string;
   typeId: string;
-  days: string;
+  unit: string;
+  days: string | null;
+  minutes: number | null;
   reason: string;
   leaveYearStart: string;
   madeAt: Date;
@@ -250,7 +269,9 @@ const adjustmentOf = (row: {
   id: row.id,
   workerId: row.workerId,
   typeId: row.typeId,
-  days: Number(row.days),
+  ...(row.unit === "hours"
+    ? { unit: "hours" as const, days: row.minutes! }
+    : { days: Number(row.days) }),
   reason: row.reason,
   leaveYearStart: row.leaveYearStart,
   madeAt: row.madeAt.toISOString(),
@@ -381,6 +402,10 @@ export function createEntitlementsData(
       return readHeldHolidays(db, workerIds);
     },
 
+    patternsOf(workerIds) {
+      return readPatterns(db, workerIds);
+    },
+
     async carryOverHistories(ids) {
       if (ids.length === 0) return [];
       const [made, fixings] = await Promise.all([
@@ -407,6 +432,7 @@ export function createEntitlementsData(
             const was = (before ?? {}) as {
               leftOver?: unknown;
               days?: unknown;
+              unit?: unknown;
             };
             return {
               at: at.toISOString(),
@@ -416,6 +442,7 @@ export function createEntitlementsData(
                   ? { leftOver: Number(was.leftOver) }
                   : {}),
                 ...(was.days != null ? { days: Number(was.days) } : {}),
+                ...(was.unit === "hours" ? { unit: "hours" as const } : {}),
               },
             };
           }),
@@ -540,9 +567,21 @@ export function createEntitlementsData(
     },
 
     async addAdjustment(input, today) {
-      const { days } = input;
-      if (!Number.isFinite(days) || days === 0 || !Number.isInteger(days * 2)) {
+      const { days, minutes } = input;
+      if ((days === undefined) === (minutes === undefined)) {
+        return { ok: false, failure: "wrongUnit" };
+      }
+      if (
+        days !== undefined &&
+        (!Number.isFinite(days) || days === 0 || !Number.isInteger(days * 2))
+      ) {
         return { ok: false, failure: "notHalves" };
+      }
+      if (
+        minutes !== undefined &&
+        (!Number.isInteger(minutes) || minutes === 0)
+      ) {
+        return { ok: false, failure: "notWholeMinutes" };
       }
       const reason = input.reason.trim();
       if (reason === "") return { ok: false, failure: "noReason" };
@@ -582,6 +621,10 @@ export function createEntitlementsData(
       if (!counted) {
         return { ok: false, failure: "typeNotCounted" };
       }
+      const inHours = unitOf(offered.settings) === "hours";
+      if (inHours !== (minutes !== undefined)) {
+        return { ok: false, failure: "wrongUnit" };
+      }
       const year =
         leaveYearOn(policy.leaveYear, today) +
         (input.leaveYear === "next" ? 1 : 0);
@@ -601,7 +644,9 @@ export function createEntitlementsData(
           id: newId(),
           workerId: input.workerId,
           typeId: input.typeId,
-          days,
+          ...(minutes !== undefined
+            ? { unit: "hours", days: null, minutes }
+            : { days: days! }),
           reason,
           leaveYearStart,
           madeBy: author,
@@ -658,7 +703,7 @@ export function createEntitlementsData(
           if (fixed.allowance === null) {
             return { ok: false, failure: "noLimit" };
           }
-          if (fixed.unit === "weeks" && !Number.isInteger(amount)) {
+          if (fixed.unit !== "days" && !Number.isInteger(amount)) {
             return { ok: false, failure: "notWhole" };
           }
         }
@@ -676,7 +721,10 @@ export function createEntitlementsData(
             id: newId(),
             arrivalId: input.arrivalId,
             typeId: input.typeId,
-            amount: amount === null ? null : String(amount),
+            // In minutes where the Arrival fixed hours.
+            ...(fixed.unit === "hours"
+              ? { unit: "hours", amount: null, amountMinutes: amount }
+              : { amount: amount === null ? null : String(amount) }),
             extensionDays: extension,
             reason,
             madeBy: author,

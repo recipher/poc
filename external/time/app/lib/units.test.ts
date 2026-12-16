@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { hoursText } from "./policies.ts";
-import { countedText, weeksAndDaysOf } from "./units.ts";
+import { countedText, hoursAndMinutesOf, weeksAndDaysOf } from "./units.ts";
 
 describe("an amount counted for an Arrival", () => {
   it("reads in weeks and days for leave counted in weeks, never rounded", () => {
@@ -59,5 +59,20 @@ describe("weeks and days as typed", () => {
     expect(weeksAndDaysOf("two", "", true)).toBeUndefined();
     expect(weeksAndDaysOf("1.5", "", true)).toBeUndefined();
     expect(weeksAndDaysOf("1", "-2", true)).toBeUndefined();
+  });
+});
+
+describe("hours and minutes as typed", () => {
+  it("reads both signed alike as whole minutes", () => {
+    expect(hoursAndMinutesOf("1", "30")).toBe(90);
+    expect(hoursAndMinutesOf("-1", "-30")).toBe(-90);
+    expect(hoursAndMinutesOf("", "-45")).toBe(-45);
+    expect(hoursAndMinutesOf("", "")).toBe(0);
+  });
+
+  it("reads nothing from parts of a minute, 60 minutes or more, or mixed signs", () => {
+    expect(hoursAndMinutesOf("1.5", "")).toBeUndefined();
+    expect(hoursAndMinutesOf("1", "60")).toBeUndefined();
+    expect(hoursAndMinutesOf("1", "-30")).toBeUndefined();
   });
 });

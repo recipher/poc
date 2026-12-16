@@ -42,6 +42,7 @@ interface PolicyTypeRow {
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
+  proRate: boolean | null;
 }
 
 /** A `policy_type_protectors` row as the database gives it. */
@@ -62,10 +63,9 @@ const amountOf = (
 /**
  * How a Type counts, from its `policy_types` row, its amounts in its unit:
  * in hours from the minutes columns, else the day (or week) columns. A
- * row counting per Arrival, the one with a Window, always has a unit. One
- * counting per Leave year with none counts in days, as its amounts are, so
- * it never inherits hours with an amount in days; not counting, it
- * inherits.
+ * row counting per Arrival, the one with a Window, always has a unit. A
+ * row with no unit leaves it to the layers above, its amounts in whichever
+ * columns it set, the unit they came to when it was written (ADR 0086).
  */
 function countingOf(
   row: PolicyTypeRow,
@@ -98,16 +98,18 @@ function countingOf(
       ? doesNotCount
       : { ...doesNotCount, unit: row.unit };
   }
+  const minutes = inHours || (row.unit === null && row.allowance === null);
   return {
     per: "leaveYear",
-    ...(inHours && { unit: "hours" as const }),
-    allowance: amountOf(inHours, row.allowance, row.allowanceMinutes)!,
+    ...(row.unit !== null && { unit: inHours ? "hours" : "days" }),
+    allowance: amountOf(minutes, row.allowance, row.allowanceMinutes)!,
     carryOver: {
-      cap: amountOf(inHours, row.carryOverCap, row.carryOverCapMinutes),
+      cap: amountOf(minutes, row.carryOverCap, row.carryOverCapMinutes),
       expiryMonths: row.carryOverExpiryMonths,
       deficitCarries: row.carryOverDeficit,
       protectedBy: protectorsFromRows(protectors),
     },
+    ...(row.proRate !== null && { proRate: row.proRate }),
   };
 }
 
@@ -153,6 +155,8 @@ export const policyColumns = [
   "timesheet",
   "timesheetFrom",
   "standardDayMinutes",
+  "fullTimeWeekDays",
+  "fullTimeWeekMinutes",
   "removed",
 ] as const;
 
@@ -168,8 +172,19 @@ export type PolicyRow = {
   timesheet: TimesheetState | null;
   timesheetFrom: string | null;
   standardDayMinutes: number | null;
+  fullTimeWeekDays: number | null;
+  fullTimeWeekMinutes: number | null;
   removed: boolean;
 };
+
+/** A Policy's Full-time week, from its row: `null` when it leaves it blank. */
+export const fullTimeWeekOf = ({
+  fullTimeWeekDays,
+  fullTimeWeekMinutes,
+}: Pick<PolicyRow, "fullTimeWeekDays" | "fullTimeWeekMinutes">) =>
+  fullTimeWeekDays === null || fullTimeWeekMinutes === null
+    ? null
+    : { days: fullTimeWeekDays, minutes: fullTimeWeekMinutes };
 
 /** A Policy's Holidays, from its row: `null` when it leaves them unset. */
 export function holidaysOf({
@@ -223,6 +238,7 @@ export function policyOf(
     holidays: holidaysOf(row),
     timesheet: timesheetOf(row),
     standardDay: row.standardDayMinutes,
+    fullTimeWeek: fullTimeWeekOf(row),
   };
 }
 

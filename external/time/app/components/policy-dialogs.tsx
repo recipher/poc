@@ -24,6 +24,7 @@ import type {
   ResolvedTimesheet,
 } from "../lib/effective-policy";
 import { arrivalLessThan, windowExampleText } from "../lib/arrivals";
+import { standardDayMinutes } from "../lib/working-days";
 import {
   byCounting,
   carryOverExample,
@@ -65,9 +66,14 @@ import {
   amountText,
   conversionText,
   convertedAmount,
+  proRateExample,
+  fullTimeWeekText,
+  type FullTimeWeek,
   unitHints,
   unitNames,
   unitOf,
+  countsInHours,
+  inheritUnit,
   type DayUnit,
   type Unit,
 } from "../lib/policies";
@@ -273,7 +279,8 @@ export function TypeSettingsDialog({
   open,
   onOpenChange,
   check,
-  standardDay = 480,
+  standardDay = standardDayMinutes,
+  fullTimeWeek = null,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -292,6 +299,11 @@ export function TypeSettingsDialog({
    * are converted at to suggest them.
    */
   standardDay?: number;
+  /**
+   * The Full-time week the Policy's stack sets, or `null` for the Working
+   * week × Standard day, which its pro-rating example is worked against.
+   */
+  fullTimeWeek?: FullTimeWeek | null;
 }) {
   const close = () => onOpenChange(false);
   const isDefault = policy.country === null;
@@ -321,6 +333,7 @@ export function TypeSettingsDialog({
           close={close}
           check={check}
           standardDay={standardDay}
+          fullTimeWeek={fullTimeWeek}
         />
       )}
     </FormDialog>
@@ -375,6 +388,7 @@ function TypeSettingsForm({
   close,
   check,
   standardDay,
+  fullTimeWeek,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -383,6 +397,7 @@ function TypeSettingsForm({
   close: () => void;
   check?: FormCheck<TypeSettings>;
   standardDay: number;
+  fullTimeWeek: FullTimeWeek | null;
 }) {
   const id = useId();
   const { fetcher, saving, errors, values } = useDialogForm(close, check);
@@ -416,8 +431,30 @@ function TypeSettingsForm({
   const days =
     values?.backdatingDays ??
     (typeof initial.backdating === "number" ? String(initial.backdating) : "7");
+  // A Policy below the Default may leave the unit to the layers above,
+  // its amounts then in the one they come to; one set up in one go says
+  // its own.
+  const inheritable = policy.country !== null && !check;
+  const inherited: DayUnit =
+    above && countsInHours(above.settings) ? "hours" : "days";
+  const ownInherits =
+    entry !== undefined &&
+    entry !== "withdrawn" &&
+    entry.counting.per !== "arrival" &&
+    entry.counting.unit == null;
+  /** The unit the Policy's own amounts, or the layer above's, are in. */
+  const ownUnit = ownInherits ? inherited : unitOf(initial);
+  const [inherits, setInherits] = useState(
+    values
+      ? values.unit === inheritUnit
+      : inheritable &&
+          initial.counting.per !== "arrival" &&
+          (ownInherits || entry === undefined || entry === "withdrawn"),
+  );
   const [unit, setUnit] = useState<Unit>(
-    (values?.unit as Unit | undefined) ?? unitOf(initial),
+    values?.unit === inheritUnit
+      ? ((values.inheritedUnit as DayUnit | undefined) ?? inherited)
+      : ((values?.unit as Unit | undefined) ?? ownUnit),
   );
   const abovePerYear =
     above &&
@@ -434,25 +471,25 @@ function TypeSettingsForm({
       arrival: (counting) => counting,
     });
   /**
-   * What a Leave year's amounts start as in `inUnit`: the layer above's,
-   * or what the Policy sets, where either is in it; blank otherwise, as
+   * What a Leave year's amounts start as in `inUnit`: what the Policy
+   * sets, or the layer above's, where either is in it; blank otherwise, as
    * an amount is never carried across units.
    */
   const perYearIn = (inUnit: Unit) =>
-    abovePerYear && unitOf(above!.settings) === inUnit
-      ? abovePerYear
-      : perYear && unitOf(initial) === inUnit
-        ? perYear
+    perYear && ownUnit === inUnit
+      ? perYear
+      : abovePerYear && unitOf(above!.settings) === inUnit
+        ? abovePerYear
         : undefined;
   /** As `perYearIn`, for a Type counted per Arrival, and whether it's blank. */
   const arrivalIn = (
     inUnit: Unit,
   ): { setting: ArrivalSetting; blank: boolean } => {
     const from =
-      aboveArrival?.unit === inUnit
-        ? aboveArrival
-        : perArrival?.unit === inUnit
-          ? perArrival
+      perArrival?.unit === inUnit
+        ? perArrival
+        : aboveArrival?.unit === inUnit
+          ? aboveArrival
           : freshArrival.unit === inUnit && !perArrival && !aboveArrival
             ? freshArrival
             : undefined;
@@ -476,28 +513,53 @@ function TypeSettingsForm({
         }
       : typedOf(perYear?.allowance ?? 0, unit),
   );
-  /** Changes the unit, its amounts starting afresh in it (`perYearIn`). */
-  const changeUnit = (next: Unit) => {
+  /**
+   * Changes the unit, or with `inheriting` leaves it to the layers above,
+   * its amounts starting afresh in it (`perYearIn`).
+   */
+  const changeUnit = (next: Unit, inheriting = false) => {
+    setInherits(inheriting);
     setUnit(next);
     setAllowance(typedOf(perYearIn(next)?.allowance, next));
   };
   const changeCounts = (next: CountingPer) => {
     setCounts(next);
     if (next === "arrival" && counts !== "arrival") {
+      setInherits(false);
       setUnit((perArrival ?? aboveArrival ?? freshArrival).unit);
     } else if (next !== "arrival" && unit === "weeks") {
       changeUnit("days");
     }
   };
-  // Where the layers above count it the same way in another unit, its
-  // amounts are said afresh, in an amber box, with suggestions.
+  // Where the layers above count it the same way in another unit, or with
+  // none above, the Policy itself until now, its amounts are said afresh,
+  // in an amber box, with suggestions.
+  const reference = above
+    ? { settings: above.settings, unit: unitOf(above.settings) }
+    : entry !== undefined && entry !== "withdrawn"
+      ? { settings: entry, unit: ownUnit }
+      : undefined;
+  const referencePerYear =
+    reference &&
+    byCounting(reference.settings.counting, {
+      none: () => undefined,
+      leaveYear: (counting) => counting,
+      arrival: () => undefined,
+    });
+  const referenceArrival =
+    reference &&
+    byCounting(reference.settings.counting, {
+      none: () => undefined,
+      leaveYear: () => undefined,
+      arrival: (counting) => counting,
+    });
   const aboveAmounts =
     counts === "leaveYear"
-      ? abovePerYear
+      ? referencePerYear
       : counts === "arrival"
-        ? aboveArrival
+        ? referenceArrival
         : undefined;
-  const aboveUnit = above && unitOf(above.settings);
+  const aboveUnit = reference?.unit;
   const restating =
     aboveAmounts !== undefined && aboveUnit !== undefined && aboveUnit !== unit;
   const suggest = (amount: number | null | undefined) =>
@@ -508,6 +570,11 @@ function TypeSettingsForm({
         }
       : undefined;
   const allowanceSuggestion = suggest(aboveAmounts?.allowance);
+  const [proRate, setProRate] = useState(
+    values
+      ? values.proRate !== undefined
+      : (perYear ?? abovePerYear)?.proRate !== false,
+  );
   const legend = `${id}-counts`;
   const unitLegend = `${id}-unit`;
 
@@ -564,6 +631,25 @@ function TypeSettingsForm({
           <legend id={unitLegend} className="mb-1.5 text-sm font-medium">
             Counted in
           </legend>
+          {inheritable && counts !== "arrival" && (
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="unit"
+                value={inheritUnit}
+                className={tickClass}
+                checked={inherits}
+                onChange={() => changeUnit(inherited, true)}
+              />
+              As the layers above: {unitNames[inherited]}
+              <span className="text-xs text-muted-foreground">
+                Left to them, days where they say none
+              </span>
+            </label>
+          )}
+          {inherits && counts !== "arrival" && (
+            <input type="hidden" name="inheritedUnit" value={inherited} />
+          )}
           {(counts === "arrival"
             ? (["days", "hours", "weeks"] as const)
             : (["days", "hours"] as const)
@@ -574,7 +660,7 @@ function TypeSettingsForm({
                 name="unit"
                 value={value}
                 className={tickClass}
-                checked={unit === value}
+                checked={unit === value && !(inherits && counts !== "arrival")}
                 onChange={() => changeUnit(value)}
               />
               {unitNames[value]}
@@ -657,23 +743,24 @@ function TypeSettingsForm({
                 "rounded-md border border-amber-300 bg-amber-50 p-3 dark:bg-amber-950/30",
             )}
           >
-            {restating && above && aboveAmounts && (
+            {restating && aboveAmounts && (
               <p className="text-sm">
-                {above.from.name} gives{" "}
-                {abovePerYear && counts === "leaveYear"
-                  ? `${amountText(abovePerYear.allowance, aboveUnit)} a year, ${
-                      abovePerYear.carryOver.cap === null
+                {above ? `${above.from.name} gives` : "Now it gives"}{" "}
+                {referencePerYear && counts === "leaveYear"
+                  ? `${amountText(referencePerYear.allowance, aboveUnit)} a year, ${
+                      referencePerYear.carryOver.cap === null
                         ? "carrying nothing over"
-                        : `carrying over up to ${amountText(abovePerYear.carryOver.cap, aboveUnit)}`
+                        : `carrying over up to ${amountText(referencePerYear.carryOver.cap, aboveUnit)}`
                     }`
-                  : aboveArrival!.allowance === null
+                  : referenceArrival!.allowance === null
                     ? "no limit but the Window"
-                    : `${amountText(aboveArrival!.allowance, aboveUnit)} an Arrival`}
-                . Counted in {unit}, this Policy says its own{" "}
+                    : `${amountText(referenceArrival!.allowance, aboveUnit)} an Arrival`}
+                . Counted in {unit},{" "}
+                {above ? "this Policy says its own " : "it says its "}
                 {counts === "leaveYear"
                   ? "Allowance and Carry-over cap"
                   : "Allowance"}
-                .
+                {above ? "" : " afresh"}.
               </p>
             )}
             {counts === "leaveYear" && (
@@ -709,6 +796,30 @@ function TypeSettingsForm({
                     />
                   )}
                 </div>
+                <div className="flex flex-col gap-1">
+                  <input type="hidden" name="proRateShown" value="on" />
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      name="proRate"
+                      className={tickClass}
+                      checked={proRate}
+                      onChange={(event) => setProRate(event.target.checked)}
+                    />
+                    Pro-rate by Working pattern
+                  </label>
+                  <p className="pl-6 text-xs text-muted-foreground">
+                    {proRateExample({
+                      proRate,
+                      allowance: Number.isFinite(amountOf(allowance, unit))
+                        ? amountOf(allowance, unit)
+                        : undefined,
+                      unit: unit === "hours" ? "hours" : "days",
+                      fullTimeWeek,
+                      standardDay,
+                    })}
+                  </p>
+                </div>
                 <CarryOverFields
                   key={unit}
                   initial={
@@ -725,7 +836,7 @@ function TypeSettingsForm({
                   errors={errors}
                   allowance={amountOf(allowance, unit)}
                   unit={unit === "hours" ? "hours" : "days"}
-                  suggestion={suggest(abovePerYear?.carryOver.cap)}
+                  suggestion={suggest(referencePerYear?.carryOver.cap)}
                 />
               </>
             )}
@@ -1671,6 +1782,145 @@ function StandardDayForm({
 }
 
 /**
+ * Sets what `policy` takes as full-time, days a week and hours a week
+ * together, which Working patterns are measured against to pro-rate an
+ * Allowance. Both blank leave it to the layer above, or, where none sets
+ * it, the Working week × Standard day.
+ */
+export function FullTimeWeekDialog({
+  policy,
+  above,
+  open,
+  onOpenChange,
+}: {
+  policy: NamedPolicy;
+  /**
+   * What the layers above make it, the Policy that says so, and their
+   * Standard day, for the Working week × Standard day where none does.
+   */
+  above:
+    | {
+        fullTimeWeek: FullTimeWeek | null;
+        from: NamedPolicy | undefined;
+        standardDay: number;
+      }
+    | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const close = () => onOpenChange(false);
+  const meaning =
+    "What a Working pattern is measured against to pro-rate an Allowance: days a week for Types counted in days, hours a week for those in hours.";
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Full-time week in ${titleName(policy)}`}
+      description={
+        above
+          ? `${meaning} ${
+              above.from
+                ? `${above.from.name} gives ${fullTimeWeekText(above.fullTimeWeek, above.standardDay)}.`
+                : `Unset, it’s the ${fullTimeWeekText(null, above.standardDay)}.`
+            }`
+          : `${meaning} Unset, it’s each Country’s Working week × the Standard day.`
+      }
+    >
+      {open && (
+        <FullTimeWeekForm fullTimeWeek={policy.fullTimeWeek} close={close} />
+      )}
+    </FormDialog>
+  );
+}
+
+/** The form inside `FullTimeWeekDialog`. */
+function FullTimeWeekForm({
+  fullTimeWeek,
+  close,
+}: {
+  /** The Policy's own Full-time week, if it sets one. */
+  fullTimeWeek: FullTimeWeek | null;
+  close: () => void;
+}) {
+  const id = useId();
+  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const field = (
+    name: "days" | "hours" | "minutes",
+    label: string,
+    max: number,
+    value: string,
+  ) => (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={`${id}-${name}`} className="text-sm font-medium">
+        {label}
+      </label>
+      <Input
+        id={`${id}-${name}`}
+        name={name}
+        type="number"
+        min={0}
+        max={max}
+        className="w-20"
+        aria-invalid={errors.fullTimeWeek ? true : undefined}
+        aria-describedby={`${id}-hint`}
+        defaultValue={values?.[name] ?? value}
+      />
+    </div>
+  );
+  const given = (of: (week: FullTimeWeek) => number) =>
+    fullTimeWeek ? String(of(fullTimeWeek)) : "";
+  return (
+    <fetcher.Form
+      method="post"
+      // The action is the authority, its errors shown by the fields.
+      noValidate
+      aria-label="Full-time week"
+      className="flex flex-col gap-4"
+    >
+      <input type="hidden" name="intent" value="set-full-time-week" />
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-medium">Full-time week</legend>
+        <div className="flex items-start gap-3">
+          {field(
+            "days",
+            "Days a week",
+            7,
+            given(({ days }) => days),
+          )}
+          {field(
+            "hours",
+            "Hours",
+            168,
+            given(({ minutes }) => Math.floor(minutes / 60)),
+          )}
+          {field(
+            "minutes",
+            "Minutes",
+            59,
+            given(({ minutes }) => minutes % 60),
+          )}
+        </div>
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          1 to 7 days, and the hours a week they come to. Leave all blank to
+          take the layer above’s.
+        </p>
+        {errors.fullTimeWeek && (
+          <p className="text-xs font-medium text-destructive">
+            {errors.fullTimeWeek}
+          </p>
+        )}
+      </fieldset>
+      <p className="text-xs text-muted-foreground">
+        Allowances pro-rated by Working pattern move at once; nothing already
+        counted changes.
+      </p>
+      <FormError>{errors.form}</FormError>
+      <Buttons saving={saving} onCancel={close} />
+    </fetcher.Form>
+  );
+}
+
+/**
  * Sets what `policy` makes its Workers' Holidays: Fixed, or Floating into
  * one of `types`, those that count against an Entitlement in its stack.
  * Below the Default they can be left to the layer above; in the Default,
@@ -2086,6 +2336,7 @@ export function ProtectedDaysDialog({
         <ProtectedDaysForm
           type={type}
           settings={settings}
+          inherited={above && countsInHours(above.settings) ? "hours" : "days"}
           protectedBy={perYear.carryOver.protectedBy}
           types={types}
           note={note}
@@ -2099,6 +2350,7 @@ export function ProtectedDaysDialog({
 function ProtectedDaysForm({
   type,
   settings,
+  inherited,
   protectedBy,
   types,
   note,
@@ -2106,6 +2358,8 @@ function ProtectedDaysForm({
 }: {
   type: Type;
   settings: TypeSettings;
+  /** The unit the layers above come to, which its amounts are in if it leaves its own to them. */
+  inherited: DayUnit;
   protectedBy: readonly Protector[];
   types: Type[];
   note: string | undefined;
@@ -2133,7 +2387,7 @@ function ProtectedDaysForm({
       other.id !== type.id && (!other.archived || other.id in expiries),
   );
   // The Type's other settings, sent whole as they are.
-  const rest = Object.entries(settingsValues(settings)).filter(
+  const rest = Object.entries(settingsValues(settings, inherited)).filter(
     ([field]) => !field.startsWith(protectorField("")),
   );
   return (

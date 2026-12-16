@@ -373,9 +373,10 @@ describe("what a change to a Worker's pattern does", () => {
       await dialog.findByText(/Recounts their Time off from/),
     ).toHaveTextContent("Recounts their Time off from 21 Dec 2026.");
     const balance = dialog.getByRole("row", { name: /Annual leave 2027/ });
-    expect(balance).toHaveTextContent("25 days");
+    // 25 pro-rated to 4 days of 5 for all of 2027.
+    expect(balance).toHaveTextContent("25 days → 20 days");
     expect(balance).toHaveTextContent("5 days → 4 days");
-    expect(balance).toHaveTextContent("20 days → 21 days");
+    expect(balance).toHaveTextContent("20 days → 16 days");
     const recounted = dialog.getByRole("list", { name: "Time off recounted" });
     expect(recounted).toHaveTextContent(
       "Annual leave, 11 Jan 2027 to 15 Jan 2027 (Approved)5 days → 4 days",
@@ -419,7 +420,8 @@ describe("what a change to a Worker's pattern does", () => {
     );
     expect(
       dialog.getByRole("row", { name: /Annual leave 2027/ }),
-    ).toHaveTextContent("1 day → −11 days");
+      // 25 pro-rated to 4 of Nepal's 6 days, 17, less 24; then 25 less 36.
+    ).toHaveTextContent("−7 days → −11 days");
     expect(dialog.getByText(/A Balance goes below nothing/)).toBeVisible();
 
     const remove = dialog.getByRole("button", { name: "Remove" });
@@ -495,9 +497,10 @@ describe("what a change to a Worker's pattern does", () => {
     const balance = await dialog.findByRole("row", {
       name: /Hourly leave 2027/,
     });
-    expect(balance).toHaveTextContent("150h 15m");
+    // Pro-rated to 30h of 40h: 112h 41m 15s, up to the minute.
+    expect(balance).toHaveTextContent("150h 15m → 112h 42m");
     expect(balance).toHaveTextContent("40h → 30h");
-    expect(balance).toHaveTextContent("110h 15m → 120h 15m");
+    expect(balance).toHaveTextContent("110h 15m → 82h 42m");
     expect(
       dialog.getByRole("list", { name: "Time off recounted" }),
     ).toHaveTextContent(

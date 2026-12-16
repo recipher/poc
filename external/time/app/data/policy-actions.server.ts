@@ -8,6 +8,7 @@ import {
   timesheetFields,
   leaveYearFields,
   standardDayFields,
+  fullTimeWeekFields,
   settingsFields,
   typeFields,
   typeNameTaken,
@@ -19,6 +20,7 @@ import { todayContext } from "../lib/today.server";
 import {
   policiesDataContext,
   type HolidaysFloatInto,
+  type UnitInherited,
   type PoliciesData,
 } from "./policies.server";
 import {
@@ -29,6 +31,7 @@ import {
   leaveYearInput,
   policySetupInput,
   standardDayInput,
+  fullTimeWeekInput,
   renameTypeInput,
   typeSettingsInput,
 } from "./policy-input.server";
@@ -46,8 +49,9 @@ const refusals = {
     "An Account Policy may raise its Country’s Timesheet, never lower it",
   standardDayRequired: "The Default Policy always has a Standard day",
   standardDayOutOfRange: policyMessages.standardDay,
+  fullTimeWeekOutOfRange: policyMessages.fullTimeWeek,
   notEmpty:
-    "Only an empty Policy can be removed: hand back its Types, Leave year, Holidays, Timesheet and Standard day, and remove its Account Policies, first",
+    "Only an empty Policy can be removed: hand back its Types, Leave year, Holidays, Timesheet, Standard day and Full-time week, and remove its Account Policies, first",
 } as const;
 
 /** A form's answer, without its `intent`. */
@@ -75,20 +79,35 @@ const holidaysFloatInto = ([first, ...more]: string[]) =>
     ? `The ${first} Policy floats its Holidays into that Type: make them Fixed there, or float them into another Type, first`
     : `The ${first} Policy and ${more.length} more float their Holidays into that Type: make them Fixed there, or float them into another Type, first`;
 
+/**
+ * Why a Type's unit can't change above `policies`, which leave it to the
+ * layers above: the first named, and how many more.
+ */
+const unitInherited = ([first, ...more]: string[]) =>
+  more.length === 0
+    ? `The ${first} Policy takes that Type’s unit from here, its amounts in it: set its own unit there first`
+    : `The ${first} Policy and ${more.length} more take that Type’s unit from here, their amounts in it: set their own unit there first`;
+
 /** Why a write was refused, as its form says it. */
 const refusalText = (
-  result: { ok: false; failure: keyof typeof refusals } | HolidaysFloatInto,
+  result:
+    | { ok: false; failure: keyof typeof refusals }
+    | HolidaysFloatInto
+    | UnitInherited,
 ) =>
   result.failure === "holidaysFloatInto"
     ? holidaysFloatInto(result.policies)
-    : refusals[result.failure];
+    : result.failure === "unitInherited"
+      ? unitInherited(result.policies)
+      : refusals[result.failure];
 
 /** A refusal for the form as a whole, or `ok`. */
 const answerOf = (
   result:
     | { ok: true }
     | { ok: false; failure: keyof typeof refusals }
-    | HolidaysFloatInto,
+    | HolidaysFloatInto
+    | UnitInherited,
 ): Answer =>
   result.ok ? { ok: true } : { errors: { form: refusalText(result) } };
 
@@ -241,6 +260,14 @@ const writes: Record<string, Write> = {
     return answerOf(
       await policies.setStandardDay(policyId, parsed.data, today),
     );
+  },
+  async "set-full-time-week"(policies, values, policyId) {
+    const parsed = fullTimeWeekInput.safeParse(values);
+    if (!parsed.success) {
+      return { errors: fieldErrors(parsed.error, fullTimeWeekFields) };
+    }
+    if (!policyId) return policyGone;
+    return answerOf(await policies.setFullTimeWeek(policyId, parsed.data));
   },
   async "remove-policy"(policies, _values, policyId) {
     if (!policyId) return policyGone;

@@ -98,8 +98,8 @@ describe("a Working pattern Event", () => {
     expect(await workingPatternNotifications(event("added"), users)).toEqual([
       {
         to: "sam@example.com",
-        subject: "Your working pattern",
-        body: "Priya Shah added your working pattern from 1 March 2027, recounting 2 time off.",
+        subject: "Your Working pattern",
+        body: "Priya Shah added your Working pattern from 1 March 2027. 2 of your Time off were Recounted.",
         data: forWorker,
       },
     ]);
@@ -110,12 +110,12 @@ describe("a Working pattern Event", () => {
     [
       "changed",
       { minutes: [480, 480, 480, 480, 0, 0, 0] },
-      "Priya Shah changed your working pattern from 1 March 2027, recounting 2 time off.",
+      "Priya Shah changed your Working pattern from 1 March 2027. 2 of your Time off were Recounted.",
     ],
     [
       "removed",
       { ...fourDays },
-      "Priya Shah removed your working pattern from 1 March 2027, recounting 2 time off.",
+      "Priya Shah removed your Working pattern from 1 March 2027. 2 of your Time off were Recounted.",
     ],
   ] satisfies [
     "changed" | "removed",
@@ -132,7 +132,7 @@ describe("a Working pattern Event", () => {
     expect(told).toEqual([
       {
         to: "sam@example.com",
-        subject: "Your working pattern",
+        subject: "Your Working pattern",
         body,
         data: forWorker,
       },
@@ -152,13 +152,13 @@ describe("a Working pattern Event", () => {
     );
 
     expect(told?.body).toBe(
-      "Priya Shah changed your working pattern, now from 5 April 2027 (was 1 March 2027), recounting 9 time off.",
+      "Priya Shah changed your Working pattern, now from 5 April 2027 (was 1 March 2027). 9 of your Time off were Recounted.",
     );
   });
 
   it.each([
-    [1, "recounting 1 time off"],
-    [0, "recounting no time off"],
+    [1, "1 of your Time off was Recounted"],
+    [0, "None of your Time off was Recounted"],
   ])("counts %d Time off Recounted", async (recounted, words) => {
     const { users } = fga(team);
 
@@ -168,7 +168,7 @@ describe("a Working pattern Event", () => {
     );
 
     expect(told?.body).toBe(
-      `Priya Shah added your working pattern from 1 March 2027, ${words}.`,
+      `Priya Shah added your Working pattern from 1 March 2027. ${words}.`,
     );
   });
 
