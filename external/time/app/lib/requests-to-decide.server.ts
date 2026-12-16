@@ -23,6 +23,8 @@ import {
   blocksOf,
 } from "./arrivals";
 import { countedText } from "./units";
+import { columnDaysOf, spanDaysOf } from "./day-lengths";
+import { type Unit, unitOf } from "./policies";
 import { todayContext } from "./today.server";
 import type { WorkingCalendar } from "./working-days";
 
@@ -91,7 +93,7 @@ export async function requestsToDecideOf(
       carryOvers,
       floatingInto,
       standardDay: policy.standardDay.minutes,
-      proRateBy: proRateByOf(policy, calendar),
+      ...proRateByOf(policy, calendar),
     }),
   );
   return Promise.all(
@@ -106,12 +108,25 @@ export async function requestsToDecideOf(
         ({ typeId }) => typeId === request.typeId,
       );
       const amount = countedText(request.days ?? 0, request.unit);
+      // Its days as columns, for any but leave in weeks.
+      const columnsOf = (unit: Unit) =>
+        unit === "weeks" || request.lastDay === null
+          ? []
+          : columnDaysOf(
+              calendar,
+              spanDaysOf(
+                calendar,
+                { ...request, lastDay: request.lastDay },
+                counted,
+              ),
+            );
       if (arrival && fixed) {
         const asking = request.days ?? 0;
         return {
           ...request,
           colour: colours[request.typeId] ?? 0,
           daysText: amount,
+          columns: columnsOf(fixed.setting.unit),
           arrival: arrivalText(arrival),
           counts: true,
           // Its own days are among the Arrival's Standing Time off already.
@@ -130,10 +145,23 @@ export async function requestsToDecideOf(
         };
       }
       const counts = balances.some(({ type }) => type.id === request.typeId);
+      // Leave not for an Arrival counts in its Type's unit today.
+      const offered = policy.types.find(
+        ({ type }) => type.id === request.typeId,
+      );
+      const unit = offered ? unitOf(offered.settings) : request.unit;
       return {
         ...request,
+        unit,
         colour: colours[request.typeId] ?? 0,
-        daysText: amount,
+        daysText:
+          unit === "hours"
+            ? countedText(
+                counted.reduce((sum, { minutes }) => sum + minutes, 0),
+                unit,
+              )
+            : amount,
+        columns: columnsOf(unit),
         arrival: undefined as string | undefined,
         counts,
         ...leavesText(

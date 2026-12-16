@@ -2,6 +2,7 @@ import { cn } from "@poc/ui/lib/utils";
 
 import {
   addDays,
+  dayMonthText,
   dayNumber,
   dayText,
   isoFrom,
@@ -16,8 +17,14 @@ import {
   stateNames,
   type TimeOffState,
 } from "../lib/time-off";
+import type { Unit } from "../lib/policies";
 import { typeColour } from "../lib/type-colours";
-import { dayOf, type Day, type WorkingCalendar } from "../lib/working-days";
+import {
+  dayLengthOf,
+  dayOf,
+  type Day,
+  type WorkingCalendar,
+} from "../lib/working-days";
 
 /** Standing Time off as the calendar draws it. */
 export interface CalendarTimeOff {
@@ -31,6 +38,11 @@ export interface CalendarTimeOff {
   endsMorning: boolean;
   /** Its Type's place in the palette (`colourIndexes`). */
   colour: number;
+  /**
+   * What its days count: in weeks every day counts, so it fills a day
+   * that isn't a Working day too. Working days where not given.
+   */
+  unit?: Unit;
 }
 
 /** The days picked for new Time off: a first, and a last once clicked. */
@@ -105,23 +117,29 @@ function heldWords({ morning, afternoon }: ReturnType<typeof heldOn>) {
 }
 
 /**
- * What one piece of Time off holds of a day's cell, all of it or half, in
- * its colour. A whole day is one block, so a Requested one's dashed edge
- * goes round the day and never down its middle, through the date.
+ * What one piece of Time off holds of a day's cell, all of it or half its
+ * width, in its colour, as high as the day's length fills it (`height`,
+ * a share of the cell). A whole day is one block, so a Requested one's
+ * dashed edge goes round the day and never down its middle, through the
+ * date.
  */
 function HeldPart({
   piece,
   part,
+  height,
 }: {
   piece: CalendarTimeOff;
   part: "day" | "morning" | "afternoon";
+  height: number;
 }) {
   const colour = typeColour(piece.colour);
   return (
     <span
       aria-hidden
+      data-part={part}
+      style={{ height: percent(height) }}
       className={cn(
-        "absolute inset-y-0",
+        "absolute bottom-0",
         part === "day" && "inset-x-0",
         part === "morning" && "left-0 w-1/2",
         part === "afternoon" && "right-0 w-1/2",
@@ -132,6 +150,9 @@ function HeldPart({
     />
   );
 }
+
+/** A share of a cell, as its height. */
+const percent = (share: number) => `${share * 100}%`;
 
 /** The weekdays' initials, Monday first, as each month heads its columns. */
 const initials = ["M", "T", "W", "T", "F", "S", "S"];
@@ -164,6 +185,13 @@ export function YearCalendar({
   today: string;
   calendar: WorkingCalendar;
 } & CalendarTimeOffProps) {
+  // The longest Working day shown fills its cell; the rest, their share.
+  const longest = Math.max(
+    1,
+    ...eachDay(bounds.start, bounds.end).map((date) =>
+      dayLengthOf(calendar, date),
+    ),
+  );
   return (
     <div className="@container min-w-0 flex-1">
       <div className="grid grid-cols-1 gap-x-6 gap-y-5 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
@@ -174,6 +202,7 @@ export function YearCalendar({
             bounds={bounds}
             today={today}
             calendar={calendar}
+            longest={longest}
             {...timeOff}
           />
         ))}
@@ -202,8 +231,12 @@ function eachDay(first: string, last: string) {
   );
 }
 
-/** What a day is, in words, as hovering it and its label say. */
-function dayWords(day: Day) {
+/**
+ * What a day is, in words, as hovering it and its label say: a day of the
+ * Working week that the Worker's Working pattern doesn't work is "Not a
+ * Working day", not a weekend.
+ */
+function dayWords(day: Day, calendar: WorkingCalendar, date: string) {
   switch (day.kind) {
     case "working":
       if (day.floatingHoliday) {
@@ -213,7 +246,9 @@ function dayWords(day: Day) {
         ? `Working day: ${day.workedHoliday} is a Worked Holiday`
         : "Working day";
     case "weekend":
-      return "Weekend";
+      return calendar.workingWeek.includes(isoWeekdayOf(date))
+        ? "Not a Working day"
+        : "Weekend";
     case "holiday":
       return `${day.name} (Holiday)`;
     case "closure":
@@ -230,6 +265,7 @@ function Month({
   bounds,
   today,
   calendar,
+  longest,
   timeOff = [],
   picked,
   onPickDay,
@@ -239,13 +275,26 @@ function Month({
   bounds: LeaveYearBounds;
   today: string;
   calendar: WorkingCalendar;
+  /** The longest Working day's length, which fills a cell. */
+  longest: number;
 } & CalendarTimeOffProps) {
   const { year, month } = partsOf(first);
   const last = isoFrom(year, month + 1, 0);
   const heading = monthText(first);
+  // A Working pattern coming into force this month, if one does.
+  const starts = calendar.patterns?.find(
+    ({ from }) => from >= first && from <= last,
+  );
   return (
     <section aria-label={heading} className="flex flex-col gap-1.5">
-      <h2 className="text-sm font-medium">{heading}</h2>
+      <div className="flex items-baseline justify-between gap-2">
+        <h2 className="text-sm font-medium">{heading}</h2>
+        {starts && (
+          <span className="text-[11px] text-muted-foreground">
+            Working pattern changes {dayMonthText(starts.from)}
+          </span>
+        )}
+      </div>
       <div
         aria-hidden
         className="grid grid-cols-7 text-center text-xs text-muted-foreground"
@@ -266,24 +315,44 @@ function Month({
           const day = dayOf(calendar, date);
           const held = heldOn(timeOff, date, today);
           const outside = outsideWords(employed, date);
-          const label = `${dayText(date)}: ${dayWords(day)}${heldWords(held)}${outside ? `, ${outside}` : ""}${date === today ? ", today" : ""}`;
+          const label = `${dayText(date)}: ${dayWords(day, calendar, date)}${heldWords(held)}${outside ? `, ${outside}` : ""}${date === today ? ", today" : ""}`;
           const heldWhole = held.morning && held.afternoon;
           const isPicked =
             picked !== undefined &&
             date >= picked.firstDay &&
             date <= (picked.lastDay ?? picked.firstDay);
           const current = date === today ? ("date" as const) : undefined;
+          const fill = dayLengthOf(calendar, date) / longest;
+          // Time off fills only the days it counts: a Working day to its
+          // length, and, in weeks, any other day whole.
+          const drawn = (piece: CalendarTimeOff | undefined) =>
+            piece && (fill > 0 || piece.unit === "weeks") ? piece : undefined;
+          const morning = drawn(held.morning);
+          const afternoon = drawn(held.afternoon);
+          const height = fill > 0 ? fill : 1;
           const content = (
             <>
-              {held.morning && held.morning === held.afternoon ? (
-                <HeldPart piece={held.morning} part="day" />
+              {fill > 0 && (
+                <span
+                  aria-hidden
+                  data-part="length"
+                  style={{ height: percent(fill) }}
+                  className="absolute inset-x-0 bottom-0 bg-muted/60"
+                />
+              )}
+              {morning && morning === afternoon ? (
+                <HeldPart piece={morning} part="day" height={height} />
               ) : (
                 <>
-                  {held.morning && (
-                    <HeldPart piece={held.morning} part="morning" />
+                  {morning && (
+                    <HeldPart piece={morning} part="morning" height={height} />
                   )}
-                  {held.afternoon && (
-                    <HeldPart piece={held.afternoon} part="afternoon" />
+                  {afternoon && (
+                    <HeldPart
+                      piece={afternoon}
+                      part="afternoon"
+                      height={height}
+                    />
                   )}
                 </>
               )}
@@ -385,8 +454,16 @@ export function CalendarKey({
           </>
         )}
         <li className="flex items-center gap-2">
+          <span aria-hidden className="flex h-3 w-4 items-end gap-px">
+            <span className="h-full flex-1 bg-muted" />
+            <span className="h-1/2 flex-1 bg-muted" />
+          </span>
+          A Working day fills its cell to its length, the longest whole, and
+          Time off fills it the same way.
+        </li>
+        <li className="flex items-center gap-2">
           <span className="w-4 text-center text-muted-foreground/50">7</span>
-          Weekend
+          Weekend, or a day the Working pattern doesn’t work
         </li>
         <li className="flex items-center gap-2">
           <span className="relative h-3 w-4 bg-muted">

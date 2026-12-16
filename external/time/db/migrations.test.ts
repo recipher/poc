@@ -318,6 +318,159 @@ describe("the Working patterns table", () => {
   });
 });
 
+describe("amounts that keep their unit", () => {
+  const author = JSON.stringify(SYSTEM);
+  const typeId = "01KH00000000000000000000T1";
+  const carryOverId = "01KH00000000000000000000C1";
+
+  beforeEach(async () => {
+    await sql`truncate carry_over_protected_days, carry_overs cascade`.execute(
+      owner,
+    );
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Annual leave",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  /** Inserts an Adjustment as the App's role does. */
+  const adjustment = (
+    id: string,
+    values: { unit?: string; days?: number; minutes?: number },
+  ) =>
+    sql`insert into adjustments (id, worker_id, type_id, unit, days, minutes, reason, leave_year_start, made_by)
+        values (${id}, 'a-worker', ${typeId}, ${values.unit ?? "days"}, ${values.days ?? null}, ${values.minutes ?? null}, 'Why', '2026-01-01', ${author})`.execute(
+      app,
+    );
+
+  it("holds an Adjustment in days or in hours, by the column of its unit alone", async () => {
+    await adjustment("01KH0000000000000000000AD1", { days: 1.5 });
+    await adjustment("01KH0000000000000000000AD2", {
+      unit: "hours",
+      minutes: -90,
+    });
+
+    await expect(
+      adjustment("01KH0000000000000000000AD3", { unit: "hours", days: 1 }),
+    ).rejects.toThrow(/adjustments_unit_amount_check/);
+    await expect(
+      adjustment("01KH0000000000000000000AD4", { minutes: 60 }),
+    ).rejects.toThrow(/adjustments_unit_amount_check/);
+    await expect(
+      adjustment("01KH0000000000000000000AD5", { unit: "weeks", days: 1 }),
+    ).rejects.toThrow(/check/);
+    await expect(
+      adjustment("01KH0000000000000000000AD6", { unit: "hours", minutes: 0 }),
+    ).rejects.toThrow(/check/);
+  });
+
+  /** Inserts a Carry-over in hours as the App's role does. */
+  const inHours = (values: Record<string, number | null>) =>
+    app
+      .insertInto("carryOvers")
+      .values({
+        id: carryOverId,
+        workerId: "a-worker",
+        typeId,
+        yearFirstDay: "2026-01-01",
+        yearLastDay: "2026-12-31",
+        anchor: "2027-01-01",
+        expiryMonths: 3,
+        deficitCarries: false,
+        unit: "hours",
+        cap: null,
+        allowance: null,
+        leftOver: null,
+        days: null,
+        protectedDays: null,
+        capMinutes: 300,
+        allowanceMinutes: 11250,
+        leftOverMinutes: 600,
+        minutes: 300,
+        protectedMinutes: 0,
+        ...values,
+      })
+      .execute();
+
+  it("holds a Carry-over in hours in its minutes columns, its days carried their carry sum", async () => {
+    await inHours({});
+
+    expect(
+      await owner
+        .selectFrom("carryOvers")
+        .select(["unit", "capMinutes", "minutes", "days"])
+        .execute(),
+    ).toEqual([{ unit: "hours", capMinutes: 300, minutes: 300, days: null }]);
+  });
+
+  it("refuses a Carry-over in hours with an amount in days, or minutes carried past its cap", async () => {
+    await expect(inHours({ leftOver: 1 })).rejects.toThrow(
+      /carry_overs_unit_amounts_check/,
+    );
+    await expect(inHours({ minutes: 400 })).rejects.toThrow(
+      /carry_overs_carry_sum_minutes_check/,
+    );
+    await expect(inHours({ leftOverMinutes: null })).rejects.toThrow(
+      /carry_overs_unit_amounts_check/,
+    );
+  });
+
+  it("holds a Carry-over's Protected day part in hours in its minutes columns alone", async () => {
+    await inHours({ leftOverMinutes: 900, protectedMinutes: 600 });
+    const part = (values: Record<string, number | null>) =>
+      app
+        .insertInto("carryOverProtectedDays")
+        .values({
+          id: "01KH0000000000000000000PD1",
+          carryOverId,
+          protectorTypeId: typeId,
+          passing: false,
+          unit: "hours",
+          days: null,
+          coveredMinutes: 2400,
+          coveredInWeeksMinutes: 0,
+          minutes: 600,
+          ...values,
+        })
+        .execute();
+
+    await expect(part({ covered: 5 })).rejects.toThrow(
+      /carry_over_protected_days_unit_amounts_check/,
+    );
+    await expect(part({ coveredMinutes: null })).rejects.toThrow(
+      /carry_over_protected_days_part_check/,
+    );
+    await part({});
+  });
+
+  it("holds an Adjustment to an Arrival in hours in minutes alone", async () => {
+    const amount = (
+      unit: string,
+      amount: number | null,
+      minutes: number | null,
+    ) =>
+      sql`insert into arrival_adjustments (id, arrival_id, type_id, unit, amount, amount_minutes, reason, made_by)
+          values ('01KH0000000000000000000AA1', 'an-arrival', ${typeId}, ${unit}, ${amount}, ${minutes}, 'Why', ${author})`.execute(
+        owner,
+      );
+    // Without its Arrival, the foreign key refuses it last: the unit check first.
+    await expect(amount("hours", 1, null)).rejects.toThrow(
+      /arrival_adjustments_unit_amount_check/,
+    );
+    await expect(amount("days", null, 60)).rejects.toThrow(
+      /arrival_adjustments_unit_amount_check/,
+    );
+    await expect(amount("hours", null, 60)).rejects.toThrow(/fkey/);
+  });
+});
+
 describe("a Policy's Full-time week and Pro-rate setting", () => {
   /** Sets the Default's Full-time week as the App's role does. */
   const setDefault = (days: number | null, minutes: number | null) =>

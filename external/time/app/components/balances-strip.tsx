@@ -15,7 +15,7 @@ import {
 } from "../lib/balances";
 import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
-import { amountText, hoursText } from "../lib/policies";
+import { amountText, type DayUnit, hoursText } from "../lib/policies";
 import { typeColour } from "../lib/type-colours";
 import { ArrivalCard, type ShownArrivalCard } from "./arrival-card";
 
@@ -141,7 +141,9 @@ function BalanceCard({
               {figure(taken)} taken · {figure(booked)} booked ·{" "}
               {figure(awaiting)} awaiting a decision
             </span>
-            {balance.yearEnd && <YearEndRow yearEnd={balance.yearEnd} />}
+            {balance.yearEnd && (
+              <YearEndRow yearEnd={balance.yearEnd} unit={balance.unit} />
+            )}
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="gap-2">
@@ -260,8 +262,8 @@ function SplitRows({
  * What the year's end does to a Balance, in a row: a forecast, as the
  * Policy stands, or, once ended, what did.
  */
-function YearEndRow({ yearEnd }: { yearEnd: YearEnd }) {
-  const { when, what, detail } = yearEndText(yearEnd);
+function YearEndRow({ yearEnd, unit }: { yearEnd: YearEnd; unit: DayUnit }) {
+  const { when, what, detail } = yearEndText(yearEnd, unit);
   return (
     <span className="text-xs">
       <span className="font-medium">{when}</span> <span>{what}</span>

@@ -124,18 +124,3 @@ export const fullTimeWeekOf = (
     days: workingWeek.length,
     minutes: workingWeek.length * standardDay,
   };
-
-/**
- * A Worker's average working day under `pattern`, in minutes: its cycle's
- * total length over its days worked, or their Standard day with none. What
- * converts an amount between days and hours on a date `pattern` is in
- * force.
- */
-export const averageWorkingDay = (
-  pattern: Pick<WorkingPattern, "minutes"> | undefined,
-  standardDay: number,
-) => {
-  if (!pattern) return standardDay;
-  const worked = pattern.minutes.filter((minutes) => minutes > 0).length;
-  return worked === 0 ? standardDay : totalOf(pattern.minutes) / worked;
-};

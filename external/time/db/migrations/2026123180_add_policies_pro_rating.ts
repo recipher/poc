@@ -14,6 +14,14 @@ const carrySumAfterProtected = sql`case
   else least(left_over - protected_days, cap)
 end`;
 
+/** The carry sum in minutes, of a Carry-over in hours. */
+const carrySumMinutes = sql`case
+  when left_over_minutes < 0
+    then case when deficit_carries then left_over_minutes else 0 end
+  when cap_minutes is null then 0
+  else least(left_over_minutes - protected_minutes, cap_minutes)
+end`;
+
 // Migrations are frozen in time: they use `Kysely<any>` and no App code.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
@@ -75,10 +83,22 @@ export async function up(db: Kysely<any>): Promise<void> {
           and days <= least(left_over - protected_days, cap))`,
     )
     .execute();
+  // And so for a Carry-over in hours.
+  await sql`alter table carry_overs
+    drop constraint carry_overs_carry_sum_minutes_check,
+    add constraint carry_overs_carry_sum_minutes_check check (minutes = 0
+      or minutes = ${carrySumMinutes}
+      or (left_over_minutes > 0 and cap_minutes is not null and minutes > 0
+        and minutes <= least(left_over_minutes - protected_minutes,
+          cap_minutes)))`.execute(db);
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function down(db: Kysely<any>): Promise<void> {
+  await sql`alter table carry_overs
+    drop constraint carry_overs_carry_sum_minutes_check,
+    add constraint carry_overs_carry_sum_minutes_check
+      check (minutes = 0 or minutes = ${carrySumMinutes})`.execute(db);
   await db.schema
     .alterTable("carry_overs")
     .dropConstraint("carry_overs_carry_sum_check")
