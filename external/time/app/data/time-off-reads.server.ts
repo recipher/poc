@@ -41,6 +41,7 @@ import {
   type TimeOff,
   type OverlappingTimeOff,
   type TimeOffWorker,
+  minutesOf,
   totalOf,
   spansOf,
   timeOffQuery,
@@ -51,6 +52,8 @@ import {
 export interface OpenSoFar {
   /** The Working days it counts so far, through today. */
   soFar: number;
+  /** Their minutes, for a Type counted in hours. */
+  soFarMinutes: number;
   /** The Standing Time off it runs into so far, whose days it doesn't count. */
   runsInto: OverlappingTimeOff[];
 }
@@ -312,6 +315,7 @@ export function createTimeOffReads(
           ? {
               open: {
                 soFar: Number(row.days ?? 0) + totalOf(since.days),
+                soFarMinutes: minutesOf(counted) + minutesOf(since.days),
                 runsInto: since.runsInto,
               },
             }

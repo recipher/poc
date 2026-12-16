@@ -1053,6 +1053,46 @@ describe("a Type counted in hours", () => {
       ),
     ).toBeVisible();
   });
+
+  it("opens Open Absence with what it counts so far in hours", async () => {
+    await hourly();
+    const country = (await policies.policiesInUse()).find(
+      ({ country }) => country === "DO",
+    )!;
+    const added = await policies.addType({
+      name: "Hourly sickness",
+      family: "absence",
+    });
+    if (!added.ok) throw new Error("Hourly sickness was refused");
+    await policies.setPolicyType(country.id, added.value.id, {
+      approval: false,
+      backdating: "unlimited",
+      counting: {
+        per: "leaveYear",
+        unit: "hours",
+        allowance: 80 * 60,
+        carryOver: noCarryOver,
+      },
+    });
+    // Wednesday 10 June to Monday 15 June: four 7h 30m days.
+    const open = await timeOff.addOpenAbsence(
+      {
+        workerId: rafael.id,
+        typeId: added.value.id,
+        firstDay: "2026-06-10",
+        startsAfternoon: false,
+      },
+      "2026-06-15",
+    );
+    if (!open.ok) throw new Error(`Refused: ${JSON.stringify(open)}`);
+
+    renderAt(`/my-time-off/2026?timeoff=${open.value.id}`, data, {
+      ...ownerOf(rafael),
+      today: "2026-06-15",
+    });
+
+    expect((await opened()).getByText(/30h so far/)).toBeVisible();
+  });
 });
 
 describe("Balances with a Carry-over", () => {
