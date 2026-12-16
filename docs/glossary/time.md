@@ -49,7 +49,7 @@ _Avoid_: Team (as a group of **Workers**), department, direct reports, my people
 ### Policies
 
 **Policy**:
-The **Types** a group of **Workers** may take, and each one's settings: whether it counts against an **Entitlement**, per **Leave year** or per **Arrival**, with what **Allowance**, and, unless it counts per **Arrival**, whether it needs approval in advance and how far it may be backdated. One that counts per **Leave year** also has how much a **Carry-over** may hold, when it expires, whether a deficit carries over too, and which **Types** give it **Protected days**, each with its own expiry; one that counts per **Arrival** has its unit, its **Window** and the most **Blocks** it may be taken in; it always needs approval, and may be backdated as far as its **Window** goes. It also sets when its **Workers**' **Leave year** starts, whether their **Holidays** are **Fixed** or **Floating**, and their **Timesheet**. It lists only the **Types** it adds to or sets differently from the **Policy** above it. One that lists none and sets no **Leave year**, **Holidays** or **Timesheet** changes nothing for its **Workers**, and an **Administrator** may remove it; the **Default Policy** is never removed.
+The **Types** a group of **Workers** may take, and each one's settings: its **Unit**, whether it counts against an **Entitlement**, per **Leave year** or per **Arrival**, with what **Allowance**, whether that **Allowance** is pro-rated by a **Working pattern**, and, unless it counts per **Arrival**, whether it needs approval in advance and how far it may be backdated. One that counts per **Leave year** also has how much a **Carry-over** may hold, when it expires, whether a deficit carries over too, and which **Types** give it **Protected days**, each with its own expiry; one that counts per **Arrival** has its unit, its **Window** and the most **Blocks** it may be taken in; it always needs approval, and may be backdated as far as its **Window** goes. It also sets when its **Workers**' **Leave year** starts, whether their **Holidays** are **Fixed** or **Floating**, their **Standard day**, their **Full-time week**, and their **Timesheet**. It lists only the **Types** it adds to or sets differently from the **Policy** above it. One that lists none and sets no **Leave year**, **Holidays**, **Standard day**, **Full-time week** or **Timesheet** changes nothing for its **Workers**, and an **Administrator** may remove it; the **Default Policy** is never removed.
 _Avoid_: Plan, scheme, rule set, leave policy
 
 **Default Policy**:
@@ -67,6 +67,24 @@ _Avoid_: Client policy, company policy, custom policy
 **Effective Policy**:
 What a **Worker** may take: their **Account Policy**, **Country Policy** and the **Default Policy** taken together, for the **Worker**'s own **Country**. An **Unallocated** **Worker**'s has no **Account Policy**.
 _Avoid_: Assigned policy, resolved policy, applicable policy
+
+### Working patterns
+
+**Working pattern**:
+A **Worker**'s cycle of one to four weeks, Monday to Sunday, each day with a length in hours and minutes, net of breaks, zero for a day not worked, in force from a date until the next one's. It decides their **Working days** and how long each is, in place of their **Country**'s **Working week**, and stays theirs if they move **Country**. Their **Approvers** set it, never the **Worker**, and nobody while they are **Archived**. Before their first, a **Worker** has the **Working week**, every day of it a **Standard day** long.
+_Avoid_: Schedule (an **Entities** term), rota, roster, shift, work pattern, contracted hours, FTE
+
+**Standard day**:
+How long a **Working day** is for a **Worker** with no **Working pattern** on that date: a length their **Effective Policy** sets, 8h unless a **Policy** says otherwise. It has no dates.
+_Avoid_: Default day, normal hours, day length
+
+**Full-time week**:
+What a **Policy** takes as full-time, in days a week and hours a week, that a **Working pattern** is measured against to pro-rate an **Allowance**. Unless a **Policy** sets one, it is the **Working week** with each day a **Standard day** long.
+_Avoid_: FTE, contracted week, standard week
+
+**Average working day**:
+A **Worker**'s **Working pattern**'s total length divided by the number of its days with a length, or their **Standard day** without one: what converts an amount between days and hours.
+_Avoid_: Day rate, mean day
 
 ### Timesheets
 
@@ -86,8 +104,12 @@ _Avoid_: Rest, pause, lunch
 What a **Worker** marks a day of their **Timesheet** with no **Stretches** that they didn't work, though it needed a record. It is the day's record, kept as **Stretches** are.
 _Avoid_: Day off, absent, zero hours, Time off
 
+**Expected**:
+How long a day of a **Worker**'s **Timesheet** is expected to be: its length on that date, from their **Working pattern** or **Standard day**, less what **Holidays**, **Closures** and **Standing** Time off take of it, a **Half day** off taking half. A day with nothing left expects nothing. It is shown beside what was worked, never compared with it.
+_Avoid_: Target, scheduled hours, contracted hours, owed
+
 **Missing**:
-A day gone of a **Worker**'s **Timesheet** that needs a record and has none: a **Working day** from the date their **Timesheet** became Required, and not before their **Start date**, up to their **Leaving date**, without **Standing** Time off on both of its **Half days**, and with no **Stretch** and not marked **Not worked**. A day covered by Time off that is later **Declined** or **Cancelled** may turn Missing. Days outside a **Worker**'s employment can't be recorded, and days that aren't **Working days** never need a record, though a **Worker** may record them, as they may a day of Time off.
+A day gone of a **Worker**'s **Timesheet** that needs a record and has none: a **Working day**, as their **Working pattern** or **Working week** makes it, from the date their **Timesheet** became Required, and not before their **Start date**, up to their **Leaving date**, without **Standing** Time off on both of its **Half days**, and with no **Stretch** and not marked **Not worked**. A day covered by Time off that is later **Declined** or **Cancelled** may turn Missing. Days outside a **Worker**'s employment can't be recorded, and days that aren't **Working days** never need a record, though a **Worker** may record them, as they may a day of Time off.
 _Avoid_: Gap, outstanding, overdue, unrecorded
 
 **Correction**:
@@ -137,11 +159,15 @@ _Avoid_: Ongoing, indefinite, unending
 ### Counting
 
 **Half day**:
-The morning or the afternoon of a **Working day**, as **Leave** or **Absence** may start or end on one. It counts as half a **Working day**, and belongs to the time off, never to the day: a **Working day** itself has no halves. Time off counted in weeks has none: it's whole days.
+The morning or the afternoon of a **Working day**, as **Leave** or **Absence** may start or end on one. It counts as half a **Working day**, or in hours half that day's length, the morning taking any odd minute, and belongs to the time off, never to the day: a **Working day** itself has no halves. Time off counted in weeks has none: it's whole days.
 _Avoid_: Part day, AM/PM, half holiday
 
+**Unit**:
+What a **Policy** counts a **Type** in: days, where every **Working day** counts one however long it is; hours, where each counts its length; or, for a **Type** counted per **Arrival**, weeks. Every counted day holds both its days and its hours, so a **Balance** reads in its **Type**'s Unit.
+_Avoid_: Measure, basis, counting method
+
 **Recount**:
-Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, or the **Worker**'s own **Country**, **Region** or **Legal Entity** changes, or whether their **Holidays** are **Floating**. Days already past keep the count they had, and Time off counted in weeks is never recounted, as every day of it counts.
+Counting again the **Working days** still to come in a **Worker**'s **Leave** or **Absence**, when a **Holiday**, a **Closure**, a **Worked Holiday**, the **Working week**, their **Standard day**, or the **Worker**'s own **Country**, **Region** or **Legal Entity** changes, or whether their **Holidays** are **Floating**; and every counted day from the earliest date it affects, days gone included, when one of their **Working patterns** is added, changed or removed. Otherwise days already past keep the count they had, and Time off counted in weeks is never recounted, as every day of it counts.
 _Avoid_: Recalculation, adjustment, rebalance
 
 ### Entitlements
@@ -151,7 +177,7 @@ The twelve months a **Worker**'s **Entitlements** run for, starting on the day a
 _Avoid_: Holiday year, plan year, cycle, balance period
 
 **Allowance**:
-What a **Policy** gives of a **Type** for a full **Leave year**, in whole and half **Working days**, or for one **Arrival**, in those or in weeks, where every day counts, **Working day** or not, and seven make a week. Only a **Type** that counts against an **Entitlement** has one, and it may be none at all, leaving the **Entitlement** to **Adjustments**. For an **Arrival** it may be more when two or more children come, or have no limit but the **Window**. It never includes the **Worker**'s **Holidays**: they aren't **Working days**, so a **Policy** giving 28 days a year with the UK's 8 bank holidays among them sets an Allowance of 20. Where they are **Floating**, they are added to an **Entitlement** beside it, not to it.
+What a **Policy** gives of a **Type** for a full **Leave year**, in its **Unit**: whole and half **Working days**, or hours and minutes; or for one **Arrival**, in those or in weeks, where every day counts, **Working day** or not, and seven make a week. Only a **Type** that counts against an **Entitlement** has one, and it may be none at all, leaving the **Entitlement** to **Adjustments**. For an **Arrival** it may be more when two or more children come, or have no limit but the **Window**. It never includes the **Worker**'s **Holidays**: they aren't **Working days**, so a **Policy** giving 28 days a year with the UK's 8 bank holidays among them sets an Allowance of 20. Where they are **Floating**, they are added to an **Entitlement** beside it, not to it.
 _Avoid_: Quota, allocation, accrual, parental allowance (in some **Countries** a payment)
 
 **Window**:
@@ -167,23 +193,23 @@ A **Worker**'s **Holidays** when their **Effective Policy** makes them days off 
 _Avoid_: Mandatory holidays, statutory days off
 
 **Floating Holidays**:
-A **Worker**'s **Holidays** when their **Effective Policy** makes them days to take whenever they like: each is a **Working day**, and as many days as they have Holidays in a **Leave year** are added to the **Entitlement** of one **Type** the **Policy** names. They count every one of their **Country**'s and **Region**'s Holidays observed on a day of their **Working week** between their **Start date** and **Leaving date**, whether their **Legal Entity** works it or not, cut down by nothing else. Their **Legal Entity**'s **Closures** stay days off either way. Holidays are Floating for all of their dates or none.
+A **Worker**'s **Holidays** when their **Effective Policy** makes them days to take whenever they like: each is a **Working day**, and as many days as they have Holidays in a **Leave year** are added to the **Entitlement** of one **Type** the **Policy** names. They count every one of their **Country**'s and **Region**'s Holidays observed on a day their **Working pattern**, or **Working week** without one, works, between their **Start date** and **Leaving date**, each adding a day, or in hours that day's length, whether their **Legal Entity** works it or not, cut down by nothing else. Their **Legal Entity**'s **Closures** stay days off either way. Holidays are Floating for all of their dates or none.
 _Avoid_: Lieu days, bank holiday allowance, PH entitlement, floating days
 
 **Entitlement**:
-What one **Worker** may take of a **Type** in one **Leave year**, or for one **Arrival**. In a **Leave year** it is the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their **Start date** and their **Leaving date**, with their **Floating Holidays** where this is the **Type** they're added to, their **Carry-over** from the year before, less its **Lapse** once it has expired, and their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end is a **Lapse**, apart from what its **Policy** lets carry over. For an **Arrival** it is the **Allowance** the **Arrival** fixed for that **Type**, whole whatever the **Worker**'s **Start date** or **Leaving date**, with its **Adjustments**; it runs across **Leave years**, and what's left when its **Window** ends is a **Lapse**, never a **Carry-over**.
+What one **Worker** may take of a **Type** in one **Leave year**, or for one **Arrival**. In a **Leave year** it is the **Allowance** of their **Effective Policy**, cut down to the part of the **Leave year** between their **Start date** and their **Leaving date**, and, unless its **Policy** says not, pro-rated by their **Working patterns** against its **Full-time week**, never above the **Allowance**, with their **Floating Holidays** where this is the **Type** they're added to, their **Carry-over** from the year before, less its **Lapse** once it has expired, and their **Adjustments**. It is theirs from the start of the **Leave year**, not earned through it, and what's left at the end is a **Lapse**, apart from what its **Policy** lets carry over. For an **Arrival** it is the **Allowance** the **Arrival** fixed for that **Type**, whole whatever the **Worker**'s **Start date** or **Leaving date**, with its **Adjustments**; it runs across **Leave years**, and what's left when its **Window** ends is a **Lapse**, never a **Carry-over**.
 _Avoid_: Allowance (the **Policy**'s figure), accrual, quota
 
 **Adjustment**:
-Days an **Administrator** adds to or takes from one **Worker**'s **Entitlement** for one **Type** in one **Leave year**, or, for a **Type** counted per **Arrival**, for one **Arrival** that has had Time off of that **Type**, in the unit it's counted in, with a reason the **Worker** can read. For an **Arrival** it may instead, or as well, make that **Type**'s **Window** close some weeks and days later; a later one may take that back, but never so that the **Window** closes before its **Policy** had it. A **Leave year** that has ended and has a **Carry-over** takes no new ones: what the **Worker** has is put right in the year they are in. It is countered by another Adjustment, never changed or removed, and making one is not a **Change**: it names its own **Author**.
+Days or hours an **Administrator** adds to or takes from one **Worker**'s **Entitlement** for one **Type** in one **Leave year**, or, for a **Type** counted per **Arrival**, for one **Arrival** that has had Time off of that **Type**, in the **Unit** it's counted in, which it keeps if that **Unit** later changes, with a reason the **Worker** can read. For an **Arrival** it may instead, or as well, make that **Type**'s **Window** close some weeks and days later; a later one may take that back, but never so that the **Window** closes before its **Policy** had it. A **Leave year** that has ended and has a **Carry-over** takes no new ones: what the **Worker** has is put right in the year they are in. It is countered by another Adjustment, never changed or removed, and making one is not a **Change**: it names its own **Author**.
 _Avoid_: Override, correction, carry-over, manual entry
 
 **Carry-over**:
-What's left of one **Worker**'s **Balance** for one **Type** when a **Leave year** ends, taken into the next, as far as their **Effective Policy** allows on the day it's fixed: up to its cap, usable until it expires, with any **Protected days** beyond the cap, and a deficit only where the **Policy** carries one. It expires on a date, the last day its days may be used. The System fixes it when the **Leave year** ends, for a **Worker** still employed the day after, and fixes it again by the same rule and **Allowance** if that year's **Standing** Time off or the **Worker**'s **Start date** or **Leaving date** changes, so a later change to the **Policy** never reaches it or the year it closed. Carried-over days are used before the new year's own, except **Protected days** that outlast it, which are used after. It is not an **Adjustment**: nobody makes it, and an **Administrator** changes what a **Worker** has only with an **Adjustment**.
+What's left of one **Worker**'s **Balance** for one **Type** when a **Leave year** ends, taken into the next, as far as their **Effective Policy** allows on the day it's fixed: up to its cap, usable until it expires, with any **Protected days** beyond the cap, and a deficit only where the **Policy** carries one. It expires on a date, the last day its days may be used. The System fixes it when the **Leave year** ends, for a **Worker** still employed the day after, and fixes it again by the same rule and **Allowance** if that year's **Standing** Time off or the **Worker**'s **Start date** or **Leaving date** changes, so a later change to the **Policy** never reaches it or the year it closed. It keeps the **Unit** it was fixed in. Carried-over days are used before the new year's own, except **Protected days** that outlast it, which are used after. It is not an **Adjustment**: nobody makes it, and an **Administrator** changes what a **Worker** has only with an **Adjustment**.
 _Avoid_: Rollover, carry-forward, banked leave, Adjustment
 
 **Protected days**:
-Days of a **Carry-over** kept beyond its cap, because Time off of a **Type** the **Policy** names, such as maternity leave or sickness, stopped the **Worker** taking them: as many of the days left as the **Working days** that **Standing** Time off covered in the **Leave year** that ended. They have their own expiry, set for that **Type**, and keep that date as they pass from one **Carry-over** to the next. They are never protected twice.
+Days of a **Carry-over** kept beyond its cap, because Time off of a **Type** the **Policy** names, such as maternity leave or sickness, stopped the **Worker** taking them: as many of the days left as the **Working days** that **Standing** Time off covered in the **Leave year** that ended, or in hours as many as it counted. They have their own expiry, set for that **Type**, and keep that date as they pass from one **Carry-over** to the next. They are never protected twice.
 _Avoid_: Protected leave (the leave that protects them), statutory carry-over, frozen days, exempt days
 
 **Lapse**:
@@ -191,5 +217,5 @@ Days a **Worker** loses unused: what's left of an **Entitlement** when its **Lea
 _Avoid_: Forfeit, lost days, expired days, write-off (what happens to a deficit that doesn't carry)
 
 **Balance**:
-What's left of an **Entitlement**: the **Entitlement** less the days of **Standing** Time off: those taken, which are days gone of **Approved** or **Recorded** Time off, those booked, which are its days still to come, and those awaiting a decision, which are **Requested**. It may fall below nothing, and nothing is refused for want of it. One below nothing is a deficit.
+What's left of an **Entitlement**, in its **Type**'s **Unit**: the **Entitlement** less the days or hours of **Standing** Time off: those taken, which are days gone of **Approved** or **Recorded** Time off, those booked, which are its days still to come, and those awaiting a decision, which are **Requested**. It may fall below nothing, and nothing is refused for want of it. One below nothing is a deficit.
 _Avoid_: Remaining, days left (as a term), accrued balance, overdrawn, negative balance

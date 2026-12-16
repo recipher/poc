@@ -2,12 +2,12 @@
 
 What the product tells a **User** about things they may want to know, and how they read it.
 
-Uses **User** from [Identity](identity.md), **App** from [Platform](platform.md), **Owner**, **Author** and **Change** from [Records](records.md), **Administrator** from [Identity](identity.md), **Sync** from [Holidays](holidays.md), and **Settings** from [Identity](identity.md).
+Uses **User** from [Identity](identity.md), **App** from [Platform](platform.md), **Owner**, **Author** and **Change** from [Records](records.md), **Administrator** from [Identity](identity.md), **Sync** from [Holidays](holidays.md), **Settings** from [Identity](identity.md), and **Working pattern** from [Time](time.md).
 
 ## Language
 
 **Notification**:
-A message to one **User** about something they may want to know, from one **App**, which they can read and mark read or unread. A **User** is told about a **Change** to a **Worker** or **Account** they are, or were until that **Change**, the **Owner** of, unless they or **System** are its **Author**. The **Administrator** who started a **Sync** is told when it finishes, whether or not it failed. When a **Worker** asks for **Leave**, the **Account Owner** and **Workforce managers** of their **Account** are told, bar the **Worker** themself, or every **Administrator** when that leaves nobody; and a **Worker** is told of every **Change** another **User** makes to their **Time off**, never **System**'s. The one thing **System** tells a **Worker** is that days of a **Carry-over** are about to **Lapse**, once, before it expires.
+A message to one **User** about something they may want to know, from one **App**, which they can read and mark read or unread. A **User** is told about a **Change** to a **Worker** or **Account** they are, or were until that **Change**, the **Owner** of, unless they or **System** are its **Author**. The **Administrator** who started a **Sync** is told when it finishes, whether or not it failed. When a **Worker** asks for **Leave**, the **Account Owner** and **Workforce managers** of their **Account** are told, bar the **Worker** themself, or every **Administrator** when that leaves nobody; and a **Worker** is told of every **Change** another **User** makes to their **Time off**, never **System**'s, and of every change another **User** makes to their **Working pattern**. The one thing **System** tells a **Worker** is that days of a **Carry-over** are about to **Lapse**, once, before it expires.
 _Avoid_: Alert, message, Event (that goes from **App** to **App**), Nudge (that goes from an **App** to its own pages)
 
 **Inbox**:
