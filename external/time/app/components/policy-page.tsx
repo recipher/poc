@@ -27,6 +27,7 @@ import {
   type Protector,
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
+import { durationText } from "../lib/timesheet";
 import { PolicyGrid } from "./policy-grid";
 
 /** Below `md`, a way back from a Policy to the list of them. */
@@ -216,6 +217,15 @@ function fieldsOf({
       format: (value) => holidaysChangeValue(value, typeNames),
     },
     timesheet: { label: "Timesheet", format: timesheetChangeValue },
+    standardDay: {
+      label: "Standard day",
+      format: (value) =>
+        value === null
+          ? "From the layer above"
+          : typeof value === "number"
+            ? durationText(value)
+            : rawValue(value),
+    },
     name: { label: "Name" },
     family: {
       label: "Family",

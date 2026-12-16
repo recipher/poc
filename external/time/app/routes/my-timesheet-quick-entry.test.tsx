@@ -104,7 +104,9 @@ describe("the Month view", () => {
     expect(days).toHaveLength(31);
     expect(days[0]).toBe("Sun 1 Mar");
     expect(days[30]).toBe("Tue 31 Mar");
-    expect(within(row("Mon 2 Mar")).getByText("8h")).toBeInTheDocument();
+    expect(within(row("Mon 2 Mar")).getAllByRole("cell")[1]).toHaveTextContent(
+      "8h",
+    );
     expect(within(row("Tue 31 Mar")).getByText("3h 30m")).toBeInTheDocument();
     expect(screen.getByRole("row", { name: /^Total/ })).toHaveTextContent(
       "11h 30m",

@@ -141,13 +141,13 @@ describe("the Timesheet export", () => {
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
     expect(await response.clone().text()).toMatch(/^Worker,Worker reference,/);
     expect(
-      (await linesOf(response)).map((line) => line.split(",").slice(3, 9)),
+      (await linesOf(response)).map((line) => line.split(",").slice(3, 11)),
     ).toEqual([
-      ["2026-06-01", "09:00", "17:00", "No", "480", "Recorded"],
-      ["2026-06-02", "", "", "", "", "Missing"],
-      ["2026-06-03", "", "", "", "", "Missing"],
-      ["2026-06-04", "", "", "", "", "Missing"],
-      ["2026-06-05", "", "", "", "", "Missing"],
+      ["2026-06-01", "09:00", "17:00", "No", "480", "480", "480", "Recorded"],
+      ["2026-06-02", "", "", "", "", "", "480", "Missing"],
+      ["2026-06-03", "", "", "", "", "", "480", "Missing"],
+      ["2026-06-04", "", "", "", "", "", "480", "Missing"],
+      ["2026-06-05", "", "", "", "", "", "480", "Missing"],
     ]);
   });
 

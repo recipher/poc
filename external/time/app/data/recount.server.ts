@@ -52,6 +52,7 @@ export const systemCauses = {
   workerArchived: "Worker archived",
   holidaysSwitched: "Holidays switched",
   workingPatternChanged: "Working pattern changed",
+  standardDayChanged: "Standard day changed",
 } as const;
 
 /** A cause System gives. */
@@ -86,15 +87,17 @@ export async function beforeCalendarChange(
  * off changed` in the outbox; one whose total doesn't gets neither. Its
  * state stays, Time off left counting 0 too. Call it after
  * `beforeCalendarChange` and applying the Copy, under the same locks.
- * Resolves to how many it announced.
+ * With `typeIds`, only Time off of those Types. Resolves to how many it
+ * announced.
  */
 export async function recount(
   trx: Transaction<DB>,
   workerIds: readonly string[],
   today: string,
   cause: RecountCause,
+  typeIds?: readonly string[],
 ): Promise<number> {
-  if (workerIds.length === 0) return 0;
+  if (workerIds.length === 0 || typeIds?.length === 0) return 0;
   const rows = await trx
     .selectFrom("timeOff")
     .innerJoin("types", "types.id", "timeOff.typeId")
@@ -103,6 +106,9 @@ export async function recount(
     .where("timeOff.workerId", "in", [...workerIds])
     .where("timeOff.state", "in", standingStates)
     .where("timeOff.lastDay", ">", today)
+    .$if(typeIds !== undefined, (qb) =>
+      qb.where("timeOff.typeId", "in", [...typeIds!]),
+    )
     // Leave counted in weeks counts calendar days: no Recount touches it
     // (ADR 0084).
     .where(({ not, exists, selectFrom }) =>
@@ -149,8 +155,10 @@ export async function recount(
     }
     const beforeDays = totalOf(counted);
     const afterDays = beforeDays - totalOf(toCome) + totalOf(fresh);
-    // A day moved without changing the total leaves no Change.
-    if (afterDays === beforeDays) continue;
+    const beforeMinutes = minutesOf(counted);
+    const afterMinutes = beforeMinutes - minutesOf(toCome) + minutesOf(fresh);
+    // A day moved without changing either total leaves no Change.
+    if (afterDays === beforeDays && afterMinutes === beforeMinutes) continue;
     const after = await trx
       .updateTable("timeOff")
       .set({
@@ -168,6 +176,7 @@ export async function recount(
       afterDays,
       typeName,
       reason: cause,
+      beforeMinutes,
     });
     announced += 1;
   }
@@ -263,6 +272,10 @@ export async function cancelRequested(
   }
   return rows.length;
 }
+
+/** The total minutes of counted days. */
+const minutesOf = (days: readonly { minutes: number }[]) =>
+  days.reduce((total, { minutes }) => total + minutes, 0);
 
 /** The total of counted days. */
 const totalOf = (days: readonly { amount: number }[]) =>
@@ -379,8 +392,10 @@ export async function recountPatternSpan(
     if (before.lastDay === null) continue;
     const beforeDays = totalOf(counted);
     const afterDays = beforeDays - totalOf(held) + totalOf(fresh);
-    // A day moved without changing the total leaves no Change.
-    if (afterDays === beforeDays) continue;
+    const beforeMinutes = minutesOf(counted);
+    const afterMinutes = beforeMinutes - minutesOf(held) + minutesOf(fresh);
+    // A day moved without changing either total leaves no Change.
+    if (afterDays === beforeDays && afterMinutes === beforeMinutes) continue;
     const after = await trx
       .updateTable("timeOff")
       .set({
@@ -398,6 +413,7 @@ export async function recountPatternSpan(
       afterDays,
       typeName,
       reason: systemCauses.workingPatternChanged,
+      beforeMinutes,
     });
     announced += 1;
   }

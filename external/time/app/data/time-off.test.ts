@@ -242,6 +242,7 @@ describe("adding Time off", () => {
             startsAfternoon: false,
             endsMorning: false,
             days: 1,
+            minutes: 480,
             version: 1,
             updatedAt: iso,
             updatedBy: sanneUser,
@@ -1852,6 +1853,82 @@ describe("the minutes each counted day holds", () => {
       { date: "2026-06-11", amount: "0.5", minutes: 240 },
       { date: "2026-06-12", amount: "1.0", minutes: 480 },
       { date: "2026-06-15", amount: "0.5", minutes: 240 },
+    ]);
+  });
+
+  /** The `timeOff` of each Time off Event published, its days and minutes. */
+  const announcedFigures = () =>
+    publisher.published.flatMap((event) =>
+      "timeOff" in event.detail
+        ? [
+            {
+              detailType: event.detailType,
+              days: event.detail.timeOff.days,
+              minutes: event.detail.timeOff.minutes,
+            },
+          ]
+        : [],
+    );
+
+  it("announces Time off added with the sum of its counted days' minutes", async () => {
+    const hannah = worker("Hannah Price");
+    // Monday 24 in the afternoon to Wednesday 26 August in the morning.
+    await added(
+      timeOff(hannah.id, annual.id, "2026-08-24", "2026-08-26", {
+        startsAfternoon: true,
+        endsMorning: true,
+      }),
+    );
+
+    expect(announcedFigures()).toEqual([
+      { detailType: "Time off added", days: 2, minutes: 960 },
+    ]);
+  });
+
+  it("announces Time off changed with its minutes as they now are", async () => {
+    const hannah = worker("Hannah Price");
+    const { id } = await added(
+      timeOff(hannah.id, annual.id, "2026-09-07", "2026-09-07"),
+    );
+
+    await data.changeOwnTimeOff(
+      {
+        ...timeOff(hannah.id, annual.id, "2026-09-07", "2026-09-08", {
+          endsMorning: true,
+        }),
+        id,
+      },
+      today,
+    );
+
+    expect(announcedFigures()).toEqual([
+      { detailType: "Time off added", days: 1, minutes: 480 },
+      { detailType: "Time off changed", days: 1.5, minutes: 720 },
+    ]);
+  });
+
+  it("announces Open Absence with no minutes, then its minutes once it ends", async () => {
+    const emily = worker("Emily Carter");
+    // Reported on Thursday 18 June, from that afternoon.
+    const result = await data.addOpenAbsence(
+      {
+        workerId: emily.id,
+        typeId: sickness.id,
+        firstDay: "2026-06-18",
+        startsAfternoon: true,
+      },
+      "2026-06-18",
+    );
+    const { id } = (result as { value: { id: string } }).value;
+
+    await data.endOpenAbsence(
+      { id, workerId: emily.id, lastDay: "2026-06-22", endsMorning: true },
+      "2026-06-22",
+    );
+
+    expect(announcedFigures()).toEqual([
+      { detailType: "Time off added", days: null, minutes: null },
+      { detailType: "Time off changed", days: 2, minutes: 960 },
     ]);
   });
 });

@@ -21,13 +21,17 @@ import type { DB } from "../../db/types.ts";
 import {
   countsPerLeaveYearIn,
   holidaysFloatBy,
+  resolveStandardDay,
   resolveTimesheet,
+  resolveType,
   stackOf,
   type PolicyLayer,
   type StackWorker,
 } from "../lib/effective-policy.ts";
 import {
   byCounting,
+  countsInHours,
+  isStandardDay,
   policyName,
   timesheetLower,
   type ArrivalUnit,
@@ -140,6 +144,18 @@ export type SetTimesheetResult = Result<
 >;
 
 /**
+ * What setting a Policy's Standard day did: gave the Policy as it is now,
+ * or refused it because there's no such Policy (`notFound`), because it
+ * would leave the Default Policy without one (`standardDayRequired`), or
+ * because it isn't whole minutes, more than 0 and at most 24h
+ * (`standardDayOutOfRange`).
+ */
+export type SetStandardDayResult = Result<
+  Policy,
+  "notFound" | "standardDayRequired" | "standardDayOutOfRange"
+>;
+
+/**
  * What withdrawing a Type in a Policy did: as setting one does, or refused
  * because only a Country Policy withdraws a Type (`notCountryPolicy`).
  */
@@ -198,8 +214,8 @@ class SetupRefused extends Error {
 /**
  * What removing a Policy did, or why it refused: there's no such Policy in
  * use (`notFound`), or it isn't empty (`notEmpty`): it sets a Type, a
- * Leave year, its Holidays or its Timesheet, has Account Policies under it, or is the
- * Default.
+ * Leave year, its Holidays, its Timesheet or its Standard day, has Account
+ * Policies under it, or is the Default.
  */
 export type RemovePolicyResult = Result<undefined, "notFound" | "notEmpty">;
 
@@ -219,6 +235,12 @@ export interface Policy {
   holidays: Holidays | null;
   /** What it makes the Timesheet, or `null` to leave it to the layer above. */
   timesheet: Timesheet | null;
+  /**
+   * How long it makes each Working day of a Worker with no Working
+   * pattern, in minutes, or `null` to leave it to the layer above. The
+   * Default always has one.
+   */
+  standardDay: number | null;
 }
 
 /** A Policy as the list of Policies shows it. */
@@ -434,6 +456,27 @@ export interface PoliciesData {
     policyId: string,
     timesheet: Timesheet | null,
   ): Promise<SetTimesheetResult>;
+  /**
+   * Sets how long the Policy with `policyId` makes each Working day of a
+   * Worker with no Working pattern, in whole minutes, more than 0 and at
+   * most 24h, or with `null` leaves it to the layer above, by the User: one
+   * Edited Change on the Policy, its `standardDay` field, and the Policy a
+   * version on. The Default's is never unset. The Standard day it has
+   * already writes nothing.
+   *
+   * An edit that changes any Worker's Standard day takes those Workers'
+   * locks in id order and writes their Open Absence up to `today` by the
+   * day as it was, so days gone keep their count, applies the edit, then
+   * Recounts their Standing Time off with days after `today` in the Types
+   * their Effective Policy counts in hours (`countsInHours`), by System
+   * with the cause `Standard day changed`, all in one transaction, and
+   * drains the outbox once it commits.
+   */
+  setStandardDay(
+    policyId: string,
+    minutes: number | null,
+    today: string,
+  ): Promise<SetStandardDayResult>;
 }
 
 /** Each route's `PoliciesData`, which the root middleware sets for the request. */
@@ -680,6 +723,7 @@ const policyChangeFields = ({
   holidaysTypeId,
   timesheet,
   timesheetFrom,
+  standardDayMinutes,
   removed,
 }: PolicyRow) => ({
   id,
@@ -690,6 +734,7 @@ const policyChangeFields = ({
   leaveYearDay,
   holidays: holidaysOf({ holidays, holidaysTypeId }),
   timesheet: timesheetOf({ timesheet, timesheetFrom }),
+  standardDay: standardDayMinutes,
   removed,
 });
 
@@ -785,6 +830,7 @@ export function createPoliciesData(
       holidaysTypeId?: string | null;
       timesheet?: TimesheetState | null;
       timesheetFrom?: string | null;
+      standardDayMinutes?: number | null;
       removed?: boolean;
     } = {},
   ) {
@@ -1115,6 +1161,54 @@ export function createPoliciesData(
       await recordPolicyEdit(trx, current, {}, {}, set);
     }
     return { ok: true, value: await readPolicy(trx, policyId) };
+  }
+
+  /**
+   * What `setStandardDay` writes, in `trx`, and how many Workers' Time off
+   * it Recounted, so the outbox is drained once it commits.
+   */
+  async function setStandardDayIn(
+    trx: Transaction<DB>,
+    policyId: string,
+    minutes: number | null,
+    today: string,
+  ): Promise<[SetStandardDayResult, number]> {
+    const current = await lockedPolicy(trx, policyId);
+    if (!current) return [{ ok: false, failure: "notFound" }, 0];
+    if (minutes === null && current.country === null) {
+      return [{ ok: false, failure: "standardDayRequired" }, 0];
+    }
+    if (minutes !== null && !isStandardDay(minutes)) {
+      return [{ ok: false, failure: "standardDayOutOfRange" }, 0];
+    }
+    if (minutes === current.standardDayMinutes) {
+      return [{ ok: true, value: await readPolicy(trx, policyId) }, 0];
+    }
+    const changed = await workersWhoseStandardDayChanges(trx, current, minutes);
+    await beforeCalendarChange(
+      trx,
+      changed.map(({ id }) => id),
+      today,
+    );
+    await recordPolicyEdit(
+      trx,
+      current,
+      {},
+      {},
+      { standardDayMinutes: minutes },
+    );
+    let recounted = 0;
+    for (const { id, typeIds } of changed) {
+      if (typeIds.length === 0) continue;
+      recounted += await recount(
+        trx,
+        [id],
+        today,
+        systemCauses.standardDayChanged,
+        typeIds,
+      );
+    }
+    return [{ ok: true, value: await readPolicy(trx, policyId) }, recounted];
   }
 
   /** Whether each of `protectors` is a Type, Archived or not, read in `trx`. */
@@ -1516,6 +1610,7 @@ export function createPoliciesData(
             current.leaveYearMonth !== null ||
             current.holidays !== null ||
             current.timesheet !== null ||
+            current.standardDayMinutes !== null ||
             setsType ||
             accountsUnder
           ) {
@@ -1667,8 +1762,76 @@ export function createPoliciesData(
         .transaction()
         .execute((trx) => setTimesheetIn(trx, policyId, timesheet));
     },
+
+    async setStandardDay(policyId, minutes, today) {
+      if (!ulid.test(policyId)) return { ok: false, failure: "notFound" };
+      const [result, recounted] = await db
+        .transaction()
+        .execute((trx) => setStandardDayIn(trx, policyId, minutes, today));
+      if (recounted > 0) await drainAfterWrite(db, publisher);
+      return result;
+    },
   };
 }
+
+/**
+ * The Workers, Archived or not, whose Standard day changes when `policy`'s
+ * is made `minutes`, read in `trx` before it's applied: those under it, by
+ * Country, whose Effective Policy resolves to another, each with the ids
+ * of the Types it counts in hours (`countsInHours`), whose Time off to
+ * come a Recount counts again.
+ */
+async function workersWhoseStandardDayChanges(
+  trx: Transaction<DB>,
+  policy: PolicyRow,
+  minutes: number | null,
+): Promise<{ id: string; typeIds: string[] }[]> {
+  const before = await readPoliciesInUse(trx, countryOf(policy));
+  const after = before.map((row) =>
+    row.id === policy.id ? { ...row, standardDay: minutes } : row,
+  );
+  const workers = await workersUnder(trx, policy);
+  return workers.flatMap((worker) => {
+    const stack = stackOf(after, worker);
+    if (
+      resolveStandardDay(stackOf(before, worker)).minutes ===
+      resolveStandardDay(stack).minutes
+    ) {
+      return [];
+    }
+    const typeIds = [
+      ...new Set(stack.flatMap(({ entries }) => Object.keys(entries))),
+    ].filter((typeId) => {
+      const resolved = resolveType(stack, typeId);
+      return resolved !== undefined && countsInHours(resolved.settings);
+    });
+    return [{ id: worker.id, typeIds }];
+  });
+}
+
+/**
+ * The Workers, Archived or not, under `policy`, by Country (every one under
+ * the Default), each as a stack is resolved for them, read in `trx`.
+ */
+const workersUnder = (
+  trx: Transaction<DB>,
+  policy: PolicyRow,
+): Promise<(StackWorker & { id: string })[]> =>
+  trx
+    .selectFrom("workerCopies")
+    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+    .select((eb) => [
+      "workerCopies.id",
+      "workerCopies.country",
+      "workerCopies.accountId",
+      eb.fn
+        .coalesce("accountCopies.archived", eb.val(false))
+        .as("accountArchived"),
+    ])
+    .$if(policy.country !== null, (qb) =>
+      qb.where("workerCopies.country", "=", policy.country as Country),
+    )
+    .execute();
 
 /**
  * The ids of the Workers, Archived or not, whose Holidays switch between
@@ -1685,21 +1848,7 @@ async function workersSwitched(
   const after = before.map((row) =>
     row.id === policy.id ? { ...row, holidays: holidaysOf(set) } : row,
   );
-  const workers: (StackWorker & { id: string })[] = await trx
-    .selectFrom("workerCopies")
-    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-    .select((eb) => [
-      "workerCopies.id",
-      "workerCopies.country",
-      "workerCopies.accountId",
-      eb.fn
-        .coalesce("accountCopies.archived", eb.val(false))
-        .as("accountArchived"),
-    ])
-    .$if(policy.country !== null, (qb) =>
-      qb.where("workerCopies.country", "=", policy.country as Country),
-    )
-    .execute();
+  const workers = await workersUnder(trx, policy);
   return workers
     .filter(
       (worker) =>

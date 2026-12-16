@@ -68,7 +68,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       })),
     })),
     workingWeek: calendar?.workingWeek ?? mondayToFriday,
-    standardDay: standardDayMinutes,
+    standardDay: calendar?.standardDay ?? standardDayMinutes,
     today: context.get(todayContext),
     writable: decides && !own && !worker.archived,
   };

@@ -41,6 +41,11 @@ export interface WorkingCalendarInput {
   workingWeek: readonly IsoWeekday[];
   /** Whether their Effective Policy makes their Holidays Floating. */
   holidaysFloat: boolean;
+  /**
+   * How long their Effective Policy's Standard day is, in minutes: 8h
+   * where not given.
+   */
+  standardDay?: number;
   /** The Country-years held for the years wanted, of any Country. */
   countryYears: readonly {
     country: string;
@@ -68,6 +73,11 @@ export interface WorkingCalendar {
   floatingHolidays: Record<string, string>;
   /** Their Working patterns, if they have any. */
   patterns?: WorkingPattern[];
+  /**
+   * How long each of their Working days is, in minutes: their Effective
+   * Policy's Standard day, 8h where not given.
+   */
+  standardDay?: number;
 }
 
 /** What a day is for a Worker. */
@@ -109,6 +119,7 @@ export function workingCalendarOf({
   legalEntity,
   workingWeek,
   holidaysFloat,
+  standardDay = standardDayMinutes,
   countryYears,
   patterns = [],
 }: WorkingCalendarInput): WorkingCalendar {
@@ -138,6 +149,7 @@ export function workingCalendarOf({
       closures,
       workedHolidays,
       floatingHolidays: holidays,
+      standardDay,
       ...theirs,
     };
   }
@@ -155,6 +167,7 @@ export function workingCalendarOf({
     closures,
     workedHolidays,
     floatingHolidays: {},
+    standardDay,
     ...theirs,
   };
 }
@@ -205,19 +218,21 @@ export function dayOf(calendar: WorkingCalendar, date: string): Day {
 }
 
 /**
- * How long a Standard day is, in minutes: 8h, as no Policy sets another
- * yet.
+ * How long a Standard day is, in minutes, where no Policy says: 8h, as the
+ * Default ships, and as the backfill gave every counted day.
  */
 export const standardDayMinutes = 480;
 
 /**
  * How long `date` is in `calendar`, in minutes: a Working day's length,
- * net of breaks, under the Working pattern in force on it, or a Standard
- * day with none; 0 for any other day. What counting asks for a day's
- * length, never assuming it.
+ * net of breaks, under the Working pattern in force on it, or their
+ * Standard day with none; 0 for any other day. What counting asks for a
+ * day's length, never assuming it.
  */
 export function dayLengthOf(calendar: WorkingCalendar, date: string): number {
   if (dayOf(calendar, date).kind !== "working") return 0;
   const pattern = patternOn(calendar.patterns ?? [], date);
-  return pattern ? lengthUnder(pattern, date) : standardDayMinutes;
+  return pattern
+    ? lengthUnder(pattern, date)
+    : (calendar.standardDay ?? standardDayMinutes);
 }

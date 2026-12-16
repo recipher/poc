@@ -11,6 +11,7 @@ import { doesNotCount } from "../lib/policies.ts";
 import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
+import { recount } from "./recount.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
@@ -714,5 +715,88 @@ describe("a Worker who moves Country", () => {
       ["2026-06-23", 1, 450],
       ["2026-06-25", 1, 450],
     ]);
+  });
+});
+
+describe("lengths only", () => {
+  it("a pattern change moving only minutes Recounts with a Change and Event holding them", async () => {
+    const ada = await heldWorker();
+    const pattern = await added(ada.id, "2026-06-01", monToThu);
+    const leave = await recorded(ada.id, "2026-06-22", "2026-06-26");
+    await announced();
+
+    const result = await patterns.editPattern(
+      { ...pattern, minutes: week(420, 420, 420, 420, 0, 0, 0) },
+      entered,
+    );
+
+    expect(result).toMatchObject({ ok: true, value: { recounted: 1 } });
+    expect((await timeOffChangesOf(leave.id)).at(-1)).toMatchObject({
+      kind: "edited",
+      by: system,
+      reason: "Working pattern changed",
+      before: { minutes: 1800 },
+      after: { minutes: 1680 },
+    });
+    expect(await announced()).toEqual([
+      expect.objectContaining({
+        detailType: "Time off changed",
+        detail: expect.objectContaining({
+          before: { minutes: 1800 },
+          timeOff: expect.objectContaining({ days: 4, minutes: 1680 }),
+        }),
+      }),
+    ]);
+  });
+});
+
+describe("the Standard day", () => {
+  /** A Policy of `country` with a Standard day of `minutes`. */
+  async function standardDay(country: string, minutes: number) {
+    const policies = createPoliciesData(db, by, memoryPublisher());
+    const policy = await policies.addPolicy(country as "AI", null);
+    if (!policy.ok) throw new Error(`${country}'s Policy was refused`);
+    const set = await policies.setStandardDay(
+      policy.value.id,
+      minutes,
+      entered,
+    );
+    if (!set.ok) throw new Error(`Refused: ${JSON.stringify(set)}`);
+  }
+
+  it("is a day's length with no pattern in force, the pattern's on its dates", async () => {
+    await standardDay("AI", 450);
+    const ada = await heldWorker({ country: "AI" });
+    await added(ada.id, "2026-06-29", week(420, 420, 420, 420, 420, 0, 0));
+
+    // Monday 22 June to Friday 3 July.
+    const leave = await recorded(ada.id, "2026-06-22", "2026-07-03");
+
+    expect((await daysOf(leave.id)).map(([, , minutes]) => minutes)).toEqual([
+      450, 450, 450, 450, 450, 420, 420, 420, 420, 420,
+    ]);
+  });
+
+  it("changing, Recounts only the dates no pattern covers", async () => {
+    const ada = await heldWorker({ country: "AQ" });
+    await added(ada.id, "2026-06-29", week(480, 480, 480, 480, 480, 0, 0));
+    const leave = await recorded(ada.id, "2026-06-22", "2026-07-03");
+    // No Type counts in hours yet, so the Policy edit itself Recounts
+    // nothing: Recount Annual leave as it will once one does.
+    await standardDay("AQ", 450);
+    await db
+      .transaction()
+      .execute((trx) =>
+        recount(trx, [ada.id], entered, "Standard day changed", [annual.id]),
+      );
+
+    expect((await daysOf(leave.id)).map(([, , minutes]) => minutes)).toEqual([
+      450, 450, 450, 450, 450, 480, 480, 480, 480, 480,
+    ]);
+    expect((await timeOffChangesOf(leave.id)).at(-1)).toMatchObject({
+      reason: "Standard day changed",
+      before: { minutes: 4800 },
+      after: { minutes: 4650 },
+    });
   });
 });

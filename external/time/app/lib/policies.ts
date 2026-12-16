@@ -7,6 +7,13 @@ import { countryName, isCountry } from "@poc/ui/lib/countries";
 
 import { shortDayText } from "./days.ts";
 
+/** The longest a Standard day may be, in minutes: 24h. */
+export const mostStandardDay = 24 * 60;
+
+/** Whether `minutes` may be a Standard day: whole, more than 0, at most 24h. */
+export const isStandardDay = (minutes: number) =>
+  Number.isInteger(minutes) && minutes > 0 && minutes <= mostStandardDay;
+
 /** The two Families of time off, as `types.family` stores them. */
 export const families = ["leave", "absence"] as const;
 
@@ -173,6 +180,15 @@ export interface TypeSettings {
 
 /** What one Policy says of one Type: its settings, or that it withdraws it. */
 export type PolicyEntry = TypeSettings | "withdrawn";
+
+/**
+ * Whether a Type with `settings` counts in hours, each Working day costing
+ * its length, as a Standard day change Recounts. Read from a `unit` the
+ * settings may carry: until a Policy can set a Type's unit, none does, and
+ * every Type counts in days, or weeks per Arrival.
+ */
+export const countsInHours = (settings: TypeSettings): boolean =>
+  "unit" in settings && settings.unit === "hours";
 
 /**
  * A new Type's first settings, by its Family: Leave needs approval, can't
@@ -618,6 +634,25 @@ export const leaveYearFields = ["day", "month"] as const;
 /** The fields of the form that sets a Policy's Holidays. */
 export const holidaysFields = ["holidays", "holidaysTypeId"] as const;
 
+/**
+ * What saving a Standard day Recounts, in words: the Time off still to
+ * come, in `typesInHours`, of the Policy's Workers with no Working
+ * pattern, or nothing where no Type counts in hours.
+ */
+export function standardDayEffect(typesInHours: readonly string[]) {
+  if (typesInHours.length === 0) {
+    return "No Type counts in hours here, so saving Recounts nothing.";
+  }
+  const names =
+    typesInHours.length === 1
+      ? typesInHours[0]
+      : `${typesInHours.slice(0, -1).join(", ")} and ${typesInHours.at(-1)}`;
+  return `Saving Recounts the Time off still to come in ${names} of this Policy’s Workers with no Working pattern. Days gone keep their count.`;
+}
+
+/** The fields of the form that sets a Policy's Standard day. */
+export const standardDayFields = ["standardDay"] as const;
+
 /** The fields of the form that sets a Policy's Timesheet. */
 export const timesheetFields = ["timesheet", "timesheetFrom"] as const;
 
@@ -645,6 +680,7 @@ export const policyMessages = {
   holidaysTypeId: "Choose the Type they’re added to",
   timesheet: "Choose Off, Optional or Required",
   timesheetFrom: "Give the date it applies from",
+  standardDay: "Give whole hours and minutes, more than 0 and at most 24h",
 } as const;
 
 /** What a name already taken says, naming whether its holder is Archived. */

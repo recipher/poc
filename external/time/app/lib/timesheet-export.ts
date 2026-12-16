@@ -2,12 +2,19 @@
  * A Timesheet export's rows and its CSV (the glossary's **Timesheet
  * export**): a copy of a Worker's record as it stands, one row per
  * Stretch and one per day Not worked or Missing, with the columns an
- * inspector reads and no other personal data. Rows are made a Worker at a
+ * inspector reads and no other personal data. A day's minutes worked and
+ * its Expected sit on the last row of its group alone, so each column
+ * sums to the period's. Rows are made a Worker at a
  * time, so an Account's export is its Workers' rows one after another.
  * Pure and client-safe.
  */
 import { isIsoDate, isoFrom, partsOf } from "./days.ts";
-import { endsNextDay, minutesWorked, type Stretch } from "./timesheet.ts";
+import {
+  endsNextDay,
+  minutesWorked,
+  type Stretch,
+  totalWorked,
+} from "./timesheet.ts";
 
 /** Time off on a day: its Type, the half it holds (`null` all day), and its state. */
 export interface TimeOffTag {
@@ -38,6 +45,8 @@ export interface ExportedDay {
   /** Whether it falls within their employment: none outside it is exported. */
   employed: boolean;
   timeOff: readonly TimeOffTag[];
+  /** Its Expected, in minutes, `null` for none. */
+  expected: number | null;
 }
 
 /** A day's status in an export. */
@@ -57,6 +66,13 @@ export interface ExportRow {
   endsNextDay: boolean | null;
   /** The Stretch's minutes, `0` Not worked, `null` Missing. */
   minutesWorked: number | null;
+  /**
+   * The day's minutes worked, its Stretches' added up, `0` Not worked,
+   * `null` Missing: on its last row alone, `null` above it.
+   */
+  dayMinutesWorked: number | null;
+  /** The day's Expected, on its last row alone: `null` above it, or for none. */
+  expectedMinutes: number | null;
   status: ExportStatus;
   /** The day's Time off, each piece by `timeOffText`, `; ` between. */
   timeOff: string;
@@ -84,21 +100,38 @@ export function exportRowsOf(
       changed: day.changed,
     };
     const none = { start: null, end: null, endsNextDay: null };
+    const above = { dayMinutesWorked: null, expectedMinutes: null };
+    const last = (dayMinutesWorked: number | null) => ({
+      dayMinutesWorked,
+      expectedMinutes: day.expected,
+    });
     if (day.stretches.length > 0) {
-      return day.stretches.map((stretch) => ({
+      const lastRow = day.stretches.length - 1;
+      return day.stretches.map((stretch, i) => ({
         ...row,
         start: stretch.start,
         end: stretch.end,
         endsNextDay: endsNextDay(stretch),
         minutesWorked: minutesWorked(stretch),
+        ...(i === lastRow ? last(totalWorked(day.stretches)) : above),
         status: "Recorded",
       }));
     }
     if (day.notWorked) {
-      return [{ ...row, ...none, minutesWorked: 0, status: "Not worked" }];
+      return [
+        { ...row, ...none, minutesWorked: 0, ...last(0), status: "Not worked" },
+      ];
     }
     if (missing.has(day.date)) {
-      return [{ ...row, ...none, minutesWorked: null, status: "Missing" }];
+      return [
+        {
+          ...row,
+          ...none,
+          minutesWorked: null,
+          ...last(null),
+          status: "Missing",
+        },
+      ];
     }
     return [];
   });
@@ -113,6 +146,8 @@ const header = [
   "End",
   "Ends next day",
   "Minutes worked",
+  "Day minutes worked",
+  "Expected minutes",
   "Day status",
   "Time off",
   "Changed",
@@ -129,6 +164,9 @@ function field(value: string) {
 
 const yesNo = (value: boolean) => (value ? "Yes" : "No");
 
+const minutesText = (minutes: number | null) =>
+  minutes === null ? "" : String(minutes);
+
 /** `rows` as a CSV file (RFC 4180): a header, then a line per row, each ended CRLF. */
 export function csvOf(rows: readonly ExportRow[]) {
   const lines = rows.map((row) =>
@@ -140,7 +178,9 @@ export function csvOf(rows: readonly ExportRow[]) {
       row.start ?? "",
       row.end ?? "",
       row.endsNextDay === null ? "" : yesNo(row.endsNextDay),
-      row.minutesWorked === null ? "" : String(row.minutesWorked),
+      minutesText(row.minutesWorked),
+      minutesText(row.dayMinutesWorked),
+      minutesText(row.expectedMinutes),
       row.status,
       field(row.timeOff),
       yesNo(row.changed),

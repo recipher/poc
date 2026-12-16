@@ -147,10 +147,14 @@ export async function unitOf(
   return row?.unit ?? "days";
 }
 
-/** Time off as its Events carry it, whole, with the days it counts. */
+/**
+ * Time off as its Events carry it, whole, with the days it counts and
+ * their minutes, both null while it's Open.
+ */
 export function timeOffRecordOf(
   row: WrittenTimeOff,
   days: number | null,
+  minutes: number | null,
 ): TimeOffRecord {
   return {
     id: row.id,
@@ -162,6 +166,7 @@ export function timeOffRecordOf(
     startsAfternoon: row.startsAfternoon,
     endsMorning: row.endsMorning,
     days,
+    minutes,
     version: row.version,
     updatedAt: row.updatedAt.toISOString(),
     updatedBy: row.updatedBy,
@@ -201,6 +206,10 @@ export const spanOf = ({
 /** The total of counted days. */
 export const totalOf = (days: readonly { amount: number }[]) =>
   days.reduce((total, { amount }) => total + amount, 0);
+
+/** The total of counted days' minutes. */
+export const minutesOf = (days: readonly { minutes: number }[]) =>
+  days.reduce((total, { minutes }) => total + minutes, 0);
 
 /**
  * How the Worker's Effective Policy backdates the Type with `typeId`, or
@@ -471,6 +480,7 @@ export async function announceChanged(
     afterDays,
     typeName,
     reason,
+    beforeMinutes,
   }: {
     before: WrittenTimeOff;
     beforeDays: number | null;
@@ -478,16 +488,30 @@ export async function announceChanged(
     afterDays: number | null;
     typeName: string;
     reason?: string;
+    /**
+     * Its minutes before, for a Recount, which may change them alone: the
+     * Change then holds its minutes before and after too.
+     */
+    beforeMinutes?: number;
   },
 ): Promise<void> {
   const unit = await unitOf(trx, after);
+  // Its counted days are written by now: their minutes, while not Open.
+  const afterMinutes =
+    afterDays === null ? null : minutesOf(await countedOf(trx, after.id));
   const changedBefore = await addChange(trx, {
     record: "time-off",
     kind: "edited",
     by,
     ...(reason ? { reason } : {}),
-    before: changeFields(before, beforeDays, unit),
-    after: changeFields(after, afterDays, unit),
+    before: {
+      ...changeFields(before, beforeDays, unit),
+      ...(beforeMinutes === undefined ? {} : { minutes: beforeMinutes }),
+    },
+    after: {
+      ...changeFields(after, afterDays, unit),
+      ...(beforeMinutes === undefined ? {} : { minutes: afterMinutes }),
+    },
   });
   await addToOutbox(trx, {
     source: timeSource,
@@ -495,7 +519,7 @@ export async function announceChanged(
     detail: {
       id: newId(),
       by,
-      timeOff: timeOffRecordOf(after, afterDays),
+      timeOff: timeOffRecordOf(after, afterDays, afterMinutes),
       ...(changedBefore ? { before: changedBefore } : {}),
       ...(reason ? { reason } : {}),
       typeName,
