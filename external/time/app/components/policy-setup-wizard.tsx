@@ -60,8 +60,8 @@ const nothing: PolicySetup = {
 
 /** The wizard's steps, in order. */
 const steps = [
-  "Start from",
-  "Leave year, Holidays and Timesheet",
+  "Start",
+  "Base Policy",
   familyNames.leave,
   familyNames.absence,
   "Review",
@@ -385,7 +385,7 @@ export function PolicySetupWizard({
           </DialogDescription>
         </DialogHeader>
         <nav aria-label="Steps">
-          <ol className="flex flex-wrap items-center gap-1 text-xs">
+          <ol className="flex flex-wrap items-center gap-1 text-sm">
             {steps.map((name, index) => (
               <li key={name} className="flex items-center gap-1">
                 <button
@@ -394,7 +394,7 @@ export function PolicySetupWizard({
                   disabled={!page || editing !== undefined}
                   onClick={() => setStep(index)}
                   className={cn(
-                    "flex items-center gap-1.5 rounded-full px-2 py-1 disabled:opacity-60",
+                    "flex items-center gap-2 rounded-full py-1.5 pr-2.5 pl-2 disabled:opacity-60",
                     index === step
                       ? "bg-primary text-primary-foreground"
                       : "text-muted-foreground hover:bg-muted",
@@ -403,12 +403,12 @@ export function PolicySetupWizard({
                   <span
                     aria-hidden
                     className={cn(
-                      "flex size-4 items-center justify-center rounded-full border text-[10px]",
+                      "flex size-5 items-center justify-center rounded-full border text-xs",
                       index === step && "border-primary-foreground",
                     )}
                   >
                     {index < step ? (
-                      <CheckIcon className="size-3" />
+                      <CheckIcon className="size-3.5" />
                     ) : (
                       index + 1
                     )}
