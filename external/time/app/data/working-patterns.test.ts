@@ -12,6 +12,7 @@ import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import { createTimesheetData } from "./timesheet.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
 // A Worker's Working patterns: an Approver adds, edits and removes them,
@@ -592,5 +593,126 @@ describe("a closed Leave year's Carry-over", () => {
       before: { leftOver: 3 },
       after: { leftOver: 7 },
     });
+  });
+});
+
+describe("Missing days", () => {
+  it("follow the Working days the pattern makes, past ones at once", async () => {
+    const policies = createPoliciesData(db, by, memoryPublisher());
+    const armenia = await policies.addPolicy("AM", null);
+    if (!armenia.ok) throw new Error("Armenia's Policy was refused");
+    await policies.setTimesheet(armenia.value.id, {
+      state: "required",
+      from: "2026-06-15",
+    });
+    const ada = await heldWorker({ country: "AM" });
+    const timesheet = createTimesheetData(db, by, memoryPublisher());
+    // Noon on Saturday 20 June: Monday 15 to Friday 19 are gone.
+    const now = new Date("2026-06-20T12:00:00Z");
+    expect(await timesheet.missingDays(ada.id, now)).toEqual([
+      "2026-06-15",
+      "2026-06-16",
+      "2026-06-17",
+      "2026-06-18",
+      "2026-06-19",
+    ]);
+
+    await added(ada.id, "2026-06-15", tueToSat);
+
+    expect(await timesheet.missingDays(ada.id, now)).toEqual([
+      "2026-06-16",
+      "2026-06-17",
+      "2026-06-18",
+      "2026-06-19",
+    ]);
+  });
+});
+
+describe("a Working week change", () => {
+  it("Recounts only Workers without a pattern, on dates no pattern covers", async () => {
+    const without = await heldWorker({ country: "AO" });
+    const patterned = await heldWorker({ country: "AO" });
+    const later = await heldWorker({ country: "AO" });
+    const mondayToFriday = week(480, 480, 480, 480, 480, 0, 0);
+    await added(patterned.id, "2026-06-01", mondayToFriday);
+    await added(later.id, "2026-06-25", mondayToFriday);
+    // Monday 22 to Sunday 28 June, 5 days each.
+    const leaves = [];
+    for (const { id } of [without, patterned, later]) {
+      leaves.push(await recorded(id, "2026-06-22", "2026-06-28"));
+    }
+
+    // Angola's Working week turns Sunday to Thursday.
+    await receive(
+      db,
+      {
+        source: "poc.entities",
+        detailType: "Working week changed",
+        detail: {
+          id: eventId(),
+          by,
+          workingWeek: {
+            id: idOf("K"),
+            country: "AO",
+            days: [1, 2, 3, 4, 7],
+            removed: false,
+            version: 1,
+            updatedAt: "2026-06-15T10:00:00.000Z",
+            updatedBy: by,
+          },
+        },
+      } as Parameters<typeof receive>[1],
+      entered,
+    );
+
+    const [withoutLeave, patternedLeave, laterLeave] = leaves;
+    expect((await daysOf(withoutLeave!.id)).map(([date]) => date)).toEqual([
+      "2026-06-22",
+      "2026-06-23",
+      "2026-06-24",
+      "2026-06-25",
+      "2026-06-28",
+    ]);
+    expect(await totalOf(patternedLeave!.id)).toBe(5);
+    expect(await rowOf(patternedLeave!.id)).toMatchObject({ version: 1 });
+    // Only Monday to Wednesday fall before their pattern.
+    expect((await daysOf(laterLeave!.id)).map(([date]) => date)).toEqual([
+      "2026-06-22",
+      "2026-06-23",
+      "2026-06-24",
+      "2026-06-25",
+      "2026-06-26",
+    ]);
+  });
+});
+
+describe("a Worker who moves Country", () => {
+  it("keeps their pattern, the new Country's Holidays applying on its days", async () => {
+    await heldHolidays("AZ", 2026, "2026-06-24", "2026-06-26");
+    const ada = await heldWorker({ country: "AW" });
+    await added(ada.id, "2026-06-01", monToThu);
+    const leave = await recorded(ada.id, "2026-06-22", "2026-06-28");
+    expect(leave.days).toBe(4);
+
+    await receive(
+      db,
+      {
+        source: "poc.worker",
+        detailType: "Worker changed",
+        detail: {
+          id: eventId(),
+          by,
+          worker: { ...ada, country: "AZ", version: 2 },
+        },
+      } as Parameters<typeof receive>[1],
+      entered,
+    );
+
+    // Wednesday a Holiday; Friday one on a day not worked.
+    expect(await daysOf(leave.id)).toEqual([
+      ["2026-06-22", 1, 450],
+      ["2026-06-23", 1, 450],
+      ["2026-06-25", 1, 450],
+    ]);
   });
 });
