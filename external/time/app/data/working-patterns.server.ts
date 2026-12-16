@@ -2,12 +2,25 @@
  * A Worker's Working patterns (Time v5): an Approver adds, edits and
  * removes them, each a Change in the pattern's History, and each change
  * Recounts the Worker's counted days from the earliest date it affects,
- * days gone included, in its own transaction (ADR 0066). Who may change
- * a Worker's patterns is the caller's to ask first: never their own.
+ * days gone included, in its own transaction (ADR 0066), which also
+ * announces `Working pattern added`, `changed` or `removed` by the
+ * Approver for the Inbox to tell the Worker (the Recount's own `Time off
+ * changed` stay System's). Who may change a Worker's patterns is the
+ * caller's to ask first: never their own.
  */
 import { newId, type Author, type Result } from "@poc/db";
-import type { TimeEvent } from "@poc/events";
-import { drainAfterWrite, type Publisher } from "@poc/events/server";
+import {
+  type TimeEvent,
+  timeSource,
+  type WorkingPatternDetail,
+  workingPatternDetailTypes,
+  type WorkingPatternEvent,
+} from "@poc/events";
+import {
+  addToOutbox,
+  drainAfterWrite,
+  type Publisher,
+} from "@poc/events/server";
 import { addChange, type Change, readHistory } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
 import { createContext } from "react-router";
@@ -127,6 +140,41 @@ const changeFields = (pattern: HeldPattern) => ({
   minutes: pattern.minutes,
 });
 
+/** A pattern as its Events carry it. */
+const recordOf = ({ id, workerId, from, weeks, minutes }: HeldPattern) => ({
+  id,
+  workerId,
+  from,
+  weeks,
+  minutes,
+});
+
+/**
+ * Puts the Event of a change to a pattern in the outbox, in the change's
+ * own transaction, after its Recount's: by `author`, with the pattern (as
+ * it was, when removed), `before` where the change had one, and how many
+ * Time off it Recounted, none included.
+ */
+const announce = (
+  trx: Transaction<DB>,
+  kind: keyof typeof workingPatternDetailTypes,
+  author: Author,
+  detail: Pick<WorkingPatternDetail, "before" | "recounted"> & {
+    pattern: HeldPattern;
+  },
+) =>
+  addToOutbox(trx, {
+    source: timeSource,
+    detailType: workingPatternDetailTypes[kind],
+    detail: {
+      id: newId(),
+      by: author,
+      workingPattern: recordOf(detail.pattern),
+      ...(detail.before && { before: detail.before }),
+      recounted: detail.recounted,
+    },
+  } satisfies WorkingPatternEvent);
+
 /** The columns a write gives back, as a `HeldPattern`. */
 const returned = [
   "id",
@@ -214,9 +262,8 @@ export function createWorkingPatternsData(
       }
       throw error;
     }
-    if (result.ok && result.value.recounted > 0) {
-      await drainAfterWrite(db, publisher);
-    }
+    // Every change announces itself, a Recount of nothing included.
+    if (result.ok) await drainAfterWrite(db, publisher);
     return result;
   };
 
@@ -272,6 +319,7 @@ export function createWorkingPatternsData(
           to: nextDate(worker.patterns, input.from),
           today,
         });
+        await announce(trx, "added", author, { pattern, recounted });
         return { ok: true, value: { pattern, recounted } };
       });
     },
@@ -298,7 +346,7 @@ export function createWorkingPatternsData(
           .where("id", "=", input.id)
           .returning(returned)
           .executeTakeFirstOrThrow();
-        await addChange(trx, {
+        const changed = await addChange(trx, {
           record: workingPatternRecord,
           kind: "edited",
           by: author,
@@ -314,6 +362,11 @@ export function createWorkingPatternsData(
           from: earlier,
           to: nextDate(others, later),
           today,
+        });
+        await announce(trx, "changed", author, {
+          pattern,
+          ...(changed && { before: changed }),
+          recounted,
         });
         return { ok: true, value: { pattern, recounted } };
       });
@@ -345,6 +398,12 @@ export function createWorkingPatternsData(
           from: pattern.from,
           to: nextDate(others, pattern.from),
           today,
+        });
+        // Every field was the removal's to change: `before` holds them all.
+        await announce(trx, "removed", author, {
+          pattern,
+          before: recordOf(pattern),
+          recounted,
         });
         return { ok: true, value: { pattern, recounted } };
       });
