@@ -801,7 +801,7 @@ describe("Balances", () => {
     });
 
     const balances = await strip();
-    const balance = within(balances.getByRole("listitem"));
+    const balance = within(balances.getByText("Annual leave").closest("li")!);
     expect(balance.getByText("Annual leave")).toBeVisible();
     expect(balance.getByText("1 Jan 2026 – 31 Dec 2026")).toBeVisible();
     expect(balance.getByText("20.5 days left")).toBeVisible();
@@ -1059,9 +1059,9 @@ describe("Balances with a Carry-over", () => {
   /** The Annual leave card, once it shows. */
   const card = async () =>
     within(
-      within(await screen.findByRole("region", { name: "Balances" })).getByRole(
-        "listitem",
-      ),
+      within(await screen.findByRole("region", { name: "Balances" }))
+        .getByText("Annual leave")
+        .closest("li")!,
     );
   // 5 days carried of 7.5 left, to use by 31 March: Time off on 19
   // January and 2 March uses 2 of them.
@@ -1324,9 +1324,9 @@ describe("The forecast at the Leave year's end", () => {
   /** The Annual leave card, once it shows. */
   const card = async () =>
     within(
-      within(await screen.findByRole("region", { name: "Balances" })).getByRole(
-        "listitem",
-      ),
+      within(await screen.findByRole("region", { name: "Balances" }))
+        .getByText("Annual leave")
+        .closest("li")!,
     );
   const alice = {
     id: "auth0|alice",
@@ -2023,9 +2023,9 @@ describe("Balances with Protected days", () => {
   /** The Annual leave card, once it shows. */
   const card = async () =>
     within(
-      within(await screen.findByRole("region", { name: "Balances" })).getByRole(
-        "listitem",
-      ),
+      within(await screen.findByRole("region", { name: "Balances" }))
+        .getByText("Annual leave")
+        .closest("li")!,
     );
   // 5 days carried to use by 31 March, 3 kept for Sickness passing
   // through to use by 30 June, and 20 newly kept for Sickness to use by

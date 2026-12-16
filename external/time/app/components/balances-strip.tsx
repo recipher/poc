@@ -155,10 +155,6 @@ function BalanceCard({
             {balance.yearEnd && (
               <YearEndRow yearEnd={balance.yearEnd} unit={balance.unit} />
             )}
-            <AllowanceStrip parts={balance.strip} />
-            <span className="text-xs text-muted-foreground">
-              {allowanceLineOf(entitlement, unit)}
-            </span>
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="gap-2">
@@ -173,6 +169,12 @@ function BalanceCard({
           </p>
         </PopoverContent>
       </Popover>
+      <div className="flex flex-col gap-1 px-1">
+        <AllowanceStrip parts={balance.strip} />
+        <p className="text-xs text-muted-foreground">
+          {allowanceLineOf(entitlement, unit)}
+        </p>
+      </div>
       {forApprover && rows.carried.length > 0 && (
         <p className="mt-1 px-1 text-xs text-muted-foreground">
           Only an Administrator can extend an expiry or give back lapsed days.
@@ -191,8 +193,8 @@ function BalanceCard({
 function AllowanceStrip({ parts }: { parts: readonly StripPart[] }) {
   const label = "Your Allowance across the Leave year";
   return (
-    <span className="mt-1 flex flex-col gap-1">
-      <span className="text-xs font-medium">{label}</span>
+    <div className="mt-1 flex flex-col gap-1">
+      <p className="text-xs font-medium">{label}</p>
       <ol aria-label={label} className="flex items-start gap-px">
         {parts.map((part, index) => (
           <li
@@ -226,7 +228,7 @@ function AllowanceStrip({ parts }: { parts: readonly StripPart[] }) {
           </li>
         ))}
       </ol>
-    </span>
+    </div>
   );
 }
 
