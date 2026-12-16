@@ -25,6 +25,7 @@ import { useFetcher } from "react-router";
 import { addDays, isoWeekdayOf, shortDayText } from "../lib/days";
 import type { IsoWeekday } from "../lib/days";
 import type { PatternEffect } from "../lib/pattern-effect";
+import { patternToneOf } from "../lib/pattern-tones";
 import { stateNames } from "../lib/time-off";
 import { durationText } from "../lib/timesheet";
 import type { Unit } from "../lib/policies";
@@ -61,15 +62,6 @@ export interface ShownPattern extends WorkingPattern {
  */
 export type PatternFormResult =
   { ok: true; effect?: PatternEffect } | { ok: false; error: string };
-
-/** Each pattern's own colour, by its place in the series, earliest first. */
-const patternTones = [
-  { chip: "bg-sky-100 text-sky-900", dot: "bg-sky-500" },
-  { chip: "bg-amber-100 text-amber-900", dot: "bg-amber-500" },
-  { chip: "bg-emerald-100 text-emerald-900", dot: "bg-emerald-500" },
-  { chip: "bg-violet-100 text-violet-900", dot: "bg-violet-500" },
-  { chip: "bg-rose-100 text-rose-900", dot: "bg-rose-500" },
-];
 
 /** The Working week, Standard day long each day it works, as a line. */
 function workingWeekText(
@@ -119,9 +111,7 @@ export function WorkingPatterns({
   const current = series.filter(({ from }) => from <= today).at(-1);
   const before = workingWeekText(workingWeek, standardDay);
   const toneOf = (pattern: WorkingPattern) =>
-    patternTones[
-      series.indexOf(pattern as ShownPattern) % patternTones.length
-    ]!;
+    patternToneOf(series.indexOf(pattern as ShownPattern));
 
   return (
     <div className="flex flex-col gap-6">
