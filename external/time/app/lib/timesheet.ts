@@ -14,6 +14,7 @@ import {
   isoWeekdayOf,
   partsOf,
 } from "./days.ts";
+import { halfDayMinutes } from "./time-off.ts";
 
 /** One unbroken spell of work starting on a day of a Timesheet. */
 export type Stretch = TimesheetStretch;
@@ -72,6 +73,22 @@ export function durationText(minutes: number) {
   const rest = minutes % 60;
   if (hours === 0 && rest > 0) return `${rest}m`;
   return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+}
+
+/**
+ * A day's Expected, in minutes: its `length` less the Half days Standing
+ * Time off takes of it (`off`), each its share by `halfDayMinutes`, so the
+ * morning takes any odd minute. Nothing (`null`) for a day with no length,
+ * a Holiday, Closure or day not worked, or with both halves off.
+ */
+export function expectedOf(
+  length: number,
+  off: { morning: boolean; afternoon: boolean },
+): number | null {
+  const halves = halfDayMinutes(length);
+  const left =
+    (off.morning ? 0 : halves.morning) + (off.afternoon ? 0 : halves.afternoon);
+  return left > 0 ? left : null;
 }
 
 /** `stretch` on `date` as minutes from 1970-01-01, from its start to its end. */

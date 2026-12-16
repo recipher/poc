@@ -261,6 +261,63 @@ describe("the Week sheet", () => {
   });
 });
 
+describe("the Expected column", () => {
+  /** The Total and Expected of the row named `label`, as it shows them. */
+  const totalAndExpected = (label: string) => {
+    const [, total, expected] = within(row(label)).getAllByRole("cell");
+    return [total!.textContent, expected!.textContent];
+  };
+
+  it("sits greyed to the right of Total, a Missing day or one to come showing its Expected and no Total", async () => {
+    renderAt("/my-timesheet?week=2026-06-15", data, ownerOf(kenji));
+
+    await screen.findByText("Mon 15 Jun");
+    expect(
+      screen.getAllByRole("columnheader").map((each) => each.textContent),
+    ).toEqual(["Day", "Worked", "Total", "Expected"]);
+    expect(totalAndExpected("Tue 16 Jun")).toEqual(["", "8h"]);
+    expect(totalAndExpected("Sat 20 Jun")).toEqual(["", ""]);
+    expect(within(row("Tue 16 Jun")).getAllByRole("cell")[2]).toHaveClass(
+      "text-muted-foreground",
+    );
+    expect(
+      within(screen.getByRole("row", { name: /^Total/ })).getAllByRole(
+        "cell",
+      )[2],
+    ).toHaveTextContent("40h");
+
+    fireEvent.click(screen.getByRole("link", { name: "Previous week" }));
+    await screen.findByRole("row", { name: /^Wed 10 Jun\b/ });
+    expect(totalAndExpected("Wed 10 Jun")).toEqual(["", "8h"]);
+  });
+
+  it("is blank on a Holiday", async () => {
+    renderAt("/my-timesheet?week=2026-04-27", data, ownerOf(sanne));
+
+    await screen.findByText("Royal Day");
+    expect(totalAndExpected("Mon 27 Apr")).toEqual(["", ""]);
+    expect(totalAndExpected("Thu 30 Apr")[1]).toBe("8h");
+  });
+
+  it("totals a Month's every day in its footer, days to come included", async () => {
+    renderAt("/my-timesheet?month=2026-07", data, ownerOf(kenji));
+
+    await screen.findByText("Wed 1 Jul");
+    expect(
+      within(screen.getByRole("row", { name: /^Total/ })).getAllByRole(
+        "cell",
+      )[2],
+    ).toHaveTextContent("176h");
+  });
+
+  it("shows on a read-only Timesheet", async () => {
+    renderAt("/my-timesheet?week=2026-06-01", data, ownerOf(archived));
+
+    expect(await screen.findByText(/read-only/i)).toBeInTheDocument();
+    expect(totalAndExpected("Tue 2 Jun")).toEqual(["", "8h"]);
+  });
+});
+
 describe("recording a day", () => {
   it("opens a row into time fields, and keeps one Stretch on Save", async () => {
     renderAt("/my-timesheet?week=2026-06-08", data, ownerOf(inigo));
@@ -313,7 +370,9 @@ describe("recording a day", () => {
     expect(
       within(await savedRow("Wed 3 Jun")).getByText("22:00–06:00 (+1)"),
     ).toBeInTheDocument();
-    expect(within(row("Wed 3 Jun")).getByText("8h")).toBeInTheDocument();
+    expect(within(row("Wed 3 Jun")).getAllByRole("cell")[1]).toHaveTextContent(
+      "8h",
+    );
   });
 
   it("marks a day Not worked", async () => {
