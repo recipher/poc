@@ -621,9 +621,12 @@ describe("a Type's Protected days", () => {
     await (
       await grid("Madagascar")
     ).findByRole("button", { name: /^Lasting leave: 30 days a year/ });
-    expect((await policies.policyAt("MG", null))?.entries[type.id]).toEqual(
-      perYear(30, kept),
-    );
+    // The dialog says whether it's pro-rated, so saving it says so too.
+    const saved = perYear(30, kept);
+    expect((await policies.policyAt("MG", null))?.entries[type.id]).toEqual({
+      ...saved,
+      counting: { ...saved.counting, proRate: true },
+    });
   });
 
   it("are said in the Policy's Changes", async () => {
@@ -1626,5 +1629,155 @@ describe("a Type's unit", () => {
 
     expect(form.queryByTestId("restating")).toBeNull();
     expect(form.getByRole("spinbutton", { name: "Allowance" })).toHaveValue(25);
+  });
+});
+
+describe("a Policy's Full-time week", () => {
+  /** The Full-time week cells in the grid named `name`. */
+  const fullTimeCells = async (name: string) =>
+    within(
+      (await grid(name))
+        .getByRole("rowheader", { name: "Full-time week" })
+        .closest("tr")!,
+    ).getAllByRole("cell");
+
+  it("shows each layer's under Standard day, the Working week × Standard day where no Policy sets it", async () => {
+    const country = await addedPolicy("WF");
+    await addedPolicy("WF", acme);
+    await policies.setStandardDay(country.id, 450, "2026-06-15");
+    await policies.setFullTimeWeek(country.id, { days: 5, minutes: 2250 });
+    open(`/policies/WF/${acme}`);
+
+    const name = "Acme Construction in Wallis & Futuna";
+    const table = await grid(name);
+    const headers = table
+      .getAllByRole("rowheader")
+      .map((header) => header.textContent);
+    expect(headers.indexOf("Full-time week")).toBe(
+      headers.indexOf("Standard day") + 1,
+    );
+    const cells = await fullTimeCells(name);
+    expect(cells[0]).toHaveTextContent("Working week × 8h");
+    expect(cells[1]).toHaveTextContent("5 days, 37h 30m");
+    expect(cells[1]!.firstElementChild).toHaveClass("font-medium");
+    expect(
+      within(cells[2]).getByRole("button", { name: /^Full-time week: / }),
+    ).toHaveAccessibleName(
+      "Full-time week: 5 days, 37h 30m, from Wallis & Futuna",
+    );
+  });
+
+  it("is set as days and hours a week together, saying Allowances move at once, and left to the layer above when both are blank", async () => {
+    await addedPolicy("PN");
+    open("/policies/PN");
+
+    fireEvent.click(
+      await (
+        await grid("Pitcairn Islands")
+      ).findByRole("button", { name: "Full-time week: Working week × 8h" }),
+    );
+    let form = await dialog();
+    expect(
+      form.getByText(/Allowances pro-rated by Working pattern move at once/),
+    ).toBeVisible();
+    fireEvent.change(form.getByLabelText("Days a week"), {
+      target: { value: "4" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(
+      await form.findByText(
+        "Give both: 1 to 7 days a week, and more than 0 hours, at most 24h a day",
+      ),
+    ).toBeVisible();
+
+    fireEvent.change(form.getByLabelText("Hours"), { target: { value: "32" } });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    fireEvent.click(
+      await (
+        await grid("Pitcairn Islands")
+      ).findByRole("button", { name: "Full-time week: 4 days, 32h" }),
+    );
+    expect((await policies.policyAt("PN", null))?.fullTimeWeek).toEqual({
+      days: 4,
+      minutes: 1920,
+    });
+
+    form = await dialog();
+    fireEvent.change(form.getByLabelText("Days a week"), {
+      target: { value: "" },
+    });
+    fireEvent.change(form.getByLabelText("Hours"), { target: { value: "" } });
+    fireEvent.change(form.getByLabelText("Minutes"), { target: { value: "" } });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(
+      await (
+        await grid("Pitcairn Islands")
+      ).findByRole("button", {
+        name: "Full-time week: Working week × 8h",
+      }),
+    ).toBeInTheDocument();
+    expect((await policies.policyAt("PN", null))?.fullTimeWeek).toBeNull();
+  });
+});
+
+describe("a Type's Pro-rate setting", () => {
+  /** The Type named `name`'s button in the grid named `policy`. */
+  const typeButton = async (policy: string, name: string) =>
+    (await grid(policy)).findByRole("button", {
+      name: new RegExp(`^${name}: `),
+    });
+
+  it("is a checkbox in the Type's dialog, on by default, with a part-time Worker's share worked out, and the cell says so", async () => {
+    await offered("Pro-rated leave");
+    await addedPolicy("NU");
+    open("/policies/NU");
+
+    const button = await typeButton("Niue", "Pro-rated leave");
+    expect(button).toHaveTextContent("Pro-rated by Working pattern");
+    fireEvent.click(button);
+    const form = await dialog();
+    const checkbox = form.getByRole("checkbox", {
+      name: "Pro-rate by Working pattern",
+    });
+    expect(checkbox).toBeChecked();
+    expect(
+      form.getByText(
+        "Against the Full-time week (Working week × 8h): a Worker on Mon–Thu, 7h 30m a day, where the Working week is Monday to Friday, gets 20 days of 25 days.",
+      ),
+    ).toBeVisible();
+
+    fireEvent.click(checkbox);
+    expect(
+      form.getByText(
+        "Every Worker gets the whole Allowance, whatever their Working pattern.",
+      ),
+    ).toBeVisible();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await (
+        await grid("Niue")
+      ).findByRole("button", { name: /^Pro-rated leave: .*not pro-rated/ }),
+    ).toHaveTextContent("Not pro-rated");
+    const types = await policies.listTypes();
+    const id = types.find(({ name }) => name === "Pro-rated leave")!.id;
+    const entry = (await policies.policyAt("NU", null))?.entries[id];
+    expect(entry !== "withdrawn" && entry?.counting).toMatchObject({
+      per: "leaveYear",
+      proRate: false,
+    });
+  });
+
+  it("is not offered for a Type counted per Arrival", async () => {
+    await offered("Arrival only leave");
+    await addedPolicy("TK");
+    open("/policies/TK");
+
+    fireEvent.click(await typeButton("Tokelau", "Arrival only leave"));
+    const form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Per Arrival/ }));
+    expect(
+      form.queryByRole("checkbox", { name: "Pro-rate by Working pattern" }),
+    ).toBeNull();
   });
 });
