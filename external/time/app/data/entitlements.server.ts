@@ -432,6 +432,7 @@ export function createEntitlementsData(
             const was = (before ?? {}) as {
               leftOver?: unknown;
               days?: unknown;
+              unit?: unknown;
             };
             return {
               at: at.toISOString(),
@@ -441,6 +442,7 @@ export function createEntitlementsData(
                   ? { leftOver: Number(was.leftOver) }
                   : {}),
                 ...(was.days != null ? { days: Number(was.days) } : {}),
+                ...(was.unit === "hours" ? { unit: "hours" as const } : {}),
               },
             };
           }),

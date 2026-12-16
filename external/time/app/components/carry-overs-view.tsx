@@ -248,13 +248,15 @@ function CarryOverTableRow({
   const fixing = history?.fixings[0];
   const before = fixing?.before;
   const { unit } = carryOver;
+  // In the Change's own unit, which a unit changed since may not be.
+  const wasUnit = before?.unit ?? "days";
   const wasText =
     before?.days !== undefined
-      ? `${signedText(before.days, unit)} carried`
+      ? `${signedText(before.days, wasUnit)} carried`
       : before?.leftOver !== undefined
         ? before.leftOver < 0
-          ? `${figure(-before.leftOver, unit)} over`
-          : `${figure(before.leftOver, unit)} left`
+          ? `${figure(-before.leftOver, wasUnit)} over`
+          : `${figure(before.leftOver, wasUnit)} left`
         : undefined;
   return (
     <tr
