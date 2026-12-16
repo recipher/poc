@@ -10,6 +10,9 @@ export default [
   index("routes/home.tsx"),
   // The sections strip across the top of every section's pages.
   layout("routes/sections.tsx", [
+    // The Worker's own Working pattern, read-only: a static segment, so it
+    // wins over `:year?`.
+    route("my-time-off/working-pattern", "routes/my-working-pattern.tsx"),
     route("my-time-off/:year?", "routes/my-time.tsx"),
     // A Worker's own Timesheet, a week at a time.
     route("my-timesheet", "routes/my-timesheet.tsx"),

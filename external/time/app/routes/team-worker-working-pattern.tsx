@@ -11,11 +11,11 @@ import {
   type WorkingPatternFailure,
   workingPatternsDataContext,
 } from "../data/working-patterns.server";
-import { isIsoDate, mondayToFriday } from "../lib/days";
+import { isIsoDate } from "../lib/days";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
-import { standardDayMinutes } from "../lib/working-days";
+import { workingPatternTabOf } from "../lib/working-pattern-tab.server";
 
 import type { Route } from "./+types/team-worker-working-pattern";
 
@@ -41,36 +41,15 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const time = context.get(timeDataContext);
   const worker = await time.findWorker(workerId);
   if (!worker) throw data(null, { status: 404 });
-  const patternsData = context.get(workingPatternsDataContext);
-  const [patterns, calendar, { myTime }] = await Promise.all([
-    patternsData.patternsOf(workerId),
-    time.workingCalendarInput(workerId, []),
+  const [tab, { myTime }] = await Promise.all([
+    workingPatternTabOf(context, workerId),
     sectionsOf(context),
   ]);
-  const histories = await patternsData.historiesOf(
-    patterns.map(({ id }) => id),
-  );
   const own = myTime === workerId;
   return {
     worker,
     own,
-    patterns: patterns.map(({ id, from, weeks, minutes, version }) => ({
-      id,
-      from,
-      weeks,
-      minutes,
-      version,
-      history: (histories[id] ?? []).map(({ kind, by, at, before, after }) => ({
-        kind,
-        by: { id: by.id, name: by.name },
-        at: at.toISOString(),
-        before,
-        after,
-      })),
-    })),
-    workingWeek: calendar?.workingWeek ?? mondayToFriday,
-    standardDay: calendar?.standardDay ?? standardDayMinutes,
-    today: context.get(todayContext),
+    ...tab,
     writable: decides && !own && !worker.archived,
   };
 }

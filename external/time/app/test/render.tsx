@@ -29,6 +29,9 @@ import MyTime, {
   action as myTimeAction,
   loader as myTimeLoader,
 } from "../routes/my-time";
+import MyWorkingPattern, {
+  loader as myWorkingPatternLoader,
+} from "../routes/my-working-pattern";
 import MyTimesheet, {
   action as myTimesheetAction,
   loader as myTimesheetLoader,
@@ -185,6 +188,11 @@ export function renderAt(
             Component: Sections,
             loader: sectionsLoader,
             children: [
+              {
+                path: "my-time-off/working-pattern",
+                Component: MyWorkingPattern,
+                loader: myWorkingPatternLoader,
+              },
               {
                 path: "my-time-off/:year?",
                 Component: MyTime,
