@@ -13,6 +13,7 @@ import { balancesOf, type StandingDay } from "./balances";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
 import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
+import { unitOf } from "./policies";
 import type { OfferedType } from "./time-off-forms";
 import { type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
@@ -192,6 +193,7 @@ export async function workerYearOf(
       family: type.family,
       approval: settings.approval,
       backdating: settings.backdating,
+      unit: unitOf({ counting }),
       ...(counting.per === "arrival"
         ? {
             arrival: {

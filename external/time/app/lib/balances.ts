@@ -31,8 +31,10 @@ import { standardDayMinutes } from "./working-days.ts";
 import {
   byCounting,
   type CarryOverRule,
+  amountText,
   type DayUnit,
   daysText,
+  hoursText,
   type LeaveYear,
   type Type,
   type TypeSettings,
@@ -841,9 +843,16 @@ export function carriedUsedText(
   });
 }
 
-/** A Balance's days left as the pages say them: "3 days left", "2 days over". */
-export const leftText = (left: number) =>
-  left < 0 ? `${daysText(-left)} over` : `${daysText(left)} left`;
+/**
+ * A Balance's days left as the pages say them: "3 days left", "2 days
+ * over"; in hours, minutes, "74h 19m left", "−3h 15m left" below nothing.
+ */
+export const leftText = (left: number, unit: DayUnit = "days") =>
+  unit === "hours"
+    ? `${hoursText(left)} left`
+    : left < 0
+      ? `${daysText(-left)} over`
+      : `${daysText(left)} left`;
 
 /** Signed days as a sum shows them: "+3", "−2" (a real minus sign). */
 export const signedText = (days: number) =>
@@ -920,7 +929,11 @@ const adjustmentText = (adjustment: Adjustment) =>
  * has, and each Adjustment with its days, reason, who and when.
  * Worded alike for the Worker and their Approver.
  */
-export function madeUpText(typeName: string, entitlement: Entitlement) {
+export function madeUpText(
+  typeName: string,
+  entitlement: Entitlement,
+  unit: DayUnit = "days",
+) {
   const {
     allowance,
     proRated,
@@ -934,9 +947,11 @@ export function madeUpText(typeName: string, entitlement: Entitlement) {
   const sentences = [
     allowance === 0
       ? `The Policy gives no ${typeName} a Leave year.`
-      : `The Policy gives ${daysText(allowance)} of ${typeName} a Leave year.`,
+      : `The Policy gives ${amountText(allowance, unit)} of ${typeName} a Leave year.`,
   ];
-  if (proRated && allowance > 0) sentences.push(proRatedText(proRated, days));
+  if (proRated && allowance > 0) {
+    sentences.push(proRatedText(proRated, days, unit));
+  }
   if (floatingHolidays !== undefined) {
     sentences.push(floatingText(floatingHolidays, proRated !== undefined));
   }
@@ -1253,6 +1268,7 @@ const stands = "as the Policy stands";
 export function proRatedText(
   { from, to, days: of_, of }: ProRating,
   days: number,
+  unit: DayUnit = "days",
 ) {
   const start = from && `the Start date, ${shortDayText(from)}`;
   const leaving = to && `the Leaving date, ${shortDayText(to)}`;
@@ -1263,7 +1279,7 @@ export function proRatedText(
   }
   const cause = [start, leaving].filter(Boolean).join(", and ");
   const leaves = start && leaving ? "leave" : "leaves";
-  return `${cause[0]!.toUpperCase()}${cause.slice(1)}, ${leaves} ${of_} of the Leave year’s ${of} days, so it’s pro-rated to ${daysText(days)}, rounded up to the nearest half day.`;
+  return `${cause[0]!.toUpperCase()}${cause.slice(1)}, ${leaves} ${of_} of the Leave year’s ${of} days, so it’s pro-rated to ${amountText(days, unit)}, rounded up to the nearest ${unit === "hours" ? "minute" : "half day"}.`;
 }
 
 /**

@@ -15,7 +15,7 @@ import {
 } from "../lib/balances";
 import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
-import { daysText } from "../lib/policies";
+import { amountText, hoursText } from "../lib/policies";
 import { typeColour } from "../lib/type-colours";
 import { ArrivalCard, type ShownArrivalCard } from "./arrival-card";
 
@@ -85,7 +85,11 @@ function BalanceCard({
   today: string;
   forApprover: boolean;
 }) {
-  const { type, bounds, entitlement, taken, booked, awaiting, left } = balance;
+  const { type, bounds, entitlement, taken, booked, awaiting, left, unit } =
+    balance;
+  /** A figure as the card says it: a number of days, or hours and minutes. */
+  const figure = (amount: number) =>
+    unit === "hours" ? hoursText(amount) : amount;
   const colour = typeColour(balance.colour);
   const rows = balanceRowsOf(balance, today);
   const split =
@@ -115,12 +119,12 @@ function BalanceCard({
                     left < 0 && "text-destructive",
                   )}
                 >
-                  {leftText(left)}
+                  {leftText(left, unit)}
                 </strong>
                 {left >= 0 && (
                   <span className="text-muted-foreground">
                     {" "}
-                    <span>of {daysText(entitlement.days)}</span>
+                    <span>of {amountText(entitlement.days, unit)}</span>
                   </span>
                 )}
               </span>
@@ -134,19 +138,20 @@ function BalanceCard({
               <BalanceBar balance={balance} />
             )}
             <span className="text-xs text-muted-foreground">
-              {taken} taken · {booked} booked · {awaiting} awaiting a decision
+              {figure(taken)} taken · {figure(booked)} booked ·{" "}
+              {figure(awaiting)} awaiting a decision
             </span>
             {balance.yearEnd && <YearEndRow yearEnd={balance.yearEnd} />}
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="gap-2">
           <p className="font-medium">How this Entitlement is made up</p>
-          {madeUpText(type.name, entitlement).map((sentence) => (
+          {madeUpText(type.name, entitlement, unit).map((sentence) => (
             <p key={sentence}>{sentence}</p>
           ))}
           <p>
             That’s an Entitlement of{" "}
-            <strong>{daysText(entitlement.days)}</strong> from{" "}
+            <strong>{amountText(entitlement.days, unit)}</strong> from{" "}
             {shortDayText(bounds.start)} to {shortDayText(bounds.end)}.
           </p>
         </PopoverContent>
