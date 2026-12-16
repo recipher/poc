@@ -339,6 +339,7 @@ describe("a Worker's Leaving date changing under Open Absence", () => {
           timeOffId,
           date,
           amount: "1",
+          minutes: 480,
         })),
       )
       .execute();

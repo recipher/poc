@@ -145,15 +145,7 @@ export async function readArrivals(
         "timeOff.state",
         eb("timeOffDays.date", "<", today).as("gone"),
         eb.fn.sum<string>("timeOffDays.amount").as("amount"),
-        // A row the server a deploy behind wrote has none: a Standard day's.
-        eb.fn
-          .sum<string>(
-            eb.fn.coalesce(
-              "timeOffDays.minutes",
-              sql<number>`time_off_days.amount * 480`,
-            ),
-          )
-          .as("minutes"),
+        eb.fn.sum<string>("timeOffDays.minutes").as("minutes"),
       ])
       .where("timeOff.arrivalId", "in", ids)
       .where("timeOff.state", "in", standingStates)

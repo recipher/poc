@@ -14,7 +14,6 @@ import type { DB } from "../../db/types.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import type { CarryOver } from "../lib/carry-overs.ts";
 import type { ArrivalUnit } from "../lib/policies.ts";
-import { standardDayMinutes } from "../lib/working-days.ts";
 import type { ClashingTimeOff } from "../lib/clash.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import {
@@ -465,8 +464,7 @@ export function createTimeOffReads(
         state: row.state as StandingDay["state"],
         date: row.date,
         amount: Number(row.amount),
-        // A row the server a deploy behind wrote has none: a Standard day's.
-        minutes: row.minutes ?? Number(row.amount) * standardDayMinutes,
+        minutes: row.minutes,
       }));
       if (!since) return stored;
       const workedOut = since.days

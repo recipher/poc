@@ -1040,6 +1040,7 @@ describe("Counted days for Balances", () => {
         timeOffId: "01KH00000000000000000000E1",
         date: "2026-12-29",
         amount: "1",
+        minutes: 480,
       })
       .execute();
 
@@ -1290,7 +1291,12 @@ describe("Open Absence", () => {
     await owner
       .insertInto("timeOffDays")
       .values(
-        days.map(([date, amount]) => ({ timeOffId: row.id, date, amount })),
+        days.map(([date, amount]) => ({
+          timeOffId: row.id,
+          date,
+          amount,
+          minutes: Number(amount) * 480,
+        })),
       )
       .execute();
   }
@@ -1767,6 +1773,7 @@ describe("who's off among Workers", () => {
           timeOffId: "01KH00000000000000000000K1",
           date,
           amount: "1",
+          minutes: 480,
         })),
       )
       .execute();

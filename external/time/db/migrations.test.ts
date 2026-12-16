@@ -2,13 +2,21 @@
 import { readdir } from "node:fs/promises";
 import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
-import { sql } from "kysely";
-import { beforeEach, describe, expect, it } from "vitest";
+import { sql, type Kysely } from "kysely";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { migrations } from "./migrations/index.ts";
 import type { DB } from "./types.ts";
 
 const owner = await testDb<DB>({ owner: true });
+/** `owner`, as the database was before the contract: minutes nullable. */
+const before = owner as unknown as Kysely<
+  Omit<DB, "timeOffDays"> & {
+    timeOffDays: Omit<DB["timeOffDays"], "minutes"> & {
+      minutes: number | null;
+    };
+  }
+>;
 const app = await testDb<DB>();
 
 it("lists every migration in the folder in the index, and nothing else", async () => {
@@ -20,11 +28,15 @@ it("lists every migration in the folder in the index, and nothing else", async (
   expect(Object.keys(migrations).sort()).toEqual(names.sort());
 });
 
-describe("the counted days' minutes backfill", () => {
+describe("the counted days' minutes", () => {
   const backfill = migrations["2026123131_backfill_time_off_days_minutes"]!;
+  const required = migrations["2026123190_require_time_off_days_minutes"]!;
   const timeOffId = "01KH00000000000000000000M1";
 
+  // As before the contract, when the server a deploy behind wrote no
+  // minutes; the contract runs again after each test, as a deploy would.
   beforeEach(async () => {
+    await required.down!(owner);
     await sql`truncate time_off_days, time_off cascade`.execute(owner);
     await owner
       .insertInto("types")
@@ -52,6 +64,10 @@ describe("the counted days' minutes backfill", () => {
       .execute();
   });
 
+  afterEach(async () => {
+    await required.up(owner);
+  });
+
   const counted = () =>
     owner
       .selectFrom("timeOffDays")
@@ -61,7 +77,7 @@ describe("the counted days' minutes backfill", () => {
 
   it("gives each counted day the old server wrote its amount × 480 minutes", async () => {
     // As the server a deploy behind writes them: with no minutes.
-    await owner
+    await before
       .insertInto("timeOffDays")
       .values([
         { timeOffId, date: "2026-06-15", amount: "1" },
@@ -78,7 +94,7 @@ describe("the counted days' minutes backfill", () => {
   });
 
   it("leaves a counted day that already has its minutes alone", async () => {
-    await owner
+    await before
       .insertInto("timeOffDays")
       .values({ timeOffId, date: "2026-06-17", amount: "0.5", minutes: 211 })
       .execute();
@@ -88,6 +104,149 @@ describe("the counted days' minutes backfill", () => {
     expect(await counted()).toEqual([
       { date: "2026-06-17", amount: "0.5", minutes: 211 },
     ]);
+  });
+
+  /** A Worker, with an Account, and a Time off of theirs with `days`. */
+  const workerWith = async (
+    workerId: string,
+    country: "MT" | "CY",
+    accountId: string | null,
+    days: { date: string; amount: string }[],
+  ) => {
+    await owner
+      .insertInto("workerCopies")
+      .values({
+        id: workerId,
+        name: workerId,
+        email: `${workerId}@example.com`,
+        country,
+        location: "Office",
+        role: "Engineer",
+        status: "active",
+        startDate: "2020-01-01",
+        accountId,
+        payGroupId: null,
+        archived: false,
+        version: 1,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    const id = `01KH0000000000000000000${workerId.slice(-3)}`;
+    await owner
+      .insertInto("timeOff")
+      .values({
+        id,
+        workerId,
+        typeId: "01KH00000000000000000000T1",
+        state: "approved",
+        firstDay: days[0]!.date,
+        lastDay: days.at(-1)!.date,
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    await before
+      .insertInto("timeOffDays")
+      .values(days.map((day) => ({ timeOffId: id, ...day })))
+      .execute();
+    return () =>
+      owner
+        .selectFrom("timeOffDays")
+        .select(["date", "minutes"])
+        .where("timeOffId", "=", id)
+        .orderBy("date")
+        .execute();
+  };
+
+  it("gives each counted day the old server wrote its amount × the Standard day in force, then requires minutes", async () => {
+    await owner
+      .insertInto("accountCopies")
+      .values(
+        ["01KH0000000000000000000AC1", "01KH0000000000000000000AC2"].map(
+          (id, n) => ({
+            id,
+            name: id,
+            country: "MT",
+            ownerEmail: null,
+            region: null,
+            archived: n === 1,
+            version: 1,
+          }),
+        ),
+      )
+      .execute();
+    await owner
+      .insertInto("policies")
+      .values(
+        (
+          [
+            // The Country's Standard day, and an Account's below it; another
+            // Country's, and a removed Policy's, play no part.
+            {
+              id: "01KH0000000000000000000PM1",
+              country: "MT",
+              standardDayMinutes: 450,
+            },
+            {
+              id: "01KH0000000000000000000PM2",
+              country: "MT",
+              accountId: "01KH0000000000000000000AC1",
+              standardDayMinutes: 420,
+            },
+            {
+              id: "01KH0000000000000000000PM3",
+              country: "MT",
+              accountId: "01KH0000000000000000000AC2",
+              standardDayMinutes: 300,
+            },
+            {
+              id: "01KH0000000000000000000PC1",
+              country: "CY",
+              removed: true,
+              standardDayMinutes: 360,
+            },
+          ] as const
+        ).map((policy) => ({
+          ...policy,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        })),
+      )
+      .execute();
+    const inCountry = await workerWith("w-001", "MT", null, [
+      { date: "2026-06-15", amount: "1" },
+      { date: "2026-06-16", amount: "0.5" },
+    ]);
+    const inAccount = await workerWith(
+      "w-002",
+      "MT",
+      "01KH0000000000000000000AC1",
+      [{ date: "2026-06-15", amount: "1" }],
+    );
+    const inArchived = await workerWith(
+      "w-003",
+      "MT",
+      "01KH0000000000000000000AC2",
+      [{ date: "2026-06-15", amount: "1" }],
+    );
+    const byDefault = await workerWith("w-004", "CY", null, [
+      { date: "2026-06-15", amount: "1" },
+    ]);
+
+    await required.up(owner);
+
+    expect(await inCountry()).toEqual([
+      { date: "2026-06-15", minutes: 450 },
+      { date: "2026-06-16", minutes: 225 },
+    ]);
+    expect(await inAccount()).toEqual([{ date: "2026-06-15", minutes: 420 }]);
+    expect(await inArchived()).toEqual([{ date: "2026-06-15", minutes: 450 }]);
+    expect(await byDefault()).toEqual([{ date: "2026-06-15", minutes: 480 }]);
+    await expect(
+      sql`insert into time_off_days (time_off_id, date, amount) values (${timeOffId}, '2026-06-18', 1)`.execute(
+        owner,
+      ),
+    ).rejects.toThrow(/minutes/);
   });
 });
 

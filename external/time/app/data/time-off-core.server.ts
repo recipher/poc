@@ -35,7 +35,6 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import {
-  standardDayMinutes,
   workingCalendarOf,
   type WorkingCalendar,
 } from "../lib/working-days.ts";
@@ -301,11 +300,7 @@ export async function calendarFor(
   return input && workingCalendarOf(input);
 }
 
-/**
- * The counted days of the Time off with `id`, as numbers. A row the
- * server a deploy behind wrote has no minutes: it has its amount × a
- * Standard day's, as the backfill gives it.
- */
+/** The counted days of the Time off with `id`, as numbers. */
 export async function countedOf(
   on: Kysely<DB>,
   id: string,
@@ -320,7 +315,7 @@ export async function countedOf(
   ).map(({ date, amount, minutes }) => ({
     date,
     amount: Number(amount),
-    minutes: minutes ?? Number(amount) * standardDayMinutes,
+    minutes,
   }));
 }
 

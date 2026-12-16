@@ -37,6 +37,7 @@ import * as addPoliciesStandardDay from "./2026123140_add_policies_standard_day.
 import * as createWorkingPatterns from "./2026123150_create_working_patterns.ts";
 import * as addPolicyTypesUnit from "./2026123160_add_policy_types_unit.ts";
 import * as copyPolicyTypesArrivalUnit from "./2026123161_copy_policy_types_arrival_unit.ts";
+import * as requireTimeOffDaysMinutes from "./2026123190_require_time_off_days_minutes.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -80,4 +81,5 @@ export const migrations: Migrations = {
   "2026123150_create_working_patterns": createWorkingPatterns,
   "2026123160_add_policy_types_unit": addPolicyTypesUnit,
   "2026123161_copy_policy_types_arrival_unit": copyPolicyTypesArrivalUnit,
+  "2026123190_require_time_off_days_minutes": requireTimeOffDaysMinutes,
 };
