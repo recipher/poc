@@ -212,8 +212,10 @@ export const timeTypeRecord = z.object({
  * a state (a plain string: `requested`, `approved`, `declined`,
  * `cancelled` or `recorded`), from its first day to its last, null for one
  * with no end date (Open Absence), with its Half days at its ends, and the
- * Working days it counts, in whole and half days, null while it's Open. It
- * has no `archived`: it's never Archived.
+ * Working days it counts, in whole and half days, null while it's Open,
+ * and the minutes it counts, null while it's Open, which Time sends
+ * whatever its Type's unit (ADR 0086), added additively, so a publisher a
+ * deploy behind leaves them out. It has no `archived`: it's never Archived.
  */
 export const timeOffRecord = z.object({
   id: ulid,
@@ -227,11 +229,36 @@ export const timeOffRecord = z.object({
   /** Whether its last day ends after the morning. */
   endsMorning: z.boolean(),
   days: z.number().nonnegative().multipleOf(0.5).nullable(),
+  minutes: z.int().nonnegative().nullable().optional(),
   /** Bumped by every real change; receivers apply only a higher one. */
   version: z.int().positive(),
   updatedAt: z.iso.datetime(),
   updatedBy: author,
 });
+
+/** A Working pattern's fields, unchecked against each other. */
+const workingPatternFields = z.object({
+  id: ulid,
+  workerId: ulid,
+  from: z.iso.date(),
+  weeks: z.int().min(1).max(4),
+  minutes: z.array(z.int().min(0).max(1440)),
+});
+
+/**
+ * A Worker's Working pattern after the write, as Time keeps it: in force
+ * from a date until the next one's, a cycle of one to four weeks, Monday
+ * to Sunday, week 1 the week containing `from`, and each day's length in
+ * minutes, net of breaks, Monday first, zero for a day not worked. Time
+ * checks that at least one day is worked; here only the shape is.
+ */
+export const workingPatternRecord = workingPatternFields.refine(
+  ({ weeks, minutes }) => minutes.length === weeks * 7,
+  {
+    message: "Seven days a week of the cycle",
+    path: ["minutes"],
+  },
+);
 
 /**
  * The fields a write changed, with their values before it, keyed as the
@@ -327,7 +354,7 @@ export const timeOffDetail = z.object({
   before: before.optional(),
   reason: z.string().optional(),
   typeName: z.string().optional(),
-  unit: z.enum(["weeks", "days"]).optional(),
+  unit: z.enum(["weeks", "days", "hours"]).optional(),
 });
 
 /**
@@ -339,18 +366,44 @@ export const timeOffDetail = z.object({
  * part of the Carry-over kept as Protected days (ADR 0085), each announced
  * on its own, `protectedBy` is the name of the Type whose Time off protects
  * it; missing for days carried over as usual. Not a record Event: nothing
- * keeps a Copy of a Carry-over.
+ * keeps a Copy of a Carry-over. In a Type counted in hours (ADR 0086),
+ * `unit` is `hours` and `unusedMinutes` the minutes that would lapse in
+ * place of `unusedDays`; a missing `unit` means days, as in every Event
+ * before it, both added additively.
  */
-export const carryOverExpiringDetail = z.object({
+export const carryOverExpiringDetail = z
+  .object({
+    id: ulid,
+    by: author,
+    carryOverId: ulid,
+    workerId: ulid,
+    typeId: ulid,
+    typeName: z.string(),
+    unusedDays: z.number().positive().multipleOf(0.5).optional(),
+    unit: z.enum(["days", "hours"]).optional(),
+    unusedMinutes: z.int().positive().optional(),
+    lastDay: z.iso.date(),
+    protectedBy: z.string().optional(),
+  })
+  .refine(
+    ({ unit, unusedDays, unusedMinutes }) =>
+      unit === "hours" ? unusedMinutes !== undefined : unusedDays !== undefined,
+    { message: "The figure unused in its unit" },
+  );
+
+/**
+ * A Working pattern Event's `detail`: its own id, its Author, the Working
+ * pattern (on `removed`, as it was), for a change to it `before` in the
+ * record's shape (the fields the change changed, or all of them), absent
+ * on `added`, and `recounted`, how many Time off the change Recounted.
+ * Not a record Event: no other App keeps a Copy of a Working pattern.
+ */
+export const workingPatternDetail = z.object({
   id: ulid,
   by: author,
-  carryOverId: ulid,
-  workerId: ulid,
-  typeId: ulid,
-  typeName: z.string(),
-  unusedDays: z.number().positive().multipleOf(0.5),
-  lastDay: z.iso.date(),
-  protectedBy: z.string().optional(),
+  workingPattern: workingPatternRecord,
+  before: workingPatternFields.partial().optional(),
+  recounted: z.int().nonnegative(),
 });
 
 /** A time on a wall clock, `HH:MM`, `00:00` to `23:59`, with no zone. */
@@ -670,6 +723,8 @@ export type TimeTypeDetail = z.infer<typeof timeTypeDetail>;
 export type TimeOffRecord = z.infer<typeof timeOffRecord>;
 export type TimeOffDetail = z.infer<typeof timeOffDetail>;
 export type CarryOverExpiringDetail = z.infer<typeof carryOverExpiringDetail>;
+export type WorkingPatternRecord = z.infer<typeof workingPatternRecord>;
+export type WorkingPatternDetail = z.infer<typeof workingPatternDetail>;
 export type TimesheetStretch = z.infer<typeof timesheetStretch>;
 export type TimesheetDayRecord = z.infer<typeof timesheetDayRecord>;
 export type TimesheetDayChangedDetail = z.infer<
@@ -859,6 +914,16 @@ export const timeOffAnnouncedDetailType = "Time off announced";
 export const carryOverExpiringDetailType = "Carry-over expiring";
 
 /**
+ * Time's Events about a Worker's Working pattern, by kind of Event, which
+ * the Inbox tells the Worker of.
+ */
+export const workingPatternDetailTypes = {
+  added: "Working pattern added",
+  changed: "Working pattern changed",
+  removed: "Working pattern removed",
+} as const;
+
+/**
  * Each real save of a Timesheet day, by its Worker or an Approver
  * (ADR 0077), for pages to be nudged and the Inbox to tell the Worker.
  */
@@ -953,6 +1018,8 @@ export type TimeTypeDetailType =
   (typeof timeTypeDetailTypes)[keyof typeof timeTypeDetailTypes];
 export type TimeOffDetailType =
   (typeof timeOffDetailTypes)[keyof typeof timeOffDetailTypes];
+export type WorkingPatternDetailType =
+  (typeof workingPatternDetailTypes)[keyof typeof workingPatternDetailTypes];
 
 /** An Event Account announces. */
 export type AccountEvent = {
@@ -1045,6 +1112,16 @@ export type CarryOverExpiringEvent = {
   detail: CarryOverExpiringDetail;
 };
 
+/**
+ * An Event Time announces about a Worker's Working pattern, added, changed
+ * or removed, for the Inbox to tell the Worker.
+ */
+export type WorkingPatternEvent = {
+  source: typeof timeSource;
+  detailType: WorkingPatternDetailType;
+  detail: WorkingPatternDetail;
+};
+
 /** The Event Time announces for each real save of a Timesheet day. */
 export type TimesheetDayChangedEvent = {
   source: typeof timeSource;
@@ -1060,9 +1137,9 @@ export type TimesheetMissingEvent = {
 };
 
 /**
- * Every Event Time announces: about a Type, Time off or a Timesheet day,
- * or one announced again, or a Carry-over about to expire, or Missing
- * days. None is a record Event
+ * Every Event Time announces: about a Type, Time off, a Working pattern
+ * or a Timesheet day, or one announced again, or a Carry-over about to
+ * expire, or Missing days. None is a record Event
  * (`isRecordEvent`): no App keeps a Copy of them.
  */
 export type TimeEvent =
@@ -1071,6 +1148,7 @@ export type TimeEvent =
   | TimeOffEvent
   | TimeOffAnnouncedEvent
   | CarryOverExpiringEvent
+  | WorkingPatternEvent
   | TimesheetDayChangedEvent
   | TimesheetMissingEvent;
 
@@ -1428,6 +1506,12 @@ export const detailSchemas = {
     source: timeSource,
     schema: carryOverExpiringDetail,
   },
+  ...Object.fromEntries(
+    Object.values(workingPatternDetailTypes).map((detailType) => [
+      detailType,
+      { source: timeSource, schema: workingPatternDetail },
+    ]),
+  ),
   [timesheetDayChangedDetailType]: {
     source: timeSource,
     schema: timesheetDayChangedDetail,
@@ -1515,6 +1599,11 @@ export const detailSchemas = {
   [T in typeof carryOverExpiringDetailType]: {
     source: typeof timeSource;
     schema: typeof carryOverExpiringDetail;
+  };
+} & {
+  [T in WorkingPatternDetailType]: {
+    source: typeof timeSource;
+    schema: typeof workingPatternDetail;
   };
 } & {
   [T in typeof timesheetDayChangedDetailType]: {
