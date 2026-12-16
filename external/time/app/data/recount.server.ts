@@ -19,6 +19,8 @@ import {
   countedOf,
   countedRows,
   lockWorker,
+  minutesOf,
+  unitOf,
   writtenColumns,
 } from "./time-off-core.server.ts";
 
@@ -147,8 +149,15 @@ export async function recount(
     }
     const beforeDays = totalOf(counted);
     const afterDays = beforeDays - totalOf(toCome) + totalOf(fresh);
-    // A day moved without changing the total leaves no Change.
-    if (afterDays === beforeDays) continue;
+    // A day moved without changing the total leaves no Change: in hours,
+    // the total of its minutes.
+    if (
+      afterDays === beforeDays &&
+      (minutesOf(fresh) === minutesOf(toCome) ||
+        (await unitOf(trx, before)) !== "hours")
+    ) {
+      continue;
+    }
     const after = await trx
       .updateTable("timeOff")
       .set({
