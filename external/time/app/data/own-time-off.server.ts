@@ -56,6 +56,7 @@ import {
   type OutsideEmploymentFailure,
   type RecordingOptions,
   writtenColumns,
+  minutesOf,
   timeOffRecordOf,
   changeFields,
   backdatingOf,
@@ -448,7 +449,11 @@ export function createOwnTimeOffWrites(
               detail: {
                 id: newId(),
                 by: author,
-                timeOff: timeOffRecordOf(row, counted.total),
+                timeOff: timeOffRecordOf(
+                  row,
+                  counted.total,
+                  minutesOf(counted.days),
+                ),
                 typeName: offered.type.name,
                 unit,
               },

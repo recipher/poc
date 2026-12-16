@@ -475,7 +475,7 @@ export function createOpenAbsenceWrites(
               detail: {
                 id: newId(),
                 by: author,
-                timeOff: timeOffRecordOf(row, null),
+                timeOff: timeOffRecordOf(row, null, null),
                 typeName: offered.type.name,
                 unit: "days",
               },
