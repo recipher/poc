@@ -236,6 +236,49 @@ describe("a Type's unit in a Policy", () => {
     });
   });
 
+  it("lets a row that inherits its unit hold its amounts in minutes, one unit's columns only", async () => {
+    await oldRows();
+
+    await sql`
+      update policy_types set allowance = null, carry_over_cap = null,
+        allowance_minutes = 11250, carry_over_cap_minutes = 300
+      where type_id = ${leaveId} and policy_id = ${policyId}
+    `.execute(owner);
+    await sql`delete from policy_types where type_id = ${arrivalId} and policy_id = ${policyId}`.execute(
+      owner,
+    );
+    await expect(
+      sql`
+        insert into policy_types (policy_id, type_id, approval, backdating,
+          counts, allowance, carry_over_cap_minutes)
+        values (${policyId}, ${arrivalId}, true, 'none', true, 25, 300)
+      `.execute(owner),
+    ).rejects.toThrow(/policy_types_unit_amounts_check/);
+  });
+
+  it("drops a row's minutes, left to inherit, when the server a deploy behind writes days over it", async () => {
+    await oldRows();
+    await sql`
+      update policy_types set allowance = null, carry_over_cap = null,
+        allowance_minutes = 11250, carry_over_cap_minutes = 300
+      where type_id = ${leaveId} and policy_id = ${policyId}
+    `.execute(owner);
+
+    await sql`
+      update policy_types set allowance = 20, carry_over_cap = 3
+      where type_id = ${leaveId} and policy_id = ${policyId}
+    `.execute(owner);
+
+    expect(
+      await owner
+        .selectFrom("policyTypes")
+        .select(["unit", "allowance", "allowanceMinutes"])
+        .where("policyId", "=", policyId)
+        .where("typeId", "=", leaveId)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ unit: null, allowance: "20.0", allowanceMinutes: null });
+  });
+
   it("follows the Arrival unit the server a deploy behind changes", async () => {
     await oldRows();
     await copy.up(owner);

@@ -17,7 +17,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-// Carry-overs of a Type counted in hours (Time v5): made, and fixed
+// Carry-overs of a Type counted in hours (ADR 0086): made, and fixed
 // again, in minutes; Protected days measured by the minutes the
 // protecting Time off stored; a Carry-over fixed in days converted into
 // a Balance in hours at the average working day on its anchor; and the

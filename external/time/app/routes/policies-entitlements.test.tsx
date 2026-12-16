@@ -991,6 +991,37 @@ describe("the Carry-overs view", () => {
     );
   });
 
+  it("says what a row was before it was fixed again in that Change's own unit", async () => {
+    // Sione Taufa's, in Tonga: 2 days carried, fixed again in days from a
+    // Carry-over in hours.
+    const sione = worker("Sione Taufa");
+    await carried(sione.id, "01KH000000000000000000TG01", {
+      days: 2,
+      fixedAt: new Date("2026-01-20T10:00:00Z"),
+    });
+    await owner
+      .insertInto("history")
+      .values({
+        id: "01KH000000000000000000TG02",
+        recordKind: "carry-over",
+        recordId: "01KH000000000000000000TG01",
+        version: 2,
+        kind: "edited",
+        author: JSON.stringify(SYSTEM),
+        before: JSON.stringify({ unit: "hours", leftOver: 600, days: 480 }),
+        after: JSON.stringify({ leftOver: 2, days: 2 }),
+        reason: "The Policy’s unit changed",
+        at: new Date("2026-01-20T10:00:00Z"),
+      })
+      .execute();
+
+    open("/policies/entitlements?q=sione&view=carry-overs", "2026-02-09");
+
+    expect((await rows())["Sione Taufa, Annual leave"]).toContain(
+      "fixed again 20 Jan 2026, from +8h carried",
+    );
+  });
+
   it("adjusts from an icon, named for the Worker and Type, shown while its row is hovered or focused", async () => {
     open("/policies/entitlements?q=vanuatu&view=carry-overs", "2026-02-09");
 

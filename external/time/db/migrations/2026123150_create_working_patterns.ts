@@ -14,7 +14,7 @@ const ulid = sql`id ~ '^[0-9A-HJKMNP-TV-Z]{26}$'`;
 // Migrations are frozen in time: they use `Kysely<any>` and no App code.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
-  // A Worker's Working pattern (Time v5): a cycle of one to four weeks,
+  // A Worker's Working pattern (ADR 0086): a cycle of one to four weeks,
   // Monday to Sunday, each day's length in minutes, net of breaks, zero
   // for a day not worked, in force from `from_date` until the Worker's
   // next one's. Week 1 is the week containing `from_date`. At most one a

@@ -1750,8 +1750,8 @@ describe("InboxSubscriber, on Time's Working pattern Events", () => {
         to: { subscriberId: "mia@example.com", email: "mia@example.com" },
         transactionId: `${patternEventId}:mia@example.com`,
         payload: {
-          subject: "Your working pattern",
-          body: "Tom Reed changed your working pattern from 1 March 2027, recounting 3 time off.",
+          subject: "Your Working pattern",
+          body: "Tom Reed changed your Working pattern from 1 March 2027. 3 of your Time off were Recounted.",
           url: "https://platform.example/time/my-time-off",
           data: {
             app: "time",

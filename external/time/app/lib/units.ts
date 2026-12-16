@@ -1,5 +1,5 @@
 /**
- * Counted days in their unit (ADR 0084, Time v5): leave counted in weeks
+ * Counted days in their unit (ADR 0084, 0086): leave counted in weeks
  * counts calendar days, every other Time off Working days, or in hours
  * their minutes, never added together. How an amount in any reads, and how
  * weeks and days typed are read. Pure and client-safe.
@@ -95,3 +95,24 @@ export const workingDaysOf = (
       amount,
       ...(minutes === undefined ? {} : { minutes }),
     }));
+
+/**
+ * A counted day's minutes: its own, or, for a day the server a deploy
+ * behind wrote without them, its day count at `standardDay`, the Worker's
+ * Standard day in force, rounded, as the contract's backfill fills them.
+ */
+export const minutesOrStandard = (
+  { amount, minutes }: { amount: number; minutes?: number | null },
+  standardDay: number,
+) => minutes ?? Math.round(amount * standardDay);
+
+/**
+ * Counted days as a Balance in `unit` counts them: in hours each one's
+ * minutes (`minutesOrStandard`, at `standardDay`), else its day count.
+ */
+export const dayInUnit =
+  (unit: Unit, standardDay: number) =>
+  <T extends { amount: number; minutes?: number | null }>(day: T): T =>
+    unit === "hours"
+      ? { ...day, amount: minutesOrStandard(day, standardDay) }
+      : day;

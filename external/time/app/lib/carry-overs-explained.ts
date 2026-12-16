@@ -17,8 +17,10 @@ import {
 import { addDays, dayMonthText, shortDayText } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import {
+  amountText,
   carryOverText,
   daysText,
+  type DayUnit,
   protectedDaysText,
   type CarryOverRule,
 } from "./policies.ts";
@@ -31,7 +33,8 @@ export interface CarryOverFixing {
   /** An ISO timestamp. */
   at: string;
   cause: string;
-  before: { leftOver?: number; days?: number };
+  /** Its figures before, in their own unit, days where it names none. */
+  before: { leftOver?: number; days?: number; unit?: DayUnit };
 }
 
 /** When a Carry-over was made, and each fixing again, newest first. */
@@ -316,14 +319,13 @@ export function carryOverEntryText(
     `Fixed${when} by: ${carryOverText(carryOver.rule, ", ", carryOver.unit)}${storedProtectors}; an Allowance of ${daysText(allowance)}.`,
   );
   for (const fixing of history?.fixings ?? []) {
+    const { leftOver, days: carriedBefore, unit = "days" } = fixing.before;
     const was = [
-      ...(fixing.before.leftOver !== undefined
-        ? [
-            `${daysText(fixing.before.leftOver)} ${were(fixing.before.leftOver)} left`,
-          ]
+      ...(leftOver !== undefined
+        ? [`${amountText(leftOver, unit)} ${were(leftOver)} left`]
         : []),
-      ...(fixing.before.days !== undefined
-        ? [`${daysText(fixing.before.days)} carried over`]
+      ...(carriedBefore !== undefined
+        ? [`${amountText(carriedBefore, unit)} carried over`]
         : []),
     ];
     sentences.push(

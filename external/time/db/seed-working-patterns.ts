@@ -21,7 +21,7 @@ import {
 import type { DB } from "./types.ts";
 
 /**
- * Time v5's records off production, so `qa` and Isolation show Working
+ * Time's Working patterns and hours (ADR 0086) off production, so `qa` and Isolation show Working
  * patterns and hours without setup, written through Time's data
  * functions, each with its History and counted days, dated relative to
  * `today` (the e2e run's fixed today, Monday 15 June 2026, on which each
@@ -42,7 +42,7 @@ import type { DB } from "./types.ts";
  * Patterns are set by the Worker's Account's Owner, an Approver. It writes
  * only while Time holds no Working pattern, no Policy but the Default sets
  * a Standard day and none counts a Type in hours, so a stage seeded before
- * v5 gets them once, on the deploy that adds them. Like `seedRecords`, it
+ * them gets them once, on the deploy that adds them. Like `seedRecords`, it
  * sends nothing, and leaves out what a stage's Copies refuse.
  */
 export async function seedWorkingPatterns(

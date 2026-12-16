@@ -63,6 +63,8 @@ export interface OpenedTimeOff {
   /** For Open Absence, how it stands today. */
   open?: {
     soFar: number;
+    /** Its minutes so far, for a Type counted in hours. */
+    soFarMinutes: number;
     runsInto: {
       id: string;
       typeName: string;
@@ -161,7 +163,11 @@ export function TimeOffDetail({
                 timeOff.unit,
               )
             : timeOff.open
-              ? `${daysText(timeOff.open.soFar)} so far`
+              ? `${
+                  timeOff.unit === "hours"
+                    ? countedText(timeOff.open.soFarMinutes, "hours")
+                    : daysText(timeOff.open.soFar)
+                } so far`
               : "counting so far"}
         </span>
       </p>

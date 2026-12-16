@@ -21,6 +21,8 @@ import {
   isStandardDay,
   type FullTimeWeek,
   units,
+  dayUnits,
+  inheritUnit,
   windowCloseUnits,
   type ArrivalUnit,
   type DayUnit,
@@ -159,8 +161,9 @@ const wholeIn = (value: number | undefined, least: number, most: number) =>
  * What an Administrator submits to set all of a Type's settings in a
  * Policy: `counts`, `none`, `leaveYear` or `arrival`, and the `unit` it's
  * counted in, `days` or `hours`, or `weeks` per Arrival (`arrivalUnit`
- * where it sends none); per Leave year, days without one. Every amount is
- * typed in the unit: whole and half days, whole weeks, or in hours whole
+ * where it sends none); per Leave year, days without one. Not per Arrival,
+ * `inherit` leaves it to the layers above, which come to `inheritedUnit`.
+ * Every amount is typed in the unit, or the one inherited: whole and half days, whole weeks, or in hours whole
  * hours in its field and the minutes left in `<field>Minutes`. For any but
  * a Type counted per Arrival, `approval` ticked or not and `backdating`
  * `none`, `days` with `backdatingDays`, or `unlimited`; per Leave year,
@@ -183,7 +186,10 @@ export const typeSettingsInput = z
       counts: z.enum(["none", "leaveYear", "arrival"], {
         error: messages.counts,
       }),
-      unit: z.enum(units, { error: messages.unit }).optional(),
+      unit: z
+        .enum([...units, inheritUnit], { error: messages.unit })
+        .optional(),
+      inheritedUnit: z.enum(dayUnits).optional(),
       approval: ticked,
       backdating: z.enum(["none", "days", "unlimited"]).optional(),
       backdatingDays: typedNumber,
@@ -214,15 +220,18 @@ export const typeSettingsInput = z
     }),
   )
   .transform((input) => {
-    const unit =
-      input.counts === "arrival"
-        ? (input.unit ?? input.arrivalUnit)
-        : input.unit;
+    const inherits = input.unit === inheritUnit;
+    const unit: Unit | undefined = inherits
+      ? (input.inheritedUnit ?? "days")
+      : input.counts === "arrival"
+        ? ((input.unit as Unit | undefined) ?? input.arrivalUnit)
+        : (input.unit as Unit | undefined);
     const amount = (value: number | undefined, minutes: number | undefined) =>
       unit === "hours" ? minutesTyped(value, minutes) : value;
     return {
       ...input,
       unit,
+      inherits,
       allowance: amount(input.allowance, input.allowanceMinutes),
       carryOverCap: amount(input.carryOverCap, input.carryOverCapMinutes),
       arrivalAllowance: amount(
@@ -239,6 +248,7 @@ export const typeSettingsInput = z
     const issue = (field: (typeof settingsFields)[number], message: string) =>
       ctx.addIssue({ code: "custom", path: [field], message });
     if (input.counts === "arrival") {
+      if (input.inherits) issue("unit", messages.unit);
       arrivalIssues(input, issue);
       return;
     }
@@ -300,7 +310,12 @@ export const typeSettingsInput = z
       };
     }
     const { approval, backdating, backdatingDays, allowance } = input;
-    const unit = input.unit as DayUnit | undefined;
+    // Left to the layers above, it has none of its own; per Leave year,
+    // one sending none is in days.
+    const unit = input.inherits
+      ? undefined
+      : ((input.unit as DayUnit | undefined) ??
+        (input.counts === "leaveYear" ? "days" : undefined));
     return {
       approval,
       backdating: backdating === "days" ? backdatingDays! : backdating!,
@@ -311,7 +326,7 @@ export const typeSettingsInput = z
             : { ...doesNotCount, unit }
           : {
               per: "leaveYear",
-              ...(unit === "hours" && { unit }),
+              ...(unit !== undefined && { unit }),
               allowance: allowance!,
               // Only where the dialog showed it, so a form without it
               // leaves it to the layer above.

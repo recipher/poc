@@ -39,6 +39,7 @@ import * as addPolicyTypesUnit from "./2026123160_add_policy_types_unit.ts";
 import * as copyPolicyTypesArrivalUnit from "./2026123161_copy_policy_types_arrival_unit.ts";
 import * as addAmountsInMinutes from "./2026123175_add_amounts_in_minutes.ts";
 import * as addPoliciesProRating from "./2026123180_add_policies_pro_rating.ts";
+import * as letInheritedUnitsHoldMinutes from "./2026123185_let_inherited_units_hold_minutes.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -84,4 +85,5 @@ export const migrations: Migrations = {
   "2026123161_copy_policy_types_arrival_unit": copyPolicyTypesArrivalUnit,
   "2026123175_add_amounts_in_minutes": addAmountsInMinutes,
   "2026123180_add_policies_pro_rating": addPoliciesProRating,
+  "2026123185_let_inherited_units_hold_minutes": letInheritedUnitsHoldMinutes,
 };

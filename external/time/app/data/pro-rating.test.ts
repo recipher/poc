@@ -16,7 +16,7 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// Pro-rating (Time v5, ADR 0069): a Worker's Allowance is pro-rated by
+// Pro-rating (ADR 0069, 0086): a Worker's Allowance is pro-rated by
 // their Working patterns against their Policy's Full-time week, period by
 // period across the Leave year, split at the Start date, the Leaving date
 // and each pattern's date, and rounded up once. Worked out when read,
@@ -293,7 +293,7 @@ describe("a Policy's Full-time week", () => {
 });
 
 describe("the average working day", () => {
-  it("converts a counted day the old server wrote without its minutes, by the pattern in force", async () => {
+  it("isn't what a counted day the old server wrote without its minutes is worth: that's the Standard day, as the backfill fills it", async () => {
     const { id } = await policies.defaultPolicy();
     const hourly = await addedType("Hours by the day");
     await set(id, hourly.id, {
@@ -321,7 +321,7 @@ describe("the average working day", () => {
       owner,
     );
 
-    expect((await balanceOf(hannah.id, hourly.id, 2026))?.booked).toBe(405);
+    expect((await balanceOf(hannah.id, hourly.id, 2026))?.booked).toBe(480);
   });
 });
 

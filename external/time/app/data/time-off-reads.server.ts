@@ -41,16 +41,21 @@ import {
   type TimeOff,
   type OverlappingTimeOff,
   type TimeOffWorker,
+  minutesOf,
   totalOf,
   spansOf,
   timeOffQuery,
   timeOffOf,
 } from "./time-off-core.server.ts";
+import { minutesOrStandard } from "../lib/units.ts";
+import { standardDaysOf } from "./workers.server.ts";
 
 /** Open Absence as it stands today: its days so far, and what it runs into. */
 export interface OpenSoFar {
   /** The Working days it counts so far, through today. */
   soFar: number;
+  /** Their minutes, for a Type counted in hours. */
+  soFarMinutes: number;
   /** The Standing Time off it runs into so far, whose days it doesn't count. */
   runsInto: OverlappingTimeOff[];
 }
@@ -312,6 +317,7 @@ export function createTimeOffReads(
           ? {
               open: {
                 soFar: Number(row.days ?? 0) + totalOf(since.days),
+                soFarMinutes: minutesOf(counted) + minutesOf(since.days),
                 runsInto: since.runsInto,
               },
             }
@@ -338,6 +344,9 @@ export function createTimeOffReads(
           .execute()
       ).map(timeOffOf);
       if (rows.length === 0) return [];
+      const standardDay =
+        (await standardDaysOf(db, [workerId])).get(workerId) ??
+        standardDayMinutes;
       const days = await db
         .selectFrom("timeOffDays")
         .select(["timeOffId", "date", "amount", "minutes"])
@@ -355,7 +364,10 @@ export function createTimeOffReads(
           .map(({ date, amount, minutes }) => ({
             date,
             amount: Number(amount),
-            minutes: minutes ?? Number(amount) * standardDayMinutes,
+            minutes: minutesOrStandard(
+              { amount: Number(amount), minutes },
+              standardDay,
+            ),
           })),
       }));
     },

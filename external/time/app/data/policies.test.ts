@@ -888,7 +888,11 @@ describe("a Type counted per Arrival", () => {
       )
       .execute();
 
-    expect((await data.defaultPolicy()).entries[counted.id]).toEqual(annual);
+    // Its unit, days from its per-Arrival setting, is kept as its own.
+    expect((await data.defaultPolicy()).entries[counted.id]).toEqual({
+      ...annual,
+      counting: { ...annual.counting, unit: "days" },
+    });
     const policy = await data.policyAt("BW", null);
     expect(policy?.entries[dropped.id]).toBe("withdrawn");
   });

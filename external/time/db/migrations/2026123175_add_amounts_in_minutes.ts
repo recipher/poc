@@ -7,7 +7,7 @@ const unitColumn = sql`text not null default 'days' check (unit in ('days', 'hou
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
   // Adjustments, Carry-overs, their Protected day parts and Adjustments to
-  // an Arrival keep the unit they were made or fixed in (Time v5): a
+  // an Arrival keep the unit they were made or fixed in (ADR 0086): a
   // `unit`, days by default, and sibling `…_minutes` columns holding whole
   // minutes, set only in hours, the day columns set only in days. A column
   // never changes its meaning. Expand only (ADR 0012): the server a deploy

@@ -1343,7 +1343,7 @@ describe("Open Absence", () => {
       amount: 1,
     });
     // Rows written as the server a deploy behind wrote them have no
-    // minutes: a Balance in hours converts them at the average working day.
+    // minutes: a Balance in hours counts them at the Standard day.
     const sickWritten = (date: string, amount = 1) => ({
       typeId: sickness.id,
       state: "recorded",

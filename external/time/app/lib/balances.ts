@@ -56,6 +56,7 @@ import {
   type Type,
   type TypeSettings,
 } from "./policies.ts";
+import { dayInUnit } from "./units.ts";
 
 /**
  * A Worker's first and last days employed: the Start date, and the Leaving
@@ -518,17 +519,8 @@ export function balancesOf({
     });
     if (!counting) return [];
     const unit = counting.unit ?? "days";
-    // Each day as its unit counts it, one without its minutes converted
-    // at the average working day.
-    const counted = (day: StandingDay) =>
-      unit === "hours"
-        ? {
-            ...day,
-            amount:
-              day.minutes ??
-              amountIn(day.amount, "days", "hours", averageOn(day.date)),
-          }
-        : day;
+    // Each day as its unit counts it.
+    const counted = dayInUnit(unit, standardDay);
     const own = days.filter(({ typeId }) => typeId === type.id).map(counted);
     const carried = carryOvers
       .filter(({ typeId }) => typeId === type.id)
@@ -721,7 +713,10 @@ export function leavesOf(
   balances: readonly Balance[],
   typeId: string,
   counted: readonly { date: string; amount: number; minutes?: number }[],
-  { awaiting = false }: { awaiting?: boolean } = {},
+  {
+    awaiting = false,
+    standardDay = standardDayMinutes,
+  }: { awaiting?: boolean; standardDay?: number } = {},
 ): Leaves[] {
   const leaves: Leaves[] = [];
   for (const balance of balances) {
@@ -729,13 +724,7 @@ export function leavesOf(
     const { start, end } = balance.bounds;
     const { unit } = balance;
     // In hours, each day's minutes, an old one's at the Standard day.
-    const inUnit =
-      unit === "hours"
-        ? counted.map(({ date, amount, minutes }) => ({
-            date,
-            amount: minutes ?? amount * standardDayMinutes,
-          }))
-        : counted;
+    const inUnit = counted.map(dayInUnit(unit, standardDay));
     const days = inUnit
       .filter(({ date }) => date >= start && date <= end)
       .reduce((total, { amount }) => total + amount, 0);
@@ -915,16 +904,14 @@ export function carriedUsedText(
   counted: readonly { date: string; amount: number; minutes?: number }[],
   days: readonly StandingDay[],
   today: string,
+  standardDay = standardDayMinutes,
 ): string[] {
   return balances.flatMap(({ type, bounds, entitlement, unit }) => {
     if (type.id !== typeId) return [];
     const within = ({ date }: { date: string }) =>
       date >= bounds.start && date <= bounds.end;
     // Each day as the Balance's unit counts it: in hours, its minutes.
-    const inUnit = <T extends { amount: number; minutes?: number }>(
-      day: T,
-    ): T =>
-      unit === "hours" ? { ...day, amount: day.minutes ?? day.amount } : day;
+    const inUnit = dayInUnit(unit, standardDay);
     const daysText = (amount: number) => amountText(amount, unit);
     // The year's Standing days without the request's: its own days taken
     // off, as negative amounts the use sums.

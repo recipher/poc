@@ -1,5 +1,5 @@
 /**
- * A Worker's Working patterns (Time v5): an Approver adds, edits and
+ * A Worker's Working patterns (ADR 0066, 0086): an Approver adds, edits and
  * removes them, each a Change in the pattern's History, and each change
  * Recounts the Worker's counted days from the earliest date it affects,
  * days gone included, in its own transaction (ADR 0066), which also

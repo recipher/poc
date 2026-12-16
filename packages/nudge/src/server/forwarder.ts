@@ -11,6 +11,7 @@ import {
   workerNoteAddedDetail,
   workerRecord,
   workingPatternDetailTypes,
+  workingPatternFields,
 } from "@poc/events";
 import { z } from "zod";
 
@@ -79,18 +80,24 @@ const timesheetWorkerIds = z
  * as a ULID.
  */
 const workingPatternWorkerIds = z
-  .object({
-    workingPattern: z.object({ workerId: timeOffRecord.shape.workerId }),
-  })
+  .object({ workingPattern: workingPatternFields.pick({ workerId: true }) })
   .transform(({ workingPattern }) => workingPattern.workerId);
 
-/** `Working pattern added`, `changed` and `removed`. */
-const workingPatternChanges: readonly string[] = Object.values(
-  workingPatternDetailTypes,
-);
-
-/** `Time off added` and `Time off changed`: the Time off Events that change one. */
-const timeOffChanges: readonly string[] = Object.values(timeOffDetailTypes);
+/**
+ * Where in its `detail` each of Time's Events that nudge names its
+ * Worker, by `detail-type`: `Time off added` and `Time off changed`, the
+ * Time off Events that change one; `Working pattern added`, `changed` and
+ * `removed`; and `Timesheet day changed`.
+ */
+const timeWorkerIds = new Map<string, z.ZodType<string, unknown>>([
+  ...Object.values(timeOffDetailTypes).map(
+    (detailType) => [detailType, timeOffWorkerIds] as const,
+  ),
+  ...Object.values(workingPatternDetailTypes).map(
+    (detailType) => [detailType, workingPatternWorkerIds] as const,
+  ),
+  [timesheetDayChangedDetailType, timesheetWorkerIds],
+]);
 
 /**
  * The Nudge for Time's pages about a Time off Event, a Working pattern
@@ -101,13 +108,7 @@ const timeOffChanges: readonly string[] = Object.values(timeOffDetailTypes);
  * `Carry-over expiring` and `Timesheet missing` nudge nobody.
  */
 function timeNudge(detailType: string, detail: unknown): Nudged | undefined {
-  const workerIds = timeOffChanges.includes(detailType)
-    ? timeOffWorkerIds
-    : workingPatternChanges.includes(detailType)
-      ? workingPatternWorkerIds
-      : detailType === timesheetDayChangedDetailType
-        ? timesheetWorkerIds
-        : undefined;
+  const workerIds = timeWorkerIds.get(detailType);
   if (!workerIds) return undefined;
   const id = workerIds.safeParse(detail);
   if (!id.success) return undefined;

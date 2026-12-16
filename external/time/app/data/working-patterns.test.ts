@@ -791,8 +791,8 @@ describe("the Standard day", () => {
     const ada = await heldWorker({ country: "AQ" });
     await added(ada.id, "2026-06-29", week(480, 480, 480, 480, 480, 0, 0));
     const leave = await recorded(ada.id, "2026-06-22", "2026-07-03");
-    // No Type counts in hours yet, so the Policy edit itself Recounts
-    // nothing: Recount Annual leave as it will once one does.
+    // Annual leave counts in days, which a Standard day change doesn't
+    // Recount: Recount it here, to see which dates take the new length.
     await standardDay("AQ", 450);
     await db
       .transaction()

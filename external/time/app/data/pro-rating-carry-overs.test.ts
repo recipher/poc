@@ -17,7 +17,7 @@ import { createTimeData } from "./workers.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
 // A Carry-over's cap is pro-rated by the ratio Working patterns gave the
-// ended Leave year's Allowance (Time v5), worked out when it's made and
+// ended Leave year's Allowance (ADR 0069), worked out when it's made and
 // whenever it's fixed again; it stores the rule's cap whole.
 
 const db = await testDb<DB>();

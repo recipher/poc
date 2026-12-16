@@ -36,6 +36,7 @@ import {
   policyName,
   timesheetLower,
   type Backdating,
+  type DayUnit,
   type Family,
   type FullTimeWeek,
   type Holidays,
@@ -106,11 +107,25 @@ export type ArchiveTypeResult = Result<Type, "notFound"> | HolidaysFloatInto;
  * now, or refused it because there's no such Policy (`notFound`), no such
  * Type (`typeNotFound`), the Type is Archived (`typeArchived`), which no
  * Policy newly sets, or it would stop counting in the own stack of a
- * Policy in use whose Holidays float into it (`holidaysFloatInto`), named.
+ * Policy in use whose Holidays float into it (`holidaysFloatInto`), named,
+ * or change the unit of a Policy below that inherits it
+ * (`unitInherited`), named.
  */
 export type SetPolicyTypeResult =
   | Result<Policy, "notFound" | "typeNotFound" | "typeArchived">
-  | HolidaysFloatInto;
+  | HolidaysFloatInto
+  | UnitInherited;
+
+/**
+ * A refusal to change the unit Policies below come to for a Type, named,
+ * that leave it to the layers above: their amounts are in the unit they
+ * inherit now, and never inherited in another (ADR 0086).
+ */
+export interface UnitInherited {
+  ok: false;
+  failure: "unitInherited";
+  policies: string[];
+}
 
 /**
  * What setting a Policy's Leave year did: gave the Policy as it is now, or
@@ -414,7 +429,10 @@ export interface PoliciesData {
    * Sets all of the Type with `typeId`'s settings in the Policy with
    * `policyId`, replacing any it had, by the User: one Edited Change on the
    * Policy, holding the Type's whole set keyed by its id, and the Policy a
-   * version on. The settings it has already write nothing.
+   * version on. The settings it has already write nothing. Settings that
+   * leave the unit to the layers above have their amounts in the unit
+   * they come to. Refused where it would change the unit of a Policy
+   * below that leaves it to them (`unitInherited`).
    */
   setPolicyType(
     policyId: string,
@@ -628,13 +646,16 @@ const storedAmount = (unit: Unit, value: number | null) =>
 
 /**
  * A Type's settings as its `policy_types` row stores them, with its unit:
- * a Type that doesn't count stores its own or `null` to inherit; any other
- * always stores one, so its amounts are never read in another. A Type
+ * its own, or `null` to inherit, its amounts then in `inherited`, the unit
+ * the layers above come to. A Type
  * counted per Arrival always needs approval and is backdated without limit
  * (its Window limits it), and its row says it doesn't count, so the server
  * a deploy behind reads it safely, in hours as Working days.
  */
-function storedSettings({ approval, backdating, counting }: TypeSettings) {
+function storedSettings(
+  { approval, backdating, counting }: TypeSettings,
+  inherited: DayUnit = "days",
+) {
   const perArrival = counting.per === "arrival";
   const fixedBackdating: Backdating = perArrival ? "unlimited" : backdating;
   return {
@@ -654,12 +675,12 @@ function storedSettings({ approval, backdating, counting }: TypeSettings) {
         ...noArrival,
         proRate: null,
       }),
-      leaveYear: ({ unit = "days", allowance, carryOver, proRate = null }) => {
-        const allowed = storedAmount(unit, allowance);
-        const cap = storedAmount(unit, carryOver.cap);
+      leaveYear: ({ unit, allowance, carryOver, proRate = null }) => {
+        const allowed = storedAmount(unit ?? inherited, allowance);
+        const cap = storedAmount(unit ?? inherited, carryOver.cap);
         return {
           counts: true,
-          unit,
+          unit: unit ?? null,
           allowance: allowed.days,
           allowanceMinutes: allowed.minutes,
           carryOverCap: cap.days,
@@ -735,7 +756,10 @@ const protectorsIn = (entry: PolicyEntry): readonly Protector[] =>
  * set as `policy_types` keeps it, with its protecting Types as
  * `protectedBy` where it has any, or `null` when it sets nothing.
  */
-function changeValueOf(entry: PolicyEntry | undefined) {
+function changeValueOf(
+  entry: PolicyEntry | undefined,
+  inherited: DayUnit = "days",
+) {
   if (entry === undefined) return null;
   if (entry === "withdrawn") return "withdrawn";
   const {
@@ -760,19 +784,19 @@ function changeValueOf(entry: PolicyEntry | undefined) {
     windowClosesUnit,
     mostBlocks,
     proRate,
-  } = storedSettings(entry);
+  } = storedSettings(entry, inherited);
   const protectedBy = protectorsIn(entry);
   // A Type counting in days, as every one did before a unit, reads as it
-  // did then; one in hours has its unit and its amounts in minutes.
-  const inHours = unit === "hours";
+  // did then, its unit only where it sets one; one in hours has its
+  // amounts in minutes.
+  const inHours =
+    unit === "hours" || (unit === null && counts && allowance === null);
   return {
     approval,
     backdating,
     backdatingDays,
     counts,
-    ...((inHours || (!counts && arrivalUnit === null && unit !== null)) && {
-      unit,
-    }),
+    ...(arrivalUnit === null && unit !== null && { unit }),
     allowance: numberOf(allowance),
     ...(inHours && counts && { allowanceMinutes }),
     carryOverCap: numberOf(carryOverCap),
@@ -1131,13 +1155,15 @@ export function createPoliciesData(
     if (!(await allTypes(trx, protectors))) {
       return { ok: false, failure: "typeNotFound" };
     }
-    const was = changeValueOf(await entryIn(trx, policyId, typeId));
-    const now = changeValueOf(entry);
+    const before = await readPoliciesInUse(trx);
+    const inherited = unitAbove(before, current, typeId);
+    const was = changeValueOf(await entryIn(trx, policyId, typeId), inherited);
+    const now = changeValueOf(entry, inherited);
     if (JSON.stringify(was) !== JSON.stringify(now)) {
-      const refusal = await leavesFloatingWithout(trx, policyId, typeId, entry);
+      const refusal = await entryRefusal(trx, before, current, typeId, entry);
       if (refusal) return refusal;
       const stored =
-        entry === "withdrawn" ? withdrawnRow : storedSettings(entry);
+        entry === "withdrawn" ? withdrawnRow : storedSettings(entry, inherited);
       await trx
         .insertInto("policyTypes")
         .values({ policyId, typeId, ...stored })
@@ -1370,6 +1396,21 @@ export function createPoliciesData(
     floating: Pick<Policy, "country" | "accountId">[],
   ): Promise<HolidaysFloatInto | undefined> {
     if (floating.length === 0) return undefined;
+    return {
+      ok: false,
+      failure: "holidaysFloatInto",
+      policies: await policyNames(trx, floating),
+    };
+  }
+
+  /**
+   * The names of `policies`, the Default first, then by Country and
+   * Account, their Accounts' names read in `trx`.
+   */
+  async function policyNames(
+    trx: Transaction<DB>,
+    floating: Pick<Policy, "country" | "accountId">[],
+  ) {
     const accountIds = floating.flatMap(({ accountId }) =>
       accountId === null ? [] : [accountId],
     );
@@ -1395,47 +1436,58 @@ export function createPoliciesData(
         Number(a.accountId !== null) - Number(b.accountId !== null) ||
         (accountOf(a) ?? "").localeCompare(accountOf(b) ?? ""),
     );
-    return {
-      ok: false,
-      failure: "holidaysFloatInto",
-      policies: sorted.map((policy) => policyName(policy, accountOf(policy))),
-    };
+    return sorted.map((policy) => policyName(policy, accountOf(policy)));
   }
 
   /**
-   * The refusal naming the Policies in use whose Holidays float into the
-   * Type with `typeId` that writing `entry`, or nothing to clear it, in the
-   * Policy with `policyId` would stop it counting against an Entitlement
-   * in their own stacks, where it counted before, read in `trx`; nothing
-   * when it would leave none so.
+   * Why writing `entry`, or nothing to clear it, for the Type with
+   * `typeId` in `policy` is refused, given the Policies in use `before`,
+   * read in `trx`: the Policies whose Holidays float into it where it would
+   * stop counting against an Entitlement in their own stacks, where it
+   * counted before; else the Policies below that leave its unit to the
+   * layers above, whose unit it would change. Nothing when it's neither.
    */
-  async function leavesFloatingWithout(
+  async function entryRefusal(
     trx: Transaction<DB>,
-    policyId: string,
+    before: readonly Policy[],
+    policy: Pick<Policy, "id">,
     typeId: string,
     entry: PolicyEntry | undefined,
-  ) {
-    const before = await readPoliciesInUse(trx);
-    const after = before.map((policy) =>
-      policy.id === policyId
+  ): Promise<HolidaysFloatInto | UnitInherited | undefined> {
+    const after = before.map((other) =>
+      other.id === policy.id
         ? {
-            ...policy,
+            ...other,
             entries: Object.fromEntries([
-              ...Object.entries(policy.entries).filter(([id]) => id !== typeId),
+              ...Object.entries(other.entries).filter(([id]) => id !== typeId),
               ...(entry === undefined ? [] : [[typeId, entry] as const]),
             ]),
           }
-        : policy,
+        : other,
     );
-    return floatIntoRefusal(
+    const floating = await floatIntoRefusal(
       trx,
       before.filter(
-        (policy) =>
-          floatsInto(policy, typeId) &&
-          countsPerLeaveYearIn(ownStack(before, policy), typeId) &&
-          !countsPerLeaveYearIn(ownStack(after, policy), typeId),
+        (other) =>
+          floatsInto(other, typeId) &&
+          countsPerLeaveYearIn(ownStack(before, other), typeId) &&
+          !countsPerLeaveYearIn(ownStack(after, other), typeId),
       ),
     );
+    if (floating) return floating;
+    const inheriting = before.filter(
+      (other) =>
+        other.id !== policy.id &&
+        inheritsAmountsUnit(other.entries[typeId]) &&
+        unitAbove(before, other, typeId) !== unitAbove(after, other, typeId),
+    );
+    return inheriting.length === 0
+      ? undefined
+      : {
+          ok: false,
+          failure: "unitInherited",
+          policies: await policyNames(trx, inheriting),
+        };
   }
 
   const typeOf = ({ id, name, family, archived }: Type): Type => ({
@@ -1826,9 +1878,10 @@ export function createPoliciesData(
               .where("id", "=", typeId)
               .forShare()
               .execute();
-            const refusal = await leavesFloatingWithout(
+            const refusal = await entryRefusal(
               trx,
-              policyId,
+              await readPoliciesInUse(trx),
+              current,
               typeId,
               undefined,
             );
@@ -1841,7 +1894,12 @@ export function createPoliciesData(
             await recordPolicyEdit(
               trx,
               current,
-              { [typeId]: changeValueOf(was) },
+              {
+                [typeId]: changeValueOf(
+                  was,
+                  unitAbove(await readPoliciesInUse(trx), current, typeId),
+                ),
+              },
               { [typeId]: null },
             );
           }
@@ -2003,6 +2061,35 @@ const ownStack = <L extends PolicyLayer>(
         country: policy.country,
         accountId: policy.accountId,
       });
+
+/**
+ * The unit the layers above `policy` in `policies` come to for the Type
+ * with `typeId`: hours, or days, where they count it in days or offer it
+ * nowhere.
+ */
+const unitAbove = (
+  policies: readonly PolicyLayer[],
+  policy: Pick<PolicyLayer, "country" | "accountId">,
+  typeId: string,
+): DayUnit => {
+  const depth = ({ country, accountId }: typeof policy) =>
+    country === null ? 0 : accountId === null ? 1 : 2;
+  const above = ownStack(policies, policy).filter(
+    (layer) => depth(layer) < depth(policy),
+  );
+  const resolved = resolveType(above, typeId);
+  return resolved && countsInHours(resolved.settings) ? "hours" : "days";
+};
+
+/**
+ * Whether `entry` counts per Leave year with its unit left to the layers
+ * above, so has amounts in the unit they come to.
+ */
+const inheritsAmountsUnit = (entry: PolicyEntry | undefined) =>
+  entry !== undefined &&
+  entry !== "withdrawn" &&
+  entry.counting.per === "leaveYear" &&
+  entry.counting.unit == null;
 
 /** Whether `policy` makes Holidays float into the Type with `typeId`. */
 const floatsInto = (policy: Pick<Policy, "holidays">, typeId: string) =>

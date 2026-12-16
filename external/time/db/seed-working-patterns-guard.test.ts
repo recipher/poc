@@ -10,10 +10,10 @@ import { seedRecords } from "./seed-records.ts";
 import { seedWorkingPatterns } from "./seed-working-patterns.ts";
 import type { DB } from "./types.ts";
 
-// The v5 seed's own guard: on a stage already seeded, it writes only
+// The Working patterns and hours seed's own guard: on a stage already seeded, it writes only
 // while Time holds no Working pattern, no Policy but the Default sets a
 // Standard day and none counts a Type in hours: an Administrator who has
-// begun with v5 keeps what they set.
+// begun with them keeps what they set.
 
 const owner = await testDb<DB>({ owner: true });
 
@@ -27,7 +27,7 @@ beforeAll(async () => {
   await seedRecords(owner, today);
 });
 
-describe("Time's v5 seed's guard", () => {
+describe("the Working patterns and hours seed's guard", () => {
   it("writes nothing while a Policy but the Default sets a Standard day", async () => {
     const japan = (await policies.policyAt("JP", null))!;
     await policies.setStandardDay(japan.id, 420, today);

@@ -3,7 +3,7 @@ import { sql, type Kysely } from "kysely";
 // Migrations are frozen in time: they use `Kysely<any>` and no App code.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
-  // A Type's unit in a Policy (Time v5): days, hours, or weeks for a Type
+  // A Type's unit in a Policy (ADR 0086): days, hours, or weeks for a Type
   // counted per Arrival, null to leave it to the layer above. Its amounts
   // in hours go in sibling `…_minutes` columns, whole minutes, and a column
   // never changes its meaning: a row in hours sets only the minutes

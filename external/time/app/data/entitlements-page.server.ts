@@ -295,7 +295,7 @@ export async function entitlementsPageData(
  * The Entitlements, in the Leave year `today` falls in, of each of
  * `workers` under a Policy, from the Policies in use and their
  * `adjustments` and `carryOvers`, and Floating Holidays counted from what
- * `held` holds of them.
+ * `held` holds of them, with their Working patterns.
  */
 export async function entitlementsOfWorkers(
   policies: PoliciesData,
@@ -336,6 +336,8 @@ export async function entitlementsOfWorkers(
         ),
         carryOvers: carryOvers.filter(({ workerId }) => workerId === worker.id),
         holidays: held.get(worker.id),
+        // Amounts in the other unit convert at their average working day.
+        patterns: held.get(worker.id)?.patterns,
         today,
       }).entitlements.map(({ type, current }) => ({
         type,

@@ -1,5 +1,5 @@
 /**
- * Time off's days drawn and worded by their length (Time v5): what each
+ * Time off's days drawn and worded by their length (ADR 0086): what each
  * day of a span is and what it costs, as the request form's and Team's
  * columns draw it, and the sentence the Time off dialog says it in. Pure
  * and client-safe.
