@@ -1032,7 +1032,12 @@ export function madeUpText(
     sentences.push(proRatedText(proRated, days, unit));
   }
   if (floatingHolidays !== undefined) {
-    sentences.push(floatingText(floatingHolidays, proRated !== undefined));
+    sentences.push(
+      floatingText(
+        floatingHolidays,
+        proRated?.from !== undefined || proRated?.to !== undefined,
+      ),
+    );
   }
   carryOvers.forEach((carryOver, index) => {
     sentences.push(...carriedText(carryOver, uses?.[index]));
@@ -1343,12 +1348,33 @@ export function yearEndText(yearEnd: YearEnd): {
 /** What a forecast says it is. */
 const stands = "as the Policy stands";
 
-/** Why pro-rating brought an Allowance to `days`, in a sentence. */
+/**
+ * Why pro-rating brought an Allowance to `days`, in a sentence: by
+ * Working pattern, each period's ratio from its date, or by the Start date
+ * and Leaving date alone.
+ */
 export function proRatedText(
-  { from, to, days: of_, of }: ProRating,
+  { from, to, days: of_, of, periods }: ProRating,
   days: number,
   unit: DayUnit = "days",
 ) {
+  if (periods && periods.length > 0) {
+    const rates = periods.map(
+      (period, index) =>
+        `${Math.round(period.ratio * 100)}% from ${
+          index === 0 && from !== undefined
+            ? `the Start date, ${shortDayText(from)}`
+            : shortDayText(period.from)
+        }`,
+    );
+    const listed =
+      rates.length === 1
+        ? rates[0]!
+        : `${rates.slice(0, -1).join(", ")} and ${rates.at(-1)!}`;
+    const leaving =
+      to === undefined ? "" : ` to the Leaving date, ${shortDayText(to)}`;
+    return `Pro-rated by Working pattern against the Full-time week, at ${listed}${leaving}, it comes to ${amountText(days, unit)}, rounded up once to the nearest ${unit === "hours" ? "minute" : "half day"}.`;
+  }
   const start = from && `the Start date, ${shortDayText(from)}`;
   const leaving = to && `the Leaving date, ${shortDayText(to)}`;
   if (of_ === 0) {

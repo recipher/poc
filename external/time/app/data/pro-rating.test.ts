@@ -324,3 +324,46 @@ describe("the average working day", () => {
     expect((await balanceOf(hannah.id, hourly.id, 2026))?.booked).toBe(405);
   });
 });
+
+describe("an Arrival's Allowance", () => {
+  it("is never pro-rated by Working pattern", async () => {
+    const { id } = await policies.defaultPolicy();
+    const paternity = await addedType("Paternity days");
+    await set(id, paternity.id, {
+      approval: true,
+      backdating: "unlimited",
+      counting: {
+        per: "arrival",
+        unit: "days",
+        allowance: 10,
+        allowanceForSeveral: null,
+        window: { opensWeeksBefore: 0, closes: { count: 60, unit: "weeks" } },
+        mostBlocks: null,
+      },
+    });
+    const ashley = worker("Ashley Nguyen");
+    await pattern(ashley.id, "2025-12-29", threeDays);
+    const asked = await timeOff.addTimeOff(
+      {
+        workerId: ashley.id,
+        typeId: paternity.id,
+        firstDay: "2026-08-03",
+        lastDay: "2026-08-03",
+        startsAfternoon: false,
+        endsMorning: false,
+        newArrival: { kind: "birth", children: 1, expectedDate: "2026-08-03" },
+      },
+      today,
+    );
+    if (!asked.ok) throw new Error(`Refused: ${JSON.stringify(asked)}`);
+
+    const { view } = await workerYearOf(
+      contextOf(createTimeData(db), { policies, timeOff, today }),
+      new Request("http://time.test/my-time-off/2026"),
+      { workerId: ashley.id, year: "2026", path: "/my-time-off" },
+    );
+    expect(
+      view.arrivalCards.find(({ typeId }) => typeId === paternity.id),
+    ).toMatchObject({ allowance: 10, awaiting: 1, left: 9 });
+  });
+});
