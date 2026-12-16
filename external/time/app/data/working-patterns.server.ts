@@ -24,6 +24,11 @@ import { type HeldPattern, workingPatternsOf } from "./held-patterns.server.ts";
 import { recountPatternSpan } from "./recount.server.ts";
 import { writeOpenAbsence } from "./open-absence.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
+import {
+  type PatternEffectResult,
+  type ProposedPatternChange,
+  previewPatternChange,
+} from "./working-pattern-preview.server.ts";
 
 /** The kind of record a Working pattern's History is of. */
 export const workingPatternRecord = "working-pattern";
@@ -97,6 +102,16 @@ export interface WorkingPatternsData {
     input: { id: string; workerId: string },
     today: string,
   ): Promise<WorkingPatternResult>;
+  /**
+   * What `change` would do on `today`, at `now`, worked out as saving it
+   * would and saved nowhere (`previewPatternChange`): refused as saving
+   * it would be.
+   */
+  previewChange(
+    change: ProposedPatternChange,
+    today: string,
+    now?: Date,
+  ): Promise<PatternEffectResult>;
 }
 
 /** Each route's `WorkingPatternsData`, which the root middleware sets. */
@@ -153,7 +168,7 @@ async function lockedWorker(
  * What's wrong with `pattern` among `others`, as a failure, if anything:
  * the first problem `patternProblems` finds.
  */
-function problemOf(
+export function problemOf(
   pattern: Pick<WorkingPattern, "from" | "weeks" | "minutes">,
   startDate: string,
   others: readonly HeldPattern[],
@@ -174,7 +189,7 @@ function problemOf(
  * The first date after `after` another of `others` comes into force:
  * where a Recount from a change at or before `after` stops, if anywhere.
  */
-const nextDate = (others: readonly HeldPattern[], after: string) =>
+export const nextDate = (others: readonly HeldPattern[], after: string) =>
   byDate(others).find(({ from }) => from > after)?.from ?? null;
 
 /**
@@ -207,6 +222,9 @@ export function createWorkingPatternsData(
 
   return {
     patternsOf: (workerId) => workingPatternsOf(db, workerId),
+
+    previewChange: (change, today, now) =>
+      previewPatternChange(db, change, today, now),
 
     async historiesOf(ids) {
       const histories = await Promise.all(
