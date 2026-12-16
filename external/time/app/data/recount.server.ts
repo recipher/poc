@@ -10,17 +10,22 @@ import { sql, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { addDays } from "../lib/days.ts";
-import { countTimeOff, standingStates } from "../lib/time-off.ts";
+import {
+  type CountedDay,
+  countOpenAbsence,
+  countTimeOff,
+  standingStates,
+} from "../lib/time-off.ts";
 import { carryOverCauses, fixCarryOversAgain } from "./carry-overs.server.ts";
-import { writeOpenAbsence } from "./open-absence.server.ts";
+import { countedThrough, writeOpenAbsence } from "./open-absence.server.ts";
 import {
   announceChanged,
   calendarFor,
   countedOf,
   countedRows,
   lockWorker,
-  minutesOf,
-  unitOf,
+  spansOf,
+  standingWithin,
   writtenColumns,
 } from "./time-off-core.server.ts";
 
@@ -46,6 +51,7 @@ export const systemCauses = {
   accountChanged: "Account changed",
   workerArchived: "Worker archived",
   holidaysSwitched: "Holidays switched",
+  workingPatternChanged: "Working pattern changed",
   standardDayChanged: "Standard day changed",
 } as const;
 
@@ -149,15 +155,10 @@ export async function recount(
     }
     const beforeDays = totalOf(counted);
     const afterDays = beforeDays - totalOf(toCome) + totalOf(fresh);
-    // A day moved without changing the total leaves no Change: in hours,
-    // the total of its minutes.
-    if (
-      afterDays === beforeDays &&
-      (minutesOf(fresh) === minutesOf(toCome) ||
-        (await unitOf(trx, before)) !== "hours")
-    ) {
-      continue;
-    }
+    const beforeMinutes = minutesOf(counted);
+    const afterMinutes = beforeMinutes - minutesOf(toCome) + minutesOf(fresh);
+    // A day moved without changing either total leaves no Change.
+    if (afterDays === beforeDays && afterMinutes === beforeMinutes) continue;
     const after = await trx
       .updateTable("timeOff")
       .set({
@@ -175,6 +176,7 @@ export async function recount(
       afterDays,
       typeName,
       reason: cause,
+      beforeMinutes,
     });
     announced += 1;
   }
@@ -271,6 +273,158 @@ export async function cancelRequested(
   return rows.length;
 }
 
+/** The total minutes of counted days. */
+const minutesOf = (days: readonly { minutes: number }[]) =>
+  days.reduce((total, { minutes }) => total + minutes, 0);
+
 /** The total of counted days. */
 const totalOf = (days: readonly { amount: number }[]) =>
   days.reduce((total, { amount }) => total + amount, 0);
+
+/**
+ * Recounts, in `trx`, every counted day of the Standing Time off of the
+ * Worker with `workerId` from `from` up to, not including, `to` (or with
+ * no end), days gone included, by the calendar as it now stands: the span
+ * a change to their Working patterns affects (ADR 0066), the one Recount
+ * that reaches days gone. Leave counted in weeks is never touched. Days
+ * outside the span keep their rows. Time off whose total changes gets its
+ * version bumped, an Edited Change by System with the cause `Working
+ * pattern changed`, and `Time off changed` in the outbox, keeping its
+ * state; Open Absence, whose days have no total yet, just has its rows
+ * rewritten through its last write. The Carry-overs of the closed Leave
+ * years whose days changed are fixed again. Call it after the change,
+ * under the Worker's lock, their Open Absence written up to `today` first.
+ * Resolves to how many Time off it announced.
+ */
+export async function recountPatternSpan(
+  trx: Transaction<DB>,
+  {
+    workerId,
+    from,
+    to,
+    today,
+  }: { workerId: string; from: string; to: string | null; today: string },
+): Promise<number> {
+  const inSpan = (date: string) => date >= from && (to === null || date < to);
+  const rows = await trx
+    .selectFrom("timeOff")
+    .innerJoin("types", "types.id", "timeOff.typeId")
+    .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
+    .select(writtenColumns.map((column) => `timeOff.${column}` as const))
+    .select(["types.name as typeName", "workerCopies.leavingDate"])
+    .where("timeOff.workerId", "=", workerId)
+    .where("timeOff.state", "in", standingStates)
+    .$if(to !== null, (query) => query.where("timeOff.firstDay", "<", to!))
+    .where((eb) =>
+      eb.or([
+        eb("timeOff.lastDay", "is", null),
+        eb("timeOff.lastDay", ">=", from),
+      ]),
+    )
+    // Leave counted in weeks counts calendar days: no Recount touches it
+    // (ADR 0084).
+    .where(({ not, exists, selectFrom }) =>
+      not(
+        exists(
+          selectFrom("arrivalTypes")
+            .select("arrivalTypes.unit")
+            .whereRef("arrivalTypes.arrivalId", "=", "timeOff.arrivalId")
+            .whereRef("arrivalTypes.typeId", "=", "timeOff.typeId")
+            .where("arrivalTypes.unit", "=", "weeks"),
+        ),
+      ),
+    )
+    .orderBy("timeOff.id")
+    .forUpdate()
+    .execute();
+  let announced = 0;
+  let latest: string | undefined;
+  for (const { typeName, leavingDate, ...before } of rows) {
+    const through = before.lastDay ?? countedThrough(today, leavingDate);
+    if (through < before.firstDay) continue;
+    const calendar = await calendarFor(trx, workerId, before.firstDay, through);
+    if (!calendar) continue;
+    const counted = await countedOf(trx, before.id);
+    const held = counted.filter(({ date }) => inSpan(date));
+    let fresh: CountedDay[];
+    if (before.lastDay === null) {
+      const runsInto = await standingWithin(
+        trx,
+        workerId,
+        before.firstDay,
+        through,
+        before.id,
+      );
+      fresh = countOpenAbsence(
+        calendar,
+        before,
+        through,
+        spansOf(runsInto),
+      ).days;
+    } else {
+      fresh = countTimeOff(calendar, {
+        ...before,
+        lastDay: before.lastDay,
+      }).days;
+    }
+    fresh = fresh.filter(({ date }) => inSpan(date));
+    if (JSON.stringify(fresh) === JSON.stringify(held)) continue;
+    await trx
+      .deleteFrom("timeOffDays")
+      .where("timeOffId", "=", before.id)
+      .where("date", ">=", from)
+      .$if(to !== null, (query) => query.where("date", "<", to!))
+      .execute();
+    if (fresh.length > 0) {
+      await trx
+        .insertInto("timeOffDays")
+        .values(countedRows(before.id, fresh))
+        .execute();
+    }
+    const last = [...held, ...fresh]
+      .map(({ date }) => date)
+      .sort()
+      .at(-1);
+    if (last !== undefined && (latest === undefined || last > latest)) {
+      latest = last;
+    }
+    // Open Absence has no total until it ends.
+    if (before.lastDay === null) continue;
+    const beforeDays = totalOf(counted);
+    const afterDays = beforeDays - totalOf(held) + totalOf(fresh);
+    const beforeMinutes = minutesOf(counted);
+    const afterMinutes = beforeMinutes - minutesOf(held) + minutesOf(fresh);
+    // A day moved without changing either total leaves no Change.
+    if (afterDays === beforeDays && afterMinutes === beforeMinutes) continue;
+    const after = await trx
+      .updateTable("timeOff")
+      .set({
+        version: sql<number>`version + 1`,
+        updatedAt: sql<Date>`now()`,
+        updatedBy: SYSTEM,
+      })
+      .where("id", "=", before.id)
+      .returning(writtenColumns)
+      .executeTakeFirstOrThrow();
+    await announceChanged(trx, SYSTEM, {
+      before,
+      beforeDays,
+      after,
+      afterDays,
+      typeName,
+      reason: systemCauses.workingPatternChanged,
+      beforeMinutes,
+    });
+    announced += 1;
+  }
+  if (latest !== undefined) {
+    await fixCarryOversAgain(trx, {
+      workerId,
+      from,
+      to: latest,
+      cause: carryOverCauses.workingPatternChanged,
+      today,
+    });
+  }
+  return announced;
+}

@@ -327,6 +327,19 @@ export interface WorkerCopies {
   version: number;
 }
 
+export interface WorkingPatterns {
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  fromDate: string;
+  id: string;
+  minutes: number[];
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+  weeks: number;
+  workerId: string;
+}
+
 export interface WorkingWeekCopies {
   country: string;
   days: ColumnType<IsoWeekday[], number[], number[]>;
@@ -359,5 +372,6 @@ export interface DB {
   timesheetReminders: TimesheetReminders;
   types: Types;
   workerCopies: WorkerCopies;
+  workingPatterns: WorkingPatterns;
   workingWeekCopies: WorkingWeekCopies;
 }

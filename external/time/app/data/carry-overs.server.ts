@@ -489,6 +489,7 @@ export const carryOverCauses = {
   startDateChanged: "Start date changed",
   leavingDateChanged: "Leaving date changed",
   carryOverChanged: "Carry-over into the year changed",
+  workingPatternChanged: "Working pattern changed",
 } as const;
 
 /** A cause System gives for fixing a Carry-over again. */

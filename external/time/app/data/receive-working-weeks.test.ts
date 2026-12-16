@@ -336,8 +336,8 @@ describe("a changed Working week Recounts", () => {
       kind: "edited",
       by: system,
       reason: "Working week changed",
-      before: { days: 5 },
-      after: { days: 4 },
+      before: { days: 5, minutes: 2400 },
+      after: { days: 4, minutes: 1920 },
     });
     expect(await announced()).toEqual([
       {
@@ -346,7 +346,7 @@ describe("a changed Working week Recounts", () => {
         detail: expect.objectContaining({
           by: system,
           reason: "Working week changed",
-          before: { days: 5 },
+          before: { days: 5, minutes: 2400 },
           timeOff: expect.objectContaining({
             id: leave.id,
             days: 4,
@@ -372,7 +372,7 @@ describe("a changed Working week Recounts", () => {
       expect.anything(),
       expect.objectContaining({
         reason: "Working week changed",
-        after: { days: 4 },
+        after: { days: 4, minutes: 1920 },
       }),
     ]);
   });

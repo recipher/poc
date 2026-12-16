@@ -59,6 +59,8 @@ export const time: LocalApp = {
         "ColumnType<Stretch[], string | undefined, string>",
       "timesheet_days.created_by": "Author",
       "timesheet_days.updated_by": "Author",
+      "working_patterns.created_by": "Author",
+      "working_patterns.updated_by": "Author",
       "working_week_copies.days":
         "ColumnType<IsoWeekday[], number[], number[]>",
     },
