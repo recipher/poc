@@ -11,6 +11,7 @@ import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
 import { createEntitlementsData } from "./entitlements.server.ts";
+import { policyPageData } from "./policy-page.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
@@ -195,6 +196,39 @@ describe("a Balance converting an Adjustment in the other unit", () => {
     expect(await balance2026(lan.id, type.id)).toMatchObject({
       entitlement: { days: 6775 + 900 },
     });
+  });
+
+  it("on the Policy page, converts one in days at the Working pattern's average day too", async () => {
+    const { policy, type } = await typeIn("UG", "days", 20);
+    const grace = worker("Grace Nakato");
+    // Monday to Thursday, 7h 30m: 2 days are 15h.
+    const added = await patterns.addPattern(
+      {
+        workerId: grace.id,
+        from: "2026-01-05",
+        weeks: 1,
+        minutes: [450, 450, 450, 450, 0, 0, 0],
+      },
+      today,
+    );
+    if (!added.ok) throw new Error("The pattern was refused");
+    await adjusted(grace.id, type.id, { days: 2 });
+
+    await set(policy.id, type.id, counted("hours", 9000));
+
+    const page = await policyPageData(
+      policies,
+      entitlements,
+      policy,
+      { view: "settings", page: 1 },
+      today,
+    );
+    // As on My time off: 6775 pro-rated, and the Adjustment's 15h.
+    expect(
+      page.workers
+        .find(({ id }) => id === grace.id)
+        ?.entitlements.find((entry) => entry.type.id === type.id),
+    ).toMatchObject({ entitlement: { days: 6775 + 900 } });
   });
 
   it("in days, converts one in hours at the Standard day, up to a half day", async () => {
