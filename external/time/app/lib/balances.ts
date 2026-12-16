@@ -829,22 +829,31 @@ function potsOf(
 export function carriedUsedText(
   balances: readonly Balance[],
   typeId: string,
-  counted: readonly { date: string; amount: number }[],
+  counted: readonly { date: string; amount: number; minutes?: number }[],
   days: readonly StandingDay[],
   today: string,
 ): string[] {
-  return balances.flatMap(({ type, bounds, entitlement }) => {
+  return balances.flatMap(({ type, bounds, entitlement, unit }) => {
     if (type.id !== typeId) return [];
     const within = ({ date }: { date: string }) =>
       date >= bounds.start && date <= bounds.end;
+    // Each day as the Balance's unit counts it: in hours, its minutes.
+    const inUnit = <T extends { amount: number; minutes?: number }>(
+      day: T,
+    ): T =>
+      unit === "hours" ? { ...day, amount: day.minutes ?? day.amount } : day;
+    const daysText = (amount: number) => amountText(amount, unit);
     // The year's Standing days without the request's: its own days taken
     // off, as negative amounts the use sums.
     const without = [
       ...days.filter((day) => day.typeId === typeId && within(day)),
-      ...counted
-        .filter(within)
-        .map(({ date, amount }) => ({ typeId, date, amount: -amount })),
-    ];
+      ...counted.filter(within).map(({ date, amount, minutes }) => ({
+        typeId,
+        date,
+        amount: -amount,
+        ...(minutes === undefined ? {} : { minutes: -minutes }),
+      })),
+    ].map(inUnit);
     const { carryOvers = [], uses = [], partUses } = entitlement;
     if (partUses) {
       // With Protected days, use goes soonest to lapse first across them
@@ -1358,7 +1367,11 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
   return {
     leaves: leaves.flatMap((entry) => {
       if (entry.pots) {
-        const [first, ...rest] = potsText(entry.pots, entry.bounds);
+        const [first, ...rest] = potsText(
+          entry.pots,
+          entry.bounds,
+          entry.unit ?? "days",
+        );
         return [
           leaves.length > 1
             ? `In the Leave year to ${shortDayText(entry.bounds.end)}: ${first}`
@@ -1373,7 +1386,9 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
       ];
     }),
     warnings: [
-      ...leaves.flatMap(({ pots }) => (pots ? lapsingText(pots) : [])),
+      ...leaves.flatMap(({ pots, unit = "days" }) =>
+        pots ? lapsingText(pots, unit) : [],
+      ),
       ...leaves
         .filter(({ more }) => more > 0)
         .map(
@@ -1384,9 +1399,13 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
   };
 }
 
-/** A pot's from and to: "3 → 1 left", "2 → 1 over". */
-const fromToText = ({ from, to }: Pot) =>
-  `${from} → ${to < 0 ? `${-to} over` : `${to} left`}`;
+/** An amount of a pot: a bare number of days, or in hours, "1h 30m". */
+const potAmountText = (amount: number, unit: DayUnit) =>
+  unit === "hours" ? hoursText(amount) : String(amount);
+
+/** A pot's from and to: "3 → 1 left", "2 → 1 over", "5h → 0h left". */
+const fromToText = ({ from, to }: Pot, unit: DayUnit) =>
+  `${potAmountText(from, unit)} → ${potAmountText(Math.abs(to), unit)} ${to < 0 ? "over" : "left"}`;
 
 /** Where a pot of carried days comes from: "carried over", "protected by Sickness". */
 const sourceText = ({ protectedBy }: CarriedPot) =>
@@ -1399,18 +1418,19 @@ const sourceText = ({ protectedBy }: CarriedPot) =>
 const potsText = (
   { carried, thisYears, outlasting = [] }: Pots,
   bounds: LeaveYearBounds,
+  unit: DayUnit,
 ) => {
   const potText = (pot: CarriedPot) =>
-    `${pot.days} from ${sourceText(pot)} (${
+    `${potAmountText(pot.days, unit)} from ${sourceText(pot)} (${
       pot.expiryDate === null
         ? pot.protectedBy === undefined
           ? "never expire"
           : "kept for good"
         : `use by ${pot.expiryDate > bounds.end ? shortDayText(pot.expiryDate) : dayMonthText(pot.expiryDate)}`
-    }): ${fromToText(pot)}`;
+    }): ${fromToText(pot, unit)}`;
   return [
     ...carried.map(potText),
-    `${thisYears.days} from this year’s: ${fromToText(thisYears)}`,
+    `${potAmountText(thisYears.days, unit)} from this year’s: ${fromToText(thisYears, unit)}`,
     ...outlasting.map(potText),
   ];
 };
@@ -1420,12 +1440,12 @@ const potsText = (
  * request, saying where it has days after the expiry date that those
  * can't come from carried over.
  */
-const lapsingText = ({ carried }: Pots) =>
+const lapsingText = ({ carried }: Pots, unit: DayUnit) =>
   carried.flatMap((pot) => {
     const { expiryDate, to, afterExpiry, protectedBy } = pot;
     if (expiryDate === null || to <= 0) return [];
     const source = sourceText(pot);
     return [
-      `${afterExpiry ? `Days after ${dayMonthText(expiryDate)} can’t come from ${protectedBy === undefined ? source : `those ${source}`}: ` : ""}${daysText(to)} ${source} will lapse after ${shortDayText(expiryDate)}.`,
+      `${afterExpiry ? `Days after ${dayMonthText(expiryDate)} can’t come from ${protectedBy === undefined ? source : `those ${source}`}: ` : ""}${amountText(to, unit)} ${source} will lapse after ${shortDayText(expiryDate)}.`,
     ];
   });

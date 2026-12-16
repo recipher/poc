@@ -93,6 +93,7 @@ export async function requestsToDecideOf(
       carryOvers,
       floatingInto,
       standardDay: policy.standardDay.minutes,
+      patterns: calendar.patterns,
     }),
   );
   return Promise.all(
