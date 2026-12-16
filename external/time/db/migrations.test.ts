@@ -91,6 +91,174 @@ describe("the counted days' minutes backfill", () => {
   });
 });
 
+describe("a Type's unit in a Policy", () => {
+  const copy = migrations["2026123161_copy_policy_types_arrival_unit"]!;
+  const policyId = "01KH00000000000000000000P1";
+  const leaveId = "01KH00000000000000000000T2";
+  const arrivalId = "01KH00000000000000000000T3";
+
+  beforeEach(async () => {
+    await sql`delete from policy_types where policy_id = ${policyId}`.execute(
+      owner,
+    );
+    await owner
+      .insertInto("types")
+      .values([
+        {
+          id: leaveId,
+          name: "Unit leave",
+          family: "leave",
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        },
+        {
+          id: arrivalId,
+          name: "Unit parental leave",
+          family: "leave",
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        },
+      ])
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await owner
+      .insertInto("policies")
+      .values({
+        id: policyId,
+        country: "ZW",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  /** A row as the server a deploy behind writes it: no unit, no minutes. */
+  const oldRows = () =>
+    owner
+      .insertInto("policyTypes")
+      .values([
+        {
+          policyId,
+          typeId: leaveId,
+          approval: true,
+          backdating: "none",
+          counts: true,
+          allowance: "25",
+          carryOverCap: "5",
+        },
+        {
+          policyId,
+          typeId: arrivalId,
+          approval: true,
+          backdating: "unlimited",
+          counts: false,
+          arrivalUnit: "weeks",
+          arrivalAllowance: "52",
+          windowOpensWeeks: 11,
+          windowCloses: 1,
+          windowClosesUnit: "years",
+        },
+      ])
+      .execute();
+
+  const units = () =>
+    owner
+      .selectFrom("policyTypes")
+      .select(["typeId", "unit"])
+      .where("policyId", "=", policyId)
+      .orderBy("typeId")
+      .execute();
+
+  it("copies the Arrival unit into it, leaving any other row to inherit", async () => {
+    await oldRows();
+
+    await copy.up(owner);
+
+    expect(await units()).toEqual([
+      { typeId: leaveId, unit: null },
+      { typeId: arrivalId, unit: "weeks" },
+    ]);
+  });
+
+  it("keeps the amounts of a row in hours in minutes, and only there", async () => {
+    await oldRows();
+
+    await expect(
+      sql`update policy_types set unit = 'hours' where type_id = ${leaveId} and policy_id = ${policyId}`.execute(
+        owner,
+      ),
+    ).rejects.toThrow(/policy_types_unit_amounts_check/);
+    await sql`
+      update policy_types set unit = 'hours', allowance = null,
+        carry_over_cap = null, allowance_minutes = 11250,
+        carry_over_cap_minutes = 300
+      where type_id = ${leaveId} and policy_id = ${policyId}
+    `.execute(owner);
+    await expect(
+      sql`update policy_types set unit = 'days' where type_id = ${leaveId} and policy_id = ${policyId}`.execute(
+        owner,
+      ),
+    ).rejects.toThrow(/policy_types_whole_check/);
+  });
+
+  it("puts a row in hours back in days when the server a deploy behind writes days over it", async () => {
+    await oldRows();
+    await sql`
+      update policy_types set unit = 'hours', allowance = null,
+        carry_over_cap = null, allowance_minutes = 11250,
+        carry_over_cap_minutes = 300
+      where type_id = ${leaveId} and policy_id = ${policyId}
+    `.execute(owner);
+
+    await sql`
+      update policy_types set allowance = 20, carry_over_cap = 3
+      where type_id = ${leaveId} and policy_id = ${policyId}
+    `.execute(owner);
+
+    expect(
+      await owner
+        .selectFrom("policyTypes")
+        .select([
+          "unit",
+          "allowance",
+          "allowanceMinutes",
+          "carryOverCapMinutes",
+        ])
+        .where("policyId", "=", policyId)
+        .where("typeId", "=", leaveId)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({
+      unit: "days",
+      allowance: "20.0",
+      allowanceMinutes: null,
+      carryOverCapMinutes: null,
+    });
+  });
+
+  it("follows the Arrival unit the server a deploy behind changes", async () => {
+    await oldRows();
+    await copy.up(owner);
+
+    await sql`
+      update policy_types set arrival_unit = 'days'
+      where type_id = ${arrivalId} and policy_id = ${policyId}
+    `.execute(owner);
+
+    expect((await units())[1]).toEqual({ typeId: arrivalId, unit: "days" });
+  });
+
+  it("takes weeks only for a Type counted per Arrival", async () => {
+    await oldRows();
+
+    await expect(
+      sql`update policy_types set unit = 'weeks' where type_id = ${leaveId} and policy_id = ${policyId}`.execute(
+        owner,
+      ),
+    ).rejects.toThrow(/policy_types_unit_amounts_check/);
+  });
+});
+
 describe("the Working patterns table", () => {
   const author = JSON.stringify(SYSTEM);
   let ids = 0;

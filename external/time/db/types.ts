@@ -10,7 +10,9 @@ import type {
   BackdatingKind,
   Family,
   HolidaysKind,
+  StoredArrivalUnit,
   TimesheetState,
+  Unit,
   WindowCloseUnit,
 } from "../app/lib/policies.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
@@ -92,7 +94,9 @@ export interface Arrivals {
 
 export interface ArrivalTypes {
   allowance: Numeric | null;
+  allowanceMinutes: number | null;
   allowanceSeveral: Numeric | null;
+  allowanceSeveralMinutes: number | null;
   arrivalId: string;
   fixedAt: Generated<Timestamp>;
   mostBlocks: number | null;
@@ -224,19 +228,24 @@ export interface PolicyTypeProtectors {
 
 export interface PolicyTypes {
   allowance: Numeric | null;
+  allowanceMinutes: number | null;
   approval: boolean | null;
   arrivalAllowance: Numeric | null;
+  arrivalAllowanceMinutes: number | null;
   arrivalAllowanceSeveral: Numeric | null;
-  arrivalUnit: ArrivalUnit | null;
+  arrivalAllowanceSeveralMinutes: number | null;
+  arrivalUnit: StoredArrivalUnit | null;
   backdating: BackdatingKind | null;
   backdatingDays: number | null;
   carryOverCap: Numeric | null;
+  carryOverCapMinutes: number | null;
   carryOverDeficit: Generated<boolean>;
   carryOverExpiryMonths: number | null;
   counts: boolean | null;
   mostBlocks: number | null;
   policyId: string;
   typeId: string;
+  unit: Unit | null;
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   windowOpensWeeks: number | null;

@@ -183,6 +183,7 @@ describe("previewing an added Working pattern", () => {
           {
             typeId: annual.id,
             typeName: "Annual leave",
+            unit: "days",
             year: 2026,
             before: { entitlement: 25, takenAndBooked: 10, left: 15 },
             after: { entitlement: 25, takenAndBooked: 8, left: 17 },
@@ -192,6 +193,7 @@ describe("previewing an added Working pattern", () => {
           {
             id: gone.id,
             typeName: "Annual leave",
+            unit: "days",
             firstDay: "2026-06-08",
             lastDay: "2026-06-12",
             state: "approved",
@@ -201,6 +203,7 @@ describe("previewing an added Working pattern", () => {
           {
             id: toCome.id,
             typeName: "Annual leave",
+            unit: "days",
             firstDay: "2026-06-22",
             lastDay: "2026-06-26",
             state: "approved",

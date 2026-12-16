@@ -20,6 +20,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { addDays, dayNumber, isoOf } from "../lib/days.ts";
+import { unitOf } from "../lib/policies.ts";
 import {
   correctedDays,
   countOpenAbsence,
@@ -477,7 +478,7 @@ export function createOpenAbsenceWrites(
                 by: author,
                 timeOff: timeOffRecordOf(row, null, null),
                 typeName: offered.type.name,
-                unit: "days",
+                unit: unitOf(offered.settings),
               },
             } satisfies TimeOffEvent);
             announced = true;
@@ -488,7 +489,7 @@ export function createOpenAbsenceWrites(
                 workerId: row.workerId,
                 typeId: row.typeId,
                 typeName: offered.type.name,
-                unit: "days",
+                unit: unitOf(offered.settings),
                 arrivalId: null,
                 family: offered.type.family,
                 state: row.state,

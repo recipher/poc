@@ -27,6 +27,7 @@ import type { IsoWeekday } from "../lib/days";
 import type { PatternEffect } from "../lib/pattern-effect";
 import { stateNames } from "../lib/time-off";
 import { durationText } from "../lib/timesheet";
+import type { Unit } from "../lib/policies";
 import { signedCountedText } from "../lib/units";
 import {
   byDate,
@@ -677,11 +678,20 @@ function RemoveDialog({
   );
 }
 
-/** A Balance or Time off figure in days, below nothing with a minus. */
-const amountText = (amount: number) => signedCountedText(amount, "days");
-
-/** A figure before and after: the after alone, faint, if it doesn't move. */
-function Moved({ before, after }: { before: number; after: number }) {
+/**
+ * A figure before and after in `unit`, below nothing with a minus: the
+ * after alone, faint, if it doesn't move. Hours are minutes, "74h 19m".
+ */
+function Moved({
+  before,
+  after,
+  unit,
+}: {
+  before: number;
+  after: number;
+  unit: Unit;
+}) {
+  const amountText = (amount: number) => signedCountedText(amount, unit);
   if (before === after) {
     return <span className="text-muted-foreground">{amountText(after)}</span>;
   }
@@ -757,33 +767,41 @@ function PatternEffectTables({ effect }: { effect: PatternEffect }) {
               </tr>
             </thead>
             <tbody>
-              {balances.map(({ typeId, typeName, year, before, after }) => (
-                <tr key={`${typeId} ${year}`} className="border-t">
-                  <th scope="row" className="py-1 text-left font-normal">
-                    {typeName} {year}
-                  </th>
-                  <td className="text-right">
-                    <Moved
-                      before={before.entitlement}
-                      after={after.entitlement}
-                    />
-                  </td>
-                  <td className="text-right">
-                    <Moved
-                      before={before.takenAndBooked}
-                      after={after.takenAndBooked}
-                    />
-                  </td>
-                  <td
-                    className={cn(
-                      "text-right",
-                      after.left < 0 && "text-destructive",
-                    )}
-                  >
-                    <Moved before={before.left} after={after.left} />
-                  </td>
-                </tr>
-              ))}
+              {balances.map(
+                ({ typeId, typeName, unit, year, before, after }) => (
+                  <tr key={`${typeId} ${year}`} className="border-t">
+                    <th scope="row" className="py-1 text-left font-normal">
+                      {typeName} {year}
+                    </th>
+                    <td className="text-right">
+                      <Moved
+                        before={before.entitlement}
+                        after={after.entitlement}
+                        unit={unit}
+                      />
+                    </td>
+                    <td className="text-right">
+                      <Moved
+                        before={before.takenAndBooked}
+                        after={after.takenAndBooked}
+                        unit={unit}
+                      />
+                    </td>
+                    <td
+                      className={cn(
+                        "text-right",
+                        after.left < 0 && "text-destructive",
+                      )}
+                    >
+                      <Moved
+                        before={before.left}
+                        after={after.left}
+                        unit={unit}
+                      />
+                    </td>
+                  </tr>
+                ),
+              )}
             </tbody>
           </table>
           {balances.some(({ after }) => after.left < 0) && (
@@ -803,7 +821,16 @@ function PatternEffectTables({ effect }: { effect: PatternEffect }) {
           <h4 className="text-sm font-medium">Time off recounted</h4>
           <ul aria-label="Time off recounted" className="flex flex-col text-sm">
             {timeOff.map(
-              ({ id, typeName, firstDay, lastDay, state, before, after }) => (
+              ({
+                id,
+                typeName,
+                firstDay,
+                lastDay,
+                state,
+                unit,
+                before,
+                after,
+              }) => (
                 <li
                   key={id}
                   className="flex justify-between gap-4 border-t py-1 tabular-nums"
@@ -818,7 +845,19 @@ function PatternEffectTables({ effect }: { effect: PatternEffect }) {
                     </span>
                   </span>
                   <span className="whitespace-nowrap">
-                    <Moved before={before.days} after={after.days} />
+                    {unit === "hours" ? (
+                      <Moved
+                        before={before.minutes}
+                        after={after.minutes}
+                        unit={unit}
+                      />
+                    ) : (
+                      <Moved
+                        before={before.days}
+                        after={after.days}
+                        unit={unit}
+                      />
+                    )}
                   </span>
                 </li>
               ),

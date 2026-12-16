@@ -97,7 +97,7 @@ function EntryCell({
       </span>
       {byCounting<ReactNode>(resolved.settings.counting, {
         none: () => <ApprovalLine resolved={resolved} setHere={setHere} />,
-        leaveYear: ({ carryOver }) => (
+        leaveYear: ({ carryOver, unit }) => (
           <>
             <ApprovalLine resolved={resolved} setHere={setHere} />
             <span
@@ -106,7 +106,7 @@ function EntryCell({
                 setHere && "text-muted-foreground",
               )}
             >
-              {carryOverText(carryOver)}
+              {carryOverText(carryOver, " · ", unit)}
             </span>
           </>
         ),
@@ -767,6 +767,7 @@ export function PolicyGrid({
             typeName={typeName}
             open={open.dialog === "settings"}
             onOpenChange={closing}
+            standardDay={resolveStandardDay(stack).minutes}
           />
           <ProtectedDaysDialog
             type={open.type}

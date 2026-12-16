@@ -1,4 +1,5 @@
 // @vitest-environment node
+import { SYSTEM } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import type { TimeEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
@@ -27,7 +28,9 @@ import { createTimeOffData } from "./time-off.server.ts";
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
-const data = createPoliciesData(db, alice, memoryPublisher());
+/** What a Policy's writes announce: a Standard day's Recounts. */
+const announced = memoryPublisher<TimeEvent>();
+const data = createPoliciesData(db, alice, announced);
 
 const today = "2026-06-15";
 
@@ -298,6 +301,58 @@ describe("counting by the Standard day", () => {
     ]);
   });
 
+  it("Recounts the Time off still to come of a Type counted in hours, its days gone kept, each announced by System with its minutes", async () => {
+    const policy = await addedPolicy("TZ");
+    const hourly = await offered("Standard hourly leave", {
+      approval: false,
+      backdating: "unlimited",
+      counting: {
+        per: "leaveYear",
+        unit: "hours",
+        allowance: 150 * 60,
+        carryOver: noCarryOver,
+      },
+    });
+    const neema = worker("Neema Mushi");
+    // Friday 12 to Tuesday 16 June, today Monday 15.
+    const { id } = await timeOffData
+      .addTimeOff(
+        {
+          workerId: neema.id,
+          typeId: hourly.id,
+          firstDay: "2026-06-12",
+          lastDay: "2026-06-16",
+          startsAfternoon: false,
+          endsMorning: true,
+        },
+        today,
+      )
+      .then((result) => {
+        if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+        return result.value;
+      });
+    announced.published.length = 0;
+
+    await data.setStandardDay(policy.id, 450, today);
+
+    expect(await figuresOf(id)).toEqual([
+      { date: "2026-06-12", amount: "1.0", minutes: 480 },
+      { date: "2026-06-15", amount: "1.0", minutes: 480 },
+      { date: "2026-06-16", amount: "0.5", minutes: 225 },
+    ]);
+    expect(announced.published).toEqual([
+      expect.objectContaining({
+        detailType: "Time off changed",
+        detail: expect.objectContaining({
+          by: SYSTEM,
+          reason: "Standard day changed",
+          unit: "hours",
+          timeOff: expect.objectContaining({ id, days: 2.5, minutes: 1185 }),
+        }),
+      }),
+    ]);
+  });
+
   it("Recounts nothing counted in days: Time off to come keeps its count and minutes, and nothing is announced", async () => {
     const policy = await addedPolicy("UG");
     const grace = worker("Grace Nakato");
@@ -318,7 +373,7 @@ describe("counting by the Standard day", () => {
         .where("id", "=", id)
         .executeTakeFirstOrThrow()
     ).version;
-    publisher.published.length = 0;
+    announced.published.length = 0;
 
     await data.setStandardDay(policy.id, 450, today);
 
@@ -333,6 +388,6 @@ describe("counting by the Standard day", () => {
         .where("id", "=", id)
         .executeTakeFirstOrThrow(),
     ).toEqual({ version });
-    expect(publisher.published).toEqual([]);
+    expect(announced.published).toEqual([]);
   });
 });

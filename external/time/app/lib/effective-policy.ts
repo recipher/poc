@@ -7,6 +7,7 @@
  */
 import {
   byCounting,
+  countsInHours,
   fixedHolidays,
   type FloatingHolidaysTrouble,
   type Holidays,
@@ -50,7 +51,9 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
 /**
  * What `stack`, top layer first, comes to for the Type with `typeId`: each
  * layer that lists it replaces all its settings, or withdraws it. Nothing
- * when no layer offers it, or the last that lists it withdraws it.
+ * when no layer offers it, or the last that lists it withdraws it. A Type
+ * that doesn't count and sets no unit inherits the unit of what the layers
+ * above come to, hours or days; any other has its own (`unitOf`).
  */
 export function resolveType<L extends PolicyLayer>(
   stack: readonly L[],
@@ -60,8 +63,21 @@ export function resolveType<L extends PolicyLayer>(
   for (const layer of stack) {
     const entry = layer.entries[typeId];
     if (entry === undefined) continue;
-    resolved =
-      entry === "withdrawn" ? undefined : { settings: entry, from: layer };
+    if (entry === "withdrawn") {
+      resolved = undefined;
+      continue;
+    }
+    const inherits =
+      entry.counting.per === "none" &&
+      entry.counting.unit == null &&
+      resolved !== undefined &&
+      countsInHours(resolved.settings);
+    resolved = {
+      settings: inherits
+        ? { ...entry, counting: { per: "none", unit: "hours" } }
+        : entry,
+      from: layer,
+    };
   }
   return resolved;
 }

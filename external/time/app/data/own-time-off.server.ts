@@ -28,7 +28,7 @@ import {
   type WindowDates,
 } from "../lib/arrivals.ts";
 import { partsOf } from "../lib/days.ts";
-import type { ArrivalSetting } from "../lib/policies.ts";
+import { unitOf, type ArrivalSetting } from "../lib/policies.ts";
 import { ownChangeProblem, workerMay } from "../lib/own-time-off.ts";
 import {
   countTimeOffIn,
@@ -361,7 +361,7 @@ export function createOwnTimeOffWrites(
             if (arrival && "failure" in arrival) {
               return { ok: false, failure: arrival.failure };
             }
-            const unit = arrival?.setting.unit ?? "days";
+            const unit = arrival?.setting.unit ?? unitOf(offered.settings);
             if (
               unit === "weeks" &&
               (input.startsAfternoon || input.endsMorning)

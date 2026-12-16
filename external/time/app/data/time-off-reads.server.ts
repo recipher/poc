@@ -14,6 +14,7 @@ import type { DB } from "../../db/types.ts";
 import type { Adjustment, StandingDay } from "../lib/balances.ts";
 import type { CarryOver } from "../lib/carry-overs.ts";
 import type { ArrivalUnit } from "../lib/policies.ts";
+import { standardDayMinutes } from "../lib/working-days.ts";
 import type { ClashingTimeOff } from "../lib/clash.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
 import {
@@ -446,6 +447,7 @@ export function createTimeOffReads(
             "timeOff.state",
             "timeOffDays.date",
             "timeOffDays.amount",
+            "timeOffDays.minutes",
           ])
           .where("timeOff.workerId", "=", workerId)
           .where("timeOff.state", "in", standingStates)
@@ -463,15 +465,18 @@ export function createTimeOffReads(
         state: row.state as StandingDay["state"],
         date: row.date,
         amount: Number(row.amount),
+        // A row the server a deploy behind wrote has none: a Standard day's.
+        minutes: row.minutes ?? Number(row.amount) * standardDayMinutes,
       }));
       if (!since) return stored;
       const workedOut = since.days
         .filter(({ date }) => date >= from && date <= to)
-        .map(({ date, amount }) => ({
+        .map(({ date, amount, minutes }) => ({
           typeId: since.open.typeId,
           state: "recorded" as const,
           date,
           amount,
+          minutes,
         }));
       return [...stored, ...workedOut].sort((a, b) =>
         a.date.localeCompare(b.date),

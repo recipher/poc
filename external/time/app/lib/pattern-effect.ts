@@ -2,6 +2,7 @@
  * What a proposed change to a Worker's Working patterns does, as the
  * preview works it out and the dialogs show it. Client-safe.
  */
+import type { Unit } from "./policies.ts";
 import type { StandingState } from "./time-off.ts";
 
 /** A Balance's figures, in its Type's unit. */
@@ -30,6 +31,8 @@ export interface PatternEffect {
   balances: {
     typeId: string;
     typeName: string;
+    /** The unit its figures are in: hours in minutes. */
+    unit: Unit;
     year: number;
     before: BalanceFigures;
     after: BalanceFigures;
@@ -40,6 +43,8 @@ export interface PatternEffect {
     firstDay: string;
     lastDay: string | null;
     state: StandingState;
+    /** The unit it counts in: hours by its minutes, else by its days. */
+    unit: Unit;
     before: CountedTotal;
     after: CountedTotal;
   }[];

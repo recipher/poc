@@ -47,6 +47,7 @@ import {
   arrivalFactsOf,
   emptyArrival,
   newArrivalChoice,
+  offeredTypeText,
   type OfferedType,
   type TimeOffField,
   type TimeOffFormResult,
@@ -360,7 +361,7 @@ export function TimeOffForm({
                   <SelectLabel>{familyNames[family]}</SelectLabel>
                   {ofFamily.map((type) => (
                     <SelectItem key={type.id} value={type.id}>
-                      {type.name}
+                      {offeredTypeText(type)}
                     </SelectItem>
                   ))}
                 </SelectGroup>

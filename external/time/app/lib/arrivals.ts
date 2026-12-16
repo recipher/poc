@@ -59,6 +59,13 @@ const allowanceNoteText = (amount: number | null, setting: ArrivalSetting) =>
     ? "no limit but the Window"
     : arrivalAmountText(amount, setting.unit);
 
+/** What leave for an Arrival counts in, as a note says it. */
+const unitWords = {
+  weeks: "weeks",
+  days: "Working days",
+  hours: "hours",
+} as const;
+
 /**
  * Where `setting` gives less than `above`, the per-Arrival setting of the
  * layer above, a phrase for each: its Allowance, or that the Allowances
@@ -73,8 +80,8 @@ export function arrivalLessThan(
   const less: string[] = [];
   if (setting.unit !== above.unit) {
     less.push(
-      `counts in ${setting.unit === "weeks" ? "weeks" : "Working days"}, not ${
-        above.unit === "weeks" ? "weeks" : "Working days"
+      `counts in ${unitWords[setting.unit]}, not ${
+        unitWords[above.unit]
       }, so the Allowances can’t be compared`,
     );
   } else if (setting.allowance !== null) {

@@ -184,7 +184,7 @@ export async function coveredBy(
     .where("timeOff.firstDay", "<=", bounds.end)
     .where("timeOff.lastDay", ">=", bounds.start)
     .execute();
-  const inDays = arrivalLeave.filter(({ unit }) => unit === "days");
+  const inDays = arrivalLeave.filter(({ unit }) => unit !== "weeks");
   if (inDays.length > 0) {
     const counted = await trx
       .selectFrom("timeOffDays")

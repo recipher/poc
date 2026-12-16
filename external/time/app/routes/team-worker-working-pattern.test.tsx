@@ -429,6 +429,82 @@ describe("what a change to a Worker's pattern does", () => {
     expect(await patterns.patternsOf(nepal.id)).toEqual([]);
   });
 
+  it("says an hours Type's figures in hours and minutes", async () => {
+    const vietnam = inCountry("VN");
+    const policies = createPoliciesData(db, tom, memoryPublisher());
+    const hourly = await policies.addType({
+      name: "Hourly leave",
+      family: "leave",
+    });
+    if (!hourly.ok) throw new Error("Hourly leave was refused");
+    const country = await policies.addPolicy("VN", null);
+    if (!country.ok) throw new Error("Vietnam was refused");
+    await policies.setPolicyType(country.value.id, hourly.value.id, {
+      approval: false,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        unit: "hours",
+        allowance: 150 * 60 + 15,
+        carryOver: {
+          cap: null,
+          expiryMonths: null,
+          deficitCarries: false,
+          protectedBy: [],
+        },
+      },
+    });
+    // Monday 11 to Friday 15 January 2027, 8h a day: 40h.
+    const result = await createTimeOffData(
+      db,
+      tom,
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId: vietnam.id,
+        typeId: hourly.value.id,
+        firstDay: "2027-01-11",
+        lastDay: "2027-01-15",
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      "2026-12-16",
+    );
+    if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+    renderAt(
+      `/team/${vietnam.id}/working-pattern`,
+      data,
+      approverOf(vietnam.id),
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add a Working pattern" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    // Monday to Thursday, 7h 30m a day: 30h of the week.
+    for (const day of ["Mon", "Tue", "Wed", "Thu"]) {
+      fireEvent.change(dialog.getByLabelText(`Week 1, ${day}`), {
+        target: { value: "7:30" },
+      });
+    }
+    fireEvent.change(dialog.getByLabelText("Week 1, Fri"), {
+      target: { value: "" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "See what it does" }));
+
+    const balance = await dialog.findByRole("row", {
+      name: /Hourly leave 2027/,
+    });
+    expect(balance).toHaveTextContent("150h 15m");
+    expect(balance).toHaveTextContent("40h → 30h");
+    expect(balance).toHaveTextContent("110h 15m → 120h 15m");
+    expect(
+      dialog.getByRole("list", { name: "Time off recounted" }),
+    ).toHaveTextContent(
+      "Hourly leave, 11 Jan 2027 to 15 Jan 2027 (Recorded)40h → 30h",
+    );
+  });
+
   it("previews by the action as saving would refuse, saving nothing", async () => {
     const options = approverOf(valentina.id);
     expect(

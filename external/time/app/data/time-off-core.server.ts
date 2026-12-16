@@ -17,8 +17,16 @@ import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { dayNumber, partsOf } from "../lib/days.ts";
-import type { EffectivePolicy } from "../lib/effective-policy.ts";
-import type { ArrivalUnit, Family } from "../lib/policies.ts";
+import {
+  resolveType,
+  stackOf,
+  type EffectivePolicy,
+} from "../lib/effective-policy.ts";
+import {
+  unitOf as unitOfSettings,
+  type Family,
+  type Unit,
+} from "../lib/policies.ts";
 import {
   type CountedDay,
   type OutsideEmployment,
@@ -31,6 +39,7 @@ import {
   workingCalendarOf,
   type WorkingCalendar,
 } from "../lib/working-days.ts";
+import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
 /** Time off as the pages show it, with its Type's name and Family. */
@@ -52,7 +61,7 @@ export interface TimeOff {
    * What its days count (ADR 0084): calendar days, for leave for an
    * Arrival counted in weeks, else Working days.
    */
-  unit: ArrivalUnit;
+  unit: Unit;
   /** The Arrival it's for, which never changes, or `null` for none. */
   arrivalId: string | null;
 }
@@ -130,14 +139,20 @@ export interface WrittenTimeOff {
 }
 
 /**
- * What the days of Time off with `arrivalId` and `typeId` count, read on
- * `on`: the unit its Arrival fixed for the Type, else Working days.
+ * What the days of the Worker with `workerId`'s Time off with `arrivalId`
+ * and `typeId` count in, read on `on`: the unit its Arrival fixed for the
+ * Type, else the unit their Effective Policy counts the Type in today
+ * (days where it doesn't offer it).
  */
 export async function unitOf(
   on: Kysely<DB>,
-  { arrivalId, typeId }: { arrivalId: string | null; typeId: string },
-): Promise<ArrivalUnit> {
-  if (arrivalId === null) return "days";
+  {
+    workerId,
+    arrivalId,
+    typeId,
+  }: { workerId: string; arrivalId: string | null; typeId: string },
+): Promise<Unit> {
+  if (arrivalId === null) return policyUnitOf(on, workerId, typeId);
   const row = await on
     .selectFrom("arrivalTypes")
     .select("unit")
@@ -145,6 +160,34 @@ export async function unitOf(
     .where("typeId", "=", typeId)
     .executeTakeFirst();
   return row?.unit ?? "days";
+}
+
+/**
+ * The unit the Worker with `workerId`'s Effective Policy counts the Type
+ * with `typeId` in, read on `on`: days where it doesn't offer it, or Time
+ * holds no Copy of the Worker.
+ */
+export async function policyUnitOf(
+  on: Kysely<DB>,
+  workerId: string,
+  typeId: string,
+): Promise<Unit> {
+  const worker = await on
+    .selectFrom("workerCopies")
+    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+    .select((eb) => [
+      "workerCopies.country",
+      "workerCopies.accountId",
+      eb.fn
+        .coalesce("accountCopies.archived", eb.val(false))
+        .as("accountArchived"),
+    ])
+    .where("workerCopies.id", "=", workerId)
+    .executeTakeFirst();
+  if (!worker) return "days";
+  const policies = await readPoliciesInUse(on, worker.country);
+  const resolved = resolveType(stackOf(policies, worker), typeId);
+  return resolved ? unitOfSettings(resolved.settings) : "days";
 }
 
 /**
@@ -181,7 +224,7 @@ export function timeOffRecordOf(
 export const changeFields = (
   row: WrittenTimeOff,
   days: number | null,
-  unit: ArrivalUnit = "days",
+  unit: Unit = "days",
 ) => ({
   id: row.id,
   version: row.version,
@@ -441,7 +484,7 @@ export const timeOffOf = ({
   ...row
 }: {
   days: string | null;
-  unit: ArrivalUnit | null;
+  unit: Unit | null;
 } & Omit<TimeOff, "days" | "unit">): TimeOff => ({
   ...row,
   days: row.lastDay === null ? null : Number(days ?? 0),

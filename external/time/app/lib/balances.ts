@@ -27,10 +27,14 @@ import {
   type HeldHolidays,
 } from "./floating-holidays.ts";
 import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
+import { standardDayMinutes } from "./working-days.ts";
 import {
   byCounting,
   type CarryOverRule,
+  amountText,
+  type DayUnit,
   daysText,
+  hoursText,
   type LeaveYear,
   type Type,
   type TypeSettings,
@@ -168,6 +172,8 @@ export function entitlementOf({
   carryOvers = [],
   use,
   held,
+  unit = "days",
+  standardDay = standardDayMinutes,
 }: {
   allowance: number;
   bounds: LeaveYearBounds;
@@ -177,6 +183,13 @@ export function entitlementOf({
   use?: { days: readonly StandingDay[]; today: string };
   /** What they're counted from, where their Holidays float into the Type. */
   held?: HeldHolidays;
+  /**
+   * What the Allowance and days are in: in hours, minutes, pro-rating
+   * rounding up to a whole minute, and each Floating Holiday `standardDay`
+   * long.
+   */
+  unit?: DayUnit;
+  standardDay?: number;
 }): Entitlement {
   const made = adjustments.filter((adjustment) =>
     anchoredIn(adjustment, bounds),
@@ -189,10 +202,15 @@ export function entitlementOf({
     closed?.allowance ?? allowance,
     bounds,
     employment,
+    unit,
   );
-  const floatingHolidays = closed
+  const holidays = closed
     ? closed.floatingHolidays
     : held && floatingHolidaysCount(held, bounds, employment);
+  const floatingHolidays =
+    holidays === undefined || unit === "days"
+      ? holidays
+      : holidays * standardDay;
   const proRated: Entitlement =
     floatingHolidays === undefined
       ? allowed
@@ -245,11 +263,15 @@ export function entitlementOf({
   };
 }
 
-/** An Allowance pro-rated to the days employed, as `entitlementOf` says. */
+/**
+ * An Allowance pro-rated to the days employed, as `entitlementOf` says, in
+ * `unit`: rounded up to a half day, or in hours to a minute.
+ */
 function proRatedOf(
   allowance: number,
   bounds: LeaveYearBounds,
   { startDate, leavingDate }: Employment,
+  unit: DayUnit,
 ): Entitlement {
   const from = startDate > bounds.start ? startDate : undefined;
   const to =
@@ -262,11 +284,13 @@ function proRatedOf(
     0,
     dayNumber(to ?? bounds.end) - dayNumber(from ?? bounds.start) + 1,
   );
-  // Rounded up in half days, whole numbers, so nothing else is rounded.
-  const halves = Math.ceil((allowance * 2 * days) / of);
+  // Rounded up in half days (or minutes), whole numbers, so nothing else
+  // is rounded.
+  const parts = unit === "hours" ? 1 : 2;
+  const rounded = Math.ceil((allowance * parts * days) / of);
   return {
     allowance,
-    days: halves / 2,
+    days: rounded / parts,
     proRated: {
       ...(from !== undefined ? { from } : {}),
       ...(to !== undefined ? { to } : {}),
@@ -283,6 +307,11 @@ export interface StandingDay {
   date: string;
   /** 0.5 or 1. */
   amount: number;
+  /**
+   * Its minutes, its length or half of it, which a Balance in hours sums;
+   * where not given, its amount × a Standard day's.
+   */
+  minutes?: number;
 }
 
 /**
@@ -293,6 +322,11 @@ export interface StandingDay {
  */
 export interface Balance {
   type: Pick<Type, "id" | "name" | "family">;
+  /**
+   * What its figures are in: days, or in hours, minutes, the counted
+   * days' minutes summed.
+   */
+  unit: DayUnit;
   /** The calendar year the Leave year starts in. */
   year: number;
   bounds: LeaveYearBounds;
@@ -334,6 +368,7 @@ export function balancesOf({
   adjustments = [],
   carryOvers = [],
   floatingInto,
+  standardDay = standardDayMinutes,
 }: {
   leaveYear: LeaveYear;
   types: readonly {
@@ -357,6 +392,11 @@ export function balancesOf({
   carryOvers?: readonly CarryOver[];
   /** Their Holidays, where they float into a Type (`floatingOf`). */
   floatingInto?: FloatingInto;
+  /**
+   * Their Standard day, in minutes: how long a Floating Holiday is, and a
+   * day given without its minutes, in a Type counted in hours.
+   */
+  standardDay?: number;
 }): Balance[] {
   const bounds = leaveYearBounds(leaveYear, year);
   return types.flatMap(({ type, settings }) => {
@@ -366,20 +406,30 @@ export function balancesOf({
       arrival: () => undefined,
     });
     if (!counting) return [];
+    const unit = counting.unit ?? "days";
+    // Its own days, each as its unit counts it.
+    const own = days
+      .filter(({ typeId }) => typeId === type.id)
+      .map((day) =>
+        unit === "hours"
+          ? { ...day, amount: day.minutes ?? day.amount * standardDay }
+          : day,
+      );
     const entitlement = entitlementOf({
       allowance: counting.allowance,
       bounds,
       employment: { startDate, leavingDate },
       adjustments: adjustments.filter(({ typeId }) => typeId === type.id),
       carryOvers: carryOvers.filter(({ typeId }) => typeId === type.id),
-      use: { days: days.filter(({ typeId }) => typeId === type.id), today },
+      use: { days: own, today },
       held: floatingInto?.typeId === type.id ? floatingInto.held : undefined,
+      unit,
+      standardDay,
     });
     let taken = 0;
     let booked = 0;
     let awaiting = 0;
-    for (const day of days) {
-      if (day.typeId !== type.id) continue;
+    for (const day of own) {
       if (day.date < bounds.start || day.date > bounds.end) continue;
       if (day.state === "requested") awaiting += day.amount;
       else if (day.date < today) taken += day.amount;
@@ -412,6 +462,7 @@ export function balancesOf({
     return [
       {
         type: { id: type.id, name: type.name, family: type.family },
+        unit,
         year,
         bounds,
         entitlement,
@@ -792,9 +843,16 @@ export function carriedUsedText(
   });
 }
 
-/** A Balance's days left as the pages say them: "3 days left", "2 days over". */
-export const leftText = (left: number) =>
-  left < 0 ? `${daysText(-left)} over` : `${daysText(left)} left`;
+/**
+ * A Balance's days left as the pages say them: "3 days left", "2 days
+ * over"; in hours, minutes, "74h 19m left", "−3h 15m left" below nothing.
+ */
+export const leftText = (left: number, unit: DayUnit = "days") =>
+  unit === "hours"
+    ? `${hoursText(left)} left`
+    : left < 0
+      ? `${daysText(-left)} over`
+      : `${daysText(left)} left`;
 
 /** Signed days as a sum shows them: "+3", "−2" (a real minus sign). */
 export const signedText = (days: number) =>
@@ -871,7 +929,11 @@ const adjustmentText = (adjustment: Adjustment) =>
  * has, and each Adjustment with its days, reason, who and when.
  * Worded alike for the Worker and their Approver.
  */
-export function madeUpText(typeName: string, entitlement: Entitlement) {
+export function madeUpText(
+  typeName: string,
+  entitlement: Entitlement,
+  unit: DayUnit = "days",
+) {
   const {
     allowance,
     proRated,
@@ -885,9 +947,11 @@ export function madeUpText(typeName: string, entitlement: Entitlement) {
   const sentences = [
     allowance === 0
       ? `The Policy gives no ${typeName} a Leave year.`
-      : `The Policy gives ${daysText(allowance)} of ${typeName} a Leave year.`,
+      : `The Policy gives ${amountText(allowance, unit)} of ${typeName} a Leave year.`,
   ];
-  if (proRated && allowance > 0) sentences.push(proRatedText(proRated, days));
+  if (proRated && allowance > 0) {
+    sentences.push(proRatedText(proRated, days, unit));
+  }
   if (floatingHolidays !== undefined) {
     sentences.push(floatingText(floatingHolidays, proRated !== undefined));
   }
@@ -1204,6 +1268,7 @@ const stands = "as the Policy stands";
 export function proRatedText(
   { from, to, days: of_, of }: ProRating,
   days: number,
+  unit: DayUnit = "days",
 ) {
   const start = from && `the Start date, ${shortDayText(from)}`;
   const leaving = to && `the Leaving date, ${shortDayText(to)}`;
@@ -1214,7 +1279,7 @@ export function proRatedText(
   }
   const cause = [start, leaving].filter(Boolean).join(", and ");
   const leaves = start && leaving ? "leave" : "leaves";
-  return `${cause[0]!.toUpperCase()}${cause.slice(1)}, ${leaves} ${of_} of the Leave year’s ${of} days, so it’s pro-rated to ${daysText(days)}, rounded up to the nearest half day.`;
+  return `${cause[0]!.toUpperCase()}${cause.slice(1)}, ${leaves} ${of_} of the Leave year’s ${of} days, so it’s pro-rated to ${amountText(days, unit)}, rounded up to the nearest ${unit === "hours" ? "minute" : "half day"}.`;
 }
 
 /**

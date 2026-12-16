@@ -460,7 +460,7 @@ describe("refusing time off", () => {
     });
 
     const asking = await pick("Monday 1 June 2026", "Monday 1 June 2026");
-    await chooseOption(asking, "Type", "Annual leave");
+    await chooseOption(asking, "Type", /^Annual leave \(in /);
     fireEvent.click(asking.getByRole("button", { name: "Request leave" }));
 
     expect(
@@ -958,6 +958,98 @@ async function carriedInto2026(
     .execute();
 }
 
+describe("a Type counted in hours", () => {
+  const rafael = worker("Rafael Almonte");
+
+  let made: Promise<{ id: string }> | undefined;
+  /** Dominican Republic's Policy: a 7h 30m Standard day, 150h of Hourly leave. */
+  const hourly = () => (made ??= hourlyPolicy());
+  async function hourlyPolicy() {
+    const added = await policies.addType({
+      name: "Hourly leave",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Hourly leave was refused");
+    const country = await policies.addPolicy("DO", null);
+    if (!country.ok) throw new Error("Dominican Republic was refused");
+    await policies.setStandardDay(country.value.id, 450, "2026-06-15");
+    await policies.setPolicyType(country.value.id, added.value.id, {
+      approval: false,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        unit: "hours",
+        allowance: 150 * 60,
+        carryOver: noCarryOver,
+      },
+    });
+    return added.value;
+  }
+
+  it("is named with its unit in the request form's Type picker, each Type with its own", async () => {
+    await hourly();
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(rafael),
+      today: "2026-06-15",
+    });
+
+    const asking = await pick(
+      "Monday 7 September 2026",
+      "Monday 7 September 2026",
+    );
+    const picker = asking.getByRole("combobox", { name: "Type" });
+    fireEvent.click(picker);
+    fireEvent.keyDown(picker, { key: "Enter" });
+    const options = within(await screen.findByRole("listbox"));
+
+    expect(
+      options.getByRole("option", { name: "Hourly leave (in hours)" }),
+    ).toBeInTheDocument();
+    expect(
+      options.getByRole("option", { name: "Annual leave (in days)" }),
+    ).toBeInTheDocument();
+  });
+
+  it("has a Balance of the counted days' minutes, in hours and minutes", async () => {
+    const type = await hourly();
+    // Monday 3 August in the afternoon to Tuesday 4: 3h 45m and 7h 30m.
+    const asked = await timeOff.addTimeOff(
+      {
+        workerId: rafael.id,
+        typeId: type.id,
+        firstDay: "2026-08-03",
+        lastDay: "2026-08-04",
+        startsAfternoon: true,
+        endsMorning: false,
+      },
+      "2026-06-15",
+    );
+    expect(asked.ok).toBe(true);
+
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(rafael),
+      today: "2026-06-15",
+    });
+
+    const balance = within(
+      within(await screen.findByRole("region", { name: "Balances" }))
+        .getByText("Hourly leave")
+        .closest("li")!,
+    );
+    expect(balance.getByText("138h 45m left")).toBeVisible();
+    expect(balance.getByText("of 150h")).toBeVisible();
+    expect(
+      balance.getByText("0h taken · 11h 15m booked · 0h awaiting a decision"),
+    ).toBeVisible();
+    fireEvent.click(balance.getByRole("button", { name: /Hourly leave/ }));
+    expect(
+      await screen.findByText(
+        "The Policy gives 150h of Hourly leave a Leave year.",
+      ),
+    ).toBeVisible();
+  });
+});
+
 describe("Balances with a Carry-over", () => {
   /** The Annual leave card, once it shows. */
   const card = async () =>
@@ -1446,14 +1538,14 @@ describe("Open Absence", () => {
     renderAt("/my-time-off/2026", data, ownerOf(aminata));
 
     let asking = await pick("Monday 22 June 2026", "Monday 22 June 2026");
-    await chooseOption(asking, "Type", "Sickness");
+    await chooseOption(asking, "Type", /^Sickness \(in /);
     expect(
       asking.queryByLabelText("I don’t know when I’ll be back"),
     ).not.toBeInTheDocument();
     fireEvent.click(asking.getByRole("button", { name: "Cancel" }));
 
     asking = await pick("Monday 8 June 2026", "Monday 8 June 2026");
-    await chooseOption(asking, "Type", "Annual leave");
+    await chooseOption(asking, "Type", /^Annual leave \(in /);
     expect(
       asking.queryByLabelText("I don’t know when I’ll be back"),
     ).not.toBeInTheDocument();
@@ -1751,7 +1843,7 @@ describe("asking for leave for an Arrival", () => {
       "Monday 5 October 2026",
       "Saturday 10 October 2026",
     );
-    await chooseOption(asking, "Type", "Maternity leave");
+    await chooseOption(asking, "Type", /^Maternity leave \(in /);
     const which = asking.getByRole("group", { name: "Which Arrival?" });
     expect(
       within(which).getByRole("radio", { name: "Birth, due 5 Oct 2026" }),
@@ -1792,7 +1884,7 @@ describe("asking for leave for an Arrival", () => {
       "Monday 12 October 2026",
       "Monday 12 October 2026",
     );
-    await chooseOption(asking, "Type", "Maternity leave");
+    await chooseOption(asking, "Type", /^Maternity leave \(in /);
     fireEvent.change(asking.getByLabelText("Weeks"), {
       target: { value: "2" },
     });
@@ -1810,7 +1902,7 @@ describe("asking for leave for an Arrival", () => {
       "Monday 31 August 2026",
       "Sunday 6 September 2026",
     );
-    await chooseOption(asking, "Type", "Maternity leave");
+    await chooseOption(asking, "Type", /^Maternity leave \(in /);
 
     expect(
       asking.getByRole("region", { name: "What it counts" }),
@@ -1829,7 +1921,7 @@ describe("asking for leave for an Arrival", () => {
       "Monday 16 November 2026",
       "Monday 16 November 2026",
     );
-    await chooseOption(asking, "Type", "Maternity leave");
+    await chooseOption(asking, "Type", /^Maternity leave \(in /);
     fireEvent.click(asking.getByRole("radio", { name: "A new one" }));
 
     expect(asking.getByRole("radio", { name: "Birth" })).toBeChecked();
@@ -2098,7 +2190,7 @@ describe("an Arrival's cards", () => {
       "Monday 21 September 2026",
       "Sunday 4 October 2026",
     );
-    await chooseOption(asking, "Type", "Paternity leave");
+    await chooseOption(asking, "Type", /^Paternity leave \(in /);
     const counts = asking.getByRole("region", { name: "What it counts" });
     await waitFor(() => expect(counts).toHaveTextContent("Counts 2 weeks"));
     expect(
@@ -2150,7 +2242,7 @@ describe("an Arrival's cards", () => {
       "Monday 2 November 2026",
       "Sunday 8 November 2026",
     );
-    await chooseOption(asking, "Type", "Paternity leave");
+    await chooseOption(asking, "Type", /^Paternity leave \(in /);
     const counts = asking.getByRole("region", { name: "What it counts" });
     await waitFor(() =>
       expect(counts).toHaveTextContent(
@@ -2330,7 +2422,7 @@ describe("putting an Arrival right", () => {
     renderAt("/my-time-off/2026", data, ownerOf(neema));
 
     const asking = await pick("Monday 3 August 2026", "Sunday 9 August 2026");
-    await chooseOption(asking, "Type", "Birth leave");
+    await chooseOption(asking, "Type", /^Birth leave \(in /);
     fireEvent.click(
       asking.getByRole("radio", { name: /^Birth, due 6 Jul 2026/ }),
     );

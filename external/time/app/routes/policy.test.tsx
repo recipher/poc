@@ -758,7 +758,7 @@ describe("a Type counted per Arrival", () => {
     );
     let form = await dialog();
     fireEvent.click(form.getByRole("radio", { name: /^Per Arrival/ }));
-    await chooseOption(form, "Unit", "Working days");
+    fireEvent.click(form.getByRole("radio", { name: /^Days/ }));
     fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
       target: { value: "10.5" },
     });
@@ -849,13 +849,18 @@ describe("a Type counted per Arrival", () => {
         "Less than Monaco gives: 26 weeks, not 52 weeks. Allowed, but is it meant?",
       ),
     ).toBeVisible();
-    await chooseOption(form, "Unit", "Working days");
+    // In another unit, its amounts are said afresh instead.
+    fireEvent.click(form.getByRole("radio", { name: /^Days/ }));
     expect(
-      form.getByText(
-        "Less than Monaco gives: counts in Working days, not weeks, so the Allowances can’t be compared. Allowed, but is it meant?",
+      within(form.getByTestId("restating")).getByText(
+        "Monaco gives 52 weeks an Arrival. Counted in days, this Policy says its own Allowance.",
       ),
     ).toBeVisible();
-    await chooseOption(form, "Unit", "weeks, every day counting");
+    fireEvent.click(form.getByRole("radio", { name: /^Weeks/ }));
+    expect(form.getByRole("spinbutton", { name: "Allowance" })).toHaveValue(52);
+    fireEvent.change(form.getByRole("spinbutton", { name: "Allowance" }), {
+      target: { value: "26" },
+    });
     fireEvent.click(form.getByRole("button", { name: "Save" }));
 
     expect(
@@ -1514,5 +1519,112 @@ describe("a Policy's Standard day", () => {
     expect(edited).toHaveTextContent(
       "Standard dayFrom the layer above → 7h 30m",
     );
+  });
+});
+
+describe("a Type's unit", () => {
+  /** The Type named `name`'s button in the grid named `policy`. */
+  const typeButton = async (policy: string, name: string) =>
+    (await grid(policy)).findByRole("button", {
+      name: new RegExp(`^${name}: `),
+    });
+
+  it("is chosen in the Type's dialog, Days or Hours, each with its hint, and Weeks too for a Type counted per Arrival", async () => {
+    await offered("Unit choice leave");
+    await addedPolicy("GL");
+    open("/policies/GL");
+
+    fireEvent.click(await typeButton("Greenland", "Unit choice leave"));
+    const form = await dialog();
+    const counted = within(form.getByRole("group", { name: "Counted in" }));
+    expect(counted.getByRole("radio", { name: /^Days/ })).toBeChecked();
+    expect(
+      counted.getByText("Every Working day costs 1, a Half day 0.5"),
+    ).toBeVisible();
+    expect(
+      counted.getByText(
+        "A Working day costs its length that date, a Half day half",
+      ),
+    ).toBeVisible();
+    expect(counted.queryByRole("radio", { name: /^Weeks/ })).toBeNull();
+
+    fireEvent.click(form.getByRole("radio", { name: /^Per Arrival/ }));
+
+    expect(counted.getByRole("radio", { name: /^Weeks/ })).toBeChecked();
+    expect(counted.getAllByRole("radio")).toHaveLength(3);
+  });
+
+  it("restates the Allowance and Carry-over cap in an amber box where it differs from the layers above, refusing to save until both are given", async () => {
+    await offered(
+      "Restated leave",
+      perYear(25, { ...noCarryOver, cap: 5, expiryMonths: 3 }),
+    );
+    const policy = await addedPolicy("FO");
+    await policies.setStandardDay(policy.id, 450, "2026-06-15");
+    open("/policies/FO");
+
+    fireEvent.click(await typeButton("Faroe Islands", "Restated leave"));
+    const form = await dialog();
+    expect(form.queryByTestId("restating")).toBeNull();
+    fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
+
+    const restating = within(form.getByTestId("restating"));
+    expect(form.getByTestId("restating")).toHaveClass("border-amber-300");
+    expect(
+      restating.getByText(
+        "Default gives 25 days a year, carrying over up to 5 days. Counted in hours, this Policy says its own Allowance and Carry-over cap.",
+      ),
+    ).toBeVisible();
+    expect(
+      restating.getByRole("spinbutton", { name: "Allowance, hours" }),
+    ).toHaveValue(null);
+    expect(
+      restating.getByRole("spinbutton", { name: "Most carried over, hours" }),
+    ).toHaveValue(null);
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await form.findByText(/^Give an Allowance in whole hours and minutes/),
+    ).toBeVisible();
+    expect(
+      form.getByText(/^Give the most carried over in whole hours and minutes/),
+    ).toBeVisible();
+    expect((await policies.policyAt("FO", null))?.entries).toEqual({});
+
+    fireEvent.click(
+      restating.getByRole("button", {
+        name: "Use 187h 30m (25 days × 7h 30m)",
+      }),
+    );
+    fireEvent.click(restating.getByRole("button", { name: "Use 37h 30m" }));
+    expect(
+      restating.getByRole("spinbutton", { name: "Allowance, hours" }),
+    ).toHaveValue(187);
+    expect(
+      restating.getByRole("spinbutton", { name: "Allowance, minutes" }),
+    ).toHaveValue(30);
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    const set = await (
+      await grid("Faroe Islands")
+    ).findByRole("button", {
+      name: "Restated leave: 187h 30m a year, approval in advance, no backdating, up to 37h 30m carry over, for 3 months",
+    });
+    expect(set).toHaveTextContent("187h 30m a year");
+    expect(set).toHaveTextContent("Up to 37h 30m carry over, for 3 months");
+  });
+
+  it("goes back to the layer above's amounts when its unit is chosen again", async () => {
+    await offered("Changed back leave");
+    await addedPolicy("GI");
+    open("/policies/GI");
+
+    fireEvent.click(await typeButton("Gibraltar", "Changed back leave"));
+    const form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
+    fireEvent.click(form.getByRole("radio", { name: /^Days/ }));
+
+    expect(form.queryByTestId("restating")).toBeNull();
+    expect(form.getByRole("spinbutton", { name: "Allowance" })).toHaveValue(25);
   });
 });

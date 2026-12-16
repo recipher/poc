@@ -7,14 +7,15 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   doesNotCount,
-  type ArrivalUnit,
   type Counting,
   type Holidays,
   type HolidaysKind,
   type PolicyEntry,
   type Protector,
+  type StoredArrivalUnit,
   type Timesheet,
   type TimesheetState,
+  type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
 import type { Policy } from "./policies.server.ts";
@@ -27,13 +28,18 @@ interface PolicyTypeRow {
   backdating: "none" | "days" | "unlimited" | null;
   backdatingDays: number | null;
   counts: boolean | null;
+  unit: Unit | null;
   allowance: string | null;
+  allowanceMinutes: number | null;
   carryOverCap: string | null;
+  carryOverCapMinutes: number | null;
   carryOverExpiryMonths: number | null;
   carryOverDeficit: boolean;
-  arrivalUnit: ArrivalUnit | null;
+  arrivalUnit: StoredArrivalUnit | null;
   arrivalAllowance: string | null;
+  arrivalAllowanceMinutes: number | null;
   arrivalAllowanceSeveral: string | null;
+  arrivalAllowanceSeveralMinutes: number | null;
   windowOpensWeeks: number | null;
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
@@ -48,21 +54,39 @@ export interface ProtectorRow {
   expiryMonths: number | null;
 }
 
-/** How a Type counts, from its `policy_types` row. */
+/** A stored amount: `numeric` days or weeks, or whole minutes in hours. */
+const amountOf = (
+  inHours: boolean,
+  days: string | null,
+  minutes: number | null,
+) => (inHours ? minutes : days === null ? null : Number(days));
+
+/**
+ * How a Type counts, from its `policy_types` row, its amounts in its unit:
+ * in hours from the minutes columns, else the day (or week) columns. A
+ * row the server a deploy behind wrote has no unit: per Arrival, it's its
+ * `arrival_unit`; counting per Leave year, days, as its amounts are, so it
+ * never inherits hours with an amount in days; not counting, it inherits.
+ */
 function countingOf(
   row: PolicyTypeRow,
   protectors: readonly ProtectorRow[],
 ): Counting {
+  const inHours = row.unit === "hours";
   if (row.arrivalUnit !== null) {
     return {
       per: "arrival",
-      unit: row.arrivalUnit,
-      allowance:
-        row.arrivalAllowance === null ? null : Number(row.arrivalAllowance),
-      allowanceForSeveral:
-        row.arrivalAllowanceSeveral === null
-          ? null
-          : Number(row.arrivalAllowanceSeveral),
+      unit: inHours ? "hours" : row.arrivalUnit,
+      allowance: amountOf(
+        inHours,
+        row.arrivalAllowance,
+        row.arrivalAllowanceMinutes,
+      ),
+      allowanceForSeveral: amountOf(
+        inHours,
+        row.arrivalAllowanceSeveral,
+        row.arrivalAllowanceSeveralMinutes,
+      ),
       window: {
         opensWeeksBefore: row.windowOpensWeeks!,
         closes: { count: row.windowCloses!, unit: row.windowClosesUnit! },
@@ -70,12 +94,17 @@ function countingOf(
       mostBlocks: row.mostBlocks,
     };
   }
-  if (!row.counts) return doesNotCount;
+  if (!row.counts) {
+    return row.unit === null || row.unit === "weeks"
+      ? doesNotCount
+      : { ...doesNotCount, unit: row.unit };
+  }
   return {
     per: "leaveYear",
-    allowance: Number(row.allowance),
+    ...(inHours && { unit: "hours" as const }),
+    allowance: amountOf(inHours, row.allowance, row.allowanceMinutes)!,
     carryOver: {
-      cap: row.carryOverCap === null ? null : Number(row.carryOverCap),
+      cap: amountOf(inHours, row.carryOverCap, row.carryOverCapMinutes),
       expiryMonths: row.carryOverExpiryMonths,
       deficitCarries: row.carryOverDeficit,
       protectedBy: protectorsFromRows(protectors),

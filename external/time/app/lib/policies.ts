@@ -86,13 +86,34 @@ export const noCarryOver = {
 } as const satisfies CarryOverRule;
 
 /**
- * The units a Type counted per Arrival counts in (ADR 0084): weeks, where
- * every calendar day counts and seven make a week, or Working days.
+ * The units a Type counts in (Time v5): days, each Working day costing 1
+ * and a Half day 0.5; hours, each Working day costing its length and a
+ * Half day half of it, amounts held in whole minutes; or, only for a Type
+ * counted per Arrival, weeks, where every calendar day counts and seven
+ * make a week (ADR 0084).
  */
-export const arrivalUnits = ["weeks", "days"] as const;
+export const units = ["days", "hours", "weeks"] as const;
+
+/** The unit a Type counts in. */
+export type Unit = (typeof units)[number];
+
+/** The units a Type that doesn't count per Arrival may count in. */
+export const dayUnits = ["days", "hours"] as const;
+
+/** The unit a Type that doesn't count per Arrival counts in. */
+export type DayUnit = (typeof dayUnits)[number];
+
+/** The units a Type counted per Arrival may count in, weeks first. */
+export const arrivalUnits = ["weeks", "days", "hours"] as const;
 
 /** The unit a Type counted per Arrival counts in. */
 export type ArrivalUnit = (typeof arrivalUnits)[number];
+
+/**
+ * A per-Arrival unit as `policy_types.arrival_unit` still holds it until
+ * the contract drops it: a Type in hours reads as Working days.
+ */
+export type StoredArrivalUnit = Exclude<ArrivalUnit, "hours">;
 
 /** What a Window's close after an Arrival's date is counted in. */
 export const windowCloseUnits = ["weeks", "months", "years"] as const;
@@ -125,7 +146,8 @@ export interface WindowSetting {
 
 /**
  * A Type's per-Arrival setting (ADR 0083): its unit; its Allowance for one
- * Arrival, in whole weeks or whole and half Working days, 0 allowed, or
+ * Arrival, in whole weeks, whole and half Working days or whole minutes,
+ * 0 allowed, or
  * `null`, no limit but the Window; another for two or more children, or
  * `null`, the same; its Window; and the most Blocks it's usually taken
  * in, or `null`, any number. An Arrival stores it whole for each Type.
@@ -140,14 +162,21 @@ export interface ArrivalSetting {
 
 /**
  * How a Type counts against an Entitlement, as a Policy sets it: not at
- * all; per Leave year, with an Allowance a Leave year in whole and half
- * days, 0 allowed, and a carry-over rule; or per Arrival, by its
- * per-Arrival setting. Only a Type that counts per Leave year has a
- * carry-over rule.
+ * all; per Leave year, with an Allowance a Leave year, 0 allowed, and a
+ * carry-over rule; or per Arrival, by its per-Arrival setting. Only a Type
+ * that counts per Leave year has a carry-over rule. A Type that doesn't
+ * count per Arrival has a `unit`, days where it's missing: the Allowance
+ * and cap are in whole and half days, or whole minutes in hours. One that
+ * doesn't count may leave it `null`, to the layer above (`resolveType`).
  */
 export type Counting =
-  | { per: "none" }
-  | { per: "leaveYear"; allowance: number; carryOver: CarryOverRule }
+  | { per: "none"; unit?: DayUnit | null }
+  | {
+      per: "leaveYear";
+      unit?: DayUnit;
+      allowance: number;
+      carryOver: CarryOverRule;
+    }
   | ({ per: "arrival" } & ArrivalSetting);
 
 /** The ways a Type may count, as `Counting`'s `per` names them. */
@@ -182,13 +211,32 @@ export interface TypeSettings {
 export type PolicyEntry = TypeSettings | "withdrawn";
 
 /**
- * Whether a Type with `settings` counts in hours, each Working day costing
- * its length, as a Standard day change Recounts. Read from a `unit` the
- * settings may carry: until a Policy can set a Type's unit, none does, and
- * every Type counts in days, or weeks per Arrival.
+ * The unit a Type with `settings` counts in: its per-Arrival setting's, or
+ * the unit it sets, days where it sets none.
  */
-export const countsInHours = (settings: TypeSettings): boolean =>
-  "unit" in settings && settings.unit === "hours";
+export const unitOf = ({ counting }: Pick<TypeSettings, "counting">): Unit =>
+  counting.unit ?? "days";
+
+/**
+ * Whether a Type with `settings` counts in hours, each Working day costing
+ * its length, as a Standard day change Recounts.
+ */
+export const countsInHours = (settings: Pick<TypeSettings, "counting">) =>
+  unitOf(settings) === "hours";
+
+/** A unit as the Type dialog names it. */
+export const unitNames = {
+  days: "Days",
+  hours: "Hours",
+  weeks: "Weeks",
+} as const satisfies Record<Unit, string>;
+
+/** What each unit makes a day cost, as the Type dialog says it. */
+export const unitHints = {
+  days: "Every Working day costs 1, a Half day 0.5",
+  hours: "A Working day costs its length that date, a Half day half",
+  weeks: "Whole weeks from the Arrival, every calendar day counting",
+} as const satisfies Record<Unit, string>;
 
 /**
  * A new Type's first settings, by its Family: Leave needs approval, can't
@@ -324,6 +372,71 @@ export const leaveYearText = ({ day, month }: LeaveYear) =>
 export const daysText = (days: number) =>
   `${days} ${days === 1 ? "day" : "days"}`;
 
+/**
+ * Minutes as hours and minutes, everywhere Time writes hours: "74h 19m",
+ * "4h" with no minutes, "45m" under an hour, "−3h 15m" below nothing.
+ */
+export function hoursText(minutes: number) {
+  const sign = minutes < 0 ? "−" : "";
+  const size = Math.abs(minutes);
+  const hours = Math.floor(size / 60);
+  const rest = size % 60;
+  if (hours === 0 && rest > 0) return `${sign}${rest}m`;
+  return rest === 0 ? `${sign}${hours}h` : `${sign}${hours}h ${rest}m`;
+}
+
+/**
+ * An amount in `unit` as the pages say it: "2.5 days", "187h 30m", "52
+ * weeks".
+ */
+export const amountText = (amount: number, unit: Unit) =>
+  unit === "hours"
+    ? hoursText(amount)
+    : unit === "weeks"
+      ? weeksText(amount)
+      : daysText(amount);
+
+/**
+ * An amount in `from` restated in `to`, at a Standard day of `standardDay`
+ * minutes and five Working days a week, rounded up in the Worker's
+ * favour: to a whole minute in hours, a half day in days, a whole week.
+ */
+export function convertedAmount(
+  amount: number,
+  from: Unit,
+  to: Unit,
+  standardDay: number,
+) {
+  const minutes =
+    from === "hours"
+      ? amount
+      : from === "days"
+        ? amount * standardDay
+        : amount * 5 * standardDay;
+  if (to === "hours") return Math.ceil(minutes);
+  if (to === "days") return Math.ceil((minutes / standardDay) * 2) / 2;
+  return Math.ceil(minutes / (5 * standardDay));
+}
+
+/**
+ * How `convertedAmount` restated an amount, in words: "25 days × 7h 30m",
+ * "187h 30m ÷ 7h 30m, rounded up to a half day", "at 7h 30m a day".
+ */
+export function conversionText(
+  amount: number,
+  from: Unit,
+  to: Unit,
+  standardDay: number,
+) {
+  if (from === "days" && to === "hours") {
+    return `${daysText(amount)} × ${hoursText(standardDay)}`;
+  }
+  if (from === "hours" && to === "days") {
+    return `${hoursText(amount)} ÷ ${hoursText(standardDay)}, rounded up to a half day`;
+  }
+  return `at ${hoursText(standardDay)} a day`;
+}
+
 /** Whether a Type needs approval, as a cell says it. */
 export const approvalText = ({ approval }: TypeSettings) =>
   approval ? "Approval in advance" : "No approval";
@@ -340,9 +453,9 @@ export const backdatingText = ({ backdating }: TypeSettings) =>
 export const weeksText = (weeks: number) =>
   `${weeks} ${weeks === 1 ? "week" : "weeks"}`;
 
-/** An amount in a per-Arrival unit: "52 weeks", "10 days". */
+/** An amount in a per-Arrival unit: "52 weeks", "10 days", "75h". */
 export const arrivalAmountText = (amount: number, unit: ArrivalUnit) =>
-  unit === "weeks" ? weeksText(amount) : daysText(amount);
+  amountText(amount, unit);
 
 /**
  * A per-Arrival Allowance as a cell says it: "52 weeks an Arrival", "60
@@ -358,7 +471,7 @@ export function arrivalAllowanceText({
   const several =
     allowanceForSeveral === null
       ? ""
-      : `, ${allowanceForSeveral} for two or more children`;
+      : `, ${unit === "hours" ? hoursText(allowanceForSeveral) : allowanceForSeveral} for two or more children`;
   return `${arrivalAmountText(allowance, unit)} an Arrival${several}`;
 }
 
@@ -397,14 +510,20 @@ export const blocksText = ({
     ? "any number of Blocks"
     : `up to ${mostBlocks} ${mostBlocks === 1 ? "Block" : "Blocks"}`;
 
-/** Whether a Type counts, and its Allowance, as a cell says it. */
+/**
+ * Whether a Type counts, and its Allowance in its unit, as a cell says it:
+ * "25 days a year", "187h 30m a year", "Doesn’t count, in hours".
+ */
 export const allowanceText = ({ counting }: TypeSettings) =>
   byCounting(counting, {
-    none: () => "Doesn’t count",
-    leaveYear: ({ allowance }) =>
+    none: ({ unit }) =>
+      unit === "hours" ? "Doesn’t count, in hours" : "Doesn’t count",
+    leaveYear: ({ allowance, unit = "days" }) =>
       allowance === 0
-        ? "Counts, no Allowance"
-        : `${daysText(allowance)} a year`,
+        ? unit === "hours"
+          ? "Counts in hours, no Allowance"
+          : "Counts, no Allowance"
+        : `${amountText(allowance, unit)} a year`,
     arrival: arrivalAllowanceText,
   });
 
@@ -415,44 +534,47 @@ export const monthsText = (months: number) =>
 /**
  * A carry-over rule as a cell says it: "Up to 5 days carry over, for 3
  * months · a deficit carries", or "Nothing carries over", its two parts
- * joined by `separator`.
+ * joined by `separator`, its cap in `unit`.
  */
 export function carryOverText(
   { cap, expiryMonths, deficitCarries }: CarryOverRule,
   separator = " · ",
+  unit: Unit = "days",
 ) {
   const carried =
     cap === null
       ? "Nothing carries over"
-      : `Up to ${daysText(cap)} carry over${
+      : `Up to ${amountText(cap, unit)} carry over${
           expiryMonths === null ? "" : `, for ${monthsText(expiryMonths)}`
         }`;
   return deficitCarries ? `${carried}${separator}a deficit carries` : carried;
 }
 
 /**
- * What a carry-over rule does to a Worker with 7 days left when their
- * Leave year ends, and to one who is 2 days over, as the dialog says it.
+ * What a carry-over rule does to a Worker with 7 days (7h in hours) left
+ * when their Leave year ends, and to one who is 2 days (2h) over, as the
+ * dialog says it, its cap in `unit`.
  */
-export function carryOverExample({
-  cap,
-  expiryMonths,
-  deficitCarries,
-}: CarryOverRule) {
-  const left = 7;
-  const over = 2;
+export function carryOverExample(
+  { cap, expiryMonths, deficitCarries }: CarryOverRule,
+  unit: DayUnit = "days",
+) {
+  const hours = unit === "hours";
+  const left = hours ? 7 * 60 : 7;
+  const over = hours ? 2 * 60 : 2;
+  const amount = (value: number) => (hours ? hoursText(value) : String(value));
   const carried = Math.min(left, cap ?? 0);
   const lapse = left - carried;
   const unused =
     cap === null
-      ? `A Worker with ${left} days left when the Leave year ends loses them all.`
-      : `A Worker with ${left} days left when the Leave year ends takes ${carried} into the next${
+      ? `A Worker with ${amountText(left, unit)} left when the Leave year ends loses them all.`
+      : `A Worker with ${amountText(left, unit)} left when the Leave year ends takes ${amount(carried)} into the next${
           expiryMonths === null
             ? ""
             : `, to use in its first ${monthsText(expiryMonths)}`
-        }${lapse > 0 ? `; ${daysText(lapse)} lapse` : ""}.`;
-  return `${unused} One who is ${over} days over starts the next ${
-    deficitCarries ? `${over} days down` : "afresh"
+        }${lapse > 0 ? `; ${amountText(lapse, unit)} lapse` : ""}.`;
+  return `${unused} One who is ${amountText(over, unit)} over starts the next ${
+    deficitCarries ? `${amount(over)}${hours ? "" : " days"} down` : "afresh"
   }.`;
 }
 
@@ -498,8 +620,8 @@ export function entrySummary(
   const settings = `${allowanceText(entry)}, ${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
   return byCounting(entry.counting, {
     none: () => settings,
-    leaveYear: ({ carryOver }) =>
-      `${settings}, ${carryOverText(carryOver, ", ").toLowerCase()}${
+    leaveYear: ({ carryOver, unit }) =>
+      `${settings}, ${carryOverText(carryOver, ", ", unit).toLowerCase()}${
         carryOver.protectedBy.length === 0
           ? ""
           : `, its Protected days kept by ${protectedDaysText(carryOver.protectedBy, typeName)}`
@@ -534,20 +656,25 @@ export const protectorField = (typeId: string) => `protectedBy.${typeId}`;
 /** The fields of the form that sets a Type's settings in a Policy. */
 export const settingsFields = [
   "counts",
+  "unit",
   "approval",
   "backdating",
   "backdatingDays",
   "allowance",
+  "allowanceMinutes",
   "carriesOver",
   "carryOverCap",
+  "carryOverCapMinutes",
   "carryOverExpiry",
   "deficitCarries",
   "protectedBy",
   "arrivalUnit",
   "noLimit",
   "arrivalAllowance",
+  "arrivalAllowanceMinutes",
   "several",
   "arrivalAllowanceForSeveral",
+  "arrivalAllowanceForSeveralMinutes",
   "windowOpensWeeks",
   "windowCloses",
   "windowClosesUnit",
@@ -567,6 +694,23 @@ export const protectorValues = (
   );
 
 /**
+ * The fields an amount in `unit` is typed into, named `field`: in hours,
+ * whole hours in `field` and the minutes left in `<field>Minutes`; else
+ * the number in `field`.
+ */
+export const amountValues = (
+  field: string,
+  amount: number,
+  unit: Unit,
+): Record<string, string> =>
+  unit === "hours"
+    ? {
+        [field]: String(Math.floor(amount / 60)),
+        [`${field}Minutes`]: String(amount % 60),
+      }
+    : { [field]: String(amount) };
+
+/**
  * The form's fields that set `settings` whole, as the settings form sends
  * them: a field ticked is present, one not ticked absent.
  */
@@ -575,6 +719,7 @@ export function settingsValues({
   backdating,
   counting,
 }: TypeSettings): Record<string, string> {
+  const unit = counting.unit ?? undefined;
   return {
     ...(approval && { approval: "on" }),
     backdating: typeof backdating === "number" ? "days" : backdating,
@@ -582,13 +727,14 @@ export function settingsValues({
       backdatingDays: String(backdating),
     }),
     counts: counting.per,
+    ...(unit && { unit }),
     ...byCounting<Record<string, string>>(counting, {
       none: () => ({}),
-      leaveYear: ({ allowance, carryOver }) => ({
-        allowance: String(allowance),
+      leaveYear: ({ unit = "days", allowance, carryOver }) => ({
+        ...amountValues("allowance", allowance, unit),
         ...(carryOver.cap !== null && {
           carriesOver: "on",
-          carryOverCap: String(carryOver.cap),
+          ...amountValues("carryOverCap", carryOver.cap, unit),
           carryOverExpiry:
             carryOver.expiryMonths === null
               ? "never"
@@ -607,11 +753,15 @@ export function settingsValues({
         arrivalUnit: unit,
         ...(allowance === null
           ? { noLimit: "on" }
-          : { arrivalAllowance: String(allowance) }),
+          : amountValues("arrivalAllowance", allowance, unit)),
         ...(allowance !== null &&
           allowanceForSeveral !== null && {
             several: "on",
-            arrivalAllowanceForSeveral: String(allowanceForSeveral),
+            ...amountValues(
+              "arrivalAllowanceForSeveral",
+              allowanceForSeveral,
+              unit,
+            ),
           }),
         windowOpensWeeks: String(window.opensWeeksBefore),
         windowCloses: String(window.closes.count),
@@ -664,10 +814,13 @@ export const policyMessages = {
   backdating: "Choose how far back it may be entered",
   backdatingDays: `Give a whole number of days from 1 to ${mostBackdatingDays}`,
   allowance: `Give an Allowance in whole or half days, from 0 to ${mostAllowance}`,
+  allowanceHours: `Give an Allowance in whole hours and minutes, from 0 to ${mostAllowance * 24}h`,
   carryOverCap: `Give the most days carried over in whole or half days, from 0.5 to ${mostAllowance}`,
+  carryOverCapHours: `Give the most carried over in whole hours and minutes, from 1m to ${mostAllowance * 24}h`,
   carryOverExpiry: "Choose how long carried days last",
   counts: "Choose how it counts",
-  arrivalUnit: "Choose weeks or Working days",
+  arrivalUnit: "Choose weeks, Working days or hours",
+  unit: "Choose days or hours",
   arrivalWeeks: `Give an Allowance in whole weeks, from 0 to ${mostAllowance}`,
   windowOpensWeeks: `Give whole weeks from 0 to ${mostWindowOpensWeeks}`,
   windowCloses: "Give the Window’s close, at most 18 years after",

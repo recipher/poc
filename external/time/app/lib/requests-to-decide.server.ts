@@ -90,6 +90,7 @@ export async function requestsToDecideOf(
       adjustments,
       carryOvers,
       floatingInto,
+      standardDay: policy.standardDay.minutes,
     }),
   );
   return Promise.all(

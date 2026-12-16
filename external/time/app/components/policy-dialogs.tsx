@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@poc/ui/components/dialog";
-import { FormField } from "@poc/ui/components/form-field";
+import { FormField, type FieldControl } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import {
   Select,
@@ -28,7 +28,6 @@ import {
   byCounting,
   carryOverExample,
   carryOverExpiryMonths,
-  daysText,
   entrySummary,
   familyDefaults,
   familyNames,
@@ -45,7 +44,6 @@ import {
   mostWindowOpensWeeks,
   windowCloseUnits,
   type ArrivalSetting,
-  type ArrivalUnit,
   protectedExpiryMonths,
   protectorField,
   protectorValues,
@@ -64,7 +62,16 @@ import {
   type Type,
   type WindowCloseUnit,
   type WindowSetting,
+  amountText,
+  conversionText,
+  convertedAmount,
+  unitHints,
+  unitNames,
+  unitOf,
+  type DayUnit,
+  type Unit,
 } from "../lib/policies";
+import { cn } from "@poc/ui/lib/utils";
 import { tickClass, useDialogForm, type FormCheck } from "../lib/dialog-form";
 import { durationText } from "../lib/timesheet";
 import type { GridLayer } from "./policy-grid";
@@ -266,6 +273,7 @@ export function TypeSettingsDialog({
   open,
   onOpenChange,
   check,
+  standardDay = 480,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -279,6 +287,11 @@ export function TypeSettingsDialog({
   onOpenChange: (open: boolean) => void;
   /** Checks its fields, writing nothing, for a Policy set up in one go. */
   check?: FormCheck<TypeSettings>;
+  /**
+   * The Policy's Standard day, in minutes, which amounts in another unit
+   * are converted at to suggest them.
+   */
+  standardDay?: number;
 }) {
   const close = () => onOpenChange(false);
   const isDefault = policy.country === null;
@@ -307,6 +320,7 @@ export function TypeSettingsDialog({
           above={above}
           close={close}
           check={check}
+          standardDay={standardDay}
         />
       )}
     </FormDialog>
@@ -360,6 +374,7 @@ function TypeSettingsForm({
   above,
   close,
   check,
+  standardDay,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -367,6 +382,7 @@ function TypeSettingsForm({
   above: Resolved<NamedPolicy> | undefined;
   close: () => void;
   check?: FormCheck<TypeSettings>;
+  standardDay: number;
 }) {
   const id = useId();
   const { fetcher, saving, errors, values } = useDialogForm(close, check);
@@ -400,9 +416,16 @@ function TypeSettingsForm({
   const days =
     values?.backdatingDays ??
     (typeof initial.backdating === "number" ? String(initial.backdating) : "7");
-  const [allowance, setAllowance] = useState(
-    values?.allowance ?? String(perYear?.allowance ?? 0),
+  const [unit, setUnit] = useState<Unit>(
+    (values?.unit as Unit | undefined) ?? unitOf(initial),
   );
+  const abovePerYear =
+    above &&
+    byCounting(above.settings.counting, {
+      none: () => undefined,
+      leaveYear: (counting) => counting,
+      arrival: () => undefined,
+    });
   const aboveArrival =
     above &&
     byCounting(above.settings.counting, {
@@ -410,7 +433,83 @@ function TypeSettingsForm({
       leaveYear: () => undefined,
       arrival: (counting) => counting,
     });
+  /**
+   * What a Leave year's amounts start as in `inUnit`: the layer above's,
+   * or what the Policy sets, where either is in it; blank otherwise, as
+   * an amount is never carried across units.
+   */
+  const perYearIn = (inUnit: Unit) =>
+    abovePerYear && unitOf(above!.settings) === inUnit
+      ? abovePerYear
+      : perYear && unitOf(initial) === inUnit
+        ? perYear
+        : undefined;
+  /** As `perYearIn`, for a Type counted per Arrival, and whether it's blank. */
+  const arrivalIn = (
+    inUnit: Unit,
+  ): { setting: ArrivalSetting; blank: boolean } => {
+    const from =
+      aboveArrival?.unit === inUnit
+        ? aboveArrival
+        : perArrival?.unit === inUnit
+          ? perArrival
+          : freshArrival.unit === inUnit && !perArrival && !aboveArrival
+            ? freshArrival
+            : undefined;
+    return from
+      ? { setting: from, blank: false }
+      : {
+          setting: {
+            ...(perArrival ?? aboveArrival ?? freshArrival),
+            unit: inUnit,
+            allowance: null,
+            allowanceForSeveral: null,
+          },
+          blank: true,
+        };
+  };
+  const [allowance, setAllowance] = useState<Typed>(
+    values
+      ? {
+          value: values.allowance ?? "",
+          minutes: values.allowanceMinutes ?? "",
+        }
+      : typedOf(perYear?.allowance ?? 0, unit),
+  );
+  /** Changes the unit, its amounts starting afresh in it (`perYearIn`). */
+  const changeUnit = (next: Unit) => {
+    setUnit(next);
+    setAllowance(typedOf(perYearIn(next)?.allowance, next));
+  };
+  const changeCounts = (next: CountingPer) => {
+    setCounts(next);
+    if (next === "arrival" && counts !== "arrival") {
+      setUnit((perArrival ?? aboveArrival ?? freshArrival).unit);
+    } else if (next !== "arrival" && unit === "weeks") {
+      changeUnit("days");
+    }
+  };
+  // Where the layers above count it the same way in another unit, its
+  // amounts are said afresh, in an amber box, with suggestions.
+  const aboveAmounts =
+    counts === "leaveYear"
+      ? abovePerYear
+      : counts === "arrival"
+        ? aboveArrival
+        : undefined;
+  const aboveUnit = above && unitOf(above.settings);
+  const restating =
+    aboveAmounts !== undefined && aboveUnit !== undefined && aboveUnit !== unit;
+  const suggest = (amount: number | null | undefined) =>
+    restating && amount !== null && amount !== undefined
+      ? {
+          amount: convertedAmount(amount, aboveUnit, unit, standardDay),
+          note: conversionText(amount, aboveUnit, unit, standardDay),
+        }
+      : undefined;
+  const allowanceSuggestion = suggest(aboveAmounts?.allowance);
   const legend = `${id}-counts`;
+  const unitLegend = `${id}-unit`;
 
   return (
     <fetcher.Form
@@ -451,14 +550,46 @@ function TypeSettingsForm({
                 value={value}
                 className={tickClass}
                 checked={counts === value}
-                onChange={() => setCounts(value)}
+                onChange={() => changeCounts(value)}
               />
               {label}
               <span className="text-xs text-muted-foreground">{hint}</span>
             </label>
           ))}
         </fieldset>
-        {/* Backdating, its days and the Allowance share a line, each a
+        <fieldset
+          aria-labelledby={unitLegend}
+          className="flex flex-col gap-1.5"
+        >
+          <legend id={unitLegend} className="mb-1.5 text-sm font-medium">
+            Counted in
+          </legend>
+          {(counts === "arrival"
+            ? (["days", "hours", "weeks"] as const)
+            : (["days", "hours"] as const)
+          ).map((value) => (
+            <label key={value} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="unit"
+                value={value}
+                className={tickClass}
+                checked={unit === value}
+                onChange={() => changeUnit(value)}
+              />
+              {unitNames[value]}
+              <span className="text-xs text-muted-foreground">
+                {unitHints[value]}
+              </span>
+            </label>
+          ))}
+          {errors.unit && (
+            <p className="text-xs font-medium text-destructive">
+              {errors.unit}
+            </p>
+          )}
+        </fieldset>
+        {/* Backdating and its days share a line, each a
             FormField, so their labels, controls and hints line up. */}
         {counts !== "arrival" && (
           <div className="flex flex-wrap items-start gap-3">
@@ -515,53 +646,106 @@ function TypeSettingsForm({
                 </FormField>
               </div>
             )}
-            {counts === "leaveYear" && (
-              <div className="shrink-0 whitespace-nowrap">
-                <FormField
-                  name="allowance"
-                  id={`${id}-allowance`}
-                  label="Allowance"
-                  hint="Days a Leave year, in half days; 0 for none"
-                  error={errors.allowance}
-                >
-                  {(control) => (
-                    <Input
-                      {...control}
-                      name="allowance"
-                      type="number"
-                      min={0}
-                      step={0.5}
-                      className="w-24"
-                      value={allowance}
-                      onChange={(event) => setAllowance(event.target.value)}
-                    />
-                  )}
-                </FormField>
-              </div>
-            )}
           </div>
         )}
-        {counts === "leaveYear" && (
-          <>
-            <CarryOverFields
-              initial={perYear?.carryOver ?? noCarryOver}
-              values={values}
-              errors={errors}
-              allowance={Number(allowance)}
-            />
-          </>
-        )}
-        {counts === "arrival" && (
-          <ArrivalFields
-            initial={perArrival ?? freshArrival}
-            values={values}
-            errors={errors}
-            above={
-              aboveArrival && above
-                ? { name: above.from.name, setting: aboveArrival }
-                : undefined
-            }
-          />
+        {counts !== "none" && (
+          <div
+            data-testid={restating ? "restating" : undefined}
+            className={cn(
+              "flex flex-col gap-4",
+              restating &&
+                "rounded-md border border-amber-300 bg-amber-50 p-3 dark:bg-amber-950/30",
+            )}
+          >
+            {restating && above && aboveAmounts && (
+              <p className="text-sm">
+                {above.from.name} gives{" "}
+                {abovePerYear && counts === "leaveYear"
+                  ? `${amountText(abovePerYear.allowance, aboveUnit)} a year, ${
+                      abovePerYear.carryOver.cap === null
+                        ? "carrying nothing over"
+                        : `carrying over up to ${amountText(abovePerYear.carryOver.cap, aboveUnit)}`
+                    }`
+                  : aboveArrival!.allowance === null
+                    ? "no limit but the Window"
+                    : `${amountText(aboveArrival!.allowance, aboveUnit)} an Arrival`}
+                . Counted in {unit}, this Policy says its own{" "}
+                {counts === "leaveYear"
+                  ? "Allowance and Carry-over cap"
+                  : "Allowance"}
+                .
+              </p>
+            )}
+            {counts === "leaveYear" && (
+              <>
+                <div className="flex flex-col gap-1">
+                  <FormField
+                    name="allowance"
+                    id={`${id}-allowance`}
+                    label="Allowance"
+                    hint={
+                      unit === "hours"
+                        ? "Hours and minutes a Leave year; 0 for none"
+                        : "Days a Leave year, in half days; 0 for none"
+                    }
+                    error={errors.allowance}
+                  >
+                    {(control) => (
+                      <AmountInput
+                        control={control}
+                        name="allowance"
+                        label="Allowance"
+                        unit={unit}
+                        typed={allowance}
+                        onChange={setAllowance}
+                      />
+                    )}
+                  </FormField>
+                  {allowanceSuggestion && (
+                    <Suggestion
+                      unit={unit}
+                      suggestion={allowanceSuggestion}
+                      onUse={(amount) => setAllowance(typedOf(amount, unit))}
+                    />
+                  )}
+                </div>
+                <CarryOverFields
+                  key={unit}
+                  initial={
+                    perYearIn(unit)?.carryOver ?? {
+                      ...(perYear?.carryOver ?? noCarryOver),
+                      cap: null,
+                    }
+                  }
+                  blankCap={
+                    perYearIn(unit) === undefined &&
+                    (perYear ?? abovePerYear)?.carryOver.cap != null
+                  }
+                  values={values}
+                  errors={errors}
+                  allowance={amountOf(allowance, unit)}
+                  unit={unit === "hours" ? "hours" : "days"}
+                  suggestion={suggest(abovePerYear?.carryOver.cap)}
+                />
+              </>
+            )}
+            {counts === "arrival" && (
+              <ArrivalFields
+                key={unit}
+                unit={unit}
+                initial={arrivalIn(unit).setting}
+                blank={arrivalIn(unit).blank}
+                values={values}
+                errors={errors}
+                suggestion={allowanceSuggestion}
+                above={
+                  aboveArrival && above && !restating
+                    ? { name: above.from.name, setting: aboveArrival }
+                    : undefined
+                }
+              />
+            )}
+          </div>
         )}
         {counts === "arrival" && errors.backdating && (
           <p className="text-xs font-medium text-destructive">
@@ -620,6 +804,121 @@ function TypeSettingsForm({
   );
 }
 
+/** An amount as typed: its number, and in hours the minutes beside it. */
+interface Typed {
+  value: string;
+  minutes: string;
+}
+
+/** `amount` in `unit` as typed, blank for none. */
+const typedOf = (amount: number | null | undefined, unit: Unit): Typed =>
+  amount === null || amount === undefined
+    ? { value: "", minutes: "" }
+    : unit === "hours"
+      ? { value: String(Math.floor(amount / 60)), minutes: String(amount % 60) }
+      : { value: String(amount), minutes: "" };
+
+/** What `typed` comes to in `unit`, in minutes in hours; `NaN` if it isn't one. */
+const amountOf = ({ value, minutes }: Typed, unit: Unit) =>
+  unit === "hours"
+    ? Number(value || 0) * 60 + Number(minutes || 0)
+    : value.trim() === ""
+      ? Number.NaN
+      : Number(value);
+
+/**
+ * An amount typed in `unit`, named `name`: in hours, whole hours in it and
+ * the minutes in `<name>Minutes`, each its own box; else one box, whole
+ * weeks or days in halves.
+ */
+function AmountInput({
+  control,
+  name,
+  label,
+  unit,
+  typed,
+  onChange,
+}: {
+  control?: Partial<FieldControl>;
+  name: string;
+  label: string;
+  unit: Unit;
+  typed: Typed;
+  onChange: (typed: Typed) => void;
+}) {
+  if (unit !== "hours") {
+    return (
+      <Input
+        {...control}
+        name={name}
+        type="number"
+        {...(!control?.id && { "aria-label": label })}
+        min={0}
+        step={unit === "weeks" ? 1 : 0.5}
+        className="w-24"
+        value={typed.value}
+        onChange={(event) => onChange({ ...typed, value: event.target.value })}
+      />
+    );
+  }
+  return (
+    <span className="flex items-center gap-1">
+      <Input
+        {...control}
+        name={name}
+        type="number"
+        aria-label={`${label}, hours`}
+        min={0}
+        className="w-20"
+        value={typed.value}
+        onChange={(event) => onChange({ ...typed, value: event.target.value })}
+      />
+      <span className="text-sm text-muted-foreground">h</span>
+      <Input
+        name={`${name}Minutes`}
+        type="number"
+        aria-label={`${label}, minutes`}
+        aria-invalid={control?.["aria-invalid"]}
+        min={0}
+        max={59}
+        className="w-16"
+        value={typed.minutes}
+        onChange={(event) =>
+          onChange({ ...typed, minutes: event.target.value })
+        }
+      />
+      <span className="text-sm text-muted-foreground">m</span>
+    </span>
+  );
+}
+
+/**
+ * The one-click suggestion of an amount converted from the layer above's:
+ * "Use 187h 30m (25 days × 7h 30m)", or without its working, "Use 37h 30m".
+ */
+function Suggestion({
+  unit,
+  suggestion,
+  onUse,
+  withNote = true,
+}: {
+  unit: Unit;
+  suggestion: { amount: number; note: string };
+  onUse: (amount: number) => void;
+  withNote?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className="self-start text-left text-xs underline"
+      onClick={() => onUse(suggestion.amount)}
+    >
+      Use {amountText(suggestion.amount, unit)}
+      {withNote && ` (${suggestion.note})`}
+    </button>
+  );
+}
+
 /**
  * Where a per-Arrival setting starts when a Type first counts per Arrival:
  * 12 weeks, from the day to a year after, any number of Blocks.
@@ -651,37 +950,61 @@ const typed = (value: string) =>
  * gives less, a note says how, never a refusal.
  */
 function ArrivalFields({
+  unit,
   initial,
   values,
   errors,
   above,
+  suggestion,
+  blank = false,
 }: {
+  /** The unit it's counted in, chosen above it. */
+  unit: Unit;
+  /** Whether its Allowances start blank, to be said in `unit`. */
+  blank?: boolean;
   initial: ArrivalSetting;
   /** What was typed, when the action refused it. */
   values: Record<string, string> | undefined;
   errors: Partial<Record<string, string>>;
   /** The layer above's per-Arrival setting, and its name, if it has one. */
   above: { name: string; setting: ArrivalSetting } | undefined;
+  /** The Allowance converted from the layer above's, where it's in another unit. */
+  suggestion?: { amount: number; note: string };
 }) {
   const id = useId();
-  const [unit, setUnit] = useState<ArrivalUnit>(
-    (values?.arrivalUnit as ArrivalUnit | undefined) ?? initial.unit,
-  );
+  const typedValues = (field: string): Typed | undefined =>
+    values && {
+      value: values[field] ?? "",
+      minutes: values[`${field}Minutes`] ?? "",
+    };
   const [noLimit, setNoLimit] = useState(
-    values ? values.noLimit !== undefined : initial.allowance === null,
+    values
+      ? values.noLimit !== undefined
+      : !blank && initial.allowance === null,
   );
-  const [allowance, setAllowance] = useState(
-    values?.arrivalAllowance ?? String(initial.allowance ?? 12),
+  const fresh = unit === "hours" ? null : 12;
+  const [allowance, setAllowance] = useState<Typed>(
+    typedValues("arrivalAllowance") ??
+      typedOf(blank ? null : (initial.allowance ?? fresh), unit),
   );
   const [several, setSeveral] = useState(
     values
       ? values.several !== undefined
       : initial.allowanceForSeveral !== null,
   );
-  const [forSeveral, setForSeveral] = useState(
-    values?.arrivalAllowanceForSeveral ??
-      String(initial.allowanceForSeveral ?? initial.allowance ?? 12),
+  const [forSeveral, setForSeveral] = useState<Typed>(
+    typedValues("arrivalAllowanceForSeveral") ??
+      typedOf(
+        blank
+          ? null
+          : (initial.allowanceForSeveral ?? initial.allowance ?? fresh),
+        unit,
+      ),
   );
+  const amountTyped = (typed: Typed) => {
+    const amount = amountOf(typed, unit);
+    return Number.isFinite(amount) ? amount : null;
+  };
   const [opens, setOpens] = useState(
     values?.windowOpensWeeks ?? String(initial.window.opensWeeksBefore),
   );
@@ -711,8 +1034,9 @@ function ArrivalFields({
       ? arrivalLessThan(
           {
             unit,
-            allowance: noLimit ? null : typed(allowance),
-            allowanceForSeveral: noLimit || !several ? null : typed(forSeveral),
+            allowance: noLimit ? null : amountTyped(allowance),
+            allowanceForSeveral:
+              noLimit || !several ? null : amountTyped(forSeveral),
             window: windowSet,
             mostBlocks: blocksLimited ? typed(blocks) : null,
           },
@@ -742,58 +1066,40 @@ function ArrivalFields({
     <>
       <div className="flex flex-wrap items-start gap-3">
         {!noLimit && (
-          <FormField
-            name="arrivalAllowance"
-            id={`${id}-allowance`}
-            label="Allowance"
-            hint={
-              unit === "weeks"
-                ? "Whole weeks; 0 for none"
-                : "In half days; 0 for none"
-            }
-            error={errors.arrivalAllowance}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                name="arrivalAllowance"
-                type="number"
-                min={0}
-                step={unit === "weeks" ? 1 : 0.5}
-                className="w-24"
-                value={allowance}
-                onChange={(event) => setAllowance(event.target.value)}
+          <div className="flex flex-col gap-1">
+            <FormField
+              name="arrivalAllowance"
+              id={`${id}-allowance`}
+              label="Allowance"
+              hint={
+                unit === "weeks"
+                  ? "Whole weeks; 0 for none"
+                  : unit === "hours"
+                    ? "Hours and minutes; 0 for none"
+                    : "In half days; 0 for none"
+              }
+              error={errors.arrivalAllowance}
+            >
+              {(control) => (
+                <AmountInput
+                  control={control}
+                  name="arrivalAllowance"
+                  label="Allowance"
+                  unit={unit}
+                  typed={allowance}
+                  onChange={setAllowance}
+                />
+              )}
+            </FormField>
+            {suggestion && (
+              <Suggestion
+                unit={unit}
+                suggestion={suggestion}
+                onUse={(amount) => setAllowance(typedOf(amount, unit))}
               />
             )}
-          </FormField>
+          </div>
         )}
-        {/* A FormField like the Allowance's, so the two line up. */}
-        <FormField name="arrivalUnit" id={`${id}-unit`} label="In">
-          {(control) => (
-            <>
-              <input type="hidden" name="arrivalUnit" value={unit} />
-              <Select
-                value={unit}
-                onValueChange={(next) => setUnit(next as ArrivalUnit)}
-              >
-                <SelectTrigger
-                  id={control.id}
-                  aria-describedby={control["aria-describedby"]}
-                  aria-label="Unit"
-                  className="w-56"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="weeks">
-                    weeks, every day counting
-                  </SelectItem>
-                  <SelectItem value="days">Working days</SelectItem>
-                </SelectContent>
-              </Select>
-            </>
-          )}
-        </FormField>
       </div>
       {/* The two ticks sit close, as one choice about the Allowance. */}
       <div className="-mt-2 flex flex-col">
@@ -808,18 +1114,17 @@ function ArrivalFields({
             )}
             {several && (
               <div className="flex flex-col gap-1">
-                <Input
-                  name="arrivalAllowanceForSeveral"
-                  type="number"
-                  aria-label="Allowance for two or more children"
-                  aria-invalid={
-                    errors.arrivalAllowanceForSeveral ? true : undefined
+                <AmountInput
+                  control={
+                    errors.arrivalAllowanceForSeveral
+                      ? { "aria-invalid": true }
+                      : undefined
                   }
-                  min={0}
-                  step={unit === "weeks" ? 1 : 0.5}
-                  className="w-24"
-                  value={forSeveral}
-                  onChange={(event) => setForSeveral(event.target.value)}
+                  name="arrivalAllowanceForSeveral"
+                  label="Allowance for two or more children"
+                  unit={unit}
+                  typed={forSeveral}
+                  onChange={setForSeveral}
                 />
                 {errors.arrivalAllowanceForSeveral && (
                   <p className="text-xs font-medium text-destructive">
@@ -946,19 +1251,38 @@ function CarryOverFields({
   values,
   errors,
   allowance,
+  unit,
+  blankCap = false,
+  suggestion,
 }: {
   initial: CarryOverRule;
   /** What was typed, when the action refused it. */
   values: Record<string, string> | undefined;
   errors: Partial<Record<string, string>>;
+  /** The Allowance typed, in `unit`. */
   allowance: number;
+  unit: DayUnit;
+  /** Whether it carries over with its cap blank, to be said in `unit`. */
+  blankCap?: boolean;
+  /** The cap converted from the layer above's, where it's in another unit. */
+  suggestion?: { amount: number; note: string };
 }) {
   const id = useId();
+  const hours = unit === "hours";
   const [carries, setCarries] = useState(
-    values ? values.carriesOver !== undefined : initial.cap !== null,
+    values
+      ? values.carriesOver !== undefined
+      : blankCap || initial.cap !== null,
   );
-  const [cap, setCap] = useState(
-    values?.carryOverCap ?? String(initial.cap ?? 5),
+  const [typedCap, setTypedCap] = useState<Typed>(
+    values
+      ? {
+          value: values.carryOverCap ?? "",
+          minutes: values.carryOverCapMinutes ?? "",
+        }
+      : blankCap
+        ? typedOf(null, unit)
+        : typedOf(initial.cap ?? (hours ? 5 * 60 : 5), unit),
   );
   const [expiry, setExpiry] = useState(
     values?.carryOverExpiry ??
@@ -967,8 +1291,10 @@ function CarryOverFields({
   const [deficit, setDeficit] = useState(
     values ? values.deficitCarries !== undefined : initial.deficitCarries,
   );
-  const capDays = Number(cap);
-  const capShown = cap.trim() !== "" && Number.isFinite(capDays);
+  const capDays = amountOf(typedCap, unit);
+  const capShown =
+    (typedCap.value.trim() !== "" || typedCap.minutes.trim() !== "") &&
+    Number.isFinite(capDays);
   const rule: CarryOverRule = {
     cap: carries && capShown ? capDays : null,
     expiryMonths: carries && expiry !== "never" ? Number(expiry) : null,
@@ -989,30 +1315,38 @@ function CarryOverFields({
           checked={carries}
           onChange={(event) => setCarries(event.target.checked)}
         />
-        Unused days carry over
+        Unused {hours ? "hours" : "days"} carry over
       </label>
       {carries && (
         <div className="flex flex-wrap items-start gap-3">
-          <FormField
-            name="carryOverCap"
-            id={`${id}-cap`}
-            label="Most days carried over"
-            hint="In half days, from 0.5"
-            error={errors.carryOverCap}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                name="carryOverCap"
-                type="number"
-                min={0.5}
-                step={0.5}
-                className="w-24"
-                value={cap}
-                onChange={(event) => setCap(event.target.value)}
+          <div className="flex flex-col gap-1">
+            <FormField
+              name="carryOverCap"
+              id={`${id}-cap`}
+              label={hours ? "Most carried over" : "Most days carried over"}
+              hint={hours ? "Hours and minutes" : "In half days, from 0.5"}
+              error={errors.carryOverCap}
+            >
+              {(control) => (
+                <AmountInput
+                  control={control}
+                  name="carryOverCap"
+                  label={hours ? "Most carried over" : "Most days carried over"}
+                  unit={unit}
+                  typed={typedCap}
+                  onChange={setTypedCap}
+                />
+              )}
+            </FormField>
+            {suggestion && (
+              <Suggestion
+                unit={unit}
+                suggestion={suggestion}
+                withNote={false}
+                onUse={(amount) => setTypedCap(typedOf(amount, unit))}
               />
             )}
-          </FormField>
+          </div>
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor={`${id}-expiry`}
@@ -1044,8 +1378,8 @@ function CarryOverFields({
       )}
       {carries && capShown && capDays > allowance && (
         <p className="text-xs font-medium text-amber-700">
-          More than the Allowance of {daysText(allowance)}: allowed, but is it
-          meant?
+          More than the Allowance of {amountText(allowance, unit)}: allowed, but
+          is it meant?
         </p>
       )}
       <label className="flex items-center gap-2">
@@ -1058,7 +1392,9 @@ function CarryOverFields({
         />
         A deficit carries over too
       </label>
-      <p className="text-xs text-muted-foreground">{carryOverExample(rule)}</p>
+      <p className="text-xs text-muted-foreground">
+        {carryOverExample(rule, unit)}
+      </p>
     </fieldset>
   );
 }

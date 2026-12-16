@@ -20,7 +20,7 @@ import { readHeldHolidays } from "./held-holidays.server.ts";
 import { workingPatternsOf } from "./held-patterns.server.ts";
 import { writeOpenAbsence } from "./open-absence.server.ts";
 import { recountPatternSpan } from "./recount.server.ts";
-import { lockWorker } from "./time-off-core.server.ts";
+import { lockWorker, unitOf } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { createTimesheetData } from "./timesheet.server.ts";
 import {
@@ -225,11 +225,13 @@ async function figuresOf(
       adjustments,
       carryOvers,
       floatingInto,
+      standardDay: policy.standardDay.minutes,
     })) {
       balances.push({
         key: `${balance.type.id} ${year}`,
         typeId: balance.type.id,
         typeName: balance.type.name,
+        unit: balance.unit,
         year,
         figures: {
           entitlement: balance.entitlement.days,
@@ -250,6 +252,8 @@ async function totalsOf(trx: Transaction<DB>, workerId: string) {
     .leftJoin("timeOffDays", "timeOffDays.timeOffId", "timeOff.id")
     .select([
       "timeOff.id",
+      "timeOff.typeId",
+      "timeOff.arrivalId",
       "types.name as typeName",
       "timeOff.firstDay",
       "timeOff.lastDay",
@@ -263,9 +267,14 @@ async function totalsOf(trx: Transaction<DB>, workerId: string) {
     .orderBy("timeOff.firstDay")
     .orderBy("timeOff.id")
     .execute();
-  return rows.map(({ days, minutes, state, ...timeOff }) => ({
-    ...timeOff,
-    state: state as StandingState,
-    total: { days: Number(days), minutes: Number(minutes) },
-  }));
+  return Promise.all(
+    rows.map(
+      async ({ days, minutes, state, typeId, arrivalId, ...timeOff }) => ({
+        ...timeOff,
+        state: state as StandingState,
+        unit: await unitOf(trx, { workerId, arrivalId, typeId }),
+        total: { days: Number(days), minutes: Number(minutes) },
+      }),
+    ),
+  );
 }

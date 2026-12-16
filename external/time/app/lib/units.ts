@@ -1,23 +1,24 @@
 /**
- * Counted days in their unit (ADR 0084): leave counted in weeks counts
- * calendar days, every other Time off Working days, never added together.
- * How an amount in either reads, and how weeks and days typed are read.
- * Pure and client-safe.
+ * Counted days in their unit (ADR 0084, Time v5): leave counted in weeks
+ * counts calendar days, every other Time off Working days, or in hours
+ * their minutes, never added together. How an amount in any reads, and how
+ * weeks and days typed are read. Pure and client-safe.
  */
 import type { StandingDay } from "./balances.ts";
-import { type ArrivalUnit, daysText, weeksText } from "./policies.ts";
+import { daysText, hoursText, type Unit, weeksText } from "./policies.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /**
  * What leave counted in `unit` comes to, in words: in weeks and days for
  * leave counted in weeks, whose `count` is calendar days ("1 week 5
  * days", never rounded, and none as "0 weeks"); in days for leave
- * counted in Working days. The
- * amount's size: a deficit reads as its days over.
+ * counted in Working days; in hours for leave counted in hours, whose
+ * `count` is minutes. The amount's size: a deficit reads as its days over.
  */
-export function countedText(count: number, unit: ArrivalUnit) {
+export function countedText(count: number, unit: Unit) {
   const amount = Math.abs(count);
   if (unit === "days") return daysText(amount);
+  if (unit === "hours") return hoursText(amount);
   const weeks = Math.floor(amount / 7);
   const days = amount % 7;
   if (weeks === 0) return days === 0 ? weeksText(0) : daysText(days);
@@ -27,12 +28,12 @@ export function countedText(count: number, unit: ArrivalUnit) {
 }
 
 /** As `countedText`, with a minus sign below nothing: "−1 week 2 days". */
-export const signedCountedText = (count: number, unit: ArrivalUnit) =>
+export const signedCountedText = (count: number, unit: Unit) =>
   `${count < 0 ? "−" : ""}${countedText(count, unit)}`;
 
 /** Whether `count` in `unit` reads as one: "1 day", "1 week". */
-export const isOne = (count: number, unit: ArrivalUnit) =>
-  count === 1 || (unit === "weeks" && count === 7);
+export const isOne = (count: number, unit: Unit) =>
+  unit === "hours" ? false : count === 1 || (unit === "weeks" && count === 7);
 
 /**
  * Weeks and days as typed, both signed alike, as days; 0 for neither;
@@ -60,13 +61,13 @@ export function weeksAndDaysOf(
  * of leave in weeks only where it's a Working day.
  */
 export const workingDaysOf = (
-  days: readonly (StandingDay & { unit: ArrivalUnit })[],
+  days: readonly (StandingDay & { unit: Unit })[],
   calendar: WorkingCalendar,
 ): StandingDay[] =>
   days
     .filter(
       ({ unit, date }) =>
-        unit === "days" || dayOf(calendar, date).kind === "working",
+        unit !== "weeks" || dayOf(calendar, date).kind === "working",
     )
     .map(({ typeId, state, date, amount }) => ({
       typeId,
