@@ -1764,3 +1764,94 @@ describe("who's off among Workers", () => {
     });
   });
 });
+
+describe("the minutes each counted day holds", () => {
+  /** The counted days of the Time off with `id`, with both figures. */
+  const figuresOf = (id: string) =>
+    db
+      .selectFrom("timeOffDays")
+      .select(["date", "amount", "minutes"])
+      .where("timeOffId", "=", id)
+      .orderBy("date")
+      .execute();
+
+  it("gives each whole Working day its length, 8h with no Working pattern", async () => {
+    const hannah = worker("Hannah Price");
+    // Monday 3 to Wednesday 5 August.
+    const { id } = await added(
+      timeOff(hannah.id, annual.id, "2026-08-03", "2026-08-05"),
+    );
+
+    expect(await figuresOf(id)).toEqual([
+      { date: "2026-08-03", amount: "1.0", minutes: 480 },
+      { date: "2026-08-04", amount: "1.0", minutes: 480 },
+      { date: "2026-08-05", amount: "1.0", minutes: 480 },
+    ]);
+  });
+
+  it("gives a Half day half the day's length", async () => {
+    const hannah = worker("Hannah Price");
+    // Monday 10 in the afternoon to Tuesday 11 August in the morning.
+    const { id } = await added(
+      timeOff(hannah.id, annual.id, "2026-08-10", "2026-08-11", {
+        startsAfternoon: true,
+        endsMorning: true,
+      }),
+    );
+
+    expect(await figuresOf(id)).toEqual([
+      { date: "2026-08-10", amount: "0.5", minutes: 240 },
+      { date: "2026-08-11", amount: "0.5", minutes: 240 },
+    ]);
+  });
+
+  it("rewrites both figures when Time off's dates change", async () => {
+    const hannah = worker("Hannah Price");
+    const { id } = await added(
+      timeOff(hannah.id, annual.id, "2026-08-17", "2026-08-17"),
+    );
+
+    const changed = await data.changeOwnTimeOff(
+      {
+        ...timeOff(hannah.id, annual.id, "2026-08-17", "2026-08-18", {
+          endsMorning: true,
+        }),
+        id,
+      },
+      today,
+    );
+
+    expect(changed.ok).toBe(true);
+    expect(await figuresOf(id)).toEqual([
+      { date: "2026-08-17", amount: "1.0", minutes: 480 },
+      { date: "2026-08-18", amount: "0.5", minutes: 240 },
+    ]);
+  });
+
+  it("counts Open Absence's minutes the same way as it grows, and when it ends", async () => {
+    const emily = worker("Emily Carter");
+    // Reported on Thursday 11 June, from that afternoon.
+    const result = await data.addOpenAbsence(
+      {
+        workerId: emily.id,
+        typeId: sickness.id,
+        firstDay: "2026-06-11",
+        startsAfternoon: true,
+      },
+      "2026-06-11",
+    );
+    const { id } = (result as { value: { id: string } }).value;
+
+    const ended = await data.endOpenAbsence(
+      { id, workerId: emily.id, lastDay: "2026-06-15", endsMorning: true },
+      today,
+    );
+
+    expect(ended.ok).toBe(true);
+    expect(await figuresOf(id)).toEqual([
+      { date: "2026-06-11", amount: "0.5", minutes: 240 },
+      { date: "2026-06-12", amount: "1.0", minutes: 480 },
+      { date: "2026-06-15", amount: "0.5", minutes: 240 },
+    ]);
+  });
+});

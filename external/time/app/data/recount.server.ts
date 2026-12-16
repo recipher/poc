@@ -17,6 +17,7 @@ import {
   announceChanged,
   calendarFor,
   countedOf,
+  countedRows,
   lockWorker,
   writtenColumns,
 } from "./time-off-core.server.ts";
@@ -135,13 +136,7 @@ export async function recount(
     if (fresh.length > 0) {
       await trx
         .insertInto("timeOffDays")
-        .values(
-          fresh.map(({ date, amount }) => ({
-            timeOffId: before.id,
-            date,
-            amount: String(amount),
-          })),
-        )
+        .values(countedRows(before.id, fresh))
         .execute();
     }
     const beforeDays = totalOf(counted);
