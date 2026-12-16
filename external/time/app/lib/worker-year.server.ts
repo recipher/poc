@@ -229,6 +229,7 @@ export async function workerYearOf(
       carryOvers,
       floatingInto,
       standardDay: policy.standardDay.minutes,
+      patterns: calendar.patterns,
     }).map((balance) => ({
       ...balance,
       colour: colours[balance.type.id] ?? 0,

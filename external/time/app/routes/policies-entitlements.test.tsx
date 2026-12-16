@@ -245,6 +245,56 @@ describe("the Entitlements tab", () => {
     ]);
   });
 
+  it("makes an Adjustment to a Type counted in hours in hours and minutes, the cell and list in hours", async () => {
+    const kazakhstan = await policies.addPolicy("KZ", null);
+    const hours = await policies.addType({
+      name: "Hours off",
+      family: "leave",
+    });
+    if (!kazakhstan.ok || !hours.ok) throw new Error("Refused");
+    await policies.setPolicyType(kazakhstan.value.id, hours.value.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        unit: "hours",
+        allowance: 6000,
+        carryOver: noCarryOver,
+      },
+    });
+    open("/policies/entitlements?q=aigerim");
+
+    expect(await cell("Aigerim Seitkali", "Hours off")).toHaveTextContent(
+      /^100h$/,
+    );
+    fireEvent.click(await cell("Aigerim Seitkali", "Hours off"));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.queryByRole("spinbutton", { name: "Days" })).toBeNull();
+    fireEvent.change(dialog.getByRole("spinbutton", { name: "Hours" }), {
+      target: { value: "1" },
+    });
+    fireEvent.change(dialog.getByRole("spinbutton", { name: "Minutes" }), {
+      target: { value: "30" },
+    });
+    expect(dialog.getByText(/Hours off Entitlement: 100h/)).toHaveTextContent(
+      "Hours off Entitlement: 100h → 101h 30m",
+    );
+    fireEvent.change(dialog.getByRole("textbox", { name: "Reason" }), {
+      target: { value: "Overtime" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Adjust" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(await cell("Aigerim Seitkali", "Hours off")).toHaveTextContent(
+      "101h 30m",
+    );
+    expect(await listed()).toEqual([
+      expect.stringMatching(/^\+1h 30mAigerim Seitkali, Hours off/),
+    ]);
+  });
+
   it("refuses 0 days, days that aren't halves, and no reason, keeping the dialog open", async () => {
     open("/policies/entitlements?q=mariana");
 

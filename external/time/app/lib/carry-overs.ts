@@ -5,7 +5,8 @@
  */
 import { addDays, isoFrom, partsOf } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
-import type { CarryOverRule } from "./policies.ts";
+import { amountIn, type AverageDayOn } from "./average-working-day.ts";
+import { amountText, type CarryOverRule, type DayUnit } from "./policies.ts";
 
 /**
  * A Carry-over: what one Worker's Leave year carried of one Type into the
@@ -21,6 +22,12 @@ export interface CarryOver {
   yearLastDay: string;
   /** The first day of the next Leave year, which it counts in. */
   anchor: string;
+  /**
+   * The unit it was fixed in, days where absent: in hours, its cap,
+   * Allowance, what was left, the days carried and its Protected days'
+   * are all minutes.
+   */
+  unit?: DayUnit;
   /** The rule it was fixed by. */
   rule: CarryOverRule;
   /** The Allowance it was fixed by, a Leave year, not pro-rated. */
@@ -74,6 +81,58 @@ export interface ProtectedPart {
   /** When the Worker was reminded it's about to lapse, an ISO timestamp. */
   remindedAt: string | null;
 }
+
+/**
+ * `carryOver` in `unit`, each of its amounts converted from the unit it
+ * was fixed in at the average working day on its anchor: as it counts in
+ * a Balance in `unit`.
+ */
+export function carryOverIn<T extends CarryOver>(
+  carryOver: T,
+  unit: DayUnit,
+  averageOn: AverageDayOn,
+): T {
+  const from = carryOver.unit ?? "days";
+  if (from === unit) return carryOver;
+  const average = averageOn(carryOver.anchor);
+  const converted = (amount: number) => amountIn(amount, from, unit, average);
+  const rest = { ...carryOver };
+  delete rest.unit;
+  return {
+    ...rest,
+    ...(unit === "hours" ? { unit } : {}),
+    rule: {
+      ...carryOver.rule,
+      cap: carryOver.rule.cap === null ? null : converted(carryOver.rule.cap),
+    },
+    allowance: converted(carryOver.allowance),
+    leftOver: converted(carryOver.leftOver),
+    days: converted(carryOver.days),
+    ...(carryOver.protectedDays
+      ? {
+          protectedDays: carryOver.protectedDays.map((part) => ({
+            ...part,
+            ...(part.covered === undefined
+              ? {}
+              : {
+                  covered: converted(part.covered),
+                  coveredInWeeks: converted(part.coveredInWeeks ?? 0),
+                }),
+            days: converted(part.days),
+          })),
+        }
+      : {}),
+  } as T;
+}
+
+/**
+ * How a Carry-over's amounts read, in the unit it's in: "3 days", or in
+ * hours "7h 30m".
+ */
+export const amountsTextOf =
+  ({ unit = "days" }: Pick<CarryOver, "unit">) =>
+  (amount: number) =>
+    amountText(amount, unit);
 
 /** The days of Protected `parts`, in all. */
 export const partsTotalOf = (parts: readonly Pick<ProtectedPart, "days">[]) =>

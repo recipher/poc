@@ -231,6 +231,8 @@ export function carryOverPageOf(
 export interface ComingYearEnd {
   worker: CarryOverWorker;
   type: TypeEntitlement["type"];
+  /** What its figures are in: days, or in hours, minutes. */
+  unit: TypeEntitlement["unit"];
   forecast: YearEnd;
 }
 
@@ -245,8 +247,10 @@ export function comingYearEndsOf(
 ): ComingYearEnd[] {
   return sources
     .flatMap(({ worker, entitlements }) =>
-      entitlements.flatMap(({ type, forecast }) =>
-        forecast && forecast.left !== 0 ? [{ worker, type, forecast }] : [],
+      entitlements.flatMap(({ type, unit, forecast }) =>
+        forecast && forecast.left !== 0
+          ? [{ worker, type, unit, forecast }]
+          : [],
       ),
     )
     .sort((a, b) =>
