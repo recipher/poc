@@ -579,7 +579,9 @@ export function protectedAtEndOf(
 export interface Leaves {
   year: number;
   bounds: LeaveYearBounds;
-  /** The days it counts in that Leave year. */
+  /** What its figures are in: its Balance's unit, days where not given. */
+  unit?: DayUnit;
+  /** The days it counts in that Leave year, in hours their minutes. */
   days: number;
   /** What the Balance comes to with them, below nothing when overdrawn. */
   left: number;
@@ -635,22 +637,32 @@ export interface Pots {
 export function leavesOf(
   balances: readonly Balance[],
   typeId: string,
-  counted: readonly { date: string; amount: number }[],
+  counted: readonly { date: string; amount: number; minutes?: number }[],
   { awaiting = false }: { awaiting?: boolean } = {},
 ): Leaves[] {
   const leaves: Leaves[] = [];
   for (const balance of balances) {
     if (balance.type.id !== typeId) continue;
     const { start, end } = balance.bounds;
-    const days = counted
+    const { unit } = balance;
+    // In hours, each day's minutes, an old one's at the Standard day.
+    const inUnit =
+      unit === "hours"
+        ? counted.map(({ date, amount, minutes }) => ({
+            date,
+            amount: minutes ?? amount * standardDayMinutes,
+          }))
+        : counted;
+    const days = inUnit
       .filter(({ date }) => date >= start && date <= end)
       .reduce((total, { amount }) => total + amount, 0);
     if (days === 0) continue;
     const left = awaiting ? balance.left : balance.left - days;
-    const pots = awaiting ? undefined : potsOf(balance, counted);
+    const pots = awaiting ? undefined : potsOf(balance, inUnit);
     leaves.push({
       year: balance.year,
       bounds: balance.bounds,
+      ...(unit === "hours" ? { unit } : {}),
       days,
       left,
       more: Math.min(days, Math.max(0, -left)),
@@ -1356,8 +1368,8 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
       }
       return [
         entry.left < 0
-          ? `Leaves ${typeName} ${daysText(-entry.left)} over${inYear(entry)}.`
-          : `Leaves ${daysText(entry.left)} of ${typeName}${inYear(entry)}.`,
+          ? `Leaves ${typeName} ${amountText(-entry.left, entry.unit ?? "days")} over${inYear(entry)}.`
+          : `Leaves ${amountText(entry.left, entry.unit ?? "days")} of ${typeName}${inYear(entry)}.`,
       ];
     }),
     warnings: [
@@ -1366,7 +1378,7 @@ export function leavesText(typeName: string, leaves: readonly Leaves[]) {
         .filter(({ more }) => more > 0)
         .map(
           (entry) =>
-            `That’s ${daysText(entry.more)} more ${typeName} than is left${inYear(entry)}.`,
+            `That’s ${amountText(entry.more, entry.unit ?? "days")} more ${typeName} than is left${inYear(entry)}.`,
         ),
     ],
   };

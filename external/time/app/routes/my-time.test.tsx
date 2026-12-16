@@ -308,7 +308,12 @@ describe("the calendar", () => {
     renderAt("/my-time-off", data, ownerOf(sanne));
 
     const key = await screen.findByRole("region", { name: "Key" });
-    for (const mark of ["Weekend", "Holiday", "Closure", "Today"]) {
+    for (const mark of [
+      "Weekend, or a day the Working pattern doesn’t work",
+      "Holiday",
+      "Closure",
+      "Today",
+    ]) {
       expect(within(key).getByText(mark)).toBeVisible();
     }
   });

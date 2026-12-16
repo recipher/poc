@@ -13,7 +13,8 @@ import { balancesOf, type StandingDay } from "./balances";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
 import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
-import { unitOf } from "./policies";
+import { type Unit, unitOf } from "./policies";
+import type { EffectivePolicy } from "./effective-policy";
 import type { OfferedType } from "./time-off-forms";
 import { type NamedDay, outsideNotes } from "./time-off";
 import { historyLines } from "./time-off-history";
@@ -194,6 +195,7 @@ export async function workerYearOf(
       approval: settings.approval,
       backdating: settings.backdating,
       unit: unitOf({ counting }),
+      colour: colours[type.id] ?? 0,
       ...(counting.per === "arrival"
         ? {
             arrival: {
@@ -295,6 +297,12 @@ export async function workerYearOf(
     declinedAndCancelled: settled,
     opened: opened && {
       ...opened.timeOff,
+      // Leave not for an Arrival counts in its Type's unit today.
+      unit:
+        opened.timeOff.arrivalId === null
+          ? typeUnitOf(policy, opened.timeOff.typeId)
+          : opened.timeOff.unit,
+      counted: opened.counted,
       ...arrivalOf(opened.timeOff.arrivalId),
       ...(opened.open ? { open: opened.open } : {}),
       colour: colours[opened.timeOff.typeId] ?? 0,
@@ -317,3 +325,12 @@ export async function workerYearOf(
     view,
   };
 }
+
+/**
+ * The unit `policy` counts the Type with `typeId` in: days where it
+ * doesn't offer it.
+ */
+const typeUnitOf = (policy: EffectivePolicy, typeId: string): Unit => {
+  const offered = policy.types.find(({ type }) => type.id === typeId);
+  return offered ? unitOf(offered.settings) : "days";
+};

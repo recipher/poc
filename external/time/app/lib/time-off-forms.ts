@@ -112,6 +112,8 @@ export interface OfferedType {
   backdating: Backdating;
   /** The unit its Effective Policy counts it in. */
   unit: Unit;
+  /** Its place in the palette (`colourIndexes`), as its days are drawn. */
+  colour?: number;
   /** How its Effective Policy counts it per Arrival, when it does. */
   arrival?: ArrivalSetting;
 }
