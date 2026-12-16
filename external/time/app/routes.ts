@@ -16,13 +16,15 @@ export default [
     // Team's list, beside a Worker's page.
     route("team", "routes/team.tsx", [
       index("routes/team-index.tsx"),
-      // A Worker's page: their header above their tabs, Time off and
-      // Timesheet, each at its own address. The page's own address shows
+      // A Worker's page: their header above their tabs, Time off,
+      // Timesheet and Working pattern, each at its own address. The page's own address shows
       // the Time off tab.
       route(":workerId", "routes/team-worker.tsx", [
         route("time-off/:year?", "routes/team-worker-time-off.tsx"),
         // Their Timesheet: a static segment, so it wins over `:year?`.
         route("timesheet", "routes/team-worker-timesheet.tsx"),
+        // Their Working patterns.
+        route("working-pattern", "routes/team-worker-working-pattern.tsx"),
         route(":year?", "routes/team-worker-time-off.tsx", {
           id: "routes/team-worker-page",
         }),

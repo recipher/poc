@@ -480,6 +480,7 @@ export async function announceChanged(
     afterDays,
     typeName,
     reason,
+    beforeMinutes,
   }: {
     before: WrittenTimeOff;
     beforeDays: number | null;
@@ -487,6 +488,11 @@ export async function announceChanged(
     afterDays: number | null;
     typeName: string;
     reason?: string;
+    /**
+     * Its minutes before, for a Recount, which may change them alone: the
+     * Change then holds its minutes before and after too.
+     */
+    beforeMinutes?: number;
   },
 ): Promise<void> {
   const unit = await unitOf(trx, after);
@@ -498,8 +504,14 @@ export async function announceChanged(
     kind: "edited",
     by,
     ...(reason ? { reason } : {}),
-    before: changeFields(before, beforeDays, unit),
-    after: changeFields(after, afterDays, unit),
+    before: {
+      ...changeFields(before, beforeDays, unit),
+      ...(beforeMinutes === undefined ? {} : { minutes: beforeMinutes }),
+    },
+    after: {
+      ...changeFields(after, afterDays, unit),
+      ...(beforeMinutes === undefined ? {} : { minutes: afterMinutes }),
+    },
   });
   await addToOutbox(trx, {
     source: timeSource,

@@ -58,6 +58,10 @@ import {
   timesheetDataContext,
 } from "./data/timesheet.server";
 import { createTimeData, timeDataContext } from "./data/workers.server";
+import {
+  createWorkingPatternsData,
+  workingPatternsDataContext,
+} from "./data/working-patterns.server";
 import { auth } from "./lib/auth.server";
 import { timeDb } from "./lib/db.server";
 import { fgaContext, timeAsker } from "./lib/fga.server";
@@ -121,6 +125,14 @@ export const middleware: Route.MiddlewareFunction[] = [
     context.set(
       timesheetDataContext,
       createTimesheetData(timeDb(), user, publisher),
+    ),
+  ),
+  // Working patterns, changed as the User, each Recount announcing the
+  // Time off it changes.
+  withUser((user, context) =>
+    context.set(
+      workingPatternsDataContext,
+      createWorkingPatternsData(timeDb(), user, publisher),
     ),
   ),
   // Today, read once a request: the clock's day in UTC, or `TIME_TODAY`
