@@ -47,6 +47,8 @@ import {
   timeOffQuery,
   timeOffOf,
 } from "./time-off-core.server.ts";
+import { minutesOrStandard } from "../lib/units.ts";
+import { standardDaysOf } from "./workers.server.ts";
 
 /** Open Absence as it stands today: its days so far, and what it runs into. */
 export interface OpenSoFar {
@@ -342,6 +344,9 @@ export function createTimeOffReads(
           .execute()
       ).map(timeOffOf);
       if (rows.length === 0) return [];
+      const standardDay =
+        (await standardDaysOf(db, [workerId])).get(workerId) ??
+        standardDayMinutes;
       const days = await db
         .selectFrom("timeOffDays")
         .select(["timeOffId", "date", "amount", "minutes"])
@@ -359,7 +364,10 @@ export function createTimeOffReads(
           .map(({ date, amount, minutes }) => ({
             date,
             amount: Number(amount),
-            minutes: minutes ?? Number(amount) * standardDayMinutes,
+            minutes: minutesOrStandard(
+              { amount: Number(amount), minutes },
+              standardDay,
+            ),
           })),
       }));
     },

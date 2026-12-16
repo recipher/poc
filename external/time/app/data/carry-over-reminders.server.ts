@@ -21,7 +21,6 @@ import {
   nearExpiry,
   reminderLead,
 } from "../lib/carry-overs.ts";
-import { amountIn } from "../lib/average-working-day.ts";
 import { addDays } from "../lib/days.ts";
 import {
   effectivePolicy,
@@ -44,6 +43,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { passingOf } from "./protected-days.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
+import { dayInUnit } from "../lib/units.ts";
 
 /** A Worker as a reminder reads them, with their Effective Policy today. */
 interface RemindedWorker {
@@ -378,16 +378,7 @@ async function unusedOf(
     ]);
   const ofType = days
     .filter((day) => day.typeId === typeId)
-    .map((day) =>
-      unit === "hours"
-        ? {
-            ...day,
-            amount:
-              day.minutes ??
-              amountIn(day.amount, "days", "hours", averageOn(day.date)),
-          }
-        : day,
-    );
+    .map(dayInUnit(unit, standardDay));
   const holidays = held.get(workerId);
   const floatingInto = holidays && floatingOf(policy, holidays);
   const entitlement = entitlementOf({

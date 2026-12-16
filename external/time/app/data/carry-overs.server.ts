@@ -27,7 +27,6 @@ import {
 import { floatingHolidaysCount, floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
 import {
-  amountIn,
   type AverageDayOn,
   averageWorkingDays,
 } from "../lib/average-working-day.ts";
@@ -48,6 +47,7 @@ import {
 } from "./protected-days.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
+import { dayInUnit } from "../lib/units.ts";
 
 /** The kind of record a Carry-over's History is of (ADR 0027). */
 export const carryOverRecord = "carry-over";
@@ -740,16 +740,7 @@ export async function fixCarryOversAgain(
           day.date >= bounds.start &&
           day.date <= bounds.end,
       )
-      .map((day) =>
-        unit === "hours"
-          ? {
-              ...day,
-              amount:
-                day.minutes ??
-                amountIn(day.amount, "days", "hours", averageOn(day.date)),
-            }
-          : day,
-      );
+      .map(dayInUnit(unit, standardDay));
     // Less the Lapse of what was carried into it, as `balancesOf` counts
     // it when the Carry-over is first made.
     const proRateBy = proRateByFor(was.typeId);

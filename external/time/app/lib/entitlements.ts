@@ -32,7 +32,7 @@ import {
   leaveYearOn,
   type LeaveYearBounds,
 } from "./leave-year.ts";
-import { amountIn, averageWorkingDays } from "./average-working-day.ts";
+import { averageWorkingDays } from "./average-working-day.ts";
 import {
   byCounting,
   type CarryOverRule,
@@ -40,6 +40,7 @@ import {
   type Type,
 } from "./policies.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
+import { dayInUnit } from "./units.ts";
 
 /** One Type's Entitlement, this Leave year and the next. */
 export interface TypeEntitlement {
@@ -160,15 +161,7 @@ export function workerEntitlements({
         leavingDate: worker.leavingDate ?? null,
       };
       const unit = counting.unit ?? "days";
-      const inUnit = (day: StandingDay) =>
-        unit === "hours"
-          ? {
-              ...day,
-              amount:
-                day.minutes ??
-                amountIn(day.amount, "days", "hours", averageOn(day.date)),
-            }
-          : day;
+      const inUnit = dayInUnit(unit, standardDay);
       const use = days && {
         days: days.filter(({ typeId }) => typeId === type.id).map(inUnit),
         today,
