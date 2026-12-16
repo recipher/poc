@@ -71,8 +71,8 @@ describe("the Default Policy", () => {
 
   it("can't be had twice, by the partial unique index", async () => {
     await expect(
-      sql`insert into policies (id, leave_year_month, leave_year_day, created_by, updated_by)
-        values ('01KZ0000000000000000000DF2', 1, 1, ${JSON.stringify(SYSTEM)}, ${JSON.stringify(SYSTEM)})`.execute(
+      sql`insert into policies (id, leave_year_month, leave_year_day, standard_day_minutes, created_by, updated_by)
+        values ('01KZ0000000000000000000DF2', 1, 1, 480, ${JSON.stringify(SYSTEM)}, ${JSON.stringify(SYSTEM)})`.execute(
         owner,
       ),
     ).rejects.toThrow(/policies_default_key/);

@@ -124,6 +124,7 @@ export const policyColumns = [
   "holidaysTypeId",
   "timesheet",
   "timesheetFrom",
+  "standardDayMinutes",
   "removed",
 ] as const;
 
@@ -138,6 +139,7 @@ export type PolicyRow = {
   holidaysTypeId: string | null;
   timesheet: TimesheetState | null;
   timesheetFrom: string | null;
+  standardDayMinutes: number | null;
   removed: boolean;
 };
 
@@ -192,6 +194,7 @@ export function policyOf(
     ),
     holidays: holidaysOf(row),
     timesheet: timesheetOf(row),
+    standardDay: row.standardDayMinutes,
   };
 }
 

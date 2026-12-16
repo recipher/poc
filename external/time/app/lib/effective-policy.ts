@@ -34,6 +34,11 @@ export interface PolicyLayer {
   holidays?: Holidays | null;
   /** What it makes the Timesheet, or `null` (or nothing) to leave it to the layer above. */
   timesheet?: Timesheet | null;
+  /**
+   * How long it makes a Standard day, in minutes, or `null` (or nothing)
+   * to leave it to the layer above.
+   */
+  standardDay?: number | null;
 }
 
 /** What a stack comes to for one Type: its settings and the layer that set them. */
@@ -74,6 +79,23 @@ export function resolveLeaveYear<L extends PolicyLayer>(
   }
   throw new Error("A stack without the Default has no Leave year");
 }
+
+/**
+ * How long `stack`'s Standard day is, in minutes: the nearest layer to the
+ * bottom that sets it, and that layer, or 8h, from no layer, where none
+ * does, as for a stack the Default isn't read into.
+ */
+export function resolveStandardDay<L extends PolicyLayer>(
+  stack: readonly L[],
+): { minutes: number; from: L | undefined } {
+  for (const layer of [...stack].reverse()) {
+    if (layer.standardDay) return { minutes: layer.standardDay, from: layer };
+  }
+  return { minutes: eightHours, from: undefined };
+}
+
+/** A Standard day where no Policy sets one: the Default's as it ships. */
+const eightHours = 480;
 
 /**
  * What `stack`'s Holidays are: the nearest layer to the bottom that sets
@@ -224,6 +246,8 @@ export interface EffectivePolicy<L extends PolicyLayer = PolicyLayer> {
   holidays: ResolvedHolidays<L>;
   /** Their Timesheet, with its Required date, and the layer that says so. */
   timesheet: ResolvedTimesheet<L>;
+  /** How long their Standard day is, in minutes, and the layer that says so. */
+  standardDay: { minutes: number; from: L | undefined };
   /**
    * The Types they may take, in `types`' order, with each one's settings
    * and the layer that set them. No Archived Type is offered.
@@ -253,6 +277,7 @@ export function effectivePolicy<L extends PolicyLayer>({
     leaveYear: resolveLeaveYear(stack).leaveYear,
     holidays: resolveHolidays(stack),
     timesheet: resolveTimesheet(stack),
+    standardDay: resolveStandardDay(stack),
     types: types
       .filter((type) => !type.archived)
       .flatMap((type) => {

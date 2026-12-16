@@ -7,6 +7,13 @@ import { countryName, isCountry } from "@poc/ui/lib/countries";
 
 import { shortDayText } from "./days.ts";
 
+/** The longest a Standard day may be, in minutes: 24h. */
+export const mostStandardDay = 24 * 60;
+
+/** Whether `minutes` may be a Standard day: whole, more than 0, at most 24h. */
+export const isStandardDay = (minutes: number) =>
+  Number.isInteger(minutes) && minutes > 0 && minutes <= mostStandardDay;
+
 /** The two Families of time off, as `types.family` stores them. */
 export const families = ["leave", "absence"] as const;
 
@@ -173,6 +180,15 @@ export interface TypeSettings {
 
 /** What one Policy says of one Type: its settings, or that it withdraws it. */
 export type PolicyEntry = TypeSettings | "withdrawn";
+
+/**
+ * Whether a Type with `settings` counts in hours, each Working day costing
+ * its length, as a Standard day change Recounts. Read from a `unit` the
+ * settings may carry: until a Policy can set a Type's unit, none does, and
+ * every Type counts in days, or weeks per Arrival.
+ */
+export const countsInHours = (settings: TypeSettings): boolean =>
+  "unit" in settings && settings.unit === "hours";
 
 /**
  * A new Type's first settings, by its Family: Leave needs approval, can't

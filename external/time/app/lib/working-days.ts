@@ -36,6 +36,11 @@ export interface WorkingCalendarInput {
   workingWeek: readonly IsoWeekday[];
   /** Whether their Effective Policy makes their Holidays Floating. */
   holidaysFloat: boolean;
+  /**
+   * How long their Effective Policy's Standard day is, in minutes: 8h
+   * where not given.
+   */
+  standardDay?: number;
   /** The Country-years held for the years wanted, of any Country. */
   countryYears: readonly {
     country: string;
@@ -55,6 +60,11 @@ export interface WorkingCalendar {
   workedHolidays: Record<string, string>;
   /** Their Holidays' names, by date, when they float: Working days, every one. */
   floatingHolidays: Record<string, string>;
+  /**
+   * How long each of their Working days is, in minutes: their Effective
+   * Policy's Standard day, 8h where not given.
+   */
+  standardDay?: number;
 }
 
 /** What a day is for a Worker. */
@@ -96,6 +106,7 @@ export function workingCalendarOf({
   legalEntity,
   workingWeek,
   holidaysFloat,
+  standardDay = standardDayMinutes,
   countryYears,
 }: WorkingCalendarInput): WorkingCalendar {
   const holidays: Record<string, string> = {};
@@ -123,6 +134,7 @@ export function workingCalendarOf({
       closures,
       workedHolidays,
       floatingHolidays: holidays,
+      standardDay,
     };
   }
   if (legalEntity && legalEntity.country === worker.country) {
@@ -139,6 +151,7 @@ export function workingCalendarOf({
     closures,
     workedHolidays,
     floatingHolidays: {},
+    standardDay,
   };
 }
 
@@ -168,17 +181,19 @@ export function dayOf(calendar: WorkingCalendar, date: string): Day {
 }
 
 /**
- * How long a Standard day is, in minutes: 8h, as no Policy sets another
- * and no Worker has a Working pattern yet.
+ * How long a Standard day is, in minutes, where no Policy says: 8h, as the
+ * Default ships, and as the backfill gave every counted day.
  */
 export const standardDayMinutes = 480;
 
 /**
  * How long `date` is in `calendar`, in minutes: a Working day's length,
- * net of breaks, and 0 for any other day. Every Working day is a Standard
- * day long until Workers have Working patterns. What counting asks for a
- * day's length, never assuming it.
+ * net of breaks, and 0 for any other day. Every Working day is the
+ * calendar's Standard day long until Workers have Working patterns. What
+ * counting asks for a day's length, never assuming it.
  */
 export function dayLengthOf(calendar: WorkingCalendar, date: string): number {
-  return dayOf(calendar, date).kind === "working" ? standardDayMinutes : 0;
+  return dayOf(calendar, date).kind === "working"
+    ? (calendar.standardDay ?? standardDayMinutes)
+    : 0;
 }
