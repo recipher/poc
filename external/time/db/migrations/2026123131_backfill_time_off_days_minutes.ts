@@ -12,7 +12,6 @@ export async function up(db: Kysely<any>): Promise<void> {
   );
 }
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function down(): Promise<void> {
   // Nothing to undo: the previous migration's down drops the column.
 }

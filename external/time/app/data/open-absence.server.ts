@@ -52,6 +52,7 @@ import {
   firstSlotOf,
   calendarFor,
   countedOf,
+  countedRows,
   standingWithin,
   spansOf,
   overlapping,
@@ -224,13 +225,7 @@ export async function writeOpenAbsence(
   if (since.days.length > 0) {
     await trx
       .insertInto("timeOffDays")
-      .values(
-        since.days.map(({ date, amount }) => ({
-          timeOffId: since.open.id,
-          date,
-          amount: String(amount),
-        })),
-      )
+      .values(countedRows(since.open.id, since.days))
       .execute();
   }
   if (since.open.countedTo === null || since.open.countedTo < today) {
@@ -303,14 +298,14 @@ export const giveBackToOpen = async (
     ({ date, amount }) =>
       date >= from && date <= to && (counted.get(date) ?? 0) < amount,
   );
-  for (const { date, amount } of owed) {
+  for (const row of countedRows(open.id, owed)) {
     await trx
       .insertInto("timeOffDays")
-      .values({ timeOffId: open.id, date, amount: String(amount) })
+      .values(row)
       .onConflict((oc) =>
         oc
           .columns(["timeOffId", "date"])
-          .doUpdateSet({ amount: String(amount) }),
+          .doUpdateSet({ amount: row.amount, minutes: row.minutes }),
       )
       .execute();
   }
@@ -457,13 +452,7 @@ export function createOpenAbsenceWrites(
             if (counted.days.length > 0) {
               await trx
                 .insertInto("timeOffDays")
-                .values(
-                  counted.days.map(({ date, amount }) => ({
-                    timeOffId: row.id,
-                    date,
-                    amount: String(amount),
-                  })),
-                )
+                .values(countedRows(row.id, counted.days))
                 .execute();
             }
             await fixCarryOversAgain(trx, {
@@ -629,13 +618,7 @@ export function createOpenAbsenceWrites(
               .execute();
             await trx
               .insertInto("timeOffDays")
-              .values(
-                corrected.days.map(({ date, amount }) => ({
-                  timeOffId: before.id,
-                  date,
-                  amount: String(amount),
-                })),
-              )
+              .values(countedRows(before.id, corrected.days))
               .execute();
             await fixCarryOversAgain(trx, {
               workerId: input.workerId,
@@ -744,11 +727,9 @@ export function createOpenAbsenceWrites(
                 input,
                 through,
                 spansOf(runsInto),
-              ).days.map(({ date, amount }) => [date, amount]),
+              ).days.map((day) => [day.date, day]),
             );
-            const kept = new Map(
-              counted.map(({ date, amount }) => [date, amount]),
-            );
+            const kept = new Map(counted.map((day) => [day.date, day]));
             const span = (start: OpenStart): TimeOffSpan => ({
               ...start,
               lastDay: writtenTo,
@@ -769,8 +750,8 @@ export function createOpenAbsenceWrites(
                 (wasHalves.morning || wasHalves.afternoon) &&
                 wasHalves.morning === isHalves.morning &&
                 wasHalves.afternoon === isHalves.afternoon;
-              const amount = stillCovered ? kept.get(date) : fresh.get(date);
-              if (amount !== undefined) days.push({ date, amount });
+              const row = stillCovered ? kept.get(date) : fresh.get(date);
+              if (row !== undefined) days.push(row);
             }
           }
           const after = await trx
@@ -792,13 +773,7 @@ export function createOpenAbsenceWrites(
           if (days.length > 0) {
             await trx
               .insertInto("timeOffDays")
-              .values(
-                days.map(({ date, amount }) => ({
-                  timeOffId: before.id,
-                  date,
-                  amount: String(amount),
-                })),
-              )
+              .values(countedRows(before.id, days))
               .execute();
           }
           await fixCarryOversAgain(trx, {

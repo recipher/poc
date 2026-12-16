@@ -27,6 +27,7 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import {
+  standardDayMinutes,
   workingCalendarOf,
   type WorkingCalendar,
 } from "../lib/working-days.ts";
@@ -248,7 +249,11 @@ export async function calendarFor(
   return input && workingCalendarOf(input);
 }
 
-/** The counted days of the Time off with `id`, as numbers. */
+/**
+ * The counted days of the Time off with `id`, as numbers. A row the
+ * server a deploy behind wrote has no minutes: it has its amount × a
+ * Standard day's, as the backfill gives it.
+ */
 export async function countedOf(
   on: Kysely<DB>,
   id: string,
@@ -256,12 +261,28 @@ export async function countedOf(
   return (
     await on
       .selectFrom("timeOffDays")
-      .select(["date", "amount"])
+      .select(["date", "amount", "minutes"])
       .where("timeOffId", "=", id)
       .orderBy("date")
       .execute()
-  ).map(({ date, amount }) => ({ date, amount: Number(amount) }));
+  ).map(({ date, amount, minutes }) => ({
+    date,
+    amount: Number(amount),
+    minutes: minutes ?? Number(amount) * standardDayMinutes,
+  }));
 }
+
+/**
+ * The `time_off_days` rows of `days`, counted for the Time off with
+ * `timeOffId`: each with both its figures.
+ */
+export const countedRows = (timeOffId: string, days: readonly CountedDay[]) =>
+  days.map(({ date, amount, minutes }) => ({
+    timeOffId,
+    date,
+    amount: String(amount),
+    minutes,
+  }));
 
 /**
  * The Worker's Standing Time off with an end date touching `from` to

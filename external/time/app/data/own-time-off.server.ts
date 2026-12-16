@@ -64,6 +64,7 @@ import {
   calendarFor,
   overlapping,
   lockWorker,
+  countedRows,
 } from "./time-off-core.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
 import {
@@ -425,13 +426,7 @@ export function createOwnTimeOffWrites(
               .executeTakeFirstOrThrow();
             await trx
               .insertInto("timeOffDays")
-              .values(
-                counted.days.map(({ date, amount }) => ({
-                  timeOffId: row.id,
-                  date,
-                  amount: String(amount),
-                })),
-              )
+              .values(countedRows(row.id, counted.days))
               .execute();
             await fixCarryOversAgain(trx, {
               workerId: worker.id,
