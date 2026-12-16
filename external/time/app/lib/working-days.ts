@@ -17,6 +17,11 @@
 import type { Closure, SnapshotHoliday } from "@poc/events";
 
 import { isoWeekdayOf, mondayToFriday, type IsoWeekday } from "./days.ts";
+import {
+  lengthUnder,
+  patternOn,
+  type WorkingPattern,
+} from "./working-patterns.ts";
 
 /** What a Worker's Working days are made from, as Time's Copies hold it. */
 export interface WorkingCalendarInput {
@@ -42,6 +47,12 @@ export interface WorkingCalendarInput {
     year: number;
     holidays: readonly SnapshotHoliday[];
   }[];
+  /**
+   * Their Working patterns, if any: in force on a date, one decides
+   * which days are Working days and how long each is, in place of the
+   * Working week.
+   */
+  patterns?: readonly WorkingPattern[];
 }
 
 /** A Worker's Working days, as plain data a loader can send. */
@@ -55,6 +66,8 @@ export interface WorkingCalendar {
   workedHolidays: Record<string, string>;
   /** Their Holidays' names, by date, when they float: Working days, every one. */
   floatingHolidays: Record<string, string>;
+  /** Their Working patterns, if they have any. */
+  patterns?: WorkingPattern[];
 }
 
 /** What a day is for a Worker. */
@@ -97,7 +110,9 @@ export function workingCalendarOf({
   workingWeek,
   holidaysFloat,
   countryYears,
+  patterns = [],
 }: WorkingCalendarInput): WorkingCalendar {
+  const theirs = patterns.length > 0 ? { patterns: [...patterns] } : {};
   const holidays: Record<string, string> = {};
   for (const countryYear of countryYears) {
     if (countryYear.country !== worker.country) continue;
@@ -123,6 +138,7 @@ export function workingCalendarOf({
       closures,
       workedHolidays,
       floatingHolidays: holidays,
+      ...theirs,
     };
   }
   if (legalEntity && legalEntity.country === worker.country) {
@@ -139,19 +155,40 @@ export function workingCalendarOf({
     closures,
     workedHolidays,
     floatingHolidays: {},
+    ...theirs,
   };
 }
 
 /**
- * What `date` is in `calendar`: a day outside the Working week is a
- * weekend day whatever else falls on it; then a Closure, even on a Holiday
+ * Whether `date` is one the Worker works, before Holidays and Closures:
+ * a day the Working pattern in force on it gives a length, or, with none
+ * in force, a day of the Working week.
+ */
+export function worksOn(
+  {
+    workingWeek,
+    patterns = [],
+  }: {
+    workingWeek: readonly IsoWeekday[];
+    patterns?: readonly WorkingPattern[];
+  },
+  date: string,
+): boolean {
+  const pattern = patternOn(patterns, date);
+  return pattern
+    ? lengthUnder(pattern, date) > 0
+    : workingWeek.includes(isoWeekdayOf(date));
+}
+
+/**
+ * What `date` is in `calendar`: a day the Worker doesn't work (`worksOn`)
+ * is a weekend day whatever else falls on it, so a Worked Holiday never
+ * makes one a Working day; then a Closure, even on a Holiday
  * the Legal Entity works; then a Holiday; otherwise a Working day, saying
  * so when it's a Holiday the Legal Entity works or a Floating one.
  */
 export function dayOf(calendar: WorkingCalendar, date: string): Day {
-  if (!calendar.workingWeek.includes(isoWeekdayOf(date))) {
-    return { kind: "weekend" };
-  }
+  if (!worksOn(calendar, date)) return { kind: "weekend" };
   if (date in calendar.closures) {
     return { kind: "closure", name: calendar.closures[date] ?? null };
   }
@@ -169,16 +206,18 @@ export function dayOf(calendar: WorkingCalendar, date: string): Day {
 
 /**
  * How long a Standard day is, in minutes: 8h, as no Policy sets another
- * and no Worker has a Working pattern yet.
+ * yet.
  */
 export const standardDayMinutes = 480;
 
 /**
  * How long `date` is in `calendar`, in minutes: a Working day's length,
- * net of breaks, and 0 for any other day. Every Working day is a Standard
- * day long until Workers have Working patterns. What counting asks for a
- * day's length, never assuming it.
+ * net of breaks, under the Working pattern in force on it, or a Standard
+ * day with none; 0 for any other day. What counting asks for a day's
+ * length, never assuming it.
  */
 export function dayLengthOf(calendar: WorkingCalendar, date: string): number {
-  return dayOf(calendar, date).kind === "working" ? standardDayMinutes : 0;
+  if (dayOf(calendar, date).kind !== "working") return 0;
+  const pattern = patternOn(calendar.patterns ?? [], date);
+  return pattern ? lengthUnder(pattern, date) : standardDayMinutes;
 }

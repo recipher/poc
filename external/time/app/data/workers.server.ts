@@ -10,6 +10,7 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { DB } from "../../db/types.ts";
 import { holidaysFloatBy, type StackWorker } from "../lib/effective-policy.ts";
 import type { WorkingCalendarInput } from "../lib/working-days.ts";
+import { workingPatternsOf } from "./held-patterns.server.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { workingWeekOf } from "./working-weeks.server.ts";
 
@@ -303,12 +304,15 @@ export function createTimeData(db: Kysely<DB>) {
         .where("id", "=", id)
         .executeTakeFirst();
       if (!worker) return undefined;
-      const countryYears = await db
-        .selectFrom("holidayCountryYears")
-        .select(["country", "year", "holidays"])
-        .where("country", "=", worker.country)
-        .where("year", "=", sql<number>`any(${[...years]}::int[])`)
-        .execute();
+      const [countryYears, patterns] = await Promise.all([
+        db
+          .selectFrom("holidayCountryYears")
+          .select(["country", "year", "holidays"])
+          .where("country", "=", worker.country)
+          .where("year", "=", sql<number>`any(${[...years]}::int[])`)
+          .execute(),
+        workingPatternsOf(db, id),
+      ]);
       return {
         worker: { country: worker.country, region: worker.region },
         legalEntity: worker.legalEntity,
@@ -319,6 +323,16 @@ export function createTimeData(db: Kysely<DB>) {
           accountArchived: worker.accountArchived ?? false,
         }),
         countryYears,
+        ...(patterns.length > 0
+          ? {
+              patterns: patterns.map(({ id, from, weeks, minutes }) => ({
+                id,
+                from,
+                weeks,
+                minutes,
+              })),
+            }
+          : {}),
       };
     },
 
