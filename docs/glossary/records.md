@@ -1,8 +1,8 @@
 # Records
 
-The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday**, of a **Legal Entity** and of Time's **Time off**, **Types** and **Policies** is kept the same way, and **Legal Entities**, **Time off** and **Types** are shared the same way.
+The business records the **Apps** keep, **Workers** and **Accounts**, the **Notes** written about them, and how their changes are kept and shared between **Apps**. The **History** of a **Holiday**, of a **Legal Entity** and of Time's **Time off**, **Types**, **Policies** and **Working patterns** is kept the same way, and **Legal Entities**, **Time off** and **Types** are shared the same way.
 
-Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Account role**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), and **Legal Entity**, **Internal Legal Entity**, **Employer of record**, **Pay group**, **Closure** and **Worked Holiday** from [Entities](entities.md), and **Time off**, **Type**, **Policy** and **Adjustment** from [Time](time.md).
+Uses **App**, **Page view** and **Trail** from [Platform](platform.md), **User**, **Session**, **Administrator**, **Account role**, **Settings** and **Email change** from [Identity](identity.md), **Holiday**, **Sync** and **Country** from [Holidays](holidays.md), and **Legal Entity**, **Internal Legal Entity**, **Employer of record**, **Pay group**, **Closure** and **Worked Holiday** from [Entities](entities.md), and **Time off**, **Type**, **Policy**, **Adjustment** and **Working pattern** from [Time](time.md).
 
 ## Language
 
@@ -54,11 +54,11 @@ A **Worker**, **Account** or **Legal Entity** taken out of everyday use without 
 _Avoid_: Deleted, removed, inactive
 
 **Change**:
-One write to a **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy**, **Carry-over** or day of a **Timesheet** that altered it, as kept by the **App** that owns it: by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**, and nor is making an **Adjustment**.
+One write to a **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy**, **Carry-over**, **Working pattern** or day of a **Timesheet** that altered it, as kept by the **App** that owns it: by an **Author**, at a moment, from what it was before to what it was after. Writes to a **Copy** are not **Changes**, and nor is making an **Adjustment**.
 _Avoid_: Audit entry, audit log, revision, version, Event
 
 **History**:
-Every **Change** to one **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy**, **Carry-over** or day of a **Timesheet**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
+Every **Change** to one **Worker**, **Account**, **Holiday**, **Legal Entity**, **Time off**, **Type**, **Policy**, **Carry-over**, **Working pattern** or day of a **Timesheet**, which can never be altered or removed. A record that existed before **History** was kept starts with a **Change** by **System** that holds its state at that moment.
 _Avoid_: Audit log, audit trail, changelog
 
 **Copy**:
@@ -66,7 +66,7 @@ An **App**'s read-only record of another **App**'s **Worker**, **Account** or **
 _Avoid_: Replica, cache, mirror, projection
 
 **Event**:
-What an **App** announces so that other **Apps**, or its own open pages, can act on it: one of its **Workers**, **Accounts**, **Legal Entities**, **Types** or **Time off** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; one of its **Accounts** announced again, so that a **Copy** can be filled; a **Country**'s **Working week** set, changed or removed, so that the Time **App** can count in it; a **Carry-over** about to expire, so that its **Worker** is told; a day of a **Timesheet** recorded or changed, so that its **Worker** is told when someone else saved it; a **Note** added to one of its **Workers** or **Accounts**, so that its own open pages are nudged; a **Sync** finished, so that the **Administrator** who started it is told; an **Email change** asked for from a **Worker** or **Account**, so that **Settings** starts it, or refused, so that whoever asked is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
+What an **App** announces so that other **Apps**, or its own open pages, can act on it: one of its **Workers**, **Accounts**, **Legal Entities**, **Types** or **Time off** added, changed, **Archived** or restored, so that they can keep their **Copies** up to date; one of its **Accounts** announced again, so that a **Copy** can be filled; a **Country**'s **Working week** set, changed or removed, so that the Time **App** can count in it; a **Carry-over** about to expire, so that its **Worker** is told; a **Worker**'s **Working pattern** added, changed or removed, so that they are told; a day of a **Timesheet** recorded or changed, so that its **Worker** is told when someone else saved it; a **Note** added to one of its **Workers** or **Accounts**, so that its own open pages are nudged; a **Sync** finished, so that the **Administrator** who started it is told; an **Email change** asked for from a **Worker** or **Account**, so that **Settings** starts it, or refused, so that whoever asked is told; or a **Page view** or the end of a **Session**, so that **Trails** can be kept.
 _Avoid_: Message, notification
 
 **Nudge**:
