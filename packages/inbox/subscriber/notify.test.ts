@@ -1369,7 +1369,14 @@ function carryOverExpiring({
   unusedDays = 3,
   lastDay = "2027-03-31",
   protectedBy,
-}: { unusedDays?: number; lastDay?: string; protectedBy?: string } = {}) {
+  hours,
+}: {
+  unusedDays?: number;
+  lastDay?: string;
+  protectedBy?: string;
+  /** In a Type counted in hours, the minutes unused, in place of days. */
+  hours?: number;
+} = {}) {
   return envelope("Carry-over expiring", "poc.time", {
     id: carryOverEventId,
     by: system,
@@ -1377,7 +1384,9 @@ function carryOverExpiring({
     workerId,
     typeId: "01KH00000000000000000000T1",
     typeName: "Annual leave",
-    unusedDays,
+    ...(hours === undefined
+      ? { unusedDays }
+      : { unit: "hours", unusedMinutes: hours }),
     lastDay,
     ...(protectedBy ? { protectedBy } : {}),
   });
@@ -1440,6 +1449,44 @@ describe("InboxSubscriber, on Time's Carry-over expiring (ADR 0074)", () => {
 
     expect(fake.triggers).toEqual([
       expect.objectContaining({ payload: expect.objectContaining({ body }) }),
+    ]);
+  });
+
+  it.each([
+    [2250, "37h 30m of Annual leave carried over lapse after 5 January."],
+    [60, "1h of Annual leave carried over lapses after 5 January."],
+    [30, "30m of Annual leave carried over lapse after 5 January."],
+  ])("words %d unused minutes of a Type in hours", async (hours, body) => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+
+    await handler({ users })(
+      carryOverExpiring({ hours, lastDay: "2028-01-05" }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({ payload: expect.objectContaining({ body }) }),
+    ]);
+  });
+
+  it("words unused hours protected by another Type", async () => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+
+    await handler({ users })(
+      carryOverExpiring({
+        hours: 9000,
+        lastDay: "2027-12-31",
+        protectedBy: "Maternity leave",
+      }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          body: "150h of Annual leave protected by Maternity leave lapse after 31 December.",
+        }),
+      }),
     ]);
   });
 
