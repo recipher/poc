@@ -577,13 +577,31 @@ const newId = () => `p${Math.random().toString(36).slice(2, 8)}`;
 
 // ---------------------------------------------------------------- shared bits
 
+/** Each pattern's own colour, by its place in the series (A). */
+const PATTERN_TONES = [
+  { chip: "bg-sky-100 text-sky-900", dot: "bg-sky-500" },
+  { chip: "bg-amber-100 text-amber-900", dot: "bg-amber-500" },
+  { chip: "bg-emerald-100 text-emerald-900", dot: "bg-emerald-500" },
+  { chip: "bg-violet-100 text-violet-900", dot: "bg-violet-500" },
+  { chip: "bg-rose-100 text-rose-900", dot: "bg-rose-500" },
+];
+const toneOf = (series: Pattern[], p: Pattern) =>
+  PATTERN_TONES[
+    Math.max(
+      0,
+      series.findIndex((x) => x.id === p.id),
+    ) % PATTERN_TONES.length
+  ];
+
 /** A pattern drawn read-only: a row per week, a column per day. */
 function PatternTable({
   weeks,
   highlightWeek,
+  tone = "bg-primary/10",
 }: {
   weeks: Week[];
   highlightWeek?: number;
+  tone?: string;
 }) {
   return (
     <table className="w-fit text-sm tabular-nums">
@@ -611,9 +629,7 @@ function PatternTable({
                 <span
                   className={cn(
                     "inline-block w-12 rounded px-1 py-0.5",
-                    m > 0
-                      ? "bg-primary/10 font-medium"
-                      : "text-muted-foreground",
+                    m > 0 ? cn(tone, "font-medium") : "text-muted-foreground",
                   )}
                 >
                   {m > 0 ? fmtLen(m) : "–"}
@@ -982,22 +998,25 @@ export function VariantA({
         )}
       </div>
 
-      <ol className="flex flex-col gap-3">
+      <ol className="flex flex-col divide-y border-y">
         {[...series].reverse().map((p) => {
+          const tone = toneOf(series, p);
           const status = statusOf(series, p);
           const next = nextAfter(series, p);
           return (
             <li
               key={p.id}
               className={cn(
-                "flex flex-col gap-3 rounded-lg border p-4",
-                status === "In force" &&
-                  "border-primary ring-1 ring-primary/30",
+                "flex flex-col gap-3 py-5",
                 status === "Past" && "opacity-75",
               )}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden
+                    className={cn("size-2.5 rounded-full", tone.dot)}
+                  />
                   <h3 className="font-medium">
                     From {fmtDate(p.from)}
                     {next && (
@@ -1039,6 +1058,7 @@ export function VariantA({
               </p>
               <PatternTable
                 weeks={p.weeks}
+                tone={tone.chip}
                 highlightWeek={
                   status === "In force" && p.weeks.length > 1
                     ? weekIndex(p, TODAY)
@@ -1056,7 +1076,7 @@ export function VariantA({
             </li>
           );
         })}
-        <li className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+        <li className="py-5 text-sm text-muted-foreground">
           {series.length ? `Before ${fmtDate(series[0].from)}: ` : ""}their
           Country’s Working week, Mon–Fri, a Standard day of 8h each.
         </li>
