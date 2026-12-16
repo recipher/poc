@@ -3,6 +3,7 @@ import { data, redirect, type RouterContextProvider } from "react-router";
 import { policiesDataContext } from "../data/policies.server";
 import { timeOffDataContext } from "../data/time-off.server";
 import { timeDataContext } from "../data/workers.server";
+import { allowanceStripOf } from "./allowance-strip";
 import { arrivalHistoryLines } from "./arrival-history";
 import {
   arrivalCardsIn,
@@ -234,6 +235,11 @@ export async function workerYearOf(
     }).map((balance) => ({
       ...balance,
       colour: colours[balance.type.id] ?? 0,
+      strip: allowanceStripOf(balance, {
+        patterns: calendar.patterns ?? [],
+        workingWeek: calendar.workingWeek,
+        standardDay: policy.standardDay.minutes,
+      }),
     })),
   );
   const view = {
