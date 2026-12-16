@@ -1369,7 +1369,14 @@ function carryOverExpiring({
   unusedDays = 3,
   lastDay = "2027-03-31",
   protectedBy,
-}: { unusedDays?: number; lastDay?: string; protectedBy?: string } = {}) {
+  hours,
+}: {
+  unusedDays?: number;
+  lastDay?: string;
+  protectedBy?: string;
+  /** In a Type counted in hours, the minutes unused, in place of days. */
+  hours?: number;
+} = {}) {
   return envelope("Carry-over expiring", "poc.time", {
     id: carryOverEventId,
     by: system,
@@ -1377,7 +1384,9 @@ function carryOverExpiring({
     workerId,
     typeId: "01KH00000000000000000000T1",
     typeName: "Annual leave",
-    unusedDays,
+    ...(hours === undefined
+      ? { unusedDays }
+      : { unit: "hours", unusedMinutes: hours }),
     lastDay,
     ...(protectedBy ? { protectedBy } : {}),
   });
@@ -1440,6 +1449,44 @@ describe("InboxSubscriber, on Time's Carry-over expiring (ADR 0074)", () => {
 
     expect(fake.triggers).toEqual([
       expect.objectContaining({ payload: expect.objectContaining({ body }) }),
+    ]);
+  });
+
+  it.each([
+    [2250, "37h 30m of Annual leave carried over lapse after 5 January."],
+    [60, "1h of Annual leave carried over lapses after 5 January."],
+    [30, "30m of Annual leave carried over lapse after 5 January."],
+  ])("words %d unused minutes of a Type in hours", async (hours, body) => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+
+    await handler({ users })(
+      carryOverExpiring({ hours, lastDay: "2028-01-05" }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({ payload: expect.objectContaining({ body }) }),
+    ]);
+  });
+
+  it("words unused hours protected by another Type", async () => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+
+    await handler({ users })(
+      carryOverExpiring({
+        hours: 9000,
+        lastDay: "2027-12-31",
+        protectedBy: "Maternity leave",
+      }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          body: "150h of Annual leave protected by Maternity leave lapse after 31 December.",
+        }),
+      }),
     ]);
   });
 
@@ -1657,6 +1704,86 @@ describe("InboxSubscriber, on Time's Timesheet missing (ADR 0079)", () => {
 
     await expect(
       failed(handler({ users: down })(timesheetMissing())),
+    ).rejects.toThrow(FgaUnavailable);
+  });
+});
+
+const patternEventId = "01KH0000000000000000000EP1";
+const patternId = "01KH00000000000000000000P1";
+
+/** Tom, Mia's Approver, changing her Working pattern from 1 March 2027. */
+function workingPatternChanged(
+  by = {
+    id: "auth0|tom",
+    name: "Tom Reed",
+    email: "tom@example.com",
+  },
+) {
+  const workingPattern = {
+    id: patternId,
+    workerId,
+    from: "2027-03-01",
+    weeks: 1,
+    minutes: [450, 450, 450, 450, 0, 0, 0],
+  };
+  return envelope("Working pattern changed", "poc.time", {
+    id: patternEventId,
+    by,
+    workingPattern,
+    before: { minutes: [480, 480, 480, 480, 480, 0, 0] },
+    recounted: 3,
+  });
+}
+
+describe("InboxSubscriber, on Time's Working pattern Events", () => {
+  it("tells the Worker alone, by time-off, who changed their pattern and what it Recounted, opening My time off", async () => {
+    const fake = fakeNovu(novu);
+    const { users, asked } = miasTeamAsked();
+
+    expect(await handler({ users })(workingPatternChanged())).toEqual(
+      acknowledged,
+    );
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "time-off",
+        to: { subscriberId: "mia@example.com", email: "mia@example.com" },
+        transactionId: `${patternEventId}:mia@example.com`,
+        payload: {
+          subject: "Your working pattern",
+          body: "Tom Reed changed your working pattern from 1 March 2027, recounting 3 time off.",
+          url: "https://platform.example/time/my-time-off",
+          data: {
+            app: "time",
+            path: "/my-time-off",
+            workingPatternId: patternId,
+          },
+        },
+      },
+    ]);
+    expect(asked).toEqual([`owner worker:${workerId}`]);
+  });
+
+  it("tells nobody of System's, asking FGA nothing", async () => {
+    const fake = fakeNovu(novu);
+    const { users, asked } = miasTeamAsked();
+
+    expect(await handler({ users })(workingPatternChanged(system))).toEqual(
+      acknowledged,
+    );
+
+    expect(fake.triggers).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+
+  it("fails the Event, for SQS to retry, when FGA doesn't answer", async () => {
+    fakeNovu(novu);
+    const down: UserLister = {
+      usersOf: () => Promise.reject(new FgaUnavailable("FGA is down")),
+    };
+
+    await expect(
+      failed(handler({ users: down })(workingPatternChanged())),
     ).rejects.toThrow(FgaUnavailable);
   });
 });

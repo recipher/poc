@@ -10,6 +10,7 @@ import {
   timeSource,
   workerNoteAddedDetail,
   workerRecord,
+  workingPatternDetailTypes,
 } from "@poc/events";
 import { z } from "zod";
 
@@ -72,12 +73,29 @@ const timesheetWorkerIds = z
   .object({ timesheetDay: timesheetDayRecord.pick({ workerId: true }) })
   .transform(({ timesheetDay }) => timesheetDay.workerId);
 
+/**
+ * The id of the Worker whose Working pattern a Working pattern Event
+ * announces, from its `detail`'s `workingPattern`. Only the id is checked,
+ * as a ULID.
+ */
+const workingPatternWorkerIds = z
+  .object({
+    workingPattern: z.object({ workerId: timeOffRecord.shape.workerId }),
+  })
+  .transform(({ workingPattern }) => workingPattern.workerId);
+
+/** `Working pattern added`, `changed` and `removed`. */
+const workingPatternChanges: readonly string[] = Object.values(
+  workingPatternDetailTypes,
+);
+
 /** `Time off added` and `Time off changed`: the Time off Events that change one. */
 const timeOffChanges: readonly string[] = Object.values(timeOffDetailTypes);
 
 /**
- * The Nudge for Time's pages about a Time off Event or a `Timesheet day
- * changed` (ADR 0068): named for the Worker, not the Time off or the day,
+ * The Nudge for Time's pages about a Time off Event, a Working pattern
+ * Event or a `Timesheet day changed` (ADR 0068): named for the Worker, not
+ * the Time off, the pattern or the day,
  * since Team's list, a Worker's page and My timesheet are keyed by Worker.
  * A Type's Events, `Time off announced`, which changes no Time off, and
  * `Carry-over expiring` and `Timesheet missing` nudge nobody.
@@ -85,9 +103,11 @@ const timeOffChanges: readonly string[] = Object.values(timeOffDetailTypes);
 function timeNudge(detailType: string, detail: unknown): Nudged | undefined {
   const workerIds = timeOffChanges.includes(detailType)
     ? timeOffWorkerIds
-    : detailType === timesheetDayChangedDetailType
-      ? timesheetWorkerIds
-      : undefined;
+    : workingPatternChanges.includes(detailType)
+      ? workingPatternWorkerIds
+      : detailType === timesheetDayChangedDetailType
+        ? timesheetWorkerIds
+        : undefined;
   if (!workerIds) return undefined;
   const id = workerIds.safeParse(detail);
   if (!id.success) return undefined;

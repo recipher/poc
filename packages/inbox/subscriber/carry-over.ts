@@ -9,7 +9,7 @@ import type { CarryOverExpiringEvent } from "@poc/events";
 import type { UserLister } from "@poc/fga";
 import { subscriberId } from "@poc/notifications/server";
 
-import { parts } from "./time-off.ts";
+import { hoursText, parts } from "./time-off.ts";
 
 /** What `time-off` carries in a Carry-over reminder's payload's `data`. */
 export interface CarryOverNotificationData {
@@ -39,9 +39,24 @@ function unusedDaysText(days: number) {
 }
 
 /**
+ * The figure unused as text, and whether it's plural: in a Type counted in
+ * hours (ADR 0086), its minutes, "37h 30m", "1h"; otherwise its days.
+ */
+function unusedText({
+  unit,
+  unusedDays,
+  unusedMinutes,
+}: CarryOverExpiringEvent["detail"]) {
+  if (unit === "hours" && unusedMinutes !== undefined) {
+    return { text: hoursText(unusedMinutes), plural: unusedMinutes !== 60 };
+  }
+  return unusedDaysText(unusedDays!);
+}
+
+/**
  * The Notifications a `Carry-over expiring` makes: one to each `owner` of
  * the Worker, "3 days of Annual leave carried over lapse after 31 March",
- * or, for Protected days (ADR 0085), "20 days of Annual leave protected by
+ * "37h 30m …" in a Type counted in hours, or, for Protected days (ADR 0085), "20 days of Annual leave protected by
  * Maternity leave lapse after 31 December", subject "Your Annual leave
  * carried over" or "… protected by Maternity leave", on the `time-off` workflow,
  * opening My time off. The year is never
@@ -52,12 +67,12 @@ export async function carryOverNotifications(
   event: CarryOverExpiringEvent,
   users: UserLister,
 ): Promise<CarryOverNotification[]> {
-  const { carryOverId, workerId, typeName, unusedDays, lastDay, protectedBy } =
+  const { carryOverId, workerId, typeName, lastDay, protectedBy } =
     event.detail;
   const owners = await users.usersOf(`worker:${workerId}`, "owner");
   const to = [...new Set(owners.map(subscriberId).filter(Boolean))];
   const type = typeName.trim() || "time off";
-  const { text, plural } = unusedDaysText(unusedDays);
+  const { text, plural } = unusedText(event.detail);
   const { day, month } = parts(lastDay);
   const kept = protectedBy?.trim()
     ? `protected by ${protectedBy.trim()}`
