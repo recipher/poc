@@ -360,12 +360,13 @@ describe("Time's seed", () => {
     await localSeed(owner);
 
     expect(await copies()).toEqual(before);
-    // Sanne's Worker, now Archived, takes no more Time off, and her
-    // Timesheet is read-only.
+    // Sanne's Worker, now Archived, takes no more Time off or
+    // Adjustments, and her Timesheet is read-only.
     expect(new Set(warn.mock.calls.map(([message]) => message))).toEqual(
       new Set([
         "Time's seed left out Annual leave for Sanne Visser: workerArchived",
         "Time's seed left out Sanne Visser's Timesheet: readOnly",
+        "Time's seed left out an Adjustment for Sanne Visser: workerNotFound",
       ]),
     );
   });
