@@ -747,6 +747,13 @@ describe("lengths only", () => {
           timeOff: expect.objectContaining({ days: 4, minutes: 1680 }),
         }),
       }),
+      expect.objectContaining({
+        detailType: "Working pattern changed",
+        detail: expect.objectContaining({
+          before: { minutes: monToThu },
+          recounted: 1,
+        }),
+      }),
     ]);
   });
 });
@@ -829,6 +836,36 @@ describe("the Event a change to a Working pattern announces", () => {
           weeks: 1,
           minutes: monToThu,
         },
+        recounted: 1,
+      },
+    });
+  });
+
+  it("is Working pattern changed, with before holding the fields the edit changed", async () => {
+    const ada = await heldWorker();
+    const pattern = await added(ada.id, "2026-06-01", monToThu);
+    await recorded(ada.id, "2026-06-22", "2026-06-26");
+    await announced();
+
+    await patterns.editPattern(
+      { ...pattern, from: "2026-06-08", minutes: tueToSat },
+      entered,
+    );
+
+    expect((await announced()).at(-1)).toEqual({
+      source: "poc.time",
+      detailType: "Working pattern changed",
+      detail: {
+        id: expect.any(String),
+        by: tom,
+        workingPattern: {
+          id: pattern.id,
+          workerId: ada.id,
+          from: "2026-06-08",
+          weeks: 1,
+          minutes: tueToSat,
+        },
+        before: { from: "2026-06-01", minutes: monToThu },
         recounted: 1,
       },
     });

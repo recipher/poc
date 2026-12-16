@@ -325,7 +325,7 @@ export function createWorkingPatternsData(
           .where("id", "=", input.id)
           .returning(returned)
           .executeTakeFirstOrThrow();
-        await addChange(trx, {
+        const changed = await addChange(trx, {
           record: workingPatternRecord,
           kind: "edited",
           by: author,
@@ -341,6 +341,11 @@ export function createWorkingPatternsData(
           from: earlier,
           to: nextDate(others, later),
           today,
+        });
+        await announce(trx, "changed", author, {
+          pattern,
+          ...(changed && { before: changed }),
+          recounted,
         });
         return { ok: true, value: { pattern, recounted } };
       });
