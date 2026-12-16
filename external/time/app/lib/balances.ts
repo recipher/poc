@@ -23,6 +23,7 @@ import { yearUsesOf } from "./protected-days.ts";
 import { dayMonthText, dayNumber, fullDayText, shortDayText } from "./days.ts";
 import {
   floatingHolidaysCount,
+  floatingHolidaysMinutes,
   type FloatingInto,
   type HeldHolidays,
 } from "./floating-holidays.ts";
@@ -202,8 +203,8 @@ export function entitlementOf({
   held?: HeldHolidays;
   /**
    * What the Allowance and days are in: in hours, minutes, pro-rating
-   * rounding up to a whole minute, and each Floating Holiday `standardDay`
-   * long.
+   * rounding up to a whole minute, and each Floating Holiday its length on
+   * the day, `standardDay` long without a Working pattern.
    */
   unit?: DayUnit;
   standardDay?: number;
@@ -227,13 +228,14 @@ export function entitlementOf({
     unit,
     proRateBy,
   );
-  const holidays = closed
+  // A closed year's, as its Carry-over stored them in the Type's unit;
+  // otherwise counted, in hours each its length on the day.
+  const floatingHolidays = closed
     ? closed.floatingHolidays
-    : held && floatingHolidaysCount(held, bounds, employment);
-  const floatingHolidays =
-    holidays === undefined || unit === "days"
-      ? holidays
-      : holidays * standardDay;
+    : held &&
+      (unit === "hours"
+        ? floatingHolidaysMinutes(held, bounds, employment, standardDay)
+        : floatingHolidaysCount(held, bounds, employment));
   const proRated: Entitlement =
     floatingHolidays === undefined
       ? allowed
