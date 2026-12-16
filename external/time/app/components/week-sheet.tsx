@@ -109,8 +109,9 @@ const filledText = (filled: number) =>
  * from Monday or a Month, switched between and moved back or forward a
  * week or a month with the arrows (`periodHref`), each day's Stretches
  * read-only, with the Breaks between them, its Time off, Holiday or
- * Closure, its total, and the period's total under them. Non-Working days
- * are greyed. When `writable`, clicking a day within the Worker's
+ * Closure, its total, its Expected greyed beside it, and the period's
+ * totals of both under them. Non-Working days are greyed. Worked and
+ * Expected are never compared: no difference, colour or balance. When `writable`, clicking a day within the Worker's
  * employment and no later than the device's today opens it, one at a time,
  * into pairs of time pickers, typed or picked, with + Stretch, Not worked, Cancel and Save,
  * which saves it to the route's action. Such a Working day left empty,
@@ -142,6 +143,7 @@ export function WeekSheet({
   const openable = (day: TimesheetDay) =>
     writable && day.employed && day.date <= todayHere;
   const total = totalWorked(days.flatMap(({ stretches }) => stretches));
+  const expected = days.reduce((sum, day) => sum + (day.expected ?? 0), 0);
   const sources = sameAsSources(days);
   const unit = period.view;
 
@@ -215,6 +217,9 @@ export function WeekSheet({
               <th scope="col" className="w-20 py-2 text-right font-medium">
                 Total
               </th>
+              <th scope="col" className="w-24 py-2 text-right font-medium">
+                Expected
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -251,6 +256,9 @@ export function WeekSheet({
               <td />
               <td className="py-2 text-right font-medium">
                 {durationText(total)}
+              </td>
+              <td className="py-2 text-right font-medium text-muted-foreground tabular-nums">
+                {durationText(expected)}
               </td>
             </tr>
           </tfoot>
@@ -433,6 +441,9 @@ function DayRow({
       <td className="py-2 text-right tabular-nums">
         {day.stretches.length > 0 && durationText(totalWorked(day.stretches))}
       </td>
+      <td className="py-2 text-right text-muted-foreground tabular-nums">
+        {day.expected !== null && durationText(day.expected)}
+      </td>
     </tr>
   );
 }
@@ -485,7 +496,7 @@ function OpenRow({
       <th scope="row" className="py-2 text-left font-medium">
         {weekdayShortText(day.date)}
       </th>
-      <td className="py-2" colSpan={2}>
+      <td className="py-2" colSpan={3}>
         <fetcher.Form method="post" className="flex flex-col gap-2">
           <input type="hidden" name="date" value={day.date} />
           <input type="hidden" name="version" value={day.version} />
