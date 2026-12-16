@@ -81,7 +81,7 @@ function event(
     before?: Record<string, unknown>;
     reason?: string;
     typeName?: string | null;
-    unit?: "weeks" | "days";
+    unit?: "weeks" | "days" | "hours";
   } = {},
 ): TimeOffEvent {
   return {
@@ -366,6 +366,25 @@ describe("what another User does to a Worker's Time off", () => {
     expect(told).toEqual([]);
   });
 
+  it("never tells anyone of System's Recount, in hours or days, asking FGA nothing", async () => {
+    const { users, asked } = fga(team);
+
+    for (const unit of ["hours", "days"] as const) {
+      const told = await timeOffNotifications(
+        event("changed", {
+          by: system,
+          timeOff: { state: "approved", days: 5, minutes: 2250, version: 3 },
+          before: { days: 5, minutes: 2400 },
+          reason: "Working pattern changed",
+          unit,
+        }),
+        users,
+      );
+      expect(told).toEqual([]);
+    }
+    expect(asked).toEqual([]);
+  });
+
   it("never tells anyone of System's, asking FGA nothing", async () => {
     const { users, asked } = fga(team);
 
@@ -402,7 +421,10 @@ describe("what another User does to a Worker's Time off", () => {
 describe("the wording", () => {
   const worded = async (
     timeOff: Partial<TimeOffRecord>,
-    options: { typeName?: string | null; unit?: "weeks" | "days" } = {},
+    options: {
+      typeName?: string | null;
+      unit?: "weeks" | "days" | "hours";
+    } = {},
   ) => {
     const { users } = fga(team);
     const [told] = await timeOffNotifications(
@@ -507,6 +529,51 @@ describe("the wording", () => {
     expect(told.map(({ body }) => body)).toEqual([
       "Priya Shah recorded Paternity leave for you, 3–7 March (2 weeks).",
     ]);
+  });
+
+  it.each([
+    [2250, "(37h 30m)"],
+    [240, "(4h)"],
+    [45, "(45m)"],
+    [4459, "(74h 19m)"],
+  ])("counts %d minutes of a Type in hours as %s", async (minutes, count) => {
+    expect(await worded({ days: 5, minutes }, { unit: "hours" })).toBe(
+      `Sam Ortiz asks for Annual leave, 3–7 March ${count}.`,
+    );
+  });
+
+  it("counts in hours in what the Worker is told, too", async () => {
+    const { users } = fga(team);
+    const told = await timeOffNotifications(
+      event("changed", {
+        by: priya,
+        timeOff: { state: "requested", days: 3, minutes: 1350 },
+        before: { lastDay: "2027-03-09" },
+        unit: "hours",
+      }),
+      users,
+    );
+    expect(told.map(({ body }) => body)).toEqual([
+      "Priya Shah corrected your Annual leave, now 3–7 March (22h 30m).",
+    ]);
+  });
+
+  it("counts Working days when the unit is days, though the Event carries minutes", async () => {
+    expect(await worded({ days: 5, minutes: 2400 }, { unit: "days" })).toBe(
+      "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
+    );
+    expect(await worded({ days: 5, minutes: 2400 })).toBe(
+      "Sam Ortiz asks for Annual leave, 3–7 March (5 days).",
+    );
+  });
+
+  it("counts nothing of Open Absence in hours, whose minutes are null", async () => {
+    expect(
+      await worded(
+        { lastDay: null, days: null, minutes: null },
+        { unit: "hours" },
+      ),
+    ).toBe("Sam Ortiz asks for Annual leave, from 3 March.");
   });
 
   it("calls it Time off when the Event names no Type", async () => {
