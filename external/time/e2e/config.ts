@@ -183,6 +183,17 @@ export const placingWorker = {
 };
 
 /**
+ * The seeded Worker, Unallocated in Tonga, with no Working pattern, whom
+ * alice, an Administrator and so their Approver, gives one in
+ * `working-pattern.spec.ts`. No other spec touches him, and the seed gives
+ * him no pattern.
+ */
+export const patternedWorker = {
+  id: "01KFCB6Z00P9WYQPCBDYCNY8PJ",
+  name: "Sione Taufa",
+};
+
+/**
  * The Account wendy is a Workforce manager of, and the one Worker on it
  * the suite's FGA store knows of: an id Time's Copy doesn't hold, as when
  * FGA hears of a Worker before Time does.

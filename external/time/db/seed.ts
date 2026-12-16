@@ -5,6 +5,7 @@ import { localTodayOf, todayOf } from "../app/lib/today.server.ts";
 import { seedParentalLeave } from "./seed-parental-leave.ts";
 import { seedRecords } from "./seed-records.ts";
 import { seedTimesheets } from "./seed-timesheets.ts";
+import { seedWorkingPatterns } from "./seed-working-patterns.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
 import { seededLegalEntities, seededPayGroups } from "./seeded-entities.ts";
 import { seededCountryYears } from "./seeded-holiday-country-years.ts";
@@ -14,14 +15,16 @@ import type { DB } from "./types.ts";
 
 /**
  * Time's seed, which the migrator runs off production: `seedCopies`, then
- * its own records (`seedRecords`), parental leave (`seedParentalLeave`)
- * and Timesheets (`seedTimesheets`), dated from today, each once.
+ * its own records (`seedRecords`), parental leave (`seedParentalLeave`),
+ * Timesheets (`seedTimesheets`) and Working patterns and hours
+ * (`seedWorkingPatterns`), dated from today, each once.
  */
 export const seed: Seed<DB> = async (db) => {
   await seedCopies(db);
   await seedRecords(db, todayOf());
   await seedParentalLeave(db, todayOf());
   await seedTimesheets(db, todayOf());
+  await seedWorkingPatterns(db, todayOf());
 };
 
 /**
@@ -55,7 +58,8 @@ export const seedCopies: Seed<DB> = async (db) => {
 
 /**
  * `localCopies`, then Time's own records (`seedRecords`), parental leave
- * (`seedParentalLeave`) and Timesheets (`seedTimesheets`), dated from
+ * (`seedParentalLeave`), Timesheets (`seedTimesheets`) and Working patterns
+ * and hours (`seedWorkingPatterns`), dated from
  * `today`: for `db:seed`, `db:reset` and Isolation, from the day it runs
  * (`localSeed`), and for the e2e run from its fixed today.
  */
@@ -66,6 +70,7 @@ export const localSeedOn =
     await seedRecords(db, today);
     await seedParentalLeave(db, today);
     await seedTimesheets(db, today);
+    await seedWorkingPatterns(db, today);
   };
 
 /**
