@@ -376,6 +376,7 @@ describe("a Holiday Country-year", () => {
             id: leave.id,
             state: "requested",
             days: 4,
+            minutes: 1920,
             version: 2,
           }),
         }),
@@ -431,6 +432,13 @@ describe("a Holiday Country-year", () => {
       { date: "2026-07-07", amount: "1.0", minutes: 480 },
       { date: "2026-07-09", amount: "1.0", minutes: 480 },
       { date: "2026-07-10", amount: "1.0", minutes: 480 },
+    ]);
+    expect(await announced()).toEqual([
+      expect.objectContaining({
+        detail: expect.objectContaining({
+          timeOff: expect.objectContaining({ days: 3.5, minutes: 1680 }),
+        }),
+      }),
     ]);
   });
 
