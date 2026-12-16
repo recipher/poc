@@ -228,6 +228,30 @@ describe("the Timesheet tab", () => {
     expect(location()).toBe(`/team/${kenji.id}/timesheet?week=2026-06-01`);
   });
 
+  it("has the Expected column beside Total, with the week's expected total", async () => {
+    renderAt(
+      `/team/${kenji.id}/timesheet?week=2026-06-15`,
+      data,
+      approverOf(kenji.id),
+    );
+
+    const tuesday = await shownRow("Tue 16 Jun");
+    expect(
+      screen.getAllByRole("columnheader").map((each) => each.textContent),
+    ).toEqual(["Day", "Worked", "Total", "Expected"]);
+    expect(
+      within(tuesday)
+        .getAllByRole("cell")
+        .slice(1)
+        .map((cell) => cell.textContent),
+    ).toEqual(["", "8h"]);
+    expect(
+      within(screen.getByRole("row", { name: /^Total/ })).getAllByRole(
+        "cell",
+      )[2],
+    ).toHaveTextContent("40h");
+  });
+
   it("listens for Nudges about the Worker", async () => {
     renderAt(`/team/${kenji.id}/timesheet`, data, approverOf(kenji.id));
 
@@ -395,6 +419,9 @@ describe("a read-only Timesheet tab", () => {
     );
 
     expect(await screen.findByText(/read-only/i)).toBeInTheDocument();
+    expect(within(row("Tue 2 Jun")).getAllByRole("cell")[2]).toHaveTextContent(
+      "8h",
+    );
     fireEvent.click(row("Tue 2 Jun"));
     expect(
       screen.queryByRole("button", { name: "Save" }),
@@ -410,6 +437,9 @@ describe("a read-only Timesheet tab", () => {
 
     expect(await screen.findByText("09:00–17:00")).toBeInTheDocument();
     expect(screen.getByText(/read-only/i)).toBeInTheDocument();
+    expect(within(row("Tue 2 Jun")).getAllByRole("cell")[2]).toHaveTextContent(
+      "8h",
+    );
     fireEvent.click(row("Tue 2 Jun"));
     expect(
       screen.queryByRole("button", { name: "Save" }),

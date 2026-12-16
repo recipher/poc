@@ -35,6 +35,7 @@ import { type ExportRow, exportRowsOf } from "../lib/timesheet-export.ts";
 import type { Timesheet } from "../lib/policies.ts";
 import { halvesOn, type StandingState } from "../lib/time-off.ts";
 import {
+  expectedOf,
   inOrder,
   isClockTime,
   isCorrection,
@@ -43,7 +44,7 @@ import {
   stretchesProblem,
 } from "../lib/timesheet.ts";
 import { ulid } from "../lib/ulid.ts";
-import { dayOf, type Day } from "../lib/working-days.ts";
+import { dayLengthOf, dayOf, type Day } from "../lib/working-days.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { calendarFor } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
@@ -105,6 +106,11 @@ export interface TimesheetDay {
   employed: boolean;
   /** Their Standing Time off on it. */
   timeOff: TimeOffOnDay[];
+  /**
+   * Its Expected, in minutes (`expectedOf`), worked out as it's read and
+   * never stored: `null` for none, as on a day outside their employment.
+   */
+  expected: number | null;
 }
 
 /** A day as a save sends it, with the version it read. */
@@ -453,6 +459,15 @@ export function createTimesheetData(
       const days: TimesheetDay[] = [];
       for (let date = from; date <= to; date = addDays(date, 1)) {
         const row = byDate.get(date);
+        const employed =
+          date >= startDate && (leavingDate === null || date <= leavingDate);
+        const halves = standing.map((piece) =>
+          halvesOn({ ...piece, lastDay: piece.lastDay ?? to }, date),
+        );
+        const off = {
+          morning: halves.some(({ morning }) => morning),
+          afternoon: halves.some(({ afternoon }) => afternoon),
+        };
         days.push({
           date,
           id: row?.id ?? null,
@@ -462,13 +477,9 @@ export function createTimesheetData(
           changed: row?.changed ?? false,
           corrections: (row && corrections.get(row.id)) ?? [],
           day: calendar ? dayOf(calendar, date) : { kind: "working" },
-          employed:
-            date >= startDate && (leavingDate === null || date <= leavingDate),
-          timeOff: standing.flatMap((piece) => {
-            const { morning, afternoon } = halvesOn(
-              { ...piece, lastDay: piece.lastDay ?? to },
-              date,
-            );
+          employed,
+          timeOff: standing.flatMap((piece, i) => {
+            const { morning, afternoon } = halves[i]!;
             if (!morning && !afternoon) return [];
             return [
               {
@@ -483,6 +494,10 @@ export function createTimesheetData(
               },
             ];
           }),
+          expected:
+            employed && calendar
+              ? expectedOf(dayLengthOf(calendar, date), off)
+              : null,
         });
       }
       return days;

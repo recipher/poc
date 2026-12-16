@@ -27,6 +27,7 @@ const day = (
   changed: false,
   employed: true,
   timeOff: [],
+  expected: 480,
   ...fields,
 });
 
@@ -56,6 +57,8 @@ describe("exportRowsOf", () => {
         end: "13:00",
         endsNextDay: false,
         minutesWorked: 240,
+        dayMinutesWorked: null,
+        expectedMinutes: null,
         status: "Recorded",
         timeOff: "",
         changed: false,
@@ -105,6 +108,46 @@ describe("exportRowsOf", () => {
         minutesWorked: null,
         status: "Missing",
       }),
+    ]);
+  });
+
+  it("gives a day's minutes worked and Expected on the last row of its group alone", () => {
+    const rows = exportRowsOf(
+      worker,
+      [
+        day("2026-06-01", {
+          stretches: [
+            { start: "09:00", end: "13:00" },
+            { start: "13:45", end: "17:30" },
+          ],
+        }),
+        day("2026-06-02", {
+          stretches: [{ start: "13:00", end: "17:15" }],
+          expected: 240,
+        }),
+        day("2026-06-03", { notWorked: true }),
+        day("2026-06-04"),
+        day("2026-06-06", {
+          stretches: [{ start: "10:00", end: "12:00" }],
+          expected: null,
+        }),
+      ],
+      new Set(["2026-06-04"]),
+    );
+
+    expect(
+      rows.map(({ date, dayMinutesWorked, expectedMinutes }) => [
+        date,
+        dayMinutesWorked,
+        expectedMinutes,
+      ]),
+    ).toEqual([
+      ["2026-06-01", null, null],
+      ["2026-06-01", 465, 480],
+      ["2026-06-02", 255, 240],
+      ["2026-06-03", 0, 480],
+      ["2026-06-04", null, 480],
+      ["2026-06-06", 120, null],
     ]);
   });
 
@@ -181,10 +224,10 @@ describe("csvOf", () => {
       new Set(["2026-06-03"]),
     );
     expect(csvOf(rows).split("\r\n")).toEqual([
-      "Worker,Worker reference,Account,Date,Start,End,Ends next day,Minutes worked,Day status,Time off,Changed",
-      `Íñigo Fernández,${worker.id},Acme Construction,2026-06-01,22:00,06:00,Yes,480,Recorded,,Yes`,
-      `Íñigo Fernández,${worker.id},Acme Construction,2026-06-02,,,,0,Not worked,,No`,
-      `Íñigo Fernández,${worker.id},Acme Construction,2026-06-03,,,,,Missing,,No`,
+      "Worker,Worker reference,Account,Date,Start,End,Ends next day,Minutes worked,Day minutes worked,Expected minutes,Day status,Time off,Changed",
+      `Íñigo Fernández,${worker.id},Acme Construction,2026-06-01,22:00,06:00,Yes,480,480,480,Recorded,,Yes`,
+      `Íñigo Fernández,${worker.id},Acme Construction,2026-06-02,,,,0,0,480,Not worked,,No`,
+      `Íñigo Fernández,${worker.id},Acme Construction,2026-06-03,,,,,,480,Missing,,No`,
       "",
     ]);
   });
@@ -198,18 +241,19 @@ describe("csvOf", () => {
           timeOff: [
             { typeName: "Annual leave", half: "morning", state: "approved" },
           ],
+          expected: 240,
         }),
       ],
       new Set(),
     );
     expect(csvOf(rows).split("\r\n")[1]).toBe(
-      `"Ann ""Nan"" Lee",${worker.id},'=HYPERLINK(1),2026-06-01,,,,0,Not worked,"Annual leave, morning off",No`,
+      `"Ann ""Nan"" Lee",${worker.id},'=HYPERLINK(1),2026-06-01,,,,0,0,240,Not worked,"Annual leave, morning off",No`,
     );
   });
 
   it("is only the header with no rows", () => {
     expect(csvOf([])).toBe(
-      "Worker,Worker reference,Account,Date,Start,End,Ends next day,Minutes worked,Day status,Time off,Changed\r\n",
+      "Worker,Worker reference,Account,Date,Start,End,Ends next day,Minutes worked,Day minutes worked,Expected minutes,Day status,Time off,Changed\r\n",
     );
   });
 });

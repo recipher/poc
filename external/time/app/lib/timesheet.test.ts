@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   breaksOf,
   durationText,
+  expectedOf,
   inOrder,
   isCorrection,
   isClockTime,
@@ -14,6 +15,27 @@ import {
 } from "./timesheet";
 
 const stretch = (start: string, end: string) => ({ start, end });
+
+describe("a day's Expected", () => {
+  const off = (morning: boolean, afternoon: boolean) => ({
+    morning,
+    afternoon,
+  });
+
+  it("is the day's length with no Time off on it", () => {
+    expect(expectedOf(451, off(false, false))).toBe(451);
+  });
+
+  it("is the half left by a Half day off, the morning taking any odd minute", () => {
+    expect(expectedOf(451, off(true, false))).toBe(225);
+    expect(expectedOf(451, off(false, true))).toBe(226);
+  });
+
+  it("is nothing with both halves off, or on a day with no length", () => {
+    expect(expectedOf(451, off(true, true))).toBeNull();
+    expect(expectedOf(0, off(false, false))).toBeNull();
+  });
+});
 
 describe("a clock time", () => {
   it("is HH:MM, from 00:00 to 23:59", () => {
