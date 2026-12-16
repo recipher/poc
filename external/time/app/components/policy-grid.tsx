@@ -202,7 +202,7 @@ function TypeHeading({ type, onRename }: { type: Type; onRename: () => void }) {
         </span>
         {type.archived && <ArchivedBadge />}
         <TooltipProvider>
-          <span className="flex gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
+          <span className="ml-auto flex gap-0.5 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100">
             <IconAction
               type="button"
               label={`Rename ${type.name}`}
