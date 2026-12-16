@@ -440,6 +440,7 @@ describe("the Recount a change to a Working pattern makes", () => {
           timeOff: expect.objectContaining({ id: toCome.id, days: 4 }),
         }),
       }),
+      expect.objectContaining({ detailType: "Working pattern added" }),
     ]);
   });
 
@@ -746,6 +747,13 @@ describe("lengths only", () => {
           timeOff: expect.objectContaining({ days: 4, minutes: 1680 }),
         }),
       }),
+      expect.objectContaining({
+        detailType: "Working pattern changed",
+        detail: expect.objectContaining({
+          before: { minutes: monToThu },
+          recounted: 1,
+        }),
+      }),
     ]);
   });
 });
@@ -798,5 +806,127 @@ describe("the Standard day", () => {
       before: { minutes: 4800 },
       after: { minutes: 4650 },
     });
+  });
+});
+
+describe("the Event a change to a Working pattern announces", () => {
+  it("is Working pattern added, by the Approver, with the pattern and how many Time off it Recounted, after the Recount's", async () => {
+    const ada = await heldWorker();
+    const leave = await recorded(ada.id, "2026-06-22", "2026-06-26");
+    await announced();
+
+    const pattern = await added(ada.id, "2026-06-01", monToThu);
+
+    const events = await announced();
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({
+      detailType: "Time off changed",
+      detail: { by: system, timeOff: { id: leave.id } },
+    });
+    expect(events[1]).toEqual({
+      source: "poc.time",
+      detailType: "Working pattern added",
+      detail: {
+        id: expect.any(String),
+        by: tom,
+        workingPattern: {
+          id: pattern.id,
+          workerId: ada.id,
+          from: "2026-06-01",
+          weeks: 1,
+          minutes: monToThu,
+        },
+        recounted: 1,
+      },
+    });
+  });
+
+  it("is Working pattern changed, with before holding the fields the edit changed", async () => {
+    const ada = await heldWorker();
+    const pattern = await added(ada.id, "2026-06-01", monToThu);
+    await recorded(ada.id, "2026-06-22", "2026-06-26");
+    await announced();
+
+    await patterns.editPattern(
+      { ...pattern, from: "2026-06-08", minutes: tueToSat },
+      entered,
+    );
+
+    expect((await announced()).at(-1)).toEqual({
+      source: "poc.time",
+      detailType: "Working pattern changed",
+      detail: {
+        id: expect.any(String),
+        by: tom,
+        workingPattern: {
+          id: pattern.id,
+          workerId: ada.id,
+          from: "2026-06-08",
+          weeks: 1,
+          minutes: tueToSat,
+        },
+        before: { from: "2026-06-01", minutes: monToThu },
+        recounted: 1,
+      },
+    });
+  });
+
+  it("is Working pattern removed, carrying the pattern as it was, before included", async () => {
+    const ada = await heldWorker();
+    const pattern = await added(ada.id, "2026-06-01", monToThu);
+    await recorded(ada.id, "2026-06-22", "2026-06-26");
+    await announced();
+
+    await patterns.removePattern({ id: pattern.id, workerId: ada.id }, entered);
+
+    const record = {
+      id: pattern.id,
+      workerId: ada.id,
+      from: "2026-06-01",
+      weeks: 1,
+      minutes: monToThu,
+    };
+    expect((await announced()).at(-1)).toEqual({
+      source: "poc.time",
+      detailType: "Working pattern removed",
+      detail: {
+        id: expect.any(String),
+        by: tom,
+        workingPattern: record,
+        before: record,
+        recounted: 1,
+      },
+    });
+  });
+
+  it("is published as the change commits, even when it Recounts nothing", async () => {
+    const ada = await heldWorker();
+    await announced();
+
+    const pattern = await added(ada.id, "2027-01-04", monToThu);
+
+    expect(publisher.published.splice(0)).toEqual([
+      expect.objectContaining({
+        detailType: "Working pattern added",
+        detail: expect.objectContaining({
+          workingPattern: expect.objectContaining({ id: pattern.id }),
+          recounted: 0,
+        }),
+      }),
+    ]);
+  });
+
+  it("is not announced for a change refused", async () => {
+    const ada = await heldWorker();
+    await added(ada.id, "2026-06-01", monToThu);
+    await announced();
+
+    const refused = await patterns.addPattern(
+      { workerId: ada.id, from: "2026-06-01", weeks: 1, minutes: tueToSat },
+      entered,
+    );
+
+    expect(refused).toMatchObject({ ok: false });
+    expect(await announced()).toEqual([]);
   });
 });
