@@ -64,6 +64,9 @@ import {
   workerFields,
   workerRecord,
   workerSource,
+  workingPatternDetail,
+  workingPatternDetailTypes,
+  workingPatternRecord,
   workingWeekAnnouncedDetailType,
   workingWeekDetail,
   workingWeekDetailTypes,
@@ -703,7 +706,7 @@ describe("a Time off Event's detail", () => {
     expect(timeOffDetail.parse(named)).toEqual(named);
   });
 
-  it.each(["weeks", "days"])(
+  it.each(["weeks", "days", "hours"])(
     "accepts the unit its days are counted in: %s",
     (unit) => {
       const counted = { ...detail, unit };
@@ -716,7 +719,7 @@ describe("a Time off Event's detail", () => {
   });
 
   it("refuses a unit that isn't weeks or days", () => {
-    for (const unit of ["months", "hours", ""]) {
+    for (const unit of ["months", "minutes", ""]) {
       expect(timeOffDetail.safeParse({ ...detail, unit }).success).toBe(false);
     }
   });
@@ -733,6 +736,25 @@ describe("a Time off Event's detail", () => {
       },
     };
     expect(timeOffDetail.parse(open)).toEqual(open);
+  });
+
+  it("accepts the minutes it counts, whatever its unit, and null while Open", () => {
+    for (const minutes of [2250, 0, null]) {
+      const counted = { ...detail, timeOff: { ...timeOff, minutes } };
+      expect(timeOffDetail.parse(counted)).toEqual(counted);
+    }
+  });
+
+  it("leaves the minutes out when the publisher does, as one a deploy behind", () => {
+    expect(timeOffRecord.parse(timeOff)).not.toHaveProperty("minutes");
+  });
+
+  it("refuses minutes that aren't whole, or fewer than none", () => {
+    for (const minutes of [-1, 30.5]) {
+      expect(timeOffRecord.safeParse({ ...timeOff, minutes }).success).toBe(
+        false,
+      );
+    }
   });
 
   it("takes a state Time adds later, as a plain string", () => {
@@ -805,6 +827,51 @@ describe("a Carry-over expiring Event's detail (ADR 0074)", () => {
     );
   });
 
+  /** The detail with no `unusedDays`, as an hours Type's Event has. */
+  const withoutDays = (): Record<string, unknown> => {
+    const copy: Record<string, unknown> = { ...detail };
+    delete copy.unusedDays;
+    return copy;
+  };
+
+  it("accepts hours unused, as minutes, in a Type counted in hours", () => {
+    const noDays = withoutDays();
+    const hours = { ...noDays, unit: "hours", unusedMinutes: 2250 };
+    expect(carryOverExpiringDetail.parse(hours)).toEqual(hours);
+  });
+
+  it("accepts the unit days, as a missing one means", () => {
+    const days = { ...detail, unit: "days" };
+    expect(carryOverExpiringDetail.parse(days)).toEqual(days);
+    expect(carryOverExpiringDetail.parse(detail)).not.toHaveProperty("unit");
+  });
+
+  it("refuses hours with no minutes unused, or days with no days unused", () => {
+    const noDays = withoutDays();
+    expect(
+      carryOverExpiringDetail.safeParse({ ...noDays, unit: "hours" }).success,
+    ).toBe(false);
+    expect(carryOverExpiringDetail.safeParse(noDays).success).toBe(false);
+  });
+
+  it("refuses minutes unused that aren't whole, or none", () => {
+    for (const unusedMinutes of [0, -30, 30.5]) {
+      expect(
+        carryOverExpiringDetail.safeParse({
+          ...detail,
+          unit: "hours",
+          unusedMinutes,
+        }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("refuses a unit that isn't days or hours", () => {
+    expect(
+      carryOverExpiringDetail.safeParse({ ...detail, unit: "weeks" }).success,
+    ).toBe(false);
+  });
+
   it("takes half days", () => {
     const half = { ...detail, unusedDays: 2.5 };
     expect(carryOverExpiringDetail.parse(half)).toEqual(half);
@@ -848,6 +915,114 @@ describe("a Carry-over expiring Event's detail (ADR 0074)", () => {
     expect(isRecordEvent(event)).toBe(false);
     expect(isOwningAppRecordEvent(event)).toBe(false);
   });
+});
+
+describe("a Working pattern Event's detail", () => {
+  const workingPattern = {
+    id: "01KH00000000000000000000P1",
+    workerId: "01KH00000000000000000000W1",
+    from: "2027-03-01",
+    weeks: 1,
+    minutes: [450, 450, 450, 450, 0, 0, 0],
+  };
+  const detail = {
+    id: "01KH00000000000000000000E6",
+    by,
+    workingPattern,
+    recounted: 2,
+  };
+
+  it("accepts an added pattern, with no before, and how many Time off were Recounted", () => {
+    expect(workingPatternDetail.parse(detail)).toEqual(detail);
+    expect(workingPatternDetail.parse(detail)).not.toHaveProperty("before");
+  });
+
+  it("accepts a change's before, in the record's shape", () => {
+    const changed = {
+      ...detail,
+      workingPattern: { ...workingPattern, from: "2027-04-01" },
+      before: { ...workingPattern },
+    };
+    expect(workingPatternDetail.parse(changed)).toEqual(changed);
+  });
+
+  it("accepts a before holding only the fields a change changed", () => {
+    const changed = { ...detail, before: { from: "2027-02-01" } };
+    expect(workingPatternDetail.parse(changed)).toEqual(changed);
+  });
+
+  it("refuses a before whose fields aren't the record's", () => {
+    expect(
+      workingPatternDetail.safeParse({ ...detail, before: { weeks: 5 } })
+        .success,
+    ).toBe(false);
+  });
+
+  it("accepts a cycle of up to four weeks, seven days a week", () => {
+    const four = {
+      ...workingPattern,
+      weeks: 4,
+      minutes: Array.from({ length: 28 }, (_, day) => (day % 7 < 5 ? 480 : 0)),
+    };
+    expect(workingPatternRecord.parse(four)).toEqual(four);
+  });
+
+  it("refuses weeks outside one to four, or days that aren't seven a week", () => {
+    for (const record of [
+      { ...workingPattern, weeks: 0, minutes: [] },
+      { ...workingPattern, weeks: 5, minutes: Array(35).fill(480) },
+      { ...workingPattern, weeks: 2 },
+      { ...workingPattern, minutes: [480, 480, 480, 480, 480] },
+    ]) {
+      expect(workingPatternRecord.safeParse(record).success).toBe(false);
+    }
+  });
+
+  it("refuses a day's length that isn't whole minutes from 0 to 1440", () => {
+    for (const length of [-1, 1441, 7.5]) {
+      const minutes = [length, 480, 480, 480, 480, 0, 0];
+      expect(
+        workingPatternRecord.safeParse({ ...workingPattern, minutes }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("refuses a recounted that isn't a whole count of none or more", () => {
+    for (const recounted of [-1, 1.5]) {
+      expect(
+        workingPatternDetail.safeParse({ ...detail, recounted }).success,
+      ).toBe(false);
+    }
+  });
+
+  it("strips fields it doesn't know", () => {
+    expect(
+      workingPatternRecord.parse({ ...workingPattern, version: 3 }),
+    ).toEqual(workingPattern);
+  });
+
+  it("names three from Time, each with a Working pattern's schema", () => {
+    expect(Object.values(workingPatternDetailTypes)).toEqual([
+      "Working pattern added",
+      "Working pattern changed",
+      "Working pattern removed",
+    ]);
+    for (const detailType of Object.values(workingPatternDetailTypes)) {
+      expect(detailSchemas[detailType]).toEqual({
+        source: "poc.time",
+        schema: workingPatternDetail,
+      });
+    }
+  });
+
+  it.each(Object.values(workingPatternDetailTypes))(
+    "isn't a record Event a Copy is kept of: %s",
+    (detailType) => {
+      const event = { source: timeSource, detailType, detail } as BusEvent;
+      expect(isRecordEvent(event)).toBe(false);
+      expect(isOwningAppRecordEvent(event)).toBe(false);
+    },
+  );
 });
 
 describe("a Timesheet day changed Event's detail (ADR 0077)", () => {
@@ -1559,7 +1734,7 @@ describe("the detail-types", () => {
       source: "poc.worker",
       schema: workerDetail,
     });
-    expect(Object.keys(detailSchemas)).toHaveLength(44);
+    expect(Object.keys(detailSchemas)).toHaveLength(47);
   });
 });
 

@@ -10,6 +10,7 @@ import {
   timesheetMissingDetailType,
   timeSource,
   workerSource,
+  workingPatternDetailTypes,
 } from "@poc/events";
 
 import { authLinks } from "./auth";
@@ -40,7 +41,9 @@ const shell = shellUrl();
  * days are about to Lapse (ADR 0074), and from Time's `Timesheet day
  * changed`, tells the Worker of a day someone else saved for them, and
  * from Time's `Timesheet missing`, tells the Worker alone of their days
- * newly Missing (ADR 0079), so its
+ * newly Missing (ADR 0079), and from Time's `Working pattern added`,
+ * `changed` and `removed`, tells the Worker alone of a change someone
+ * else made to their Working pattern, so its
  * rule never takes Time off announced or a Type's Events. Failures are kept in
  * `InboxFailedEvents` after its queue's retries (`infra/subscriber.ts`). Only on stages with the `Novu` link. One at a time,
  * so every stage sharing a Novu environment stays far below its 60
@@ -61,6 +64,7 @@ if (novu.length > 0) {
       [timeSource]: [
         ...Object.values(timeOffDetailTypes),
         carryOverExpiringDetailType,
+        ...Object.values(workingPatternDetailTypes),
         timesheetDayChangedDetailType,
         timesheetMissingDetailType,
       ],
