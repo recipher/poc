@@ -11,7 +11,7 @@ import {
 } from "./balances";
 import type { CarryOver } from "./carry-overs";
 import { clashOf, type Clash } from "./clash";
-import type { EffectivePolicy } from "./effective-policy";
+import { type EffectivePolicy, proRateByOf } from "./effective-policy";
 import type { FloatingInto } from "./floating-holidays";
 import { leaveYearBounds, leaveYearOn } from "./leave-year";
 import {
@@ -93,7 +93,7 @@ export async function requestsToDecideOf(
       carryOvers,
       floatingInto,
       standardDay: policy.standardDay.minutes,
-      patterns: calendar.patterns,
+      ...proRateByOf(policy, calendar),
     }),
   );
   return Promise.all(

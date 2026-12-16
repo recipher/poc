@@ -470,3 +470,48 @@ describe("amounts that keep their unit", () => {
     await expect(amount("hours", null, 60)).rejects.toThrow(/fkey/);
   });
 });
+
+describe("a Policy's Full-time week and Pro-rate setting", () => {
+  /** Sets the Default's Full-time week as the App's role does. */
+  const setDefault = (days: number | null, minutes: number | null) =>
+    sql`update policies set full_time_week_days = ${days}, full_time_week_minutes = ${minutes} where country is null`.execute(
+      app,
+    );
+
+  it("takes days a week and hours a week together, or neither", async () => {
+    await setDefault(5, 2250);
+    await setDefault(7, 7 * 1440);
+    await setDefault(null, null);
+
+    await expect(setDefault(5, null)).rejects.toThrow(
+      /policies_full_time_week_check/,
+    );
+    await expect(setDefault(null, 2250)).rejects.toThrow(
+      /policies_full_time_week_check/,
+    );
+  });
+
+  it("refuses days outside 1 to 7, or more minutes than its days hold", async () => {
+    await expect(setDefault(0, 60)).rejects.toThrow(/check/);
+    await expect(setDefault(8, 60)).rejects.toThrow(/check/);
+    await expect(setDefault(2, 2 * 1440 + 1)).rejects.toThrow(
+      /policies_full_time_week_check/,
+    );
+    await expect(setDefault(5, 0)).rejects.toThrow(
+      /policies_full_time_week_check/,
+    );
+  });
+
+  it("sets Pro-rate on the Default's Types that count, leaving the rest to inherit", async () => {
+    const types = await owner
+      .selectFrom("policyTypes")
+      .innerJoin("policies", "policies.id", "policyTypes.policyId")
+      .select(["policies.country", "policyTypes.counts", "policyTypes.proRate"])
+      .execute();
+
+    expect(types.length).toBeGreaterThan(0);
+    for (const { country, counts, proRate } of types) {
+      expect(proRate).toBe(country === null && counts ? true : null);
+    }
+  });
+});

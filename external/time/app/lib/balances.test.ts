@@ -1195,6 +1195,44 @@ describe("How an Entitlement is made up", () => {
     ]);
   });
 
+  it("says how Working patterns pro-rate it, period by period", () => {
+    const pattern = {
+      id: "p1",
+      from: "2026-07-01",
+      weeks: 1,
+      minutes: [480, 480, 480, 0, 0, 0, 0],
+    };
+    const fullTimeWeek = { days: 5, minutes: 2400 };
+    expect(
+      madeUpText(
+        "Annual leave",
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: { startDate: "2020-03-01" },
+          proRateBy: { patterns: [pattern], fullTimeWeek },
+        }),
+      ),
+    ).toEqual([
+      "The Policy gives 25 days of Annual leave a Leave year.",
+      "Pro-rated by Working pattern against the Full-time week, at 100% from 1 Jan 2026 and 60% from 1 Jul 2026, it comes to 20 days, rounded up once to the nearest half day.",
+    ]);
+    expect(
+      madeUpText(
+        "Annual leave",
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: { startDate: "2026-07-01" },
+          proRateBy: { patterns: [pattern], fullTimeWeek },
+        }),
+      ),
+    ).toEqual([
+      "The Policy gives 25 days of Annual leave a Leave year.",
+      "Pro-rated by Working pattern against the Full-time week, at 60% from the Start date, 1 Jul 2026, it comes to 8 days, rounded up once to the nearest half day.",
+    ]);
+  });
+
   it("says what pro-rating comes to, and why", () => {
     expect(
       madeUpText(

@@ -15,7 +15,11 @@ import {
 } from "./effective-policy.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import { worksOn } from "./working-days.ts";
-import type { WorkingPattern } from "./working-patterns.ts";
+import {
+  lengthUnder,
+  patternOn,
+  type WorkingPattern,
+} from "./working-patterns.ts";
 
 /**
  * What a Worker's Floating Holidays are counted from: their Country and
@@ -45,8 +49,37 @@ export interface HeldHolidays {
 export function floatingHolidaysCount(
   held: HeldHolidays,
   bounds: LeaveYearBounds,
-  { startDate, leavingDate }: Employment,
+  employment: Employment,
 ): number {
+  return floatingHolidayDates(held, bounds, employment).size;
+}
+
+/**
+ * What a Worker's Floating Holidays in the Leave year `bounds` add in a
+ * Type counted in hours, in minutes: each one's length on its day (as
+ * `floatingHolidaysCount` finds them), by the Working pattern in force on
+ * it, or `standardDay` minutes with none.
+ */
+export function floatingHolidaysMinutes(
+  held: HeldHolidays,
+  bounds: LeaveYearBounds,
+  employment: Employment,
+  standardDay: number,
+): number {
+  let minutes = 0;
+  for (const date of floatingHolidayDates(held, bounds, employment)) {
+    const pattern = patternOn(held.patterns ?? [], date);
+    minutes += pattern ? lengthUnder(pattern, date) : standardDay;
+  }
+  return minutes;
+}
+
+/** The dates of `floatingHolidaysCount`'s Holidays. */
+function floatingHolidayDates(
+  held: HeldHolidays,
+  bounds: LeaveYearBounds,
+  { startDate, leavingDate }: Employment,
+): Set<string> {
   const from = startDate > bounds.start ? startDate : bounds.start;
   const to =
     leavingDate != null && leavingDate < bounds.end ? leavingDate : bounds.end;
@@ -64,7 +97,7 @@ export function floatingHolidaysCount(
       }
     }
   }
-  return dates.size;
+  return dates;
 }
 
 /**

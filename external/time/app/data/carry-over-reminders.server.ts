@@ -21,10 +21,12 @@ import {
   nearExpiry,
   reminderLead,
 } from "../lib/carry-overs.ts";
+import { amountIn } from "../lib/average-working-day.ts";
 import { addDays } from "../lib/days.ts";
 import {
   effectivePolicy,
   type EffectivePolicy,
+  proRateByOf,
 } from "../lib/effective-policy.ts";
 import { floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
@@ -378,7 +380,12 @@ async function unusedOf(
     .filter((day) => day.typeId === typeId)
     .map((day) =>
       unit === "hours"
-        ? { ...day, amount: day.minutes ?? day.amount * standardDay }
+        ? {
+            ...day,
+            amount:
+              day.minutes ??
+              amountIn(day.amount, "days", "hours", averageOn(day.date)),
+          }
         : day,
     );
   const holidays = held.get(workerId);
@@ -397,6 +404,10 @@ async function unusedOf(
     unit,
     standardDay,
     averageOn,
+    ...(holidays &&
+      counting?.proRate !== false && {
+        proRateBy: proRateByOf(policy, holidays),
+      }),
   });
   const index = (entitlement.carryOvers ?? []).findIndex(
     ({ id }) => id === carryOver.id,

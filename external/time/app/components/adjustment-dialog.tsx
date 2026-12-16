@@ -141,7 +141,11 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
         </Entry>
         {made.floatingHolidays !== undefined && (
           <Entry label="Floating Holidays" days={signed(made.floatingHolidays)}>
-            {floatingText(made.floatingHolidays, made.proRated !== undefined)}
+            {floatingText(
+              made.floatingHolidays,
+              made.proRated?.from !== undefined ||
+                made.proRated?.to !== undefined,
+            )}
           </Entry>
         )}
         {carryOvers.length === 0 ? (

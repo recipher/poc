@@ -1341,13 +1341,20 @@ describe("Open Absence", () => {
       state: "approved",
       date,
       amount: 1,
-      minutes: 480,
+    });
+    // Rows written as the server a deploy behind wrote them have no
+    // minutes: a Balance in hours converts them at the average working day.
+    const sickWritten = (date: string, amount = 1) => ({
+      typeId: sickness.id,
+      state: "recorded",
+      date,
+      amount,
     });
     expect(
       await data.standingDays(catalina.id, "2026-06-02", "2026-06-30", today),
     ).toEqual([
-      sick("2026-06-02"),
-      sick("2026-06-03", 0.5),
+      sickWritten("2026-06-02"),
+      sickWritten("2026-06-03", 0.5),
       sick("2026-06-04"),
       sick("2026-06-05"),
       sick("2026-06-08"),

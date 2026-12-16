@@ -190,8 +190,10 @@ describe("a Balance converting an Adjustment in the other unit", () => {
 
     await set(policy.id, type.id, counted("hours", 9000));
 
+    // 150h pro-rated to 30h of 40h from 5 January: 9000 × (4 + 361 ×
+    // 3/4) ÷ 365 = 6774.7, up to 6775; the Adjustment whole.
     expect(await balance2026(lan.id, type.id)).toMatchObject({
-      entitlement: { days: 9000 + 900 },
+      entitlement: { days: 6775 + 900 },
     });
   });
 

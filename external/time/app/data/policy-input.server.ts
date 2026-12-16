@@ -17,7 +17,9 @@ import {
   settingsFields,
   settingsValues,
   timesheetStates,
+  isFullTimeWeek,
   isStandardDay,
+  type FullTimeWeek,
   units,
   windowCloseUnits,
   type ArrivalUnit,
@@ -163,7 +165,9 @@ const wholeIn = (value: number | undefined, least: number, most: number) =>
  * a Type counted per Arrival, `approval` ticked or not and `backdating`
  * `none`, `days` with `backdatingDays`, or `unlimited`; per Leave year,
  * its `allowance`, 0 allowed, its carry-over rule and its protecting
- * Types, a field for each by `protectorField`; per Arrival, its
+ * Types, a field for each by `protectorField`, and, where `proRateShown`
+ * says the form has it, whether it's pro-rated by Working pattern
+ * (`proRate` ticked); per Arrival, its
  * Allowance (unless `noLimit`), another for two or more children (when
  * `several`), Window and most Blocks (when `blocksLimited`). A Type
  * counted per Arrival always needs approval and is backdated without
@@ -190,6 +194,8 @@ export const typeSettingsInput = z
       carryOverCapMinutes: typedNumber,
       carryOverExpiry: z.string().optional(),
       deficitCarries: ticked,
+      proRate: ticked,
+      proRateShown: ticked,
       arrivalUnit: z.enum(arrivalUnits).optional(),
       noLimit: ticked,
       arrivalAllowance: typedNumber,
@@ -307,6 +313,9 @@ export const typeSettingsInput = z
               per: "leaveYear",
               ...(unit === "hours" && { unit }),
               allowance: allowance!,
+              // Only where the dialog showed it, so a form without it
+              // leaves it to the layer above.
+              ...(input.proRateShown && { proRate: input.proRate }),
               carryOver: {
                 ...(input.carriesOver
                   ? {
@@ -489,6 +498,40 @@ export const standardDayInput = z
     }
     return total;
   });
+
+/**
+ * What an Administrator submits to set a Policy's Full-time week: days a
+ * week, whole from 1 to 7, and hours a week as whole hours and minutes up
+ * to 59, more than 0 and at most 24h for each day; or all blank, `null`,
+ * to leave both to the layer above.
+ */
+export const fullTimeWeekInput = z
+  .object({
+    days: z.string().optional(),
+    hours: z.string().optional(),
+    minutes: z.string().optional(),
+  })
+  .transform(
+    ({ days = "", hours = "", minutes = "" }, ctx): FullTimeWeek | null => {
+      if ([days, hours, minutes].every((text) => text.trim() === "")) {
+        return null;
+      }
+      // Blank as none; anything but a whole number as no number at all.
+      const whole = (text: string) =>
+        text.trim() === "" ? 0 : /^\d+$/.test(text.trim()) ? Number(text) : NaN;
+      const m = whole(minutes);
+      const week = { days: whole(days), minutes: whole(hours) * 60 + m };
+      if (!(m <= 59) || !isFullTimeWeek(week)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["fullTimeWeek"],
+          message: messages.fullTimeWeek,
+        });
+        return z.NEVER;
+      }
+      return week;
+    },
+  );
 
 /** `text` parsed as JSON, or `undefined` when it isn't. */
 function json(text: unknown) {

@@ -17,6 +17,7 @@ import { sumText } from "../lib/balances";
 import {
   doesNotCount,
   entrySummary,
+  fullTimeWeekText,
   familyNames,
   holidaysText,
   isFamily,
@@ -100,6 +101,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     windowClosesUnit = null,
     mostBlocks = null,
     protectedBy,
+    proRate,
   } = value as Record<string, unknown>;
   if (
     typeof approval !== "boolean" ||
@@ -149,6 +151,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                   deficitCarries: carryOverDeficit === true,
                   protectedBy: changedProtectorsOf(protectedBy),
                 },
+                ...(proRate === false && { proRate }),
               }
             : doesNotCount,
     },
@@ -225,6 +228,18 @@ function fieldsOf({
           : typeof value === "number"
             ? durationText(value)
             : rawValue(value),
+    },
+    fullTimeWeek: {
+      label: "Full-time week",
+      format: (value) => {
+        if (value === null || value === undefined) {
+          return "From the layer above";
+        }
+        const { days, minutes } = value as Record<string, unknown>;
+        return typeof days === "number" && typeof minutes === "number"
+          ? fullTimeWeekText({ days, minutes }, 0)
+          : rawValue(value);
+      },
     },
     name: { label: "Name" },
     family: {

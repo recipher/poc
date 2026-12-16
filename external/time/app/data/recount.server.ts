@@ -292,7 +292,8 @@ const totalOf = (days: readonly { amount: number }[]) =>
  * pattern changed`, and `Time off changed` in the outbox, keeping its
  * state; Open Absence, whose days have no total yet, just has its rows
  * rewritten through its last write. The Carry-overs of the closed Leave
- * years whose days changed are fixed again. Call it after the change,
+ * years the span reaches are fixed again, as the pattern pro-rates their
+ * Allowances. Call it after the change,
  * under the Worker's lock, their Open Absence written up to `today` first.
  * Resolves to how many Time off it announced.
  */
@@ -417,14 +418,20 @@ export async function recountPatternSpan(
     });
     announced += 1;
   }
-  if (latest !== undefined) {
-    await fixCarryOversAgain(trx, {
-      workerId,
-      from,
-      to: latest,
-      cause: carryOverCauses.workingPatternChanged,
-      today,
-    });
-  }
+  // The pattern pro-rates the Allowances of the whole span too, so every
+  // closed Leave year it reaches is fixed again, days changed or not.
+  const spanEnd = to === null ? undefined : addDays(to, -1);
+  await fixCarryOversAgain(trx, {
+    workerId,
+    from,
+    to:
+      spanEnd === undefined
+        ? "9999-12-31"
+        : latest !== undefined && latest > spanEnd
+          ? latest
+          : spanEnd,
+    cause: carryOverCauses.workingPatternChanged,
+    today,
+  });
   return announced;
 }

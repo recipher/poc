@@ -14,6 +14,28 @@ export const mostStandardDay = 24 * 60;
 export const isStandardDay = (minutes: number) =>
   Number.isInteger(minutes) && minutes > 0 && minutes <= mostStandardDay;
 
+/**
+ * What a Policy takes as full-time (Time v5): days a week, 1 to 7, and
+ * hours a week, in minutes, at most a whole day for each of them. A
+ * Working pattern is measured against it to pro-rate an Allowance.
+ */
+export interface FullTimeWeek {
+  days: number;
+  minutes: number;
+}
+
+/**
+ * Whether `days` and `minutes` may be a Full-time week: whole days from 1
+ * to 7, and whole minutes more than 0, at most `days` × 24h.
+ */
+export const isFullTimeWeek = ({ days, minutes }: FullTimeWeek) =>
+  Number.isInteger(days) &&
+  days >= 1 &&
+  days <= 7 &&
+  Number.isInteger(minutes) &&
+  minutes > 0 &&
+  minutes <= days * mostStandardDay;
+
 /** The two Families of time off, as `types.family` stores them. */
 export const families = ["leave", "absence"] as const;
 
@@ -168,6 +190,9 @@ export interface ArrivalSetting {
  * count per Arrival has a `unit`, days where it's missing: the Allowance
  * and cap are in whole and half days, or whole minutes in hours. One that
  * doesn't count may leave it `null`, to the layer above (`resolveType`).
+ * One that counts per Leave year is pro-rated by a Worker's Working
+ * patterns (`proRate`) unless it says `false`; `null` or missing leaves it
+ * to the layer above, and pro-rates where none says.
  */
 export type Counting =
   | { per: "none"; unit?: DayUnit | null }
@@ -176,6 +201,7 @@ export type Counting =
       unit?: DayUnit;
       allowance: number;
       carryOver: CarryOverRule;
+      proRate?: boolean | null;
     }
   | ({ per: "arrival" } & ArrivalSetting);
 
@@ -620,12 +646,12 @@ export function entrySummary(
   const settings = `${allowanceText(entry)}, ${approvalText(entry).toLowerCase()}, ${backdatingText(entry).toLowerCase()}`;
   return byCounting(entry.counting, {
     none: () => settings,
-    leaveYear: ({ carryOver, unit }) =>
+    leaveYear: ({ carryOver, unit, proRate }) =>
       `${settings}, ${carryOverText(carryOver, ", ", unit).toLowerCase()}${
         carryOver.protectedBy.length === 0
           ? ""
           : `, its Protected days kept by ${protectedDaysText(carryOver.protectedBy, typeName)}`
-      }`,
+      }${proRate === false ? ", not pro-rated" : ""}`,
     // Approval and backdating are fixed for it, so go unsaid.
     arrival: (setting) =>
       `${allowanceText(entry)}, ${windowText(setting.window).toLowerCase()}, ${blocksText(setting)}`,
@@ -803,6 +829,67 @@ export function standardDayEffect(typesInHours: readonly string[]) {
 /** The fields of the form that sets a Policy's Standard day. */
 export const standardDayFields = ["standardDay"] as const;
 
+/** The fields of the form that sets a Policy's Full-time week. */
+export const fullTimeWeekFields = ["fullTimeWeek"] as const;
+
+/**
+ * A Full-time week as the grid says it: "5 days, 37h 30m", or, where no
+ * Policy sets one, "Working week × 8h", by the Standard day `standardDay`.
+ */
+export const fullTimeWeekText = (
+  fullTimeWeek: FullTimeWeek | null,
+  standardDay: number,
+) =>
+  fullTimeWeek
+    ? `${daysText(fullTimeWeek.days)}, ${hoursText(fullTimeWeek.minutes)}`
+    : `Working week × ${hoursText(standardDay)}`;
+
+/** Whether a Type that counts per Leave year is pro-rated, as its cell says it. */
+export const proRateText = (proRate: boolean | null | undefined) =>
+  proRate === false ? "Not pro-rated" : "Pro-rated by Working pattern";
+
+/** The part-time Worker the Type dialog works its pro-rating example for. */
+const partTimer = { text: "Mon–Thu, 7h 30m a day", days: 4, minutes: 1800 };
+
+/**
+ * What pro-rating gives a part-time Worker (Mon to Thu, 7h 30m a day) of
+ * `allowance` in `unit`, as the Type dialog says it, against the Policy's
+ * `fullTimeWeek`, or where none is set a Working week of Monday to Friday
+ * at the Standard day `standardDay`; or that nobody's is pro-rated.
+ */
+export function proRateExample({
+  proRate,
+  allowance,
+  unit,
+  fullTimeWeek,
+  standardDay,
+}: {
+  proRate: boolean;
+  allowance: number | undefined;
+  unit: DayUnit;
+  fullTimeWeek: FullTimeWeek | null;
+  standardDay: number;
+}) {
+  if (!proRate) {
+    return "Every Worker gets the whole Allowance, whatever their Working pattern.";
+  }
+  const against = `Against the Full-time week (${fullTimeWeekText(fullTimeWeek, standardDay)})`;
+  if (allowance === undefined) return `${against}.`;
+  const week = fullTimeWeek ?? { days: 5, minutes: 5 * standardDay };
+  const ratio = Math.min(
+    1,
+    unit === "hours"
+      ? partTimer.minutes / week.minutes
+      : partTimer.days / week.days,
+  );
+  const parts = unit === "hours" ? 1 : 2;
+  const share = Math.ceil(allowance * parts * ratio - 1e-9) / parts;
+  const where = fullTimeWeek
+    ? ""
+    : ", where the Working week is Monday to Friday";
+  return `${against}: a Worker on ${partTimer.text}${where}, gets ${amountText(share, unit)} of ${amountText(allowance, unit)}.`;
+}
+
 /** The fields of the form that sets a Policy's Timesheet. */
 export const timesheetFields = ["timesheet", "timesheetFrom"] as const;
 
@@ -834,6 +921,8 @@ export const policyMessages = {
   timesheet: "Choose Off, Optional or Required",
   timesheetFrom: "Give the date it applies from",
   standardDay: "Give whole hours and minutes, more than 0 and at most 24h",
+  fullTimeWeek:
+    "Give both: 1 to 7 days a week, and more than 0 hours, at most 24h a day",
 } as const;
 
 /** What a name already taken says, naming whether its holder is Archived. */

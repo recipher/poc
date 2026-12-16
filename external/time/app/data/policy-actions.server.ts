@@ -8,6 +8,7 @@ import {
   timesheetFields,
   leaveYearFields,
   standardDayFields,
+  fullTimeWeekFields,
   settingsFields,
   typeFields,
   typeNameTaken,
@@ -29,6 +30,7 @@ import {
   leaveYearInput,
   policySetupInput,
   standardDayInput,
+  fullTimeWeekInput,
   renameTypeInput,
   typeSettingsInput,
 } from "./policy-input.server";
@@ -46,8 +48,9 @@ const refusals = {
     "An Account Policy may raise its Country’s Timesheet, never lower it",
   standardDayRequired: "The Default Policy always has a Standard day",
   standardDayOutOfRange: policyMessages.standardDay,
+  fullTimeWeekOutOfRange: policyMessages.fullTimeWeek,
   notEmpty:
-    "Only an empty Policy can be removed: hand back its Types, Leave year, Holidays, Timesheet and Standard day, and remove its Account Policies, first",
+    "Only an empty Policy can be removed: hand back its Types, Leave year, Holidays, Timesheet, Standard day and Full-time week, and remove its Account Policies, first",
 } as const;
 
 /** A form's answer, without its `intent`. */
@@ -241,6 +244,14 @@ const writes: Record<string, Write> = {
     return answerOf(
       await policies.setStandardDay(policyId, parsed.data, today),
     );
+  },
+  async "set-full-time-week"(policies, values, policyId) {
+    const parsed = fullTimeWeekInput.safeParse(values);
+    if (!parsed.success) {
+      return { errors: fieldErrors(parsed.error, fullTimeWeekFields) };
+    }
+    if (!policyId) return policyGone;
+    return answerOf(await policies.setFullTimeWeek(policyId, parsed.data));
   },
   async "remove-policy"(policies, _values, policyId) {
     if (!policyId) return policyGone;

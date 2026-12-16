@@ -296,6 +296,7 @@ export function PolicySetupWizard({
     accountId,
     name: title,
     standardDay: null,
+    fullTimeWeek: null,
     ...setup,
   };
   const stack = [...parentStack, policy];

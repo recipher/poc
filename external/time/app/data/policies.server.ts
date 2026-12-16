@@ -31,11 +31,13 @@ import {
 import {
   byCounting,
   countsInHours,
+  isFullTimeWeek,
   isStandardDay,
   policyName,
   timesheetLower,
   type Backdating,
   type Family,
+  type FullTimeWeek,
   type Holidays,
   type HolidaysKind,
   type LeaveYear,
@@ -157,6 +159,17 @@ export type SetStandardDayResult = Result<
 >;
 
 /**
+ * What setting a Policy's Full-time week did: gave the Policy as it is
+ * now, or refused it because there's no such Policy (`notFound`), or
+ * because it isn't 1 to 7 whole days with whole minutes more than 0 and at
+ * most a day for each (`fullTimeWeekOutOfRange`).
+ */
+export type SetFullTimeWeekResult = Result<
+  Policy,
+  "notFound" | "fullTimeWeekOutOfRange"
+>;
+
+/**
  * What withdrawing a Type in a Policy did: as setting one does, or refused
  * because only a Country Policy withdraws a Type (`notCountryPolicy`).
  */
@@ -242,6 +255,11 @@ export interface Policy {
    * Default always has one.
    */
   standardDay: number | null;
+  /**
+   * What it takes as full-time, to pro-rate an Allowance by Working
+   * pattern, or `null` to leave it to the layer above.
+   */
+  fullTimeWeek: FullTimeWeek | null;
 }
 
 /** A Policy as the list of Policies shows it. */
@@ -478,6 +496,19 @@ export interface PoliciesData {
     minutes: number | null,
     today: string,
   ): Promise<SetStandardDayResult>;
+  /**
+   * Sets what the Policy with `policyId` takes as full-time, days a week
+   * and hours a week together, or with `null` leaves both to the layer
+   * above, by the User: one Edited Change on the Policy, its
+   * `fullTimeWeek` field, and the Policy a version on. Nothing is stored
+   * of what it pro-rates, so every Allowance it reaches moves at once and
+   * nothing is Recounted. The Full-time week it has already writes
+   * nothing.
+   */
+  setFullTimeWeek(
+    policyId: string,
+    fullTimeWeek: FullTimeWeek | null,
+  ): Promise<SetFullTimeWeekResult>;
 }
 
 /** Each route's `PoliciesData`, which the root middleware sets for the request. */
@@ -558,6 +589,7 @@ interface StoredCounting {
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
+  proRate: boolean | null;
 }
 
 /** The per-Arrival columns of a row that doesn't count per Arrival. */
@@ -620,8 +652,9 @@ function storedSettings({ approval, backdating, counting }: TypeSettings) {
         allowanceMinutes: null,
         ...noCarryOverColumns,
         ...noArrival,
+        proRate: null,
       }),
-      leaveYear: ({ unit = "days", allowance, carryOver }) => {
+      leaveYear: ({ unit = "days", allowance, carryOver, proRate = null }) => {
         const allowed = storedAmount(unit, allowance);
         const cap = storedAmount(unit, carryOver.cap);
         return {
@@ -634,6 +667,7 @@ function storedSettings({ approval, backdating, counting }: TypeSettings) {
           carryOverExpiryMonths: carryOver.expiryMonths,
           carryOverDeficit: carryOver.deficitCarries,
           ...noArrival,
+          proRate,
         };
       },
       arrival: (setting) => {
@@ -657,6 +691,7 @@ function storedSettings({ approval, backdating, counting }: TypeSettings) {
           windowCloses: setting.window.closes.count,
           windowClosesUnit: setting.window.closes.unit,
           mostBlocks: setting.mostBlocks,
+          proRate: null,
         };
       },
     }),
@@ -675,6 +710,7 @@ const withdrawnRow = {
   allowanceMinutes: null,
   ...noCarryOverColumns,
   ...noArrival,
+  proRate: null,
 };
 
 /** A stored `numeric` as a number, or `null`. */
@@ -723,6 +759,7 @@ function changeValueOf(entry: PolicyEntry | undefined) {
     windowCloses,
     windowClosesUnit,
     mostBlocks,
+    proRate,
   } = storedSettings(entry);
   const protectedBy = protectorsIn(entry);
   // A Type counting in days, as every one did before a unit, reads as it
@@ -759,6 +796,9 @@ function changeValueOf(entry: PolicyEntry | undefined) {
           windowClosesUnit,
           mostBlocks,
         }),
+    // Only where it says, so a Change of one that leaves it reads as it
+    // did before there was a Pro-rate setting.
+    ...(proRate !== null && { proRate }),
     ...(protectedBy.length > 0 && {
       // By id, as they're read back, so the same ones write nothing.
       protectedBy: protectedBy
@@ -781,6 +821,8 @@ const policyChangeFields = ({
   timesheet,
   timesheetFrom,
   standardDayMinutes,
+  fullTimeWeekDays,
+  fullTimeWeekMinutes,
   removed,
 }: PolicyRow) => ({
   id,
@@ -792,6 +834,10 @@ const policyChangeFields = ({
   holidays: holidaysOf({ holidays, holidaysTypeId }),
   timesheet: timesheetOf({ timesheet, timesheetFrom }),
   standardDay: standardDayMinutes,
+  // Only where it's set, so a Change that leaves it reads as it did before.
+  ...(fullTimeWeekDays !== null && {
+    fullTimeWeek: { days: fullTimeWeekDays, minutes: fullTimeWeekMinutes },
+  }),
   removed,
 });
 
@@ -888,6 +934,8 @@ export function createPoliciesData(
       timesheet?: TimesheetState | null;
       timesheetFrom?: string | null;
       standardDayMinutes?: number | null;
+      fullTimeWeekDays?: number | null;
+      fullTimeWeekMinutes?: number | null;
       removed?: boolean;
     } = {},
   ) {
@@ -1668,6 +1716,7 @@ export function createPoliciesData(
             current.holidays !== null ||
             current.timesheet !== null ||
             current.standardDayMinutes !== null ||
+            current.fullTimeWeekDays !== null ||
             setsType ||
             accountsUnder
           ) {
@@ -1818,6 +1867,28 @@ export function createPoliciesData(
       return db
         .transaction()
         .execute((trx) => setTimesheetIn(trx, policyId, timesheet));
+    },
+
+    async setFullTimeWeek(policyId, fullTimeWeek) {
+      if (!ulid.test(policyId)) return { ok: false, failure: "notFound" };
+      if (fullTimeWeek !== null && !isFullTimeWeek(fullTimeWeek)) {
+        return { ok: false, failure: "fullTimeWeekOutOfRange" };
+      }
+      return db.transaction().execute(async (trx) => {
+        const current = await lockedPolicy(trx, policyId);
+        if (!current) return { ok: false, failure: "notFound" } as const;
+        const set = {
+          fullTimeWeekDays: fullTimeWeek?.days ?? null,
+          fullTimeWeekMinutes: fullTimeWeek?.minutes ?? null,
+        };
+        if (
+          set.fullTimeWeekDays !== current.fullTimeWeekDays ||
+          set.fullTimeWeekMinutes !== current.fullTimeWeekMinutes
+        ) {
+          await recordPolicyEdit(trx, current, {}, {}, set);
+        }
+        return { ok: true, value: await readPolicy(trx, policyId) } as const;
+      });
     },
 
     async setStandardDay(policyId, minutes, today) {

@@ -30,10 +30,18 @@ import {
 import { dayMonthText, dayNumber, fullDayText, shortDayText } from "./days.ts";
 import {
   floatingHolidaysCount,
+  floatingHolidaysMinutes,
   type FloatingInto,
   type HeldHolidays,
 } from "./floating-holidays.ts";
 import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
+import {
+  periodsOf,
+  proRatedAmount,
+  type ProRateBy,
+  type ProRatedPeriod,
+  ratioOver,
+} from "./pro-rating.ts";
 import { standardDayMinutes } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 import {
@@ -41,6 +49,7 @@ import {
   type CarryOverRule,
   amountText,
   type DayUnit,
+  type FullTimeWeek,
   daysText,
   hoursText,
   type LeaveYear,
@@ -70,6 +79,15 @@ export interface ProRating {
   days: number;
   /** The calendar days in the whole Leave year. */
   of: number;
+  /**
+   * Where Working patterns pro-rate it: each period from `from` to `to`
+   * (or the year's bounds), split at each pattern's date, with its ratio,
+   * and their ratio together, weighted by days (`ratioOver`). The
+   * Allowance × each ratio × its share of the year's days, summed, is
+   * rounded up once.
+   */
+  periods?: ProRatedPeriod[];
+  ratio?: number;
 }
 
 /**
@@ -210,6 +228,7 @@ export function entitlementOf({
   held,
   unit = "days",
   standardDay = standardDayMinutes,
+  proRateBy,
   averageOn = averageWorkingDays([], standardDay),
 }: {
   allowance: number;
@@ -222,11 +241,16 @@ export function entitlementOf({
   held?: HeldHolidays;
   /**
    * What the Allowance and days are in: in hours, minutes, pro-rating
-   * rounding up to a whole minute, and each Floating Holiday `standardDay`
-   * long.
+   * rounding up to a whole minute, and each Floating Holiday its length on
+   * the day, `standardDay` long without a Working pattern.
    */
   unit?: DayUnit;
   standardDay?: number;
+  /**
+   * The Working patterns and Full-time week it's pro-rated by, where its
+   * Type pro-rates: none, a ratio of 1 throughout.
+   */
+  proRateBy?: ProRateBy;
   /**
    * The Worker's average working day on each date, which Adjustments and
    * Carry-overs in the other unit are converted at: the Standard day
@@ -247,14 +271,24 @@ export function entitlementOf({
     bounds,
     employment,
     unit,
+    proRateBy,
   );
-  const holidays = closed
-    ? closed.floatingHolidays
-    : held && floatingHolidaysCount(held, bounds, employment);
-  const floatingHolidays =
-    holidays === undefined || unit === "days"
-      ? holidays
-      : holidays * standardDay;
+  // Counted, in hours each its length on the day; a closed year's as its
+  // Carry-over stored their count, in hours at the average working day
+  // on its last day.
+  const floatingHolidays = closed
+    ? closed.floatingHolidays === undefined || unit === "days"
+      ? closed.floatingHolidays
+      : amountIn(
+          closed.floatingHolidays,
+          "days",
+          "hours",
+          averageOn(bounds.end),
+        )
+    : held &&
+      (unit === "hours"
+        ? floatingHolidaysMinutes(held, bounds, employment, standardDay)
+        : floatingHolidaysCount(held, bounds, employment));
   const proRated: Entitlement =
     floatingHolidays === undefined
       ? allowed
@@ -309,18 +343,26 @@ export function entitlementOf({
 
 /**
  * An Allowance pro-rated to the days employed, as `entitlementOf` says, in
- * `unit`: rounded up to a half day, or in hours to a minute.
+ * `unit`, and by Working pattern where `proRateBy` is given and a pattern
+ * is in force in them: the Allowance × each period's ratio × its share of
+ * the year's days, summed, rounded up once to a half day, or in hours to a
+ * minute.
  */
 function proRatedOf(
   allowance: number,
   bounds: LeaveYearBounds,
   { startDate, leavingDate }: Employment,
   unit: DayUnit,
+  proRateBy?: ProRateBy,
 ): Entitlement {
   const from = startDate > bounds.start ? startDate : undefined;
   const to =
     leavingDate != null && leavingDate < bounds.end ? leavingDate : undefined;
-  if (from === undefined && to === undefined) {
+  const periods = proRateBy
+    ? periodsOf(from ?? bounds.start, to ?? bounds.end, proRateBy, unit)
+    : [];
+  const patterned = periods.some(({ patternId }) => patternId !== null);
+  if (from === undefined && to === undefined && !patterned) {
     return { allowance, days: allowance };
   }
   const of = dayNumber(bounds.end) - dayNumber(bounds.start) + 1;
@@ -328,10 +370,17 @@ function proRatedOf(
     0,
     dayNumber(to ?? bounds.end) - dayNumber(from ?? bounds.start) + 1,
   );
+  const worked = patterned
+    ? periods.reduce((total, period) => total + period.days * period.ratio, 0)
+    : days;
   // Rounded up in half days (or minutes), whole numbers, so nothing else
-  // is rounded.
+  // is rounded. A hair under a whole part is taken as it, so a ratio's
+  // float error never adds one.
   const parts = unit === "hours" ? 1 : 2;
-  const rounded = Math.ceil((allowance * parts * days) / of);
+  const rounded = Math.max(
+    0,
+    Math.ceil((allowance * parts * worked) / of - 1e-9),
+  );
   return {
     allowance,
     days: rounded / parts,
@@ -340,6 +389,7 @@ function proRatedOf(
       ...(to !== undefined ? { to } : {}),
       days,
       of,
+      ...(patterned ? { periods, ratio: ratioOver(periods) } : {}),
     },
   };
 }
@@ -414,6 +464,7 @@ export function balancesOf({
   floatingInto,
   standardDay = standardDayMinutes,
   patterns = [],
+  fullTimeWeek,
 }: {
   leaveYear: LeaveYear;
   types: readonly {
@@ -444,13 +495,21 @@ export function balancesOf({
   standardDay?: number;
   /**
    * Their Working patterns, which with `standardDay` give the average
-   * working day that Adjustments and Carry-overs in the other unit are
-   * converted at.
+   * working day that Adjustments, Carry-overs and counted days without
+   * their minutes in the other unit are converted at, and, with their
+   * `fullTimeWeek` (`proRateByOf`), pro-rate each Type that counts per
+   * Leave year and doesn't say not. Without a Full-time week, nothing is
+   * pro-rated by pattern.
    */
-  patterns?: readonly Pick<WorkingPattern, "from" | "minutes">[];
+  patterns?: readonly WorkingPattern[];
+  fullTimeWeek?: FullTimeWeek;
 }): Balance[] {
   const bounds = leaveYearBounds(leaveYear, year);
   const averageOn = averageWorkingDays(patterns, standardDay);
+  const proRateBy: ProRateBy | undefined = fullTimeWeek && {
+    patterns,
+    fullTimeWeek,
+  };
   return types.flatMap(({ type, settings }) => {
     const counting = byCounting(settings.counting, {
       none: () => undefined,
@@ -459,10 +518,16 @@ export function balancesOf({
     });
     if (!counting) return [];
     const unit = counting.unit ?? "days";
-    // Each day as its unit counts it.
+    // Each day as its unit counts it, one without its minutes converted
+    // at the average working day.
     const counted = (day: StandingDay) =>
       unit === "hours"
-        ? { ...day, amount: day.minutes ?? day.amount * standardDay }
+        ? {
+            ...day,
+            amount:
+              day.minutes ??
+              amountIn(day.amount, "days", "hours", averageOn(day.date)),
+          }
         : day;
     const own = days.filter(({ typeId }) => typeId === type.id).map(counted);
     const carried = carryOvers
@@ -479,6 +544,7 @@ export function balancesOf({
       unit,
       standardDay,
       averageOn,
+      ...(proRateBy && counting.proRate !== false ? { proRateBy } : {}),
     });
     let taken = 0;
     let booked = 0;
@@ -498,7 +564,7 @@ export function balancesOf({
           (leavingDate === null || leavingDate > bounds.end)
         ? forecastOf(
             left,
-            counting.carryOver,
+            proRatedRule(counting.carryOver, entitlement, unit),
             bounds,
             protectedAtEndOf(
               entitlement,
@@ -526,6 +592,22 @@ export function balancesOf({
       },
     ];
   });
+}
+
+/**
+ * `rule` with its cap pro-rated by the ratio Working patterns gave
+ * `entitlement`'s Allowance (`ProRating.ratio`), rounded up to a half day
+ * or a minute: as it is where they gave none. Its Protected days are
+ * never pro-rated.
+ */
+export function proRatedRule(
+  rule: CarryOverRule,
+  { proRated }: Pick<Entitlement, "proRated">,
+  unit: DayUnit = "days",
+): CarryOverRule {
+  const ratio = proRated?.ratio;
+  if (rule.cap === null || ratio === undefined || ratio === 1) return rule;
+  return { ...rule, cap: proRatedAmount(rule.cap, ratio, unit) };
 }
 
 /**
@@ -1040,7 +1122,12 @@ export function madeUpText(
     sentences.push(proRatedText(proRated, days, unit));
   }
   if (floatingHolidays !== undefined) {
-    sentences.push(floatingText(floatingHolidays, proRated !== undefined));
+    sentences.push(
+      floatingText(
+        floatingHolidays,
+        proRated?.from !== undefined || proRated?.to !== undefined,
+      ),
+    );
   }
   carryOvers.forEach((carryOver, index) => {
     sentences.push(...carriedText(carryOver, uses?.[index]));
@@ -1361,12 +1448,33 @@ export function yearEndText(
 /** What a forecast says it is. */
 const stands = "as the Policy stands";
 
-/** Why pro-rating brought an Allowance to `days`, in a sentence. */
+/**
+ * Why pro-rating brought an Allowance to `days`, in a sentence: by
+ * Working pattern, each period's ratio from its date, or by the Start date
+ * and Leaving date alone.
+ */
 export function proRatedText(
-  { from, to, days: of_, of }: ProRating,
+  { from, to, days: of_, of, periods }: ProRating,
   days: number,
   unit: DayUnit = "days",
 ) {
+  if (periods && periods.length > 0) {
+    const rates = periods.map(
+      (period, index) =>
+        `${Math.round(period.ratio * 100)}% from ${
+          index === 0 && from !== undefined
+            ? `the Start date, ${shortDayText(from)}`
+            : shortDayText(period.from)
+        }`,
+    );
+    const listed =
+      rates.length === 1
+        ? rates[0]!
+        : `${rates.slice(0, -1).join(", ")} and ${rates.at(-1)!}`;
+    const leaving =
+      to === undefined ? "" : ` to the Leaving date, ${shortDayText(to)}`;
+    return `Pro-rated by Working pattern against the Full-time week, at ${listed}${leaving}, it comes to ${amountText(days, unit)}, rounded up once to the nearest ${unit === "hours" ? "minute" : "half day"}.`;
+  }
   const start = from && `the Start date, ${shortDayText(from)}`;
   const leaving = to && `the Leaving date, ${shortDayText(to)}`;
   if (of_ === 0) {

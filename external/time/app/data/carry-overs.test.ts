@@ -406,8 +406,8 @@ describe("The carry_overs table", () => {
     );
   });
 
-  it("keeps the days carried the carry sum of what was left", async () => {
-    await expect(insert({ days: 2 })).rejects.toThrow(
+  it("keeps the days carried the carry sum of what was left, or under it as a pro-rated cap leaves them", async () => {
+    await expect(insert({ days: 4 })).rejects.toThrow(
       /carry_overs_carry_sum_check/,
     );
     await expect(insert({ leftOver: 7, days: 7 })).rejects.toThrow(
@@ -419,6 +419,12 @@ describe("The carry_overs table", () => {
     await expect(insert({ leftOver: 2.25, days: 2.25 })).rejects.toThrow(
       /carry_overs_(left_over|days)_check/,
     );
+    // 7 left, the cap of 5 pro-rated to 3.
+    await insert({ id: "01KH00000000000000000000C8", leftOver: 7, days: 3 });
+    await owner
+      .deleteFrom("carryOvers")
+      .where("id", "=", "01KH00000000000000000000C8")
+      .execute();
   });
 
   it("carries nothing at all, whatever was left, for a Worker no longer employed on the anchor day", async () => {

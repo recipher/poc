@@ -335,7 +335,8 @@ describe("the request form", () => {
     const said = within(counts).getByText("Counts");
     expect(said).toHaveTextContent("Counts 52h");
     const leaves = within(counts).getByText(
-      /^Leaves \d+h( \d+m)? of Annual leave\.$/,
+      // Whatever the Allowance pro-rated by the pattern leaves.
+      /^Leaves (\d+h)? ?(\d+m)? of Annual leave\.$/,
     );
     expect(
       said.compareDocumentPosition(columns) & Node.DOCUMENT_POSITION_FOLLOWING,

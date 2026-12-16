@@ -24,6 +24,7 @@ import {
   floatingHolidaysTrouble,
   resolveHolidays,
   resolveLeaveYear,
+  resolveFullTimeWeek,
   resolveStandardDay,
   resolveTimesheet,
   resolveType,
@@ -37,6 +38,8 @@ import {
   backdatingText,
   blocksText,
   carryOverText,
+  fullTimeWeekText,
+  proRateText,
   windowText,
   entrySummary,
   familyNames,
@@ -56,6 +59,7 @@ import {
   HolidaysDialog,
   LeaveYearDialog,
   ProtectedDaysDialog,
+  FullTimeWeekDialog,
   StandardDayDialog,
   TimesheetDialog,
   TypeNameDialog,
@@ -97,9 +101,17 @@ function EntryCell({
       </span>
       {byCounting<ReactNode>(resolved.settings.counting, {
         none: () => <ApprovalLine resolved={resolved} setHere={setHere} />,
-        leaveYear: ({ carryOver, unit }) => (
+        leaveYear: ({ carryOver, unit, proRate }) => (
           <>
             <ApprovalLine resolved={resolved} setHere={setHere} />
+            <span
+              className={cn(
+                "block text-xs",
+                setHere && "text-muted-foreground",
+              )}
+            >
+              {proRateText(proRate)}
+            </span>
             <span
               className={cn(
                 "block text-xs",
@@ -288,7 +300,13 @@ const protectedByIn = (resolved: Resolved | undefined) =>
 type Open =
   | { dialog: "settings" | "rename" | "protected-days"; type: Type }
   | {
-      dialog: "add" | "leave-year" | "standard-day" | "holidays" | "timesheet";
+      dialog:
+        | "add"
+        | "leave-year"
+        | "standard-day"
+        | "full-time-week"
+        | "holidays"
+        | "timesheet";
     }
   | undefined;
 
@@ -521,6 +539,52 @@ export function PolicyGrid({
                       </button>
                     ) : (
                       <span className={style}>{content}</span>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+            <tr>
+              <th
+                scope="row"
+                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left font-medium"
+              >
+                Full-time week
+              </th>
+              {stack.map((layer, index) => {
+                const upTo = stack.slice(0, index + 1);
+                const resolved = resolveFullTimeWeek(upTo);
+                const text = fullTimeWeekText(
+                  resolved.fullTimeWeek,
+                  resolveStandardDay(upTo).minutes,
+                );
+                const style = cn(
+                  cell,
+                  layer.fullTimeWeek
+                    ? "font-medium"
+                    : "text-muted-foreground/70",
+                );
+                const inherited = layer.fullTimeWeek
+                  ? undefined
+                  : resolved.from?.name;
+                return (
+                  <td
+                    key={layer.id}
+                    className={cn("border-b border-l p-0.5", column(layer))}
+                  >
+                    {own(layer) ? (
+                      <button
+                        type="button"
+                        className={cn(style, "hover:bg-muted")}
+                        aria-label={`Full-time week: ${text}${
+                          inherited ? `, from ${inherited}` : ""
+                        }`}
+                        onClick={() => setOpen({ dialog: "full-time-week" })}
+                      >
+                        {text}
+                      </button>
+                    ) : (
+                      <span className={style}>{text}</span>
                     )}
                   </td>
                 );
@@ -768,6 +832,7 @@ export function PolicyGrid({
             open={open.dialog === "settings"}
             onOpenChange={closing}
             standardDay={resolveStandardDay(stack).minutes}
+            fullTimeWeek={resolveFullTimeWeek(stack).fullTimeWeek}
           />
           <ProtectedDaysDialog
             type={open.type}
@@ -803,6 +868,19 @@ export function PolicyGrid({
         policy={policy}
         above={leaveYearAbove}
         open={open?.dialog === "leave-year"}
+        onOpenChange={closing}
+      />
+      <FullTimeWeekDialog
+        policy={policy}
+        above={
+          above.length > 0
+            ? {
+                ...resolveFullTimeWeek(above),
+                standardDay: resolveStandardDay(above).minutes,
+              }
+            : undefined
+        }
+        open={open?.dialog === "full-time-week"}
         onOpenChange={closing}
       />
       <StandardDayDialog
