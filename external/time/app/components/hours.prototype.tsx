@@ -11,6 +11,13 @@
  *   C: Shapes. "94 h 19 min", each day drawn at its length, the Leave year
  *      drawn split at the pattern's date.
  */
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@poc/ui/components/dialog";
 import { Button } from "@poc/ui/components/button";
 import {
   Popover,
@@ -297,7 +304,7 @@ function MinePage({ variant }: { variant: Variant }) {
         <Button>Request time off</Button>
       </header>
       <Balances variant={variant} />
-      <TimeOffList variant={variant} />
+      <CalendarSection variant={variant} />
     </div>
   );
 }
@@ -928,7 +935,243 @@ function TeamPage({ variant }: { variant: Variant }) {
         <h2 className="text-lg font-semibold">{worker} · Time off tab</h2>
         <p className="text-xs text-muted-foreground">(The Worker’s page in Team: the same Balances, as their Approver sees them.)</p>
         <Balances variant={variant} forApprover />
+        <CalendarSection variant={variant} forApprover />
       </section>
     </div>
+  );
+}
+
+// --------------------------------------------------------------- calendar
+
+/**
+ * The year calendar, as `YearCalendar` draws it, but with the Working
+ * pattern deciding the Working days (the real one has only the Working
+ * week). Each variant tries a different answer to "does a day show its
+ * length?":
+ *   A: no. A day not worked is faint like a weekend; hover says the length.
+ *   B: yes, in figures: each Working day's length under its date.
+ *   C: yes, in shape: each Working day's cell filled to its length, so
+ *      Time off on a 4h Wednesday fills half the cell's height.
+ * Clicking Time off opens its dialog: what it counts, in the variant's way.
+ */
+function CalendarSection({ variant, forApprover = false }: { variant: Variant; forApprover?: boolean }) {
+  const [opened, setOpened] = useState<Off>();
+  const format = variant === "A" ? hm : variant === "B" ? colon : spaced;
+  return (
+    <div className="flex flex-col gap-6 xl:flex-row">
+      <div className="@container min-w-0 flex-1">
+        <div className="grid grid-cols-1 gap-x-6 gap-y-5 @lg:grid-cols-2 @3xl:grid-cols-3 @5xl:grid-cols-4">
+          {Array.from({ length: 12 }, (_, m) => (
+            <CalendarMonth key={m} month={m} variant={variant} onOpen={setOpened} />
+          ))}
+        </div>
+      </div>
+      <aside className="flex flex-col gap-4 xl:sticky xl:top-6 xl:w-72 xl:shrink-0 xl:self-start">
+        <section className="flex flex-col gap-3 rounded-xl border p-4 text-sm text-muted-foreground">
+          {forApprover
+            ? `Click ${worker}’s time off to open it.`
+            : "Click a first and a last day on the calendar to ask for time off, or click your time off to open it."}
+        </section>
+        <CalendarKeyShown variant={variant} />
+      </aside>
+      <Dialog open={opened !== undefined} onOpenChange={(open) => !open && setOpened(undefined)}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Time off</DialogTitle>
+            <DialogDescription>What it is, what happened to it, and what you can do.</DialogDescription>
+          </DialogHeader>
+          {opened && <OffDetail off={opened} variant={variant} format={format} />}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function OffDetail({ off, variant, format }: { off: Off; variant: Variant; format: Format }) {
+  const type = typeOf(off.typeId);
+  const days = countDays(off);
+  const cost = costOf(type, days);
+  return (
+    <div className="flex flex-col gap-3 text-sm">
+      <p className="flex items-center gap-2 font-medium">
+        <span className={cn("size-2.5 rounded-full", type.colour)} />
+        {type.name} · {stateWords[off.state]}
+      </p>
+      <p>
+        {spanText(off)}
+        <span className="text-muted-foreground">
+          {" · "}
+          {amount(type, cost, format)}
+          {!type.counts && ", not against an Entitlement"}
+        </span>
+      </p>
+      {variant === "A" && type.unit === "hours" && <DaysSentence days={days} />}
+      {variant === "A" && type.unit === "days" && (
+        <span className="text-xs text-muted-foreground">
+          {type.name} counts in days: each Working day is one, however long.
+        </span>
+      )}
+      {variant === "B" && <DaysTable days={days} type={type} />}
+      {variant === "C" && (
+        <div className="overflow-x-auto">
+          <DayColumns days={days.filter((d) => weekday(d.date) < 5 || !d.skipped)} type={type} />
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** What Time off holds each half of `date`, if any. */
+function heldOnDate(date: string) {
+  let morning: Off | undefined;
+  let afternoon: Off | undefined;
+  for (const off of timeOff) {
+    if (date < off.firstDay || date > off.lastDay) continue;
+    const afternoonOnly = date === off.firstDay && off.startsAfternoon;
+    const morningOnly = date === off.lastDay && off.endsMorning;
+    if (!afternoonOnly) morning ??= off;
+    if (!morningOnly) afternoon ??= off;
+  }
+  return { morning, afternoon };
+}
+
+const longest = h(8);
+
+function CalendarMonth({ month, variant, onOpen }: { month: number; variant: Variant; onOpen: (off: Off) => void }) {
+  const first = `2026-${String(month + 1).padStart(2, "0")}-01`;
+  const days: string[] = [];
+  for (let n = num(first); iso(n).slice(5, 7) === first.slice(5, 7); n++) days.push(iso(n));
+  const heading = `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][month]} 2026`;
+  const patternStarts = patterns.some(({ from }) => from.slice(0, 7) === first.slice(0, 7));
+  return (
+    <section aria-label={heading} className="flex flex-col gap-1.5">
+      <h2 className="flex items-baseline justify-between text-sm font-medium">
+        {heading}
+        {patternStarts && (
+          <span className="text-[11px] font-normal text-violet-700">Working pattern changes {short(patterns.find(({ from }) => from.slice(0, 7) === first.slice(0, 7))!.from)}</span>
+        )}
+      </h2>
+      <div aria-hidden className="grid grid-cols-7 text-center text-xs text-muted-foreground">
+        {["M", "T", "W", "T", "F", "S", "S"].map((initial, index) => (
+          <span key={index}>{initial}</span>
+        ))}
+      </div>
+      <ol className="grid grid-cols-7 gap-px text-center text-xs tabular-nums">
+        {days.map((date) => {
+          const style = date === first ? { gridColumnStart: weekday(date) + 1 } : undefined;
+          const length = lengthOn(date);
+          const holiday = holidays[date];
+          const notWorked = length === 0;
+          const held = heldOnDate(date);
+          const whole = held.morning && held.morning === held.afternoon ? held.morning : undefined;
+          const label = `${dayText(date)}: ${
+            holiday
+              ? `${holiday} (Holiday)`
+              : notWorked
+                ? weekday(date) >= 5
+                  ? "Weekend"
+                  : "Not a Working day"
+                : `Working day, ${hm(length)}`
+          }${whole ? `, ${typeOf(whole.typeId).name}` : ""}${date === today ? ", today" : ""}`;
+          // C draws a Working day's cell to its length; the rest draw it whole.
+          const fill = variant === "C" && !notWorked && !holiday ? length / longest : 1;
+          const part = (off: Off, side: "day" | "morning" | "afternoon") => {
+            const type = typeOf(off.typeId);
+            return (
+              <span
+                key={side}
+                aria-hidden
+                className={cn(
+                  "absolute bottom-0",
+                  side === "day" && "inset-x-0",
+                  side === "morning" && "left-0 w-1/2",
+                  side === "afternoon" && "right-0 w-1/2",
+                  off.state === "awaiting" ? cn(type.colour, "border border-dashed border-foreground/40 opacity-30") : type.colour,
+                )}
+                style={{ height: `${fill * 100}%` }}
+              />
+            );
+          };
+          return (
+            <li
+              key={date}
+              style={style}
+              title={label}
+              className={cn(
+                "relative flex h-8 items-center justify-center",
+                notWorked && !holiday && "text-muted-foreground/50",
+                holiday && "bg-muted text-muted-foreground",
+              )}
+            >
+              <button
+                type="button"
+                aria-label={label}
+                onClick={() => whole && onOpen(whole)}
+                className="relative flex size-full flex-col items-center justify-center rounded-sm"
+              >
+                {variant === "C" && !notWorked && !holiday && !held.morning && !held.afternoon && (
+                  <span aria-hidden className="absolute inset-x-0 bottom-0 bg-muted/70" style={{ height: `${fill * 100}%` }} />
+                )}
+                {whole ? part(whole, "day") : (
+                  <>
+                    {held.morning && part(held.morning, "morning")}
+                    {held.afternoon && part(held.afternoon, "afternoon")}
+                  </>
+                )}
+                <span
+                  className={cn(
+                    "relative leading-none",
+                    date === today && "rounded-full px-1.5 py-0.5 font-medium ring-2 ring-primary",
+                  )}
+                >
+                  {Number(date.slice(8))}
+                </span>
+                {variant === "B" && !notWorked && !holiday && (
+                  <span className="relative text-[9px] leading-none text-muted-foreground">{colon(length)}</span>
+                )}
+                {holiday && <span className="absolute top-0.5 right-0.5 size-1 rounded-full bg-foreground/50" />}
+              </button>
+            </li>
+          );
+        })}
+      </ol>
+    </section>
+  );
+}
+
+function CalendarKeyShown({ variant }: { variant: Variant }) {
+  return (
+    <ul className="flex flex-col gap-1.5 text-xs text-muted-foreground">
+      {types.map((type) => (
+        <li key={type.id} className="flex items-center gap-2">
+          <span className={cn("h-3 w-4 rounded-sm", type.colour)} />
+          {type.name}
+        </li>
+      ))}
+      <li className="flex items-center gap-2">
+        <span className="h-3 w-4 rounded-sm border border-dashed border-foreground/40 bg-emerald-500 opacity-30" />
+        Requested: waiting for a decision
+      </li>
+      <li>Half days fill half a cell.</li>
+      <li className="flex items-center gap-2">
+        <span className="w-4 text-center text-muted-foreground/50">7</span>
+        Weekend, or a day your Working pattern doesn’t work
+      </li>
+      <li className="flex items-center gap-2">
+        <span className="relative h-3 w-4 bg-muted" />
+        Holiday
+      </li>
+      {variant === "A" && <li>Hover a day to see how long it is.</li>}
+      {variant === "B" && <li>Each Working day shows its length, hours:minutes.</li>}
+      {variant === "C" && (
+        <li className="flex items-center gap-2">
+          <span className="flex h-4 w-4 items-end gap-px">
+            <span className="h-full flex-1 bg-muted" />
+            <span className="h-1/2 flex-1 bg-muted" />
+          </span>
+          A day fills its cell to its length: 8h full, 4h half.
+        </li>
+      )}
+    </ul>
   );
 }
