@@ -27,6 +27,7 @@ import { createTimeData } from "./workers.server.ts";
 // sums the counted days' minutes. Each case uses its own Countries.
 
 const db = await testDb<DB>();
+const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const publisher = memoryPublisher<TimeEvent>();
@@ -187,26 +188,157 @@ describe("a Type's unit down a Policy's layers", () => {
     expect(lastAnnounced()).toEqual({ unit: "hours", days: 1, minutes: 480 });
   });
 
-  it("never takes hours from the layer above with an Allowance in days", async () => {
+  it("is inherited by a Policy that leaves it, for a Type that counts, its amounts in the unit it inherits", async () => {
     const philippines = await addedPolicy("PH");
     const cobalt = await addedPolicy("PH", seededAccount("Cobalt Facilities"));
-    const type = await addedType("Leave by the day");
+    const type = await addedType("Leave by the hour");
     await set(philippines.id, type.id, inHours);
+    // 150h, in the hours it inherits.
     await set(cobalt.id, type.id, {
       approval: false,
       backdating: "unlimited",
-      counting: { per: "leaveYear", allowance: 20, carryOver: noCarryOver },
+      counting: { per: "leaveYear", allowance: 150 * 60, carryOver: noCarryOver },
     });
     const paolo = worker("Paolo Reyes");
 
     await added(paolo.id, type.id, "2027-08-02", "2027-08-03");
 
-    expect(lastAnnounced()).toEqual({ unit: "days", days: 2, minutes: 960 });
+    expect(lastAnnounced()).toEqual({ unit: "hours", days: 2, minutes: 960 });
     expect(await balance2027(paolo.id, type.id)).toMatchObject({
+      unit: "hours",
+      entitlement: { allowance: 9000, days: 9000 },
+      booked: 960,
+    });
+    expect(
+      await db
+        .selectFrom("policyTypes")
+        .select(["unit", "allowance", "allowanceMinutes"])
+        .where("policyId", "=", cobalt.id)
+        .where("typeId", "=", type.id)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ unit: null, allowance: null, allowanceMinutes: 9000 });
+  });
+
+  it("is days on the Default where it leaves it, written as left", async () => {
+    const { id: defaultId } = await policies.defaultPolicy();
+    const type = await addedType("Leave by the day, by default");
+
+    await set(defaultId, type.id, {
+      approval: false,
+      backdating: "unlimited",
+      counting: { per: "leaveYear", allowance: 20, carryOver: noCarryOver },
+    });
+
+    expect(
+      await db
+        .selectFrom("policyTypes")
+        .select(["unit", "allowance", "allowanceMinutes"])
+        .where("policyId", "=", defaultId)
+        .where("typeId", "=", type.id)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ unit: null, allowance: "20.0", allowanceMinutes: null });
+    expect(
+      await balance2027(worker("Aminata Diop").id, type.id),
+    ).toMatchObject({ unit: "days", entitlement: { allowance: 20 } });
+  });
+
+  it("is kept by a Policy that sets its own, in days under hours", async () => {
+    const malaysia = await addedPolicy("MY");
+    const type = await addedType("Leave by the day, here");
+    await set(malaysia.id, type.id, {
+      approval: false,
+      backdating: "unlimited",
+      counting: {
+        per: "leaveYear",
+        unit: "days",
+        allowance: 20,
+        carryOver: noCarryOver,
+      },
+    });
+    const { id: defaultId } = await policies.defaultPolicy();
+
+    await set(defaultId, type.id, inHours);
+
+    const siti = seededWorkers.find(({ country }) => country === "MY")!;
+    expect(await balance2027(siti.id, type.id)).toMatchObject({
       unit: "days",
       entitlement: { allowance: 20, days: 20 },
-      booked: 2,
-      left: 18,
+    });
+  });
+});
+
+describe("the refusal to inherit an amount in another unit", () => {
+  /** 20 days a Leave year, its unit left to the layers above. */
+  const leftToAbove = {
+    approval: false,
+    backdating: "unlimited",
+    counting: { per: "leaveYear", allowance: 20, carryOver: noCarryOver },
+  } as const satisfies TypeSettings;
+
+  it("refuses a unit changed above a Policy that inherits it, naming the Policy, until it sets its own", async () => {
+    const { id: defaultId } = await policies.defaultPolicy();
+    const ecuador = await addedPolicy("EC");
+    const type = await addedType("Leave inherited in days");
+    await set(defaultId, type.id, leftToAbove);
+    await set(ecuador.id, type.id, leftToAbove);
+
+    expect(await policies.setPolicyType(defaultId, type.id, inHours)).toEqual({
+      ok: false,
+      failure: "unitInherited",
+      policies: ["Ecuador"],
+    });
+
+    await set(ecuador.id, type.id, {
+      ...leftToAbove,
+      counting: { ...leftToAbove.counting, unit: "days" },
+    });
+    expect(
+      (await policies.setPolicyType(defaultId, type.id, inHours)).ok,
+    ).toBe(true);
+  });
+
+  it("refuses handing a Type back where it leaves a Policy below inheriting another unit", async () => {
+    const vanuatu = await addedPolicy("VU");
+    const account = seededWorkers.find(
+      ({ country, accountId }) => country === "VU" && accountId,
+    )!.accountId!;
+    const below = await addedPolicy("VU", account);
+    const type = await addedType("Leave handed back");
+    await set(vanuatu.id, type.id, inHours);
+    await set(below.id, type.id, {
+      ...leftToAbove,
+      counting: { ...leftToAbove.counting, allowance: 150 * 60 },
+    });
+
+    const refused = await policies.clearPolicyType(vanuatu.id, type.id);
+
+    expect(refused).toMatchObject({ ok: false, failure: "unitInherited" });
+  });
+
+  it("refuses a unit changed above a Policy the server a deploy behind wrote, its amounts in days", async () => {
+    const { id: defaultId } = await policies.defaultPolicy();
+    const guatemala = await addedPolicy("GT");
+    const type = await addedType("Leave from before units");
+    await set(defaultId, type.id, leftToAbove);
+    // As the server a deploy behind writes it: no unit, its amounts in days.
+    await owner
+      .insertInto("policyTypes")
+      .values({
+        policyId: guatemala.id,
+        typeId: type.id,
+        withdrawn: false,
+        approval: false,
+        backdating: "unlimited",
+        counts: true,
+        allowance: "25",
+        carryOverDeficit: false,
+      })
+      .execute();
+
+    expect(await policies.setPolicyType(defaultId, type.id, inHours)).toEqual({
+      ok: false,
+      failure: "unitInherited",
+      policies: ["Guatemala"],
     });
   });
 });

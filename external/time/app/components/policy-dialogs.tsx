@@ -71,6 +71,8 @@ import {
   unitHints,
   unitNames,
   unitOf,
+  countsInHours,
+  inheritUnit,
   type DayUnit,
   type Unit,
 } from "../lib/policies";
@@ -428,8 +430,30 @@ function TypeSettingsForm({
   const days =
     values?.backdatingDays ??
     (typeof initial.backdating === "number" ? String(initial.backdating) : "7");
+  // A Policy below the Default may leave the unit to the layers above,
+  // its amounts then in the one they come to; one set up in one go says
+  // its own.
+  const inheritable = policy.country !== null && !check;
+  const inherited: DayUnit =
+    above && countsInHours(above.settings) ? "hours" : "days";
+  const ownInherits =
+    entry !== undefined &&
+    entry !== "withdrawn" &&
+    entry.counting.per !== "arrival" &&
+    entry.counting.unit == null;
+  /** The unit the Policy's own amounts, or the layer above's, are in. */
+  const ownUnit = ownInherits ? inherited : unitOf(initial);
+  const [inherits, setInherits] = useState(
+    values
+      ? values.unit === inheritUnit
+      : inheritable &&
+          initial.counting.per !== "arrival" &&
+          (ownInherits || entry === undefined || entry === "withdrawn"),
+  );
   const [unit, setUnit] = useState<Unit>(
-    (values?.unit as Unit | undefined) ?? unitOf(initial),
+    values?.unit === inheritUnit
+      ? ((values.inheritedUnit as DayUnit | undefined) ?? inherited)
+      : ((values?.unit as Unit | undefined) ?? ownUnit),
   );
   const abovePerYear =
     above &&
@@ -451,7 +475,7 @@ function TypeSettingsForm({
    * an amount is never carried across units.
    */
   const perYearIn = (inUnit: Unit) =>
-    perYear && unitOf(initial) === inUnit
+    perYear && ownUnit === inUnit
       ? perYear
       : abovePerYear && unitOf(above!.settings) === inUnit
         ? abovePerYear
@@ -488,28 +512,53 @@ function TypeSettingsForm({
         }
       : typedOf(perYear?.allowance ?? 0, unit),
   );
-  /** Changes the unit, its amounts starting afresh in it (`perYearIn`). */
-  const changeUnit = (next: Unit) => {
+  /**
+   * Changes the unit, or with `inheriting` leaves it to the layers above,
+   * its amounts starting afresh in it (`perYearIn`).
+   */
+  const changeUnit = (next: Unit, inheriting = false) => {
+    setInherits(inheriting);
     setUnit(next);
     setAllowance(typedOf(perYearIn(next)?.allowance, next));
   };
   const changeCounts = (next: CountingPer) => {
     setCounts(next);
     if (next === "arrival" && counts !== "arrival") {
+      setInherits(false);
       setUnit((perArrival ?? aboveArrival ?? freshArrival).unit);
     } else if (next !== "arrival" && unit === "weeks") {
       changeUnit("days");
     }
   };
-  // Where the layers above count it the same way in another unit, its
-  // amounts are said afresh, in an amber box, with suggestions.
+  // Where the layers above count it the same way in another unit, or with
+  // none above, the Policy itself until now, its amounts are said afresh,
+  // in an amber box, with suggestions.
+  const reference = above
+    ? { settings: above.settings, unit: unitOf(above.settings) }
+    : entry !== undefined && entry !== "withdrawn"
+      ? { settings: entry, unit: ownUnit }
+      : undefined;
+  const referencePerYear =
+    reference &&
+    byCounting(reference.settings.counting, {
+      none: () => undefined,
+      leaveYear: (counting) => counting,
+      arrival: () => undefined,
+    });
+  const referenceArrival =
+    reference &&
+    byCounting(reference.settings.counting, {
+      none: () => undefined,
+      leaveYear: () => undefined,
+      arrival: (counting) => counting,
+    });
   const aboveAmounts =
     counts === "leaveYear"
-      ? abovePerYear
+      ? referencePerYear
       : counts === "arrival"
-        ? aboveArrival
+        ? referenceArrival
         : undefined;
-  const aboveUnit = above && unitOf(above.settings);
+  const aboveUnit = reference?.unit;
   const restating =
     aboveAmounts !== undefined && aboveUnit !== undefined && aboveUnit !== unit;
   const suggest = (amount: number | null | undefined) =>
@@ -581,6 +630,25 @@ function TypeSettingsForm({
           <legend id={unitLegend} className="mb-1.5 text-sm font-medium">
             Counted in
           </legend>
+          {inheritable && counts !== "arrival" && (
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="unit"
+                value={inheritUnit}
+                className={tickClass}
+                checked={inherits}
+                onChange={() => changeUnit(inherited, true)}
+              />
+              As the layers above: {unitNames[inherited]}
+              <span className="text-xs text-muted-foreground">
+                Left to them, days where they say none
+              </span>
+            </label>
+          )}
+          {inherits && counts !== "arrival" && (
+            <input type="hidden" name="inheritedUnit" value={inherited} />
+          )}
           {(counts === "arrival"
             ? (["days", "hours", "weeks"] as const)
             : (["days", "hours"] as const)
@@ -591,7 +659,9 @@ function TypeSettingsForm({
                 name="unit"
                 value={value}
                 className={tickClass}
-                checked={unit === value}
+                checked={
+                  unit === value && !(inherits && counts !== "arrival")
+                }
                 onChange={() => changeUnit(value)}
               />
               {unitNames[value]}
@@ -674,23 +744,24 @@ function TypeSettingsForm({
                 "rounded-md border border-amber-300 bg-amber-50 p-3 dark:bg-amber-950/30",
             )}
           >
-            {restating && above && aboveAmounts && (
+            {restating && aboveAmounts && (
               <p className="text-sm">
-                {above.from.name} gives{" "}
-                {abovePerYear && counts === "leaveYear"
-                  ? `${amountText(abovePerYear.allowance, aboveUnit)} a year, ${
-                      abovePerYear.carryOver.cap === null
+                {above ? `${above.from.name} gives` : "Now it gives"}{" "}
+                {referencePerYear && counts === "leaveYear"
+                  ? `${amountText(referencePerYear.allowance, aboveUnit)} a year, ${
+                      referencePerYear.carryOver.cap === null
                         ? "carrying nothing over"
-                        : `carrying over up to ${amountText(abovePerYear.carryOver.cap, aboveUnit)}`
+                        : `carrying over up to ${amountText(referencePerYear.carryOver.cap, aboveUnit)}`
                     }`
-                  : aboveArrival!.allowance === null
+                  : referenceArrival!.allowance === null
                     ? "no limit but the Window"
-                    : `${amountText(aboveArrival!.allowance, aboveUnit)} an Arrival`}
-                . Counted in {unit}, this Policy says its own{" "}
+                    : `${amountText(referenceArrival!.allowance, aboveUnit)} an Arrival`}
+                . Counted in {unit},{" "}
+                {above ? "this Policy says its own " : "it says its "}
                 {counts === "leaveYear"
                   ? "Allowance and Carry-over cap"
                   : "Allowance"}
-                .
+                {above ? "" : " afresh"}.
               </p>
             )}
             {counts === "leaveYear" && (
@@ -766,7 +837,7 @@ function TypeSettingsForm({
                   errors={errors}
                   allowance={amountOf(allowance, unit)}
                   unit={unit === "hours" ? "hours" : "days"}
-                  suggestion={suggest(abovePerYear?.carryOver.cap)}
+                  suggestion={suggest(referencePerYear?.carryOver.cap)}
                 />
               </>
             )}
@@ -2266,6 +2337,9 @@ export function ProtectedDaysDialog({
         <ProtectedDaysForm
           type={type}
           settings={settings}
+          inherited={
+            above && countsInHours(above.settings) ? "hours" : "days"
+          }
           protectedBy={perYear.carryOver.protectedBy}
           types={types}
           note={note}
@@ -2279,6 +2353,7 @@ export function ProtectedDaysDialog({
 function ProtectedDaysForm({
   type,
   settings,
+  inherited,
   protectedBy,
   types,
   note,
@@ -2286,6 +2361,8 @@ function ProtectedDaysForm({
 }: {
   type: Type;
   settings: TypeSettings;
+  /** The unit the layers above come to, which its amounts are in if it leaves its own to them. */
+  inherited: DayUnit;
   protectedBy: readonly Protector[];
   types: Type[];
   note: string | undefined;
@@ -2313,7 +2390,7 @@ function ProtectedDaysForm({
       other.id !== type.id && (!other.archived || other.id in expiries),
   );
   // The Type's other settings, sent whole as they are.
-  const rest = Object.entries(settingsValues(settings)).filter(
+  const rest = Object.entries(settingsValues(settings, inherited)).filter(
     ([field]) => !field.startsWith(protectorField("")),
   );
   return (

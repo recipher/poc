@@ -122,6 +122,12 @@ export type Unit = (typeof units)[number];
 /** The units a Type that doesn't count per Arrival may count in. */
 export const dayUnits = ["days", "hours"] as const;
 
+/**
+ * What the Type dialog sends as its unit to leave it to the layers above,
+ * with the unit they come to as `inheritedUnit`, its amounts typed in it.
+ */
+export const inheritUnit = "inherit";
+
 /** The unit a Type that doesn't count per Arrival counts in. */
 export type DayUnit = (typeof dayUnits)[number];
 
@@ -187,9 +193,10 @@ export interface ArrivalSetting {
  * all; per Leave year, with an Allowance a Leave year, 0 allowed, and a
  * carry-over rule; or per Arrival, by its per-Arrival setting. Only a Type
  * that counts per Leave year has a carry-over rule. A Type that doesn't
- * count per Arrival has a `unit`, days where it's missing: the Allowance
- * and cap are in whole and half days, or whole minutes in hours. One that
- * doesn't count may leave it `null`, to the layer above (`resolveType`).
+ * count per Arrival has a `unit`, or leaves it to the layers above, days
+ * where they set none (`resolveType`): missing, or for one that doesn't
+ * count `null`. The Allowance and cap are in whole and half days, or whole
+ * minutes in hours.
  * One that counts per Leave year is pro-rated by a Worker's Working
  * patterns (`proRate`) unless it says `false`; `null` or missing leaves it
  * to the layer above, and pro-rates where none says.
@@ -237,8 +244,8 @@ export interface TypeSettings {
 export type PolicyEntry = TypeSettings | "withdrawn";
 
 /**
- * The unit a Type with `settings` counts in: its per-Arrival setting's, or
- * the unit it sets, days where it sets none.
+ * The unit a Type with resolved `settings` (`resolveType`) counts in: its
+ * per-Arrival setting's, or the unit it sets, days where it sets none.
  */
 export const unitOf = ({ counting }: Pick<TypeSettings, "counting">): Unit =>
   counting.unit ?? "days";
@@ -683,6 +690,7 @@ export const protectorField = (typeId: string) => `protectedBy.${typeId}`;
 export const settingsFields = [
   "counts",
   "unit",
+  "inheritedUnit",
   "approval",
   "backdating",
   "backdatingDays",
@@ -738,13 +746,14 @@ export const amountValues = (
 
 /**
  * The form's fields that set `settings` whole, as the settings form sends
- * them: a field ticked is present, one not ticked absent.
+ * them: a field ticked is present, one not ticked absent. Counting per
+ * Leave year with its unit left to the layers above, its amounts are in
+ * `inherited`, the unit they come to.
  */
-export function settingsValues({
-  approval,
-  backdating,
-  counting,
-}: TypeSettings): Record<string, string> {
+export function settingsValues(
+  { approval, backdating, counting }: TypeSettings,
+  inherited: DayUnit = "days",
+): Record<string, string> {
   const unit = counting.unit ?? undefined;
   return {
     ...(approval && { approval: "on" }),
@@ -756,7 +765,11 @@ export function settingsValues({
     ...(unit && { unit }),
     ...byCounting<Record<string, string>>(counting, {
       none: () => ({}),
-      leaveYear: ({ unit = "days", allowance, carryOver }) => ({
+      leaveYear: ({ unit = inherited, allowance, carryOver }) => ({
+        ...(counting.unit === undefined && {
+          unit: inheritUnit,
+          inheritedUnit: inherited,
+        }),
         ...amountValues("allowance", allowance, unit),
         ...(carryOver.cap !== null && {
           carriesOver: "on",

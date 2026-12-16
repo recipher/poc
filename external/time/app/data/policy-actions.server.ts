@@ -20,6 +20,7 @@ import { todayContext } from "../lib/today.server";
 import {
   policiesDataContext,
   type HolidaysFloatInto,
+  type UnitInherited,
   type PoliciesData,
 } from "./policies.server";
 import {
@@ -78,20 +79,35 @@ const holidaysFloatInto = ([first, ...more]: string[]) =>
     ? `The ${first} Policy floats its Holidays into that Type: make them Fixed there, or float them into another Type, first`
     : `The ${first} Policy and ${more.length} more float their Holidays into that Type: make them Fixed there, or float them into another Type, first`;
 
+/**
+ * Why a Type's unit can't change above `policies`, which leave it to the
+ * layers above: the first named, and how many more.
+ */
+const unitInherited = ([first, ...more]: string[]) =>
+  more.length === 0
+    ? `The ${first} Policy takes that Type’s unit from here, its amounts in it: set its own unit there first`
+    : `The ${first} Policy and ${more.length} more take that Type’s unit from here, their amounts in it: set their own unit there first`;
+
 /** Why a write was refused, as its form says it. */
 const refusalText = (
-  result: { ok: false; failure: keyof typeof refusals } | HolidaysFloatInto,
+  result:
+    | { ok: false; failure: keyof typeof refusals }
+    | HolidaysFloatInto
+    | UnitInherited,
 ) =>
   result.failure === "holidaysFloatInto"
     ? holidaysFloatInto(result.policies)
-    : refusals[result.failure];
+    : result.failure === "unitInherited"
+      ? unitInherited(result.policies)
+      : refusals[result.failure];
 
 /** A refusal for the form as a whole, or `ok`. */
 const answerOf = (
   result:
     | { ok: true }
     | { ok: false; failure: keyof typeof refusals }
-    | HolidaysFloatInto,
+    | HolidaysFloatInto
+    | UnitInherited,
 ): Answer =>
   result.ok ? { ok: true } : { errors: { form: refusalText(result) } };
 

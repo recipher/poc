@@ -7,6 +7,7 @@
  */
 import {
   byCounting,
+  type Counting,
   countsInHours,
   fixedHolidays,
   type FloatingHolidaysTrouble,
@@ -61,8 +62,9 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
  * What `stack`, top layer first, comes to for the Type with `typeId`: each
  * layer that lists it replaces all its settings, or withdraws it. Nothing
  * when no layer offers it, or the last that lists it withdraws it. A Type
- * that doesn't count and sets no unit inherits the unit of what the layers
- * above come to, hours or days; any other has its own (`unitOf`). One that
+ * that sets no unit, counting per Leave year or not at all, inherits the
+ * unit of what the layers above come to, hours or days, days where nothing
+ * is above; one counted per Arrival has its own. One that
  * counts per Leave year and leaves `proRate` to the layer above takes what
  * the layers above come to, pro-rating where none says.
  */
@@ -78,24 +80,33 @@ export function resolveType<L extends PolicyLayer>(
       resolved = undefined;
       continue;
     }
-    const inherits =
-      entry.counting.per === "none" &&
-      entry.counting.unit == null &&
+    // A unit left to the layers above is theirs, days where they set
+    // none: a Policy's amounts are in it, as writing it keeps them
+    // (`setPolicyType` refuses to leave one in another).
+    const { counting } = entry;
+    const inheritsHours =
+      counting.per !== "arrival" &&
+      counting.unit == null &&
       resolved !== undefined &&
       countsInHours(resolved.settings);
     // Leaving Pro-rate to the layer above takes only its "off": on is
     // what a Type that doesn't say does anyway.
-    const { counting } = entry;
     const offAbove =
       counting.per === "leaveYear" &&
       counting.proRate == null &&
       resolved?.settings.counting.per === "leaveYear" &&
       resolved.settings.counting.proRate === false;
     resolved = {
-      settings: inherits
-        ? { ...entry, counting: { per: "none", unit: "hours" } }
-        : offAbove
-          ? { ...entry, counting: { ...counting, proRate: false } }
+      settings:
+        inheritsHours || offAbove
+          ? {
+              ...entry,
+              counting: {
+                ...counting,
+                ...(inheritsHours && { unit: "hours" }),
+                ...(offAbove && { proRate: false }),
+              } as Counting,
+            }
           : entry,
       from: layer,
     };

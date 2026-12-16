@@ -64,10 +64,11 @@ const amountOf = (
 
 /**
  * How a Type counts, from its `policy_types` row, its amounts in its unit:
- * in hours from the minutes columns, else the day (or week) columns. A
- * row the server a deploy behind wrote has no unit: per Arrival, it's its
- * `arrival_unit`; counting per Leave year, days, as its amounts are, so it
- * never inherits hours with an amount in days; not counting, it inherits.
+ * in hours from the minutes columns, else the day (or week) columns. A row
+ * with no unit leaves it to the layers above, its amounts in whichever
+ * columns it set, the unit they came to when it was written (ADR 0086);
+ * the server a deploy behind writes none, its amounts in days. Per Arrival,
+ * a row with no unit has its `arrival_unit`.
  */
 function countingOf(
   row: PolicyTypeRow,
@@ -100,12 +101,13 @@ function countingOf(
       ? doesNotCount
       : { ...doesNotCount, unit: row.unit };
   }
+  const minutes = inHours || (row.unit === null && row.allowance === null);
   return {
     per: "leaveYear",
-    ...(inHours && { unit: "hours" as const }),
-    allowance: amountOf(inHours, row.allowance, row.allowanceMinutes)!,
+    ...(row.unit !== null && { unit: inHours ? "hours" : "days" }),
+    allowance: amountOf(minutes, row.allowance, row.allowanceMinutes)!,
     carryOver: {
-      cap: amountOf(inHours, row.carryOverCap, row.carryOverCapMinutes),
+      cap: amountOf(minutes, row.carryOverCap, row.carryOverCapMinutes),
       expiryMonths: row.carryOverExpiryMonths,
       deficitCarries: row.carryOverDeficit,
       protectedBy: protectorsFromRows(protectors),
