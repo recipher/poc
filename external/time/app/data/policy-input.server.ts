@@ -18,8 +18,11 @@ import {
   settingsValues,
   timesheetStates,
   isStandardDay,
+  units,
   windowCloseUnits,
   type ArrivalUnit,
+  type DayUnit,
+  type Unit,
   type Holidays,
   type Protector,
   type Timesheet,
@@ -115,6 +118,34 @@ const inHalves = (value: number | undefined, most = mostAllowance) =>
   value >= 0 &&
   value <= most;
 
+/**
+ * Hours and minutes typed as whole minutes: whole hours and 0 to 59
+ * minutes, either blank as none; nothing when both are blank; `NaN` when
+ * either isn't whole or in range.
+ */
+function minutesTyped(hours: number | undefined, minutes: number | undefined) {
+  if (hours === undefined && minutes === undefined) return undefined;
+  const h = hours ?? 0;
+  const m = minutes ?? 0;
+  return Number.isInteger(h) &&
+    Number.isInteger(m) &&
+    h >= 0 &&
+    m >= 0 &&
+    m < 60
+    ? h * 60 + m
+    : Number.NaN;
+}
+
+/** The most minutes an amount in hours may be: the largest Allowance's days of 24h. */
+const mostMinutes = mostAllowance * 24 * 60;
+
+/** Whether `value` is whole minutes from `least` to the most an amount may be. */
+const inMinutes = (value: number | undefined, least = 0) =>
+  value !== undefined &&
+  Number.isInteger(value) &&
+  value >= least &&
+  value <= mostMinutes;
+
 /** Whether `value` is a whole number from `least` to `most`. */
 const wholeIn = (value: number | undefined, least: number, most: number) =>
   value !== undefined &&
@@ -124,15 +155,19 @@ const wholeIn = (value: number | undefined, least: number, most: number) =>
 
 /**
  * What an Administrator submits to set all of a Type's settings in a
- * Policy: `counts`, `none`, `leaveYear` or `arrival`. For any but a Type
- * counted per Arrival, `approval` ticked or not and `backdating` `none`,
- * `days` with `backdatingDays`, or `unlimited`; per Leave year, its
- * `allowance` in whole and half days, 0 allowed, its carry-over rule and
- * its protecting Types, a field for each by `protectorField`;
- * per Arrival, its unit, Allowance (unless `noLimit`), another for two or
- * more children (when `several`), Window and most Blocks (when
- * `blocksLimited`). A Type counted per Arrival always needs approval and
- * is backdated without limit, whatever's sent.
+ * Policy: `counts`, `none`, `leaveYear` or `arrival`, and the `unit` it's
+ * counted in, `days` or `hours`, or `weeks` per Arrival (`arrivalUnit`
+ * where it sends none); per Leave year, days without one. Every amount is
+ * typed in the unit: whole and half days, whole weeks, or in hours whole
+ * hours in its field and the minutes left in `<field>Minutes`. For any but
+ * a Type counted per Arrival, `approval` ticked or not and `backdating`
+ * `none`, `days` with `backdatingDays`, or `unlimited`; per Leave year,
+ * its `allowance`, 0 allowed, its carry-over rule and its protecting
+ * Types, a field for each by `protectorField`; per Arrival, its
+ * Allowance (unless `noLimit`), another for two or more children (when
+ * `several`), Window and most Blocks (when `blocksLimited`). A Type
+ * counted per Arrival always needs approval and is backdated without
+ * limit, whatever's sent.
  */
 export const typeSettingsInput = z
   .preprocess(
@@ -144,19 +179,24 @@ export const typeSettingsInput = z
       counts: z.enum(["none", "leaveYear", "arrival"], {
         error: messages.counts,
       }),
+      unit: z.enum(units, { error: messages.unit }).optional(),
       approval: ticked,
       backdating: z.enum(["none", "days", "unlimited"]).optional(),
       backdatingDays: typedNumber,
       allowance: typedNumber,
+      allowanceMinutes: typedNumber,
       carriesOver: ticked,
       carryOverCap: typedNumber,
+      carryOverCapMinutes: typedNumber,
       carryOverExpiry: z.string().optional(),
       deficitCarries: ticked,
       arrivalUnit: z.enum(arrivalUnits).optional(),
       noLimit: ticked,
       arrivalAllowance: typedNumber,
+      arrivalAllowanceMinutes: typedNumber,
       several: ticked,
       arrivalAllowanceForSeveral: typedNumber,
+      arrivalAllowanceForSeveralMinutes: typedNumber,
       windowOpensWeeks: typedNumber,
       windowCloses: typedNumber,
       windowClosesUnit: z.enum(windowCloseUnits).optional(),
@@ -167,6 +207,28 @@ export const typeSettingsInput = z
       ),
     }),
   )
+  .transform((input) => {
+    const unit =
+      input.counts === "arrival"
+        ? (input.unit ?? input.arrivalUnit)
+        : input.unit;
+    const amount = (value: number | undefined, minutes: number | undefined) =>
+      unit === "hours" ? minutesTyped(value, minutes) : value;
+    return {
+      ...input,
+      unit,
+      allowance: amount(input.allowance, input.allowanceMinutes),
+      carryOverCap: amount(input.carryOverCap, input.carryOverCapMinutes),
+      arrivalAllowance: amount(
+        input.arrivalAllowance,
+        input.arrivalAllowanceMinutes,
+      ),
+      arrivalAllowanceForSeveral: amount(
+        input.arrivalAllowanceForSeveral,
+        input.arrivalAllowanceForSeveralMinutes,
+      ),
+    };
+  })
   .superRefine((input, ctx) => {
     const issue = (field: (typeof settingsFields)[number], message: string) =>
       ctx.addIssue({ code: "custom", path: [field], message });
@@ -174,8 +236,10 @@ export const typeSettingsInput = z
       arrivalIssues(input, issue);
       return;
     }
-    const { backdating, backdatingDays, counts, allowance } = input;
+    const { backdating, backdatingDays, counts, allowance, unit } = input;
     if (backdating === undefined) issue("backdating", messages.backdating);
+    if (unit === "weeks") issue("unit", messages.unit);
+    const hours = unit === "hours";
     if (
       backdating === "days" &&
       !wholeIn(backdatingDays, 1, mostBackdatingDays)
@@ -183,7 +247,9 @@ export const typeSettingsInput = z
       issue("backdatingDays", messages.backdatingDays);
     }
     if (counts === "none") return;
-    if (!inHalves(allowance)) issue("allowance", messages.allowance);
+    if (!(hours ? inMinutes(allowance) : inHalves(allowance))) {
+      issue("allowance", hours ? messages.allowanceHours : messages.allowance);
+    }
     if (
       input.protectedBy.some(
         ({ expiry }) => protectedMonthsOf(expiry) === undefined,
@@ -193,8 +259,11 @@ export const typeSettingsInput = z
     }
     if (!input.carriesOver) return;
     const cap = input.carryOverCap;
-    if (!(inHalves(cap) && cap! >= 0.5)) {
-      issue("carryOverCap", messages.carryOverCap);
+    if (hours ? !inMinutes(cap, 1) : !(inHalves(cap) && cap! >= 0.5)) {
+      issue(
+        "carryOverCap",
+        hours ? messages.carryOverCapHours : messages.carryOverCap,
+      );
     }
     if (expiryMonthsOf(input.carryOverExpiry) === undefined) {
       issue("carryOverExpiry", messages.carryOverExpiry);
@@ -207,7 +276,7 @@ export const typeSettingsInput = z
         backdating: "unlimited",
         counting: {
           per: "arrival",
-          unit: input.arrivalUnit!,
+          unit: input.unit as ArrivalUnit,
           allowance: input.noLimit ? null : input.arrivalAllowance!,
           allowanceForSeveral:
             input.noLimit || !input.several
@@ -225,14 +294,18 @@ export const typeSettingsInput = z
       };
     }
     const { approval, backdating, backdatingDays, allowance } = input;
+    const unit = input.unit as DayUnit | undefined;
     return {
       approval,
       backdating: backdating === "days" ? backdatingDays! : backdating!,
       counting:
         input.counts === "none"
-          ? doesNotCount
+          ? unit === undefined
+            ? doesNotCount
+            : { ...doesNotCount, unit }
           : {
               per: "leaveYear",
+              ...(unit === "hours" && { unit }),
               allowance: allowance!,
               carryOver: {
                 ...(input.carriesOver
@@ -261,7 +334,7 @@ export const typeSettingsInput = z
  */
 function arrivalIssues(
   input: {
-    arrivalUnit?: ArrivalUnit;
+    unit?: Unit;
     noLimit: boolean;
     arrivalAllowance?: number;
     several: boolean;
@@ -274,12 +347,20 @@ function arrivalIssues(
   },
   issue: (field: (typeof settingsFields)[number], message: string) => void,
 ) {
-  const unit = input.arrivalUnit;
+  const unit = input.unit;
   if (unit === undefined) issue("arrivalUnit", messages.arrivalUnit);
   const amount = (value: number | undefined) =>
-    unit === "weeks" ? wholeIn(value, 0, mostAllowance) : inHalves(value);
+    unit === "weeks"
+      ? wholeIn(value, 0, mostAllowance)
+      : unit === "hours"
+        ? inMinutes(value)
+        : inHalves(value);
   const amountMessage =
-    unit === "weeks" ? messages.arrivalWeeks : messages.allowance;
+    unit === "weeks"
+      ? messages.arrivalWeeks
+      : unit === "hours"
+        ? messages.allowanceHours
+        : messages.allowance;
   if (!input.noLimit) {
     if (!amount(input.arrivalAllowance)) {
       issue("arrivalAllowance", amountMessage);

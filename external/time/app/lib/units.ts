@@ -5,21 +5,8 @@
  * weeks and days typed are read. Pure and client-safe.
  */
 import type { StandingDay } from "./balances.ts";
-import { daysText, type Unit, weeksText } from "./policies.ts";
+import { daysText, hoursText, type Unit, weeksText } from "./policies.ts";
 import { dayOf, type WorkingCalendar } from "./working-days.ts";
-
-/**
- * Minutes as hours and minutes, everywhere Time writes hours: "74h 19m",
- * "4h" with no minutes, "45m" under an hour, "−3h 15m" below nothing.
- */
-export function hoursText(minutes: number) {
-  const sign = minutes < 0 ? "−" : "";
-  const size = Math.abs(minutes);
-  const hours = Math.floor(size / 60);
-  const rest = size % 60;
-  if (hours === 0 && rest > 0) return `${sign}${rest}m`;
-  return rest === 0 ? `${sign}${hours}h` : `${sign}${hours}h ${rest}m`;
-}
 
 /**
  * What leave counted in `unit` comes to, in words: in weeks and days for

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { countedText, hoursText, weeksAndDaysOf } from "./units.ts";
+import { hoursText } from "./policies.ts";
+import { countedText, weeksAndDaysOf } from "./units.ts";
 
 describe("an amount counted for an Arrival", () => {
   it("reads in weeks and days for leave counted in weeks, never rounded", () => {
