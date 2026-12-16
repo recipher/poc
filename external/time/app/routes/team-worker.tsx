@@ -57,6 +57,9 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
   const page = `${sectionPaths.team}/${worker.id}`;
   const timesheetPath = `${page}/timesheet`;
   const onTimesheet = pathname === timesheetPath;
+  // PROTOTYPE (#847): their Working pattern tab.
+  const patternPath = `${page}/working-pattern`;
+  const onPattern = pathname === patternPath;
 
   return (
     <article className="flex flex-col gap-6">
@@ -91,7 +94,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
           {
             label: "Time off",
             href: `${page}/time-off${search}`,
-            current: !onTimesheet,
+            current: !onTimesheet && !onPattern,
           },
           ...(timesheet
             ? [
@@ -102,6 +105,11 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                 },
               ]
             : []),
+          {
+            label: "Working pattern",
+            href: `${patternPath}${search}`,
+            current: onPattern,
+          },
         ]}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />

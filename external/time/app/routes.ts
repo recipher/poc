@@ -23,6 +23,11 @@ export default [
         route("time-off/:year?", "routes/team-worker-time-off.tsx"),
         // Their Timesheet: a static segment, so it wins over `:year?`.
         route("timesheet", "routes/team-worker-timesheet.tsx"),
+        // PROTOTYPE (#847): their Working pattern.
+        route(
+          "working-pattern",
+          "routes/team-worker-working-pattern.prototype.tsx",
+        ),
         route(":year?", "routes/team-worker-time-off.tsx", {
           id: "routes/team-worker-page",
         }),
