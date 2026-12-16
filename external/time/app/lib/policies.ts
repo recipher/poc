@@ -634,6 +634,25 @@ export const leaveYearFields = ["day", "month"] as const;
 /** The fields of the form that sets a Policy's Holidays. */
 export const holidaysFields = ["holidays", "holidaysTypeId"] as const;
 
+/**
+ * What saving a Standard day Recounts, in words: the Time off still to
+ * come, in `typesInHours`, of the Policy's Workers with no Working
+ * pattern, or nothing where no Type counts in hours.
+ */
+export function standardDayEffect(typesInHours: readonly string[]) {
+  if (typesInHours.length === 0) {
+    return "No Type counts in hours here, so saving Recounts nothing.";
+  }
+  const names =
+    typesInHours.length === 1
+      ? typesInHours[0]
+      : `${typesInHours.slice(0, -1).join(", ")} and ${typesInHours.at(-1)}`;
+  return `Saving Recounts the Time off still to come in ${names} of this Policy’s Workers with no Working pattern. Days gone keep their count.`;
+}
+
+/** The fields of the form that sets a Policy's Standard day. */
+export const standardDayFields = ["standardDay"] as const;
+
 /** The fields of the form that sets a Policy's Timesheet. */
 export const timesheetFields = ["timesheet", "timesheetFrom"] as const;
 
@@ -661,6 +680,7 @@ export const policyMessages = {
   holidaysTypeId: "Choose the Type they’re added to",
   timesheet: "Choose Off, Optional or Required",
   timesheetFrom: "Give the date it applies from",
+  standardDay: "Give whole hours and minutes, more than 0 and at most 24h",
 } as const;
 
 /** What a name already taken says, naming whether its holder is Archived. */

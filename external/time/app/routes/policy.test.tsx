@@ -1366,3 +1366,153 @@ describe("a Policy's Timesheet", () => {
     );
   });
 });
+
+describe("a Policy's Standard day", () => {
+  /** The Standard day cells in the grid named `name`. */
+  const standardDayCells = async (name: string) =>
+    within(
+      (await grid(name))
+        .getByRole("rowheader", { name: "Standard day" })
+        .closest("tr")!,
+    ).getAllByRole("cell");
+
+  /** Opens the Standard day cell of the grid named `name`. */
+  const openStandardDay = async (name: string) =>
+    fireEvent.click(
+      await (
+        await grid(name)
+      ).findByRole("button", { name: /^Standard day: / }),
+    );
+
+  it("shows each layer's under Leave year starts, 8h from the Default, bold where set and faint where inherited", async () => {
+    const country = await addedPolicy("KI");
+    await addedPolicy("KI", acme);
+    await policies.setStandardDay(country.id, 450, "2026-06-15");
+    open(`/policies/KI/${acme}`);
+
+    const table = await grid("Acme Construction in Kiribati");
+    const headers = table
+      .getAllByRole("rowheader")
+      .map((header) => header.textContent);
+    expect(headers.indexOf("Standard day")).toBe(
+      headers.indexOf("Leave year starts") + 1,
+    );
+    const cells = await standardDayCells("Acme Construction in Kiribati");
+    expect(cells[0]).toHaveTextContent("8hWithout a Working pattern");
+    expect(cells[1]).toHaveTextContent("7h 30mWithout a Working pattern");
+    expect(cells[1]!.firstElementChild).toHaveClass("font-medium");
+    const own = within(cells[2]).getByRole("button", {
+      name: /^Standard day: /,
+    });
+    expect(own).toHaveAccessibleName("Standard day: 7h 30m, from Kiribati");
+    expect(own).toHaveClass("text-muted-foreground/70");
+  });
+
+  it("sets it in hours and minutes, saying nothing is Recounted where no Type counts in hours, then leaves it to the layer above when blank", async () => {
+    await addedPolicy("TV");
+    open("/policies/TV");
+
+    await openStandardDay("Tuvalu");
+    let form = await dialog();
+    expect(form.getByText(/Default gives 8h/)).toBeVisible();
+    expect(
+      form.getByText(
+        "No Type counts in hours here, so saving Recounts nothing.",
+      ),
+    ).toBeVisible();
+    fireEvent.change(form.getByLabelText("Hours"), { target: { value: "7" } });
+    fireEvent.change(form.getByLabelText("Minutes"), {
+      target: { value: "30" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    fireEvent.click(
+      await (
+        await grid("Tuvalu")
+      ).findByRole("button", { name: "Standard day: 7h 30m" }),
+    );
+    expect((await policies.policyAt("TV", null))?.standardDay).toBe(450);
+    form = await dialog();
+    expect(form.getByLabelText("Hours")).toHaveValue(7);
+    fireEvent.change(form.getByLabelText("Hours"), { target: { value: "" } });
+    fireEvent.change(form.getByLabelText("Minutes"), {
+      target: { value: "" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await (
+        await grid("Tuvalu")
+      ).findByRole("button", { name: "Standard day: 8h, from Default" }),
+    ).toBeInTheDocument();
+    expect((await policies.policyAt("TV", null))?.standardDay).toBeNull();
+  });
+
+  it("refuses nothing at all, more than 24h, and minutes past 59, saving nothing", async () => {
+    await addedPolicy("NR");
+    open("/policies/NR");
+
+    await openStandardDay("Nauru");
+    const form = await dialog();
+    for (const [hours, minutes] of [
+      ["0", "0"],
+      ["24", "1"],
+      ["7", "60"],
+      ["7.5", ""],
+    ] as const) {
+      fireEvent.change(form.getByLabelText("Hours"), {
+        target: { value: hours },
+      });
+      fireEvent.change(form.getByLabelText("Minutes"), {
+        target: { value: minutes },
+      });
+      fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+      expect(
+        await form.findByText(
+          "Give whole hours and minutes, more than 0 and at most 24h",
+        ),
+      ).toBeVisible();
+    }
+    expect((await policies.policyAt("NR", null))?.standardDay).toBeNull();
+  });
+
+  it("is never blank on the Default", async () => {
+    open("/policies/default");
+
+    await openStandardDay("Default");
+    const form = await dialog();
+    fireEvent.change(form.getByLabelText("Hours"), { target: { value: "" } });
+    fireEvent.change(form.getByLabelText("Minutes"), {
+      target: { value: "" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await form.findByText("The Default Policy always has a Standard day"),
+    ).toBeVisible();
+    expect((await policies.defaultPolicy()).standardDay).toBe(480);
+  });
+
+  it("offers no Remove for a Policy that sets only its Standard day", async () => {
+    const policy = await addedPolicy("FM");
+    await policies.setStandardDay(policy.id, 420, "2026-06-15");
+    open("/policies/FM");
+
+    await grid("Micronesia");
+    expect(screen.queryByRole("button", { name: /^Remove/ })).toBeNull();
+  });
+
+  it("is said in the Policy's Changes", async () => {
+    const policy = await addedPolicy("MH");
+    await policies.setStandardDay(policy.id, 450, "2026-06-15");
+    open("/policies/MH?view=changes");
+
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      "Standard dayFrom the layer above → 7h 30m",
+    );
+  });
+});
