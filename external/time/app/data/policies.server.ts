@@ -429,7 +429,10 @@ export interface PoliciesData {
    * Sets all of the Type with `typeId`'s settings in the Policy with
    * `policyId`, replacing any it had, by the User: one Edited Change on the
    * Policy, holding the Type's whole set keyed by its id, and the Policy a
-   * version on. The settings it has already write nothing.
+   * version on. The settings it has already write nothing. Settings that
+   * leave the unit to the layers above have their amounts in the unit
+   * they come to. Refused where it would change the unit of a Policy
+   * below that leaves it to them (`unitInherited`).
    */
   setPolicyType(
     policyId: string,
