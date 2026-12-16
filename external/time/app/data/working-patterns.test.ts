@@ -440,6 +440,7 @@ describe("the Recount a change to a Working pattern makes", () => {
           timeOff: expect.objectContaining({ id: toCome.id, days: 4 }),
         }),
       }),
+      expect.objectContaining({ detailType: "Working pattern added" }),
     ]);
   });
 
@@ -797,6 +798,39 @@ describe("the Standard day", () => {
       reason: "Standard day changed",
       before: { minutes: 4800 },
       after: { minutes: 4650 },
+    });
+  });
+});
+
+describe("the Event a change to a Working pattern announces", () => {
+  it("is Working pattern added, by the Approver, with the pattern and how many Time off it Recounted, after the Recount's", async () => {
+    const ada = await heldWorker();
+    const leave = await recorded(ada.id, "2026-06-22", "2026-06-26");
+    await announced();
+
+    const pattern = await added(ada.id, "2026-06-01", monToThu);
+
+    const events = await announced();
+    expect(events).toHaveLength(2);
+    expect(events[0]).toMatchObject({
+      detailType: "Time off changed",
+      detail: { by: system, timeOff: { id: leave.id } },
+    });
+    expect(events[1]).toEqual({
+      source: "poc.time",
+      detailType: "Working pattern added",
+      detail: {
+        id: expect.any(String),
+        by: tom,
+        workingPattern: {
+          id: pattern.id,
+          workerId: ada.id,
+          from: "2026-06-01",
+          weeks: 1,
+          minutes: monToThu,
+        },
+        recounted: 1,
+      },
     });
   });
 });
