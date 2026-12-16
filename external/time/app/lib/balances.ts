@@ -29,6 +29,7 @@ import {
 } from "./floating-holidays.ts";
 import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
 import {
+  averageWorkingDay,
   periodsOf,
   proRatedAmount,
   type ProRateBy,
@@ -36,6 +37,7 @@ import {
   ratioOver,
 } from "./pro-rating.ts";
 import { standardDayMinutes } from "./working-days.ts";
+import { patternOn } from "./working-patterns.ts";
 import {
   byCounting,
   type CarryOverRule,
@@ -456,11 +458,23 @@ export function balancesOf({
     if (!counting) return [];
     const unit = counting.unit ?? "days";
     // Its own days, each as its unit counts it.
+    // A day without its minutes converts at the average working day.
     const own = days
       .filter(({ typeId }) => typeId === type.id)
       .map((day) =>
         unit === "hours"
-          ? { ...day, amount: day.minutes ?? day.amount * standardDay }
+          ? {
+              ...day,
+              amount:
+                day.minutes ??
+                Math.ceil(
+                  day.amount *
+                    averageWorkingDay(
+                      patternOn(proRateBy?.patterns ?? [], day.date),
+                      standardDay,
+                    ),
+                ),
+            }
           : day,
       );
     const entitlement = entitlementOf({

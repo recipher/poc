@@ -186,7 +186,8 @@ describe("previewing an added Working pattern", () => {
             unit: "days",
             year: 2026,
             before: { entitlement: 25, takenAndBooked: 10, left: 15 },
-            after: { entitlement: 25, takenAndBooked: 8, left: 17 },
+            // 25 pro-rated to 4 days of 5 from 8 June: 22.2, up to 22.5.
+            after: { entitlement: 22.5, takenAndBooked: 8, left: 14.5 },
           },
         ],
         timeOff: [
@@ -241,8 +242,9 @@ describe("previewing an edited Working pattern", () => {
         balances: [
           {
             year: 2026,
-            before: { entitlement: 25, takenAndBooked: 9, left: 16 },
-            after: { entitlement: 25, takenAndBooked: 8, left: 17 },
+            // Pro-rated to 4 days of 5 from 15 June, then from 8 June.
+            before: { entitlement: 22.5, takenAndBooked: 9, left: 13.5 },
+            after: { entitlement: 22.5, takenAndBooked: 8, left: 14.5 },
           },
         ],
         timeOff: [
@@ -308,7 +310,8 @@ describe("previewing a removed Working pattern", () => {
         from: "2026-06-01",
         balances: [
           {
-            before: { entitlement: 25, takenAndBooked: 24, left: 1 },
+            // Pro-rated to 4 days of 5 from 1 June, then whole again.
+            before: { entitlement: 22.5, takenAndBooked: 24, left: -1.5 },
             after: { entitlement: 25, takenAndBooked: 30, left: -5 },
           },
         ],
