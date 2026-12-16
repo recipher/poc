@@ -23,6 +23,7 @@ import {
 } from "../lib/effective-policy.ts";
 import type { TimeOffChange } from "../lib/time-off-history.ts";
 import {
+  type CountedDay,
   halvesOn,
   type StandingState,
   standingStates,
@@ -36,6 +37,7 @@ import { readHeldHolidays } from "./held-holidays.server.ts";
 import { openSince } from "./open-absence.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import {
+  countedOf,
   type TimeOff,
   type OverlappingTimeOff,
   type TimeOffWorker,
@@ -55,7 +57,7 @@ export interface OpenSoFar {
 
 /** A Requested request, with the days it counts, for its card. */
 export interface RequestToDecide extends TimeOff {
-  counted: { date: string; amount: number }[];
+  counted: CountedDay[];
 }
 
 /**
@@ -176,6 +178,8 @@ export interface TimeOffReads {
   ): Promise<
     | {
         timeOff: TimeOff;
+        /** Its counted days, by date, each with its minutes. */
+        counted: CountedDay[];
         history: TimeOffHistoryChange[];
         /** For Standing Open Absence, how it stands today. */
         open?: OpenSoFar;
@@ -296,12 +300,14 @@ export function createTimeOffReads(
         size: 100,
       });
       const timeOff = timeOffOf(row);
+      const counted = await countedOf(db, id);
       const since =
         timeOff.lastDay === null && timeOff.state === "recorded"
           ? await openSince(db, workerId, today)
           : undefined;
       return {
         timeOff,
+        counted,
         ...(since && since.open.id === id
           ? {
               open: {
@@ -334,7 +340,7 @@ export function createTimeOffReads(
       if (rows.length === 0) return [];
       const days = await db
         .selectFrom("timeOffDays")
-        .select(["timeOffId", "date", "amount"])
+        .select(["timeOffId", "date", "amount", "minutes"])
         .where(
           "timeOffId",
           "in",
@@ -346,7 +352,11 @@ export function createTimeOffReads(
         ...row,
         counted: days
           .filter(({ timeOffId }) => timeOffId === row.id)
-          .map(({ date, amount }) => ({ date, amount: Number(amount) })),
+          .map(({ date, amount, minutes }) => ({
+            date,
+            amount: Number(amount),
+            minutes: minutes ?? Number(amount) * standardDayMinutes,
+          })),
       }));
     },
 
