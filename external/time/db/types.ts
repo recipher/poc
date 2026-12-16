@@ -319,12 +319,12 @@ export interface WorkerCopies {
 
 export interface WorkingPatterns {
   createdAt: Generated<Timestamp>;
-  createdBy: Json;
+  createdBy: Author;
   fromDate: string;
   id: string;
   minutes: number[];
   updatedAt: Generated<Timestamp>;
-  updatedBy: Json;
+  updatedBy: Author;
   version: Generated<number>;
   weeks: number;
   workerId: string;
