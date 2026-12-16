@@ -1,5 +1,5 @@
 /**
- * Pro-rating by Working pattern (Time v5, ADR 0069): a Worker's Allowance
+ * Pro-rating by Working pattern (ADR 0069, 0086): a Worker's Allowance
  * is pro-rated by their Working patterns against their Policy's Full-time
  * week, period by period across the Leave year, worked out when read and
  * never stored. Pure and client-safe.

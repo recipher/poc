@@ -1,5 +1,5 @@
 /**
- * A Balance's Allowance drawn across its Leave year (Time v5): one part per
+ * A Balance's Allowance drawn across its Leave year (ADR 0086): one part per
  * period its Working patterns split it into, as wide as its share of the
  * year and as tall as its share of the Full-time week, with the line that
  * sums it up. Pure and client-safe.

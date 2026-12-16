@@ -16,7 +16,7 @@ import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
-// Pro-rating (Time v5, ADR 0069): a Worker's Allowance is pro-rated by
+// Pro-rating (ADR 0069, 0086): a Worker's Allowance is pro-rated by
 // their Working patterns against their Policy's Full-time week, period by
 // period across the Leave year, split at the Start date, the Leaving date
 // and each pattern's date, and rounded up once. Worked out when read,

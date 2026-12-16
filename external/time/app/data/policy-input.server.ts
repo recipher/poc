@@ -186,7 +186,9 @@ export const typeSettingsInput = z
       counts: z.enum(["none", "leaveYear", "arrival"], {
         error: messages.counts,
       }),
-      unit: z.enum([...units, inheritUnit], { error: messages.unit }).optional(),
+      unit: z
+        .enum([...units, inheritUnit], { error: messages.unit })
+        .optional(),
       inheritedUnit: z.enum(dayUnits).optional(),
       approval: ticked,
       backdating: z.enum(["none", "days", "unlimited"]).optional(),
@@ -222,7 +224,7 @@ export const typeSettingsInput = z
     const unit: Unit | undefined = inherits
       ? (input.inheritedUnit ?? "days")
       : input.counts === "arrival"
-        ? (input.unit as Unit | undefined) ?? input.arrivalUnit
+        ? ((input.unit as Unit | undefined) ?? input.arrivalUnit)
         : (input.unit as Unit | undefined);
     const amount = (value: number | undefined, minutes: number | undefined) =>
       unit === "hours" ? minutesTyped(value, minutes) : value;

@@ -1,5 +1,5 @@
 /**
- * Counted days in their unit (ADR 0084, Time v5): leave counted in weeks
+ * Counted days in their unit (ADR 0084, 0086): leave counted in weeks
  * counts calendar days, every other Time off Working days, or in hours
  * their minutes, never added together. How an amount in any reads, and how
  * weeks and days typed are read. Pure and client-safe.

@@ -25,7 +25,7 @@ end`;
 // Migrations are frozen in time: they use `Kysely<any>` and no App code.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
-  // What a Policy takes as full-time (Time v5), that a Working pattern is
+  // What a Policy takes as full-time (ADR 0069), that a Working pattern is
   // measured against to pro-rate an Allowance: days a week, 1 to 7, and
   // hours a week in minutes, at most a whole day for each, set together or
   // both null to leave them to the layer above. Where no Policy sets them,

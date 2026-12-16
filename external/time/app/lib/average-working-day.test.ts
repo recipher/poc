@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { amountIn, averageWorkingDays } from "./average-working-day.ts";
 
-// The average working day (Time v5): the Standard day, or the cycle's
+// The average working day (ADR 0086): the Standard day, or the cycle's
 // total length ÷ its worked days where a Working pattern is in force; an
 // amount in the other unit converted at it, rounded up, to a minute in
 // hours and a half day in days.

@@ -4,7 +4,7 @@ import { sql, type Kysely } from "kysely";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function up(db: Kysely<any>): Promise<void> {
   // How long a Policy makes each Working day of a Worker with no Working
-  // pattern (Time v5), in minutes: more than 0, at most 24h, or null to
+  // pattern (ADR 0087), in minutes: more than 0, at most 24h, or null to
   // leave it to the layer above. The Default ships with 8h, and the check
   // keeps it from losing it. Expand only (ADR 0012): nullable, and the
   // server a deploy behind, which never writes it, only ever writes

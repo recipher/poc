@@ -659,9 +659,7 @@ function TypeSettingsForm({
                 name="unit"
                 value={value}
                 className={tickClass}
-                checked={
-                  unit === value && !(inherits && counts !== "arrival")
-                }
+                checked={unit === value && !(inherits && counts !== "arrival")}
                 onChange={() => changeUnit(value)}
               />
               {unitNames[value]}
@@ -2337,9 +2335,7 @@ export function ProtectedDaysDialog({
         <ProtectedDaysForm
           type={type}
           settings={settings}
-          inherited={
-            above && countsInHours(above.settings) ? "hours" : "days"
-          }
+          inherited={above && countsInHours(above.settings) ? "hours" : "days"}
           protectedBy={perYear.carryOver.protectedBy}
           types={types}
           note={note}

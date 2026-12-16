@@ -19,7 +19,7 @@ import { seedRecords } from "./seed-records.ts";
 import { seedWorkingPatterns } from "./seed-working-patterns.ts";
 import type { DB } from "./types.ts";
 
-// Time v5's seeded Working patterns and hours, written through Time's
+// Time's seeded Working patterns and hours (ADR 0086), written through Time's
 // data functions on the suite's fixed today, Monday 15 June 2026, as the
 // e2e run seeds them, over the records `seedRecords` writes first.
 
@@ -182,7 +182,7 @@ describe("Time's seeded hours", () => {
   });
 });
 
-describe("Time's v5 seed, once", () => {
+describe("the Working patterns and hours seed, once", () => {
   it("leaves nothing in the outbox", async () => {
     expect(await owner.selectFrom("outbox").select("id").execute()).toEqual([]);
   });

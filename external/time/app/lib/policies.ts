@@ -15,7 +15,7 @@ export const isStandardDay = (minutes: number) =>
   Number.isInteger(minutes) && minutes > 0 && minutes <= mostStandardDay;
 
 /**
- * What a Policy takes as full-time (Time v5): days a week, 1 to 7, and
+ * What a Policy takes as full-time (ADR 0086): days a week, 1 to 7, and
  * hours a week, in minutes, at most a whole day for each of them. A
  * Working pattern is measured against it to pro-rate an Allowance.
  */
@@ -108,7 +108,7 @@ export const noCarryOver = {
 } as const satisfies CarryOverRule;
 
 /**
- * The units a Type counts in (Time v5): days, each Working day costing 1
+ * The units a Type counts in (ADR 0086): days, each Working day costing 1
  * and a Half day 0.5; hours, each Working day costing its length and a
  * Half day half of it, amounts held in whole minutes; or, only for a Type
  * counted per Arrival, weeks, where every calendar day counts and seven

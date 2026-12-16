@@ -1,5 +1,5 @@
 /**
- * The average working day (Time v5): what a day is worth, in minutes, on
+ * The average working day (ADR 0086): what a day is worth, in minutes, on
  * a date, to convert an Adjustment, a Carry-over or Protected days kept
  * in one unit into a Balance in the other. Under a Working pattern, its
  * cycle's total length over its worked days; otherwise the Standard day.

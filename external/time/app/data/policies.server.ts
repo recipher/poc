@@ -1160,9 +1160,7 @@ export function createPoliciesData(
       const refusal = await entryRefusal(trx, before, current, typeId, entry);
       if (refusal) return refusal;
       const stored =
-        entry === "withdrawn"
-          ? withdrawnRow
-          : storedSettings(entry, inherited);
+        entry === "withdrawn" ? withdrawnRow : storedSettings(entry, inherited);
       await trx
         .insertInto("policyTypes")
         .values({ policyId, typeId, ...stored })

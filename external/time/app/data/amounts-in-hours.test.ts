@@ -18,7 +18,7 @@ import { createTimeData } from "./workers.server.ts";
 import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
 // Adjustments, Carry-overs and Protected days keep the unit they were
-// made or fixed in (Time v5). A Balance in the other unit converts them
+// made or fixed in (ADR 0086). A Balance in the other unit converts them
 // at the Worker's average working day on the amount's own date: the day
 // an Adjustment was made, or the first day of the Leave year a Carry-over
 // goes into. Rounded up, to a minute in hours and a half day in days.

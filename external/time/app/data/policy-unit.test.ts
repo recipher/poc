@@ -20,7 +20,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
 
-// A Type's unit (Time v5): days by default, hours or, per Arrival, weeks,
+// A Type's unit (ADR 0086): days by default, hours or, per Arrival, weeks,
 // set on any Policy and inherited down its layers where a Policy leaves it
 // to the layer above, never with an amount in another unit. In hours, a
 // Working day costs its length and a Half day half of it, and a Balance
@@ -197,7 +197,11 @@ describe("a Type's unit down a Policy's layers", () => {
     await set(cobalt.id, type.id, {
       approval: false,
       backdating: "unlimited",
-      counting: { per: "leaveYear", allowance: 150 * 60, carryOver: noCarryOver },
+      counting: {
+        per: "leaveYear",
+        allowance: 150 * 60,
+        carryOver: noCarryOver,
+      },
     });
     const paolo = worker("Paolo Reyes");
 
@@ -237,9 +241,9 @@ describe("a Type's unit down a Policy's layers", () => {
         .where("typeId", "=", type.id)
         .executeTakeFirstOrThrow(),
     ).toEqual({ unit: null, allowance: "20.0", allowanceMinutes: null });
-    expect(
-      await balance2027(worker("Aminata Diop").id, type.id),
-    ).toMatchObject({ unit: "days", entitlement: { allowance: 20 } });
+    expect(await balance2027(worker("Aminata Diop").id, type.id)).toMatchObject(
+      { unit: "days", entitlement: { allowance: 20 } },
+    );
   });
 
   it("is kept by a Policy that sets its own, in days under hours", async () => {
@@ -292,9 +296,9 @@ describe("the refusal to inherit an amount in another unit", () => {
       ...leftToAbove,
       counting: { ...leftToAbove.counting, unit: "days" },
     });
-    expect(
-      (await policies.setPolicyType(defaultId, type.id, inHours)).ok,
-    ).toBe(true);
+    expect((await policies.setPolicyType(defaultId, type.id, inHours)).ok).toBe(
+      true,
+    );
   });
 
   it("refuses handing a Type back where it leaves a Policy below inheriting another unit", async () => {
