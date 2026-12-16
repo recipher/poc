@@ -1708,6 +1708,86 @@ describe("InboxSubscriber, on Time's Timesheet missing (ADR 0079)", () => {
   });
 });
 
+const patternEventId = "01KH0000000000000000000EP1";
+const patternId = "01KH00000000000000000000P1";
+
+/** Tom, Mia's Approver, changing her Working pattern from 1 March 2027. */
+function workingPatternChanged(
+  by = {
+    id: "auth0|tom",
+    name: "Tom Reed",
+    email: "tom@example.com",
+  },
+) {
+  const workingPattern = {
+    id: patternId,
+    workerId,
+    from: "2027-03-01",
+    weeks: 1,
+    minutes: [450, 450, 450, 450, 0, 0, 0],
+  };
+  return envelope("Working pattern changed", "poc.time", {
+    id: patternEventId,
+    by,
+    workingPattern,
+    before: { minutes: [480, 480, 480, 480, 480, 0, 0] },
+    recounted: 3,
+  });
+}
+
+describe("InboxSubscriber, on Time's Working pattern Events", () => {
+  it("tells the Worker alone, by time-off, who changed their pattern and what it Recounted, opening My time off", async () => {
+    const fake = fakeNovu(novu);
+    const { users, asked } = miasTeamAsked();
+
+    expect(await handler({ users })(workingPatternChanged())).toEqual(
+      acknowledged,
+    );
+
+    expect(fake.triggers).toEqual([
+      {
+        name: "time-off",
+        to: { subscriberId: "mia@example.com", email: "mia@example.com" },
+        transactionId: `${patternEventId}:mia@example.com`,
+        payload: {
+          subject: "Your working pattern",
+          body: "Tom Reed changed your working pattern from 1 March 2027, recounting 3 time off.",
+          url: "https://platform.example/time/my-time-off",
+          data: {
+            app: "time",
+            path: "/my-time-off",
+            workingPatternId: patternId,
+          },
+        },
+      },
+    ]);
+    expect(asked).toEqual([`owner worker:${workerId}`]);
+  });
+
+  it("tells nobody of System's, asking FGA nothing", async () => {
+    const fake = fakeNovu(novu);
+    const { users, asked } = miasTeamAsked();
+
+    expect(await handler({ users })(workingPatternChanged(system))).toEqual(
+      acknowledged,
+    );
+
+    expect(fake.triggers).toEqual([]);
+    expect(asked).toEqual([]);
+  });
+
+  it("fails the Event, for SQS to retry, when FGA doesn't answer", async () => {
+    fakeNovu(novu);
+    const down: UserLister = {
+      usersOf: () => Promise.reject(new FgaUnavailable("FGA is down")),
+    };
+
+    await expect(
+      failed(handler({ users: down })(workingPatternChanged())),
+    ).rejects.toThrow(FgaUnavailable);
+  });
+});
+
 describe("InboxSubscriber, when Novu fails", () => {
   const ownerChange = () =>
     accountEvent("changed", { before: { ownerEmail: "bob@example.com" } });
