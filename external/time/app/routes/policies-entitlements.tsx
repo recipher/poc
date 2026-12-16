@@ -34,6 +34,7 @@ import {
 import { requirePolicies } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
 import { countedText } from "../lib/units";
+import { type DayUnit, hoursText } from "../lib/policies";
 
 import type { Route } from "./+types/policies-entitlements";
 
@@ -78,9 +79,14 @@ export function meta() {
   return [{ title: "Entitlements" }];
 }
 
-/** A day's count, signed, with its unit: "+3 days", "−0.5 days", "+1 day". */
-const signedDays = (days: number) =>
-  `${signedText(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
+/**
+ * An Adjustment's amount, signed, with its unit: "+3 days", "−0.5 days",
+ * "+1 day", or in hours "+1h 30m".
+ */
+const signedDays = (days: number, unit: DayUnit = "days") =>
+  unit === "hours"
+    ? signedText(days, unit)
+    : `${signedText(days)} ${Math.abs(days) === 1 ? "day" : "days"}`;
 
 /** What an Adjustment to an Arrival did to its Window, if anything. */
 const windowChangeText = (extension: number | null) =>
@@ -341,7 +347,10 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                               </td>
                             );
                           }
-                          const sum = sumText(entitlement.current);
+                          const sum = sumText(
+                            entitlement.current,
+                            entitlement.unit,
+                          );
                           const status = statusOf(entitlement.current, today);
                           return (
                             <td key={type.id} className="p-0.5 pr-4 align-top">
@@ -360,7 +369,9 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                                 }
                               >
                                 <span className="block font-medium tabular-nums">
-                                  {entitlement.current.days}
+                                  {entitlement.unit === "hours"
+                                    ? hoursText(entitlement.current.days)
+                                    : entitlement.current.days}
                                 </span>
                                 {sum && (
                                   <span className="block text-xs whitespace-nowrap text-muted-foreground tabular-nums">
@@ -448,7 +459,7 @@ export default function Entitlements({ loaderData }: Route.ComponentProps) {
                         ? adjustment.amount === null
                           ? "–"
                           : `${adjustment.amount < 0 ? "−" : "+"}${countedText(adjustment.amount, adjustment.unit)}`
-                        : signedDays(adjustment.days)}
+                        : signedDays(adjustment.days, adjustment.unit)}
                     </span>
                     <span className="flex-1">
                       {adjustment.workerName}, {adjustment.typeName},{" "}

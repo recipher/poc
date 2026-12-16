@@ -59,6 +59,7 @@ const perArrival = (setting: ArrivalSetting): TypeSettings => ({
 let maternity: { id: string };
 let sweden: { id: string };
 let unlimited: { id: string };
+let inHours: { id: string };
 
 async function offered(name: string, setting: ArrivalSetting) {
   const added = await policies.addType({ name, family: "leave" });
@@ -80,6 +81,13 @@ beforeAll(async () => {
   sweden = await offered("Paternity days", {
     unit: "days",
     allowance: 10,
+    allowanceForSeveral: null,
+    window: { opensWeeksBefore: 0, closes: { count: 60, unit: "weeks" } },
+    mostBlocks: null,
+  });
+  inHours = await offered("Paternity hours", {
+    unit: "hours",
+    allowance: 4800,
     allowanceForSeveral: null,
     window: { opensWeeksBefore: 0, closes: { count: 60, unit: "weeks" } },
     mostBlocks: null,
@@ -202,6 +210,24 @@ describe("an Adjustment to an Arrival", () => {
       ok: false,
       failure: "notWhole",
     });
+  });
+
+  it("adds or takes away whole minutes for a Type the Arrival fixed in hours, which its figures add", async () => {
+    const robin = aWorker();
+    const arrivalId = await arrivalWith(robin.id, inHours.id);
+    const add = (amount: number) =>
+      entitlements().addArrivalAdjustment({
+        workerId: robin.id,
+        arrivalId,
+        typeId: inHours.id,
+        ...adjustment,
+        amount,
+      });
+
+    expect(await add(90)).toMatchObject({ ok: true, value: { amount: 90 } });
+    expect(await add(0.5)).toEqual({ ok: false, failure: "notWhole" });
+    const [arrival] = await asWorker("robin").arrivals(robin.id, today);
+    expect(arrival!.types[0]!.adjustments).toMatchObject([{ amount: 90 }]);
   });
 
   it("takes an extension alone for a Type with no limit but its Window", async () => {

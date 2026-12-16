@@ -6,7 +6,7 @@
 import { addDays, isoFrom, partsOf } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import { amountIn, type AverageDayOn } from "./average-working-day.ts";
-import type { CarryOverRule, DayUnit } from "./policies.ts";
+import { amountText, type CarryOverRule, type DayUnit } from "./policies.ts";
 
 /**
  * A Carry-over: what one Worker's Leave year carried of one Type into the
@@ -124,6 +124,15 @@ export function carryOverIn<T extends CarryOver>(
       : {}),
   } as T;
 }
+
+/**
+ * How a Carry-over's amounts read, in the unit it's in: "3 days", or in
+ * hours "7h 30m".
+ */
+export const amountsTextOf =
+  ({ unit = "days" }: Pick<CarryOver, "unit">) =>
+  (amount: number) =>
+    amountText(amount, unit);
 
 /** The days of Protected `parts`, in all. */
 export const partsTotalOf = (parts: readonly Pick<ProtectedPart, "days">[]) =>

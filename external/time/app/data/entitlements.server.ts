@@ -35,6 +35,7 @@ import {
 } from "./arrivals.server.ts";
 import { carryOverRecord, readCarryOvers } from "./carry-overs.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
+import { type HeldPattern, readPatterns } from "./held-patterns.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 
@@ -81,7 +82,8 @@ export interface NewArrivalAdjustment {
   typeId: string;
   /**
    * Signed days added to the Allowance, in the unit the Arrival fixed:
-   * whole calendar days for weeks, halves of Working days for days.
+   * whole calendar days for weeks, halves of Working days for days, whole
+   * minutes for hours.
    * Nothing, or 0, for none.
    */
   amount: number | null;
@@ -165,6 +167,8 @@ export interface EntitlementsData {
   heldHolidaysOf(
     workerIds: readonly string[],
   ): Promise<Map<string, HeldHolidays>>;
+  /** The Working patterns of the Workers with `workerIds`, earliest first. */
+  patternsOf(workerIds: readonly string[]): Promise<HeldPattern[]>;
   /**
    * When each Carry-over with `ids` was made, and each time it was fixed
    * again, newest first, from its History (ADR 0073).
@@ -396,6 +400,10 @@ export function createEntitlementsData(
 
     heldHolidaysOf(workerIds) {
       return readHeldHolidays(db, workerIds);
+    },
+
+    patternsOf(workerIds) {
+      return readPatterns(db, workerIds);
     },
 
     async carryOverHistories(ids) {
@@ -693,7 +701,7 @@ export function createEntitlementsData(
           if (fixed.allowance === null) {
             return { ok: false, failure: "noLimit" };
           }
-          if (fixed.unit === "weeks" && !Number.isInteger(amount)) {
+          if (fixed.unit !== "days" && !Number.isInteger(amount)) {
             return { ok: false, failure: "notWhole" };
           }
         }
@@ -711,7 +719,10 @@ export function createEntitlementsData(
             id: newId(),
             arrivalId: input.arrivalId,
             typeId: input.typeId,
-            amount: amount === null ? null : String(amount),
+            // In minutes where the Arrival fixed hours.
+            ...(fixed.unit === "hours"
+              ? { unit: "hours", amount: null, amountMinutes: amount }
+              : { amount: amount === null ? null : String(amount) }),
             extensionDays: extension,
             reason,
             madeBy: author,

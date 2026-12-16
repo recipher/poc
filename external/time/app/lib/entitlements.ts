@@ -27,11 +27,23 @@ import {
   leaveYearOn,
   type LeaveYearBounds,
 } from "./leave-year.ts";
-import { byCounting, type CarryOverRule, type Type } from "./policies.ts";
+import { averageWorkingDays } from "./average-working-day.ts";
+import {
+  byCounting,
+  type CarryOverRule,
+  type DayUnit,
+  type Type,
+} from "./policies.ts";
+import type { WorkingPattern } from "./working-patterns.ts";
 
 /** One Type's Entitlement, this Leave year and the next. */
 export interface TypeEntitlement {
   type: Pick<Type, "id" | "name">;
+  /**
+   * What its figures are in, the Type's unit: days, or in hours, minutes.
+   * Adjustments and Carry-overs in the other are converted into it.
+   */
+  unit: DayUnit;
   /** In the Leave year today falls in. */
   current: Entitlement;
   /** In the Leave year after it. */
@@ -88,6 +100,7 @@ export function workerEntitlements({
   days,
   goLive,
   holidays,
+  patterns = [],
   today,
 }: {
   policies: readonly PolicyLayer[];
@@ -105,6 +118,11 @@ export function workerEntitlements({
   days?: readonly StandingDay[];
   goLive?: string;
   holidays?: HeldHolidays;
+  /**
+   * Their Working patterns, which with their Standard day give the
+   * average working day amounts in the other unit are converted at.
+   */
+  patterns?: readonly Pick<WorkingPattern, "from" | "minutes">[];
   today: string;
 }): WorkerEntitlements {
   const policy = effectivePolicy({
@@ -117,6 +135,8 @@ export function workerEntitlements({
   const current = leaveYearBounds(policy.leaveYear, year);
   const next = leaveYearBounds(policy.leaveYear, year + 1);
   const floatingInto = holidays && floatingOf(policy, holidays);
+  const standardDay = policy.standardDay.minutes;
+  const averageOn = averageWorkingDays(patterns, standardDay);
   return {
     year,
     current,
@@ -134,10 +154,16 @@ export function workerEntitlements({
         startDate: worker.startDate,
         leavingDate: worker.leavingDate ?? null,
       };
+      const unit = counting.unit ?? "days";
+      const inUnit = (day: StandingDay) =>
+        unit === "hours"
+          ? { ...day, amount: day.minutes ?? day.amount * standardDay }
+          : day;
       const use = days && {
-        days: days.filter(({ typeId }) => typeId === type.id),
+        days: days.filter(({ typeId }) => typeId === type.id).map(inUnit),
         today,
       };
+      const inTheUnit = { unit, standardDay, averageOn };
       const held =
         floatingInto?.typeId === type.id ? floatingInto.held : undefined;
       const entitlement = entitlementOf({
@@ -148,6 +174,7 @@ export function workerEntitlements({
         carryOvers: carried,
         use,
         held,
+        ...inTheUnit,
       });
       const closedAt = ({ start }: LeaveYearBounds) =>
         carried.some(
@@ -164,6 +191,7 @@ export function workerEntitlements({
       return [
         {
           type: { id: type.id, name: type.name },
+          unit,
           current: entitlement,
           next: entitlementOf({
             allowance: counting.allowance,
@@ -173,6 +201,7 @@ export function workerEntitlements({
             carryOvers: carried,
             use,
             held,
+            ...inTheUnit,
           }),
           rule: counting.carryOver,
           ...(counting.carryOver.protectedBy.length > 0
@@ -198,7 +227,11 @@ export function workerEntitlements({
                   protectedAtEndOf(
                     entitlement,
                     current,
-                    coveredOf(counting.carryOver, current, days ?? []),
+                    coveredOf(
+                      counting.carryOver,
+                      current,
+                      (days ?? []).map(inUnit),
+                    ),
                   ),
                 ),
               }

@@ -1844,3 +1844,51 @@ describe("The carried days a request uses, in hours", () => {
     ).toEqual(["Uses 5h carried over, which lapse after 31 Mar 2026."]);
   });
 });
+
+describe("A Balance in hours, in words", () => {
+  const carried: CarryOver = {
+    ...carryOver(300, 6000, 3),
+    unit: "hours",
+    rule: { cap: 300, expiryMonths: 3, deficitCarries: false, protectedBy: [] },
+    leftOver: 450,
+  };
+
+  it("says what carried over and an Adjustment made, in hours", () => {
+    const made: Adjustment = {
+      ...adjustment(90, "2026-01-01"),
+      unit: "hours",
+    };
+    const entitlement = entitlementOf({
+      allowance: 6000,
+      bounds: year2026,
+      employment: { startDate: "2020-03-01" },
+      adjustments: [made],
+      carryOvers: [carried],
+      unit: "hours",
+    });
+    expect(madeUpText("Annual leave", entitlement, "hours")).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^5h carried over from the Leave year to/),
+        expect.stringMatching(/ added 1h 30m on /),
+      ]),
+    );
+    expect(sumText(entitlement, "hours")).toBe("100h +5h carried +1h 30m");
+  });
+
+  it("says what the year's end carries over and lapses, in hours", () => {
+    expect(
+      yearEndText(
+        {
+          lastDay: "2026-12-31",
+          ended: false,
+          left: 450,
+          carried: 300,
+          lapse: 150,
+          deficitCarries: false,
+          expiryDate: "2027-03-31",
+        },
+        "hours",
+      ).what,
+    ).toBe("5h will carry over · 2h 30m will lapse");
+  });
+});

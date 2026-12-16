@@ -209,23 +209,28 @@ export const arrivalAdjustmentColumns = [
   "arrivalAdjustments.arrivalId",
   "arrivalAdjustments.typeId",
   "arrivalAdjustments.amount",
+  "arrivalAdjustments.amountMinutes",
   "arrivalAdjustments.extensionDays",
   "arrivalAdjustments.reason",
   "arrivalAdjustments.madeAt",
   "arrivalAdjustments.madeBy",
 ] as const;
 
-/** An Adjustment to an Arrival from its row. */
+/**
+ * An Adjustment to an Arrival from its row, its amount in the unit the
+ * Arrival fixed: in hours, its minutes.
+ */
 export const arrivalAdjustmentOf = (row: {
   id: string;
   amount: string | null;
+  amountMinutes: number | null;
   extensionDays: number | null;
   reason: string;
   madeAt: Date;
   madeBy: Author;
 }): ArrivalAdjustment => ({
   id: row.id,
-  amount: row.amount === null ? null : Number(row.amount),
+  amount: row.amount === null ? row.amountMinutes : Number(row.amount),
   extension: row.extensionDays,
   reason: row.reason,
   madeAt: row.madeAt.toISOString(),

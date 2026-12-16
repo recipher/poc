@@ -26,6 +26,7 @@ export const arrivalAdjustmentMessages = {
   nothing: "Give an amount, an extension or both",
   amount: "Whole weeks and days, both added or both taken away",
   amountDays: "Days in halves, added or taken away",
+  amountHours: "Whole hours and minutes, both added or both taken away",
   extension: "Whole weeks and days, both added or both taken away",
   reason: adjustmentMessages.reason,
   noLimit: "It has no limit but its Window: extend that instead",
@@ -50,18 +51,22 @@ async function arrivalAdjustmentAction(
       status: 400,
     });
   const inDays = values.unit === "days";
-  const amount = weeksAndDaysOf(values.amountWeeks, values.amountDays, !inDays);
+  const inHours = values.unit === "hours";
+  const amount = inHours
+    ? hoursAndMinutesOf(values.amountHours, values.amountMinutes)
+    : weeksAndDaysOf(values.amountWeeks, values.amountDays, !inDays);
   const extension = weeksAndDaysOf(
     values.extensionWeeks,
     values.extensionDays,
     true,
   );
   const errors: Partial<Record<string, string>> = {};
-  if (amount === undefined) {
-    errors.amount = inDays
+  const amountMessage = inHours
+    ? arrivalAdjustmentMessages.amountHours
+    : inDays
       ? arrivalAdjustmentMessages.amountDays
       : arrivalAdjustmentMessages.amount;
-  }
+  if (amount === undefined) errors.amount = amountMessage;
   if (extension === undefined) {
     errors.extension = arrivalAdjustmentMessages.extension;
   }
@@ -84,11 +89,7 @@ async function arrivalAdjustmentAction(
     case "nothing":
       return refused({ form: arrivalAdjustmentMessages.nothing });
     case "notWhole":
-      return refused({
-        amount: inDays
-          ? arrivalAdjustmentMessages.amountDays
-          : arrivalAdjustmentMessages.amount,
-      });
+      return refused({ amount: amountMessage });
     case "noReason":
       return refused({ reason: arrivalAdjustmentMessages.reason });
     case "noLimit":
