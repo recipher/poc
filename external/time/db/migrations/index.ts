@@ -34,6 +34,8 @@ import * as letCarryOversLoseProtectedDays from "./2026123127_let_carry_overs_lo
 import * as addTimeOffDaysMinutes from "./2026123130_add_time_off_days_minutes.ts";
 import * as backfillTimeOffDaysMinutes from "./2026123131_backfill_time_off_days_minutes.ts";
 import * as addPoliciesStandardDay from "./2026123140_add_policies_standard_day.ts";
+import * as addPolicyTypesUnit from "./2026123160_add_policy_types_unit.ts";
+import * as copyPolicyTypesArrivalUnit from "./2026123161_copy_policy_types_arrival_unit.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -74,4 +76,6 @@ export const migrations: Migrations = {
   "2026123130_add_time_off_days_minutes": addTimeOffDaysMinutes,
   "2026123131_backfill_time_off_days_minutes": backfillTimeOffDaysMinutes,
   "2026123140_add_policies_standard_day": addPoliciesStandardDay,
+  "2026123160_add_policy_types_unit": addPolicyTypesUnit,
+  "2026123161_copy_policy_types_arrival_unit": copyPolicyTypesArrivalUnit,
 };

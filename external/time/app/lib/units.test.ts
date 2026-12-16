@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { countedText, weeksAndDaysOf } from "./units.ts";
+import { countedText, hoursText, weeksAndDaysOf } from "./units.ts";
 
 describe("an amount counted for an Arrival", () => {
   it("reads in weeks and days for leave counted in weeks, never rounded", () => {
@@ -20,6 +20,23 @@ describe("an amount counted for an Arrival", () => {
     expect(countedText(10, "days")).toBe("10 days");
     expect(countedText(1, "days")).toBe("1 day");
     expect(countedText(2.5, "days")).toBe("2.5 days");
+  });
+});
+
+describe("an amount in hours", () => {
+  it("reads in hours and minutes, the minutes only where there are any", () => {
+    expect(hoursText(74 * 60 + 19)).toBe("74h 19m");
+    expect(hoursText(240)).toBe("4h");
+    expect(hoursText(45)).toBe("45m");
+    expect(hoursText(0)).toBe("0h");
+  });
+
+  it("reads below nothing with a minus sign", () => {
+    expect(hoursText(-(3 * 60 + 15))).toBe("−3h 15m");
+  });
+
+  it("reads as counted for an Arrival in hours, its size only", () => {
+    expect(countedText(-(37 * 60 + 30), "hours")).toBe("37h 30m");
   });
 });
 

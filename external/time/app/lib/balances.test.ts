@@ -778,6 +778,7 @@ describe("A Worker's Balances", () => {
     expect(balances({ day: 1, month: 1 }, 2026)).toEqual([
       {
         type: annual,
+        unit: "days",
         year: 2026,
         bounds: { start: "2026-01-01", end: "2026-12-31" },
         entitlement: { allowance: 25, days: 25 },
@@ -789,6 +790,7 @@ describe("A Worker's Balances", () => {
       },
       {
         type: lieu,
+        unit: "days",
         year: 2026,
         bounds: { start: "2026-01-01", end: "2026-12-31" },
         entitlement: { allowance: 0, days: 0 },

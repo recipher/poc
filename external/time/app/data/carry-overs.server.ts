@@ -333,6 +333,7 @@ async function makeWorkerCarryOvers(
     adjustments,
     carryOvers,
     floatingInto: holidays && floatingOf(policy, holidays),
+    standardDay: policy.standardDay.minutes,
   });
   const protectorIds = [
     ...new Set(

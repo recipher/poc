@@ -1046,14 +1046,38 @@ describe("Counted days for Balances", () => {
     expect(
       await data.standingDays(lotte.id, "2026-01-01", "2026-12-31", today),
     ).toEqual([
-      { typeId: annual.id, state: "requested", date: "2026-12-30", amount: 1 },
-      { typeId: annual.id, state: "requested", date: "2026-12-31", amount: 1 },
+      {
+        typeId: annual.id,
+        state: "requested",
+        date: "2026-12-30",
+        amount: 1,
+        minutes: 480,
+      },
+      {
+        typeId: annual.id,
+        state: "requested",
+        date: "2026-12-31",
+        amount: 1,
+        minutes: 480,
+      },
     ]);
     expect(
       await data.standingDays(lotte.id, "2027-01-01", "2027-12-31", today),
     ).toEqual([
-      { typeId: annual.id, state: "requested", date: "2027-01-01", amount: 1 },
-      { typeId: annual.id, state: "requested", date: "2027-01-04", amount: 1 },
+      {
+        typeId: annual.id,
+        state: "requested",
+        date: "2027-01-01",
+        amount: 1,
+        minutes: 480,
+      },
+      {
+        typeId: annual.id,
+        state: "requested",
+        date: "2027-01-04",
+        amount: 1,
+        minutes: 480,
+      },
     ]);
     expect(asked.days).toBe(4);
   });
@@ -1310,12 +1334,14 @@ describe("Open Absence", () => {
       state: "recorded",
       date,
       amount,
+      minutes: amount * 480,
     });
     const leave = (date: string) => ({
       typeId: annual.id,
       state: "approved",
       date,
       amount: 1,
+      minutes: 480,
     });
     expect(
       await data.standingDays(catalina.id, "2026-06-02", "2026-06-30", today),

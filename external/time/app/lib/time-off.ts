@@ -5,7 +5,7 @@
  * worded. Pure and client-safe; today is always an argument.
  */
 import { addDays, dayNumber, isoOf, shortDayText } from "./days.ts";
-import type { ArrivalUnit, Backdating } from "./policies.ts";
+import type { ArrivalUnit, Backdating, Unit } from "./policies.ts";
 import { countedText, isOne } from "./units.ts";
 import { dayLengthOf, dayOf, type WorkingCalendar } from "./working-days.ts";
 
@@ -159,11 +159,11 @@ export function countTimeOff(calendar: WorkingCalendar, span: TimeOffSpan) {
  * in Working days, as `countTimeOff` counts.
  */
 export function countTimeOffIn(
-  unit: ArrivalUnit,
+  unit: Unit,
   calendar: WorkingCalendar,
   span: TimeOffSpan,
 ) {
-  if (unit === "days") return countTimeOff(calendar, span);
+  if (unit !== "weeks") return countTimeOff(calendar, span);
   const days: CountedDay[] = [];
   for (
     let day = dayNumber(span.firstDay);

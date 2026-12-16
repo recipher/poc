@@ -34,7 +34,6 @@ import {
   isStandardDay,
   policyName,
   timesheetLower,
-  type ArrivalUnit,
   type Backdating,
   type Family,
   type Holidays,
@@ -42,10 +41,12 @@ import {
   type LeaveYear,
   type PolicyEntry,
   type Protector,
+  type StoredArrivalUnit,
   type Timesheet,
   type TimesheetState,
   type Type,
   type TypeSettings,
+  type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
@@ -541,13 +542,18 @@ const typeEventKinds = {
 /** How a Type counts, as its `policy_types` row stores it. */
 interface StoredCounting {
   counts: boolean;
+  unit: Unit | null;
   allowance: string | null;
+  allowanceMinutes: number | null;
   carryOverCap: string | null;
+  carryOverCapMinutes: number | null;
   carryOverExpiryMonths: number | null;
   carryOverDeficit: boolean;
-  arrivalUnit: ArrivalUnit | null;
+  arrivalUnit: StoredArrivalUnit | null;
   arrivalAllowance: string | null;
+  arrivalAllowanceMinutes: number | null;
   arrivalAllowanceSeveral: string | null;
+  arrivalAllowanceSeveralMinutes: number | null;
   windowOpensWeeks: number | null;
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
@@ -558,7 +564,9 @@ interface StoredCounting {
 const noArrival = {
   arrivalUnit: null,
   arrivalAllowance: null,
+  arrivalAllowanceMinutes: null,
   arrivalAllowanceSeveral: null,
+  arrivalAllowanceSeveralMinutes: null,
   windowOpensWeeks: null,
   windowCloses: null,
   windowClosesUnit: null,
@@ -568,6 +576,7 @@ const noArrival = {
 /** The carry-over columns of a row that doesn't count per Leave year. */
 const noCarryOverColumns = {
   carryOverCap: null,
+  carryOverCapMinutes: null,
   carryOverExpiryMonths: null,
   carryOverDeficit: false,
 } as const;
@@ -577,10 +586,21 @@ const storedNumber = (value: number | null) =>
   value === null ? null : String(value);
 
 /**
- * A Type's settings as its `policy_types` row stores them. A Type counted
- * per Arrival always needs approval and is backdated without limit (its
- * Window limits it), and its row says it doesn't count, so the server a
- * deploy behind reads it safely.
+ * An amount in `unit` as its columns store it: whole minutes in hours,
+ * else `numeric` days or weeks, the other column `null`.
+ */
+const storedAmount = (unit: Unit, value: number | null) =>
+  unit === "hours"
+    ? { days: null, minutes: value }
+    : { days: storedNumber(value), minutes: null };
+
+/**
+ * A Type's settings as its `policy_types` row stores them, with its unit:
+ * a Type that doesn't count stores its own or `null` to inherit; any other
+ * always stores one, so its amounts are never read in another. A Type
+ * counted per Arrival always needs approval and is backdated without limit
+ * (its Window limits it), and its row says it doesn't count, so the server
+ * a deploy behind reads it safely, in hours as Working days.
  */
 function storedSettings({ approval, backdating, counting }: TypeSettings) {
   const perArrival = counting.per === "arrival";
@@ -593,34 +613,52 @@ function storedSettings({ approval, backdating, counting }: TypeSettings) {
     backdatingDays:
       typeof fixedBackdating === "number" ? fixedBackdating : null,
     ...byCounting<StoredCounting>(counting, {
-      none: () => ({
+      none: ({ unit = null }) => ({
         counts: false,
+        unit,
         allowance: null,
+        allowanceMinutes: null,
         ...noCarryOverColumns,
         ...noArrival,
       }),
-      leaveYear: ({ allowance, carryOver }) => ({
-        counts: true,
-        allowance: String(allowance),
-        carryOverCap: storedNumber(carryOver.cap),
-        carryOverExpiryMonths: carryOver.expiryMonths,
-        carryOverDeficit: carryOver.deficitCarries,
-        ...noArrival,
-      }),
-      arrival: (setting) => ({
-        counts: false,
-        allowance: null,
-        ...noCarryOverColumns,
-        arrivalUnit: setting.unit,
-        arrivalAllowance: storedNumber(setting.allowance),
-        arrivalAllowanceSeveral: storedNumber(
+      leaveYear: ({ unit = "days", allowance, carryOver }) => {
+        const allowed = storedAmount(unit, allowance);
+        const cap = storedAmount(unit, carryOver.cap);
+        return {
+          counts: true,
+          unit,
+          allowance: allowed.days,
+          allowanceMinutes: allowed.minutes,
+          carryOverCap: cap.days,
+          carryOverCapMinutes: cap.minutes,
+          carryOverExpiryMonths: carryOver.expiryMonths,
+          carryOverDeficit: carryOver.deficitCarries,
+          ...noArrival,
+        };
+      },
+      arrival: (setting) => {
+        const allowed = storedAmount(setting.unit, setting.allowance);
+        const several = storedAmount(
+          setting.unit,
           setting.allowance === null ? null : setting.allowanceForSeveral,
-        ),
-        windowOpensWeeks: setting.window.opensWeeksBefore,
-        windowCloses: setting.window.closes.count,
-        windowClosesUnit: setting.window.closes.unit,
-        mostBlocks: setting.mostBlocks,
-      }),
+        );
+        return {
+          counts: false,
+          unit: setting.unit,
+          allowance: null,
+          allowanceMinutes: null,
+          ...noCarryOverColumns,
+          arrivalUnit: setting.unit === "hours" ? "days" : setting.unit,
+          arrivalAllowance: allowed.days,
+          arrivalAllowanceMinutes: allowed.minutes,
+          arrivalAllowanceSeveral: several.days,
+          arrivalAllowanceSeveralMinutes: several.minutes,
+          windowOpensWeeks: setting.window.opensWeeksBefore,
+          windowCloses: setting.window.closes.count,
+          windowClosesUnit: setting.window.closes.unit,
+          mostBlocks: setting.mostBlocks,
+        };
+      },
     }),
   };
 }
@@ -632,7 +670,9 @@ const withdrawnRow = {
   backdating: null,
   backdatingDays: null,
   counts: null,
+  unit: null,
   allowance: null,
+  allowanceMinutes: null,
   ...noCarryOverColumns,
   ...noArrival,
 };
@@ -667,26 +707,39 @@ function changeValueOf(entry: PolicyEntry | undefined) {
     backdating,
     backdatingDays,
     counts,
+    unit,
     allowance,
+    allowanceMinutes,
     carryOverCap,
+    carryOverCapMinutes,
     carryOverExpiryMonths,
     carryOverDeficit,
     arrivalUnit,
     arrivalAllowance,
+    arrivalAllowanceMinutes,
     arrivalAllowanceSeveral,
+    arrivalAllowanceSeveralMinutes,
     windowOpensWeeks,
     windowCloses,
     windowClosesUnit,
     mostBlocks,
   } = storedSettings(entry);
   const protectedBy = protectorsIn(entry);
+  // A Type counting in days, as every one did before a unit, reads as it
+  // did then; one in hours has its unit and its amounts in minutes.
+  const inHours = unit === "hours";
   return {
     approval,
     backdating,
     backdatingDays,
     counts,
+    ...((inHours || (!counts && arrivalUnit === null && unit !== null)) && {
+      unit,
+    }),
     allowance: numberOf(allowance),
+    ...(inHours && counts && { allowanceMinutes }),
     carryOverCap: numberOf(carryOverCap),
+    ...(inHours && counts && { carryOverCapMinutes }),
     carryOverExpiryMonths,
     carryOverDeficit,
     // Only a Type counted per Arrival has these, so a Change of any other
@@ -697,6 +750,10 @@ function changeValueOf(entry: PolicyEntry | undefined) {
           arrivalUnit,
           arrivalAllowance: numberOf(arrivalAllowance),
           arrivalAllowanceForSeveral: numberOf(arrivalAllowanceSeveral),
+          ...(inHours && {
+            arrivalAllowanceMinutes,
+            arrivalAllowanceForSeveralMinutes: arrivalAllowanceSeveralMinutes,
+          }),
           windowOpensWeeks,
           windowCloses,
           windowClosesUnit,

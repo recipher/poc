@@ -86,13 +86,34 @@ export const noCarryOver = {
 } as const satisfies CarryOverRule;
 
 /**
- * The units a Type counted per Arrival counts in (ADR 0084): weeks, where
- * every calendar day counts and seven make a week, or Working days.
+ * The units a Type counts in (Time v5): days, each Working day costing 1
+ * and a Half day 0.5; hours, each Working day costing its length and a
+ * Half day half of it, amounts held in whole minutes; or, only for a Type
+ * counted per Arrival, weeks, where every calendar day counts and seven
+ * make a week (ADR 0084).
  */
-export const arrivalUnits = ["weeks", "days"] as const;
+export const units = ["days", "hours", "weeks"] as const;
+
+/** The unit a Type counts in. */
+export type Unit = (typeof units)[number];
+
+/** The units a Type that doesn't count per Arrival may count in. */
+export const dayUnits = ["days", "hours"] as const;
+
+/** The unit a Type that doesn't count per Arrival counts in. */
+export type DayUnit = (typeof dayUnits)[number];
+
+/** The units a Type counted per Arrival may count in, weeks first. */
+export const arrivalUnits = ["weeks", "days", "hours"] as const;
 
 /** The unit a Type counted per Arrival counts in. */
 export type ArrivalUnit = (typeof arrivalUnits)[number];
+
+/**
+ * A per-Arrival unit as `policy_types.arrival_unit` still holds it until
+ * the contract drops it: a Type in hours reads as Working days.
+ */
+export type StoredArrivalUnit = Exclude<ArrivalUnit, "hours">;
 
 /** What a Window's close after an Arrival's date is counted in. */
 export const windowCloseUnits = ["weeks", "months", "years"] as const;
@@ -125,7 +146,8 @@ export interface WindowSetting {
 
 /**
  * A Type's per-Arrival setting (ADR 0083): its unit; its Allowance for one
- * Arrival, in whole weeks or whole and half Working days, 0 allowed, or
+ * Arrival, in whole weeks, whole and half Working days or whole minutes,
+ * 0 allowed, or
  * `null`, no limit but the Window; another for two or more children, or
  * `null`, the same; its Window; and the most Blocks it's usually taken
  * in, or `null`, any number. An Arrival stores it whole for each Type.
@@ -140,14 +162,21 @@ export interface ArrivalSetting {
 
 /**
  * How a Type counts against an Entitlement, as a Policy sets it: not at
- * all; per Leave year, with an Allowance a Leave year in whole and half
- * days, 0 allowed, and a carry-over rule; or per Arrival, by its
- * per-Arrival setting. Only a Type that counts per Leave year has a
- * carry-over rule.
+ * all; per Leave year, with an Allowance a Leave year, 0 allowed, and a
+ * carry-over rule; or per Arrival, by its per-Arrival setting. Only a Type
+ * that counts per Leave year has a carry-over rule. A Type that doesn't
+ * count per Arrival has a `unit`, days where it's missing: the Allowance
+ * and cap are in whole and half days, or whole minutes in hours. One that
+ * doesn't count may leave it `null`, to the layer above (`resolveType`).
  */
 export type Counting =
-  | { per: "none" }
-  | { per: "leaveYear"; allowance: number; carryOver: CarryOverRule }
+  | { per: "none"; unit?: DayUnit | null }
+  | {
+      per: "leaveYear";
+      unit?: DayUnit;
+      allowance: number;
+      carryOver: CarryOverRule;
+    }
   | ({ per: "arrival" } & ArrivalSetting);
 
 /** The ways a Type may count, as `Counting`'s `per` names them. */
@@ -182,13 +211,32 @@ export interface TypeSettings {
 export type PolicyEntry = TypeSettings | "withdrawn";
 
 /**
- * Whether a Type with `settings` counts in hours, each Working day costing
- * its length, as a Standard day change Recounts. Read from a `unit` the
- * settings may carry: until a Policy can set a Type's unit, none does, and
- * every Type counts in days, or weeks per Arrival.
+ * The unit a Type with `settings` counts in: its per-Arrival setting's, or
+ * the unit it sets, days where it sets none.
  */
-export const countsInHours = (settings: TypeSettings): boolean =>
-  "unit" in settings && settings.unit === "hours";
+export const unitOf = ({ counting }: Pick<TypeSettings, "counting">): Unit =>
+  counting.unit ?? "days";
+
+/**
+ * Whether a Type with `settings` counts in hours, each Working day costing
+ * its length, as a Standard day change Recounts.
+ */
+export const countsInHours = (settings: Pick<TypeSettings, "counting">) =>
+  unitOf(settings) === "hours";
+
+/** A unit as the Type dialog names it. */
+export const unitNames = {
+  days: "Days",
+  hours: "Hours",
+  weeks: "Weeks",
+} as const satisfies Record<Unit, string>;
+
+/** What each unit makes a day cost, as the Type dialog says it. */
+export const unitHints = {
+  days: "Every Working day costs 1, a Half day 0.5",
+  hours: "A Working day costs its length that date, a Half day half",
+  weeks: "Whole weeks from the Arrival, every calendar day counting",
+} as const satisfies Record<Unit, string>;
 
 /**
  * A new Type's first settings, by its Family: Leave needs approval, can't
