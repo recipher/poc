@@ -9,6 +9,7 @@ import type {
   RequestToDecideView,
 } from "../lib/requests-to-decide.server";
 import { spanText } from "../lib/time-off";
+import { DayColumns } from "./day-columns";
 import {
   mostReasonCharacters,
   type TimeOffFormResult,
@@ -73,6 +74,11 @@ export function RequestCard({
         </p>
         {request.arrival && <p>{request.arrival}</p>}
       </div>
+      <DayColumns
+        days={request.columns}
+        unit={request.unit}
+        colour={request.colour}
+      />
       <RequestLines request={request} />
       {decider === "decide" ? (
         <Decide ids={[request.id]} workerName={workerName} />
@@ -209,6 +215,11 @@ export function ArrivalRequestsCard({
                   </span>
                 </p>
               </div>
+              <DayColumns
+                days={request.columns}
+                unit={request.unit}
+                colour={request.colour}
+              />
               <RequestLines request={request} />
               {several && decider === "decide" && (
                 <Decide ids={[request.id]} workerName={workerName} />
