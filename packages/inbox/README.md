@@ -50,7 +50,7 @@ Time's daily job decides that a Worker's carried-over days are about to Lapse an
 Each write to a Worker's Working pattern is announced as `Working pattern added`, `changed` or `removed`; the Inbox tells the Worker alone, in `subscriber/working-pattern.ts`, never an Approver, not even the one who made it.
 
 - **Who**: each `owner` of the Worker, unless they're the Author; nobody at all of System's, for which FGA isn't asked.
-- **Wording**: "Priya Shah changed your working pattern from 1 March 2027, recounting 2 time off." (`added`, `changed` or `removed`; "now from 5 April 2027 (was 1 March 2027)" when the change moved its from date; "recounting no time off" for none). The year always. No Balance figures, nor the pattern's hours. Subject "Your working pattern".
+- **Wording**: "Priya Shah changed your Working pattern from 1 March 2027. 2 of your Time off were Recounted." (`added`, `changed` or `removed`; "now from 5 April 2027 (was 1 March 2027)" when the change moved its from date; "1 of your Time off was Recounted", "None of your Time off was Recounted"). The year always. No Balance figures, nor the pattern's hours. Subject "Your Working pattern".
 - On the `time-off` workflow, `transactionId` `<detail.id>:<recipient>`, opening `/my-time-off`. FGA's silence fails the Event, as for Time off.
 
 ### A Timesheet day changed

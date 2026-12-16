@@ -48,10 +48,10 @@ const done = {
 
 /**
  * The Notifications a Working pattern Event makes: one to each `owner` of
- * the Worker, "Priya Shah changed your working pattern from 1 March 2027,
- * recounting 2 time off.", or, when the change moved its from date, "…,
- * now from 5 April 2027 (was 1 March 2027), …", subject "Your working
- * pattern", on the `time-off` workflow, opening My time off. Nobody is told
+ * the Worker, "Priya Shah changed your Working pattern from 1 March 2027.
+ * 2 of your Time off were Recounted.", or, when the change moved its from
+ * date, "…, now from 5 April 2027 (was 1 March 2027). …", subject "Your
+ * Working pattern", on the `time-off` workflow, opening My time off. Nobody is told
  * when the Author is the Worker, and nobody at all of System's, for which
  * FGA isn't asked. Before the Worker has a User, it waits under their
  * email. Throws whatever FGA throws, so the Event is retried.
@@ -73,11 +73,14 @@ export async function workingPatternNotifications(
     before?.from && before.from !== workingPattern.from
       ? `, now from ${from} (was ${dateText(before.from)})`
       : ` from ${from}`;
-  const count = recounted === 0 ? "no" : `${recounted}`;
-  const body = `${by.name} ${done[event.detailType]} your working pattern${when}, recounting ${count} time off.`;
+  const count =
+    recounted === 0
+      ? "None of your Time off was"
+      : `${recounted} of your Time off ${recounted === 1 ? "was" : "were"}`;
+  const body = `${by.name} ${done[event.detailType]} your Working pattern${when}. ${count} Recounted.`;
   return to.map((each) => ({
     to: each,
-    subject: "Your working pattern",
+    subject: "Your Working pattern",
     body,
     data: {
       app: "time",
