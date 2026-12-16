@@ -45,8 +45,8 @@ export function meta({ loaderData }: Route.MetaArgs) {
 /**
  * The Worker's header, with a way back to Team's list keeping its search,
  * and Open in Worker, above their tabs, each at its own address keeping
- * Team's query: Time off, which the page's own address shows too, and
- * Timesheet, while theirs is shown.
+ * Team's query: Time off, which the page's own address shows too,
+ * Timesheet, while theirs is shown, and Working pattern.
  */
 export default function TeamWorker({ loaderData }: Route.ComponentProps) {
   const { worker, links, timesheet } = loaderData;
@@ -57,6 +57,8 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
   const page = `${sectionPaths.team}/${worker.id}`;
   const timesheetPath = `${page}/timesheet`;
   const onTimesheet = pathname === timesheetPath;
+  const patternPath = `${page}/working-pattern`;
+  const onPattern = pathname === patternPath;
 
   return (
     <article className="flex flex-col gap-6">
@@ -91,7 +93,7 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
           {
             label: "Time off",
             href: `${page}/time-off${search}`,
-            current: !onTimesheet,
+            current: !onTimesheet && !onPattern,
           },
           ...(timesheet
             ? [
@@ -102,6 +104,11 @@ export default function TeamWorker({ loaderData }: Route.ComponentProps) {
                 },
               ]
             : []),
+          {
+            label: "Working pattern",
+            href: `${patternPath}${search}`,
+            current: onPattern,
+          },
         ]}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
       />

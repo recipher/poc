@@ -245,3 +245,47 @@ export const patternProblemText = (
     noDayWorked:
       "At least one day needs a length. A Worker who doesn’t work has Time off or a Leaving date.",
   })[problem];
+
+/** Where a pattern stands on a day: in force, still to come, or past. */
+export type PatternStatus = "In force" | "Coming" | "Past";
+
+/** Where `pattern`, one of `patterns`, stands on `today`. */
+export function patternStatus(
+  patterns: readonly { from: string }[],
+  pattern: { from: string },
+  today: string,
+): PatternStatus {
+  if (pattern.from > today) return "Coming";
+  const next = nextAfter(patterns, pattern);
+  return next === undefined || next.from > today ? "In force" : "Past";
+}
+
+/** A pattern's Change, as the tab gets it, `at` an ISO timestamp. */
+export interface PatternChange {
+  kind: string;
+  by: { id: string; name: string };
+  at: string;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown>;
+}
+
+/**
+ * What `change` to a pattern did, by whom and on which day: "Added by Tom
+ * Hughes, 15 Jun 2026", "Moved to 13 Apr 2026 and its days changed by …",
+ * "Removed by …".
+ */
+export function patternChangeText(
+  change: PatternChange,
+  dateText: (iso: string) => string,
+) {
+  const { before, after } = change;
+  const by = `by ${change.by.name}, ${dateText(change.at.slice(0, 10))}`;
+  if (change.kind === "added" || before === null) return `Added ${by}`;
+  if (after.removed === true) return `Removed ${by}`;
+  const parts = [
+    typeof after.from === "string" ? `Moved to ${dateText(after.from)}` : "",
+    "minutes" in after || "weeks" in after ? "days changed" : "",
+  ].filter((part) => part !== "");
+  const what = parts.join(" and its ");
+  return `${what.charAt(0).toUpperCase()}${what.slice(1)} ${by}`;
+}
