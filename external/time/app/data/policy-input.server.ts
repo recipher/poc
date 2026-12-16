@@ -17,6 +17,7 @@ import {
   settingsFields,
   settingsValues,
   timesheetStates,
+  isStandardDay,
   windowCloseUnits,
   type ArrivalUnit,
   type Holidays,
@@ -379,6 +380,34 @@ export const timesheetInput = z
       ? { state: "required", from: timesheetFrom! }
       : { state: timesheet },
   );
+
+/**
+ * What an Administrator submits to set a Policy's Standard day, as
+ * minutes: whole hours and whole minutes up to 59, coming to more than 0
+ * and at most 24h, or both blank, `null`, to leave it to the layer above.
+ */
+export const standardDayInput = z
+  .object({
+    hours: z.string().optional(),
+    minutes: z.string().optional(),
+  })
+  .transform(({ hours = "", minutes = "" }, ctx): number | null => {
+    if (hours.trim() === "" && minutes.trim() === "") return null;
+    // Blank as none; anything but a whole number as no number at all.
+    const whole = (text: string) =>
+      text.trim() === "" ? 0 : /^\d+$/.test(text.trim()) ? Number(text) : NaN;
+    const m = whole(minutes);
+    const total = whole(hours) * 60 + m;
+    if (!(m <= 59) || !isStandardDay(total)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["standardDay"],
+        message: messages.standardDay,
+      });
+      return z.NEVER;
+    }
+    return total;
+  });
 
 /** `text` parsed as JSON, or `undefined` when it isn't. */
 function json(text: unknown) {

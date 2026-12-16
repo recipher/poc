@@ -207,6 +207,7 @@ export interface Policies {
   leaveYearDay: number | null;
   leaveYearMonth: number | null;
   removed: Generated<boolean>;
+  standardDayMinutes: number | null;
   timesheet: TimesheetState | null;
   timesheetFrom: string | null;
   updatedAt: Generated<Timestamp>;

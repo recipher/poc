@@ -36,7 +36,7 @@ beforeAll(async () => {
 describe("Time's migrator", { timeout: 30_000 }, () => {
   it("migrates Time's database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026123131_backfill_time_off_days_minutes",
+      migration: "2026123140_add_policies_standard_day",
     });
   });
 

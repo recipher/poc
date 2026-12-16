@@ -8,7 +8,12 @@ import { createContext } from "react-router";
 import type { Country } from "@poc/ui/lib/countries";
 
 import type { DB } from "../../db/types.ts";
-import { holidaysFloatBy, type StackWorker } from "../lib/effective-policy.ts";
+import {
+  holidaysFloatBy,
+  resolveStandardDay,
+  stackOf,
+  type StackWorker,
+} from "../lib/effective-policy.ts";
 import type { WorkingCalendarInput } from "../lib/working-days.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
 import { workingWeekOf } from "./working-weeks.server.ts";
@@ -100,17 +105,19 @@ function legalEntity(eb: ExpressionBuilder<DB, "workerCopies">) {
 }
 
 /**
- * Whether the Effective Policy of `worker` makes their Holidays Floating
- * (`holidaysFloatBy`), read on `on`.
+ * What the Effective Policy of `worker` makes their Working days, read on
+ * `on`: whether their Holidays are Floating (`holidaysFloatBy`), and how
+ * long their Standard day is (`resolveStandardDay`).
  */
-async function holidaysFloat(
+async function calendarPolicy(
   on: Kysely<DB>,
   worker: StackWorker,
-): Promise<boolean> {
-  return holidaysFloatBy(
-    await readPoliciesInUse(on, worker.country as Country),
-    worker,
-  );
+): Promise<{ holidaysFloat: boolean; standardDay: number }> {
+  const policies = await readPoliciesInUse(on, worker.country as Country);
+  return {
+    holidaysFloat: holidaysFloatBy(policies, worker),
+    standardDay: resolveStandardDay(stackOf(policies, worker)).minutes,
+  };
 }
 
 /** Time's `TimeData` on `db`, as `time_app`. */
@@ -266,8 +273,8 @@ export function createTimeData(db: Kysely<DB>) {
      * group (ADR 0082) if the Copies hold both and neither is Archived,
      * their Country's Country-years held among `years`, their Country's
      * Working week (`workingWeekOf`), and whether their Effective Policy
-     * makes their Holidays Floating (`holidaysFloat`), which their Account
-     * decides. `undefined` when the Copy doesn't hold the Worker.
+     * makes their Holidays Floating and how long its Standard day is
+     * (`calendarPolicy`), which their Account decides. `undefined` when the Copy doesn't hold the Worker.
      */
     async workingCalendarInput(
       id: string,
@@ -313,11 +320,11 @@ export function createTimeData(db: Kysely<DB>) {
         worker: { country: worker.country, region: worker.region },
         legalEntity: worker.legalEntity,
         workingWeek: await workingWeekOf(db, worker.country),
-        holidaysFloat: await holidaysFloat(db, {
+        ...(await calendarPolicy(db, {
           country: worker.country,
           accountId: worker.accountId,
           accountArchived: worker.accountArchived ?? false,
-        }),
+        })),
         countryYears,
       };
     },

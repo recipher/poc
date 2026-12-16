@@ -44,6 +44,7 @@ export const systemCauses = {
   accountChanged: "Account changed",
   workerArchived: "Worker archived",
   holidaysSwitched: "Holidays switched",
+  standardDayChanged: "Standard day changed",
 } as const;
 
 /** A cause System gives. */
@@ -78,15 +79,17 @@ export async function beforeCalendarChange(
  * off changed` in the outbox; one whose total doesn't gets neither. Its
  * state stays, Time off left counting 0 too. Call it after
  * `beforeCalendarChange` and applying the Copy, under the same locks.
- * Resolves to how many it announced.
+ * With `typeIds`, only Time off of those Types. Resolves to how many it
+ * announced.
  */
 export async function recount(
   trx: Transaction<DB>,
   workerIds: readonly string[],
   today: string,
   cause: RecountCause,
+  typeIds?: readonly string[],
 ): Promise<number> {
-  if (workerIds.length === 0) return 0;
+  if (workerIds.length === 0 || typeIds?.length === 0) return 0;
   const rows = await trx
     .selectFrom("timeOff")
     .innerJoin("types", "types.id", "timeOff.typeId")
@@ -95,6 +98,9 @@ export async function recount(
     .where("timeOff.workerId", "in", [...workerIds])
     .where("timeOff.state", "in", standingStates)
     .where("timeOff.lastDay", ">", today)
+    .$if(typeIds !== undefined, (qb) =>
+      qb.where("timeOff.typeId", "in", [...typeIds!]),
+    )
     // Leave counted in weeks counts calendar days: no Recount touches it
     // (ADR 0084).
     .where(({ not, exists, selectFrom }) =>
