@@ -39,12 +39,16 @@ function dateText(date: string) {
   return `${day} ${month} ${year}`;
 }
 
-/** What was done to the pattern, by its `detail-type`. */
-const done = {
-  [workingPatternDetailTypes.added]: "added",
-  [workingPatternDetailTypes.changed]: "changed",
-  [workingPatternDetailTypes.removed]: "removed",
-};
+/** What was done to the pattern, by its `detail-type`: its key's word. */
+const done = Object.fromEntries(
+  Object.entries(workingPatternDetailTypes).map(([done, detailType]) => [
+    detailType,
+    done,
+  ]),
+) as Record<
+  WorkingPatternEvent["detailType"],
+  keyof typeof workingPatternDetailTypes
+>;
 
 /**
  * The Notifications a Working pattern Event makes: one to each `owner` of

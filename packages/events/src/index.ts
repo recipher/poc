@@ -237,7 +237,7 @@ export const timeOffRecord = z.object({
 });
 
 /** A Working pattern's fields, unchecked against each other. */
-const workingPatternFields = z.object({
+export const workingPatternFields = z.object({
   id: ulid,
   workerId: ulid,
   from: z.iso.date(),
