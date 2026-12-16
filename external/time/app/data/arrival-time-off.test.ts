@@ -706,3 +706,52 @@ describe("deciding everything asked for an Arrival at once", () => {
     }
   });
 });
+
+describe("leave for an Arrival counted in hours", () => {
+  it("fixes its setting in minutes, counts Working days by their length, and what it counts is minutes", async () => {
+    const hourly = await offered(
+      "Hourly parental leave",
+      perArrival({
+        unit: "hours",
+        allowance: 75 * 60,
+        allowanceForSeveral: 90 * 60,
+        window: { opensWeeksBefore: 0, closes: { count: 1, unit: "years" } },
+        mostBlocks: null,
+      }),
+    );
+    const robin = aWorker();
+    const data = asWorker("robin");
+
+    // Monday 15 to Tuesday 16 March 2027, in the morning only on the 16th.
+    const leave = await added(
+      data,
+      ask(
+        robin.id,
+        hourly.id,
+        "2027-03-15",
+        "2027-03-16",
+        { newArrival: birth },
+        { endsMorning: true },
+      ),
+    );
+
+    expect(leave).toMatchObject({ days: 1.5, unit: "hours" });
+    expect(publisher.published.at(-1)?.detail).toMatchObject({
+      unit: "hours",
+      timeOff: { days: 1.5, minutes: 720 },
+    });
+    const [arrival] = await data.arrivals(robin.id, today);
+    expect(arrival?.types).toEqual([
+      expect.objectContaining({
+        typeId: hourly.id,
+        setting: expect.objectContaining({
+          unit: "hours",
+          allowance: 4500,
+          allowanceForSeveral: 5400,
+        }),
+        counted: 720,
+        awaiting: 720,
+      }),
+    ]);
+  });
+});
