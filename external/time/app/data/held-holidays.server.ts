@@ -5,12 +5,14 @@ import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { HeldHolidays } from "../lib/floating-holidays.ts";
+import { readPatterns } from "./held-patterns.server.ts";
 import { workingWeekOf } from "./working-weeks.server.ts";
 
 /**
  * What each of the Workers with `workerIds` that the Copy holds has their
  * Holidays counted from, by id: their Country and Region, every
- * Country-year held of their Country, and its Working week.
+ * Country-year held of their Country, its Working week, and their Working
+ * patterns.
  */
 export async function readHeldHolidays(
   db: Kysely<DB>,
@@ -24,7 +26,7 @@ export async function readHeldHolidays(
     .execute();
   const countries = [...new Set(workers.map(({ country }) => country))];
   if (countries.length === 0) return new Map();
-  const [countryYears, workingWeeks] = await Promise.all([
+  const [countryYears, workingWeeks, patterns] = await Promise.all([
     db
       .selectFrom("holidayCountryYears")
       .select(["country", "year", "holidays"])
@@ -35,6 +37,7 @@ export async function readHeldHolidays(
         async (country) => [country, await workingWeekOf(db, country)] as const,
       ),
     ),
+    readPatterns(db, workerIds),
   ]);
   const weeks = new Map(workingWeeks);
   return new Map(
@@ -44,6 +47,7 @@ export async function readHeldHolidays(
         worker: { country, region },
         countryYears: countryYears.filter((held) => held.country === country),
         workingWeek: weeks.get(country)!,
+        patterns: patterns.filter((pattern) => pattern.workerId === id),
       },
     ]),
   );

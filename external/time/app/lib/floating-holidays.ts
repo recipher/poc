@@ -8,18 +8,20 @@
 import type { SnapshotHoliday } from "@poc/events";
 
 import type { Employment } from "./balances.ts";
-import { isoWeekdayOf, type IsoWeekday } from "./days.ts";
+import type { IsoWeekday } from "./days.ts";
 import {
   countsPerLeaveYearIn,
   type EffectivePolicy,
 } from "./effective-policy.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
+import { worksOn } from "./working-days.ts";
+import type { WorkingPattern } from "./working-patterns.ts";
 
 /**
  * What a Worker's Floating Holidays are counted from: their Country and
  * Region, the Country-years held (of any Country and year: only their
- * Country's count), and their Country's Working week. A Worker's
- * `WorkingCalendarInput` is one.
+ * Country's count), their Country's Working week, and their Working
+ * patterns, if any. A Worker's `WorkingCalendarInput` is one.
  */
 export interface HeldHolidays {
   worker: { country: string; region: string | null };
@@ -29,23 +31,26 @@ export interface HeldHolidays {
     holidays: readonly SnapshotHoliday[];
   }[];
   workingWeek: readonly IsoWeekday[];
+  patterns?: readonly WorkingPattern[];
 }
 
 /**
  * How many Floating Holidays a Worker has in the Leave year `bounds`:
  * their Country's and Region's Holidays, each by the date it's observed
- * on and once however many fall on it, on a day of their Working week,
+ * on and once however many fall on it, on a day they work (`worksOn`: by
+ * the Working pattern in force on it, else their Working week),
  * from their Start date to their Leaving date, if any, inclusive. Their
  * Legal Entity's Worked Holidays and Closures make no difference.
  */
 export function floatingHolidaysCount(
-  { worker, countryYears, workingWeek }: HeldHolidays,
+  held: HeldHolidays,
   bounds: LeaveYearBounds,
   { startDate, leavingDate }: Employment,
 ): number {
   const from = startDate > bounds.start ? startDate : bounds.start;
   const to =
     leavingDate != null && leavingDate < bounds.end ? leavingDate : bounds.end;
+  const { worker, countryYears } = held;
   const dates = new Set<string>();
   for (const countryYear of countryYears) {
     if (countryYear.country !== worker.country) continue;
@@ -54,12 +59,7 @@ export function floatingHolidaysCount(
         holiday.regions.length === 0 ||
         (worker.region !== null && holiday.regions.includes(worker.region));
       const date = holiday.observed ?? holiday.date;
-      if (
-        applies &&
-        date >= from &&
-        date <= to &&
-        workingWeek.includes(isoWeekdayOf(date))
-      ) {
+      if (applies && date >= from && date <= to && worksOn(held, date)) {
         dates.add(date);
       }
     }
