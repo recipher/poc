@@ -11,6 +11,7 @@ import {
   entitlementOf,
   coveredOf,
   protectedAtEndOf,
+  proRatedRule,
   type StandingDay,
 } from "./balances.ts";
 import {
@@ -20,7 +21,11 @@ import {
   type YearEnd,
 } from "./carry-overs.ts";
 import { noCarryOverText } from "./carry-overs-explained.ts";
-import { effectivePolicy, type PolicyLayer } from "./effective-policy.ts";
+import {
+  effectivePolicy,
+  type PolicyLayer,
+  proRateByOf,
+} from "./effective-policy.ts";
 import { floatingOf, type HeldHolidays } from "./floating-holidays.ts";
 import {
   leaveYearBounds,
@@ -140,6 +145,15 @@ export function workerEntitlements({
       };
       const held =
         floatingInto?.typeId === type.id ? floatingInto.held : undefined;
+      // Pro-rated by their Working patterns, where the Type says so.
+      const proRating = {
+        unit: counting.unit ?? "days",
+        standardDay: policy.standardDay.minutes,
+        ...(holidays &&
+          counting.proRate !== false && {
+            proRateBy: proRateByOf(policy, holidays),
+          }),
+      };
       const entitlement = entitlementOf({
         allowance: counting.allowance,
         bounds: current,
@@ -148,6 +162,7 @@ export function workerEntitlements({
         carryOvers: carried,
         use,
         held,
+        ...proRating,
       });
       const closedAt = ({ start }: LeaveYearBounds) =>
         carried.some(
@@ -173,6 +188,7 @@ export function workerEntitlements({
             carryOvers: carried,
             use,
             held,
+            ...proRating,
           }),
           rule: counting.carryOver,
           ...(counting.carryOver.protectedBy.length > 0
@@ -193,7 +209,7 @@ export function workerEntitlements({
             ? {
                 forecast: forecastOf(
                   entitlement.days - used,
-                  counting.carryOver,
+                  proRatedRule(counting.carryOver, entitlement, proRating.unit),
                   current,
                   protectedAtEndOf(
                     entitlement,

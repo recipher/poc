@@ -44,6 +44,7 @@ interface PolicyTypeRow {
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
+  proRate: boolean | null;
 }
 
 /** A `policy_type_protectors` row as the database gives it. */
@@ -109,6 +110,7 @@ function countingOf(
       deficitCarries: row.carryOverDeficit,
       protectedBy: protectorsFromRows(protectors),
     },
+    ...(row.proRate !== null && { proRate: row.proRate }),
   };
 }
 
@@ -154,6 +156,8 @@ export const policyColumns = [
   "timesheet",
   "timesheetFrom",
   "standardDayMinutes",
+  "fullTimeWeekDays",
+  "fullTimeWeekMinutes",
   "removed",
 ] as const;
 
@@ -169,8 +173,19 @@ export type PolicyRow = {
   timesheet: TimesheetState | null;
   timesheetFrom: string | null;
   standardDayMinutes: number | null;
+  fullTimeWeekDays: number | null;
+  fullTimeWeekMinutes: number | null;
   removed: boolean;
 };
+
+/** A Policy's Full-time week, from its row: `null` when it leaves it blank. */
+export const fullTimeWeekOf = ({
+  fullTimeWeekDays,
+  fullTimeWeekMinutes,
+}: Pick<PolicyRow, "fullTimeWeekDays" | "fullTimeWeekMinutes">) =>
+  fullTimeWeekDays === null || fullTimeWeekMinutes === null
+    ? null
+    : { days: fullTimeWeekDays, minutes: fullTimeWeekMinutes };
 
 /** A Policy's Holidays, from its row: `null` when it leaves them unset. */
 export function holidaysOf({
@@ -224,6 +239,7 @@ export function policyOf(
     holidays: holidaysOf(row),
     timesheet: timesheetOf(row),
     standardDay: row.standardDayMinutes,
+    fullTimeWeek: fullTimeWeekOf(row),
   };
 }
 

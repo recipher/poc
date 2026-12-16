@@ -11,7 +11,7 @@ import { addChange } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { balancesOf, entitlementOf } from "../lib/balances.ts";
+import { balancesOf, entitlementOf, proRatedRule } from "../lib/balances.ts";
 import {
   type CarryOver,
   type ProtectedPart,
@@ -22,6 +22,7 @@ import { addDays } from "../lib/days.ts";
 import {
   effectivePolicy,
   type EffectivePolicy,
+  proRateByOf,
 } from "../lib/effective-policy.ts";
 import { floatingHolidaysCount, floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
@@ -334,6 +335,7 @@ async function makeWorkerCarryOvers(
     carryOvers,
     floatingInto: holidays && floatingOf(policy, holidays),
     standardDay: policy.standardDay.minutes,
+    ...(holidays && { proRateBy: proRateByOf(policy, holidays) }),
   });
   const protectorIds = [
     ...new Set(
@@ -368,7 +370,8 @@ async function makeWorkerCarryOvers(
     const anchor = addDays(bounds.end, 1);
     const filled = fillCarryOver({
       left: balance.left,
-      rule,
+      // Its cap pro-rated as the year's Allowance was; the rule stored whole.
+      rule: proRatedRule(rule, balance.entitlement, balance.unit),
       anchor,
       employed: true,
       passing: passingOf(
@@ -549,7 +552,7 @@ export async function fixCarryOversAgain(
     .executeTakeFirst();
   if (!employment) return 0;
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
-  const [days, adjustments] = await Promise.all([
+  const [days, adjustments, held, found] = await Promise.all([
     reads.standingDays(
       workerId,
       rows.map(({ yearFirstDay }) => yearFirstDay).sort()[0]!,
@@ -560,6 +563,8 @@ export async function fixCarryOversAgain(
       today,
     ),
     readAdjustments(trx, [workerId]),
+    readHeldHolidays(trx, [workerId]),
+    reads.workerPolicy(workerId),
   ]);
   const stored = await readParts(
     trx,
@@ -569,9 +574,19 @@ export async function fixCarryOversAgain(
   const recounting =
     cause === carryOverCauses.startDateChanged ||
     cause === carryOverCauses.leavingDateChanged;
-  const holidays = recounting
-    ? (await readHeldHolidays(trx, [workerId])).get(workerId)
-    : undefined;
+  const holidays = held.get(workerId);
+  // What each Type's Allowance is pro-rated by, as today's Policy says
+  // (ADR 0069): its Working patterns and Full-time week, where it pro-rates.
+  const proRateByFor = (typeId: string) => {
+    const counting = found?.policy.types.find(({ type }) => type.id === typeId)
+      ?.settings.counting;
+    return found &&
+      holidays &&
+      counting?.per === "leaveYear" &&
+      counting.proRate !== false
+      ? proRateByOf(found.policy, holidays)
+      : undefined;
+  };
   const changedIds = new Set<string>();
   let fixed = 0;
   for (const [index, row] of rows.entries()) {
@@ -610,6 +625,7 @@ export async function fixCarryOversAgain(
     );
     // Less the Lapse of what was carried into it, as `balancesOf` counts
     // it when the Carry-over is first made.
+    const proRateBy = proRateByFor(was.typeId);
     const entitlement = entitlementOf({
       allowance: was.allowance,
       bounds,
@@ -619,6 +635,7 @@ export async function fixCarryOversAgain(
         carryOver.id === was.id ? fixing : carryOver,
       ),
       use: { days: inYear, today },
+      ...(proRateBy && { proRateBy }),
     });
     const used = inYear.reduce((total, { amount }) => total + amount, 0);
     const leftOver = entitlement.days - used;
@@ -638,7 +655,7 @@ export async function fixCarryOversAgain(
     });
     const filled = fillCarryOver({
       left: leftOver,
-      rule: was.rule,
+      rule: proRatedRule(was.rule, entitlement),
       anchor: was.anchor,
       employed: employedOnAnchor,
       passing: passingOf(entitlement.carryOvers ?? [], entitlement.partUses, {

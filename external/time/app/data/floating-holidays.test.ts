@@ -210,13 +210,13 @@ describe("Floating Holidays", () => {
     if (!added.ok) throw new Error("The pattern was refused");
 
     // England's 9, the Royal Occasion included, less Good Friday and
-    // Christmas Day, both Fridays.
+    // Christmas Day, both Fridays, beside 20 pro-rated to 4 days of 5.
     expect((await balances2026(daniel.id))[0]!.entitlement).toMatchObject({
-      days: 27,
+      days: 23,
       floatingHolidays: 7,
     });
     expect(
       (await entitlementsRow("Daniel Okafor")).entitlements[0]!.current,
-    ).toMatchObject({ days: 27, floatingHolidays: 7 });
+    ).toMatchObject({ days: 23, floatingHolidays: 7 });
   });
 });

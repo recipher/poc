@@ -205,6 +205,8 @@ export interface Policies {
   country: Country | null;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
+  fullTimeWeekDays: number | null;
+  fullTimeWeekMinutes: number | null;
   holidays: HolidaysKind | null;
   holidaysTypeId: string | null;
   id: string;
@@ -244,6 +246,7 @@ export interface PolicyTypes {
   counts: boolean | null;
   mostBlocks: number | null;
   policyId: string;
+  proRate: boolean | null;
   typeId: string;
   unit: Unit | null;
   windowCloses: number | null;

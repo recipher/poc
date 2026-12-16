@@ -10,6 +10,7 @@ import {
   outsideArrivalWindowNotes,
 } from "./arrivals";
 import { balancesOf, type StandingDay } from "./balances";
+import { proRateByOf } from "./effective-policy";
 import { floatingOf } from "./floating-holidays";
 import { addDays, partsOf } from "./days";
 import { leaveYearBounds, leaveYearOn, yearOf } from "./leave-year";
@@ -227,6 +228,7 @@ export async function workerYearOf(
       carryOvers,
       floatingInto,
       standardDay: policy.standardDay.minutes,
+      proRateBy: proRateByOf(policy, input),
     }).map((balance) => ({
       ...balance,
       colour: colours[balance.type.id] ?? 0,

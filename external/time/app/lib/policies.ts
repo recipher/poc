@@ -14,6 +14,28 @@ export const mostStandardDay = 24 * 60;
 export const isStandardDay = (minutes: number) =>
   Number.isInteger(minutes) && minutes > 0 && minutes <= mostStandardDay;
 
+/**
+ * What a Policy takes as full-time (Time v5): days a week, 1 to 7, and
+ * hours a week, in minutes, at most a whole day for each of them. A
+ * Working pattern is measured against it to pro-rate an Allowance.
+ */
+export interface FullTimeWeek {
+  days: number;
+  minutes: number;
+}
+
+/**
+ * Whether `days` and `minutes` may be a Full-time week: whole days from 1
+ * to 7, and whole minutes more than 0, at most `days` × 24h.
+ */
+export const isFullTimeWeek = ({ days, minutes }: FullTimeWeek) =>
+  Number.isInteger(days) &&
+  days >= 1 &&
+  days <= 7 &&
+  Number.isInteger(minutes) &&
+  minutes > 0 &&
+  minutes <= days * mostStandardDay;
+
 /** The two Families of time off, as `types.family` stores them. */
 export const families = ["leave", "absence"] as const;
 
@@ -168,6 +190,9 @@ export interface ArrivalSetting {
  * count per Arrival has a `unit`, days where it's missing: the Allowance
  * and cap are in whole and half days, or whole minutes in hours. One that
  * doesn't count may leave it `null`, to the layer above (`resolveType`).
+ * One that counts per Leave year is pro-rated by a Worker's Working
+ * patterns (`proRate`) unless it says `false`; `null` or missing leaves it
+ * to the layer above, and pro-rates where none says.
  */
 export type Counting =
   | { per: "none"; unit?: DayUnit | null }
@@ -176,6 +201,7 @@ export type Counting =
       unit?: DayUnit;
       allowance: number;
       carryOver: CarryOverRule;
+      proRate?: boolean | null;
     }
   | ({ per: "arrival" } & ArrivalSetting);
 

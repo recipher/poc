@@ -25,6 +25,7 @@ import { addDays } from "../lib/days.ts";
 import {
   effectivePolicy,
   type EffectivePolicy,
+  proRateByOf,
 } from "../lib/effective-policy.ts";
 import { floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
@@ -330,15 +331,16 @@ async function unusedOf(
   today: string,
 ): Promise<number> {
   const { workerId, typeId, policy, part, lastDay } = candidate;
-  const allowance = policy.types.flatMap(({ type, settings }) =>
+  const counting = policy.types.flatMap(({ type, settings }) =>
     type.id === typeId
       ? byCounting(settings.counting, {
           none: () => [],
-          leaveYear: ({ allowance }) => [allowance],
+          leaveYear: (perYear) => [perYear],
           arrival: () => [],
         })
       : [],
   )[0];
+  const allowance = counting?.allowance;
   const carryOvers = (await readCarryOvers(trx, [workerId])).filter(
     (carryOver) => carryOver.typeId === typeId,
   );
@@ -372,6 +374,10 @@ async function unusedOf(
     carryOvers,
     use: { days: ofType, today },
     held: floatingInto?.typeId === typeId ? floatingInto.held : undefined,
+    ...(holidays &&
+      counting?.proRate !== false && {
+        proRateBy: proRateByOf(policy, holidays),
+      }),
   });
   const index = (entitlement.carryOvers ?? []).indexOf(carryOver);
   if (index < 0) return 0;

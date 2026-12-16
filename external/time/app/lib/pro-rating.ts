@@ -1,0 +1,141 @@
+/**
+ * Pro-rating by Working pattern (Time v5, ADR 0069): a Worker's Allowance
+ * is pro-rated by their Working patterns against their Policy's Full-time
+ * week, period by period across the Leave year, worked out when read and
+ * never stored. Pure and client-safe.
+ */
+import type { IsoWeekday } from "./days.ts";
+import { addDays, dayNumber } from "./days.ts";
+import type { DayUnit, FullTimeWeek } from "./policies.ts";
+import {
+  byDate,
+  patternOn,
+  totalOf,
+  type WorkingPattern,
+} from "./working-patterns.ts";
+
+/**
+ * What an Allowance is pro-rated by: the Worker's Working patterns, the
+ * whole dated series, and their Full-time week.
+ */
+export interface ProRateBy {
+  patterns: readonly WorkingPattern[];
+  fullTimeWeek: FullTimeWeek;
+}
+
+/**
+ * One period of a Leave year, between the Start date, the Leaving date and
+ * each pattern's date: its first and last days, how many calendar days it
+ * has, the ratio it pro-rates by, and the pattern in force through it, or
+ * `null` before the first, at a ratio of 1.
+ */
+export interface ProRatedPeriod {
+  from: string;
+  to: string;
+  days: number;
+  ratio: number;
+  patternId: string | null;
+}
+
+/**
+ * The ratio `pattern` pro-rates by against `fullTimeWeek`, in `unit`: its
+ * days a week over the Full-time week's days, or in hours its hours a week
+ * over the Full-time week's hours, averaged over the cycle and never above 1.
+ */
+export function ratioOf(
+  pattern: Pick<WorkingPattern, "weeks" | "minutes">,
+  fullTimeWeek: FullTimeWeek,
+  unit: DayUnit,
+): number {
+  const ratio =
+    unit === "hours"
+      ? totalOf(pattern.minutes) / (pattern.weeks * fullTimeWeek.minutes)
+      : pattern.minutes.filter((minutes) => minutes > 0).length /
+        (pattern.weeks * fullTimeWeek.days);
+  return Math.min(1, ratio);
+}
+
+/**
+ * The periods from `from` to `to`, inclusive, split at each of `by`'s
+ * patterns' dates, each with its ratio in `unit`: none when `to` is before
+ * `from`.
+ */
+export function periodsOf(
+  from: string,
+  to: string,
+  { patterns, fullTimeWeek }: ProRateBy,
+  unit: DayUnit,
+): ProRatedPeriod[] {
+  if (to < from) return [];
+  const starts = [
+    from,
+    ...byDate(patterns)
+      .map((pattern) => pattern.from)
+      .filter((date) => date > from && date <= to),
+  ];
+  return starts.map((start, index) => {
+    const end =
+      index + 1 < starts.length ? addDays(starts[index + 1]!, -1) : to;
+    const pattern = patternOn(patterns, start);
+    return {
+      from: start,
+      to: end,
+      days: dayNumber(end) - dayNumber(start) + 1,
+      ratio: pattern ? ratioOf(pattern, fullTimeWeek, unit) : 1,
+      patternId: pattern ? pattern.id : null,
+    };
+  });
+}
+
+/**
+ * The ratio `periods` pro-rate by together: each period's ratio weighted
+ * by its days, 1 with none. What a closed Leave year pro-rates its
+ * Carry-over cap by.
+ */
+export function ratioOver(periods: readonly ProRatedPeriod[]): number {
+  const days = periods.reduce((total, period) => total + period.days, 0);
+  if (days === 0) return 1;
+  return (
+    periods.reduce((total, period) => total + period.days * period.ratio, 0) /
+    days
+  );
+}
+
+/**
+ * `amount` in `unit` × `ratio`, rounded up in the Worker's favour: to a
+ * half day, or in hours to a whole minute. A hair under a whole part is
+ * taken as it, so a ratio's float error never adds one.
+ */
+export function proRatedAmount(amount: number, ratio: number, unit: DayUnit) {
+  const parts = unit === "hours" ? 1 : 2;
+  return Math.ceil(amount * parts * ratio - 1e-9) / parts;
+}
+
+/**
+ * A Full-time week where no Policy sets one: the Worker's Working week,
+ * each day a Standard day (`standardDay` minutes) long.
+ */
+export const fullTimeWeekOf = (
+  set: FullTimeWeek | null,
+  workingWeek: readonly IsoWeekday[],
+  standardDay: number,
+): FullTimeWeek =>
+  set ?? {
+    days: workingWeek.length,
+    minutes: workingWeek.length * standardDay,
+  };
+
+/**
+ * A Worker's average working day under `pattern`, in minutes: its cycle's
+ * total length over its days worked, or their Standard day with none. What
+ * converts an amount between days and hours on a date `pattern` is in
+ * force.
+ */
+export const averageWorkingDay = (
+  pattern: Pick<WorkingPattern, "minutes"> | undefined,
+  standardDay: number,
+) => {
+  if (!pattern) return standardDay;
+  const worked = pattern.minutes.filter((minutes) => minutes > 0).length;
+  return worked === 0 ? standardDay : totalOf(pattern.minutes) / worked;
+};
