@@ -607,7 +607,7 @@ function PatternTable({
     <table className="w-fit text-sm tabular-nums">
       <thead>
         <tr className="text-xs text-muted-foreground">
-          {weeks.length > 1 && <th />}
+          <th className="w-16" />
           {DAY_NAMES.map((d) => (
             <th key={d} className="w-14 px-1 pb-1 text-center font-normal">
               {d}
@@ -619,11 +619,9 @@ function PatternTable({
       <tbody>
         {weeks.map((w, i) => (
           <tr key={i} className={cn(highlightWeek === i && "bg-primary/5")}>
-            {weeks.length > 1 && (
-              <td className="pr-2 text-xs text-muted-foreground">
-                Week {i + 1}
-              </td>
-            )}
+            <td className="w-16 pr-2 text-xs text-muted-foreground">
+              {weeks.length > 1 && `Week ${i + 1}`}
+            </td>
             {w.map((m, d) => (
               <td key={d} className="px-1 py-0.5 text-center">
                 <span
