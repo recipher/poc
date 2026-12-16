@@ -247,7 +247,7 @@ function ArrivalAdjustmentForm({
           hint={
             inWeeks
               ? "Added, or negative to take away"
-              : "In halves, or negative to take away"
+              : "In half days, or negative to take away"
           }
           error={errors.amount}
         />

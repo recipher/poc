@@ -335,7 +335,7 @@ function handBackLabel(
   above: Resolved<NamedPolicy> | undefined,
 ) {
   if (policy.country === null) return "Stop offering";
-  if (above) return `Use ${above.from.name}’s`;
+  if (above) return `Use ${above.from.name}`;
   return entry === "withdrawn" ? "Stop withdrawing" : "Stop offering here";
 }
 
@@ -514,12 +514,12 @@ function TypeSettingsForm({
               </div>
             )}
             {counts === "leaveYear" && (
-              <div className="w-36">
+              <div className="shrink-0 whitespace-nowrap">
                 <FormField
                   name="allowance"
                   id={`${id}-allowance`}
                   label="Allowance"
-                  hint="Days a Leave year, in halves; 0 for none"
+                  hint="Days a Leave year, in half days; 0 for none"
                   error={errors.allowance}
                 >
                   {(control) => (
@@ -747,7 +747,7 @@ function ArrivalFields({
             hint={
               unit === "weeks"
                 ? "Whole weeks; 0 for none"
-                : "In halves; 0 for none"
+                : "In half days; 0 for none"
             }
             error={errors.arrivalAllowance}
           >
@@ -995,7 +995,7 @@ function CarryOverFields({
             name="carryOverCap"
             id={`${id}-cap`}
             label="Most days carried over"
-            hint="In halves, from 0.5"
+            hint="In half days, from 0.5"
             error={errors.carryOverCap}
           >
             {(control) => (
@@ -1012,7 +1012,10 @@ function CarryOverFields({
             )}
           </FormField>
           <div className="flex flex-col gap-1.5">
-            <label htmlFor={`${id}-expiry`} className="text-sm font-medium">
+            <label
+              htmlFor={`${id}-expiry`}
+              className="text-sm leading-none font-medium"
+            >
               Carried days last
             </label>
             <input type="hidden" name="carryOverExpiry" value={expiry} />
@@ -1098,7 +1101,7 @@ export function LeaveYearDialog({
           leaveYear={policy.leaveYear ?? above!.leaveYear}
           handBack={
             !check && policy.leaveYear && above
-              ? `Use ${above.from.name}’s`
+              ? `Use ${above.from.name}`
               : undefined
           }
           close={close}
@@ -1241,7 +1244,7 @@ export function HolidaysDialog({
       ? undefined
       : policy.country === null
         ? "Unset, so Fixed"
-        : `Use ${aboveName}’s`;
+        : `Use ${aboveName}`;
   return (
     <FormDialog
       open={open}
@@ -1427,7 +1430,7 @@ export function TimesheetDialog({
   const handBack =
     check || policy.timesheet === null || policy.country === null
       ? undefined
-      : `Use ${above?.from?.name ?? "Default"}’s`;
+      : `Use ${above?.from?.name ?? "Default"}`;
   const fromAbove =
     above?.timesheet.state === "required" ? above.timesheet.from : undefined;
   return (

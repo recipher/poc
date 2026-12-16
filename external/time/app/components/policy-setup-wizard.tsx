@@ -148,7 +148,7 @@ const changeCount = (setup: PolicySetup) =>
  * One setting in a step: what the new Policy inherits, or what it's
  * changed to with what it inherits struck through; Change, or Edit once
  * it's set, which opens its dialog in front of the wizard; Withdraw,
- * where it may be withdrawn and isn't; and once changed, Use the parent's.
+ * where it may be withdrawn and isn't; and once changed, Use the parent.
  */
 function SettingRow({
   label,
@@ -210,7 +210,7 @@ function SettingRow({
           )}
           {changed !== undefined && (
             <Button size="sm" variant="ghost" onClick={onKeep}>
-              Use {parentName}’s
+              Use {parentName}
             </Button>
           )}
         </div>
