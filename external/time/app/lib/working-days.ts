@@ -166,3 +166,19 @@ export function dayOf(calendar: WorkingCalendar, date: string): Day {
     ? { kind: "working" }
     : { kind: "working", workedHoliday: worked };
 }
+
+/**
+ * How long a Standard day is, in minutes: 8h, as no Policy sets another
+ * and no Worker has a Working pattern yet.
+ */
+export const standardDayMinutes = 480;
+
+/**
+ * How long `date` is in `calendar`, in minutes: a Working day's length,
+ * net of breaks, and 0 for any other day. Every Working day is a Standard
+ * day long until Workers have Working patterns. What counting asks for a
+ * day's length, never assuming it.
+ */
+export function dayLengthOf(calendar: WorkingCalendar, date: string): number {
+  return dayOf(calendar, date).kind === "working" ? standardDayMinutes : 0;
+}

@@ -264,6 +264,7 @@ export interface TimeOff {
 export interface TimeOffDays {
   amount: Numeric;
   date: string;
+  minutes: number | null;
   timeOffId: string;
 }
 

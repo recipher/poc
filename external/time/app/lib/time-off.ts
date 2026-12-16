@@ -7,7 +7,7 @@
 import { addDays, dayNumber, isoOf, shortDayText } from "./days.ts";
 import type { ArrivalUnit, Backdating } from "./policies.ts";
 import { countedText, isOne } from "./units.ts";
-import { dayOf, type WorkingCalendar } from "./working-days.ts";
+import { dayLengthOf, dayOf, type WorkingCalendar } from "./working-days.ts";
 
 /** Time off's five states, as `time_off.state` stores them. */
 export const timeOffStates = [
@@ -52,10 +52,42 @@ export interface TimeOffSpan {
   endsMorning: boolean;
 }
 
-/** One counted day: its date and 0.5 or 1. */
+/**
+ * One counted day: its date, 0.5 or 1, and its minutes, the day's length
+ * or a Half day's share of it, both fixed when counted.
+ */
 export interface CountedDay {
   date: string;
   amount: number;
+  minutes: number;
+}
+
+/**
+ * A day's length, in minutes, split into its halves: the morning takes
+ * any odd minute, so the two always add up to the day.
+ */
+export function halfDayMinutes(length: number) {
+  const afternoon = Math.floor(length / 2);
+  return { morning: length - afternoon, afternoon };
+}
+
+/**
+ * What the halves `morning` and `afternoon` of `date` count by `calendar`:
+ * 0.5 a half, and its share of the day's length.
+ */
+function countedHalves(
+  calendar: WorkingCalendar,
+  date: string,
+  morning: boolean,
+  afternoon: boolean,
+): CountedDay {
+  const halves = halfDayMinutes(dayLengthOf(calendar, date));
+  return {
+    date,
+    amount: (morning ? 0.5 : 0) + (afternoon ? 0.5 : 0),
+    minutes:
+      (morning ? halves.morning : 0) + (afternoon ? halves.afternoon : 0),
+  };
 }
 
 /** What Time off passes over without counting. */
@@ -92,8 +124,8 @@ export function halvesOn(span: TimeOffSpan, date: string) {
 
 /**
  * What `span` counts by `calendar`: a row per Working day inside it, 1 for
- * a whole day and 0.5 for a Half day, their total, and the days it passes
- * over without counting.
+ * a whole day and 0.5 for a Half day, each with its minutes, their total,
+ * and the days it passes over without counting.
  */
 export function countTimeOff(calendar: WorkingCalendar, span: TimeOffSpan) {
   const days: CountedDay[] = [];
@@ -110,7 +142,7 @@ export function countTimeOff(calendar: WorkingCalendar, span: TimeOffSpan) {
     else if (what.kind === "closure") passedOver.closures.push(what.name);
     else {
       const { morning, afternoon } = halvesOn(span, date);
-      days.push({ date, amount: (morning ? 0.5 : 0) + (afternoon ? 0.5 : 0) });
+      days.push(countedHalves(calendar, date, morning, afternoon));
     }
   }
   return {
@@ -122,7 +154,8 @@ export function countTimeOff(calendar: WorkingCalendar, span: TimeOffSpan) {
 
 /**
  * What `span` counts in `unit` (ADR 0084): in weeks, a row of 1 for every
- * calendar day, passing over nothing, as leave in weeks has no Half days;
+ * calendar day, passing over nothing, as leave in weeks has no Half days,
+ * its minutes the day's length (none on a day that isn't a Working day);
  * in Working days, as `countTimeOff` counts.
  */
 export function countTimeOffIn(
@@ -137,7 +170,8 @@ export function countTimeOffIn(
     day <= dayNumber(span.lastDay);
     day++
   ) {
-    days.push({ date: isoOf(day), amount: 1 });
+    const date = isoOf(day);
+    days.push({ date, amount: 1, minutes: dayLengthOf(calendar, date) });
   }
   return {
     days,
@@ -358,12 +392,9 @@ export function correctedDays(
   calendar: WorkingCalendar,
   unit: ArrivalUnit = "days",
 ) {
-  const kept = new Map(counted.map(({ date, amount }) => [date, amount]));
+  const kept = new Map(counted.map((day) => [day.date, day]));
   const fresh = new Map(
-    countTimeOffIn(unit, calendar, after).days.map(({ date, amount }) => [
-      date,
-      amount,
-    ]),
+    countTimeOffIn(unit, calendar, after).days.map((day) => [day.date, day]),
   );
   const days: CountedDay[] = [];
   for (
@@ -378,8 +409,8 @@ export function correctedDays(
       (was.morning || was.afternoon) &&
       was.morning === is.morning &&
       was.afternoon === is.afternoon;
-    const amount = stillCovered ? kept.get(date) : fresh.get(date);
-    if (amount !== undefined) days.push({ date, amount });
+    const row = stillCovered ? kept.get(date) : fresh.get(date);
+    if (row !== undefined) days.push(row);
   }
   return {
     days,
@@ -413,10 +444,13 @@ export function countOpenAbsence(
       const held = others.map((other) => halvesOn(other, date));
       const free = (half: "morning" | "afternoon") =>
         !held.some((halves) => halves[half]);
-      const amount =
-        (morning && free("morning") ? 0.5 : 0) +
-        (afternoon && free("afternoon") ? 0.5 : 0);
-      if (amount > 0) days.push({ date, amount });
+      const row = countedHalves(
+        calendar,
+        date,
+        morning && free("morning"),
+        afternoon && free("afternoon"),
+      );
+      if (row.amount > 0) days.push(row);
     }
   }
   return {

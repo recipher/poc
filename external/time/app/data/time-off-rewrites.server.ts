@@ -29,6 +29,7 @@ import {
   totalOf,
   noOverlap,
   countedOf,
+  countedRows,
   overlapping,
   lockedRow,
   announceChanged,
@@ -185,13 +186,7 @@ export function createTimeOffRewrites(
             .execute();
           await trx
             .insertInto("timeOffDays")
-            .values(
-              corrected.days.map(({ date, amount }) => ({
-                timeOffId: before.id,
-                date,
-                amount: String(amount),
-              })),
-            )
+            .values(countedRows(before.id, corrected.days))
             .execute();
           await giveBackToOpen(trx, input.workerId, {
             ...before,
@@ -264,13 +259,7 @@ export function createTimeOffRewrites(
           if (fresh.length > 0) {
             await trx
               .insertInto("timeOffDays")
-              .values(
-                fresh.map(({ date, amount }) => ({
-                  timeOffId: before.id,
-                  date,
-                  amount: String(amount),
-                })),
-              )
+              .values(countedRows(before.id, fresh))
               .execute();
           }
           days = totalOf(await countedOf(trx, before.id));
