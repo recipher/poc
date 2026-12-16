@@ -61,6 +61,12 @@ beforeAll(async () => {
     );
     if (!saved.ok) throw new Error(`${date} was refused: ${saved.failure}`);
   };
+  // Sunday, not one of his Working days, worked all the same.
+  await save(
+    "2026-05-31",
+    { stretches: [{ start: "10:00", end: "12:00" }] },
+    now,
+  );
   await save(
     "2026-06-01",
     {
@@ -109,6 +115,13 @@ describe("a Worker's export rows", () => {
       })),
     ).toEqual([
       {
+        date: "2026-05-31",
+        start: "10:00",
+        end: "12:00",
+        status: "Recorded",
+        changed: false,
+      },
+      {
         date: "2026-06-01",
         start: "09:00",
         end: "13:00",
@@ -151,11 +164,34 @@ describe("a Worker's export rows", () => {
         changed: false,
       },
     ]);
-    expect(rows[0]).toMatchObject({
+    expect(rows[1]).toMatchObject({
       workerName: "Kenji Watanabe",
       workerReference: kenji.id,
       account: "Brightside Homes",
     });
+  });
+
+  it("give each day's minutes worked and Expected on its last row", async () => {
+    const data = createTimesheetData(db, tom, memoryPublisher());
+    const rows = await data.exportRows(
+      { workerId: kenji.id, from: "2026-05-25", to: "2026-06-12" },
+      now,
+    );
+    expect(
+      rows.map(({ date, dayMinutesWorked, expectedMinutes }) => [
+        date,
+        dayMinutesWorked,
+        expectedMinutes,
+      ]),
+    ).toEqual([
+      ["2026-05-31", 120, null],
+      ["2026-06-01", null, null],
+      ["2026-06-01", 465, 480],
+      ["2026-06-02", 0, 480],
+      ["2026-06-03", 480, 480],
+      ["2026-06-04", null, 480],
+      ["2026-06-05", null, 480],
+    ]);
   });
 
   it("are none for a Worker Time doesn't hold", async () => {
