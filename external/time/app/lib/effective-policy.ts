@@ -23,6 +23,7 @@ import {
 } from "./policies.ts";
 import type { IsoWeekday } from "./days.ts";
 import { fullTimeWeekOf, type ProRateBy } from "./pro-rating.ts";
+import { standardDayMinutes } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 
 /** One layer of a stack: a Policy, by what it sets. */
@@ -139,7 +140,7 @@ export function resolveStandardDay<L extends PolicyLayer>(
   for (const layer of [...stack].reverse()) {
     if (layer.standardDay) return { minutes: layer.standardDay, from: layer };
   }
-  return { minutes: eightHours, from: undefined };
+  return { minutes: standardDayMinutes, from: undefined };
 }
 
 /**
@@ -181,9 +182,6 @@ export const proRateByOf = (
     policy.standardDay.minutes,
   ),
 });
-
-/** A Standard day where no Policy sets one: the Default's as it ships. */
-const eightHours = 480;
 
 /**
  * What `stack`'s Holidays are: the nearest layer to the bottom that sets

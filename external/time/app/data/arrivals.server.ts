@@ -18,6 +18,7 @@ import {
 } from "../lib/arrivals.ts";
 import type { ArrivalSetting } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
+import { standardDayMinutes } from "../lib/working-days.ts";
 
 /** The record kind of an Arrival's History. */
 export const arrivalRecord = "arrival";
@@ -150,7 +151,7 @@ export async function readArrivals(
           .sum<string>(
             eb.fn.coalesce(
               "timeOffDays.minutes",
-              sql<number>`time_off_days.amount * 480`,
+              sql<number>`time_off_days.amount * ${standardDayMinutes}`,
             ),
           )
           .as("minutes"),

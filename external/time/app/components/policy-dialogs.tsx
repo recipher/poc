@@ -24,6 +24,7 @@ import type {
   ResolvedTimesheet,
 } from "../lib/effective-policy";
 import { arrivalLessThan, windowExampleText } from "../lib/arrivals";
+import { standardDayMinutes } from "../lib/working-days";
 import {
   byCounting,
   carryOverExample,
@@ -278,7 +279,7 @@ export function TypeSettingsDialog({
   open,
   onOpenChange,
   check,
-  standardDay = 480,
+  standardDay = standardDayMinutes,
   fullTimeWeek = null,
 }: {
   type: Type;
