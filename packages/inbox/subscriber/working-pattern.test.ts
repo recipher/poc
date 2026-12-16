@@ -117,26 +117,27 @@ describe("a Working pattern Event", () => {
       { ...fourDays },
       "Priya Shah removed your working pattern from 1 March 2027, recounting 2 time off.",
     ],
-  ] as const)(
-    "tells the Worker of their pattern %s",
-    async (kind, before, body) => {
-      const { users } = fga(team);
+  ] satisfies [
+    "changed" | "removed",
+    WorkingPatternDetail["before"],
+    string,
+  ][])("tells the Worker of their pattern %s", async (kind, before, body) => {
+    const { users } = fga(team);
 
-      const told = await workingPatternNotifications(
-        event(kind, { before }),
-        users,
-      );
+    const told = await workingPatternNotifications(
+      event(kind, { before }),
+      users,
+    );
 
-      expect(told).toEqual([
-        {
-          to: "sam@example.com",
-          subject: "Your working pattern",
-          body,
-          data: forWorker,
-        },
-      ]);
-    },
-  );
+    expect(told).toEqual([
+      {
+        to: "sam@example.com",
+        subject: "Your working pattern",
+        body,
+        data: forWorker,
+      },
+    ]);
+  });
 
   it("gives the new from date of a pattern moved, and the one it was moved from", async () => {
     const { users } = fga(team);
