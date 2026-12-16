@@ -870,4 +870,63 @@ describe("the Event a change to a Working pattern announces", () => {
       },
     });
   });
+
+  it("is Working pattern removed, carrying the pattern as it was, before included", async () => {
+    const ada = await heldWorker();
+    const pattern = await added(ada.id, "2026-06-01", monToThu);
+    await recorded(ada.id, "2026-06-22", "2026-06-26");
+    await announced();
+
+    await patterns.removePattern({ id: pattern.id, workerId: ada.id }, entered);
+
+    const record = {
+      id: pattern.id,
+      workerId: ada.id,
+      from: "2026-06-01",
+      weeks: 1,
+      minutes: monToThu,
+    };
+    expect((await announced()).at(-1)).toEqual({
+      source: "poc.time",
+      detailType: "Working pattern removed",
+      detail: {
+        id: expect.any(String),
+        by: tom,
+        workingPattern: record,
+        before: record,
+        recounted: 1,
+      },
+    });
+  });
+
+  it("is published as the change commits, even when it Recounts nothing", async () => {
+    const ada = await heldWorker();
+    await announced();
+
+    const pattern = await added(ada.id, "2027-01-04", monToThu);
+
+    expect(publisher.published.splice(0)).toEqual([
+      expect.objectContaining({
+        detailType: "Working pattern added",
+        detail: expect.objectContaining({
+          workingPattern: expect.objectContaining({ id: pattern.id }),
+          recounted: 0,
+        }),
+      }),
+    ]);
+  });
+
+  it("is not announced for a change refused", async () => {
+    const ada = await heldWorker();
+    await added(ada.id, "2026-06-01", monToThu);
+    await announced();
+
+    const refused = await patterns.addPattern(
+      { workerId: ada.id, from: "2026-06-01", weeks: 1, minutes: tueToSat },
+      entered,
+    );
+
+    expect(refused).toMatchObject({ ok: false });
+    expect(await announced()).toEqual([]);
+  });
 });

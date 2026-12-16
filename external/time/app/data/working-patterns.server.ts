@@ -2,8 +2,11 @@
  * A Worker's Working patterns (Time v5): an Approver adds, edits and
  * removes them, each a Change in the pattern's History, and each change
  * Recounts the Worker's counted days from the earliest date it affects,
- * days gone included, in its own transaction (ADR 0066). Who may change
- * a Worker's patterns is the caller's to ask first: never their own.
+ * days gone included, in its own transaction (ADR 0066), which also
+ * announces `Working pattern added`, `changed` or `removed` by the
+ * Approver for the Inbox to tell the Worker (the Recount's own `Time off
+ * changed` stay System's). Who may change a Worker's patterns is the
+ * caller's to ask first: never their own.
  */
 import { newId, type Author, type Result } from "@poc/db";
 import {
@@ -377,6 +380,12 @@ export function createWorkingPatternsData(
           from: pattern.from,
           to: nextDate(others, pattern.from),
           today,
+        });
+        // Every field was the removal's to change: `before` holds them all.
+        await announce(trx, "removed", author, {
+          pattern,
+          before: recordOf(pattern),
+          recounted,
         });
         return { ok: true, value: { pattern, recounted } };
       });
