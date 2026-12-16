@@ -9,6 +9,7 @@
 import {
   type CarriedUse,
   type CarryOver,
+  carryOverIn,
   carriedUseOf,
   forecastOf,
   expiryDateOf,
@@ -20,6 +21,11 @@ import {
   yearEndedOf,
 } from "./carry-overs.ts";
 import { yearUsesOf } from "./protected-days.ts";
+import {
+  amountIn,
+  type AverageDayOn,
+  averageWorkingDays,
+} from "./average-working-day.ts";
 import { dayMonthText, dayNumber, fullDayText, shortDayText } from "./days.ts";
 import {
   floatingHolidaysCount,
@@ -28,6 +34,7 @@ import {
 } from "./floating-holidays.ts";
 import { leaveYearBounds, type LeaveYearBounds } from "./leave-year.ts";
 import { standardDayMinutes } from "./working-days.ts";
+import type { WorkingPattern } from "./working-patterns.ts";
 import {
   byCounting,
   type CarryOverRule,
@@ -73,6 +80,9 @@ export interface ProRating {
 export interface Adjustment {
   id: string;
   typeId: string;
+  /** What it was made in, days where absent. */
+  unit?: DayUnit;
+  /** Its amount in `unit`: signed days, or in hours, minutes. */
   days: number;
   reason: string;
   /** The first day of the Leave year it was made for. */
@@ -81,6 +91,31 @@ export interface Adjustment {
   madeAt: string;
   /** The Administrator who made it. */
   madeBy: { name: string };
+}
+
+/**
+ * `adjustment` in `unit`, converted from the unit it was made in at the
+ * average working day on the day it was made.
+ */
+export function adjustmentIn<T extends Adjustment>(
+  adjustment: T,
+  unit: DayUnit,
+  averageOn: AverageDayOn,
+): T {
+  const from = adjustment.unit ?? "days";
+  if (from === unit) return adjustment;
+  const rest = { ...adjustment };
+  delete rest.unit;
+  return {
+    ...rest,
+    ...(unit === "hours" ? { unit } : {}),
+    days: amountIn(
+      adjustment.days,
+      from,
+      unit,
+      averageOn(adjustment.madeAt.slice(0, 10)),
+    ),
+  } as T;
 }
 
 /**
@@ -174,6 +209,7 @@ export function entitlementOf({
   held,
   unit = "days",
   standardDay = standardDayMinutes,
+  averageOn = averageWorkingDays([], standardDay),
 }: {
   allowance: number;
   bounds: LeaveYearBounds;
@@ -190,14 +226,21 @@ export function entitlementOf({
    */
   unit?: DayUnit;
   standardDay?: number;
+  /**
+   * The Worker's average working day on each date, which Adjustments and
+   * Carry-overs in the other unit are converted at: the Standard day
+   * where not given.
+   */
+  averageOn?: AverageDayOn;
 }): Entitlement {
-  const made = adjustments.filter((adjustment) =>
-    anchoredIn(adjustment, bounds),
+  const made = adjustments
+    .filter((adjustment) => anchoredIn(adjustment, bounds))
+    .map((adjustment) => adjustmentIn(adjustment, unit, averageOn));
+  const inUnit = carryOvers.map((carryOver) =>
+    carryOverIn(carryOver, unit, averageOn),
   );
-  const carried = carryOvers.filter((carryOver) =>
-    carriedInto(carryOver, bounds),
-  );
-  const closed = closing(carryOvers, bounds);
+  const carried = inUnit.filter((carryOver) => carriedInto(carryOver, bounds));
+  const closed = closing(inUnit, bounds);
   const allowed = proRatedOf(
     closed?.allowance ?? allowance,
     bounds,
@@ -369,6 +412,7 @@ export function balancesOf({
   carryOvers = [],
   floatingInto,
   standardDay = standardDayMinutes,
+  patterns = [],
 }: {
   leaveYear: LeaveYear;
   types: readonly {
@@ -397,8 +441,15 @@ export function balancesOf({
    * day given without its minutes, in a Type counted in hours.
    */
   standardDay?: number;
+  /**
+   * Their Working patterns, which with `standardDay` give the average
+   * working day that Adjustments and Carry-overs in the other unit are
+   * converted at.
+   */
+  patterns?: readonly Pick<WorkingPattern, "from" | "minutes">[];
 }): Balance[] {
   const bounds = leaveYearBounds(leaveYear, year);
+  const averageOn = averageWorkingDays(patterns, standardDay);
   return types.flatMap(({ type, settings }) => {
     const counting = byCounting(settings.counting, {
       none: () => undefined,
@@ -407,24 +458,26 @@ export function balancesOf({
     });
     if (!counting) return [];
     const unit = counting.unit ?? "days";
-    // Its own days, each as its unit counts it.
-    const own = days
+    // Each day as its unit counts it.
+    const counted = (day: StandingDay) =>
+      unit === "hours"
+        ? { ...day, amount: day.minutes ?? day.amount * standardDay }
+        : day;
+    const own = days.filter(({ typeId }) => typeId === type.id).map(counted);
+    const carried = carryOvers
       .filter(({ typeId }) => typeId === type.id)
-      .map((day) =>
-        unit === "hours"
-          ? { ...day, amount: day.minutes ?? day.amount * standardDay }
-          : day,
-      );
+      .map((carryOver) => carryOverIn(carryOver, unit, averageOn));
     const entitlement = entitlementOf({
       allowance: counting.allowance,
       bounds,
       employment: { startDate, leavingDate },
       adjustments: adjustments.filter(({ typeId }) => typeId === type.id),
-      carryOvers: carryOvers.filter(({ typeId }) => typeId === type.id),
+      carryOvers: carried,
       use: { days: own, today },
       held: floatingInto?.typeId === type.id ? floatingInto.held : undefined,
       unit,
       standardDay,
+      averageOn,
     });
     let taken = 0;
     let booked = 0;
@@ -436,10 +489,7 @@ export function balancesOf({
       else booked += day.amount;
     }
     const left = entitlement.days - taken - booked - awaiting;
-    const ended = closing(
-      carryOvers.filter(({ typeId }) => typeId === type.id),
-      bounds,
-    );
+    const ended = closing(carried, bounds);
     const yearEnd = ended
       ? yearEndedOf(ended)
       : today >= forecastsFrom(bounds) &&
@@ -452,10 +502,11 @@ export function balancesOf({
             protectedAtEndOf(
               entitlement,
               bounds,
-              coveredOf(counting.carryOver, bounds, [
-                ...days,
-                ...protectingDays,
-              ]),
+              coveredOf(
+                counting.carryOver,
+                bounds,
+                [...days, ...protectingDays].map(counted),
+              ),
             ),
           )
         : undefined;

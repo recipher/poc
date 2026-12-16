@@ -1,0 +1,70 @@
+import { describe, expect, it } from "vitest";
+
+import { amountIn, averageWorkingDays } from "./average-working-day.ts";
+
+// The average working day (Time v5): the Standard day, or the cycle's
+// total length ÷ its worked days where a Working pattern is in force; an
+// amount in the other unit converted at it, rounded up, to a minute in
+// hours and a half day in days.
+
+const monToThu = {
+  from: "2027-03-01",
+  weeks: 1,
+  minutes: [450, 450, 450, 450, 0, 0, 0],
+};
+// 48h over 7 days worked a fortnight: 411 3/7 minutes a day.
+const fortnight = {
+  from: "2027-06-01",
+  weeks: 2,
+  minutes: [480, 480, 480, 480, 480, 0, 0, 240, 240, 0, 0, 0, 0, 0],
+};
+
+describe("the average working day", () => {
+  const averageOn = averageWorkingDays([monToThu, fortnight], 480);
+
+  it("is the Standard day before any Working pattern", () => {
+    expect(amountIn(2, "days", "hours", averageOn("2027-02-28"))).toBe(960);
+  });
+
+  it("is the cycle's total over its worked days under one", () => {
+    expect(amountIn(2, "days", "hours", averageOn("2027-03-01"))).toBe(900);
+    expect(amountIn(1, "days", "hours", averageOn("2027-07-01"))).toBe(412);
+  });
+});
+
+describe("converting an amount", () => {
+  const standard = averageWorkingDays([], 450)("2027-01-01");
+
+  it("rounds days into hours up to a minute", () => {
+    expect(amountIn(1.5, "days", "hours", standard)).toBe(675);
+    expect(
+      amountIn(
+        1,
+        "days",
+        "hours",
+        averageWorkingDays([fortnight], 480)("2027-06-01"),
+      ),
+    ).toBe(412);
+  });
+
+  it("rounds hours into days up to a half day, exactly at a whole number", () => {
+    expect(amountIn(900, "hours", "days", standard)).toBe(2);
+    expect(amountIn(901, "hours", "days", standard)).toBe(2.5);
+    expect(
+      amountIn(
+        2880,
+        "hours",
+        "days",
+        averageWorkingDays([fortnight], 480)("2027-06-01"),
+      ),
+    ).toBe(7);
+  });
+
+  it("rounds a negative amount up, towards nothing", () => {
+    expect(amountIn(-901, "hours", "days", standard)).toBe(-2);
+  });
+
+  it("leaves an amount in the same unit alone", () => {
+    expect(amountIn(3.5, "days", "days", standard)).toBe(3.5);
+  });
+});
