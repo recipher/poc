@@ -1,10 +1,11 @@
 import { askFga } from "@poc/fga/react-router.server";
-import { data, Link } from "react-router";
+import { data, Link, type ShouldRevalidateFunctionArgs } from "react-router";
 
 import {
   type PatternFormResult,
   WorkingPatterns,
 } from "../components/working-patterns";
+import type { ProposedPatternChange } from "../data/working-pattern-preview.server";
 import { timeDataContext } from "../data/workers.server";
 import {
   type WorkingPatternFailure,
@@ -89,6 +90,8 @@ const failureText: Record<WorkingPatternFailure, string> = {
 
 /**
  * Adds, edits or removes one of the Worker's patterns, by its `intent`,
+ * or, by `preview-add`, `preview-edit` or `preview-remove`, says what
+ * doing so would do, saving nothing,
  * once the User is asked `can_decide_time` on them afresh, with
  * `HIGHER_CONSISTENCY` (ADR 0071): Not permitted without it, and on the
  * User's own Worker whatever FGA answers, as nobody sets their own. A
@@ -111,10 +114,12 @@ export async function action({ request, params, context }: Route.ActionArgs) {
   const patterns = context.get(workingPatternsDataContext);
   const today = context.get(todayContext);
   const intent = text("intent");
-  let result;
-  if (intent === "remove") {
-    result = await patterns.removePattern({ id: text("id"), workerId }, today);
-  } else if (intent === "add" || intent === "edit") {
+  const previewing = intent.startsWith("preview-");
+  const kind = previewing ? intent.slice("preview-".length) : intent;
+  let change: ProposedPatternChange;
+  if (kind === "remove") {
+    change = { intent: "remove", id: text("id"), workerId };
+  } else if (kind === "add" || kind === "edit") {
     const from = text("from");
     const weeks = Number(text("weeks"));
     const minutes = form
@@ -124,21 +129,42 @@ export async function action({ request, params, context }: Route.ActionArgs) {
       throw data(null, { status: 400 });
     }
     const input = { workerId, from, weeks, minutes };
-    result =
-      intent === "add"
-        ? await patterns.addPattern(input, today)
-        : await patterns.editPattern({ ...input, id: text("id") }, today);
+    change =
+      kind === "add"
+        ? { intent: "add", ...input }
+        : { intent: "edit", ...input, id: text("id") };
   } else {
     throw data(null, { status: 400 });
   }
+  const refused = (failure: WorkingPatternFailure) =>
+    data(
+      { ok: false, error: failureText[failure] } satisfies PatternFormResult,
+      { status: 400 },
+    );
+  if (previewing) {
+    // Worked out afresh on Save: the preview is never trusted.
+    const preview = await patterns.previewChange(change, today);
+    if (!preview.ok) return refused(preview.failure);
+    return { ok: true, effect: preview.value } satisfies PatternFormResult;
+  }
+  const result =
+    change.intent === "remove"
+      ? await patterns.removePattern(change, today)
+      : change.intent === "add"
+        ? await patterns.addPattern(change, today)
+        : await patterns.editPattern(change, today);
   if (result.ok) return { ok: true } satisfies PatternFormResult;
-  return data(
-    {
-      ok: false,
-      error: failureText[result.failure],
-    } satisfies PatternFormResult,
-    { status: 400 },
-  );
+  return refused(result.failure);
+}
+
+/** A preview changes nothing, so the tab needn't be read again after one. */
+export function shouldRevalidate({
+  formData,
+  defaultShouldRevalidate,
+}: ShouldRevalidateFunctionArgs) {
+  const intent = formData?.get("intent");
+  if (typeof intent === "string" && intent.startsWith("preview-")) return false;
+  return defaultShouldRevalidate;
 }
 
 /**

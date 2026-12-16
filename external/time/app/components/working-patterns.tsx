@@ -1,4 +1,6 @@
 import {
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ExclamationTriangleIcon,
   PencilSquareIcon,
   PlusIcon,
@@ -17,12 +19,15 @@ import {
 } from "@poc/ui/components/dialog";
 import { Input } from "@poc/ui/components/input";
 import { cn } from "@poc/ui/lib/utils";
-import { useEffect, useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
 import { addDays, isoWeekdayOf, shortDayText } from "../lib/days";
 import type { IsoWeekday } from "../lib/days";
+import type { PatternEffect } from "../lib/pattern-effect";
+import { stateNames } from "../lib/time-off";
 import { durationText } from "../lib/timesheet";
+import { signedCountedText } from "../lib/units";
 import {
   byDate,
   lengthText,
@@ -49,8 +54,12 @@ export interface ShownPattern extends WorkingPattern {
   history: PatternChange[];
 }
 
-/** What saving or removing a pattern answers. */
-export type PatternFormResult = { ok: true } | { ok: false; error: string };
+/**
+ * What saving or removing a pattern answers, or previewing it: what it
+ * would do.
+ */
+export type PatternFormResult =
+  { ok: true; effect?: PatternEffect } | { ok: false; error: string };
 
 /** Each pattern's own colour, by its place in the series, earliest first. */
 const patternTones = [
@@ -358,6 +367,9 @@ function PatternDialog({
 }) {
   const id = useId();
   const fetcher = useFetcher<PatternFormResult>();
+  const preview = useFetcher<PatternFormResult>();
+  const form = useRef<HTMLFormElement>(null);
+  const [step, setStep] = useState<"edit" | "review">("edit");
   const [from, setFrom] = useState(editing.from);
   const [cells, setCells] = useState(() =>
     weeksOf(editing.minutes).map((week) => week.map(cellOf)),
@@ -377,6 +389,14 @@ function PatternDialog({
         .map((pattern) => pattern.from),
     },
   );
+  const intent = editing.pattern ? "edit" : "add";
+  const seeWhatItDoes = () => {
+    const fields = new FormData(form.current!);
+    fields.set("intent", `preview-${intent}`);
+    void preview.submit(fields, { method: "post" });
+    setStep("review");
+  };
+  const previewed = preview.state === "idle" ? preview.data : undefined;
   const setCell = (w: number, d: number, value: string) =>
     setCells(
       cells.map((week, i) =>
@@ -401,17 +421,18 @@ function PatternDialog({
         <DialogHeader>
           <DialogTitle>
             {editing.pattern ? "Edit Working pattern" : "Add a Working pattern"}
+            <span className="ml-2 text-sm font-normal text-muted-foreground">
+              Step {step === "edit" ? 1 : 2} of 2
+            </span>
           </DialogTitle>
           <DialogDescription>
-            When it comes into force, and how long each day is.
+            {step === "edit"
+              ? "When it comes into force, and how long each day is."
+              : "What it does to what’s already counted. Nothing changes until you save."}
           </DialogDescription>
         </DialogHeader>
-        <fetcher.Form method="post" className="flex flex-col gap-4">
-          <input
-            type="hidden"
-            name="intent"
-            value={editing.pattern ? "edit" : "add"}
-          />
+        <fetcher.Form ref={form} method="post" className="flex flex-col gap-4">
+          <input type="hidden" name="intent" value={intent} />
           {editing.pattern && (
             <input type="hidden" name="id" value={editing.pattern.id} />
           )}
@@ -419,105 +440,125 @@ function PatternDialog({
           {minutes.map((length, i) => (
             <input key={i} type="hidden" name="minutes" value={length ?? ""} />
           ))}
-          <div className="flex flex-col gap-1.5 text-sm">
-            <label htmlFor={`${id}-from`} className="font-medium">
-              In force from
-            </label>
-            <DatePicker
-              id={`${id}-from`}
-              name="from"
-              value={from}
-              min={startDate}
-              required
-              onValueChange={setFrom}
-              className="w-56"
-            />
-            {from !== "" && from < today && (
-              <span className="text-xs text-muted-foreground">
-                A date gone: Time off from then is counted again.
-              </span>
+          {/* Kept, hidden, at step 2: its fields are what's saved. */}
+          <div hidden={step !== "edit"} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5 text-sm">
+              <label htmlFor={`${id}-from`} className="font-medium">
+                In force from
+              </label>
+              <DatePicker
+                id={`${id}-from`}
+                name="from"
+                value={from}
+                min={startDate}
+                required
+                onValueChange={setFrom}
+                className="w-56"
+              />
+              {from !== "" && from < today && (
+                <span className="text-xs text-muted-foreground">
+                  A date gone: Time off from then is counted again.
+                </span>
+              )}
+            </div>
+            <div className="flex items-center gap-2 text-sm">
+              <span className="text-muted-foreground">Repeats every</span>
+              {Array.from({ length: maxWeeks }, (_, i) => i + 1).map((n) => (
+                <Button
+                  key={n}
+                  type="button"
+                  size="sm"
+                  aria-pressed={cells.length === n}
+                  variant={cells.length === n ? "default" : "outline"}
+                  onClick={() => setWeeks(n)}
+                >
+                  {n === 1 ? "week" : `${n} weeks`}
+                </Button>
+              ))}
+            </div>
+            <table className="w-fit text-sm tabular-nums">
+              <thead>
+                <tr className="text-xs text-muted-foreground">
+                  {cells.length > 1 && <th />}
+                  {weekdayNames.map((day) => (
+                    <th
+                      key={day}
+                      className="px-0.5 pb-1 text-center font-normal"
+                    >
+                      {day}
+                    </th>
+                  ))}
+                  <th className="px-1 pb-1 text-right font-normal">Week</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cells.map((week, w) => (
+                  <tr key={w}>
+                    {cells.length > 1 && (
+                      <td className="pr-2 text-xs whitespace-nowrap text-muted-foreground">
+                        Week {w + 1}
+                      </td>
+                    )}
+                    {week.map((cell, d) => (
+                      <td key={d} className="px-0.5 py-0.5">
+                        <Input
+                          aria-label={`Week ${w + 1}, ${weekdayNames[d]}`}
+                          value={cell}
+                          placeholder="–"
+                          aria-invalid={parseLength(cell) === null}
+                          onChange={(event) =>
+                            setCell(w, d, event.target.value)
+                          }
+                          className={cn(
+                            "h-8 w-16 text-center tabular-nums",
+                            parseLength(cell) === null &&
+                              "border-destructive ring-1 ring-destructive",
+                            (parseLength(cell) ?? 0) > 0 && "bg-primary/5",
+                          )}
+                        />
+                      </td>
+                    ))}
+                    <td className="px-1 text-right text-muted-foreground">
+                      {durationText(
+                        totalOf(week.map((cell) => parseLength(cell) ?? 0)),
+                      )}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="text-xs text-muted-foreground">
+              Each day’s length, net of breaks: 7h30, 7:30 or 7.5. Empty is a
+              day not worked. Week 1 is the week it comes into force.
+            </p>
+            {problems.length > 0 && (
+              <ul
+                aria-label="Problems"
+                className="flex flex-col gap-1 text-sm text-destructive"
+              >
+                {problems.map((problem) => (
+                  <li key={problem} className="flex gap-1.5">
+                    <ExclamationTriangleIcon
+                      aria-hidden
+                      className="mt-0.5 size-4 shrink-0"
+                    />
+                    {patternProblemText(problem, startDate, shortDayText)}
+                  </li>
+                ))}
+              </ul>
             )}
           </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-muted-foreground">Repeats every</span>
-            {Array.from({ length: maxWeeks }, (_, i) => i + 1).map((n) => (
-              <Button
-                key={n}
-                type="button"
-                size="sm"
-                aria-pressed={cells.length === n}
-                variant={cells.length === n ? "default" : "outline"}
-                onClick={() => setWeeks(n)}
-              >
-                {n === 1 ? "week" : `${n} weeks`}
-              </Button>
-            ))}
-          </div>
-          <table className="w-fit text-sm tabular-nums">
-            <thead>
-              <tr className="text-xs text-muted-foreground">
-                {cells.length > 1 && <th />}
-                {weekdayNames.map((day) => (
-                  <th key={day} className="px-0.5 pb-1 text-center font-normal">
-                    {day}
-                  </th>
-                ))}
-                <th className="px-1 pb-1 text-right font-normal">Week</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cells.map((week, w) => (
-                <tr key={w}>
-                  {cells.length > 1 && (
-                    <td className="pr-2 text-xs whitespace-nowrap text-muted-foreground">
-                      Week {w + 1}
-                    </td>
-                  )}
-                  {week.map((cell, d) => (
-                    <td key={d} className="px-0.5 py-0.5">
-                      <Input
-                        aria-label={`Week ${w + 1}, ${weekdayNames[d]}`}
-                        value={cell}
-                        placeholder="–"
-                        aria-invalid={parseLength(cell) === null}
-                        onChange={(event) => setCell(w, d, event.target.value)}
-                        className={cn(
-                          "h-8 w-16 text-center tabular-nums",
-                          parseLength(cell) === null &&
-                            "border-destructive ring-1 ring-destructive",
-                          (parseLength(cell) ?? 0) > 0 && "bg-primary/5",
-                        )}
-                      />
-                    </td>
-                  ))}
-                  <td className="px-1 text-right text-muted-foreground">
-                    {durationText(
-                      totalOf(week.map((cell) => parseLength(cell) ?? 0)),
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="text-xs text-muted-foreground">
-            Each day’s length, net of breaks: 7h30, 7:30 or 7.5. Empty is a day
-            not worked. Week 1 is the week it comes into force.
-          </p>
-          {problems.length > 0 && (
-            <ul
-              aria-label="Problems"
-              className="flex flex-col gap-1 text-sm text-destructive"
-            >
-              {problems.map((problem) => (
-                <li key={problem} className="flex gap-1.5">
-                  <ExclamationTriangleIcon
-                    aria-hidden
-                    className="mt-0.5 size-4 shrink-0"
-                  />
-                  {patternProblemText(problem, startDate, shortDayText)}
-                </li>
-              ))}
-            </ul>
+          {step === "review" && (
+            <div className="flex max-h-[60vh] flex-col gap-4 overflow-y-auto">
+              <p className="rounded-md bg-muted/50 p-3 text-sm font-medium">
+                From {shortDayText(from)}:{" "}
+                {patternText({
+                  weeks: cells.length,
+                  minutes: minutes.map((m) => m ?? 0),
+                })}
+              </p>
+              <EffectOf preview={previewed} />
+            </div>
           )}
           {result && !result.ok && (
             <p role="alert" className="text-sm font-medium text-destructive">
@@ -525,15 +566,37 @@ function PatternDialog({
             </p>
           )}
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button
-              type="submit"
-              disabled={problems.length > 0 || fetcher.state !== "idle"}
-            >
-              Save
-            </Button>
+            {step === "edit" ? (
+              <>
+                <Button type="button" variant="outline" onClick={onClose}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  disabled={problems.length > 0}
+                  onClick={seeWhatItDoes}
+                >
+                  See what it does{" "}
+                  <ChevronRightIcon aria-hidden className="size-4" />
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setStep("edit")}
+                >
+                  <ChevronLeftIcon aria-hidden className="size-4" /> Back
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={!previewed?.ok || fetcher.state !== "idle"}
+                >
+                  Save
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </fetcher.Form>
       </DialogContent>
@@ -557,14 +620,23 @@ function RemoveDialog({
   onClose: () => void;
 }) {
   const fetcher = useFetcher<PatternFormResult>();
+  const preview = useFetcher<PatternFormResult>();
   const result = fetcher.state === "idle" ? fetcher.data : undefined;
   useEffect(() => {
     if (result?.ok) onClose();
   }, [result, onClose]);
+  const { submit } = preview;
+  useEffect(() => {
+    void submit(
+      { intent: "preview-remove", id: pattern.id },
+      { method: "post" },
+    );
+  }, [submit, pattern.id]);
+  const previewed = preview.state === "idle" ? preview.data : undefined;
   const earlier = series.filter(({ from }) => from < pattern.from).at(-1);
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent>
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>
             Remove the Working pattern from {shortDayText(pattern.from)}?
@@ -579,6 +651,9 @@ function RemoveDialog({
         <fetcher.Form method="post">
           <input type="hidden" name="intent" value="remove" />
           <input type="hidden" name="id" value={pattern.id} />
+          <div className="max-h-[60vh] overflow-y-auto pb-4">
+            <EffectOf preview={previewed} />
+          </div>
           {result && !result.ok && (
             <p role="alert" className="text-sm font-medium text-destructive">
               {result.error}
@@ -591,7 +666,7 @@ function RemoveDialog({
             <Button
               type="submit"
               variant="destructive"
-              disabled={fetcher.state !== "idle"}
+              disabled={!previewed?.ok || fetcher.state !== "idle"}
             >
               Remove
             </Button>
@@ -599,5 +674,182 @@ function RemoveDialog({
         </fetcher.Form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** A Balance or Time off figure in days, below nothing with a minus. */
+const amountText = (amount: number) => signedCountedText(amount, "days");
+
+/** A figure before and after: the after alone, faint, if it doesn't move. */
+function Moved({ before, after }: { before: number; after: number }) {
+  if (before === after) {
+    return <span className="text-muted-foreground">{amountText(after)}</span>;
+  }
+  return (
+    <>
+      <s className="text-muted-foreground">{amountText(before)}</s> →{" "}
+      <strong>{amountText(after)}</strong>
+    </>
+  );
+}
+
+/**
+ * What a change does, as the preview answered it, while it's worked out,
+ * or why it would be refused.
+ */
+function EffectOf({ preview }: { preview: PatternFormResult | undefined }) {
+  if (!preview) {
+    return (
+      <p className="text-sm text-muted-foreground">Working out what it does…</p>
+    );
+  }
+  if (!preview.ok) {
+    return (
+      <p role="alert" className="text-sm font-medium text-destructive">
+        {preview.error}
+      </p>
+    );
+  }
+  return preview.effect ? (
+    <PatternEffectTables effect={preview.effect} />
+  ) : null;
+}
+
+/**
+ * What a change does to what's already counted: the date it Recounts
+ * from, each Balance that moves (warning where one goes below nothing),
+ * each Time off Recounted, and the Timesheet days that become or stop
+ * being Missing.
+ */
+function PatternEffectTables({ effect }: { effect: PatternEffect }) {
+  const { balances, timeOff, newlyMissing, noLongerMissing } = effect;
+  if (
+    balances.length === 0 &&
+    timeOff.length === 0 &&
+    newlyMissing.length === 0 &&
+    noLongerMissing.length === 0
+  ) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Nothing already counted changes: no Time off, Balance or Timesheet day
+        is affected.
+      </p>
+    );
+  }
+  const days = (dates: string[]) => dates.map(shortDayText).join(", ");
+  return (
+    <div className="flex flex-col gap-5">
+      <p className="text-sm">
+        Recounts their Time off from{" "}
+        <strong>{shortDayText(effect.from)}</strong>
+        {effect.daysGone && ", days gone included"}.
+      </p>
+      {balances.length > 0 && (
+        <section className="flex flex-col gap-1.5">
+          <h4 className="text-sm font-medium">Balances</h4>
+          <table className="w-full text-sm tabular-nums">
+            <thead className="text-xs text-muted-foreground">
+              <tr className="text-left">
+                <th className="font-normal">Leave year</th>
+                <th className="text-right font-normal">Entitlement</th>
+                <th className="text-right font-normal">Taken and booked</th>
+                <th className="text-right font-normal">Left</th>
+              </tr>
+            </thead>
+            <tbody>
+              {balances.map(({ typeId, typeName, year, before, after }) => (
+                <tr key={`${typeId} ${year}`} className="border-t">
+                  <th scope="row" className="py-1 text-left font-normal">
+                    {typeName} {year}
+                  </th>
+                  <td className="text-right">
+                    <Moved
+                      before={before.entitlement}
+                      after={after.entitlement}
+                    />
+                  </td>
+                  <td className="text-right">
+                    <Moved
+                      before={before.takenAndBooked}
+                      after={after.takenAndBooked}
+                    />
+                  </td>
+                  <td
+                    className={cn(
+                      "text-right",
+                      after.left < 0 && "text-destructive",
+                    )}
+                  >
+                    <Moved before={before.left} after={after.left} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          {balances.some(({ after }) => after.left < 0) && (
+            <p className="flex gap-1.5 text-xs text-destructive">
+              <ExclamationTriangleIcon
+                aria-hidden
+                className="size-4 shrink-0"
+              />
+              A Balance goes below nothing. Their Time off stays as it is:
+              nothing is re-requested or refused.
+            </p>
+          )}
+        </section>
+      )}
+      {timeOff.length > 0 && (
+        <section className="flex flex-col gap-1.5">
+          <h4 className="text-sm font-medium">Time off recounted</h4>
+          <ul aria-label="Time off recounted" className="flex flex-col text-sm">
+            {timeOff.map(
+              ({ id, typeName, firstDay, lastDay, state, before, after }) => (
+                <li
+                  key={id}
+                  className="flex justify-between gap-4 border-t py-1 tabular-nums"
+                >
+                  <span>
+                    {typeName}, {shortDayText(firstDay)}
+                    {lastDay
+                      ? ` to ${shortDayText(lastDay)}`
+                      : ", still open"}{" "}
+                    <span className="text-muted-foreground">
+                      ({stateNames[state]})
+                    </span>
+                  </span>
+                  <span className="whitespace-nowrap">
+                    <Moved before={before.days} after={after.days} />
+                  </span>
+                </li>
+              ),
+            )}
+          </ul>
+        </section>
+      )}
+      {(newlyMissing.length > 0 || noLongerMissing.length > 0) && (
+        <section className="flex flex-col gap-1.5">
+          <h4 className="text-sm font-medium">Timesheet</h4>
+          {newlyMissing.length > 0 && (
+            <p className="text-sm">
+              {newlyMissing.length}{" "}
+              {newlyMissing.length === 1 ? "day becomes" : "days become"}{" "}
+              Missing:{" "}
+              <span className="text-muted-foreground">
+                {days(newlyMissing)}
+              </span>
+            </p>
+          )}
+          {noLongerMissing.length > 0 && (
+            <p className="text-sm">
+              {noLongerMissing.length} Missing{" "}
+              {noLongerMissing.length === 1 ? "day goes" : "days go"}:{" "}
+              <span className="text-muted-foreground">
+                {days(noLongerMissing)}
+              </span>
+            </p>
+          )}
+        </section>
+      )}
+    </div>
   );
 }

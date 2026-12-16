@@ -1,7 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
@@ -149,7 +149,9 @@ describe("the Working pattern tab", () => {
     expect(
       dialog.getByText(/Give each day a length such as 7h30/),
     ).toBeVisible();
-    expect(dialog.getByRole("button", { name: "Save" })).toBeDisabled();
+    expect(
+      dialog.getByRole("button", { name: "See what it does" }),
+    ).toBeDisabled();
 
     for (const day of ["Mon", "Tue", "Wed", "Thu", "Fri"]) {
       fireEvent.change(dialog.getByLabelText(`Week 1, ${day}`), {
@@ -164,7 +166,9 @@ describe("the Working pattern tab", () => {
     fireEvent.click(dialog.getByRole("button", { name: "2 weeks" }));
     expect(dialog.getByLabelText("Week 2, Tue")).toHaveValue("7:30");
     expect(dialog.queryByRole("list", { name: "Problems" })).toBeNull();
-    expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled();
+    expect(
+      dialog.getByRole("button", { name: "See what it does" }),
+    ).toBeEnabled();
   });
 
   it("says which pattern runs on in a removed one's place, and that its History is kept", async () => {
@@ -286,5 +290,161 @@ describe("the Working pattern tab", () => {
     renderAt(`/team/${inigo.id}/working-pattern`, data, approverOf(kenji.id));
 
     expect(await screen.findByText(/not found/i)).toBeVisible();
+  });
+});
+
+describe("what a change to a Worker's pattern does", () => {
+  const philippines = inCountry("PH");
+  const nepal = inCountry("NP");
+  let annualId: string;
+
+  beforeAll(async () => {
+    const policies = createPoliciesData(db, tom, memoryPublisher());
+    const { id: defaultPolicy } = await policies.defaultPolicy();
+    const annual = await policies.addType({
+      name: "Annual leave",
+      family: "leave",
+    });
+    if (!annual.ok) throw new Error("Annual leave was refused");
+    await policies.setPolicyType(defaultPolicy, annual.value.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: {
+          cap: 5,
+          expiryMonths: 3,
+          deficitCarries: false,
+          protectedBy: [],
+        },
+      },
+    });
+    annualId = annual.value.id;
+  });
+
+  /** Records Annual leave for the Worker on 16 December. */
+  async function recorded(workerId: string, firstDay: string, lastDay: string) {
+    const result = await createTimeOffData(
+      db,
+      tom,
+      memoryPublisher(),
+    ).addTimeOff(
+      {
+        workerId,
+        typeId: annualId,
+        firstDay,
+        lastDay,
+        startsAfternoon: false,
+        endsMorning: false,
+      },
+      "2026-12-16",
+      { recording: true },
+    );
+    if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+  }
+
+  it("shows an added pattern summarised and its effect at step 2, Back to change it, then saves it", async () => {
+    // Monday 11 to Friday 15 January 2027.
+    await recorded(philippines.id, "2027-01-11", "2027-01-15");
+    renderAt(
+      `/team/${philippines.id}/working-pattern`,
+      data,
+      approverOf(philippines.id),
+    );
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Add a Working pattern" }),
+    );
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.getByText("Step 1 of 2")).toBeVisible();
+    fireEvent.change(dialog.getByLabelText("Week 1, Fri"), {
+      target: { value: "" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "See what it does" }));
+
+    expect(await dialog.findByText("Step 2 of 2")).toBeVisible();
+    expect(
+      await dialog.findByText(
+        "From 21 Dec 2026: Mon–Thu, 8h a day · 32h a week",
+      ),
+    ).toBeVisible();
+    expect(
+      await dialog.findByText(/Recounts their Time off from/),
+    ).toHaveTextContent("Recounts their Time off from 21 Dec 2026.");
+    const balance = dialog.getByRole("row", { name: /Annual leave 2027/ });
+    expect(balance).toHaveTextContent("25 days");
+    expect(balance).toHaveTextContent("5 days → 4 days");
+    expect(balance).toHaveTextContent("20 days → 21 days");
+    const recounted = dialog.getByRole("list", { name: "Time off recounted" });
+    expect(recounted).toHaveTextContent(
+      "Annual leave, 11 Jan 2027 to 15 Jan 2027 (Approved)5 days → 4 days",
+    );
+    expect(dialog.queryByText(/goes below nothing/)).toBeNull();
+
+    fireEvent.click(dialog.getByRole("button", { name: "Back" }));
+    expect(dialog.getByLabelText("Week 1, Fri")).toHaveValue("");
+    fireEvent.click(dialog.getByRole("button", { name: "See what it does" }));
+    const save = dialog.getByRole("button", { name: "Save" });
+    await waitFor(() => expect(save).toBeEnabled());
+    fireEvent.click(save);
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await patterns.patternsOf(philippines.id)).toMatchObject([
+      { from: "2026-12-21", minutes: [480, 480, 480, 480, 0, 0, 0] },
+    ]);
+  });
+
+  it("shows what removing a pattern does before Remove, warning of a Balance below nothing", async () => {
+    const added = await patterns.addPattern(
+      { workerId: nepal.id, from: "2026-12-07", weeks: 1, minutes: monToThu },
+      "2026-12-16",
+    );
+    if (!added.ok) throw new Error(`Refused: ${added.failure}`);
+    // Six weeks from Monday 4 January 2027: 24 days, 36 by Nepal’s
+    // Working week of Sunday to Friday.
+    await recorded(nepal.id, "2027-01-04", "2027-02-14");
+    renderAt(`/team/${nepal.id}/working-pattern`, data, approverOf(nepal.id));
+
+    const item = within(
+      await screen.findByRole("listitem", { name: "From 7 Dec 2026" }),
+    );
+    fireEvent.click(item.getByRole("button", { name: "Remove" }));
+    const dialog = within(await screen.findByRole("dialog"));
+
+    expect(
+      await dialog.findByText(/Recounts their Time off from/),
+    ).toHaveTextContent(
+      "Recounts their Time off from 7 Dec 2026, days gone included.",
+    );
+    expect(
+      dialog.getByRole("row", { name: /Annual leave 2027/ }),
+    ).toHaveTextContent("1 day → −11 days");
+    expect(dialog.getByText(/A Balance goes below nothing/)).toBeVisible();
+
+    const remove = dialog.getByRole("button", { name: "Remove" });
+    expect(remove).toBeEnabled();
+    fireEvent.click(remove);
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await patterns.patternsOf(nepal.id)).toEqual([]);
+  });
+
+  it("previews by the action as saving would refuse, saving nothing", async () => {
+    const options = approverOf(valentina.id);
+    expect(
+      await post(
+        valentina.id,
+        [
+          ["intent", "preview-add"],
+          ["from", "2020-01-01"],
+          ["weeks", "1"],
+          ...monToThu.map((m) => ["minutes", String(m)] as [string, string]),
+        ],
+        options,
+      ),
+    ).toMatchObject({
+      data: { ok: false, error: expect.stringMatching(/Start date/) },
+      init: { status: 400 },
+    });
   });
 });
