@@ -54,17 +54,15 @@ import {
   type Protector,
   type Type,
 } from "../lib/policies";
-import {
-  FormError,
-  HolidaysDialog,
-  LeaveYearDialog,
-  ProtectedDaysDialog,
-  FullTimeWeekDialog,
-  StandardDayDialog,
-  TimesheetDialog,
-  TypeNameDialog,
-  TypeSettingsDialog,
-} from "./policy-dialogs";
+import { FormError } from "./policy-dialogs/dialog-parts";
+import { FullTimeWeekDialog } from "./policy-dialogs/full-time-week-dialog";
+import { HolidaysDialog } from "./policy-dialogs/holidays-dialog";
+import { LeaveYearDialog } from "./policy-dialogs/leave-year-dialog";
+import { ProtectedDaysDialog } from "./policy-dialogs/protected-days-dialog";
+import { StandardDayDialog } from "./policy-dialogs/standard-day-dialog";
+import { TimesheetDialog } from "./policy-dialogs/timesheet-dialog";
+import { TypeNameDialog } from "./policy-dialogs/type-name-dialog";
+import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
 
 /** The query parameter "Show archived Types" sets. */
 const archivedParam = "archived";

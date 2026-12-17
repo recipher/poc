@@ -41,13 +41,11 @@ import {
   type Type,
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
-import {
-  FormError,
-  HolidaysDialog,
-  LeaveYearDialog,
-  TimesheetDialog,
-  TypeSettingsDialog,
-} from "./policy-dialogs";
+import { FormError } from "./policy-dialogs/dialog-parts";
+import { HolidaysDialog } from "./policy-dialogs/holidays-dialog";
+import { LeaveYearDialog } from "./policy-dialogs/leave-year-dialog";
+import { TimesheetDialog } from "./policy-dialogs/timesheet-dialog";
+import { TypeSettingsDialog } from "./policy-dialogs/type-settings-dialog";
 import type { GridLayer } from "./policy-grid";
 
 /** A Policy set up with nothing: it inherits everything, as Add makes it. */

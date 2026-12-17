@@ -26,7 +26,7 @@ import { amountText, hoursText } from "../lib/policies";
 import { hoursAndMinutesOf } from "../lib/units";
 import { HoursAndMinutes } from "./hours-and-minutes";
 import { tickClass, useDialogForm } from "../lib/dialog-form";
-import { Buttons, FormDialog, FormError } from "./policy-dialogs";
+import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
 import { RecordBadge } from "./record-badge";
 
 /**

@@ -1,0 +1,177 @@
+import { Button } from "@poc/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@poc/ui/components/dialog";
+import type { FieldControl } from "@poc/ui/components/form-field";
+import { Input } from "@poc/ui/components/input";
+import type { ReactNode } from "react";
+
+import { amountText, type Unit } from "../../lib/policies";
+import type { Typed } from "./dialog-values";
+
+/** A refusal that belongs to no one field, above the form's buttons. */
+export function FormError({ children }: { children?: string }) {
+  return children ? (
+    <p role="alert" className="text-sm font-medium text-destructive">
+      {children}
+    </p>
+  ) : null;
+}
+
+/** A dialog of one of the Policy page's forms. */
+export function FormDialog({
+  open,
+  onOpenChange,
+  title,
+  description,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  title: string;
+  description?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {/* Scrolls when taller than the screen, as an Adjustment's is with a
+          line for each Protected part of a Carry-over. */}
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+        <DialogHeader>
+          <DialogTitle>{title}</DialogTitle>
+          {description && (
+            <DialogDescription className="text-[13px]">
+              {description}
+            </DialogDescription>
+          )}
+        </DialogHeader>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** Save and Cancel, at the foot of a dialog's form. */
+export function Buttons({
+  saving,
+  label = "Save",
+  onCancel,
+  children,
+}: {
+  saving: boolean;
+  label?: string;
+  onCancel: () => void;
+  children?: ReactNode;
+}) {
+  return (
+    <DialogFooter className="sm:justify-between">
+      <div className="flex gap-2">{children}</div>
+      <div className="flex gap-2">
+        <Button type="button" variant="ghost" onClick={onCancel}>
+          Cancel
+        </Button>
+        <Button type="submit" disabled={saving}>
+          {label}
+        </Button>
+      </div>
+    </DialogFooter>
+  );
+}
+
+/**
+ * An amount typed in `unit`, named `name`: in hours, whole hours in it and
+ * the minutes in `<name>Minutes`, each its own box; else one box, whole
+ * weeks or days in halves.
+ */
+export function AmountInput({
+  control,
+  name,
+  label,
+  unit,
+  typed,
+  onChange,
+}: {
+  control?: Partial<FieldControl>;
+  name: string;
+  label: string;
+  unit: Unit;
+  typed: Typed;
+  onChange: (typed: Typed) => void;
+}) {
+  if (unit !== "hours") {
+    return (
+      <Input
+        {...control}
+        name={name}
+        type="number"
+        {...(!control?.id && { "aria-label": label })}
+        min={0}
+        step={unit === "weeks" ? 1 : 0.5}
+        className="w-24"
+        value={typed.value}
+        onChange={(event) => onChange({ ...typed, value: event.target.value })}
+      />
+    );
+  }
+  return (
+    <span className="flex items-center gap-1">
+      <Input
+        {...control}
+        name={name}
+        type="number"
+        aria-label={`${label}, hours`}
+        min={0}
+        className="w-20"
+        value={typed.value}
+        onChange={(event) => onChange({ ...typed, value: event.target.value })}
+      />
+      <span className="text-sm text-muted-foreground">h</span>
+      <Input
+        name={`${name}Minutes`}
+        type="number"
+        aria-label={`${label}, minutes`}
+        aria-invalid={control?.["aria-invalid"]}
+        min={0}
+        max={59}
+        className="w-16"
+        value={typed.minutes}
+        onChange={(event) =>
+          onChange({ ...typed, minutes: event.target.value })
+        }
+      />
+      <span className="text-sm text-muted-foreground">m</span>
+    </span>
+  );
+}
+
+/**
+ * The one-click suggestion of an amount converted from the layer above's:
+ * "Use 187h 30m (25 days × 7h 30m)", or without its working, "Use 37h 30m".
+ */
+export function Suggestion({
+  unit,
+  suggestion,
+  onUse,
+  withNote = true,
+}: {
+  unit: Unit;
+  suggestion: { amount: number; note: string };
+  onUse: (amount: number) => void;
+  withNote?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className="self-start text-left text-xs underline"
+      onClick={() => onUse(suggestion.amount)}
+    >
+      Use {amountText(suggestion.amount, unit)}
+      {withNote && ` (${suggestion.note})`}
+    </button>
+  );
+}
