@@ -1560,7 +1560,28 @@ describe("InboxSubscriber, on Time's Carry-over expiring (ADR 0074)", () => {
       expect.objectContaining({
         payload: expect.objectContaining({
           subject: "Your Annual leave carried from 2026",
-          body: "3 days of Annual leave carried from 2026 lapse after 31 December.",
+          body: "3 days of Annual leave carried from 2026 must be used by 31 December.",
+        }),
+      }),
+    ]);
+  });
+
+  it("says carried days from a named year must be used by their last day, in hours too", async () => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+
+    await handler({ users })(
+      carryOverExpiring({
+        lastDay: "2028-12-31",
+        carriedFromYear: 2027,
+        hours: 60,
+      }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          body: "1h of Annual leave carried from 2027 must be used by 31 December.",
         }),
       }),
     ]);

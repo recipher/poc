@@ -56,8 +56,9 @@ function unusedText({
 /**
  * The Notifications a `Carry-over expiring` makes: one to each `owner` of
  * the Worker, "3 days of Annual leave carried over lapse after 31 March",
- * "37h 30m …" in a Type counted in hours, "… carried from 2026 …" where
- * the Event names the Leave year the days came from (ADR 0088), or, for
+ * "37h 30m …" in a Type counted in hours, "3 days of Annual leave
+ * carried from 2026 must be used by 31 December" where the Event names
+ * the Leave year the days came from (ADR 0088), or, for
  * Protected days (ADR 0085), "20 days of Annual leave protected by
  * Maternity leave lapse after 31 December", subject "Your Annual leave
  * carried over", "… carried from 2026" or "… protected by Maternity
@@ -87,7 +88,11 @@ export async function carryOverNotifications(
     : carriedFromYear === undefined
       ? "carried over"
       : `carried from ${carriedFromYear}`;
-  const body = `${text} of ${type} ${kept} ${plural ? "lapse" : "lapses"} after ${day} ${month}.`;
+  const until =
+    carriedFromYear === undefined || protectedBy?.trim()
+      ? `${plural ? "lapse" : "lapses"} after`
+      : "must be used by";
+  const body = `${text} of ${type} ${kept} ${until} ${day} ${month}.`;
   return to.map((each) => ({
     to: each,
     subject: `Your ${type} ${kept}`,
