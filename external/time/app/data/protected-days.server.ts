@@ -18,7 +18,13 @@ import type { CoveringProtector, PassingPart } from "../lib/protected-days.ts";
 import { countTimeOff } from "../lib/time-off.ts";
 import type { DayUnit } from "../lib/policies.ts";
 import { type WorkingCalendar } from "../lib/working-days.ts";
+import { groupedBy } from "../lib/grouped.ts";
 import { calendarFor } from "./time-off-core.server.ts";
+import {
+  amountFromColumns,
+  inDaysColumn,
+  inMinutesColumn,
+} from "./unit-columns.server.ts";
 
 /** A part as stored, with whose Carry-over it is. */
 export type StoredPart = ProtectedPart & { id: string; carryOverId: string };
@@ -34,8 +40,7 @@ export async function readParts(
   on: Kysely<DB>,
   carryOverIds: readonly string[],
 ): Promise<Map<string, StoredPart[]>> {
-  const byCarryOver = new Map<string, StoredPart[]>();
-  if (carryOverIds.length === 0) return byCarryOver;
+  if (carryOverIds.length === 0) return new Map();
   const rows = await on
     .selectFrom("carryOverProtectedDays")
     .leftJoin("types", "types.id", "carryOverProtectedDays.protectorTypeId")
@@ -66,11 +71,16 @@ export async function readParts(
   // Each in its unit, its Carry-over's: in hours, its minutes columns.
   const parts = rows
     .map((row): StoredPart => {
-      const inHours = row.unit === "hours";
-      const covered = inHours ? row.coveredMinutes : row.covered;
-      const coveredInWeeks = inHours
-        ? row.coveredInWeeksMinutes
-        : row.coveredInWeeks;
+      const covered = amountFromColumns(
+        row.unit,
+        row.covered,
+        row.coveredMinutes,
+      );
+      const coveredInWeeks = amountFromColumns(
+        row.unit,
+        row.coveredInWeeks,
+        row.coveredInWeeksMinutes,
+      );
       return {
         id: row.id,
         carryOverId: row.carryOverId,
@@ -82,23 +92,14 @@ export async function readParts(
         useBy: row.useBy,
         ...(covered === null
           ? {}
-          : {
-              covered: Number(covered),
-              coveredInWeeks: Number(coveredInWeeks ?? 0),
-            }),
-        days: inHours ? row.minutes! : Number(row.days),
+          : { covered, coveredInWeeks: coveredInWeeks ?? 0 }),
+        days: amountFromColumns(row.unit, row.days, row.minutes)!,
         remindedAt:
           row.remindedAt === null ? null : row.remindedAt.toISOString(),
       };
     })
     .sort(fillOrder);
-  for (const part of parts) {
-    byCarryOver.set(part.carryOverId, [
-      ...(byCarryOver.get(part.carryOverId) ?? []),
-      part,
-    ]);
-  }
-  return byCarryOver;
+  return groupedBy(parts, ({ carryOverId }) => carryOverId, (part) => part);
 }
 
 /** Later first, none (for good) latest of all. */
@@ -346,11 +347,9 @@ export async function writeParts(
   parts: readonly ProtectedPart[],
   stored: readonly StoredPart[] = [],
 ): Promise<ProtectedPart[]> {
-  const inHours = unit === "hours";
-  const inDays = (value: number | undefined) =>
-    value === undefined || inHours ? null : String(value);
+  const inDays = (value: number | undefined) => inDaysColumn(unit, value);
   const inMinutes = (value: number | undefined) =>
-    value === undefined || !inHours ? null : value;
+    inMinutesColumn(unit, value);
   const left = new Map(stored.map((part) => [partKeyOf(part), part]));
   const written: ProtectedPart[] = [];
   for (const part of parts) {
@@ -400,7 +399,7 @@ export async function writeParts(
     if (part.days !== 0) {
       await trx
         .updateTable("carryOverProtectedDays")
-        .set(inHours ? { minutes: 0 } : { days: "0" })
+        .set(unit === "hours" ? { minutes: 0 } : { days: "0" })
         .where("id", "=", part.id)
         .execute();
     }

@@ -9,14 +9,21 @@ import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { expiryDateOf } from "../lib/carry-overs.ts";
+import { groupedBy } from "../lib/grouped.ts";
 import {
   type Cap,
   type CarryOverRule,
   type DayUnit,
+  type TierNumber,
   tiersOf,
   unlimited,
   type Unit,
 } from "../lib/policies.ts";
+import {
+  amountFromColumns,
+  inDaysColumn,
+  inMinutesColumn,
+} from "./unit-columns.server.ts";
 
 /**
  * The cap the old columns hold for a Tier with no limit, for the server a
@@ -43,8 +50,7 @@ export const capFromOldColumns = (cap: number | null, unit: Unit): Cap =>
 
 /** A Tier part as it's stored, its amounts in its Carry-over's unit. */
 export interface TierPart {
-  /** Which of the rule's Tiers, 1 first. */
-  tier: number;
+  tier: TierNumber;
   /** The Tier's cap, as the rule has it whole: null carries nothing. */
   cap: Cap;
   expiryMonths: number | null;
@@ -73,26 +79,20 @@ export async function readTierParts(
           .orderBy("carryOverId")
           .orderBy("tier")
           .execute();
-  const parts = new Map<string, TierPart[]>();
-  for (const row of rows) {
-    const inHours = row.unit === "hours";
-    const part: TierPart = {
-      tier: row.tier,
+  return groupedBy(
+    rows,
+    ({ carryOverId }) => carryOverId,
+    (row): TierPart => ({
+      tier: row.tier as TierNumber,
       cap: row.noLimit
         ? unlimited
-        : inHours
-          ? row.capMinutes
-          : row.cap === null
-            ? null
-            : Number(row.cap),
+        : amountFromColumns(row.unit, row.cap, row.capMinutes),
       expiryMonths: row.expiryMonths,
       useBy: row.useBy,
-      days: inHours ? row.minutes! : Number(row.days),
+      days: amountFromColumns(row.unit, row.days, row.minutes)!,
       remindedAt: row.remindedAt === null ? null : row.remindedAt.toISOString(),
-    };
-    parts.set(row.carryOverId, [...(parts.get(row.carryOverId) ?? []), part]);
-  }
-  return parts;
+    }),
+  );
 }
 
 /**
@@ -119,13 +119,12 @@ export async function writeTierParts(
     second?: number;
   },
 ): Promise<TierPart[]> {
-  const inHours = unit === "hours";
   const parts: TierPart[] = [];
   for (const [index, { cap: tierCap, expiryMonths }] of tiersOf(
     rule,
   ).entries()) {
     const part = {
-      tier: index + 1,
+      tier: (index + 1) as TierNumber,
       cap: tierCap,
       expiryMonths,
       useBy: expiryDateOf(anchor, expiryMonths),
@@ -134,13 +133,13 @@ export async function writeTierParts(
     const cap = part.cap === unlimited ? null : part.cap;
     const amounts = {
       unit,
-      cap: inHours || cap === null ? null : String(cap),
-      capMinutes: inHours ? cap : null,
+      cap: inDaysColumn(unit, cap),
+      capMinutes: inMinutesColumn(unit, cap),
       noLimit: part.cap === unlimited,
       expiryMonths: part.expiryMonths,
       useBy: part.useBy,
-      days: inHours ? null : String(part.days),
-      minutes: inHours ? part.days : null,
+      days: inDaysColumn(unit, part.days),
+      minutes: inMinutesColumn(unit, part.days),
     };
     const { remindedAt } = await trx
       .insertInto("carryOverTierParts")

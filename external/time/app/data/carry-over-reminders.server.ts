@@ -12,7 +12,13 @@ import {
   type CarryOverExpiringEvent,
 } from "@poc/events";
 import { addToOutbox } from "@poc/events/server";
-import { sql, type Kysely, type Transaction } from "kysely";
+import {
+  type QueryCreator,
+  type RawBuilder,
+  sql,
+  type Kysely,
+  type Transaction,
+} from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { entitlementOf } from "../lib/balances.ts";
@@ -25,7 +31,11 @@ import {
 } from "../lib/effective-policy.ts";
 import { floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
-import { byCounting, type DayUnit } from "../lib/policies.ts";
+import {
+  byCounting,
+  type DayUnit,
+  type TierNumber,
+} from "../lib/policies.ts";
 import { yearUsesOf } from "../lib/protected-days.ts";
 import {
   announcesNothing,
@@ -64,7 +74,7 @@ type Candidate = RemindedWorker & {
   /** The first day of the Leave year the days were left in. */
   carriedFrom: string;
   /** The Tier, where it's the Carry-over's own Tier part. */
-  tier?: number;
+  tier?: TierNumber;
   /** The Type whose Time off protects the days, `null` for ordinary days. */
   protector: { id: string; name: string } | null;
 };
@@ -76,7 +86,7 @@ interface PartRow {
   typeId: string;
   typeName: string;
   anchor: string;
-  tier: number | null;
+  tier: TierNumber | null;
   partId: string | null;
   protectorTypeId: string | null;
   protectorName: string | null;
@@ -118,54 +128,12 @@ export async function remindCarryOvers(
   db: Kysely<DB>,
   today: string,
 ): Promise<number> {
-  const workerColumns = [
-    "workerCopies.country",
-    "workerCopies.accountId",
-    "workerCopies.startDate",
-    "workerCopies.leavingDate",
-  ] as const;
   // Every Tier part and every part beyond them near its use-by date in a
   // Carry-over into a year begun, reminded or not: days pass from one
   // Carry-over into the next, and are reminded once, as the latest.
-  const tierParts = await db
-    .selectFrom("carryOverTierParts as tierPart")
-    .innerJoin("carryOvers", "carryOvers.id", "tierPart.carryOverId")
-    .innerJoin("workerCopies", "workerCopies.id", "carryOvers.workerId")
-    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-    .innerJoin("types", "types.id", "carryOvers.typeId")
-    .select((eb) => [
-      "carryOvers.id as carryOverId",
-      "carryOvers.workerId",
-      "carryOvers.typeId",
-      "types.name as typeName",
-      "carryOvers.anchor",
-      "tierPart.tier",
-      eb.val(null).$castTo<string | null>().as("partId"),
-      eb.val(null).$castTo<string | null>().as("protectorTypeId"),
-      eb.val(null).$castTo<string | null>().as("protectorName"),
-      tierUseBy.as("useBy"),
-      "carryOvers.yearFirstDay as carriedFrom",
-      "tierPart.days",
-      "tierPart.minutes",
-      "tierPart.remindedAt",
-      ...workerColumns,
-      eb.fn
-        .coalesce("accountCopies.archived", eb.val(false))
-        .as("accountArchived"),
-    ])
-    .where(tierUseBy, ">=", today)
-    .where(tierUseBy, "<=", addDays(today, reminderLead))
-    .where("carryOvers.anchor", "<=", today)
-    .where("workerCopies.archived", "=", false)
-    .where((eb) =>
-      eb.or([
-        eb("workerCopies.leavingDate", "is", null),
-        eb("workerCopies.leavingDate", ">=", today),
-      ]),
-    )
-    .execute();
-  const parts = await db
-    .selectFrom("carryOverProtectedDays as part")
+  const rows: PartRow[] = await db
+    .with("part", everyPart)
+    .selectFrom("part")
     .innerJoin("carryOvers", "carryOvers.id", "part.carryOverId")
     .innerJoin("workerCopies", "workerCopies.id", "carryOvers.workerId")
     .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
@@ -177,24 +145,27 @@ export async function remindCarryOvers(
       "carryOvers.typeId",
       "types.name as typeName",
       "carryOvers.anchor",
-      eb.val(null).$castTo<number | null>().as("tier"),
-      "part.id as partId",
+      "part.tier",
+      "part.partId",
       "part.protectorTypeId",
       "protector.name as protectorName",
-      partUseBy.as("useBy"),
+      "part.useBy",
       eb.fn
         .coalesce("part.carriedFrom", "carryOvers.yearFirstDay")
         .as("carriedFrom"),
       "part.days",
       "part.minutes",
       "part.remindedAt",
-      ...workerColumns,
+      "workerCopies.country",
+      "workerCopies.accountId",
+      "workerCopies.startDate",
+      "workerCopies.leavingDate",
       eb.fn
         .coalesce("accountCopies.archived", eb.val(false))
         .as("accountArchived"),
     ])
-    .where(partUseBy, ">=", today)
-    .where(partUseBy, "<=", addDays(today, reminderLead))
+    .where("part.useBy", ">=", today)
+    .where("part.useBy", "<=", addDays(today, reminderLead))
     .where("carryOvers.anchor", "<=", today)
     .where("workerCopies.archived", "=", false)
     .where((eb) =>
@@ -244,7 +215,7 @@ export async function remindCarryOvers(
   // date and the year it came from, the Carry-over it began in first. The
   // latest is reminded, unless one is already.
   const chains = new Map<string, PartRow[]>();
-  const rows: PartRow[] = [...tierParts, ...parts].sort(
+  rows.sort(
     (a, b) =>
       a.anchor.localeCompare(b.anchor) ||
       a.carryOverId.localeCompare(b.carryOverId) ||
@@ -293,19 +264,66 @@ export async function remindCarryOvers(
 }
 
 /**
- * A Tier part's use-by date with every extension of it (ADR 0088), as
- * the Carry-over is read with them: none for good.
+ * Every part of every Carry-over, Tier parts and those beyond them alike:
+ * its Tier or its id, its protecting Type, its use-by date with every
+ * extension of it (ADR 0088), as the Carry-over is read with them (none
+ * for good), the year its days came from where it says, and its days and
+ * reminded mark.
  */
-const tierUseBy = sql<string | null>`(${sql.ref("tierPart.useBy")} + coalesce((
-  select sum(extension.extension_days) from carry_over_extensions extension
-  where extension.carry_over_id = ${sql.ref("tierPart.carryOverId")}
-    and extension.tier = ${sql.ref("tierPart.tier")}
-), 0)::int)`;
+const everyPart = (db: QueryCreator<DB>) =>
+  db
+    .selectFrom("carryOverTierParts as tierPart")
+    .select((eb) => [
+      "tierPart.carryOverId",
+      eb.ref("tierPart.tier").$castTo<TierNumber | null>().as("tier"),
+      eb.val(null).$castTo<string | null>().as("partId"),
+      eb.val(null).$castTo<string | null>().as("protectorTypeId"),
+      useByWithExtensions(
+        sql.ref("tierPart.useBy"),
+        sql.ref("tierPart.carryOverId"),
+        sql.ref("tierPart.tier"),
+        sql`null::text`,
+      ).as("useBy"),
+      eb.val(null).$castTo<string | null>().as("carriedFrom"),
+      "tierPart.days",
+      "tierPart.minutes",
+      "tierPart.remindedAt",
+    ])
+    .unionAll((eb) =>
+      eb
+        .selectFrom("carryOverProtectedDays as other")
+        .select((eb) => [
+          "other.carryOverId",
+          eb.val(null).$castTo<TierNumber | null>().as("tier"),
+          eb.ref("other.id").$castTo<string | null>().as("partId"),
+          "other.protectorTypeId",
+          useByWithExtensions(
+            sql.ref("other.useBy"),
+            sql.ref("other.carryOverId"),
+            sql`null::smallint`,
+            sql.ref("other.id"),
+          ).as("useBy"),
+          "other.carriedFrom",
+          "other.days",
+          "other.minutes",
+          "other.remindedAt",
+        ]),
+    );
 
-/** Another part's use-by date with every extension of it, as `tierUseBy`. */
-const partUseBy = sql<string | null>`(${sql.ref("part.useBy")} + coalesce((
+/**
+ * A part's stored `useBy` with every extension of it, the part named by
+ * its Carry-over and its `tier` or `partId`: none for good.
+ */
+const useByWithExtensions = (
+  useBy: RawBuilder<unknown>,
+  carryOverId: RawBuilder<unknown>,
+  tier: RawBuilder<unknown>,
+  partId: RawBuilder<unknown>,
+) => sql<string | null>`(${useBy} + coalesce((
   select sum(extension.extension_days) from carry_over_extensions extension
-  where extension.part_id = ${sql.ref("part.id")}
+  where extension.carry_over_id = ${carryOverId}
+    and extension.tier is not distinct from ${tier}
+    and extension.part_id is not distinct from ${partId}
 ), 0)::int)`;
 
 /** What a part is however many Carry-overs it has passed into. */
@@ -336,25 +354,11 @@ async function remindCarryOver(
   // write fixed it again. Ordinary days began in a Tier part of the
   // Carry-over out of the year they came from.
   const { protector, lastDay, carriedFrom } = candidate;
-  const tierParts = protector
-    ? []
-    : await trx
-        .selectFrom("carryOverTierParts as tierPart")
-        .innerJoin("carryOvers", "carryOvers.id", "tierPart.carryOverId")
-        .select([
-          "tierPart.carryOverId",
-          "tierPart.tier",
-          "tierPart.remindedAt",
-        ])
-        .where("carryOvers.workerId", "=", candidate.workerId)
-        .where("carryOvers.typeId", "=", candidate.typeId)
-        .where("carryOvers.yearFirstDay", "=", carriedFrom)
-        .where(tierUseBy, "=", lastDay)
-        .execute();
-  const parts = await trx
-    .selectFrom("carryOverProtectedDays as part")
+  const chain = await trx
+    .with("part", everyPart)
+    .selectFrom("part")
     .innerJoin("carryOvers", "carryOvers.id", "part.carryOverId")
-    .select(["part.id", "part.remindedAt"])
+    .select(["part.carryOverId", "part.tier", "part.partId", "part.remindedAt"])
     .where("carryOvers.workerId", "=", candidate.workerId)
     .where("carryOvers.typeId", "=", candidate.typeId)
     .where(
@@ -362,16 +366,14 @@ async function remindCarryOver(
       protector ? "=" : "is",
       protector ? protector.id : null,
     )
-    .where(partUseBy, "=", lastDay)
+    .where("part.useBy", "=", lastDay)
     .where(
       (eb) => eb.fn.coalesce("part.carriedFrom", "carryOvers.yearFirstDay"),
       "=",
       carriedFrom,
     )
     .execute();
-  if ([...tierParts, ...parts].some(({ remindedAt }) => remindedAt !== null)) {
-    return false;
-  }
+  if (chain.some(({ remindedAt }) => remindedAt !== null)) return false;
   const { unit, unused } = await unusedOf(trx, candidate, today);
   if (unused <= 0) return false;
   await addToOutbox(trx, {
@@ -392,7 +394,8 @@ async function remindCarryOver(
       carriedFromYear: Number(carriedFrom.slice(0, 4)),
     },
   } satisfies CarryOverExpiringEvent);
-  for (const { carryOverId, tier } of tierParts) {
+  for (const { carryOverId, tier } of chain) {
+    if (tier === null) continue;
     await trx
       .updateTable("carryOverTierParts")
       .set({ remindedAt: sql`now()` })
@@ -408,11 +411,12 @@ async function remindCarryOver(
         .execute();
     }
   }
-  if (parts.length > 0) {
+  const partIds = chain.flatMap(({ partId }) => (partId === null ? [] : [partId]));
+  if (partIds.length > 0) {
     await trx
       .updateTable("carryOverProtectedDays")
       .set({ remindedAt: sql`now()` })
-      .where("id", "=", sql<string>`any(${parts.map(({ id }) => id)}::text[])`)
+      .where("id", "=", sql<string>`any(${partIds}::text[])`)
       .execute();
   }
   return true;
