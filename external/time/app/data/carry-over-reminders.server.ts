@@ -1,8 +1,8 @@
 // The reminder (ADR 0074): a Worker is told once, 28 days before carried
 // days would lapse, how many and by when: once for each Tier part (ADR
-// 0088), naming the year its days came from, and once before each part of
-// a Carry-over's Protected days lapses (ADR 0085), naming the Type that
-// protected it. The job's handler sends them from a window by
+// 0088), and once before each part of a Carry-over's Protected days lapses
+// (ADR 0085), naming the Type that protected it, each naming the year its
+// days came from. The job's handler sends them from a window by
 // `remindCarryOvers`, after making the missing Carry-overs; the Inbox does
 // the rest.
 import { newId, SYSTEM } from "@poc/db";
@@ -102,9 +102,9 @@ interface PartRow {
  * and marks what it reminded, in one transaction under the Worker's lock
  * (ADR 0067). Use goes soonest to lapse first, as the Entitlement has it
  * (ADR 0085), counting all Standing Time off of the Type up to and
- * including the last day (Requested included). A Tier part's Event names
- * the Leave year its days were left in (`carriedFromYear`), a Protected
- * part's its protecting Type (`protectedBy`). Days that outlast the next
+ * including the last day (Requested included). Every Event names the
+ * Leave year its days were left in (`carriedFromYear`), and a Protected
+ * part's its protecting Type (`protectedBy`) too. Days that outlast the next
  * Leave year pass into its Carry-over as a part, and are reminded once
  * whichever Carry-over holds them, as the latest: the mark goes on them in
  * every Carry-over they have passed into, the Tier part they began in
@@ -388,9 +388,8 @@ async function remindCarryOver(
         ? { unit, unusedMinutes: unused }
         : { unusedDays: unused }),
       lastDay,
-      ...(protector
-        ? { protectedBy: protector.name }
-        : { carriedFromYear: Number(carriedFrom.slice(0, 4)) }),
+      ...(protector && { protectedBy: protector.name }),
+      carriedFromYear: Number(carriedFrom.slice(0, 4)),
     },
   } satisfies CarryOverExpiringEvent);
   for (const { carryOverId, tier } of tierParts) {

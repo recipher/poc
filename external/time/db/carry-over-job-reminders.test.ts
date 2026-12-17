@@ -259,7 +259,7 @@ describe("TimeCarryOverJob's reminders", () => {
     expect(reminders()).toEqual([]);
   });
 
-  it("sends a reminder of its own for each part of a Carry-over's Protected days, naming the Type that protected it, once", async () => {
+  it("sends a reminder of its own for each part of a Carry-over's Protected days, naming the Type that protected it and the year it came from, once", async () => {
     await jobOn("2027-12-02")();
     expect(reminders()).toEqual([]);
 
@@ -283,6 +283,7 @@ describe("TimeCarryOverJob's reminders", () => {
         unusedDays: 3,
         lastDay: "2027-12-31",
         protectedBy: "Sickness",
+        carriedFromYear: 2026,
       },
     ]);
     expect(

@@ -471,7 +471,7 @@ describe("Reminding each part of Protected days", () => {
     );
   }
 
-  it("reminds each part 28 days before its use-by date, naming the Type that protected it, apart from the ordinary days", async () => {
+  it("reminds each part 28 days before its use-by date, naming the Type that protected it and the year it came from, apart from the ordinary days", async () => {
     // 5 carried to 31 March, 20 protected by Maternity leave to 31
     // December; 2 days in February use the ordinary days, 3 in December
     // the Protected ones, as the soonest to lapse go first.
@@ -502,6 +502,7 @@ describe("Reminding each part of Protected days", () => {
         unusedDays: 17,
         lastDay: "2027-12-31",
         protectedBy: "Maternity leave",
+        carriedFromYear: 2026,
       },
     ]);
     expect(await partsRemindedOf(partIds)).toEqual({ [partIds[0]!]: true });
