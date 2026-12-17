@@ -1369,11 +1369,14 @@ function carryOverExpiring({
   unusedDays = 3,
   lastDay = "2027-03-31",
   protectedBy,
+  carriedFromYear,
   hours,
 }: {
   unusedDays?: number;
   lastDay?: string;
   protectedBy?: string;
+  /** The Leave year the days were carried from, where Time names it. */
+  carriedFromYear?: number;
   /** In a Type counted in hours, the minutes unused, in place of days. */
   hours?: number;
 } = {}) {
@@ -1389,6 +1392,7 @@ function carryOverExpiring({
       : { unit: "hours", unusedMinutes: hours }),
     lastDay,
     ...(protectedBy ? { protectedBy } : {}),
+    ...(carriedFromYear === undefined ? {} : { carriedFromYear }),
   });
 }
 
@@ -1535,6 +1539,28 @@ describe("InboxSubscriber, on Time's Carry-over expiring (ADR 0074)", () => {
       expect.objectContaining({
         payload: expect.objectContaining({
           subject: "Your Annual leave protected by Maternity leave",
+        }),
+      }),
+    ]);
+  });
+
+  it("says the year carried days came from, where Time names it (ADR 0088)", async () => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+
+    await handler({ users })(
+      carryOverExpiring({
+        unusedDays: 3,
+        lastDay: "2028-12-31",
+        carriedFromYear: 2026,
+      }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          subject: "Your Annual leave carried from 2026",
+          body: "3 days of Annual leave carried from 2026 lapse after 31 December.",
         }),
       }),
     ]);

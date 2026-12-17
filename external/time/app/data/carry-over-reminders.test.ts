@@ -191,6 +191,7 @@ describe("Reminding a Worker before carried days lapse", () => {
         typeName: "Annual leave",
         unusedDays: 5,
         lastDay: "2027-03-31",
+        carriedFromYear: 2026,
       },
     ]);
   });
@@ -406,19 +407,28 @@ describe("Reminding each part of Protected days", () => {
   async function protectedFor(
     who: { id: string },
     parts: readonly {
-      typeId: string;
+      /** The protecting Type's id, or `null` for ordinary days passing through. */
+      typeId: string | null;
       days: number;
       useBy: string | null;
       passing?: boolean;
+      /** The first day of the Leave year the days came from. */
+      carriedFrom?: string;
       remindedAt?: Date;
     }[],
     {
       days = 0,
       anchor = "2027-01-01",
-    }: { days?: number; anchor?: string } = {},
+      expiryMonths = 3,
+    }: { days?: number; anchor?: string; expiryMonths?: number } = {},
   ) {
     const kept = parts.reduce((total, part) => total + part.days, 0);
-    const id = await carried(who, { days, leftOver: days + kept, anchor });
+    const id = await carried(who, {
+      days,
+      leftOver: days + kept,
+      anchor,
+      expiryMonths,
+    });
     await db
       .updateTable("carryOvers")
       .set({ protectedDays: String(kept) })
@@ -437,6 +447,7 @@ describe("Reminding each part of Protected days", () => {
           passing: part.passing ?? false,
           expiryMonths: part.useBy === null ? null : 12,
           useBy: part.useBy,
+          ...(part.carriedFrom && { carriedFrom: part.carriedFrom }),
           ...(part.passing
             ? {}
             : { covered: String(part.days), coveredInWeeks: "0" }),
@@ -571,5 +582,143 @@ describe("Reminding each part of Protected days", () => {
     expect(
       Object.values(await partsRemindedOf([...partIds, ...nothing.partIds])),
     ).toEqual([false, false, false]);
+  });
+});
+
+describe("Reminding each Tier part on its own (ADR 0088)", () => {
+  // Days carried by the ordinary rule for 15 months out of 2026 may be used
+  // until 31 March 2028, so they outlast 2027 and pass into the Carry-over
+  // into 2028 with their date, as a part with no protecting Type. Each is
+  // reminded once, 28 days before its use-by date, naming the year it came
+  // from, however many Carry-overs it has passed into.
+  const callum = worker("Callum Reid");
+  const aoife = worker("Aoife Byrne");
+  const emily = worker("Emily Carter");
+
+  /** Days carried out of 2026 for 15 months, passed into the Carry-over into 2028. */
+  async function passedThrough(
+    who: { id: string },
+    { remindedAt }: { remindedAt?: Date } = {},
+  ) {
+    const into2027 = await carried(who, { expiryMonths: 15 });
+    if (remindedAt) {
+      await db
+        .updateTable("carryOverTierParts")
+        .set({ remindedAt })
+        .where("carryOverId", "=", into2027)
+        .execute();
+    }
+    const kept = 5;
+    const into2028 = await carried(who, {
+      days: 0,
+      leftOver: kept,
+      anchor: "2028-01-01",
+    });
+    await db
+      .updateTable("carryOvers")
+      .set({ protectedDays: String(kept) })
+      .where("id", "=", into2028)
+      .execute();
+    const partId = newId();
+    await db
+      .insertInto("carryOverProtectedDays")
+      .values({
+        id: partId,
+        carryOverId: into2028,
+        protectorTypeId: null,
+        passing: true,
+        carriedFrom: "2026-01-01",
+        expiryMonths: 15,
+        useBy: "2028-03-31",
+        days: String(kept),
+        remindedAt: remindedAt ?? null,
+      })
+      .execute();
+    return { into2027, into2028, partId };
+  }
+
+  /** Whether each of the Tier parts of the Carry-overs with `ids`, and the parts with `partIds`, is reminded. */
+  async function marksOf(ids: readonly string[], partIds: readonly string[]) {
+    const tierParts = await db
+      .selectFrom("carryOverTierParts")
+      .select(["carryOverId as id", "remindedAt"])
+      .where("carryOverId", "in", ids)
+      .execute();
+    const parts = await db
+      .selectFrom("carryOverProtectedDays")
+      .select(["id", "remindedAt"])
+      .where("id", "in", partIds)
+      .execute();
+    return Object.fromEntries(
+      [...tierParts, ...parts].map((row) => [row.id, row.remindedAt !== null]),
+    );
+  }
+
+  it("reminds days that passed through once, as the latest Carry-over they passed into, naming the year they came from", async () => {
+    const { into2027, into2028, partId } = await passedThrough(callum);
+    // 2 of the 5 used in February 2028, before they lapse.
+    await asks(callum, "2028-02-01", "2028-02-02");
+
+    expect(await remindCarryOvers(db, "2028-03-02")).toBe(0);
+    expect(await remindCarryOvers(db, "2028-03-03")).toBe(1);
+    expect(await reminders()).toEqual([
+      {
+        id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+        by: { id: "system", name: "System", email: "" },
+        carryOverId: into2028,
+        workerId: callum.id,
+        typeId: annual.id,
+        typeName: "Annual leave",
+        unusedDays: 3,
+        lastDay: "2028-03-31",
+        carriedFromYear: 2026,
+      },
+    ]);
+    expect(await marksOf([into2027], [partId])).toEqual({
+      [into2027]: true,
+      [partId]: true,
+    });
+
+    await db.deleteFrom("outbox").execute();
+    expect(await remindCarryOvers(db, "2028-03-04")).toBe(0);
+    expect(await reminders()).toEqual([]);
+  });
+
+  it("reminds none of days that passed through already reminded in the Carry-over they came from", async () => {
+    const { into2028, partId } = await passedThrough(aoife, {
+      remindedAt: new Date("2027-12-20T00:05:00Z"),
+    });
+    // The mark passing on with them was lost: the Tier part's still holds.
+    await db
+      .updateTable("carryOverProtectedDays")
+      .set({ remindedAt: null })
+      .where("id", "=", partId)
+      .execute();
+
+    expect(await remindCarryOvers(db, "2028-03-03")).toBe(0);
+    expect(await reminders()).toEqual([]);
+    expect(await marksOf([into2028], [partId])).toEqual({
+      [into2028]: false,
+      [partId]: false,
+    });
+  });
+
+  it("counts the next year's use of days that outlast their year, when reminded before they pass into its Carry-over", async () => {
+    // 13 months: out of 2026, to use by 31 January 2028, reminded from 3
+    // January, before the Carry-over into 2028 is made; 2 of the 5 used on
+    // 4 and 5 January.
+    const id = await carried(emily, { expiryMonths: 13 });
+    await asks(emily, "2028-01-04", "2028-01-05");
+
+    expect(await remindCarryOvers(db, "2028-01-03")).toBe(1);
+    expect(await reminders()).toEqual([
+      expect.objectContaining({
+        carryOverId: id,
+        workerId: emily.id,
+        unusedDays: 3,
+        lastDay: "2028-01-31",
+        carriedFromYear: 2026,
+      }),
+    ]);
   });
 });
