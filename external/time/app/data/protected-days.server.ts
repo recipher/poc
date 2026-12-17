@@ -9,6 +9,7 @@ import type { Entitlement, StandingDay } from "../lib/balances.ts";
 import {
   type CarryOver,
   expiryDateOf,
+  isTierPart,
   type ProtectedPart,
 } from "../lib/carry-overs.ts";
 import { mondayToFriday } from "../lib/days.ts";
@@ -123,7 +124,8 @@ const fillOrder = (a: StoredPart, b: StoredPart) =>
  * (`uses` and `partUses`, in their order): what passes into the Carry-over
  * out of the year. Each Carry-over's days carried by the ordinary rule
  * that outlast the year pass as a part with no protecting Type (ADR
- * 0088); those kept for good stay in what's left, carried by the rule.
+ * 0088), as does a second Tier's part; those kept for good stay in
+ * what's left, carried by the rule.
  */
 export function passingOf(
   carryOvers: readonly CarryOver[],
@@ -150,6 +152,9 @@ export function passingOf(
       ...ordinary,
       ...(carryOver.protectedDays ?? []).flatMap((part, partIndex) => {
         if (part.useBy !== null && part.useBy <= bounds.end) return [];
+        // A second Tier's kept for good stay in what's left, as the
+        // first's do.
+        if (part.useBy === null && isTierPart(part)) return [];
         const unused = partUses?.[index]?.[partIndex]?.unused ?? part.days;
         return [
           {

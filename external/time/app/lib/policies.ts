@@ -90,6 +90,11 @@ export interface Protector {
  * days beyond the cap (ADR 0085), any of them but itself, none by default.
  */
 export interface CarryOverRule extends Tier {
+  /**
+   * Its second Tier, where it has two (ADR 0088): lasting longer than the
+   * first, so filled before it. The rule's own cap and expiry are Tier 1.
+   */
+  secondTier?: Tier;
   deficitCarries: boolean;
   protectedBy: readonly Protector[];
 }
@@ -116,10 +121,34 @@ export const unlimited = "unlimited";
 export const capAmount = (cap: Cap): number =>
   cap === unlimited ? Infinity : (cap ?? 0);
 
-/** The Tiers of `rule`, in the order they're filled: its one so far. */
-export const tiersOf = ({ cap, expiryMonths }: Tier): readonly [Tier] => [
-  { cap, expiryMonths },
-];
+/** The Tiers of `rule`: its own cap and expiry, then its second Tier, if any. */
+export const tiersOf = ({
+  cap,
+  expiryMonths,
+  secondTier,
+}: Tier & Pick<CarryOverRule, "secondTier">):
+  readonly [Tier] | readonly [Tier, Tier] =>
+  secondTier
+    ? [
+        { cap, expiryMonths },
+        { cap: secondTier.cap, expiryMonths: secondTier.expiryMonths },
+      ]
+    : [{ cap, expiryMonths }];
+
+/** Whether `tier`'s days last longer than `other`'s, for good longest of all. */
+export const lastsLonger = (tier: Tier, other: Tier) =>
+  (tier.expiryMonths ?? Infinity) > (other.expiryMonths ?? Infinity);
+
+/**
+ * The Tiers of `rule` in the order what's left fills them (ADR 0088): the
+ * longest-lasting first, each with its place in the rule, 1 first.
+ */
+export const fillingOrderOf = (
+  rule: Tier & Pick<CarryOverRule, "secondTier">,
+) =>
+  tiersOf(rule)
+    .map((tier, index) => ({ ...tier, tier: index + 1 }))
+    .sort((a, b) => (lastsLonger(b, a) ? 1 : lastsLonger(a, b) ? -1 : 0));
 
 /**
  * The rule of a Type that carries nothing, writes a deficit off and has
@@ -587,46 +616,70 @@ export const monthsText = (months: number) =>
 /**
  * A carry-over rule as a cell says it: "Up to 5 days carry over, for 3
  * months · a deficit carries", "No limit carries over, for 18 months",
- * or "Nothing carries over", its two parts
- * joined by `separator`, its cap in `unit`.
+ * or "Nothing carries over"; with two Tiers, a part for each, "Up to 20
+ * days for 6 months · then no limit for 60 months". Its parts are
+ * joined by `separator`, its caps in `unit`.
  */
 export function carryOverText(
-  { cap, expiryMonths, deficitCarries }: CarryOverRule,
+  rule: CarryOverRule,
   separator = " · ",
   unit: Unit = "days",
 ) {
+  const { cap, expiryMonths, deficitCarries, secondTier } = rule;
+  const capText = (tierCap: Cap) =>
+    tierCap === unlimited
+      ? "no limit"
+      : tierCap === null
+        ? "nothing"
+        : `up to ${amountText(tierCap, unit)}`;
   const carried =
     cap === null
       ? "Nothing carries over"
-      : `${cap === unlimited ? "No limit carries" : `Up to ${amountText(cap, unit)} carry`} over${
-          expiryMonths === null ? "" : `, for ${monthsText(expiryMonths)}`
-        }`;
+      : secondTier
+        ? `${sentenceCase(capText(cap))} ${forMonthsText(expiryMonths)}${separator}then ${capText(secondTier.cap)} ${forMonthsText(secondTier.expiryMonths)}`
+        : `${cap === unlimited ? "No limit carries" : `Up to ${amountText(cap, unit)} carry`} over${
+            expiryMonths === null ? "" : `, for ${monthsText(expiryMonths)}`
+          }`;
   return deficitCarries ? `${carried}${separator}a deficit carries` : carried;
 }
+
+/** `text` with its first letter in upper case. */
+const sentenceCase = (text: string) =>
+  `${text[0]!.toUpperCase()}${text.slice(1)}`;
 
 /**
  * What a carry-over rule does to a Worker with 7 days (7h in hours) left
  * when their Leave year ends, and to one who is 2 days (2h) over, as the
- * dialog says it, its cap in `unit`.
+ * dialog says it, its caps in `unit`: with two Tiers, what each takes,
+ * the longest-lasting first.
  */
-export function carryOverExample(
-  { cap, expiryMonths, deficitCarries }: CarryOverRule,
-  unit: DayUnit = "days",
-) {
+export function carryOverExample(rule: CarryOverRule, unit: DayUnit = "days") {
+  const { cap, deficitCarries } = rule;
   const hours = unit === "hours";
   const left = hours ? 7 * 60 : 7;
   const over = hours ? 2 * 60 : 2;
   const amount = (value: number) => (hours ? hoursText(value) : String(value));
-  const carried = Math.min(left, capAmount(cap));
-  const lapse = left - carried;
+  const lasting = (months: number | null) =>
+    months === null ? "" : `to use in its first ${monthsText(months)}`;
+  let remaining = left;
+  const takes = fillingOrderOf(rule)
+    .map(({ cap: tierCap, expiryMonths }) => {
+      const carried = Math.min(remaining, capAmount(tierCap));
+      remaining -= carried;
+      return { carried, expiryMonths };
+    })
+    .filter(({ carried }, index) => index === 0 || carried > 0);
+  const [first, second] = takes;
+  const firstTaken = `${amount(first!.carried)} into the next`;
+  const taken = second
+    ? `${firstTaken} ${lasting(first!.expiryMonths) || "for good"}, and ${amount(second.carried)} ${lasting(second.expiryMonths) || "for good"}`
+    : `${firstTaken}${first!.expiryMonths === null ? "" : `, ${lasting(first!.expiryMonths)}`}`;
   const unused =
     cap === null
       ? `A Worker with ${amountText(left, unit)} left when the Leave year ends loses them all.`
-      : `A Worker with ${amountText(left, unit)} left when the Leave year ends takes ${amount(carried)} into the next${
-          expiryMonths === null
-            ? ""
-            : `, to use in its first ${monthsText(expiryMonths)}`
-        }${lapse > 0 ? `; ${amountText(lapse, unit)} lapse` : ""}.`;
+      : `A Worker with ${amountText(left, unit)} left when the Leave year ends takes ${taken}${
+          remaining > 0 ? `; ${amountText(remaining, unit)} lapse` : ""
+        }.`;
   return `${unused} One who is ${amountText(over, unit)} over starts the next ${
     deficitCarries ? `${amount(over)}${hours ? "" : " days"} down` : "afresh"
   }.`;
@@ -726,6 +779,11 @@ export const settingsFields = [
   "carryOverCap",
   "carryOverCapMinutes",
   "carryOverExpiry",
+  "secondTier",
+  "secondTierNoLimit",
+  "secondTierCap",
+  "secondTierCapMinutes",
+  "secondTierExpiry",
   "deficitCarries",
   "protectedBy",
   "arrivalUnit",
@@ -802,11 +860,22 @@ export function settingsValues(
           ...(carryOver.cap === unlimited
             ? { carryOverNoLimit: "on" }
             : amountValues("carryOverCap", carryOver.cap, unit)),
-          carryOverExpiry:
-            carryOver.expiryMonths === null
-              ? "never"
-              : String(carryOver.expiryMonths),
+          carryOverExpiry: expiryValue(carryOver.expiryMonths),
         }),
+        ...(carryOver.cap !== null &&
+          carryOver.secondTier && {
+            secondTier: "on",
+            ...(carryOver.secondTier.cap === unlimited
+              ? { secondTierNoLimit: "on" }
+              : carryOver.secondTier.cap === null
+                ? {}
+                : amountValues(
+                    "secondTierCap",
+                    carryOver.secondTier.cap,
+                    unit,
+                  )),
+            secondTierExpiry: expiryValue(carryOver.secondTier.expiryMonths),
+          }),
         ...(carryOver.deficitCarries && { deficitCarries: "on" }),
         ...protectorValues(carryOver.protectedBy),
       }),
@@ -841,6 +910,10 @@ export function settingsValues(
     }),
   };
 }
+
+/** How long a Tier's days last, as the form sends it: `never` for good. */
+const expiryValue = (months: number | null) =>
+  months === null ? "never" : String(months);
 
 /** The fields of the form that adds or renames a Type. */
 export const typeFields = ["typeName", "family"] as const;
@@ -946,6 +1019,8 @@ export const policyMessages = {
   carryOverCap: `Give the most days carried over in whole or half days, from 0.5 to ${mostAllowance}`,
   carryOverCapHours: `Give the most carried over in whole hours and minutes, from 1m to ${mostAllowance * 24}h`,
   carryOverExpiry: `Choose how long carried days last: 1 to ${mostCarriedMonths} months, or for good`,
+  secondTierLonger:
+    "Make the second Tier last longer than the first: its days are filled first",
   counts: "Choose how it counts",
   arrivalUnit: "Choose weeks, Working days or hours",
   unit: "Choose days or hours",

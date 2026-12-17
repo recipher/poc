@@ -812,6 +812,10 @@ describe("a carry-over rule's Tiers", () => {
         "2026123201_let_carry_over_tiers_carry_without_limit"
       ]!.up(owner);
     }
+    // Its carry sum, which the expand run again redefined.
+    await migrations["2026123205_let_a_second_tier_carry_beside_the_first"]!.up(
+      owner,
+    );
   });
 
   it("backfills every Type's rule as one Tier, its cap and expiry as they were", async () => {
@@ -1269,6 +1273,113 @@ describe("days carried that pass through", () => {
   });
 });
 
+describe("a second Tier's part beside the first's", () => {
+  const secondTier =
+    migrations["2026123205_let_a_second_tier_carry_beside_the_first"]!;
+  const typeId = "01KH00000000000000000000T2";
+  const id = "01KH00000000000000000000C2";
+
+  /**
+   * A Carry-over as this server writes one with two Tiers, in a
+   * transaction, so its deferred carry sum is checked: its own columns
+   * Tier 1's, 4 days, as the server a deploy behind reads them, and a
+   * part for each Tier, the second's `second` days.
+   */
+  const written = (first: number, second: number) =>
+    app.transaction().execute(async (trx) => {
+      await trx
+        .insertInto("carryOvers")
+        .values({
+          id,
+          workerId: "a-two-tier-worker",
+          typeId,
+          yearFirstDay: "2026-01-01",
+          yearLastDay: "2026-12-31",
+          anchor: "2027-01-01",
+          cap: 4,
+          expiryMonths: 6,
+          deficitCarries: false,
+          allowance: 25,
+          leftOver: 7,
+          days: 4,
+        })
+        .execute();
+      await trx
+        .insertInto("carryOverTierParts")
+        .values([
+          {
+            carryOverId: id,
+            tier: 1,
+            cap: "4",
+            expiryMonths: 6,
+            useBy: "2027-06-30",
+            days: String(first),
+          },
+          {
+            carryOverId: id,
+            tier: 2,
+            cap: "2",
+            expiryMonths: 60,
+            useBy: "2031-12-31",
+            days: String(second),
+          },
+        ])
+        .onConflict((oc) =>
+          oc.columns(["carryOverId", "tier"]).doUpdateSet((eb) => ({
+            days: eb.ref("excluded.days"),
+          })),
+        )
+        .execute();
+    });
+
+  beforeEach(async () => {
+    await sql`truncate carry_over_protected_days, carry_overs cascade`.execute(
+      owner,
+    );
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Two-tier leave",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  afterEach(async () => {
+    await secondTier.up(owner);
+  });
+
+  it("checks the carry sum against the first Tier's part alone, the old columns holding Tier 1", async () => {
+    await written(4, 2);
+
+    const { rows } = await sql<{ tier: number; days: string }>`
+      select tier, days from carry_over_tier_parts order by tier
+    `.execute(owner);
+    expect(rows).toEqual([
+      { tier: 1, days: "4.0" },
+      { tier: 2, days: "2.0" },
+    ]);
+  });
+
+  it("refuses a first Tier's part that doesn't hold the Carry-over's days", async () => {
+    await expect(written(3, 2)).rejects.toThrow(
+      /carry_over_tier_parts_carry_sum_check/,
+    );
+  });
+
+  it("checks every part again when it's undone", async () => {
+    await secondTier.down!(owner);
+
+    await expect(written(4, 2)).rejects.toThrow(
+      /carry_over_tier_parts_carry_sum_check/,
+    );
+  });
+});
+
 describe("the Tier migrations run in one transaction", () => {
   it("backfills Carry-overs' Tier parts and goes on altering their table, as the migrator runs them", async () => {
     const tiers = migrations["2026123200_add_carry_over_tiers"]!;
@@ -1317,6 +1428,9 @@ describe("the Tier migrations run in one transaction", () => {
     await owner.transaction().execute(async (trx) => {
       await tiers.up(trx);
       await noLimit.up(trx);
+      await migrations[
+        "2026123205_let_a_second_tier_carry_beside_the_first"
+      ]!.up(trx);
     });
 
     const { rows } = await sql<{ days: string }>`

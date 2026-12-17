@@ -249,6 +249,18 @@ export function changeValueOf(
     proRate,
   } = storedSettings(entry, inherited);
   const protectedBy = protectorsIn(entry);
+  const secondTier =
+    entry.counting.per === "leaveYear" && entry.counting.carryOver.secondTier
+      ? {
+          ...entry.counting.carryOver.secondTier,
+          ...storedAmount(
+            entry.counting.unit ?? inherited,
+            typeof entry.counting.carryOver.secondTier.cap === "number"
+              ? entry.counting.carryOver.secondTier.cap
+              : null,
+          ),
+        }
+      : undefined;
   // No limit as itself, not as the old columns hold it (ADR 0088).
   const noLimit =
     entry.counting.per === "leaveYear" &&
@@ -274,6 +286,19 @@ export function changeValueOf(
       }),
     carryOverExpiryMonths,
     carryOverDeficit,
+    // Only a rule with two Tiers has it, so a Change of one with one
+    // reads as it did before there were Tiers (ADR 0088).
+    ...(secondTier && {
+      carryOverSecondTier: {
+        cap:
+          secondTier.cap === unlimited ? unlimited : numberOf(secondTier.days),
+        ...(inHours && {
+          capMinutes:
+            secondTier.cap === unlimited ? unlimited : secondTier.minutes,
+        }),
+        expiryMonths: secondTier.expiryMonths,
+      },
+    }),
     // Only a Type counted per Arrival has these, so a Change of any other
     // reads as it did before there were any.
     ...(!perArrival

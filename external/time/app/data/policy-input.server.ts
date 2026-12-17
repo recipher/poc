@@ -18,6 +18,7 @@ import {
   settingsValues,
   timesheetStates,
   isFullTimeWeek,
+  lastsLonger,
   isStandardDay,
   type FullTimeWeek,
   units,
@@ -201,6 +202,11 @@ export const typeSettingsInput = z
       carryOverCap: typedNumber,
       carryOverCapMinutes: typedNumber,
       carryOverExpiry: z.string().optional(),
+      secondTier: ticked,
+      secondTierNoLimit: ticked,
+      secondTierCap: typedNumber,
+      secondTierCapMinutes: typedNumber,
+      secondTierExpiry: z.string().optional(),
       deficitCarries: ticked,
       proRate: ticked,
       proRateShown: ticked,
@@ -236,6 +242,7 @@ export const typeSettingsInput = z
       inherits,
       allowance: amount(input.allowance, input.allowanceMinutes),
       carryOverCap: amount(input.carryOverCap, input.carryOverCapMinutes),
+      secondTierCap: amount(input.secondTierCap, input.secondTierCapMinutes),
       arrivalAllowance: amount(
         input.arrivalAllowance,
         input.arrivalAllowanceMinutes,
@@ -276,18 +283,34 @@ export const typeSettingsInput = z
       issue("protectedBy", messages.protectedBy);
     }
     if (!input.carriesOver) return;
-    const cap = input.carryOverCap;
-    if (
-      !input.carryOverNoLimit &&
-      (hours ? !inMinutes(cap, 1) : !(inHalves(cap) && cap! >= 0.5))
-    ) {
-      issue(
-        "carryOverCap",
-        hours ? messages.carryOverCapHours : messages.carryOverCap,
-      );
+    const capped = (cap: number | undefined) =>
+      hours ? inMinutes(cap, 1) : inHalves(cap) && cap! >= 0.5;
+    const capMessage = hours
+      ? messages.carryOverCapHours
+      : messages.carryOverCap;
+    if (!input.carryOverNoLimit && !capped(input.carryOverCap)) {
+      issue("carryOverCap", capMessage);
     }
-    if (expiryMonthsOf(input.carryOverExpiry) === undefined) {
+    const expiry = expiryMonthsOf(input.carryOverExpiry);
+    if (expiry === undefined) {
       issue("carryOverExpiry", messages.carryOverExpiry);
+    }
+    if (!input.secondTier) return;
+    if (!input.secondTierNoLimit && !capped(input.secondTierCap)) {
+      issue("secondTierCap", capMessage);
+    }
+    const secondExpiry = expiryMonthsOf(input.secondTierExpiry);
+    if (secondExpiry === undefined) {
+      issue("secondTierExpiry", messages.carryOverExpiry);
+    } else if (
+      expiry !== undefined &&
+      !lastsLonger(
+        { cap: null, expiryMonths: secondExpiry },
+        { cap: null, expiryMonths: expiry },
+      )
+    ) {
+      // Filled first, so the order is never in doubt (ADR 0088).
+      issue("secondTierExpiry", messages.secondTierLonger);
     }
   })
   .transform((input): TypeSettings => {
@@ -343,6 +366,14 @@ export const typeSettingsInput = z
                         ? unlimited
                         : input.carryOverCap!,
                       expiryMonths: expiryMonthsOf(input.carryOverExpiry)!,
+                      ...(input.secondTier && {
+                        secondTier: {
+                          cap: input.secondTierNoLimit
+                            ? unlimited
+                            : input.secondTierCap!,
+                          expiryMonths: expiryMonthsOf(input.secondTierExpiry)!,
+                        },
+                      }),
                     }
                   : { cap: null, expiryMonths: null }),
                 deficitCarries: input.deficitCarries,

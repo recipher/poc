@@ -10,10 +10,11 @@ import {
   carriedUseOf,
   type CarryOver,
   expiryDateOf,
+  isTierPart,
   type ProtectedPart,
 } from "./carry-overs.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
-import type { CarryOverRule } from "./policies.ts";
+import { capAmount, type CarryOverRule, fillingOrderOf } from "./policies.ts";
 
 /**
  * A part passing through from the Carry-over before, Protected or carried
@@ -70,11 +71,12 @@ const latestFirst = (a: PassingPart, b: PassingPart) =>
  * anchored on `anchor` with, by `rule`: the `passing` parts first, the latest
  * use-by date first, as many of each's unused days as are left, then a part for each of the rule's
  * `protectors`, the longest expiry first, as many as they covered and are
- * left, its use-by date from the anchor, then the days carried by the
- * ordinary rule of what's left after them (`carriedOf`). A deficit fills
- * no part and carries by the ordinary rule; a Worker not `employed` on the
- * anchor day carries nothing at all. Every part is there, keeping nothing
- * where nothing's left for it.
+ * left, its use-by date from the anchor, then the rule's Tiers of what's
+ * left after them, the longest-lasting first, each up to its cap (ADR
+ * 0088): the first Tier's as `days`, a second's as a part of its own. A
+ * deficit fills no part and carries by the ordinary rule; a Worker not
+ * `employed` on the anchor day carries nothing at all. Every part is
+ * there, keeping nothing where nothing's left for it.
  */
 export function fillCarryOver({
   left,
@@ -120,11 +122,27 @@ export function fillCarryOver({
       remindedAt: null,
     })),
   ];
-  const days = !employed
-    ? 0
-    : left < 0
-      ? carriedOf(left, rule)
-      : carriedOf(remaining, rule);
+  // Then the Tiers, the longest-lasting first, each up to its cap (ADR
+  // 0088): the first Tier's are the Carry-over's own days, a second's a
+  // part of its own. A deficit carries by the rule, in the first.
+  let days = 0;
+  for (const tier of fillingOrderOf(rule)) {
+    const kept = take(capAmount(tier.cap));
+    if (tier.tier === 1) {
+      days = employed && left < 0 ? carriedOf(left, rule) : kept;
+      continue;
+    }
+    parts.push({
+      protectorTypeId: null,
+      protectorName: null,
+      passing: false,
+      expiryMonths: tier.expiryMonths,
+      useBy: expiryDateOf(anchor, tier.expiryMonths),
+      days: kept,
+      remindedAt: null,
+      tier: 2,
+    });
+  }
   return { parts, days };
 }
 
@@ -145,6 +163,8 @@ interface Pot {
   carriedFrom: string;
   /** Where it goes: an ordinary Carry-over's, or a part of one. */
   at: { carryOver: number; part?: number };
+  /** Whether it's carried by the rule: a Tier's, its first or its second. */
+  byRule: boolean;
 }
 
 /**
@@ -197,6 +217,7 @@ export function yearUsesOf({
         expiryDate: expiryDateOf(carryOver.anchor, carryOver.rule.expiryMonths),
         carriedFrom: carryOver.yearFirstDay,
         at: { carryOver: index },
+        byRule: true,
       });
     }
     (carryOver.protectedDays ?? []).forEach((part, partIndex) =>
@@ -206,6 +227,7 @@ export function yearUsesOf({
         expiryDate: part.useBy,
         carriedFrom: part.carriedFrom ?? carryOver.yearFirstDay,
         at: { carryOver: index, part: partIndex },
+        byRule: isTierPart(part),
       }),
     );
   });
@@ -218,8 +240,7 @@ export function yearUsesOf({
         ? 1
         : ascending(a.carriedFrom, b.carriedFrom) ||
           (a.at.part === undefined ? 0 : 1) - (b.at.part === undefined ? 0 : 1);
-  const keptForGood = (pot: Pot) =>
-    pot.expiryDate === null && pot.at.part === undefined;
+  const keptForGood = (pot: Pot) => pot.expiryDate === null && pot.byRule;
   const lapsing = pots.filter(lapsesInYear).sort(byDate);
   const ordinary = pots.filter(keptForGood);
   const outlasting = pots

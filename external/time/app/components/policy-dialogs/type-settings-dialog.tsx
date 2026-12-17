@@ -299,6 +299,8 @@ function TypeSettingsForm({
           blank: true,
         };
   };
+  /** The second Tier a rule in another unit starts from, its cap stated afresh. */
+  const secondTierAfresh = (perYear ?? abovePerYear)?.carryOver.secondTier;
   const [allowance, setAllowance] = useState<Typed>(
     values
       ? {
@@ -626,6 +628,16 @@ function TypeSettingsForm({
                         (perYear ?? abovePerYear)?.carryOver.cap === unlimited
                           ? unlimited
                           : null,
+                      // Its second Tier's cap stated afresh too.
+                      ...(secondTierAfresh && {
+                        secondTier: {
+                          ...secondTierAfresh,
+                          cap:
+                            secondTierAfresh.cap === unlimited
+                              ? unlimited
+                              : null,
+                        },
+                      }),
                     }
                   }
                   blankCap={

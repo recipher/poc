@@ -18,6 +18,7 @@ import {
   partSourceText,
   type ProtectedAtEnd,
   type ProtectedPart,
+  isTierPart,
   protectedTotalOf,
   type YearEnd,
   yearEndedOf,
@@ -49,6 +50,7 @@ import {
   byCounting,
   capAmount,
   type CarryOverRule,
+  type Tier,
   amountText,
   type DayUnit,
   type FullTimeWeek,
@@ -586,7 +588,7 @@ export function balancesOf({
 }
 
 /**
- * `rule` with its cap pro-rated as `entitlement`'s Allowance was, rounded
+ * `rule` with each Tier's cap pro-rated as `entitlement`'s Allowance was, rounded
  * up to a half day or a minute: by its whole pro-rating figure, the share
  * of the year employed with each period weighted by its Working pattern
  * ratio (ADR 0088); or, for a Carry-over made before that (`partYear`
@@ -599,11 +601,18 @@ export function proRatedRule(
   unit: DayUnit = "days",
   partYear = true,
 ): CarryOverRule {
-  if (typeof rule.cap !== "number" || proRated === undefined) return rule;
+  if (proRated === undefined) return rule;
   const ratio = proRated.ratio ?? 1;
   const figure = partYear ? (proRated.days * ratio) / proRated.of : ratio;
   if (figure === 1) return rule;
-  return { ...rule, cap: proRatedAmount(rule.cap, figure, unit) };
+  const cut = <T extends Tier>(tier: T): T =>
+    typeof tier.cap === "number"
+      ? { ...tier, cap: proRatedAmount(tier.cap, figure, unit) }
+      : tier;
+  return {
+    ...cut(rule),
+    ...(rule.secondTier && { secondTier: cut(rule.secondTier) }),
+  };
 }
 
 /**
@@ -838,7 +847,8 @@ function unusedPotsOf(
       const partUse = partUses[index]?.[partIndex];
       if (!partUse || partUse.expired || partUse.unused <= 0) return;
       const carriedFrom = part.carriedFrom ?? carryOver.yearFirstDay;
-      parts.push({
+      // A second Tier's days go as the first's do, by their date.
+      (isTierPart(part) ? ordinary : parts).push({
         anchor: carryOver.anchor,
         unused: partUse.unused,
         expiryDate: part.useBy,
@@ -1422,7 +1432,9 @@ export function balanceRowsOf(balance: Balance, today: string): BalanceRows {
         left: partUse.expired ? 0 : partUse.unused,
         ...carriedDateOf(partUse, today, fullDayText, balance.unit),
       };
-      const lapsesInYear = part.useBy !== null && part.useBy <= bounds.end;
+      // A second Tier's kept for good go as the first's do.
+      const lapsesInYear =
+        part.useBy === null ? isTierPart(part) : part.useBy <= bounds.end;
       (lapsesInYear ? carried : outlasting).push({
         order: part.useBy ?? "9999-12-31",
         from,

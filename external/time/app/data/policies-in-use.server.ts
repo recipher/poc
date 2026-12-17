@@ -112,17 +112,21 @@ function countingOf(
       : { ...doesNotCount, unit: row.unit };
   }
   const minutes = inHours || (row.unit === null && row.allowance === null);
-  // Its rule's one Tier, the first (ADR 0088).
+  // Its rule's Tiers, the first its own cap and expiry (ADR 0088).
   const tier = tiers.find(({ tier }) => tier === 1)!;
+  const second = tiers.find(({ tier }) => tier === 2);
+  const capOf = (row: TierRow) =>
+    row.noLimit ? unlimited : amountOf(minutes, row.cap, row.capMinutes);
   return {
     per: "leaveYear",
     ...(row.unit !== null && { unit: inHours ? "hours" : "days" }),
     allowance: amountOf(minutes, row.allowance, row.allowanceMinutes)!,
     carryOver: {
-      cap: tier.noLimit
-        ? unlimited
-        : amountOf(minutes, tier.cap, tier.capMinutes),
+      cap: capOf(tier),
       expiryMonths: tier.expiryMonths,
+      ...(second && {
+        secondTier: { cap: capOf(second), expiryMonths: second.expiryMonths },
+      }),
       deficitCarries: row.carryOverDeficit,
       protectedBy: protectorsFromRows(protectors),
     },

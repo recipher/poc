@@ -11,6 +11,7 @@ import {
   capAmount,
   type CarryOverRule,
   type DayUnit,
+  tiersOf,
 } from "./policies.ts";
 
 /**
@@ -101,7 +102,17 @@ export interface ProtectedPart {
   days: number;
   /** When the Worker was reminded it's about to lapse, an ISO timestamp. */
   remindedAt: string | null;
+  /**
+   * Newly carried by the rule's second Tier (ADR 0088), with no protecting
+   * Type: the days it kept, up to its cap, and its use-by date from the
+   * anchor. Its first Tier's are the Carry-over's own `days`.
+   */
+  tier?: 2;
 }
+
+/** Whether `part` is newly carried by a second Tier, rather than Protected or passing through. */
+export const isTierPart = (part: Pick<ProtectedPart, "tier">) =>
+  part.tier !== undefined;
 
 /**
  * Where a part of `carryOver` comes from, in lower case: "protected by
@@ -149,6 +160,15 @@ export function carryOverIn<T extends CarryOver>(
         typeof carryOver.rule.cap === "number"
           ? converted(carryOver.rule.cap)
           : carryOver.rule.cap,
+      ...(carryOver.rule.secondTier && {
+        secondTier: {
+          ...carryOver.rule.secondTier,
+          cap:
+            typeof carryOver.rule.secondTier.cap === "number"
+              ? converted(carryOver.rule.secondTier.cap)
+              : carryOver.rule.secondTier.cap,
+        },
+      }),
     },
     allowance: converted(carryOver.allowance),
     leftOver: converted(carryOver.leftOver),
@@ -190,12 +210,16 @@ export const protectedTotalOf = ({ protectedDays = [] }: CarryOver) =>
 /**
  * The carry sum: of `left`, what a Leave year ended with, the days that
  * carry over by `rule`. With something left, the lesser of it and the
- * cap, all of it with no limit, nothing without a cap; when over, the deficit in full where the
- * rule carries one, otherwise nothing, the deficit written off.
+ * caps of its Tiers together, all of it with no limit, nothing without a
+ * cap; when over, the deficit in full where the rule carries one,
+ * otherwise nothing, the deficit written off.
  */
 export function carriedOf(left: number, rule: CarryOverRule): number {
   if (left < 0) return rule.deficitCarries ? left : 0;
-  return Math.min(left, capAmount(rule.cap));
+  return Math.min(
+    left,
+    tiersOf(rule).reduce((total, { cap }) => total + capAmount(cap), 0),
+  );
 }
 
 /**
@@ -403,16 +427,19 @@ export function forecastOf(
  * lapsed, its Protected days and its days carried passing through apart.
  */
 export const yearEndedOf = (carryOver: CarryOver): YearEnd => {
-  const passing = (carryOver.protectedDays ?? [])
-    .filter(({ protectorTypeId }) => protectorTypeId === null)
-    .reduce((total, { days }) => total + days, 0);
+  const parts = carryOver.protectedDays ?? [];
+  const passing = partsTotalOf(
+    parts.filter((part) => part.protectorTypeId === null && part.passing),
+  );
+  // A second Tier's days are carried by the rule, beside the first's.
+  const tiers = partsTotalOf(parts.filter(isTierPart));
   return yearEndOf(
     carryOver.yearLastDay,
     carryOver.leftOver,
-    carryOver.days,
+    carryOver.days + tiers,
     carryOver.rule,
     true,
-    protectedTotalOf(carryOver) - passing,
+    protectedTotalOf(carryOver) - passing - tiers,
     passing,
   );
 };

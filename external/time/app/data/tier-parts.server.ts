@@ -97,9 +97,10 @@ export async function readTierParts(
 
 /**
  * Writes, in `trx`, the Tier parts of the Carry-over with `carryOverId`
- * into the year starting on `anchor`, by `rule` in `unit`: its one Tier
- * holding the `days` carried, none for a deficit. Each keeps its reminded
- * mark, which reminding writes. Resolves to the parts as they're stored.
+ * into the year starting on `anchor`, by `rule` in `unit`: its first Tier
+ * holding the `days` carried, none for a deficit, and a second, where the
+ * rule has one, its `second` days. Each keeps its reminded mark, which
+ * reminding writes. Resolves to the parts as they're stored.
  */
 export async function writeTierParts(
   trx: Transaction<DB>,
@@ -109,11 +110,13 @@ export async function writeTierParts(
     rule,
     anchor,
     days,
+    second = 0,
   }: {
     unit: DayUnit;
     rule: CarryOverRule;
     anchor: string;
     days: number;
+    second?: number;
   },
 ): Promise<TierPart[]> {
   const inHours = unit === "hours";
@@ -126,7 +129,7 @@ export async function writeTierParts(
       cap: tierCap,
       expiryMonths,
       useBy: expiryDateOf(anchor, expiryMonths),
-      days: Math.max(days, 0),
+      days: Math.max(index === 0 ? days : second, 0),
     };
     const cap = part.cap === unlimited ? null : part.cap;
     const amounts = {
