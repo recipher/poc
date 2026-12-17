@@ -3,7 +3,6 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { readHistory } from "@poc/history";
 import type { Country } from "@poc/ui/lib/countries";
-import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
@@ -23,7 +22,6 @@ import { createWorkingPatternsData } from "./working-patterns.server.ts";
 // nothing stored. Each case uses its own Worker or Country.
 
 const db = await testDb<DB>();
-const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
@@ -289,39 +287,6 @@ describe("a Policy's Full-time week", () => {
       ok: false,
       failure: "notEmpty",
     });
-  });
-});
-
-describe("the average working day", () => {
-  it("isn't what a counted day the old server wrote without its minutes is worth: that's the Standard day, as the backfill fills it", async () => {
-    const { id } = await policies.defaultPolicy();
-    const hourly = await addedType("Hours by the day");
-    await set(id, hourly.id, {
-      ...inDays,
-      counting: { ...inDays.counting, unit: "hours", allowance: 0 },
-    });
-    const hannah = worker("Hannah Price");
-    // Mon at 9h, Tue to Thu at 6h: 27h over 4 days, 6h 45m on average.
-    await pattern(hannah.id, "2025-12-29", [540, 360, 360, 360, 0, 0, 0]);
-    const added = await timeOff.addTimeOff(
-      {
-        workerId: hannah.id,
-        typeId: hourly.id,
-        firstDay: "2026-08-04",
-        lastDay: "2026-08-04",
-        startsAfternoon: false,
-        endsMorning: false,
-      },
-      today,
-    );
-    if (!added.ok) throw new Error(`Refused: ${JSON.stringify(added)}`);
-    expect((await balanceOf(hannah.id, hourly.id, 2026))?.booked).toBe(360);
-
-    await sql`update time_off_days set minutes = null where time_off_id = ${added.value.id}`.execute(
-      owner,
-    );
-
-    expect((await balanceOf(hannah.id, hourly.id, 2026))?.booked).toBe(480);
   });
 });
 

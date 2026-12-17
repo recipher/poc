@@ -161,7 +161,7 @@ export function workerEntitlements({
         leavingDate: worker.leavingDate ?? null,
       };
       const unit = counting.unit ?? "days";
-      const inUnit = dayInUnit(unit, standardDay);
+      const inUnit = dayInUnit(unit);
       const use = days && {
         days: days.filter(({ typeId }) => typeId === type.id).map(inUnit),
         today,

@@ -12,7 +12,6 @@ import {
   type HolidaysKind,
   type PolicyEntry,
   type Protector,
-  type StoredArrivalUnit,
   type Timesheet,
   type TimesheetState,
   type Unit,
@@ -35,7 +34,6 @@ interface PolicyTypeRow {
   carryOverCapMinutes: number | null;
   carryOverExpiryMonths: number | null;
   carryOverDeficit: boolean;
-  arrivalUnit: StoredArrivalUnit | null;
   arrivalAllowance: string | null;
   arrivalAllowanceMinutes: number | null;
   arrivalAllowanceSeveral: string | null;
@@ -64,21 +62,20 @@ const amountOf = (
 
 /**
  * How a Type counts, from its `policy_types` row, its amounts in its unit:
- * in hours from the minutes columns, else the day (or week) columns. A row
- * with no unit leaves it to the layers above, its amounts in whichever
- * columns it set, the unit they came to when it was written (ADR 0086);
- * the server a deploy behind writes none, its amounts in days. Per Arrival,
- * a row with no unit has its `arrival_unit`.
+ * in hours from the minutes columns, else the day (or week) columns. A
+ * row counting per Arrival, the one with a Window, always has a unit. A
+ * row with no unit leaves it to the layers above, its amounts in whichever
+ * columns it set, the unit they came to when it was written (ADR 0086).
  */
 function countingOf(
   row: PolicyTypeRow,
   protectors: readonly ProtectorRow[],
 ): Counting {
   const inHours = row.unit === "hours";
-  if (row.arrivalUnit !== null) {
+  if (row.windowOpensWeeks !== null) {
     return {
       per: "arrival",
-      unit: inHours ? "hours" : row.arrivalUnit,
+      unit: row.unit!,
       allowance: amountOf(
         inHours,
         row.arrivalAllowance,

@@ -29,7 +29,6 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import { ulid } from "../lib/ulid.ts";
-import { standardDayMinutes } from "../lib/working-days.ts";
 import { type Arrival, readArrivals } from "./arrivals.server.ts";
 import { readCarryOvers } from "./carry-overs.server.ts";
 import { readAdjustments } from "./entitlements.server.ts";
@@ -47,8 +46,6 @@ import {
   timeOffQuery,
   timeOffOf,
 } from "./time-off-core.server.ts";
-import { minutesOrStandard } from "../lib/units.ts";
-import { standardDaysOf } from "./workers.server.ts";
 
 /** Open Absence as it stands today: its days so far, and what it runs into. */
 export interface OpenSoFar {
@@ -344,9 +341,6 @@ export function createTimeOffReads(
           .execute()
       ).map(timeOffOf);
       if (rows.length === 0) return [];
-      const standardDay =
-        (await standardDaysOf(db, [workerId])).get(workerId) ??
-        standardDayMinutes;
       const days = await db
         .selectFrom("timeOffDays")
         .select(["timeOffId", "date", "amount", "minutes"])
@@ -364,10 +358,7 @@ export function createTimeOffReads(
           .map(({ date, amount, minutes }) => ({
             date,
             amount: Number(amount),
-            minutes: minutesOrStandard(
-              { amount: Number(amount), minutes },
-              standardDay,
-            ),
+            minutes,
           })),
       }));
     },
@@ -487,9 +478,7 @@ export function createTimeOffReads(
         state: row.state as StandingDay["state"],
         date: row.date,
         amount: Number(row.amount),
-        // A row the server a deploy behind wrote has none: a Balance in
-        // hours converts its amount at the average working day.
-        ...(row.minutes !== null && { minutes: row.minutes }),
+        minutes: row.minutes,
       }));
       if (!since) return stored;
       const workedOut = since.days
@@ -520,6 +509,7 @@ export function createTimeOffReads(
           "timeOff.state",
           "timeOffDays.date",
           "timeOffDays.amount",
+          "timeOffDays.minutes",
           "arrivalTypes.unit",
         ])
         .where("timeOff.workerId", "=", workerId)
@@ -534,6 +524,7 @@ export function createTimeOffReads(
         state: row.state as StandingDay["state"],
         date: row.date,
         amount: Number(row.amount),
+        minutes: row.minutes,
         unit: row.unit as ArrivalUnit,
       }));
     },

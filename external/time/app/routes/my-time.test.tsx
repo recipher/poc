@@ -779,6 +779,7 @@ describe("Balances", () => {
           timeOffId: timeOffId!,
           date: date!,
           amount: "1",
+          minutes: 480,
         })),
       )
       .execute();
@@ -927,7 +928,9 @@ async function recorded(
     .execute();
   await owner
     .insertInto("timeOffDays")
-    .values(dates.map((date) => ({ timeOffId: id, date, amount: "1" })))
+    .values(
+      dates.map((date) => ({ timeOffId: id, date, amount: "1", minutes: 480 })),
+    )
     .execute();
 }
 
@@ -1708,6 +1711,7 @@ describe("the Start date and the Leaving date", () => {
           timeOffId: id,
           date,
           amount: "1",
+          minutes: 480,
         })),
       )
       .execute();

@@ -1040,6 +1040,7 @@ describe("Counted days for Balances", () => {
         timeOffId: "01KH00000000000000000000E1",
         date: "2026-12-29",
         amount: "1",
+        minutes: 480,
       })
       .execute();
 
@@ -1290,7 +1291,12 @@ describe("Open Absence", () => {
     await owner
       .insertInto("timeOffDays")
       .values(
-        days.map(([date, amount]) => ({ timeOffId: row.id, date, amount })),
+        days.map(([date, amount]) => ({
+          timeOffId: row.id,
+          date,
+          amount,
+          minutes: Number(amount) * 480,
+        })),
       )
       .execute();
   }
@@ -1341,20 +1347,13 @@ describe("Open Absence", () => {
       state: "approved",
       date,
       amount: 1,
-    });
-    // Rows written as the server a deploy behind wrote them have no
-    // minutes: a Balance in hours counts them at the Standard day.
-    const sickWritten = (date: string, amount = 1) => ({
-      typeId: sickness.id,
-      state: "recorded",
-      date,
-      amount,
+      minutes: 480,
     });
     expect(
       await data.standingDays(catalina.id, "2026-06-02", "2026-06-30", today),
     ).toEqual([
-      sickWritten("2026-06-02"),
-      sickWritten("2026-06-03", 0.5),
+      sick("2026-06-02"),
+      sick("2026-06-03", 0.5),
       sick("2026-06-04"),
       sick("2026-06-05"),
       sick("2026-06-08"),
@@ -1774,6 +1773,7 @@ describe("who's off among Workers", () => {
           timeOffId: "01KH00000000000000000000K1",
           date,
           amount: "1",
+          minutes: 480,
         })),
       )
       .execute();

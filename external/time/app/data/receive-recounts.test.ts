@@ -405,19 +405,12 @@ describe("a Holiday Country-year", () => {
     ]);
   });
 
-  it("rewrites both figures of the days to come, minutes too, even on rows the server a deploy behind wrote", async () => {
+  it("rewrites both figures of the days to come, minutes too", async () => {
     const ada = await heldWorker({ country: "MK" });
     // Monday 6 in the afternoon to Friday 10 July.
     const leave = await asked(ada.id, "2026-07-06", "2026-07-10", annual.id, {
       startsAfternoon: true,
     });
-    // As the server a deploy behind wrote them: with no minutes.
-    await owner
-      .updateTable("timeOffDays")
-      .set({ minutes: null })
-      .where("timeOffId", "=", leave.id)
-      .execute();
-
     await receiveHolidays("MK", 2026, 1, [holiday("2026-07-08")]);
 
     expect(

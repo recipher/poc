@@ -35,13 +35,11 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import {
-  standardDayMinutes,
   workingCalendarOf,
   type WorkingCalendar,
 } from "../lib/working-days.ts";
 import { readPoliciesInUse } from "./policies-in-use.server.ts";
-import { minutesOrStandard } from "../lib/units.ts";
-import { createTimeData, standardDaysOf } from "./workers.server.ts";
+import { createTimeData } from "./workers.server.ts";
 
 /** Time off as the pages show it, with its Type's name and Family. */
 export interface TimeOff {
@@ -302,40 +300,22 @@ export async function calendarFor(
   return input && workingCalendarOf(input);
 }
 
-/**
- * The counted days of the Time off with `id`, as numbers. A row the
- * server a deploy behind wrote has no minutes: it has its amount × the
- * Worker's Standard day (`minutesOrStandard`), as the backfill gives it.
- */
+/** The counted days of the Time off with `id`, as numbers. */
 export async function countedOf(
   on: Kysely<DB>,
   id: string,
 ): Promise<CountedDay[]> {
-  const rows = await on
-    .selectFrom("timeOffDays")
-    .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
-    .select([
-      "timeOffDays.date",
-      "timeOffDays.amount",
-      "timeOffDays.minutes",
-      "timeOff.workerId",
-    ])
-    .where("timeOffDays.timeOffId", "=", id)
-    .orderBy("timeOffDays.date")
-    .execute();
-  const unwritten = rows.find(({ minutes }) => minutes === null);
-  const standardDay = unwritten
-    ? ((await standardDaysOf(on, [unwritten.workerId])).get(
-        unwritten.workerId,
-      ) ?? standardDayMinutes)
-    : standardDayMinutes;
-  return rows.map(({ date, amount, minutes }) => ({
+  return (
+    await on
+      .selectFrom("timeOffDays")
+      .select(["date", "amount", "minutes"])
+      .where("timeOffId", "=", id)
+      .orderBy("date")
+      .execute()
+  ).map(({ date, amount, minutes }) => ({
     date,
     amount: Number(amount),
-    minutes: minutesOrStandard(
-      { amount: Number(amount), minutes },
-      standardDay,
-    ),
+    minutes,
   }));
 }
 

@@ -18,8 +18,6 @@ import {
 } from "../lib/arrivals.ts";
 import type { ArrivalSetting } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
-import { standardDayMinutes } from "../lib/working-days.ts";
-import { standardDaysOf } from "./workers.server.ts";
 
 /** The record kind of an Arrival's History. */
 export const arrivalRecord = "arrival";
@@ -118,8 +116,6 @@ export async function readArrivals(
     .execute();
   if (rows.length === 0) return [];
   const ids = rows.map(({ id }) => id);
-  const standardDay =
-    (await standardDaysOf(on, [workerId])).get(workerId) ?? standardDayMinutes;
   const [types, standing, sums, adjustments] = await Promise.all([
     on
       .selectFrom("arrivalTypes")
@@ -149,16 +145,7 @@ export async function readArrivals(
         "timeOff.state",
         eb("timeOffDays.date", "<", today).as("gone"),
         eb.fn.sum<string>("timeOffDays.amount").as("amount"),
-        // A row the server a deploy behind wrote has none: the Worker's
-        // Standard day's, as the backfill gives it.
-        eb.fn
-          .sum<string>(
-            eb.fn.coalesce(
-              "timeOffDays.minutes",
-              sql<number>`round(time_off_days.amount * ${standardDay})`,
-            ),
-          )
-          .as("minutes"),
+        eb.fn.sum<string>("timeOffDays.minutes").as("minutes"),
       ])
       .where("timeOff.arrivalId", "in", ids)
       .where("timeOff.state", "in", standingStates)

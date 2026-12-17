@@ -12,13 +12,8 @@ import type { LeaveYearBounds } from "../lib/leave-year.ts";
 import type { CoveringProtector, PassingPart } from "../lib/protected-days.ts";
 import { countTimeOff } from "../lib/time-off.ts";
 import type { DayUnit } from "../lib/policies.ts";
-import {
-  standardDayMinutes,
-  type WorkingCalendar,
-} from "../lib/working-days.ts";
+import { type WorkingCalendar } from "../lib/working-days.ts";
 import { calendarFor } from "./time-off-core.server.ts";
-import { minutesOrStandard } from "../lib/units.ts";
-import { standardDaysOf } from "./workers.server.ts";
 
 /** A part as stored, with whose Carry-over it is. */
 export type StoredPart = ProtectedPart & { id: string; carryOverId: string };
@@ -190,14 +185,12 @@ export async function coveredBy(
     ]),
   );
   if (typeIds.length === 0) return covered;
-  const standardDay =
-    (await standardDaysOf(trx, [workerId])).get(workerId) ?? standardDayMinutes;
   for (const day of days) {
     if (day.date < bounds.start || day.date > bounds.end) continue;
     const entry = covered.get(day.typeId);
     if (!entry) continue;
     entry.inDays += day.amount;
-    entry.minutes.inDays += minutesOrStandard(day, standardDay);
+    entry.minutes.inDays += day.minutes;
   }
   const arrivalLeave = await trx
     .selectFrom("timeOff")
@@ -236,10 +229,7 @@ export async function coveredBy(
     for (const { typeId, amount, minutes } of counted) {
       const entry = covered.get(typeId)!;
       entry.inDays += Number(amount);
-      entry.minutes.inDays += minutesOrStandard(
-        { amount: Number(amount), minutes },
-        standardDay,
-      );
+      entry.minutes.inDays += minutes;
     }
   }
   const inWeeks = arrivalLeave.filter(({ unit }) => unit === "weeks");

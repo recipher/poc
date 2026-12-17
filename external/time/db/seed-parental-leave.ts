@@ -58,7 +58,7 @@ async function noParentalLeaveYet(db: Kysely<DB>) {
   const perArrival = await db
     .selectFrom("policyTypes")
     .select("policyId")
-    .where("arrivalUnit", "is not", null)
+    .where("windowOpensWeeks", "is not", null)
     .limit(1)
     .executeTakeFirst();
   if (perArrival) return false;

@@ -402,11 +402,8 @@ export interface StandingDay {
   date: string;
   /** 0.5 or 1. */
   amount: number;
-  /**
-   * Its minutes, its length or half of it, which a Balance in hours sums;
-   * where not given, its amount × a Standard day's.
-   */
-  minutes?: number;
+  /** Its minutes, its length or half of it, which a Balance in hours sums. */
+  minutes: number;
 }
 
 /**
@@ -490,14 +487,14 @@ export function balancesOf({
   /** Their Holidays, where they float into a Type (`floatingOf`). */
   floatingInto?: FloatingInto;
   /**
-   * Their Standard day, in minutes: how long a Floating Holiday is, and a
-   * day given without its minutes, in a Type counted in hours.
+   * Their Standard day, in minutes: how long a Floating Holiday is, in a
+   * Type counted in hours.
    */
   standardDay?: number;
   /**
    * Their Working patterns, which with `standardDay` give the average
-   * working day that Adjustments, Carry-overs and counted days without
-   * their minutes in the other unit are converted at, and, with their
+   * working day that Adjustments and Carry-overs in the other unit are
+   * converted at, and, with their
    * `fullTimeWeek` (`proRateByOf`), pro-rate each Type that counts per
    * Leave year and doesn't say not. Without a Full-time week, nothing is
    * pro-rated by pattern.
@@ -520,7 +517,7 @@ export function balancesOf({
     if (!counting) return [];
     const unit = counting.unit ?? "days";
     // Each day as its unit counts it.
-    const counted = dayInUnit(unit, standardDay);
+    const counted = dayInUnit(unit);
     const own = days.filter(({ typeId }) => typeId === type.id).map(counted);
     const carried = carryOvers
       .filter(({ typeId }) => typeId === type.id)
@@ -712,19 +709,16 @@ export interface Pots {
 export function leavesOf(
   balances: readonly Balance[],
   typeId: string,
-  counted: readonly { date: string; amount: number; minutes?: number }[],
-  {
-    awaiting = false,
-    standardDay = standardDayMinutes,
-  }: { awaiting?: boolean; standardDay?: number } = {},
+  counted: readonly { date: string; amount: number; minutes: number }[],
+  { awaiting = false }: { awaiting?: boolean } = {},
 ): Leaves[] {
   const leaves: Leaves[] = [];
   for (const balance of balances) {
     if (balance.type.id !== typeId) continue;
     const { start, end } = balance.bounds;
     const { unit } = balance;
-    // In hours, each day's minutes, an old one's at the Standard day.
-    const inUnit = counted.map(dayInUnit(unit, standardDay));
+    // In hours, each day's minutes.
+    const inUnit = counted.map(dayInUnit(unit));
     const days = inUnit
       .filter(({ date }) => date >= start && date <= end)
       .reduce((total, { amount }) => total + amount, 0);
@@ -901,17 +895,16 @@ function potsOf(
 export function carriedUsedText(
   balances: readonly Balance[],
   typeId: string,
-  counted: readonly { date: string; amount: number; minutes?: number }[],
+  counted: readonly { date: string; amount: number; minutes: number }[],
   days: readonly StandingDay[],
   today: string,
-  standardDay = standardDayMinutes,
 ): string[] {
   return balances.flatMap(({ type, bounds, entitlement, unit }) => {
     if (type.id !== typeId) return [];
     const within = ({ date }: { date: string }) =>
       date >= bounds.start && date <= bounds.end;
     // Each day as the Balance's unit counts it: in hours, its minutes.
-    const inUnit = dayInUnit(unit, standardDay);
+    const inUnit = dayInUnit(unit);
     const daysText = (amount: number) => amountText(amount, unit);
     // The year's Standing days without the request's: its own days taken
     // off, as negative amounts the use sums.
@@ -921,7 +914,7 @@ export function carriedUsedText(
         typeId,
         date,
         amount: -amount,
-        ...(minutes === undefined ? {} : { minutes: -minutes }),
+        minutes: -minutes,
       })),
     ].map(inUnit);
     const { carryOvers = [], uses = [], partUses } = entitlement;

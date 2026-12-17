@@ -137,12 +137,6 @@ export const arrivalUnits = ["weeks", "days", "hours"] as const;
 /** The unit a Type counted per Arrival counts in. */
 export type ArrivalUnit = (typeof arrivalUnits)[number];
 
-/**
- * A per-Arrival unit as `policy_types.arrival_unit` still holds it until
- * the contract drops it: a Type in hours reads as Working days.
- */
-export type StoredArrivalUnit = Exclude<ArrivalUnit, "hours">;
-
 /** What a Window's close after an Arrival's date is counted in. */
 export const windowCloseUnits = ["weeks", "months", "years"] as const;
 

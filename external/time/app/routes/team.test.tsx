@@ -788,6 +788,7 @@ describe("a Worker's year in Team", () => {
         timeOffId: "01KZ0000000000000000000CC2",
         date: "2026-01-19",
         amount: "1",
+        minutes: 480,
       })
       .execute();
     renderAt(`/team/${camille.id}/2026`, data, {
@@ -1050,7 +1051,7 @@ describe("a Worker's year in Team", () => {
       .execute();
     await owner
       .insertInto("timeOffDays")
-      .values({ timeOffId: id, date: "2026-03-02", amount: "1" })
+      .values({ timeOffId: id, date: "2026-03-02", amount: "1", minutes: 480 })
       .execute();
 
     renderAt(
@@ -1452,7 +1453,14 @@ describe("deciding and recording with carried days", () => {
       .execute();
     await owner
       .insertInto("timeOffDays")
-      .values(dates.map((date) => ({ timeOffId: id, date, amount: "1" })))
+      .values(
+        dates.map((date) => ({
+          timeOffId: id,
+          date,
+          amount: "1",
+          minutes: 480,
+        })),
+      )
       .execute();
   }
 

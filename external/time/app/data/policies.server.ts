@@ -44,7 +44,6 @@ import {
   type LeaveYear,
   type PolicyEntry,
   type Protector,
-  type StoredArrivalUnit,
   type Timesheet,
   type TimesheetState,
   type Type,
@@ -598,7 +597,6 @@ interface StoredCounting {
   carryOverCapMinutes: number | null;
   carryOverExpiryMonths: number | null;
   carryOverDeficit: boolean;
-  arrivalUnit: StoredArrivalUnit | null;
   arrivalAllowance: string | null;
   arrivalAllowanceMinutes: number | null;
   arrivalAllowanceSeveral: string | null;
@@ -612,7 +610,6 @@ interface StoredCounting {
 
 /** The per-Arrival columns of a row that doesn't count per Arrival. */
 const noArrival = {
-  arrivalUnit: null,
   arrivalAllowance: null,
   arrivalAllowanceMinutes: null,
   arrivalAllowanceSeveral: null,
@@ -649,8 +646,7 @@ const storedAmount = (unit: Unit, value: number | null) =>
  * its own, or `null` to inherit, its amounts then in `inherited`, the unit
  * the layers above come to. A Type
  * counted per Arrival always needs approval and is backdated without limit
- * (its Window limits it), and its row says it doesn't count, so the server
- * a deploy behind reads it safely, in hours as Working days.
+ * (its Window limits it), and its row says it doesn't count.
  */
 function storedSettings(
   { approval, backdating, counting }: TypeSettings,
@@ -703,7 +699,6 @@ function storedSettings(
           allowance: null,
           allowanceMinutes: null,
           ...noCarryOverColumns,
-          arrivalUnit: setting.unit === "hours" ? "days" : setting.unit,
           arrivalAllowance: allowed.days,
           arrivalAllowanceMinutes: allowed.minutes,
           arrivalAllowanceSeveral: several.days,
@@ -774,7 +769,6 @@ function changeValueOf(
     carryOverCapMinutes,
     carryOverExpiryMonths,
     carryOverDeficit,
-    arrivalUnit,
     arrivalAllowance,
     arrivalAllowanceMinutes,
     arrivalAllowanceSeveral,
@@ -791,12 +785,13 @@ function changeValueOf(
   // amounts in minutes.
   const inHours =
     unit === "hours" || (unit === null && counts && allowance === null);
+  const perArrival = windowOpensWeeks !== null;
   return {
     approval,
     backdating,
     backdatingDays,
     counts,
-    ...(arrivalUnit === null && unit !== null && { unit }),
+    ...(!perArrival && unit !== null && { unit }),
     allowance: numberOf(allowance),
     ...(inHours && counts && { allowanceMinutes }),
     carryOverCap: numberOf(carryOverCap),
@@ -805,10 +800,11 @@ function changeValueOf(
     carryOverDeficit,
     // Only a Type counted per Arrival has these, so a Change of any other
     // reads as it did before there were any.
-    ...(arrivalUnit === null
+    ...(!perArrival
       ? {}
       : {
-          arrivalUnit,
+          // As Changes have held it from before there were hours.
+          arrivalUnit: unit === "weeks" ? "weeks" : "days",
           arrivalAllowance: numberOf(arrivalAllowance),
           arrivalAllowanceForSeveral: numberOf(arrivalAllowanceSeveral),
           ...(inHours && {

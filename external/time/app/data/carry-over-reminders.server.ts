@@ -378,7 +378,7 @@ async function unusedOf(
     ]);
   const ofType = days
     .filter((day) => day.typeId === typeId)
-    .map(dayInUnit(unit, standardDay));
+    .map(dayInUnit(unit));
   const holidays = held.get(workerId);
   const floatingInto = holidays && floatingOf(policy, holidays);
   const entitlement = entitlementOf({

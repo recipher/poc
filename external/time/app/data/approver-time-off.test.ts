@@ -124,7 +124,12 @@ async function written(
     await owner
       .insertInto("timeOffDays")
       .values(
-        days.map(([date, amount]) => ({ timeOffId: row.id, date, amount })),
+        days.map(([date, amount]) => ({
+          timeOffId: row.id,
+          date,
+          amount,
+          minutes: Number(amount) * 480,
+        })),
       )
       .execute();
   }

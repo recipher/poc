@@ -166,10 +166,7 @@ export async function requestsToDecideOf(
         counts,
         ...leavesText(
           request.typeName,
-          leavesOf(balances, request.typeId, counted, {
-            awaiting: true,
-            standardDay: policy.standardDay.minutes,
-          }),
+          leavesOf(balances, request.typeId, counted, { awaiting: true }),
         ),
         carriedUsed: carriedUsedText(
           balances,
@@ -177,7 +174,6 @@ export async function requestsToDecideOf(
           counted,
           days,
           today,
-          policy.standardDay.minutes,
         ),
         clash,
       };

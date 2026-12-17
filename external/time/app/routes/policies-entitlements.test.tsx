@@ -371,7 +371,9 @@ async function recorded(workerId: string, id: string, dates: string[]) {
     .execute();
   await owner
     .insertInto("timeOffDays")
-    .values(dates.map((date) => ({ timeOffId: id, date, amount: "1" })))
+    .values(
+      dates.map((date) => ({ timeOffId: id, date, amount: "1", minutes: 480 })),
+    )
     .execute();
 }
 

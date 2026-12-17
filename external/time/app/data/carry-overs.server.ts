@@ -740,7 +740,7 @@ export async function fixCarryOversAgain(
           day.date >= bounds.start &&
           day.date <= bounds.end,
       )
-      .map(dayInUnit(unit, standardDay));
+      .map(dayInUnit(unit));
     // Less the Lapse of what was carried into it, as `balancesOf` counts
     // it when the Carry-over is first made.
     const proRateBy = proRateByFor(was.typeId);

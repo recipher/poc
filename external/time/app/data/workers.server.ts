@@ -121,44 +121,6 @@ async function calendarPolicy(
   };
 }
 
-/**
- * How long the Standard day in force is for each of the Workers with
- * `workerIds`, by id, from their Effective Policy (`resolveStandardDay`),
- * read on `on`: the day a counted day written without its minutes is
- * worth, as the contract's backfill fills them. A Worker Time doesn't hold
- * has none.
- */
-export async function standardDaysOf(
-  on: Kysely<DB>,
-  workerIds: readonly string[],
-): Promise<Map<string, number>> {
-  if (workerIds.length === 0) return new Map();
-  const workers = await on
-    .selectFrom("workerCopies")
-    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-    .select([
-      "workerCopies.id",
-      "workerCopies.country",
-      "workerCopies.accountId",
-      "accountCopies.archived as accountArchived",
-    ])
-    .where("workerCopies.id", "=", sql<string>`any(${[...workerIds]}::text[])`)
-    .execute();
-  const policies = await readPoliciesInUse(on);
-  return new Map(
-    workers.map(({ id, country, accountId, accountArchived }) => [
-      id,
-      resolveStandardDay(
-        stackOf(policies, {
-          country,
-          accountId,
-          accountArchived: accountArchived ?? false,
-        }),
-      ).minutes,
-    ]),
-  );
-}
-
 /** Time's `TimeData` on `db`, as `time_app`. */
 export function createTimeData(db: Kysely<DB>) {
   return {

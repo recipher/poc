@@ -369,6 +369,7 @@ describe("An Entitlement's sum", () => {
         state: "recorded" as const,
         date: "2026-02-02",
         amount: 1,
+        minutes: 480,
       },
     ];
     expect(
@@ -438,13 +439,55 @@ const types = [
 
 /** Counted days of Standing Time off across the end of 2026. */
 const days = [
-  { typeId: "annual", state: "recorded", date: "2026-03-30", amount: 1 },
-  { typeId: "annual", state: "approved", date: "2026-06-12", amount: 1 },
-  { typeId: "annual", state: "approved", date: "2026-06-15", amount: 0.5 },
-  { typeId: "annual", state: "approved", date: "2026-12-31", amount: 1 },
-  { typeId: "annual", state: "requested", date: "2026-12-30", amount: 1 },
-  { typeId: "annual", state: "requested", date: "2027-01-04", amount: 1 },
-  { typeId: "sickness", state: "recorded", date: "2026-06-01", amount: 1 },
+  {
+    typeId: "annual",
+    state: "recorded",
+    date: "2026-03-30",
+    amount: 1,
+    minutes: 480,
+  },
+  {
+    typeId: "annual",
+    state: "approved",
+    date: "2026-06-12",
+    amount: 1,
+    minutes: 480,
+  },
+  {
+    typeId: "annual",
+    state: "approved",
+    date: "2026-06-15",
+    amount: 0.5,
+    minutes: 240,
+  },
+  {
+    typeId: "annual",
+    state: "approved",
+    date: "2026-12-31",
+    amount: 1,
+    minutes: 480,
+  },
+  {
+    typeId: "annual",
+    state: "requested",
+    date: "2026-12-30",
+    amount: 1,
+    minutes: 480,
+  },
+  {
+    typeId: "annual",
+    state: "requested",
+    date: "2027-01-04",
+    amount: 1,
+    minutes: 480,
+  },
+  {
+    typeId: "sickness",
+    state: "recorded",
+    date: "2026-06-01",
+    amount: 1,
+    minutes: 480,
+  },
 ] as const;
 
 describe("A Worker's Balances with Adjustments", () => {
@@ -715,6 +758,7 @@ describe("A Worker's Balances at the Leave year's end", () => {
       state: "approved" as const,
       date,
       amount: 1,
+      minutes: 480,
     });
     const [annual2026] = balancesOf({
       leaveYear: { day: 1, month: 1 },
@@ -881,9 +925,9 @@ describe("What a request leaves", () => {
   it("is each Leave year's Balance less the days it counts there, in date order", () => {
     expect(
       leavesOf(balances, "annual", [
-        { date: "2026-12-29", amount: 1 },
-        { date: "2027-01-05", amount: 0.5 },
-        { date: "2027-01-06", amount: 1 },
+        { date: "2026-12-29", amount: 1, minutes: 480 },
+        { date: "2027-01-05", amount: 0.5, minutes: 240 },
+        { date: "2027-01-06", amount: 1, minutes: 480 },
       ]),
     ).toEqual([
       { year: 2026, bounds: balances[0]!.bounds, days: 1, left: 19.5, more: 0 },
@@ -899,7 +943,9 @@ describe("What a request leaves", () => {
 
   it("says how much more it is than what's left", () => {
     expect(
-      leavesOf(balances, "lieu", [{ date: "2026-12-29", amount: 1 }]),
+      leavesOf(balances, "lieu", [
+        { date: "2026-12-29", amount: 1, minutes: 480 },
+      ]),
     ).toEqual([
       { year: 2026, bounds: balances[1]!.bounds, days: 1, left: -1, more: 1 },
     ]);
@@ -915,16 +961,27 @@ describe("What a request leaves", () => {
         startDate: "2020-03-01",
         days: [
           ...days,
-          { typeId: "lieu", state: "requested", date: "2026-12-29", amount: 1 },
+          {
+            typeId: "lieu",
+            state: "requested",
+            date: "2026-12-29",
+            amount: 1,
+            minutes: 480,
+          },
         ],
         today: "2026-06-15",
       }),
     );
 
     expect(
-      leavesOf(awaiting, "lieu", [{ date: "2026-12-29", amount: 1 }], {
-        awaiting: true,
-      }),
+      leavesOf(
+        awaiting,
+        "lieu",
+        [{ date: "2026-12-29", amount: 1, minutes: 480 }],
+        {
+          awaiting: true,
+        },
+      ),
     ).toEqual([
       { year: 2026, bounds: awaiting[1]!.bounds, days: 1, left: -1, more: 1 },
     ]);
@@ -932,10 +989,14 @@ describe("What a request leaves", () => {
 
   it("is nothing for a Type that doesn't count, or a Leave year without its Balance", () => {
     expect(
-      leavesOf(balances, "sickness", [{ date: "2026-12-29", amount: 1 }]),
+      leavesOf(balances, "sickness", [
+        { date: "2026-12-29", amount: 1, minutes: 480 },
+      ]),
     ).toEqual([]);
     expect(
-      leavesOf(balances, "annual", [{ date: "2028-01-04", amount: 1 }]),
+      leavesOf(balances, "annual", [
+        { date: "2028-01-04", amount: 1, minutes: 480 },
+      ]),
     ).toEqual([]);
   });
 });
@@ -957,8 +1018,8 @@ describe("What a request leaves of carried days", () => {
   it("says what each pot goes from and to, carried days first", () => {
     expect(
       leavesOf(balances, "annual", [
-        { date: "2026-03-02", amount: 1 },
-        { date: "2026-03-03", amount: 1 },
+        { date: "2026-03-02", amount: 1, minutes: 480 },
+        { date: "2026-03-03", amount: 1, minutes: 480 },
       ])[0]!.pots,
     ).toEqual({
       carried: [
@@ -977,8 +1038,8 @@ describe("What a request leaves of carried days", () => {
   it("takes days after the expiry date from this year's", () => {
     expect(
       leavesOf(balances, "annual", [
-        { date: "2026-03-31", amount: 1 },
-        { date: "2026-04-01", amount: 1 },
+        { date: "2026-03-31", amount: 1, minutes: 480 },
+        { date: "2026-04-01", amount: 1, minutes: 480 },
       ])[0]!.pots,
     ).toEqual({
       carried: [
@@ -1005,10 +1066,14 @@ describe("What a request leaves of carried days", () => {
       carryOvers: [carryOver(5, 25, 3)],
     });
     expect(
-      leavesOf(expired, "annual", [{ date: "2026-07-01", amount: 1 }])[0],
+      leavesOf(expired, "annual", [
+        { date: "2026-07-01", amount: 1, minutes: 480 },
+      ])[0],
     ).not.toHaveProperty("pots");
     expect(
-      leavesOf(balances, "annual", [{ date: "2027-01-05", amount: 1 }])[0],
+      leavesOf(balances, "annual", [
+        { date: "2027-01-05", amount: 1, minutes: 480 },
+      ])[0],
     ).not.toHaveProperty("pots");
   });
 
@@ -1023,15 +1088,22 @@ describe("What a request leaves of carried days", () => {
       carryOvers: [carryOver(1, 25, 3)],
     });
     expect(
-      leavesOf(inUse, "annual", [{ date: "2026-03-02", amount: 1 }])[0],
+      leavesOf(inUse, "annual", [
+        { date: "2026-03-02", amount: 1, minutes: 480 },
+      ])[0],
     ).not.toHaveProperty("pots");
   });
 
   it("has no pots for a request already awaiting a decision", () => {
     expect(
-      leavesOf(balances, "annual", [{ date: "2026-12-30", amount: 1 }], {
-        awaiting: true,
-      })[0],
+      leavesOf(
+        balances,
+        "annual",
+        [{ date: "2026-12-30", amount: 1, minutes: 480 }],
+        {
+          awaiting: true,
+        },
+      )[0],
     ).not.toHaveProperty("pots");
   });
 });
@@ -1049,20 +1121,22 @@ describe("The carried days a request awaiting a decision uses", () => {
       carryOvers: [carryOver(5, 25, 3)],
     });
   const request = [
-    { date: "2026-03-02", amount: 1 },
-    { date: "2026-03-03", amount: 1 },
+    { date: "2026-03-02", amount: 1, minutes: 480 },
+    { date: "2026-03-03", amount: 1, minutes: 480 },
   ];
   const requested = request.map(({ date, amount }) => ({
     typeId: "annual",
     state: "requested" as const,
     date,
     amount,
+    minutes: amount * 480,
   }));
   const approved = (date: string): StandingDay => ({
     typeId: "annual",
     state: "approved",
     date,
     amount: 1,
+    minutes: 480,
   });
 
   it("says how many it uses that would otherwise lapse", () => {
@@ -1646,6 +1720,7 @@ describe("An Entitlement with Protected days", () => {
             state: "approved",
             date: "2026-01-19",
             amount: 1,
+            minutes: 480,
           },
         ],
         today,
@@ -1719,8 +1794,8 @@ describe("What a request leaves of Protected days", () => {
   it("takes from the days soonest to lapse, each up to its date, then this year's, then Protected days that outlast it", () => {
     expect(
       leavesOf(balancesWith(), "annual", [
-        { date: "2026-05-04", amount: 1 },
-        { date: "2026-05-05", amount: 1 },
+        { date: "2026-05-04", amount: 1, minutes: 480 },
+        { date: "2026-05-05", amount: 1, minutes: 480 },
       ])[0]!.pots,
     ).toEqual({
       carried: [
@@ -1744,7 +1819,7 @@ describe("What a request leaves of Protected days", () => {
     });
     expect(
       leavesOf(balancesWith(), "annual", [
-        { date: "2026-07-01", amount: 25 },
+        { date: "2026-07-01", amount: 25, minutes: 12000 },
       ])[0]!.pots,
     ).toMatchObject({
       thisYears: { days: 23, from: 23, to: 0 },
@@ -1763,8 +1838,8 @@ describe("What a request leaves of Protected days", () => {
 
   it("says each part's pot, and warns of those that will lapse", () => {
     const [leaves] = leavesOf(balancesWith(), "annual", [
-      { date: "2026-03-02", amount: 1 },
-      { date: "2026-07-01", amount: 24 },
+      { date: "2026-03-02", amount: 1, minutes: 480 },
+      { date: "2026-07-01", amount: 24, minutes: 11520 },
     ]);
     expect(leavesText("Annual leave", [leaves!])).toEqual({
       leaves: [
@@ -1782,8 +1857,8 @@ describe("What a request leaves of Protected days", () => {
 
   it("tells an Approver the Protected days a request uses that would otherwise lapse", () => {
     const request = [
-      { date: "2026-05-04", amount: 1 },
-      { date: "2026-05-05", amount: 1 },
+      { date: "2026-05-04", amount: 1, minutes: 480 },
+      { date: "2026-05-05", amount: 1, minutes: 480 },
     ];
     const standing: StandingDay[] = [
       ...days,
@@ -1792,6 +1867,7 @@ describe("What a request leaves of Protected days", () => {
         state: "requested" as const,
         date,
         amount,
+        minutes: amount * 480,
       })),
     ];
     expect(
