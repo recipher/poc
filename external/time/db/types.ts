@@ -115,6 +115,7 @@ export interface CarryOverGoLive {
 }
 
 export interface CarryOverProtectedDays {
+  carriedFrom: string | null;
   carryOverId: string;
   covered: Numeric | null;
   coveredInWeeks: Numeric | null;
@@ -125,7 +126,7 @@ export interface CarryOverProtectedDays {
   id: string;
   minutes: number | null;
   passing: boolean;
-  protectorTypeId: string;
+  protectorTypeId: string | null;
   remindedAt: Timestamp | null;
   unit: Generated<string>;
   useBy: string | null;

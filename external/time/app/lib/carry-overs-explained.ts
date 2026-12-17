@@ -13,6 +13,8 @@ import {
   type CarryOver,
   type ProtectedPart,
   amountsTextOf,
+  partLabelOf,
+  partSourceText,
 } from "./carry-overs.ts";
 import { addDays, dayMonthText, shortDayText } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
@@ -195,11 +197,11 @@ export function carryOverFixesOf(
   (carryOver.protectedDays ?? []).forEach((part, index) => {
     const lapsed = partUses[index];
     if (!lapsed || lapsed.lapse <= 0 || lapsed.expiryDate === null) return;
-    const protectedBy = `${daysText(lapsed.lapse)} protected by ${part.protectorName}`;
+    const protectedBy = `${daysText(lapsed.lapse)} ${partSourceText(part, carryOver)}`;
     fixes.push({
       label: `Give back the ${protectedBy} that lapsed on ${dayMonthText(lapsed.expiryDate)}`,
       days: lapsed.lapse,
-      reason: `${protectedBy}, carried over from ${year}, that lapsed on ${shortDayText(lapsed.expiryDate)}, given back.`,
+      reason: `${protectedBy}${part.protectorName === null ? "" : `, carried over from ${year}`}, that lapsed on ${shortDayText(lapsed.expiryDate)}, given back.`,
     });
   });
   if (writtenOff > 0) {
@@ -301,7 +303,7 @@ export function carryOverEntryText(
   sentences.push(
     ...(carryOver.protectedDays ?? [])
       .filter(({ days }) => days > 0)
-      .map(partText),
+      .map((part) => partText(part, carryOver.yearFirstDay)),
   );
   const when = history
     ? ` on ${shortDayText(history.madeAt.slice(0, 10))}`
@@ -345,14 +347,18 @@ export function carryOverEntryText(
   return sentences;
 }
 
-/** A part of a Carry-over's Protected days in a sentence. */
-function partText(part: ProtectedPart) {
+/**
+ * A part of a Carry-over beyond its Tiers in a sentence: Protected days,
+ * or days carried passing through, from the Leave year starting
+ * `yearFirstDay` where it doesn't say.
+ */
+function partText(part: ProtectedPart, yearFirstDay: string) {
   const useBy =
     part.useBy === null
       ? "kept for good"
       : `to use by ${shortDayText(part.useBy)}`;
   if (part.passing) {
-    return `Protected by ${part.protectorName}, passed through: ${daysText(part.days)}, ${useBy}.`;
+    return `${partLabelOf(part, { yearFirstDay })}, passed through: ${daysText(part.days)}, ${useBy}.`;
   }
   return `Protected by ${part.protectorName}: ${daysText(part.days)} of the ${daysText(part.covered ?? 0).replace(/days?$/, (unit) => `Working ${unit}`)} it covered, ${useBy}.`;
 }

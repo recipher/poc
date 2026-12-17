@@ -247,7 +247,9 @@ export async function remindCarryOvers(
       typeName: latest.typeName,
       lastDay: latest.useBy!,
       part: {
-        protectorTypeId: latest.protectorTypeId,
+        // Joined to its protecting Type: never days carried by the
+        // ordinary rule passing through, not yet reminded on their own.
+        protectorTypeId: latest.protectorTypeId!,
         protectorName: latest.protectorName,
       },
     });
@@ -424,7 +426,7 @@ async function unusedOf(
     protectorTypeId,
     useBy,
   }: {
-    protectorTypeId: string;
+    protectorTypeId: string | null;
     useBy: string | null;
   }) => protectorTypeId === part.protectorTypeId && useBy === lastDay;
   const partIndex = (inUnit.protectedDays ?? []).findIndex(isPart);
@@ -436,11 +438,7 @@ async function unusedOf(
     };
   }
   // It outlasts the year: what passes into the next, used there first.
-  const passing = passingOf(
-    entitlement.carryOvers ?? [],
-    entitlement.partUses,
-    bounds,
-  );
+  const passing = passingOf(entitlement.carryOvers ?? [], entitlement, bounds);
   const into: CarryOver = {
     ...inUnit,
     id: "next",

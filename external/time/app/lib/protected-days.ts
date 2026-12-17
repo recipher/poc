@@ -15,10 +15,18 @@ import {
 import type { LeaveYearBounds } from "./leave-year.ts";
 import type { CarryOverRule } from "./policies.ts";
 
-/** A part passing through from the Carry-over before, and its days unused. */
+/**
+ * A part passing through from the Carry-over before, Protected or carried
+ * by the ordinary rule, and its days unused.
+ */
 export interface PassingPart extends Pick<
   ProtectedPart,
-  "protectorTypeId" | "protectorName" | "expiryMonths" | "useBy" | "remindedAt"
+  | "protectorTypeId"
+  | "protectorName"
+  | "carriedFrom"
+  | "expiryMonths"
+  | "useBy"
+  | "remindedAt"
 > {
   unused: number;
 }
@@ -37,14 +45,18 @@ const longestFirst = (a: CoveringProtector, b: CoveringProtector) =>
   (b.expiryMonths ?? Infinity) - (a.expiryMonths ?? Infinity) ||
   (a.typeId < b.typeId ? -1 : a.typeId > b.typeId ? 1 : 0);
 
-/** The latest use-by date first, for good latest of all, then by Type. */
+/** `a` before `b`, none (`null`) first. */
+const ascending = (a: string | null, b: string | null) =>
+  a === b ? 0 : a === null ? -1 : b === null ? 1 : a < b ? -1 : 1;
+
+/**
+ * The latest use-by date first, for good latest of all, then the oldest
+ * year first, then those carried by the ordinary rule, then by Type.
+ */
 const latestFirst = (a: PassingPart, b: PassingPart) =>
   a.useBy === b.useBy
-    ? a.protectorTypeId < b.protectorTypeId
-      ? -1
-      : a.protectorTypeId > b.protectorTypeId
-        ? 1
-        : 0
+    ? ascending(a.carriedFrom ?? null, b.carriedFrom ?? null) ||
+      ascending(a.protectorTypeId, b.protectorTypeId)
     : a.useBy === null
       ? -1
       : b.useBy === null
@@ -89,6 +101,7 @@ export function fillCarryOver({
     ...[...passing].sort(latestFirst).map(({ unused, ...part }) => ({
       protectorTypeId: part.protectorTypeId,
       protectorName: part.protectorName,
+      carriedFrom: part.carriedFrom,
       passing: true,
       expiryMonths: part.expiryMonths,
       useBy: part.useBy,
@@ -128,6 +141,8 @@ interface Pot {
   anchor: string;
   days: number;
   expiryDate: string | null;
+  /** The first day of the Leave year its days were left in. */
+  carriedFrom: string;
   /** Where it goes: an ordinary Carry-over's, or a part of one. */
   at: { carryOver: number; part?: number };
 }
@@ -136,11 +151,11 @@ interface Pot {
  * How the Standing `days` of one Type in the Leave year `bounds` use
  * `carryOvers` into it, on `today` (ADR 0085): soonest to lapse first,
  * so the days carried that expire by the year's end, each up to its
- * date, the soonest first (an ordinary Carry-over's before a part's on the
- * same day); then the ordinary ones kept for good, as they always were;
+ * date, the soonest first (on the same day, the oldest year's first, an
+ * ordinary Carry-over's before a part's of the same year); then the ordinary ones kept for good, as they always were;
  * then the year's `own` days; then the days carried that outlast the year,
- * ordinary (ADR 0088) or Protected, the soonest first (an ordinary
- * Carry-over's first on the same day), which lapse nothing in it. Without
+ * ordinary (ADR 0088) or Protected, the soonest first (on the same
+ * day as before), which lapse nothing in it. Without
  * Protected days or ordinary days outlasting the year, each Carry-over's
  * use is `carriedUseOf`, as it always was.
  */
@@ -180,6 +195,7 @@ export function yearUsesOf({
         anchor: carryOver.anchor,
         days: carryOver.days,
         expiryDate: expiryDateOf(carryOver.anchor, carryOver.rule.expiryMonths),
+        carriedFrom: carryOver.yearFirstDay,
         at: { carryOver: index },
       });
     }
@@ -188,6 +204,7 @@ export function yearUsesOf({
         anchor: carryOver.anchor,
         days: part.days,
         expiryDate: part.useBy,
+        carriedFrom: part.carriedFrom ?? carryOver.yearFirstDay,
         at: { carryOver: index, part: partIndex },
       }),
     );
@@ -199,7 +216,8 @@ export function yearUsesOf({
       ? -1
       : (a.expiryDate ?? "9999-12-31") > (b.expiryDate ?? "9999-12-31")
         ? 1
-        : (a.at.part === undefined ? 0 : 1) - (b.at.part === undefined ? 0 : 1);
+        : ascending(a.carriedFrom, b.carriedFrom) ||
+          (a.at.part === undefined ? 0 : 1) - (b.at.part === undefined ? 0 : 1);
   const keptForGood = (pot: Pot) =>
     pot.expiryDate === null && pot.at.part === undefined;
   const lapsing = pots.filter(lapsesInYear).sort(byDate);

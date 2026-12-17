@@ -19,6 +19,7 @@ import {
   type CarryOverFix,
   type CarryOverHistory,
 } from "../lib/carry-overs-explained";
+import { partLabelOf } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
 import type { TypeEntitlement } from "../lib/entitlements";
 import type { LeaveYearBounds } from "../lib/leave-year";
@@ -202,7 +203,7 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
                 return [
                   <Entry
                     key={`${carryOver.id}-part-${partIndex}`}
-                    label={`Protected by ${part.protectorName}`}
+                    label={partLabelOf(part, carryOver)}
                     days={signed(part.days)}
                   />,
                   ...(partUse &&

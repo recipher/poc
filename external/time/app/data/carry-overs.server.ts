@@ -45,6 +45,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import {
   coveredBy,
   coveringOf,
+  partKeyOf,
   passingOf,
   readParts,
   type StoredPart,
@@ -236,11 +237,11 @@ const carryOverOf = (
       expiryMonths: tier.expiryMonths,
       deficitCarries: row.deficitCarries,
       protectedBy: (parts ?? [])
-        .filter(({ passing }) => !passing)
-        .map(({ protectorTypeId, expiryMonths }) => ({
-          typeId: protectorTypeId,
-          expiryMonths,
-        }))
+        .flatMap(({ passing, protectorTypeId, expiryMonths }) =>
+          passing || protectorTypeId === null
+            ? []
+            : [{ typeId: protectorTypeId, expiryMonths }],
+        )
         .sort((a, b) =>
           a.typeId < b.typeId ? -1 : a.typeId > b.typeId ? 1 : 0,
         ),
@@ -252,6 +253,7 @@ const carryOverOf = (
       amounts.days < 0
         ? amounts.days
         : tierParts.reduce((total, { days }) => total + days, 0),
+    ...(tier.remindedAt === null ? {} : { remindedAt: tier.remindedAt }),
     ...(parts && parts.length > 0 ? { protectedDays: parts.map(partOf) } : {}),
   };
 };
@@ -260,6 +262,7 @@ const carryOverOf = (
 const partOf = (part: ProtectedPart): ProtectedPart => ({
   protectorTypeId: part.protectorTypeId,
   protectorName: part.protectorName,
+  ...(part.carriedFrom === undefined ? {} : { carriedFrom: part.carriedFrom }),
   passing: part.passing,
   expiryMonths: part.expiryMonths,
   useBy: part.useBy,
@@ -505,7 +508,7 @@ async function makeWorkerCarryOvers(
       employed: true,
       passing: passingOf(
         balance.entitlement.carryOvers ?? [],
-        balance.entitlement.partUses,
+        balance.entitlement,
         bounds,
       ),
       protectors: coveringOf(rule.protectedBy, nameOf, covered, balance.unit),
@@ -542,7 +545,7 @@ async function makeWorkerCarryOvers(
       .returning([...carryOverColumns, "version"])
       .executeTakeFirst();
     if (!row) continue;
-    const parts = await writeParts(trx, row.id, balance.unit, filled.parts);
+    const parts = await writeParts(trx, row, balance.unit, filled.parts);
     await writeTierParts(trx, row.id, {
       unit: balance.unit,
       rule,
@@ -569,12 +572,10 @@ function sameParts(
   filled: readonly ProtectedPart[],
   stored: readonly StoredPart[],
 ): boolean {
-  const key = (part: ProtectedPart) =>
-    `${part.protectorTypeId}|${part.passing}|${part.useBy ?? ""}`;
-  const there = new Map(stored.map((part) => [key(part), part]));
+  const there = new Map(stored.map((part) => [partKeyOf(part), part]));
   for (const part of filled) {
-    const was = there.get(key(part));
-    there.delete(key(part));
+    const was = there.get(partKeyOf(part));
+    there.delete(partKeyOf(part));
     if (!was) {
       if (part.passing && part.days === 0) continue;
       return false;
@@ -622,6 +623,7 @@ const changeFieldsOf = (
             protectorTypeId: part.protectorTypeId,
             passing: part.passing,
             useBy: part.useBy,
+            ...(part.passing ? { carriedFrom: part.carriedFrom } : {}),
             ...(part.covered === undefined ? {} : { covered: part.covered }),
             days: part.days,
           })),
@@ -819,7 +821,7 @@ export async function fixCarryOversAgain(
       rule: proRatedRule(was.rule, entitlement, unit, row.capsProRatedPartYear),
       anchor: was.anchor,
       employed: employedOnAnchor,
-      passing: passingOf(entitlement.carryOvers ?? [], entitlement.partUses, {
+      passing: passingOf(entitlement.carryOvers ?? [], entitlement, {
         start: bounds.start,
         end: bounds.end,
       }).filter(({ unused }) => unused > 0),
@@ -864,7 +866,7 @@ export async function fixCarryOversAgain(
       .returning([...carryOverColumns, "version"])
       .executeTakeFirstOrThrow();
     const parts = partsChanged
-      ? await writeParts(trx, was.id, unit, filled.parts, storedParts)
+      ? await writeParts(trx, was, unit, filled.parts, storedParts)
       : storedParts.map(partOf);
     const tierParts = await writeTierParts(trx, was.id, {
       unit,

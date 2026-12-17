@@ -228,6 +228,15 @@ export async function up(db: Kysely<any>): Promise<void> {
       reminded_at
     from carry_overs
   `.execute(db);
+  // Checked now, not at commit: the migrator runs every pending migration
+  // in one transaction, and Postgres refuses to alter a table with
+  // checks still pending, as the next migration does.
+  await sql`set constraints carry_over_tier_parts_carry_sum immediate`.execute(
+    db,
+  );
+  await sql`set constraints carry_over_tier_parts_carry_sum deferred`.execute(
+    db,
+  );
 
   // Whether a Carry-over's caps were pro-rated for the part of its year
   // the Worker was employed, as well as by their Working patterns: false

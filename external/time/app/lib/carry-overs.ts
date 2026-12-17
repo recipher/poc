@@ -49,22 +49,38 @@ export interface CarryOver {
   /** The days carried by the ordinary rule, below nothing for a deficit carried. */
   days: number;
   /**
-   * Its Protected days (ADR 0085), a part for each protecting Type its
-   * rule names, even one that kept nothing, and each passing through from
-   * the Carry-over before, in the order they were filled. None for one
-   * made before them.
+   * When the Worker was reminded its days carried by the ordinary rule are
+   * about to lapse, an ISO timestamp, where it was read with them and
+   * they were.
+   */
+  remindedAt?: string | null;
+  /**
+   * Its parts beyond its Tiers: its Protected days (ADR 0085), a part for
+   * each protecting Type its rule names, even one that kept nothing, and
+   * the parts passing through from the Carry-over before, Protected or
+   * carried by the ordinary rule (ADR 0088), in the order they were
+   * filled. None for one made before them.
    */
   protectedDays?: readonly ProtectedPart[];
 }
 
 /**
- * A part of a Carry-over's Protected days (ADR 0085): days kept beyond the
- * cap for one protecting Type, with a use-by date of their own.
+ * A part of a Carry-over beyond its Tiers: Protected days (ADR 0085), kept
+ * beyond the cap for one protecting Type, with a use-by date of their own;
+ * or days carried by the ordinary rule into the Carry-over before that
+ * outlast its year, passing through with their date (ADR 0088), with no
+ * protecting Type.
  */
 export interface ProtectedPart {
-  protectorTypeId: string;
-  /** The protecting Type's name, its reason. */
-  protectorName: string;
+  /** The protecting Type, none for days carried by the ordinary rule. */
+  protectorTypeId: string | null;
+  /** The protecting Type's name, its reason: none for days carried by the ordinary rule. */
+  protectorName: string | null;
+  /**
+   * The first day of the Leave year its days were left in: its
+   * Carry-over's own year where not given.
+   */
+  carriedFrom?: string;
   /**
    * Whether it passed through from the Carry-over before, keeping its
    * use-by date, reason and reminded mark; otherwise newly Protected.
@@ -86,6 +102,27 @@ export interface ProtectedPart {
   /** When the Worker was reminded it's about to lapse, an ISO timestamp. */
   remindedAt: string | null;
 }
+
+/**
+ * Where a part of `carryOver` comes from, in lower case: "protected by
+ * Sickness", or for days carried by the ordinary rule passing through,
+ * the Leave year they were left in, "carried from 2026".
+ */
+export const partSourceText = (
+  part: Pick<ProtectedPart, "protectorName" | "carriedFrom">,
+  carryOver: Pick<CarryOver, "yearFirstDay">,
+) =>
+  part.protectorName === null
+    ? `carried from ${(part.carriedFrom ?? carryOver.yearFirstDay).slice(0, 4)}`
+    : `protected by ${part.protectorName}`;
+
+/** `partSourceText` as a label: "Protected by Sickness", "Carried from 2026". */
+export const partLabelOf = (
+  ...of: Parameters<typeof partSourceText>
+): string => {
+  const text = partSourceText(...of);
+  return `${text[0]!.toUpperCase()}${text.slice(1)}`;
+};
 
 /**
  * `carryOver` in `unit`, each of its amounts converted from the unit it
@@ -277,11 +314,17 @@ export interface YearEnd {
    * there are any.
    */
   protected?: number;
+  /**
+   * The days carried by the ordinary rule into the year that outlast it,
+   * which pass through beside them (ADR 0088), where there are any.
+   */
+  passing?: number;
 }
 
 /**
  * The figures of a year's end, what `left` comes to by `rule`, with
- * `kept` Protected days beside those `carried`.
+ * `kept` Protected days and `passing` days carried passing through beside
+ * those `carried`.
  */
 function yearEndOf(
   lastDay: string,
@@ -290,17 +333,19 @@ function yearEndOf(
   rule: CarryOverRule,
   ended: boolean,
   kept = 0,
+  passing = 0,
 ): YearEnd {
   return {
     lastDay,
     ended,
     left,
     carried,
-    lapse: left > 0 ? left - carried - kept : 0,
+    lapse: left > 0 ? left - carried - kept - passing : 0,
     deficitCarries: rule.deficitCarries,
     expiryDate:
       carried > 0 ? expiryDateOf(addDays(lastDay, 1), rule.expiryMonths) : null,
     ...(kept > 0 ? { protected: kept } : {}),
+    ...(passing > 0 ? { passing } : {}),
   };
 }
 
@@ -309,12 +354,15 @@ function yearEndOf(
  * of the parts that lapse by then (`lapsing`) and of those that outlast it
  * (`outlasting`), which pass through, and the Working days the rule's
  * protecting Types covered in it (`covered`), which its end would newly
- * protect.
+ * protect. Of the days carried by the ordinary rule, those that outlast
+ * it (`carried`, ADR 0088) pass through too; `lapsing` and `outlasting`
+ * count those that are parts, passing through from an earlier year.
  */
 export interface ProtectedAtEnd {
   lapsing: number;
   outlasting: number;
   covered: number;
+  carried?: number;
 }
 
 /**
@@ -334,28 +382,40 @@ export function forecastOf(
   if (!protectedAtEnd) {
     return yearEndOf(bounds.end, left, carriedOf(left, rule), rule, false);
   }
-  // Protected days that lapse by the end are gone; those that outlast it
-  // pass through first, then the newly Protected, then the ordinary rule
-  // carries what's left.
+  // Parts that lapse by the end are gone; those that outlast it, and the
+  // days carried that do, pass through first, then the newly Protected,
+  // then the ordinary rule carries what's left.
   const atEnd = left - protectedAtEnd.lapsing;
+  const passing = atEnd > 0 ? Math.min(protectedAtEnd.carried ?? 0, atEnd) : 0;
   const kept =
     atEnd > 0
-      ? Math.min(protectedAtEnd.outlasting + protectedAtEnd.covered, atEnd)
+      ? Math.min(
+          protectedAtEnd.outlasting + protectedAtEnd.covered,
+          atEnd - passing,
+        )
       : 0;
-  const carried = carriedOf(atEnd < 0 ? left : atEnd - kept, rule);
-  return yearEndOf(bounds.end, left, carried, rule, false, kept);
+  const carried = carriedOf(atEnd < 0 ? left : atEnd - kept - passing, rule);
+  return yearEndOf(bounds.end, left, carried, rule, false, kept, passing);
 }
 
-/** The year's end a stored Carry-over fixed: what it carried and what lapsed. */
-export const yearEndedOf = (carryOver: CarryOver): YearEnd =>
-  yearEndOf(
+/**
+ * The year's end a stored Carry-over fixed: what it carried and what
+ * lapsed, its Protected days and its days carried passing through apart.
+ */
+export const yearEndedOf = (carryOver: CarryOver): YearEnd => {
+  const passing = (carryOver.protectedDays ?? [])
+    .filter(({ protectorTypeId }) => protectorTypeId === null)
+    .reduce((total, { days }) => total + days, 0);
+  return yearEndOf(
     carryOver.yearLastDay,
     carryOver.leftOver,
     carryOver.days,
     carryOver.rule,
     true,
-    protectedTotalOf(carryOver),
+    protectedTotalOf(carryOver) - passing,
+    passing,
   );
+};
 
 /**
  * The first day of the Leave year `bounds`' last three months, when its

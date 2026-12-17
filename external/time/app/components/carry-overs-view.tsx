@@ -7,7 +7,7 @@ import { Link } from "react-router";
 
 import { signedText } from "../lib/balances";
 import { type DayUnit, hoursText } from "../lib/policies";
-import type { CarriedUse } from "../lib/carry-overs";
+import { type CarriedUse, partSourceText } from "../lib/carry-overs";
 import { missedOf } from "../lib/carry-overs-explained";
 import {
   type CarryOverFilter,
@@ -77,7 +77,7 @@ function UseBy({ row }: { row: CarryOverRow }) {
         if (part.days === 0) return null;
         return (
           <span
-            key={`${part.protectorTypeId}-${part.useBy}-${part.passing}`}
+            key={`${part.protectorTypeId}-${part.useBy}-${part.passing}-${part.carriedFrom}`}
             className="block"
           >
             {part.useBy === null
@@ -295,12 +295,12 @@ function CarryOverTableRow({
           .filter(({ days }) => days > 0)
           .map((part) => (
             <span
-              key={`${part.protectorTypeId}-${part.useBy}-${part.passing}`}
+              key={`${part.protectorTypeId}-${part.useBy}-${part.passing}-${part.carriedFrom}`}
               className="block"
             >
               <span className="font-medium">{signedText(part.days, unit)}</span>{" "}
               <span className="text-xs text-muted-foreground">
-                protected by {part.protectorName}
+                {partSourceText(part, carryOver)}
               </span>
             </span>
           ))}
@@ -327,7 +327,7 @@ function CarryOverTableRow({
               (typeId) =>
                 carryOver.protectedDays?.find(
                   ({ protectorTypeId }) => protectorTypeId === typeId,
-                )?.protectorName,
+                )?.protectorName ?? undefined,
             )}
           </span>
         )}

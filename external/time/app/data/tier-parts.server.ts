@@ -51,6 +51,8 @@ export interface TierPart {
   /** The last day its days may be used: none for good. */
   useBy: string | null;
   days: number;
+  /** When the Worker was reminded its days are about to lapse, an ISO timestamp. */
+  remindedAt: string | null;
 }
 
 /**
@@ -86,6 +88,7 @@ export async function readTierParts(
       expiryMonths: row.expiryMonths,
       useBy: row.useBy,
       days: inHours ? row.minutes! : Number(row.days),
+      remindedAt: row.remindedAt === null ? null : row.remindedAt.toISOString(),
     };
     parts.set(row.carryOverId, [...(parts.get(row.carryOverId) ?? []), part]);
   }
@@ -114,14 +117,17 @@ export async function writeTierParts(
   },
 ): Promise<TierPart[]> {
   const inHours = unit === "hours";
-  const parts = tiersOf(rule).map(({ cap, expiryMonths }, index): TierPart => ({
-    tier: index + 1,
-    cap,
-    expiryMonths,
-    useBy: expiryDateOf(anchor, expiryMonths),
-    days: Math.max(days, 0),
-  }));
-  for (const part of parts) {
+  const parts: TierPart[] = [];
+  for (const [index, { cap: tierCap, expiryMonths }] of tiersOf(
+    rule,
+  ).entries()) {
+    const part = {
+      tier: index + 1,
+      cap: tierCap,
+      expiryMonths,
+      useBy: expiryDateOf(anchor, expiryMonths),
+      days: Math.max(days, 0),
+    };
     const cap = part.cap === unlimited ? null : part.cap;
     const amounts = {
       unit,
@@ -133,13 +139,18 @@ export async function writeTierParts(
       days: inHours ? null : String(part.days),
       minutes: inHours ? part.days : null,
     };
-    await trx
+    const { remindedAt } = await trx
       .insertInto("carryOverTierParts")
       .values({ carryOverId, tier: part.tier, ...amounts })
       .onConflict((oc) =>
         oc.columns(["carryOverId", "tier"]).doUpdateSet(amounts),
       )
-      .execute();
+      .returning("remindedAt")
+      .executeTakeFirstOrThrow();
+    parts.push({
+      ...part,
+      remindedAt: remindedAt === null ? null : remindedAt.toISOString(),
+    });
   }
   return parts;
 }
