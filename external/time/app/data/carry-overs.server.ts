@@ -45,6 +45,11 @@ import {
   type StoredPart,
   writeParts,
 } from "./protected-days.server.ts";
+import {
+  readTierParts,
+  type TierPart,
+  writeTierParts,
+} from "./tier-parts.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { dayInUnit } from "../lib/units.ts";
@@ -194,14 +199,18 @@ function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
 }
 
 /**
- * A Carry-over, with whose it is, from its row and its Protected days'
- * `parts`: its rule's protecting Types are its newly Protected parts'.
+ * A Carry-over, with whose it is, from its row, its Protected days'
+ * `parts` and its `tierParts` (ADR 0088): its rule's protecting Types are
+ * its newly Protected parts', its cap and expiry its one Tier's, and its
+ * days carried what its Tier parts hold, or the deficit its row does.
  */
 const carryOverOf = (
   row: CarryOverRow,
-  parts: readonly ProtectedPart[] = [],
+  parts: readonly ProtectedPart[] | undefined,
+  tierParts: readonly TierPart[],
 ): CarryOver & { workerId: string } => {
   const amounts = amountsOf(row);
+  const tier = tierParts.find(({ tier }) => tier === 1)!;
   return {
     id: row.id,
     workerId: row.workerId,
@@ -211,10 +220,10 @@ const carryOverOf = (
     anchor: row.anchor,
     ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
     rule: {
-      cap: amounts.cap,
-      expiryMonths: row.expiryMonths,
+      cap: tier.cap,
+      expiryMonths: tier.expiryMonths,
       deficitCarries: row.deficitCarries,
-      protectedBy: parts
+      protectedBy: (parts ?? [])
         .filter(({ passing }) => !passing)
         .map(({ protectorTypeId, expiryMonths }) => ({
           typeId: protectorTypeId,
@@ -227,8 +236,11 @@ const carryOverOf = (
     allowance: amounts.allowance,
     ...floatingHolidaysOf(row),
     leftOver: amounts.leftOver,
-    days: amounts.days,
-    ...(parts.length > 0 ? { protectedDays: parts.map(partOf) } : {}),
+    days:
+      amounts.days < 0
+        ? amounts.days
+        : tierParts.reduce((total, { days }) => total + days, 0),
+    ...(parts && parts.length > 0 ? { protectedDays: parts.map(partOf) } : {}),
   };
 };
 
@@ -272,11 +284,14 @@ export async function readCarryOvers(
     .orderBy("anchor")
     .orderBy("typeId")
     .execute();
-  const parts = await readParts(
-    db,
-    rows.map(({ id }) => id),
+  const ids = rows.map(({ id }) => id);
+  const [parts, tierParts] = await Promise.all([
+    readParts(db, ids),
+    readTierParts(db, ids),
+  ]);
+  return rows.map((row) =>
+    carryOverOf(row, parts.get(row.id), tierParts.get(row.id)!),
   );
-  return rows.map((row) => carryOverOf(row, parts.get(row.id)));
 }
 
 /**
@@ -514,6 +529,12 @@ async function makeWorkerCarryOvers(
       .executeTakeFirst();
     if (!row) continue;
     const parts = await writeParts(trx, row.id, balance.unit, filled.parts);
+    await writeTierParts(trx, row.id, {
+      unit: balance.unit,
+      rule,
+      anchor,
+      days: filled.days,
+    });
     await addChange(trx, {
       record: carryOverRecord,
       kind: "added",
@@ -680,11 +701,14 @@ export async function fixCarryOversAgain(
       reads.workerPolicy(workerId),
       averageDaysOf(trx, workerId, today),
     ]);
-  const stored = await readParts(
-    trx,
-    rows.map(({ id }) => id),
+  const ids = rows.map(({ id }) => id);
+  const [stored, storedTiers] = await Promise.all([
+    readParts(trx, ids),
+    readTierParts(trx, ids),
+  ]);
+  const carryOvers = rows.map((row) =>
+    carryOverOf(row, stored.get(row.id), storedTiers.get(row.id)!),
   );
-  const carryOvers = rows.map((row) => carryOverOf(row, stored.get(row.id)));
   const recounting =
     cause === carryOverCauses.startDateChanged ||
     cause === carryOverCauses.leavingDateChanged;
@@ -826,6 +850,12 @@ export async function fixCarryOversAgain(
     const parts = partsChanged
       ? await writeParts(trx, was.id, unit, filled.parts, storedParts)
       : storedParts.map(partOf);
+    const tierParts = await writeTierParts(trx, was.id, {
+      unit,
+      rule: was.rule,
+      anchor: was.anchor,
+      days: carried,
+    });
     await addChange(trx, {
       record: carryOverRecord,
       kind: "edited",
@@ -834,7 +864,7 @@ export async function fixCarryOversAgain(
       before: changeFieldsOf(row, storedParts),
       after: changeFieldsOf(after, parts),
     });
-    carryOvers[index] = carryOverOf(after, parts);
+    carryOvers[index] = carryOverOf(after, parts, tierParts);
     if (carried !== was.days || protectedTotalOf(was) !== partsTotalOf(parts)) {
       changedIds.add(was.id);
     }

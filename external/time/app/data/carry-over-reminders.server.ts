@@ -17,7 +17,6 @@ import type { DB } from "../../db/types.ts";
 import { entitlementOf } from "../lib/balances.ts";
 import {
   type CarryOver,
-  expiryDateOf,
   nearExpiry,
   reminderLead,
 } from "../lib/carry-overs.ts";
@@ -96,8 +95,15 @@ export async function remindCarryOvers(
     "workerCopies.startDate",
     "workerCopies.leavingDate",
   ] as const;
+  // The days carried by the ordinary rule, as its one Tier part holds them
+  // (ADR 0088).
   const ordinary = await db
     .selectFrom("carryOvers")
+    .innerJoin("carryOverTierParts as tierPart", (join) =>
+      join
+        .onRef("tierPart.carryOverId", "=", "carryOvers.id")
+        .on("tierPart.tier", "=", 1),
+    )
     .innerJoin("workerCopies", "workerCopies.id", "carryOvers.workerId")
     .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
     .innerJoin("types", "types.id", "carryOvers.typeId")
@@ -107,20 +113,20 @@ export async function remindCarryOvers(
       "carryOvers.typeId",
       "types.name as typeName",
       "carryOvers.anchor",
-      "carryOvers.expiryMonths",
+      "tierPart.useBy",
       ...workerColumns,
       eb.fn
         .coalesce("accountCopies.archived", eb.val(false))
         .as("accountArchived"),
     ])
-    .where("carryOvers.remindedAt", "is", null)
+    .where("tierPart.remindedAt", "is", null)
     .where((eb) =>
       eb.or([
-        eb("carryOvers.days", ">", sql<string>`0`),
-        eb("carryOvers.minutes", ">", 0),
+        eb("tierPart.days", ">", sql<string>`0`),
+        eb("tierPart.minutes", ">", 0),
       ]),
     )
-    .where("carryOvers.expiryMonths", "is not", null)
+    .where("tierPart.useBy", "is not", null)
     // Days carried last at most 11 months into the year they count in.
     .where("carryOvers.anchor", "<=", today)
     .where("carryOvers.anchor", ">", addDays(today, -366))
@@ -213,8 +219,8 @@ export async function remindCarryOvers(
       : undefined;
   };
   const due: Candidate[] = ordinary.flatMap((row): Candidate[] => {
-    const lastDay = expiryDateOf(row.anchor, row.expiryMonths);
-    if (lastDay === null || !nearExpiry(lastDay, today)) return [];
+    const lastDay = row.useBy!;
+    if (!nearExpiry(lastDay, today)) return [];
     const worker = counting(row);
     if (!worker) return [];
     const { id: carryOverId, typeId, typeName } = row;
@@ -286,9 +292,10 @@ async function remindCarryOver(
         .where("part.useBy", "=", candidate.lastDay)
         .execute()
     : await trx
-        .selectFrom("carryOvers")
-        .select(["id", "remindedAt"])
-        .where("id", "=", candidate.carryOverId)
+        .selectFrom("carryOverTierParts")
+        .select(["carryOverId as id", "remindedAt"])
+        .where("carryOverId", "=", candidate.carryOverId)
+        .where("tier", "=", 1)
         .execute();
   if (chain.some(({ remindedAt }) => remindedAt !== null)) return false;
   const { unit, unused } = await unusedOf(trx, candidate, today);
@@ -318,6 +325,13 @@ async function remindCarryOver(
       .where("id", "=", sql<string>`any(${ids}::text[])`)
       .execute();
   } else {
+    // Its Tier part and, for the server a deploy behind, the Carry-over.
+    await trx
+      .updateTable("carryOverTierParts")
+      .set({ remindedAt: sql`now()` })
+      .where("carryOverId", "=", candidate.carryOverId)
+      .where("tier", "=", 1)
+      .execute();
     await trx
       .updateTable("carryOvers")
       .set({ remindedAt: sql`now()` })

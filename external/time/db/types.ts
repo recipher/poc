@@ -137,6 +137,7 @@ export interface CarryOvers {
   anchor: string;
   cap: Numeric | null;
   capMinutes: number | null;
+  capsProRatedPartYear: Generated<boolean>;
   days: Numeric | null;
   deficitCarries: boolean;
   expiryMonths: number | null;
@@ -156,6 +157,19 @@ export interface CarryOvers {
   workerId: string;
   yearFirstDay: string;
   yearLastDay: string;
+}
+
+export interface CarryOverTierParts {
+  cap: Numeric | null;
+  capMinutes: number | null;
+  carryOverId: string;
+  days: Numeric | null;
+  expiryMonths: number | null;
+  minutes: number | null;
+  remindedAt: Timestamp | null;
+  tier: number;
+  unit: Generated<string>;
+  useBy: string | null;
 }
 
 export interface History {
@@ -267,6 +281,15 @@ export interface PolicyTypes {
   withdrawn: Generated<boolean>;
 }
 
+export interface PolicyTypeTiers {
+  cap: Numeric | null;
+  capMinutes: number | null;
+  expiryMonths: number | null;
+  policyId: string;
+  tier: number;
+  typeId: string;
+}
+
 export interface TimeOff {
   arrivalId: string | null;
   countedTo: string | null;
@@ -372,6 +395,7 @@ export interface DB {
   carryOverGoLive: CarryOverGoLive;
   carryOverProtectedDays: CarryOverProtectedDays;
   carryOvers: CarryOvers;
+  carryOverTierParts: CarryOverTierParts;
   history: History;
   holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;
@@ -381,6 +405,7 @@ export interface DB {
   policies: Policies;
   policyTypeProtectors: PolicyTypeProtectors;
   policyTypes: PolicyTypes;
+  policyTypeTiers: PolicyTypeTiers;
   timeOff: TimeOff;
   timeOffDays: TimeOffDays;
   timesheetDays: TimesheetDays;

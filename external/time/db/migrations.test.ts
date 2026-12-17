@@ -692,3 +692,277 @@ describe("a Policy's Full-time week and Pro-rate setting", () => {
     }
   });
 });
+
+describe("a carry-over rule's Tiers", () => {
+  const tiers = migrations["2026123200_add_carry_over_tiers"]!;
+  const policyId = "01KH00000000000000000000P2";
+  const daysId = "01KH00000000000000000000T4";
+  const hoursId = "01KH00000000000000000000T5";
+  const noneId = "01KH00000000000000000000T6";
+  const notCountingId = "01KH00000000000000000000T7";
+  const workerId = "a-tiered-worker";
+
+  /** The Policy's Tiers, as they're stored. */
+  const policyTiers = async () =>
+    (
+      await sql<Record<string, unknown>>`
+        select type_id, tier, cap, cap_minutes, expiry_months
+        from policy_type_tiers where policy_id = ${policyId}
+        order by type_id, tier
+      `.execute(owner)
+    ).rows;
+
+  /** The Worker's Carry-overs' Tier parts, as they're stored. */
+  const tierParts = async () =>
+    (
+      await sql<Record<string, unknown>>`
+        select carry_over_id, tier, cap, cap_minutes, expiry_months,
+          to_char(use_by, 'YYYY-MM-DD') as use_by, unit, days, minutes,
+          reminded_at is not null as reminded
+        from carry_over_tier_parts
+        order by carry_over_id, tier
+      `.execute(owner)
+    ).rows;
+
+  /** A Carry-over as the server a deploy behind writes it, changed by `row`. */
+  const carryOver = (id: string, row: Record<string, unknown>) =>
+    owner
+      .insertInto("carryOvers")
+      .values({
+        id,
+        workerId,
+        typeId: daysId,
+        yearFirstDay: "2026-01-01",
+        yearLastDay: "2026-12-31",
+        anchor: "2027-01-01",
+        cap: 5,
+        expiryMonths: 3,
+        deficitCarries: false,
+        allowance: 25,
+        leftOver: 7,
+        days: 5,
+        ...row,
+      })
+      .execute();
+
+  // As before the expand, when the server a deploy behind wrote the rule
+  // and the days carried in their old columns alone; the expand runs again
+  // after each test, as a deploy would.
+  beforeEach(async () => {
+    await tiers.down!(owner);
+    await sql`truncate carry_over_protected_days, carry_overs cascade`.execute(
+      owner,
+    );
+    await sql`delete from policy_types where policy_id = ${policyId}`.execute(
+      owner,
+    );
+    await owner
+      .insertInto("types")
+      .values(
+        [daysId, hoursId, noneId, notCountingId].map((id, index) => ({
+          id,
+          name: `Tiered leave ${index}`,
+          family: "leave" as const,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        })),
+      )
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await owner
+      .insertInto("policies")
+      .values({
+        id: policyId,
+        country: "ZM",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await sql`
+      insert into policy_types (policy_id, type_id, approval, backdating,
+        counts, unit, allowance, allowance_minutes, carry_over_cap,
+        carry_over_cap_minutes, carry_over_expiry_months, carry_over_deficit)
+      values
+        (${policyId}, ${daysId}, true, 'none', true, null, 25, null, 5.5, null,
+          3, true),
+        (${policyId}, ${hoursId}, true, 'none', true, 'hours', null, 11250,
+          null, 300, null, false),
+        (${policyId}, ${noneId}, true, 'none', true, null, 25, null, null, null,
+          null, false),
+        (${policyId}, ${notCountingId}, true, 'none', false, null, null, null,
+          null, null, null, false)
+    `.execute(owner);
+  });
+
+  afterEach(async () => {
+    const { rows } = await sql<{
+      expanded: boolean;
+    }>`select to_regclass('policy_type_tiers') is not null as expanded`.execute(
+      owner,
+    );
+    if (!rows[0]!.expanded) await tiers.up(owner);
+  });
+
+  it("backfills every Type's rule as one Tier, its cap and expiry as they were", async () => {
+    await tiers.up(owner);
+
+    expect(await policyTiers()).toEqual([
+      {
+        typeId: daysId,
+        tier: 1,
+        cap: "5.5",
+        capMinutes: null,
+        expiryMonths: 3,
+      },
+      {
+        typeId: hoursId,
+        tier: 1,
+        cap: null,
+        capMinutes: 300,
+        expiryMonths: null,
+      },
+      {
+        typeId: noneId,
+        tier: 1,
+        cap: null,
+        capMinutes: null,
+        expiryMonths: null,
+      },
+    ]);
+  });
+
+  it("backfills every Carry-over's days carried as one Tier part, with its use-by date and reminded mark", async () => {
+    await carryOver("01KH00000000000000000000C2", {
+      remindedAt: sql`now()`,
+      expiryMonths: 1,
+      anchor: "2027-01-31",
+      yearFirstDay: "2026-01-31",
+      yearLastDay: "2027-01-30",
+    });
+    await carryOver("01KH00000000000000000000C3", {
+      deficitCarries: true,
+      leftOver: -2,
+      days: -2,
+    });
+    await carryOver("01KH00000000000000000000C4", {
+      typeId: hoursId,
+      unit: "hours",
+      cap: null,
+      expiryMonths: null,
+      allowance: null,
+      leftOver: null,
+      days: null,
+      protectedDays: null,
+      capMinutes: 300,
+      allowanceMinutes: 11250,
+      leftOverMinutes: 600,
+      minutes: 300,
+      protectedMinutes: 0,
+    });
+
+    await tiers.up(owner);
+
+    expect(await tierParts()).toEqual([
+      {
+        carryOverId: "01KH00000000000000000000C2",
+        tier: 1,
+        cap: "5.0",
+        capMinutes: null,
+        expiryMonths: 1,
+        // 31 January and a month, clamped to February's last day, less a day.
+        useBy: "2027-02-27",
+        unit: "days",
+        days: "5.0",
+        minutes: null,
+        reminded: true,
+      },
+      {
+        carryOverId: "01KH00000000000000000000C3",
+        tier: 1,
+        cap: "5.0",
+        capMinutes: null,
+        expiryMonths: 3,
+        useBy: "2027-03-31",
+        unit: "days",
+        // A deficit fills no part.
+        days: "0.0",
+        minutes: null,
+        reminded: false,
+      },
+      {
+        carryOverId: "01KH00000000000000000000C4",
+        tier: 1,
+        cap: null,
+        capMinutes: 300,
+        expiryMonths: null,
+        useBy: null,
+        unit: "hours",
+        days: null,
+        minutes: 300,
+        reminded: false,
+      },
+    ]);
+  });
+
+  it("keeps one Tier in step with the old columns the server a deploy behind writes", async () => {
+    await tiers.up(owner);
+    await sql`
+      update policy_types set carry_over_cap = 8, carry_over_expiry_months = 6
+      where policy_id = ${policyId} and type_id = ${noneId}
+    `.execute(app);
+    await sql`
+      update policy_types set counts = false, allowance = null,
+        carry_over_cap = null, carry_over_expiry_months = null,
+        carry_over_deficit = false
+      where policy_id = ${policyId} and type_id = ${daysId}
+    `.execute(app);
+    await carryOver("01KH00000000000000000000C5", {});
+    await sql`
+      update carry_overs set left_over = 4, days = 4, reminded_at = now()
+      where id = '01KH00000000000000000000C5'
+    `.execute(app);
+
+    expect(await policyTiers()).toEqual([
+      {
+        typeId: hoursId,
+        tier: 1,
+        cap: null,
+        capMinutes: 300,
+        expiryMonths: null,
+      },
+      {
+        typeId: noneId,
+        tier: 1,
+        cap: "8.0",
+        capMinutes: null,
+        expiryMonths: 6,
+      },
+    ]);
+    expect(await tierParts()).toMatchObject([
+      {
+        carryOverId: "01KH00000000000000000000C5",
+        tier: 1,
+        days: "4.0",
+        useBy: "2027-03-31",
+        reminded: true,
+      },
+    ]);
+  });
+
+  it("refuses a Tier part over its cap, or Tier parts that aren't the days carried", async () => {
+    await tiers.up(owner);
+    await carryOver("01KH00000000000000000000C6", {});
+
+    await expect(
+      sql`update carry_over_tier_parts set days = 5.5 where carry_over_id = '01KH00000000000000000000C6'`.execute(
+        app,
+      ),
+    ).rejects.toThrow(/carry_over_tier_parts_within_cap_check/);
+    await expect(
+      sql`update carry_over_tier_parts set days = 4 where carry_over_id = '01KH00000000000000000000C6'`.execute(
+        app,
+      ),
+    ).rejects.toThrow(/carry_over_tier_parts_carry_sum_check/);
+  });
+});

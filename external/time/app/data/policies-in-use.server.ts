@@ -53,6 +53,16 @@ export interface ProtectorRow {
   expiryMonths: number | null;
 }
 
+/** A `policy_type_tiers` row as the database gives it. */
+export interface TierRow {
+  policyId: string;
+  typeId: string;
+  tier: number;
+  cap: string | null;
+  capMinutes: number | null;
+  expiryMonths: number | null;
+}
+
 /** A stored amount: `numeric` days or weeks, or whole minutes in hours. */
 const amountOf = (
   inHours: boolean,
@@ -70,6 +80,7 @@ const amountOf = (
 function countingOf(
   row: PolicyTypeRow,
   protectors: readonly ProtectorRow[],
+  tiers: readonly TierRow[],
 ): Counting {
   const inHours = row.unit === "hours";
   if (row.windowOpensWeeks !== null) {
@@ -99,13 +110,15 @@ function countingOf(
       : { ...doesNotCount, unit: row.unit };
   }
   const minutes = inHours || (row.unit === null && row.allowance === null);
+  // Its rule's one Tier, the first (ADR 0088).
+  const tier = tiers.find(({ tier }) => tier === 1)!;
   return {
     per: "leaveYear",
     ...(row.unit !== null && { unit: inHours ? "hours" : "days" }),
     allowance: amountOf(minutes, row.allowance, row.allowanceMinutes)!,
     carryOver: {
-      cap: amountOf(minutes, row.carryOverCap, row.carryOverCapMinutes),
-      expiryMonths: row.carryOverExpiryMonths,
+      cap: amountOf(minutes, tier.cap, tier.capMinutes),
+      expiryMonths: tier.expiryMonths,
       deficitCarries: row.carryOverDeficit,
       protectedBy: protectorsFromRows(protectors),
     },
@@ -115,21 +128,23 @@ function countingOf(
 
 /**
  * What a Policy says of a Type, from its `policy_types` row and the
- * `policy_type_protectors` rows of its protecting Types, read only for a
- * Type that counts per Leave year, by the protecting Type's id. A row with
+ * `policy_type_protectors` rows of its protecting Types and the
+ * `policy_type_tiers` rows of its rule's Tiers, read only for a Type that
+ * counts per Leave year, by the protecting Type's id. A row with
  * per-Arrival columns counts per Arrival, though it says it doesn't count
  * for the server a deploy behind.
  */
 export function entryOf(
   row: PolicyTypeRow,
   protectors: readonly ProtectorRow[],
+  tiers: readonly TierRow[],
 ): PolicyEntry {
   if (row.withdrawn) return "withdrawn";
   return {
     approval: row.approval!,
     backdating:
       row.backdating === "days" ? row.backdatingDays! : row.backdating!,
-    counting: countingOf(row, protectors),
+    counting: countingOf(row, protectors, tiers),
   };
 }
 
@@ -216,6 +231,7 @@ export function policyOf(
   row: PolicyRow,
   types: readonly PolicyTypeRow[],
   protectors: readonly ProtectorRow[],
+  tiers: readonly TierRow[],
 ): Policy {
   return {
     id: row.id,
@@ -232,6 +248,7 @@ export function policyOf(
         entryOf(
           type,
           protectors.filter(({ typeId }) => typeId === type.typeId),
+          tiers.filter(({ typeId }) => typeId === type.typeId),
         ),
       ]),
     ),
@@ -251,7 +268,7 @@ export async function readPoliciesInUse(
   db: Kysely<DB>,
   country?: Country,
 ): Promise<Policy[]> {
-  const [rows, types, protectors] = await Promise.all([
+  const [rows, types, protectors, tiers] = await Promise.all([
     db
       .selectFrom("policies")
       .select(policyColumns)
@@ -290,12 +307,27 @@ export async function readPoliciesInUse(
         ),
       )
       .execute(),
+    db
+      .selectFrom("policyTypeTiers")
+      .innerJoin("policies", "policies.id", "policyTypeTiers.policyId")
+      .selectAll("policyTypeTiers")
+      .where("policies.removed", "=", false)
+      .$if(country !== undefined, (qb) =>
+        qb.where((eb) =>
+          eb.or([
+            eb("policies.country", "is", null),
+            eb("policies.country", "=", country!),
+          ]),
+        ),
+      )
+      .execute(),
   ]);
   return rows.map((row) =>
     policyOf(
       row,
       types.filter(({ policyId }) => policyId === row.id),
       protectors.filter(({ policyId }) => policyId === row.id),
+      tiers.filter(({ policyId }) => policyId === row.id),
     ),
   );
 }

@@ -88,12 +88,24 @@ export interface Protector {
  * or is written off, whatever the cap; and the Types that protect its
  * days beyond the cap (ADR 0085), any of them but itself, none by default.
  */
-export interface CarryOverRule {
-  cap: number | null;
-  expiryMonths: number | null;
+export interface CarryOverRule extends Tier {
   deficitCarries: boolean;
   protectedBy: readonly Protector[];
 }
+
+/**
+ * A Tier of a carry-over rule (ADR 0088): a cap and an expiry, as the
+ * rule has them. A rule's cap and expiry are its one Tier.
+ */
+export interface Tier {
+  cap: number | null;
+  expiryMonths: number | null;
+}
+
+/** The Tiers of `rule`, in the order they're filled: its one so far. */
+export const tiersOf = ({ cap, expiryMonths }: Tier): readonly [Tier] => [
+  { cap, expiryMonths },
+];
 
 /**
  * The rule of a Type that carries nothing, writes a deficit off and has

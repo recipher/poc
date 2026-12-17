@@ -42,6 +42,7 @@ import {
   protectorsIn,
   readPolicy,
   storedSettings,
+  tiersStored,
   updatedByOf,
   withdrawnRow,
 } from "./policy-rows.server.ts";
@@ -207,6 +208,19 @@ export function createPolicyEdits(author: Author) {
               expiryMonths,
             })),
           )
+          .execute();
+      }
+      // Its rule's Tiers, replaced whole, as its protecting Types are.
+      await trx
+        .deleteFrom("policyTypeTiers")
+        .where("policyId", "=", policyId)
+        .where("typeId", "=", typeId)
+        .execute();
+      const tiers = tiersStored(entry, inherited);
+      if (tiers.length > 0) {
+        await trx
+          .insertInto("policyTypeTiers")
+          .values(tiers.map((tier) => ({ policyId, typeId, ...tier })))
           .execute();
       }
       await recordPolicyEdit(

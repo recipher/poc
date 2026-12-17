@@ -8,6 +8,7 @@ import {
   type DayUnit,
   type PolicyEntry,
   type Protector,
+  tiersOf,
   type TypeSettings,
   type Unit,
   type WindowCloseUnit,
@@ -183,6 +184,29 @@ export const protectorsIn = (entry: PolicyEntry): readonly Protector[] =>
       });
 
 /**
+ * The Tiers of a Type's carry-over rule in `entry` as `policy_type_tiers`
+ * stores them (ADR 0088), each cap in its row's unit as `storedSettings`
+ * stores its amounts: none unless it counts per Leave year.
+ */
+export const tiersStored = (entry: PolicyEntry, inherited: DayUnit = "days") =>
+  entry === "withdrawn"
+    ? []
+    : byCounting(entry.counting, {
+        none: () => [],
+        leaveYear: ({ unit, carryOver }) =>
+          tiersOf(carryOver).map(({ cap, expiryMonths }, index) => {
+            const stored = storedAmount(unit ?? inherited, cap);
+            return {
+              tier: index + 1,
+              cap: stored.days,
+              capMinutes: stored.minutes,
+              expiryMonths,
+            };
+          }),
+        arrival: () => [],
+      });
+
+/**
  * What a Policy's Change holds of a Type it touched: `withdrawn`, the whole
  * set as `policy_types` keeps it, with its protecting Types as
  * `protectedBy` where it has any, or `null` when it sets nothing.
@@ -321,7 +345,12 @@ export async function readPolicy(trx: Kysely<DB>, id: string): Promise<Policy> {
     .selectAll()
     .where("policyId", "=", id)
     .execute();
-  return policyOf(row, types, protectors);
+  const tiers = await trx
+    .selectFrom("policyTypeTiers")
+    .selectAll()
+    .where("policyId", "=", id)
+    .execute();
+  return policyOf(row, types, protectors, tiers);
 }
 
 /**
@@ -359,7 +388,13 @@ export const entryIn = async (
     .where("policyId", "=", policyId)
     .where("typeId", "=", typeId)
     .execute();
-  return entryOf(row, protectors);
+  const tiers = await trx
+    .selectFrom("policyTypeTiers")
+    .selectAll()
+    .where("policyId", "=", policyId)
+    .where("typeId", "=", typeId)
+    .execute();
+  return entryOf(row, protectors, tiers);
 };
 
 /** Whether each of `protectors` is a Type, Archived or not, read in `trx`. */
