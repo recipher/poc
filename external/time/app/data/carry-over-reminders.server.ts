@@ -1,6 +1,7 @@
 // The reminder (ADR 0074): a Worker is told once, 28 days before carried
-// days would lapse, how many and by when, and once before each part of a
-// Carry-over's Protected days lapses (ADR 0085), naming the Type that
+// days would lapse, how many and by when: once for each Tier part (ADR
+// 0088), naming the year its days came from, and once before each part of
+// a Carry-over's Protected days lapses (ADR 0085), naming the Type that
 // protected it. The job's handler sends them from a window by
 // `remindCarryOvers`, after making the missing Carry-overs; the Inbox does
 // the rest.
@@ -15,11 +16,7 @@ import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { entitlementOf } from "../lib/balances.ts";
-import {
-  type CarryOver,
-  nearExpiry,
-  reminderLead,
-} from "../lib/carry-overs.ts";
+import { type CarryOver, reminderLead } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import {
   effectivePolicy,
@@ -53,9 +50,10 @@ interface RemindedWorker {
 }
 
 /**
- * What may be due a reminder, with its Type's name: a Carry-over's days
- * carried by the ordinary rule, or a part of its Protected days, the one
- * in the latest Carry-over its days have passed into.
+ * What may be due a reminder, with its Type's name: a Tier part of a
+ * Carry-over's days carried by the ordinary rule (ADR 0088), or a part of
+ * its Protected days, or days carried by the ordinary rule passing through
+ * it, the one in the latest Carry-over its days have passed into.
  */
 type Candidate = RemindedWorker & {
   carryOverId: string;
@@ -63,27 +61,58 @@ type Candidate = RemindedWorker & {
   typeName: string;
   /** The last day the days may be used. */
   lastDay: string;
-  part?: { protectorTypeId: string; protectorName: string };
+  /** The first day of the Leave year the days were left in. */
+  carriedFrom: string;
+  /** The Tier, where it's the Carry-over's own Tier part. */
+  tier?: number;
+  /** The Type whose Time off protects the days, `null` for ordinary days. */
+  protector: { id: string; name: string } | null;
 };
 
+/** A Tier part or a part beyond it, as the candidates' queries read it. */
+interface PartRow {
+  carryOverId: string;
+  workerId: string;
+  typeId: string;
+  typeName: string;
+  anchor: string;
+  tier: number | null;
+  partId: string | null;
+  protectorTypeId: string | null;
+  protectorName: string | null;
+  useBy: string | null;
+  carriedFrom: string;
+  days: string | null;
+  minutes: number | null;
+  remindedAt: Date | null;
+  country: string;
+  accountId: string | null;
+  startDate: string;
+  leavingDate: string | null;
+  accountArchived: boolean;
+}
+
 /**
- * Sends the reminders due on `today`: for every Carry-over within
- * `reminderLead` days of its expiry date, and every part of a
- * Carry-over's Protected days within as many of its use-by date, not yet
- * expired and not yet reminded, of a Worker in use who hasn't left, of a
- * Type that counts against an Entitlement in their Effective Policy
- * today, whose days some would lapse, puts a `Carry-over expiring` Event
- * by System in the outbox and marks what it reminded, in one transaction
- * under the Worker's lock (ADR 0067). Use goes soonest to lapse first, as
- * the Entitlement has it (ADR 0085), counting all Standing Time off of the
- * Type up to and including the last day (Requested included). A part's
- * Event names its protecting Type (`protectedBy`), and the mark goes on
- * the part in every Carry-over it has passed into, so it's reminded once
- * however many year ends it passes. Marking is no Change. A deficit,
- * nothing carried and days that never expire are never reminded; one
- * reminded is never reminded again, even fixed again. Resolves to how
- * many it reminded. A failure is logged and the rest carry on; then it
- * rejects, so that the run shows, and the next run reminds it.
+ * Sends the reminders due on `today`: for every Tier part of a Carry-over
+ * (ADR 0088) and every part of its Protected days, each within
+ * `reminderLead` days of its use-by date, not yet expired and not yet
+ * reminded, of a Worker in use who hasn't left, of a Type that counts
+ * against an Entitlement in their Effective Policy today, whose days some
+ * would lapse, puts a `Carry-over expiring` Event by System in the outbox
+ * and marks what it reminded, in one transaction under the Worker's lock
+ * (ADR 0067). Use goes soonest to lapse first, as the Entitlement has it
+ * (ADR 0085), counting all Standing Time off of the Type up to and
+ * including the last day (Requested included). A Tier part's Event names
+ * the Leave year its days were left in (`carriedFromYear`), a Protected
+ * part's its protecting Type (`protectedBy`). Days that outlast the next
+ * Leave year pass into its Carry-over as a part, and are reminded once
+ * whichever Carry-over holds them, as the latest: the mark goes on them in
+ * every Carry-over they have passed into, the Tier part they began in
+ * among them. Marking is no Change. A deficit, nothing carried and days
+ * that never expire are never reminded; one reminded is never reminded
+ * again, even fixed again. Resolves to how many it reminded. A failure is
+ * logged and the rest carry on; then it rejects, so that the run shows,
+ * and the next run reminds it.
  */
 export async function remindCarryOvers(
   db: Kysely<DB>,
@@ -95,41 +124,38 @@ export async function remindCarryOvers(
     "workerCopies.startDate",
     "workerCopies.leavingDate",
   ] as const;
-  // The days carried by the ordinary rule, as its one Tier part holds them
-  // (ADR 0088).
-  const ordinary = await db
-    .selectFrom("carryOvers")
-    .innerJoin("carryOverTierParts as tierPart", (join) =>
-      join
-        .onRef("tierPart.carryOverId", "=", "carryOvers.id")
-        .on("tierPart.tier", "=", 1),
-    )
+  // Every Tier part and every part beyond them near its use-by date in a
+  // Carry-over into a year begun, reminded or not: days pass from one
+  // Carry-over into the next, and are reminded once, as the latest.
+  const tierParts = await db
+    .selectFrom("carryOverTierParts as tierPart")
+    .innerJoin("carryOvers", "carryOvers.id", "tierPart.carryOverId")
     .innerJoin("workerCopies", "workerCopies.id", "carryOvers.workerId")
     .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
     .innerJoin("types", "types.id", "carryOvers.typeId")
     .select((eb) => [
-      "carryOvers.id",
+      "carryOvers.id as carryOverId",
       "carryOvers.workerId",
       "carryOvers.typeId",
       "types.name as typeName",
       "carryOvers.anchor",
+      "tierPart.tier",
+      eb.val(null).$castTo<string | null>().as("partId"),
+      eb.val(null).$castTo<string | null>().as("protectorTypeId"),
+      eb.val(null).$castTo<string | null>().as("protectorName"),
       "tierPart.useBy",
+      "carryOvers.yearFirstDay as carriedFrom",
+      "tierPart.days",
+      "tierPart.minutes",
+      "tierPart.remindedAt",
       ...workerColumns,
       eb.fn
         .coalesce("accountCopies.archived", eb.val(false))
         .as("accountArchived"),
     ])
-    .where("tierPart.remindedAt", "is", null)
-    .where((eb) =>
-      eb.or([
-        eb("tierPart.days", ">", sql<string>`0`),
-        eb("tierPart.minutes", ">", 0),
-      ]),
-    )
-    .where("tierPart.useBy", "is not", null)
-    // Days carried last at most 11 months into the year they count in.
+    .where("tierPart.useBy", ">=", today)
+    .where("tierPart.useBy", "<=", addDays(today, reminderLead))
     .where("carryOvers.anchor", "<=", today)
-    .where("carryOvers.anchor", ">", addDays(today, -366))
     .where("workerCopies.archived", "=", false)
     .where((eb) =>
       eb.or([
@@ -137,28 +163,28 @@ export async function remindCarryOvers(
         eb("workerCopies.leavingDate", ">=", today),
       ]),
     )
-    .orderBy("carryOvers.anchor")
-    .orderBy("carryOvers.id")
     .execute();
-  // Every part near its use-by date in a Carry-over into a year begun,
-  // reminded or not: a part passes from one Carry-over into the next, and
-  // is reminded once, as the latest.
   const parts = await db
     .selectFrom("carryOverProtectedDays as part")
     .innerJoin("carryOvers", "carryOvers.id", "part.carryOverId")
     .innerJoin("workerCopies", "workerCopies.id", "carryOvers.workerId")
     .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
     .innerJoin("types", "types.id", "carryOvers.typeId")
-    .innerJoin("types as protector", "protector.id", "part.protectorTypeId")
+    .leftJoin("types as protector", "protector.id", "part.protectorTypeId")
     .select((eb) => [
       "carryOvers.id as carryOverId",
       "carryOvers.workerId",
       "carryOvers.typeId",
       "types.name as typeName",
       "carryOvers.anchor",
+      eb.val(null).$castTo<number | null>().as("tier"),
+      "part.id as partId",
       "part.protectorTypeId",
       "protector.name as protectorName",
       "part.useBy",
+      eb.fn
+        .coalesce("part.carriedFrom", "carryOvers.yearFirstDay")
+        .as("carriedFrom"),
       "part.days",
       "part.minutes",
       "part.remindedAt",
@@ -177,9 +203,6 @@ export async function remindCarryOvers(
         eb("workerCopies.leavingDate", ">=", today),
       ]),
     )
-    .orderBy("carryOvers.anchor")
-    .orderBy("carryOvers.id")
-    .orderBy("part.id")
     .execute();
   const policies = createPoliciesData(db, SYSTEM, announcesNothing);
   const [policiesInUse, types] = await Promise.all([
@@ -191,9 +214,7 @@ export async function remindCarryOvers(
    * Type counts against an Entitlement in it: days carried of a Type
    * that no longer counts add to nothing.
    */
-  const counting = (
-    row: (typeof ordinary)[number] | (typeof parts)[number],
-  ) => {
+  const counting = (row: PartRow) => {
     const policy = effectivePolicy({
       policies: policiesInUse,
       types,
@@ -218,22 +239,23 @@ export async function remindCarryOvers(
         }
       : undefined;
   };
-  const due: Candidate[] = ordinary.flatMap((row): Candidate[] => {
-    const lastDay = row.useBy!;
-    if (!nearExpiry(lastDay, today)) return [];
-    const worker = counting(row);
-    if (!worker) return [];
-    const { id: carryOverId, typeId, typeName } = row;
-    return [{ ...worker, carryOverId, typeId, typeName, lastDay }];
-  });
   // Each part by what it is however many Carry-overs it has passed into:
-  // its Worker, Type, protecting Type and use-by date. The latest is
-  // reminded, unless one is already.
-  const chains = new Map<string, typeof parts>();
-  for (const row of parts) {
-    const key = [row.workerId, row.typeId, row.protectorTypeId, row.useBy];
-    chains.set(key.join(" "), [...(chains.get(key.join(" ")) ?? []), row]);
+  // its Worker, Type, protecting Type (none for ordinary days), use-by
+  // date and the year it came from, the Carry-over it began in first. The
+  // latest is reminded, unless one is already.
+  const chains = new Map<string, PartRow[]>();
+  const rows: PartRow[] = [...tierParts, ...parts].sort(
+    (a, b) =>
+      a.anchor.localeCompare(b.anchor) ||
+      a.carryOverId.localeCompare(b.carryOverId) ||
+      Number(a.tier ?? 3) - Number(b.tier ?? 3) ||
+      (a.partId ?? "").localeCompare(b.partId ?? ""),
+  );
+  for (const row of rows) {
+    const key = chainKeyOf(row).join(" ");
+    chains.set(key, [...(chains.get(key) ?? []), row]);
   }
+  const due: Candidate[] = [];
   for (const chain of chains.values()) {
     if (chain.some(({ remindedAt }) => remindedAt !== null)) continue;
     const latest = chain.at(-1)!;
@@ -246,12 +268,12 @@ export async function remindCarryOvers(
       typeId: latest.typeId,
       typeName: latest.typeName,
       lastDay: latest.useBy!,
-      part: {
-        // Joined to its protecting Type: never days carried by the
-        // ordinary rule passing through, not yet reminded on their own.
-        protectorTypeId: latest.protectorTypeId!,
-        protectorName: latest.protectorName,
-      },
+      carriedFrom: latest.carriedFrom,
+      ...(latest.tier === null ? {} : { tier: latest.tier }),
+      protector:
+        latest.protectorTypeId === null
+          ? null
+          : { id: latest.protectorTypeId, name: latest.protectorName ?? "" },
     });
   }
   return eachApart(
@@ -261,14 +283,28 @@ export async function remindCarryOvers(
       (await remindCarryOver(trx, candidate, today)) ? 1 : 0,
     {
       failure: (candidate) =>
-        candidate.part
-          ? `Couldn't remind Carry-over ${candidate.carryOverId}'s days protected by ${candidate.part.protectorName}`
+        candidate.protector
+          ? `Couldn't remind Carry-over ${candidate.carryOverId}'s days protected by ${candidate.protector.name}`
           : `Couldn't remind Carry-over ${candidate.carryOverId}`,
       summary: (failed, reminded) =>
         `Couldn't remind ${failed} Carry-over${failed === 1 ? "" : "s"}, after reminding ${reminded}: the next run reminds them.`,
     },
   );
 }
+
+/** What a part is however many Carry-overs it has passed into. */
+const chainKeyOf = (
+  row: Pick<
+    PartRow,
+    "workerId" | "typeId" | "protectorTypeId" | "useBy" | "carriedFrom"
+  >,
+) => [
+  row.workerId,
+  row.typeId,
+  row.protectorTypeId ?? "",
+  row.useBy,
+  row.carriedFrom,
+];
 
 /**
  * Reminds `candidate` in `trx` under its Worker's lock, if it's still not
@@ -281,25 +317,45 @@ async function remindCarryOver(
 ): Promise<boolean> {
   await lockWorker(trx, candidate.workerId);
   // As it is now, under the lock: another run may have reminded it, or a
-  // write fixed it again.
-  const { part } = candidate;
-  const chain = part
-    ? await trx
-        .selectFrom("carryOverProtectedDays as part")
-        .innerJoin("carryOvers", "carryOvers.id", "part.carryOverId")
-        .select(["part.id", "part.remindedAt"])
+  // write fixed it again. Ordinary days began in a Tier part of the
+  // Carry-over out of the year they came from.
+  const { protector, lastDay, carriedFrom } = candidate;
+  const tierParts = protector
+    ? []
+    : await trx
+        .selectFrom("carryOverTierParts as tierPart")
+        .innerJoin("carryOvers", "carryOvers.id", "tierPart.carryOverId")
+        .select([
+          "tierPart.carryOverId",
+          "tierPart.tier",
+          "tierPart.remindedAt",
+        ])
         .where("carryOvers.workerId", "=", candidate.workerId)
         .where("carryOvers.typeId", "=", candidate.typeId)
-        .where("part.protectorTypeId", "=", part.protectorTypeId)
-        .where("part.useBy", "=", candidate.lastDay)
-        .execute()
-    : await trx
-        .selectFrom("carryOverTierParts")
-        .select(["carryOverId as id", "remindedAt"])
-        .where("carryOverId", "=", candidate.carryOverId)
-        .where("tier", "=", 1)
+        .where("carryOvers.yearFirstDay", "=", carriedFrom)
+        .where("tierPart.useBy", "=", lastDay)
         .execute();
-  if (chain.some(({ remindedAt }) => remindedAt !== null)) return false;
+  const parts = await trx
+    .selectFrom("carryOverProtectedDays as part")
+    .innerJoin("carryOvers", "carryOvers.id", "part.carryOverId")
+    .select(["part.id", "part.remindedAt"])
+    .where("carryOvers.workerId", "=", candidate.workerId)
+    .where("carryOvers.typeId", "=", candidate.typeId)
+    .where(
+      "part.protectorTypeId",
+      protector ? "=" : "is",
+      protector ? protector.id : null,
+    )
+    .where("part.useBy", "=", lastDay)
+    .where(
+      (eb) => eb.fn.coalesce("part.carriedFrom", "carryOvers.yearFirstDay"),
+      "=",
+      carriedFrom,
+    )
+    .execute();
+  if ([...tierParts, ...parts].some(({ remindedAt }) => remindedAt !== null)) {
+    return false;
+  }
   const { unit, unused } = await unusedOf(trx, candidate, today);
   if (unused <= 0) return false;
   await addToOutbox(trx, {
@@ -315,29 +371,33 @@ async function remindCarryOver(
       ...(unit === "hours"
         ? { unit, unusedMinutes: unused }
         : { unusedDays: unused }),
-      lastDay: candidate.lastDay,
-      ...(part ? { protectedBy: part.protectorName } : {}),
+      lastDay,
+      ...(protector
+        ? { protectedBy: protector.name }
+        : { carriedFromYear: Number(carriedFrom.slice(0, 4)) }),
     },
   } satisfies CarryOverExpiringEvent);
-  const ids = chain.map(({ id }) => id);
-  if (part) {
-    await trx
-      .updateTable("carryOverProtectedDays")
-      .set({ remindedAt: sql`now()` })
-      .where("id", "=", sql<string>`any(${ids}::text[])`)
-      .execute();
-  } else {
-    // Its Tier part and, for the server a deploy behind, the Carry-over.
+  for (const { carryOverId, tier } of tierParts) {
     await trx
       .updateTable("carryOverTierParts")
       .set({ remindedAt: sql`now()` })
-      .where("carryOverId", "=", candidate.carryOverId)
-      .where("tier", "=", 1)
+      .where("carryOverId", "=", carryOverId)
+      .where("tier", "=", tier)
       .execute();
+    // For the server a deploy behind, Tier 1's mark on the Carry-over too.
+    if (tier === 1) {
+      await trx
+        .updateTable("carryOvers")
+        .set({ remindedAt: sql`now()` })
+        .where("id", "=", carryOverId)
+        .execute();
+    }
+  }
+  if (parts.length > 0) {
     await trx
-      .updateTable("carryOvers")
+      .updateTable("carryOverProtectedDays")
       .set({ remindedAt: sql`now()` })
-      .where("id", "=", candidate.carryOverId)
+      .where("id", "=", sql<string>`any(${parts.map(({ id }) => id)}::text[])`)
       .execute();
   }
   return true;
@@ -346,7 +406,8 @@ async function remindCarryOver(
 /**
  * How many of `candidate`'s days are unused on its last day, as the
  * Entitlement of the Leave year its Carry-over counts in uses them on
- * `today`: soonest to lapse first (ADR 0085). A part that outlasts that
+ * `today`: soonest to lapse first (ADR 0085), a Tier part's days as its
+ * Carry-over's days carried. A part that outlasts that
  * year passes into the next unused, and is used there before its date by
  * the next year's Standing Time off, soonest to lapse first, as a part
  * passing through. None where it can't be found, or has passed already.
@@ -358,7 +419,7 @@ async function unusedOf(
   candidate: Candidate,
   today: string,
 ): Promise<{ unit: DayUnit; unused: number }> {
-  const { workerId, typeId, policy, part, lastDay } = candidate;
+  const { workerId, typeId, policy, protector, lastDay } = candidate;
   const counting = policy.types.flatMap(({ type, settings }) =>
     type.id === typeId
       ? byCounting(settings.counting, {
@@ -421,17 +482,20 @@ async function unusedOf(
   );
   const inUnit = entitlement.carryOvers?.[index];
   if (!inUnit) return none;
-  if (!part) return { unit, unused: entitlement.uses?.[index]?.unused ?? 0 };
-  const isPart = ({
-    protectorTypeId,
-    useBy,
-  }: {
+  const isPart = (part: {
     protectorTypeId: string | null;
     useBy: string | null;
-  }) => protectorTypeId === part.protectorTypeId && useBy === lastDay;
-  const partIndex = (inUnit.protectedDays ?? []).findIndex(isPart);
-  if (partIndex < 0) return none;
+    carriedFrom?: string;
+  }) =>
+    part.protectorTypeId === (protector?.id ?? null) &&
+    part.useBy === lastDay &&
+    (part.carriedFrom ?? carryOver.yearFirstDay) === candidate.carriedFrom;
   if (lastDay <= bounds.end) {
+    if (candidate.tier !== undefined) {
+      return { unit, unused: entitlement.uses?.[index]?.unused ?? 0 };
+    }
+    const partIndex = (inUnit.protectedDays ?? []).findIndex(isPart);
+    if (partIndex < 0) return none;
     return {
       unit,
       unused: entitlement.partUses?.[index]?.[partIndex]?.unused ?? 0,
