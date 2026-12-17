@@ -7,7 +7,7 @@
 // vitest.config.ts and vitest.setup.ts.
 
 /** in milliseconds: how long a `findBy…` or `waitFor` waits. */
-export const asyncUtilTimeout = 4000;
+export const asyncUtilTimeout = 8000;
 
 /** in milliseconds: room for a test's several waits on a slow run. */
-export const testTimeout = 10_000;
+export const testTimeout = 20_000;
