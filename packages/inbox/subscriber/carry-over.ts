@@ -56,19 +56,27 @@ function unusedText({
 /**
  * The Notifications a `Carry-over expiring` makes: one to each `owner` of
  * the Worker, "3 days of Annual leave carried over lapse after 31 March",
- * "37h 30m …" in a Type counted in hours, or, for Protected days (ADR 0085), "20 days of Annual leave protected by
+ * "37h 30m …" in a Type counted in hours, "… carried from 2026 …" where
+ * the Event names the Leave year the days came from (ADR 0088), or, for
+ * Protected days (ADR 0085), "20 days of Annual leave protected by
  * Maternity leave lapse after 31 December", subject "Your Annual leave
- * carried over" or "… protected by Maternity leave", on the `time-off` workflow,
- * opening My time off. The year is never
- * given: a reminder comes at most 28 days before. Throws whatever FGA
- * throws, so the Event is retried.
+ * carried over", "… carried from 2026" or "… protected by Maternity
+ * leave", on the `time-off` workflow, opening My time off. The last day's
+ * year is never given: a reminder comes at most 28 days before. Throws
+ * whatever FGA throws, so the Event is retried.
  */
 export async function carryOverNotifications(
   event: CarryOverExpiringEvent,
   users: UserLister,
 ): Promise<CarryOverNotification[]> {
-  const { carryOverId, workerId, typeName, lastDay, protectedBy } =
-    event.detail;
+  const {
+    carryOverId,
+    workerId,
+    typeName,
+    lastDay,
+    protectedBy,
+    carriedFromYear,
+  } = event.detail;
   const owners = await users.usersOf(`worker:${workerId}`, "owner");
   const to = [...new Set(owners.map(subscriberId).filter(Boolean))];
   const type = typeName.trim() || "time off";
@@ -76,7 +84,9 @@ export async function carryOverNotifications(
   const { day, month } = parts(lastDay);
   const kept = protectedBy?.trim()
     ? `protected by ${protectedBy.trim()}`
-    : "carried over";
+    : carriedFromYear === undefined
+      ? "carried over"
+      : `carried from ${carriedFromYear}`;
   const body = `${text} of ${type} ${kept} ${plural ? "lapse" : "lapses"} after ${day} ${month}.`;
   return to.map((each) => ({
     to: each,

@@ -827,6 +827,26 @@ describe("a Carry-over expiring Event's detail (ADR 0074)", () => {
     );
   });
 
+  it("accepts the Leave year the days were carried from (ADR 0088)", () => {
+    const tierPart = { ...detail, carriedFromYear: 2026 };
+    expect(carryOverExpiringDetail.parse(tierPart)).toEqual(tierPart);
+  });
+
+  it("parses an Event from before the year was named, leaving it out", () => {
+    expect(carryOverExpiringDetail.parse(detail)).not.toHaveProperty(
+      "carriedFromYear",
+    );
+  });
+
+  it("refuses a year that isn't a whole year", () => {
+    for (const carriedFromYear of [2026.5, "2026", 0]) {
+      expect(
+        carryOverExpiringDetail.safeParse({ ...detail, carriedFromYear })
+          .success,
+      ).toBe(false);
+    }
+  });
+
   /** The detail with no `unusedDays`, as an hours Type's Event has. */
   const withoutDays = (): Record<string, unknown> => {
     const copy: Record<string, unknown> = { ...detail };
