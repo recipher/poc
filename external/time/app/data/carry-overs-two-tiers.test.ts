@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
+import type { CarryOverExpiringEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -10,6 +11,7 @@ import { balanceRowsOf } from "../lib/balances.ts";
 import type { TypeSettings } from "../lib/policies.ts";
 import { workerYearOf } from "../lib/worker-year.server.ts";
 import { contextOf } from "../test/render.tsx";
+import { remindCarryOvers } from "./carry-over-reminders.server.ts";
 import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
@@ -44,6 +46,7 @@ const hour = 60;
 let vakantie: { id: string };
 let annual: { id: string };
 let sickness: { id: string };
+let shortTiers: { id: string };
 
 /** Records whole days of Time off of `typeId`, failing the case if refused. */
 async function records(
@@ -118,6 +121,7 @@ beforeAll(async () => {
   vakantie = await added("Vakantie", "leave");
   annual = await added("Annual leave", "leave");
   sickness = await added("Sickness", "absence");
+  shortTiers = await added("Short-tier leave", "leave");
   const set = async (typeId: string, settings: TypeSettings) => {
     const result = await policies.setPolicyType(
       defaultPolicy,
@@ -162,6 +166,23 @@ beforeAll(async () => {
       },
     },
   });
+  // Both Tiers lapse within the next year: up to 2 days for 3 months,
+  // then up to 3 for 9 months.
+  await set(shortTiers.id, {
+    approval: false,
+    backdating: "unlimited",
+    counting: {
+      per: "leaveYear",
+      allowance: 10,
+      carryOver: {
+        cap: 2,
+        expiryMonths: 3,
+        secondTier: { cap: 3, expiryMonths: 9 },
+        deficitCarries: false,
+        protectedBy: [],
+      },
+    },
+  });
   // Monday to Wednesday, 8h a day: 24 of the Full-time week's 40 hours.
   const pattern = await patterns.addPattern(
     {
@@ -183,6 +204,9 @@ beforeAll(async () => {
   await records(tendai, annual.id, "2026-09-01", "2026-09-14");
   await records(tendai, sickness.id, "2026-10-05", "2026-10-07");
   await makeCarryOvers(db, "2027-01-05");
+  // Tendai takes 3 days of Short-tier leave: the first Tier's 2, which
+  // lapse first, then 1 of the second's.
+  await records(tendai, shortTiers.id, "2027-02-01", "2027-02-03");
   // 2027: Sanne uses 15 days (120h), all of the year's own.
   await records(sanne, vakantie.id, "2027-09-01", "2027-09-21");
   await makeCarryOvers(db, "2028-01-05");
@@ -380,6 +404,32 @@ describe("A rule with two Tiers", () => {
         useBy: "2031-12-31",
         days: 2,
       },
+    ]);
+  });
+});
+
+describe("Reminding a rule's Tiers", () => {
+  it("reminds a second Tier lapsing in its own year of what's unused of it alone", async () => {
+    await remindCarryOvers(db, "2027-09-10");
+
+    const reminded = await owner
+      .selectFrom("outbox")
+      .select("detail")
+      .where("detailType", "=", "Carry-over expiring")
+      .execute();
+    expect(
+      reminded
+        .map(({ detail }) => detail as CarryOverExpiringEvent["detail"])
+        .filter(
+          ({ workerId, typeId }) =>
+            workerId === tendai.id && typeId === shortTiers.id,
+        ),
+    ).toEqual([
+      expect.objectContaining({
+        unusedDays: 2,
+        lastDay: "2027-09-30",
+        carriedFromYear: 2026,
+      }),
     ]);
   });
 });

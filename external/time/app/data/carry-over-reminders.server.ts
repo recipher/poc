@@ -406,8 +406,9 @@ async function remindCarryOver(
 /**
  * How many of `candidate`'s days are unused on its last day, as the
  * Entitlement of the Leave year its Carry-over counts in uses them on
- * `today`: soonest to lapse first (ADR 0085), a Tier part's days as its
- * Carry-over's days carried. A part that outlasts that
+ * `today`: soonest to lapse first (ADR 0085), a first Tier part's days as
+ * its Carry-over's days carried, a second's as its part beside its
+ * Protected days. A part that outlasts that
  * year passes into the next unused, and is used there before its date by
  * the next year's Standing Time off, soonest to lapse first, as a part
  * passing through. None where it can't be found, or has passed already.
@@ -491,7 +492,9 @@ async function unusedOf(
     part.useBy === lastDay &&
     (part.carriedFrom ?? carryOver.yearFirstDay) === candidate.carriedFrom;
   if (lastDay <= bounds.end) {
-    if (candidate.tier !== undefined) {
+    // A first Tier's days are its Carry-over's days carried; a second's
+    // a part of their own, beside its Protected days (ADR 0088).
+    if (candidate.tier === 1) {
       return { unit, unused: entitlement.uses?.[index]?.unused ?? 0 };
     }
     const partIndex = (inUnit.protectedDays ?? []).findIndex(isPart);
