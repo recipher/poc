@@ -204,7 +204,7 @@ describe("AppLayout", () => {
         .map((link) => link.textContent),
     ).toEqual(["Home"]);
     expect(
-      within(appsNav()).getByText("Couldn't load your Apps"),
+      within(appsNav()).getByText("Couldn’t load your Apps"),
     ).toBeInTheDocument();
 
     await userEvent.click(

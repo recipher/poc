@@ -151,7 +151,7 @@ test.describe("the Password tab", () => {
     const sendLink = app.getByRole("button", { name: "Send link" });
     await expect(
       app.getByText(
-        `We'll email a link to set a new password to ${bob.email}.`,
+        `We’ll email a link to set a new password to ${bob.email}.`,
       ),
     ).toBeVisible();
 

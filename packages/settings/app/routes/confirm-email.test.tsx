@@ -99,7 +99,7 @@ describe("the confirmation page", () => {
       "Change the email you sign in with from ava@example.com to ava.new@example.com?",
     );
     expect(within(page).getByRole("note")).toHaveTextContent(
-      "Your Notifications so far stay with ava@example.com: you won't see them once you've changed it.",
+      "Your Notifications so far stay with ava@example.com: you won’t see them once you’ve changed it.",
     );
     expect(
       within(page).getByRole("button", { name: "Confirm new email" }),
@@ -172,7 +172,7 @@ describe("the confirmation page", () => {
 
     expect(
       await screen.findByText(
-        "Your email is now lu.new@example.com, but we couldn't sign you out everywhere, so you're still signed in with your old one.",
+        "Your email is now lu.new@example.com, but we couldn’t sign you out everywhere, so you’re still signed in with your old one.",
       ),
     ).toBeVisible();
     expect(auth0.users[0].email).toBe("lu.new@example.com");

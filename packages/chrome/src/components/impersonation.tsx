@@ -154,7 +154,7 @@ function Candidates() {
     case "failed":
       return (
         <p className="text-sm text-destructive">
-          Couldn't load the Users. Try again in a moment.
+          Couldn’t load the Users. Try again in a moment.
         </p>
       );
     case "loaded":

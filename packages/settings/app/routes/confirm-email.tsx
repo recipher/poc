@@ -169,8 +169,8 @@ export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
           Confirm your new email
         </h2>
         <p>
-          Your email is now {changedTo}, but we couldn&apos;t sign you out
-          everywhere, so you&apos;re still signed in with your old one.
+          Your email is now {changedTo}, but we couldn’t sign you out
+          everywhere, so you’re still signed in with your old one.
         </p>
         <fetcher.Form method="post">
           <Button
@@ -246,13 +246,13 @@ export default function ConfirmEmail({ loaderData }: Route.ComponentProps) {
       </p>
       <div role="note" className="rounded-md border p-3 text-xs">
         <p>
-          Your Notifications so far stay with {oldEmail}: you won&apos;t see
-          them once you&apos;ve changed it. New ones come to {newEmail}, and
-          your Workers, Accounts and Notification preferences move to it.
+          Your Notifications so far stay with {oldEmail}: you won’t see them
+          once you’ve changed it. New ones come to {newEmail}, and your Workers,
+          Accounts and Notification preferences move to it.
         </p>
       </div>
       <p className="text-muted-foreground">
-        You&apos;ll be signed out everywhere, to sign in again with {newEmail}.
+        You’ll be signed out everywhere, to sign in again with {newEmail}.
       </p>
       <fetcher.Form method="post">
         <input type="hidden" name="token" value={token} />

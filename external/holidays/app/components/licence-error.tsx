@@ -31,13 +31,12 @@ export function LicenceError({ error }: { error: Stopped }) {
         >
           {dayFormat.format(startedAt)}
         </time>
-        , by {startedBy.name}). Holidays won&apos;t update until it&apos;s
-        fixed.{" "}
+        , by {startedBy.name}). Holidays won’t update until it’s fixed.{" "}
         <Link
           to={{ pathname: "/sync", search: syncSearch(search, year) }}
           className="font-medium underline underline-offset-4"
         >
-          See {year}&apos;s Sync
+          See {year}’s Sync
         </Link>
       </p>
     </div>

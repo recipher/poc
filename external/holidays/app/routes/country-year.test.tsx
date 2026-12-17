@@ -135,7 +135,7 @@ describe("a Country's year", () => {
     expect(
       await within(
         await screen.findByRole("region", { name: "United Kingdom" }),
-      ).findByText("2027 hasn't been Synced."),
+      ).findByText("2027 hasn’t been Synced."),
     ).toBeInTheDocument();
     expect(
       within(holidaysColumn()).queryByRole("list", { name: "Holidays" }),

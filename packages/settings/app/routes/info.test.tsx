@@ -121,7 +121,7 @@ describe("My Information's name", () => {
     ).toBeDisabled();
     expect(
       within(info).getByText(
-        "You can't change Ada Lovelace's name while you're signed in as them.",
+        "You can’t change Ada Lovelace’s name while you’re signed in as them.",
       ),
     ).toBeVisible();
   });
@@ -569,7 +569,7 @@ describe("My Information's email", () => {
     ).toBeDisabled();
     expect(
       within(info).getByText(
-        "You can't change jan's email while you're signed in as them.",
+        "You can’t change jan’s email while you’re signed in as them.",
       ),
     ).toBeVisible();
   });

@@ -16,6 +16,7 @@ import { seedParentalLeave } from "./seed-parental-leave.ts";
 import { seedRecords } from "./seed-records.ts";
 import type { DB } from "./types.ts";
 
+// eslint-disable-next-line poc/cite-the-adr -- #812 holds the parental leave seed's design, recorded nowhere else.
 // Parental leave and Protected days, seeded on an empty database as the
 // migrator seeds it, on the e2e run's fixed today, so each row of #812's
 // Workers table holds.

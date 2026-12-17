@@ -295,7 +295,7 @@ function Retry({ onRetry }: { onRetry: () => void }) {
   return (
     <SidebarMenuItem>
       <p className="px-2.5 pt-2 pb-1 text-xs text-muted-foreground group-data-[collapsible=icon]:hidden">
-        Couldn't load your Apps
+        Couldn’t load your Apps
       </p>
       <SidebarMenuButton
         onClick={onRetry}

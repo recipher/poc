@@ -679,6 +679,7 @@ export const seededWorkers = (
       startDate: "2025-09-01",
       accountId: harbour,
     },
+    // eslint-disable-next-line poc/cite-the-adr -- #812 holds the parental leave seed's design, recorded nowhere else.
     // Workers on Cobalt Facilities that Time's parental leave is seen with,
     // as #812's Workers table lists them: each started before the Leave year their leave begins in.
     {

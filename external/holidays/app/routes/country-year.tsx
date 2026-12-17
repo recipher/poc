@@ -224,7 +224,7 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
           </p>
         ) : (
           <p className="text-sm text-muted-foreground">
-            {year} hasn&apos;t been Synced.{" "}
+            {year} hasn’t been Synced.{" "}
             <Link
               to={{ pathname: "/sync", search: syncSearch(search, year) }}
               className="text-foreground underline-offset-4 hover:underline"

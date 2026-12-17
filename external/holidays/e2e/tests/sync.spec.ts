@@ -31,7 +31,7 @@ test("an Administrator Syncs 2027 and watches it finish", async ({ page }) => {
   ).toBeVisible();
   await expect(sync.getByRole("button", { name: "Sync" })).toBeDisabled();
   await expect(sync).toContainText(
-    "2027's Sync is running; you can start another once it finishes.",
+    "2027’s Sync is running; you can start another once it finishes.",
   );
 
   // It finishes, and the page stops reloading with its counts.

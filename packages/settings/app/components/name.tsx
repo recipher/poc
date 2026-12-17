@@ -102,8 +102,7 @@ export function Name({
         </div>
         {impersonating && (
           <p className="text-xs text-muted-foreground">
-            You can&apos;t change {shown}&apos;s name while you&apos;re signed
-            in as them.
+            You can’t change {shown}’s name while you’re signed in as them.
           </p>
         )}
       </div>

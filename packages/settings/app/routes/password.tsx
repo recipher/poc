@@ -34,7 +34,7 @@ const failures = {
   tooSoon:
     "A link was sent less than a minute ago. Check your email, or try again in a minute.",
   impersonating:
-    "You're impersonating this User, so you can't send them a link.",
+    "You’re impersonating this User, so you can’t send them a link.",
 };
 
 /**
@@ -77,7 +77,7 @@ export default function Password({ loaderData }: Route.ComponentProps) {
         Password
       </h2>
       <p className="text-sm">
-        We'll email a link to set a new password to {link.email}.
+        We’ll email a link to set a new password to {link.email}.
       </p>
       <fetcher.Form method="post" className="flex items-center gap-4">
         <Button
@@ -94,7 +94,7 @@ export default function Password({ loaderData }: Route.ComponentProps) {
       </fetcher.Form>
       {link.impersonating && (
         <p className="text-sm text-muted-foreground">
-          You're impersonating this User, so you can't send them a link. Only
+          You’re impersonating this User, so you can’t send them a link. Only
           they can ask for one.
         </p>
       )}

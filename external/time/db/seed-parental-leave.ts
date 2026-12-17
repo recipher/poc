@@ -30,6 +30,7 @@ import {
 } from "./seed-writing.ts";
 import type { DB } from "./types.ts";
 
+// eslint-disable-next-line poc/cite-the-adr -- #812 holds the parental leave seed's design, recorded nowhere else.
 /**
  * Parental leave and Protected days off production, as #812's tables of
  * Policies and Workers set them, on the nine
