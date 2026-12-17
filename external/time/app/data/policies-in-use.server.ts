@@ -17,7 +17,7 @@ import {
   type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
-import type { Policy } from "./policies.server.ts";
+import type { Policy } from "./policies-data.ts";
 
 /** A `policy_types` row as the database gives it. */
 interface PolicyTypeRow {

@@ -8,10 +8,8 @@ import {
   formValues,
   policyAction,
 } from "../data/policy-actions.server";
-import {
-  policiesDataContext,
-  type PoliciesData,
-} from "../data/policies.server";
+import { policiesDataContext } from "../data/policies.server";
+import type { PoliciesData } from "../data/policies-data";
 import { policyPageData, viewOf } from "../data/policy-page.server";
 import { policyHref, policyName } from "../lib/policies";
 import {

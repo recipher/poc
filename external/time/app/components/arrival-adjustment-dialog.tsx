@@ -20,7 +20,7 @@ import { addDays, shortDayText } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
 import { Entry } from "./adjustment-dialog";
 import { HoursAndMinutes } from "./hours-and-minutes";
-import { Buttons, FormDialog, FormError } from "./policy-dialogs";
+import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
 import { RecordBadge } from "./record-badge";
 
 /** One Type of one Arrival of a Worker's, as an Adjustment is made to it. */

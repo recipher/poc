@@ -6,7 +6,7 @@ import { useId, useState } from "react";
 import { Form } from "react-router";
 
 import { previousMonthOf } from "../lib/timesheet-export";
-import { Buttons, FormDialog } from "./policy-dialogs";
+import { Buttons, FormDialog } from "./policy-dialogs/dialog-parts";
 
 /**
  * The **Export** button, which opens a dialog of From and To, defaulting to
