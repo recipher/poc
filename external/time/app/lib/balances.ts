@@ -661,24 +661,24 @@ export function protectedAtEndOf(
       : total;
   }, 0);
   if (!partUses && covered === 0 && carried === 0) return undefined;
-  const atEnd = {
-    lapsing: 0,
-    outlasting: 0,
-    covered,
-    ...(carried > 0 ? { carried } : {}),
-  };
+  const atEnd = { lapsing: 0, outlasting: 0, covered, carried };
   carryOvers.forEach(({ protectedDays = [] }, index) =>
     protectedDays.forEach((part, partIndex) => {
       const use = partUses?.[index]?.[partIndex];
       if (!use || use.expired) return;
       if (part.useBy !== null && part.useBy <= bounds.end) {
         atEnd.lapsing += use.unused;
+      } else if (part.protectorTypeId === null) {
+        // A second Tier's, or days carried passing through: carried, not
+        // Protected (ADR 0088). Kept for good, it stays in what's left.
+        if (part.useBy !== null) atEnd.carried += use.unused;
       } else {
         atEnd.outlasting += use.unused;
       }
     }),
   );
-  return atEnd;
+  const { carried: outlastingCarried, ...rest } = atEnd;
+  return outlastingCarried > 0 ? { ...rest, carried: outlastingCarried } : rest;
 }
 
 /** What a request leaves of one Leave year's Balance. */
@@ -1543,11 +1543,19 @@ export function yearEndText(
           `${kept} Protected day${kept === 1 ? "" : "s"} ${ended ? "carried over" : "will carry over"}`,
         ]
       : []),
-    ...(carried > 0
-      ? [`${inUnit(carried)} ${ended ? "carried over" : "will carry over"}`]
-      : kept > 0 || passing > 0
-        ? []
-        : [`nothing ${ended ? "carried over" : "will carry over"}`]),
+    // With two Tiers (ADR 0088), what each carries and its date.
+    ...(carried > 0 && yearEnd.tiers
+      ? yearEnd.tiers
+          .filter((tier) => tier.carried > 0)
+          .map(
+            (tier) =>
+              `${inUnit(tier.carried)} ${ended ? "carried over" : "will carry over"} ${tier.expiryDate === null ? "for good" : `to ${shortDayText(tier.expiryDate)}`}`,
+          )
+      : carried > 0
+        ? [`${inUnit(carried)} ${ended ? "carried over" : "will carry over"}`]
+        : kept > 0 || passing > 0
+          ? []
+          : [`nothing ${ended ? "carried over" : "will carry over"}`]),
     ...(lapse > 0
       ? [`${inUnit(lapse)} ${ended ? "lapsed" : "will lapse"}`]
       : []),
@@ -1558,7 +1566,7 @@ export function yearEndText(
     when,
     what,
     detail:
-      carried <= 0
+      carried <= 0 || yearEnd.tiers
         ? stands
         : expiryDate === null
           ? `never expiring, ${stands}`

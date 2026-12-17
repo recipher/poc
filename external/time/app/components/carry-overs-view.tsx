@@ -7,7 +7,11 @@ import { Link } from "react-router";
 
 import { signedText } from "../lib/balances";
 import { type DayUnit, hoursText } from "../lib/policies";
-import { type CarriedUse, partSourceText } from "../lib/carry-overs";
+import {
+  type CarriedUse,
+  isTierPart,
+  partSourceText,
+} from "../lib/carry-overs";
 import { missedOf } from "../lib/carry-overs-explained";
 import {
   type CarryOverFilter,
@@ -291,6 +295,12 @@ function CarryOverTableRow({
         <span className="font-medium">
           {carryOver.days === 0 ? "0" : signedText(carryOver.days, unit)}
         </span>
+        {carryOver.rule.secondTier && (
+          <>
+            {" "}
+            <span className="text-xs text-muted-foreground">first Tier</span>
+          </>
+        )}
         {(carryOver.protectedDays ?? [])
           .filter(({ days }) => days > 0)
           .map((part) => (
@@ -300,7 +310,9 @@ function CarryOverTableRow({
             >
               <span className="font-medium">{signedText(part.days, unit)}</span>{" "}
               <span className="text-xs text-muted-foreground">
-                {partSourceText(part, carryOver)}
+                {isTierPart(part)
+                  ? "second Tier"
+                  : partSourceText(part, carryOver)}
               </span>
             </span>
           ))}
@@ -418,10 +430,35 @@ function ComingYearEnds({ coming }: { coming: ComingYearEnd[] }) {
                       {shortDayText(forecast.lastDay)}
                     </td>
                     <td className={td}>{leftCell(forecast.left, unit)}</td>
-                    <td className={cn(td, "font-medium")}>
-                      {forecast.carried === 0
-                        ? "0"
-                        : signedText(forecast.carried, unit)}
+                    <td className={cn(td, "whitespace-nowrap")}>
+                      <span className="font-medium">
+                        {forecast.carried === 0
+                          ? "0"
+                          : signedText(forecast.carried, unit)}
+                      </span>
+                      {forecast.tiers?.map(({ tier, carried, expiryDate }) => (
+                        <span key={tier} className="block">
+                          <span className="font-medium">
+                            {carried === 0 ? "0" : signedText(carried, unit)}
+                          </span>{" "}
+                          <span className="text-xs text-muted-foreground">
+                            {tier === 1 ? "first" : "second"} Tier,{" "}
+                            {expiryDate === null
+                              ? "for good"
+                              : `to ${shortDayText(expiryDate)}`}
+                          </span>
+                        </span>
+                      ))}
+                      {(forecast.passing ?? 0) > 0 && (
+                        <span className="block">
+                          <span className="font-medium">
+                            {signedText(forecast.passing!, unit)}
+                          </span>{" "}
+                          <span className="text-xs text-muted-foreground">
+                            carried, passing through
+                          </span>
+                        </span>
+                      )}
                     </td>
                     <td className={cn(td, "whitespace-nowrap")}>
                       {forecast.lapse > 0

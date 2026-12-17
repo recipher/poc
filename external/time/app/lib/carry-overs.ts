@@ -11,6 +11,7 @@ import {
   capAmount,
   type CarryOverRule,
   type DayUnit,
+  fillingOrderOf,
   tiersOf,
 } from "./policies.ts";
 
@@ -343,6 +344,46 @@ export interface YearEnd {
    * which pass through beside them (ADR 0088), where there are any.
    */
   passing?: number;
+  /**
+   * Where the rule has two Tiers (ADR 0088) and something carries, what
+   * each Tier carries of `carried`, the first first, and the last day its
+   * days are usable to.
+   */
+  tiers?: TierAtEnd[];
+}
+
+/** What one Tier carries at a year's end, and the last day it's usable to. */
+export interface TierAtEnd {
+  tier: number;
+  carried: number;
+  expiryDate: string | null;
+}
+
+/**
+ * What each of `rule`'s Tiers carries of `carried` into the year starting
+ * on `anchor`, filled the longest-lasting first, each up to its cap: none
+ * with one Tier or nothing carried. `ended` gives a stored Carry-over's
+ * own, for the Tiers it holds.
+ */
+function tiersAtEnd(
+  anchor: string,
+  carried: number,
+  rule: CarryOverRule,
+  ended?: readonly TierAtEnd[],
+): { tiers?: TierAtEnd[] } {
+  if (!rule.secondTier || carried <= 0) return {};
+  if (ended) return { tiers: [...ended] };
+  let remaining = carried;
+  const tiers = fillingOrderOf(rule).map(({ tier, cap, expiryMonths }) => {
+    const kept = Math.min(remaining, capAmount(cap));
+    remaining -= kept;
+    return {
+      tier,
+      carried: kept,
+      expiryDate: expiryDateOf(anchor, expiryMonths),
+    };
+  });
+  return { tiers: tiers.sort((a, b) => a.tier - b.tier) };
 }
 
 /**
@@ -358,6 +399,7 @@ function yearEndOf(
   ended: boolean,
   kept = 0,
   passing = 0,
+  endedTiers?: readonly TierAtEnd[],
 ): YearEnd {
   return {
     lastDay,
@@ -370,6 +412,7 @@ function yearEndOf(
       carried > 0 ? expiryDateOf(addDays(lastDay, 1), rule.expiryMonths) : null,
     ...(kept > 0 ? { protected: kept } : {}),
     ...(passing > 0 ? { passing } : {}),
+    ...tiersAtEnd(addDays(lastDay, 1), carried, rule, endedTiers),
   };
 }
 
@@ -432,7 +475,8 @@ export const yearEndedOf = (carryOver: CarryOver): YearEnd => {
     parts.filter((part) => part.protectorTypeId === null && part.passing),
   );
   // A second Tier's days are carried by the rule, beside the first's.
-  const tiers = partsTotalOf(parts.filter(isTierPart));
+  const second = parts.filter(isTierPart);
+  const tiers = partsTotalOf(second);
   return yearEndOf(
     carryOver.yearLastDay,
     carryOver.leftOver,
@@ -441,6 +485,18 @@ export const yearEndedOf = (carryOver: CarryOver): YearEnd => {
     true,
     protectedTotalOf(carryOver) - passing - tiers,
     passing,
+    [
+      {
+        tier: 1,
+        carried: Math.max(carryOver.days, 0),
+        expiryDate: expiryDateOf(carryOver.anchor, carryOver.rule.expiryMonths),
+      },
+      ...second.map((part) => ({
+        tier: 2,
+        carried: part.days,
+        expiryDate: part.useBy,
+      })),
+    ],
   );
 };
 

@@ -12,7 +12,6 @@ import {
   unusedExpiring,
   type CarriedUse,
   type CarryOver,
-  protectedTotalOf,
   type YearEnd,
 } from "./carry-overs.ts";
 import {
@@ -188,7 +187,12 @@ export const carryOverFilters = [
   {
     key: "protected",
     name: "Protected",
-    test: ({ carryOver }: CarryOverRow) => protectedTotalOf(carryOver) > 0,
+    // Protected days alone: not a second Tier's, nor days carried passing
+    // through (ADR 0088).
+    test: ({ carryOver }: CarryOverRow) =>
+      (carryOver.protectedDays ?? []).some(
+        ({ protectorTypeId, days }) => protectorTypeId !== null && days > 0,
+      ),
   },
 ] as const;
 

@@ -7,6 +7,8 @@
  */
 import {
   carriedOf,
+  isTierPart,
+  partsTotalOf,
   protectedTotalOf,
   unusedExpiring,
   type CarriedUse,
@@ -25,6 +27,7 @@ import {
   type DayUnit,
   protectedDaysText,
   type CarryOverRule,
+  tiersOf,
 } from "./policies.ts";
 
 /**
@@ -242,7 +245,18 @@ export function carryOverEntryText(
   // Its amounts in its unit: in hours, minutes.
   const daysText = amountsTextOf(carryOver);
   const { leftOver, days, allowance } = carryOver;
-  const kept = protectedTotalOf(carryOver);
+  // Beside the first Tier's days, those passing through, those Protected
+  // and a second Tier's (ADR 0088).
+  const parts = carryOver.protectedDays ?? [];
+  const passed = partsTotalOf(
+    parts.filter(
+      ({ protectorTypeId, passing }) => protectorTypeId === null && passing,
+    ),
+  );
+  const kept = partsTotalOf(
+    parts.filter(({ protectorTypeId }) => protectorTypeId !== null),
+  );
+  const tiers = days + partsTotalOf(parts.filter(isTierPart));
   const { cappedOff, writtenOff } = missedOf(carryOver);
   const year = closedText(carryOver);
   const sentences: string[] = [];
@@ -258,10 +272,11 @@ export function carryOverEntryText(
     sentences.push(`Nothing was left in ${year}.`);
   } else {
     const carried =
-      kept > 0
+      kept > 0 || passed > 0
         ? [
-            `${daysText(kept)} protected`,
-            ...(days > 0 ? [`${daysText(days)} carried over`] : []),
+            ...(passed > 0 ? [`${daysText(passed)} passed through`] : []),
+            ...(kept > 0 ? [`${daysText(kept)} protected`] : []),
+            ...(tiers > 0 ? [`${daysText(tiers)} carried over`] : []),
             ...(cappedOff > 0
               ? [`${daysText(cappedOff)} over the cap lapsed`]
               : []),
@@ -270,11 +285,11 @@ export function carryOverEntryText(
             .replace(/, ([^,]*)$/, ", and $1")
         : cappedOff === 0
           ? "all carried over"
-          : days === 0
+          : tiers === 0
             ? notEmployedOnAnchor(carryOver)
               ? "none carried over, as they weren’t employed the day after it ended, so they lapsed"
               : "none carried over, so they lapsed"
-            : `${daysText(days)} carried over, and ${daysText(cappedOff)} over the cap lapsed`;
+            : `${daysText(tiers)} carried over, and ${daysText(cappedOff)} over the cap lapsed`;
     sentences.push(
       `${daysText(leftOver)} ${were(leftOver)} left in ${year}: ${carried}.`,
     );
@@ -357,6 +372,9 @@ function partText(part: ProtectedPart, yearFirstDay: string) {
     part.useBy === null
       ? "kept for good"
       : `to use by ${shortDayText(part.useBy)}`;
+  if (isTierPart(part)) {
+    return `Second Tier: ${daysText(part.days)}, ${useBy}.`;
+  }
   if (part.passing) {
     return `${partLabelOf(part, { yearFirstDay })}, passed through: ${daysText(part.days)}, ${useBy}.`;
   }
@@ -369,10 +387,22 @@ function partText(part: ProtectedPart, yearFirstDay: string) {
  * which stores none, differs from a Policy that now names some.
  */
 export const sameRule = (a: CarryOverRule, b: CarryOverRule) =>
-  a.cap === b.cap &&
-  a.expiryMonths === b.expiryMonths &&
+  sameTiers(a, b) &&
   a.deficitCarries === b.deficitCarries &&
   sameProtectors(a, b);
+
+/** Whether two rules have the same Tiers (ADR 0088): as many, each's cap and expiry alike. */
+const sameTiers = (a: CarryOverRule, b: CarryOverRule) => {
+  const [aTiers, bTiers] = [tiersOf(a), tiersOf(b)];
+  return (
+    aTiers.length === bTiers.length &&
+    aTiers.every(
+      (tier, index) =>
+        tier.cap === bTiers[index]!.cap &&
+        tier.expiryMonths === bTiers[index]!.expiryMonths,
+    )
+  );
+};
 
 /**
  * What the Carry-overs view says where today's `rule` differs from the
@@ -386,7 +416,12 @@ export function policyChangedText(
 ): string | undefined {
   if (sameRule(stored, rule)) return undefined;
   if (!sameRule({ ...stored, protectedBy: rule.protectedBy }, rule)) {
-    return "The Policy has changed since";
+    // Where either has two Tiers and only they differ, it says so.
+    return !sameTiers(stored, rule) &&
+      (stored.secondTier || rule.secondTier) &&
+      stored.deficitCarries === rule.deficitCarries
+      ? "The Policy’s Tiers have changed since"
+      : "The Policy has changed since";
   }
   if (stored.protectedBy.length === 0) {
     return "The Policy now keeps Protected days";
