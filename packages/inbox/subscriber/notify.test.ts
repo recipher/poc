@@ -1523,6 +1523,29 @@ describe("InboxSubscriber, on Time's Carry-over expiring (ADR 0074)", () => {
     },
   );
 
+  it("says the year Protected days came from, and the Type that protected them, where Time names both", async () => {
+    const fake = fakeNovu(novu);
+    const { users } = miasTeamAsked();
+
+    await handler({ users })(
+      carryOverExpiring({
+        unusedDays: 20,
+        lastDay: "2027-12-31",
+        protectedBy: "Maternity leave",
+        carriedFromYear: 2026,
+      }),
+    );
+
+    expect(fake.triggers).toEqual([
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          subject: "Your Annual leave protected by Maternity leave",
+          body: "20 days of Annual leave carried from 2026 and protected by Maternity leave must be used by 31 December.",
+        }),
+      }),
+    ]);
+  });
+
   it("names the protecting Type in the subject of Protected days about to lapse", async () => {
     const fake = fakeNovu(novu);
     const { users } = miasTeamAsked();
