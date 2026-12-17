@@ -1282,8 +1282,8 @@ describe("a second Tier's part beside the first's", () => {
   /**
    * A Carry-over as this server writes one with two Tiers, in a
    * transaction, so its deferred carry sum is checked: its own columns
-   * Tier 1's, 4 days, as the server a deploy behind reads them, and a
-   * part for each Tier, the second's `second` days.
+   * Tier 1's, 4 days of the 7 left, as the server a deploy behind reads
+   * them, and a part for each Tier, the second's `second` days, up to 10.
    */
   const written = (first: number, second: number) =>
     app.transaction().execute(async (trx) => {
@@ -1318,7 +1318,7 @@ describe("a second Tier's part beside the first's", () => {
           {
             carryOverId: id,
             tier: 2,
-            cap: "2",
+            cap: "10",
             expiryMonths: 60,
             useBy: "2031-12-31",
             days: String(second),
@@ -1367,6 +1367,13 @@ describe("a second Tier's part beside the first's", () => {
 
   it("refuses a first Tier's part that doesn't hold the Carry-over's days", async () => {
     await expect(written(3, 2)).rejects.toThrow(
+      /carry_over_tier_parts_carry_sum_check/,
+    );
+  });
+
+  it("refuses Tier parts that together hold more than was left", async () => {
+    // 4 and 4 of the 7 left.
+    await expect(written(4, 4)).rejects.toThrow(
       /carry_over_tier_parts_carry_sum_check/,
     );
   });
