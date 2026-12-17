@@ -15,6 +15,8 @@ export default defineConfig({
     // The platform's copy, which this can't import, is in the poc repo's
     // vitest.timeouts.ts: keep the two the same.
     testTimeout: 10_000,
+    // [DEBUG-ci874] the whole page on a failed query. Revert before merging.
+    env: { DEBUG_PRINT_LIMIT: "500000" },
     // A migrated, seeded copy of Time's database for each test file.
     globalSetup: ["./vitest.global-setup.ts"],
   },
