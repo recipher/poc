@@ -146,6 +146,26 @@ beforeAll(async () => {
   await makeCarryOvers(db, madeOn);
 });
 
+/**
+ * The caps the first Tier part of `workerId`'s Carry-over of `typeId`
+ * out of 2026 stores: the rule's whole, and as pro-rated.
+ */
+const storedCaps = (workerId: string, typeId: string) =>
+  owner
+    .selectFrom("carryOverTierParts as part")
+    .innerJoin("carryOvers", "carryOvers.id", "part.carryOverId")
+    .select([
+      "part.cap",
+      "part.capMinutes",
+      "part.proRatedCap",
+      "part.proRatedCapMinutes",
+    ])
+    .where("carryOvers.workerId", "=", workerId)
+    .where("carryOvers.typeId", "=", typeId)
+    .where("carryOvers.yearFirstDay", "=", "2026-01-01")
+    .where("part.tier", "=", 1)
+    .executeTakeFirstOrThrow();
+
 describe("a Tier's cap pro-rated for the part of the year employed", () => {
   it("cuts a part-year Worker's cap by the share of the year employed, in days", async () => {
     // 20 × 182/365 = 9.97, rounded up to 10 left; 5 × 182/365 = 2.49,
@@ -154,6 +174,12 @@ describe("a Tier's cap pro-rated for the part of the year employed", () => {
       rule: { tiers: [{ cap: 5 }] },
       leftOver: 10,
       days: 2.5,
+    });
+    expect(await storedCaps(joiner.id, days.id)).toEqual({
+      cap: "5.0",
+      capMinutes: null,
+      proRatedCap: "2.5",
+      proRatedCapMinutes: null,
     });
   });
 
@@ -165,6 +191,12 @@ describe("a Tier's cap pro-rated for the part of the year employed", () => {
       rule: { tiers: [{ cap: 2400 }] },
       leftOver: 2992,
       days: 1197,
+    });
+    expect(await storedCaps(joiner.id, hours.id)).toEqual({
+      cap: null,
+      capMinutes: 2400,
+      proRatedCap: null,
+      proRatedCapMinutes: 1197,
     });
   });
 
@@ -204,6 +236,10 @@ describe("a Tier's cap pro-rated for the part of the year employed", () => {
       rule: { tiers: [{ cap: 5 }] },
       leftOver: 10,
       days: 2.5,
+    });
+    expect(await storedCaps(movedStart.id, days.id)).toMatchObject({
+      cap: "5.0",
+      proRatedCap: "2.5",
     });
   });
 

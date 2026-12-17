@@ -111,7 +111,15 @@ const carryOverTierPartsFollowed = (withNoLimit: boolean) => {
           unit = excluded.unit,
           days = excluded.days,
           minutes = excluded.minutes,
-          reminded_at = excluded.reminded_at;
+          reminded_at = excluded.reminded_at,
+          -- Its cap as pro-rated holds while its days keep within it:
+          -- the server a deploy behind doesn't know it.
+          pro_rated_cap = case when excluded.days
+            <= carry_over_tier_parts.pro_rated_cap
+            then carry_over_tier_parts.pro_rated_cap end,
+          pro_rated_cap_minutes = case when excluded.minutes
+            <= carry_over_tier_parts.pro_rated_cap_minutes
+            then carry_over_tier_parts.pro_rated_cap_minutes end;
       end if;
       return null;
     end
@@ -137,7 +145,15 @@ const carryOverTierPartsFollowed = (withNoLimit: boolean) => {
           unit = excluded.unit,
           days = excluded.days,
           minutes = excluded.minutes,
-          reminded_at = excluded.reminded_at;
+          reminded_at = excluded.reminded_at,
+          -- Its cap as pro-rated holds while its days keep within it:
+          -- the server a deploy behind doesn't know it.
+          pro_rated_cap = case when excluded.days
+            <= carry_over_tier_parts.pro_rated_cap
+            then carry_over_tier_parts.pro_rated_cap end,
+          pro_rated_cap_minutes = case when excluded.minutes
+            <= carry_over_tier_parts.pro_rated_cap_minutes
+            then carry_over_tier_parts.pro_rated_cap_minutes end;
       end if;
       return null;
     end
@@ -179,7 +195,8 @@ export async function up(db: Kysely<any>): Promise<void> {
     alter table carry_over_tier_parts
       add column no_limit boolean not null default false,
       add constraint carry_over_tier_parts_no_limit_check
-        check (not no_limit or (cap is null and cap_minutes is null)),
+        check (not no_limit or (cap is null and cap_minutes is null
+          and pro_rated_cap is null and pro_rated_cap_minutes is null)),
       drop constraint carry_over_tier_parts_expiry_check,
       add constraint carry_over_tier_parts_expiry_check
         check ((expiry_months is null) = (use_by is null)
@@ -188,8 +205,8 @@ export async function up(db: Kysely<any>): Promise<void> {
       drop constraint carry_over_tier_parts_within_cap_check,
       add constraint carry_over_tier_parts_within_cap_check
         check (no_limit or case when unit = 'hours'
-          then minutes <= coalesce(cap_minutes, 0)
-          else days <= coalesce(cap, 0) end)
+          then minutes <= coalesce(pro_rated_cap_minutes, cap_minutes, 0)
+          else days <= coalesce(pro_rated_cap, cap, 0) end)
   `.execute(db);
 
   await policyTypeTiersFollowed(true).execute(db);
@@ -205,8 +222,8 @@ export async function down(db: Kysely<any>): Promise<void> {
       drop constraint carry_over_tier_parts_within_cap_check,
       add constraint carry_over_tier_parts_within_cap_check
         check (case when unit = 'hours'
-          then minutes <= coalesce(cap_minutes, 0)
-          else days <= coalesce(cap, 0) end),
+          then minutes <= coalesce(pro_rated_cap_minutes, cap_minutes, 0)
+          else days <= coalesce(pro_rated_cap, cap, 0) end),
       drop constraint carry_over_tier_parts_expiry_check,
       add constraint carry_over_tier_parts_expiry_check
         check ((expiry_months is null) = (use_by is null)

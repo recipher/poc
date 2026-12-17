@@ -180,6 +180,8 @@ export interface CarryOverTierParts {
   expiryMonths: number | null;
   minutes: number | null;
   noLimit: Generated<boolean>;
+  proRatedCap: Numeric | null;
+  proRatedCapMinutes: number | null;
   remindedAt: Timestamp | null;
   tier: TierNumber;
   unit: Generated<string>;

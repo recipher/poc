@@ -14,13 +14,11 @@ import type { DB } from "../../db/types.ts";
 import { balancesOf, entitlementOf, proRatedRule } from "../lib/balances.ts";
 import {
   type CarryOver,
-  type CarryOverExtension,
   carryOverRecord,
   isTierPart,
   type ProtectedPart,
   partsTotalOf,
   protectedTotalOf,
-  withExtensions,
 } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import {
@@ -34,13 +32,7 @@ import {
   type AverageDayOn,
   averageWorkingDays,
 } from "../lib/average-working-day.ts";
-import {
-  byCounting,
-  type Cap,
-  type DayUnit,
-  tiersFrom,
-  type Type,
-} from "../lib/policies.ts";
+import { byCounting, type Type } from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./entitlements.server.ts";
@@ -55,14 +47,16 @@ import {
   sameParts,
   writeParts,
 } from "./protected-days.server.ts";
-import {
-  capFromOldColumns,
-  oldColumnsCap,
-  readTierParts,
-  type TierPart,
-  writeTierParts,
-} from "./tier-parts.server.ts";
+import { readTierParts, writeTierParts } from "./tier-parts.server.ts";
 import { readExtensions } from "./carry-over-extensions.server.ts";
+import {
+  carryOverColumns,
+  carryOverOf,
+  type CarryOverRow,
+  changeFieldsOf,
+  columnsOf,
+  partOf,
+} from "./carry-over-rows.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { dayInUnit } from "../lib/units.ts";
@@ -105,210 +99,6 @@ export async function eachApart<T>(
   if (failed > 0) throw new Error(words.summary(failed, done));
   return done;
 }
-
-/** The columns a Carry-over is read with. */
-const carryOverColumns = [
-  "id",
-  "workerId",
-  "typeId",
-  "yearFirstDay",
-  "yearLastDay",
-  "anchor",
-  "cap",
-  "expiryMonths",
-  "deficitCarries",
-  "allowance",
-  "floatingHolidays",
-  "leftOver",
-  "days",
-  "protectedDays",
-  "unit",
-  "capMinutes",
-  "allowanceMinutes",
-  "leftOverMinutes",
-  "minutes",
-  "protectedMinutes",
-] as const;
-
-/** A Carry-over's row, as `carryOverColumns` reads it. */
-interface CarryOverRow {
-  id: string;
-  workerId: string;
-  typeId: string;
-  yearFirstDay: string;
-  yearLastDay: string;
-  anchor: string;
-  cap: string | null;
-  expiryMonths: number | null;
-  deficitCarries: boolean;
-  allowance: string | null;
-  floatingHolidays: number | null;
-  leftOver: string | null;
-  days: string | null;
-  protectedDays: string | null;
-  unit: string;
-  capMinutes: number | null;
-  allowanceMinutes: number | null;
-  leftOverMinutes: number | null;
-  minutes: number | null;
-  protectedMinutes: number | null;
-}
-
-/** A Carry-over's amounts, in the unit it was fixed in. */
-interface Amounts {
-  cap: Cap;
-  allowance: number;
-  leftOver: number;
-  days: number;
-  protectedDays: number;
-}
-
-/** A row's amounts in its unit: in hours, its minutes columns. */
-const amountsOf = (row: CarryOverRow): Amounts & { unit: DayUnit } =>
-  row.unit === "hours"
-    ? {
-        unit: "hours",
-        cap: capFromOldColumns(row.capMinutes, "hours"),
-        allowance: row.allowanceMinutes!,
-        leftOver: row.leftOverMinutes!,
-        days: row.minutes!,
-        protectedDays: row.protectedMinutes!,
-      }
-    : {
-        unit: "days",
-        cap: capFromOldColumns(
-          row.cap === null ? null : Number(row.cap),
-          "days",
-        ),
-        allowance: Number(row.allowance),
-        leftOver: Number(row.leftOver),
-        days: Number(row.days),
-        protectedDays: Number(row.protectedDays),
-      };
-
-/**
- * The columns that hold `amounts` in `unit`, the other unit's null: those
- * given, so an update sets only what it changes.
- */
-function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
-  const inHours = unit === "hours";
-  const pick = (value: number | null | undefined, inThisUnit: boolean) =>
-    value === undefined ? undefined : inThisUnit ? value : null;
-  const cap =
-    amounts.cap === undefined ? undefined : oldColumnsCap(amounts.cap, unit);
-  const columns = {
-    cap: pick(cap, !inHours),
-    allowance: pick(amounts.allowance, !inHours),
-    leftOver: pick(amounts.leftOver, !inHours),
-    days: pick(amounts.days, !inHours),
-    protectedDays: pick(amounts.protectedDays, !inHours),
-    capMinutes: pick(cap, inHours),
-    allowanceMinutes: pick(amounts.allowance, inHours),
-    leftOverMinutes: pick(amounts.leftOver, inHours),
-    minutes: pick(amounts.days, inHours),
-    protectedMinutes: pick(amounts.protectedDays, inHours),
-  };
-  return Object.fromEntries(
-    Object.entries(columns).filter(([, value]) => value !== undefined),
-  ) as { [K in keyof typeof columns]?: number | null };
-}
-
-/**
- * A Carry-over, with whose it is, from its row, its Protected days'
- * `parts` and its `tierParts` (ADR 0088): its rule's protecting Types are
- * its newly Protected parts', its Tiers its Tier parts', its days carried
- * what its first Tier part holds, or the deficit its row does, and a
- * second Tier part's days a part after its Protected days; its parts'
- * use-by dates with any `extensions` of them.
- */
-const carryOverOf = (
-  row: CarryOverRow,
-  parts: readonly ProtectedPart[] | undefined,
-  tierParts: readonly TierPart[],
-  extensions?: readonly CarryOverExtension[],
-): CarryOver & { workerId: string } => {
-  const amounts = amountsOf(row);
-  const tier = tierParts.find(({ tier }) => tier === 1)!;
-  const second = tierParts.find(({ tier }) => tier === 2);
-  return withExtensions(
-    {
-      id: row.id,
-      workerId: row.workerId,
-      typeId: row.typeId,
-      yearFirstDay: row.yearFirstDay,
-      yearLastDay: row.yearLastDay,
-      anchor: row.anchor,
-      ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
-      rule: {
-        tiers: tiersFrom(
-          { cap: tier.cap, expiryMonths: tier.expiryMonths },
-          second && { cap: second.cap, expiryMonths: second.expiryMonths },
-        ),
-        deficitCarries: row.deficitCarries,
-        protectedBy: (parts ?? [])
-          .flatMap(({ passing, protectorTypeId, expiryMonths }) =>
-            passing || protectorTypeId === null
-              ? []
-              : [{ typeId: protectorTypeId, expiryMonths }],
-          )
-          .sort((a, b) =>
-            a.typeId < b.typeId ? -1 : a.typeId > b.typeId ? 1 : 0,
-          ),
-      },
-      allowance: amounts.allowance,
-      ...floatingHolidaysOf(row),
-      leftOver: amounts.leftOver,
-      days: amounts.days < 0 ? amounts.days : tier.days,
-      ...(tier.remindedAt === null ? {} : { remindedAt: tier.remindedAt }),
-      ...partsOf([
-        ...(parts ?? []).map(partOf),
-        ...(second ? [secondPartOf(second)] : []),
-      ]),
-    },
-    extensions,
-  );
-};
-
-/** A Carry-over's parts beyond its first Tier, where it has any. */
-const partsOf = (parts: readonly ProtectedPart[]) =>
-  parts.length > 0 ? { protectedDays: parts } : {};
-
-/** A second Tier's part as a Carry-over holds it, beside its Protected days. */
-const secondPartOf = (part: TierPart): ProtectedPart => ({
-  protectorTypeId: null,
-  protectorName: null,
-  passing: false,
-  expiryMonths: part.expiryMonths,
-  useBy: part.useBy,
-  days: part.days,
-  remindedAt: part.remindedAt,
-  tier: 2,
-});
-
-/** A part as a Carry-over holds it, without where it's stored. */
-const partOf = (part: ProtectedPart & { id?: string }): ProtectedPart => ({
-  ...(part.id === undefined ? {} : { partId: part.id }),
-  protectorTypeId: part.protectorTypeId,
-  protectorName: part.protectorName,
-  ...(part.carriedFrom === undefined ? {} : { carriedFrom: part.carriedFrom }),
-  passing: part.passing,
-  expiryMonths: part.expiryMonths,
-  useBy: part.useBy,
-  ...(part.covered === undefined
-    ? {}
-    : { covered: part.covered, coveredInWeeks: part.coveredInWeeks ?? 0 }),
-  days: part.days,
-  remindedAt: part.remindedAt,
-});
-
-/**
- * A Carry-over's Floating Holidays, from its row: none where it holds
- * null, its Type's Holidays Fixed or it was made before they could float.
- */
-const floatingHolidaysOf = ({
-  floatingHolidays,
-}: Pick<CarryOverRow, "floatingHolidays">) =>
-  floatingHolidays === null ? {} : { floatingHolidays };
 
 /**
  * Every Carry-over of the Workers with `workerIds` on `db`, of every Type
@@ -533,11 +323,12 @@ async function makeWorkerCarryOvers(
     if (!balance || !counting) continue;
     const rule = counting.carryOver;
     const anchor = addDays(bounds.end, 1);
+    // Its caps pro-rated by the year's whole pro-rating figure, as its
+    // Allowance was (ADR 0088); the rule stored whole beside them.
+    const proRated = proRatedRule(rule, balance.entitlement, balance.unit);
     const filled = fillCarryOver({
       left: balance.left,
-      // Its cap pro-rated by the year's whole pro-rating figure, as its
-      // Allowance was (ADR 0088); the rule stored whole.
-      rule: proRatedRule(rule, balance.entitlement, balance.unit),
+      rule: proRated,
       anchor,
       employed: true,
       passing: passingOf(
@@ -584,6 +375,7 @@ async function makeWorkerCarryOvers(
     const tierParts = await writeTierParts(trx, row.id, {
       unit: balance.unit,
       rule,
+      proRated,
       anchor,
       days: filled.days,
       second,
@@ -608,59 +400,6 @@ const tiersApart = (parts: readonly ProtectedPart[]) => ({
   parts: parts.filter((part) => !isTierPart(part)),
   second: partsTotalOf(parts.filter(isTierPart)),
 });
-
-/**
- * A Carry-over's fields as its History holds them, with its Protected
- * days' `parts` only where it has some, and its second Tier's part only
- * where its rule has one (`tierParts`), so Changes from before keep their
- * shape.
- */
-const changeFieldsOf = (
-  row: CarryOverRow & { version: number },
-  parts: readonly ProtectedPart[] = [],
-  tierParts: readonly TierPart[] = [],
-) => {
-  const second = tierParts.find(({ tier }) => tier === 2);
-  const amounts = amountsOf(row);
-  return {
-    id: row.id,
-    version: row.version,
-    workerId: row.workerId,
-    typeId: row.typeId,
-    yearFirstDay: row.yearFirstDay,
-    yearLastDay: row.yearLastDay,
-    anchor: row.anchor,
-    ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
-    cap: amounts.cap,
-    expiryMonths: row.expiryMonths,
-    deficitCarries: row.deficitCarries,
-    allowance: amounts.allowance,
-    ...floatingHolidaysOf(row),
-    leftOver: amounts.leftOver,
-    days: amounts.days,
-    // Only with a second Tier, so Changes from before keep their shape.
-    ...(second && {
-      secondTier: {
-        cap: second.cap,
-        expiryMonths: second.expiryMonths,
-        useBy: second.useBy,
-        days: second.days,
-      },
-    }),
-    ...(parts.length > 0
-      ? {
-          protectedDays: parts.map((part) => ({
-            protectorTypeId: part.protectorTypeId,
-            passing: part.passing,
-            useBy: part.useBy,
-            ...(part.passing ? { carriedFrom: part.carriedFrom } : {}),
-            ...(part.covered === undefined ? {} : { covered: part.covered }),
-            days: part.days,
-          })),
-        }
-      : {}),
-  };
-};
 
 /**
  * The causes System gives for fixing a Carry-over again, as its Changes'
@@ -851,11 +590,17 @@ export async function fixCarryOversAgain(
       typeIds: protectors.map(({ typeId }) => typeId),
       days,
     });
+    // Cut as when it was made: one made before ADR 0088 by its pattern
+    // ratio alone.
+    const proRated = proRatedRule(
+      was.rule,
+      entitlement,
+      unit,
+      row.capsProRatedPartYear,
+    );
     const filled = fillCarryOver({
       left: leftOver,
-      // Cut as when it was made: one made before ADR 0088 by its pattern
-      // ratio alone.
-      rule: proRatedRule(was.rule, entitlement, unit, row.capsProRatedPartYear),
+      rule: proRated,
       anchor: was.anchor,
       employed: employedOnAnchor,
       passing: passingOf(entitlement.carryOvers ?? [], entitlement, {
@@ -889,6 +634,23 @@ export async function fixCarryOversAgain(
       floatingHolidays === was.floatingHolidays &&
       !partsChanged
     ) {
+      // Its caps as pro-rated may move though its days don't, as a
+      // Working pattern changes: kept in step, which is no Change.
+      if (
+        storedTier.some(
+          ({ tier, proRatedCap }) =>
+            proRatedCap !== proRated.tiers[tier - 1]?.cap,
+        )
+      ) {
+        await writeTierParts(trx, was.id, {
+          unit,
+          rule: was.rule,
+          proRated,
+          anchor: was.anchor,
+          days: carried,
+          second,
+        });
+      }
       continue;
     }
     const after = await trx
@@ -912,6 +674,7 @@ export async function fixCarryOversAgain(
     const tierParts = await writeTierParts(trx, was.id, {
       unit,
       rule: was.rule,
+      proRated,
       anchor: was.anchor,
       days: carried,
       second,

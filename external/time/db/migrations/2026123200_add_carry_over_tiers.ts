@@ -111,7 +111,9 @@ export async function up(db: Kysely<any>): Promise<void> {
 
   // A Carry-over's ordinary days as a part per Tier of its rule (ADR
   // 0088), beside its Protected days' parts: the Tier's cap as the rule
-  // stored it whole and its expiry, 1 to 60 months, null for good; the
+  // stored it whole, and as pro-rated for the Worker's year (null where
+  // it wasn't worked out, as for a part the server a deploy behind
+  // wrote), and its expiry, 1 to 60 months, null for good; the
   // last day its days may be used; the days it kept, never below nothing,
   // since a deficit fills no part; and whether the Worker was reminded
   // they're about to lapse. In the Carry-over's unit: whole and half days,
@@ -125,6 +127,10 @@ export async function up(db: Kysely<any>): Promise<void> {
       tier smallint not null check (tier in (1, 2)),
       cap numeric(4, 1) check (cap >= 0.5 and cap * 2 = trunc(cap * 2)),
       cap_minutes integer check (cap_minutes >= 1),
+      pro_rated_cap numeric(4, 1) check (${halves("pro_rated_cap")}
+        and pro_rated_cap <= cap),
+      pro_rated_cap_minutes integer check (pro_rated_cap_minutes >= 0
+        and pro_rated_cap_minutes <= cap_minutes),
       expiry_months smallint check (expiry_months between 1 and 60),
       use_by date,
       unit text not null default 'days' check (unit in ('days', 'hours')),
@@ -138,11 +144,14 @@ export async function up(db: Kysely<any>): Promise<void> {
             or cap_minutes is not null)),
       constraint carry_over_tier_parts_unit_amounts_check
         check (case when unit = 'hours'
-          then cap is null and days is null and minutes is not null
-          else cap_minutes is null and minutes is null and days is not null end),
+          then cap is null and pro_rated_cap is null and days is null
+            and minutes is not null
+          else cap_minutes is null and pro_rated_cap_minutes is null
+            and minutes is null and days is not null end),
       constraint carry_over_tier_parts_within_cap_check
-        check (case when unit = 'hours' then minutes <= coalesce(cap_minutes, 0)
-          else days <= coalesce(cap, 0) end)
+        check (case when unit = 'hours'
+          then minutes <= coalesce(pro_rated_cap_minutes, cap_minutes, 0)
+          else days <= coalesce(pro_rated_cap, cap, 0) end)
     )
   `.execute(db);
 
@@ -207,7 +216,15 @@ export async function up(db: Kysely<any>): Promise<void> {
           unit = excluded.unit,
           days = excluded.days,
           minutes = excluded.minutes,
-          reminded_at = excluded.reminded_at;
+          reminded_at = excluded.reminded_at,
+          -- Its cap as pro-rated holds while its days keep within it:
+          -- the server a deploy behind doesn't know it.
+          pro_rated_cap = case when excluded.days
+            <= carry_over_tier_parts.pro_rated_cap
+            then carry_over_tier_parts.pro_rated_cap end,
+          pro_rated_cap_minutes = case when excluded.minutes
+            <= carry_over_tier_parts.pro_rated_cap_minutes
+            then carry_over_tier_parts.pro_rated_cap_minutes end;
       end if;
       return null;
     end

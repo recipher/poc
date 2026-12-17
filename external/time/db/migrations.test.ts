@@ -980,6 +980,20 @@ describe("a carry-over rule's Tiers", () => {
       ),
     ).rejects.toThrow(/carry_over_tier_parts_carry_sum_check/);
   });
+
+  it("holds a Tier part's days within its cap as pro-rated, where it was worked out", async () => {
+    await tiers.up(owner);
+    await carryOver("01KH00000000000000000000C7", {});
+
+    await expect(
+      sql`update carry_over_tier_parts set pro_rated_cap = 4.5 where carry_over_id = '01KH00000000000000000000C7'`.execute(
+        app,
+      ),
+    ).rejects.toThrow(/carry_over_tier_parts_within_cap_check/);
+    await sql`update carry_over_tier_parts set pro_rated_cap = 5 where carry_over_id = '01KH00000000000000000000C7'`.execute(
+      app,
+    );
+  });
 });
 
 describe("a Tier with no limit, lasting up to 60 months", () => {

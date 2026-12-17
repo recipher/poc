@@ -52,6 +52,12 @@ export interface TierPart {
   tier: TierNumber;
   /** The Tier's cap, as the rule has it whole: null carries nothing. */
   cap: Cap;
+  /**
+   * The cap as pro-rated for the Worker's year (ADR 0088), which holds its
+   * days: missing where it wasn't worked out, as for a part the server a
+   * deploy behind wrote.
+   */
+  proRatedCap?: Cap;
   expiryMonths: number | null;
   /** The last day its days may be used: none for good. */
   useBy: string | null;
@@ -86,6 +92,7 @@ export async function readTierParts(
       cap: row.noLimit
         ? unlimited
         : amountFromColumns(row.unit, row.cap, row.capMinutes),
+      ...proRatedCapOf(row),
       expiryMonths: row.expiryMonths,
       useBy: row.useBy,
       days: amountFromColumns(row.unit, row.days, row.minutes)!,
@@ -94,12 +101,29 @@ export async function readTierParts(
   );
 }
 
+/** A stored part's cap as pro-rated, where it has one: no limit as its whole cap. */
+function proRatedCapOf(row: {
+  unit: string;
+  noLimit: boolean;
+  proRatedCap: string | null;
+  proRatedCapMinutes: number | null;
+}): { proRatedCap?: Cap } {
+  if (row.noLimit) return { proRatedCap: unlimited };
+  const cap = amountFromColumns(
+    row.unit,
+    row.proRatedCap,
+    row.proRatedCapMinutes,
+  );
+  return cap === null ? {} : { proRatedCap: cap };
+}
+
 /**
  * Writes, in `trx`, the Tier parts of the Carry-over with `carryOverId`
- * into the year starting on `anchor`, by `rule` in `unit`: its first Tier
- * holding the `days` carried, none for a deficit, and a second, where the
- * rule has one, its `second` days. Each keeps its reminded mark, which
- * reminding writes. Resolves to the parts as they're stored.
+ * into the year starting on `anchor`, by `rule` in `unit`, stored whole,
+ * each with its cap as `proRated` cuts it: its first Tier holding the
+ * `days` carried, none for a deficit, and a second, where the rule has
+ * one, its `second` days. Each keeps its reminded mark, which reminding
+ * writes. Resolves to the parts as they're stored.
  */
 export async function writeTierParts(
   trx: Transaction<DB>,
@@ -107,12 +131,14 @@ export async function writeTierParts(
   {
     unit,
     rule,
+    proRated,
     anchor,
     days,
     second = 0,
   }: {
     unit: DayUnit;
     rule: CarryOverRule;
+    proRated: CarryOverRule;
     anchor: string;
     days: number;
     second?: number;
@@ -123,15 +149,20 @@ export async function writeTierParts(
     const part = {
       tier: (index + 1) as TierNumber,
       cap: tierCap,
+      proRatedCap: proRated.tiers[index]!.cap,
       expiryMonths,
       useBy: expiryDateOf(anchor, expiryMonths),
       days: Math.max(index === 0 ? days : second, 0),
     };
     const cap = part.cap === unlimited ? null : part.cap;
+    const proRatedCap =
+      part.proRatedCap === unlimited ? null : part.proRatedCap;
     const amounts = {
       unit,
       cap: inDaysColumn(unit, cap),
       capMinutes: inMinutesColumn(unit, cap),
+      proRatedCap: inDaysColumn(unit, proRatedCap),
+      proRatedCapMinutes: inMinutesColumn(unit, proRatedCap),
       noLimit: part.cap === unlimited,
       expiryMonths: part.expiryMonths,
       useBy: part.useBy,
