@@ -547,7 +547,7 @@ function TypeSettingsForm({
                       referencePerYear.carryOver.cap === null
                         ? "carrying nothing over"
                         : referencePerYear.carryOver.cap === unlimited
-                          ? "carrying over all that's left"
+                          ? "carrying over all that’s left"
                           : `carrying over up to ${amountText(referencePerYear.carryOver.cap, aboveUnit)}`
                     }`
                   : referenceArrival!.allowance === null
