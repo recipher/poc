@@ -21,6 +21,7 @@ import { createTimeData } from "../data/workers.server";
 import { location, renderAt } from "../test/render";
 import { chooseOption } from "../test/select";
 import { pickDate } from "@poc/ui/testing";
+import { expiryDateOf } from "../lib/carry-overs";
 import { doesNotCount, noCarryOver } from "../lib/policies";
 
 const db = await testDb<DB>();
@@ -956,12 +957,21 @@ async function carriedInto2026(
       yearFirstDay: "2025-01-01",
       yearLastDay: "2025-12-31",
       anchor: "2026-01-01",
-      cap: "5",
-      expiryMonths,
       deficitCarries: days < 0,
       allowance: "25",
       leftOver: String(leftOver),
-      days: String(days),
+      deficit: String(Math.min(days, 0)),
+    })
+    .execute();
+  await owner
+    .insertInto("carryOverTierParts")
+    .values({
+      carryOverId: id,
+      tier: 1,
+      cap: "5",
+      expiryMonths,
+      useBy: expiryDateOf("2026-01-01", expiryMonths),
+      days: String(Math.max(days, 0)),
     })
     .execute();
 }

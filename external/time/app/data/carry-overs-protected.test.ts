@@ -445,11 +445,20 @@ describe("The server a deploy behind", () => {
     const carryOver = await carryOverOf(luka.id);
 
     // 25 left, as it reads it: the lesser of it and the cap of 5.
-    await db
-      .updateTable("carryOvers")
-      .set({ leftOver: "25", days: "5" })
-      .where("id", "=", carryOver.id)
-      .execute();
+    await db.transaction().execute(async (trx) => {
+      await trx
+        .updateTable("carryOvers")
+        .set({ leftOver: "25", days: "5" })
+        .where("id", "=", carryOver.id)
+        .execute();
+      // Its Tier part, which it writes beside its own columns.
+      await trx
+        .updateTable("carryOverTierParts")
+        .set({ days: "5" })
+        .where("carryOverId", "=", carryOver.id)
+        .where("tier", "=", 1)
+        .execute();
+    });
 
     expect(await carryOverOf(luka.id)).toMatchObject({ days: 5 });
   });
@@ -460,11 +469,20 @@ describe("The server a deploy behind", () => {
     // 5 left, all protected; then 2 more days of Annual leave in the
     // closed year. It knows nothing of Protected days: 3 left, carried
     // by the ordinary rule.
-    await db
-      .updateTable("carryOvers")
-      .set({ leftOver: "3", days: "3" })
-      .where("id", "=", carryOver.id)
-      .execute();
+    await db.transaction().execute(async (trx) => {
+      await trx
+        .updateTable("carryOvers")
+        .set({ leftOver: "3", days: "3" })
+        .where("id", "=", carryOver.id)
+        .execute();
+      // Its Tier part, which it writes beside its own columns.
+      await trx
+        .updateTable("carryOverTierParts")
+        .set({ days: "3" })
+        .where("carryOverId", "=", carryOver.id)
+        .where("tier", "=", 1)
+        .execute();
+    });
 
     expect(await carryOverOf(lotte.id)).toMatchObject({
       leftOver: 3,

@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { expiryDateOf } from "../lib/carry-overs.ts";
 import { doesNotCount } from "../lib/policies.ts";
 import { remindCarryOvers } from "./carry-over-reminders.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
@@ -80,12 +81,21 @@ async function carried(
       yearFirstDay: `${Number(anchor.slice(0, 4)) - 1}${anchor.slice(4)}`,
       yearLastDay: sql<string>`${anchor}::date - 1`,
       anchor,
-      cap,
-      expiryMonths,
       deficitCarries,
       allowance: 25,
       leftOver,
-      days,
+      deficit: Math.min(days, 0),
+    })
+    .execute();
+  await db
+    .insertInto("carryOverTierParts")
+    .values({
+      carryOverId: id,
+      tier: 1,
+      cap: cap === null ? null : String(cap),
+      expiryMonths,
+      useBy: expiryDateOf(anchor, expiryMonths),
+      days: String(Math.max(days, 0)),
     })
     .execute();
   return id;
@@ -116,15 +126,16 @@ async function asks(
   return added.value;
 }
 
-/** The Carry-overs with `ids` reminded, by id. */
+/** The Carry-overs with `ids` reminded, by id: their first Tier part's mark. */
 async function remindedOf(ids: readonly string[]) {
   const rows = await db
-    .selectFrom("carryOvers")
-    .select(["id", "remindedAt"])
-    .where("id", "in", ids)
+    .selectFrom("carryOverTierParts")
+    .select(["carryOverId", "remindedAt"])
+    .where("carryOverId", "in", ids)
+    .where("tier", "=", 1)
     .execute();
   return Object.fromEntries(
-    rows.map((row) => [row.id, row.remindedAt !== null]),
+    rows.map((row) => [row.carryOverId, row.remindedAt !== null]),
   );
 }
 
@@ -309,8 +320,13 @@ describe("Reminding a Worker before carried days lapse", () => {
   it("never reminds again one fixed again after its reminder", async () => {
     await sql`
       update carry_overs
-      set left_over = 4.5, days = 4.5, version = version + 1, fixed_at = now()
+      set left_over = 4.5, version = version + 1, fixed_at = now()
       where worker_id = ${luka.id}`.execute(owner);
+    await sql`
+      update carry_over_tier_parts set days = 4.5
+      from carry_overs
+      where carry_overs.id = carry_over_id
+        and carry_overs.worker_id = ${luka.id}`.execute(owner);
 
     expect(await remindCarryOvers(db, "2027-03-13")).toBe(0);
     expect(await reminders()).toEqual([]);
@@ -343,13 +359,13 @@ describe("Reminding a Worker before carried days lapse", () => {
     await sql`
       create function refuse_andres() returns trigger language plpgsql as $$
       begin
-        if new.worker_id = ${sql.lit(andres.id)} then
+        if new.carry_over_id = ${sql.lit(andress)} then
           raise exception 'Andrés refused';
         end if;
         return new;
       end $$`.execute(owner);
     await sql`
-      create trigger refuse_andres before update on carry_overs
+      create trigger refuse_andres before update on carry_over_tier_parts
       for each row execute function refuse_andres()`.execute(owner);
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
@@ -369,7 +385,9 @@ describe("Reminding a Worker before carried days lapse", () => {
     ]);
     error.mockRestore();
 
-    await sql`drop trigger refuse_andres on carry_overs`.execute(owner);
+    await sql`drop trigger refuse_andres on carry_over_tier_parts`.execute(
+      owner,
+    );
     expect(await remindCarryOvers(db, "2027-04-22")).toBe(1);
   });
 });

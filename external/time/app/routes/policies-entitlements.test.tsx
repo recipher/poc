@@ -27,6 +27,7 @@ import { createTimeData } from "../data/workers.server";
 import { todayContext } from "../lib/today.server";
 import { location, renderAt } from "../test/render";
 import { action } from "./policies-entitlements";
+import { expiryDateOf } from "../lib/carry-overs";
 import { doesNotCount, noCarryOver } from "../lib/policies";
 
 // The Entitlements tab and its Adjustments. Each case uses its own
@@ -406,6 +407,7 @@ async function carried(
     typeId?: string;
   },
 ) {
+  const anchor = to === "2025-12-31" ? "2026-01-01" : "2026-07-01";
   await owner
     .insertInto("carryOvers")
     .values({
@@ -414,15 +416,24 @@ async function carried(
       typeId,
       yearFirstDay: from,
       yearLastDay: to,
-      anchor: to === "2025-12-31" ? "2026-01-01" : "2026-07-01",
-      cap: "5",
-      expiryMonths,
+      anchor,
       deficitCarries,
       allowance: "25",
       leftOver: String(leftOver),
-      days: String(days),
+      deficit: String(Math.min(days, 0)),
       madeAt: new Date("2026-01-01T00:05:00Z"),
       fixedAt,
+    })
+    .execute();
+  await owner
+    .insertInto("carryOverTierParts")
+    .values({
+      carryOverId: id,
+      tier: 1,
+      cap: "5",
+      expiryMonths,
+      useBy: expiryDateOf(anchor, expiryMonths),
+      days: String(Math.max(days, 0)),
     })
     .execute();
 }

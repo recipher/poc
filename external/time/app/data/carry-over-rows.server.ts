@@ -8,12 +8,8 @@ import {
   type CarryOverPart,
   withExtensions,
 } from "../lib/carry-overs.ts";
-import { type Cap, type DayUnit, tiersFrom } from "../lib/policies.ts";
-import {
-  capFromOldColumns,
-  oldColumnsCap,
-  type TierPart,
-} from "./tier-parts.server.ts";
+import { type DayUnit, tiersFrom } from "../lib/policies.ts";
+import type { TierPart } from "./tier-parts.server.ts";
 
 /** The columns a Carry-over is read with. */
 export const carryOverColumns = [
@@ -23,20 +19,15 @@ export const carryOverColumns = [
   "yearFirstDay",
   "yearLastDay",
   "anchor",
-  "cap",
-  "expiryMonths",
   "deficitCarries",
   "allowance",
   "floatingHolidays",
   "leftOver",
-  "days",
   "deficit",
   "protectedDays",
   "unit",
-  "capMinutes",
   "allowanceMinutes",
   "leftOverMinutes",
-  "minutes",
   "deficitMinutes",
   "protectedMinutes",
 ] as const;
@@ -49,35 +40,26 @@ export interface CarryOverRow {
   yearFirstDay: string;
   yearLastDay: string;
   anchor: string;
-  cap: string | null;
-  expiryMonths: number | null;
   deficitCarries: boolean;
   allowance: string | null;
   floatingHolidays: number | null;
   leftOver: string | null;
-  days: string | null;
   deficit: string | null;
   protectedDays: string | null;
   unit: string;
-  capMinutes: number | null;
   allowanceMinutes: number | null;
   leftOverMinutes: number | null;
-  minutes: number | null;
   deficitMinutes: number | null;
   protectedMinutes: number | null;
 }
 
 /**
- * A Carry-over's amounts, in the unit it was fixed in: its days carried
- * as the old `days` column holds them, for the server a deploy behind
- * (ADR 0012), and its deficit, nothing unless one carried, as a deficit
- * fills no Tier part.
+ * A Carry-over's amounts, in the unit it was fixed in: its deficit
+ * nothing unless one carried, as a deficit fills no Tier part.
  */
 interface Amounts {
-  cap: Cap;
   allowance: number;
   leftOver: number;
-  days: number;
   deficit: number;
   protectedDays: number;
 }
@@ -87,22 +69,15 @@ const amountsOf = (row: CarryOverRow): Amounts & { unit: DayUnit } =>
   row.unit === "hours"
     ? {
         unit: "hours",
-        cap: capFromOldColumns(row.capMinutes, "hours"),
         allowance: row.allowanceMinutes!,
         leftOver: row.leftOverMinutes!,
-        days: row.minutes!,
         deficit: row.deficitMinutes!,
         protectedDays: row.protectedMinutes!,
       }
     : {
         unit: "days",
-        cap: capFromOldColumns(
-          row.cap === null ? null : Number(row.cap),
-          "days",
-        ),
         allowance: Number(row.allowance),
         leftOver: Number(row.leftOver),
-        days: Number(row.days),
         deficit: Number(row.deficit),
         protectedDays: Number(row.protectedDays),
       };
@@ -115,19 +90,13 @@ export function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
   const inHours = unit === "hours";
   const pick = (value: number | null | undefined, inThisUnit: boolean) =>
     value === undefined ? undefined : inThisUnit ? value : null;
-  const cap =
-    amounts.cap === undefined ? undefined : oldColumnsCap(amounts.cap, unit);
   const columns = {
-    cap: pick(cap, !inHours),
     allowance: pick(amounts.allowance, !inHours),
     leftOver: pick(amounts.leftOver, !inHours),
-    days: pick(amounts.days, !inHours),
     deficit: pick(amounts.deficit, !inHours),
     protectedDays: pick(amounts.protectedDays, !inHours),
-    capMinutes: pick(cap, inHours),
     allowanceMinutes: pick(amounts.allowance, inHours),
     leftOverMinutes: pick(amounts.leftOver, inHours),
-    minutes: pick(amounts.days, inHours),
     deficitMinutes: pick(amounts.deficit, inHours),
     protectedMinutes: pick(amounts.protectedDays, inHours),
   };
@@ -243,9 +212,12 @@ const floatingHolidaysOf = ({
  */
 export const changeFieldsOf = (
   row: CarryOverRow & { version: number },
-  parts: readonly CarryOverPart[] = [],
-  tierParts: readonly TierPart[] = [],
+  parts: readonly CarryOverPart[],
+  tierParts: readonly TierPart[],
 ) => {
+  // Its first Tier's cap, expiry and days as its own, as before there were
+  // Tiers (ADR 0088), its days the deficit where one carried.
+  const first = tierParts.find(({ tier }) => tier === 1)!;
   const second = tierParts.find(({ tier }) => tier === 2);
   const amounts = amountsOf(row);
   return {
@@ -257,13 +229,13 @@ export const changeFieldsOf = (
     yearLastDay: row.yearLastDay,
     anchor: row.anchor,
     ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
-    cap: amounts.cap,
-    expiryMonths: row.expiryMonths,
+    cap: first.cap,
+    expiryMonths: first.expiryMonths,
     deficitCarries: row.deficitCarries,
     allowance: amounts.allowance,
     ...floatingHolidaysOf(row),
     leftOver: amounts.leftOver,
-    days: amounts.days,
+    days: amounts.deficit < 0 ? amounts.deficit : first.days,
     // Only with a second Tier, so Changes from before keep their shape.
     ...(second && {
       secondTier: {

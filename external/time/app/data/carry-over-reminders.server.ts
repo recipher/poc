@@ -398,14 +398,6 @@ async function remindCarryOver(
       .where("carryOverId", "=", carryOverId)
       .where("tier", "=", tier)
       .execute();
-    // For the server a deploy behind, Tier 1's mark on the Carry-over too.
-    if (tier === 1) {
-      await trx
-        .updateTable("carryOvers")
-        .set({ remindedAt: sql`now()` })
-        .where("id", "=", carryOverId)
-        .execute();
-    }
   }
   const partIds = chain.flatMap(({ partId }) =>
     partId === null ? [] : [partId],

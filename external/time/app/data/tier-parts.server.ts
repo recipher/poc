@@ -3,8 +3,6 @@
 // cap and expiry, its use-by date, the days it kept and its reminded mark
 // (which reminding reads and writes).
 // A deficit fills no part: the Carry-over holds it in its own `deficit`.
-// The Carry-over's own `cap`, `expiry_months`, `days` and `reminded_at`
-// are still written beside them, for the server a deploy behind (ADR 0012).
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -16,36 +14,12 @@ import {
   type DayUnit,
   type TierNumber,
   unlimited,
-  type Unit,
 } from "../lib/policies.ts";
 import {
   amountFromColumns,
   inDaysColumn,
   inMinutesColumn,
 } from "./unit-columns.server.ts";
-
-/**
- * The cap the old columns hold for a Tier with no limit, for the server a
- * deploy behind (migration 2026123201): the most each column holds, in
- * half days and in minutes, which carries everything left.
- */
-const noLimitInOldColumns = { days: 999.5, minutes: 2147483647 } as const;
-
-/** `cap` as the old cap columns hold it, in `unit`: no limit as the most they hold. */
-export const oldColumnsCap = (cap: Cap, unit: Unit): number | null =>
-  cap !== unlimited
-    ? cap
-    : unit === "hours"
-      ? noLimitInOldColumns.minutes
-      : noLimitInOldColumns.days;
-
-/** A cap as the old cap columns hold it, in `unit`, read back: their most is no limit. */
-export const capFromOldColumns = (cap: number | null, unit: Unit): Cap =>
-  cap !== null &&
-  cap ===
-    (unit === "hours" ? noLimitInOldColumns.minutes : noLimitInOldColumns.days)
-    ? unlimited
-    : cap;
 
 /** A Tier part as it's stored, its amounts in its Carry-over's unit. */
 export interface TierPart {

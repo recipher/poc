@@ -761,11 +761,20 @@ describe("a Worker's year in Team", () => {
         yearFirstDay: "2025-01-01",
         yearLastDay: "2025-12-31",
         anchor: "2026-01-01",
-        cap: "5",
-        expiryMonths: 3,
         deficitCarries: false,
         allowance: "25",
         leftOver: "7.5",
+        deficit: "0",
+      })
+      .execute();
+    await owner
+      .insertInto("carryOverTierParts")
+      .values({
+        carryOverId: "01KZ0000000000000000000CC1",
+        tier: 1,
+        cap: "5",
+        expiryMonths: 3,
+        useBy: "2026-03-31",
         days: "5",
       })
       .execute();
@@ -1474,11 +1483,20 @@ describe("deciding and recording with carried days", () => {
         yearFirstDay: "2025-01-01",
         yearLastDay: "2025-12-31",
         anchor: "2026-01-01",
-        cap: "5",
-        expiryMonths: 3,
         deficitCarries: false,
         allowance: "25",
         leftOver: "5",
+        deficit: "0",
+      })
+      .execute();
+    await owner
+      .insertInto("carryOverTierParts")
+      .values({
+        carryOverId: "01KZ0000000000000000000TD1",
+        tier: 1,
+        cap: "5",
+        expiryMonths: 3,
+        useBy: "2026-03-31",
         days: "5",
       })
       .execute();
