@@ -585,21 +585,24 @@ export function balancesOf({
 }
 
 /**
- * `rule` with its cap pro-rated by the ratio Working patterns gave
- * `entitlement`'s Allowance (`ProRating.ratio`), rounded up to a half day
- * or a minute: as it is where they gave none. Its Protected days are
- * never pro-rated.
+ * `rule` with its cap pro-rated as `entitlement`'s Allowance was, rounded
+ * up to a half day or a minute: by its whole pro-rating figure, the share
+ * of the year employed with each period weighted by its Working pattern
+ * ratio (ADR 0088); or, for a Carry-over made before that (`partYear`
+ * false), by the pattern ratio alone (ADR 0069). As it is where neither
+ * cuts it. Its Protected days are never pro-rated.
  */
 export function proRatedRule(
   rule: CarryOverRule,
   { proRated }: Pick<Entitlement, "proRated">,
   unit: DayUnit = "days",
+  partYear = true,
 ): CarryOverRule {
-  const ratio = proRated?.ratio;
-  if (typeof rule.cap !== "number" || ratio === undefined || ratio === 1) {
-    return rule;
-  }
-  return { ...rule, cap: proRatedAmount(rule.cap, ratio, unit) };
+  if (typeof rule.cap !== "number" || proRated === undefined) return rule;
+  const ratio = proRated.ratio ?? 1;
+  const figure = partYear ? (proRated.days * ratio) / proRated.of : ratio;
+  if (figure === 1) return rule;
+  return { ...rule, cap: proRatedAmount(rule.cap, figure, unit) };
 }
 
 /**

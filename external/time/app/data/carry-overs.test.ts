@@ -236,12 +236,13 @@ describe("Making the missing Carry-overs", () => {
     });
   });
 
-  it("doesn't pro-rate the cap for a part-year Worker", async () => {
-    // From 13 April: 263 of 365 days of 25 is 18.5, of which 5 carry.
+  it("pro-rates the cap for a part-year Worker by the share of the year employed", async () => {
+    // From 13 April: 263 of 365 days of 25 is 18.5, and of the cap of 5
+    // is 3.6, rounded up to 4 carrying (ADR 0088).
     expect((await carryOversOf(moussa.id)).get(annual.id)).toMatchObject({
       allowance: 25,
       leftOver: 18.5,
-      days: 5,
+      days: 4,
     });
   });
 
