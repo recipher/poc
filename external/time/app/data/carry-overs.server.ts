@@ -362,6 +362,7 @@ async function makeWorkerCarryOvers(
           allowance: counting.allowance,
           leftOver: balance.left,
           days: filled.days,
+          deficit: Math.min(filled.days, 0),
           protectedDays: partsTotalOf(filledParts),
         }),
       })
@@ -660,6 +661,7 @@ export async function fixCarryOversAgain(
         ...columnsOf(unit, {
           leftOver,
           days: carried,
+          deficit: Math.min(carried, 0),
           protectedDays: partsTotalOf(filledParts),
         }),
         fixedAt: sql<Date>`now()`,

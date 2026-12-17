@@ -2,9 +2,9 @@
 // rule, a part per Tier of the rule it was fixed by, each with the Tier's
 // cap and expiry, its use-by date, the days it kept and its reminded mark
 // (which reminding reads and writes).
-// A deficit fills no part. The Carry-over's own `cap`, `expiry_months`,
-// `days` and `reminded_at` are still written beside them, for the server a
-// deploy behind (ADR 0012).
+// A deficit fills no part: the Carry-over holds it in its own `deficit`.
+// The Carry-over's own `cap`, `expiry_months`, `days` and `reminded_at`
+// are still written beside them, for the server a deploy behind (ADR 0012).
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";

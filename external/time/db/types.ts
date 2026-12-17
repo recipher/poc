@@ -152,7 +152,9 @@ export interface CarryOvers {
   capMinutes: number | null;
   capsProRatedPartYear: Generated<boolean>;
   days: Numeric | null;
+  deficit: Numeric | null;
   deficitCarries: boolean;
+  deficitMinutes: number | null;
   expiryMonths: number | null;
   fixedAt: Timestamp | null;
   floatingHolidays: number | null;

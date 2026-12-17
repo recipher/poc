@@ -1554,3 +1554,136 @@ describe("an extension of a part of a Carry-over's use-by date", () => {
     ).toEqual([]);
   });
 });
+
+describe("a Carry-over's deficit, in its own column", () => {
+  const deficit = migrations["2026123207_add_carry_overs_deficit"]!;
+  const typeId = "01KH00000000000000000000TD";
+  const workerId = "an-overdrawn-worker";
+  const id = "01KH00000000000000000000CD";
+
+  /** A Carry-over in days as the server a deploy behind writes it, changed by `row`. */
+  const writtenBefore = (row: Record<string, unknown>) =>
+    owner
+      .insertInto("carryOvers")
+      .values({
+        id,
+        workerId,
+        typeId,
+        yearFirstDay: "2026-01-01",
+        yearLastDay: "2026-12-31",
+        anchor: "2027-01-01",
+        cap: 5,
+        expiryMonths: 3,
+        deficitCarries: true,
+        allowance: 25,
+        leftOver: 7,
+        days: 5,
+        ...row,
+      })
+      .execute();
+
+  /** The Carry-over's days and deficit, as they're stored. */
+  const stored = async () =>
+    (
+      await sql<Record<string, unknown>>`
+        select days, minutes, deficit, deficit_minutes from carry_overs
+        where id = ${id}
+      `.execute(owner)
+    ).rows[0];
+
+  beforeEach(async () => {
+    await sql`truncate carry_over_protected_days, carry_overs cascade`.execute(
+      owner,
+    );
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Overdrawn leave",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  it("backfills each Carry-over's deficit from its days carried, nothing unless one carried", async () => {
+    await deficit.down!(owner);
+    try {
+      await writtenBefore({ leftOver: -2, days: -2 });
+      await writtenBefore({ id: `${id.slice(0, -1)}E`, workerId: "another" });
+      await writtenBefore({
+        id: `${id.slice(0, -1)}F`,
+        workerId: "a-third",
+        unit: "hours",
+        cap: null,
+        allowance: null,
+        leftOver: null,
+        days: null,
+        protectedDays: null,
+        capMinutes: 300,
+        allowanceMinutes: 11250,
+        leftOverMinutes: -450,
+        minutes: -450,
+        protectedMinutes: 0,
+      });
+    } finally {
+      await deficit.up(owner);
+    }
+
+    const { rows } = await sql<Record<string, unknown>>`
+      select id, deficit, deficit_minutes from carry_overs order by id
+    `.execute(owner);
+    expect(rows).toEqual([
+      { id, deficit: "-2.0", deficitMinutes: null },
+      { id: `${id.slice(0, -1)}E`, deficit: "0.0", deficitMinutes: null },
+      { id: `${id.slice(0, -1)}F`, deficit: null, deficitMinutes: -450 },
+    ]);
+  });
+
+  it("keeps the deficit in step with the days the server a deploy behind writes", async () => {
+    await writtenBefore({});
+    expect(await stored()).toMatchObject({ days: "5.0", deficit: "0.0" });
+
+    await sql`update carry_overs set left_over = -1.5, days = -1.5
+      where id = ${id}`.execute(app);
+    expect(await stored()).toMatchObject({ deficit: "-1.5" });
+
+    await sql`update carry_overs set unit = 'hours', allowance = null,
+        left_over = null, days = null, protected_days = null, cap = null,
+        cap_minutes = 300, allowance_minutes = 11250, left_over_minutes = 60,
+        minutes = 60, protected_minutes = 0
+      where id = ${id}`.execute(app);
+    expect(await stored()).toMatchObject({
+      deficit: null,
+      deficitMinutes: 0,
+    });
+  });
+
+  it("refuses a deficit that isn't all that was left, or that doesn't carry", async () => {
+    await expect(
+      writtenBefore({ leftOver: -2, days: -2, deficit: -1 }),
+    ).rejects.toThrow(/carry_overs_deficit_carries_check/);
+    await expect(
+      writtenBefore({ leftOver: 7, days: 5, deficit: -1 }),
+    ).rejects.toThrow(/carry_overs_deficit_carries_check/);
+    await expect(
+      writtenBefore({
+        deficitCarries: false,
+        leftOver: -2,
+        days: 0,
+        deficit: -2,
+      }),
+    ).rejects.toThrow(/carry_overs_deficit_carries_check/);
+    await expect(
+      writtenBefore({
+        leftOver: -2,
+        days: -2,
+        deficit: -2,
+        deficitMinutes: -2,
+      }),
+    ).rejects.toThrow(/carry_overs_deficit_carries_check/);
+    await writtenBefore({ leftOver: -2, days: -2, deficit: -2 });
+  });
+});

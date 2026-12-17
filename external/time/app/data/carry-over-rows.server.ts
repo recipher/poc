@@ -30,12 +30,14 @@ export const carryOverColumns = [
   "floatingHolidays",
   "leftOver",
   "days",
+  "deficit",
   "protectedDays",
   "unit",
   "capMinutes",
   "allowanceMinutes",
   "leftOverMinutes",
   "minutes",
+  "deficitMinutes",
   "protectedMinutes",
 ] as const;
 
@@ -54,21 +56,29 @@ export interface CarryOverRow {
   floatingHolidays: number | null;
   leftOver: string | null;
   days: string | null;
+  deficit: string | null;
   protectedDays: string | null;
   unit: string;
   capMinutes: number | null;
   allowanceMinutes: number | null;
   leftOverMinutes: number | null;
   minutes: number | null;
+  deficitMinutes: number | null;
   protectedMinutes: number | null;
 }
 
-/** A Carry-over's amounts, in the unit it was fixed in. */
+/**
+ * A Carry-over's amounts, in the unit it was fixed in: its days carried
+ * as the old `days` column holds them, for the server a deploy behind
+ * (ADR 0012), and its deficit, nothing unless one carried, as a deficit
+ * fills no Tier part.
+ */
 interface Amounts {
   cap: Cap;
   allowance: number;
   leftOver: number;
   days: number;
+  deficit: number;
   protectedDays: number;
 }
 
@@ -81,6 +91,7 @@ const amountsOf = (row: CarryOverRow): Amounts & { unit: DayUnit } =>
         allowance: row.allowanceMinutes!,
         leftOver: row.leftOverMinutes!,
         days: row.minutes!,
+        deficit: row.deficitMinutes!,
         protectedDays: row.protectedMinutes!,
       }
     : {
@@ -92,6 +103,7 @@ const amountsOf = (row: CarryOverRow): Amounts & { unit: DayUnit } =>
         allowance: Number(row.allowance),
         leftOver: Number(row.leftOver),
         days: Number(row.days),
+        deficit: Number(row.deficit),
         protectedDays: Number(row.protectedDays),
       };
 
@@ -110,11 +122,13 @@ export function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
     allowance: pick(amounts.allowance, !inHours),
     leftOver: pick(amounts.leftOver, !inHours),
     days: pick(amounts.days, !inHours),
+    deficit: pick(amounts.deficit, !inHours),
     protectedDays: pick(amounts.protectedDays, !inHours),
     capMinutes: pick(cap, inHours),
     allowanceMinutes: pick(amounts.allowance, inHours),
     leftOverMinutes: pick(amounts.leftOver, inHours),
     minutes: pick(amounts.days, inHours),
+    deficitMinutes: pick(amounts.deficit, inHours),
     protectedMinutes: pick(amounts.protectedDays, inHours),
   };
   return Object.fromEntries(
@@ -126,7 +140,7 @@ export function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
  * A Carry-over, with whose it is, from its row, its stored `parts` beyond
  * its Tiers and its `tierParts` (ADR 0088): its rule's protecting Types
  * are its newly Protected parts', its Tiers its Tier parts', its days
- * carried what its first Tier part holds, or the deficit its row does,
+ * carried what its first Tier part holds, or its row's deficit,
  * and a second Tier part's days a part after the others; its parts'
  * use-by dates with any `extensions` of them.
  */
@@ -167,7 +181,7 @@ export const carryOverOf = (
       allowance: amounts.allowance,
       ...floatingHolidaysOf(row),
       leftOver: amounts.leftOver,
-      days: amounts.days < 0 ? amounts.days : tier.days,
+      days: amounts.deficit < 0 ? amounts.deficit : tier.days,
       ...(tier.remindedAt === null ? {} : { remindedAt: tier.remindedAt }),
       ...partsOf([
         ...(parts ?? []).map(partOf),
