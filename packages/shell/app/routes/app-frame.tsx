@@ -1,4 +1,5 @@
 import { findApp } from "@poc/chrome/apps";
+import { LoadingPage } from "@poc/chrome/components/loading-page";
 import { mayView } from "@poc/fga/react-router.server";
 import { useTheme } from "@poc/chrome/theme";
 import { signInUrl } from "@poc/frame/message";
@@ -16,7 +17,6 @@ import {
   withoutShellParam,
   withShellParam,
 } from "@poc/frame/shell";
-import { Spinner } from "@poc/ui/components/spinner";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import {
   data,
@@ -73,7 +73,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
  * to the App's Bridge when that's what frames the Shell. Tells the App the
  * Shell's theme (ADR 0007). Carries out the App's Navigation requests to
  * another App's Location, itself or through its Bridge. While the Shell replaces the frame, the frame is
- * hidden and, after a moment, a loading indicator shows in its place.
+ * hidden and, after a moment, the App's loading page shows in its place.
  */
 export default function AppFrame({ loaderData }: Route.ComponentProps) {
   const { slug, label, origin, bridged, src, signOutUrl } = loaderData;
@@ -185,13 +185,10 @@ export default function AppFrame({ loaderData }: Route.ComponentProps) {
         />
       )}
       {frameLoad.indicator && (
-        <div
-          role="status"
-          className="absolute top-0 left-0 flex animate-in items-center gap-2 p-4 text-sm text-muted-foreground duration-300 fade-in"
-        >
-          <Spinner />
-          Loading {frameLoad.label}…
-        </div>
+        <LoadingPage
+          app={frameLoad.label}
+          className="absolute inset-x-0 top-0 animate-in duration-300 fade-in"
+        />
       )}
     </div>
   );

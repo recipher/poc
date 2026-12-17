@@ -1,6 +1,6 @@
 /**
- * The status page's look, shared by the Maintenance page (ADR 0048) and the
- * error pages, so they can't drift apart: its stylesheet, its frame (a top
+ * The status page's look, shared by the Maintenance page (ADR 0048), the
+ * error pages and the Shell's loading page, so they can't drift apart: its stylesheet, its frame (a top
  * bar and a column) and its heading. Strings, not components, so the Maintenance page
  * stays a whole document needing no stylesheet and no React.
  *
@@ -81,6 +81,8 @@ export const statusPageStyles = `
 @keyframes status-page-pulse{50%{opacity:.35}}
 .status-page .pill.neutral{background:var(--muted);color:var(--muted-foreground)}
 .status-page .pill.neutral .dot{background:var(--muted-foreground);animation:none}
+.status-page .pill.loading{background:var(--muted);color:var(--muted-foreground)}
+.status-page .pill.loading .dot{background:var(--muted-foreground);animation-duration:1.2s}
 .status-page .pill.red{background:var(--red-background);color:var(--red-foreground)}
 .status-page .pill.red .dot{background:var(--red);animation:none}
 .status-page .sentence{margin:0}
@@ -138,7 +140,8 @@ ${content}
 
 /**
  * The status page's heading: `name` (an App's label, or "Pock") with a pill
- * saying its state, amber unless `tone` says otherwise. Its accessible name
+ * saying its state, amber unless `tone` says otherwise (`loading` is neutral,
+ * its dot pulsing). Its accessible name
  * is `label`, which says the state too where the pill matters to it ("Worker
  * is under maintenance"), or only `name` by default.
  */
@@ -150,7 +153,7 @@ export function statusPageHeading({
 }: {
   name: string;
   pill: string;
-  tone?: "neutral" | "red";
+  tone?: "neutral" | "red" | "loading";
   label?: string;
 }): string {
   const pillClass = tone ? `pill ${tone}` : "pill";
