@@ -15,6 +15,7 @@ import { balancesOf, entitlementOf, proRatedRule } from "../lib/balances.ts";
 import {
   type CarryOver,
   type CarryOverExtension,
+  carryOverRecord,
   isTierPart,
   type ProtectedPart,
   partsTotalOf,
@@ -64,9 +65,6 @@ import { readExtensions } from "./carry-over-extensions.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { dayInUnit } from "../lib/units.ts";
-
-/** The kind of record a Carry-over's History is of (ADR 0027). */
-export const carryOverRecord = "carry-over";
 
 /**
  * What the Carry-over job reads Policies and Time off with: making and

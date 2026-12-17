@@ -364,8 +364,7 @@ function CarryOverTableRow({
         {row.extendedSince.map((made) => (
           <span key={made.id} className="block">
             <span className="font-medium">
-              {made.days > 0 ? "Extended by" : "Taken back by"}{" "}
-              {countedText(made.days, "weeks")}
+              Extended by {countedText(made.extensionDays, "weeks")}
             </span>{" "}
             <span className="text-xs text-muted-foreground">
               “{made.reason}”, {made.madeBy.name}

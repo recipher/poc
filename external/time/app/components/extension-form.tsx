@@ -147,7 +147,7 @@ export function ExtensionForm({
         name="extension"
         weeks={weeks}
         days={days}
-        hint="Added to its date, or negative to take back an extension"
+        hint="Added to its date"
         error={errors.extension}
       />
       <p className="text-sm text-muted-foreground">

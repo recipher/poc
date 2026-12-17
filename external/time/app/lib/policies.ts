@@ -99,6 +99,9 @@ export interface CarryOverRule extends Tier {
   protectedBy: readonly Protector[];
 }
 
+/** Which of a carry-over rule's Tiers (ADR 0088), 1 first. */
+export type TierNumber = 1 | 2;
+
 /**
  * A Tier of a carry-over rule (ADR 0088): a cap and an expiry, as the
  * rule has them. A rule's cap and expiry are its one Tier.

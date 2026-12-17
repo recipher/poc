@@ -1509,6 +1509,15 @@ describe("an extension of a part of a Carry-over's use-by date", () => {
       .execute();
   });
 
+  it("only ever extends", async () => {
+    await expect(
+      owner
+        .insertInto("carryOverExtensions")
+        .values({ ...extension({ tier: 1 }), extensionDays: -7 })
+        .execute(),
+    ).rejects.toThrow(/carry_over_extensions_extension_days_check/);
+  });
+
   it("is never changed, and goes with its Carry-over", async () => {
     await owner
       .insertInto("carryOverExtensions")

@@ -4,6 +4,7 @@ import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
 import { hoursAndMinutesOf, weeksAndDaysOf } from "../lib/units";
+import { extendedPartOf } from "./carry-over-extensions.server";
 import { entitlementsDataContext } from "./entitlements.server";
 import { formValues } from "./policy-actions.server";
 
@@ -37,13 +38,12 @@ export const arrivalAdjustmentMessages = {
 
 /** What the Adjustment dialog's extension says of each field it refuses. */
 export const extensionMessages = {
-  nothing: "Whole weeks and days, both added or both taken away, never 0",
+  nothing: "Whole weeks and days, more than none",
   noReason: adjustmentMessages.reason,
   notFound: "That Carry-over or its days aren’t there any more",
   noUseBy: "Those days are kept for good: there’s no date to extend",
   yearClosed:
     "That Leave year has ended and its Carry-over is fixed: it takes no extensions",
-  beforeFixed: "That would end its days before the date they were carried to",
 } as const;
 
 /**
@@ -56,13 +56,7 @@ async function extensionAction(
   values: Record<string, string>,
 ) {
   const { intent = "", workerId, typeId, carryOverId, line = "" } = values;
-  const [kind, id] = line.split(":");
-  const part =
-    kind === "tier" && (id === "1" || id === "2")
-      ? { tier: Number(id) as 1 | 2 }
-      : kind === "part" && id
-        ? { partId: id }
-        : undefined;
+  const part = extendedPartOf(line);
   if (!workerId || !typeId || !carryOverId || !part) {
     throw data(null, { status: 400 });
   }
@@ -70,25 +64,26 @@ async function extensionAction(
     data({ intent, errors, values } satisfies PolicyFormResult, {
       status: 400,
     });
-  const days = weeksAndDaysOf(
+  const extensionDays = weeksAndDaysOf(
     values.extensionWeeks,
     values.extensionDays,
     true,
   );
   const errors: Partial<Record<string, string>> = {};
-  if (days === undefined || days === 0) {
-    errors.extension = extensionMessages.nothing;
-  }
+  const nothing = extensionDays === undefined || extensionDays < 1;
+  if (nothing) errors.extension = extensionMessages.nothing;
   if ((values.reason ?? "").trim() === "") {
     errors.reason = extensionMessages.noReason;
   }
-  if (days === undefined || days === 0 || errors.reason) return refused(errors);
+  if (extensionDays === undefined || extensionDays < 1 || errors.reason) {
+    return refused(errors);
+  }
   const made = await context.get(entitlementsDataContext).extendCarryOver({
     workerId,
     typeId,
     carryOverId,
     part,
-    days,
+    extensionDays,
     reason: values.reason!,
   });
   if (made.ok) return { intent, ok: true } satisfies PolicyFormResult;

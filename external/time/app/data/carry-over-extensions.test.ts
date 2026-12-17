@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
+import { readHistory } from "@poc/history";
 import type { CarryOverExpiringEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
 import { sql } from "kysely";
@@ -12,6 +13,7 @@ import { extendCarryOver } from "./carry-over-extensions.server.ts";
 import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
+import type { TierNumber } from "../lib/policies.ts";
 
 // An Administrator extends a Tier part's use-by date by hand (ADR 0088),
 // as Austria's Karenz needs. Urlaub: 25 days a Leave year from 1 January,
@@ -58,14 +60,18 @@ const carryOverOut = async (who: { id: string }, year: number) =>
       carryOver.yearFirstDay === `${year}-01-01`,
   )!;
 
-/** Extends `who`'s Carry-over out of 2026's Tier part by `days`, failing the case if refused. */
-async function extended(who: { id: string }, tier: 1 | 2, days: number) {
+/** Extends `who`'s Carry-over out of 2026's Tier part by `extensionDays`, failing the case if refused. */
+async function extended(
+  who: { id: string },
+  tier: TierNumber,
+  extensionDays: number,
+) {
   const made = await extendCarryOver(db, alice, {
     workerId: who.id,
     typeId: urlaub.id,
     carryOverId: (await carryOverOut(who, 2026)).id,
-    part: { tier },
-    days,
+    part: { tier, partId: null },
+    extensionDays,
     reason: "Karenz",
   });
   if (!made.ok) throw new Error(`Refused: ${JSON.stringify(made)}`);
@@ -119,7 +125,9 @@ describe("Extending a Tier part's use-by date", () => {
     const carryOver = await carryOverOut(jonas, 2026);
     expect(carryOver).toMatchObject({
       extendedBy: 56,
-      extensions: [{ tier: 1, days: 56, reason: "Karenz", madeBy: alice }],
+      extensions: [
+        { tier: 1, extensionDays: 56, reason: "Karenz", madeBy: alice },
+      ],
     });
     await remindCarryOvers(db, "2027-06-10");
     expect(await remindersOf(jonas)).toEqual([]);
@@ -129,32 +137,60 @@ describe("Extending a Tier part's use-by date", () => {
     ]);
   });
 
-  it("refuses taking back more than was extended, and another Worker's Carry-over", async () => {
+  it("holds each extension in the Carry-over's History, by whoever made it, with its reason", async () => {
+    const { changes } = await readHistory(db, {
+      record: "carry-over",
+      id: (await carryOverOut(jonas, 2026)).id,
+    });
+
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      by: alice,
+      reason: "Karenz",
+      before: { extensions: [] },
+      after: {
+        extensions: [{ tier: 1, partId: null, extensionDays: 56 }],
+      },
+    });
+  });
+
+  it("refuses shortening a date, and another Worker's Carry-over", async () => {
     const carryOverId = (await carryOverOut(jonas, 2026)).id;
-    const extending = (days: number) =>
+    const extending = (extensionDays: number) =>
       extendCarryOver(db, alice, {
         workerId: jonas.id,
         typeId: urlaub.id,
         carryOverId,
-        part: { tier: 1 },
-        days,
+        part: { tier: 1, partId: null },
+        extensionDays,
         reason: "Karenz",
       });
-    expect(await extending(-57)).toEqual({
-      ok: false,
-      failure: "beforeFixed",
-    });
+    expect(await extending(-7)).toEqual({ ok: false, failure: "nothing" });
     expect(
       await extendCarryOver(db, alice, {
         workerId: lena.id,
         typeId: urlaub.id,
         carryOverId,
-        part: { tier: 1 },
-        days: 7,
+        part: { tier: 1, partId: null },
+        extensionDays: 7,
         reason: "Karenz",
       }),
     ).toEqual({ ok: false, failure: "notFound" });
   });
+
+  it("reminds again 28 days before the new date, when extended after its reminder", async () => {
+    // Reminded of 25 August by the first case; 14 days more, 8 September.
+    await extended(jonas, 1, 14);
+    await owner.deleteFrom("outbox").execute();
+
+    await remindCarryOvers(db, "2027-08-11");
+    expect(await remindersOf(jonas)).toEqual([
+      expect.objectContaining({ unusedDays: 5, lastDay: "2027-09-08" }),
+    ]);
+    await remindCarryOvers(db, "2027-08-12");
+    expect(await remindersOf(jonas)).toHaveLength(1);
+  });
+
   it("passes days extended past the year's end into the next Carry-over with their new date, and takes no more once it's fixed", async () => {
     // 30 June 2027 and 183 days: 30 December 2027; and 2 more, 1 January 2028.
     await extended(lena, 1, 185);
@@ -175,8 +211,8 @@ describe("Extending a Tier part's use-by date", () => {
         workerId: lena.id,
         typeId: urlaub.id,
         carryOverId: (await carryOverOut(lena, 2026)).id,
-        part: { tier: 1 },
-        days: 7,
+        part: { tier: 1, partId: null },
+        extensionDays: 7,
         reason: "Karenz",
       }),
     ).toEqual({ ok: false, failure: "yearClosed" });

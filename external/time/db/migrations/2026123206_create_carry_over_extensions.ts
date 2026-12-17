@@ -16,12 +16,12 @@ const ulid = sql`id ~ '^[0-9A-HJKMNP-TV-Z]{26}$'`;
 export async function up(db: Kysely<any>): Promise<void> {
   // An Administrator's extension of a part of a Carry-over's use-by date
   // (ADR 0088), as Austria's Karenz needs: of one of its Tier parts, or
-  // of one of its other parts (Protected, or passing through), by signed
-  // calendar days, with a reason the Worker reads. Its part's date is the
-  // stored one plus every extension of it, worked out when read. No
-  // version, no Change, no Event: it names its own Author, as an
-  // Adjustment to an Arrival does. Expand only (ADR 0012): a new table
-  // the old server never reads; it reads the stored dates, as before.
+  // of one of its other parts (Protected, or passing through), by
+  // calendar days added, with a reason the Worker reads. Its part's date
+  // is the stored one plus every extension of it, worked out when read.
+  // It names its own Author, and its Carry-over's History holds it. Expand
+  // only (ADR 0012): a new table the old server never reads; it reads the
+  // stored dates, as before.
   await db.schema
     .createTable("carry_over_extensions")
     .addColumn("id", "text", (col) => col.primaryKey().check(ulid))
@@ -33,7 +33,7 @@ export async function up(db: Kysely<any>): Promise<void> {
       col.references("carry_over_protected_days.id").onDelete("cascade"),
     )
     .addColumn("extension_days", "integer", (col) =>
-      col.notNull().check(sql`extension_days <> 0`),
+      col.notNull().check(sql`extension_days > 0`),
     )
     .addColumn("reason", "text", (col) =>
       col.notNull().check(sql`btrim(reason) <> ''`),
@@ -53,12 +53,12 @@ export async function up(db: Kysely<any>): Promise<void> {
     db,
   );
 
-  // Never changed: countered by another. Removed only with its
-  // Carry-over, which only the owner ever deletes.
+  // Never changed. Removed only with its Carry-over, which only the owner
+  // ever deletes.
   await sql`
     create function carry_over_extensions_insert_only() returns trigger language plpgsql as $$
     begin
-      raise exception 'an extension is never changed: counter it with another'
+      raise exception 'an extension is never changed'
         using errcode = 'restrict_violation';
     end
     $$

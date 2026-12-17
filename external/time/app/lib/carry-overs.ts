@@ -12,8 +12,12 @@ import {
   type CarryOverRule,
   type DayUnit,
   fillingOrderOf,
+  type TierNumber,
   tiersOf,
 } from "./policies.ts";
+
+/** The kind of record a Carry-over's History is of (ADR 0027). */
+export const carryOverRecord = "carry-over";
 
 /**
  * A Carry-over: what one Worker's Leave year carried of one Type into the
@@ -81,10 +85,11 @@ export interface CarryOver {
 export interface CarryOverExtension {
   id: string;
   /** The Tier whose part it extends, or none for another part. */
-  tier: number | null;
+  tier: TierNumber | null;
   /** The other part it extends, by its id. */
   partId: string | null;
-  days: number;
+  /** Calendar days added to its date. */
+  extensionDays: number;
   reason: string;
   /** When it was made, an ISO timestamp. */
   madeAt: string;
@@ -114,7 +119,9 @@ export function withExtensions<T extends CarryOver>(
 ): T {
   if (extensions.length === 0) return carryOver;
   const sum = (of: (extension: CarryOverExtension) => boolean) =>
-    extensions.filter(of).reduce((total, { days }) => total + days, 0);
+    extensions
+      .filter(of)
+      .reduce((total, { extensionDays }) => total + extensionDays, 0);
   const first = sum(({ tier }) => tier === 1);
   return {
     ...carryOver,

@@ -363,7 +363,7 @@ describe("extending a Tier part's expiry", () => {
     ).toHaveTextContent(/^40/);
   });
 
-  it("refuses no reason, and taking an extension back past the date the Carry-over fixed", async () => {
+  it("refuses no reason, and shortening a date", async () => {
     open("/policies/entitlements?q=quispe&view=carry-overs", "2027-07-05");
     fireEvent.click(
       (await carryOvers()).getByRole("button", {
@@ -381,14 +381,6 @@ describe("extending a Tier part's expiry", () => {
     });
     fireEvent.click(form.getByRole("button", { name: "Extend" }));
     expect(await form.findByText("Say why: the Worker reads it")).toBeVisible();
-    fireEvent.change(form.getByRole("textbox", { name: "Reason" }), {
-      target: { value: "Too far" },
-    });
-    fireEvent.click(form.getByRole("button", { name: "Extend" }));
-    expect(
-      await form.findByText(
-        "That would end its days before the date they were carried to",
-      ),
-    ).toBeVisible();
+    expect(form.getByText("Whole weeks and days, more than none")).toBeVisible();
   });
 });
