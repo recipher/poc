@@ -21,27 +21,35 @@ import type { DB } from "../../db/types.ts";
 import {
   countsPerLeaveYearIn,
   holidaysFloatBy,
+  resolveStandardDay,
   resolveTimesheet,
+  resolveType,
   stackOf,
   type PolicyLayer,
   type StackWorker,
 } from "../lib/effective-policy.ts";
 import {
   byCounting,
+  countsInHours,
+  isFullTimeWeek,
+  isStandardDay,
   policyName,
   timesheetLower,
-  type ArrivalUnit,
   type Backdating,
+  type DayUnit,
   type Family,
+  type FullTimeWeek,
   type Holidays,
   type HolidaysKind,
   type LeaveYear,
   type PolicyEntry,
   type Protector,
+  type StoredArrivalUnit,
   type Timesheet,
   type TimesheetState,
   type Type,
   type TypeSettings,
+  type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
 import { ulid } from "../lib/ulid.ts";
@@ -99,11 +107,25 @@ export type ArchiveTypeResult = Result<Type, "notFound"> | HolidaysFloatInto;
  * now, or refused it because there's no such Policy (`notFound`), no such
  * Type (`typeNotFound`), the Type is Archived (`typeArchived`), which no
  * Policy newly sets, or it would stop counting in the own stack of a
- * Policy in use whose Holidays float into it (`holidaysFloatInto`), named.
+ * Policy in use whose Holidays float into it (`holidaysFloatInto`), named,
+ * or change the unit of a Policy below that inherits it
+ * (`unitInherited`), named.
  */
 export type SetPolicyTypeResult =
   | Result<Policy, "notFound" | "typeNotFound" | "typeArchived">
-  | HolidaysFloatInto;
+  | HolidaysFloatInto
+  | UnitInherited;
+
+/**
+ * A refusal to change the unit Policies below come to for a Type, named,
+ * that leave it to the layers above: their amounts are in the unit they
+ * inherit now, and never inherited in another (ADR 0086).
+ */
+export interface UnitInherited {
+  ok: false;
+  failure: "unitInherited";
+  policies: string[];
+}
 
 /**
  * What setting a Policy's Leave year did: gave the Policy as it is now, or
@@ -137,6 +159,29 @@ export type SetHolidaysResult = Result<
 export type SetTimesheetResult = Result<
   Policy,
   "notFound" | "timesheetRequired" | "belowCountry"
+>;
+
+/**
+ * What setting a Policy's Standard day did: gave the Policy as it is now,
+ * or refused it because there's no such Policy (`notFound`), because it
+ * would leave the Default Policy without one (`standardDayRequired`), or
+ * because it isn't whole minutes, more than 0 and at most 24h
+ * (`standardDayOutOfRange`).
+ */
+export type SetStandardDayResult = Result<
+  Policy,
+  "notFound" | "standardDayRequired" | "standardDayOutOfRange"
+>;
+
+/**
+ * What setting a Policy's Full-time week did: gave the Policy as it is
+ * now, or refused it because there's no such Policy (`notFound`), or
+ * because it isn't 1 to 7 whole days with whole minutes more than 0 and at
+ * most a day for each (`fullTimeWeekOutOfRange`).
+ */
+export type SetFullTimeWeekResult = Result<
+  Policy,
+  "notFound" | "fullTimeWeekOutOfRange"
 >;
 
 /**
@@ -198,8 +243,8 @@ class SetupRefused extends Error {
 /**
  * What removing a Policy did, or why it refused: there's no such Policy in
  * use (`notFound`), or it isn't empty (`notEmpty`): it sets a Type, a
- * Leave year, its Holidays or its Timesheet, has Account Policies under it, or is the
- * Default.
+ * Leave year, its Holidays, its Timesheet or its Standard day, has Account
+ * Policies under it, or is the Default.
  */
 export type RemovePolicyResult = Result<undefined, "notFound" | "notEmpty">;
 
@@ -219,6 +264,17 @@ export interface Policy {
   holidays: Holidays | null;
   /** What it makes the Timesheet, or `null` to leave it to the layer above. */
   timesheet: Timesheet | null;
+  /**
+   * How long it makes each Working day of a Worker with no Working
+   * pattern, in minutes, or `null` to leave it to the layer above. The
+   * Default always has one.
+   */
+  standardDay: number | null;
+  /**
+   * What it takes as full-time, to pro-rate an Allowance by Working
+   * pattern, or `null` to leave it to the layer above.
+   */
+  fullTimeWeek: FullTimeWeek | null;
 }
 
 /** A Policy as the list of Policies shows it. */
@@ -373,7 +429,10 @@ export interface PoliciesData {
    * Sets all of the Type with `typeId`'s settings in the Policy with
    * `policyId`, replacing any it had, by the User: one Edited Change on the
    * Policy, holding the Type's whole set keyed by its id, and the Policy a
-   * version on. The settings it has already write nothing.
+   * version on. The settings it has already write nothing. Settings that
+   * leave the unit to the layers above have their amounts in the unit
+   * they come to. Refused where it would change the unit of a Policy
+   * below that leaves it to them (`unitInherited`).
    */
   setPolicyType(
     policyId: string,
@@ -434,6 +493,40 @@ export interface PoliciesData {
     policyId: string,
     timesheet: Timesheet | null,
   ): Promise<SetTimesheetResult>;
+  /**
+   * Sets how long the Policy with `policyId` makes each Working day of a
+   * Worker with no Working pattern, in whole minutes, more than 0 and at
+   * most 24h, or with `null` leaves it to the layer above, by the User: one
+   * Edited Change on the Policy, its `standardDay` field, and the Policy a
+   * version on. The Default's is never unset. The Standard day it has
+   * already writes nothing.
+   *
+   * An edit that changes any Worker's Standard day takes those Workers'
+   * locks in id order and writes their Open Absence up to `today` by the
+   * day as it was, so days gone keep their count, applies the edit, then
+   * Recounts their Standing Time off with days after `today` in the Types
+   * their Effective Policy counts in hours (`countsInHours`), by System
+   * with the cause `Standard day changed`, all in one transaction, and
+   * drains the outbox once it commits.
+   */
+  setStandardDay(
+    policyId: string,
+    minutes: number | null,
+    today: string,
+  ): Promise<SetStandardDayResult>;
+  /**
+   * Sets what the Policy with `policyId` takes as full-time, days a week
+   * and hours a week together, or with `null` leaves both to the layer
+   * above, by the User: one Edited Change on the Policy, its
+   * `fullTimeWeek` field, and the Policy a version on. Nothing is stored
+   * of what it pro-rates, so every Allowance it reaches moves at once and
+   * nothing is Recounted. The Full-time week it has already writes
+   * nothing.
+   */
+  setFullTimeWeek(
+    policyId: string,
+    fullTimeWeek: FullTimeWeek | null,
+  ): Promise<SetFullTimeWeekResult>;
 }
 
 /** Each route's `PoliciesData`, which the root middleware sets for the request. */
@@ -498,24 +591,32 @@ const typeEventKinds = {
 /** How a Type counts, as its `policy_types` row stores it. */
 interface StoredCounting {
   counts: boolean;
+  unit: Unit | null;
   allowance: string | null;
+  allowanceMinutes: number | null;
   carryOverCap: string | null;
+  carryOverCapMinutes: number | null;
   carryOverExpiryMonths: number | null;
   carryOverDeficit: boolean;
-  arrivalUnit: ArrivalUnit | null;
+  arrivalUnit: StoredArrivalUnit | null;
   arrivalAllowance: string | null;
+  arrivalAllowanceMinutes: number | null;
   arrivalAllowanceSeveral: string | null;
+  arrivalAllowanceSeveralMinutes: number | null;
   windowOpensWeeks: number | null;
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   mostBlocks: number | null;
+  proRate: boolean | null;
 }
 
 /** The per-Arrival columns of a row that doesn't count per Arrival. */
 const noArrival = {
   arrivalUnit: null,
   arrivalAllowance: null,
+  arrivalAllowanceMinutes: null,
   arrivalAllowanceSeveral: null,
+  arrivalAllowanceSeveralMinutes: null,
   windowOpensWeeks: null,
   windowCloses: null,
   windowClosesUnit: null,
@@ -525,6 +626,7 @@ const noArrival = {
 /** The carry-over columns of a row that doesn't count per Leave year. */
 const noCarryOverColumns = {
   carryOverCap: null,
+  carryOverCapMinutes: null,
   carryOverExpiryMonths: null,
   carryOverDeficit: false,
 } as const;
@@ -534,12 +636,26 @@ const storedNumber = (value: number | null) =>
   value === null ? null : String(value);
 
 /**
- * A Type's settings as its `policy_types` row stores them. A Type counted
- * per Arrival always needs approval and is backdated without limit (its
- * Window limits it), and its row says it doesn't count, so the server a
- * deploy behind reads it safely.
+ * An amount in `unit` as its columns store it: whole minutes in hours,
+ * else `numeric` days or weeks, the other column `null`.
  */
-function storedSettings({ approval, backdating, counting }: TypeSettings) {
+const storedAmount = (unit: Unit, value: number | null) =>
+  unit === "hours"
+    ? { days: null, minutes: value }
+    : { days: storedNumber(value), minutes: null };
+
+/**
+ * A Type's settings as its `policy_types` row stores them, with its unit:
+ * its own, or `null` to inherit, its amounts then in `inherited`, the unit
+ * the layers above come to. A Type
+ * counted per Arrival always needs approval and is backdated without limit
+ * (its Window limits it), and its row says it doesn't count, so the server
+ * a deploy behind reads it safely, in hours as Working days.
+ */
+function storedSettings(
+  { approval, backdating, counting }: TypeSettings,
+  inherited: DayUnit = "days",
+) {
   const perArrival = counting.per === "arrival";
   const fixedBackdating: Backdating = perArrival ? "unlimited" : backdating;
   return {
@@ -550,34 +666,55 @@ function storedSettings({ approval, backdating, counting }: TypeSettings) {
     backdatingDays:
       typeof fixedBackdating === "number" ? fixedBackdating : null,
     ...byCounting<StoredCounting>(counting, {
-      none: () => ({
+      none: ({ unit = null }) => ({
         counts: false,
+        unit,
         allowance: null,
+        allowanceMinutes: null,
         ...noCarryOverColumns,
         ...noArrival,
+        proRate: null,
       }),
-      leaveYear: ({ allowance, carryOver }) => ({
-        counts: true,
-        allowance: String(allowance),
-        carryOverCap: storedNumber(carryOver.cap),
-        carryOverExpiryMonths: carryOver.expiryMonths,
-        carryOverDeficit: carryOver.deficitCarries,
-        ...noArrival,
-      }),
-      arrival: (setting) => ({
-        counts: false,
-        allowance: null,
-        ...noCarryOverColumns,
-        arrivalUnit: setting.unit,
-        arrivalAllowance: storedNumber(setting.allowance),
-        arrivalAllowanceSeveral: storedNumber(
+      leaveYear: ({ unit, allowance, carryOver, proRate = null }) => {
+        const allowed = storedAmount(unit ?? inherited, allowance);
+        const cap = storedAmount(unit ?? inherited, carryOver.cap);
+        return {
+          counts: true,
+          unit: unit ?? null,
+          allowance: allowed.days,
+          allowanceMinutes: allowed.minutes,
+          carryOverCap: cap.days,
+          carryOverCapMinutes: cap.minutes,
+          carryOverExpiryMonths: carryOver.expiryMonths,
+          carryOverDeficit: carryOver.deficitCarries,
+          ...noArrival,
+          proRate,
+        };
+      },
+      arrival: (setting) => {
+        const allowed = storedAmount(setting.unit, setting.allowance);
+        const several = storedAmount(
+          setting.unit,
           setting.allowance === null ? null : setting.allowanceForSeveral,
-        ),
-        windowOpensWeeks: setting.window.opensWeeksBefore,
-        windowCloses: setting.window.closes.count,
-        windowClosesUnit: setting.window.closes.unit,
-        mostBlocks: setting.mostBlocks,
-      }),
+        );
+        return {
+          counts: false,
+          unit: setting.unit,
+          allowance: null,
+          allowanceMinutes: null,
+          ...noCarryOverColumns,
+          arrivalUnit: setting.unit === "hours" ? "days" : setting.unit,
+          arrivalAllowance: allowed.days,
+          arrivalAllowanceMinutes: allowed.minutes,
+          arrivalAllowanceSeveral: several.days,
+          arrivalAllowanceSeveralMinutes: several.minutes,
+          windowOpensWeeks: setting.window.opensWeeksBefore,
+          windowCloses: setting.window.closes.count,
+          windowClosesUnit: setting.window.closes.unit,
+          mostBlocks: setting.mostBlocks,
+          proRate: null,
+        };
+      },
     }),
   };
 }
@@ -589,9 +726,12 @@ const withdrawnRow = {
   backdating: null,
   backdatingDays: null,
   counts: null,
+  unit: null,
   allowance: null,
+  allowanceMinutes: null,
   ...noCarryOverColumns,
   ...noArrival,
+  proRate: null,
 };
 
 /** A stored `numeric` as a number, or `null`. */
@@ -616,7 +756,10 @@ const protectorsIn = (entry: PolicyEntry): readonly Protector[] =>
  * set as `policy_types` keeps it, with its protecting Types as
  * `protectedBy` where it has any, or `null` when it sets nothing.
  */
-function changeValueOf(entry: PolicyEntry | undefined) {
+function changeValueOf(
+  entry: PolicyEntry | undefined,
+  inherited: DayUnit = "days",
+) {
   if (entry === undefined) return null;
   if (entry === "withdrawn") return "withdrawn";
   const {
@@ -624,26 +767,40 @@ function changeValueOf(entry: PolicyEntry | undefined) {
     backdating,
     backdatingDays,
     counts,
+    unit,
     allowance,
+    allowanceMinutes,
     carryOverCap,
+    carryOverCapMinutes,
     carryOverExpiryMonths,
     carryOverDeficit,
     arrivalUnit,
     arrivalAllowance,
+    arrivalAllowanceMinutes,
     arrivalAllowanceSeveral,
+    arrivalAllowanceSeveralMinutes,
     windowOpensWeeks,
     windowCloses,
     windowClosesUnit,
     mostBlocks,
-  } = storedSettings(entry);
+    proRate,
+  } = storedSettings(entry, inherited);
   const protectedBy = protectorsIn(entry);
+  // A Type counting in days, as every one did before a unit, reads as it
+  // did then, its unit only where it sets one; one in hours has its
+  // amounts in minutes.
+  const inHours =
+    unit === "hours" || (unit === null && counts && allowance === null);
   return {
     approval,
     backdating,
     backdatingDays,
     counts,
+    ...(arrivalUnit === null && unit !== null && { unit }),
     allowance: numberOf(allowance),
+    ...(inHours && counts && { allowanceMinutes }),
     carryOverCap: numberOf(carryOverCap),
+    ...(inHours && counts && { carryOverCapMinutes }),
     carryOverExpiryMonths,
     carryOverDeficit,
     // Only a Type counted per Arrival has these, so a Change of any other
@@ -654,11 +811,18 @@ function changeValueOf(entry: PolicyEntry | undefined) {
           arrivalUnit,
           arrivalAllowance: numberOf(arrivalAllowance),
           arrivalAllowanceForSeveral: numberOf(arrivalAllowanceSeveral),
+          ...(inHours && {
+            arrivalAllowanceMinutes,
+            arrivalAllowanceForSeveralMinutes: arrivalAllowanceSeveralMinutes,
+          }),
           windowOpensWeeks,
           windowCloses,
           windowClosesUnit,
           mostBlocks,
         }),
+    // Only where it says, so a Change of one that leaves it reads as it
+    // did before there was a Pro-rate setting.
+    ...(proRate !== null && { proRate }),
     ...(protectedBy.length > 0 && {
       // By id, as they're read back, so the same ones write nothing.
       protectedBy: protectedBy
@@ -680,6 +844,9 @@ const policyChangeFields = ({
   holidaysTypeId,
   timesheet,
   timesheetFrom,
+  standardDayMinutes,
+  fullTimeWeekDays,
+  fullTimeWeekMinutes,
   removed,
 }: PolicyRow) => ({
   id,
@@ -690,6 +857,11 @@ const policyChangeFields = ({
   leaveYearDay,
   holidays: holidaysOf({ holidays, holidaysTypeId }),
   timesheet: timesheetOf({ timesheet, timesheetFrom }),
+  standardDay: standardDayMinutes,
+  // Only where it's set, so a Change that leaves it reads as it did before.
+  ...(fullTimeWeekDays !== null && {
+    fullTimeWeek: { days: fullTimeWeekDays, minutes: fullTimeWeekMinutes },
+  }),
   removed,
 });
 
@@ -785,6 +957,9 @@ export function createPoliciesData(
       holidaysTypeId?: string | null;
       timesheet?: TimesheetState | null;
       timesheetFrom?: string | null;
+      standardDayMinutes?: number | null;
+      fullTimeWeekDays?: number | null;
+      fullTimeWeekMinutes?: number | null;
       removed?: boolean;
     } = {},
   ) {
@@ -980,13 +1155,15 @@ export function createPoliciesData(
     if (!(await allTypes(trx, protectors))) {
       return { ok: false, failure: "typeNotFound" };
     }
-    const was = changeValueOf(await entryIn(trx, policyId, typeId));
-    const now = changeValueOf(entry);
+    const before = await readPoliciesInUse(trx);
+    const inherited = unitAbove(before, current, typeId);
+    const was = changeValueOf(await entryIn(trx, policyId, typeId), inherited);
+    const now = changeValueOf(entry, inherited);
     if (JSON.stringify(was) !== JSON.stringify(now)) {
-      const refusal = await leavesFloatingWithout(trx, policyId, typeId, entry);
+      const refusal = await entryRefusal(trx, before, current, typeId, entry);
       if (refusal) return refusal;
       const stored =
-        entry === "withdrawn" ? withdrawnRow : storedSettings(entry);
+        entry === "withdrawn" ? withdrawnRow : storedSettings(entry, inherited);
       await trx
         .insertInto("policyTypes")
         .values({ policyId, typeId, ...stored })
@@ -1117,6 +1294,54 @@ export function createPoliciesData(
     return { ok: true, value: await readPolicy(trx, policyId) };
   }
 
+  /**
+   * What `setStandardDay` writes, in `trx`, and how many Workers' Time off
+   * it Recounted, so the outbox is drained once it commits.
+   */
+  async function setStandardDayIn(
+    trx: Transaction<DB>,
+    policyId: string,
+    minutes: number | null,
+    today: string,
+  ): Promise<[SetStandardDayResult, number]> {
+    const current = await lockedPolicy(trx, policyId);
+    if (!current) return [{ ok: false, failure: "notFound" }, 0];
+    if (minutes === null && current.country === null) {
+      return [{ ok: false, failure: "standardDayRequired" }, 0];
+    }
+    if (minutes !== null && !isStandardDay(minutes)) {
+      return [{ ok: false, failure: "standardDayOutOfRange" }, 0];
+    }
+    if (minutes === current.standardDayMinutes) {
+      return [{ ok: true, value: await readPolicy(trx, policyId) }, 0];
+    }
+    const changed = await workersWhoseStandardDayChanges(trx, current, minutes);
+    await beforeCalendarChange(
+      trx,
+      changed.map(({ id }) => id),
+      today,
+    );
+    await recordPolicyEdit(
+      trx,
+      current,
+      {},
+      {},
+      { standardDayMinutes: minutes },
+    );
+    let recounted = 0;
+    for (const { id, typeIds } of changed) {
+      if (typeIds.length === 0) continue;
+      recounted += await recount(
+        trx,
+        [id],
+        today,
+        systemCauses.standardDayChanged,
+        typeIds,
+      );
+    }
+    return [{ ok: true, value: await readPolicy(trx, policyId) }, recounted];
+  }
+
   /** Whether each of `protectors` is a Type, Archived or not, read in `trx`. */
   async function allTypes(
     trx: Transaction<DB>,
@@ -1171,6 +1396,21 @@ export function createPoliciesData(
     floating: Pick<Policy, "country" | "accountId">[],
   ): Promise<HolidaysFloatInto | undefined> {
     if (floating.length === 0) return undefined;
+    return {
+      ok: false,
+      failure: "holidaysFloatInto",
+      policies: await policyNames(trx, floating),
+    };
+  }
+
+  /**
+   * The names of `policies`, the Default first, then by Country and
+   * Account, their Accounts' names read in `trx`.
+   */
+  async function policyNames(
+    trx: Transaction<DB>,
+    floating: Pick<Policy, "country" | "accountId">[],
+  ) {
     const accountIds = floating.flatMap(({ accountId }) =>
       accountId === null ? [] : [accountId],
     );
@@ -1196,47 +1436,58 @@ export function createPoliciesData(
         Number(a.accountId !== null) - Number(b.accountId !== null) ||
         (accountOf(a) ?? "").localeCompare(accountOf(b) ?? ""),
     );
-    return {
-      ok: false,
-      failure: "holidaysFloatInto",
-      policies: sorted.map((policy) => policyName(policy, accountOf(policy))),
-    };
+    return sorted.map((policy) => policyName(policy, accountOf(policy)));
   }
 
   /**
-   * The refusal naming the Policies in use whose Holidays float into the
-   * Type with `typeId` that writing `entry`, or nothing to clear it, in the
-   * Policy with `policyId` would stop it counting against an Entitlement
-   * in their own stacks, where it counted before, read in `trx`; nothing
-   * when it would leave none so.
+   * Why writing `entry`, or nothing to clear it, for the Type with
+   * `typeId` in `policy` is refused, given the Policies in use `before`,
+   * read in `trx`: the Policies whose Holidays float into it where it would
+   * stop counting against an Entitlement in their own stacks, where it
+   * counted before; else the Policies below that leave its unit to the
+   * layers above, whose unit it would change. Nothing when it's neither.
    */
-  async function leavesFloatingWithout(
+  async function entryRefusal(
     trx: Transaction<DB>,
-    policyId: string,
+    before: readonly Policy[],
+    policy: Pick<Policy, "id">,
     typeId: string,
     entry: PolicyEntry | undefined,
-  ) {
-    const before = await readPoliciesInUse(trx);
-    const after = before.map((policy) =>
-      policy.id === policyId
+  ): Promise<HolidaysFloatInto | UnitInherited | undefined> {
+    const after = before.map((other) =>
+      other.id === policy.id
         ? {
-            ...policy,
+            ...other,
             entries: Object.fromEntries([
-              ...Object.entries(policy.entries).filter(([id]) => id !== typeId),
+              ...Object.entries(other.entries).filter(([id]) => id !== typeId),
               ...(entry === undefined ? [] : [[typeId, entry] as const]),
             ]),
           }
-        : policy,
+        : other,
     );
-    return floatIntoRefusal(
+    const floating = await floatIntoRefusal(
       trx,
       before.filter(
-        (policy) =>
-          floatsInto(policy, typeId) &&
-          countsPerLeaveYearIn(ownStack(before, policy), typeId) &&
-          !countsPerLeaveYearIn(ownStack(after, policy), typeId),
+        (other) =>
+          floatsInto(other, typeId) &&
+          countsPerLeaveYearIn(ownStack(before, other), typeId) &&
+          !countsPerLeaveYearIn(ownStack(after, other), typeId),
       ),
     );
+    if (floating) return floating;
+    const inheriting = before.filter(
+      (other) =>
+        other.id !== policy.id &&
+        inheritsAmountsUnit(other.entries[typeId]) &&
+        unitAbove(before, other, typeId) !== unitAbove(after, other, typeId),
+    );
+    return inheriting.length === 0
+      ? undefined
+      : {
+          ok: false,
+          failure: "unitInherited",
+          policies: await policyNames(trx, inheriting),
+        };
   }
 
   const typeOf = ({ id, name, family, archived }: Type): Type => ({
@@ -1516,6 +1767,8 @@ export function createPoliciesData(
             current.leaveYearMonth !== null ||
             current.holidays !== null ||
             current.timesheet !== null ||
+            current.standardDayMinutes !== null ||
+            current.fullTimeWeekDays !== null ||
             setsType ||
             accountsUnder
           ) {
@@ -1625,9 +1878,10 @@ export function createPoliciesData(
               .where("id", "=", typeId)
               .forShare()
               .execute();
-            const refusal = await leavesFloatingWithout(
+            const refusal = await entryRefusal(
               trx,
-              policyId,
+              await readPoliciesInUse(trx),
+              current,
               typeId,
               undefined,
             );
@@ -1640,7 +1894,12 @@ export function createPoliciesData(
             await recordPolicyEdit(
               trx,
               current,
-              { [typeId]: changeValueOf(was) },
+              {
+                [typeId]: changeValueOf(
+                  was,
+                  unitAbove(await readPoliciesInUse(trx), current, typeId),
+                ),
+              },
               { [typeId]: null },
             );
           }
@@ -1667,8 +1926,98 @@ export function createPoliciesData(
         .transaction()
         .execute((trx) => setTimesheetIn(trx, policyId, timesheet));
     },
+
+    async setFullTimeWeek(policyId, fullTimeWeek) {
+      if (!ulid.test(policyId)) return { ok: false, failure: "notFound" };
+      if (fullTimeWeek !== null && !isFullTimeWeek(fullTimeWeek)) {
+        return { ok: false, failure: "fullTimeWeekOutOfRange" };
+      }
+      return db.transaction().execute(async (trx) => {
+        const current = await lockedPolicy(trx, policyId);
+        if (!current) return { ok: false, failure: "notFound" } as const;
+        const set = {
+          fullTimeWeekDays: fullTimeWeek?.days ?? null,
+          fullTimeWeekMinutes: fullTimeWeek?.minutes ?? null,
+        };
+        if (
+          set.fullTimeWeekDays !== current.fullTimeWeekDays ||
+          set.fullTimeWeekMinutes !== current.fullTimeWeekMinutes
+        ) {
+          await recordPolicyEdit(trx, current, {}, {}, set);
+        }
+        return { ok: true, value: await readPolicy(trx, policyId) } as const;
+      });
+    },
+
+    async setStandardDay(policyId, minutes, today) {
+      if (!ulid.test(policyId)) return { ok: false, failure: "notFound" };
+      const [result, recounted] = await db
+        .transaction()
+        .execute((trx) => setStandardDayIn(trx, policyId, minutes, today));
+      if (recounted > 0) await drainAfterWrite(db, publisher);
+      return result;
+    },
   };
 }
+
+/**
+ * The Workers, Archived or not, whose Standard day changes when `policy`'s
+ * is made `minutes`, read in `trx` before it's applied: those under it, by
+ * Country, whose Effective Policy resolves to another, each with the ids
+ * of the Types it counts in hours (`countsInHours`), whose Time off to
+ * come a Recount counts again.
+ */
+async function workersWhoseStandardDayChanges(
+  trx: Transaction<DB>,
+  policy: PolicyRow,
+  minutes: number | null,
+): Promise<{ id: string; typeIds: string[] }[]> {
+  const before = await readPoliciesInUse(trx, countryOf(policy));
+  const after = before.map((row) =>
+    row.id === policy.id ? { ...row, standardDay: minutes } : row,
+  );
+  const workers = await workersUnder(trx, policy);
+  return workers.flatMap((worker) => {
+    const stack = stackOf(after, worker);
+    if (
+      resolveStandardDay(stackOf(before, worker)).minutes ===
+      resolveStandardDay(stack).minutes
+    ) {
+      return [];
+    }
+    const typeIds = [
+      ...new Set(stack.flatMap(({ entries }) => Object.keys(entries))),
+    ].filter((typeId) => {
+      const resolved = resolveType(stack, typeId);
+      return resolved !== undefined && countsInHours(resolved.settings);
+    });
+    return [{ id: worker.id, typeIds }];
+  });
+}
+
+/**
+ * The Workers, Archived or not, under `policy`, by Country (every one under
+ * the Default), each as a stack is resolved for them, read in `trx`.
+ */
+const workersUnder = (
+  trx: Transaction<DB>,
+  policy: PolicyRow,
+): Promise<(StackWorker & { id: string })[]> =>
+  trx
+    .selectFrom("workerCopies")
+    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+    .select((eb) => [
+      "workerCopies.id",
+      "workerCopies.country",
+      "workerCopies.accountId",
+      eb.fn
+        .coalesce("accountCopies.archived", eb.val(false))
+        .as("accountArchived"),
+    ])
+    .$if(policy.country !== null, (qb) =>
+      qb.where("workerCopies.country", "=", policy.country as Country),
+    )
+    .execute();
 
 /**
  * The ids of the Workers, Archived or not, whose Holidays switch between
@@ -1685,21 +2034,7 @@ async function workersSwitched(
   const after = before.map((row) =>
     row.id === policy.id ? { ...row, holidays: holidaysOf(set) } : row,
   );
-  const workers: (StackWorker & { id: string })[] = await trx
-    .selectFrom("workerCopies")
-    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
-    .select((eb) => [
-      "workerCopies.id",
-      "workerCopies.country",
-      "workerCopies.accountId",
-      eb.fn
-        .coalesce("accountCopies.archived", eb.val(false))
-        .as("accountArchived"),
-    ])
-    .$if(policy.country !== null, (qb) =>
-      qb.where("workerCopies.country", "=", policy.country as Country),
-    )
-    .execute();
+  const workers = await workersUnder(trx, policy);
   return workers
     .filter(
       (worker) =>
@@ -1726,6 +2061,35 @@ const ownStack = <L extends PolicyLayer>(
         country: policy.country,
         accountId: policy.accountId,
       });
+
+/**
+ * The unit the layers above `policy` in `policies` come to for the Type
+ * with `typeId`: hours, or days, where they count it in days or offer it
+ * nowhere.
+ */
+const unitAbove = (
+  policies: readonly PolicyLayer[],
+  policy: Pick<PolicyLayer, "country" | "accountId">,
+  typeId: string,
+): DayUnit => {
+  const depth = ({ country, accountId }: typeof policy) =>
+    country === null ? 0 : accountId === null ? 1 : 2;
+  const above = ownStack(policies, policy).filter(
+    (layer) => depth(layer) < depth(policy),
+  );
+  const resolved = resolveType(above, typeId);
+  return resolved && countsInHours(resolved.settings) ? "hours" : "days";
+};
+
+/**
+ * Whether `entry` counts per Leave year with its unit left to the layers
+ * above, so has amounts in the unit they come to.
+ */
+const inheritsAmountsUnit = (entry: PolicyEntry | undefined) =>
+  entry !== undefined &&
+  entry !== "withdrawn" &&
+  entry.counting.per === "leaveYear" &&
+  entry.counting.unit == null;
 
 /** Whether `policy` makes Holidays float into the Type with `typeId`. */
 const floatsInto = (policy: Pick<Policy, "holidays">, typeId: string) =>

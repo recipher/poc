@@ -28,7 +28,7 @@ import {
   type WindowDates,
 } from "../lib/arrivals.ts";
 import { partsOf } from "../lib/days.ts";
-import type { ArrivalSetting } from "../lib/policies.ts";
+import { unitOf, type ArrivalSetting } from "../lib/policies.ts";
 import { ownChangeProblem, workerMay } from "../lib/own-time-off.ts";
 import {
   countTimeOffIn,
@@ -56,6 +56,7 @@ import {
   type OutsideEmploymentFailure,
   type RecordingOptions,
   writtenColumns,
+  minutesOf,
   timeOffRecordOf,
   changeFields,
   backdatingOf,
@@ -64,6 +65,7 @@ import {
   calendarFor,
   overlapping,
   lockWorker,
+  countedRows,
 } from "./time-off-core.server.ts";
 import type { TimeOffReads } from "./time-off-reads.server.ts";
 import {
@@ -359,7 +361,7 @@ export function createOwnTimeOffWrites(
             if (arrival && "failure" in arrival) {
               return { ok: false, failure: arrival.failure };
             }
-            const unit = arrival?.setting.unit ?? "days";
+            const unit = arrival?.setting.unit ?? unitOf(offered.settings);
             if (
               unit === "weeks" &&
               (input.startsAfternoon || input.endsMorning)
@@ -425,13 +427,7 @@ export function createOwnTimeOffWrites(
               .executeTakeFirstOrThrow();
             await trx
               .insertInto("timeOffDays")
-              .values(
-                counted.days.map(({ date, amount }) => ({
-                  timeOffId: row.id,
-                  date,
-                  amount: String(amount),
-                })),
-              )
+              .values(countedRows(row.id, counted.days))
               .execute();
             await fixCarryOversAgain(trx, {
               workerId: worker.id,
@@ -453,7 +449,11 @@ export function createOwnTimeOffWrites(
               detail: {
                 id: newId(),
                 by: author,
-                timeOff: timeOffRecordOf(row, counted.total),
+                timeOff: timeOffRecordOf(
+                  row,
+                  counted.total,
+                  minutesOf(counted.days),
+                ),
                 typeName: offered.type.name,
                 unit,
               },

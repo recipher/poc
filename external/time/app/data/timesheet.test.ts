@@ -772,6 +772,31 @@ describe("a Week sheet", () => {
     ]);
   });
 
+  it("expects each Working day's length, less its Holidays and Time off, a Half day off halving it", async () => {
+    const days = await sanneData().days(sanne.id, "2026-04-27", "2026-05-03");
+
+    expect(days.map(({ date, expected }) => [date, expected])).toEqual([
+      ["2026-04-27", null],
+      ["2026-04-28", null],
+      ["2026-04-29", 240],
+      ["2026-04-30", 480],
+      ["2026-05-01", 480],
+      ["2026-05-02", null],
+      ["2026-05-03", null],
+    ]);
+  });
+
+  it("expects nothing of a day outside the Worker's employment", async () => {
+    const days = await data.days(newcomer.id, "2025-02-28", "2025-03-03");
+
+    expect(days.map(({ date, expected }) => [date, expected])).toEqual([
+      ["2025-02-28", null],
+      ["2025-03-01", null],
+      ["2025-03-02", null],
+      ["2025-03-03", 480],
+    ]);
+  });
+
   it("says which days fall within the Worker's employment", async () => {
     const days = await data.days(newcomer.id, "2025-03-01", "2025-03-04");
 

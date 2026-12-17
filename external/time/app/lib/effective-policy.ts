@@ -7,8 +7,11 @@
  */
 import {
   byCounting,
+  type Counting,
+  countsInHours,
   fixedHolidays,
   type FloatingHolidaysTrouble,
+  type FullTimeWeek,
   type Holidays,
   type LeaveYear,
   type PolicyEntry,
@@ -18,6 +21,10 @@ import {
   type Type,
   type TypeSettings,
 } from "./policies.ts";
+import type { IsoWeekday } from "./days.ts";
+import { fullTimeWeekOf, type ProRateBy } from "./pro-rating.ts";
+import { standardDayMinutes } from "./working-days.ts";
+import type { WorkingPattern } from "./working-patterns.ts";
 
 /** One layer of a stack: a Policy, by what it sets. */
 export interface PolicyLayer {
@@ -34,6 +41,16 @@ export interface PolicyLayer {
   holidays?: Holidays | null;
   /** What it makes the Timesheet, or `null` (or nothing) to leave it to the layer above. */
   timesheet?: Timesheet | null;
+  /**
+   * How long it makes a Standard day, in minutes, or `null` (or nothing)
+   * to leave it to the layer above.
+   */
+  standardDay?: number | null;
+  /**
+   * What it takes as full-time, or `null` (or nothing) to leave it to the
+   * layer above.
+   */
+  fullTimeWeek?: FullTimeWeek | null;
 }
 
 /** What a stack comes to for one Type: its settings and the layer that set them. */
@@ -45,7 +62,12 @@ export interface Resolved<L extends PolicyLayer = PolicyLayer> {
 /**
  * What `stack`, top layer first, comes to for the Type with `typeId`: each
  * layer that lists it replaces all its settings, or withdraws it. Nothing
- * when no layer offers it, or the last that lists it withdraws it.
+ * when no layer offers it, or the last that lists it withdraws it. A Type
+ * that sets no unit, counting per Leave year or not at all, inherits the
+ * unit of what the layers above come to, hours or days, days where nothing
+ * is above; one counted per Arrival has its own. One that
+ * counts per Leave year and leaves `proRate` to the layer above takes what
+ * the layers above come to, pro-rating where none says.
  */
 export function resolveType<L extends PolicyLayer>(
   stack: readonly L[],
@@ -55,8 +77,40 @@ export function resolveType<L extends PolicyLayer>(
   for (const layer of stack) {
     const entry = layer.entries[typeId];
     if (entry === undefined) continue;
-    resolved =
-      entry === "withdrawn" ? undefined : { settings: entry, from: layer };
+    if (entry === "withdrawn") {
+      resolved = undefined;
+      continue;
+    }
+    // A unit left to the layers above is theirs, days where they set
+    // none: a Policy's amounts are in it, as writing it keeps them
+    // (`setPolicyType` refuses to leave one in another).
+    const { counting } = entry;
+    const inheritsHours =
+      counting.per !== "arrival" &&
+      counting.unit == null &&
+      resolved !== undefined &&
+      countsInHours(resolved.settings);
+    // Leaving Pro-rate to the layer above takes only its "off": on is
+    // what a Type that doesn't say does anyway.
+    const offAbove =
+      counting.per === "leaveYear" &&
+      counting.proRate == null &&
+      resolved?.settings.counting.per === "leaveYear" &&
+      resolved.settings.counting.proRate === false;
+    resolved = {
+      settings:
+        inheritsHours || offAbove
+          ? {
+              ...entry,
+              counting: {
+                ...counting,
+                ...(inheritsHours && { unit: "hours" }),
+                ...(offAbove && { proRate: false }),
+              } as Counting,
+            }
+          : entry,
+      from: layer,
+    };
   }
   return resolved;
 }
@@ -74,6 +128,60 @@ export function resolveLeaveYear<L extends PolicyLayer>(
   }
   throw new Error("A stack without the Default has no Leave year");
 }
+
+/**
+ * How long `stack`'s Standard day is, in minutes: the nearest layer to the
+ * bottom that sets it, and that layer, or 8h, from no layer, where none
+ * does, as for a stack the Default isn't read into.
+ */
+export function resolveStandardDay<L extends PolicyLayer>(
+  stack: readonly L[],
+): { minutes: number; from: L | undefined } {
+  for (const layer of [...stack].reverse()) {
+    if (layer.standardDay) return { minutes: layer.standardDay, from: layer };
+  }
+  return { minutes: standardDayMinutes, from: undefined };
+}
+
+/**
+ * What `stack` takes as full-time: the nearest layer to the bottom that
+ * sets it, and that layer, or `null`, from no layer, where none does: the
+ * Worker's Working week × Standard day then (`fullTimeWeekOf`).
+ */
+export function resolveFullTimeWeek<L extends PolicyLayer>(
+  stack: readonly L[],
+): { fullTimeWeek: FullTimeWeek | null; from: L | undefined } {
+  for (const layer of [...stack].reverse()) {
+    if (layer.fullTimeWeek) {
+      return { fullTimeWeek: layer.fullTimeWeek, from: layer };
+    }
+  }
+  return { fullTimeWeek: null, from: undefined };
+}
+
+/**
+ * What `policy` pro-rates a Worker's Allowances by, given their Working
+ * week and Working patterns (a `WorkingCalendarInput`, `HeldHolidays` or
+ * `WorkingCalendar` has both): the patterns, and the Full-time week it
+ * sets, or their Working week × its Standard day.
+ */
+export const proRateByOf = (
+  policy: Pick<EffectivePolicy, "fullTimeWeek" | "standardDay">,
+  {
+    workingWeek,
+    patterns = [],
+  }: {
+    workingWeek: readonly IsoWeekday[];
+    patterns?: readonly WorkingPattern[] | undefined;
+  },
+): ProRateBy => ({
+  patterns,
+  fullTimeWeek: fullTimeWeekOf(
+    policy.fullTimeWeek.fullTimeWeek,
+    workingWeek,
+    policy.standardDay.minutes,
+  ),
+});
 
 /**
  * What `stack`'s Holidays are: the nearest layer to the bottom that sets
@@ -224,6 +332,13 @@ export interface EffectivePolicy<L extends PolicyLayer = PolicyLayer> {
   holidays: ResolvedHolidays<L>;
   /** Their Timesheet, with its Required date, and the layer that says so. */
   timesheet: ResolvedTimesheet<L>;
+  /** How long their Standard day is, in minutes, and the layer that says so. */
+  standardDay: { minutes: number; from: L | undefined };
+  /**
+   * What it takes as full-time, and the layer that says so, or `null`
+   * where none does: their Working week × Standard day (`proRateByOf`).
+   */
+  fullTimeWeek: { fullTimeWeek: FullTimeWeek | null; from: L | undefined };
   /**
    * The Types they may take, in `types`' order, with each one's settings
    * and the layer that set them. No Archived Type is offered.
@@ -253,6 +368,8 @@ export function effectivePolicy<L extends PolicyLayer>({
     leaveYear: resolveLeaveYear(stack).leaveYear,
     holidays: resolveHolidays(stack),
     timesheet: resolveTimesheet(stack),
+    standardDay: resolveStandardDay(stack),
+    fullTimeWeek: resolveFullTimeWeek(stack),
     types: types
       .filter((type) => !type.archived)
       .flatMap((type) => {

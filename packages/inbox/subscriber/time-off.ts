@@ -102,11 +102,28 @@ function many(count: number, one: string) {
 }
 
 /**
- * Its days counted, in brackets, or nothing while it's Open. In `weeks`
- * (ADR 0084) they're calendar days, seven to a week: "(52 weeks)",
- * "(1 week 5 days)"; otherwise Working days, as when the Event has no unit.
+ * Minutes as hours and minutes (ADR 0086): "37h 30m", "4h" with no
+ * minutes, "45m" under an hour.
  */
-function counted({ days }: TimeOffRecord, unit: TimeOffDetail["unit"]) {
+export function hoursText(minutes: number) {
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  if (hours === 0) return `${rest}m`;
+  return rest === 0 ? `${hours}h` : `${hours}h ${rest}m`;
+}
+
+/**
+ * Its count, in brackets, or nothing while it's Open. In `hours` (ADR
+ * 0086) it's its minutes: "(37h 30m)". In `weeks` (ADR 0084) its days are
+ * calendar days, seven to a week: "(52 weeks)", "(1 week 5 days)";
+ * otherwise Working days, as when the Event has no unit, or is in hours
+ * but carries no minutes, as one from a publisher a deploy behind.
+ */
+function counted(
+  { days, minutes }: TimeOffRecord,
+  unit: TimeOffDetail["unit"],
+) {
+  if (unit === "hours" && minutes != null) return ` (${hoursText(minutes)})`;
   if (days === null) return "";
   if (days === 0.5) return " (half a day)";
   if (unit !== "weeks" || days < 7) return ` (${many(days, "day")})`;

@@ -14,7 +14,9 @@
  * and the Worker whose Time off someone else changed, found by FGA's
  * ListUsers (ADR 0072, `time-off.ts`), and Time's `Carry-over expiring`,
  * for which it triggers `time-off` for the Worker alone (ADR 0074,
- * `carry-over.ts`), and Time's `Timesheet day changed`, for which it
+ * `carry-over.ts`), and Time's `Working pattern added`, `changed` and
+ * `removed`, for which it triggers `time-off` for the Worker when someone
+ * else made the change (`working-pattern.ts`), and Time's `Timesheet day changed`, for which it
  * triggers `time-off` for the Worker when someone else saved the day
  * (`timesheet.ts`), and Time's `Timesheet missing`, for which it triggers
  * `time-off` for the Worker alone (ADR 0079, `timesheet.ts`).
@@ -41,6 +43,8 @@ import {
   timesheetMissingDetailType,
   type TimesheetMissingEvent,
   timeSource,
+  workingPatternDetailTypes,
+  type WorkingPatternEvent,
 } from "@poc/events";
 import {
   bufferedHandler,
@@ -71,6 +75,7 @@ import {
   timesheetMissingNotifications,
 } from "./timesheet.ts";
 import { notificationsAbout } from "./wording.ts";
+import { workingPatternNotifications } from "./working-pattern.ts";
 
 export interface NotificationsHandlerOptions extends Partial<BufferedOptions> {
   /** The `Novu` link, read when the first Event arrives. */
@@ -159,6 +164,15 @@ function isTimeOffChange(event: { detailType: string }): event is TimeOffEvent {
   );
 }
 
+/** Whether a Time Event is a Working pattern added, changed or removed. */
+function isWorkingPatternChange(event: {
+  detailType: string;
+}): event is WorkingPatternEvent {
+  return (Object.values(workingPatternDetailTypes) as string[]).includes(
+    event.detailType,
+  );
+}
+
 /** Whether a Time Event is a Timesheet day saved. */
 function isTimesheetDayChanged(event: {
   detailType: string;
@@ -226,8 +240,9 @@ export function notificationsHandler({
         });
         return;
       }
-      // Time's: a request to its Approvers, what others do to Time off to
-      // its Worker, a Timesheet day someone else saved to its Worker, and a
+      // Time's: a request to its Approvers, what others do to Time off or
+      // a Working pattern to its Worker, a Timesheet day someone else saved
+      // to its Worker, and a
       // Carry-over about to expire and Missing Timesheet days to its Worker
       // alone (ADRs 0074, 0079), never Time off announced again nor a Type's Events,
       // which the Inbox's rule doesn't name, so only a misrouted one gets
@@ -238,6 +253,8 @@ export function notificationsHandler({
           notifications = await carryOverNotifications(event, users());
         } else if (isTimeOffChange(event)) {
           notifications = await timeOffNotifications(event, users());
+        } else if (isWorkingPatternChange(event)) {
+          notifications = await workingPatternNotifications(event, users());
         } else if (isTimesheetDayChanged(event)) {
           notifications = await timesheetDayNotifications(event, users());
         } else if (isTimesheetMissing(event)) {

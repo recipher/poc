@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { countedText, weeksAndDaysOf } from "./units.ts";
+import { hoursText } from "./policies.ts";
+import { countedText, hoursAndMinutesOf, weeksAndDaysOf } from "./units.ts";
 
 describe("an amount counted for an Arrival", () => {
   it("reads in weeks and days for leave counted in weeks, never rounded", () => {
@@ -23,6 +24,23 @@ describe("an amount counted for an Arrival", () => {
   });
 });
 
+describe("an amount in hours", () => {
+  it("reads in hours and minutes, the minutes only where there are any", () => {
+    expect(hoursText(74 * 60 + 19)).toBe("74h 19m");
+    expect(hoursText(240)).toBe("4h");
+    expect(hoursText(45)).toBe("45m");
+    expect(hoursText(0)).toBe("0h");
+  });
+
+  it("reads below nothing with a minus sign", () => {
+    expect(hoursText(-(3 * 60 + 15))).toBe("−3h 15m");
+  });
+
+  it("reads as counted for an Arrival in hours, its size only", () => {
+    expect(countedText(-(37 * 60 + 30), "hours")).toBe("37h 30m");
+  });
+});
+
 describe("weeks and days as typed", () => {
   it("reads them as days, either left blank as none", () => {
     expect(weeksAndDaysOf("2", "3", true)).toBe(17);
@@ -41,5 +59,20 @@ describe("weeks and days as typed", () => {
     expect(weeksAndDaysOf("two", "", true)).toBeUndefined();
     expect(weeksAndDaysOf("1.5", "", true)).toBeUndefined();
     expect(weeksAndDaysOf("1", "-2", true)).toBeUndefined();
+  });
+});
+
+describe("hours and minutes as typed", () => {
+  it("reads both signed alike as whole minutes", () => {
+    expect(hoursAndMinutesOf("1", "30")).toBe(90);
+    expect(hoursAndMinutesOf("-1", "-30")).toBe(-90);
+    expect(hoursAndMinutesOf("", "-45")).toBe(-45);
+    expect(hoursAndMinutesOf("", "")).toBe(0);
+  });
+
+  it("reads nothing from parts of a minute, 60 minutes or more, or mixed signs", () => {
+    expect(hoursAndMinutesOf("1.5", "")).toBeUndefined();
+    expect(hoursAndMinutesOf("1", "60")).toBeUndefined();
+    expect(hoursAndMinutesOf("1", "-30")).toBeUndefined();
   });
 });

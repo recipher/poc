@@ -11,7 +11,7 @@ import { addChange } from "@poc/history";
 import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { balancesOf, entitlementOf } from "../lib/balances.ts";
+import { balancesOf, entitlementOf, proRatedRule } from "../lib/balances.ts";
 import {
   type CarryOver,
   type ProtectedPart,
@@ -22,13 +22,20 @@ import { addDays } from "../lib/days.ts";
 import {
   effectivePolicy,
   type EffectivePolicy,
+  proRateByOf,
 } from "../lib/effective-policy.ts";
 import { floatingHolidaysCount, floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
-import { byCounting, type Type } from "../lib/policies.ts";
+import {
+  type AverageDayOn,
+  averageWorkingDays,
+} from "../lib/average-working-day.ts";
+import { byCounting, type DayUnit, type Type } from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
+import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./entitlements.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
+import { readPatterns } from "./held-patterns.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import {
   coveredBy,
@@ -38,8 +45,9 @@ import {
   type StoredPart,
   writeParts,
 } from "./protected-days.server.ts";
-import { lockWorker } from "./time-off-core.server.ts";
+import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
+import { dayInUnit } from "../lib/units.ts";
 
 /** The kind of record a Carry-over's History is of (ADR 0027). */
 export const carryOverRecord = "carry-over";
@@ -99,6 +107,12 @@ const carryOverColumns = [
   "leftOver",
   "days",
   "protectedDays",
+  "unit",
+  "capMinutes",
+  "allowanceMinutes",
+  "leftOverMinutes",
+  "minutes",
+  "protectedMinutes",
 ] as const;
 
 /** A Carry-over's row, as `carryOverColumns` reads it. */
@@ -112,11 +126,71 @@ interface CarryOverRow {
   cap: string | null;
   expiryMonths: number | null;
   deficitCarries: boolean;
-  allowance: string;
+  allowance: string | null;
   floatingHolidays: number | null;
-  leftOver: string;
-  days: string;
-  protectedDays: string;
+  leftOver: string | null;
+  days: string | null;
+  protectedDays: string | null;
+  unit: string;
+  capMinutes: number | null;
+  allowanceMinutes: number | null;
+  leftOverMinutes: number | null;
+  minutes: number | null;
+  protectedMinutes: number | null;
+}
+
+/** A Carry-over's amounts, in the unit it was fixed in. */
+interface Amounts {
+  cap: number | null;
+  allowance: number;
+  leftOver: number;
+  days: number;
+  protectedDays: number;
+}
+
+/** A row's amounts in its unit: in hours, its minutes columns. */
+const amountsOf = (row: CarryOverRow): Amounts & { unit: DayUnit } =>
+  row.unit === "hours"
+    ? {
+        unit: "hours",
+        cap: row.capMinutes,
+        allowance: row.allowanceMinutes!,
+        leftOver: row.leftOverMinutes!,
+        days: row.minutes!,
+        protectedDays: row.protectedMinutes!,
+      }
+    : {
+        unit: "days",
+        cap: row.cap === null ? null : Number(row.cap),
+        allowance: Number(row.allowance),
+        leftOver: Number(row.leftOver),
+        days: Number(row.days),
+        protectedDays: Number(row.protectedDays),
+      };
+
+/**
+ * The columns that hold `amounts` in `unit`, the other unit's null: those
+ * given, so an update sets only what it changes.
+ */
+function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
+  const inHours = unit === "hours";
+  const pick = (value: number | null | undefined, inThisUnit: boolean) =>
+    value === undefined ? undefined : inThisUnit ? value : null;
+  const columns = {
+    cap: pick(amounts.cap, !inHours),
+    allowance: pick(amounts.allowance, !inHours),
+    leftOver: pick(amounts.leftOver, !inHours),
+    days: pick(amounts.days, !inHours),
+    protectedDays: pick(amounts.protectedDays, !inHours),
+    capMinutes: pick(amounts.cap, inHours),
+    allowanceMinutes: pick(amounts.allowance, inHours),
+    leftOverMinutes: pick(amounts.leftOver, inHours),
+    minutes: pick(amounts.days, inHours),
+    protectedMinutes: pick(amounts.protectedDays, inHours),
+  };
+  return Object.fromEntries(
+    Object.entries(columns).filter(([, value]) => value !== undefined),
+  ) as { [K in keyof typeof columns]?: number | null };
 }
 
 /**
@@ -126,31 +200,37 @@ interface CarryOverRow {
 const carryOverOf = (
   row: CarryOverRow,
   parts: readonly ProtectedPart[] = [],
-): CarryOver & { workerId: string } => ({
-  id: row.id,
-  workerId: row.workerId,
-  typeId: row.typeId,
-  yearFirstDay: row.yearFirstDay,
-  yearLastDay: row.yearLastDay,
-  anchor: row.anchor,
-  rule: {
-    cap: row.cap === null ? null : Number(row.cap),
-    expiryMonths: row.expiryMonths,
-    deficitCarries: row.deficitCarries,
-    protectedBy: parts
-      .filter(({ passing }) => !passing)
-      .map(({ protectorTypeId, expiryMonths }) => ({
-        typeId: protectorTypeId,
-        expiryMonths,
-      }))
-      .sort((a, b) => (a.typeId < b.typeId ? -1 : a.typeId > b.typeId ? 1 : 0)),
-  },
-  allowance: Number(row.allowance),
-  ...floatingHolidaysOf(row),
-  leftOver: Number(row.leftOver),
-  days: Number(row.days),
-  ...(parts.length > 0 ? { protectedDays: parts.map(partOf) } : {}),
-});
+): CarryOver & { workerId: string } => {
+  const amounts = amountsOf(row);
+  return {
+    id: row.id,
+    workerId: row.workerId,
+    typeId: row.typeId,
+    yearFirstDay: row.yearFirstDay,
+    yearLastDay: row.yearLastDay,
+    anchor: row.anchor,
+    ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
+    rule: {
+      cap: amounts.cap,
+      expiryMonths: row.expiryMonths,
+      deficitCarries: row.deficitCarries,
+      protectedBy: parts
+        .filter(({ passing }) => !passing)
+        .map(({ protectorTypeId, expiryMonths }) => ({
+          typeId: protectorTypeId,
+          expiryMonths,
+        }))
+        .sort((a, b) =>
+          a.typeId < b.typeId ? -1 : a.typeId > b.typeId ? 1 : 0,
+        ),
+    },
+    allowance: amounts.allowance,
+    ...floatingHolidaysOf(row),
+    leftOver: amounts.leftOver,
+    days: amounts.days,
+    ...(parts.length > 0 ? { protectedDays: parts.map(partOf) } : {}),
+  };
+};
 
 /** A part as a Carry-over holds it, without where it's stored. */
 const partOf = (part: ProtectedPart): ProtectedPart => ({
@@ -197,6 +277,24 @@ export async function readCarryOvers(
     rows.map(({ id }) => id),
   );
   return rows.map((row) => carryOverOf(row, parts.get(row.id)));
+}
+
+/**
+ * The Standard day of the Worker with `workerId`, as their Effective
+ * Policy sets it on `today`, and their average working day on each date,
+ * by it and their Working patterns.
+ */
+export async function averageDaysOf(
+  on: Kysely<DB>,
+  workerId: string,
+  today: string,
+): Promise<{ standardDay: number; averageOn: AverageDayOn }> {
+  const calendar = await calendarFor(on, workerId, today, today);
+  const standardDay = calendar?.standardDay ?? standardDayMinutes;
+  return {
+    standardDay,
+    averageOn: averageWorkingDays(calendar?.patterns ?? [], standardDay),
+  };
 }
 
 /** A Worker in use, as making their Carry-overs reads them. */
@@ -315,13 +413,15 @@ async function makeWorkerCarryOvers(
   await lockWorker(trx, worker.id);
   const bounds = leaveYearBounds(policy.leaveYear, year);
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
-  const [days, adjustments, carryOvers, held] = await Promise.all([
+  const [days, adjustments, carryOvers, held, patterns] = await Promise.all([
     reads.standingDays(worker.id, bounds.start, bounds.end, today),
     readAdjustments(trx, [worker.id]),
     readCarryOvers(trx, [worker.id]),
     readHeldHolidays(trx, [worker.id]),
+    readPatterns(trx, [worker.id]),
   ]);
   const holidays = held.get(worker.id);
+  const floatingInto = holidays && floatingOf(policy, holidays);
   const balances = balancesOf({
     leaveYear: policy.leaveYear,
     types: policy.types,
@@ -332,7 +432,11 @@ async function makeWorkerCarryOvers(
     today,
     adjustments,
     carryOvers,
-    floatingInto: holidays && floatingOf(policy, holidays),
+    floatingInto,
+    standardDay: policy.standardDay.minutes,
+    ...(holidays
+      ? proRateByOf(policy, { workingWeek: holidays.workingWeek, patterns })
+      : { patterns }),
   });
   const protectorIds = [
     ...new Set(
@@ -367,7 +471,8 @@ async function makeWorkerCarryOvers(
     const anchor = addDays(bounds.end, 1);
     const filled = fillCarryOver({
       left: balance.left,
-      rule,
+      // Its cap pro-rated as the year's Allowance was; the rule stored whole.
+      rule: proRatedRule(rule, balance.entitlement, balance.unit),
       anchor,
       employed: true,
       passing: passingOf(
@@ -375,7 +480,7 @@ async function makeWorkerCarryOvers(
         balance.entitlement.partUses,
         bounds,
       ),
-      protectors: coveringOf(rule.protectedBy, nameOf, covered),
+      protectors: coveringOf(rule.protectedBy, nameOf, covered, balance.unit),
     });
     const row = await trx
       .insertInto("carryOvers")
@@ -386,14 +491,21 @@ async function makeWorkerCarryOvers(
         yearFirstDay: bounds.start,
         yearLastDay: bounds.end,
         anchor,
-        cap: rule.cap,
         expiryMonths: rule.expiryMonths,
         deficitCarries: rule.deficitCarries,
-        allowance: counting.allowance,
-        floatingHolidays: balance.entitlement.floatingHolidays ?? null,
-        leftOver: balance.left,
-        days: filled.days,
-        protectedDays: partsTotalOf(filled.parts),
+        // A count of Holidays, in either unit.
+        floatingHolidays:
+          balance.unit === "hours" && floatingInto?.typeId === type.id
+            ? floatingHolidaysCount(floatingInto.held, bounds, worker)
+            : (balance.entitlement.floatingHolidays ?? null),
+        unit: balance.unit,
+        ...columnsOf(balance.unit, {
+          cap: rule.cap,
+          allowance: counting.allowance,
+          leftOver: balance.left,
+          days: filled.days,
+          protectedDays: partsTotalOf(filled.parts),
+        }),
       })
       .onConflict((oc) =>
         oc.columns(["workerId", "typeId", "anchor"]).doNothing(),
@@ -401,7 +513,7 @@ async function makeWorkerCarryOvers(
       .returning([...carryOverColumns, "version"])
       .executeTakeFirst();
     if (!row) continue;
-    const parts = await writeParts(trx, row.id, filled.parts);
+    const parts = await writeParts(trx, row.id, balance.unit, filled.parts);
     await addChange(trx, {
       record: carryOverRecord,
       kind: "added",
@@ -451,33 +563,37 @@ function sameParts(
 const changeFieldsOf = (
   row: CarryOverRow & { version: number },
   parts: readonly ProtectedPart[] = [],
-) => ({
-  id: row.id,
-  version: row.version,
-  workerId: row.workerId,
-  typeId: row.typeId,
-  yearFirstDay: row.yearFirstDay,
-  yearLastDay: row.yearLastDay,
-  anchor: row.anchor,
-  cap: row.cap === null ? null : Number(row.cap),
-  expiryMonths: row.expiryMonths,
-  deficitCarries: row.deficitCarries,
-  allowance: Number(row.allowance),
-  ...floatingHolidaysOf(row),
-  leftOver: Number(row.leftOver),
-  days: Number(row.days),
-  ...(parts.length > 0
-    ? {
-        protectedDays: parts.map((part) => ({
-          protectorTypeId: part.protectorTypeId,
-          passing: part.passing,
-          useBy: part.useBy,
-          ...(part.covered === undefined ? {} : { covered: part.covered }),
-          days: part.days,
-        })),
-      }
-    : {}),
-});
+) => {
+  const amounts = amountsOf(row);
+  return {
+    id: row.id,
+    version: row.version,
+    workerId: row.workerId,
+    typeId: row.typeId,
+    yearFirstDay: row.yearFirstDay,
+    yearLastDay: row.yearLastDay,
+    anchor: row.anchor,
+    ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
+    cap: amounts.cap,
+    expiryMonths: row.expiryMonths,
+    deficitCarries: row.deficitCarries,
+    allowance: amounts.allowance,
+    ...floatingHolidaysOf(row),
+    leftOver: amounts.leftOver,
+    days: amounts.days,
+    ...(parts.length > 0
+      ? {
+          protectedDays: parts.map((part) => ({
+            protectorTypeId: part.protectorTypeId,
+            passing: part.passing,
+            useBy: part.useBy,
+            ...(part.covered === undefined ? {} : { covered: part.covered }),
+            days: part.days,
+          })),
+        }
+      : {}),
+  };
+};
 
 /**
  * The causes System gives for fixing a Carry-over again, as its Changes'
@@ -488,6 +604,7 @@ export const carryOverCauses = {
   startDateChanged: "Start date changed",
   leavingDateChanged: "Leaving date changed",
   carryOverChanged: "Carry-over into the year changed",
+  workingPatternChanged: "Working pattern changed",
 } as const;
 
 /** A cause System gives for fixing a Carry-over again. */
@@ -547,18 +664,22 @@ export async function fixCarryOversAgain(
     .executeTakeFirst();
   if (!employment) return 0;
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
-  const [days, adjustments] = await Promise.all([
-    reads.standingDays(
-      workerId,
-      rows.map(({ yearFirstDay }) => yearFirstDay).sort()[0]!,
-      rows
-        .map(({ yearLastDay }) => yearLastDay)
-        .sort()
-        .at(-1)!,
-      today,
-    ),
-    readAdjustments(trx, [workerId]),
-  ]);
+  const [days, adjustments, held, found, { standardDay, averageOn }] =
+    await Promise.all([
+      reads.standingDays(
+        workerId,
+        rows.map(({ yearFirstDay }) => yearFirstDay).sort()[0]!,
+        rows
+          .map(({ yearLastDay }) => yearLastDay)
+          .sort()
+          .at(-1)!,
+        today,
+      ),
+      readAdjustments(trx, [workerId]),
+      readHeldHolidays(trx, [workerId]),
+      reads.workerPolicy(workerId),
+      averageDaysOf(trx, workerId, today),
+    ]);
   const stored = await readParts(
     trx,
     rows.map(({ id }) => id),
@@ -567,9 +688,19 @@ export async function fixCarryOversAgain(
   const recounting =
     cause === carryOverCauses.startDateChanged ||
     cause === carryOverCauses.leavingDateChanged;
-  const holidays = recounting
-    ? (await readHeldHolidays(trx, [workerId])).get(workerId)
-    : undefined;
+  const holidays = held.get(workerId);
+  // What each Type's Allowance is pro-rated by, as today's Policy says
+  // (ADR 0069): its Working patterns and Full-time week, where it pro-rates.
+  const proRateByFor = (typeId: string) => {
+    const counting = found?.policy.types.find(({ type }) => type.id === typeId)
+      ?.settings.counting;
+    return found &&
+      holidays &&
+      counting?.per === "leaveYear" &&
+      counting.proRate !== false
+      ? proRateByOf(found.policy, holidays)
+      : undefined;
+  };
   const changedIds = new Set<string>();
   let fixed = 0;
   for (const [index, row] of rows.entries()) {
@@ -600,14 +731,19 @@ export async function fixCarryOversAgain(
       ...was,
       ...(floatingHolidays === undefined ? {} : { floatingHolidays }),
     };
-    const inYear = days.filter(
-      (day) =>
-        day.typeId === was.typeId &&
-        day.date >= bounds.start &&
-        day.date <= bounds.end,
-    );
+    // Fixed again in the unit it was fixed in, each day as that counts it.
+    const unit = was.unit ?? "days";
+    const inYear = days
+      .filter(
+        (day) =>
+          day.typeId === was.typeId &&
+          day.date >= bounds.start &&
+          day.date <= bounds.end,
+      )
+      .map(dayInUnit(unit, standardDay));
     // Less the Lapse of what was carried into it, as `balancesOf` counts
     // it when the Carry-over is first made.
+    const proRateBy = proRateByFor(was.typeId);
     const entitlement = entitlementOf({
       allowance: was.allowance,
       bounds,
@@ -617,6 +753,10 @@ export async function fixCarryOversAgain(
         carryOver.id === was.id ? fixing : carryOver,
       ),
       use: { days: inYear, today },
+      unit,
+      standardDay,
+      averageOn,
+      ...(proRateBy && { proRateBy }),
     });
     const used = inYear.reduce((total, { amount }) => total + amount, 0);
     const leftOver = entitlement.days - used;
@@ -636,7 +776,7 @@ export async function fixCarryOversAgain(
     });
     const filled = fillCarryOver({
       left: leftOver,
-      rule: was.rule,
+      rule: proRatedRule(was.rule, entitlement, unit),
       anchor: was.anchor,
       employed: employedOnAnchor,
       passing: passingOf(entitlement.carryOvers ?? [], entitlement.partUses, {
@@ -649,6 +789,7 @@ export async function fixCarryOversAgain(
           storedParts.find(({ protectorTypeId }) => protectorTypeId === typeId)
             ?.protectorName ?? typeId,
         covered,
+        unit,
         why === carryOverCauses.timeOffChanged
           ? undefined
           : (typeId) =>
@@ -671,9 +812,11 @@ export async function fixCarryOversAgain(
       .updateTable("carryOvers")
       .set({
         floatingHolidays: floatingHolidays ?? null,
-        leftOver,
-        days: carried,
-        protectedDays: partsTotalOf(filled.parts),
+        ...columnsOf(unit, {
+          leftOver,
+          days: carried,
+          protectedDays: partsTotalOf(filled.parts),
+        }),
         fixedAt: sql<Date>`now()`,
         version: sql<number>`version + 1`,
       })
@@ -681,7 +824,7 @@ export async function fixCarryOversAgain(
       .returning([...carryOverColumns, "version"])
       .executeTakeFirstOrThrow();
     const parts = partsChanged
-      ? await writeParts(trx, was.id, filled.parts, storedParts)
+      ? await writeParts(trx, was.id, unit, filled.parts, storedParts)
       : storedParts.map(partOf);
     await addChange(trx, {
       record: carryOverRecord,

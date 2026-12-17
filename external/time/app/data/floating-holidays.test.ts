@@ -4,6 +4,7 @@ import { memoryPublisher } from "@poc/events/server";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededCountryYears } from "../../db/seeded-holiday-country-years.ts";
+import { seededAccount } from "../../db/seeded-accounts.ts";
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
 import { noCarryOver } from "../lib/policies.ts";
@@ -15,6 +16,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { receive } from "./receive.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 import { createTimeData } from "./workers.server.ts";
+import { createWorkingPatternsData } from "./working-patterns.server.ts";
 
 // Floating Holidays (ADR 0078): under a Policy whose Holidays float, the
 // named Type's Entitlement gains as many days as the Worker has Holidays
@@ -189,5 +191,77 @@ describe("Floating Holidays", () => {
   it("add nothing where the Worker's Holidays are Fixed", async () => {
     const japan = await entitlementsRow("Kenji Watanabe");
     expect(japan.entitlements[0]!.current).toEqual({ allowance: 20, days: 20 });
+  });
+
+  it("count only the Holidays falling on days the Worker's Working pattern works", async () => {
+    const daniel = worker("Daniel Okafor");
+    const added = await createWorkingPatternsData(
+      db,
+      alice,
+      memoryPublisher(),
+    ).addPattern(
+      {
+        workerId: daniel.id,
+        from: "2025-12-29",
+        weeks: 1,
+        minutes: [450, 450, 450, 450, 0, 0, 0],
+      },
+      today,
+    );
+    if (!added.ok) throw new Error("The pattern was refused");
+
+    // England's 9, the Royal Occasion included, less Good Friday and
+    // Christmas Day, both Fridays, beside 20 pro-rated to 4 days of 5.
+    expect((await balances2026(daniel.id))[0]!.entitlement).toMatchObject({
+      days: 23,
+      floatingHolidays: 7,
+    });
+    expect(
+      (await entitlementsRow("Daniel Okafor")).entitlements[0]!.current,
+    ).toMatchObject({ days: 23, floatingHolidays: 7 });
+  });
+});
+
+describe("Floating Holidays in a Type counted in hours", () => {
+  it("add each Holiday's length on the day, by the Working pattern in force", async () => {
+    const cobalt = await policies.addPolicy(
+      "GB",
+      seededAccount("Cobalt Facilities"),
+    );
+    const hours = await policies.addType({
+      name: "Hours in lieu",
+      family: "leave",
+    });
+    if (!cobalt.ok || !hours.ok) throw new Error("Refused");
+    await policies.setPolicyType(cobalt.value.id, hours.value.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        unit: "hours",
+        allowance: 0,
+        carryOver: noCarryOver,
+      },
+    });
+    await policies.setHolidays(
+      cobalt.value.id,
+      { kind: "floating", typeId: hours.value.id },
+      today,
+    );
+
+    // Daniel works Mon to Thu at 7h 30m: England's 7 Holidays on those
+    // days, 7h 30m each. Emily has no pattern: her 9, each a Standard day.
+    const ofHours = async (name: string) =>
+      (await balances2026(worker(name).id)).find(
+        ({ type }) => type.id === hours.value.id,
+      )?.entitlement;
+    expect(await ofHours("Daniel Okafor")).toMatchObject({
+      days: 7 * 450,
+      floatingHolidays: 7 * 450,
+    });
+    expect(await ofHours("Emily Carter")).toMatchObject({
+      days: 9 * 480,
+      floatingHolidays: 9 * 480,
+    });
   });
 });

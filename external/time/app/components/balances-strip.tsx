@@ -5,6 +5,7 @@ import {
 } from "@poc/ui/components/popover";
 import { cn } from "@poc/ui/lib/utils";
 
+import { allowanceLineOf, type StripPart } from "../lib/allowance-strip";
 import {
   type Balance,
   balanceRowsOf,
@@ -15,12 +16,16 @@ import {
 } from "../lib/balances";
 import type { YearEnd } from "../lib/carry-overs";
 import { shortDayText } from "../lib/days";
-import { daysText } from "../lib/policies";
+import { patternToneOf } from "../lib/pattern-tones";
+import { amountText, type DayUnit, hoursText } from "../lib/policies";
 import { typeColour } from "../lib/type-colours";
 import { ArrivalCard, type ShownArrivalCard } from "./arrival-card";
 
-/** A Balance as the strip draws it, with its Type's colour. */
-export type ShownBalance = Balance & { colour: number };
+/**
+ * A Balance as the strip draws it, with its Type's colour and its
+ * Allowance across the Leave year (`allowanceStripOf`).
+ */
+export type ShownBalance = Balance & { colour: number; strip: StripPart[] };
 
 /**
  * A Worker's Balances for one Leave year, a card each, wrapping on narrow
@@ -31,7 +36,10 @@ export type ShownBalance = Balance & { colour: number };
  * This year's row (ADR 0073). In the year's last three months a row
  * forecasts what its end will carry over and lapse, and once it has
  * ended says what did. Each opens to say how its Entitlement is
- * made up. Time's own, for My time off and a Worker's page in Team alike;
+ * made up. Under it, the Allowance across the Leave year: a strip split
+ * at each Working pattern's date, each part as wide as its share of the
+ * year and as tall as its share of the Full-time week, in its pattern's
+ * colour, and a line that sums it up. Time's own, for My time off and a Worker's page in Team alike;
  * nothing when no Type counts. `forApprover`, under a card with days
  * carried over, it says that only an Administrator can extend an expiry
  * or give back lapsed days, so that an Approver sends the Worker to one.
@@ -57,7 +65,7 @@ export function BalancesStrip({
     <section aria-label="Balances">
       <ul className="flex flex-wrap gap-x-10 gap-y-4">
         {balances.map((balance) => (
-          <li key={balance.type.id} className="w-64">
+          <li key={balance.type.id} className="w-80">
             <BalanceCard
               balance={balance}
               today={today}
@@ -85,7 +93,11 @@ function BalanceCard({
   today: string;
   forApprover: boolean;
 }) {
-  const { type, bounds, entitlement, taken, booked, awaiting, left } = balance;
+  const { type, bounds, entitlement, taken, booked, awaiting, left, unit } =
+    balance;
+  /** A figure as the card says it: a number of days, or hours and minutes. */
+  const figure = (amount: number) =>
+    unit === "hours" ? hoursText(amount) : amount;
   const colour = typeColour(balance.colour);
   const rows = balanceRowsOf(balance, today);
   const split =
@@ -108,22 +120,25 @@ function BalanceCard({
                 />
                 <span>{type.name}</span>
               </span>
-              <span className="text-right">
-                <strong
-                  className={cn(
-                    "font-semibold",
-                    left < 0 && "text-destructive",
-                  )}
-                >
-                  {leftText(left)}
-                </strong>
-                {left >= 0 && (
-                  <span className="text-muted-foreground">
-                    {" "}
-                    <span>of {daysText(entitlement.days)}</span>
-                  </span>
-                )}
+              <span className="text-xs text-muted-foreground">
+                {unit === "hours" ? "in hours" : "in days"}
               </span>
+            </span>
+            <span className="tabular-nums">
+              <strong
+                className={cn(
+                  "text-2xl font-semibold",
+                  left < 0 && "text-destructive",
+                )}
+              >
+                {leftText(left, unit)}
+              </strong>
+              {left >= 0 && (
+                <span className="text-sm text-muted-foreground">
+                  {" "}
+                  <span>of {amountText(entitlement.days, unit)}</span>
+                </span>
+              )}
             </span>
             <span className="text-xs text-muted-foreground">
               {shortDayText(bounds.start)} – {shortDayText(bounds.end)}
@@ -134,29 +149,86 @@ function BalanceCard({
               <BalanceBar balance={balance} />
             )}
             <span className="text-xs text-muted-foreground">
-              {taken} taken · {booked} booked · {awaiting} awaiting a decision
+              {figure(taken)} taken · {figure(booked)} booked ·{" "}
+              {figure(awaiting)} awaiting a decision
             </span>
-            {balance.yearEnd && <YearEndRow yearEnd={balance.yearEnd} />}
+            {balance.yearEnd && (
+              <YearEndRow yearEnd={balance.yearEnd} unit={balance.unit} />
+            )}
           </button>
         </PopoverTrigger>
         <PopoverContent align="start" className="gap-2">
           <p className="font-medium">How this Entitlement is made up</p>
-          {madeUpText(type.name, entitlement).map((sentence) => (
+          {madeUpText(type.name, entitlement, unit).map((sentence) => (
             <p key={sentence}>{sentence}</p>
           ))}
           <p>
             That’s an Entitlement of{" "}
-            <strong>{daysText(entitlement.days)}</strong> from{" "}
+            <strong>{amountText(entitlement.days, unit)}</strong> from{" "}
             {shortDayText(bounds.start)} to {shortDayText(bounds.end)}.
           </p>
         </PopoverContent>
       </Popover>
+      <div className="flex flex-col gap-1 px-1">
+        <AllowanceStrip parts={balance.strip} />
+        <p className="text-xs text-muted-foreground">
+          {allowanceLineOf(entitlement, unit)}
+        </p>
+      </div>
       {forApprover && rows.carried.length > 0 && (
         <p className="mt-1 px-1 text-xs text-muted-foreground">
           Only an Administrator can extend an expiry or give back lapsed days.
         </p>
       )}
     </>
+  );
+}
+
+/**
+ * The Allowance across the Leave year: each part placed at its date, as
+ * wide as its share of the year, filled as high as its share of the
+ * Full-time week in its pattern's colour (muted with none), its label
+ * under it.
+ */
+function AllowanceStrip({ parts }: { parts: readonly StripPart[] }) {
+  const label = "Your Allowance across the Leave year";
+  return (
+    <div className="mt-1 flex flex-col gap-1">
+      <p className="text-xs font-medium">{label}</p>
+      <ol aria-label={label} className="flex items-start gap-px">
+        {parts.map((part, index) => (
+          <li
+            key={part.from}
+            className="flex min-w-0 flex-col gap-1"
+            style={{
+              width: `${part.width * 100}%`,
+              ...(index === 0 && part.offset > 0
+                ? { marginLeft: `${part.offset * 100}%` }
+                : {}),
+            }}
+          >
+            <span
+              aria-hidden
+              className="flex h-6 flex-col justify-end bg-muted"
+            >
+              <span
+                data-part="share"
+                className={cn(
+                  part.tone === null
+                    ? "bg-muted-foreground/40"
+                    : patternToneOf(part.tone).dot,
+                  "opacity-60",
+                )}
+                style={{ height: `${part.height * 100}%` }}
+              />
+            </span>
+            <span className="text-[11px] leading-tight text-muted-foreground">
+              {part.label}
+            </span>
+          </li>
+        ))}
+      </ol>
+    </div>
   );
 }
 
@@ -255,8 +327,8 @@ function SplitRows({
  * What the year's end does to a Balance, in a row: a forecast, as the
  * Policy stands, or, once ended, what did.
  */
-function YearEndRow({ yearEnd }: { yearEnd: YearEnd }) {
-  const { when, what, detail } = yearEndText(yearEnd);
+function YearEndRow({ yearEnd, unit }: { yearEnd: YearEnd; unit: DayUnit }) {
+  const { when, what, detail } = yearEndText(yearEnd, unit);
   return (
     <span className="text-xs">
       <span className="font-medium">{when}</span> <span>{what}</span>

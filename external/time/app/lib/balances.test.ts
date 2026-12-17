@@ -778,6 +778,7 @@ describe("A Worker's Balances", () => {
     expect(balances({ day: 1, month: 1 }, 2026)).toEqual([
       {
         type: annual,
+        unit: "days",
         year: 2026,
         bounds: { start: "2026-01-01", end: "2026-12-31" },
         entitlement: { allowance: 25, days: 25 },
@@ -789,6 +790,7 @@ describe("A Worker's Balances", () => {
       },
       {
         type: lieu,
+        unit: "days",
         year: 2026,
         bounds: { start: "2026-01-01", end: "2026-12-31" },
         entitlement: { allowance: 0, days: 0 },
@@ -1190,6 +1192,44 @@ describe("How an Entitlement is made up", () => {
     ).toEqual([
       "The Policy gives 25 days of Annual leave a Leave year.",
       "Holidays float, but none falls on a Working day this Leave year.",
+    ]);
+  });
+
+  it("says how Working patterns pro-rate it, period by period", () => {
+    const pattern = {
+      id: "p1",
+      from: "2026-07-01",
+      weeks: 1,
+      minutes: [480, 480, 480, 0, 0, 0, 0],
+    };
+    const fullTimeWeek = { days: 5, minutes: 2400 };
+    expect(
+      madeUpText(
+        "Annual leave",
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: { startDate: "2020-03-01" },
+          proRateBy: { patterns: [pattern], fullTimeWeek },
+        }),
+      ),
+    ).toEqual([
+      "The Policy gives 25 days of Annual leave a Leave year.",
+      "Pro-rated by Working pattern against the Full-time week, at 100% from 1 Jan 2026 and 60% from 1 Jul 2026, it comes to 20 days, rounded up once to the nearest half day.",
+    ]);
+    expect(
+      madeUpText(
+        "Annual leave",
+        entitlementOf({
+          allowance: 25,
+          bounds: year2026,
+          employment: { startDate: "2026-07-01" },
+          proRateBy: { patterns: [pattern], fullTimeWeek },
+        }),
+      ),
+    ).toEqual([
+      "The Policy gives 25 days of Annual leave a Leave year.",
+      "Pro-rated by Working pattern against the Full-time week, at 60% from the Start date, 1 Jul 2026, it comes to 8 days, rounded up once to the nearest half day.",
     ]);
   });
 
@@ -1765,5 +1805,128 @@ describe("What a request leaves of Protected days", () => {
     ).toEqual([
       "Uses 1.5 days protected by Sickness, which lapse after 30 Jun 2026.",
     ]);
+  });
+});
+
+describe("The carried days a request uses, in hours", () => {
+  // 100h of Annual leave in hours, 5h carried in hours to 31 March 2026.
+  const inHours = [
+    {
+      type: annual,
+      settings: {
+        approval: true,
+        backdating: "none",
+        counting: {
+          per: "leaveYear",
+          unit: "hours",
+          allowance: 6000,
+          carryOver: noCarryOver,
+        },
+      },
+    },
+  ] as const;
+  const carried: CarryOver = {
+    ...carryOver(300, 6000, 3),
+    unit: "hours",
+    rule: { cap: 300, expiryMonths: 3, deficitCarries: true, protectedBy: [] },
+  };
+  const request = [
+    { date: "2026-03-02", amount: 1, minutes: 450 },
+    { date: "2026-03-03", amount: 0.5, minutes: 225 },
+  ];
+  const balance = (standing: readonly StandingDay[]) =>
+    balancesOf({
+      leaveYear: { day: 1, month: 1 },
+      types: inHours,
+      year: 2026,
+      startDate: "2020-03-01",
+      days: standing,
+      today: "2026-02-09",
+      carryOvers: [carried],
+    });
+
+  it("words each pot it takes from, and what will lapse, in hours", () => {
+    expect(
+      leavesText("Annual leave", leavesOf(balance([]), "annual", request)),
+    ).toEqual({
+      leaves: [
+        "5h from carried over (use by 31 Mar): 5h → 0h left",
+        "6h 15m from this year’s: 100h → 93h 45m left",
+      ],
+      warnings: [],
+    });
+    expect(
+      leavesText(
+        "Annual leave",
+        leavesOf(balance([]), "annual", request.slice(1)),
+      ).warnings,
+    ).toEqual(["1h 15m carried over will lapse after 31 Mar 2026."]);
+  });
+
+  it("says how much of what would lapse an Approver's decision uses, in hours", () => {
+    const standing = request.map(({ date, amount, minutes }): StandingDay => ({
+      typeId: "annual",
+      state: "requested",
+      date,
+      amount,
+      minutes,
+    }));
+    expect(
+      carriedUsedText(
+        balance(standing),
+        "annual",
+        request,
+        standing,
+        "2026-02-09",
+      ),
+    ).toEqual(["Uses 5h carried over, which lapse after 31 Mar 2026."]);
+  });
+});
+
+describe("A Balance in hours, in words", () => {
+  const carried: CarryOver = {
+    ...carryOver(300, 6000, 3),
+    unit: "hours",
+    rule: { cap: 300, expiryMonths: 3, deficitCarries: false, protectedBy: [] },
+    leftOver: 450,
+  };
+
+  it("says what carried over and an Adjustment made, in hours", () => {
+    const made: Adjustment = {
+      ...adjustment(90, "2026-01-01"),
+      unit: "hours",
+    };
+    const entitlement = entitlementOf({
+      allowance: 6000,
+      bounds: year2026,
+      employment: { startDate: "2020-03-01" },
+      adjustments: [made],
+      carryOvers: [carried],
+      unit: "hours",
+    });
+    expect(madeUpText("Annual leave", entitlement, "hours")).toEqual(
+      expect.arrayContaining([
+        expect.stringMatching(/^5h carried over from the Leave year to/),
+        expect.stringMatching(/ added 1h 30m on /),
+      ]),
+    );
+    expect(sumText(entitlement, "hours")).toBe("100h +5h carried +1h 30m");
+  });
+
+  it("says what the year's end carries over and lapses, in hours", () => {
+    expect(
+      yearEndText(
+        {
+          lastDay: "2026-12-31",
+          ended: false,
+          left: 450,
+          carried: 300,
+          lapse: 150,
+          deficitCarries: false,
+          expiryDate: "2027-03-31",
+        },
+        "hours",
+      ).what,
+    ).toBe("5h will carry over · 2h 30m will lapse");
   });
 });

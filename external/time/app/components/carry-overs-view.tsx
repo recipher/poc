@@ -6,6 +6,7 @@ import { useId } from "react";
 import { Link } from "react-router";
 
 import { signedText } from "../lib/balances";
+import { type DayUnit, hoursText } from "../lib/policies";
 import type { CarriedUse } from "../lib/carry-overs";
 import { missedOf } from "../lib/carry-overs-explained";
 import {
@@ -25,12 +26,20 @@ const td = "py-2 pr-4 align-top tabular-nums";
 const amber = "text-amber-700 dark:text-amber-400";
 
 /** Days as a column shows them: "7.5", "1.5 over". */
-const leftCell = (left: number) => (left < 0 ? `${-left} over` : String(left));
+/** An amount as a cell says it: a bare number of days, or in hours "7h 30m". */
+const figure = (amount: number, unit: DayUnit = "days") =>
+  unit === "hours" ? hoursText(amount) : String(amount);
+
+const leftCell = (left: number, unit: DayUnit = "days") =>
+  left < 0 ? `${figure(-left, unit)} over` : figure(left, unit);
 
 /** What became of the days carried, by the use-by date: "3 unused", "all used". */
-function usedText({ lapse, unused, expired }: CarriedUse) {
-  if (lapse > 0) return `${lapse} lapsed`;
-  if (unused > 0) return `${unused} unused`;
+function usedText(
+  { lapse, unused, expired }: CarriedUse,
+  unit: DayUnit = "days",
+) {
+  if (lapse > 0) return `${figure(lapse, unit)} lapsed`;
+  if (unused > 0) return `${figure(unused, unit)} unused`;
   return expired ? "all used" : "all in use";
 }
 
@@ -59,7 +68,7 @@ function UseBy({ row }: { row: CarryOverRow }) {
               looks.ordinary ? amber : "text-muted-foreground",
             )}
           >
-            {usedText(use)}
+            {usedText(use, carryOver.unit)}
           </span>
         </span>
       )}
@@ -82,7 +91,7 @@ function UseBy({ row }: { row: CarryOverRow }) {
                 looks.parts[index] ? amber : "text-muted-foreground",
               )}
             >
-              {usedText(partUse)}
+              {usedText(partUse, carryOver.unit)}
             </span>
           </span>
         );
@@ -238,13 +247,16 @@ function CarryOverTableRow({
   const { cappedOff, writtenOff, notCarried } = missedOf(carryOver);
   const fixing = history?.fixings[0];
   const before = fixing?.before;
+  const { unit } = carryOver;
+  // In the Change's own unit, which a unit changed since may not be.
+  const wasUnit = before?.unit ?? "days";
   const wasText =
     before?.days !== undefined
-      ? `${signedText(before.days)} carried`
+      ? `${signedText(before.days, wasUnit)} carried`
       : before?.leftOver !== undefined
         ? before.leftOver < 0
-          ? `${-before.leftOver} over`
-          : `${before.leftOver} left`
+          ? `${figure(-before.leftOver, wasUnit)} over`
+          : `${figure(before.leftOver, wasUnit)} left`
         : undefined;
   return (
     <tr
@@ -274,10 +286,10 @@ function CarryOverTableRow({
           </span>
         )}
       </td>
-      <td className={td}>{leftCell(carryOver.leftOver)}</td>
+      <td className={td}>{leftCell(carryOver.leftOver, unit)}</td>
       <td className={cn(td, "whitespace-nowrap")}>
         <span className="font-medium">
-          {carryOver.days === 0 ? "0" : signedText(carryOver.days)}
+          {carryOver.days === 0 ? "0" : signedText(carryOver.days, unit)}
         </span>
         {(carryOver.protectedDays ?? [])
           .filter(({ days }) => days > 0)
@@ -286,7 +298,7 @@ function CarryOverTableRow({
               key={`${part.protectorTypeId}-${part.useBy}-${part.passing}`}
               className="block"
             >
-              <span className="font-medium">{signedText(part.days)}</span>{" "}
+              <span className="font-medium">{signedText(part.days, unit)}</span>{" "}
               <span className="text-xs text-muted-foreground">
                 protected by {part.protectorName}
               </span>
@@ -295,11 +307,11 @@ function CarryOverTableRow({
       </td>
       <td className={cn(td, "whitespace-nowrap")}>
         {cappedOff > 0
-          ? `${cappedOff} lapsed`
+          ? `${figure(cappedOff, unit)} lapsed`
           : writtenOff > 0
-            ? `${writtenOff} written off`
+            ? `${figure(writtenOff, unit)} written off`
             : notCarried > 0
-              ? `${notCarried} not carried`
+              ? `${figure(notCarried, unit)} not carried`
               : "–"}
       </td>
       <td className={cn(td, "whitespace-nowrap")}>
@@ -329,7 +341,7 @@ function CarryOverTableRow({
           : row.adjustedSince.map((made) => (
               <span key={made.id} className="block">
                 <span className="font-medium tabular-nums">
-                  {signedText(made.days)}
+                  {signedText(made.days, made.unit)}
                 </span>{" "}
                 <span className="text-xs text-muted-foreground">
                   “{made.reason}”, {made.madeBy.name}
@@ -390,7 +402,7 @@ function ComingYearEnds({ coming }: { coming: ComingYearEnd[] }) {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {coming.map(({ worker, type, forecast }) => (
+                {coming.map(({ worker, type, unit, forecast }) => (
                   <tr
                     key={`${worker.id}-${type.id}`}
                     aria-label={`${worker.name}, ${type.name}`}
@@ -405,17 +417,17 @@ function ComingYearEnds({ coming }: { coming: ComingYearEnd[] }) {
                     <td className={cn(td, "whitespace-nowrap")}>
                       {shortDayText(forecast.lastDay)}
                     </td>
-                    <td className={td}>{leftCell(forecast.left)}</td>
+                    <td className={td}>{leftCell(forecast.left, unit)}</td>
                     <td className={cn(td, "font-medium")}>
                       {forecast.carried === 0
                         ? "0"
-                        : signedText(forecast.carried)}
+                        : signedText(forecast.carried, unit)}
                     </td>
                     <td className={cn(td, "whitespace-nowrap")}>
                       {forecast.lapse > 0
-                        ? `${forecast.lapse} would lapse`
+                        ? `${figure(forecast.lapse, unit)} would lapse`
                         : forecast.left < 0 && forecast.carried === 0
-                          ? `${-forecast.left} written off`
+                          ? `${figure(-forecast.left, unit)} written off`
                           : "–"}
                     </td>
                   </tr>

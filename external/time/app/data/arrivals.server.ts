@@ -18,6 +18,8 @@ import {
 } from "../lib/arrivals.ts";
 import type { ArrivalSetting } from "../lib/policies.ts";
 import { standingStates } from "../lib/time-off.ts";
+import { standardDayMinutes } from "../lib/working-days.ts";
+import { standardDaysOf } from "./workers.server.ts";
 
 /** The record kind of an Arrival's History. */
 export const arrivalRecord = "arrival";
@@ -35,18 +37,30 @@ type ArrivalTypeRow = {
   typeId: string;
   unit: ArrivalSetting["unit"];
   allowance: string | null;
+  allowanceMinutes: number | null;
   allowanceSeveral: string | null;
+  allowanceSeveralMinutes: number | null;
   windowOpensWeeks: number;
   windowCloses: number;
   windowClosesUnit: ArrivalSetting["window"]["closes"]["unit"];
   mostBlocks: number | null;
 };
 
+/** The setting an Arrival fixed, its amounts in minutes in hours. */
 const settingOf = (row: ArrivalTypeRow): ArrivalSetting => ({
   unit: row.unit,
-  allowance: row.allowance === null ? null : Number(row.allowance),
+  allowance:
+    row.unit === "hours"
+      ? row.allowanceMinutes
+      : row.allowance === null
+        ? null
+        : Number(row.allowance),
   allowanceForSeveral:
-    row.allowanceSeveral === null ? null : Number(row.allowanceSeveral),
+    row.unit === "hours"
+      ? row.allowanceSeveralMinutes
+      : row.allowanceSeveral === null
+        ? null
+        : Number(row.allowanceSeveral),
   window: {
     opensWeeksBefore: row.windowOpensWeeks,
     closes: { count: row.windowCloses, unit: row.windowClosesUnit },
@@ -58,7 +72,9 @@ const typeColumns = [
   "arrivalTypes.typeId",
   "arrivalTypes.unit",
   "arrivalTypes.allowance",
+  "arrivalTypes.allowanceMinutes",
   "arrivalTypes.allowanceSeveral",
+  "arrivalTypes.allowanceSeveralMinutes",
   "arrivalTypes.windowOpensWeeks",
   "arrivalTypes.windowCloses",
   "arrivalTypes.windowClosesUnit",
@@ -102,6 +118,8 @@ export async function readArrivals(
     .execute();
   if (rows.length === 0) return [];
   const ids = rows.map(({ id }) => id);
+  const standardDay =
+    (await standardDaysOf(on, [workerId])).get(workerId) ?? standardDayMinutes;
   const [types, standing, sums, adjustments] = await Promise.all([
     on
       .selectFrom("arrivalTypes")
@@ -131,6 +149,16 @@ export async function readArrivals(
         "timeOff.state",
         eb("timeOffDays.date", "<", today).as("gone"),
         eb.fn.sum<string>("timeOffDays.amount").as("amount"),
+        // A row the server a deploy behind wrote has none: the Worker's
+        // Standard day's, as the backfill gives it.
+        eb.fn
+          .sum<string>(
+            eb.fn.coalesce(
+              "timeOffDays.minutes",
+              sql<number>`round(time_off_days.amount * ${standardDay})`,
+            ),
+          )
+          .as("minutes"),
       ])
       .where("timeOff.arrivalId", "in", ids)
       .where("timeOff.state", "in", standingStates)
@@ -152,8 +180,10 @@ export async function readArrivals(
         let taken = 0;
         let booked = 0;
         let awaiting = 0;
+        // In hours, what its days count is their minutes.
+        const inHours = type.unit === "hours";
         for (const sum of sums.filter(its)) {
-          const amount = Number(sum.amount);
+          const amount = Number(inHours ? sum.minutes : sum.amount);
           if (sum.state === "requested") awaiting += amount;
           else if (sum.gone) taken += amount;
           else booked += amount;
@@ -184,23 +214,28 @@ export const arrivalAdjustmentColumns = [
   "arrivalAdjustments.arrivalId",
   "arrivalAdjustments.typeId",
   "arrivalAdjustments.amount",
+  "arrivalAdjustments.amountMinutes",
   "arrivalAdjustments.extensionDays",
   "arrivalAdjustments.reason",
   "arrivalAdjustments.madeAt",
   "arrivalAdjustments.madeBy",
 ] as const;
 
-/** An Adjustment to an Arrival from its row. */
+/**
+ * An Adjustment to an Arrival from its row, its amount in the unit the
+ * Arrival fixed: in hours, its minutes.
+ */
 export const arrivalAdjustmentOf = (row: {
   id: string;
   amount: string | null;
+  amountMinutes: number | null;
   extensionDays: number | null;
   reason: string;
   madeAt: Date;
   madeBy: Author;
 }): ArrivalAdjustment => ({
   id: row.id,
-  amount: row.amount === null ? null : Number(row.amount),
+  amount: row.amount === null ? row.amountMinutes : Number(row.amount),
   extension: row.extensionDays,
   reason: row.reason,
   madeAt: row.madeAt.toISOString(),
@@ -317,11 +352,19 @@ export async function fixSetting(
       arrivalId,
       typeId,
       unit: setting.unit,
-      allowance: setting.allowance === null ? null : String(setting.allowance),
-      allowanceSeveral:
-        setting.allowanceForSeveral === null
-          ? null
-          : String(setting.allowanceForSeveral),
+      ...(setting.unit === "hours"
+        ? {
+            allowanceMinutes: setting.allowance,
+            allowanceSeveralMinutes: setting.allowanceForSeveral,
+          }
+        : {
+            allowance:
+              setting.allowance === null ? null : String(setting.allowance),
+            allowanceSeveral:
+              setting.allowanceForSeveral === null
+                ? null
+                : String(setting.allowanceForSeveral),
+          }),
       windowOpensWeeks: setting.window.opensWeeksBefore,
       windowCloses: setting.window.closes.count,
       windowClosesUnit: setting.window.closes.unit,

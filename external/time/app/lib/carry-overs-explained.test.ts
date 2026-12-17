@@ -1,6 +1,12 @@
 import { describe, expect, it } from "vitest";
 
-import { policyChangedText } from "./carry-overs-explained.ts";
+import type { CarryOver } from "./carry-overs.ts";
+import {
+  carryOverEntryText,
+  carryOverFixesOf,
+  carryOverStatusOf,
+  policyChangedText,
+} from "./carry-overs-explained.ts";
 import type { CarryOverRule } from "./policies.ts";
 
 const rule = (
@@ -44,5 +50,51 @@ describe("What the Carry-overs view says of a rule today's Policy has changed", 
         rule([{ ...sickness, expiryMonths: 24 }]),
       ),
     ).toBe("The Policy’s Protected days have changed since");
+  });
+});
+
+describe("A Carry-over in hours, in words", () => {
+  const inHours: CarryOver = {
+    id: "carried",
+    typeId: "annual",
+    yearFirstDay: "2026-01-01",
+    yearLastDay: "2026-12-31",
+    anchor: "2027-01-01",
+    unit: "hours",
+    rule: { ...rule([], 300) },
+    allowance: 6000,
+    leftOver: 450,
+    days: 300,
+  };
+  const use = {
+    expiryDate: "2027-03-31",
+    used: 60,
+    unused: 240,
+    expired: true,
+    lapse: 240,
+  };
+
+  it("says what was left, carried and lapsed in hours and minutes", () => {
+    expect(carryOverStatusOf(inHours, use, "2027-04-01")).toEqual({
+      text: "4h lapsed 31 Mar",
+      amber: true,
+    });
+    expect(carryOverEntryText(inHours, use, inHours.rule)).toEqual(
+      expect.arrayContaining([
+        "7h 30m were left in the Leave year to 31 Dec 2026: 5h carried over, and 2h 30m over the cap lapsed.",
+        "Fixed by: Up to 5h carry over, for 3 months; an Allowance of 100h.",
+      ]),
+    );
+  });
+
+  it("offers to give back what lapsed, in minutes", () => {
+    expect(carryOverFixesOf(inHours, use)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          label: "Give back the 4h that lapsed on 31 Mar",
+          days: 240,
+        }),
+      ]),
+    );
   });
 });

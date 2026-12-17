@@ -17,6 +17,7 @@ import { sumText } from "../lib/balances";
 import {
   doesNotCount,
   entrySummary,
+  fullTimeWeekText,
   familyNames,
   holidaysText,
   isFamily,
@@ -27,6 +28,7 @@ import {
   type Protector,
 } from "../lib/policies";
 import type { PolicyFormResult } from "../lib/policy-forms";
+import { durationText } from "../lib/timesheet";
 import { PolicyGrid } from "./policy-grid";
 
 /** Below `md`, a way back from a Policy to the list of them. */
@@ -99,6 +101,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     windowClosesUnit = null,
     mostBlocks = null,
     protectedBy,
+    proRate,
   } = value as Record<string, unknown>;
   if (
     typeof approval !== "boolean" ||
@@ -148,6 +151,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                   deficitCarries: carryOverDeficit === true,
                   protectedBy: changedProtectorsOf(protectedBy),
                 },
+                ...(proRate === false && { proRate }),
               }
             : doesNotCount,
     },
@@ -216,6 +220,27 @@ function fieldsOf({
       format: (value) => holidaysChangeValue(value, typeNames),
     },
     timesheet: { label: "Timesheet", format: timesheetChangeValue },
+    standardDay: {
+      label: "Standard day",
+      format: (value) =>
+        value === null
+          ? "From the layer above"
+          : typeof value === "number"
+            ? durationText(value)
+            : rawValue(value),
+    },
+    fullTimeWeek: {
+      label: "Full-time week",
+      format: (value) => {
+        if (value === null || value === undefined) {
+          return "From the layer above";
+        }
+        const { days, minutes } = value as Record<string, unknown>;
+        return typeof days === "number" && typeof minutes === "number"
+          ? fullTimeWeekText({ days, minutes }, 0)
+          : rawValue(value);
+      },
+    },
     name: { label: "Name" },
     family: {
       label: "Family",

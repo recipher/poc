@@ -19,12 +19,19 @@ import {
   type TimesheetData,
 } from "../data/timesheet.server";
 import { timeDataContext, type TimeData } from "../data/workers.server";
+import {
+  workingPatternsDataContext,
+  type WorkingPatternsData,
+} from "../data/working-patterns.server";
 import { todayContext } from "../lib/today.server";
 import Home, { loader as homeLoader } from "../routes/home";
 import MyTime, {
   action as myTimeAction,
   loader as myTimeLoader,
 } from "../routes/my-time";
+import MyWorkingPattern, {
+  loader as myWorkingPatternLoader,
+} from "../routes/my-working-pattern";
 import MyTimesheet, {
   action as myTimesheetAction,
   loader as myTimesheetLoader,
@@ -59,6 +66,10 @@ import TeamWorkerTimesheet, {
   action as teamWorkerTimesheetAction,
   loader as teamWorkerTimesheetLoader,
 } from "../routes/team-worker-timesheet";
+import TeamWorkerWorkingPattern, {
+  action as teamWorkerWorkingPatternAction,
+  loader as teamWorkerWorkingPatternLoader,
+} from "../routes/team-worker-working-pattern";
 import { loader as workerRedirectLoader } from "../routes/worker-redirect";
 import { loader as workersRedirectLoader } from "../routes/workers-redirect";
 import { TestRoot, TestRootError } from "./test-root";
@@ -71,6 +82,7 @@ export interface RenderOptions {
   timeOff?: TimeOffData;
   timesheet?: TimesheetData;
   entitlements?: EntitlementsData;
+  workingPatterns?: WorkingPatternsData;
   grants?: Grants;
   unavailable?: boolean;
   asker?: Asker;
@@ -113,6 +125,7 @@ export function contextOf(
     timeOff,
     timesheet = noTimesheets,
     entitlements,
+    workingPatterns,
     today = "2026-06-15",
   }: RenderOptions = {},
 ) {
@@ -122,6 +135,9 @@ export function contextOf(
   if (timeOff) context.set(timeOffDataContext, timeOff);
   context.set(timesheetDataContext, timesheet);
   if (entitlements) context.set(entitlementsDataContext, entitlements);
+  if (workingPatterns) {
+    context.set(workingPatternsDataContext, workingPatterns);
+  }
   context.set(fgaContext, asker);
   context.set(todayContext, today);
   context.set(userContext, { id: "auth0|user", name: "A User", email });
@@ -147,7 +163,8 @@ const redirects = () => null;
  * `timesheet` is Timesheets, as the User saves them: every one Off and
  * empty unless given.
  * `entitlements` is the Entitlements tab's, as the User adjusts them: none
- * unless given. `today`
+ * unless given. `workingPatterns` is Working patterns, as the User
+ * changes them: none unless given. `today`
  * is the day the request is on.
  */
 export function renderAt(
@@ -171,6 +188,11 @@ export function renderAt(
             Component: Sections,
             loader: sectionsLoader,
             children: [
+              {
+                path: "my-time-off/working-pattern",
+                Component: MyWorkingPattern,
+                loader: myWorkingPatternLoader,
+              },
               {
                 path: "my-time-off/:year?",
                 Component: MyTime,
@@ -205,6 +227,12 @@ export function renderAt(
                         Component: TeamWorkerTimesheet,
                         loader: teamWorkerTimesheetLoader,
                         action: teamWorkerTimesheetAction,
+                      },
+                      {
+                        path: "working-pattern",
+                        Component: TeamWorkerWorkingPattern,
+                        loader: teamWorkerWorkingPatternLoader,
+                        action: teamWorkerWorkingPatternAction,
                       },
                       {
                         path: ":year?",

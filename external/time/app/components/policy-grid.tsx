@@ -18,22 +18,28 @@ import { Link, useFetcher, useSearchParams } from "react-router";
 
 import type { Policy } from "../data/policies.server";
 import type { PolicyFormResult } from "../lib/policy-forms";
+import { durationText } from "../lib/timesheet";
 import {
   countsPerLeaveYearIn,
   floatingHolidaysTrouble,
   resolveHolidays,
   resolveLeaveYear,
+  resolveFullTimeWeek,
+  resolveStandardDay,
   resolveTimesheet,
   resolveType,
   type Resolved,
 } from "../lib/effective-policy";
 import {
   byCounting,
+  countsInHours,
   allowanceText,
   approvalText,
   backdatingText,
   blocksText,
   carryOverText,
+  fullTimeWeekText,
+  proRateText,
   windowText,
   entrySummary,
   familyNames,
@@ -53,6 +59,8 @@ import {
   HolidaysDialog,
   LeaveYearDialog,
   ProtectedDaysDialog,
+  FullTimeWeekDialog,
+  StandardDayDialog,
   TimesheetDialog,
   TypeNameDialog,
   TypeSettingsDialog,
@@ -93,7 +101,7 @@ function EntryCell({
       </span>
       {byCounting<ReactNode>(resolved.settings.counting, {
         none: () => <ApprovalLine resolved={resolved} setHere={setHere} />,
-        leaveYear: ({ carryOver }) => (
+        leaveYear: ({ carryOver, unit, proRate }) => (
           <>
             <ApprovalLine resolved={resolved} setHere={setHere} />
             <span
@@ -102,7 +110,15 @@ function EntryCell({
                 setHere && "text-muted-foreground",
               )}
             >
-              {carryOverText(carryOver)}
+              {proRateText(proRate)}
+            </span>
+            <span
+              className={cn(
+                "block text-xs",
+                setHere && "text-muted-foreground",
+              )}
+            >
+              {carryOverText(carryOver, " · ", unit)}
             </span>
           </>
         ),
@@ -283,7 +299,15 @@ const protectedByIn = (resolved: Resolved | undefined) =>
 /** Which of the grid's dialogs is open, and for which Type. */
 type Open =
   | { dialog: "settings" | "rename" | "protected-days"; type: Type }
-  | { dialog: "add" | "leave-year" | "holidays" | "timesheet" }
+  | {
+      dialog:
+        | "add"
+        | "leave-year"
+        | "standard-day"
+        | "full-time-week"
+        | "holidays"
+        | "timesheet";
+    }
   | undefined;
 
 /**
@@ -353,8 +377,8 @@ function ProtectedDaysRow({
 
 /**
  * A Policy's grid of its own stack (Default, its Country, itself): a
- * column per layer, its rows the Leave year's start, its Holidays, its
- * Timesheet, and then the Types by Family. Each cell is what the row comes to once that layer has had its
+ * column per layer, its rows the Leave year's start, its Standard day, its
+ * Holidays, its Timesheet, and then the Types by Family. Each cell is what the row comes to once that layer has had its
  * say. Only the Policy's own column, the last, is edited, a cell opening
  * the dialog that sets it; another column's heading opens that Policy.
  * Archived Types show only with "Show archived Types", which the address
@@ -461,6 +485,101 @@ export function PolicyGrid({
                           layer.leaveYear ? "" : `, from ${resolved.from.name}`
                         }`}
                         onClick={() => setOpen({ dialog: "leave-year" })}
+                      >
+                        {text}
+                      </button>
+                    ) : (
+                      <span className={style}>{text}</span>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+            <tr>
+              <th
+                scope="row"
+                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left font-medium"
+              >
+                Standard day
+              </th>
+              {stack.map((layer, index) => {
+                const resolved = resolveStandardDay(stack.slice(0, index + 1));
+                const text = durationText(resolved.minutes);
+                const style = cn(
+                  cell,
+                  layer.standardDay
+                    ? "font-medium"
+                    : "text-muted-foreground/70",
+                );
+                const content = (
+                  <>
+                    {text}
+                    <span className="block text-xs font-normal text-muted-foreground">
+                      Without a Working pattern
+                    </span>
+                  </>
+                );
+                return (
+                  <td
+                    key={layer.id}
+                    className={cn("border-b border-l p-0.5", column(layer))}
+                  >
+                    {own(layer) ? (
+                      <button
+                        type="button"
+                        className={cn(style, "hover:bg-muted")}
+                        aria-label={`Standard day: ${text}${
+                          layer.standardDay || !resolved.from
+                            ? ""
+                            : `, from ${resolved.from.name}`
+                        }`}
+                        onClick={() => setOpen({ dialog: "standard-day" })}
+                      >
+                        {content}
+                      </button>
+                    ) : (
+                      <span className={style}>{content}</span>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+            <tr>
+              <th
+                scope="row"
+                className="sticky left-0 z-10 border-b bg-background py-2 pr-3 text-left font-medium"
+              >
+                Full-time week
+              </th>
+              {stack.map((layer, index) => {
+                const upTo = stack.slice(0, index + 1);
+                const resolved = resolveFullTimeWeek(upTo);
+                const text = fullTimeWeekText(
+                  resolved.fullTimeWeek,
+                  resolveStandardDay(upTo).minutes,
+                );
+                const style = cn(
+                  cell,
+                  layer.fullTimeWeek
+                    ? "font-medium"
+                    : "text-muted-foreground/70",
+                );
+                const inherited = layer.fullTimeWeek
+                  ? undefined
+                  : resolved.from?.name;
+                return (
+                  <td
+                    key={layer.id}
+                    className={cn("border-b border-l p-0.5", column(layer))}
+                  >
+                    {own(layer) ? (
+                      <button
+                        type="button"
+                        className={cn(style, "hover:bg-muted")}
+                        aria-label={`Full-time week: ${text}${
+                          inherited ? `, from ${inherited}` : ""
+                        }`}
+                        onClick={() => setOpen({ dialog: "full-time-week" })}
                       >
                         {text}
                       </button>
@@ -712,6 +831,8 @@ export function PolicyGrid({
             typeName={typeName}
             open={open.dialog === "settings"}
             onOpenChange={closing}
+            standardDay={resolveStandardDay(stack).minutes}
+            fullTimeWeek={resolveFullTimeWeek(stack).fullTimeWeek}
           />
           <ProtectedDaysDialog
             type={open.type}
@@ -747,6 +868,35 @@ export function PolicyGrid({
         policy={policy}
         above={leaveYearAbove}
         open={open?.dialog === "leave-year"}
+        onOpenChange={closing}
+      />
+      <FullTimeWeekDialog
+        policy={policy}
+        above={
+          above.length > 0
+            ? {
+                ...resolveFullTimeWeek(above),
+                standardDay: resolveStandardDay(above).minutes,
+              }
+            : undefined
+        }
+        open={open?.dialog === "full-time-week"}
+        onOpenChange={closing}
+      />
+      <StandardDayDialog
+        policy={policy}
+        above={above.length > 0 ? resolveStandardDay(above) : undefined}
+        typesInHours={types
+          .filter((type) => {
+            const resolved = resolveType(stack, type.id);
+            return (
+              !type.archived &&
+              resolved !== undefined &&
+              countsInHours(resolved.settings)
+            );
+          })
+          .map(({ name }) => name)}
+        open={open?.dialog === "standard-day"}
         onOpenChange={closing}
       />
     </div>

@@ -8,7 +8,7 @@ import {
   mostChildren,
 } from "./arrivals.ts";
 import { isIsoDate } from "./days.ts";
-import type { ArrivalSetting, Backdating, Family } from "./policies.ts";
+import type { ArrivalSetting, Backdating, Family, Unit } from "./policies.ts";
 
 /** The form's fields. */
 export const timeOffFields = [
@@ -110,9 +110,19 @@ export interface OfferedType {
   family: Family;
   approval: boolean;
   backdating: Backdating;
+  /** The unit its Effective Policy counts it in. */
+  unit: Unit;
+  /** Its place in the palette (`colourIndexes`), as its days are drawn. */
+  colour?: number;
   /** How its Effective Policy counts it per Arrival, when it does. */
   arrival?: ArrivalSetting;
 }
+
+/** A Type as the form's picker names it, with its unit: "Annual leave (in hours)". */
+export const offeredTypeText = ({
+  name,
+  unit,
+}: Pick<OfferedType, "name" | "unit">) => `${name} (in ${unit})`;
 
 /**
  * What the action answers the form: saved, or refused, with each wrong

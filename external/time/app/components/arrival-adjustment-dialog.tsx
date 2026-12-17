@@ -10,10 +10,16 @@ import {
   type ArrivalEntitlement,
   arrivalAdjustmentText,
 } from "../lib/arrivals";
-import { countedText, signedCountedText, weeksAndDaysOf } from "../lib/units";
+import {
+  countedText,
+  hoursAndMinutesOf,
+  signedCountedText,
+  weeksAndDaysOf,
+} from "../lib/units";
 import { addDays, shortDayText } from "../lib/days";
 import { useDialogForm } from "../lib/dialog-form";
 import { Entry } from "./adjustment-dialog";
+import { HoursAndMinutes } from "./hours-and-minutes";
 import { Buttons, FormDialog, FormError } from "./policy-dialogs";
 import { RecordBadge } from "./record-badge";
 
@@ -186,23 +192,24 @@ function ArrivalAdjustmentForm({
   const { worker, arrival } = adjusted;
   const { unit, allowance } = arrival;
   const inWeeks = unit === "weeks";
+  const inHours = unit === "hours";
   const amountWeeks = useState(values?.amountWeeks ?? "");
   const amountDays = useState(values?.amountDays ?? "");
+  const amountHours = useState(values?.amountHours ?? "");
+  const amountMinutes = useState(values?.amountMinutes ?? "");
   const extensionWeeks = useState(values?.extensionWeeks ?? "");
   const extensionDays = useState(values?.extensionDays ?? "");
   const [reason, setReason] = useState(values?.reason ?? "");
-  const amount = weeksAndDaysOf(
-    inWeeks ? amountWeeks[0] : "",
-    amountDays[0],
-    inWeeks,
-  );
+  const amount = inHours
+    ? hoursAndMinutesOf(amountHours[0], amountMinutes[0])
+    : weeksAndDaysOf(inWeeks ? amountWeeks[0] : "", amountDays[0], inWeeks);
   const extension = weeksAndDaysOf(extensionWeeks[0], extensionDays[0], true);
   const lastDay =
     extension === undefined || extension === 0
       ? undefined
       : addDays(arrival.policyLast, arrival.extension + extension);
   const holidays =
-    allowance !== null && arrival.holidays > 0
+    allowance !== null && !inHours && arrival.holidays > 0
       ? `${arrival.holidays} ${arrival.holidays === 1 ? "Holiday falls" : "Holidays fall"} inside this leave`
       : undefined;
 
@@ -237,7 +244,17 @@ function ArrivalAdjustmentForm({
           </Button>
         </div>
       )}
-      {allowance !== null && (
+      {allowance !== null && inHours && (
+        <HoursAndMinutes
+          legend="Amount"
+          name="amount"
+          hours={amountHours}
+          minutes={amountMinutes}
+          hint="Added, or negative to take away"
+          error={errors.amount}
+        />
+      )}
+      {allowance !== null && !inHours && (
         <WeeksAndDays
           legend="Amount"
           name="amount"

@@ -17,8 +17,16 @@ import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { dayNumber, partsOf } from "../lib/days.ts";
-import type { EffectivePolicy } from "../lib/effective-policy.ts";
-import type { ArrivalUnit, Family } from "../lib/policies.ts";
+import {
+  resolveType,
+  stackOf,
+  type EffectivePolicy,
+} from "../lib/effective-policy.ts";
+import {
+  unitOf as unitOfSettings,
+  type Family,
+  type Unit,
+} from "../lib/policies.ts";
 import {
   type CountedDay,
   type OutsideEmployment,
@@ -27,10 +35,13 @@ import {
   type TimeOffState,
 } from "../lib/time-off.ts";
 import {
+  standardDayMinutes,
   workingCalendarOf,
   type WorkingCalendar,
 } from "../lib/working-days.ts";
-import { createTimeData } from "./workers.server.ts";
+import { readPoliciesInUse } from "./policies-in-use.server.ts";
+import { minutesOrStandard } from "../lib/units.ts";
+import { createTimeData, standardDaysOf } from "./workers.server.ts";
 
 /** Time off as the pages show it, with its Type's name and Family. */
 export interface TimeOff {
@@ -51,7 +62,7 @@ export interface TimeOff {
    * What its days count (ADR 0084): calendar days, for leave for an
    * Arrival counted in weeks, else Working days.
    */
-  unit: ArrivalUnit;
+  unit: Unit;
   /** The Arrival it's for, which never changes, or `null` for none. */
   arrivalId: string | null;
 }
@@ -129,14 +140,20 @@ export interface WrittenTimeOff {
 }
 
 /**
- * What the days of Time off with `arrivalId` and `typeId` count, read on
- * `on`: the unit its Arrival fixed for the Type, else Working days.
+ * What the days of the Worker with `workerId`'s Time off with `arrivalId`
+ * and `typeId` count in, read on `on`: the unit its Arrival fixed for the
+ * Type, else the unit their Effective Policy counts the Type in today
+ * (days where it doesn't offer it).
  */
 export async function unitOf(
   on: Kysely<DB>,
-  { arrivalId, typeId }: { arrivalId: string | null; typeId: string },
-): Promise<ArrivalUnit> {
-  if (arrivalId === null) return "days";
+  {
+    workerId,
+    arrivalId,
+    typeId,
+  }: { workerId: string; arrivalId: string | null; typeId: string },
+): Promise<Unit> {
+  if (arrivalId === null) return policyUnitOf(on, workerId, typeId);
   const row = await on
     .selectFrom("arrivalTypes")
     .select("unit")
@@ -146,10 +163,42 @@ export async function unitOf(
   return row?.unit ?? "days";
 }
 
-/** Time off as its Events carry it, whole, with the days it counts. */
+/**
+ * The unit the Worker with `workerId`'s Effective Policy counts the Type
+ * with `typeId` in, read on `on`: days where it doesn't offer it, or Time
+ * holds no Copy of the Worker.
+ */
+export async function policyUnitOf(
+  on: Kysely<DB>,
+  workerId: string,
+  typeId: string,
+): Promise<Unit> {
+  const worker = await on
+    .selectFrom("workerCopies")
+    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+    .select((eb) => [
+      "workerCopies.country",
+      "workerCopies.accountId",
+      eb.fn
+        .coalesce("accountCopies.archived", eb.val(false))
+        .as("accountArchived"),
+    ])
+    .where("workerCopies.id", "=", workerId)
+    .executeTakeFirst();
+  if (!worker) return "days";
+  const policies = await readPoliciesInUse(on, worker.country);
+  const resolved = resolveType(stackOf(policies, worker), typeId);
+  return resolved ? unitOfSettings(resolved.settings) : "days";
+}
+
+/**
+ * Time off as its Events carry it, whole, with the days it counts and
+ * their minutes, both null while it's Open.
+ */
 export function timeOffRecordOf(
   row: WrittenTimeOff,
   days: number | null,
+  minutes: number | null,
 ): TimeOffRecord {
   return {
     id: row.id,
@@ -161,6 +210,7 @@ export function timeOffRecordOf(
     startsAfternoon: row.startsAfternoon,
     endsMorning: row.endsMorning,
     days,
+    minutes,
     version: row.version,
     updatedAt: row.updatedAt.toISOString(),
     updatedBy: row.updatedBy,
@@ -175,7 +225,7 @@ export function timeOffRecordOf(
 export const changeFields = (
   row: WrittenTimeOff,
   days: number | null,
-  unit: ArrivalUnit = "days",
+  unit: Unit = "days",
 ) => ({
   id: row.id,
   version: row.version,
@@ -200,6 +250,10 @@ export const spanOf = ({
 /** The total of counted days. */
 export const totalOf = (days: readonly { amount: number }[]) =>
   days.reduce((total, { amount }) => total + amount, 0);
+
+/** The total of counted days' minutes. */
+export const minutesOf = (days: readonly { minutes: number }[]) =>
+  days.reduce((total, { minutes }) => total + minutes, 0);
 
 /**
  * How the Worker's Effective Policy backdates the Type with `typeId`, or
@@ -248,20 +302,54 @@ export async function calendarFor(
   return input && workingCalendarOf(input);
 }
 
-/** The counted days of the Time off with `id`, as numbers. */
+/**
+ * The counted days of the Time off with `id`, as numbers. A row the
+ * server a deploy behind wrote has no minutes: it has its amount × the
+ * Worker's Standard day (`minutesOrStandard`), as the backfill gives it.
+ */
 export async function countedOf(
   on: Kysely<DB>,
   id: string,
 ): Promise<CountedDay[]> {
-  return (
-    await on
-      .selectFrom("timeOffDays")
-      .select(["date", "amount"])
-      .where("timeOffId", "=", id)
-      .orderBy("date")
-      .execute()
-  ).map(({ date, amount }) => ({ date, amount: Number(amount) }));
+  const rows = await on
+    .selectFrom("timeOffDays")
+    .innerJoin("timeOff", "timeOff.id", "timeOffDays.timeOffId")
+    .select([
+      "timeOffDays.date",
+      "timeOffDays.amount",
+      "timeOffDays.minutes",
+      "timeOff.workerId",
+    ])
+    .where("timeOffDays.timeOffId", "=", id)
+    .orderBy("timeOffDays.date")
+    .execute();
+  const unwritten = rows.find(({ minutes }) => minutes === null);
+  const standardDay = unwritten
+    ? ((await standardDaysOf(on, [unwritten.workerId])).get(
+        unwritten.workerId,
+      ) ?? standardDayMinutes)
+    : standardDayMinutes;
+  return rows.map(({ date, amount, minutes }) => ({
+    date,
+    amount: Number(amount),
+    minutes: minutesOrStandard(
+      { amount: Number(amount), minutes },
+      standardDay,
+    ),
+  }));
 }
+
+/**
+ * The `time_off_days` rows of `days`, counted for the Time off with
+ * `timeOffId`: each with both its figures.
+ */
+export const countedRows = (timeOffId: string, days: readonly CountedDay[]) =>
+  days.map(({ date, amount, minutes }) => ({
+    timeOffId,
+    date,
+    amount: String(amount),
+    minutes,
+  }));
 
 /**
  * The Worker's Standing Time off with an end date touching `from` to
@@ -411,7 +499,7 @@ export const timeOffOf = ({
   ...row
 }: {
   days: string | null;
-  unit: ArrivalUnit | null;
+  unit: Unit | null;
 } & Omit<TimeOff, "days" | "unit">): TimeOff => ({
   ...row,
   days: row.lastDay === null ? null : Number(days ?? 0),
@@ -450,6 +538,7 @@ export async function announceChanged(
     afterDays,
     typeName,
     reason,
+    beforeMinutes,
   }: {
     before: WrittenTimeOff;
     beforeDays: number | null;
@@ -457,16 +546,30 @@ export async function announceChanged(
     afterDays: number | null;
     typeName: string;
     reason?: string;
+    /**
+     * Its minutes before, for a Recount, which may change them alone: the
+     * Change then holds its minutes before and after too.
+     */
+    beforeMinutes?: number;
   },
 ): Promise<void> {
   const unit = await unitOf(trx, after);
+  // Its counted days are written by now: their minutes, while not Open.
+  const afterMinutes =
+    afterDays === null ? null : minutesOf(await countedOf(trx, after.id));
   const changedBefore = await addChange(trx, {
     record: "time-off",
     kind: "edited",
     by,
     ...(reason ? { reason } : {}),
-    before: changeFields(before, beforeDays, unit),
-    after: changeFields(after, afterDays, unit),
+    before: {
+      ...changeFields(before, beforeDays, unit),
+      ...(beforeMinutes === undefined ? {} : { minutes: beforeMinutes }),
+    },
+    after: {
+      ...changeFields(after, afterDays, unit),
+      ...(beforeMinutes === undefined ? {} : { minutes: afterMinutes }),
+    },
   });
   await addToOutbox(trx, {
     source: timeSource,
@@ -474,7 +577,7 @@ export async function announceChanged(
     detail: {
       id: newId(),
       by,
-      timeOff: timeOffRecordOf(after, afterDays),
+      timeOff: timeOffRecordOf(after, afterDays, afterMinutes),
       ...(changedBefore ? { before: changedBefore } : {}),
       ...(reason ? { reason } : {}),
       typeName,

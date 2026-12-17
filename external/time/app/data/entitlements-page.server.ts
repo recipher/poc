@@ -82,18 +82,20 @@ async function entitledRowsOf(
 ): Promise<Omit<EntitlementsRow, "arrivals">[]> {
   const workerIds = workers.map(({ id }) => id);
   // The Leave year today falls in, whenever it starts, is within a year of it.
-  const [adjustments, carryOvers, days, goLive, held] = await Promise.all([
-    entitlements.adjustmentsOf(workerIds),
-    entitlements.carryOversOf(workerIds),
-    entitlements.standingDaysOf(
-      workerIds,
-      addDays(today, -366),
-      addDays(today, 366),
-      today,
-    ),
-    entitlements.carryOverGoLive(),
-    entitlements.heldHolidaysOf(workerIds),
-  ]);
+  const [adjustments, carryOvers, days, goLive, held, patterns] =
+    await Promise.all([
+      entitlements.adjustmentsOf(workerIds),
+      entitlements.carryOversOf(workerIds),
+      entitlements.standingDaysOf(
+        workerIds,
+        addDays(today, -366),
+        addDays(today, 366),
+        today,
+      ),
+      entitlements.carryOverGoLive(),
+      entitlements.heldHolidaysOf(workerIds),
+      entitlements.patternsOf(workerIds),
+    ]);
   const shown = workers.map((worker) => ({
     worker,
     ...workerEntitlements({
@@ -105,6 +107,7 @@ async function entitledRowsOf(
       days: days.filter(({ workerId }) => workerId === worker.id),
       goLive,
       holidays: held.get(worker.id),
+      patterns: patterns.filter(({ workerId }) => workerId === worker.id),
       today,
     }),
   }));
@@ -292,7 +295,7 @@ export async function entitlementsPageData(
  * The Entitlements, in the Leave year `today` falls in, of each of
  * `workers` under a Policy, from the Policies in use and their
  * `adjustments` and `carryOvers`, and Floating Holidays counted from what
- * `held` holds of them.
+ * `held` holds of them, with their Working patterns.
  */
 export async function entitlementsOfWorkers(
   policies: PoliciesData,
@@ -333,6 +336,8 @@ export async function entitlementsOfWorkers(
         ),
         carryOvers: carryOvers.filter(({ workerId }) => workerId === worker.id),
         holidays: held.get(worker.id),
+        // Amounts in the other unit convert at their average working day.
+        patterns: held.get(worker.id)?.patterns,
         today,
       }).entitlements.map(({ type, current }) => ({
         type,

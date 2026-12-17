@@ -300,8 +300,8 @@ describe("a Policy edit switching Holidays", () => {
       kind: "edited",
       by: system,
       reason: "Holidays switched",
-      before: { days: 3 },
-      after: { days: 4 },
+      before: { days: 3, minutes: 1440 },
+      after: { days: 4, minutes: 1920 },
     });
     expect(await announced()).toEqual([
       {
@@ -310,7 +310,7 @@ describe("a Policy edit switching Holidays", () => {
         detail: expect.objectContaining({
           by: system,
           reason: "Holidays switched",
-          before: { days: 3 },
+          before: { days: 3, minutes: 1440 },
           typeName: "Annual leave",
           timeOff: expect.objectContaining({
             id: leave.id,
@@ -330,7 +330,7 @@ describe("a Policy edit switching Holidays", () => {
     ]);
     expect((await changesOf(leave.id)).at(-1)).toMatchObject({
       reason: "Holidays switched",
-      after: { days: 3 },
+      after: { days: 3, minutes: 1440 },
     });
   });
 
@@ -464,7 +464,7 @@ describe("a Worker moving between Policies", () => {
     expect((await changesOf(leave.id)).at(-1)).toMatchObject({
       by: system,
       reason: "Account changed",
-      after: { days: 5 },
+      after: { days: 5, minutes: 2400 },
     });
   });
 
@@ -480,7 +480,7 @@ describe("a Worker moving between Policies", () => {
 
     expect((await changesOf(leave.id)).at(-1)).toMatchObject({
       reason: "Country changed",
-      after: { days: 4 },
+      after: { days: 4, minutes: 1920 },
     });
   });
 
@@ -519,8 +519,8 @@ describe("a Worker moving between Policies", () => {
         after,
       })),
     ).toEqual([
-      { reason: "Account archived", after: { days: 4 } },
-      { reason: "Account restored", after: { days: 5 } },
+      { reason: "Account archived", after: { days: 4, minutes: 1920 } },
+      { reason: "Account restored", after: { days: 5, minutes: 2400 } },
     ]);
   });
 });

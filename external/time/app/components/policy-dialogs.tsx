@@ -7,7 +7,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@poc/ui/components/dialog";
-import { FormField } from "@poc/ui/components/form-field";
+import { FormField, type FieldControl } from "@poc/ui/components/form-field";
 import { Input } from "@poc/ui/components/input";
 import {
   Select,
@@ -24,17 +24,18 @@ import type {
   ResolvedTimesheet,
 } from "../lib/effective-policy";
 import { arrivalLessThan, windowExampleText } from "../lib/arrivals";
+import { standardDayMinutes } from "../lib/working-days";
 import {
   byCounting,
   carryOverExample,
   carryOverExpiryMonths,
-  daysText,
   entrySummary,
   familyDefaults,
   familyNames,
   families,
   holidaysText,
   timesheetText,
+  standardDayEffect,
   mostBackdatingDays,
   monthNames,
   monthsText,
@@ -44,7 +45,6 @@ import {
   mostWindowOpensWeeks,
   windowCloseUnits,
   type ArrivalSetting,
-  type ArrivalUnit,
   protectedExpiryMonths,
   protectorField,
   protectorValues,
@@ -63,8 +63,23 @@ import {
   type Type,
   type WindowCloseUnit,
   type WindowSetting,
+  amountText,
+  conversionText,
+  convertedAmount,
+  proRateExample,
+  fullTimeWeekText,
+  type FullTimeWeek,
+  unitHints,
+  unitNames,
+  unitOf,
+  countsInHours,
+  inheritUnit,
+  type DayUnit,
+  type Unit,
 } from "../lib/policies";
+import { cn } from "@poc/ui/lib/utils";
 import { tickClass, useDialogForm, type FormCheck } from "../lib/dialog-form";
+import { durationText } from "../lib/timesheet";
 import type { GridLayer } from "./policy-grid";
 
 /** A refusal that belongs to no one field, above the form's buttons. */
@@ -264,6 +279,8 @@ export function TypeSettingsDialog({
   open,
   onOpenChange,
   check,
+  standardDay = standardDayMinutes,
+  fullTimeWeek = null,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -277,6 +294,16 @@ export function TypeSettingsDialog({
   onOpenChange: (open: boolean) => void;
   /** Checks its fields, writing nothing, for a Policy set up in one go. */
   check?: FormCheck<TypeSettings>;
+  /**
+   * The Policy's Standard day, in minutes, which amounts in another unit
+   * are converted at to suggest them.
+   */
+  standardDay?: number;
+  /**
+   * The Full-time week the Policy's stack sets, or `null` for the Working
+   * week × Standard day, which its pro-rating example is worked against.
+   */
+  fullTimeWeek?: FullTimeWeek | null;
 }) {
   const close = () => onOpenChange(false);
   const isDefault = policy.country === null;
@@ -305,6 +332,8 @@ export function TypeSettingsDialog({
           above={above}
           close={close}
           check={check}
+          standardDay={standardDay}
+          fullTimeWeek={fullTimeWeek}
         />
       )}
     </FormDialog>
@@ -358,6 +387,8 @@ function TypeSettingsForm({
   above,
   close,
   check,
+  standardDay,
+  fullTimeWeek,
 }: {
   type: Type;
   policy: NamedPolicy;
@@ -365,6 +396,8 @@ function TypeSettingsForm({
   above: Resolved<NamedPolicy> | undefined;
   close: () => void;
   check?: FormCheck<TypeSettings>;
+  standardDay: number;
+  fullTimeWeek: FullTimeWeek | null;
 }) {
   const id = useId();
   const { fetcher, saving, errors, values } = useDialogForm(close, check);
@@ -398,9 +431,38 @@ function TypeSettingsForm({
   const days =
     values?.backdatingDays ??
     (typeof initial.backdating === "number" ? String(initial.backdating) : "7");
-  const [allowance, setAllowance] = useState(
-    values?.allowance ?? String(perYear?.allowance ?? 0),
+  // A Policy below the Default may leave the unit to the layers above,
+  // its amounts then in the one they come to; one set up in one go says
+  // its own.
+  const inheritable = policy.country !== null && !check;
+  const inherited: DayUnit =
+    above && countsInHours(above.settings) ? "hours" : "days";
+  const ownInherits =
+    entry !== undefined &&
+    entry !== "withdrawn" &&
+    entry.counting.per !== "arrival" &&
+    entry.counting.unit == null;
+  /** The unit the Policy's own amounts, or the layer above's, are in. */
+  const ownUnit = ownInherits ? inherited : unitOf(initial);
+  const [inherits, setInherits] = useState(
+    values
+      ? values.unit === inheritUnit
+      : inheritable &&
+          initial.counting.per !== "arrival" &&
+          (ownInherits || entry === undefined || entry === "withdrawn"),
   );
+  const [unit, setUnit] = useState<Unit>(
+    values?.unit === inheritUnit
+      ? ((values.inheritedUnit as DayUnit | undefined) ?? inherited)
+      : ((values?.unit as Unit | undefined) ?? ownUnit),
+  );
+  const abovePerYear =
+    above &&
+    byCounting(above.settings.counting, {
+      none: () => undefined,
+      leaveYear: (counting) => counting,
+      arrival: () => undefined,
+    });
   const aboveArrival =
     above &&
     byCounting(above.settings.counting, {
@@ -408,7 +470,113 @@ function TypeSettingsForm({
       leaveYear: () => undefined,
       arrival: (counting) => counting,
     });
+  /**
+   * What a Leave year's amounts start as in `inUnit`: what the Policy
+   * sets, or the layer above's, where either is in it; blank otherwise, as
+   * an amount is never carried across units.
+   */
+  const perYearIn = (inUnit: Unit) =>
+    perYear && ownUnit === inUnit
+      ? perYear
+      : abovePerYear && unitOf(above!.settings) === inUnit
+        ? abovePerYear
+        : undefined;
+  /** As `perYearIn`, for a Type counted per Arrival, and whether it's blank. */
+  const arrivalIn = (
+    inUnit: Unit,
+  ): { setting: ArrivalSetting; blank: boolean } => {
+    const from =
+      perArrival?.unit === inUnit
+        ? perArrival
+        : aboveArrival?.unit === inUnit
+          ? aboveArrival
+          : freshArrival.unit === inUnit && !perArrival && !aboveArrival
+            ? freshArrival
+            : undefined;
+    return from
+      ? { setting: from, blank: false }
+      : {
+          setting: {
+            ...(perArrival ?? aboveArrival ?? freshArrival),
+            unit: inUnit,
+            allowance: null,
+            allowanceForSeveral: null,
+          },
+          blank: true,
+        };
+  };
+  const [allowance, setAllowance] = useState<Typed>(
+    values
+      ? {
+          value: values.allowance ?? "",
+          minutes: values.allowanceMinutes ?? "",
+        }
+      : typedOf(perYear?.allowance ?? 0, unit),
+  );
+  /**
+   * Changes the unit, or with `inheriting` leaves it to the layers above,
+   * its amounts starting afresh in it (`perYearIn`).
+   */
+  const changeUnit = (next: Unit, inheriting = false) => {
+    setInherits(inheriting);
+    setUnit(next);
+    setAllowance(typedOf(perYearIn(next)?.allowance, next));
+  };
+  const changeCounts = (next: CountingPer) => {
+    setCounts(next);
+    if (next === "arrival" && counts !== "arrival") {
+      setInherits(false);
+      setUnit((perArrival ?? aboveArrival ?? freshArrival).unit);
+    } else if (next !== "arrival" && unit === "weeks") {
+      changeUnit("days");
+    }
+  };
+  // Where the layers above count it the same way in another unit, or with
+  // none above, the Policy itself until now, its amounts are said afresh,
+  // in an amber box, with suggestions.
+  const reference = above
+    ? { settings: above.settings, unit: unitOf(above.settings) }
+    : entry !== undefined && entry !== "withdrawn"
+      ? { settings: entry, unit: ownUnit }
+      : undefined;
+  const referencePerYear =
+    reference &&
+    byCounting(reference.settings.counting, {
+      none: () => undefined,
+      leaveYear: (counting) => counting,
+      arrival: () => undefined,
+    });
+  const referenceArrival =
+    reference &&
+    byCounting(reference.settings.counting, {
+      none: () => undefined,
+      leaveYear: () => undefined,
+      arrival: (counting) => counting,
+    });
+  const aboveAmounts =
+    counts === "leaveYear"
+      ? referencePerYear
+      : counts === "arrival"
+        ? referenceArrival
+        : undefined;
+  const aboveUnit = reference?.unit;
+  const restating =
+    aboveAmounts !== undefined && aboveUnit !== undefined && aboveUnit !== unit;
+  const suggest = (amount: number | null | undefined) =>
+    restating && amount !== null && amount !== undefined
+      ? {
+          amount: convertedAmount(amount, aboveUnit, unit, standardDay),
+          note: conversionText(amount, aboveUnit, unit, standardDay),
+        }
+      : undefined;
+  const allowanceSuggestion = suggest(aboveAmounts?.allowance);
+  const [proRate, setProRate] = useState(
+    values
+      ? values.proRate !== undefined
+      : (perYear ?? abovePerYear)?.proRate !== false,
+  );
   const legend = `${id}-counts`;
+  const unitLegend = `${id}-unit`;
 
   return (
     <fetcher.Form
@@ -449,14 +617,65 @@ function TypeSettingsForm({
                 value={value}
                 className={tickClass}
                 checked={counts === value}
-                onChange={() => setCounts(value)}
+                onChange={() => changeCounts(value)}
               />
               {label}
               <span className="text-xs text-muted-foreground">{hint}</span>
             </label>
           ))}
         </fieldset>
-        {/* Backdating, its days and the Allowance share a line, each a
+        <fieldset
+          aria-labelledby={unitLegend}
+          className="flex flex-col gap-1.5"
+        >
+          <legend id={unitLegend} className="mb-1.5 text-sm font-medium">
+            Counted in
+          </legend>
+          {inheritable && counts !== "arrival" && (
+            <label className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="unit"
+                value={inheritUnit}
+                className={tickClass}
+                checked={inherits}
+                onChange={() => changeUnit(inherited, true)}
+              />
+              As the layers above: {unitNames[inherited]}
+              <span className="text-xs text-muted-foreground">
+                Left to them, days where they say none
+              </span>
+            </label>
+          )}
+          {inherits && counts !== "arrival" && (
+            <input type="hidden" name="inheritedUnit" value={inherited} />
+          )}
+          {(counts === "arrival"
+            ? (["days", "hours", "weeks"] as const)
+            : (["days", "hours"] as const)
+          ).map((value) => (
+            <label key={value} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="unit"
+                value={value}
+                className={tickClass}
+                checked={unit === value && !(inherits && counts !== "arrival")}
+                onChange={() => changeUnit(value)}
+              />
+              {unitNames[value]}
+              <span className="text-xs text-muted-foreground">
+                {unitHints[value]}
+              </span>
+            </label>
+          ))}
+          {errors.unit && (
+            <p className="text-xs font-medium text-destructive">
+              {errors.unit}
+            </p>
+          )}
+        </fieldset>
+        {/* Backdating and its days share a line, each a
             FormField, so their labels, controls and hints line up. */}
         {counts !== "arrival" && (
           <div className="flex flex-wrap items-start gap-3">
@@ -513,53 +732,131 @@ function TypeSettingsForm({
                 </FormField>
               </div>
             )}
-            {counts === "leaveYear" && (
-              <div className="shrink-0 whitespace-nowrap">
-                <FormField
-                  name="allowance"
-                  id={`${id}-allowance`}
-                  label="Allowance"
-                  hint="Days a Leave year, in half days; 0 for none"
-                  error={errors.allowance}
-                >
-                  {(control) => (
-                    <Input
-                      {...control}
-                      name="allowance"
-                      type="number"
-                      min={0}
-                      step={0.5}
-                      className="w-24"
-                      value={allowance}
-                      onChange={(event) => setAllowance(event.target.value)}
-                    />
-                  )}
-                </FormField>
-              </div>
-            )}
           </div>
         )}
-        {counts === "leaveYear" && (
-          <>
-            <CarryOverFields
-              initial={perYear?.carryOver ?? noCarryOver}
-              values={values}
-              errors={errors}
-              allowance={Number(allowance)}
-            />
-          </>
-        )}
-        {counts === "arrival" && (
-          <ArrivalFields
-            initial={perArrival ?? freshArrival}
-            values={values}
-            errors={errors}
-            above={
-              aboveArrival && above
-                ? { name: above.from.name, setting: aboveArrival }
-                : undefined
-            }
-          />
+        {counts !== "none" && (
+          <div
+            data-testid={restating ? "restating" : undefined}
+            className={cn(
+              "flex flex-col gap-4",
+              restating &&
+                "rounded-md border border-amber-300 bg-amber-50 p-3 dark:bg-amber-950/30",
+            )}
+          >
+            {restating && aboveAmounts && (
+              <p className="text-sm">
+                {above ? `${above.from.name} gives` : "Now it gives"}{" "}
+                {referencePerYear && counts === "leaveYear"
+                  ? `${amountText(referencePerYear.allowance, aboveUnit)} a year, ${
+                      referencePerYear.carryOver.cap === null
+                        ? "carrying nothing over"
+                        : `carrying over up to ${amountText(referencePerYear.carryOver.cap, aboveUnit)}`
+                    }`
+                  : referenceArrival!.allowance === null
+                    ? "no limit but the Window"
+                    : `${amountText(referenceArrival!.allowance, aboveUnit)} an Arrival`}
+                . Counted in {unit},{" "}
+                {above ? "this Policy says its own " : "it says its "}
+                {counts === "leaveYear"
+                  ? "Allowance and Carry-over cap"
+                  : "Allowance"}
+                {above ? "" : " afresh"}.
+              </p>
+            )}
+            {counts === "leaveYear" && (
+              <>
+                <div className="flex flex-col gap-1">
+                  <FormField
+                    name="allowance"
+                    id={`${id}-allowance`}
+                    label="Allowance"
+                    hint={
+                      unit === "hours"
+                        ? "Hours and minutes a Leave year; 0 for none"
+                        : "Days a Leave year, in half days; 0 for none"
+                    }
+                    error={errors.allowance}
+                  >
+                    {(control) => (
+                      <AmountInput
+                        control={control}
+                        name="allowance"
+                        label="Allowance"
+                        unit={unit}
+                        typed={allowance}
+                        onChange={setAllowance}
+                      />
+                    )}
+                  </FormField>
+                  {allowanceSuggestion && (
+                    <Suggestion
+                      unit={unit}
+                      suggestion={allowanceSuggestion}
+                      onUse={(amount) => setAllowance(typedOf(amount, unit))}
+                    />
+                  )}
+                </div>
+                <div className="flex flex-col gap-1">
+                  <input type="hidden" name="proRateShown" value="on" />
+                  <label className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      name="proRate"
+                      className={tickClass}
+                      checked={proRate}
+                      onChange={(event) => setProRate(event.target.checked)}
+                    />
+                    Pro-rate by Working pattern
+                  </label>
+                  <p className="pl-6 text-xs text-muted-foreground">
+                    {proRateExample({
+                      proRate,
+                      allowance: Number.isFinite(amountOf(allowance, unit))
+                        ? amountOf(allowance, unit)
+                        : undefined,
+                      unit: unit === "hours" ? "hours" : "days",
+                      fullTimeWeek,
+                      standardDay,
+                    })}
+                  </p>
+                </div>
+                <CarryOverFields
+                  key={unit}
+                  initial={
+                    perYearIn(unit)?.carryOver ?? {
+                      ...(perYear?.carryOver ?? noCarryOver),
+                      cap: null,
+                    }
+                  }
+                  blankCap={
+                    perYearIn(unit) === undefined &&
+                    (perYear ?? abovePerYear)?.carryOver.cap != null
+                  }
+                  values={values}
+                  errors={errors}
+                  allowance={amountOf(allowance, unit)}
+                  unit={unit === "hours" ? "hours" : "days"}
+                  suggestion={suggest(referencePerYear?.carryOver.cap)}
+                />
+              </>
+            )}
+            {counts === "arrival" && (
+              <ArrivalFields
+                key={unit}
+                unit={unit}
+                initial={arrivalIn(unit).setting}
+                blank={arrivalIn(unit).blank}
+                values={values}
+                errors={errors}
+                suggestion={allowanceSuggestion}
+                above={
+                  aboveArrival && above && !restating
+                    ? { name: above.from.name, setting: aboveArrival }
+                    : undefined
+                }
+              />
+            )}
+          </div>
         )}
         {counts === "arrival" && errors.backdating && (
           <p className="text-xs font-medium text-destructive">
@@ -618,6 +915,121 @@ function TypeSettingsForm({
   );
 }
 
+/** An amount as typed: its number, and in hours the minutes beside it. */
+interface Typed {
+  value: string;
+  minutes: string;
+}
+
+/** `amount` in `unit` as typed, blank for none. */
+const typedOf = (amount: number | null | undefined, unit: Unit): Typed =>
+  amount === null || amount === undefined
+    ? { value: "", minutes: "" }
+    : unit === "hours"
+      ? { value: String(Math.floor(amount / 60)), minutes: String(amount % 60) }
+      : { value: String(amount), minutes: "" };
+
+/** What `typed` comes to in `unit`, in minutes in hours; `NaN` if it isn't one. */
+const amountOf = ({ value, minutes }: Typed, unit: Unit) =>
+  unit === "hours"
+    ? Number(value || 0) * 60 + Number(minutes || 0)
+    : value.trim() === ""
+      ? Number.NaN
+      : Number(value);
+
+/**
+ * An amount typed in `unit`, named `name`: in hours, whole hours in it and
+ * the minutes in `<name>Minutes`, each its own box; else one box, whole
+ * weeks or days in halves.
+ */
+function AmountInput({
+  control,
+  name,
+  label,
+  unit,
+  typed,
+  onChange,
+}: {
+  control?: Partial<FieldControl>;
+  name: string;
+  label: string;
+  unit: Unit;
+  typed: Typed;
+  onChange: (typed: Typed) => void;
+}) {
+  if (unit !== "hours") {
+    return (
+      <Input
+        {...control}
+        name={name}
+        type="number"
+        {...(!control?.id && { "aria-label": label })}
+        min={0}
+        step={unit === "weeks" ? 1 : 0.5}
+        className="w-24"
+        value={typed.value}
+        onChange={(event) => onChange({ ...typed, value: event.target.value })}
+      />
+    );
+  }
+  return (
+    <span className="flex items-center gap-1">
+      <Input
+        {...control}
+        name={name}
+        type="number"
+        aria-label={`${label}, hours`}
+        min={0}
+        className="w-20"
+        value={typed.value}
+        onChange={(event) => onChange({ ...typed, value: event.target.value })}
+      />
+      <span className="text-sm text-muted-foreground">h</span>
+      <Input
+        name={`${name}Minutes`}
+        type="number"
+        aria-label={`${label}, minutes`}
+        aria-invalid={control?.["aria-invalid"]}
+        min={0}
+        max={59}
+        className="w-16"
+        value={typed.minutes}
+        onChange={(event) =>
+          onChange({ ...typed, minutes: event.target.value })
+        }
+      />
+      <span className="text-sm text-muted-foreground">m</span>
+    </span>
+  );
+}
+
+/**
+ * The one-click suggestion of an amount converted from the layer above's:
+ * "Use 187h 30m (25 days × 7h 30m)", or without its working, "Use 37h 30m".
+ */
+function Suggestion({
+  unit,
+  suggestion,
+  onUse,
+  withNote = true,
+}: {
+  unit: Unit;
+  suggestion: { amount: number; note: string };
+  onUse: (amount: number) => void;
+  withNote?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className="self-start text-left text-xs underline"
+      onClick={() => onUse(suggestion.amount)}
+    >
+      Use {amountText(suggestion.amount, unit)}
+      {withNote && ` (${suggestion.note})`}
+    </button>
+  );
+}
+
 /**
  * Where a per-Arrival setting starts when a Type first counts per Arrival:
  * 12 weeks, from the day to a year after, any number of Blocks.
@@ -649,37 +1061,61 @@ const typed = (value: string) =>
  * gives less, a note says how, never a refusal.
  */
 function ArrivalFields({
+  unit,
   initial,
   values,
   errors,
   above,
+  suggestion,
+  blank = false,
 }: {
+  /** The unit it's counted in, chosen above it. */
+  unit: Unit;
+  /** Whether its Allowances start blank, to be said in `unit`. */
+  blank?: boolean;
   initial: ArrivalSetting;
   /** What was typed, when the action refused it. */
   values: Record<string, string> | undefined;
   errors: Partial<Record<string, string>>;
   /** The layer above's per-Arrival setting, and its name, if it has one. */
   above: { name: string; setting: ArrivalSetting } | undefined;
+  /** The Allowance converted from the layer above's, where it's in another unit. */
+  suggestion?: { amount: number; note: string };
 }) {
   const id = useId();
-  const [unit, setUnit] = useState<ArrivalUnit>(
-    (values?.arrivalUnit as ArrivalUnit | undefined) ?? initial.unit,
-  );
+  const typedValues = (field: string): Typed | undefined =>
+    values && {
+      value: values[field] ?? "",
+      minutes: values[`${field}Minutes`] ?? "",
+    };
   const [noLimit, setNoLimit] = useState(
-    values ? values.noLimit !== undefined : initial.allowance === null,
+    values
+      ? values.noLimit !== undefined
+      : !blank && initial.allowance === null,
   );
-  const [allowance, setAllowance] = useState(
-    values?.arrivalAllowance ?? String(initial.allowance ?? 12),
+  const fresh = unit === "hours" ? null : 12;
+  const [allowance, setAllowance] = useState<Typed>(
+    typedValues("arrivalAllowance") ??
+      typedOf(blank ? null : (initial.allowance ?? fresh), unit),
   );
   const [several, setSeveral] = useState(
     values
       ? values.several !== undefined
       : initial.allowanceForSeveral !== null,
   );
-  const [forSeveral, setForSeveral] = useState(
-    values?.arrivalAllowanceForSeveral ??
-      String(initial.allowanceForSeveral ?? initial.allowance ?? 12),
+  const [forSeveral, setForSeveral] = useState<Typed>(
+    typedValues("arrivalAllowanceForSeveral") ??
+      typedOf(
+        blank
+          ? null
+          : (initial.allowanceForSeveral ?? initial.allowance ?? fresh),
+        unit,
+      ),
   );
+  const amountTyped = (typed: Typed) => {
+    const amount = amountOf(typed, unit);
+    return Number.isFinite(amount) ? amount : null;
+  };
   const [opens, setOpens] = useState(
     values?.windowOpensWeeks ?? String(initial.window.opensWeeksBefore),
   );
@@ -709,8 +1145,9 @@ function ArrivalFields({
       ? arrivalLessThan(
           {
             unit,
-            allowance: noLimit ? null : typed(allowance),
-            allowanceForSeveral: noLimit || !several ? null : typed(forSeveral),
+            allowance: noLimit ? null : amountTyped(allowance),
+            allowanceForSeveral:
+              noLimit || !several ? null : amountTyped(forSeveral),
             window: windowSet,
             mostBlocks: blocksLimited ? typed(blocks) : null,
           },
@@ -740,58 +1177,40 @@ function ArrivalFields({
     <>
       <div className="flex flex-wrap items-start gap-3">
         {!noLimit && (
-          <FormField
-            name="arrivalAllowance"
-            id={`${id}-allowance`}
-            label="Allowance"
-            hint={
-              unit === "weeks"
-                ? "Whole weeks; 0 for none"
-                : "In half days; 0 for none"
-            }
-            error={errors.arrivalAllowance}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                name="arrivalAllowance"
-                type="number"
-                min={0}
-                step={unit === "weeks" ? 1 : 0.5}
-                className="w-24"
-                value={allowance}
-                onChange={(event) => setAllowance(event.target.value)}
+          <div className="flex flex-col gap-1">
+            <FormField
+              name="arrivalAllowance"
+              id={`${id}-allowance`}
+              label="Allowance"
+              hint={
+                unit === "weeks"
+                  ? "Whole weeks; 0 for none"
+                  : unit === "hours"
+                    ? "Hours and minutes; 0 for none"
+                    : "In half days; 0 for none"
+              }
+              error={errors.arrivalAllowance}
+            >
+              {(control) => (
+                <AmountInput
+                  control={control}
+                  name="arrivalAllowance"
+                  label="Allowance"
+                  unit={unit}
+                  typed={allowance}
+                  onChange={setAllowance}
+                />
+              )}
+            </FormField>
+            {suggestion && (
+              <Suggestion
+                unit={unit}
+                suggestion={suggestion}
+                onUse={(amount) => setAllowance(typedOf(amount, unit))}
               />
             )}
-          </FormField>
+          </div>
         )}
-        {/* A FormField like the Allowance's, so the two line up. */}
-        <FormField name="arrivalUnit" id={`${id}-unit`} label="In">
-          {(control) => (
-            <>
-              <input type="hidden" name="arrivalUnit" value={unit} />
-              <Select
-                value={unit}
-                onValueChange={(next) => setUnit(next as ArrivalUnit)}
-              >
-                <SelectTrigger
-                  id={control.id}
-                  aria-describedby={control["aria-describedby"]}
-                  aria-label="Unit"
-                  className="w-56"
-                >
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="weeks">
-                    weeks, every day counting
-                  </SelectItem>
-                  <SelectItem value="days">Working days</SelectItem>
-                </SelectContent>
-              </Select>
-            </>
-          )}
-        </FormField>
       </div>
       {/* The two ticks sit close, as one choice about the Allowance. */}
       <div className="-mt-2 flex flex-col">
@@ -806,18 +1225,17 @@ function ArrivalFields({
             )}
             {several && (
               <div className="flex flex-col gap-1">
-                <Input
-                  name="arrivalAllowanceForSeveral"
-                  type="number"
-                  aria-label="Allowance for two or more children"
-                  aria-invalid={
-                    errors.arrivalAllowanceForSeveral ? true : undefined
+                <AmountInput
+                  control={
+                    errors.arrivalAllowanceForSeveral
+                      ? { "aria-invalid": true }
+                      : undefined
                   }
-                  min={0}
-                  step={unit === "weeks" ? 1 : 0.5}
-                  className="w-24"
-                  value={forSeveral}
-                  onChange={(event) => setForSeveral(event.target.value)}
+                  name="arrivalAllowanceForSeveral"
+                  label="Allowance for two or more children"
+                  unit={unit}
+                  typed={forSeveral}
+                  onChange={setForSeveral}
                 />
                 {errors.arrivalAllowanceForSeveral && (
                   <p className="text-xs font-medium text-destructive">
@@ -944,19 +1362,38 @@ function CarryOverFields({
   values,
   errors,
   allowance,
+  unit,
+  blankCap = false,
+  suggestion,
 }: {
   initial: CarryOverRule;
   /** What was typed, when the action refused it. */
   values: Record<string, string> | undefined;
   errors: Partial<Record<string, string>>;
+  /** The Allowance typed, in `unit`. */
   allowance: number;
+  unit: DayUnit;
+  /** Whether it carries over with its cap blank, to be said in `unit`. */
+  blankCap?: boolean;
+  /** The cap converted from the layer above's, where it's in another unit. */
+  suggestion?: { amount: number; note: string };
 }) {
   const id = useId();
+  const hours = unit === "hours";
   const [carries, setCarries] = useState(
-    values ? values.carriesOver !== undefined : initial.cap !== null,
+    values
+      ? values.carriesOver !== undefined
+      : blankCap || initial.cap !== null,
   );
-  const [cap, setCap] = useState(
-    values?.carryOverCap ?? String(initial.cap ?? 5),
+  const [typedCap, setTypedCap] = useState<Typed>(
+    values
+      ? {
+          value: values.carryOverCap ?? "",
+          minutes: values.carryOverCapMinutes ?? "",
+        }
+      : blankCap
+        ? typedOf(null, unit)
+        : typedOf(initial.cap ?? (hours ? 5 * 60 : 5), unit),
   );
   const [expiry, setExpiry] = useState(
     values?.carryOverExpiry ??
@@ -965,8 +1402,10 @@ function CarryOverFields({
   const [deficit, setDeficit] = useState(
     values ? values.deficitCarries !== undefined : initial.deficitCarries,
   );
-  const capDays = Number(cap);
-  const capShown = cap.trim() !== "" && Number.isFinite(capDays);
+  const capDays = amountOf(typedCap, unit);
+  const capShown =
+    (typedCap.value.trim() !== "" || typedCap.minutes.trim() !== "") &&
+    Number.isFinite(capDays);
   const rule: CarryOverRule = {
     cap: carries && capShown ? capDays : null,
     expiryMonths: carries && expiry !== "never" ? Number(expiry) : null,
@@ -987,30 +1426,38 @@ function CarryOverFields({
           checked={carries}
           onChange={(event) => setCarries(event.target.checked)}
         />
-        Unused days carry over
+        Unused {hours ? "hours" : "days"} carry over
       </label>
       {carries && (
         <div className="flex flex-wrap items-start gap-3">
-          <FormField
-            name="carryOverCap"
-            id={`${id}-cap`}
-            label="Most days carried over"
-            hint="In half days, from 0.5"
-            error={errors.carryOverCap}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                name="carryOverCap"
-                type="number"
-                min={0.5}
-                step={0.5}
-                className="w-24"
-                value={cap}
-                onChange={(event) => setCap(event.target.value)}
+          <div className="flex flex-col gap-1">
+            <FormField
+              name="carryOverCap"
+              id={`${id}-cap`}
+              label={hours ? "Most carried over" : "Most days carried over"}
+              hint={hours ? "Hours and minutes" : "In half days, from 0.5"}
+              error={errors.carryOverCap}
+            >
+              {(control) => (
+                <AmountInput
+                  control={control}
+                  name="carryOverCap"
+                  label={hours ? "Most carried over" : "Most days carried over"}
+                  unit={unit}
+                  typed={typedCap}
+                  onChange={setTypedCap}
+                />
+              )}
+            </FormField>
+            {suggestion && (
+              <Suggestion
+                unit={unit}
+                suggestion={suggestion}
+                withNote={false}
+                onUse={(amount) => setTypedCap(typedOf(amount, unit))}
               />
             )}
-          </FormField>
+          </div>
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor={`${id}-expiry`}
@@ -1042,8 +1489,8 @@ function CarryOverFields({
       )}
       {carries && capShown && capDays > allowance && (
         <p className="text-xs font-medium text-amber-700">
-          More than the Allowance of {daysText(allowance)}: allowed, but is it
-          meant?
+          More than the Allowance of {amountText(allowance, unit)}: allowed, but
+          is it meant?
         </p>
       )}
       <label className="flex items-center gap-2">
@@ -1056,7 +1503,9 @@ function CarryOverFields({
         />
         A deficit carries over too
       </label>
-      <p className="text-xs text-muted-foreground">{carryOverExample(rule)}</p>
+      <p className="text-xs text-muted-foreground">
+        {carryOverExample(rule, unit)}
+      </p>
     </fieldset>
   );
 }
@@ -1205,6 +1654,268 @@ function LeaveYearForm({
           </Button>
         )}
       </Buttons>
+    </fetcher.Form>
+  );
+}
+
+/**
+ * Sets how long `policy` makes each Working day of a Worker with no
+ * Working pattern, in hours and minutes. Below the Default, both left
+ * blank leave it to the layer above, which it says; the Default always
+ * has one. It says what saving Recounts.
+ */
+export function StandardDayDialog({
+  policy,
+  above,
+  typesInHours,
+  open,
+  onOpenChange,
+}: {
+  policy: NamedPolicy;
+  /** What the layers above make it, and which Policy says so. */
+  above: { minutes: number; from: NamedPolicy | undefined } | undefined;
+  /** The names of the Types the Policy's stack counts in hours. */
+  typesInHours: readonly string[];
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const close = () => onOpenChange(false);
+  const meaning =
+    "How long each Working day is for a Worker with no Working pattern.";
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Standard day in ${titleName(policy)}`}
+      description={
+        above
+          ? `${meaning} ${above.from?.name ?? "Default"} gives ${durationText(above.minutes)}.`
+          : meaning
+      }
+    >
+      {open && (
+        <StandardDayForm
+          minutes={policy.standardDay ?? undefined}
+          hint={
+            above
+              ? "Leave both blank to take the layer above’s"
+              : "More than 0, at most 24h"
+          }
+          effect={standardDayEffect(typesInHours)}
+          close={close}
+        />
+      )}
+    </FormDialog>
+  );
+}
+
+/** The form inside `StandardDayDialog`. */
+function StandardDayForm({
+  minutes,
+  hint,
+  effect,
+  close,
+}: {
+  /** The Policy's own Standard day, if it sets one. */
+  minutes: number | undefined;
+  hint: string;
+  effect: string;
+  close: () => void;
+}) {
+  const id = useId();
+  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const field = (name: "hours" | "minutes", label: string, value: string) => (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={`${id}-${name}`} className="text-sm font-medium">
+        {label}
+      </label>
+      <Input
+        id={`${id}-${name}`}
+        name={name}
+        type="number"
+        min={0}
+        max={name === "hours" ? 24 : 59}
+        className="w-20"
+        aria-invalid={errors.standardDay ? true : undefined}
+        aria-describedby={`${id}-hint`}
+        defaultValue={values?.[name] ?? value}
+      />
+    </div>
+  );
+  return (
+    <fetcher.Form
+      method="post"
+      // The action is the authority, its errors shown by the fields.
+      noValidate
+      aria-label="Standard day"
+      className="flex flex-col gap-4"
+    >
+      <input type="hidden" name="intent" value="set-standard-day" />
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-medium">Standard day</legend>
+        <div className="flex items-start gap-3">
+          {field(
+            "hours",
+            "Hours",
+            minutes === undefined ? "" : String(Math.floor(minutes / 60)),
+          )}
+          {field(
+            "minutes",
+            "Minutes",
+            minutes === undefined ? "" : String(minutes % 60),
+          )}
+        </div>
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          {hint}
+        </p>
+        {errors.standardDay && (
+          <p className="text-xs font-medium text-destructive">
+            {errors.standardDay}
+          </p>
+        )}
+      </fieldset>
+      <p className="text-xs text-muted-foreground">{effect}</p>
+      <FormError>{errors.form}</FormError>
+      <Buttons saving={saving} onCancel={close} />
+    </fetcher.Form>
+  );
+}
+
+/**
+ * Sets what `policy` takes as full-time, days a week and hours a week
+ * together, which Working patterns are measured against to pro-rate an
+ * Allowance. Both blank leave it to the layer above, or, where none sets
+ * it, the Working week × Standard day.
+ */
+export function FullTimeWeekDialog({
+  policy,
+  above,
+  open,
+  onOpenChange,
+}: {
+  policy: NamedPolicy;
+  /**
+   * What the layers above make it, the Policy that says so, and their
+   * Standard day, for the Working week × Standard day where none does.
+   */
+  above:
+    | {
+        fullTimeWeek: FullTimeWeek | null;
+        from: NamedPolicy | undefined;
+        standardDay: number;
+      }
+    | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const close = () => onOpenChange(false);
+  const meaning =
+    "What a Working pattern is measured against to pro-rate an Allowance: days a week for Types counted in days, hours a week for those in hours.";
+  return (
+    <FormDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={`Full-time week in ${titleName(policy)}`}
+      description={
+        above
+          ? `${meaning} ${
+              above.from
+                ? `${above.from.name} gives ${fullTimeWeekText(above.fullTimeWeek, above.standardDay)}.`
+                : `Unset, it’s the ${fullTimeWeekText(null, above.standardDay)}.`
+            }`
+          : `${meaning} Unset, it’s each Country’s Working week × the Standard day.`
+      }
+    >
+      {open && (
+        <FullTimeWeekForm fullTimeWeek={policy.fullTimeWeek} close={close} />
+      )}
+    </FormDialog>
+  );
+}
+
+/** The form inside `FullTimeWeekDialog`. */
+function FullTimeWeekForm({
+  fullTimeWeek,
+  close,
+}: {
+  /** The Policy's own Full-time week, if it sets one. */
+  fullTimeWeek: FullTimeWeek | null;
+  close: () => void;
+}) {
+  const id = useId();
+  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const field = (
+    name: "days" | "hours" | "minutes",
+    label: string,
+    max: number,
+    value: string,
+  ) => (
+    <div className="flex flex-col gap-1.5">
+      <label htmlFor={`${id}-${name}`} className="text-sm font-medium">
+        {label}
+      </label>
+      <Input
+        id={`${id}-${name}`}
+        name={name}
+        type="number"
+        min={0}
+        max={max}
+        className="w-20"
+        aria-invalid={errors.fullTimeWeek ? true : undefined}
+        aria-describedby={`${id}-hint`}
+        defaultValue={values?.[name] ?? value}
+      />
+    </div>
+  );
+  const given = (of: (week: FullTimeWeek) => number) =>
+    fullTimeWeek ? String(of(fullTimeWeek)) : "";
+  return (
+    <fetcher.Form
+      method="post"
+      // The action is the authority, its errors shown by the fields.
+      noValidate
+      aria-label="Full-time week"
+      className="flex flex-col gap-4"
+    >
+      <input type="hidden" name="intent" value="set-full-time-week" />
+      <fieldset className="flex flex-col gap-1.5">
+        <legend className="mb-1.5 text-sm font-medium">Full-time week</legend>
+        <div className="flex items-start gap-3">
+          {field(
+            "days",
+            "Days a week",
+            7,
+            given(({ days }) => days),
+          )}
+          {field(
+            "hours",
+            "Hours",
+            168,
+            given(({ minutes }) => Math.floor(minutes / 60)),
+          )}
+          {field(
+            "minutes",
+            "Minutes",
+            59,
+            given(({ minutes }) => minutes % 60),
+          )}
+        </div>
+        <p id={`${id}-hint`} className="text-xs text-muted-foreground">
+          1 to 7 days, and the hours a week they come to. Leave all blank to
+          take the layer above’s.
+        </p>
+        {errors.fullTimeWeek && (
+          <p className="text-xs font-medium text-destructive">
+            {errors.fullTimeWeek}
+          </p>
+        )}
+      </fieldset>
+      <p className="text-xs text-muted-foreground">
+        Allowances pro-rated by Working pattern move at once; nothing already
+        counted changes.
+      </p>
+      <FormError>{errors.form}</FormError>
+      <Buttons saving={saving} onCancel={close} />
     </fetcher.Form>
   );
 }
@@ -1625,6 +2336,7 @@ export function ProtectedDaysDialog({
         <ProtectedDaysForm
           type={type}
           settings={settings}
+          inherited={above && countsInHours(above.settings) ? "hours" : "days"}
           protectedBy={perYear.carryOver.protectedBy}
           types={types}
           note={note}
@@ -1638,6 +2350,7 @@ export function ProtectedDaysDialog({
 function ProtectedDaysForm({
   type,
   settings,
+  inherited,
   protectedBy,
   types,
   note,
@@ -1645,6 +2358,8 @@ function ProtectedDaysForm({
 }: {
   type: Type;
   settings: TypeSettings;
+  /** The unit the layers above come to, which its amounts are in if it leaves its own to them. */
+  inherited: DayUnit;
   protectedBy: readonly Protector[];
   types: Type[];
   note: string | undefined;
@@ -1672,7 +2387,7 @@ function ProtectedDaysForm({
       other.id !== type.id && (!other.archived || other.id in expiries),
   );
   // The Type's other settings, sent whole as they are.
-  const rest = Object.entries(settingsValues(settings)).filter(
+  const rest = Object.entries(settingsValues(settings, inherited)).filter(
     ([field]) => !field.startsWith(protectorField("")),
   );
   return (

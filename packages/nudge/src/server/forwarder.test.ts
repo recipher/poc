@@ -171,6 +171,46 @@ describe("forwardedNudge", () => {
     ).toEqual({ app: "time", nudge: { kind: "worker", id: workerId } });
   });
 
+  const workingPatternEvent = (
+    detailType: string,
+    workingPattern: Record<string, unknown>,
+  ) => ({
+    source: "poc.time",
+    "detail-type": detailType,
+    detail: {
+      id: "01JEVENT00000000000000000P",
+      workingPattern,
+      recounted: 0,
+    },
+  });
+
+  it("nudges Time's pages about the Worker whose Working pattern an Event announces", () => {
+    for (const detailType of [
+      "Working pattern added",
+      "Working pattern changed",
+      "Working pattern removed",
+    ]) {
+      expect(
+        forwardedNudge(
+          workingPatternEvent(detailType, {
+            id: "01JPATTERN0000000000000000",
+            workerId,
+          }),
+        ),
+      ).toEqual({ app: "time", nudge: { kind: "worker", id: workerId } });
+    }
+  });
+
+  it("nudges nobody about a Working pattern Event with no Worker", () => {
+    expect(
+      forwardedNudge(
+        workingPatternEvent("Working pattern added", {
+          id: "01JPATTERN0000000000000000",
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
   it("nudges nobody about a Timesheet day changed with no Worker", () => {
     expect(
       forwardedNudge(timesheetDayChanged({ date: "2027-03-03" })),

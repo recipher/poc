@@ -360,8 +360,8 @@ describe("a Holiday Country-year", () => {
       kind: "edited",
       by: system,
       reason: "Holiday changed",
-      before: { days: 5 },
-      after: { days: 4 },
+      before: { days: 5, minutes: 2400 },
+      after: { days: 4, minutes: 1920 },
     });
     expect(await announced()).toEqual([
       {
@@ -370,12 +370,13 @@ describe("a Holiday Country-year", () => {
         detail: expect.objectContaining({
           by: system,
           reason: "Holiday changed",
-          before: { days: 5 },
+          before: { days: 5, minutes: 2400 },
           typeName: "Annual leave",
           timeOff: expect.objectContaining({
             id: leave.id,
             state: "requested",
             days: 4,
+            minutes: 1920,
             version: 2,
           }),
         }),
@@ -401,6 +402,43 @@ describe("a Holiday Country-year", () => {
       ["2026-07-07", 1],
       ["2026-07-08", 1],
       ["2026-07-10", 1],
+    ]);
+  });
+
+  it("rewrites both figures of the days to come, minutes too, even on rows the server a deploy behind wrote", async () => {
+    const ada = await heldWorker({ country: "MK" });
+    // Monday 6 in the afternoon to Friday 10 July.
+    const leave = await asked(ada.id, "2026-07-06", "2026-07-10", annual.id, {
+      startsAfternoon: true,
+    });
+    // As the server a deploy behind wrote them: with no minutes.
+    await owner
+      .updateTable("timeOffDays")
+      .set({ minutes: null })
+      .where("timeOffId", "=", leave.id)
+      .execute();
+
+    await receiveHolidays("MK", 2026, 1, [holiday("2026-07-08")]);
+
+    expect(
+      await db
+        .selectFrom("timeOffDays")
+        .select(["date", "amount", "minutes"])
+        .where("timeOffId", "=", leave.id)
+        .orderBy("date")
+        .execute(),
+    ).toEqual([
+      { date: "2026-07-06", amount: "0.5", minutes: 240 },
+      { date: "2026-07-07", amount: "1.0", minutes: 480 },
+      { date: "2026-07-09", amount: "1.0", minutes: 480 },
+      { date: "2026-07-10", amount: "1.0", minutes: 480 },
+    ]);
+    expect(await announced()).toEqual([
+      expect.objectContaining({
+        detail: expect.objectContaining({
+          timeOff: expect.objectContaining({ days: 3.5, minutes: 1680 }),
+        }),
+      }),
     ]);
   });
 
@@ -464,7 +502,7 @@ describe("a Holiday Country-year", () => {
       expect.anything(),
       expect.objectContaining({
         reason: "Holiday changed",
-        after: { days: 3 },
+        after: { days: 3, minutes: 1440 },
       }),
     ]);
   });
@@ -550,8 +588,8 @@ describe("a Legal Entity's Closures and Worked Holidays", () => {
       kind: "edited",
       by: system,
       reason: "Closure changed",
-      before: { days: 5 },
-      after: { days: 4 },
+      before: { days: 5, minutes: 2400 },
+      after: { days: 4, minutes: 1920 },
     });
     expect(await announced()).toEqual([
       expect.objectContaining({
@@ -589,15 +627,17 @@ describe("a Legal Entity's Closures and Worked Holidays", () => {
         after,
       })),
     ).toEqual([
-      { reason: "Worked Holiday changed", after: { days: 5 } },
-      { reason: "Closure changed", after: { days: 4 } },
+      { reason: "Worked Holiday changed", after: { days: 5, minutes: 2400 } },
+      { reason: "Closure changed", after: { days: 4, minutes: 1920 } },
     ]);
     expect(
       (await changesOf(away.id)).slice(1).map(({ reason, after }) => ({
         reason,
         after,
       })),
-    ).toEqual([{ reason: "Closure changed", after: { days: 3 } }]);
+    ).toEqual([
+      { reason: "Closure changed", after: { days: 3, minutes: 1440 } },
+    ]);
   });
 
   it("fills the Copy and Recounts from an announced Event at a higher version; a repeat, an older one or a renamed Closure changes nothing", async () => {
@@ -719,8 +759,16 @@ describe("a Legal Entity Archived then restored, or moving Country", () => {
         after,
       })),
     ).toEqual([
-      { by: system, reason: "Legal Entity archived", after: { days: 4 } },
-      { by: system, reason: "Legal Entity restored", after: { days: 3 } },
+      {
+        by: system,
+        reason: "Legal Entity archived",
+        after: { days: 4, minutes: 1920 },
+      },
+      {
+        by: system,
+        reason: "Legal Entity restored",
+        after: { days: 3, minutes: 1440 },
+      },
     ]);
     expect(await announced()).toEqual(
       ["Legal Entity archived", "Legal Entity restored"].map((reason) =>
@@ -748,8 +796,8 @@ describe("a Legal Entity Archived then restored, or moving Country", () => {
     expect((await changesOf(leave.id))[1]).toMatchObject({
       by: system,
       reason: "Legal Entity’s Country changed",
-      before: { days: 4 },
-      after: { days: 5 },
+      before: { days: 4, minutes: 1920 },
+      after: { days: 5, minutes: 2400 },
     });
   });
 });
@@ -839,8 +887,8 @@ describe("whose Legal Entity's dates a Worker's days take", () => {
 
     expect((await changesOf(leave.id))[1]).toMatchObject({
       reason: "Closure changed",
-      before: { days: 4 },
-      after: { days: 3 },
+      before: { days: 4, minutes: 1920 },
+      after: { days: 3, minutes: 1440 },
     });
   });
 });
@@ -905,7 +953,10 @@ describe("a Worker moving", () => {
 
       expect(await changesOf(leave.id)).toEqual([
         expect.anything(),
-        expect.objectContaining({ reason: cause, after: { days: 5 } }),
+        expect.objectContaining({
+          reason: cause,
+          after: { days: 5, minutes: 2400 },
+        }),
       ]);
     },
   );
@@ -939,7 +990,7 @@ describe("a Worker moving", () => {
       expect.anything(),
       expect.objectContaining({
         reason: "Account changed",
-        after: { days: 5 },
+        after: { days: 5, minutes: 2400 },
       }),
     ]);
   });
@@ -983,8 +1034,8 @@ describe("a Worker moving Pay group", () => {
         kind: "edited",
         by: system,
         reason: "Pay group changed",
-        before: { days: 5 },
-        after: { days: 4 },
+        before: { days: 5, minutes: 2400 },
+        after: { days: 4, minutes: 1920 },
       }),
     ]);
     expect(await daysOf(leave.id)).toHaveLength(4);
@@ -1036,8 +1087,16 @@ describe("a Pay group Archived then restored", () => {
         after,
       })),
     ).toEqual([
-      { by: system, reason: "Pay group archived", after: { days: 4 } },
-      { by: system, reason: "Pay group restored", after: { days: 3 } },
+      {
+        by: system,
+        reason: "Pay group archived",
+        after: { days: 4, minutes: 1920 },
+      },
+      {
+        by: system,
+        reason: "Pay group restored",
+        after: { days: 3, minutes: 1440 },
+      },
     ]);
     expect(await announced()).toEqual(
       ["Pay group archived", "Pay group restored"].map((reason) =>

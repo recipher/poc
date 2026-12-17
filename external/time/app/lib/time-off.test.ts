@@ -7,6 +7,7 @@ import {
   countTimeOff,
   countTimeOffIn,
   earliestFirstDay,
+  halfDayMinutes,
   halvesOn,
   mayBeOpen,
   outsideEmployment,
@@ -50,11 +51,11 @@ describe("counting Time off", () => {
 
     expect(counted.total).toBe(5);
     expect(counted.days).toEqual([
-      { date: "2026-12-14", amount: 1 },
-      { date: "2026-12-15", amount: 1 },
-      { date: "2026-12-16", amount: 1 },
-      { date: "2026-12-17", amount: 1 },
-      { date: "2026-12-18", amount: 1 },
+      { date: "2026-12-14", amount: 1, minutes: 480 },
+      { date: "2026-12-15", amount: 1, minutes: 480 },
+      { date: "2026-12-16", amount: 1, minutes: 480 },
+      { date: "2026-12-17", amount: 1, minutes: 480 },
+      { date: "2026-12-18", amount: 1, minutes: 480 },
     ]);
   });
 
@@ -83,9 +84,9 @@ describe("counting Time off", () => {
     );
 
     expect(counted.days).toEqual([
-      { date: "2026-12-14", amount: 0.5 },
-      { date: "2026-12-15", amount: 1 },
-      { date: "2026-12-16", amount: 0.5 },
+      { date: "2026-12-14", amount: 0.5, minutes: 240 },
+      { date: "2026-12-15", amount: 1, minutes: 480 },
+      { date: "2026-12-16", amount: 0.5, minutes: 240 },
     ]);
     expect(counted.total).toBe(2);
   });
@@ -99,7 +100,9 @@ describe("counting Time off", () => {
       span("2026-12-15", "2026-12-15", halves),
     );
 
-    expect(counted.days).toEqual([{ date: "2026-12-15", amount: 0.5 }]);
+    expect(counted.days).toEqual([
+      { date: "2026-12-15", amount: 0.5, minutes: 240 },
+    ]);
   });
 
   it("counts a Half day on a day that isn't a Working day as nothing", () => {
@@ -125,6 +128,16 @@ describe("counting Time off", () => {
     const counted = countTimeOff(calendar, span("2026-12-18", "2026-12-19"));
 
     expect(passedOverText(counted.passedOver)).toBe("1 weekend day");
+  });
+});
+
+describe("splitting a day's length into its halves", () => {
+  it("gives each half an even day's half", () => {
+    expect(halfDayMinutes(480)).toEqual({ morning: 240, afternoon: 240 });
+  });
+
+  it("gives the morning any odd minute, so the halves add up to the day", () => {
+    expect(halfDayMinutes(451)).toEqual({ morning: 226, afternoon: 225 });
   });
 });
 
@@ -242,9 +255,9 @@ describe("the days a change of dates counts", () => {
     // Counted when Christmas Eve was a Working day; it's a Closure now.
     const before = span("2026-12-21", "2026-12-23");
     const counted = [
-      { date: "2026-12-21", amount: 1 },
-      { date: "2026-12-22", amount: 1 },
-      { date: "2026-12-23", amount: 1 },
+      { date: "2026-12-21", amount: 1, minutes: 480 },
+      { date: "2026-12-22", amount: 1, minutes: 480 },
+      { date: "2026-12-23", amount: 1, minutes: 480 },
     ];
 
     const corrected = correctedDays(
@@ -256,9 +269,9 @@ describe("the days a change of dates counts", () => {
 
     expect(corrected).toEqual({
       days: [
-        { date: "2026-12-22", amount: 1 },
-        { date: "2026-12-23", amount: 1 },
-        { date: "2026-12-29", amount: 1 },
+        { date: "2026-12-22", amount: 1, minutes: 480 },
+        { date: "2026-12-23", amount: 1, minutes: 480 },
+        { date: "2026-12-29", amount: 1, minutes: 480 },
       ],
       total: 3,
     });
@@ -268,9 +281,9 @@ describe("the days a change of dates counts", () => {
     const corrected = correctedDays(
       span("2026-12-21", "2026-12-23"),
       [
-        { date: "2026-12-21", amount: 1 },
-        { date: "2026-12-22", amount: 1 },
-        { date: "2026-12-23", amount: 1 },
+        { date: "2026-12-21", amount: 1, minutes: 480 },
+        { date: "2026-12-22", amount: 1, minutes: 480 },
+        { date: "2026-12-23", amount: 1, minutes: 480 },
       ],
       span("2026-12-21", "2026-12-22", { endsMorning: true }),
       calendar,
@@ -278,8 +291,8 @@ describe("the days a change of dates counts", () => {
 
     expect(corrected).toEqual({
       days: [
-        { date: "2026-12-21", amount: 1 },
-        { date: "2026-12-22", amount: 0.5 },
+        { date: "2026-12-21", amount: 1, minutes: 480 },
+        { date: "2026-12-22", amount: 0.5, minutes: 240 },
       ],
       total: 1.5,
     });
@@ -298,9 +311,9 @@ describe("counting Open Absence", () => {
       ),
     ).toEqual({
       days: [
-        { date: "2026-12-14", amount: 0.5 },
-        { date: "2026-12-15", amount: 1 },
-        { date: "2026-12-16", amount: 1 },
+        { date: "2026-12-14", amount: 0.5, minutes: 240 },
+        { date: "2026-12-15", amount: 1, minutes: 480 },
+        { date: "2026-12-16", amount: 1, minutes: 480 },
       ],
       total: 2.5,
     });
@@ -319,9 +332,9 @@ describe("counting Open Absence", () => {
 
     expect(counted).toEqual({
       days: [
-        { date: "2026-12-14", amount: 1 },
-        { date: "2026-12-16", amount: 0.5 },
-        { date: "2026-12-17", amount: 1 },
+        { date: "2026-12-14", amount: 1, minutes: 480 },
+        { date: "2026-12-16", amount: 0.5, minutes: 240 },
+        { date: "2026-12-17", amount: 1, minutes: 480 },
       ],
       total: 2.5,
     });

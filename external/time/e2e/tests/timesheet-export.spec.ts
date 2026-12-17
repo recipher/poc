@@ -50,7 +50,7 @@ test("downloads one Worker's CSV, with its Stretch, Not worked, Missing and Chan
   );
   const [header, ...lines] = text.split("\r\n").filter(Boolean);
   expect(header).toBe(
-    "Worker,Worker reference,Account,Date,Start,End,Ends next day,Minutes worked,Day status,Time off,Changed",
+    "Worker,Worker reference,Account,Date,Start,End,Ends next day,Minutes worked,Day minutes worked,Expected minutes,Day status,Time off,Changed",
   );
   const rows = lines.map((line) => line.split(","));
 
@@ -61,7 +61,7 @@ test("downloads one Worker's CSV, with its Stretch, Not worked, Missing and Chan
   expect(rows.every(([, , , date]) => date! >= "2026-05-18")).toBe(true);
 
   const withStatus = (status: string) =>
-    rows.filter((row) => row[8] === status);
+    rows.filter((row) => row[10] === status);
   // A Stretch, and the night shift ending the next day.
   expect(withStatus("Recorded")).toContainEqual(
     expect.arrayContaining(["08:30", "17:00", "No", "510", "Recorded"]),
@@ -71,19 +71,20 @@ test("downloads one Worker's CSV, with its Stretch, Not worked, Missing and Chan
   );
   // A day Not worked.
   expect(withStatus("Not worked")).toHaveLength(1);
-  expect(withStatus("Not worked")[0]!.slice(4, 8)).toEqual(["", "", "", "0"]);
+  expect(withStatus("Not worked")[0]!.slice(4, 9)).toEqual([
+    "",
+    "",
+    "",
+    "0",
+    "0",
+  ]);
   // The three Missing days, as the page lists them.
   expect(withStatus("Missing")).toHaveLength(3);
   // The Owner's Correction, which left at 14:00: Changed.
-  const changed = rows.filter((row) => row[10] === "Yes");
+  const changed = rows.filter((row) => row[12] === "Yes");
   expect(changed).toHaveLength(1);
-  expect(changed[0]!.slice(4, 9)).toEqual([
-    "08:30",
-    "14:00",
-    "No",
-    "330",
-    "Recorded",
-  ]);
+  expect(changed[0]!.slice(4, 8)).toEqual(["08:30", "14:00", "No", "330"]);
+  expect(changed[0]![10]).toBe("Recorded");
 });
 
 test.describe(`${users.tom.name}, the Owner of ${accountOwnerOf.name}`, () => {
@@ -134,7 +135,7 @@ test.describe(`${users.tom.name}, the Owner of ${accountOwnerOf.name}`, () => {
     // Callum Reid, Archived, his Timesheet Off since he recorded last week.
     const callums = rows.filter(([name]) => name === archivedWorker.name);
     expect(callums.length).toBeGreaterThan(0);
-    expect(callums.every((row) => row[8] === "Recorded")).toBe(true);
+    expect(callums.every((row) => row[10] === "Recorded")).toBe(true);
     // None from another Account: Sanne Visser is Acme Construction's.
     expect(rows.some(([name]) => name === users.sanne.name)).toBe(false);
   });

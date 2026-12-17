@@ -1515,7 +1515,7 @@ describe("deciding and recording with carried days", () => {
     fireEvent.click(screen.getByLabelText(/^Monday 16 March 2026:/));
     fireEvent.click(screen.getByLabelText(/^Tuesday 17 March 2026:/));
     const form = within(await screen.findByRole("form", { name: "Time off" }));
-    await chooseOption(form, "Type", "Annual leave");
+    await chooseOption(form, "Type", /^Annual leave \(in /);
     const counts = form.getByRole("region", { name: "What it counts" });
     expect(counts).toHaveTextContent(
       "2 from carried over (use by 31 Mar): 3 → 1 left",
@@ -1765,7 +1765,7 @@ describe("recording, correcting, cancelling and ending", () => {
     expect(form.getByRole("combobox", { name: "Type" })).toHaveTextContent(
       "Sickness",
     );
-    await chooseOption(form, "Type", "Annual leave");
+    await chooseOption(form, "Type", /^Annual leave \(in /);
     const counts = form.getByRole("region", { name: "What it counts" });
     expect(counts).toHaveTextContent("Counts 2 days");
     expect(counts).toHaveTextContent(
@@ -2313,7 +2313,7 @@ describe("deciding a request for an Arrival", () => {
       await (await page()).findByRole("button", { name: "Record time off" }),
     );
     const form = within(await screen.findByRole("form", { name: "Time off" }));
-    await chooseOption(form, "Type", "Paternity leave");
+    await chooseOption(form, "Type", /^Paternity leave \(in /);
     fireEvent.click(
       within(form.getByRole("group", { name: "Which Arrival?" })).getByRole(
         "radio",
@@ -2537,5 +2537,57 @@ describe("putting an Arrival right as an Approver", () => {
         .where("id", "=", aoife.id)
         .execute();
     }
+  });
+});
+
+describe("a Worker's Balance in hours in Team", () => {
+  it("sums the counted days' minutes, in hours and minutes", async () => {
+    const rafael = worker("Rafael Almonte");
+    const added = await policies.addType({
+      name: "Team hourly leave",
+      family: "leave",
+    });
+    if (!added.ok) throw new Error("Team hourly leave was refused");
+    const country = await policies.addPolicy("DO", null);
+    if (!country.ok) throw new Error("Dominican Republic was refused");
+    await policies.setPolicyType(country.value.id, added.value.id, {
+      approval: false,
+      backdating: "unlimited",
+      counting: {
+        per: "leaveYear",
+        unit: "hours",
+        allowance: 75 * 60 + 34,
+        carryOver: noCarryOver,
+      },
+    });
+    // Monday 1 June, gone, and Tuesday 2 in the morning: 8h and 4h.
+    const asked = await timeOff.addTimeOff(
+      {
+        workerId: rafael.id,
+        typeId: added.value.id,
+        firstDay: "2026-06-01",
+        lastDay: "2026-06-02",
+        startsAfternoon: false,
+        endsMorning: true,
+      },
+      "2026-06-15",
+    );
+    expect(asked.ok).toBe(true);
+
+    renderAt(`/team/${rafael.id}/2026`, data, {
+      ...approverOf(rafael.id),
+      today: "2026-06-15",
+    });
+
+    const balance = within(
+      within(await screen.findByRole("region", { name: "Balances" }))
+        .getByText("Team hourly leave")
+        .closest("li")!,
+    );
+    expect(balance.getByText("63h 34m left")).toBeVisible();
+    expect(balance.getByText("of 75h 34m")).toBeVisible();
+    expect(
+      balance.getByText("12h taken · 0h booked · 0h awaiting a decision"),
+    ).toBeVisible();
   });
 });

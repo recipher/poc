@@ -10,7 +10,9 @@ import type {
   BackdatingKind,
   Family,
   HolidaysKind,
+  StoredArrivalUnit,
   TimesheetState,
+  Unit,
   WindowCloseUnit,
 } from "../app/lib/policies.ts";
 import type { TimeOffState } from "../app/lib/time-off.ts";
@@ -55,18 +57,21 @@ export interface AccountCopies {
 }
 
 export interface Adjustments {
-  days: Numeric;
+  days: Numeric | null;
   id: string;
   leaveYearStart: string;
   madeAt: Generated<Timestamp>;
   madeBy: Author;
+  minutes: number | null;
   reason: string;
   typeId: string;
+  unit: Generated<string>;
   workerId: string;
 }
 
 export interface ArrivalAdjustments {
   amount: Numeric | null;
+  amountMinutes: number | null;
   arrivalId: string;
   extensionDays: number | null;
   id: string;
@@ -74,6 +79,7 @@ export interface ArrivalAdjustments {
   madeBy: Author;
   reason: string;
   typeId: string;
+  unit: Generated<string>;
 }
 
 export interface Arrivals {
@@ -92,7 +98,9 @@ export interface Arrivals {
 
 export interface ArrivalTypes {
   allowance: Numeric | null;
+  allowanceMinutes: number | null;
   allowanceSeveral: Numeric | null;
+  allowanceSeveralMinutes: number | null;
   arrivalId: string;
   fixedAt: Generated<Timestamp>;
   mostBlocks: number | null;
@@ -111,30 +119,40 @@ export interface CarryOverProtectedDays {
   carryOverId: string;
   covered: Numeric | null;
   coveredInWeeks: Numeric | null;
-  days: Numeric;
+  coveredInWeeksMinutes: number | null;
+  coveredMinutes: number | null;
+  days: Numeric | null;
   expiryMonths: number | null;
   id: string;
+  minutes: number | null;
   passing: boolean;
   protectorTypeId: string;
   remindedAt: Timestamp | null;
+  unit: Generated<string>;
   useBy: string | null;
 }
 
 export interface CarryOvers {
-  allowance: Numeric;
+  allowance: Numeric | null;
+  allowanceMinutes: number | null;
   anchor: string;
   cap: Numeric | null;
-  days: Numeric;
+  capMinutes: number | null;
+  days: Numeric | null;
   deficitCarries: boolean;
   expiryMonths: number | null;
   fixedAt: Timestamp | null;
   floatingHolidays: number | null;
   id: string;
-  leftOver: Numeric;
+  leftOver: Numeric | null;
+  leftOverMinutes: number | null;
   madeAt: Generated<Timestamp>;
-  protectedDays: Generated<Numeric>;
+  minutes: number | null;
+  protectedDays: Generated<Numeric | null>;
+  protectedMinutes: number | null;
   remindedAt: Timestamp | null;
   typeId: string;
+  unit: Generated<string>;
   version: Generated<number>;
   workerId: string;
   yearFirstDay: string;
@@ -201,12 +219,15 @@ export interface Policies {
   country: Country | null;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
+  fullTimeWeekDays: number | null;
+  fullTimeWeekMinutes: number | null;
   holidays: HolidaysKind | null;
   holidaysTypeId: string | null;
   id: string;
   leaveYearDay: number | null;
   leaveYearMonth: number | null;
   removed: Generated<boolean>;
+  standardDayMinutes: number | null;
   timesheet: TimesheetState | null;
   timesheetFrom: string | null;
   updatedAt: Generated<Timestamp>;
@@ -223,19 +244,25 @@ export interface PolicyTypeProtectors {
 
 export interface PolicyTypes {
   allowance: Numeric | null;
+  allowanceMinutes: number | null;
   approval: boolean | null;
   arrivalAllowance: Numeric | null;
+  arrivalAllowanceMinutes: number | null;
   arrivalAllowanceSeveral: Numeric | null;
-  arrivalUnit: ArrivalUnit | null;
+  arrivalAllowanceSeveralMinutes: number | null;
+  arrivalUnit: StoredArrivalUnit | null;
   backdating: BackdatingKind | null;
   backdatingDays: number | null;
   carryOverCap: Numeric | null;
+  carryOverCapMinutes: number | null;
   carryOverDeficit: Generated<boolean>;
   carryOverExpiryMonths: number | null;
   counts: boolean | null;
   mostBlocks: number | null;
   policyId: string;
+  proRate: boolean | null;
   typeId: string;
+  unit: Unit | null;
   windowCloses: number | null;
   windowClosesUnit: WindowCloseUnit | null;
   windowOpensWeeks: number | null;
@@ -264,6 +291,7 @@ export interface TimeOff {
 export interface TimeOffDays {
   amount: Numeric;
   date: string;
+  minutes: number | null;
   timeOffId: string;
 }
 
@@ -316,6 +344,19 @@ export interface WorkerCopies {
   version: number;
 }
 
+export interface WorkingPatterns {
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  fromDate: string;
+  id: string;
+  minutes: number[];
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
+  weeks: number;
+  workerId: string;
+}
+
 export interface WorkingWeekCopies {
   country: string;
   days: ColumnType<IsoWeekday[], number[], number[]>;
@@ -348,5 +389,6 @@ export interface DB {
   timesheetReminders: TimesheetReminders;
   types: Types;
   workerCopies: WorkerCopies;
+  workingPatterns: WorkingPatterns;
   workingWeekCopies: WorkingWeekCopies;
 }

@@ -30,7 +30,7 @@ import {
 import { countedText } from "../lib/units";
 import { type Balance, leavesOf, leavesText } from "../lib/balances";
 import { addDays, dayNumber, isIsoDate, shortDayText } from "../lib/days";
-import { daysText, families, familyNames } from "../lib/policies";
+import { families, familyNames } from "../lib/policies";
 import {
   countTimeOffIn,
   type EmployedDays,
@@ -47,12 +47,15 @@ import {
   arrivalFactsOf,
   emptyArrival,
   newArrivalChoice,
+  offeredTypeText,
   type OfferedType,
   type TimeOffField,
   type TimeOffFormResult,
 } from "../lib/time-off-forms";
 import type { WorkingCalendar } from "../lib/working-days";
+import { columnDaysOf, spanDaysOf } from "../lib/day-lengths";
 import { NewArrivalFields, WhichArrival, WhoSees } from "./arrival-fields";
+import { DayColumns } from "./day-columns";
 
 /** The days a form is for, as the calendar or its pickers give them. */
 export interface TimeOffDraft {
@@ -241,8 +244,18 @@ export function TimeOffForm({
           window,
         })
       : undefined;
-  const countedWords = (total: number) =>
-    setting ? countedText(total, setting.unit) : daysText(total);
+  // What it counts in: an Arrival's fixed unit, else its Type's.
+  const unit = setting?.unit ?? type?.unit ?? "days";
+  const countedWords = (total: number) => countedText(total, unit);
+  const total =
+    counted &&
+    (unit === "hours"
+      ? counted.days.reduce((sum, { minutes }) => sum + minutes, 0)
+      : counted.total);
+  const columns =
+    counted && span && !inWeeks && !open
+      ? columnDaysOf(calendar, spanDaysOf(calendar, span, counted.days))
+      : undefined;
   /** The last day `n` weeks from the first day fill in. */
   const fromWeeks = (first: string, n: string) =>
     Number(n) > 0 && isIsoDate(first) ? addDays(first, 7 * Number(n) - 1) : "";
@@ -360,7 +373,7 @@ export function TimeOffForm({
                   <SelectLabel>{familyNames[family]}</SelectLabel>
                   {ofFamily.map((type) => (
                     <SelectItem key={type.id} value={type.id}>
-                      {type.name}
+                      {offeredTypeText(type)}
                     </SelectItem>
                   ))}
                 </SelectGroup>
@@ -478,13 +491,20 @@ export function TimeOffForm({
         ) : counted ? (
           <>
             <p>
-              Counts <strong>{countedWords(counted.total)}</strong>
+              Counts <strong>{countedWords(total ?? 0)}</strong>
               {inWeeks
                 ? ", weekends and Holidays included"
                 : open
                   ? ` so far, growing each Working day until ${recordingFor === undefined ? "you end it" : "it’s ended"}`
                   : counted.total === 0 && ": it has no Working days"}
             </p>
+            {columns && type && (
+              <DayColumns
+                days={columns}
+                unit={unit}
+                colour={type.colour ?? 0}
+              />
+            )}
             {passedOver && (
               <p className="text-muted-foreground">Not counted: {passedOver}</p>
             )}

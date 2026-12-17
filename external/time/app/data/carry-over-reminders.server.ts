@@ -25,13 +25,15 @@ import { addDays } from "../lib/days.ts";
 import {
   effectivePolicy,
   type EffectivePolicy,
+  proRateByOf,
 } from "../lib/effective-policy.ts";
 import { floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
-import { byCounting } from "../lib/policies.ts";
+import { byCounting, type DayUnit } from "../lib/policies.ts";
 import { yearUsesOf } from "../lib/protected-days.ts";
 import {
   announcesNothing,
+  averageDaysOf,
   eachApart,
   readCarryOvers,
 } from "./carry-overs.server.ts";
@@ -41,6 +43,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { passingOf } from "./protected-days.server.ts";
 import { lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
+import { dayInUnit } from "../lib/units.ts";
 
 /** A Worker as a reminder reads them, with their Effective Policy today. */
 interface RemindedWorker {
@@ -111,7 +114,12 @@ export async function remindCarryOvers(
         .as("accountArchived"),
     ])
     .where("carryOvers.remindedAt", "is", null)
-    .where("carryOvers.days", ">", sql<string>`0`)
+    .where((eb) =>
+      eb.or([
+        eb("carryOvers.days", ">", sql<string>`0`),
+        eb("carryOvers.minutes", ">", 0),
+      ]),
+    )
     .where("carryOvers.expiryMonths", "is not", null)
     // Days carried last at most 11 months into the year they count in.
     .where("carryOvers.anchor", "<=", today)
@@ -146,6 +154,7 @@ export async function remindCarryOvers(
       "protector.name as protectorName",
       "part.useBy",
       "part.days",
+      "part.minutes",
       "part.remindedAt",
       ...workerColumns,
       eb.fn
@@ -222,7 +231,7 @@ export async function remindCarryOvers(
   for (const chain of chains.values()) {
     if (chain.some(({ remindedAt }) => remindedAt !== null)) continue;
     const latest = chain.at(-1)!;
-    if (Number(latest.days) <= 0) continue;
+    if (Number(latest.days ?? latest.minutes ?? 0) <= 0) continue;
     const worker = counting(latest);
     if (!worker) continue;
     due.push({
@@ -282,7 +291,7 @@ async function remindCarryOver(
         .where("id", "=", candidate.carryOverId)
         .execute();
   if (chain.some(({ remindedAt }) => remindedAt !== null)) return false;
-  const unused = await unusedOf(trx, candidate, today);
+  const { unit, unused } = await unusedOf(trx, candidate, today);
   if (unused <= 0) return false;
   await addToOutbox(trx, {
     source: timeSource,
@@ -294,7 +303,9 @@ async function remindCarryOver(
       workerId: candidate.workerId,
       typeId: candidate.typeId,
       typeName: candidate.typeName,
-      unusedDays: unused,
+      ...(unit === "hours"
+        ? { unit, unusedMinutes: unused }
+        : { unusedDays: unused }),
       lastDay: candidate.lastDay,
       ...(part ? { protectedBy: part.protectorName } : {}),
     },
@@ -323,42 +334,51 @@ async function remindCarryOver(
  * year passes into the next unused, and is used there before its date by
  * the next year's Standing Time off, soonest to lapse first, as a part
  * passing through. None where it can't be found, or has passed already.
+ * In the unit the Type counts in today, minutes in hours, a Carry-over
+ * fixed in the other converted at the average working day.
  */
 async function unusedOf(
   trx: Transaction<DB>,
   candidate: Candidate,
   today: string,
-): Promise<number> {
+): Promise<{ unit: DayUnit; unused: number }> {
   const { workerId, typeId, policy, part, lastDay } = candidate;
-  const allowance = policy.types.flatMap(({ type, settings }) =>
+  const counting = policy.types.flatMap(({ type, settings }) =>
     type.id === typeId
       ? byCounting(settings.counting, {
           none: () => [],
-          leaveYear: ({ allowance }) => [allowance],
+          leaveYear: (perYear) => [perYear],
           arrival: () => [],
         })
       : [],
   )[0];
+  const unit = counting?.unit ?? "days";
+  const none = { unit, unused: 0 };
+  const allowance = counting?.allowance;
   const carryOvers = (await readCarryOvers(trx, [workerId])).filter(
     (carryOver) => carryOver.typeId === typeId,
   );
   const carryOver = carryOvers.find(({ id }) => id === candidate.carryOverId);
-  if (allowance === undefined || !carryOver) return 0;
+  if (allowance === undefined || !carryOver) return none;
   const year = leaveYearOn(policy.leaveYear, carryOver.anchor);
   const bounds = leaveYearBounds(policy.leaveYear, year);
   const next = leaveYearBounds(policy.leaveYear, year + 1);
   const reads = createTimeOffReads(trx, SYSTEM, announcesNothing);
-  const [days, adjustments, held] = await Promise.all([
-    reads.standingDays(
-      workerId,
-      bounds.start,
-      lastDay > bounds.end ? lastDay : bounds.end,
-      today,
-    ),
-    readAdjustments(trx, [workerId]),
-    readHeldHolidays(trx, [workerId]),
-  ]);
-  const ofType = days.filter((day) => day.typeId === typeId);
+  const [days, adjustments, held, { standardDay, averageOn }] =
+    await Promise.all([
+      reads.standingDays(
+        workerId,
+        bounds.start,
+        lastDay > bounds.end ? lastDay : bounds.end,
+        today,
+      ),
+      readAdjustments(trx, [workerId]),
+      readHeldHolidays(trx, [workerId]),
+      averageDaysOf(trx, workerId, today),
+    ]);
+  const ofType = days
+    .filter((day) => day.typeId === typeId)
+    .map(dayInUnit(unit, standardDay));
   const holidays = held.get(workerId);
   const floatingInto = holidays && floatingOf(policy, holidays);
   const entitlement = entitlementOf({
@@ -372,10 +392,20 @@ async function unusedOf(
     carryOvers,
     use: { days: ofType, today },
     held: floatingInto?.typeId === typeId ? floatingInto.held : undefined,
+    unit,
+    standardDay,
+    averageOn,
+    ...(holidays &&
+      counting?.proRate !== false && {
+        proRateBy: proRateByOf(policy, holidays),
+      }),
   });
-  const index = (entitlement.carryOvers ?? []).indexOf(carryOver);
-  if (index < 0) return 0;
-  if (!part) return entitlement.uses?.[index]?.unused ?? 0;
+  const index = (entitlement.carryOvers ?? []).findIndex(
+    ({ id }) => id === carryOver.id,
+  );
+  const inUnit = entitlement.carryOvers?.[index];
+  if (!inUnit) return none;
+  if (!part) return { unit, unused: entitlement.uses?.[index]?.unused ?? 0 };
   const isPart = ({
     protectorTypeId,
     useBy,
@@ -383,10 +413,13 @@ async function unusedOf(
     protectorTypeId: string;
     useBy: string | null;
   }) => protectorTypeId === part.protectorTypeId && useBy === lastDay;
-  const partIndex = (carryOver.protectedDays ?? []).findIndex(isPart);
-  if (partIndex < 0) return 0;
+  const partIndex = (inUnit.protectedDays ?? []).findIndex(isPart);
+  if (partIndex < 0) return none;
   if (lastDay <= bounds.end) {
-    return entitlement.partUses?.[index]?.[partIndex]?.unused ?? 0;
+    return {
+      unit,
+      unused: entitlement.partUses?.[index]?.[partIndex]?.unused ?? 0,
+    };
   }
   // It outlasts the year: what passes into the next, used there first.
   const passing = passingOf(
@@ -395,7 +428,7 @@ async function unusedOf(
     bounds,
   );
   const into: CarryOver = {
-    ...carryOver,
+    ...inUnit,
     id: "next",
     yearFirstDay: bounds.start,
     yearLastDay: bounds.end,
@@ -415,5 +448,8 @@ async function unusedOf(
     today,
   });
   const passedIndex = into.protectedDays!.findIndex(isPart);
-  return passedIndex < 0 ? 0 : (partUses[0]?.[passedIndex]?.unused ?? 0);
+  return {
+    unit,
+    unused: passedIndex < 0 ? 0 : (partUses[0]?.[passedIndex]?.unused ?? 0),
+  };
 }

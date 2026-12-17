@@ -295,6 +295,8 @@ export function PolicySetupWizard({
     country: country as GridLayer["country"],
     accountId,
     name: title,
+    standardDay: null,
+    fullTimeWeek: null,
     ...setup,
   };
   const stack = [...parentStack, policy];

@@ -245,6 +245,56 @@ describe("the Entitlements tab", () => {
     ]);
   });
 
+  it("makes an Adjustment to a Type counted in hours in hours and minutes, the cell and list in hours", async () => {
+    const kazakhstan = await policies.addPolicy("KZ", null);
+    const hours = await policies.addType({
+      name: "Hours off",
+      family: "leave",
+    });
+    if (!kazakhstan.ok || !hours.ok) throw new Error("Refused");
+    await policies.setPolicyType(kazakhstan.value.id, hours.value.id, {
+      approval: true,
+      backdating: "none",
+      counting: {
+        per: "leaveYear",
+        unit: "hours",
+        allowance: 6000,
+        carryOver: noCarryOver,
+      },
+    });
+    open("/policies/entitlements?q=aigerim");
+
+    expect(await cell("Aigerim Seitkali", "Hours off")).toHaveTextContent(
+      /^100h$/,
+    );
+    fireEvent.click(await cell("Aigerim Seitkali", "Hours off"));
+    const dialog = within(await screen.findByRole("dialog"));
+    expect(dialog.queryByRole("spinbutton", { name: "Days" })).toBeNull();
+    fireEvent.change(dialog.getByRole("spinbutton", { name: "Hours" }), {
+      target: { value: "1" },
+    });
+    fireEvent.change(dialog.getByRole("spinbutton", { name: "Minutes" }), {
+      target: { value: "30" },
+    });
+    expect(dialog.getByText(/Hours off Entitlement: 100h/)).toHaveTextContent(
+      "Hours off Entitlement: 100h → 101h 30m",
+    );
+    fireEvent.change(dialog.getByRole("textbox", { name: "Reason" }), {
+      target: { value: "Overtime" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Adjust" }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+    expect(await cell("Aigerim Seitkali", "Hours off")).toHaveTextContent(
+      "101h 30m",
+    );
+    expect(await listed()).toEqual([
+      expect.stringMatching(/^\+1h 30mAigerim Seitkali, Hours off/),
+    ]);
+  });
+
   it("refuses 0 days, days that aren't halves, and no reason, keeping the dialog open", async () => {
     open("/policies/entitlements?q=mariana");
 
@@ -938,6 +988,37 @@ describe("the Carry-overs view", () => {
         "Up to 5 days carry over, for 3 monthsThe Policy has changed since",
         "−1.5 “Over last year”, Alice",
       ].join(""),
+    );
+  });
+
+  it("says what a row was before it was fixed again in that Change's own unit", async () => {
+    // Sione Taufa's, in Tonga: 2 days carried, fixed again in days from a
+    // Carry-over in hours.
+    const sione = worker("Sione Taufa");
+    await carried(sione.id, "01KH000000000000000000TG01", {
+      days: 2,
+      fixedAt: new Date("2026-01-20T10:00:00Z"),
+    });
+    await owner
+      .insertInto("history")
+      .values({
+        id: "01KH000000000000000000TG02",
+        recordKind: "carry-over",
+        recordId: "01KH000000000000000000TG01",
+        version: 2,
+        kind: "edited",
+        author: JSON.stringify(SYSTEM),
+        before: JSON.stringify({ unit: "hours", leftOver: 600, days: 480 }),
+        after: JSON.stringify({ leftOver: 2, days: 2 }),
+        reason: "The Policy’s unit changed",
+        at: new Date("2026-01-20T10:00:00Z"),
+      })
+      .execute();
+
+    open("/policies/entitlements?q=sione&view=carry-overs", "2026-02-09");
+
+    expect((await rows())["Sione Taufa, Annual leave"]).toContain(
+      "fixed again 20 Jan 2026, from +8h carried",
     );
   });
 

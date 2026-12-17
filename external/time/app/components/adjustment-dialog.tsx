@@ -22,7 +22,9 @@ import {
 import { shortDayText } from "../lib/days";
 import type { TypeEntitlement } from "../lib/entitlements";
 import type { LeaveYearBounds } from "../lib/leave-year";
-import { daysText } from "../lib/policies";
+import { amountText, hoursText } from "../lib/policies";
+import { hoursAndMinutesOf } from "../lib/units";
+import { HoursAndMinutes } from "./hours-and-minutes";
 import { tickClass, useDialogForm } from "../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./policy-dialogs";
 import { RecordBadge } from "./record-badge";
@@ -121,23 +123,29 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
   const { carryOvers = [], uses, partUses, adjustments = [] } = made;
   const typeName = (typeId: string) => entitlement.protectorNames?.[typeId];
   const base = proRatedDaysOf(made);
+  const { unit } = entitlement;
+  const signed = (amount: number) => signedText(amount, unit);
   return (
     <div className="rounded-md border px-3 py-1 text-sm">
       <div className="py-1.5 text-xs text-muted-foreground">
         This Leave year, {yearText(current)}
       </div>
       <ul aria-label="How it’s made up" className="divide-y border-t">
-        <Entry label="Allowance" days={String(base)}>
+        <Entry
+          label="Allowance"
+          days={unit === "hours" ? hoursText(base) : String(base)}
+        >
           {made.proRated && made.allowance > 0
-            ? `${made.allowance} a Leave year. ${proRatedText(made.proRated, base)}`
+            ? `${unit === "hours" ? hoursText(made.allowance) : made.allowance} a Leave year. ${proRatedText(made.proRated, base)}`
             : undefined}
         </Entry>
         {made.floatingHolidays !== undefined && (
-          <Entry
-            label="Floating Holidays"
-            days={signedText(made.floatingHolidays)}
-          >
-            {floatingText(made.floatingHolidays, made.proRated !== undefined)}
+          <Entry label="Floating Holidays" days={signed(made.floatingHolidays)}>
+            {floatingText(
+              made.floatingHolidays,
+              made.proRated?.from !== undefined ||
+                made.proRated?.to !== undefined,
+            )}
           </Entry>
         )}
         {carryOvers.length === 0 ? (
@@ -165,7 +173,7 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
                     Carried over <RecordBadge kind="carry-over" />
                   </>
                 }
-                days={carryOver.days === 0 ? "0" : signedText(carryOver.days)}
+                days={carryOver.days === 0 ? "0" : signed(carryOver.days)}
               >
                 {carryOverEntryText(
                   carryOver,
@@ -184,7 +192,7 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
                     <Entry
                       key={`${carryOver.id}-lapse`}
                       label={`Lapsed on ${shortDayText(use.expiryDate)}`}
-                      days={signedText(-use.lapse)}
+                      days={signed(-use.lapse)}
                     />,
                   ]
                 : []),
@@ -195,7 +203,7 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
                   <Entry
                     key={`${carryOver.id}-part-${partIndex}`}
                     label={`Protected by ${part.protectorName}`}
-                    days={signedText(part.days)}
+                    days={signed(part.days)}
                   />,
                   ...(partUse &&
                   partUse.lapse > 0 &&
@@ -204,7 +212,7 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
                         <Entry
                           key={`${carryOver.id}-part-${partIndex}-lapse`}
                           label={`Lapsed on ${shortDayText(partUse.expiryDate)}`}
-                          days={signedText(-partUse.lapse)}
+                          days={signed(-partUse.lapse)}
                         />,
                       ]
                     : []),
@@ -225,12 +233,12 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
                 </span>
               </>
             }
-            days={signedText(adjustment.days)}
+            days={signed(adjustment.days)}
           >
             “{adjustment.reason}”
           </Entry>
         ))}
-        <Entry label="Entitlement" days={daysText(made.days)} strong />
+        <Entry label="Entitlement" days={amountText(made.days, unit)} strong />
       </ul>
     </div>
   );
@@ -240,7 +248,7 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
 function nextYearText({ entitlement, current }: AdjustedCell) {
   const { forecast } = entitlement;
   const fixed = `Next Leave year’s Carry-over is fixed when this one ends, on ${shortDayText(current.end)}.`;
-  const end = forecast && yearEndText(forecast);
+  const end = forecast && yearEndText(forecast, entitlement.unit);
   const forecastText = end
     ? ` ${end.when} ${end.what}${end.detail ? `, ${end.detail}` : ""}.`
     : "";
@@ -258,6 +266,16 @@ function AdjustmentForm({
   const { fetcher, saving, errors, values } = useDialogForm(close);
   const [days, setDays] = useState(
     values?.days ?? (cell.fix ? String(cell.fix.days) : ""),
+  );
+  const inHours = cell.entitlement.unit === "hours";
+  // In hours, the fix's minutes split into hours and minutes, signed alike.
+  const fixHours = cell.fix && inHours ? Math.trunc(cell.fix.days / 60) : 0;
+  const [hours, setHours] = useState(
+    values?.hours ?? (cell.fix && inHours ? String(fixHours) : ""),
+  );
+  const [minutes, setMinutes] = useState(
+    values?.minutes ??
+      (cell.fix && inHours ? String(cell.fix.days - fixHours * 60) : ""),
   );
   const [reason, setReason] = useState(
     values?.reason ?? cell.fix?.reason ?? "",
@@ -278,12 +296,16 @@ function AdjustmentForm({
           carryOverFixesOf(carryOver, uses?.[index], partUses?.[index]),
         )
       : [];
-  const typed = Number(days);
-  const valid =
-    days.trim() !== "" &&
-    Number.isFinite(typed) &&
-    typed !== 0 &&
-    Number.isInteger(typed * 2);
+  const typed = inHours
+    ? (hoursAndMinutesOf(hours, minutes) ?? 0)
+    : Number(days);
+  const valid = inHours
+    ? typed !== 0
+    : days.trim() !== "" &&
+      Number.isFinite(typed) &&
+      typed !== 0 &&
+      Number.isInteger(typed * 2);
+  const { unit } = entitlement;
 
   return (
     <fetcher.Form
@@ -297,6 +319,7 @@ function AdjustmentForm({
       <input type="hidden" name="intent" value="add-adjustment" />
       <input type="hidden" name="workerId" value={worker.id} />
       <input type="hidden" name="typeId" value={entitlement.type.id} />
+      <input type="hidden" name="unit" value={unit} />
       <fieldset className="flex flex-col gap-1.5">
         <legend className="mb-1.5 text-sm font-medium">Leave year</legend>
         {(["this", "next"] as const).map((option) => (
@@ -349,7 +372,10 @@ function AdjustmentForm({
                     variant="outline"
                     size="sm"
                     onClick={() => {
+                      const whole = Math.trunc(fix.days / 60);
                       setDays(String(fix.days));
+                      setHours(String(whole));
+                      setMinutes(String(fix.days - whole * 60));
                       setReason(fix.reason);
                     }}
                   >
@@ -359,25 +385,35 @@ function AdjustmentForm({
               </div>
             </div>
           )}
-          <FormField
-            name="days"
-            id={`${id}-days`}
-            label="Days"
-            hint="In half days: 2 to add, or -1.5 to take away"
-            error={errors.days}
-          >
-            {(control) => (
-              <Input
-                {...control}
-                name="days"
-                type="number"
-                step={0.5}
-                className="w-32"
-                value={days}
-                onChange={(event) => setDays(event.target.value)}
-              />
-            )}
-          </FormField>
+          {inHours ? (
+            <HoursAndMinutes
+              legend="Amount"
+              hours={[hours, setHours]}
+              minutes={[minutes, setMinutes]}
+              hint="Added, or negative to take away"
+              error={errors.hours}
+            />
+          ) : (
+            <FormField
+              name="days"
+              id={`${id}-days`}
+              label="Days"
+              hint="In half days: 2 to add, or -1.5 to take away"
+              error={errors.days}
+            >
+              {(control) => (
+                <Input
+                  {...control}
+                  name="days"
+                  type="number"
+                  step={0.5}
+                  className="w-32"
+                  value={days}
+                  onChange={(event) => setDays(event.target.value)}
+                />
+              )}
+            </FormField>
+          )}
           <FormField
             name="reason"
             id={`${id}-reason`}
@@ -396,13 +432,13 @@ function AdjustmentForm({
           </FormField>
           <div className="flex flex-col gap-1 text-sm text-muted-foreground">
             <p>
-              {entitlement.type.name} Entitlement: {daysText(now)}
+              {entitlement.type.name} Entitlement: {amountText(now, unit)}
               {valid && (
                 <>
                   {" "}
                   →{" "}
                   <strong className="text-foreground">
-                    {daysText(now + typed)}
+                    {amountText(now + typed, unit)}
                   </strong>
                 </>
               )}
