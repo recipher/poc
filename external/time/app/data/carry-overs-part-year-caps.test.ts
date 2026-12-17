@@ -91,7 +91,7 @@ const inDays: TypeSettings = {
   counting: {
     per: "leaveYear",
     allowance: 20,
-    carryOver: { ...noCarryOver, cap: 5, expiryMonths: 3 },
+    carryOver: { ...noCarryOver, tiers: [{ cap: 5, expiryMonths: 3 }] },
   },
 };
 
@@ -103,7 +103,7 @@ const inHours: TypeSettings = {
     per: "leaveYear",
     unit: "hours",
     allowance: 6000,
-    carryOver: { ...noCarryOver, cap: 2400, expiryMonths: 3 },
+    carryOver: { ...noCarryOver, tiers: [{ cap: 2400, expiryMonths: 3 }] },
   },
 };
 
@@ -151,7 +151,7 @@ describe("a Tier's cap pro-rated for the part of the year employed", () => {
     // 20 × 182/365 = 9.97, rounded up to 10 left; 5 × 182/365 = 2.49,
     // rounded up to a cap of 2.5. The rule is stored whole.
     expect(await carryOverOf(joiner.id, days.id)).toMatchObject({
-      rule: { cap: 5 },
+      rule: { tiers: [{ cap: 5 }] },
       leftOver: 10,
       days: 2.5,
     });
@@ -162,7 +162,7 @@ describe("a Tier's cap pro-rated for the part of the year employed", () => {
     // 182/365 = 1196.7, rounded up to a cap of 1197.
     expect(await carryOverOf(joiner.id, hours.id)).toMatchObject({
       unit: "hours",
-      rule: { cap: 2400 },
+      rule: { tiers: [{ cap: 2400 }] },
       leftOver: 2992,
       days: 1197,
     });
@@ -201,7 +201,7 @@ describe("a Tier's cap pro-rated for the part of the year employed", () => {
     );
 
     expect(await carryOverOf(movedStart.id, days.id)).toMatchObject({
-      rule: { cap: 5 },
+      rule: { tiers: [{ cap: 5 }] },
       leftOver: 10,
       days: 2.5,
     });

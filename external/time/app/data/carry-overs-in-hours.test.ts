@@ -109,8 +109,7 @@ const rule = (
   cap: number,
   protectedBy: CarryOverRule["protectedBy"] = [],
 ): CarryOverRule => ({
-  cap,
-  expiryMonths: 3,
+  tiers: [{ cap, expiryMonths: 3 }],
   deficitCarries: false,
   protectedBy,
 });
@@ -163,7 +162,7 @@ describe("a Carry-over of a Type counted in hours", () => {
     expect(carryOver).toMatchObject({
       unit: "hours",
       allowance: 6000,
-      rule: { cap: 300 },
+      rule: { tiers: [{ cap: 300 }] },
       leftOver: 6000 - 450,
       days: 300,
     });

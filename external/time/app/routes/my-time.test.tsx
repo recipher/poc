@@ -1408,8 +1408,7 @@ describe("The forecast at the Leave year's end", () => {
         per: "leaveYear",
         allowance: 25,
         carryOver: {
-          cap: 5,
-          expiryMonths: 3,
+          tiers: [{ cap: 5, expiryMonths: 3 }],
           deficitCarries: false,
           protectedBy: [],
         },
@@ -2021,8 +2020,7 @@ describe("a forecast with leave for an Arrival", () => {
         per: "leaveYear",
         allowance: 25,
         carryOver: {
-          cap: 5,
-          expiryMonths: 3,
+          tiers: [{ cap: 5, expiryMonths: 3 }],
           deficitCarries: false,
           protectedBy: [{ typeId: adoption.value.id, expiryMonths: 12 }],
         },

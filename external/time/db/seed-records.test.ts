@@ -162,8 +162,7 @@ describe("Time's seeded records", () => {
     const annual = (
       allowance: number,
       carryOver: {
-        cap: number | null;
-        expiryMonths: number | null;
+        tiers: readonly { cap: number | null; expiryMonths: number | null }[];
         deficitCarries: boolean;
         protectedBy: readonly unknown[];
       } = noCarryOver,
@@ -201,8 +200,7 @@ describe("Time's seeded records", () => {
       leaveYear: { day: 1, month: 4 },
       entries: {
         "Annual leave": annual(10, {
-          cap: 3,
-          expiryMonths: 3,
+          tiers: [{ cap: 3, expiryMonths: 3 }],
           deficitCarries: false,
           protectedBy: [],
         }),
@@ -212,8 +210,7 @@ describe("Time's seeded records", () => {
       leaveYear: null,
       entries: {
         "Annual leave": annual(25, {
-          cap: 10,
-          expiryMonths: null,
+          tiers: [{ cap: 10, expiryMonths: null }],
           deficitCarries: true,
           protectedBy: [],
         }),
@@ -224,8 +221,7 @@ describe("Time's seeded records", () => {
       leaveYear: null,
       entries: {
         "Annual leave": annual(27, {
-          cap: 5,
-          expiryMonths: 6,
+          tiers: [{ cap: 5, expiryMonths: 6 }],
           deficitCarries: false,
           protectedBy: [],
         }),
@@ -242,8 +238,7 @@ describe("Time's seeded records", () => {
       leaveYear: { day: 15, month: 6 },
       entries: {
         "Annual leave": annual(25, {
-          cap: 5,
-          expiryMonths: 3,
+          tiers: [{ cap: 5, expiryMonths: 3 }],
           deficitCarries: false,
           protectedBy: [],
         }),
@@ -494,8 +489,7 @@ describe("Time's seeded records", () => {
           yearLastDay: "2025-12-31",
           anchor: "2026-01-01",
           rule: {
-            cap: 5,
-            expiryMonths: 3,
+            tiers: [{ cap: 5, expiryMonths: 3 }],
             deficitCarries: false,
             protectedBy: expect.arrayContaining([
               kept("Sickness", 18),
@@ -575,8 +569,7 @@ describe("Time's seeded records", () => {
         carryOver: expect.objectContaining({
           anchor: "2026-01-01",
           rule: {
-            cap: 5,
-            expiryMonths: 6,
+            tiers: [{ cap: 5, expiryMonths: 6 }],
             deficitCarries: false,
             protectedBy: [],
           },
@@ -601,8 +594,7 @@ describe("Time's seeded records", () => {
           yearLastDay: "2026-03-31",
           anchor: "2026-04-01",
           rule: {
-            cap: 3,
-            expiryMonths: 3,
+            tiers: [{ cap: 3, expiryMonths: 3 }],
             deficitCarries: false,
             protectedBy: [],
           },
@@ -623,8 +615,7 @@ describe("Time's seeded records", () => {
       expect(await annualCarriedOf("Rosa Tzul", "2026-12-31")).toMatchObject({
         carryOver: {
           rule: {
-            cap: 10,
-            expiryMonths: null,
+            tiers: [{ cap: 10, expiryMonths: null }],
             deficitCarries: true,
             protectedBy: [],
           },

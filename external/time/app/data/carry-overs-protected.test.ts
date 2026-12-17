@@ -49,8 +49,7 @@ let maternity: { id: string };
 let defaultPolicy: string;
 
 const rule = (protectedBy: CarryOverRule["protectedBy"]): CarryOverRule => ({
-  cap: 5,
-  expiryMonths: 3,
+  tiers: [{ cap: 5, expiryMonths: 3 }],
   deficitCarries: false,
   protectedBy,
 });

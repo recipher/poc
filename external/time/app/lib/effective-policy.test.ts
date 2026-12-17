@@ -259,9 +259,8 @@ describe("a Worker's Effective Policy", () => {
 });
 
 describe("a Type's carry-over rule", () => {
-  const capped = {
-    cap: 5,
-    expiryMonths: 3,
+  const capped: CarryOverRule = {
+    tiers: [{ cap: 5, expiryMonths: 3 }],
     deficitCarries: false,
     protectedBy: [],
   };
@@ -276,8 +275,7 @@ describe("a Type's carry-over rule", () => {
     leaveYear: null,
     entries: {
       annual: days(25, {
-        cap: null,
-        expiryMonths: null,
+        tiers: [{ cap: null, expiryMonths: null }],
         deficitCarries: true,
         protectedBy: [],
       }),
@@ -301,8 +299,7 @@ describe("a Type's carry-over rule", () => {
 
     expect(offered(policy).annual).toEqual({
       settings: days(25, {
-        cap: null,
-        expiryMonths: null,
+        tiers: [{ cap: null, expiryMonths: null }],
         deficitCarries: true,
         protectedBy: [],
       }),
@@ -321,8 +318,7 @@ describe("a Type's carry-over rule", () => {
     expect(offered(policy).annual.settings.counting).toMatchObject({
       per: "leaveYear",
       carryOver: {
-        cap: null,
-        expiryMonths: null,
+        tiers: [{ cap: null, expiryMonths: null }],
         deficitCarries: false,
         protectedBy: [],
       },

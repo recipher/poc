@@ -31,11 +31,7 @@ import {
 } from "../lib/effective-policy.ts";
 import { floatingOf } from "../lib/floating-holidays.ts";
 import { leaveYearBounds, leaveYearOn } from "../lib/leave-year.ts";
-import {
-  byCounting,
-  type DayUnit,
-  type TierNumber,
-} from "../lib/policies.ts";
+import { byCounting, type DayUnit, type TierNumber } from "../lib/policies.ts";
 import { yearUsesOf } from "../lib/protected-days.ts";
 import {
   announcesNothing,
@@ -411,7 +407,9 @@ async function remindCarryOver(
         .execute();
     }
   }
-  const partIds = chain.flatMap(({ partId }) => (partId === null ? [] : [partId]));
+  const partIds = chain.flatMap(({ partId }) =>
+    partId === null ? [] : [partId],
+  );
   if (partIds.length > 0) {
     await trx
       .updateTable("carryOverProtectedDays")

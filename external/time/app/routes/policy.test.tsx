@@ -422,8 +422,7 @@ describe("a Type's carry-over rule in the grid", () => {
       country.id,
       type.id,
       perYear(25, {
-        cap: 5,
-        expiryMonths: 3,
+        tiers: [{ cap: 5, expiryMonths: 3 }],
         deficitCarries: true,
         protectedBy: [],
       }),
@@ -454,9 +453,8 @@ describe("a Type's carry-over rule in the grid", () => {
   it("starts as the Policy's own in its dialog, not the layer above's, so changing the Allowance keeps it", async () => {
     const type = await offered("Own-rule leave");
     const country = await addedPolicy("TJ");
-    const rule = {
-      cap: 5,
-      expiryMonths: 3,
+    const rule: CarryOverRule = {
+      tiers: [{ cap: 5, expiryMonths: 3 }],
       deficitCarries: false,
       protectedBy: [],
     };
@@ -524,7 +522,9 @@ describe("a Type's carry-over rule in the grid", () => {
     expect(
       (await policies.policyAt("IT", null))?.entries[type.id],
     ).toMatchObject({
-      counting: { carryOver: { cap: "unlimited", expiryMonths: 18 } },
+      counting: {
+        carryOver: { tiers: [{ cap: "unlimited", expiryMonths: 18 }] },
+      },
     });
 
     fireEvent.click(set);
@@ -596,9 +596,10 @@ describe("a Type's carry-over rule in the grid", () => {
     ).toMatchObject({
       counting: {
         carryOver: {
-          cap: 20,
-          expiryMonths: 6,
-          secondTier: { cap: "unlimited", expiryMonths: 60 },
+          tiers: [
+            { cap: 20, expiryMonths: 6 },
+            { cap: "unlimited", expiryMonths: 60 },
+          ],
         },
       },
     });
@@ -619,7 +620,12 @@ describe("a Type's carry-over rule in the grid", () => {
     ).toBeVisible();
     expect(
       (await policies.policyAt("NL", null))?.entries[type.id],
-    ).not.toHaveProperty("counting.carryOver.secondTier");
+    ).toMatchObject({
+      counting: { carryOver: { tiers: [{ cap: 20, expiryMonths: 6 }] } },
+    });
+    expect(
+      (await policies.policyAt("NL", null))?.entries[type.id],
+    ).not.toHaveProperty("counting.carryOver.tiers.1");
 
     open("/policies/NL?view=changes");
     const [removed, added] = within(
@@ -704,8 +710,7 @@ describe("a Type's carry-over rule in the grid", () => {
       policy.id,
       type.id,
       perYear(25, {
-        cap: 2,
-        expiryMonths: null,
+        tiers: [{ cap: 2, expiryMonths: null }],
         deficitCarries: false,
         protectedBy: [],
       }),
@@ -783,8 +788,7 @@ describe("a Type's Protected days", () => {
     const type = await offered(
       "Kept leave",
       perYear(28, {
-        cap: 5,
-        expiryMonths: 3,
+        tiers: [{ cap: 5, expiryMonths: 3 }],
         deficitCarries: false,
         protectedBy: [],
       }),
@@ -826,8 +830,7 @@ describe("a Type's Protected days", () => {
     const policy = await policies.policyAt("RW", null);
     expect(policy?.entries[type.id]).toEqual(
       perYear(28, {
-        cap: 5,
-        expiryMonths: 3,
+        tiers: [{ cap: 5, expiryMonths: 3 }],
         deficitCarries: false,
         protectedBy: [
           { typeId: maternity.id, expiryMonths: 12 },
@@ -1125,8 +1128,7 @@ describe("a Type counted per Arrival", () => {
     const type = await offered(
       "Replaced leave",
       perYear(25, {
-        cap: 5,
-        expiryMonths: 3,
+        tiers: [{ cap: 5, expiryMonths: 3 }],
         deficitCarries: false,
         protectedBy: [],
       }),
@@ -1843,7 +1845,7 @@ describe("a Type's unit", () => {
   it("restates the Default's own Allowance and Carry-over cap in an amber box when its unit changes", async () => {
     await offered(
       "Default restated leave",
-      perYear(20, { ...noCarryOver, cap: 4, expiryMonths: 3 }),
+      perYear(20, { ...noCarryOver, tiers: [{ cap: 4, expiryMonths: 3 }] }),
     );
     open("/policies/default");
 
@@ -1873,7 +1875,7 @@ describe("a Type's unit", () => {
   it("restates the Allowance and Carry-over cap in an amber box where it differs from the layers above, refusing to save until both are given", async () => {
     await offered(
       "Restated leave",
-      perYear(25, { ...noCarryOver, cap: 5, expiryMonths: 3 }),
+      perYear(25, { ...noCarryOver, tiers: [{ cap: 5, expiryMonths: 3 }] }),
     );
     const policy = await addedPolicy("FO");
     await policies.setStandardDay(policy.id, 450, "2026-06-15");
@@ -1935,9 +1937,10 @@ describe("a Type's unit", () => {
       "Restated tiers",
       perYear(25, {
         ...noCarryOver,
-        cap: 20,
-        expiryMonths: 6,
-        secondTier: { cap: 5, expiryMonths: 60 },
+        tiers: [
+          { cap: 20, expiryMonths: 6 },
+          { cap: 5, expiryMonths: 60 },
+        ],
       }),
     );
     await addedPolicy("BG");

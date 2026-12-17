@@ -2,15 +2,15 @@
 import { describe, expect, it } from "vitest";
 
 import type { CarryOver } from "./carry-overs.ts";
+import type { CarryOverRule } from "./policies.ts";
 import { fillCarryOver, yearUsesOf } from "./protected-days.ts";
 
 // Protected days (ADR 0085): what's left when a Leave year ends is filled
 // in order, Protected days passing through, then newly Protected days,
 // the longest expiry first, then the ordinary rule up to its cap.
 
-const fiveForThreeMonths = {
-  cap: 5,
-  expiryMonths: 3,
+const fiveForThreeMonths: CarryOverRule = {
+  tiers: [{ cap: 5, expiryMonths: 3 }],
   deficitCarries: true,
   protectedBy: [],
 };
@@ -325,7 +325,7 @@ describe("Using days carried from several years", () => {
   });
   const into2027: CarryOver = {
     ...carryOver,
-    rule: { ...fiveForThreeMonths, expiryMonths: 24 },
+    rule: { ...fiveForThreeMonths, tiers: [{ cap: 5, expiryMonths: 24 }] },
     days: 4,
     protectedDays: [
       part("2024-01-01", "2028-12-31", 3),

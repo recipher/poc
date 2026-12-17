@@ -45,8 +45,7 @@ const settings = (cap: number | "unlimited"): TypeSettings => ({
     per: "leaveYear",
     allowance: 25,
     carryOver: {
-      cap,
-      expiryMonths: 18,
+      tiers: [{ cap, expiryMonths: 18 }],
       deficitCarries: false,
       protectedBy: [],
     },
@@ -118,7 +117,7 @@ describe("A Carry-over made by an 18-month Tier", () => {
     expect(carryOver).toMatchObject({
       anchor: "2027-01-01",
       days: 10,
-      rule: { cap: 10, expiryMonths: 18 },
+      rule: { tiers: [{ cap: 10, expiryMonths: 18 }] },
     });
     expect(
       await owner
@@ -133,7 +132,7 @@ describe("A Carry-over made by an 18-month Tier", () => {
     expect(await carryOverOf(open.id)).toMatchObject({
       days: 15,
       leftOver: 15,
-      rule: { cap: "unlimited", expiryMonths: 18 },
+      rule: { tiers: [{ cap: "unlimited", expiryMonths: 18 }] },
     });
   });
 });

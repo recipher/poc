@@ -183,9 +183,10 @@ describe("setting a Policy up in one go", () => {
     ).toMatchObject({
       counting: {
         carryOver: {
-          cap: 20,
-          expiryMonths: 6,
-          secondTier: { cap: 5, expiryMonths: 60 },
+          tiers: [
+            { cap: 20, expiryMonths: 6 },
+            { cap: 5, expiryMonths: 60 },
+          ],
         },
       },
     });

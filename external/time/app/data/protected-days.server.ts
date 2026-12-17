@@ -99,7 +99,11 @@ export async function readParts(
       };
     })
     .sort(fillOrder);
-  return groupedBy(parts, ({ carryOverId }) => carryOverId, (part) => part);
+  return groupedBy(
+    parts,
+    ({ carryOverId }) => carryOverId,
+    (part) => part,
+  );
 }
 
 /** Later first, none (for good) latest of all. */
@@ -142,7 +146,7 @@ export function passingOf(
               protectorTypeId: null,
               protectorName: null,
               carriedFrom: carryOver.yearFirstDay,
-              expiryMonths: carryOver.rule.expiryMonths,
+              expiryMonths: carryOver.rule.tiers[0].expiryMonths,
               useBy,
               remindedAt: carryOver.remindedAt ?? null,
               unused: uses?.[index]?.unused ?? carryOver.days,
@@ -348,8 +352,7 @@ export async function writeParts(
   stored: readonly StoredPart[] = [],
 ): Promise<ProtectedPart[]> {
   const inDays = (value: number | undefined) => inDaysColumn(unit, value);
-  const inMinutes = (value: number | undefined) =>
-    inMinutesColumn(unit, value);
+  const inMinutes = (value: number | undefined) => inMinutesColumn(unit, value);
   const left = new Map(stored.map((part) => [partKeyOf(part), part]));
   const written: ProtectedPart[] = [];
   for (const part of parts) {

@@ -435,8 +435,7 @@ describe("a Type's carry-over rule", () => {
         per: "leaveYear",
         allowance: 25,
         carryOver: {
-          cap: 5.5,
-          expiryMonths: 3,
+          tiers: [{ cap: 5.5, expiryMonths: 3 }],
           deficitCarries: true,
           protectedBy: [],
         },
@@ -480,8 +479,7 @@ describe("a Type's carry-over rule", () => {
         per: "leaveYear",
         allowance: 25,
         carryOver: {
-          cap: 5,
-          expiryMonths: null,
+          tiers: [{ cap: 5, expiryMonths: null }],
           deficitCarries: false,
           protectedBy: [],
         },
@@ -570,7 +568,10 @@ describe("a Type's carry-over rule", () => {
       counting: {
         per: "leaveYear",
         allowance: 25,
-        carryOver: { ...noCarryOver, cap: "unlimited", expiryMonths: 60 },
+        carryOver: {
+          ...noCarryOver,
+          tiers: [{ cap: "unlimited", expiryMonths: 60 }],
+        },
       },
     };
 

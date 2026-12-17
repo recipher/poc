@@ -81,30 +81,33 @@ export interface Protector {
 
 /**
  * What a Type that counts per Leave year does with a Worker's Balance
- * when their Leave year ends: the most days that carry over, in whole and
- * half days from 0.5, `unlimited`, everything left carrying (ADR 0088),
- * or `null`, nothing carrying and everything left a Lapse; for how many
- * months into the next Leave year they last, 1 to 60, or `null`, for
- * good, only with a cap or no limit; whether a deficit carries over,
- * or is written off, whatever the cap; and the Types that protect its
- * days beyond the cap (ADR 0085), any of them but itself, none by default.
+ * when their Leave year ends: its Tiers (ADR 0088), each carrying up to
+ * its cap for its months; whether a deficit carries over, or is written
+ * off, whatever the caps; and the Types that protect its days beyond the
+ * caps (ADR 0085), any of them but itself, none by default.
  */
-export interface CarryOverRule extends Tier {
+export interface CarryOverRule {
   /**
-   * Its second Tier, where it has two (ADR 0088): lasting longer than the
-   * first, so filled before it. The rule's own cap and expiry are Tier 1.
+   * One Tier, or two, the second lasting longer than the first, so
+   * filled before it.
    */
-  secondTier?: Tier;
+  tiers: Tiers;
   deficitCarries: boolean;
   protectedBy: readonly Protector[];
 }
+
+/** A carry-over rule's Tiers (ADR 0088): one, or two. */
+export type Tiers = readonly [Tier] | readonly [Tier, Tier];
 
 /** Which of a carry-over rule's Tiers (ADR 0088), 1 first. */
 export type TierNumber = 1 | 2;
 
 /**
- * A Tier of a carry-over rule (ADR 0088): a cap and an expiry, as the
- * rule has them. A rule's cap and expiry are its one Tier.
+ * A Tier of a carry-over rule (ADR 0088): the most days that carry over
+ * in it, in whole and half days from 0.5 (minutes in hours), `unlimited`,
+ * everything left carrying, or `null`, nothing carrying and everything
+ * left a Lapse; and for how many months into the next Leave year they
+ * last, 1 to 60, or `null`, for good, only with a cap or no limit.
  */
 export interface Tier {
   cap: Cap;
@@ -124,19 +127,23 @@ export const unlimited = "unlimited";
 export const capAmount = (cap: Cap): number =>
   cap === unlimited ? Infinity : (cap ?? 0);
 
-/** The Tiers of `rule`: its own cap and expiry, then its second Tier, if any. */
-export const tiersOf = ({
-  cap,
-  expiryMonths,
-  secondTier,
-}: Tier & Pick<CarryOverRule, "secondTier">):
-  readonly [Tier] | readonly [Tier, Tier] =>
-  secondTier
-    ? [
-        { cap, expiryMonths },
-        { cap: secondTier.cap, expiryMonths: secondTier.expiryMonths },
-      ]
-    : [{ cap, expiryMonths }];
+/** A rule's Tiers: `first`, and `second` where there is one. */
+export const tiersFrom = (first: Tier, second?: Tier): Tiers =>
+  second ? [first, second] : [first];
+
+/** `rule`'s second Tier, where it has two. */
+export const secondTierOf = ({ tiers }: Pick<CarryOverRule, "tiers">) =>
+  tiers.at(1);
+
+/** `rule`'s Tiers, each with its cap made by `cap`. */
+export const withCaps = (
+  [first, second]: Tiers,
+  cap: (tier: Tier) => Cap,
+): Tiers =>
+  tiersFrom(
+    { ...first, cap: cap(first) },
+    second && { ...second, cap: cap(second) },
+  );
 
 /** Whether `tier`'s days last longer than `other`'s, for good longest of all. */
 export const lastsLonger = (tier: Tier, other: Tier) =>
@@ -146,11 +153,9 @@ export const lastsLonger = (tier: Tier, other: Tier) =>
  * The Tiers of `rule` in the order what's left fills them (ADR 0088): the
  * longest-lasting first, each with its place in the rule, 1 first.
  */
-export const fillingOrderOf = (
-  rule: Tier & Pick<CarryOverRule, "secondTier">,
-) =>
-  tiersOf(rule)
-    .map((tier, index) => ({ ...tier, tier: index + 1 }))
+export const fillingOrderOf = ({ tiers }: Pick<CarryOverRule, "tiers">) =>
+  tiers
+    .map((tier, index) => ({ ...tier, tier: (index + 1) as TierNumber }))
     .sort((a, b) => (lastsLonger(b, a) ? 1 : lastsLonger(a, b) ? -1 : 0));
 
 /**
@@ -159,8 +164,7 @@ export const fillingOrderOf = (
  * Leave year have it.
  */
 export const noCarryOver = {
-  cap: null,
-  expiryMonths: null,
+  tiers: [{ cap: null, expiryMonths: null }],
   deficitCarries: false,
   protectedBy: [],
 } as const satisfies CarryOverRule;
@@ -628,7 +632,8 @@ export function carryOverText(
   separator = " · ",
   unit: Unit = "days",
 ) {
-  const { cap, expiryMonths, deficitCarries, secondTier } = rule;
+  const { deficitCarries } = rule;
+  const [{ cap, expiryMonths }, secondTier] = rule.tiers;
   const capText = (tierCap: Cap) =>
     tierCap === unlimited
       ? "no limit"
@@ -657,7 +662,8 @@ const sentenceCase = (text: string) =>
  * the longest-lasting first.
  */
 export function carryOverExample(rule: CarryOverRule, unit: DayUnit = "days") {
-  const { cap, deficitCarries } = rule;
+  const { deficitCarries } = rule;
+  const [{ cap }] = rule.tiers;
   const hours = unit === "hours";
   const left = hours ? 7 * 60 : 7;
   const over = hours ? 2 * 60 : 2;
@@ -852,36 +858,35 @@ export function settingsValues(
     ...(unit && { unit }),
     ...byCounting<Record<string, string>>(counting, {
       none: () => ({}),
-      leaveYear: ({ unit = inherited, allowance, carryOver }) => ({
-        ...(counting.unit === undefined && {
-          unit: inheritUnit,
-          inheritedUnit: inherited,
-        }),
-        ...amountValues("allowance", allowance, unit),
-        ...(carryOver.cap !== null && {
-          carriesOver: "on",
-          ...(carryOver.cap === unlimited
-            ? { carryOverNoLimit: "on" }
-            : amountValues("carryOverCap", carryOver.cap, unit)),
-          carryOverExpiry: expiryValue(carryOver.expiryMonths),
-        }),
-        ...(carryOver.cap !== null &&
-          carryOver.secondTier && {
-            secondTier: "on",
-            ...(carryOver.secondTier.cap === unlimited
-              ? { secondTierNoLimit: "on" }
-              : carryOver.secondTier.cap === null
-                ? {}
-                : amountValues(
-                    "secondTierCap",
-                    carryOver.secondTier.cap,
-                    unit,
-                  )),
-            secondTierExpiry: expiryValue(carryOver.secondTier.expiryMonths),
+      leaveYear: ({ unit = inherited, allowance, carryOver }) => {
+        const [first, second] = carryOver.tiers;
+        return {
+          ...(counting.unit === undefined && {
+            unit: inheritUnit,
+            inheritedUnit: inherited,
           }),
-        ...(carryOver.deficitCarries && { deficitCarries: "on" }),
-        ...protectorValues(carryOver.protectedBy),
-      }),
+          ...amountValues("allowance", allowance, unit),
+          ...(first.cap !== null && {
+            carriesOver: "on",
+            ...(first.cap === unlimited
+              ? { carryOverNoLimit: "on" }
+              : amountValues("carryOverCap", first.cap, unit)),
+            carryOverExpiry: expiryValue(first.expiryMonths),
+          }),
+          ...(first.cap !== null &&
+            second && {
+              secondTier: "on",
+              ...(second.cap === unlimited
+                ? { secondTierNoLimit: "on" }
+                : second.cap === null
+                  ? {}
+                  : amountValues("secondTierCap", second.cap, unit)),
+              secondTierExpiry: expiryValue(second.expiryMonths),
+            }),
+          ...(carryOver.deficitCarries && { deficitCarries: "on" }),
+          ...protectorValues(carryOver.protectedBy),
+        };
+      },
       arrival: ({
         unit,
         allowance,

@@ -31,7 +31,7 @@ interface Line {
  */
 function extendableLinesOf(carryOver: CarryOver): Line[] {
   const daysText = amountsTextOf(carryOver);
-  const twoTiers = carryOver.rule.secondTier !== undefined;
+  const twoTiers = carryOver.rule.tiers.length > 1;
   const useBy = ordinaryUseByOf(carryOver);
   const parts = carryOver.protectedDays ?? [];
   return [

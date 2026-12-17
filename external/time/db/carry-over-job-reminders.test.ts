@@ -128,8 +128,7 @@ beforeAll(async () => {
       per: "leaveYear",
       allowance: 10,
       carryOver: {
-        cap: "unlimited",
-        expiryMonths: 15,
+        tiers: [{ cap: "unlimited", expiryMonths: 15 }],
         deficitCarries: false,
         protectedBy: [],
       },
@@ -147,8 +146,7 @@ beforeAll(async () => {
       per: "leaveYear",
       allowance: 25,
       carryOver: {
-        cap: 5,
-        expiryMonths: 3,
+        tiers: [{ cap: 5, expiryMonths: 3 }],
         deficitCarries: false,
         protectedBy: [{ typeId: sickness.id, expiryMonths: 12 }],
       },

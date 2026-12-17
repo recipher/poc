@@ -15,7 +15,6 @@ import {
   type CarryOverRule,
   type DayUnit,
   type TierNumber,
-  tiersOf,
   unlimited,
   type Unit,
 } from "../lib/policies.ts";
@@ -83,7 +82,7 @@ export async function readTierParts(
     rows,
     ({ carryOverId }) => carryOverId,
     (row): TierPart => ({
-      tier: row.tier as TierNumber,
+      tier: row.tier,
       cap: row.noLimit
         ? unlimited
         : amountFromColumns(row.unit, row.cap, row.capMinutes),
@@ -120,9 +119,7 @@ export async function writeTierParts(
   },
 ): Promise<TierPart[]> {
   const parts: TierPart[] = [];
-  for (const [index, { cap: tierCap, expiryMonths }] of tiersOf(
-    rule,
-  ).entries()) {
+  for (const [index, { cap: tierCap, expiryMonths }] of rule.tiers.entries()) {
     const part = {
       tier: (index + 1) as TierNumber,
       cap: tierCap,

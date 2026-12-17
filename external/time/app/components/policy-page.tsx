@@ -17,6 +17,7 @@ import { sumText } from "../lib/balances";
 import {
   doesNotCount,
   type Tier,
+  tiersFrom,
   unlimited,
   entrySummary,
   fullTimeWeekText,
@@ -155,17 +156,20 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                 // A Change made before carry-over has none of the rule's fields:
                 // the Type carried nothing and wrote a deficit off.
                 carryOver: {
-                  ...changedTierOf({
-                    cap: carryOverCap,
-                    expiryMonths: carryOverExpiryMonths,
-                  }),
-                  // Only a Change of a rule with two Tiers has it.
-                  ...(typeof carryOverSecondTier === "object" &&
-                    carryOverSecondTier !== null && {
-                      secondTier: changedTierOf(
-                        carryOverSecondTier as Record<string, unknown>,
-                      ),
+                  // Only a Change of a rule with two Tiers has the second:
+                  // one from before reads as one Tier.
+                  tiers: tiersFrom(
+                    changedTierOf({
+                      cap: carryOverCap,
+                      expiryMonths: carryOverExpiryMonths,
                     }),
+                    typeof carryOverSecondTier === "object" &&
+                      carryOverSecondTier !== null
+                      ? changedTierOf(
+                          carryOverSecondTier as Record<string, unknown>,
+                        )
+                      : undefined,
+                  ),
                   deficitCarries: carryOverDeficit === true,
                   protectedBy: changedProtectorsOf(protectedBy),
                 },

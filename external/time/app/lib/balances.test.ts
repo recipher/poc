@@ -358,7 +358,11 @@ describe("An Entitlement's sum", () => {
       yearFirstDay: "2025-01-01",
       yearLastDay: "2025-12-31",
       anchor: "2026-01-01",
-      rule: { cap: 3, expiryMonths: 3, deficitCarries: false, protectedBy: [] },
+      rule: {
+        tiers: [{ cap: 3, expiryMonths: 3 }],
+        deficitCarries: false,
+        protectedBy: [],
+      },
       allowance: 28,
       leftOver: 4,
       days: 3,
@@ -521,7 +525,11 @@ const carryOver = (
   yearFirstDay: "2025-01-01",
   yearLastDay: "2025-12-31",
   anchor: "2026-01-01",
-  rule: { cap: 5, expiryMonths, deficitCarries: true, protectedBy: [] },
+  rule: {
+    tiers: [{ cap: 5, expiryMonths }],
+    deficitCarries: true,
+    protectedBy: [],
+  },
   allowance,
   leftOver: days,
   days,
@@ -686,8 +694,7 @@ describe("A Worker's Balances at the Leave year's end", () => {
               per: "leaveYear" as const,
               allowance: 25,
               carryOver: {
-                cap: 5,
-                expiryMonths: 3,
+                tiers: [{ cap: 5, expiryMonths: 3 }] as const,
                 deficitCarries: false,
                 protectedBy: [],
               },
@@ -1904,7 +1911,11 @@ describe("The carried days a request uses, in hours", () => {
   const carried: CarryOver = {
     ...carryOver(300, 6000, 3),
     unit: "hours",
-    rule: { cap: 300, expiryMonths: 3, deficitCarries: true, protectedBy: [] },
+    rule: {
+      tiers: [{ cap: 300, expiryMonths: 3 }],
+      deficitCarries: true,
+      protectedBy: [],
+    },
   };
   const request = [
     { date: "2026-03-02", amount: 1, minutes: 450 },
@@ -1963,7 +1974,11 @@ describe("A Balance in hours, in words", () => {
   const carried: CarryOver = {
     ...carryOver(300, 6000, 3),
     unit: "hours",
-    rule: { cap: 300, expiryMonths: 3, deficitCarries: false, protectedBy: [] },
+    rule: {
+      tiers: [{ cap: 300, expiryMonths: 3 }],
+      deficitCarries: false,
+      protectedBy: [],
+    },
     leftOver: 450,
   };
 

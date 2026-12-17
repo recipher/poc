@@ -4,8 +4,10 @@
 import type { DayUnit } from "../lib/policies.ts";
 
 /** Writes `value` into the days column, in `unit`: none in hours or when not given. */
-export const inDaysColumn = (unit: DayUnit, value: number | null | undefined) =>
-  value == null || unit === "hours" ? null : String(value);
+export const inDaysColumn = (
+  unit: DayUnit,
+  value: number | null | undefined,
+) => (value == null || unit === "hours" ? null : String(value));
 
 /** Writes `value` into the minutes column, in `unit`: none in days or when not given. */
 export const inMinutesColumn = (

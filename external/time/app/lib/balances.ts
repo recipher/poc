@@ -50,7 +50,7 @@ import {
   byCounting,
   capAmount,
   type CarryOverRule,
-  type Tier,
+  withCaps,
   amountText,
   type DayUnit,
   type FullTimeWeek,
@@ -605,13 +605,11 @@ export function proRatedRule(
   const ratio = proRated.ratio ?? 1;
   const figure = partYear ? (proRated.days * ratio) / proRated.of : ratio;
   if (figure === 1) return rule;
-  const cut = <T extends Tier>(tier: T): T =>
-    typeof tier.cap === "number"
-      ? { ...tier, cap: proRatedAmount(tier.cap, figure, unit) }
-      : tier;
   return {
-    ...cut(rule),
-    ...(rule.secondTier && { secondTier: cut(rule.secondTier) }),
+    ...rule,
+    tiers: withCaps(rule.tiers, ({ cap }) =>
+      typeof cap === "number" ? proRatedAmount(cap, figure, unit) : cap,
+    ),
   };
 }
 
@@ -1258,7 +1256,7 @@ function carriedText(carryOver: CarryOver, use: CarriedUse | undefined) {
   const beside = kept > 0 ? " beside the Protected days" : "";
   const why =
     rest > days
-      ? `${daysText(rest)} ${rest === 1 ? "was" : "were"} left${beside}, and the Policy carried over up to ${daysText(capAmount(rule.cap))}.`
+      ? `${daysText(rest)} ${rest === 1 ? "was" : "were"} left${beside}, and the Policy carried over up to ${daysText(capAmount(rule.tiers[0].cap))}.`
       : `all that was left${beside}.`;
   const sentences = [`${daysText(days)} carried over from ${from}: ${why}`];
   if (!use) return sentences;

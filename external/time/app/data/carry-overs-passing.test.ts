@@ -46,8 +46,7 @@ const settings: TypeSettings = {
     per: "leaveYear",
     allowance: 25,
     carryOver: {
-      cap: "unlimited",
-      expiryMonths: 24,
+      tiers: [{ cap: "unlimited", expiryMonths: 24 }],
       deficitCarries: false,
       protectedBy: [],
     },

@@ -27,7 +27,7 @@ import {
   type DayUnit,
   protectedDaysText,
   type CarryOverRule,
-  tiersOf,
+  secondTierOf,
 } from "./policies.ts";
 
 /**
@@ -393,7 +393,7 @@ export const sameRule = (a: CarryOverRule, b: CarryOverRule) =>
 
 /** Whether two rules have the same Tiers (ADR 0088): as many, each's cap and expiry alike. */
 const sameTiers = (a: CarryOverRule, b: CarryOverRule) => {
-  const [aTiers, bTiers] = [tiersOf(a), tiersOf(b)];
+  const [aTiers, bTiers] = [a.tiers, b.tiers];
   return (
     aTiers.length === bTiers.length &&
     aTiers.every(
@@ -418,7 +418,7 @@ export function policyChangedText(
   if (!sameRule({ ...stored, protectedBy: rule.protectedBy }, rule)) {
     // Where either has two Tiers and only they differ, it says so.
     return !sameTiers(stored, rule) &&
-      (stored.secondTier || rule.secondTier) &&
+      (secondTierOf(stored) || secondTierOf(rule)) &&
       stored.deficitCarries === rule.deficitCarries
       ? "The Policy’s Tiers have changed since"
       : "The Policy has changed since";

@@ -55,15 +55,14 @@ export function CarryOverFields({
 }) {
   const id = useId();
   const hours = unit === "hours";
+  const [first, initialSecond] = initial.tiers;
   const [carries, setCarries] = useState(
-    values
-      ? values.carriesOver !== undefined
-      : blankCap || initial.cap !== null,
+    values ? values.carriesOver !== undefined : blankCap || first.cap !== null,
   );
   const [noLimit, setNoLimit] = useState(
     values
       ? values.carryOverNoLimit !== undefined
-      : !blankCap && initial.cap === unlimited,
+      : !blankCap && first.cap === unlimited,
   );
   const [typedCap, setTypedCap] = useState<Typed>(
     values
@@ -74,24 +73,24 @@ export function CarryOverFields({
       : blankCap
         ? typedOf(null, unit)
         : typedOf(
-            typeof initial.cap === "number" ? initial.cap : hours ? 5 * 60 : 5,
+            typeof first.cap === "number" ? first.cap : hours ? 5 * 60 : 5,
             unit,
           ),
   );
   const [expiry, setExpiry] = useState(
     values?.carryOverExpiry ??
-      (initial.expiryMonths === null ? "never" : String(initial.expiryMonths)),
+      (first.expiryMonths === null ? "never" : String(first.expiryMonths)),
   );
   const [deficit, setDeficit] = useState(
     values ? values.deficitCarries !== undefined : initial.deficitCarries,
   );
   const [second, setSecond] = useState(
-    values ? values.secondTier !== undefined : initial.secondTier !== undefined,
+    values ? values.secondTier !== undefined : initialSecond !== undefined,
   );
   const [secondNoLimit, setSecondNoLimit] = useState(
     values
       ? values.secondTierNoLimit !== undefined
-      : initial.secondTier?.cap === unlimited,
+      : initialSecond?.cap === unlimited,
   );
   const [secondCap, setSecondCap] = useState<Typed>(
     values
@@ -100,17 +99,15 @@ export function CarryOverFields({
           minutes: values.secondTierCapMinutes ?? "",
         }
       : typedOf(
-          typeof initial.secondTier?.cap === "number"
-            ? initial.secondTier.cap
-            : null,
+          typeof initialSecond?.cap === "number" ? initialSecond.cap : null,
           unit,
         ),
   );
   const [secondExpiry, setSecondExpiry] = useState(
     values?.secondTierExpiry ??
-      (initial.secondTier?.expiryMonths === null
+      (initialSecond?.expiryMonths === null
         ? "never"
-        : String(initial.secondTier?.expiryMonths ?? mostCarriedMonths)),
+        : String(initialSecond?.expiryMonths ?? mostCarriedMonths)),
   );
   const secondCapAmount = amountOf(secondCap, unit);
   const secondTier: Tier = {
@@ -125,10 +122,12 @@ export function CarryOverFields({
   const capShown =
     (typedCap.value.trim() !== "" || typedCap.minutes.trim() !== "") &&
     Number.isFinite(capDays);
-  const rule: CarryOverRule = {
+  const firstTier: Tier = {
     cap: !carries ? null : noLimit ? unlimited : capShown ? capDays : null,
     expiryMonths: carries && expiry !== "never" ? Number(expiry) : null,
-    ...(carries && second && { secondTier }),
+  };
+  const rule: CarryOverRule = {
+    tiers: carries && second ? [firstTier, secondTier] : [firstTier],
     deficitCarries: deficit,
     protectedBy: initial.protectedBy,
   };

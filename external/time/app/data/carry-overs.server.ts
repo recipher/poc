@@ -38,6 +38,7 @@ import {
   byCounting,
   type Cap,
   type DayUnit,
+  tiersFrom,
   type Type,
 } from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
@@ -239,11 +240,10 @@ const carryOverOf = (
       anchor: row.anchor,
       ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
       rule: {
-        cap: tier.cap,
-        expiryMonths: tier.expiryMonths,
-        ...(second && {
-          secondTier: { cap: second.cap, expiryMonths: second.expiryMonths },
-        }),
+        tiers: tiersFrom(
+          { cap: tier.cap, expiryMonths: tier.expiryMonths },
+          second && { cap: second.cap, expiryMonths: second.expiryMonths },
+        ),
         deficitCarries: row.deficitCarries,
         protectedBy: (parts ?? [])
           .flatMap(({ passing, protectorTypeId, expiryMonths }) =>
@@ -557,7 +557,7 @@ async function makeWorkerCarryOvers(
         yearFirstDay: bounds.start,
         yearLastDay: bounds.end,
         anchor,
-        expiryMonths: rule.expiryMonths,
+        expiryMonths: rule.tiers[0].expiryMonths,
         deficitCarries: rule.deficitCarries,
         capsProRatedPartYear: true,
         // A count of Holidays, in either unit.
@@ -567,7 +567,7 @@ async function makeWorkerCarryOvers(
             : (balance.entitlement.floatingHolidays ?? null),
         unit: balance.unit,
         ...columnsOf(balance.unit, {
-          cap: rule.cap,
+          cap: rule.tiers[0].cap,
           allowance: counting.allowance,
           leftOver: balance.left,
           days: filled.days,

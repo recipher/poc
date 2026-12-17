@@ -123,8 +123,7 @@ const annual = (
     per: "leaveYear",
     allowance,
     carryOver: {
-      cap: 5,
-      expiryMonths,
+      tiers: [{ cap: 5, expiryMonths }],
       deficitCarries: false,
       protectedBy: Object.entries(protectedBy).map(([name, months]) => ({
         name,

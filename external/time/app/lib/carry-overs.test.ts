@@ -11,13 +11,13 @@ import {
   yearEndedOf,
 } from "./carry-overs.ts";
 import { leaveYearBounds } from "./leave-year.ts";
+import type { CarryOverRule } from "./policies.ts";
 
 // The carry sum (ADR 0073): what carries over of what was left when a
 // Leave year ends, by the rule of the Worker's Effective Policy.
 
-const capped = (cap: number, deficitCarries = false) => ({
-  cap,
-  expiryMonths: 3,
+const capped = (cap: number, deficitCarries = false): CarryOverRule => ({
+  tiers: [{ cap, expiryMonths: 3 }],
   deficitCarries,
   protectedBy: [],
 });
@@ -33,16 +33,14 @@ describe("The carry sum", () => {
   it("carries nothing without a cap", () => {
     expect(
       carriedOf(7.5, {
-        cap: null,
-        expiryMonths: null,
+        tiers: [{ cap: null, expiryMonths: null }],
         deficitCarries: false,
         protectedBy: [],
       }),
     ).toBe(0);
     expect(
       carriedOf(7.5, {
-        cap: null,
-        expiryMonths: null,
+        tiers: [{ cap: null, expiryMonths: null }],
         deficitCarries: true,
         protectedBy: [],
       }),
@@ -58,8 +56,7 @@ describe("The carry sum", () => {
     expect(carriedOf(-8.5, capped(5, true))).toBe(-8.5);
     expect(
       carriedOf(-3, {
-        cap: null,
-        expiryMonths: null,
+        tiers: [{ cap: null, expiryMonths: null }],
         deficitCarries: true,
         protectedBy: [],
       }),
@@ -101,7 +98,11 @@ describe("The Lapse", () => {
     yearFirstDay: "2026-01-01",
     yearLastDay: "2026-12-31",
     anchor: "2027-01-01",
-    rule: { cap: 5, expiryMonths, deficitCarries: true, protectedBy: [] },
+    rule: {
+      tiers: [{ cap: 5, expiryMonths }],
+      deficitCarries: true,
+      protectedBy: [],
+    },
     allowance: 25,
     leftOver: Math.max(days, 7.5),
     days,
@@ -207,8 +208,7 @@ describe("The forecast", () => {
       forecastOf(
         7.5,
         {
-          cap: null,
-          expiryMonths: null,
+          tiers: [{ cap: null, expiryMonths: null }],
           deficitCarries: false,
           protectedBy: [],
         },
@@ -236,7 +236,11 @@ describe("The forecast", () => {
     expect(
       forecastOf(
         3,
-        { cap: 5, expiryMonths: null, deficitCarries: false, protectedBy: [] },
+        {
+          tiers: [{ cap: 5, expiryMonths: null }],
+          deficitCarries: false,
+          protectedBy: [],
+        },
         year2026,
       ),
     ).toMatchObject({ carried: 3, expiryDate: null });
@@ -257,8 +261,7 @@ describe("A year's end once it has ended", () => {
     yearLastDay: "2025-12-31",
     anchor: "2026-01-01",
     rule: {
-      cap: 5,
-      expiryMonths: 3,
+      tiers: [{ cap: 5, expiryMonths: 3 }],
       deficitCarries: days < 0,
       protectedBy: [],
     },

@@ -314,8 +314,7 @@ describe("what a change to a Worker's pattern does", () => {
         per: "leaveYear",
         allowance: 25,
         carryOver: {
-          cap: 5,
-          expiryMonths: 3,
+          tiers: [{ cap: 5, expiryMonths: 3 }],
           deficitCarries: false,
           protectedBy: [],
         },
@@ -450,8 +449,7 @@ describe("what a change to a Worker's pattern does", () => {
         unit: "hours",
         allowance: 150 * 60 + 15,
         carryOver: {
-          cap: null,
-          expiryMonths: null,
+          tiers: [{ cap: null, expiryMonths: null }],
           deficitCarries: false,
           protectedBy: [],
         },

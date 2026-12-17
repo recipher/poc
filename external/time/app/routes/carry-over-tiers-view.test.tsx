@@ -58,9 +58,10 @@ const twoTiers: TypeSettings = {
     per: "leaveYear",
     allowance: 25,
     carryOver: {
-      cap: 5,
-      expiryMonths: 6,
-      secondTier: { cap: 10, expiryMonths: 24 },
+      tiers: [
+        { cap: 5, expiryMonths: 6 },
+        { cap: 10, expiryMonths: 24 },
+      ],
       deficitCarries: false,
       protectedBy: [],
     },
@@ -221,9 +222,10 @@ describe("the Carry-overs view with two Tiers", () => {
         per: "leaveYear",
         allowance: 25,
         carryOver: {
-          cap: 5,
-          expiryMonths: 6,
-          secondTier: { cap: 10, expiryMonths: 36 },
+          tiers: [
+            { cap: 5, expiryMonths: 6 },
+            { cap: 10, expiryMonths: 36 },
+          ],
           deficitCarries: false,
           protectedBy: [],
         },
@@ -242,8 +244,7 @@ describe("the Carry-overs view with two Tiers", () => {
         per: "leaveYear",
         allowance: 25,
         carryOver: {
-          cap: 15,
-          expiryMonths: 6,
+          tiers: [{ cap: 15, expiryMonths: 6 }],
           deficitCarries: false,
           protectedBy: [],
         },
@@ -381,6 +382,8 @@ describe("extending a Tier part's expiry", () => {
     });
     fireEvent.click(form.getByRole("button", { name: "Extend" }));
     expect(await form.findByText("Say why: the Worker reads it")).toBeVisible();
-    expect(form.getByText("Whole weeks and days, more than none")).toBeVisible();
+    expect(
+      form.getByText("Whole weeks and days, more than none"),
+    ).toBeVisible();
   });
 });

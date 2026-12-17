@@ -8,8 +8,8 @@ import {
   type DayUnit,
   type PolicyEntry,
   type Protector,
-  tiersOf,
   type TypeSettings,
+  type TierNumber,
   unlimited,
   type Unit,
   type WindowCloseUnit,
@@ -114,7 +114,7 @@ export function storedSettings(
         const allowed = storedAmount(unit ?? inherited, allowance);
         const cap = storedAmount(
           unit ?? inherited,
-          oldColumnsCap(carryOver.cap, unit ?? inherited),
+          oldColumnsCap(carryOver.tiers[0].cap, unit ?? inherited),
         );
         return {
           counts: true,
@@ -123,7 +123,7 @@ export function storedSettings(
           allowanceMinutes: allowed.minutes,
           carryOverCap: cap.days,
           carryOverCapMinutes: cap.minutes,
-          carryOverExpiryMonths: carryOver.expiryMonths,
+          carryOverExpiryMonths: carryOver.tiers[0].expiryMonths,
           carryOverDeficit: carryOver.deficitCarries,
           ...noArrival,
           proRate,
@@ -199,13 +199,13 @@ export const tiersStored = (entry: PolicyEntry, inherited: DayUnit = "days") =>
     : byCounting(entry.counting, {
         none: () => [],
         leaveYear: ({ unit, carryOver }) =>
-          tiersOf(carryOver).map(({ cap, expiryMonths }, index) => {
+          carryOver.tiers.map(({ cap, expiryMonths }, index) => {
             const stored = storedAmount(
               unit ?? inherited,
               cap === unlimited ? null : cap,
             );
             return {
-              tier: index + 1,
+              tier: (index + 1) as TierNumber,
               cap: stored.days,
               capMinutes: stored.minutes,
               noLimit: cap === unlimited,
@@ -249,22 +249,20 @@ export function changeValueOf(
     proRate,
   } = storedSettings(entry, inherited);
   const protectedBy = protectorsIn(entry);
-  const secondTier =
-    entry.counting.per === "leaveYear" && entry.counting.carryOver.secondTier
-      ? {
-          ...entry.counting.carryOver.secondTier,
-          ...storedAmount(
-            entry.counting.unit ?? inherited,
-            typeof entry.counting.carryOver.secondTier.cap === "number"
-              ? entry.counting.carryOver.secondTier.cap
-              : null,
-          ),
-        }
+  const tiers =
+    entry.counting.per === "leaveYear"
+      ? entry.counting.carryOver.tiers
       : undefined;
+  const second = tiers?.[1];
+  const secondTier = second && {
+    ...second,
+    ...storedAmount(
+      entry.counting.unit ?? inherited,
+      typeof second.cap === "number" ? second.cap : null,
+    ),
+  };
   // No limit as itself, not as the old columns hold it (ADR 0088).
-  const noLimit =
-    entry.counting.per === "leaveYear" &&
-    entry.counting.carryOver.cap === unlimited;
+  const noLimit = tiers?.[0].cap === unlimited;
   // A Type counting in days, as every one did before a unit, reads as it
   // did then, its unit only where it sets one; one in hours has its
   // amounts in minutes.

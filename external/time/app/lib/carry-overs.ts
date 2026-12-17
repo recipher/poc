@@ -12,8 +12,9 @@ import {
   type CarryOverRule,
   type DayUnit,
   fillingOrderOf,
+  secondTierOf,
   type TierNumber,
-  tiersOf,
+  withCaps,
 } from "./policies.ts";
 
 /** The kind of record a Carry-over's History is of (ADR 0027). */
@@ -104,7 +105,10 @@ export interface CarryOverExtension {
 export function ordinaryUseByOf(
   carryOver: Pick<CarryOver, "anchor" | "rule" | "extendedBy">,
 ): string | null {
-  const useBy = expiryDateOf(carryOver.anchor, carryOver.rule.expiryMonths);
+  const useBy = expiryDateOf(
+    carryOver.anchor,
+    carryOver.rule.tiers[0].expiryMonths,
+  );
   return useBy === null ? null : addDays(useBy, carryOver.extendedBy ?? 0);
 }
 
@@ -240,19 +244,9 @@ export function carryOverIn<T extends CarryOver>(
     ...(unit === "hours" ? { unit } : {}),
     rule: {
       ...carryOver.rule,
-      cap:
-        typeof carryOver.rule.cap === "number"
-          ? converted(carryOver.rule.cap)
-          : carryOver.rule.cap,
-      ...(carryOver.rule.secondTier && {
-        secondTier: {
-          ...carryOver.rule.secondTier,
-          cap:
-            typeof carryOver.rule.secondTier.cap === "number"
-              ? converted(carryOver.rule.secondTier.cap)
-              : carryOver.rule.secondTier.cap,
-        },
-      }),
+      tiers: withCaps(carryOver.rule.tiers, ({ cap }) =>
+        typeof cap === "number" ? converted(cap) : cap,
+      ),
     },
     allowance: converted(carryOver.allowance),
     leftOver: converted(carryOver.leftOver),
@@ -302,7 +296,7 @@ export function carriedOf(left: number, rule: CarryOverRule): number {
   if (left < 0) return rule.deficitCarries ? left : 0;
   return Math.min(
     left,
-    tiersOf(rule).reduce((total, { cap }) => total + capAmount(cap), 0),
+    rule.tiers.reduce((total, { cap }) => total + capAmount(cap), 0),
   );
 }
 
@@ -434,7 +428,7 @@ export interface YearEnd {
 
 /** What one Tier carries at a year's end, and the last day it's usable to. */
 export interface TierAtEnd {
-  tier: number;
+  tier: TierNumber;
   carried: number;
   expiryDate: string | null;
 }
@@ -451,7 +445,7 @@ function tiersAtEnd(
   rule: CarryOverRule,
   ended?: readonly TierAtEnd[],
 ): { tiers?: TierAtEnd[] } {
-  if (!rule.secondTier || carried <= 0) return {};
+  if (!secondTierOf(rule) || carried <= 0) return {};
   if (ended) return { tiers: [...ended] };
   let remaining = carried;
   const tiers = fillingOrderOf(rule).map(({ tier, cap, expiryMonths }) => {
@@ -489,7 +483,9 @@ function yearEndOf(
     lapse: left > 0 ? left - carried - kept - passing : 0,
     deficitCarries: rule.deficitCarries,
     expiryDate:
-      carried > 0 ? expiryDateOf(addDays(lastDay, 1), rule.expiryMonths) : null,
+      carried > 0
+        ? expiryDateOf(addDays(lastDay, 1), rule.tiers[0].expiryMonths)
+        : null,
     ...(kept > 0 ? { protected: kept } : {}),
     ...(passing > 0 ? { passing } : {}),
     ...tiersAtEnd(addDays(lastDay, 1), carried, rule, endedTiers),
@@ -567,12 +563,12 @@ export const yearEndedOf = (carryOver: CarryOver): YearEnd => {
     passing,
     [
       {
-        tier: 1,
+        tier: 1 as const,
         carried: Math.max(carryOver.days, 0),
         expiryDate: ordinaryUseByOf(carryOver),
       },
       ...second.map((part) => ({
-        tier: 2,
+        tier: 2 as const,
         carried: part.days,
         expiryDate: part.useBy,
       })),

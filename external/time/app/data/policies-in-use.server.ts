@@ -7,6 +7,9 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   doesNotCount,
+  type Tier,
+  type TierNumber,
+  tiersFrom,
   unlimited,
   type Counting,
   type Holidays,
@@ -58,7 +61,7 @@ export interface ProtectorRow {
 export interface TierRow {
   policyId: string;
   typeId: string;
-  tier: number;
+  tier: TierNumber;
   cap: string | null;
   capMinutes: number | null;
   noLimit: boolean;
@@ -112,21 +115,19 @@ function countingOf(
       : { ...doesNotCount, unit: row.unit };
   }
   const minutes = inHours || (row.unit === null && row.allowance === null);
-  // Its rule's Tiers, the first its own cap and expiry (ADR 0088).
-  const tier = tiers.find(({ tier }) => tier === 1)!;
+  // Its rule's Tiers (ADR 0088).
+  const tierOf = (row: TierRow): Tier => ({
+    cap: row.noLimit ? unlimited : amountOf(minutes, row.cap, row.capMinutes),
+    expiryMonths: row.expiryMonths,
+  });
+  const first = tiers.find(({ tier }) => tier === 1)!;
   const second = tiers.find(({ tier }) => tier === 2);
-  const capOf = (row: TierRow) =>
-    row.noLimit ? unlimited : amountOf(minutes, row.cap, row.capMinutes);
   return {
     per: "leaveYear",
     ...(row.unit !== null && { unit: inHours ? "hours" : "days" }),
     allowance: amountOf(minutes, row.allowance, row.allowanceMinutes)!,
     carryOver: {
-      cap: capOf(tier),
-      expiryMonths: tier.expiryMonths,
-      ...(second && {
-        secondTier: { cap: capOf(second), expiryMonths: second.expiryMonths },
-      }),
+      tiers: tiersFrom(tierOf(first), second && tierOf(second)),
       deficitCarries: row.carryOverDeficit,
       protectedBy: protectorsFromRows(protectors),
     },

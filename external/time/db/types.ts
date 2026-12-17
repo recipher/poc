@@ -10,6 +10,7 @@ import type {
   BackdatingKind,
   Family,
   HolidaysKind,
+  TierNumber,
   TimesheetState,
   Unit,
   WindowCloseUnit,
@@ -118,7 +119,7 @@ export interface CarryOverExtensions {
   madeBy: Author;
   partId: string | null;
   reason: string;
-  tier: number | null;
+  tier: TierNumber | null;
 }
 
 export interface CarryOverGoLive {
@@ -180,7 +181,7 @@ export interface CarryOverTierParts {
   minutes: number | null;
   noLimit: Generated<boolean>;
   remindedAt: Timestamp | null;
-  tier: number;
+  tier: TierNumber;
   unit: Generated<string>;
   useBy: string | null;
 }
@@ -300,7 +301,7 @@ export interface PolicyTypeTiers {
   expiryMonths: number | null;
   noLimit: Generated<boolean>;
   policyId: string;
-  tier: number;
+  tier: TierNumber;
   typeId: string;
 }
 

@@ -296,7 +296,7 @@ function CarryOverTableRow({
         <span className="font-medium">
           {carryOver.days === 0 ? "0" : signedText(carryOver.days, unit)}
         </span>
-        {carryOver.rule.secondTier && (
+        {carryOver.rule.tiers.length > 1 && (
           <>
             {" "}
             <span className="text-xs text-muted-foreground">first Tier</span>

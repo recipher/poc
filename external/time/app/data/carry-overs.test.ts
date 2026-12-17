@@ -72,9 +72,8 @@ const notCounting: TypeSettings = {
   backdating: "none",
   counting: doesNotCount,
 };
-const fiveForThreeMonths = {
-  cap: 5,
-  expiryMonths: 3,
+const fiveForThreeMonths: CarryOverRule = {
+  tiers: [{ cap: 5, expiryMonths: 3 }],
   deficitCarries: false,
   protectedBy: [],
 };
@@ -142,8 +141,7 @@ beforeAll(async () => {
     netherlands,
     annual.id,
     settings(2, {
-      cap: null,
-      expiryMonths: null,
+      tiers: [{ cap: null, expiryMonths: null }],
       deficitCarries: true,
       protectedBy: [],
     }),
@@ -225,8 +223,7 @@ describe("Making the missing Carry-overs", () => {
   it("carries a deficit in full where the Policy carries one", async () => {
     expect((await carryOversOf(sanne.id)).get(annual.id)).toMatchObject({
       rule: {
-        cap: null,
-        expiryMonths: null,
+        tiers: [{ cap: null, expiryMonths: null }],
         deficitCarries: true,
         protectedBy: [],
       },

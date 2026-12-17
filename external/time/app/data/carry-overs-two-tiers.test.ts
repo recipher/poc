@@ -138,9 +138,10 @@ beforeAll(async () => {
       unit: "hours",
       allowance: 200 * hour,
       carryOver: {
-        cap: 160 * hour,
-        expiryMonths: 6,
-        secondTier: { cap: 40 * hour, expiryMonths: 60 },
+        tiers: [
+          { cap: 160 * hour, expiryMonths: 6 },
+          { cap: 40 * hour, expiryMonths: 60 },
+        ],
         deficitCarries: false,
         protectedBy: [],
       },
@@ -158,9 +159,10 @@ beforeAll(async () => {
       per: "leaveYear",
       allowance: 25,
       carryOver: {
-        cap: 4,
-        expiryMonths: 6,
-        secondTier: { cap: 2, expiryMonths: 60 },
+        tiers: [
+          { cap: 4, expiryMonths: 6 },
+          { cap: 2, expiryMonths: 60 },
+        ],
         deficitCarries: false,
         protectedBy: [{ typeId: sickness.id, expiryMonths: 18 }],
       },
@@ -175,9 +177,10 @@ beforeAll(async () => {
       per: "leaveYear",
       allowance: 10,
       carryOver: {
-        cap: 2,
-        expiryMonths: 3,
-        secondTier: { cap: 3, expiryMonths: 9 },
+        tiers: [
+          { cap: 2, expiryMonths: 3 },
+          { cap: 3, expiryMonths: 9 },
+        ],
         deficitCarries: false,
         protectedBy: [],
       },
@@ -230,9 +233,10 @@ describe("A rule with two Tiers", () => {
     expect(out2026).toMatchObject({
       unit: "hours",
       rule: {
-        cap: 160 * hour,
-        expiryMonths: 6,
-        secondTier: { cap: 40 * hour, expiryMonths: 60 },
+        tiers: [
+          { cap: 160 * hour, expiryMonths: 6 },
+          { cap: 40 * hour, expiryMonths: 60 },
+        ],
       },
       leftOver: 24 * hour,
       days: 0,
@@ -372,7 +376,7 @@ describe("A rule with two Tiers", () => {
     const out2026 = await carryOverOut(sione, 2026);
 
     expect(out2026).toMatchObject({
-      rule: { cap: 160 * hour, secondTier: { cap: 40 * hour } },
+      rule: { tiers: [{ cap: 160 * hour }, { cap: 40 * hour }] },
       leftOver: 120 * hour,
       days: 96 * hour,
     });

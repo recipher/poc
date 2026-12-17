@@ -20,8 +20,7 @@ import { groupedBy } from "../lib/grouped.ts";
  * part by its id, the other null.
  */
 export type ExtendedPart =
-  | { tier: TierNumber; partId: null }
-  | { tier: null; partId: string };
+  { tier: TierNumber; partId: null } | { tier: null; partId: string };
 
 /**
  * The part `line` names, as the Adjust dialog sends it: `tier:1`,
@@ -49,11 +48,7 @@ export interface NewExtension {
 
 /** Why an extension wasn't made. */
 export type ExtensionFailure =
-  | "nothing"
-  | "noReason"
-  | "notFound"
-  | "noUseBy"
-  | "yearClosed";
+  "nothing" | "noReason" | "notFound" | "noUseBy" | "yearClosed";
 
 /**
  * The extensions of the Carry-overs with `ids`, by Carry-over, oldest
@@ -76,7 +71,7 @@ export async function readExtensions(
     ({ carryOverId }) => carryOverId,
     (row): CarryOverExtension => ({
       id: row.id,
-      tier: row.tier as TierNumber | null,
+      tier: row.tier,
       partId: row.partId,
       extensionDays: row.extensionDays,
       reason: row.reason,

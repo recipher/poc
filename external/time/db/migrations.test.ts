@@ -5,6 +5,7 @@ import { testDb } from "@poc/db/testing";
 import { sql, type Kysely } from "kysely";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import type { TierNumber } from "../app/lib/policies.ts";
 import { migrations } from "./migrations/index.ts";
 import type { DB } from "./types.ts";
 
@@ -1490,7 +1491,7 @@ describe("an extension of a part of a Carry-over's use-by date", () => {
   });
 
   /** An extension of the Carry-over, as `values` say. */
-  const extension = (values: { tier?: number; partId?: string }) => ({
+  const extension = (values: { tier?: TierNumber; partId?: string }) => ({
     id: "01KH0000000000000000000EX1",
     carryOverId,
     extensionDays: 56,

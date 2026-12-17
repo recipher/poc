@@ -160,9 +160,10 @@ describe("a carry-over rule with two Tiers", () => {
         per: "leaveYear",
         allowance: 25,
         carryOver: {
-          cap: 20,
-          expiryMonths: 6,
-          secondTier: { cap: 5, expiryMonths: 60 },
+          tiers: [
+            { cap: 20, expiryMonths: 6 },
+            { cap: 5, expiryMonths: 60 },
+          ],
           deficitCarries: true,
           protectedBy: [{ typeId: sickness.id, expiryMonths: 18 }],
         },
@@ -173,7 +174,7 @@ describe("a carry-over rule with two Tiers", () => {
       counting: {
         per: "leaveYear",
         allowance: 25,
-        carryOver: { ...noCarryOver, cap: 3, expiryMonths: 3 },
+        carryOver: { ...noCarryOver, tiers: [{ cap: 3, expiryMonths: 3 }] },
       },
     });
 
@@ -192,15 +193,15 @@ describe("a carry-over rule with two Tiers", () => {
       });
     };
     expect(await ruleFor(acme)).toEqual({
-      cap: 3,
-      expiryMonths: 3,
+      tiers: [{ cap: 3, expiryMonths: 3 }],
       deficitCarries: false,
       protectedBy: [],
     });
     expect(await ruleFor(null)).toEqual({
-      cap: 20,
-      expiryMonths: 6,
-      secondTier: { cap: 5, expiryMonths: 60 },
+      tiers: [
+        { cap: 20, expiryMonths: 6 },
+        { cap: 5, expiryMonths: 60 },
+      ],
       deficitCarries: true,
       protectedBy: [{ typeId: sickness.id, expiryMonths: 18 }],
     });

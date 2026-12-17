@@ -39,8 +39,7 @@ const annualSettings = {
     per: "leaveYear",
     allowance: 25,
     carryOver: {
-      cap: 5,
-      expiryMonths: 3,
+      tiers: [{ cap: 5, expiryMonths: 3 }],
       deficitCarries: false,
       protectedBy: [],
     },
@@ -129,7 +128,7 @@ describe("A Type's carry-over rule", () => {
     try {
       expect((await policies.defaultPolicy()).entries[annual.id]).toMatchObject(
         {
-          counting: { carryOver: { cap: 4, expiryMonths: 18 } },
+          counting: { carryOver: { tiers: [{ cap: 4, expiryMonths: 18 }] } },
         },
       );
     } finally {
@@ -170,7 +169,7 @@ describe("A Carry-over's days carried", () => {
     );
     try {
       expect(await carryOver()).toMatchObject({
-        rule: { cap: 6, expiryMonths: 2 },
+        rule: { tiers: [{ cap: 6, expiryMonths: 2 }] },
         days: 5,
       });
     } finally {

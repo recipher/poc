@@ -69,7 +69,7 @@ const inHours = {
     per: "leaveYear",
     unit: "hours",
     allowance: 187 * 60 + 30,
-    carryOver: { ...noCarryOver, cap: 300, expiryMonths: 3 },
+    carryOver: { ...noCarryOver, tiers: [{ cap: 300, expiryMonths: 3 }] },
   },
 } as const satisfies TypeSettings;
 

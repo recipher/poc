@@ -28,6 +28,7 @@ import {
   type ArrivalUnit,
   type DayUnit,
   type Unit,
+  tiersFrom,
   unlimited,
   type Holidays,
   type Protector,
@@ -360,22 +361,26 @@ export const typeSettingsInput = z
               // leaves it to the layer above.
               ...(input.proRateShown && { proRate: input.proRate }),
               carryOver: {
-                ...(input.carriesOver
-                  ? {
-                      cap: input.carryOverNoLimit
-                        ? unlimited
-                        : input.carryOverCap!,
-                      expiryMonths: expiryMonthsOf(input.carryOverExpiry)!,
-                      ...(input.secondTier && {
-                        secondTier: {
-                          cap: input.secondTierNoLimit
-                            ? unlimited
-                            : input.secondTierCap!,
-                          expiryMonths: expiryMonthsOf(input.secondTierExpiry)!,
-                        },
-                      }),
-                    }
-                  : { cap: null, expiryMonths: null }),
+                tiers: input.carriesOver
+                  ? tiersFrom(
+                      {
+                        cap: input.carryOverNoLimit
+                          ? unlimited
+                          : input.carryOverCap!,
+                        expiryMonths: expiryMonthsOf(input.carryOverExpiry)!,
+                      },
+                      input.secondTier
+                        ? {
+                            cap: input.secondTierNoLimit
+                              ? unlimited
+                              : input.secondTierCap!,
+                            expiryMonths: expiryMonthsOf(
+                              input.secondTierExpiry,
+                            )!,
+                          }
+                        : undefined,
+                    )
+                  : [{ cap: null, expiryMonths: null }],
                 deficitCarries: input.deficitCarries,
                 protectedBy: input.protectedBy.map(
                   ({ typeId, expiry }): Protector => ({

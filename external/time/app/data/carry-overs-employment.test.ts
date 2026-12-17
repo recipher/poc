@@ -55,9 +55,8 @@ const settings = (
   backdating: "unlimited",
   counting: { per: "leaveYear", allowance, carryOver },
 });
-const fiveForThreeMonths = {
-  cap: 5,
-  expiryMonths: 3,
+const fiveForThreeMonths: CarryOverRule = {
+  tiers: [{ cap: 5, expiryMonths: 3 }],
   deficitCarries: false,
   protectedBy: [],
 };
@@ -157,8 +156,7 @@ beforeAll(async () => {
     defaultPolicy,
     annual.id,
     settings(30, {
-      cap: 10,
-      expiryMonths: 6,
+      tiers: [{ cap: 10, expiryMonths: 6 }],
       deficitCarries: false,
       protectedBy: [],
     }),
