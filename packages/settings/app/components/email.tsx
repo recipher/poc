@@ -179,8 +179,7 @@ export function Email({
           </div>
           {impersonating ? (
             <p className="text-xs text-muted-foreground">
-              You can&apos;t change {name}&apos;s email while you&apos;re signed
-              in as them.
+              You can’t change {name}’s email while you’re signed in as them.
             </p>
           ) : (
             off && (

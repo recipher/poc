@@ -62,6 +62,7 @@ const count = (keys: string[]) =>
 /** Cobalt Facilities, as Account seeds it. */
 const cobalt = accounts.find(({ name }) => name === "Cobalt Facilities")?.id;
 
+// eslint-disable-next-line poc/cite-the-adr -- #812 holds the parental leave seed's design, recorded nowhere else.
 /**
  * The nine Workers on Cobalt Facilities that Time's parental leave is seen
  * with (#812), each Active, with no Leaving date, and started before the

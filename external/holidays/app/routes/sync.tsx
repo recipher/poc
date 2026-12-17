@@ -171,7 +171,7 @@ export default function Sync({ loaderData }: Route.ComponentProps) {
       </Form>
       {blocked && (
         <p className="text-sm text-muted-foreground">
-          {running.year}&apos;s Sync is running; you can start another once it
+          {running.year}’s Sync is running; you can start another once it
           finishes.
         </p>
       )}
@@ -388,7 +388,7 @@ function OpenRow({
     >
       {run.outcome === null ? (
         <p className="text-sm">
-          {holidaysText(run.year, holidays)} It&apos;s still running:{" "}
+          {holidaysText(run.year, holidays)} It’s still running:{" "}
           {run.countriesDone} of {run.countriesTotal} Countries done so far,{" "}
           {countsText(run)}.
         </p>

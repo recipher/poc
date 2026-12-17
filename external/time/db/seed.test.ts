@@ -10,6 +10,7 @@ const owner = await testDb<DB>({ owner: true });
 const acme = "01KH2DJ200SHCYE5YWRWCEN6CD";
 const cobalt = "01KHHVYC00NXFW6B26SM9D5VRJ";
 
+// eslint-disable-next-line poc/cite-the-adr -- #812 holds the parental leave seed's design, recorded nowhere else.
 /**
  * The nine Workers on Cobalt Facilities that Time's parental leave is seen
  * with, as #812's Workers table lists them, each Active, with no Leaving date, and started before the

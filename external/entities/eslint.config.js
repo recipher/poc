@@ -5,6 +5,7 @@ import { reactRefresh } from "eslint-plugin-react-refresh";
 import { defineConfig, globalIgnores } from "eslint/config";
 import globals from "globals";
 import tseslint from "typescript-eslint";
+import { poc, straightQuotes } from "./eslint-rules.js";
 
 /** `no-restricted-imports` patterns, as the platform's root config has them. */
 const restricted = {
@@ -68,6 +69,18 @@ export default defineConfig([
       // hook lints `external/` before its install, don't guess the root.
       parserOptions: { tsconfigRootDir: import.meta.dirname },
     },
+  },
+  {
+    files: ["**/*.{js,ts,tsx}"],
+    plugins: { poc },
+    rules: {
+      "poc/cite-the-adr": "error",
+      "poc/describe-whats-there": "error",
+    },
+  },
+  {
+    files: ["**/*.tsx"],
+    rules: { "no-restricted-syntax": ["error", ...straightQuotes] },
   },
   {
     // SST loads its global types through this reference.

@@ -31,7 +31,7 @@ import {
 // Only the Shell changes the records keyed by `sid`: it records sign-outs
 // (ADR 0005) and starts and ends Impersonations (ADR 0015). Settings also
 // records the sign-out that ends a confirmed Email change (ADR 0031). Every
-// other App only checks them (#225), External Apps included.
+// other App only checks them, External Apps included.
 describe("recordActions", () => {
   it("lets the Shell record sign-outs, and start and end Impersonations", () => {
     expect(recordActions("shell")).toEqual({

@@ -224,7 +224,7 @@ describe("starting a Sync", () => {
     const column = await findSyncColumn();
     expect(within(column).getByRole("button", { name: "Sync" })).toBeDisabled();
     expect(column).toHaveTextContent(
-      "2027's Sync is running; you can start another once it finishes.",
+      "2027’s Sync is running; you can start another once it finishes.",
     );
   });
 
@@ -722,7 +722,7 @@ describe("the Years table", () => {
 
     await table();
     expect(latest(2027)).toHaveTextContent(
-      "It's still running: 40 of 249 Countries done so far, 5 added, 0 updated, 0 dropped, 0 kept as changed by hand.",
+      "It’s still running: 40 of 249 Countries done so far, 5 added, 0 updated, 0 dropped, 0 kept as changed by hand.",
     );
   });
 
@@ -789,7 +789,7 @@ describe("the Holidays column", () => {
 
     const column = await holidaysColumn();
     expect(column).toHaveTextContent("Last Synced 3 days ago");
-    expect(column).not.toHaveTextContent("hasn't been Synced");
+    expect(column).not.toHaveTextContent("hasn’t been Synced");
     expect(within(column).getByText("3 days ago")).toHaveAttribute("title");
   });
 
@@ -798,7 +798,7 @@ describe("the Holidays column", () => {
     renderAt("/countries/gb/2027?q=uni&region=gb-sct", data);
 
     const column = await holidaysColumn();
-    expect(column).toHaveTextContent("2027 hasn't been Synced.");
+    expect(column).toHaveTextContent("2027 hasn’t been Synced.");
     expect(column).not.toHaveTextContent("Last Synced");
     expect(
       within(column).getByRole("link", { name: "Sync 2027" }),

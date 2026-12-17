@@ -40,10 +40,10 @@ export function RemoveHoliday({
         <DialogHeader>
           <DialogTitle>Remove {name}?</DialogTitle>
           <DialogDescription>
-            It leaves the year&apos;s list but still opens by its link.{" "}
+            It leaves the year’s list but still opens by its link.{" "}
             {added
               ? "You can restore it from Show removed."
-              : "Sync won't bring it back; you can restore it from Show removed."}
+              : "Sync won’t bring it back; you can restore it from Show removed."}
           </DialogDescription>
         </DialogHeader>
         <Form method="post" onSubmit={() => setOpen(false)}>

@@ -283,7 +283,7 @@ export interface ListedPolicy {
   accountId: string | null;
   /** Its Account's name, from the Copy, or `null` if it doesn't hold it. */
   accountName: string | null;
-  /** Whether its Account is Archived, so it applies to nobody for now. */
+  /** Whether its Account is Archived, so it applies to nobody while it is. */
   accountArchived: boolean;
   /** How many Workers, Archived ones aside, it's a layer of. */
   workers: number;

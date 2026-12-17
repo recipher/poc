@@ -344,10 +344,10 @@ describe("the licence error", () => {
 
     const alert = await shown();
     expect(alert).toHaveTextContent(
-      "HolidayAPI rejected our licence, or our quota ran out, on the last Sync (8 Dec 2026, by Jane Doe). Holidays won't update until it's fixed.",
+      "HolidayAPI rejected our licence, or our quota ran out, on the last Sync (8 Dec 2026, by Jane Doe). Holidays won’t update until it’s fixed.",
     );
     expect(
-      within(alert!).getByRole("link", { name: "See 2027's Sync" }),
+      within(alert!).getByRole("link", { name: "See 2027’s Sync" }),
     ).toHaveAttribute("href", "/sync?q=uni&page=2&year=2027");
   });
 
@@ -356,7 +356,7 @@ describe("the licence error", () => {
     renderRoot({ user: administrator });
 
     expect(await shown()).toHaveTextContent(
-      "HolidayAPI refused our key on the last Sync (8 Dec 2026, by Jane Doe). Holidays won't update until it's fixed.",
+      "HolidayAPI refused our key on the last Sync (8 Dec 2026, by Jane Doe). Holidays won’t update until it’s fixed.",
     );
   });
 

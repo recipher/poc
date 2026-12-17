@@ -104,7 +104,7 @@ describe("removing a Holiday", () => {
       name: "Remove Christmas Day?",
     });
     expect(dialog).toHaveAccessibleDescription(
-      "It leaves the year's list but still opens by its link. You can restore it from Show removed.",
+      "It leaves the year’s list but still opens by its link. You can restore it from Show removed.",
     );
     fireEvent.click(within(dialog).getByRole("button", { name: "Cancel" }));
     await waitFor(() =>
@@ -143,7 +143,7 @@ describe("removing a Holiday", () => {
     });
   });
 
-  it("says Sync won't bring a Synced Holiday back", async () => {
+  it("says Sync won’t bring a Synced Holiday back", async () => {
     const id = await synced("Spring Bank Holiday", "2026-05-25");
     renderAt(`/countries/gb/2026/holidays/${id}`, data);
     await screen.findByRole("article", { name: "Spring Bank Holiday" });
@@ -157,7 +157,7 @@ describe("removing a Holiday", () => {
         name: "Remove Spring Bank Holiday?",
       }),
     ).toHaveAccessibleDescription(
-      "It leaves the year's list but still opens by its link. Sync won't bring it back; you can restore it from Show removed.",
+      "It leaves the year’s list but still opens by its link. Sync won’t bring it back; you can restore it from Show removed.",
     );
   });
 

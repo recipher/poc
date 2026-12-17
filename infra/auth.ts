@@ -163,7 +163,7 @@ function declare() {
 /**
  * A record's table, keyed by `sid` with entries expiring at `expiresAt`, and
  * its links, in place of the table's own, which would grant every package
- * `dynamodb:*` (#225). `reader`, under the record's name, has the table's
+ * `dynamodb:*`. `reader`, under the record's name, has the table's
  * `name` and grants what every package may do; `writer` grants the rest of
  * what the Shell may do, and has no properties. `@poc/auth/infra` says which
  * actions are which. The table is named apart from its record because SST's

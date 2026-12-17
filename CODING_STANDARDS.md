@@ -11,7 +11,6 @@ Judgement calls for review. ESLint, TypeScript and Prettier enforce the mechanic
 
 - **An identifier keeps its column's name.** A field holding a `sub` is `userSub`, not `user`; a Kysely select keeps the column's name rather than aliasing an identifier to an entity.
 - **Glossary terms, as the glossary writes them.** Code, copy and docs use the terms in the glossaries `GLOSSARY-MAP.md` lists, capitalised as there, never an `_Avoid_` word. A spec's wording doesn't override the glossary.
-- **Copy uses typographic quotes**: `’` and `“ ”`, not `'` and `"`.
 
 ## Behaviour
 
@@ -29,5 +28,3 @@ Judgement calls for review. ESLint, TypeScript and Prettier enforce the mechanic
 
 - **One home per fact.** A rule, list or wiring lives in one doc, and the others link to it. A README says what the code can't (behaviour, reasons, gotchas) and points at the code for what it can (routes, columns, exports, which link each server gets). The test: a sentence that renaming a prop, field or export would make wrong belongs in the code.
 - **A comment says what the name and type can't**: units, reasons, gotchas, what it relates to. `/** The keys file's contents. */` on `FgaKeys` says nothing; `/** in US dollars */` on a cost does.
-- **Cite the ADR, not the ticket.** A ticket or spec number goes in a doc or comment only when the ticket holds discussion recorded nowhere else.
-- **Docs describe what's there.** No "yet", "will" or "for now" about another ticket's work: the next ticket makes it stale.

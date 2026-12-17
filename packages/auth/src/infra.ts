@@ -1,3 +1,4 @@
+// eslint-disable-next-line poc/cite-the-adr -- #225 holds the read/write split's reasons, recorded nowhere else.
 // Infra helpers for the platform's SST app and each External App's: which
 // package may do what with the sign-out and Impersonation records (#225), and
 // `POC_IMPERSONATE` for a package's environment (ADR 0015). Free of SST's

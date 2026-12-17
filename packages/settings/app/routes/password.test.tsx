@@ -39,7 +39,7 @@ describe("the Password tab", () => {
 
     expect(
       await screen.findByText(
-        "We'll email a link to set a new password to ann@example.com.",
+        "We’ll email a link to set a new password to ann@example.com.",
       ),
     ).toBeVisible();
     expect(sendLink()).toBeEnabled();
@@ -123,13 +123,13 @@ describe("the Password tab", () => {
 
     expect(
       await screen.findByText(
-        "We'll email a link to set a new password to fin@example.com.",
+        "We’ll email a link to set a new password to fin@example.com.",
       ),
     ).toBeVisible();
     expect(sendLink()).toBeDisabled();
     expect(
       screen.getByText(
-        "You're impersonating this User, so you can't send them a link. Only they can ask for one.",
+        "You’re impersonating this User, so you can’t send them a link. Only they can ask for one.",
       ),
     ).toBeVisible();
   });
