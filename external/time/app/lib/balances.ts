@@ -17,9 +17,9 @@ import {
   forecastsFrom,
   partSourceText,
   type ProtectedAtEnd,
-  type ProtectedPart,
+  type CarryOverPart,
   isTierPart,
-  protectedTotalOf,
+  partsTotalOfCarryOver,
   type YearEnd,
   yearEndedOf,
 } from "./carry-overs.ts";
@@ -201,7 +201,7 @@ const sumOf = (adjustments: readonly Pick<Adjustment, "days">[]) =>
 /** The Protected days `carryOvers` hold, in all. */
 const carriedProtectedOf = (carryOvers: readonly CarryOver[]) =>
   carryOvers.reduce(
-    (total, carryOver) => total + protectedTotalOf(carryOver),
+    (total, carryOver) => total + partsTotalOfCarryOver(carryOver),
     0,
   );
 
@@ -328,9 +328,7 @@ export function entitlementOf({
           (total, { lapse }) => total + lapse,
           0,
         );
-  const hasParts = carried.some(
-    ({ protectedDays = [] }) => protectedDays.length > 0,
-  );
+  const hasParts = carried.some(({ parts = [] }) => parts.length > 0);
   return {
     ...proRated,
     days:
@@ -660,8 +658,8 @@ export function protectedAtEndOf(
   }, 0);
   if (!partUses && covered === 0 && carried === 0) return undefined;
   const atEnd = { lapsing: 0, outlasting: 0, covered, carried };
-  carryOvers.forEach(({ protectedDays = [] }, index) =>
-    protectedDays.forEach((part, partIndex) => {
+  carryOvers.forEach(({ parts = [] }, index) =>
+    parts.forEach((part, partIndex) => {
       const use = partUses?.[index]?.[partIndex];
       if (!use || use.expired) return;
       if (part.useBy !== null && part.useBy <= bounds.end) {
@@ -789,7 +787,7 @@ const labelledByYear = ({
   new Set(
     carryOvers.flatMap((carryOver, index) => [
       ...(carryOver.days > 0 && uses[index] ? [carryOver.yearFirstDay] : []),
-      ...(carryOver.protectedDays ?? []).flatMap((part, partIndex) =>
+      ...(carryOver.parts ?? []).flatMap((part, partIndex) =>
         part.days > 0 && partUses[index]?.[partIndex]
           ? [part.carriedFrom ?? carryOver.yearFirstDay]
           : [],
@@ -841,7 +839,7 @@ function unusedPotsOf(
         ...yearOf(carryOver.yearFirstDay),
       });
     }
-    (carryOver.protectedDays ?? []).forEach((part, partIndex) => {
+    (carryOver.parts ?? []).forEach((part, partIndex) => {
       const partUse = partUses[index]?.[partIndex];
       if (!partUse || partUse.expired || partUse.unused <= 0) return;
       const carriedFrom = part.carriedFrom ?? carryOver.yearFirstDay;
@@ -1017,7 +1015,7 @@ export function carriedUsedText(
         0,
       );
       const kept = carryOvers.reduce(
-        (sum, carryOver) => sum + protectedTotalOf(carryOver),
+        (sum, carryOver) => sum + partsTotalOfCarryOver(carryOver),
         0,
       );
       const was = yearUsesOf({
@@ -1042,7 +1040,7 @@ export function carriedUsedText(
             : [];
         return [
           ...ordinary,
-          ...(carryOver.protectedDays ?? []).flatMap((part, partIndex) => {
+          ...(carryOver.parts ?? []).flatMap((part, partIndex) => {
             const partUse = partUses[index]?.[partIndex];
             const saved =
               (partUse?.used ?? 0) -
@@ -1119,8 +1117,8 @@ export function sumText(
     lapse = 0,
   } = entitlement;
   const carried = carryOvers.filter(({ days }) => days !== 0);
-  const kept = carryOvers.flatMap(({ protectedDays = [] }) =>
-    protectedDays.filter(({ days }) => days > 0),
+  const kept = carryOvers.flatMap(({ parts = [] }) =>
+    parts.filter(({ days }) => days > 0),
   );
   if (
     !proRated &&
@@ -1210,7 +1208,7 @@ export function madeUpText(
   }
   carryOvers.forEach((carryOver, index) => {
     sentences.push(...carriedText(carryOver, uses?.[index]));
-    (carryOver.protectedDays ?? []).forEach((part, partIndex) =>
+    (carryOver.parts ?? []).forEach((part, partIndex) =>
       sentences.push(
         ...protectedText(carryOver, part, partUses?.[index]?.[partIndex]),
       ),
@@ -1251,7 +1249,7 @@ function carriedText(carryOver: CarryOver, use: CarriedUse | undefined) {
   }
   if (days === 0) return [];
   // What was left beside the Protected days, which are filled first.
-  const kept = protectedTotalOf(carryOver);
+  const kept = partsTotalOfCarryOver(carryOver);
   const rest = leftOver - kept;
   const beside = kept > 0 ? " beside the Protected days" : "";
   const why =
@@ -1290,7 +1288,7 @@ function carriedText(carryOver: CarryOver, use: CarriedUse | undefined) {
  */
 function protectedText(
   carryOver: CarryOver,
-  part: ProtectedPart,
+  part: CarryOverPart,
   use: CarriedUse | undefined,
 ) {
   const { yearLastDay, anchor } = carryOver;
@@ -1413,7 +1411,7 @@ export function balanceRowsOf(balance: Balance, today: string): BalanceRows {
         },
       });
     }
-    (carryOver.protectedDays ?? []).forEach((part, partIndex) => {
+    (carryOver.parts ?? []).forEach((part, partIndex) => {
       const partUse = partUses[index]?.[partIndex];
       if (part.days <= 0 || !partUse) return;
       counted += part.days - partUse.lapse;

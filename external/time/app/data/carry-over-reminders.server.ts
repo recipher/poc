@@ -514,7 +514,7 @@ async function unusedOf(
     if (candidate.tier === 1) {
       return { unit, unused: entitlement.uses?.[index]?.unused ?? 0 };
     }
-    const partIndex = (inUnit.protectedDays ?? []).findIndex(isPart);
+    const partIndex = (inUnit.parts ?? []).findIndex(isPart);
     if (partIndex < 0) return none;
     return {
       unit,
@@ -530,7 +530,7 @@ async function unusedOf(
     yearLastDay: bounds.end,
     anchor: next.start,
     days: 0,
-    protectedDays: passing.map(({ unused, ...passed }) => ({
+    parts: passing.map(({ unused, ...passed }) => ({
       ...passed,
       passing: true,
       days: unused,
@@ -543,7 +543,7 @@ async function unusedOf(
     bounds: next,
     today,
   });
-  const passedIndex = into.protectedDays!.findIndex(isPart);
+  const passedIndex = into.parts!.findIndex(isPart);
   return {
     unit,
     unused: passedIndex < 0 ? 0 : (partUses[0]?.[passedIndex]?.unused ?? 0),

@@ -211,7 +211,7 @@ function MadeUp({ cell }: { cell: AdjustedCell }) {
                     />,
                   ]
                 : []),
-              ...(carryOver.protectedDays ?? []).flatMap((part, partIndex) => {
+              ...(carryOver.parts ?? []).flatMap((part, partIndex) => {
                 const partUse = partUses?.[index]?.[partIndex];
                 if (part.days <= 0) return [];
                 return [

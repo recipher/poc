@@ -9,11 +9,11 @@ import {
   carriedOf,
   isTierPart,
   partsTotalOf,
-  protectedTotalOf,
+  partsTotalOfCarryOver,
   unusedExpiring,
   type CarriedUse,
   type CarryOver,
-  type ProtectedPart,
+  type CarryOverPart,
   amountsTextOf,
   partLabelOf,
   partSourceText,
@@ -69,7 +69,8 @@ export function missedOf(carryOver: CarryOver) {
      * Days left over the cap (all of them, with none), that lapsed, beside
      * those Protected.
      */
-    cappedOff: leftOver > 0 ? leftOver - days - protectedTotalOf(carryOver) : 0,
+    cappedOff:
+      leftOver > 0 ? leftOver - days - partsTotalOfCarryOver(carryOver) : 0,
     /** A deficit that didn't carry, by the rule: written off. */
     writtenOff: notCarried && !notEmployed ? -leftOver : 0,
     /**
@@ -197,7 +198,7 @@ export function carryOverFixesOf(
       reason: `${daysText(use.lapse)} carried over from ${year} that lapsed on ${shortDayText(use.expiryDate)}, given back.`,
     });
   }
-  (carryOver.protectedDays ?? []).forEach((part, index) => {
+  (carryOver.parts ?? []).forEach((part, index) => {
     const lapsed = partUses[index];
     if (!lapsed || lapsed.lapse <= 0 || lapsed.expiryDate === null) return;
     const protectedBy = `${daysText(lapsed.lapse)} ${partSourceText(part, carryOver)}`;
@@ -247,7 +248,7 @@ export function carryOverEntryText(
   const { leftOver, days, allowance } = carryOver;
   // Beside the first Tier's days, those passing through, those Protected
   // and a second Tier's (ADR 0088).
-  const parts = carryOver.protectedDays ?? [];
+  const parts = carryOver.parts ?? [];
   const passed = partsTotalOf(
     parts.filter(
       ({ protectorTypeId, passing }) => protectorTypeId === null && passing,
@@ -316,7 +317,7 @@ export function carryOverEntryText(
   }
   // A part that kept nothing is in the rule below, not said on its own.
   sentences.push(
-    ...(carryOver.protectedDays ?? [])
+    ...(carryOver.parts ?? [])
       .filter(({ days }) => days > 0)
       .map((part) => partText(part, carryOver.yearFirstDay)),
   );
@@ -325,9 +326,8 @@ export function carryOverEntryText(
     : "";
   // The stored rule's protecting Types are named by its parts.
   const partName = (typeId: string) =>
-    carryOver.protectedDays?.find(
-      ({ protectorTypeId }) => protectorTypeId === typeId,
-    )?.protectorName ?? typeName(typeId);
+    carryOver.parts?.find(({ protectorTypeId }) => protectorTypeId === typeId)
+      ?.protectorName ?? typeName(typeId);
   const storedProtectors =
     carryOver.rule.protectedBy.length > 0
       ? `; Protected days kept by ${protectedDaysText(carryOver.rule.protectedBy, partName)}`
@@ -367,7 +367,7 @@ export function carryOverEntryText(
  * or days carried passing through, from the Leave year starting
  * `yearFirstDay` where it doesn't say.
  */
-function partText(part: ProtectedPart, yearFirstDay: string) {
+function partText(part: CarryOverPart, yearFirstDay: string) {
   const useBy =
     part.useBy === null
       ? "kept for good"

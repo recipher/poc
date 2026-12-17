@@ -5,7 +5,7 @@
 import {
   type CarryOver,
   type CarryOverExtension,
-  type ProtectedPart,
+  type CarryOverPart,
   withExtensions,
 } from "../lib/carry-overs.ts";
 import { type Cap, type DayUnit, tiersFrom } from "../lib/policies.ts";
@@ -123,16 +123,16 @@ export function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
 }
 
 /**
- * A Carry-over, with whose it is, from its row, its Protected days'
- * `parts` and its `tierParts` (ADR 0088): its rule's protecting Types are
- * its newly Protected parts', its Tiers its Tier parts', its days carried
- * what its first Tier part holds, or the deficit its row does, and a
- * second Tier part's days a part after its Protected days; its parts'
+ * A Carry-over, with whose it is, from its row, its stored `parts` beyond
+ * its Tiers and its `tierParts` (ADR 0088): its rule's protecting Types
+ * are its newly Protected parts', its Tiers its Tier parts', its days
+ * carried what its first Tier part holds, or the deficit its row does,
+ * and a second Tier part's days a part after the others; its parts'
  * use-by dates with any `extensions` of them.
  */
 export const carryOverOf = (
   row: CarryOverRow,
-  parts: readonly ProtectedPart[] | undefined,
+  parts: readonly CarryOverPart[] | undefined,
   tierParts: readonly TierPart[],
   extensions?: readonly CarryOverExtension[],
 ): CarryOver & { workerId: string } => {
@@ -179,11 +179,11 @@ export const carryOverOf = (
 };
 
 /** A Carry-over's parts beyond its first Tier, where it has any. */
-const partsOf = (parts: readonly ProtectedPart[]) =>
-  parts.length > 0 ? { protectedDays: parts } : {};
+const partsOf = (parts: readonly CarryOverPart[]) =>
+  parts.length > 0 ? { parts } : {};
 
-/** A second Tier's part as a Carry-over holds it, beside its Protected days. */
-const secondPartOf = (part: TierPart): ProtectedPart => ({
+/** A second Tier's part as a Carry-over holds it, beside its other parts. */
+const secondPartOf = (part: TierPart): CarryOverPart => ({
   protectorTypeId: null,
   protectorName: null,
   passing: false,
@@ -196,8 +196,8 @@ const secondPartOf = (part: TierPart): ProtectedPart => ({
 
 /** A part as a Carry-over holds it, without where it's stored. */
 export const partOf = (
-  part: ProtectedPart & { id?: string },
-): ProtectedPart => ({
+  part: CarryOverPart & { id?: string },
+): CarryOverPart => ({
   ...(part.id === undefined ? {} : { partId: part.id }),
   protectorTypeId: part.protectorTypeId,
   protectorName: part.protectorName,
@@ -222,14 +222,14 @@ const floatingHolidaysOf = ({
   floatingHolidays === null ? {} : { floatingHolidays };
 
 /**
- * A Carry-over's fields as its History holds them, with its Protected
- * days' `parts` only where it has some, and its second Tier's part only
- * where its rule has one (`tierParts`), so Changes from before keep their
- * shape.
+ * A Carry-over's fields as its History holds them, with its `parts`
+ * beyond its Tiers only where it has some (as `protectedDays`, the name
+ * Changes from before use), and its second Tier's part only where its
+ * rule has one (`tierParts`), so Changes from before keep their shape.
  */
 export const changeFieldsOf = (
   row: CarryOverRow & { version: number },
-  parts: readonly ProtectedPart[] = [],
+  parts: readonly CarryOverPart[] = [],
   tierParts: readonly TierPart[] = [],
 ) => {
   const second = tierParts.find(({ tier }) => tier === 2);

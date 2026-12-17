@@ -32,7 +32,7 @@ async function protectedInto2027(name: string) {
   const carryOver = (await readCarryOvers(owner, [workerId(name)])).find(
     ({ anchor }) => anchor === "2027-01-01",
   )!;
-  return (carryOver.protectedDays ?? [])
+  return (carryOver.parts ?? [])
     .filter(({ days }) => days > 0)
     .map(({ protectorName, days, useBy }) => [protectorName, days, useBy]);
 }

@@ -62,13 +62,13 @@ export interface CarryOver {
    */
   remindedAt?: string | null;
   /**
-   * Its parts beyond its Tiers: its Protected days (ADR 0085), a part for
-   * each protecting Type its rule names, even one that kept nothing, and
-   * the parts passing through from the Carry-over before, Protected or
-   * carried by the ordinary rule (ADR 0088), in the order they were
-   * filled. None for one made before them.
+   * Its parts beside its first Tier's days: its Protected days (ADR 0085),
+   * a part for each protecting Type its rule names, even one that kept
+   * nothing, the parts passing through from the Carry-over before,
+   * Protected or carried by the ordinary rule (ADR 0088), in the order
+   * they were filled, and its second Tier's. None for one made before them.
    */
-  protectedDays?: readonly ProtectedPart[];
+  parts?: readonly CarryOverPart[];
   /**
    * The calendar days an Administrator extended its first Tier's use-by
    * date by (ADR 0088), in all, where they did.
@@ -130,8 +130,8 @@ export function withExtensions<T extends CarryOver>(
   return {
     ...carryOver,
     ...(first !== 0 ? { extendedBy: first } : {}),
-    ...(carryOver.protectedDays && {
-      protectedDays: carryOver.protectedDays.map((part) => {
+    ...(carryOver.parts && {
+      parts: carryOver.parts.map((part) => {
         const by = sum((extension) =>
           isTierPart(part)
             ? extension.tier === part.tier
@@ -147,13 +147,13 @@ export function withExtensions<T extends CarryOver>(
 }
 
 /**
- * A part of a Carry-over beyond its Tiers: Protected days (ADR 0085), kept
- * beyond the cap for one protecting Type, with a use-by date of their own;
- * or days carried by the ordinary rule into the Carry-over before that
- * outlast its year, passing through with their date (ADR 0088), with no
- * protecting Type.
+ * A part of a Carry-over beside its first Tier's days: Protected days (ADR
+ * 0085), kept beyond the caps for one protecting Type, with a use-by date
+ * of their own; days carried by the ordinary rule into the Carry-over
+ * before that outlast its year, passing through with their date (ADR
+ * 0088), with no protecting Type; or its second Tier's days.
  */
-export interface ProtectedPart {
+export interface CarryOverPart {
   /** The protecting Type, none for days carried by the ordinary rule. */
   protectorTypeId: string | null;
   /** The protecting Type's name, its reason: none for days carried by the ordinary rule. */
@@ -199,7 +199,7 @@ export interface ProtectedPart {
 }
 
 /** Whether `part` is newly carried by a second Tier, rather than Protected or passing through. */
-export const isTierPart = (part: Pick<ProtectedPart, "tier">) =>
+export const isTierPart = (part: Pick<CarryOverPart, "tier">) =>
   part.tier !== undefined;
 
 /**
@@ -208,7 +208,7 @@ export const isTierPart = (part: Pick<ProtectedPart, "tier">) =>
  * the Leave year they were left in, "carried from 2026".
  */
 export const partSourceText = (
-  part: Pick<ProtectedPart, "protectorName" | "carriedFrom">,
+  part: Pick<CarryOverPart, "protectorName" | "carriedFrom">,
   carryOver: Pick<CarryOver, "yearFirstDay">,
 ) =>
   part.protectorName === null
@@ -251,9 +251,9 @@ export function carryOverIn<T extends CarryOver>(
     allowance: converted(carryOver.allowance),
     leftOver: converted(carryOver.leftOver),
     days: converted(carryOver.days),
-    ...(carryOver.protectedDays
+    ...(carryOver.parts
       ? {
-          protectedDays: carryOver.protectedDays.map((part) => ({
+          parts: carryOver.parts.map((part) => ({
             ...part,
             ...(part.covered === undefined
               ? {}
@@ -278,12 +278,12 @@ export const amountsTextOf =
     amountText(amount, unit);
 
 /** The days of Protected `parts`, in all. */
-export const partsTotalOf = (parts: readonly Pick<ProtectedPart, "days">[]) =>
+export const partsTotalOf = (parts: readonly Pick<CarryOverPart, "days">[]) =>
   parts.reduce((total, { days }) => total + days, 0);
 
 /** A Carry-over's Protected days, in all. */
-export const protectedTotalOf = ({ protectedDays = [] }: CarryOver) =>
-  partsTotalOf(protectedDays);
+export const partsTotalOfCarryOver = ({ parts = [] }: CarryOver) =>
+  partsTotalOf(parts);
 
 /**
  * The carry sum: of `left`, what a Leave year ended with, the days that
@@ -546,7 +546,7 @@ export function forecastOf(
  * lapsed, its Protected days and its days carried passing through apart.
  */
 export const yearEndedOf = (carryOver: CarryOver): YearEnd => {
-  const parts = carryOver.protectedDays ?? [];
+  const parts = carryOver.parts ?? [];
   const passing = partsTotalOf(
     parts.filter((part) => part.protectorTypeId === null && part.passing),
   );
@@ -559,7 +559,7 @@ export const yearEndedOf = (carryOver: CarryOver): YearEnd => {
     carryOver.days + tiers,
     carryOver.rule,
     true,
-    protectedTotalOf(carryOver) - passing - tiers,
+    partsTotalOfCarryOver(carryOver) - passing - tiers,
     passing,
     [
       {

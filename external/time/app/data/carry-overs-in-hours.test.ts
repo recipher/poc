@@ -166,7 +166,7 @@ describe("a Carry-over of a Type counted in hours", () => {
       leftOver: 6000 - 450,
       days: 300,
     });
-    expect(carryOver.protectedDays).toMatchObject([
+    expect(carryOver.parts).toMatchObject([
       { protectorName: "Sickness", covered: 900, days: 900 },
     ]);
   });

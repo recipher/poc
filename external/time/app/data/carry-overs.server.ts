@@ -16,9 +16,9 @@ import {
   type CarryOver,
   carryOverRecord,
   isTierPart,
-  type ProtectedPart,
+  type CarryOverPart,
   partsTotalOf,
-  protectedTotalOf,
+  partsTotalOfCarryOver,
 } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import {
@@ -396,7 +396,7 @@ async function makeWorkerCarryOvers(
  * `parts` as filled, apart from a second Tier's, and the days that kept:
  * stored in its own Tier part, not with the Protected days.
  */
-const tiersApart = (parts: readonly ProtectedPart[]) => ({
+const tiersApart = (parts: readonly CarryOverPart[]) => ({
   parts: parts.filter((part) => !isTierPart(part)),
   second: partsTotalOf(parts.filter(isTierPart)),
 });
@@ -690,7 +690,7 @@ export async function fixCarryOversAgain(
     carryOvers[index] = carryOverOf(after, parts, tierParts);
     if (
       carried !== was.days ||
-      protectedTotalOf(was) !== partsTotalOf(parts) + second
+      partsTotalOfCarryOver(was) !== partsTotalOf(parts) + second
     ) {
       changedIds.add(was.id);
     }

@@ -1,6 +1,10 @@
-// Protected days (ADR 0085): a Carry-over's parts kept beyond its cap,
-// read with it, measured from the protecting Types' Standing Time off in
-// the closed year, and written when it's made or fixed again.
+// A Carry-over's parts beyond its Tiers' own rows, read with it and
+// written when it's made or fixed again: its Protected days (ADR 0085),
+// measured from the protecting Types' Standing Time off in the closed
+// year, and the parts passing through from the Carry-over before (ADR
+// 0088). They're stored in `carry_over_protected_days`, the table's name
+// from before they held more than Protected days, which the server a
+// deploy behind still reads.
 import { newId } from "@poc/db";
 import { sql, type Kysely, type Transaction } from "kysely";
 
@@ -10,7 +14,7 @@ import {
   type CarryOver,
   ordinaryUseByOf,
   isTierPart,
-  type ProtectedPart,
+  type CarryOverPart,
 } from "../lib/carry-overs.ts";
 import { mondayToFriday } from "../lib/days.ts";
 import type { LeaveYearBounds } from "../lib/leave-year.ts";
@@ -27,7 +31,10 @@ import {
 } from "./unit-columns.server.ts";
 
 /** A part as stored, with whose Carry-over it is. */
-export type StoredPart = ProtectedPart & { id: string; carryOverId: string };
+export type StoredCarryOverPart = CarryOverPart & {
+  id: string;
+  carryOverId: string;
+};
 
 /**
  * The parts of the Carry-overs with `carryOverIds`, by Carry-over, in the
@@ -39,7 +46,7 @@ export type StoredPart = ProtectedPart & { id: string; carryOverId: string };
 export async function readParts(
   on: Kysely<DB>,
   carryOverIds: readonly string[],
-): Promise<Map<string, StoredPart[]>> {
+): Promise<Map<string, StoredCarryOverPart[]>> {
   if (carryOverIds.length === 0) return new Map();
   const rows = await on
     .selectFrom("carryOverProtectedDays")
@@ -70,7 +77,7 @@ export async function readParts(
     .execute();
   // Each in its unit, its Carry-over's: in hours, its minutes columns.
   const parts = rows
-    .map((row): StoredPart => {
+    .map((row): StoredCarryOverPart => {
       const covered = amountFromColumns(
         row.unit,
         row.covered,
@@ -115,7 +122,7 @@ const earlierFirst = (a: string | null, b: string | null) =>
   a === b ? 0 : a === null ? -1 : b === null ? 1 : a < b ? -1 : 1;
 
 /** The order parts are filled in, as `fillCarryOver` fills them. */
-const fillOrder = (a: StoredPart, b: StoredPart) =>
+const fillOrder = (a: StoredCarryOverPart, b: StoredCarryOverPart) =>
   Number(a.passing === false) - Number(b.passing === false) ||
   (a.passing
     ? laterFirst(a.useBy, b.useBy) ||
@@ -155,7 +162,7 @@ export function passingOf(
         : [];
     return [
       ...ordinary,
-      ...(carryOver.protectedDays ?? []).flatMap((part, partIndex) => {
+      ...(carryOver.parts ?? []).flatMap((part, partIndex) => {
         if (part.useBy !== null && part.useBy <= bounds.end) return [];
         // A second Tier's kept for good stay in what's left, as the
         // first's do.
@@ -330,7 +337,7 @@ export function coveringOf(
  */
 export const partKeyOf = (
   part: Pick<
-    ProtectedPart,
+    CarryOverPart,
     "protectorTypeId" | "passing" | "useBy" | "carriedFrom"
   >,
 ) =>
@@ -348,13 +355,13 @@ export async function writeParts(
   trx: Transaction<DB>,
   { id: carryOverId, yearFirstDay }: { id: string; yearFirstDay: string },
   unit: DayUnit,
-  parts: readonly ProtectedPart[],
-  stored: readonly StoredPart[] = [],
-): Promise<ProtectedPart[]> {
+  parts: readonly CarryOverPart[],
+  stored: readonly StoredCarryOverPart[] = [],
+): Promise<CarryOverPart[]> {
   const inDays = (value: number | undefined) => inDaysColumn(unit, value);
   const inMinutes = (value: number | undefined) => inMinutesColumn(unit, value);
   const left = new Map(stored.map((part) => [partKeyOf(part), part]));
-  const written: ProtectedPart[] = [];
+  const written: CarryOverPart[] = [];
   for (const part of parts) {
     const there = left.get(partKeyOf(part));
     left.delete(partKeyOf(part));
@@ -428,8 +435,8 @@ export async function writeParts(
  * Working days covered, and no other stored part keeping any.
  */
 export function sameParts(
-  filled: readonly ProtectedPart[],
-  stored: readonly StoredPart[],
+  filled: readonly CarryOverPart[],
+  stored: readonly StoredCarryOverPart[],
 ): boolean {
   const there = new Map(stored.map((part) => [partKeyOf(part), part]));
   for (const part of filled) {

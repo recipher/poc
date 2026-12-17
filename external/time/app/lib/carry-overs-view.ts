@@ -103,7 +103,7 @@ export function carryOverRowsOf(
       const use = uses?.[index];
       // Each part's use, worked out with the ordinary days' where there
       // are parts, otherwise as it was fixed, none used.
-      const parts = (carryOver.protectedDays ?? []).map(
+      const parts = (carryOver.parts ?? []).map(
         (part, partIndex): CarriedUse =>
           partUses?.[index]?.[partIndex] ?? {
             expiryDate: part.useBy,
@@ -195,7 +195,7 @@ export const carryOverFilters = [
     // Protected days alone: not a second Tier's, nor days carried passing
     // through (ADR 0088).
     test: ({ carryOver }: CarryOverRow) =>
-      (carryOver.protectedDays ?? []).some(
+      (carryOver.parts ?? []).some(
         ({ protectorTypeId, days }) => protectorTypeId !== null && days > 0,
       ),
   },

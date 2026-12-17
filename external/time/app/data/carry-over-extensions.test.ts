@@ -197,7 +197,7 @@ describe("Extending a Tier part's use-by date", () => {
     await extended(lena, 1, 185);
     await makeCarryOvers(db, "2028-01-05");
 
-    const parts = (await carryOverOut(lena, 2027)).protectedDays ?? [];
+    const parts = (await carryOverOut(lena, 2027)).parts ?? [];
     expect(
       parts
         .filter(({ passing }) => passing)

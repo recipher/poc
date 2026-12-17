@@ -12,7 +12,7 @@ import {
   expiryDateOf,
   isTierPart,
   ordinaryUseByOf,
-  type ProtectedPart,
+  type CarryOverPart,
 } from "./carry-overs.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import { capAmount, type CarryOverRule, fillingOrderOf } from "./policies.ts";
@@ -22,7 +22,7 @@ import { capAmount, type CarryOverRule, fillingOrderOf } from "./policies.ts";
  * by the ordinary rule, and its days unused.
  */
 export interface PassingPart extends Pick<
-  ProtectedPart,
+  CarryOverPart,
   | "protectorTypeId"
   | "protectorName"
   | "carriedFrom"
@@ -93,14 +93,14 @@ export function fillCarryOver({
   employed: boolean;
   passing: readonly PassingPart[];
   protectors: readonly CoveringProtector[];
-}): { parts: ProtectedPart[]; days: number } {
+}): { parts: CarryOverPart[]; days: number } {
   let remaining = employed ? Math.max(0, left) : 0;
   const take = (most: number) => {
     const kept = Math.max(0, Math.min(most, remaining));
     remaining -= kept;
     return kept;
   };
-  const parts: ProtectedPart[] = [
+  const parts: CarryOverPart[] = [
     ...[...passing].sort(latestFirst).map(({ unused, ...part }) => ({
       protectorTypeId: part.protectorTypeId,
       protectorName: part.protectorName,
@@ -200,7 +200,7 @@ export function yearUsesOf({
   if (
     carryOvers.every(
       (carryOver) =>
-        (carryOver.protectedDays ?? []).length === 0 &&
+        (carryOver.parts ?? []).length === 0 &&
         !(carryOver.days > 0 && outlastsYear(carryOver)),
     )
   ) {
@@ -221,7 +221,7 @@ export function yearUsesOf({
         byRule: true,
       });
     }
-    (carryOver.protectedDays ?? []).forEach((part, partIndex) =>
+    (carryOver.parts ?? []).forEach((part, partIndex) =>
       pots.push({
         anchor: carryOver.anchor,
         days: part.days,
@@ -252,8 +252,8 @@ export function yearUsesOf({
       .filter(({ date }) => date >= from && date <= to)
       .reduce((total, { amount }) => total + amount, 0);
   const uses: CarriedUse[] = carryOvers.map(() => nothingUsed);
-  const partUses: CarriedUse[][] = carryOvers.map(({ protectedDays = [] }) =>
-    protectedDays.map(() => nothingUsed),
+  const partUses: CarriedUse[][] = carryOvers.map(({ parts = [] }) =>
+    parts.map(() => nothingUsed),
   );
   let allocated = 0;
   const use = (pot: Pot, to: string, lapses: boolean) => {

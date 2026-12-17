@@ -1691,7 +1691,7 @@ describe("An Entitlement with Protected days", () => {
   const withParts: CarryOver = {
     ...carryOver(5, 25, 3),
     leftOver: 28,
-    protectedDays: [
+    parts: [
       {
         protectorTypeId: "sickness",
         protectorName: "Sickness",
@@ -1764,7 +1764,7 @@ describe("What a request leaves of Protected days", () => {
   const protectedCarryOver: CarryOver = {
     ...carryOver(5, 25, 3),
     leftOver: 28,
-    protectedDays: [
+    parts: [
       {
         protectorTypeId: "sickness",
         protectorName: "Sickness",

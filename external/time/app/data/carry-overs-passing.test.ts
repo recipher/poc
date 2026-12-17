@@ -91,7 +91,7 @@ async function balanceIn(year: number, today: string) {
 
 /** Each part of a Carry-over beyond its Tier, as the test reads it. */
 const partsOf = (carryOver: Awaited<ReturnType<typeof carryOverOut>>) =>
-  (carryOver.protectedDays ?? []).map(
+  (carryOver.parts ?? []).map(
     ({ protectorTypeId, passing, useBy, carriedFrom, days }) => ({
       protectorTypeId,
       passing,

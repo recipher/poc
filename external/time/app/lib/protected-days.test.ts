@@ -141,7 +141,7 @@ const carryOver: CarryOver = {
   allowance: 25,
   leftOver: 40,
   days: 5,
-  protectedDays: [
+  parts: [
     {
       protectorTypeId: "sickness",
       protectorName: "Sickness",
@@ -327,7 +327,7 @@ describe("Using days carried from several years", () => {
     ...carryOver,
     rule: { ...fiveForThreeMonths, tiers: [{ cap: 5, expiryMonths: 24 }] },
     days: 4,
-    protectedDays: [
+    parts: [
       part("2024-01-01", "2028-12-31", 3),
       part("2025-01-01", "2027-12-31", 2),
       part("2025-01-01", "2028-12-31", 3),

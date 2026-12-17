@@ -55,7 +55,7 @@ function usedText(
  */
 function UseBy({ row }: { row: CarryOverRow }) {
   const { carryOver, use, looks, partUses, current } = row;
-  const parts = carryOver.protectedDays ?? [];
+  const parts = carryOver.parts ?? [];
   const ordinary = carryOver.days > 0 && use;
   // A part that kept nothing is stored, as the rule it was fixed by, but
   // not shown.
@@ -302,7 +302,7 @@ function CarryOverTableRow({
             <span className="text-xs text-muted-foreground">first Tier</span>
           </>
         )}
-        {(carryOver.protectedDays ?? [])
+        {(carryOver.parts ?? [])
           .filter(({ days }) => days > 0)
           .map((part) => (
             <span
@@ -338,7 +338,7 @@ function CarryOverTableRow({
             {protectedDaysText(
               carryOver.rule.protectedBy,
               (typeId) =>
-                carryOver.protectedDays?.find(
+                carryOver.parts?.find(
                   ({ protectorTypeId }) => protectorTypeId === typeId,
                 )?.protectorName ?? undefined,
             )}
