@@ -651,7 +651,7 @@ describe("Carry-overs in the Entitlements tab", () => {
     );
     expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(3);
     expect(shown.getByRole("textbox", { name: "Reason" })).toHaveValue(
-      "3 days carried over from the Leave year to 31 Dec 2025 that lapsed on 31 Mar 2026, given back.",
+      "3 days carried from 2025 that lapsed on 31 Mar 2026, given back.",
     );
     fireEvent.change(shown.getByRole("spinbutton", { name: "Days" }), {
       target: { value: "2" },
@@ -666,7 +666,7 @@ describe("Carry-overs in the Entitlements tab", () => {
         days: 2,
         leaveYearStart: "2026-01-01",
         reason:
-          "3 days carried over from the Leave year to 31 Dec 2025 that lapsed on 31 Mar 2026, given back.",
+          "3 days carried from 2025 that lapsed on 31 Mar 2026, given back.",
       }),
     );
   });
@@ -1060,7 +1060,7 @@ describe("the Carry-overs view", () => {
     expect((await madeUp())[1]).toContain("3 days lapsed.");
     expect(shown.getByRole("spinbutton", { name: "Days" })).toHaveValue(3);
     expect(shown.getByRole("textbox", { name: "Reason" })).toHaveValue(
-      "3 days carried over from the Leave year to 31 Dec 2025 that lapsed on 31 Jan 2026, given back.",
+      "3 days carried from 2025 that lapsed on 31 Jan 2026, given back.",
     );
     expect(shown.getByRole("radio", { name: /This Leave year/ })).toBeChecked();
   });
@@ -1674,7 +1674,7 @@ describe("Protected days in the Entitlements tab", () => {
     expect(
       (await dialog()).getByRole("textbox", { name: "Reason" }),
     ).toHaveValue(
-      "3 days protected by Sickness, carried over from the Leave year to 31 Dec 2025, that lapsed on 30 Jun 2026, given back.",
+      "3 days protected by Sickness, carried from 2025, that lapsed on 30 Jun 2026, given back.",
     );
   });
 });

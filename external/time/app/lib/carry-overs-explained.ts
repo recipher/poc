@@ -195,7 +195,7 @@ export function carryOverFixesOf(
     fixes.push({
       label: `Give back the ${daysText(use.lapse)} that lapsed on ${dayMonthText(use.expiryDate)}`,
       days: use.lapse,
-      reason: `${daysText(use.lapse)} carried over from ${year} that lapsed on ${shortDayText(use.expiryDate)}, given back.`,
+      reason: `${daysText(use.lapse)} ${partSourceText({ protectorName: null }, carryOver)} that lapsed on ${shortDayText(use.expiryDate)}, given back.`,
     });
   }
   (carryOver.parts ?? []).forEach((part, index) => {
@@ -205,7 +205,9 @@ export function carryOverFixesOf(
     fixes.push({
       label: `Give back the ${protectedBy} that lapsed on ${dayMonthText(lapsed.expiryDate)}`,
       days: lapsed.lapse,
-      reason: `${protectedBy}${part.protectorName === null ? "" : `, carried over from ${year}`}, that lapsed on ${shortDayText(lapsed.expiryDate)}, given back.`,
+      // A Protected part says the year it came from too, as days carried
+      // by the ordinary rule do: "carried from 2026".
+      reason: `${protectedBy}${part.protectorName === null ? "" : `, ${partSourceText({ ...part, protectorName: null }, carryOver)}`}, that lapsed on ${shortDayText(lapsed.expiryDate)}, given back.`,
     });
   });
   if (writtenOff > 0) {
