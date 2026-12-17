@@ -115,11 +115,11 @@ async function asks(
 }
 
 /** The Worker's Carry-overs, by Type. */
-/** A Carry-over's deficit and old days carried, as they're stored. */
+/** A Carry-over's deficit, as it's stored. */
 const storedDeficit = (id: string) =>
   owner
     .selectFrom("carryOvers")
-    .select(["days", "deficit"])
+    .select(["deficit"])
     .where("id", "=", id)
     .executeTakeFirst();
 
@@ -225,10 +225,7 @@ describe("Making the missing Carry-overs", () => {
     const carryOver = (await carryOversOf(oliver.id)).get(lieu.id)!;
 
     expect(carryOver).toMatchObject({ leftOver: -1, days: 0 });
-    expect(await storedDeficit(carryOver.id)).toEqual({
-      days: null,
-      deficit: "0.0",
-    });
+    expect(await storedDeficit(carryOver.id)).toEqual({ deficit: "0.0" });
   });
 
   it("carries a deficit in full where the Policy carries one, in its own column", async () => {
@@ -244,11 +241,7 @@ describe("Making the missing Carry-overs", () => {
       leftOver: -1,
       days: -1,
     });
-    // The old days no longer written (ADR 0012).
-    expect(await storedDeficit(carryOver.id)).toEqual({
-      days: null,
-      deficit: "-1.0",
-    });
+    expect(await storedDeficit(carryOver.id)).toEqual({ deficit: "-1.0" });
   });
 
   it("pro-rates the cap for a part-year Worker by the share of the year employed", async () => {

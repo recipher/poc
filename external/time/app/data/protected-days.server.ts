@@ -93,7 +93,7 @@ export async function readParts(
         carryOverId: row.carryOverId,
         protectorTypeId: row.protectorTypeId,
         protectorName: row.protectorName,
-        ...(row.carriedFrom === null ? {} : { carriedFrom: row.carriedFrom }),
+        carriedFrom: row.carriedFrom,
         passing: row.passing,
         expiryMonths: row.expiryMonths,
         useBy: row.useBy,

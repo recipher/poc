@@ -13,8 +13,7 @@ import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 
 // Carry-over Tiers (ADR 0088), as the contract stores them: a Type's rule
-// as its Tiers and a Carry-over's days carried as its Tier parts alone,
-// the old columns no longer written. Sione's
+// as its Tiers and a Carry-over's days carried as its Tier parts alone. Sione's
 // Leave year runs from 1 January under the Default Policy: 25 days of
 // Annual leave, of which 5 carry for 3 months. Carry-overs out of 2026 are
 // made on 5 January 2027.
@@ -96,7 +95,7 @@ beforeAll(async () => {
 });
 
 describe("A Type's carry-over rule", () => {
-  it("is stored as one Tier alone, the old columns left empty", async () => {
+  it("is stored as one Tier", async () => {
     const where = { policyId: defaultPolicy, typeId: annual.id };
 
     expect(
@@ -107,18 +106,6 @@ describe("A Type's carry-over rule", () => {
         .where("typeId", "=", where.typeId)
         .execute(),
     ).toEqual([{ tier: 1, cap: "5.0", capMinutes: null, expiryMonths: 3 }]);
-    expect(
-      await owner
-        .selectFrom("policyTypes")
-        .select(["carryOverCap", "carryOverExpiryMonths", "carryOverDeficit"])
-        .where("policyId", "=", where.policyId)
-        .where("typeId", "=", where.typeId)
-        .executeTakeFirst(),
-    ).toEqual({
-      carryOverCap: null,
-      carryOverExpiryMonths: null,
-      carryOverDeficit: false,
-    });
   });
 
   it("is read from its Tiers", async () => {
@@ -140,7 +127,7 @@ describe("A Type's carry-over rule", () => {
 });
 
 describe("A Carry-over's days carried", () => {
-  it("are stored as one Tier part with its use-by date alone, the old columns left empty", async () => {
+  it("are stored as one Tier part with its use-by date, a deficit apart", async () => {
     const { id } = await carryOver();
 
     expect(await tierParts(id)).toEqual([
@@ -156,16 +143,10 @@ describe("A Carry-over's days carried", () => {
     expect(
       await owner
         .selectFrom("carryOvers")
-        .select(["cap", "expiryMonths", "leftOver", "days", "deficit"])
+        .select(["leftOver", "deficit"])
         .where("id", "=", id)
         .executeTakeFirst(),
-    ).toEqual({
-      cap: null,
-      expiryMonths: null,
-      leftOver: "7.0",
-      days: null,
-      deficit: "0.0",
-    });
+    ).toEqual({ leftOver: "7.0", deficit: "0.0" });
   });
 
   it("are read with their rule from their Tier part", async () => {
@@ -185,7 +166,7 @@ describe("A Carry-over's days carried", () => {
     }
   });
 
-  it("are fixed again in their Tier part alone", async () => {
+  it("are fixed again in their Tier part", async () => {
     // 2 more days in the closed year, leaving 5, all carried.
     await records("2026-07-01", "2026-07-02");
     const { id, days } = await carryOver();
@@ -195,16 +176,9 @@ describe("A Carry-over's days carried", () => {
 
     expect(await carryOver()).toMatchObject({ leftOver: 3, days: 3 });
     expect(await tierParts(id)).toMatchObject([{ tier: 1, days: "3.0" }]);
-    expect(
-      await owner
-        .selectFrom("carryOvers")
-        .select(["days"])
-        .where("id", "=", id)
-        .executeTakeFirst(),
-    ).toEqual({ days: null });
   });
 
-  it("are reminded once, by their Tier part's mark alone", async () => {
+  it("are reminded once, by their Tier part's mark", async () => {
     const { id } = await carryOver();
     await sql`update carry_over_tier_parts set reminded_at = now() where carry_over_id = ${id}`.execute(
       owner,
@@ -212,13 +186,6 @@ describe("A Carry-over's days carried", () => {
 
     // Everyone else's are reminded; Sione's, marked, isn't.
     await remindCarryOvers(db, "2027-03-10");
-    expect(
-      await owner
-        .selectFrom("carryOvers")
-        .select(["remindedAt"])
-        .where("id", "=", id)
-        .executeTakeFirst(),
-    ).toEqual({ remindedAt: null });
 
     await sql`update carry_over_tier_parts set reminded_at = null where carry_over_id = ${id}`.execute(
       owner,
@@ -228,12 +195,5 @@ describe("A Carry-over's days carried", () => {
     expect(await tierParts(id)).toMatchObject([
       { tier: 1, remindedAt: expect.any(Date) },
     ]);
-    expect(
-      await owner
-        .selectFrom("carryOvers")
-        .select(["remindedAt"])
-        .where("id", "=", id)
-        .executeTakeFirst(),
-    ).toEqual({ remindedAt: null });
   });
 });

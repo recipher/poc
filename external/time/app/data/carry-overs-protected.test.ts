@@ -448,10 +448,10 @@ describe("The server a deploy behind", () => {
     await db.transaction().execute(async (trx) => {
       await trx
         .updateTable("carryOvers")
-        .set({ leftOver: "25", days: "5" })
+        .set({ leftOver: "25" })
         .where("id", "=", carryOver.id)
         .execute();
-      // Its Tier part, which it writes beside its own columns.
+      // And its Tier part.
       await trx
         .updateTable("carryOverTierParts")
         .set({ days: "5" })
@@ -472,10 +472,10 @@ describe("The server a deploy behind", () => {
     await db.transaction().execute(async (trx) => {
       await trx
         .updateTable("carryOvers")
-        .set({ leftOver: "3", days: "3" })
+        .set({ leftOver: "3" })
         .where("id", "=", carryOver.id)
         .execute();
-      // Its Tier part, which it writes beside its own columns.
+      // And its Tier part.
       await trx
         .updateTable("carryOverTierParts")
         .set({ days: "3" })

@@ -127,7 +127,7 @@ export interface CarryOverGoLive {
 }
 
 export interface CarryOverProtectedDays {
-  carriedFrom: string | null;
+  carriedFrom: string;
   carryOverId: string;
   covered: Numeric | null;
   coveredInWeeks: Numeric | null;
@@ -148,24 +148,18 @@ export interface CarryOvers {
   allowance: Numeric | null;
   allowanceMinutes: number | null;
   anchor: string;
-  cap: Numeric | null;
-  capMinutes: number | null;
   capsProRatedPartYear: Generated<boolean>;
-  days: Numeric | null;
   deficit: Numeric | null;
   deficitCarries: boolean;
   deficitMinutes: number | null;
-  expiryMonths: number | null;
   fixedAt: Timestamp | null;
   floatingHolidays: number | null;
   id: string;
   leftOver: Numeric | null;
   leftOverMinutes: number | null;
   madeAt: Generated<Timestamp>;
-  minutes: number | null;
   protectedDays: Generated<Numeric | null>;
   protectedMinutes: number | null;
-  remindedAt: Timestamp | null;
   typeId: string;
   unit: Generated<string>;
   version: Generated<number>;
@@ -283,10 +277,7 @@ export interface PolicyTypes {
   arrivalAllowanceSeveralMinutes: number | null;
   backdating: BackdatingKind | null;
   backdatingDays: number | null;
-  carryOverCap: Numeric | null;
-  carryOverCapMinutes: number | null;
   carryOverDeficit: Generated<boolean>;
-  carryOverExpiryMonths: number | null;
   counts: boolean | null;
   mostBlocks: number | null;
   policyId: string;
