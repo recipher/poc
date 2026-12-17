@@ -2164,6 +2164,71 @@ describe("Balances with Protected days", () => {
   });
 });
 
+describe("Balances with days carried that outlast the year", () => {
+  /** The Annual leave card, once it shows. */
+  const card = async () =>
+    within(
+      within(await screen.findByRole("region", { name: "Balances" }))
+        .getByText("Annual leave")
+        .closest("li")!,
+    );
+  // 5 days carried for 18 months, to use by 30 June 2027 (ADR 0088); Time
+  // off on 19 and 20 January uses 2 of the year's own.
+  const catalina = worker("Catalina Muñoz");
+
+  beforeAll(async () => {
+    await carriedInto2026(catalina.id, "01KH000000000000000000TX01", {
+      days: 5,
+      expiryMonths: 18,
+    });
+    await recorded(catalina.id, "01KH000000000000000000TX02", [
+      "2026-01-19",
+      "2026-01-20",
+    ]);
+  });
+
+  /** Asserts the card has This year's row, then the carried days' own. */
+  async function expectOutlastingRow() {
+    const balance = await card();
+    expect(balance.getByText("28 days left")).toBeVisible();
+    const labels = balance
+      .getAllByText(/^(Carried over|This year’s)$/)
+      .map((label) => label.textContent);
+    expect(labels).toEqual(["This year’s", "Carried over"]);
+    expect(balance.getByText("23 of 25 left")).toBeVisible();
+    expect(balance.getByText("5 of 5 left")).toBeVisible();
+    expect(balance.getByText("use by 30 June 2027")).toBeVisible();
+  }
+
+  it("are a row after This year's, with what's left and its use-by date, used last", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(catalina),
+      today: "2026-02-09",
+    });
+
+    await expectOutlastingRow();
+  });
+
+  it("show the same on the Worker's page in Team", async () => {
+    renderAt(`/team/${catalina.id}/2026`, data, {
+      email: "approver@example.com",
+      grants: {
+        [`worker:${catalina.id}`]: [
+          "can_view",
+          "account_approver",
+          "can_manage_time",
+          "can_decide_time",
+        ],
+      } as Grants,
+      policies,
+      timeOff,
+      today: "2026-02-09",
+    });
+
+    await expectOutlastingRow();
+  });
+});
+
 describe("an Arrival's cards", () => {
   const sita = worker("Sita Gurung");
   const sitaUser = { id: "auth0|sita", name: "Sita Gurung", email: sita.email };

@@ -6,7 +6,12 @@
 import { addDays, isoFrom, partsOf } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
 import { amountIn, type AverageDayOn } from "./average-working-day.ts";
-import { amountText, type CarryOverRule, type DayUnit } from "./policies.ts";
+import {
+  amountText,
+  capAmount,
+  type CarryOverRule,
+  type DayUnit,
+} from "./policies.ts";
 
 /**
  * A Carry-over: what one Worker's Leave year carried of one Type into the
@@ -103,7 +108,10 @@ export function carryOverIn<T extends CarryOver>(
     ...(unit === "hours" ? { unit } : {}),
     rule: {
       ...carryOver.rule,
-      cap: carryOver.rule.cap === null ? null : converted(carryOver.rule.cap),
+      cap:
+        typeof carryOver.rule.cap === "number"
+          ? converted(carryOver.rule.cap)
+          : carryOver.rule.cap,
     },
     allowance: converted(carryOver.allowance),
     leftOver: converted(carryOver.leftOver),
@@ -145,12 +153,12 @@ export const protectedTotalOf = ({ protectedDays = [] }: CarryOver) =>
 /**
  * The carry sum: of `left`, what a Leave year ended with, the days that
  * carry over by `rule`. With something left, the lesser of it and the
- * cap, nothing without a cap; when over, the deficit in full where the
+ * cap, all of it with no limit, nothing without a cap; when over, the deficit in full where the
  * rule carries one, otherwise nothing, the deficit written off.
  */
 export function carriedOf(left: number, rule: CarryOverRule): number {
   if (left < 0) return rule.deficitCarries ? left : 0;
-  return rule.cap === null ? 0 : Math.min(left, rule.cap);
+  return Math.min(left, capAmount(rule.cap));
 }
 
 /**

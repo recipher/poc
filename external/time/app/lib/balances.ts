@@ -46,6 +46,7 @@ import { standardDayMinutes } from "./working-days.ts";
 import type { WorkingPattern } from "./working-patterns.ts";
 import {
   byCounting,
+  capAmount,
   type CarryOverRule,
   amountText,
   type DayUnit,
@@ -595,7 +596,9 @@ export function proRatedRule(
   unit: DayUnit = "days",
 ): CarryOverRule {
   const ratio = proRated?.ratio;
-  if (rule.cap === null || ratio === undefined || ratio === 1) return rule;
+  if (typeof rule.cap !== "number" || ratio === undefined || ratio === 1) {
+    return rule;
+  }
   return { ...rule, cap: proRatedAmount(rule.cap, ratio, unit) };
 }
 
@@ -748,10 +751,11 @@ interface UnusedPot {
 
 /**
  * The unused pots of `entitlement`'s carried days, in the order Standing
- * Time off uses them (ADR 0085): the days carried by the ordinary rule
- * and the Protected days that lapse by the year's end (`bounds`), soonest
- * first where there are Protected days; then the Protected days that
- * outlast it, soonest first. None expired, used up or carried as a deficit.
+ * Time off uses them (ADR 0085, 0088): the days carried by the ordinary
+ * rule and the Protected days that lapse by the year's end (`bounds`),
+ * soonest first where there are Protected days, with ordinary days kept
+ * for good; then the days carried that outlast it, ordinary or
+ * Protected, soonest first. None expired, used up or carried as a deficit.
  */
 function unusedPotsOf(
   { carryOvers = [], uses = [], partUses = [] }: Entitlement,
@@ -781,6 +785,9 @@ function unusedPotsOf(
   });
   const lapsesInYear = ({ expiryDate }: UnusedPot) =>
     expiryDate !== null && expiryDate <= bounds.end;
+  const outlastsYear = ({ expiryDate }: UnusedPot) =>
+    expiryDate !== null && expiryDate > bounds.end;
+  const usedFirst = ordinary.filter((pot) => !outlastsYear(pot));
   const soonest = (a: UnusedPot, b: UnusedPot) =>
     (a.expiryDate ?? "9999-12-31") < (b.expiryDate ?? "9999-12-31")
       ? -1
@@ -791,8 +798,8 @@ function unusedPotsOf(
   // Without Protected days, the order they were carried in, as always.
   const carried =
     parts.length === 0
-      ? ordinary
-      : [...ordinary, ...parts.filter(lapsesInYear)].sort((a, b) =>
+      ? usedFirst
+      : [...usedFirst, ...parts.filter(lapsesInYear)].sort((a, b) =>
           lapsesInYear(a) === lapsesInYear(b)
             ? soonest(a, b)
             : lapsesInYear(a)
@@ -801,7 +808,10 @@ function unusedPotsOf(
         );
   return {
     carried,
-    outlasting: parts.filter((pot) => !lapsesInYear(pot)).sort(soonest),
+    outlasting: [
+      ...ordinary.filter(outlastsYear),
+      ...parts.filter((pot) => !lapsesInYear(pot)),
+    ].sort(soonest),
   };
 }
 
@@ -888,7 +898,7 @@ function potsOf(
 /**
  * For an Approver deciding a request awaiting a decision, of the Type
  * `typeId` and `counted` days, a line for each Carry-over it uses days of
- * that would otherwise lapse: what Standing `days` use of it on `today`
+ * that would otherwise lapse in the year: what Standing `days` use of it on `today`
  * with the request, against without it. Nothing for carried days that
  * never expire or have expired, nor where the request uses none of them.
  */
@@ -967,7 +977,15 @@ export function carriedUsedText(
     }
     return carryOvers.flatMap((carryOver, index) => {
       const use = uses[index];
-      if (!use || use.expired || use.expiryDate === null) return [];
+      // Days that outlast the year lapse nothing in it (ADR 0088).
+      if (
+        !use ||
+        use.expired ||
+        use.expiryDate === null ||
+        use.expiryDate > bounds.end
+      ) {
+        return [];
+      }
       const saved = use.used - carriedUseOf(carryOver, without, today).used;
       return saved > 0
         ? [
@@ -1157,7 +1175,7 @@ function carriedText(carryOver: CarryOver, use: CarriedUse | undefined) {
   const beside = kept > 0 ? " beside the Protected days" : "";
   const why =
     rest > days
-      ? `${daysText(rest)} ${rest === 1 ? "was" : "were"} left${beside}, and the Policy carried over up to ${daysText(rule.cap ?? 0)}.`
+      ? `${daysText(rest)} ${rest === 1 ? "was" : "were"} left${beside}, and the Policy carried over up to ${daysText(capAmount(rule.cap))}.`
       : `all that was left${beside}.`;
   const sentences = [`${daysText(days)} carried over from ${from}: ${why}`];
   if (!use) return sentences;
@@ -1286,14 +1304,23 @@ export function balanceRowsOf(balance: Balance, today: string): BalanceRows {
     if (carryOver.days > 0 && use) {
       counted += carryOver.days - use.lapse;
       used += use.used;
-      carried.push({
-        // Ordinary carried days are used before the year's own.
+      // Ordinary carried days are used before the year's own, unless they
+      // outlast it (ADR 0088), when they're used after it, their date in
+      // a later year.
+      const outlastsYear =
+        use.expiryDate !== null && use.expiryDate > bounds.end;
+      (outlastsYear ? outlasting : carried).push({
         order: use.expiryDate ?? bounds.end,
         row: {
           label: "Carried over",
           days: carryOver.days,
           left: use.expired ? 0 : use.unused,
-          ...carriedDateOf(use, today, dayMonthText, balance.unit),
+          ...carriedDateOf(
+            use,
+            today,
+            outlastsYear ? fullDayText : dayMonthText,
+            balance.unit,
+          ),
         },
       });
     }

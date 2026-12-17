@@ -15,6 +15,7 @@ import {
   type CarryOverRule,
   amountText,
   type DayUnit,
+  unlimited,
 } from "../../lib/policies";
 import { tickClass } from "../../lib/dialog-form";
 import { AmountInput, Suggestion } from "./dialog-parts";
@@ -22,7 +23,8 @@ import { amountOf, typedOf, type Typed } from "./dialog-values";
 
 /**
  * The Carry-over section of a Type's settings, shown while it counts: the
- * most days that carry over, or none, how long they last, only with a cap,
+ * most days that carry over, no limit, or none, how long they last, only
+ * when they carry,
  * and whether a deficit carries over, with a sentence saying what the rule
  * does. A cap above the `allowance` draws a note, never a refusal.
  */
@@ -54,6 +56,11 @@ export function CarryOverFields({
       ? values.carriesOver !== undefined
       : blankCap || initial.cap !== null,
   );
+  const [noLimit, setNoLimit] = useState(
+    values
+      ? values.carryOverNoLimit !== undefined
+      : !blankCap && initial.cap === unlimited,
+  );
   const [typedCap, setTypedCap] = useState<Typed>(
     values
       ? {
@@ -62,7 +69,10 @@ export function CarryOverFields({
         }
       : blankCap
         ? typedOf(null, unit)
-        : typedOf(initial.cap ?? (hours ? 5 * 60 : 5), unit),
+        : typedOf(
+            typeof initial.cap === "number" ? initial.cap : hours ? 5 * 60 : 5,
+            unit,
+          ),
   );
   const [expiry, setExpiry] = useState(
     values?.carryOverExpiry ??
@@ -76,7 +86,7 @@ export function CarryOverFields({
     (typedCap.value.trim() !== "" || typedCap.minutes.trim() !== "") &&
     Number.isFinite(capDays);
   const rule: CarryOverRule = {
-    cap: carries && capShown ? capDays : null,
+    cap: !carries ? null : noLimit ? unlimited : capShown ? capDays : null,
     expiryMonths: carries && expiry !== "never" ? Number(expiry) : null,
     deficitCarries: deficit,
     protectedBy: initial.protectedBy,
@@ -98,35 +108,51 @@ export function CarryOverFields({
         Unused {hours ? "hours" : "days"} carry over
       </label>
       {carries && (
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            name="carryOverNoLimit"
+            className={tickClass}
+            checked={noLimit}
+            onChange={(event) => setNoLimit(event.target.checked)}
+          />
+          No limit
+        </label>
+      )}
+      {carries && (
         <div className="flex flex-wrap items-start gap-3">
-          <div className="flex flex-col gap-1">
-            <FormField
-              name="carryOverCap"
-              id={`${id}-cap`}
-              label={hours ? "Most carried over" : "Most days carried over"}
-              hint={hours ? "Hours and minutes" : "In half days, from 0.5"}
-              error={errors.carryOverCap}
-            >
-              {(control) => (
-                <AmountInput
-                  control={control}
-                  name="carryOverCap"
-                  label={hours ? "Most carried over" : "Most days carried over"}
+          {!noLimit && (
+            <div className="flex flex-col gap-1">
+              <FormField
+                name="carryOverCap"
+                id={`${id}-cap`}
+                label={hours ? "Most carried over" : "Most days carried over"}
+                hint={hours ? "Hours and minutes" : "In half days, from 0.5"}
+                error={errors.carryOverCap}
+              >
+                {(control) => (
+                  <AmountInput
+                    control={control}
+                    name="carryOverCap"
+                    label={
+                      hours ? "Most carried over" : "Most days carried over"
+                    }
+                    unit={unit}
+                    typed={typedCap}
+                    onChange={setTypedCap}
+                  />
+                )}
+              </FormField>
+              {suggestion && (
+                <Suggestion
                   unit={unit}
-                  typed={typedCap}
-                  onChange={setTypedCap}
+                  suggestion={suggestion}
+                  withNote={false}
+                  onUse={(amount) => setTypedCap(typedOf(amount, unit))}
                 />
               )}
-            </FormField>
-            {suggestion && (
-              <Suggestion
-                unit={unit}
-                suggestion={suggestion}
-                withNote={false}
-                onUse={(amount) => setTypedCap(typedOf(amount, unit))}
-              />
-            )}
-          </div>
+            </div>
+          )}
           <div className="flex flex-col gap-1.5">
             <label
               htmlFor={`${id}-expiry`}
@@ -156,7 +182,7 @@ export function CarryOverFields({
           </div>
         </div>
       )}
-      {carries && capShown && capDays > allowance && (
+      {carries && !noLimit && capShown && capDays > allowance && (
         <p className="text-xs font-medium text-amber-700">
           More than the Allowance of {amountText(allowance, unit)}: allowed, but
           is it meant?

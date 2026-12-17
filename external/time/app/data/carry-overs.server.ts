@@ -30,7 +30,12 @@ import {
   type AverageDayOn,
   averageWorkingDays,
 } from "../lib/average-working-day.ts";
-import { byCounting, type DayUnit, type Type } from "../lib/policies.ts";
+import {
+  byCounting,
+  type Cap,
+  type DayUnit,
+  type Type,
+} from "../lib/policies.ts";
 import { fillCarryOver } from "../lib/protected-days.ts";
 import { standardDayMinutes } from "../lib/working-days.ts";
 import { readAdjustments } from "./entitlements.server.ts";
@@ -46,6 +51,8 @@ import {
   writeParts,
 } from "./protected-days.server.ts";
 import {
+  capFromOldColumns,
+  oldColumnsCap,
   readTierParts,
   type TierPart,
   writeTierParts,
@@ -146,7 +153,7 @@ interface CarryOverRow {
 
 /** A Carry-over's amounts, in the unit it was fixed in. */
 interface Amounts {
-  cap: number | null;
+  cap: Cap;
   allowance: number;
   leftOver: number;
   days: number;
@@ -158,7 +165,7 @@ const amountsOf = (row: CarryOverRow): Amounts & { unit: DayUnit } =>
   row.unit === "hours"
     ? {
         unit: "hours",
-        cap: row.capMinutes,
+        cap: capFromOldColumns(row.capMinutes, "hours"),
         allowance: row.allowanceMinutes!,
         leftOver: row.leftOverMinutes!,
         days: row.minutes!,
@@ -166,7 +173,10 @@ const amountsOf = (row: CarryOverRow): Amounts & { unit: DayUnit } =>
       }
     : {
         unit: "days",
-        cap: row.cap === null ? null : Number(row.cap),
+        cap: capFromOldColumns(
+          row.cap === null ? null : Number(row.cap),
+          "days",
+        ),
         allowance: Number(row.allowance),
         leftOver: Number(row.leftOver),
         days: Number(row.days),
@@ -181,13 +191,15 @@ function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
   const inHours = unit === "hours";
   const pick = (value: number | null | undefined, inThisUnit: boolean) =>
     value === undefined ? undefined : inThisUnit ? value : null;
+  const cap =
+    amounts.cap === undefined ? undefined : oldColumnsCap(amounts.cap, unit);
   const columns = {
-    cap: pick(amounts.cap, !inHours),
+    cap: pick(cap, !inHours),
     allowance: pick(amounts.allowance, !inHours),
     leftOver: pick(amounts.leftOver, !inHours),
     days: pick(amounts.days, !inHours),
     protectedDays: pick(amounts.protectedDays, !inHours),
-    capMinutes: pick(amounts.cap, inHours),
+    capMinutes: pick(cap, inHours),
     allowanceMinutes: pick(amounts.allowance, inHours),
     leftOverMinutes: pick(amounts.leftOver, inHours),
     minutes: pick(amounts.days, inHours),

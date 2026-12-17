@@ -166,6 +166,7 @@ export interface CarryOverTierParts {
   days: Numeric | null;
   expiryMonths: number | null;
   minutes: number | null;
+  noLimit: Generated<boolean>;
   remindedAt: Timestamp | null;
   tier: number;
   unit: Generated<string>;
@@ -285,6 +286,7 @@ export interface PolicyTypeTiers {
   cap: Numeric | null;
   capMinutes: number | null;
   expiryMonths: number | null;
+  noLimit: Generated<boolean>;
   policyId: string;
   tier: number;
   typeId: string;

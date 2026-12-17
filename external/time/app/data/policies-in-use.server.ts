@@ -7,6 +7,7 @@ import type { Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import {
   doesNotCount,
+  unlimited,
   type Counting,
   type Holidays,
   type HolidaysKind,
@@ -60,6 +61,7 @@ export interface TierRow {
   tier: number;
   cap: string | null;
   capMinutes: number | null;
+  noLimit: boolean;
   expiryMonths: number | null;
 }
 
@@ -117,7 +119,9 @@ function countingOf(
     ...(row.unit !== null && { unit: inHours ? "hours" : "days" }),
     allowance: amountOf(minutes, row.allowance, row.allowanceMinutes)!,
     carryOver: {
-      cap: amountOf(minutes, tier.cap, tier.capMinutes),
+      cap: tier.noLimit
+        ? unlimited
+        : amountOf(minutes, tier.cap, tier.capMinutes),
       expiryMonths: tier.expiryMonths,
       deficitCarries: row.carryOverDeficit,
       protectedBy: protectorsFromRows(protectors),

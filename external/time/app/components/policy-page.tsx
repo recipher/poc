@@ -16,6 +16,7 @@ import type { PolicyPageData } from "../data/policy-page.server";
 import { sumText } from "../lib/balances";
 import {
   doesNotCount,
+  unlimited,
   entrySummary,
   fullTimeWeekText,
   familyNames,
@@ -143,7 +144,12 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                 // A Change made before carry-over has none of the rule's fields:
                 // the Type carried nothing and wrote a deficit off.
                 carryOver: {
-                  cap: carryOverCap === null ? null : Number(carryOverCap),
+                  cap:
+                    carryOverCap === null
+                      ? null
+                      : carryOverCap === unlimited
+                        ? unlimited
+                        : Number(carryOverCap),
                   expiryMonths:
                     carryOverExpiryMonths === null
                       ? null

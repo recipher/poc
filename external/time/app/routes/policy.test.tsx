@@ -489,6 +489,95 @@ describe("a Type's carry-over rule in the grid", () => {
     ).toBeVisible();
   });
 
+  it("carries with no limit, for up to 60 months, as the cell and the Changes say", async () => {
+    const type = await offered("Boundless leave");
+    await addedPolicy("IT");
+    open("/policies/IT");
+
+    fireEvent.click(
+      await (
+        await grid("Italy")
+      ).findByRole("button", { name: /^Boundless leave: / }),
+    );
+    const form = await dialog();
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Unused days carry over" }),
+    );
+    fireEvent.click(form.getByRole("checkbox", { name: "No limit" }));
+    expect(
+      form.queryByRole("spinbutton", { name: "Most days carried over" }),
+    ).toBeNull();
+    await chooseOption(form, "Carried days last", "For 18 months");
+    expect(
+      form.getByText(
+        "A Worker with 7 days left when the Leave year ends takes 7 into the next, to use in its first 18 months. One who is 2 days over starts the next afresh.",
+      ),
+    ).toBeVisible();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    const set = await (
+      await grid("Italy")
+    ).findByRole("button", {
+      name: "Boundless leave: 25 days a year, approval in advance, no backdating, no limit carries over, for 18 months",
+    });
+    expect(set).toHaveTextContent("No limit carries over, for 18 months");
+    expect(
+      (await policies.policyAt("IT", null))?.entries[type.id],
+    ).toMatchObject({
+      counting: { carryOver: { cap: "unlimited", expiryMonths: 18 } },
+    });
+
+    fireEvent.click(set);
+    const again = await dialog();
+    expect(again.getByRole("checkbox", { name: "No limit" })).toBeChecked();
+    await chooseOption(again, "Carried days last", "For 60 months");
+    fireEvent.click(again.getByRole("button", { name: "Save" }));
+    expect(
+      await (
+        await grid("Italy")
+      ).findByRole("button", {
+        name: /no limit carries over, for 60 months$/,
+      }),
+    ).toBeVisible();
+
+    open("/policies/IT?view=changes");
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      "Boundless leave25 days a year, approval in advance, no backdating, no limit carries over, for 18 months → 25 days a year, approval in advance, no backdating, no limit carries over, for 60 months",
+    );
+  });
+
+  it("refuses an expiry beyond 60 months with a field error, saving nothing", async () => {
+    const type = await offered("Long-kept leave");
+    await addedPolicy("AT");
+    open("/policies/AT");
+
+    fireEvent.click(
+      await (
+        await grid("Austria")
+      ).findByRole("button", { name: /^Long-kept leave: / }),
+    );
+    const form = await dialog();
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Unused days carry over" }),
+    );
+    // As a tampered form would send it: the list offers no more than 60.
+    const expiry = document.querySelector<HTMLInputElement>(
+      'input[name="carryOverExpiry"]',
+    )!;
+    expiry.value = "61";
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await form.findByText(/^Choose how long carried days last/),
+    ).toBeVisible();
+    expect((await policies.policyAt("AT", null))?.entries[type.id]).toBe(
+      undefined,
+    );
+  });
+
   it("is said in the Policy's Changes, as part of the Type's settings", async () => {
     const type = await offered("Recorded leave");
     const policy = await addedPolicy("UG");

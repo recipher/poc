@@ -37,6 +37,7 @@ import {
   inheritUnit,
   type DayUnit,
   type Unit,
+  unlimited,
 } from "../../lib/policies";
 import { cn } from "@poc/ui/lib/utils";
 import {
@@ -543,7 +544,9 @@ function TypeSettingsForm({
                   ? `${amountText(referencePerYear.allowance, aboveUnit)} a year, ${
                       referencePerYear.carryOver.cap === null
                         ? "carrying nothing over"
-                        : `carrying over up to ${amountText(referencePerYear.carryOver.cap, aboveUnit)}`
+                        : referencePerYear.carryOver.cap === unlimited
+                          ? "carrying over all that's left"
+                          : `carrying over up to ${amountText(referencePerYear.carryOver.cap, aboveUnit)}`
                     }`
                   : referenceArrival!.allowance === null
                     ? "no limit but the Window"
@@ -618,18 +621,26 @@ function TypeSettingsForm({
                   initial={
                     perYearIn(unit)?.carryOver ?? {
                       ...(perYear?.carryOver ?? noCarryOver),
-                      cap: null,
+                      // No limit is the same in any unit.
+                      cap:
+                        (perYear ?? abovePerYear)?.carryOver.cap === unlimited
+                          ? unlimited
+                          : null,
                     }
                   }
                   blankCap={
                     perYearIn(unit) === undefined &&
-                    (perYear ?? abovePerYear)?.carryOver.cap != null
+                    typeof (perYear ?? abovePerYear)?.carryOver.cap === "number"
                   }
                   values={values}
                   errors={errors}
                   allowance={amountOf(allowance, unit)}
                   unit={unit === "hours" ? "hours" : "days"}
-                  suggestion={suggest(referencePerYear?.carryOver.cap)}
+                  suggestion={suggest(
+                    typeof referencePerYear?.carryOver.cap === "number"
+                      ? referencePerYear.carryOver.cap
+                      : undefined,
+                  )}
                 />
               </>
             )}

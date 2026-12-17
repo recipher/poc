@@ -27,6 +27,7 @@ import {
   type ArrivalUnit,
   type DayUnit,
   type Unit,
+  unlimited,
   type Holidays,
   type Protector,
   type Timesheet,
@@ -196,6 +197,7 @@ export const typeSettingsInput = z
       allowance: typedNumber,
       allowanceMinutes: typedNumber,
       carriesOver: ticked,
+      carryOverNoLimit: ticked,
       carryOverCap: typedNumber,
       carryOverCapMinutes: typedNumber,
       carryOverExpiry: z.string().optional(),
@@ -275,7 +277,10 @@ export const typeSettingsInput = z
     }
     if (!input.carriesOver) return;
     const cap = input.carryOverCap;
-    if (hours ? !inMinutes(cap, 1) : !(inHalves(cap) && cap! >= 0.5)) {
+    if (
+      !input.carryOverNoLimit &&
+      (hours ? !inMinutes(cap, 1) : !(inHalves(cap) && cap! >= 0.5))
+    ) {
       issue(
         "carryOverCap",
         hours ? messages.carryOverCapHours : messages.carryOverCap,
@@ -334,7 +339,9 @@ export const typeSettingsInput = z
               carryOver: {
                 ...(input.carriesOver
                   ? {
-                      cap: input.carryOverCap!,
+                      cap: input.carryOverNoLimit
+                        ? unlimited
+                        : input.carryOverCap!,
                       expiryMonths: expiryMonthsOf(input.carryOverExpiry)!,
                     }
                   : { cap: null, expiryMonths: null }),
@@ -412,7 +419,7 @@ function arrivalIssues(
 
 /**
  * How long carried days last, as the form sends it: `never`, or a number
- * of months from 1 to 11; `undefined` for anything else. Nothing sent is
+ * of months from 1 to 60; `undefined` for anything else. Nothing sent is
  * for good.
  */
 function expiryMonthsOf(value: string | undefined) {

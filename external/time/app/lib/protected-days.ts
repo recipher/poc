@@ -137,12 +137,12 @@ interface Pot {
  * `carryOvers` into it, on `today` (ADR 0085): soonest to lapse first,
  * so the days carried that expire by the year's end, each up to its
  * date, the soonest first (an ordinary Carry-over's before a part's on the
- * same day); then the ordinary ones that don't, as ordinary carried days
- * are always used before the year's own; then the year's `own` days;
- * then the Protected days that outlast the year, the soonest first, which
- * pass into the next Carry-over unused rather than lapse in this one.
- * Without Protected days, each Carry-over's use is `carriedUseOf`, as it
- * always was.
+ * same day); then the ordinary ones kept for good, as they always were;
+ * then the year's `own` days; then the days carried that outlast the year,
+ * ordinary (ADR 0088) or Protected, the soonest first (an ordinary
+ * Carry-over's first on the same day), which lapse nothing in it. Without
+ * Protected days or ordinary days outlasting the year, each Carry-over's
+ * use is `carriedUseOf`, as it always was.
  */
 export function yearUsesOf({
   carryOvers,
@@ -157,8 +157,16 @@ export function yearUsesOf({
   bounds: LeaveYearBounds;
   today: string;
 }): YearUses {
+  const outlastsYear = ({ anchor, rule }: CarryOver) => {
+    const expiryDate = expiryDateOf(anchor, rule.expiryMonths);
+    return expiryDate !== null && expiryDate > bounds.end;
+  };
   if (
-    carryOvers.every(({ protectedDays = [] }) => protectedDays.length === 0)
+    carryOvers.every(
+      (carryOver) =>
+        (carryOver.protectedDays ?? []).length === 0 &&
+        !(carryOver.days > 0 && outlastsYear(carryOver)),
+    )
   ) {
     return {
       uses: carryOvers.map((carryOver) => carriedUseOf(carryOver, days, today)),
@@ -192,12 +200,12 @@ export function yearUsesOf({
       : (a.expiryDate ?? "9999-12-31") > (b.expiryDate ?? "9999-12-31")
         ? 1
         : (a.at.part === undefined ? 0 : 1) - (b.at.part === undefined ? 0 : 1);
+  const keptForGood = (pot: Pot) =>
+    pot.expiryDate === null && pot.at.part === undefined;
   const lapsing = pots.filter(lapsesInYear).sort(byDate);
-  const ordinary = pots.filter(
-    (pot) => !lapsesInYear(pot) && pot.at.part === undefined,
-  );
+  const ordinary = pots.filter(keptForGood);
   const outlasting = pots
-    .filter((pot) => !lapsesInYear(pot) && pot.at.part !== undefined)
+    .filter((pot) => !lapsesInYear(pot) && !keptForGood(pot))
     .sort(byDate);
   const standing = (from: string, to: string) =>
     days
@@ -227,7 +235,7 @@ export function yearUsesOf({
     else partUses[pot.at.carryOver]![pot.at.part] = carriedUse;
   };
   for (const pot of lapsing) use(pot, pot.expiryDate!, true);
-  for (const pot of ordinary) use(pot, pot.expiryDate ?? bounds.end, true);
+  for (const pot of ordinary) use(pot, bounds.end, true);
   allocated += Math.min(
     Math.max(0, own),
     Math.max(0, standing(bounds.start, bounds.end) - allocated),

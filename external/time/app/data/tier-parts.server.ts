@@ -9,14 +9,44 @@ import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { expiryDateOf } from "../lib/carry-overs.ts";
-import { type CarryOverRule, type DayUnit, tiersOf } from "../lib/policies.ts";
+import {
+  type Cap,
+  type CarryOverRule,
+  type DayUnit,
+  tiersOf,
+  unlimited,
+  type Unit,
+} from "../lib/policies.ts";
+
+/**
+ * The cap the old columns hold for a Tier with no limit, for the server a
+ * deploy behind (migration 2026123201): the most each column holds, in
+ * half days and in minutes, which carries everything left.
+ */
+const noLimitInOldColumns = { days: 999.5, minutes: 2147483647 } as const;
+
+/** `cap` as the old cap columns hold it, in `unit`: no limit as the most they hold. */
+export const oldColumnsCap = (cap: Cap, unit: Unit): number | null =>
+  cap !== unlimited
+    ? cap
+    : unit === "hours"
+      ? noLimitInOldColumns.minutes
+      : noLimitInOldColumns.days;
+
+/** A cap as the old cap columns hold it, in `unit`, read back: their most is no limit. */
+export const capFromOldColumns = (cap: number | null, unit: Unit): Cap =>
+  cap !== null &&
+  cap ===
+    (unit === "hours" ? noLimitInOldColumns.minutes : noLimitInOldColumns.days)
+    ? unlimited
+    : cap;
 
 /** A Tier part as it's stored, its amounts in its Carry-over's unit. */
 export interface TierPart {
   /** Which of the rule's Tiers, 1 first. */
   tier: number;
   /** The Tier's cap, as the rule has it whole: null carries nothing. */
-  cap: number | null;
+  cap: Cap;
   expiryMonths: number | null;
   /** The last day its days may be used: none for good. */
   useBy: string | null;
@@ -46,7 +76,13 @@ export async function readTierParts(
     const inHours = row.unit === "hours";
     const part: TierPart = {
       tier: row.tier,
-      cap: inHours ? row.capMinutes : row.cap === null ? null : Number(row.cap),
+      cap: row.noLimit
+        ? unlimited
+        : inHours
+          ? row.capMinutes
+          : row.cap === null
+            ? null
+            : Number(row.cap),
       expiryMonths: row.expiryMonths,
       useBy: row.useBy,
       days: inHours ? row.minutes! : Number(row.days),
@@ -86,10 +122,12 @@ export async function writeTierParts(
     days: Math.max(days, 0),
   }));
   for (const part of parts) {
+    const cap = part.cap === unlimited ? null : part.cap;
     const amounts = {
       unit,
-      cap: inHours || part.cap === null ? null : String(part.cap),
-      capMinutes: inHours ? part.cap : null,
+      cap: inHours || cap === null ? null : String(cap),
+      capMinutes: inHours ? cap : null,
+      noLimit: part.cap === unlimited,
       expiryMonths: part.expiryMonths,
       useBy: part.useBy,
       days: inHours ? null : String(part.days),

@@ -390,7 +390,7 @@ describe("a Type's carry-over rule", () => {
     );
   });
 
-  it("lasts for good, or 1 to 11 months, only with a cap; a deficit carries without one", async () => {
+  it("lasts for good, or 1 to 60 months, only when it carries; a deficit carries without one", async () => {
     await policies.addType({ name: "Deficit leave", family: "leave" });
     open();
 
@@ -411,7 +411,7 @@ describe("a Type's carry-over rule", () => {
     expect(options).toEqual([
       "For good",
       "For 1 month",
-      ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map((n) => `For ${n} months`),
+      ...Array.from({ length: 59 }, (_, n) => `For ${n + 2} months`),
     ]);
     fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
     fireEvent.click(

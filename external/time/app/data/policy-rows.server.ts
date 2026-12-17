@@ -10,6 +10,7 @@ import {
   type Protector,
   tiersOf,
   type TypeSettings,
+  unlimited,
   type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
@@ -22,6 +23,7 @@ import {
   timesheetOf,
   type PolicyRow,
 } from "./policies-in-use.server.ts";
+import { oldColumnsCap } from "./tier-parts.server.ts";
 import type { Policy } from "./policies-data.ts";
 
 /** How a Type counts, as its `policy_types` row stores it. */
@@ -110,7 +112,10 @@ export function storedSettings(
       }),
       leaveYear: ({ unit, allowance, carryOver, proRate = null }) => {
         const allowed = storedAmount(unit ?? inherited, allowance);
-        const cap = storedAmount(unit ?? inherited, carryOver.cap);
+        const cap = storedAmount(
+          unit ?? inherited,
+          oldColumnsCap(carryOver.cap, unit ?? inherited),
+        );
         return {
           counts: true,
           unit: unit ?? null,
@@ -195,11 +200,15 @@ export const tiersStored = (entry: PolicyEntry, inherited: DayUnit = "days") =>
         none: () => [],
         leaveYear: ({ unit, carryOver }) =>
           tiersOf(carryOver).map(({ cap, expiryMonths }, index) => {
-            const stored = storedAmount(unit ?? inherited, cap);
+            const stored = storedAmount(
+              unit ?? inherited,
+              cap === unlimited ? null : cap,
+            );
             return {
               tier: index + 1,
               cap: stored.days,
               capMinutes: stored.minutes,
+              noLimit: cap === unlimited,
               expiryMonths,
             };
           }),
@@ -240,6 +249,10 @@ export function changeValueOf(
     proRate,
   } = storedSettings(entry, inherited);
   const protectedBy = protectorsIn(entry);
+  // No limit as itself, not as the old columns hold it (ADR 0088).
+  const noLimit =
+    entry.counting.per === "leaveYear" &&
+    entry.counting.carryOver.cap === unlimited;
   // A Type counting in days, as every one did before a unit, reads as it
   // did then, its unit only where it sets one; one in hours has its
   // amounts in minutes.
@@ -254,8 +267,11 @@ export function changeValueOf(
     ...(!perArrival && unit !== null && { unit }),
     allowance: numberOf(allowance),
     ...(inHours && counts && { allowanceMinutes }),
-    carryOverCap: numberOf(carryOverCap),
-    ...(inHours && counts && { carryOverCapMinutes }),
+    carryOverCap: noLimit ? unlimited : numberOf(carryOverCap),
+    ...(inHours &&
+      counts && {
+        carryOverCapMinutes: noLimit ? unlimited : carryOverCapMinutes,
+      }),
     carryOverExpiryMonths,
     carryOverDeficit,
     // Only a Type counted per Arrival has these, so a Change of any other

@@ -802,6 +802,16 @@ describe("a carry-over rule's Tiers", () => {
       owner,
     );
     if (!rows[0]!.expanded) await tiers.up(owner);
+    // And the migrations after it, which the expand run again undid.
+    const noLimit = await sql`
+      select from information_schema.columns
+      where table_name = 'policy_type_tiers' and column_name = 'no_limit'
+    `.execute(owner);
+    if (noLimit.rows.length === 0) {
+      await migrations[
+        "2026123201_let_carry_over_tiers_carry_without_limit"
+      ]!.up(owner);
+    }
   });
 
   it("backfills every Type's rule as one Tier, its cap and expiry as they were", async () => {
@@ -964,5 +974,136 @@ describe("a carry-over rule's Tiers", () => {
         app,
       ),
     ).rejects.toThrow(/carry_over_tier_parts_carry_sum_check/);
+  });
+});
+
+describe("a Tier with no limit, lasting up to 60 months", () => {
+  const policyId = "01KH00000000000000000000P3";
+  const daysId = "01KH00000000000000000000T8";
+  const hoursId = "01KH00000000000000000000T9";
+
+  /** The Policy's Tiers, as they're stored. */
+  const policyTiers = async () =>
+    (
+      await sql<Record<string, unknown>>`
+        select type_id, cap, cap_minutes, no_limit, expiry_months
+        from policy_type_tiers where policy_id = ${policyId}
+        order by type_id
+      `.execute(owner)
+    ).rows;
+
+  beforeEach(async () => {
+    await sql`truncate carry_over_protected_days, carry_overs cascade`.execute(
+      owner,
+    );
+    await sql`delete from policy_types where policy_id = ${policyId}`.execute(
+      owner,
+    );
+    await owner
+      .insertInto("types")
+      .values(
+        [daysId, hoursId].map((id, index) => ({
+          id,
+          name: `Boundless leave ${index}`,
+          family: "leave" as const,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        })),
+      )
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await owner
+      .insertInto("policies")
+      .values({
+        id: policyId,
+        country: "NA",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  it("is read from the most the old cap columns hold, which carries everything, for up to 60 months", async () => {
+    // As the server a deploy behind writes it: the old columns alone.
+    await sql`
+      insert into policy_types (policy_id, type_id, approval, backdating,
+        counts, unit, allowance, allowance_minutes, carry_over_cap,
+        carry_over_cap_minutes, carry_over_expiry_months, carry_over_deficit)
+      values
+        (${policyId}, ${daysId}, true, 'none', true, null, 25, null, 999.5,
+          null, 60, false),
+        (${policyId}, ${hoursId}, true, 'none', true, 'hours', null, 11250,
+          null, 2147483647, 18, false)
+    `.execute(owner);
+
+    expect(await policyTiers()).toEqual([
+      {
+        typeId: daysId,
+        cap: null,
+        capMinutes: null,
+        noLimit: true,
+        expiryMonths: 60,
+      },
+      {
+        typeId: hoursId,
+        cap: null,
+        capMinutes: null,
+        noLimit: true,
+        expiryMonths: 18,
+      },
+    ]);
+    await expect(
+      sql`update policy_types set carry_over_expiry_months = 61
+        where policy_id = ${policyId} and type_id = ${daysId}`.execute(owner),
+    ).rejects.toThrow(/policy_types_carry_over_expiry_months_check/);
+  });
+
+  it("keeps a Carry-over's Tier part with no limit, holding everything carried until its use-by", async () => {
+    await sql`
+      insert into policy_types (policy_id, type_id, approval, backdating,
+        counts, allowance, carry_over_cap, carry_over_expiry_months,
+        carry_over_deficit)
+      values (${policyId}, ${daysId}, true, 'none', true, 25, 999.5, 18, false)
+    `.execute(owner);
+    await owner
+      .insertInto("carryOvers")
+      .values({
+        id: "01KH00000000000000000000C9",
+        workerId: "a-boundless-worker",
+        typeId: daysId,
+        yearFirstDay: "2026-01-01",
+        yearLastDay: "2026-12-31",
+        anchor: "2027-01-01",
+        cap: 999.5,
+        expiryMonths: 18,
+        deficitCarries: false,
+        allowance: 25,
+        leftOver: 15,
+        days: 15,
+      })
+      .execute();
+
+    expect(
+      (
+        await sql<Record<string, unknown>>`
+          select cap, no_limit, expiry_months,
+            to_char(use_by, 'YYYY-MM-DD') as use_by, days
+          from carry_over_tier_parts
+        `.execute(owner)
+      ).rows,
+    ).toEqual([
+      {
+        cap: null,
+        noLimit: true,
+        expiryMonths: 18,
+        useBy: "2028-06-30",
+        days: "15.0",
+      },
+    ]);
+    await expect(
+      sql`update carry_over_tier_parts set cap = 5
+        where carry_over_id = '01KH00000000000000000000C9'`.execute(owner),
+    ).rejects.toThrow(/carry_over_tier_parts_no_limit_check/);
   });
 });

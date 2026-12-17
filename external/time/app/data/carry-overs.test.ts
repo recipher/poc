@@ -395,7 +395,7 @@ describe("The carry_overs table", () => {
     await expect(insert({ cap: null, days: 0 })).rejects.toThrow(
       /carry_overs_rule_check/,
     );
-    await expect(insert({ expiryMonths: 12 })).rejects.toThrow(
+    await expect(insert({ expiryMonths: 61 })).rejects.toThrow(
       /carry_overs_expiry_months_check/,
     );
     await expect(insert({ cap: 0.25, days: 0.25 })).rejects.toThrow(

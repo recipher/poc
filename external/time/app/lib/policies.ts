@@ -82,9 +82,10 @@ export interface Protector {
 /**
  * What a Type that counts per Leave year does with a Worker's Balance
  * when their Leave year ends: the most days that carry over, in whole and
- * half days from 0.5, or `null`, nothing carrying and everything left a
- * Lapse; for how many months into the next Leave year they last, 1 to 11,
- * or `null`, for good, only with a cap; whether a deficit carries over,
+ * half days from 0.5, `unlimited`, everything left carrying (ADR 0088),
+ * or `null`, nothing carrying and everything left a Lapse; for how many
+ * months into the next Leave year they last, 1 to 60, or `null`, for
+ * good, only with a cap or no limit; whether a deficit carries over,
  * or is written off, whatever the cap; and the Types that protect its
  * days beyond the cap (ADR 0085), any of them but itself, none by default.
  */
@@ -98,9 +99,22 @@ export interface CarryOverRule extends Tier {
  * rule has them. A rule's cap and expiry are its one Tier.
  */
 export interface Tier {
-  cap: number | null;
+  cap: Cap;
   expiryMonths: number | null;
 }
+
+/**
+ * A Tier's cap: the most days (minutes in hours) it carries, `unlimited`
+ * for no limit, or `null`, carrying nothing.
+ */
+export type Cap = number | typeof unlimited | null;
+
+/** The cap of a Tier with no limit: everything left carries. */
+export const unlimited = "unlimited";
+
+/** The most `cap` carries, as a number: everything for no limit, 0 for none. */
+export const capAmount = (cap: Cap): number =>
+  cap === unlimited ? Infinity : (cap ?? 0);
 
 /** The Tiers of `rule`, in the order they're filled: its one so far. */
 export const tiersOf = ({ cap, expiryMonths }: Tier): readonly [Tier] => [
@@ -572,7 +586,8 @@ export const monthsText = (months: number) =>
 
 /**
  * A carry-over rule as a cell says it: "Up to 5 days carry over, for 3
- * months · a deficit carries", or "Nothing carries over", its two parts
+ * months · a deficit carries", "No limit carries over, for 18 months",
+ * or "Nothing carries over", its two parts
  * joined by `separator`, its cap in `unit`.
  */
 export function carryOverText(
@@ -583,7 +598,7 @@ export function carryOverText(
   const carried =
     cap === null
       ? "Nothing carries over"
-      : `Up to ${amountText(cap, unit)} carry over${
+      : `${cap === unlimited ? "No limit carries" : `Up to ${amountText(cap, unit)} carry`} over${
           expiryMonths === null ? "" : `, for ${monthsText(expiryMonths)}`
         }`;
   return deficitCarries ? `${carried}${separator}a deficit carries` : carried;
@@ -602,7 +617,7 @@ export function carryOverExample(
   const left = hours ? 7 * 60 : 7;
   const over = hours ? 2 * 60 : 2;
   const amount = (value: number) => (hours ? hoursText(value) : String(value));
-  const carried = Math.min(left, cap ?? 0);
+  const carried = Math.min(left, capAmount(cap));
   const lapse = left - carried;
   const unused =
     cap === null
@@ -671,10 +686,14 @@ export function entrySummary(
   });
 }
 
+/** The most months a carry-over rule's days last (ADR 0088), short of for good. */
+export const mostCarriedMonths = 60;
+
 /** The months a carry-over rule's expiry may be, short of for good. */
-export const carryOverExpiryMonths = [
-  1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11,
-] as const;
+export const carryOverExpiryMonths = Array.from(
+  { length: mostCarriedMonths },
+  (_, index) => index + 1,
+);
 
 /** The most months a protecting Type keeps Protected days, short of for good. */
 export const mostProtectedMonths = 60;
@@ -703,6 +722,7 @@ export const settingsFields = [
   "allowance",
   "allowanceMinutes",
   "carriesOver",
+  "carryOverNoLimit",
   "carryOverCap",
   "carryOverCapMinutes",
   "carryOverExpiry",
@@ -779,7 +799,9 @@ export function settingsValues(
         ...amountValues("allowance", allowance, unit),
         ...(carryOver.cap !== null && {
           carriesOver: "on",
-          ...amountValues("carryOverCap", carryOver.cap, unit),
+          ...(carryOver.cap === unlimited
+            ? { carryOverNoLimit: "on" }
+            : amountValues("carryOverCap", carryOver.cap, unit)),
           carryOverExpiry:
             carryOver.expiryMonths === null
               ? "never"
@@ -923,7 +945,7 @@ export const policyMessages = {
   allowanceHours: `Give an Allowance in whole hours and minutes, from 0 to ${mostAllowance * 24}h`,
   carryOverCap: `Give the most days carried over in whole or half days, from 0.5 to ${mostAllowance}`,
   carryOverCapHours: `Give the most carried over in whole hours and minutes, from 1m to ${mostAllowance * 24}h`,
-  carryOverExpiry: "Choose how long carried days last",
+  carryOverExpiry: `Choose how long carried days last: 1 to ${mostCarriedMonths} months, or for good`,
   counts: "Choose how it counts",
   arrivalUnit: "Choose weeks, Working days or hours",
   unit: "Choose days or hours",
