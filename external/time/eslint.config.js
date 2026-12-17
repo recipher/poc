@@ -144,5 +144,26 @@ export default defineConfig([
     ],
     rules: restrictImports(restricted.icons, restricted.data),
   },
+  {
+    // A module past this many lines wants splitting by concern.
+    files: ["**/*.{js,ts,tsx}"],
+    ignores: ["**/*.test.{ts,tsx}"],
+    rules: {
+      "max-lines": [
+        "error",
+        { max: 800, skipBlankLines: true, skipComments: true },
+      ],
+    },
+  },
+  {
+    // Over the limit already. This list should only shrink.
+    files: [
+      "app/components/policy-grid.tsx",
+      "app/components/working-patterns.tsx",
+      "app/lib/balances.ts",
+      "db/seeded-holiday-country-years.ts",
+    ],
+    rules: { "max-lines": "off" },
+  },
   prettier,
 ]);
