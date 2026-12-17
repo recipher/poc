@@ -31,7 +31,7 @@ import type {
   EntitlementsWorker,
   MadeAdjustment,
 } from "./entitlements.server.ts";
-import type { PoliciesData } from "./policies.server.ts";
+import type { PoliciesData } from "./policies-data.ts";
 
 /** A Worker's row in the Entitlements tab. */
 export interface EntitlementsRow extends WorkerEntitlements {

@@ -20,7 +20,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useEffect, useId, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 
-import type { ListedPolicy, PolicySetup } from "../data/policies.server";
+import type { ListedPolicy, PolicySetup } from "../data/policies-data";
 import type { PolicyPageData } from "../data/policy-page.server";
 import {
   countsPerLeaveYearIn,

@@ -1,0 +1,379 @@
+import type { Author } from "@poc/db";
+import { sql, type Kysely, type Transaction } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import {
+  byCounting,
+  type Backdating,
+  type DayUnit,
+  type PolicyEntry,
+  type Protector,
+  type TypeSettings,
+  type Unit,
+  type WindowCloseUnit,
+} from "../lib/policies.ts";
+import { ulid } from "../lib/ulid.ts";
+import {
+  entryOf,
+  holidaysOf,
+  policyColumns,
+  policyOf,
+  timesheetOf,
+  type PolicyRow,
+} from "./policies-in-use.server.ts";
+import type { Policy } from "./policies-data.ts";
+
+/** How a Type counts, as its `policy_types` row stores it. */
+interface StoredCounting {
+  counts: boolean;
+  unit: Unit | null;
+  allowance: string | null;
+  allowanceMinutes: number | null;
+  carryOverCap: string | null;
+  carryOverCapMinutes: number | null;
+  carryOverExpiryMonths: number | null;
+  carryOverDeficit: boolean;
+  arrivalAllowance: string | null;
+  arrivalAllowanceMinutes: number | null;
+  arrivalAllowanceSeveral: string | null;
+  arrivalAllowanceSeveralMinutes: number | null;
+  windowOpensWeeks: number | null;
+  windowCloses: number | null;
+  windowClosesUnit: WindowCloseUnit | null;
+  mostBlocks: number | null;
+  proRate: boolean | null;
+}
+
+/** The per-Arrival columns of a row that doesn't count per Arrival. */
+const noArrival = {
+  arrivalAllowance: null,
+  arrivalAllowanceMinutes: null,
+  arrivalAllowanceSeveral: null,
+  arrivalAllowanceSeveralMinutes: null,
+  windowOpensWeeks: null,
+  windowCloses: null,
+  windowClosesUnit: null,
+  mostBlocks: null,
+} as const;
+
+/** The carry-over columns of a row that doesn't count per Leave year. */
+const noCarryOverColumns = {
+  carryOverCap: null,
+  carryOverCapMinutes: null,
+  carryOverExpiryMonths: null,
+  carryOverDeficit: false,
+} as const;
+
+/** A number of days or weeks as `numeric` stores it, or `null`. */
+const storedNumber = (value: number | null) =>
+  value === null ? null : String(value);
+
+/**
+ * An amount in `unit` as its columns store it: whole minutes in hours,
+ * else `numeric` days or weeks, the other column `null`.
+ */
+const storedAmount = (unit: Unit, value: number | null) =>
+  unit === "hours"
+    ? { days: null, minutes: value }
+    : { days: storedNumber(value), minutes: null };
+
+/**
+ * A Type's settings as its `policy_types` row stores them, with its unit:
+ * its own, or `null` to inherit, its amounts then in `inherited`, the unit
+ * the layers above come to. A Type
+ * counted per Arrival always needs approval and is backdated without limit
+ * (its Window limits it), and its row says it doesn't count.
+ */
+export function storedSettings(
+  { approval, backdating, counting }: TypeSettings,
+  inherited: DayUnit = "days",
+) {
+  const perArrival = counting.per === "arrival";
+  const fixedBackdating: Backdating = perArrival ? "unlimited" : backdating;
+  return {
+    withdrawn: false,
+    approval: perArrival || approval,
+    backdating:
+      typeof fixedBackdating === "number" ? ("days" as const) : fixedBackdating,
+    backdatingDays:
+      typeof fixedBackdating === "number" ? fixedBackdating : null,
+    ...byCounting<StoredCounting>(counting, {
+      none: ({ unit = null }) => ({
+        counts: false,
+        unit,
+        allowance: null,
+        allowanceMinutes: null,
+        ...noCarryOverColumns,
+        ...noArrival,
+        proRate: null,
+      }),
+      leaveYear: ({ unit, allowance, carryOver, proRate = null }) => {
+        const allowed = storedAmount(unit ?? inherited, allowance);
+        const cap = storedAmount(unit ?? inherited, carryOver.cap);
+        return {
+          counts: true,
+          unit: unit ?? null,
+          allowance: allowed.days,
+          allowanceMinutes: allowed.minutes,
+          carryOverCap: cap.days,
+          carryOverCapMinutes: cap.minutes,
+          carryOverExpiryMonths: carryOver.expiryMonths,
+          carryOverDeficit: carryOver.deficitCarries,
+          ...noArrival,
+          proRate,
+        };
+      },
+      arrival: (setting) => {
+        const allowed = storedAmount(setting.unit, setting.allowance);
+        const several = storedAmount(
+          setting.unit,
+          setting.allowance === null ? null : setting.allowanceForSeveral,
+        );
+        return {
+          counts: false,
+          unit: setting.unit,
+          allowance: null,
+          allowanceMinutes: null,
+          ...noCarryOverColumns,
+          arrivalAllowance: allowed.days,
+          arrivalAllowanceMinutes: allowed.minutes,
+          arrivalAllowanceSeveral: several.days,
+          arrivalAllowanceSeveralMinutes: several.minutes,
+          windowOpensWeeks: setting.window.opensWeeksBefore,
+          windowCloses: setting.window.closes.count,
+          windowClosesUnit: setting.window.closes.unit,
+          mostBlocks: setting.mostBlocks,
+          proRate: null,
+        };
+      },
+    }),
+  };
+}
+
+/** A `policy_types` row that withdraws its Type. */
+export const withdrawnRow = {
+  withdrawn: true,
+  approval: null,
+  backdating: null,
+  backdatingDays: null,
+  counts: null,
+  unit: null,
+  allowance: null,
+  allowanceMinutes: null,
+  ...noCarryOverColumns,
+  ...noArrival,
+  proRate: null,
+};
+
+/** A stored `numeric` as a number, or `null`. */
+const numberOf = (value: string | null) =>
+  value === null ? null : Number(value);
+
+/**
+ * The Types that protect a Type's days in `entry` (ADR 0085): none unless
+ * it counts per Leave year.
+ */
+export const protectorsIn = (entry: PolicyEntry): readonly Protector[] =>
+  entry === "withdrawn"
+    ? []
+    : byCounting(entry.counting, {
+        none: () => [],
+        leaveYear: ({ carryOver }) => carryOver.protectedBy,
+        arrival: () => [],
+      });
+
+/**
+ * What a Policy's Change holds of a Type it touched: `withdrawn`, the whole
+ * set as `policy_types` keeps it, with its protecting Types as
+ * `protectedBy` where it has any, or `null` when it sets nothing.
+ */
+export function changeValueOf(
+  entry: PolicyEntry | undefined,
+  inherited: DayUnit = "days",
+) {
+  if (entry === undefined) return null;
+  if (entry === "withdrawn") return "withdrawn";
+  const {
+    approval,
+    backdating,
+    backdatingDays,
+    counts,
+    unit,
+    allowance,
+    allowanceMinutes,
+    carryOverCap,
+    carryOverCapMinutes,
+    carryOverExpiryMonths,
+    carryOverDeficit,
+    arrivalAllowance,
+    arrivalAllowanceMinutes,
+    arrivalAllowanceSeveral,
+    arrivalAllowanceSeveralMinutes,
+    windowOpensWeeks,
+    windowCloses,
+    windowClosesUnit,
+    mostBlocks,
+    proRate,
+  } = storedSettings(entry, inherited);
+  const protectedBy = protectorsIn(entry);
+  // A Type counting in days, as every one did before a unit, reads as it
+  // did then, its unit only where it sets one; one in hours has its
+  // amounts in minutes.
+  const inHours =
+    unit === "hours" || (unit === null && counts && allowance === null);
+  const perArrival = windowOpensWeeks !== null;
+  return {
+    approval,
+    backdating,
+    backdatingDays,
+    counts,
+    ...(!perArrival && unit !== null && { unit }),
+    allowance: numberOf(allowance),
+    ...(inHours && counts && { allowanceMinutes }),
+    carryOverCap: numberOf(carryOverCap),
+    ...(inHours && counts && { carryOverCapMinutes }),
+    carryOverExpiryMonths,
+    carryOverDeficit,
+    // Only a Type counted per Arrival has these, so a Change of any other
+    // reads as it did before there were any.
+    ...(!perArrival
+      ? {}
+      : {
+          // As Changes have held it from before there were hours.
+          arrivalUnit: unit === "weeks" ? "weeks" : "days",
+          arrivalAllowance: numberOf(arrivalAllowance),
+          arrivalAllowanceForSeveral: numberOf(arrivalAllowanceSeveral),
+          ...(inHours && {
+            arrivalAllowanceMinutes,
+            arrivalAllowanceForSeveralMinutes: arrivalAllowanceSeveralMinutes,
+          }),
+          windowOpensWeeks,
+          windowCloses,
+          windowClosesUnit,
+          mostBlocks,
+        }),
+    // Only where it says, so a Change of one that leaves it reads as it
+    // did before there was a Pro-rate setting.
+    ...(proRate !== null && { proRate }),
+    ...(protectedBy.length > 0 && {
+      // By id, as they're read back, so the same ones write nothing.
+      protectedBy: protectedBy
+        .map(({ typeId, expiryMonths }) => ({ typeId, expiryMonths }))
+        .sort((a, b) => (a.typeId < b.typeId ? -1 : 1)),
+    }),
+  };
+}
+
+/** The fields every Policy Change compares, beside the Types it touched. */
+export const policyChangeFields = ({
+  id,
+  version,
+  country,
+  accountId,
+  leaveYearMonth,
+  leaveYearDay,
+  holidays,
+  holidaysTypeId,
+  timesheet,
+  timesheetFrom,
+  standardDayMinutes,
+  fullTimeWeekDays,
+  fullTimeWeekMinutes,
+  removed,
+}: PolicyRow) => ({
+  id,
+  version,
+  country,
+  accountId,
+  leaveYearMonth,
+  leaveYearDay,
+  holidays: holidaysOf({ holidays, holidaysTypeId }),
+  timesheet: timesheetOf({ timesheet, timesheetFrom }),
+  standardDay: standardDayMinutes,
+  // Only where it's set, so a Change that leaves it reads as it did before.
+  ...(fullTimeWeekDays !== null && {
+    fullTimeWeek: { days: fullTimeWeekDays, minutes: fullTimeWeekMinutes },
+  }),
+  removed,
+});
+
+/** The columns every write stamps: when, by `author`, and a version on. */
+export const updatedByOf = (author: Author) => ({
+  updatedAt: sql<Date>`now()`,
+  updatedBy: author,
+  version: sql<number>`version + 1`,
+});
+
+/** The Policy with `id` as its page shows it, read in `trx`. */
+export async function readPolicy(trx: Kysely<DB>, id: string): Promise<Policy> {
+  const row = await trx
+    .selectFrom("policies")
+    .select(policyColumns)
+    .where("id", "=", id)
+    .executeTakeFirstOrThrow();
+  const types = await trx
+    .selectFrom("policyTypes")
+    .selectAll()
+    .where("policyId", "=", id)
+    .execute();
+  const protectors = await trx
+    .selectFrom("policyTypeProtectors")
+    .selectAll()
+    .where("policyId", "=", id)
+    .execute();
+  return policyOf(row, types, protectors);
+}
+
+/**
+ * The Policy with `id`'s row, locked until `trx` ends, or none if there's
+ * no such Policy in use: a removed one is written to only by adding it
+ * again.
+ */
+export const lockedPolicy = (trx: Transaction<DB>, id: string) =>
+  ulid.test(id)
+    ? trx
+        .selectFrom("policies")
+        .select(policyColumns)
+        .where("id", "=", id)
+        .where("removed", "=", false)
+        .forUpdate()
+        .executeTakeFirst()
+    : Promise.resolve(undefined);
+
+/** What the Policy with `policyId` says of the Type with `typeId`, in `trx`. */
+export const entryIn = async (
+  trx: Transaction<DB>,
+  policyId: string,
+  typeId: string,
+) => {
+  const row = await trx
+    .selectFrom("policyTypes")
+    .selectAll()
+    .where("policyId", "=", policyId)
+    .where("typeId", "=", typeId)
+    .executeTakeFirst();
+  if (!row) return undefined;
+  const protectors = await trx
+    .selectFrom("policyTypeProtectors")
+    .selectAll()
+    .where("policyId", "=", policyId)
+    .where("typeId", "=", typeId)
+    .execute();
+  return entryOf(row, protectors);
+};
+
+/** Whether each of `protectors` is a Type, Archived or not, read in `trx`. */
+export async function allTypes(
+  trx: Transaction<DB>,
+  protectors: readonly Protector[],
+) {
+  const ids = protectors.map(({ typeId }) => typeId);
+  if (ids.length === 0) return true;
+  if (!ids.every((id) => ulid.test(id))) return false;
+  const found = await trx
+    .selectFrom("types")
+    .select("id")
+    .where("id", "in", ids)
+    .execute();
+  return found.length === new Set(ids).size;
+}

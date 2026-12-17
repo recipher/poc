@@ -11,7 +11,7 @@ import { publishInBatches, type Publisher } from "@poc/events/server";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import { typeRecordOf, writtenTypeColumns } from "./policies.server.ts";
+import { typeRecordOf, writtenTypeColumns } from "./types-data.server.ts";
 
 /**
  * Publishes to `publisher` one `Type announced` for each Type, Archived

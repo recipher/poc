@@ -11,7 +11,7 @@ import type {
   PoliciesData,
   Policy,
   WorkerUnder,
-} from "./policies.server";
+} from "./policies-data";
 
 /** Which of a Policy page's views shows: its grid, or its Changes. */
 export type PolicyView = "settings" | "changes";

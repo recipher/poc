@@ -1,0 +1,101 @@
+import type { Country } from "@poc/ui/lib/countries";
+import type { Transaction } from "kysely";
+
+import type { DB } from "../../db/types.ts";
+import {
+  holidaysFloatBy,
+  resolveStandardDay,
+  resolveType,
+  stackOf,
+  type StackWorker,
+} from "../lib/effective-policy.ts";
+import { countsInHours } from "../lib/policies.ts";
+import {
+  holidaysOf,
+  readPoliciesInUse,
+  type PolicyRow,
+} from "./policies-in-use.server.ts";
+import { countryOf } from "./policy-layers.server.ts";
+
+/**
+ * The Workers, Archived or not, whose Standard day changes when `policy`'s
+ * is made `minutes`, read in `trx` before it's applied: those under it, by
+ * Country, whose Effective Policy resolves to another, each with the ids
+ * of the Types it counts in hours (`countsInHours`), whose Time off to
+ * come a Recount counts again.
+ */
+export async function workersWhoseStandardDayChanges(
+  trx: Transaction<DB>,
+  policy: PolicyRow,
+  minutes: number | null,
+): Promise<{ id: string; typeIds: string[] }[]> {
+  const before = await readPoliciesInUse(trx, countryOf(policy));
+  const after = before.map((row) =>
+    row.id === policy.id ? { ...row, standardDay: minutes } : row,
+  );
+  const workers = await workersUnder(trx, policy);
+  return workers.flatMap((worker) => {
+    const stack = stackOf(after, worker);
+    if (
+      resolveStandardDay(stackOf(before, worker)).minutes ===
+      resolveStandardDay(stack).minutes
+    ) {
+      return [];
+    }
+    const typeIds = [
+      ...new Set(stack.flatMap(({ entries }) => Object.keys(entries))),
+    ].filter((typeId) => {
+      const resolved = resolveType(stack, typeId);
+      return resolved !== undefined && countsInHours(resolved.settings);
+    });
+    return [{ id: worker.id, typeIds }];
+  });
+}
+
+/**
+ * The Workers, Archived or not, under `policy`, by Country (every one under
+ * the Default), each as a stack is resolved for them, read in `trx`.
+ */
+const workersUnder = (
+  trx: Transaction<DB>,
+  policy: PolicyRow,
+): Promise<(StackWorker & { id: string })[]> =>
+  trx
+    .selectFrom("workerCopies")
+    .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+    .select((eb) => [
+      "workerCopies.id",
+      "workerCopies.country",
+      "workerCopies.accountId",
+      eb.fn
+        .coalesce("accountCopies.archived", eb.val(false))
+        .as("accountArchived"),
+    ])
+    .$if(policy.country !== null, (qb) =>
+      qb.where("workerCopies.country", "=", policy.country as Country),
+    )
+    .execute();
+
+/**
+ * The ids of the Workers, Archived or not, whose Holidays switch between
+ * Fixed and Floating when `policy`'s are made `set`, read in `trx` before
+ * it's applied: those under it, by Country, whose Effective Policy
+ * resolves differently with it (`holidaysFloatBy`).
+ */
+export async function workersSwitched(
+  trx: Transaction<DB>,
+  policy: PolicyRow,
+  set: Pick<PolicyRow, "holidays" | "holidaysTypeId">,
+): Promise<string[]> {
+  const before = await readPoliciesInUse(trx, countryOf(policy));
+  const after = before.map((row) =>
+    row.id === policy.id ? { ...row, holidays: holidaysOf(set) } : row,
+  );
+  const workers = await workersUnder(trx, policy);
+  return workers
+    .filter(
+      (worker) =>
+        holidaysFloatBy(before, worker) !== holidaysFloatBy(after, worker),
+    )
+    .map(({ id }) => id);
+}

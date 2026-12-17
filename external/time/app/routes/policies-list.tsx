@@ -24,11 +24,8 @@ import { useId, useState } from "react";
 import { NavLink, Outlet, useLocation, useSubmit } from "react-router";
 
 import { PolicySetupWizard } from "../components/policy-setup-wizard";
-import {
-  policiesDataContext,
-  type ListedPolicy,
-  type PolicyAccount,
-} from "../data/policies.server";
+import { policiesDataContext } from "../data/policies.server";
+import type { ListedPolicy, PolicyAccount } from "../data/policies-data";
 import { policyHref } from "../lib/policies";
 import { requirePolicies } from "../lib/sections.server";
 

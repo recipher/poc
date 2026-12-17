@@ -17,12 +17,12 @@ import {
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
-import {
-  policiesDataContext,
-  type HolidaysFloatInto,
-  type UnitInherited,
-  type PoliciesData,
-} from "./policies.server";
+import { policiesDataContext } from "./policies.server";
+import type {
+  HolidaysFloatInto,
+  UnitInherited,
+  PoliciesData,
+} from "./policies-data";
 import {
   addTypeInput,
   fieldErrors,

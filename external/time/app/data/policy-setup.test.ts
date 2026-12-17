@@ -11,7 +11,8 @@ import {
   noCarryOver,
   type TypeSettings,
 } from "../lib/policies.ts";
-import { createPoliciesData, type PolicySetup } from "./policies.server.ts";
+import { createPoliciesData } from "./policies.server.ts";
+import type { PolicySetup } from "./policies-data.ts";
 
 // Adding a Policy set up in one go: the Policy and every setting it's
 // given, in one transaction, each setting its own Change in its History.

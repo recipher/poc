@@ -16,7 +16,7 @@ import { cn } from "@poc/ui/lib/utils";
 import { useState, type ReactNode } from "react";
 import { Link, useFetcher, useSearchParams } from "react-router";
 
-import type { Policy } from "../data/policies.server";
+import type { Policy } from "../data/policies-data";
 import type { PolicyFormResult } from "../lib/policy-forms";
 import { durationText } from "../lib/timesheet";
 import {

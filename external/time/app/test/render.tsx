@@ -9,10 +9,8 @@ import {
   entitlementsDataContext,
   type EntitlementsData,
 } from "../data/entitlements.server";
-import {
-  policiesDataContext,
-  type PoliciesData,
-} from "../data/policies.server";
+import { policiesDataContext } from "../data/policies.server";
+import type { PoliciesData } from "../data/policies-data";
 import { timeOffDataContext, type TimeOffData } from "../data/time-off.server";
 import {
   timesheetDataContext,
