@@ -1,0 +1,3 @@
+/* PROTOTYPE, throwaway: the variants sit outside the harness's root. */
+@import "@poc/ui/globals.css";
+@source "../app/components/app-loading.prototype.tsx";

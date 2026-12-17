@@ -12,6 +12,7 @@
   "scripts": {
     "predev": "npm run novu:dev && npm run fga:dev",
     "dev": "sst dev",
+    "prototype:app-loading": "vite --config packages/shell/prototype-harness/vite.config.ts",
     "dev:hosts": "sh scripts/dev-hosts.sh",
     "deploy": "sst deploy",
     "deploy:qa": "sst deploy --stage qa",
