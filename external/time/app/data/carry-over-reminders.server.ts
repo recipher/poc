@@ -143,7 +143,7 @@ export async function remindCarryOvers(
       eb.val(null).$castTo<string | null>().as("partId"),
       eb.val(null).$castTo<string | null>().as("protectorTypeId"),
       eb.val(null).$castTo<string | null>().as("protectorName"),
-      "tierPart.useBy",
+      tierUseBy.as("useBy"),
       "carryOvers.yearFirstDay as carriedFrom",
       "tierPart.days",
       "tierPart.minutes",
@@ -153,8 +153,8 @@ export async function remindCarryOvers(
         .coalesce("accountCopies.archived", eb.val(false))
         .as("accountArchived"),
     ])
-    .where("tierPart.useBy", ">=", today)
-    .where("tierPart.useBy", "<=", addDays(today, reminderLead))
+    .where(tierUseBy, ">=", today)
+    .where(tierUseBy, "<=", addDays(today, reminderLead))
     .where("carryOvers.anchor", "<=", today)
     .where("workerCopies.archived", "=", false)
     .where((eb) =>
@@ -181,7 +181,7 @@ export async function remindCarryOvers(
       "part.id as partId",
       "part.protectorTypeId",
       "protector.name as protectorName",
-      "part.useBy",
+      partUseBy.as("useBy"),
       eb.fn
         .coalesce("part.carriedFrom", "carryOvers.yearFirstDay")
         .as("carriedFrom"),
@@ -193,8 +193,8 @@ export async function remindCarryOvers(
         .coalesce("accountCopies.archived", eb.val(false))
         .as("accountArchived"),
     ])
-    .where("part.useBy", ">=", today)
-    .where("part.useBy", "<=", addDays(today, reminderLead))
+    .where(partUseBy, ">=", today)
+    .where(partUseBy, "<=", addDays(today, reminderLead))
     .where("carryOvers.anchor", "<=", today)
     .where("workerCopies.archived", "=", false)
     .where((eb) =>
@@ -292,6 +292,22 @@ export async function remindCarryOvers(
   );
 }
 
+/**
+ * A Tier part's use-by date with every extension of it (ADR 0088), as
+ * the Carry-over is read with them: none for good.
+ */
+const tierUseBy = sql<string | null>`(${sql.ref("tierPart.useBy")} + coalesce((
+  select sum(extension.extension_days) from carry_over_extensions extension
+  where extension.carry_over_id = ${sql.ref("tierPart.carryOverId")}
+    and extension.tier = ${sql.ref("tierPart.tier")}
+), 0)::int)`;
+
+/** Another part's use-by date with every extension of it, as `tierUseBy`. */
+const partUseBy = sql<string | null>`(${sql.ref("part.useBy")} + coalesce((
+  select sum(extension.extension_days) from carry_over_extensions extension
+  where extension.part_id = ${sql.ref("part.id")}
+), 0)::int)`;
+
 /** What a part is however many Carry-overs it has passed into. */
 const chainKeyOf = (
   row: Pick<
@@ -333,7 +349,7 @@ async function remindCarryOver(
         .where("carryOvers.workerId", "=", candidate.workerId)
         .where("carryOvers.typeId", "=", candidate.typeId)
         .where("carryOvers.yearFirstDay", "=", carriedFrom)
-        .where("tierPart.useBy", "=", lastDay)
+        .where(tierUseBy, "=", lastDay)
         .execute();
   const parts = await trx
     .selectFrom("carryOverProtectedDays as part")
@@ -346,7 +362,7 @@ async function remindCarryOver(
       protector ? "=" : "is",
       protector ? protector.id : null,
     )
-    .where("part.useBy", "=", lastDay)
+    .where(partUseBy, "=", lastDay)
     .where(
       (eb) => eb.fn.coalesce("part.carriedFrom", "carryOvers.yearFirstDay"),
       "=",

@@ -110,6 +110,17 @@ export interface ArrivalTypes {
   windowOpensWeeks: number;
 }
 
+export interface CarryOverExtensions {
+  carryOverId: string;
+  extensionDays: number;
+  id: string;
+  madeAt: Generated<Timestamp>;
+  madeBy: Author;
+  partId: string | null;
+  reason: string;
+  tier: number | null;
+}
+
 export interface CarryOverGoLive {
   goLive: string;
 }
@@ -395,6 +406,7 @@ export interface DB {
   arrivalAdjustments: ArrivalAdjustments;
   arrivals: Arrivals;
   arrivalTypes: ArrivalTypes;
+  carryOverExtensions: CarryOverExtensions;
   carryOverGoLive: CarryOverGoLive;
   carryOverProtectedDays: CarryOverProtectedDays;
   carryOvers: CarryOvers;

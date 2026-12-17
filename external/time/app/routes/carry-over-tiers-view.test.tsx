@@ -1,6 +1,12 @@
 import { memoryPublisher } from "@poc/events/server";
 import { testDb } from "@poc/db/testing";
-import { cleanup, fireEvent, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import type { Grants } from "@poc/fga/testing";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
@@ -35,6 +41,8 @@ const worker = (name: string) =>
 const sanne = worker("Sanne Visser");
 /** Took no Long leave in 2026: 15 carried by its two Tiers. */
 const luka = worker("Luka Kovačević");
+/** Took 10 days in 2026: 15 left, 10 in the second Tier, 5 in the first. */
+const mariana = worker("Mariana Quispe");
 /** Took 22 days in 2026: 3 left, all in the second Tier. */
 const lotte = worker("Lotte Peeters");
 
@@ -105,6 +113,7 @@ beforeAll(async () => {
   await records(sanne, "2026-03-02", "2026-03-06");
   // 22 Working days: 2 to 31 March 2026, less Easter's Holidays in NL.
   await records(lotte, "2026-03-02", "2026-03-31");
+  await records(mariana, "2026-08-03", "2026-08-14");
   await makeCarryOvers(db, "2027-01-05");
 });
 
@@ -298,5 +307,88 @@ describe("the Carry-overs view with two Tiers", () => {
     expect(carried).toBe("0 first Tier+3 second Tier");
     expect(didnt).toBe("–");
     expect(useBy).toBe("31 Dec 20283 unused");
+  });
+});
+
+describe("extending a Tier part's expiry", () => {
+  it("extends the first Tier's use-by date after it lapsed, and the Balance and the Lapse follow", async () => {
+    open("/policies/entitlements?q=quispe&view=carry-overs", "2027-07-05");
+    expect((await rowOf(mariana.name))[5]).toBe(
+      "30 Jun5 lapsed31 Dec 202810 unused",
+    );
+    fireEvent.click(
+      (await carryOvers()).getByRole("button", {
+        name: "Adjust Mariana Quispe’s Annual leave",
+      }),
+    );
+    fireEvent.click(
+      (await dialog()).getByRole("button", { name: "Extend a use-by date" }),
+    );
+    const form = within(
+      (await dialog()).getByRole("form", { name: "Extension" }),
+    );
+    expect(
+      within(form.getByRole("combobox", { name: "Days carried" }))
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([
+      "5 days, first Tier, use by 30 Jun 2027",
+      "10 days, second Tier, use by 31 Dec 2028",
+    ]);
+    fireEvent.change(form.getByRole("spinbutton", { name: "Weeks" }), {
+      target: { value: "8" },
+    });
+    expect(form.getByText(/^Use by/)).toHaveTextContent(
+      "Use by 30 Jun 2027 → 25 Aug 2027",
+    );
+    fireEvent.change(form.getByRole("textbox", { name: "Reason" }), {
+      target: { value: "Karenz from March to April" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Extend" }));
+    await waitFor(() =>
+      expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
+    );
+
+    const [, , , , , useBy, , adjusted] = await rowOf(mariana.name);
+    expect(useBy).toBe("25 Aug5 unused31 Dec 202810 unused");
+    expect(adjusted).toBe(
+      "Extended by 8 weeks “Karenz from March to April”, Alice",
+    );
+    cleanup();
+    open("/policies/entitlements?q=quispe", "2027-07-05");
+    expect(
+      await within(
+        await screen.findByRole("table", { name: "Entitlements" }),
+      ).findByRole("button", { name: "Adjust Mariana Quispe’s Annual leave" }),
+    ).toHaveTextContent(/^40/);
+  });
+
+  it("refuses no reason, and taking an extension back past the date the Carry-over fixed", async () => {
+    open("/policies/entitlements?q=quispe&view=carry-overs", "2027-07-05");
+    fireEvent.click(
+      (await carryOvers()).getByRole("button", {
+        name: "Adjust Mariana Quispe’s Annual leave",
+      }),
+    );
+    fireEvent.click(
+      (await dialog()).getByRole("button", { name: "Extend a use-by date" }),
+    );
+    const form = within(
+      (await dialog()).getByRole("form", { name: "Extension" }),
+    );
+    fireEvent.change(form.getByRole("spinbutton", { name: "Weeks" }), {
+      target: { value: "-9" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Extend" }));
+    expect(await form.findByText("Say why: the Worker reads it")).toBeVisible();
+    fireEvent.change(form.getByRole("textbox", { name: "Reason" }), {
+      target: { value: "Too far" },
+    });
+    fireEvent.click(form.getByRole("button", { name: "Extend" }));
+    expect(
+      await form.findByText(
+        "That would end its days before the date they were carried to",
+      ),
+    ).toBeVisible();
   });
 });

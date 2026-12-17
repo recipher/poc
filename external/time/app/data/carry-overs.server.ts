@@ -14,10 +14,12 @@ import type { DB } from "../../db/types.ts";
 import { balancesOf, entitlementOf, proRatedRule } from "../lib/balances.ts";
 import {
   type CarryOver,
+  type CarryOverExtension,
   isTierPart,
   type ProtectedPart,
   partsTotalOf,
   protectedTotalOf,
+  withExtensions,
 } from "../lib/carry-overs.ts";
 import { addDays } from "../lib/days.ts";
 import {
@@ -46,10 +48,9 @@ import { createPoliciesData } from "./policies.server.ts";
 import {
   coveredBy,
   coveringOf,
-  partKeyOf,
   passingOf,
   readParts,
-  type StoredPart,
+  sameParts,
   writeParts,
 } from "./protected-days.server.ts";
 import {
@@ -59,6 +60,7 @@ import {
   type TierPart,
   writeTierParts,
 } from "./tier-parts.server.ts";
+import { readExtensions } from "./carry-over-extensions.server.ts";
 import { calendarFor, lockWorker } from "./time-off-core.server.ts";
 import { createTimeOffReads } from "./time-off-reads.server.ts";
 import { dayInUnit } from "../lib/units.ts";
@@ -217,51 +219,56 @@ function columnsOf(unit: DayUnit, amounts: Partial<Amounts>) {
  * `parts` and its `tierParts` (ADR 0088): its rule's protecting Types are
  * its newly Protected parts', its Tiers its Tier parts', its days carried
  * what its first Tier part holds, or the deficit its row does, and a
- * second Tier part's days a part after its Protected days.
+ * second Tier part's days a part after its Protected days; its parts'
+ * use-by dates with any `extensions` of them.
  */
 const carryOverOf = (
   row: CarryOverRow,
   parts: readonly ProtectedPart[] | undefined,
   tierParts: readonly TierPart[],
+  extensions?: readonly CarryOverExtension[],
 ): CarryOver & { workerId: string } => {
   const amounts = amountsOf(row);
   const tier = tierParts.find(({ tier }) => tier === 1)!;
   const second = tierParts.find(({ tier }) => tier === 2);
-  return {
-    id: row.id,
-    workerId: row.workerId,
-    typeId: row.typeId,
-    yearFirstDay: row.yearFirstDay,
-    yearLastDay: row.yearLastDay,
-    anchor: row.anchor,
-    ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
-    rule: {
-      cap: tier.cap,
-      expiryMonths: tier.expiryMonths,
-      ...(second && {
-        secondTier: { cap: second.cap, expiryMonths: second.expiryMonths },
-      }),
-      deficitCarries: row.deficitCarries,
-      protectedBy: (parts ?? [])
-        .flatMap(({ passing, protectorTypeId, expiryMonths }) =>
-          passing || protectorTypeId === null
-            ? []
-            : [{ typeId: protectorTypeId, expiryMonths }],
-        )
-        .sort((a, b) =>
-          a.typeId < b.typeId ? -1 : a.typeId > b.typeId ? 1 : 0,
-        ),
+  return withExtensions(
+    {
+      id: row.id,
+      workerId: row.workerId,
+      typeId: row.typeId,
+      yearFirstDay: row.yearFirstDay,
+      yearLastDay: row.yearLastDay,
+      anchor: row.anchor,
+      ...(amounts.unit === "hours" ? { unit: amounts.unit } : {}),
+      rule: {
+        cap: tier.cap,
+        expiryMonths: tier.expiryMonths,
+        ...(second && {
+          secondTier: { cap: second.cap, expiryMonths: second.expiryMonths },
+        }),
+        deficitCarries: row.deficitCarries,
+        protectedBy: (parts ?? [])
+          .flatMap(({ passing, protectorTypeId, expiryMonths }) =>
+            passing || protectorTypeId === null
+              ? []
+              : [{ typeId: protectorTypeId, expiryMonths }],
+          )
+          .sort((a, b) =>
+            a.typeId < b.typeId ? -1 : a.typeId > b.typeId ? 1 : 0,
+          ),
+      },
+      allowance: amounts.allowance,
+      ...floatingHolidaysOf(row),
+      leftOver: amounts.leftOver,
+      days: amounts.days < 0 ? amounts.days : tier.days,
+      ...(tier.remindedAt === null ? {} : { remindedAt: tier.remindedAt }),
+      ...partsOf([
+        ...(parts ?? []).map(partOf),
+        ...(second ? [secondPartOf(second)] : []),
+      ]),
     },
-    allowance: amounts.allowance,
-    ...floatingHolidaysOf(row),
-    leftOver: amounts.leftOver,
-    days: amounts.days < 0 ? amounts.days : tier.days,
-    ...(tier.remindedAt === null ? {} : { remindedAt: tier.remindedAt }),
-    ...partsOf([
-      ...(parts ?? []).map(partOf),
-      ...(second ? [secondPartOf(second)] : []),
-    ]),
-  };
+    extensions,
+  );
 };
 
 /** A Carry-over's parts beyond its first Tier, where it has any. */
@@ -281,7 +288,8 @@ const secondPartOf = (part: TierPart): ProtectedPart => ({
 });
 
 /** A part as a Carry-over holds it, without where it's stored. */
-const partOf = (part: ProtectedPart): ProtectedPart => ({
+const partOf = (part: ProtectedPart & { id?: string }): ProtectedPart => ({
+  ...(part.id === undefined ? {} : { partId: part.id }),
   protectorTypeId: part.protectorTypeId,
   protectorName: part.protectorName,
   ...(part.carriedFrom === undefined ? {} : { carriedFrom: part.carriedFrom }),
@@ -322,12 +330,18 @@ export async function readCarryOvers(
     .orderBy("typeId")
     .execute();
   const ids = rows.map(({ id }) => id);
-  const [parts, tierParts] = await Promise.all([
+  const [parts, tierParts, extensions] = await Promise.all([
     readParts(db, ids),
     readTierParts(db, ids),
+    readExtensions(db, ids),
   ]);
   return rows.map((row) =>
-    carryOverOf(row, parts.get(row.id), tierParts.get(row.id)!),
+    carryOverOf(
+      row,
+      parts.get(row.id),
+      tierParts.get(row.id)!,
+      extensions.get(row.id),
+    ),
   );
 }
 
@@ -598,33 +612,6 @@ const tiersApart = (parts: readonly ProtectedPart[]) => ({
 });
 
 /**
- * Whether `filled` parts are what's `stored`: each the same days and
- * Working days covered, and no other stored part keeping any.
- */
-function sameParts(
-  filled: readonly ProtectedPart[],
-  stored: readonly StoredPart[],
-): boolean {
-  const there = new Map(stored.map((part) => [partKeyOf(part), part]));
-  for (const part of filled) {
-    const was = there.get(partKeyOf(part));
-    there.delete(partKeyOf(part));
-    if (!was) {
-      if (part.passing && part.days === 0) continue;
-      return false;
-    }
-    if (
-      was.days !== part.days ||
-      was.covered !== part.covered ||
-      was.coveredInWeeks !== part.coveredInWeeks
-    ) {
-      return false;
-    }
-  }
-  return [...there.values()].every(({ days }) => days === 0);
-}
-
-/**
  * A Carry-over's fields as its History holds them, with its Protected
  * days' `parts` only where it has some, and its second Tier's part only
  * where its rule has one (`tierParts`), so Changes from before keep their
@@ -763,12 +750,19 @@ export async function fixCarryOversAgain(
       averageDaysOf(trx, workerId, today),
     ]);
   const ids = rows.map(({ id }) => id);
-  const [stored, storedTiers] = await Promise.all([
+  const [stored, storedTiers, extensions] = await Promise.all([
     readParts(trx, ids),
     readTierParts(trx, ids),
+    readExtensions(trx, ids),
   ]);
+  // With their extensions, as read: days passing on keep their date.
   const carryOvers = rows.map((row) =>
-    carryOverOf(row, stored.get(row.id), storedTiers.get(row.id)!),
+    carryOverOf(
+      row,
+      stored.get(row.id),
+      storedTiers.get(row.id)!,
+      extensions.get(row.id),
+    ),
   );
   const recounting =
     cause === carryOverCauses.startDateChanged ||

@@ -11,6 +11,7 @@ import {
   type CarryOver,
   expiryDateOf,
   isTierPart,
+  ordinaryUseByOf,
   type ProtectedPart,
 } from "./carry-overs.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
@@ -192,8 +193,8 @@ export function yearUsesOf({
   bounds: LeaveYearBounds;
   today: string;
 }): YearUses {
-  const outlastsYear = ({ anchor, rule }: CarryOver) => {
-    const expiryDate = expiryDateOf(anchor, rule.expiryMonths);
+  const outlastsYear = (carryOver: CarryOver) => {
+    const expiryDate = ordinaryUseByOf(carryOver);
     return expiryDate !== null && expiryDate > bounds.end;
   };
   if (
@@ -214,7 +215,7 @@ export function yearUsesOf({
       pots.push({
         anchor: carryOver.anchor,
         days: carryOver.days,
-        expiryDate: expiryDateOf(carryOver.anchor, carryOver.rule.expiryMonths),
+        expiryDate: ordinaryUseByOf(carryOver),
         carriedFrom: carryOver.yearFirstDay,
         at: { carryOver: index },
         byRule: true,

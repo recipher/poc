@@ -8,7 +8,7 @@ import type { DB } from "../../db/types.ts";
 import type { Entitlement, StandingDay } from "../lib/balances.ts";
 import {
   type CarryOver,
-  expiryDateOf,
+  ordinaryUseByOf,
   isTierPart,
   type ProtectedPart,
 } from "../lib/carry-overs.ts";
@@ -133,7 +133,7 @@ export function passingOf(
   bounds: LeaveYearBounds,
 ): PassingPart[] {
   return carryOvers.flatMap((carryOver, index) => {
-    const useBy = expiryDateOf(carryOver.anchor, carryOver.rule.expiryMonths);
+    const useBy = ordinaryUseByOf(carryOver);
     const ordinary: PassingPart[] =
       carryOver.days > 0 && useBy !== null && useBy > bounds.end
         ? [
@@ -419,4 +419,31 @@ export async function writeParts(
     });
   }
   return written;
+}
+
+/**
+ * Whether `filled` parts are what's `stored`: each the same days and
+ * Working days covered, and no other stored part keeping any.
+ */
+export function sameParts(
+  filled: readonly ProtectedPart[],
+  stored: readonly StoredPart[],
+): boolean {
+  const there = new Map(stored.map((part) => [partKeyOf(part), part]));
+  for (const part of filled) {
+    const was = there.get(partKeyOf(part));
+    there.delete(partKeyOf(part));
+    if (!was) {
+      if (part.passing && part.days === 0) continue;
+      return false;
+    }
+    if (
+      was.days !== part.days ||
+      was.covered !== part.covered ||
+      was.coveredInWeeks !== part.coveredInWeeks
+    ) {
+      return false;
+    }
+  }
+  return [...there.values()].every(({ days }) => days === 0);
 }

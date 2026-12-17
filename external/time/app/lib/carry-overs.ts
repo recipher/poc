@@ -64,6 +64,75 @@ export interface CarryOver {
    * filled. None for one made before them.
    */
   protectedDays?: readonly ProtectedPart[];
+  /**
+   * The calendar days an Administrator extended its first Tier's use-by
+   * date by (ADR 0088), in all, where they did.
+   */
+  extendedBy?: number;
+  /** Each extension of a part's use-by date, oldest first, where there are any. */
+  extensions?: readonly CarryOverExtension[];
+}
+
+/**
+ * An Administrator's extension of a part of a Carry-over's use-by date
+ * (ADR 0088): of a Tier's part, or another part by its id, by signed
+ * calendar days, with a reason the Worker reads.
+ */
+export interface CarryOverExtension {
+  id: string;
+  /** The Tier whose part it extends, or none for another part. */
+  tier: number | null;
+  /** The other part it extends, by its id. */
+  partId: string | null;
+  days: number;
+  reason: string;
+  /** When it was made, an ISO timestamp. */
+  madeAt: string;
+  madeBy: { name: string };
+}
+
+/**
+ * The last day a Carry-over's first Tier's days may be used: its anchor
+ * plus its rule's months, less a day, and any extension of it; none for
+ * good.
+ */
+export function ordinaryUseByOf(
+  carryOver: Pick<CarryOver, "anchor" | "rule" | "extendedBy">,
+): string | null {
+  const useBy = expiryDateOf(carryOver.anchor, carryOver.rule.expiryMonths);
+  return useBy === null ? null : addDays(useBy, carryOver.extendedBy ?? 0);
+}
+
+/**
+ * `carryOver` with `extensions` of its parts' use-by dates made: its first
+ * Tier's in `extendedBy`, each other part's in its `useBy` and
+ * `extendedBy`, and every one listed. As it is with none.
+ */
+export function withExtensions<T extends CarryOver>(
+  carryOver: T,
+  extensions: readonly CarryOverExtension[] = [],
+): T {
+  if (extensions.length === 0) return carryOver;
+  const sum = (of: (extension: CarryOverExtension) => boolean) =>
+    extensions.filter(of).reduce((total, { days }) => total + days, 0);
+  const first = sum(({ tier }) => tier === 1);
+  return {
+    ...carryOver,
+    ...(first !== 0 ? { extendedBy: first } : {}),
+    ...(carryOver.protectedDays && {
+      protectedDays: carryOver.protectedDays.map((part) => {
+        const by = sum((extension) =>
+          isTierPart(part)
+            ? extension.tier === part.tier
+            : extension.partId !== null && extension.partId === part.partId,
+        );
+        return by === 0 || part.useBy === null
+          ? part
+          : { ...part, useBy: addDays(part.useBy, by), extendedBy: by };
+      }),
+    }),
+    extensions: [...extensions],
+  };
 }
 
 /**
@@ -109,6 +178,13 @@ export interface ProtectedPart {
    * anchor. Its first Tier's are the Carry-over's own `days`.
    */
   tier?: 2;
+  /** Where it's read from storage and isn't a Tier's, its id. */
+  partId?: string;
+  /**
+   * The calendar days an Administrator extended its use-by date by, in
+   * all, where they did: `useBy` is with them.
+   */
+  extendedBy?: number;
 }
 
 /** Whether `part` is newly carried by a second Tier, rather than Protected or passing through. */
@@ -300,10 +376,7 @@ export function carriedUseOf(
   if (carryOver.days <= 0) {
     return { expiryDate: null, used: 0, unused: 0, expired: false, lapse: 0 };
   }
-  const expiryDate = expiryDateOf(
-    carryOver.anchor,
-    carryOver.rule.expiryMonths,
-  );
+  const expiryDate = ordinaryUseByOf(carryOver);
   const standing = days
     .filter(
       ({ typeId, date }) =>
@@ -489,7 +562,7 @@ export const yearEndedOf = (carryOver: CarryOver): YearEnd => {
       {
         tier: 1,
         carried: Math.max(carryOver.days, 0),
-        expiryDate: expiryDateOf(carryOver.anchor, carryOver.rule.expiryMonths),
+        expiryDate: ordinaryUseByOf(carryOver),
       },
       ...second.map((part) => ({
         tier: 2,

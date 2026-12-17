@@ -12,6 +12,7 @@ import {
   unusedExpiring,
   type CarriedUse,
   type CarryOver,
+  type CarryOverExtension,
   type YearEnd,
 } from "./carry-overs.ts";
 import {
@@ -63,6 +64,8 @@ export interface CarryOverRow {
   /** What's changed of the rule in today's Policy since it was fixed, if anything. */
   policyChanged?: string;
   adjustedSince: Adjustment[];
+  /** The extensions of its parts' use-by dates made since (ADR 0088). */
+  extendedSince: CarryOverExtension[];
   /**
    * Some days carried, or of a part of its Protected days, are unused
    * near their date: about to lapse.
@@ -141,6 +144,7 @@ export function carryOverRowsOf(
           adjustedSince: adjustments.filter(
             ({ madeAt }) => !history || madeAt > history.madeAt,
           ),
+          extendedSince: [...(carryOver.extensions ?? [])],
           expiring,
           lapse,
           wantsLook: looks.ordinary || looks.parts.some(Boolean),
@@ -182,7 +186,8 @@ export const carryOverFilters = [
   {
     key: "adjusted",
     name: "Adjusted since",
-    test: ({ adjustedSince }: CarryOverRow) => adjustedSince.length > 0,
+    test: ({ adjustedSince, extendedSince }: CarryOverRow) =>
+      adjustedSince.length + extendedSince.length > 0,
   },
   {
     key: "protected",

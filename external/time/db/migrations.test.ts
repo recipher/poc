@@ -1439,3 +1439,87 @@ describe("the Tier migrations run in one transaction", () => {
     expect(rows).toEqual([{ days: "5.0" }]);
   });
 });
+
+describe("an extension of a part of a Carry-over's use-by date", () => {
+  const extensions = migrations["2026123206_create_carry_over_extensions"]!;
+  const carryOverId = "01KH00000000000000000000EX";
+
+  beforeEach(async () => {
+    await extensions.down!(owner);
+    await extensions.up(owner);
+    const typeId = "01KH00000000000000000000TE";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Extended leave",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await owner
+      .deleteFrom("carryOvers")
+      .where("id", "=", carryOverId)
+      .execute();
+    await owner
+      .insertInto("carryOvers")
+      .values({
+        id: carryOverId,
+        workerId: "an-extended-worker",
+        typeId,
+        yearFirstDay: "2026-01-01",
+        yearLastDay: "2026-12-31",
+        anchor: "2027-01-01",
+        cap: 5,
+        expiryMonths: 6,
+        deficitCarries: false,
+        allowance: 25,
+        leftOver: 7,
+        days: 5,
+      })
+      .execute();
+  });
+
+  /** An extension of the Carry-over, as `values` say. */
+  const extension = (values: { tier?: number; partId?: string }) => ({
+    id: "01KH0000000000000000000EX1",
+    carryOverId,
+    extensionDays: 56,
+    reason: "Karenz",
+    madeBy: SYSTEM,
+    ...values,
+  });
+
+  it("is of a Tier's part or another part, never both or neither", async () => {
+    await expect(
+      owner.insertInto("carryOverExtensions").values(extension({})).execute(),
+    ).rejects.toThrow(/carry_over_extensions_part_check/);
+    await owner
+      .insertInto("carryOverExtensions")
+      .values(extension({ tier: 1 }))
+      .execute();
+  });
+
+  it("is never changed, and goes with its Carry-over", async () => {
+    await owner
+      .insertInto("carryOverExtensions")
+      .values(extension({ tier: 1 }))
+      .execute();
+
+    await expect(
+      owner
+        .updateTable("carryOverExtensions")
+        .set({ extensionDays: 7 })
+        .execute(),
+    ).rejects.toThrow(/never changed/);
+    await owner
+      .deleteFrom("carryOvers")
+      .where("id", "=", carryOverId)
+      .execute();
+    expect(
+      await owner.selectFrom("carryOverExtensions").selectAll().execute(),
+    ).toEqual([]);
+  });
+});

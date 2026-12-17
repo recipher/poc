@@ -25,6 +25,7 @@ import type { TypeEntitlement } from "../lib/entitlements";
 import type { LeaveYearBounds } from "../lib/leave-year";
 import { amountText, hoursText } from "../lib/policies";
 import { hoursAndMinutesOf } from "../lib/units";
+import { ExtensionForm } from "./extension-form";
 import { HoursAndMinutes } from "./hours-and-minutes";
 import { tickClass, useDialogForm } from "../lib/dialog-form";
 import { Buttons, FormDialog, FormError } from "./policy-dialogs/dialog-parts";
@@ -77,7 +78,20 @@ export function AdjustmentDialog({
       description="An Adjustment is never changed or removed: counter it with another."
     >
       {cell && <AdjustmentForm cell={cell} close={onClose} />}
+      {cell && <Extension cell={cell} close={onClose} />}
     </FormDialog>
+  );
+}
+
+/**
+ * Where `cell`'s Leave year takes Adjustments, the extension of a part of
+ * the Carry-over into it (ADR 0088).
+ */
+function Extension({ cell, close }: { cell: AdjustedCell; close: () => void }) {
+  const carriedIn = cell.entitlement.current.carryOvers?.at(-1);
+  if (!carriedIn || cell.entitlement.closed.current) return null;
+  return (
+    <ExtensionForm worker={cell.worker} carryOver={carriedIn} close={close} />
   );
 }
 

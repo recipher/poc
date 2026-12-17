@@ -46,6 +46,7 @@ import * as addCarryOverTiers from "./2026123200_add_carry_over_tiers.ts";
 import * as letCarryOverTiersCarryWithoutLimit from "./2026123201_let_carry_over_tiers_carry_without_limit.ts";
 import * as letCarriedDaysPassThrough from "./2026123203_let_carried_days_pass_through.ts";
 import * as letASecondTierCarryBesideTheFirst from "./2026123205_let_a_second_tier_carry_beside_the_first.ts";
+import * as createCarryOverExtensions from "./2026123206_create_carry_over_extensions.ts";
 
 /** Time's migrations, by name, in the order they run. */
 export const migrations: Migrations = {
@@ -100,4 +101,5 @@ export const migrations: Migrations = {
   "2026123203_let_carried_days_pass_through": letCarriedDaysPassThrough,
   "2026123205_let_a_second_tier_carry_beside_the_first":
     letASecondTierCarryBesideTheFirst,
+  "2026123206_create_carry_over_extensions": createCarryOverExtensions,
 };

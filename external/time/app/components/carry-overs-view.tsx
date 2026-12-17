@@ -23,6 +23,7 @@ import {
 import { dayMonthText, shortDayText } from "../lib/days";
 import { carryOverText, protectedDaysText } from "../lib/policies";
 import type { AdjustedCell } from "./adjustment-dialog";
+import { countedText } from "../lib/units";
 import { WorkerPlace } from "./worker-place";
 
 const th = "py-2 pr-4 font-medium whitespace-nowrap";
@@ -348,7 +349,7 @@ function CarryOverTableRow({
         )}
       </td>
       <td className="max-w-64 py-2 pr-4 align-top">
-        {row.adjustedSince.length === 0
+        {row.adjustedSince.length + row.extendedSince.length === 0
           ? "–"
           : row.adjustedSince.map((made) => (
               <span key={made.id} className="block">
@@ -360,6 +361,17 @@ function CarryOverTableRow({
                 </span>
               </span>
             ))}
+        {row.extendedSince.map((made) => (
+          <span key={made.id} className="block">
+            <span className="font-medium">
+              {made.days > 0 ? "Extended by" : "Taken back by"}{" "}
+              {countedText(made.days, "weeks")}
+            </span>{" "}
+            <span className="text-xs text-muted-foreground">
+              “{made.reason}”, {made.madeBy.name}
+            </span>
+          </span>
+        ))}
       </td>
       <td className="py-2 align-top">
         <Button

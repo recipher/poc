@@ -33,6 +33,10 @@ import {
   lockedArrival,
   readArrivals,
 } from "./arrivals.server.ts";
+import {
+  extendCarryOver,
+  type NewExtension,
+} from "./carry-over-extensions.server.ts";
 import { carryOverRecord, readCarryOvers } from "./carry-overs.server.ts";
 import { readHeldHolidays } from "./held-holidays.server.ts";
 import { type HeldPattern, readPatterns } from "./held-patterns.server.ts";
@@ -225,6 +229,12 @@ export interface EntitlementsData {
   addArrivalAdjustment(
     input: NewArrivalAdjustment,
   ): Promise<AddArrivalAdjustmentResult>;
+  /**
+   * Extends a part of a Worker's Carry-over's use-by date, by the User
+   * (ADR 0088), as `extendCarryOver` does. Insert-only: no Change, no
+   * Event.
+   */
+  extendCarryOver(input: NewExtension): ReturnType<typeof extendCarryOver>;
 }
 
 /** Each route's `EntitlementsData`, which the root middleware sets for the request. */
@@ -733,6 +743,10 @@ export function createEntitlementsData(
           .executeTakeFirstOrThrow();
         return { ok: true, value: arrivalAdjustmentOf(row) };
       });
+    },
+
+    extendCarryOver(input) {
+      return extendCarryOver(db, author, input);
     },
   };
 }

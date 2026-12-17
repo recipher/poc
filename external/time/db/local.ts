@@ -50,6 +50,7 @@ export const time: LocalApp = {
       "arrival_types.unit": "ArrivalUnit",
       "arrival_types.window_closes_unit": "WindowCloseUnit",
       "arrival_adjustments.made_by": "Author",
+      "carry_over_extensions.made_by": "Author",
       "time_off.state": "TimeOffState",
       "time_off.created_by": "Author",
       "time_off.updated_by": "Author",
