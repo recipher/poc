@@ -216,6 +216,7 @@ describe("TimeCarryOverJob's reminders", () => {
       .selectFrom("carryOvers")
       .select("id")
       .where("workerId", "=", luka.id)
+      .where("typeId", "=", annual.id)
       .executeTakeFirstOrThrow();
     const lukas = reminders().filter(
       ({ Detail }) =>
@@ -266,6 +267,7 @@ describe("TimeCarryOverJob's reminders", () => {
       .selectFrom("carryOvers")
       .select("id")
       .where("workerId", "=", luka.id)
+      .where("typeId", "=", annual.id)
       .executeTakeFirstOrThrow();
     const details: unknown[] = reminders().map(({ Detail }) =>
       JSON.parse(Detail),
