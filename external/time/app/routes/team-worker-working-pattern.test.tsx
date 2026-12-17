@@ -122,8 +122,9 @@ describe("the Working pattern tab", () => {
     expect(
       within(items[1]!).getByRole("row", { current: true }),
     ).toHaveTextContent(/^Week 1/);
+    // A Change is dated when it's written, by the database's clock.
     expect(
-      within(items[2]!).getByText(/Added by Tom Owner, 16 Dec 2026/),
+      within(items[2]!).getByText(/Added by Tom Owner, \d{1,2} \w+ \d{4}/),
     ).toBeInTheDocument();
     expect(items[3]).toHaveTextContent(
       "Before 5 Jan 2026: their Country’s Working week, Mon–Fri, 8h a day · 40h a week.",
