@@ -1,0 +1,103 @@
+import type { PolicySetup } from "../../data/policies-data";
+import { resolveType } from "../../lib/effective-policy";
+import {
+  entrySummary,
+  holidaysText,
+  leaveYearText,
+  timesheetText,
+  type Holidays,
+  type LeaveYear,
+  type Timesheet,
+  type Type,
+} from "../../lib/policies";
+import { FormError } from "../policy-dialogs/dialog-parts";
+import type { GridLayer } from "../policy-grid";
+
+/**
+ * The wizard's last step: every change `setup` makes, with what it
+ * replaces, and why the action refused to add the Policy, if it did.
+ */
+export function ReviewStep({
+  title,
+  setup,
+  inherited,
+  types,
+  parentStack,
+  typeName,
+  parentName,
+  refusal,
+}: {
+  /** The new Policy's name. */
+  title: string;
+  setup: PolicySetup;
+  /** What the Policies above give, the Leave year once loaded. */
+  inherited: {
+    leaveYear: LeaveYear | undefined;
+    holidays: Holidays;
+    timesheet: Timesheet;
+  };
+  /** The Types the new Policy may set. */
+  types: Type[];
+  parentStack: GridLayer[];
+  typeName: (typeId: string) => string | undefined;
+  parentName: string;
+  refusal: string | undefined;
+}) {
+  /** Every change, with what it replaces. */
+  const changes = [
+    setup.leaveYear &&
+      inherited.leaveYear && {
+        what: "Leave year starts",
+        now: leaveYearText(setup.leaveYear),
+        was: leaveYearText(inherited.leaveYear),
+      },
+    setup.holidays && {
+      what: "Holidays",
+      now: holidaysText(setup.holidays, typeName),
+      was: holidaysText(inherited.holidays, typeName),
+    },
+    setup.timesheet && {
+      what: "Timesheet",
+      now: timesheetText(setup.timesheet),
+      was: timesheetText(inherited.timesheet),
+    },
+    ...types
+      .filter((type) => setup.entries[type.id] !== undefined)
+      .map((type) => ({
+        what: type.name,
+        now: entrySummary(setup.entries[type.id], typeName),
+        was: entrySummary(
+          resolveType(parentStack, type.id)?.settings,
+          typeName,
+        ),
+      })),
+  ].filter((change) => !!change);
+
+  return (
+    <>
+      <p className="text-sm">
+        Adds the {title} Policy, under {parentName},{" "}
+        {changes.length === 0
+          ? "changing nothing: it inherits everything, as Add makes it."
+          : "with:"}
+      </p>
+      {changes.length > 0 && (
+        <ul
+          aria-label="Changes"
+          className="flex flex-col divide-y rounded-md border"
+        >
+          {changes.map((change) => (
+            <li key={change.what} className="flex flex-col gap-0.5 px-3 py-2">
+              <span className="text-sm font-medium">{change.what}</span>
+              <span className="text-sm">{change.now}</span>
+              <span className="text-xs text-muted-foreground line-through">
+                {change.was}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      <FormError>{refusal}</FormError>
+    </>
+  );
+}
