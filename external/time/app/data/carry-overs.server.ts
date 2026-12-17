@@ -486,7 +486,8 @@ async function makeWorkerCarryOvers(
     const anchor = addDays(bounds.end, 1);
     const filled = fillCarryOver({
       left: balance.left,
-      // Its cap pro-rated as the year's Allowance was; the rule stored whole.
+      // Its cap pro-rated by the year's whole pro-rating figure, as its
+      // Allowance was (ADR 0088); the rule stored whole.
       rule: proRatedRule(rule, balance.entitlement, balance.unit),
       anchor,
       employed: true,
@@ -508,6 +509,7 @@ async function makeWorkerCarryOvers(
         anchor,
         expiryMonths: rule.expiryMonths,
         deficitCarries: rule.deficitCarries,
+        capsProRatedPartYear: true,
         // A count of Holidays, in either unit.
         floatingHolidays:
           balance.unit === "hours" && floatingInto?.typeId === type.id
@@ -670,7 +672,7 @@ export async function fixCarryOversAgain(
 ): Promise<number> {
   const rows = await trx
     .selectFrom("carryOvers")
-    .select([...carryOverColumns, "version"])
+    .select([...carryOverColumns, "version", "capsProRatedPartYear"])
     .where("workerId", "=", workerId)
     .orderBy("anchor")
     .orderBy("typeId")
@@ -800,7 +802,9 @@ export async function fixCarryOversAgain(
     });
     const filled = fillCarryOver({
       left: leftOver,
-      rule: proRatedRule(was.rule, entitlement, unit),
+      // Cut as when it was made: one made before ADR 0088 by its pattern
+      // ratio alone.
+      rule: proRatedRule(was.rule, entitlement, unit, row.capsProRatedPartYear),
       anchor: was.anchor,
       employed: employedOnAnchor,
       passing: passingOf(entitlement.carryOvers ?? [], entitlement.partUses, {
