@@ -195,7 +195,7 @@ describe("the routes, for a Conversation past its 90 days", () => {
 });
 
 describe("the daily job", () => {
-  it("deletes each Conversation over 90 days from its last message, with its messages and tool calls, and leaves the rest", async () => {
+  it("deletes each Conversation over 90 days from its last message, with its messages, tool calls and Proposals, and leaves the rest", async () => {
     const dave = "auth0|dave";
     const erin = "auth0|erin";
     clock = new Date("2026-06-01T12:00:00.000Z");
@@ -205,6 +205,18 @@ describe("the daily job", () => {
     const recent = await conversationAt("2026-09-10T12:00:00.000Z", dave);
     await store.addMessage(dave, old.id, message("m-1", at));
     await store.addToolCall(old.id, toolCall("t-1", at));
+    await store.addProposal(old.id, {
+      id: "p-1",
+      replyId: "reply-1",
+      app: "time",
+      tool: "request_leave",
+      action: "Request Leave",
+      input: { days: 2 },
+      summary: "Annual leave, 2 days",
+      fingerprint: "annual:2",
+      state: "to confirm",
+      created: at,
+    });
     // More than a page of each.
     for (let i = 0; i < 30; i++) {
       const n = String(i).padStart(2, "0");
@@ -236,6 +248,7 @@ describe("the daily job", () => {
       expect(await kept.findConversation(userSub, id)).toBeUndefined();
       expect(await kept.messages(id)).toEqual([]);
       expect(await kept.toolCalls(id)).toEqual([]);
+      expect(await kept.proposals(id)).toEqual([]);
     }
     expect(await kept.findConversation(dave, recent.id)).toBeDefined();
     expect(await kept.messages(recent.id)).toHaveLength(1);

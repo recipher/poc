@@ -38,6 +38,11 @@ import {
 } from "./limits.ts";
 import { contextLine, knownTimeZone, systemPrompt } from "./prompt.ts";
 import {
+  type ProposalSession,
+  proposalSession,
+  putProposalsOutOfDate,
+} from "./proposals.ts";
+import {
   type Conversation,
   type ConversationStore,
   type Message,
@@ -163,7 +168,9 @@ type ActionArgs = {
 /**
  * `POST /assistant/replies`'s action: saves the User's message to their
  * Conversation (a new one without `conversationId`), then streams the
- * model's reply as SSE (`../sse.ts`) and saves it once, when it ends.
+ * model's reply as SSE (`../sse.ts`) and saves it once, when it ends. A
+ * message to an existing Conversation, or Try again, puts any Proposal
+ * still waiting there out of date.
  *
  * The Conversation is the Session's User's: the Impersonated User's during
  * an Impersonation, with the Impersonator's `sub` on the message. The
@@ -274,6 +281,11 @@ export function repliesAction({
         }
         saved = await store.addMessage(userSub, conversation.id, message);
       }
+      // A Proposal waits only until the User's next message, or until Try
+      // again replaces its reply.
+      if (saved && parsed.conversationId) {
+        await putProposalsOutOfDate(store, conversation.id);
+      }
     } catch (error) {
       await store.endReply(userSub, replyId);
       throw error;
@@ -294,6 +306,7 @@ export function repliesAction({
       spent,
       // Read now: the request's context is the middleware's for this request.
       credential: (app) => credentialFor(context, app),
+      session: proposalSession(context),
       apps: navigation(context).catch((error: unknown) => {
         console.error("The Assistant couldn't read the navigation:", error);
         return [];
@@ -329,6 +342,7 @@ export function repliesAction({
     messages,
     spent,
     credential,
+    session,
     apps: navigable,
     send,
   }: {
@@ -340,6 +354,8 @@ export function repliesAction({
     spent: number;
     /** Signs a credential for an App, as the request's User. */
     credential: CredentialFor;
+    /** The request's Session, which a Proposal the reply makes is held to. */
+    session: ProposalSession;
     /** The Apps in the User's navigation, by slug, as the reply began. */
     apps: Promise<readonly string[]>;
     send: (chunk: string) => void;
@@ -446,6 +462,14 @@ export function repliesAction({
             waitMs: toolCallWait,
             apps: (came = replyApps(gathered)),
             onRefused: () => end("failed"),
+            session,
+            proposal: { claimed: false },
+            // On its card at once, with nothing to confirm until the end.
+            onProposed: ({ id, app, action, summary }) =>
+              emit({
+                type: "proposal",
+                proposal: { id, app, action, summary, state: "to confirm" },
+              }),
           };
         // Earlier replies' lookups are read only where there are any.
         const lookedUp = messages.some(
@@ -455,6 +479,7 @@ export function repliesAction({
         );
         const replay: Replay = {
           toolCalls: lookedUp ? await store.toolCalls(conversation.id) : [],
+          proposals: lookedUp ? await store.proposals(conversation.id) : [],
           offered: offered.map(({ name }) => name),
           now: now(),
         };

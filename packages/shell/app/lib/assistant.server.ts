@@ -4,6 +4,7 @@ import {
 } from "@poc/assistant/infra";
 import {
   bedrockModel,
+  cancelProposalAction,
   conversationAction,
   conversationLoader,
   conversationsLoader,
@@ -109,6 +110,7 @@ function assistantFromEnvironment(env: Environment = process.env) {
     conversations: conversationsLoader({ store, limits }),
     conversation: conversationLoader({ store, limits, navigation }),
     deleteConversation: conversationAction({ store }),
+    cancelProposal: cancelProposalAction({ store }),
   };
 }
 
@@ -166,3 +168,5 @@ export const assistantConversationsLoader = onAssistant("conversations");
 export const assistantConversationLoader = onAssistant("conversation");
 /** `DELETE /assistant/conversations/:id`. */
 export const assistantConversationAction = onAssistant("deleteConversation");
+/** `POST /assistant/proposals/cancel`. */
+export const assistantCancelProposalAction = onAssistant("cancelProposal");

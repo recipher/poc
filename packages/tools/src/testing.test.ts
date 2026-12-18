@@ -17,10 +17,21 @@ const greet = defineTool({
   }),
 });
 
+const wave = defineTool({
+  name: "wave",
+  description: "Waves at someone.",
+  kind: "acts",
+  action: "Wave",
+  input: z.object({ at: z.string() }),
+  output: z.object({ waved: z.boolean() }),
+  propose: async ({ at }) => ({ summary: `A wave at ${at}`, fingerprint: at }),
+  do: async () => ({ waved: true }),
+});
+
 const as = (grants: Parameters<typeof fakeAsker>[0], unavailable = false) =>
   toolsAs({
     slug: "library",
-    tools: [greet],
+    tools: [greet, wave],
     asker: fakeAsker(grants, { unavailable }),
     context: { from: "Zoë" },
   });
@@ -35,6 +46,22 @@ describe("toolsAs", () => {
     });
   });
 
+  it("runs a Tool that acts at the step given, and refuses it with none", async () => {
+    const tools = as({ "app:library": ["can_use_tools"] });
+    expect(await tools.run("wave", { at: "Al" }, "propose")).toEqual({
+      status: 200,
+      proposal: { action: "Wave", summary: "A wave at Al", fingerprint: "Al" },
+    });
+    expect(await tools.run("wave", { at: "Al" }, "do")).toMatchObject({
+      status: 200,
+      result: { waved: true },
+    });
+    expect(await tools.run("wave", { at: "Al" })).toMatchObject({
+      status: 200,
+      refusal: { reason: "refused" },
+    });
+  });
+
   it("answers a refusal as the endpoint would", async () => {
     const tools = as({ "app:library": ["can_use_tools"] });
     expect(await tools.run("greet", {})).toMatchObject({
@@ -46,7 +73,7 @@ describe("toolsAs", () => {
   it("answers 403 for a User who may not use the App's Tools, 404 for no such Tool, and 503 when FGA doesn't answer", async () => {
     expect(await as({}).run("greet", { name: "Al" })).toEqual({ status: 403 });
     expect(
-      await as({ "app:library": ["can_use_tools"] }).run("wave", {}),
+      await as({ "app:library": ["can_use_tools"] }).run("shout", {}),
     ).toEqual({ status: 404 });
     expect(await as({}, true).run("greet", { name: "Al" })).toEqual({
       status: 503,
@@ -57,7 +84,10 @@ describe("toolsAs", () => {
     const tools = as({ "app:library": ["can_use_tools"] });
     expect(await tools.list()).toMatchObject({
       status: 200,
-      tools: [{ name: "greet", kind: "reads", holidays: false }],
+      tools: [
+        { name: "greet", kind: "reads", holidays: false },
+        { name: "wave", kind: "acts" },
+      ],
     });
   });
 });
@@ -89,6 +119,29 @@ describe("fakeAppTools", () => {
         credential: "c2",
       },
     ]);
+  });
+
+  it("runs a Tool that acts at the call's step, as its endpoint would", async () => {
+    const apps = fakeAppTools({ library: { tools: [wave] } });
+
+    expect(
+      await apps.run(
+        "library",
+        { name: "wave", input: { at: "Ada" }, step: "propose" },
+        "c",
+      ),
+    ).toEqual({
+      kind: "proposal",
+      proposal: {
+        action: "Wave",
+        summary: "A wave at Ada",
+        fingerprint: "Ada",
+      },
+    });
+    expect(
+      await apps.run("library", { name: "wave", input: { at: "Ada" } }, "c"),
+    ).toMatchObject({ kind: "refusal", refusal: { reason: "refused" } });
+    expect(apps.calls.map(({ step }) => step)).toEqual(["propose", undefined]);
   });
 
   it("answers a refusal for input that doesn't fit, and no such Tool for one it lacks", async () => {

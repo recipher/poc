@@ -28,6 +28,8 @@ export interface Erased {
   impersonatorReplies: number;
   /** Those replies' tool calls, and the tool calls of a reply never saved. */
   impersonatorToolCalls: number;
+  /** Those replies' Proposals. */
+  impersonatorProposals: number;
   /** The other Users' Conversations that held those messages. */
   impersonatedConversations: number;
   /** Those of them left with no message, so deleted whole. */
@@ -50,12 +52,13 @@ export function isAuth0Sub(value: string): boolean {
  * `sub`), for good:
  *
  * - everything they own: their Conversations, each with its messages and
- *   tool calls, their Daily limit counters and their in-flight marker;
+ *   tool calls and Proposals, their Daily limit counters and their
+ *   in-flight marker;
  * - each message they sent as an Impersonator in another User's
  *   Conversation, with every reply to it (a reply tried again has several)
  *   and whatever those replies kept: any item of that Conversation carrying
- *   a reply's id as its `replyId`, as a tool call does, the reply's own
- *   message saved or not. The rest of the Conversation stays, with no
+ *   a reply's id as its `replyId`, as a tool call and a Proposal do, the
+ *   reply's own message saved or not. The rest of the Conversation stays, with no
  *   placeholder, but one they began is titled again from the first message
  *   left, and one left with no message is deleted whole.
  *
@@ -99,12 +102,14 @@ export async function eraseUser(
     impersonatorMessages: 0,
     impersonatorReplies: 0,
     impersonatorToolCalls: 0,
+    impersonatorProposals: 0,
     impersonatedConversations: impersonated.length,
     emptiedConversations: 0,
   };
   for (const conversationPk of impersonated) {
-    const { messages, replies, toolCalls, emptied } =
+    const { messages, replies, toolCalls, proposals, emptied } =
       await eraseImpersonatorFrom(client, tableName, conversationPk, userSub);
+    erased.impersonatorProposals += proposals;
     erased.impersonatorMessages += messages;
     erased.impersonatorReplies += replies;
     erased.impersonatorToolCalls += toolCalls;
@@ -116,8 +121,8 @@ export async function eraseUser(
 /**
  * Erases what `impersonatorSub` sent as an Impersonator in the Conversation
  * whose partition is `conversationPk`, another User's: how many of their
- * messages, of the replies to them and of those replies' tool calls went,
- * and whether the Conversation was `emptied`, so deleted whole.
+ * messages, of the replies to them and of those replies' tool calls and
+ * Proposals went, and whether the Conversation was `emptied`, so deleted whole.
  */
 async function eraseImpersonatorFrom(
   client: DynamoDBClient,
@@ -128,6 +133,7 @@ async function eraseImpersonatorFrom(
   messages: number;
   replies: number;
   toolCalls: number;
+  proposals: number;
   emptied: boolean;
 }> {
   const remove = (items: Item[]) => deleteKeys(client, tableName, items);
@@ -138,7 +144,13 @@ async function eraseImpersonatorFrom(
     (message) => message.impersonatorSub?.S === impersonatorSub,
   );
   if (theirMessages.length === 0) {
-    return { messages: 0, replies: 0, toolCalls: 0, emptied: false };
+    return {
+      messages: 0,
+      replies: 0,
+      toolCalls: 0,
+      proposals: 0,
+      emptied: false,
+    };
   }
 
   /**
@@ -153,8 +165,9 @@ async function eraseImpersonatorFrom(
   const replies = messages.filter(
     (message) => message.role?.S !== "user" && toTheirs(idOf(message)),
   );
-  // Whatever a reply keeps beside itself carries its id, as a tool call does.
-  const toolCalls = items.filter(
+  // Whatever a reply keeps beside itself carries its id, as a tool call
+  // and a Proposal do.
+  const kept = items.filter(
     (item) =>
       !isA("message")(item) && item.replyId?.S && toTheirs(item.replyId.S),
   );
@@ -162,7 +175,8 @@ async function eraseImpersonatorFrom(
   // Their messages go last, so a run that stops halfway leaves them to
   // lead the next to whatever is left: nothing else says whose a reply,
   // a tool call or a title is.
-  await remove([...toolCalls, ...replies]);
+  await remove([...kept, ...replies]);
+  const proposals = kept.filter(isA("proposal"));
 
   const erasedMessages = new Set([...theirMessages, ...replies]);
   const remaining = messages.filter((message) => !erasedMessages.has(message));
@@ -212,7 +226,8 @@ async function eraseImpersonatorFrom(
   return {
     messages: theirMessages.length,
     replies: replies.length,
-    toolCalls: toolCalls.length,
+    toolCalls: kept.length - proposals.length,
+    proposals: proposals.length,
     emptied: Boolean(conversation) && !firstRemaining,
   };
 }

@@ -33,9 +33,25 @@ function keyPair() {
   };
 }
 
+/**
+ * What an App's sign-in takes to check a credential (`@poc/auth`'s
+ * `credentialOptions`), for one built without links, the stand-in Time:
+ * the stage it accepts them for, and the public keys as the SSM parameter
+ * holds them, a JSON string holding a list.
+ */
+export function appCredential() {
+  return {
+    stage: "e2e",
+    credential: { publicKeys: JSON.stringify([keyPair().publicKey]) },
+  };
+}
+
 /** Stands in for SST's own `App` link: the stage a credential is addressed to. */
 const stage = {
-  SST_RESOURCE_App: JSON.stringify({ name: "poc", stage: "e2e" }),
+  SST_RESOURCE_App: JSON.stringify({
+    name: "poc",
+    stage: appCredential().stage,
+  }),
 };
 
 /** The Shell's `CredentialSigner` link, with the stage it signs for. */
@@ -54,8 +70,7 @@ export function credentialLink(): Record<string, string> {
   return {
     ...stage,
     SST_RESOURCE_Credential: JSON.stringify({
-      // A JSON string holding a list, as the SSM parameter does.
-      publicKeys: JSON.stringify([keyPair().publicKey]),
+      ...appCredential().credential,
       type: "sst.sst.Linkable",
     }),
   };

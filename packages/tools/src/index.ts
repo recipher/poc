@@ -9,6 +9,7 @@ export {
   type ListedTool,
   listSize,
   logToolCall,
+  type Proposed,
   type Refusal,
   resultBytes,
   resultLimitBytes,
@@ -19,6 +20,7 @@ export {
   type ToolError,
   type ToolKind,
   type ToolListing,
+  type ToolStep,
   toolPath,
   toolsPath,
 } from "./envelope.ts";

@@ -4,7 +4,13 @@
  */
 import { z } from "zod";
 
-import type { ListedTool, Refusal, ToolKind, ToolListing } from "./envelope.ts";
+import type {
+  ListedTool,
+  Proposed,
+  Refusal,
+  ToolListing,
+  ToolStep,
+} from "./envelope.ts";
 
 /** A refusal a Tool's function returns in place of its result. */
 export class ToolRefusal {
@@ -45,22 +51,12 @@ export const note = z
   .optional()
   .describe("A sentence about this result, to pass on in its own words.");
 
-/**
- * A Tool. Its function is given the validated input and whatever `Context`
- * its App hands its Tools (its data, read as the User, and their asker),
- * and returns its result or a {@link ToolRefusal}. It has no permission or
- * validation rule of its own: those sit in the App's data layer.
- */
-export interface Tool<Context, Input = unknown, Output = unknown> {
+/** What every Tool has, whether it reads or acts. */
+interface ToolBase<Input, Output> {
   /** Its name within its App, such as `find_workers`. */
   name: string;
-  /** What it answers and when to use it, for the model. */
+  /** What it answers or does and when to use it, for the model. */
   description: string;
-  /**
-   * Whether it only `reads` or `acts`. One that doesn't say counts as one
-   * that acts.
-   */
-  kind?: ToolKind;
   /** Whether its results carry Holidays' data. */
   carriesHolidays?: boolean;
   /** What it takes. */
@@ -70,8 +66,53 @@ export interface Tool<Context, Input = unknown, Output = unknown> {
    * leaves the App.
    */
   output: z.ZodType<Output>;
-  run(input: Input, context: Context): Promise<Output | ToolRefusal>;
 }
+
+/**
+ * A Tool that only looks things up. Its function is given the validated
+ * input and whatever `Context` its App hands its Tools (its data, read as
+ * the User, and their asker), and returns its result or a
+ * {@link ToolRefusal}. It has no permission or validation rule of its own:
+ * those sit in the App's data layer.
+ */
+export interface ReadingTool<
+  Context,
+  Input = unknown,
+  Output = unknown,
+> extends ToolBase<Input, Output> {
+  kind: "reads";
+  run(input: Input, context: Context): Promise<NoInfer<Output> | ToolRefusal>;
+}
+
+/**
+ * A Tool that does something, in two halves, so nothing is done that the
+ * User hasn't been shown. Both are given what a {@link ReadingTool}'s
+ * function is.
+ */
+export interface ActingTool<
+  Context,
+  Input = unknown,
+  Output = unknown,
+> extends ToolBase<Input, Output> {
+  kind: "acts";
+  /** What it does, as the heading the User confirms under: "Request Leave". */
+  action: string;
+  /**
+   * Runs every check `do` would and writes nothing: what it would do with
+   * this input, as a summary that states all of it, and a fingerprint of
+   * what the summary was worked out from. Or its refusal.
+   */
+  propose(
+    input: Input,
+    context: Context,
+  ): Promise<Pick<Proposed, "summary" | "fingerprint"> | ToolRefusal>;
+  /** Does it, and returns its result. */
+  do(input: Input, context: Context): Promise<NoInfer<Output> | ToolRefusal>;
+}
+
+/** A Tool: one that reads, or one that acts. */
+export type Tool<Context, Input = unknown, Output = unknown> =
+  ReadingTool<Context, Input, Output> | ActingTool<Context, Input, Output>;
 
 /**
  * Any Tool an App with `Context` offers.
@@ -81,17 +122,19 @@ export type AnyTool<Context> = Tool<Context, any, any>;
 
 /**
  * Defines a Tool: its types come from its schemas, and its `Context` from
- * its function's second parameter.
+ * its function's second parameter. One that acts can't be defined without
+ * both its `propose` and its `do`.
  */
+export function defineTool<Context, Input, Output>(
+  tool: ReadingTool<Context, Input, Output>,
+): ReadingTool<Context, Input, Output>;
+export function defineTool<Context, Input, Output>(
+  tool: ActingTool<Context, Input, Output>,
+): ActingTool<Context, Input, Output>;
 export function defineTool<Context, Input, Output>(
   tool: Tool<Context, Input, Output>,
 ): Tool<Context, Input, Output> {
   return tool;
-}
-
-/** A Tool's kind: `acts`, unless it says it reads. */
-function kindOf(tool: AnyTool<never>): ToolKind {
-  return tool.kind === "reads" ? "reads" : "acts";
 }
 
 /**
@@ -110,7 +153,7 @@ export function listTools(tools: readonly AnyTool<never>[]): ToolListing {
         name: tool.name,
         description: tool.description,
         input: z.toJSONSchema(tool.input, { io: "input" }),
-        kind: kindOf(tool),
+        kind: tool.kind,
         holidays: tool.carriesHolidays === true,
       };
     }),
@@ -121,6 +164,7 @@ export function listTools(tools: readonly AnyTool<never>[]): ToolListing {
 export type Called =
   | { kind: "result"; result: unknown }
   | { kind: "refusal"; refusal: Refusal }
+  | { kind: "proposal"; proposal: Proposed }
   | { kind: "no-such-tool" };
 
 /**
@@ -129,16 +173,21 @@ export type Called =
  * declared output. A result that doesn't fit its output throws, so nothing
  * undeclared leaves the App. Asks nothing of who's calling: that's the
  * credential's and the gate's, before this.
+ *
+ * A Tool that acts runs only the half `step` names, and is refused without
+ * one: `propose` answers what it would do, and `do` does it. A Tool that
+ * reads takes no step.
  */
 export async function callTool<Context>(
   tools: readonly AnyTool<Context>[],
   name: string,
   input: unknown,
   context: Context,
+  step?: ToolStep,
 ): Promise<Called> {
   const tool = tools.find((each) => each.name === name);
   if (!tool) return { kind: "no-such-tool" };
-  if (kindOf(tool) === "acts") {
+  if (tool.kind === "acts" && !step) {
     return {
       kind: "refusal",
       refusal: {
@@ -157,7 +206,21 @@ export async function callTool<Context>(
       },
     };
   }
-  const returned = await tool.run(parsed.data, context);
+  if (tool.kind === "acts" && step === "propose") {
+    const proposed = await tool.propose(parsed.data, context);
+    if (proposed instanceof ToolRefusal) {
+      return { kind: "refusal", refusal: proposed.refusal };
+    }
+    const { summary, fingerprint } = proposed;
+    return {
+      kind: "proposal",
+      proposal: { action: tool.action, summary, fingerprint },
+    };
+  }
+  const returned =
+    tool.kind === "acts"
+      ? await tool.do(parsed.data, context)
+      : await tool.run(parsed.data, context);
   if (returned instanceof ToolRefusal) {
     return { kind: "refusal", refusal: returned.refusal };
   }

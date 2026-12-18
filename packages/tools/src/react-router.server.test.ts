@@ -12,7 +12,7 @@ import {
   type MiddlewareFunction,
   RouterContextProvider,
 } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { credentialHeader, defineTool, notFound } from "./index.ts";
@@ -62,6 +62,25 @@ const getBook = defineTool({
   },
 });
 
+/** The ids of the books `borrow_book` has lent. */
+const borrowed: string[] = [];
+
+const borrowBook = defineTool({
+  name: "borrow_book",
+  description: "Borrows a book for the User.",
+  kind: "acts",
+  action: "Borrow a book",
+  input: z.object({ id: z.string() }),
+  output: z.object({ borrowed: z.boolean() }),
+  async propose({ id }, { reader }: Library) {
+    return { summary: `Book ${id}, for ${reader}`, fingerprint: `${id}` };
+  },
+  async do({ id }) {
+    borrowed.push(id);
+    return { borrowed: true };
+  },
+});
+
 /** The credentials the stand-in App's check knows, and what each is. */
 const credentials: Record<string, CheckedCredential> = {
   "alice's": { kind: "user", sid: "sid-1", user: alice },
@@ -108,7 +127,7 @@ async function ask(
   const pages = { signIn: vi.fn(), gate: vi.fn() };
   const endpoints = toolEndpoints<Library>({
     slug: "library",
-    tools: [whoAmI, getBook],
+    tools: [whoAmI, getBook, borrowBook],
     checkCredential: async (credential) =>
       credentials[credential] ?? { kind: "refused", reason: "assertion" },
     context: (context) => ({
@@ -194,6 +213,14 @@ function run(
   });
 }
 
+/** Runs the acting Tool `borrow_book` on book 7, with `step` as the call's. */
+const borrow = (step?: unknown) =>
+  ask("/tools/borrow_book", {
+    method: "POST",
+    headers: asAlice,
+    body: { input: { id: "7" }, ...(step !== undefined && { step }) },
+  });
+
 describe("the listing endpoint", () => {
   it("lists the App's Tools to a request with the credential", async () => {
     const { status, body, headers } = await ask("/tools", { headers: asAlice });
@@ -202,6 +229,7 @@ describe("the listing endpoint", () => {
       tools: [
         expect.objectContaining({ name: "who_am_i", kind: "reads" }),
         expect.objectContaining({ name: "get_book", holidays: false }),
+        expect.objectContaining({ name: "borrow_book", kind: "acts" }),
       ],
     });
     expect(headers.get("Cache-Control")).toBe("no-store");
@@ -430,6 +458,46 @@ describe.each([
     expect(body).toEqual({ error: "maintenance", maintenance: true });
     expect(headers.get("Retry-After")).toBe("120");
     expect(headers.get("Content-Type")).toMatch(/json/);
+  });
+});
+
+describe("the running endpoint, for a Tool that acts", () => {
+  beforeEach(() => {
+    borrowed.length = 0;
+  });
+
+  it("refuses a call with no step, or with one it doesn't know, and does nothing", async () => {
+    for (const step of [undefined, "run", true]) {
+      expect(await borrow(step)).toMatchObject({
+        status: 200,
+        body: { refusal: { reason: "refused" } },
+      });
+    }
+    expect(borrowed).toEqual([]);
+  });
+
+  it("answers the propose step with what it would do, as the credential's User, and does nothing", async () => {
+    const { status, body, logCall } = await borrow("propose");
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      proposal: {
+        action: "Borrow a book",
+        summary: "Book 7, for alice@example.com",
+        fingerprint: "7",
+      },
+    });
+    expect(borrowed).toEqual([]);
+    expect(logCall).toHaveBeenCalledWith(
+      expect.objectContaining({ tool: "borrow_book", outcome: "proposal" }),
+    );
+  });
+
+  it("does it at the do step", async () => {
+    expect(await borrow("do")).toMatchObject({
+      status: 200,
+      body: { result: { borrowed: true } },
+    });
+    expect(borrowed).toEqual(["7"]);
   });
 });
 

@@ -5,8 +5,9 @@
  *
  * - `GET /tools` answers 200 with a {@link ToolListing}.
  * - `POST /tools/<name>`, with a {@link ToolCall} as JSON, answers 200 with
- *   a {@link ToolAnswer}: the Tool's result, or a refusal the model can
- *   correct or explain.
+ *   a {@link ToolAnswer}: the Tool's result, a refusal the model can
+ *   correct or explain, or, at the `propose` step of a Tool that acts, what
+ *   it would do.
  * - Either answers a {@link ToolError} otherwise: 401 for a refused
  *   credential or a signed-out User, 403 when the User may not use the
  *   App's Tools, 404 for no such Tool, and 503 under Maintenance, marked
@@ -32,10 +33,41 @@ export function isToolPath(pathname: string): boolean {
 }
 
 /**
- * Whether a Tool only looks things up or does something. A Tool that
- * doesn't say is listed as one that acts.
+ * Whether a Tool only looks things up or does something. One listed
+ * without a kind counts as one that acts.
  */
 export type ToolKind = "reads" | "acts";
+
+/**
+ * Which half of a Tool that acts a call runs: `propose` checks the input
+ * and says what would be done, writing nothing, and `do` does it. One that
+ * acts is refused without a step; one that reads takes none.
+ */
+export type ToolStep = "propose" | "do";
+
+/** The steps, for reading one off a call. */
+const toolSteps: readonly ToolStep[] = ["propose", "do"];
+
+/** `value` as a call's step, or none where it isn't one. */
+export function stepOf(value: unknown): ToolStep | undefined {
+  return toolSteps.find((step) => step === value);
+}
+
+/**
+ * What a Tool that acts would do, from its `propose` step, with nothing
+ * done: the App's words, never the model's.
+ */
+export interface Proposed {
+  /** What the Tool does, as a heading: "Request Leave". */
+  action: string;
+  /** Everything it would do with this input, in a line. */
+  summary: string;
+  /**
+   * What the summary was worked out from, in a form the App chooses: the
+   * App compares it with a fresh one before it does anything.
+   */
+  fingerprint: string;
+}
 
 /** A Tool as the listing endpoint gives it. */
 export interface ListedTool {
@@ -56,6 +88,8 @@ export interface ToolListing {
 /** What the running endpoint takes. */
 export interface ToolCall {
   input?: unknown;
+  /** The step of a Tool that acts. */
+  step?: ToolStep;
   /**
    * The Conversation and reply the call is for, by their ids, which the App
    * only logs beside the call. Optional: a call without them runs the same.
@@ -78,7 +112,8 @@ export interface Refusal {
 }
 
 /** What the running endpoint answers with 200. */
-export type ToolAnswer = { result: unknown } | { refusal: Refusal };
+export type ToolAnswer =
+  { result: unknown } | { refusal: Refusal } | { proposal: Proposed };
 
 /**
  * What either endpoint answers when it isn't 200. `maintenance` marks a 503
@@ -128,8 +163,9 @@ export interface ToolCallLog {
   reply?: string;
   ms: number;
   /**
-   * `result`, a refusal's reason (`invalid_input`, `not_found`, `refused`),
-   * or why there was neither (such as `no_such_tool` or `unavailable`).
+   * `result`, `proposal`, a refusal's reason (`invalid_input`, `not_found`,
+   * `refused`), or why there was none of them (such as `no_such_tool` or
+   * `unavailable`).
    */
   outcome: string;
   rows?: number;

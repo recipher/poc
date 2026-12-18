@@ -291,6 +291,70 @@ test.describe("the Assistant", () => {
     ).toBeVisible();
   });
 
+  test("proposes an action on a card, which Cancel cancels and a later message puts out of date, and does nothing", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+    const cards = panel.getByRole("group", { name: "Request Leave · Time" });
+
+    // The stand-in Time proposes: its own summary, and nothing done.
+    await message.fill(
+      'Two days off next week, please\ncall time_request_leave {"days":2}',
+    );
+    await message.press("Enter");
+
+    await expect(cards).toHaveCount(1, within(20_000));
+    const first = cards.first();
+    await expect(first.getByText("To confirm")).toBeVisible();
+    await expect(first.getByText("Annual leave, 2 days")).toBeVisible();
+    await expect(
+      first.getByText(
+        "Nothing is requested until you confirm. To change it, tell the Assistant.",
+      ),
+    ).toBeVisible();
+    await expect(panel.getByText("From Time")).toBeVisible(within(20_000));
+    await expect(first.getByRole("button", { name: "Confirm" })).toBeEnabled();
+    // The model was told only that it waits.
+    await expect(
+      panel.getByText(/time_request_leave answered: \{"proposed":/),
+    ).toBeVisible();
+
+    // Minimised, the pill asks for it.
+    await panel.getByRole("button", { name: "Minimise" }).click();
+    const pill = page.getByRole("button", {
+      name: "Show the Assistant: Confirm: Request Leave?",
+    });
+    await expect(pill).toBeVisible();
+    await pill.click();
+
+    // Another message puts it out of date, with a card of its own.
+    await message.fill('Make it three\ncall time_request_leave {"days":3}');
+    await message.press("Enter");
+
+    await expect(first.getByText("Out of date")).toBeVisible();
+    await expect(
+      first.getByText("Replaced by a later message. Nothing was requested."),
+    ).toBeVisible();
+    await expect(first.getByRole("button")).toHaveCount(0);
+    await expect(cards).toHaveCount(2, within(20_000));
+    const second = cards.nth(1);
+    await expect(second.getByText("Annual leave, 3 days")).toBeVisible();
+    await expect(second.getByRole("button", { name: "Confirm" })).toBeEnabled(
+      within(20_000),
+    );
+
+    await second.getByRole("button", { name: "Cancel" }).click();
+
+    await expect(second.getByText("Cancelled")).toBeVisible();
+    await expect(second.getByRole("button")).toHaveCount(0);
+
+    // Both stay in the Conversation, as they ended.
+    await page.reload();
+    await expect(cards).toHaveCount(2);
+    await expect(cards.first().getByText("Out of date")).toBeVisible();
+    await expect(cards.nth(1).getByText("Cancelled")).toBeVisible();
+  });
+
   test("is drawn but disabled in an Isolated App", async ({ page }) => {
     await page.goto(`${isolatedWorkerUrl}/`);
 

@@ -11,7 +11,13 @@ import type {
   ToolOutcome,
   ToolsListed,
 } from "./client.ts";
-import { type ListedTool, type Refusal, resultBytes } from "./envelope.ts";
+import {
+  type ListedTool,
+  type Proposed,
+  type Refusal,
+  resultBytes,
+  type ToolStep,
+} from "./envelope.ts";
 import { mayUseTools } from "./gate.ts";
 import { type AnyTool, callTool, listTools } from "./tool.ts";
 
@@ -23,6 +29,7 @@ import { type AnyTool, callTool, listTools } from "./tool.ts";
 export type Ran =
   | { status: 200; result: unknown; bytes: number }
   | { status: 200; refusal: Refusal }
+  | { status: 200; proposal: Proposed }
   | { status: 403 | 404 | 503 };
 
 /**
@@ -55,11 +62,14 @@ export function toolsAs<Context>({
   }
 
   return {
-    /** Runs the Tool `name` with `input`. */
-    run: (name: string, input: unknown): Promise<Ran> =>
+    /** Runs the Tool `name` with `input`: one that acts, at `step`. */
+    run: (name: string, input: unknown, step?: ToolStep): Promise<Ran> =>
       gated(async (): Promise<Ran> => {
-        const called = await callTool(tools, name, input, context);
+        const called = await callTool(tools, name, input, context, step);
         if (called.kind === "no-such-tool") return { status: 404 };
+        if (called.kind === "proposal") {
+          return { status: 200, proposal: called.proposal };
+        }
         return called.kind === "result"
           ? {
               status: 200,
@@ -153,7 +163,13 @@ export function fakeAppTools(apps: Record<string, FakeApp>): FakeAppTools {
       const not = await unanswered(app, signal);
       if (not) return not;
       const { tools, context } = apps[app];
-      const called = await callTool(tools, call.name, call.input, context);
+      const called = await callTool(
+        tools,
+        call.name,
+        call.input,
+        context,
+        call.step,
+      );
       return called.kind === "no-such-tool" ? { kind: "no-such-tool" } : called;
     },
   };

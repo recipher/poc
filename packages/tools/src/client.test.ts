@@ -56,6 +56,41 @@ describe("httpAppTools", () => {
     });
   });
 
+  it("sends a call's step, and answers what the Tool would do", async () => {
+    const proposal = {
+      action: "Request Leave",
+      summary: "Annual leave, Tue 22 to Wed 23 Dec, 2 days",
+      fingerprint: "f1",
+    };
+    const { tools, requests } = setUp(() => json({ proposal }));
+
+    expect(
+      await tools.run(
+        "worker",
+        { name: "request_leave", input: { days: 2 }, step: "propose" },
+        "c",
+      ),
+    ).toEqual({ kind: "proposal", proposal });
+    expect(JSON.parse(requests[0].init.body as string)).toEqual({
+      input: { days: 2 },
+      step: "propose",
+    });
+  });
+
+  it("reads a proposal missing its action, summary or fingerprint as unreadable", async () => {
+    const { tools } = setUp(() =>
+      json({ proposal: { action: "Request Leave", summary: "2 days" } }),
+    );
+
+    expect(
+      await tools.run(
+        "worker",
+        { name: "request_leave", step: "propose" },
+        "c",
+      ),
+    ).toEqual({ kind: "unavailable", why: "unreadable" });
+  });
+
   it("answers a Tool's refusal", async () => {
     const refusal = { reason: "not_found", message: "No such Worker." };
     const { tools } = setUp(() => json({ refusal }));
