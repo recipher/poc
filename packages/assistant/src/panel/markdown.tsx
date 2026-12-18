@@ -4,11 +4,10 @@ import type { Element, Text } from "hast";
 import type { Paragraph, PhrasingContent, Root, RootContent } from "mdast";
 import { useContext, useEffect, useState } from "react";
 import ReactMarkdown, { type Components } from "react-markdown";
-import { Link } from "react-router";
 import remarkGfm from "remark-gfm";
 
 import { AllowedLinks } from "./allowed-links.ts";
-import { BridgedShellUrl } from "./bridged-shell-url.ts";
+import { ShellLink } from "./shell-link.tsx";
 
 /**
  * A reply's Markdown, rendered as a safe, fixed subset: paragraphs, bold,
@@ -28,9 +27,8 @@ import { BridgedShellUrl } from "./bridged-shell-url.ts";
  * - Footnotes, which `remark-gfm` would render, show as the text they were
  *   written as. Math and diagrams were never supported.
  *
- * An allowed link navigates in place with React Router, so the panel stays
- * open; in a Bridged Shell (`BridgedShellUrl`) it leaves the Bridge for its
- * Shell URL instead. The components are styled by hand to follow the theme (ADR 0007).
+ * An allowed link is a `ShellLink`. The components are styled by hand to
+ * follow the theme (ADR 0007).
  */
 export default function Markdown({ text }: { text: string }) {
   return (
@@ -67,31 +65,11 @@ function ReplyLink({
   href: string | undefined;
   children: React.ReactNode;
 }) {
-  const bridgedShellUrl = useContext(BridgedShellUrl);
   const allowed = useContext(AllowedLinks);
-  const className = "font-medium text-primary underline underline-offset-2";
   const path = href ? shellPath(href) : undefined;
   // Not one the server allows: its label, as the text around it.
   if (path === undefined || !allowed.includes(path)) return children;
-  if (bridgedShellUrl) {
-    // In a Bridge, leave its frame for the Shell URL, as ShellLayout's App
-    // links do.
-    return (
-      <a
-        href={new URL(path, bridgedShellUrl).href}
-        target="_top"
-        className={className}
-      >
-        {children}
-      </a>
-    );
-  }
-  // Link leaves modified clicks to the browser.
-  return (
-    <Link to={path} className={className}>
-      {children}
-    </Link>
-  );
+  return <ShellLink to={path}>{children}</ShellLink>;
 }
 
 const heading = "text-sm font-semibold";

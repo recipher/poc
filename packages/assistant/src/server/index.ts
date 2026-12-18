@@ -49,7 +49,12 @@ export {
   type ConversationsOptions,
 } from "./conversations.ts";
 export { contextLine, systemPrompt } from "./prompt.ts";
-export { cancelProposalAction, type ProposalsOptions } from "./proposals.ts";
+export {
+  cancelProposalAction,
+  type ConfirmProposalOptions,
+  confirmProposalAction,
+  type ProposalsOptions,
+} from "./proposals.ts";
 export {
   pingEveryMs,
   repliesAction,

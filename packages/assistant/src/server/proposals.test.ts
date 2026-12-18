@@ -55,6 +55,7 @@ const timeApp = {
           fingerprint: `annual:${days}`,
         };
       },
+      done: async () => undefined,
       async do(input) {
         requested.push(input);
         return { requested: true };

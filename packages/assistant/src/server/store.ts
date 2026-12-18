@@ -144,11 +144,17 @@ export interface StoredProposal {
   summary: string;
   fingerprint: string;
   /**
-   * `to confirm` until the User cancels it or sends another message. A
-   * Proposal still `to confirm` may have stopped waiting all the same
-   * (`proposals.ts`' `shownProposal`).
+   * `to confirm` until the User cancels it, sends another message, or
+   * confirms it, which makes it `asking` until its `outcome` is known. A
+   * Proposal still `to confirm` may have stopped waiting all the same, and
+   * one still `asking` may have been given up on (`proposals.ts`'
+   * `shownProposal`).
    */
-  state: "to confirm" | "cancelled" | "out of date";
+  state: "to confirm" | "asking" | "cancelled" | ProposalOutcome["state"];
+  /** When the User's Confirm last asked the App, ISO 8601. */
+  asked?: string;
+  /** What Confirm came to, once it's known. */
+  outcome?: ProposalOutcome;
   /** The Session it was made in, the only one it waits in: none, none. */
   sid?: string;
   /** The Impersonator's `sub`, when made during an Impersonation. */
@@ -156,6 +162,25 @@ export interface StoredProposal {
   /** When it was made, ISO 8601. */
   created: string;
 }
+
+/**
+ * What a confirmed Proposal came to:
+ *
+ * - `done`, with the Tool's `result`;
+ * - `not done`, where the App answered and did nothing: `refused` with its
+ *   own `reason`; `cannot`, the Tool gone or the User's access lost;
+ *   `unavailable`, in Maintenance or with FGA not answering; or
+ *   `signed out`;
+ * - `out of date`, where the App would no longer do what was shown, with
+ *   its summary now as `changedTo`;
+ * - `unknown`, where the App gave no answer the Shell could read.
+ */
+export type ProposalOutcome =
+  | { state: "done"; result: unknown }
+  | { state: "not done"; why: "refused"; reason: string }
+  | { state: "not done"; why: "cannot" | "unavailable" | "signed out" }
+  | { state: "out of date"; changedTo: string }
+  | { state: "unknown" };
 
 export type Message = UserMessage | AssistantMessage;
 
@@ -233,7 +258,27 @@ export interface ConversationStore {
   endProposal(
     conversationId: string,
     id: string,
-    state: Exclude<StoredProposal["state"], "to confirm">,
+    state: "cancelled" | "out of date",
+  ): Promise<boolean>;
+  /**
+   * Moves the Conversation's Proposal `from` to `asking`, asked at `asked`:
+   * false if it's no longer as `from` was read, in its `state` and when it
+   * was last `asked`, when nothing changes. So of two Confirms, one asks.
+   */
+  askProposal(
+    conversationId: string,
+    from: Pick<StoredProposal, "id" | "state" | "asked">,
+    asked: string,
+  ): Promise<boolean>;
+  /**
+   * Keeps what the Confirm that asked at `asked` came to: false if the
+   * Proposal isn't `asking` since then, when nothing changes.
+   */
+  settleProposal(
+    conversationId: string,
+    id: string,
+    asked: string,
+    outcome: ProposalOutcome,
   ): Promise<boolean>;
   /** What `userSub` has spent on UTC `day` (`YYYY-MM-DD`), in dollars. */
   dailySpend(userSub: string, day: string): Promise<number>;
@@ -632,6 +677,53 @@ export function dynamoConversationStore(
       );
     },
 
+    async askProposal(conversationId, from, asked) {
+      return unlessConditionFails(
+        client.send(
+          new UpdateItemCommand({
+            TableName: tableName,
+            Key: {
+              pk: s(conversationKey(conversationId)),
+              sk: s(proposalKey(from.id)),
+            },
+            UpdateExpression:
+              "SET #state = :asking, asked = :asked REMOVE outcome",
+            ConditionExpression: `#state = :from AND ${from.asked ? "asked = :was" : "attribute_not_exists(asked)"}`,
+            ExpressionAttributeNames: { "#state": "state" },
+            ExpressionAttributeValues: {
+              ":asking": s("asking" satisfies StoredProposal["state"]),
+              ":asked": s(asked),
+              ":from": s(from.state),
+              ...(from.asked && { ":was": s(from.asked) }),
+            },
+          }),
+        ),
+      );
+    },
+
+    async settleProposal(conversationId, id, asked, outcome) {
+      return unlessConditionFails(
+        client.send(
+          new UpdateItemCommand({
+            TableName: tableName,
+            Key: {
+              pk: s(conversationKey(conversationId)),
+              sk: s(proposalKey(id)),
+            },
+            UpdateExpression: "SET #state = :state, outcome = :outcome",
+            ConditionExpression: "#state = :asking AND asked = :asked",
+            ExpressionAttributeNames: { "#state": "state" },
+            ExpressionAttributeValues: {
+              ":state": s(outcome.state),
+              ":outcome": s(JSON.stringify(outcome)),
+              ":asking": s("asking" satisfies StoredProposal["state"]),
+              ":asked": s(asked),
+            },
+          }),
+        ),
+      );
+    },
+
     async dailySpend(userSub, day) {
       const { Item } = await client.send(
         new GetItemCommand({
@@ -870,6 +962,8 @@ function proposalItem(proposal: StoredProposal): Item {
     summary: s(proposal.summary),
     fingerprint: s(proposal.fingerprint),
     state: s(proposal.state),
+    ...(proposal.asked && { asked: s(proposal.asked) }),
+    ...(proposal.outcome && { outcome: s(JSON.stringify(proposal.outcome)) }),
     ...(proposal.sid && { sid: s(proposal.sid) }),
     ...(proposal.impersonatorSub && {
       impersonatorSub: s(proposal.impersonatorSub),
@@ -889,6 +983,10 @@ function proposalFrom(item: Item): StoredProposal {
     summary: str(item, "summary"),
     fingerprint: str(item, "fingerprint"),
     state: str(item, "state") as StoredProposal["state"],
+    ...(item.asked && { asked: str(item, "asked") }),
+    ...(item.outcome && {
+      outcome: JSON.parse(str(item, "outcome")) as ProposalOutcome,
+    }),
     ...(item.sid && { sid: str(item, "sid") }),
     ...(item.impersonatorSub && {
       impersonatorSub: str(item, "impersonatorSub"),

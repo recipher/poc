@@ -21,6 +21,7 @@ export const assistantPaths = {
   conversation: (id: string) =>
     `/assistant/conversations/${encodeURIComponent(id)}`,
   cancelProposal: "/assistant/proposals/cancel",
+  confirmProposal: "/assistant/proposals/confirm",
 } as const;
 
 /** The most characters a User's message may have. */
@@ -71,14 +72,33 @@ export const worthTryingAgain = (unanswered: readonly UnansweredApp[]) =>
 export const proposalMinutes = 30;
 
 /**
+ * How many seconds a Proposal may sit at `asking`, from the User's
+ * Confirm, before nobody can tell whether it was done: longer than the
+ * Shell's server waits for the App.
+ */
+export const askingSeconds = 30;
+
+/**
  * A Proposal as the panel shows it, on a card under the reply that made
  * it: never its input or fingerprint.
  *
- * `to confirm` while it waits: in the Session that made it, for
- * `proposalMinutes`, while its reply, which ended `complete`, is the
- * Conversation's last message. `cancelled` once the User cancelled it.
- * `out of date` otherwise, and `why`: `replaced` by a later message, or
- * `never confirmed` before it stopped waiting.
+ * - `to confirm` while it waits: in the Session that made it, for
+ *   `proposalMinutes`, while its reply, which ended `complete`, is the
+ *   Conversation's last message.
+ * - `asking` from the User's Confirm until the App has answered, for
+ *   `askingSeconds` at most.
+ * - `done` once the App did it, with a `link` to see it at.
+ * - `not done` where the App answered and did nothing, and `why`:
+ *   `refused`, with the App's `reason`; `cannot`, where the Tool has gone
+ *   or the User has lost the App; `unavailable`, in Maintenance or with FGA
+ *   not answering; `signed out`.
+ * - `unknown` where the App gave no answer in time, so nobody can tell
+ *   whether it was done, with a `link` to where the User can look.
+ * - `cancelled` once the User cancelled it.
+ * - `out of date` otherwise, and `why`: `replaced` by a later message,
+ *   `never confirmed` before it stopped waiting, or `changed`, where on
+ *   Confirm the App would no longer do what the card showed, with what it
+ *   would do now as `changedTo`.
  */
 export interface Proposal {
   id: string;
@@ -88,17 +108,45 @@ export interface Proposal {
   action: string;
   /** Everything it would do, in the App's words. */
   summary: string;
-  state: "to confirm" | "cancelled" | "out of date";
-  why?: "replaced" | "never confirmed";
+  state:
+    | "to confirm"
+    | "asking"
+    | "done"
+    | "not done"
+    | "unknown"
+    | "cancelled"
+    | "out of date";
+  why?:
+    | "replaced"
+    | "never confirmed"
+    | "changed"
+    | "refused"
+    | "cannot"
+    | "unavailable"
+    | "signed out";
+  /** Why the App refused, in its own words. */
+  reason?: string;
+  /** What the App would do now, in its own words. */
+  changedTo?: string;
+  /** A Shell path: where it can be seen, or looked for. */
+  link?: string;
+  /**
+   * Set while Confirm may be asked again, with the same Proposal: only
+   * where trying again could help, while it would still wait.
+   */
+  retriable?: true;
 }
 
-/** What the panel posts to `POST /assistant/proposals/cancel`. */
-export interface CancelProposalRequest {
+/**
+ * What the panel posts to `POST /assistant/proposals/cancel` and to
+ * `POST /assistant/proposals/confirm`: only ids, never what would be done.
+ */
+export interface ProposalRequest {
   conversationId: string;
   proposalId: string;
 }
 
-/** What `POST /assistant/proposals/cancel` answers: the Proposal as it is now. */
+/** What both routes answer: the Proposal as it is now. */
 export interface ProposalAnswer {
   proposal: Proposal;
 }

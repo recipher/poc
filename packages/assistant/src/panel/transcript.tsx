@@ -6,7 +6,7 @@ import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-import { worthTryingAgain } from "../index.ts";
+import { type Proposal, worthTryingAgain } from "../index.ts";
 import { appNames, didntAnswer, lookingIn } from "./app-names.ts";
 import { ProposalCard } from "./proposal-card.tsx";
 import { loadMarkdown, ReplyText } from "./reply-text.tsx";
@@ -33,7 +33,8 @@ import type { PanelMessage } from "./use-conversation.ts";
  * "Time didn't answer.", with Try again, or "Time is down for
  * maintenance.", with none when that's the only cause. A reply that made
  * a Proposal has its card under it (`ProposalCard`), whose Cancel is
- * `onCancelProposal`. With no
+ * `onCancelProposal`, and whose Confirm and Try again are
+ * `onConfirmProposal`. With no
  * messages it says what the Assistant is, unless they're `loading`.
  */
 export function Transcript({
@@ -41,11 +42,13 @@ export function Transcript({
   loading = false,
   onTryAgain,
   onCancelProposal,
+  onConfirmProposal,
 }: {
   messages: PanelMessage[];
   loading?: boolean;
   onTryAgain?: (replyKey: string) => void;
   onCancelProposal: (proposalId: string) => void;
+  onConfirmProposal: (proposal: Proposal) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLOListElement>(null);
@@ -109,6 +112,7 @@ export function Transcript({
                     : undefined
                 }
                 onCancelProposal={onCancelProposal}
+                onConfirmProposal={onConfirmProposal}
               />
             </li>
           ),
@@ -127,12 +131,14 @@ function Reply({
   last,
   onTryAgain,
   onCancelProposal,
+  onConfirmProposal,
 }: {
   message: PanelMessage & { role: "assistant" };
   /** Whether it's the Conversation's last message. */
   last: boolean;
   onTryAgain: (() => void) | undefined;
   onCancelProposal: (proposalId: string) => void;
+  onConfirmProposal: (proposal: Proposal) => void;
 }) {
   const failed = status === "failed" || status === "timed out";
   // The Apps that didn't answer a reply that otherwise finished.
@@ -145,6 +151,7 @@ function Reply({
       proposal={proposal}
       ended={status !== "waiting" && status !== "streaming"}
       onCancel={() => onCancelProposal(proposal.id)}
+      onConfirm={() => onConfirmProposal(proposal)}
     />
   );
   if (status === "waiting") {

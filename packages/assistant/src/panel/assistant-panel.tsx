@@ -13,6 +13,7 @@ import { useState } from "react";
 import type {
   ConversationList as List,
   ConversationSummary,
+  Proposal,
   RefusalError,
 } from "../index.ts";
 import { AllowedLinks } from "./allowed-links.ts";
@@ -52,6 +53,7 @@ export function AssistantPanel({
   onStop,
   onTryAgain,
   onCancelProposal,
+  onConfirmProposal,
   onOpen,
   onNew,
   onDelete,
@@ -72,6 +74,7 @@ export function AssistantPanel({
   onStop: () => void;
   onTryAgain: (replyKey: string) => void;
   onCancelProposal: (proposalId: string) => void;
+  onConfirmProposal: (proposal: Proposal) => void;
   onOpen: (conversation: ConversationSummary) => void;
   onNew: () => void;
   /** Deletes Conversation `id`: whether it was. */
@@ -180,6 +183,7 @@ export function AssistantPanel({
             loading={conversation.loading}
             onTryAgain={replying ? undefined : onTryAgain}
             onCancelProposal={onCancelProposal}
+            onConfirmProposal={onConfirmProposal}
           />
         </AllowedLinks>
         <div className="shrink-0 border-t">
