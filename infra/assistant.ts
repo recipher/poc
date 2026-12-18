@@ -4,7 +4,8 @@
 // made by hand, once per account (`packages/assistant/README.md`): this
 // module looks the stage's profile up by name, and the deploy fails if it's
 // missing. Real AWS even under `sst dev`, where it's the personal stage's
-// own table and the developer's credentials.
+// own table and the developer's credentials. The daily `AssistantExpiry`
+// job deletes Conversations past their 90 days.
 
 import {
   assistantDefaults,
@@ -13,6 +14,8 @@ import {
   assistantStage,
   assistantTable,
 } from "@poc/assistant/infra";
+
+import { maintenanceServer } from "./maintenance";
 
 const production = $app.stage === "production";
 
@@ -109,6 +112,45 @@ export const assistantLink = new sst.Linkable("Assistant", {
     }),
   ],
 });
+
+/**
+ * `AssistantExpiry`: deletes each Conversation whose last message is over
+ * 90 days old, with all its items, daily, on every deployed stage. Under
+ * `sst dev` there's none: the store hides such a Conversation all the same.
+ * It may only read and delete: scan the index of Conversations, to find
+ * them across Users, query a Conversation's items, and delete.
+ */
+if (!$dev) {
+  /** The job's grants on the table, in place of its link's `dynamodb:*`. */
+  const expiryGrants = new sst.Linkable("AssistantExpiryGrants", {
+    properties: {},
+    include: [
+      sst.aws.permission({
+        actions: ["dynamodb:Scan"],
+        resources: [$interpolate`${table.arn}/index/byUpdated`],
+      }),
+      sst.aws.permission({
+        actions: ["dynamodb:Query", "dynamodb:DeleteItem"],
+        resources: [table.arn],
+      }),
+    ],
+  });
+  new sst.aws.CronV2("AssistantExpiry", {
+    schedule: "rate(1 day)",
+    function: {
+      handler: "packages/assistant/src/server/expiry.handler",
+      link: [expiryGrants],
+      // The first run clears v1's backlog.
+      timeout: "15 minutes",
+      // Reads the Maintenance switch, to skip its runs (ADR 0048).
+      permissions: maintenanceServer.permissions,
+      environment: {
+        ...maintenanceServer.environment,
+        ASSISTANT_TABLE: table.name,
+      },
+    },
+  });
+}
 
 /**
  * The Shell's Assistant environment on a stage (`AssistantEnvironment`, in

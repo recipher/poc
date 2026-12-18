@@ -14,6 +14,7 @@ import {
 
 import type { Refusal } from "@poc/tools";
 
+import { conversationDays } from "../index.ts";
 import type { EndReason } from "../sse.ts";
 
 /** A model call's tokens, as Bedrock reports them. */
@@ -117,6 +118,10 @@ export interface Replying {
 /**
  * Where Conversations and their messages are kept. A message's `id` is a
  * ULID, so a Conversation's messages read back in the order they were made.
+ *
+ * A Conversation whose last message (its `updated`) is over
+ * `conversationDays` old is gone, whether or not the daily job has deleted
+ * it yet: it isn't found or listed, and nothing can be added to it.
  */
 export interface ConversationStore {
   createConversation(conversation: Conversation): Promise<void>;
@@ -206,18 +211,38 @@ type Item = Record<string, AttributeValue>;
 const str = (item: Item, name: string) => item[name]?.S ?? "";
 const num = (item: Item, name: string) => Number(item[name]?.N ?? 0);
 
-/** The store on the Assistant's DynamoDB table (`assistantTable`). */
+/**
+ * The `updated` a Conversation must have reached to be kept at `now`: one
+ * last used before it is past its `conversationDays`.
+ */
+export function keptSince(now: Date): string {
+  return new Date(now.getTime() - conversationDays * dayMs).toISOString();
+}
+
+const dayMs = 24 * 60 * 60 * 1000;
+
+/**
+ * The store on the Assistant's DynamoDB table (`assistantTable`). `now` is
+ * its clock, which it tells a Conversation past its days by.
+ */
 export function dynamoConversationStore(
   client: DynamoDBClient,
   tableName: string,
+  { now = () => new Date() }: { now?: () => Date } = {},
 ): ConversationStore {
-  /** Marks `userSub`'s Conversation `id` used at `updated`, if it exists. */
+  /**
+   * Marks `userSub`'s Conversation `id` used at `updated`, if it exists
+   * and isn't past its days.
+   */
   const touch = (userSub: string, id: string, updated: string) => ({
     TableName: tableName,
     Key: { pk: s(userKey(userSub)), sk: s(conversationKey(id)) },
     UpdateExpression: "SET updated = :updated",
-    ConditionExpression: "attribute_exists(pk)",
-    ExpressionAttributeValues: { ":updated": s(updated) },
+    ConditionExpression: "attribute_exists(pk) AND updated >= :kept",
+    ExpressionAttributeValues: {
+      ":updated": s(updated),
+      ":kept": s(keptSince(now())),
+    },
   });
 
   return {
@@ -245,7 +270,7 @@ export function dynamoConversationStore(
           ConsistentRead: true,
         }),
       );
-      if (!Item) return undefined;
+      if (!Item || str(Item, "updated") < keptSince(now())) return undefined;
       return {
         id,
         userSub,
@@ -257,14 +282,18 @@ export function dynamoConversationStore(
 
     async listConversations(userSub) {
       const conversations: Conversation[] = [];
+      const kept = keptSince(now());
       let start: Item | undefined;
       do {
         const { Items = [], LastEvaluatedKey } = await client.send(
           new QueryCommand({
             TableName: tableName,
             IndexName: "byUpdated",
-            KeyConditionExpression: "pk = :pk",
-            ExpressionAttributeValues: { ":pk": s(userKey(userSub)) },
+            KeyConditionExpression: "pk = :pk AND updated >= :kept",
+            ExpressionAttributeValues: {
+              ":pk": s(userKey(userSub)),
+              ":kept": s(kept),
+            },
             ScanIndexForward: false,
             ExclusiveStartKey: start,
           }),

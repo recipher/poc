@@ -67,6 +67,9 @@ declare module "sst" {
     Assistant: {
       type: "sst.sst.Linkable";
     };
+    AssistantExpiryGrants: {
+      type: "sst.sst.Linkable";
+    };
     AssistantTable: {
       name: string;
       type: "sst.aws.Dynamo";

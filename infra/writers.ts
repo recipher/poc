@@ -58,10 +58,11 @@ export const writers = {
     subscribers: [{ name: "ServiceSubscriber", buffered: false }],
     jobs: ["ServiceRetention"],
   },
-  // Nudges are dropped while the whole suite is under Maintenance.
+  // Nudges are dropped while the whole suite is under Maintenance, and the
+  // Assistant's Conversations past their 90 days wait to be deleted.
   shell: {
     subscribers: [{ name: "NudgeForwarder", buffered: false }],
-    jobs: [],
+    jobs: ["AssistantExpiry"],
   },
   // External Apps, declared in their own SST apps (`external/<slug>/infra/`).
   // A Sync already running finishes; the maintenance page stops new ones.
