@@ -10,12 +10,7 @@ import type { RouterContextProvider } from "react-router";
 import { monotonicFactory } from "ulid";
 import { z } from "zod";
 
-import {
-  messageLimit,
-  type Refusal,
-  type RefusalError,
-  titleLength,
-} from "../index.ts";
+import { messageLimit, type Refusal, type RefusalError } from "../index.ts";
 import { assistantDefaults } from "../infra.ts";
 import {
   type EndReason,
@@ -34,11 +29,12 @@ import {
   resetOf,
 } from "./limits.ts";
 import { contextLine, systemPrompt } from "./prompt.ts";
-import type {
-  Conversation,
-  ConversationStore,
-  Message,
-  Usage,
+import {
+  type Conversation,
+  type ConversationStore,
+  type Message,
+  titleOf,
+  type Usage,
 } from "./store.ts";
 import {
   logCall,
@@ -187,7 +183,7 @@ export function repliesAction({
       conversation = {
         id: newId(),
         userSub,
-        title: [...parsed.text.trim()].slice(0, titleLength).join(""),
+        title: titleOf(parsed.text),
         created,
         updated: created,
       };

@@ -1,18 +1,11 @@
-import { DYNAMODB_ENDPOINT } from "@poc/db/local/constants";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
 
 import { localTable } from "../testing/index.ts";
-import { dynamoClient } from "./client.ts";
-import { eraseUser } from "./erase.ts";
+import { eraseUser, isAuth0Sub } from "./erase.ts";
 import type { AssistantMessage, StoredToolCall, UserMessage } from "./store.ts";
 
-const { store, tableName, ready } = localTable();
+const { store, client, tableName, ready } = localTable();
 beforeAll(() => ready);
-
-const client = dynamoClient(DYNAMODB_ENDPOINT);
-afterAll(() => {
-  client.destroy();
-});
 
 const erase = (userSub: string) => eraseUser(client, tableName, userSub);
 
@@ -58,6 +51,28 @@ async function said(
   return message.id;
 }
 
+/** Keeps `calls` tool calls of the reply `replyId` in the Conversation. */
+async function toolCalls(
+  conversationId: string,
+  replyId: string,
+  calls: number,
+) {
+  for (let turn = 0; turn < calls; turn++) {
+    const call: StoredToolCall = {
+      id: nextId(),
+      replyId,
+      turn,
+      callId: `call-${turn}-0`,
+      app: "worker",
+      tool: "find_workers",
+      input: { name: "Dana" },
+      answer: { result: { workers: [] } },
+      fetched: created,
+    };
+    await store.addToolCall(conversationId, call);
+  }
+}
+
 /** A reply `text` in `owner`'s Conversation, with `calls` tool calls; its id. */
 async function replied(
   owner: string,
@@ -66,20 +81,7 @@ async function replied(
   { calls = 0, endReason = "complete" as AssistantMessage["endReason"] } = {},
 ) {
   const id = nextId();
-  for (let turn = 0; turn < calls; turn++) {
-    const call: StoredToolCall = {
-      id: nextId(),
-      replyId: id,
-      turn,
-      callId: `call-${turn}-0`,
-      app: "worker",
-      tool: "find_workers",
-      input: { name: text },
-      answer: { result: { workers: [] } },
-      fetched: created,
-    };
-    await store.addToolCall(conversationId, call);
-  }
+  await toolCalls(conversationId, id, calls);
   const reply: AssistantMessage = {
     id,
     role: "assistant",
@@ -162,7 +164,7 @@ describe("erasing a User", () => {
       conversations: 0,
       impersonatorMessages: 2,
       impersonatorReplies: 2,
-      impersonatorReplyItems: 3,
+      impersonatorToolCalls: 3,
       impersonatedConversations: 1,
       emptiedConversations: 0,
     });
@@ -191,11 +193,35 @@ describe("erasing a User", () => {
     expect(await erase(ivy)).toMatchObject({
       impersonatorMessages: 1,
       impersonatorReplies: 2,
-      impersonatorReplyItems: 2,
+      impersonatorToolCalls: 2,
     });
 
     expect(await texts(id)).toEqual(["Hello", "Hello Bob."]);
     expect(await callsFor(id)).toEqual([]);
+  });
+
+  it("deletes the tool calls of a reply to their message that was never saved", async () => {
+    const ivy = "auth0|ivy-8";
+    const bob = "auth0|bob-8";
+    const id = await conversation(bob);
+    await said(bob, id, "Hello");
+    const bobsReply = await replied(bob, id, "Hello Bob.", { calls: 1 });
+    await said(bob, id, "Find Dana", ivy);
+    // The server died mid-reply: its tool calls are kept, the reply isn't.
+    await toolCalls(id, nextId(), 2);
+    await said(bob, id, "Thanks");
+    // And the same of a reply to Bob's own message, which stays.
+    const bobsLost = nextId();
+    await toolCalls(id, bobsLost, 1);
+
+    expect(await erase(ivy)).toMatchObject({
+      impersonatorMessages: 1,
+      impersonatorReplies: 0,
+      impersonatorToolCalls: 2,
+    });
+
+    expect(await texts(id)).toEqual(["Hello", "Hello Bob.", "Thanks"]);
+    expect(await callsFor(id)).toEqual([bobsReply, bobsLost]);
   });
 
   it("leaves what another Impersonator sent, and what the User sent themselves", async () => {
@@ -272,10 +298,31 @@ describe("erasing a User", () => {
       dailyLimitCounters: 0,
       impersonatorMessages: 0,
       impersonatorReplies: 0,
-      impersonatorReplyItems: 0,
+      impersonatorToolCalls: 0,
       impersonatedConversations: 0,
       emptiedConversations: 0,
     });
     expect(await texts(id)).toEqual(["Bob's"]);
   });
+});
+
+describe("an Auth0 `sub`", () => {
+  it.each(["auth0|64f0c1a2b3", "google-oauth2|1234567890"])(
+    "is %s",
+    (userSub) => {
+      expect(isAuth0Sub(userSub)).toBe(true);
+    },
+  );
+
+  it("may hold an @, as an enterprise connection's does", () => {
+    expect(isAuth0Sub("waad|dana@example.com")).toBe(true);
+    expect(isAuth0Sub("samlp|acme|dana@example.com")).toBe(true);
+  });
+
+  it.each(["dana@example.com", "dana", "", "auth0|", "|64f0c1a2b3"])(
+    "isn't %j",
+    (typed) => {
+      expect(isAuth0Sub(typed)).toBe(false);
+    },
+  );
 });

@@ -1,4 +1,4 @@
-// `npm run erase -w @poc/assistant -- <sub> --table <table> [--yes]`:
+// `npm run erase -w @poc/assistant -- <sub> --table <table>`:
 // erases everything the Assistant holds of one User, by their Auth0 `sub`
 // (`eraseUser`, in `src/server/erase.ts`). Run by hand, on request, with
 // the operator's own AWS credentials: it scans the table, which the Shell
@@ -8,10 +8,10 @@ import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
 import { dynamoClient } from "../src/server/client.ts";
-import { eraseUser } from "../src/server/erase.ts";
+import { eraseUser, isAuth0Sub } from "../src/server/erase.ts";
 
 const usage =
-  "Usage: npm run erase -w @poc/assistant -- <sub> --table <table> [--endpoint <url>] [--yes]";
+  "Usage: npm run erase -w @poc/assistant -- <sub> --table <table> [--endpoint <url>]";
 
 try {
   const { values, positionals } = parseArgs({
@@ -20,31 +20,26 @@ try {
     options: {
       table: { type: "string" },
       endpoint: { type: "string" },
-      yes: { type: "boolean", default: false },
     },
   });
   const [userSub, ...rest] = positionals;
-  const { table, endpoint, yes } = values;
+  const { table, endpoint } = values;
   if (!userSub || rest.length > 0 || !table) throw new Error(usage);
-  // The table is keyed by the `sub`, never an email (ADR 0040), and an
-  // Auth0 `sub` is `<connection>|<id>`.
-  if (!userSub.includes("|") || userSub.includes("@")) {
+  if (!isAuth0Sub(userSub)) {
     throw new Error(
-      `"${userSub}" isn't an Auth0 sub, such as "auth0|64f0c1…": find the User's in Auth0, as user_id.`,
+      `“${userSub}” isn’t an Auth0 sub, such as “auth0|64f0c1…”: find the User’s in Auth0, as user_id.`,
     );
   }
 
-  if (!yes) {
-    const prompt = createInterface({
-      input: process.stdin,
-      output: process.stdout,
-    });
-    const typed = await prompt.question(
-      `Erase everything the Assistant holds of ${userSub} in ${table}${endpoint ? ` at ${endpoint}` : ""}? It can't be undone. Type "erase" to go on: `,
-    );
-    prompt.close();
-    if (typed.trim() !== "erase") throw new Error("Nothing erased.");
-  }
+  const prompt = createInterface({
+    input: process.stdin,
+    output: process.stdout,
+  });
+  const typed = await prompt.question(
+    `Erase everything the Assistant holds of ${userSub} in ${table}${endpoint ? ` at ${endpoint}` : ""}? It can’t be undone. Type “erase” to go on: `,
+  );
+  prompt.close();
+  if (typed.trim() !== "erase") throw new Error("Nothing erased.");
 
   const client = dynamoClient(endpoint);
   try {
@@ -54,7 +49,7 @@ try {
         `Erased ${userSub} from ${table}:`,
         `- ${erased.conversations} of their Conversations, with everything in them`,
         `- ${erased.dailyLimitCounters} of their Daily limit counters`,
-        `- ${erased.impersonatorMessages} messages they sent as an Impersonator, in ${erased.impersonatedConversations} other Users' Conversations, with ${erased.impersonatorReplies} replies and ${erased.impersonatorReplyItems} tool calls`,
+        `- ${erased.impersonatorMessages} messages they sent as an Impersonator, in ${erased.impersonatedConversations} other Users’ Conversations, with ${erased.impersonatorReplies} replies and ${erased.impersonatorToolCalls} tool calls`,
         `- ${erased.emptiedConversations} of those Conversations whole, as nothing else was in them`,
       ].join("\n"),
     );
