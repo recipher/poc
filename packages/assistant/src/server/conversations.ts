@@ -7,7 +7,7 @@ import type {
   ConversationMessage,
   Refusal,
 } from "../index.ts";
-import { type Navigation, storedLinks } from "./links.ts";
+import { type Navigation, navigationOf, storedLinks } from "./links.ts";
 import { dailyLimitOf, isFull, type Limits } from "./limits.ts";
 import { fromOrigin } from "@poc/auth/origin";
 import { withoutReplaced } from "./replaced.ts";
@@ -101,11 +101,7 @@ export function conversationLoader({
     const [messages, replying, apps] = await Promise.all([
       store.messages(conversation.id),
       store.replying(userSub, now()),
-      // Without the navigation, the Conversation still loads, with no links.
-      navigation(context).catch((error: unknown): readonly string[] => {
-        console.error("The Assistant couldn't read the navigation:", error);
-        return [];
-      }),
+      navigationOf(navigation, context),
     ]);
     return Response.json({
       id: conversation.id,
