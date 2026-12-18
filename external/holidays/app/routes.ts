@@ -24,5 +24,8 @@ export default [
     route("sync", "routes/sync.tsx"),
   ]),
   route("auth/*", "routes/auth.ts"),
+  // The Tools Holidays offers the Assistant, for the Shell's server alone.
+  route("tools", "routes/tools.ts"),
+  route("tools/:name", "routes/tool.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

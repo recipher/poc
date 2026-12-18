@@ -79,6 +79,22 @@ export type Holiday = Pick<
   | "dropped"
 > & { added: boolean };
 
+/** A page of the Holidays taken between two dates, and how many there are. */
+export interface HolidaysTaken {
+  ok: true;
+  holidays: Holiday[];
+  total: number;
+  /** The page shown: the one asked for, or the last if it's past the end. */
+  page: number;
+  pages: number;
+}
+
+/** A Region asked for that isn't one of its Country's, which are `regions`. */
+export interface UnknownRegion {
+  ok: false;
+  regions: Region[];
+}
+
 /**
  * What the last Sync said of a Synced Holiday: HolidayAPI's values, which
  * restoring it puts back, and whether HolidayAPI still lists it.
@@ -155,6 +171,26 @@ export interface HolidaysData extends SyncsData {
     year: number,
     options?: { region?: string; removed?: boolean },
   ): Promise<Holiday[]>;
+
+  /**
+   * Page `page`, `size` to a page, of `country`'s Holidays taken from
+   * `from` to `to` (dates; with no `to`, from `from` on), in any year:
+   * neither Removed nor Dropped ones, in the order they're taken, then by
+   * name. A Holiday is taken on its Observed date where it has one. Given a
+   * `region` (its uppercase code), only the nationwide ones and that
+   * Region's own; a `region` that isn't one of the Country's finds nothing
+   * and gives the Country's Regions instead.
+   */
+  findHolidaysTaken(
+    country: Country,
+    options: {
+      from: string;
+      to?: string;
+      region?: string;
+      page?: number;
+      size?: number;
+    },
+  ): Promise<HolidaysTaken | UnknownRegion>;
 
   /**
    * The Holiday with `id`, whatever its markers, with what the last Sync
@@ -277,6 +313,13 @@ function withSynced({
 const added = (eb: ExpressionBuilder<DB, "holidays">) =>
   eb("uuid", "is", null).$castTo<boolean>().as("added");
 
+/** Whether a Holiday is kept in `region`: it's nationwide, or the Region's own. */
+const keptIn = (region: string) => (eb: ExpressionBuilder<DB, "holidays">) =>
+  eb.or([
+    eb("regions", "=", sql<string[]>`'{}'`),
+    eb(sql.val(region), "=", eb.fn.any("regions")),
+  ]);
+
 /**
  * Holidays' data, read and written as `user` on `db` (`holidays_app`).
  * Countries aren't a table: they're `@poc/ui`'s 249, named by `countryName`.
@@ -366,14 +409,7 @@ export function createHolidaysData(
         .select(added)
         .where("country", "=", country)
         .where("year", "=", year)
-        .$if(region !== undefined, (query) =>
-          query.where((eb) =>
-            eb.or([
-              eb("regions", "=", sql<string[]>`'{}'`),
-              eb(sql.val(region), "=", eb.fn.any("regions")),
-            ]),
-          ),
-        )
+        .$if(region !== undefined, (query) => query.where(keptIn(region!)))
         .$if(!removed, (query) =>
           query.where("removed", "=", false).where("dropped", "=", false),
         )
@@ -381,6 +417,42 @@ export function createHolidaysData(
         .orderBy("name")
         .orderBy("id")
         .execute();
+    },
+
+    async findHolidaysTaken(
+      country,
+      { from, to, region, page = 1, size = pageSize },
+    ) {
+      if (region !== undefined) {
+        const regions = await this.listRegions(country);
+        if (!regions.some(({ code }) => code === region)) {
+          return { ok: false, regions };
+        }
+      }
+      const taken = sql<string>`coalesce(observed, date)`;
+      const matching = db
+        .selectFrom("holidays")
+        .where("country", "=", country)
+        .where("removed", "=", false)
+        .where("dropped", "=", false)
+        .where(taken, ">=", from)
+        .$if(to !== undefined, (query) => query.where(taken, "<=", to!))
+        .$if(region !== undefined, (query) => query.where(keptIn(region!)));
+      const { total } = await matching
+        .select((eb) => eb.fn.countAll<number>().as("total"))
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(total), size);
+      const shown = shownPage(page, pages);
+      const holidays = await matching
+        .select(columns)
+        .select(added)
+        .orderBy(taken)
+        .orderBy("name")
+        .orderBy("id")
+        .limit(size)
+        .offset(offsetOf(shown, size))
+        .execute();
+      return { ok: true, holidays, total: Number(total), page: shown, pages };
     },
 
     async findHoliday(id) {

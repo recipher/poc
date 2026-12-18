@@ -1,0 +1,48 @@
+{
+  "tools": [
+    {
+      "name": "find_holidays",
+      "description": "Returns a Country's public Holidays taken from one date on, optionally up to another and for one Region, in the order they're taken. For the next Holiday, give today's date as `from` and take the first: it may be kept only in some Regions, so say where it applies, and give the next nationwide one too if the first isn't. A Holiday is taken on its `observed` date where it has one, and otherwise on its `date`. `nationwide` is whether the whole Country keeps it. If not, `regions` names the Regions that do, at most 5 of them, and `regionCount` is how many there are: to check one Region, ask again with `region`. Returns at most 25 Holidays a page: `total` is the exact number that match. `yearsHeld` are the years Holidays holds for the Country. A date in any other year isn't held: say Holidays doesn't hold that year for the Country, never that there are no Holidays then. A `note` says so when the search reaches such a year.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "country": {
+            "type": "string",
+            "description": "The Country's two-letter code, such as CO for Colombia."
+          },
+          "from": {
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$",
+            "description": "The first date a Holiday may be taken on, as YYYY-MM-DD."
+          },
+          "to": {
+            "description": "The last date a Holiday may be taken on, as YYYY-MM-DD. Left out, every Holiday from `from` on.",
+            "type": "string",
+            "format": "date",
+            "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))$"
+          },
+          "region": {
+            "description": "A Region's code, such as GB-SCT for Scotland, for the nationwide Holidays and that Region's own only.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 20
+          },
+          "page": {
+            "description": "The page of Holidays, from 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "country",
+          "from"
+        ]
+      },
+      "kind": "reads",
+      "holidays": true
+    }
+  ]
+}
