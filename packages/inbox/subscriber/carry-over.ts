@@ -56,10 +56,14 @@ function unusedText({
 /**
  * The Notifications a `Carry-over expiring` makes: one to each `owner` of
  * the Worker, "3 days of Annual leave carried over lapse after 31 March",
- * "37h 30m …" in a Type counted in hours, or, for Protected days (ADR 0085), "20 days of Annual leave protected by
- * Maternity leave lapse after 31 December", subject "Your Annual leave
- * carried over" or "… protected by Maternity leave", on the `time-off` workflow,
- * opening My time off. The year is never
+ * "37h 30m …" in a Type counted in hours, or, for Protected days (ADR
+ * 0085), "20 days of Annual leave protected by Maternity leave lapse
+ * after 31 December". Where the Event names the Leave year the days came
+ * from (ADR 0088), "3 days of Annual leave carried from 2026 must be used
+ * by 31 December", or "… carried from 2026 and protected by Maternity
+ * leave must be used by …". Subject "Your Annual leave carried over", "…
+ * carried from 2026" or "… protected by Maternity leave", on the
+ * `time-off` workflow, opening My time off. The last day's year is never
  * given: a reminder comes at most 28 days before. Throws whatever FGA
  * throws, so the Event is retried.
  */
@@ -67,20 +71,35 @@ export async function carryOverNotifications(
   event: CarryOverExpiringEvent,
   users: UserLister,
 ): Promise<CarryOverNotification[]> {
-  const { carryOverId, workerId, typeName, lastDay, protectedBy } =
-    event.detail;
+  const {
+    carryOverId,
+    workerId,
+    typeName,
+    lastDay,
+    protectedBy,
+    carriedFromYear,
+  } = event.detail;
   const owners = await users.usersOf(`worker:${workerId}`, "owner");
   const to = [...new Set(owners.map(subscriberId).filter(Boolean))];
   const type = typeName.trim() || "time off";
   const { text, plural } = unusedText(event.detail);
   const { day, month } = parts(lastDay);
-  const kept = protectedBy?.trim()
+  const protector = protectedBy?.trim()
     ? `protected by ${protectedBy.trim()}`
-    : "carried over";
-  const body = `${text} of ${type} ${kept} ${plural ? "lapse" : "lapses"} after ${day} ${month}.`;
+    : undefined;
+  const subject = `Your ${type} ${
+    protector ??
+    (carriedFromYear === undefined
+      ? "carried over"
+      : `carried from ${carriedFromYear}`)
+  }`;
+  const body =
+    carriedFromYear === undefined
+      ? `${text} of ${type} ${protector ?? "carried over"} ${plural ? "lapse" : "lapses"} after ${day} ${month}.`
+      : `${text} of ${type} carried from ${carriedFromYear}${protector ? ` and ${protector}` : ""} must be used by ${day} ${month}.`;
   return to.map((each) => ({
     to: each,
-    subject: `Your ${type} ${kept}`,
+    subject,
     body,
     data: { app: "time", path: "/my-time-off", carryOverId },
   }));

@@ -37,6 +37,9 @@ import {
   inheritUnit,
   type DayUnit,
   type Unit,
+  tiersFrom,
+  unlimited,
+  withCaps,
 } from "../../lib/policies";
 import { cn } from "@poc/ui/lib/utils";
 import {
@@ -298,6 +301,8 @@ function TypeSettingsForm({
           blank: true,
         };
   };
+  /** The Tiers a rule in another unit starts from, each cap stated afresh. */
+  const tiersAfresh = (perYear ?? abovePerYear)?.carryOver.tiers;
   const [allowance, setAllowance] = useState<Typed>(
     values
       ? {
@@ -541,9 +546,11 @@ function TypeSettingsForm({
                 {above ? `${above.from.name} gives` : "Now it gives"}{" "}
                 {referencePerYear && counts === "leaveYear"
                   ? `${amountText(referencePerYear.allowance, aboveUnit)} a year, ${
-                      referencePerYear.carryOver.cap === null
+                      referencePerYear.carryOver.tiers[0].cap === null
                         ? "carrying nothing over"
-                        : `carrying over up to ${amountText(referencePerYear.carryOver.cap, aboveUnit)}`
+                        : referencePerYear.carryOver.tiers[0].cap === unlimited
+                          ? "carrying over all that’s left"
+                          : `carrying over up to ${amountText(referencePerYear.carryOver.tiers[0].cap, aboveUnit)}`
                     }`
                   : referenceArrival!.allowance === null
                     ? "no limit but the Window"
@@ -618,18 +625,32 @@ function TypeSettingsForm({
                   initial={
                     perYearIn(unit)?.carryOver ?? {
                       ...(perYear?.carryOver ?? noCarryOver),
-                      cap: null,
+                      // No limit is the same in any unit.
+                      tiers: withCaps(
+                        tiersFrom(
+                          {
+                            ...(perYear?.carryOver ?? noCarryOver).tiers[0],
+                            cap: tiersAfresh?.[0].cap ?? null,
+                          },
+                          tiersAfresh?.[1],
+                        ),
+                        ({ cap }) => (cap === unlimited ? unlimited : null),
+                      ),
                     }
                   }
                   blankCap={
                     perYearIn(unit) === undefined &&
-                    (perYear ?? abovePerYear)?.carryOver.cap != null
+                    typeof tiersAfresh?.[0].cap === "number"
                   }
                   values={values}
                   errors={errors}
                   allowance={amountOf(allowance, unit)}
                   unit={unit === "hours" ? "hours" : "days"}
-                  suggestion={suggest(referencePerYear?.carryOver.cap)}
+                  suggestion={suggest(
+                    typeof referencePerYear?.carryOver.tiers[0].cap === "number"
+                      ? referencePerYear.carryOver.tiers[0].cap
+                      : undefined,
+                  )}
                 />
               </>
             )}

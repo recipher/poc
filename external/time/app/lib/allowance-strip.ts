@@ -135,9 +135,9 @@ export function allowanceLineOf(entitlement: Entitlement, unit: DayUnit) {
   if (floatingHolidays > 0) {
     parts.push(signed(floatingHolidays, "Floating Holidays"));
   }
-  for (const { days, protectedDays = [] } of carryOvers) {
+  for (const { days, parts: carriedParts = [] } of carryOvers) {
     if (days !== 0) parts.push(signed(days, "carried over"));
-    for (const part of protectedDays) {
+    for (const part of carriedParts) {
       if (part.days > 0) parts.push(signed(part.days, "protected"));
     }
   }

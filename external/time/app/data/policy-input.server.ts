@@ -18,6 +18,7 @@ import {
   settingsValues,
   timesheetStates,
   isFullTimeWeek,
+  lastsLonger,
   isStandardDay,
   type FullTimeWeek,
   units,
@@ -27,6 +28,8 @@ import {
   type ArrivalUnit,
   type DayUnit,
   type Unit,
+  tiersFrom,
+  unlimited,
   type Holidays,
   type Protector,
   type Timesheet,
@@ -196,9 +199,15 @@ export const typeSettingsInput = z
       allowance: typedNumber,
       allowanceMinutes: typedNumber,
       carriesOver: ticked,
+      carryOverNoLimit: ticked,
       carryOverCap: typedNumber,
       carryOverCapMinutes: typedNumber,
       carryOverExpiry: z.string().optional(),
+      secondTier: ticked,
+      secondTierNoLimit: ticked,
+      secondTierCap: typedNumber,
+      secondTierCapMinutes: typedNumber,
+      secondTierExpiry: z.string().optional(),
       deficitCarries: ticked,
       proRate: ticked,
       proRateShown: ticked,
@@ -234,6 +243,7 @@ export const typeSettingsInput = z
       inherits,
       allowance: amount(input.allowance, input.allowanceMinutes),
       carryOverCap: amount(input.carryOverCap, input.carryOverCapMinutes),
+      secondTierCap: amount(input.secondTierCap, input.secondTierCapMinutes),
       arrivalAllowance: amount(
         input.arrivalAllowance,
         input.arrivalAllowanceMinutes,
@@ -274,15 +284,34 @@ export const typeSettingsInput = z
       issue("protectedBy", messages.protectedBy);
     }
     if (!input.carriesOver) return;
-    const cap = input.carryOverCap;
-    if (hours ? !inMinutes(cap, 1) : !(inHalves(cap) && cap! >= 0.5)) {
-      issue(
-        "carryOverCap",
-        hours ? messages.carryOverCapHours : messages.carryOverCap,
-      );
+    const capped = (cap: number | undefined) =>
+      hours ? inMinutes(cap, 1) : inHalves(cap) && cap! >= 0.5;
+    const capMessage = hours
+      ? messages.carryOverCapHours
+      : messages.carryOverCap;
+    if (!input.carryOverNoLimit && !capped(input.carryOverCap)) {
+      issue("carryOverCap", capMessage);
     }
-    if (expiryMonthsOf(input.carryOverExpiry) === undefined) {
+    const expiry = expiryMonthsOf(input.carryOverExpiry);
+    if (expiry === undefined) {
       issue("carryOverExpiry", messages.carryOverExpiry);
+    }
+    if (!input.secondTier) return;
+    if (!input.secondTierNoLimit && !capped(input.secondTierCap)) {
+      issue("secondTierCap", capMessage);
+    }
+    const secondExpiry = expiryMonthsOf(input.secondTierExpiry);
+    if (secondExpiry === undefined) {
+      issue("secondTierExpiry", messages.carryOverExpiry);
+    } else if (
+      expiry !== undefined &&
+      !lastsLonger(
+        { cap: null, expiryMonths: secondExpiry },
+        { cap: null, expiryMonths: expiry },
+      )
+    ) {
+      // Filled first, so the order is never in doubt (ADR 0088).
+      issue("secondTierExpiry", messages.secondTierLonger);
     }
   })
   .transform((input): TypeSettings => {
@@ -332,12 +361,26 @@ export const typeSettingsInput = z
               // leaves it to the layer above.
               ...(input.proRateShown && { proRate: input.proRate }),
               carryOver: {
-                ...(input.carriesOver
-                  ? {
-                      cap: input.carryOverCap!,
-                      expiryMonths: expiryMonthsOf(input.carryOverExpiry)!,
-                    }
-                  : { cap: null, expiryMonths: null }),
+                tiers: input.carriesOver
+                  ? tiersFrom(
+                      {
+                        cap: input.carryOverNoLimit
+                          ? unlimited
+                          : input.carryOverCap!,
+                        expiryMonths: expiryMonthsOf(input.carryOverExpiry)!,
+                      },
+                      input.secondTier
+                        ? {
+                            cap: input.secondTierNoLimit
+                              ? unlimited
+                              : input.secondTierCap!,
+                            expiryMonths: expiryMonthsOf(
+                              input.secondTierExpiry,
+                            )!,
+                          }
+                        : undefined,
+                    )
+                  : [{ cap: null, expiryMonths: null }],
                 deficitCarries: input.deficitCarries,
                 protectedBy: input.protectedBy.map(
                   ({ typeId, expiry }): Protector => ({
@@ -412,7 +455,7 @@ function arrivalIssues(
 
 /**
  * How long carried days last, as the form sends it: `never`, or a number
- * of months from 1 to 11; `undefined` for anything else. Nothing sent is
+ * of months from 1 to 60; `undefined` for anything else. Nothing sent is
  * for good.
  */
 function expiryMonthsOf(value: string | undefined) {

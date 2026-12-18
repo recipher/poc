@@ -7,7 +7,11 @@ import { Link } from "react-router";
 
 import { signedText } from "../lib/balances";
 import { type DayUnit, hoursText } from "../lib/policies";
-import type { CarriedUse } from "../lib/carry-overs";
+import {
+  type CarriedUse,
+  isTierPart,
+  partSourceText,
+} from "../lib/carry-overs";
 import { missedOf } from "../lib/carry-overs-explained";
 import {
   type CarryOverFilter,
@@ -19,6 +23,7 @@ import {
 import { dayMonthText, shortDayText } from "../lib/days";
 import { carryOverText, protectedDaysText } from "../lib/policies";
 import type { AdjustedCell } from "./adjustment-dialog";
+import { countedText } from "../lib/units";
 import { WorkerPlace } from "./worker-place";
 
 const th = "py-2 pr-4 font-medium whitespace-nowrap";
@@ -50,7 +55,7 @@ function usedText(
  */
 function UseBy({ row }: { row: CarryOverRow }) {
   const { carryOver, use, looks, partUses, current } = row;
-  const parts = carryOver.protectedDays ?? [];
+  const parts = carryOver.parts ?? [];
   const ordinary = carryOver.days > 0 && use;
   // A part that kept nothing is stored, as the rule it was fixed by, but
   // not shown.
@@ -77,7 +82,7 @@ function UseBy({ row }: { row: CarryOverRow }) {
         if (part.days === 0) return null;
         return (
           <span
-            key={`${part.protectorTypeId}-${part.useBy}-${part.passing}`}
+            key={`${part.protectorTypeId}-${part.useBy}-${part.passing}-${part.carriedFrom}`}
             className="block"
           >
             {part.useBy === null
@@ -291,16 +296,24 @@ function CarryOverTableRow({
         <span className="font-medium">
           {carryOver.days === 0 ? "0" : signedText(carryOver.days, unit)}
         </span>
-        {(carryOver.protectedDays ?? [])
+        {carryOver.rule.tiers.length > 1 && (
+          <>
+            {" "}
+            <span className="text-xs text-muted-foreground">first Tier</span>
+          </>
+        )}
+        {(carryOver.parts ?? [])
           .filter(({ days }) => days > 0)
           .map((part) => (
             <span
-              key={`${part.protectorTypeId}-${part.useBy}-${part.passing}`}
+              key={`${part.protectorTypeId}-${part.useBy}-${part.passing}-${part.carriedFrom}`}
               className="block"
             >
               <span className="font-medium">{signedText(part.days, unit)}</span>{" "}
               <span className="text-xs text-muted-foreground">
-                protected by {part.protectorName}
+                {isTierPart(part)
+                  ? "second Tier"
+                  : partSourceText(part, carryOver)}
               </span>
             </span>
           ))}
@@ -325,9 +338,9 @@ function CarryOverTableRow({
             {protectedDaysText(
               carryOver.rule.protectedBy,
               (typeId) =>
-                carryOver.protectedDays?.find(
+                carryOver.parts?.find(
                   ({ protectorTypeId }) => protectorTypeId === typeId,
-                )?.protectorName,
+                )?.protectorName ?? undefined,
             )}
           </span>
         )}
@@ -336,7 +349,7 @@ function CarryOverTableRow({
         )}
       </td>
       <td className="max-w-64 py-2 pr-4 align-top">
-        {row.adjustedSince.length === 0
+        {row.adjustedSince.length + row.extendedSince.length === 0
           ? "–"
           : row.adjustedSince.map((made) => (
               <span key={made.id} className="block">
@@ -348,6 +361,16 @@ function CarryOverTableRow({
                 </span>
               </span>
             ))}
+        {row.extendedSince.map((made) => (
+          <span key={made.id} className="block">
+            <span className="font-medium">
+              Extended by {countedText(made.extensionDays, "weeks")}
+            </span>{" "}
+            <span className="text-xs text-muted-foreground">
+              “{made.reason}”, {made.madeBy.name}
+            </span>
+          </span>
+        ))}
       </td>
       <td className="py-2 align-top">
         <Button
@@ -418,10 +441,35 @@ function ComingYearEnds({ coming }: { coming: ComingYearEnd[] }) {
                       {shortDayText(forecast.lastDay)}
                     </td>
                     <td className={td}>{leftCell(forecast.left, unit)}</td>
-                    <td className={cn(td, "font-medium")}>
-                      {forecast.carried === 0
-                        ? "0"
-                        : signedText(forecast.carried, unit)}
+                    <td className={cn(td, "whitespace-nowrap")}>
+                      <span className="font-medium">
+                        {forecast.carried === 0
+                          ? "0"
+                          : signedText(forecast.carried, unit)}
+                      </span>
+                      {forecast.tiers?.map(({ tier, carried, expiryDate }) => (
+                        <span key={tier} className="block">
+                          <span className="font-medium">
+                            {carried === 0 ? "0" : signedText(carried, unit)}
+                          </span>{" "}
+                          <span className="text-xs text-muted-foreground">
+                            {tier === 1 ? "first" : "second"} Tier,{" "}
+                            {expiryDate === null
+                              ? "for good"
+                              : `to ${shortDayText(expiryDate)}`}
+                          </span>
+                        </span>
+                      ))}
+                      {(forecast.passing ?? 0) > 0 && (
+                        <span className="block">
+                          <span className="font-medium">
+                            {signedText(forecast.passing!, unit)}
+                          </span>{" "}
+                          <span className="text-xs text-muted-foreground">
+                            carried, passing through
+                          </span>
+                        </span>
+                      )}
                     </td>
                     <td className={cn(td, "whitespace-nowrap")}>
                       {forecast.lapse > 0

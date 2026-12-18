@@ -125,8 +125,7 @@ const annual = (
   protectedBy: Protector[] = [],
 ): TypeSettings => {
   const carryOver: CarryOverRule = {
-    cap: 5,
-    expiryMonths,
+    tiers: [{ cap: 5, expiryMonths }],
     deficitCarries: false,
     protectedBy,
   };

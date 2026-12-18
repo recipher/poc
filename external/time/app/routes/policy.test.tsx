@@ -422,8 +422,7 @@ describe("a Type's carry-over rule in the grid", () => {
       country.id,
       type.id,
       perYear(25, {
-        cap: 5,
-        expiryMonths: 3,
+        tiers: [{ cap: 5, expiryMonths: 3 }],
         deficitCarries: true,
         protectedBy: [],
       }),
@@ -454,9 +453,8 @@ describe("a Type's carry-over rule in the grid", () => {
   it("starts as the Policy's own in its dialog, not the layer above's, so changing the Allowance keeps it", async () => {
     const type = await offered("Own-rule leave");
     const country = await addedPolicy("TJ");
-    const rule = {
-      cap: 5,
-      expiryMonths: 3,
+    const rule: CarryOverRule = {
+      tiers: [{ cap: 5, expiryMonths: 3 }],
       deficitCarries: false,
       protectedBy: [],
     };
@@ -489,6 +487,222 @@ describe("a Type's carry-over rule in the grid", () => {
     ).toBeVisible();
   });
 
+  it("carries with no limit, for up to 60 months, as the cell and the Changes say", async () => {
+    const type = await offered("Boundless leave");
+    await addedPolicy("IT");
+    open("/policies/IT");
+
+    fireEvent.click(
+      await (
+        await grid("Italy")
+      ).findByRole("button", { name: /^Boundless leave: / }),
+    );
+    const form = await dialog();
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Unused days carry over" }),
+    );
+    fireEvent.click(form.getByRole("checkbox", { name: "No limit" }));
+    expect(
+      form.queryByRole("spinbutton", { name: "Most days carried over" }),
+    ).toBeNull();
+    await chooseOption(form, "Carried days last", "For 18 months");
+    expect(
+      form.getByText(
+        "A Worker with 7 days left when the Leave year ends takes 7 into the next, to use in its first 18 months. One who is 2 days over starts the next afresh.",
+      ),
+    ).toBeVisible();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    const set = await (
+      await grid("Italy")
+    ).findByRole("button", {
+      name: "Boundless leave: 25 days a year, approval in advance, no backdating, no limit carries over, for 18 months",
+    });
+    expect(set).toHaveTextContent("No limit carries over, for 18 months");
+    expect(
+      (await policies.policyAt("IT", null))?.entries[type.id],
+    ).toMatchObject({
+      counting: {
+        carryOver: { tiers: [{ cap: "unlimited", expiryMonths: 18 }] },
+      },
+    });
+
+    fireEvent.click(set);
+    const again = await dialog();
+    expect(again.getByRole("checkbox", { name: "No limit" })).toBeChecked();
+    await chooseOption(again, "Carried days last", "For 60 months");
+    fireEvent.click(again.getByRole("button", { name: "Save" }));
+    expect(
+      await (
+        await grid("Italy")
+      ).findByRole("button", {
+        name: /no limit carries over, for 60 months$/,
+      }),
+    ).toBeVisible();
+
+    open("/policies/IT?view=changes");
+    const [edited] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(edited).toHaveTextContent(
+      "Boundless leave25 days a year, approval in advance, no backdating, no limit carries over, for 18 months → 25 days a year, approval in advance, no backdating, no limit carries over, for 60 months",
+    );
+  });
+
+  it("takes a second Tier lasting longer than the first, as the cell, the dialog and the Changes say, and removes it", async () => {
+    const type = await offered("Two-tier leave");
+    await addedPolicy("NL");
+    open("/policies/NL");
+
+    fireEvent.click(
+      await (
+        await grid("Netherlands")
+      ).findByRole("button", { name: /^Two-tier leave: / }),
+    );
+    const form = await dialog();
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Unused days carry over" }),
+    );
+    fireEvent.change(
+      form.getByRole("spinbutton", { name: "Most days carried over" }),
+      { target: { value: "20" } },
+    );
+    await chooseOption(form, "Carried days last", "For 6 months");
+    fireEvent.click(form.getByRole("button", { name: "Add a second Tier" }));
+    expect(
+      form.queryByRole("button", { name: "Add a second Tier" }),
+    ).toBeNull();
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "No limit in the second Tier" }),
+    );
+    await chooseOption(form, "Second Tier’s days last", "For 60 months");
+    expect(
+      form.getByText(
+        "A Worker with 7 days left when the Leave year ends takes 7 into the next, to use in its first 60 months. One who is 2 days over starts the next afresh.",
+      ),
+    ).toBeVisible();
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    const set = await (
+      await grid("Netherlands")
+    ).findByRole("button", {
+      name: "Two-tier leave: 25 days a year, approval in advance, no backdating, up to 20 days for 6 months, then no limit for 60 months",
+    });
+    expect(set).toHaveTextContent(
+      "Up to 20 days for 6 months · then no limit for 60 months",
+    );
+    expect(
+      (await policies.policyAt("NL", null))?.entries[type.id],
+    ).toMatchObject({
+      counting: {
+        carryOver: {
+          tiers: [
+            { cap: 20, expiryMonths: 6 },
+            { cap: "unlimited", expiryMonths: 60 },
+          ],
+        },
+      },
+    });
+
+    fireEvent.click(set);
+    const again = await dialog();
+    expect(
+      again.getByRole("checkbox", { name: "No limit in the second Tier" }),
+    ).toBeChecked();
+    fireEvent.click(again.getByRole("button", { name: "Remove" }));
+    fireEvent.click(again.getByRole("button", { name: "Save" }));
+    expect(
+      await (
+        await grid("Netherlands")
+      ).findByRole("button", {
+        name: "Two-tier leave: 25 days a year, approval in advance, no backdating, up to 20 days carry over, for 6 months",
+      }),
+    ).toBeVisible();
+    expect(
+      (await policies.policyAt("NL", null))?.entries[type.id],
+    ).toMatchObject({
+      counting: { carryOver: { tiers: [{ cap: 20, expiryMonths: 6 }] } },
+    });
+    expect(
+      (await policies.policyAt("NL", null))?.entries[type.id],
+    ).not.toHaveProperty("counting.carryOver.tiers.1");
+
+    open("/policies/NL?view=changes");
+    const [removed, added] = within(
+      await screen.findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    expect(removed).toHaveTextContent(
+      "Two-tier leave25 days a year, approval in advance, no backdating, up to 20 days for 6 months, then no limit for 60 months → 25 days a year, approval in advance, no backdating, up to 20 days carry over, for 6 months",
+    );
+    expect(added).toHaveTextContent(
+      "Not set here → 25 days a year, approval in advance, no backdating, up to 20 days for 6 months, then no limit for 60 months",
+    );
+  });
+
+  it("refuses a second Tier that lasts no longer than the first, saving nothing", async () => {
+    const type = await offered("Short second leave");
+    await addedPolicy("DK");
+    open("/policies/DK");
+
+    fireEvent.click(
+      await (
+        await grid("Denmark")
+      ).findByRole("button", { name: /^Short second leave: / }),
+    );
+    const form = await dialog();
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Unused days carry over" }),
+    );
+    await chooseOption(form, "Carried days last", "For 6 months");
+    fireEvent.click(form.getByRole("button", { name: "Add a second Tier" }));
+    fireEvent.change(
+      form.getByRole("spinbutton", {
+        name: "Most days carried over in the second Tier",
+      }),
+      { target: { value: "5" } },
+    );
+    await chooseOption(form, "Second Tier’s days last", "For 6 months");
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await form.findByText(
+        "Make the second Tier last longer than the first: its days are filled first",
+      ),
+    ).toBeVisible();
+    expect((await policies.policyAt("DK", null))?.entries[type.id]).toBe(
+      undefined,
+    );
+  });
+
+  it("refuses an expiry beyond 60 months with a field error, saving nothing", async () => {
+    const type = await offered("Long-kept leave");
+    await addedPolicy("AT");
+    open("/policies/AT");
+
+    fireEvent.click(
+      await (
+        await grid("Austria")
+      ).findByRole("button", { name: /^Long-kept leave: / }),
+    );
+    const form = await dialog();
+    fireEvent.click(
+      form.getByRole("checkbox", { name: "Unused days carry over" }),
+    );
+    // As a tampered form would send it: the list offers no more than 60.
+    const expiry = document.querySelector<HTMLInputElement>(
+      'input[name="carryOverExpiry"]',
+    )!;
+    expiry.value = "61";
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await form.findByText(/^Choose how long carried days last/),
+    ).toBeVisible();
+    expect((await policies.policyAt("AT", null))?.entries[type.id]).toBe(
+      undefined,
+    );
+  });
+
   it("is said in the Policy's Changes, as part of the Type's settings", async () => {
     const type = await offered("Recorded leave");
     const policy = await addedPolicy("UG");
@@ -496,8 +710,7 @@ describe("a Type's carry-over rule in the grid", () => {
       policy.id,
       type.id,
       perYear(25, {
-        cap: 2,
-        expiryMonths: null,
+        tiers: [{ cap: 2, expiryMonths: null }],
         deficitCarries: false,
         protectedBy: [],
       }),
@@ -575,8 +788,7 @@ describe("a Type's Protected days", () => {
     const type = await offered(
       "Kept leave",
       perYear(28, {
-        cap: 5,
-        expiryMonths: 3,
+        tiers: [{ cap: 5, expiryMonths: 3 }],
         deficitCarries: false,
         protectedBy: [],
       }),
@@ -618,8 +830,7 @@ describe("a Type's Protected days", () => {
     const policy = await policies.policyAt("RW", null);
     expect(policy?.entries[type.id]).toEqual(
       perYear(28, {
-        cap: 5,
-        expiryMonths: 3,
+        tiers: [{ cap: 5, expiryMonths: 3 }],
         deficitCarries: false,
         protectedBy: [
           { typeId: maternity.id, expiryMonths: 12 },
@@ -917,8 +1128,7 @@ describe("a Type counted per Arrival", () => {
     const type = await offered(
       "Replaced leave",
       perYear(25, {
-        cap: 5,
-        expiryMonths: 3,
+        tiers: [{ cap: 5, expiryMonths: 3 }],
         deficitCarries: false,
         protectedBy: [],
       }),
@@ -1635,7 +1845,7 @@ describe("a Type's unit", () => {
   it("restates the Default's own Allowance and Carry-over cap in an amber box when its unit changes", async () => {
     await offered(
       "Default restated leave",
-      perYear(20, { ...noCarryOver, cap: 4, expiryMonths: 3 }),
+      perYear(20, { ...noCarryOver, tiers: [{ cap: 4, expiryMonths: 3 }] }),
     );
     open("/policies/default");
 
@@ -1665,7 +1875,7 @@ describe("a Type's unit", () => {
   it("restates the Allowance and Carry-over cap in an amber box where it differs from the layers above, refusing to save until both are given", async () => {
     await offered(
       "Restated leave",
-      perYear(25, { ...noCarryOver, cap: 5, expiryMonths: 3 }),
+      perYear(25, { ...noCarryOver, tiers: [{ cap: 5, expiryMonths: 3 }] }),
     );
     const policy = await addedPolicy("FO");
     await policies.setStandardDay(policy.id, 450, "2026-06-15");
@@ -1720,6 +1930,55 @@ describe("a Type's unit", () => {
     });
     expect(set).toHaveTextContent("187h 30m a year");
     expect(set).toHaveTextContent("Up to 37h 30m carry over, for 3 months");
+  });
+
+  it("has a layer counting in another unit state each of its Tiers' caps", async () => {
+    await offered(
+      "Restated tiers",
+      perYear(25, {
+        ...noCarryOver,
+        tiers: [
+          { cap: 20, expiryMonths: 6 },
+          { cap: 5, expiryMonths: 60 },
+        ],
+      }),
+    );
+    await addedPolicy("BG");
+    open("/policies/BG");
+
+    fireEvent.click(await typeButton("Bulgaria", "Restated tiers"));
+    const form = await dialog();
+    fireEvent.click(form.getByRole("radio", { name: /^Hours/ }));
+    const secondCap = form.getByRole("spinbutton", {
+      name: "Most carried over in the second Tier, hours",
+    });
+    expect(secondCap).toHaveValue(null);
+    fireEvent.change(
+      form.getByRole("spinbutton", { name: "Allowance, hours" }),
+      { target: { value: "200" } },
+    );
+    fireEvent.change(
+      form.getByRole("spinbutton", { name: "Most carried over, hours" }),
+      { target: { value: "160" } },
+    );
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+
+    expect(
+      await form.findByText(
+        /^Give the most carried over in whole hours and minutes/,
+      ),
+    ).toBeVisible();
+    expect((await policies.policyAt("BG", null))?.entries).toEqual({});
+
+    fireEvent.change(secondCap, { target: { value: "40" } });
+    fireEvent.click(form.getByRole("button", { name: "Save" }));
+    expect(
+      await (
+        await grid("Bulgaria")
+      ).findByRole("button", {
+        name: "Restated tiers: 200h a year, approval in advance, no backdating, up to 160h for 6 months, then up to 40h for 60 months",
+      }),
+    ).toBeVisible();
   });
 
   it("goes back to the layer above's amounts when its unit is chosen again", async () => {

@@ -4,6 +4,7 @@ import type { PolicyFormResult } from "../lib/policy-forms";
 import { requireAdministratorToWrite } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
 import { hoursAndMinutesOf, weeksAndDaysOf } from "../lib/units";
+import { extendedPartOf } from "./carry-over-extensions.server";
 import { entitlementsDataContext } from "./entitlements.server";
 import { formValues } from "./policy-actions.server";
 
@@ -34,6 +35,66 @@ export const arrivalAdjustmentMessages = {
   arrivalNotFound: "That Arrival has fixed no such setting",
   beforePolicyClose: "That would close the Window before the Policy does",
 } as const;
+
+/** What the Adjustment dialog's extension says of each field it refuses. */
+export const extensionMessages = {
+  nothing: "Whole weeks and days, more than none",
+  noReason: adjustmentMessages.reason,
+  notFound: "That Carry-over or its days aren’t there any more",
+  noUseBy: "Those days are kept for good: there’s no date to extend",
+  yearClosed:
+    "That Leave year has ended and its Carry-over is fixed: it takes no extensions",
+} as const;
+
+/**
+ * Extends a part of a Carry-over's use-by date, as the Adjustment
+ * dialog's extension sends it (ADR 0088), answered as the other
+ * Adjustments are.
+ */
+async function extensionAction(
+  context: Readonly<RouterContextProvider>,
+  values: Record<string, string>,
+) {
+  const { intent = "", workerId, typeId, carryOverId, line = "" } = values;
+  const part = extendedPartOf(line);
+  if (!workerId || !typeId || !carryOverId || !part) {
+    throw data(null, { status: 400 });
+  }
+  const refused = (errors: Partial<Record<string, string>>) =>
+    data({ intent, errors, values } satisfies PolicyFormResult, {
+      status: 400,
+    });
+  const extensionDays = weeksAndDaysOf(
+    values.extensionWeeks,
+    values.extensionDays,
+    true,
+  );
+  const errors: Partial<Record<string, string>> = {};
+  const nothing = extensionDays === undefined || extensionDays < 1;
+  if (nothing) errors.extension = extensionMessages.nothing;
+  if ((values.reason ?? "").trim() === "") {
+    errors.reason = extensionMessages.noReason;
+  }
+  if (extensionDays === undefined || extensionDays < 1 || errors.reason) {
+    return refused(errors);
+  }
+  const made = await context.get(entitlementsDataContext).extendCarryOver({
+    workerId,
+    typeId,
+    carryOverId,
+    part,
+    extensionDays,
+    reason: values.reason!,
+  });
+  if (made.ok) return { intent, ok: true } satisfies PolicyFormResult;
+  if (made.failure === "nothing") {
+    return refused({ extension: extensionMessages.nothing });
+  }
+  if (made.failure === "noReason") {
+    return refused({ reason: extensionMessages.noReason });
+  }
+  return refused({ form: extensionMessages[made.failure] });
+}
 
 /**
  * Makes the Adjustment to an Arrival the Entitlements tab's dialog sends,
@@ -135,6 +196,9 @@ export async function adjustmentAction(
   const values = await formValues(request);
   if (values.intent === "add-arrival-adjustment") {
     return arrivalAdjustmentAction(context, values);
+  }
+  if (values.intent === "extend-carry-over") {
+    return extensionAction(context, values);
   }
   const { intent = "", workerId, typeId, leaveYear, reason = "" } = values;
   if (

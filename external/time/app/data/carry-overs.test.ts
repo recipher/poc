@@ -72,9 +72,8 @@ const notCounting: TypeSettings = {
   backdating: "none",
   counting: doesNotCount,
 };
-const fiveForThreeMonths = {
-  cap: 5,
-  expiryMonths: 3,
+const fiveForThreeMonths: CarryOverRule = {
+  tiers: [{ cap: 5, expiryMonths: 3 }],
   deficitCarries: false,
   protectedBy: [],
 };
@@ -116,6 +115,14 @@ async function asks(
 }
 
 /** The Worker's Carry-overs, by Type. */
+/** A Carry-over's deficit and old days carried, as they're stored. */
+const storedDeficit = (id: string) =>
+  owner
+    .selectFrom("carryOvers")
+    .select(["days", "deficit"])
+    .where("id", "=", id)
+    .executeTakeFirst();
+
 async function carryOversOf(workerId: string) {
   const carried = await readCarryOvers(db, [workerId]);
   return new Map(carried.map((carryOver) => [carryOver.typeId, carryOver]));
@@ -142,8 +149,7 @@ beforeAll(async () => {
     netherlands,
     annual.id,
     settings(2, {
-      cap: null,
-      expiryMonths: null,
+      tiers: [{ cap: null, expiryMonths: null }],
       deficitCarries: true,
       protectedBy: [],
     }),
@@ -216,17 +222,21 @@ describe("Making the missing Carry-overs", () => {
   });
 
   it("writes a deficit off where the Policy doesn't carry one", async () => {
-    expect((await carryOversOf(oliver.id)).get(lieu.id)).toMatchObject({
-      leftOver: -1,
-      days: 0,
+    const carryOver = (await carryOversOf(oliver.id)).get(lieu.id)!;
+
+    expect(carryOver).toMatchObject({ leftOver: -1, days: 0 });
+    expect(await storedDeficit(carryOver.id)).toEqual({
+      days: "0.0",
+      deficit: "0.0",
     });
   });
 
-  it("carries a deficit in full where the Policy carries one", async () => {
-    expect((await carryOversOf(sanne.id)).get(annual.id)).toMatchObject({
+  it("carries a deficit in full where the Policy carries one, in its own column and the old days both", async () => {
+    const carryOver = (await carryOversOf(sanne.id)).get(annual.id)!;
+
+    expect(carryOver).toMatchObject({
       rule: {
-        cap: null,
-        expiryMonths: null,
+        tiers: [{ cap: null, expiryMonths: null }],
         deficitCarries: true,
         protectedBy: [],
       },
@@ -234,14 +244,20 @@ describe("Making the missing Carry-overs", () => {
       leftOver: -1,
       days: -1,
     });
+    // The old days for the server a deploy behind (ADR 0012).
+    expect(await storedDeficit(carryOver.id)).toEqual({
+      days: "-1.0",
+      deficit: "-1.0",
+    });
   });
 
-  it("doesn't pro-rate the cap for a part-year Worker", async () => {
-    // From 13 April: 263 of 365 days of 25 is 18.5, of which 5 carry.
+  it("pro-rates the cap for a part-year Worker by the share of the year employed", async () => {
+    // From 13 April: 263 of 365 days of 25 is 18.5, and of the cap of 5
+    // is 3.6, rounded up to 4 carrying (ADR 0088).
     expect((await carryOversOf(moussa.id)).get(annual.id)).toMatchObject({
       allowance: 25,
       leftOver: 18.5,
-      days: 5,
+      days: 4,
     });
   });
 
@@ -395,7 +411,7 @@ describe("The carry_overs table", () => {
     await expect(insert({ cap: null, days: 0 })).rejects.toThrow(
       /carry_overs_rule_check/,
     );
-    await expect(insert({ expiryMonths: 12 })).rejects.toThrow(
+    await expect(insert({ expiryMonths: 61 })).rejects.toThrow(
       /carry_overs_expiry_months_check/,
     );
     await expect(insert({ cap: 0.25, days: 0.25 })).rejects.toThrow(
@@ -419,6 +435,9 @@ describe("The carry_overs table", () => {
     await expect(insert({ leftOver: 2.25, days: 2.25 })).rejects.toThrow(
       /carry_overs_(left_over|days)_check/,
     );
+    await expect(
+      insert({ leftOver: -2, days: -2, deficitCarries: true, deficit: -1 }),
+    ).rejects.toThrow(/carry_overs_deficit_carries_check/);
     // 7 left, the cap of 5 pro-rated to 3.
     await insert({ id: "01KH00000000000000000000C8", leftOver: 7, days: 3 });
     await owner

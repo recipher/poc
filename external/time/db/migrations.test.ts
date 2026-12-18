@@ -5,6 +5,7 @@ import { testDb } from "@poc/db/testing";
 import { sql, type Kysely } from "kysely";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
+import type { TierNumber } from "../app/lib/policies.ts";
 import { migrations } from "./migrations/index.ts";
 import type { DB } from "./types.ts";
 
@@ -690,5 +691,999 @@ describe("a Policy's Full-time week and Pro-rate setting", () => {
     for (const { country, counts, proRate } of types) {
       expect(proRate).toBe(country === null && counts ? true : null);
     }
+  });
+});
+
+describe("a carry-over rule's Tiers", () => {
+  const tiers = migrations["2026123200_add_carry_over_tiers"]!;
+  const policyId = "01KH00000000000000000000P2";
+  const daysId = "01KH00000000000000000000T4";
+  const hoursId = "01KH00000000000000000000T5";
+  const noneId = "01KH00000000000000000000T6";
+  const notCountingId = "01KH00000000000000000000T7";
+  const workerId = "a-tiered-worker";
+
+  /** The Policy's Tiers, as they're stored. */
+  const policyTiers = async () =>
+    (
+      await sql<Record<string, unknown>>`
+        select type_id, tier, cap, cap_minutes, expiry_months
+        from policy_type_tiers where policy_id = ${policyId}
+        order by type_id, tier
+      `.execute(owner)
+    ).rows;
+
+  /** The Worker's Carry-overs' Tier parts, as they're stored. */
+  const tierParts = async () =>
+    (
+      await sql<Record<string, unknown>>`
+        select carry_over_id, tier, cap, cap_minutes, expiry_months,
+          to_char(use_by, 'YYYY-MM-DD') as use_by, unit, days, minutes,
+          reminded_at is not null as reminded
+        from carry_over_tier_parts
+        order by carry_over_id, tier
+      `.execute(owner)
+    ).rows;
+
+  /** A Carry-over as the server a deploy behind writes it, changed by `row`. */
+  const carryOver = (id: string, row: Record<string, unknown>) =>
+    owner
+      .insertInto("carryOvers")
+      .values({
+        id,
+        workerId,
+        typeId: daysId,
+        yearFirstDay: "2026-01-01",
+        yearLastDay: "2026-12-31",
+        anchor: "2027-01-01",
+        cap: 5,
+        expiryMonths: 3,
+        deficitCarries: false,
+        allowance: 25,
+        leftOver: 7,
+        days: 5,
+        ...row,
+      })
+      .execute();
+
+  // As before the expand, when the server a deploy behind wrote the rule
+  // and the days carried in their old columns alone; the expand runs again
+  // after each test, as a deploy would.
+  beforeEach(async () => {
+    await tiers.down!(owner);
+    await sql`truncate carry_over_protected_days, carry_overs cascade`.execute(
+      owner,
+    );
+    await sql`delete from policy_types where policy_id = ${policyId}`.execute(
+      owner,
+    );
+    await owner
+      .insertInto("types")
+      .values(
+        [daysId, hoursId, noneId, notCountingId].map((id, index) => ({
+          id,
+          name: `Tiered leave ${index}`,
+          family: "leave" as const,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        })),
+      )
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await owner
+      .insertInto("policies")
+      .values({
+        id: policyId,
+        country: "ZM",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await sql`
+      insert into policy_types (policy_id, type_id, approval, backdating,
+        counts, unit, allowance, allowance_minutes, carry_over_cap,
+        carry_over_cap_minutes, carry_over_expiry_months, carry_over_deficit)
+      values
+        (${policyId}, ${daysId}, true, 'none', true, null, 25, null, 5.5, null,
+          3, true),
+        (${policyId}, ${hoursId}, true, 'none', true, 'hours', null, 11250,
+          null, 300, null, false),
+        (${policyId}, ${noneId}, true, 'none', true, null, 25, null, null, null,
+          null, false),
+        (${policyId}, ${notCountingId}, true, 'none', false, null, null, null,
+          null, null, null, false)
+    `.execute(owner);
+  });
+
+  afterEach(async () => {
+    const { rows } = await sql<{
+      expanded: boolean;
+    }>`select to_regclass('policy_type_tiers') is not null as expanded`.execute(
+      owner,
+    );
+    if (!rows[0]!.expanded) await tiers.up(owner);
+    // And the migrations after it, which the expand run again undid.
+    const noLimit = await sql`
+      select from information_schema.columns
+      where table_name = 'policy_type_tiers' and column_name = 'no_limit'
+    `.execute(owner);
+    if (noLimit.rows.length === 0) {
+      await migrations[
+        "2026123201_let_carry_over_tiers_carry_without_limit"
+      ]!.up(owner);
+    }
+    // Its carry sum, which the expand run again redefined.
+    await migrations["2026123205_let_a_second_tier_carry_beside_the_first"]!.up(
+      owner,
+    );
+  });
+
+  it("backfills every Type's rule as one Tier, its cap and expiry as they were", async () => {
+    await tiers.up(owner);
+
+    expect(await policyTiers()).toEqual([
+      {
+        typeId: daysId,
+        tier: 1,
+        cap: "5.5",
+        capMinutes: null,
+        expiryMonths: 3,
+      },
+      {
+        typeId: hoursId,
+        tier: 1,
+        cap: null,
+        capMinutes: 300,
+        expiryMonths: null,
+      },
+      {
+        typeId: noneId,
+        tier: 1,
+        cap: null,
+        capMinutes: null,
+        expiryMonths: null,
+      },
+    ]);
+  });
+
+  it("backfills every Carry-over's days carried as one Tier part, with its use-by date and reminded mark", async () => {
+    await carryOver("01KH00000000000000000000C2", {
+      remindedAt: sql`now()`,
+      expiryMonths: 1,
+      anchor: "2027-01-31",
+      yearFirstDay: "2026-01-31",
+      yearLastDay: "2027-01-30",
+    });
+    await carryOver("01KH00000000000000000000C3", {
+      deficitCarries: true,
+      leftOver: -2,
+      days: -2,
+    });
+    await carryOver("01KH00000000000000000000C4", {
+      typeId: hoursId,
+      unit: "hours",
+      cap: null,
+      expiryMonths: null,
+      allowance: null,
+      leftOver: null,
+      days: null,
+      protectedDays: null,
+      capMinutes: 300,
+      allowanceMinutes: 11250,
+      leftOverMinutes: 600,
+      minutes: 300,
+      protectedMinutes: 0,
+    });
+
+    await tiers.up(owner);
+
+    expect(await tierParts()).toEqual([
+      {
+        carryOverId: "01KH00000000000000000000C2",
+        tier: 1,
+        cap: "5.0",
+        capMinutes: null,
+        expiryMonths: 1,
+        // 31 January and a month, clamped to February's last day, less a day.
+        useBy: "2027-02-27",
+        unit: "days",
+        days: "5.0",
+        minutes: null,
+        reminded: true,
+      },
+      {
+        carryOverId: "01KH00000000000000000000C3",
+        tier: 1,
+        cap: "5.0",
+        capMinutes: null,
+        expiryMonths: 3,
+        useBy: "2027-03-31",
+        unit: "days",
+        // A deficit fills no part.
+        days: "0.0",
+        minutes: null,
+        reminded: false,
+      },
+      {
+        carryOverId: "01KH00000000000000000000C4",
+        tier: 1,
+        cap: null,
+        capMinutes: 300,
+        expiryMonths: null,
+        useBy: null,
+        unit: "hours",
+        days: null,
+        minutes: 300,
+        reminded: false,
+      },
+    ]);
+  });
+
+  it("keeps one Tier in step with the old columns the server a deploy behind writes", async () => {
+    await tiers.up(owner);
+    await sql`
+      update policy_types set carry_over_cap = 8, carry_over_expiry_months = 6
+      where policy_id = ${policyId} and type_id = ${noneId}
+    `.execute(app);
+    await sql`
+      update policy_types set counts = false, allowance = null,
+        carry_over_cap = null, carry_over_expiry_months = null,
+        carry_over_deficit = false
+      where policy_id = ${policyId} and type_id = ${daysId}
+    `.execute(app);
+    await carryOver("01KH00000000000000000000C5", {});
+    await sql`
+      update carry_overs set left_over = 4, days = 4, reminded_at = now()
+      where id = '01KH00000000000000000000C5'
+    `.execute(app);
+
+    expect(await policyTiers()).toEqual([
+      {
+        typeId: hoursId,
+        tier: 1,
+        cap: null,
+        capMinutes: 300,
+        expiryMonths: null,
+      },
+      {
+        typeId: noneId,
+        tier: 1,
+        cap: "8.0",
+        capMinutes: null,
+        expiryMonths: 6,
+      },
+    ]);
+    expect(await tierParts()).toMatchObject([
+      {
+        carryOverId: "01KH00000000000000000000C5",
+        tier: 1,
+        days: "4.0",
+        useBy: "2027-03-31",
+        reminded: true,
+      },
+    ]);
+  });
+
+  it("refuses a Tier part over its cap, or Tier parts that aren't the days carried", async () => {
+    await tiers.up(owner);
+    await carryOver("01KH00000000000000000000C6", {});
+
+    await expect(
+      sql`update carry_over_tier_parts set days = 5.5 where carry_over_id = '01KH00000000000000000000C6'`.execute(
+        app,
+      ),
+    ).rejects.toThrow(/carry_over_tier_parts_within_cap_check/);
+    await expect(
+      sql`update carry_over_tier_parts set days = 4 where carry_over_id = '01KH00000000000000000000C6'`.execute(
+        app,
+      ),
+    ).rejects.toThrow(/carry_over_tier_parts_carry_sum_check/);
+  });
+
+  it("holds a Tier part's days within its cap as pro-rated, where it was worked out", async () => {
+    await tiers.up(owner);
+    await carryOver("01KH00000000000000000000C7", {});
+
+    await expect(
+      sql`update carry_over_tier_parts set pro_rated_cap = 4.5 where carry_over_id = '01KH00000000000000000000C7'`.execute(
+        app,
+      ),
+    ).rejects.toThrow(/carry_over_tier_parts_within_cap_check/);
+    await sql`update carry_over_tier_parts set pro_rated_cap = 5 where carry_over_id = '01KH00000000000000000000C7'`.execute(
+      app,
+    );
+  });
+});
+
+describe("a Tier with no limit, lasting up to 60 months", () => {
+  const policyId = "01KH00000000000000000000P3";
+  const daysId = "01KH00000000000000000000T8";
+  const hoursId = "01KH00000000000000000000T9";
+
+  /** The Policy's Tiers, as they're stored. */
+  const policyTiers = async () =>
+    (
+      await sql<Record<string, unknown>>`
+        select type_id, cap, cap_minutes, no_limit, expiry_months
+        from policy_type_tiers where policy_id = ${policyId}
+        order by type_id
+      `.execute(owner)
+    ).rows;
+
+  beforeEach(async () => {
+    await sql`truncate carry_over_protected_days, carry_overs cascade`.execute(
+      owner,
+    );
+    await sql`delete from policy_types where policy_id = ${policyId}`.execute(
+      owner,
+    );
+    await owner
+      .insertInto("types")
+      .values(
+        [daysId, hoursId].map((id, index) => ({
+          id,
+          name: `Boundless leave ${index}`,
+          family: "leave" as const,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        })),
+      )
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await owner
+      .insertInto("policies")
+      .values({
+        id: policyId,
+        country: "NA",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  it("is read from the most the old cap columns hold, which carries everything, for up to 60 months", async () => {
+    // As the server a deploy behind writes it: the old columns alone.
+    await sql`
+      insert into policy_types (policy_id, type_id, approval, backdating,
+        counts, unit, allowance, allowance_minutes, carry_over_cap,
+        carry_over_cap_minutes, carry_over_expiry_months, carry_over_deficit)
+      values
+        (${policyId}, ${daysId}, true, 'none', true, null, 25, null, 999.5,
+          null, 60, false),
+        (${policyId}, ${hoursId}, true, 'none', true, 'hours', null, 11250,
+          null, 2147483647, 18, false)
+    `.execute(owner);
+
+    expect(await policyTiers()).toEqual([
+      {
+        typeId: daysId,
+        cap: null,
+        capMinutes: null,
+        noLimit: true,
+        expiryMonths: 60,
+      },
+      {
+        typeId: hoursId,
+        cap: null,
+        capMinutes: null,
+        noLimit: true,
+        expiryMonths: 18,
+      },
+    ]);
+    await expect(
+      sql`update policy_types set carry_over_expiry_months = 61
+        where policy_id = ${policyId} and type_id = ${daysId}`.execute(owner),
+    ).rejects.toThrow(/policy_types_carry_over_expiry_months_check/);
+  });
+
+  it("keeps a Carry-over's Tier part with no limit, holding everything carried until its use-by", async () => {
+    await sql`
+      insert into policy_types (policy_id, type_id, approval, backdating,
+        counts, allowance, carry_over_cap, carry_over_expiry_months,
+        carry_over_deficit)
+      values (${policyId}, ${daysId}, true, 'none', true, 25, 999.5, 18, false)
+    `.execute(owner);
+    await owner
+      .insertInto("carryOvers")
+      .values({
+        id: "01KH00000000000000000000C9",
+        workerId: "a-boundless-worker",
+        typeId: daysId,
+        yearFirstDay: "2026-01-01",
+        yearLastDay: "2026-12-31",
+        anchor: "2027-01-01",
+        cap: 999.5,
+        expiryMonths: 18,
+        deficitCarries: false,
+        allowance: 25,
+        leftOver: 15,
+        days: 15,
+      })
+      .execute();
+
+    expect(
+      (
+        await sql<Record<string, unknown>>`
+          select cap, no_limit, expiry_months,
+            to_char(use_by, 'YYYY-MM-DD') as use_by, days
+          from carry_over_tier_parts
+        `.execute(owner)
+      ).rows,
+    ).toEqual([
+      {
+        cap: null,
+        noLimit: true,
+        expiryMonths: 18,
+        useBy: "2028-06-30",
+        days: "15.0",
+      },
+    ]);
+    await expect(
+      sql`update carry_over_tier_parts set cap = 5
+        where carry_over_id = '01KH00000000000000000000C9'`.execute(owner),
+    ).rejects.toThrow(/carry_over_tier_parts_no_limit_check/);
+  });
+});
+
+describe("days carried that pass through", () => {
+  const passThrough = migrations["2026123203_let_carried_days_pass_through"]!;
+  const annualId = "01KH00000000000000000000TA";
+  const sicknessId = "01KH00000000000000000000TB";
+  const workerId = "a-passing-worker";
+  const into = (year: number) => `01KH000000000000000000C${year - 2020}PT`;
+
+  /** The Worker's Carry-over into the Leave year starting in `year`. */
+  const carryOverInto = (year: number) =>
+    owner
+      .insertInto("carryOvers")
+      .values({
+        id: into(year),
+        workerId,
+        typeId: annualId,
+        yearFirstDay: `${year - 1}-01-01`,
+        yearLastDay: `${year - 1}-12-31`,
+        anchor: `${year}-01-01`,
+        cap: 5,
+        expiryMonths: 3,
+        deficitCarries: false,
+        allowance: 25,
+        leftOver: 20,
+        days: 0,
+        protectedDays: 0,
+      })
+      .execute();
+
+  /** A part as the server a deploy behind writes it: no year it came from. */
+  const part = (
+    id: string,
+    year: number,
+    { passing, useBy }: { passing: boolean; useBy: string },
+  ) =>
+    owner
+      .insertInto("carryOverProtectedDays")
+      .values({
+        id,
+        carryOverId: into(year),
+        protectorTypeId: sicknessId,
+        passing,
+        expiryMonths: 18,
+        useBy,
+        ...(passing ? {} : { covered: "2", coveredInWeeks: "0" }),
+        days: "2",
+      })
+      .execute();
+
+  /** Each of the Worker's parts' year it came from, by id. */
+  const carriedFrom = async () =>
+    Object.fromEntries(
+      (
+        await sql<{ id: string; carriedFrom: string }>`
+          select id, to_char(carried_from, 'YYYY-MM-DD') as carried_from
+          from carry_over_protected_days order by id
+        `.execute(owner)
+      ).rows.map(({ id, carriedFrom }) => [id, carriedFrom]),
+    );
+
+  beforeEach(async () => {
+    await sql`truncate carry_over_protected_days, carry_overs cascade`.execute(
+      owner,
+    );
+    await owner
+      .insertInto("types")
+      .values(
+        [annualId, sicknessId].map((id, index) => ({
+          id,
+          name: `Passing leave ${index}`,
+          family: "leave" as const,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        })),
+      )
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    for (const year of [2027, 2028, 2029]) await carryOverInto(year);
+  });
+
+  afterEach(async () => {
+    const { rows } = await sql<{ expanded: boolean }>`
+      select exists (
+        select from information_schema.columns
+        where table_name = 'carry_over_protected_days'
+          and column_name = 'carried_from'
+      ) as expanded
+    `.execute(owner);
+    if (!rows[0]!.expanded) await passThrough.up(owner);
+  });
+
+  it("backfills the year each part's days came from: its own, or passing through, the year it was protected in", async () => {
+    await passThrough.down!(owner);
+    await part("01KH0000000000000000000PA1", 2027, {
+      passing: false,
+      useBy: "2028-06-30",
+    });
+    await part("01KH0000000000000000000PA2", 2028, {
+      passing: true,
+      useBy: "2028-06-30",
+    });
+    await part("01KH0000000000000000000PA3", 2028, {
+      passing: false,
+      useBy: "2029-06-30",
+    });
+    await passThrough.up(owner);
+
+    expect(await carriedFrom()).toEqual({
+      "01KH0000000000000000000PA1": "2026-01-01",
+      "01KH0000000000000000000PA2": "2026-01-01",
+      "01KH0000000000000000000PA3": "2027-01-01",
+    });
+  });
+
+  it("fills the year of a part the server a deploy behind writes", async () => {
+    await part("01KH0000000000000000000PA1", 2027, {
+      passing: false,
+      useBy: "2028-06-30",
+    });
+    await part("01KH0000000000000000000PA2", 2028, {
+      passing: true,
+      useBy: "2028-06-30",
+    });
+    await part("01KH0000000000000000000PA3", 2029, {
+      passing: false,
+      useBy: "2030-06-30",
+    });
+
+    expect(await carriedFrom()).toEqual({
+      "01KH0000000000000000000PA1": "2026-01-01",
+      "01KH0000000000000000000PA2": "2026-01-01",
+      "01KH0000000000000000000PA3": "2028-01-01",
+    });
+  });
+
+  it("holds days carried passing through with no protecting Type, one from each year, but nothing newly protected without one", async () => {
+    const ordinary = (id: string, carriedFrom: string, passing = true) =>
+      app
+        .insertInto("carryOverProtectedDays")
+        .values({
+          id,
+          carryOverId: into(2029),
+          protectorTypeId: null,
+          passing,
+          carriedFrom,
+          expiryMonths: 24,
+          useBy: "2029-12-31",
+          days: "3",
+        })
+        .execute();
+
+    await ordinary("01KH0000000000000000000PA4", "2026-01-01");
+    await ordinary("01KH0000000000000000000PA5", "2027-01-01");
+    await expect(
+      ordinary("01KH0000000000000000000PA6", "2027-01-01"),
+    ).rejects.toThrow(/carry_over_protected_days_part_key/);
+    await expect(
+      ordinary("01KH0000000000000000000PA7", "2028-01-01", false),
+    ).rejects.toThrow(/carry_over_protected_days_(protector|part)_check/);
+  });
+});
+
+describe("a second Tier's part beside the first's", () => {
+  const secondTier =
+    migrations["2026123205_let_a_second_tier_carry_beside_the_first"]!;
+  const typeId = "01KH00000000000000000000T2";
+  const id = "01KH00000000000000000000C2";
+
+  /**
+   * A Carry-over as this server writes one with two Tiers, in a
+   * transaction, so its deferred carry sum is checked: its own columns
+   * Tier 1's, 4 days of the 7 left, as the server a deploy behind reads
+   * them, and a part for each Tier, the second's `second` days, up to 10.
+   */
+  const written = (first: number, second: number) =>
+    app.transaction().execute(async (trx) => {
+      await trx
+        .insertInto("carryOvers")
+        .values({
+          id,
+          workerId: "a-two-tier-worker",
+          typeId,
+          yearFirstDay: "2026-01-01",
+          yearLastDay: "2026-12-31",
+          anchor: "2027-01-01",
+          cap: 4,
+          expiryMonths: 6,
+          deficitCarries: false,
+          allowance: 25,
+          leftOver: 7,
+          days: 4,
+        })
+        .execute();
+      await trx
+        .insertInto("carryOverTierParts")
+        .values([
+          {
+            carryOverId: id,
+            tier: 1,
+            cap: "4",
+            expiryMonths: 6,
+            useBy: "2027-06-30",
+            days: String(first),
+          },
+          {
+            carryOverId: id,
+            tier: 2,
+            cap: "10",
+            expiryMonths: 60,
+            useBy: "2031-12-31",
+            days: String(second),
+          },
+        ])
+        .onConflict((oc) =>
+          oc.columns(["carryOverId", "tier"]).doUpdateSet((eb) => ({
+            days: eb.ref("excluded.days"),
+          })),
+        )
+        .execute();
+    });
+
+  beforeEach(async () => {
+    await sql`truncate carry_over_protected_days, carry_overs cascade`.execute(
+      owner,
+    );
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Two-tier leave",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  afterEach(async () => {
+    await secondTier.up(owner);
+  });
+
+  it("checks the carry sum against the first Tier's part alone, the old columns holding Tier 1", async () => {
+    await written(4, 2);
+
+    const { rows } = await sql<{ tier: number; days: string }>`
+      select tier, days from carry_over_tier_parts order by tier
+    `.execute(owner);
+    expect(rows).toEqual([
+      { tier: 1, days: "4.0" },
+      { tier: 2, days: "2.0" },
+    ]);
+  });
+
+  it("refuses a first Tier's part that doesn't hold the Carry-over's days", async () => {
+    await expect(written(3, 2)).rejects.toThrow(
+      /carry_over_tier_parts_carry_sum_check/,
+    );
+  });
+
+  it("refuses Tier parts that together hold more than was left", async () => {
+    // 4 and 4 of the 7 left.
+    await expect(written(4, 4)).rejects.toThrow(
+      /carry_over_tier_parts_carry_sum_check/,
+    );
+  });
+
+  it("checks every part again when it's undone", async () => {
+    await secondTier.down!(owner);
+
+    await expect(written(4, 2)).rejects.toThrow(
+      /carry_over_tier_parts_carry_sum_check/,
+    );
+  });
+});
+
+describe("the Tier migrations run in one transaction", () => {
+  it("backfills Carry-overs' Tier parts and goes on altering their table, as the migrator runs them", async () => {
+    const tiers = migrations["2026123200_add_carry_over_tiers"]!;
+    const noLimit =
+      migrations["2026123201_let_carry_over_tiers_carry_without_limit"]!;
+    const typeId = "01KH00000000000000000000TC";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Transacted leave",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await sql`truncate carry_over_protected_days, carry_overs cascade`.execute(
+      owner,
+    );
+    // Nothing the expiries and caps before them couldn't hold.
+    await sql`delete from policy_types
+      where carry_over_expiry_months > 11 or carry_over_cap = 999.5
+        or carry_over_cap_minutes = 2147483647`.execute(owner);
+    await sql`truncate policy_type_tiers`.execute(owner);
+    await noLimit.down!(owner);
+    await tiers.down!(owner);
+    await owner
+      .insertInto("carryOvers")
+      .values({
+        id: "01KH00000000000000000000CT",
+        workerId: "a-transacted-worker",
+        typeId,
+        yearFirstDay: "2026-01-01",
+        yearLastDay: "2026-12-31",
+        anchor: "2027-01-01",
+        cap: 5,
+        expiryMonths: 3,
+        deficitCarries: false,
+        allowance: 25,
+        leftOver: 7,
+        days: 5,
+      })
+      .execute();
+
+    await owner.transaction().execute(async (trx) => {
+      await tiers.up(trx);
+      await noLimit.up(trx);
+      await migrations[
+        "2026123205_let_a_second_tier_carry_beside_the_first"
+      ]!.up(trx);
+    });
+
+    const { rows } = await sql<{ days: string }>`
+      select days from carry_over_tier_parts
+    `.execute(owner);
+    expect(rows).toEqual([{ days: "5.0" }]);
+  });
+});
+
+describe("an extension of a part of a Carry-over's use-by date", () => {
+  const extensions = migrations["2026123206_create_carry_over_extensions"]!;
+  const carryOverId = "01KH00000000000000000000EX";
+
+  beforeEach(async () => {
+    await extensions.down!(owner);
+    await extensions.up(owner);
+    const typeId = "01KH00000000000000000000TE";
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Extended leave",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+    await owner
+      .deleteFrom("carryOvers")
+      .where("id", "=", carryOverId)
+      .execute();
+    await owner
+      .insertInto("carryOvers")
+      .values({
+        id: carryOverId,
+        workerId: "an-extended-worker",
+        typeId,
+        yearFirstDay: "2026-01-01",
+        yearLastDay: "2026-12-31",
+        anchor: "2027-01-01",
+        cap: 5,
+        expiryMonths: 6,
+        deficitCarries: false,
+        allowance: 25,
+        leftOver: 7,
+        days: 5,
+      })
+      .execute();
+  });
+
+  /** An extension of the Carry-over, as `values` say. */
+  const extension = (values: { tier?: TierNumber; partId?: string }) => ({
+    id: "01KH0000000000000000000EX1",
+    carryOverId,
+    extensionDays: 56,
+    reason: "Karenz",
+    madeBy: SYSTEM,
+    ...values,
+  });
+
+  it("is of a Tier's part or another part, never both or neither", async () => {
+    await expect(
+      owner.insertInto("carryOverExtensions").values(extension({})).execute(),
+    ).rejects.toThrow(/carry_over_extensions_part_check/);
+    await owner
+      .insertInto("carryOverExtensions")
+      .values(extension({ tier: 1 }))
+      .execute();
+  });
+
+  it("only ever extends", async () => {
+    await expect(
+      owner
+        .insertInto("carryOverExtensions")
+        .values({ ...extension({ tier: 1 }), extensionDays: -7 })
+        .execute(),
+    ).rejects.toThrow(/carry_over_extensions_extension_days_check/);
+  });
+
+  it("is never changed, and goes with its Carry-over", async () => {
+    await owner
+      .insertInto("carryOverExtensions")
+      .values(extension({ tier: 1 }))
+      .execute();
+
+    await expect(
+      owner
+        .updateTable("carryOverExtensions")
+        .set({ extensionDays: 7 })
+        .execute(),
+    ).rejects.toThrow(/never changed/);
+    await owner
+      .deleteFrom("carryOvers")
+      .where("id", "=", carryOverId)
+      .execute();
+    expect(
+      await owner.selectFrom("carryOverExtensions").selectAll().execute(),
+    ).toEqual([]);
+  });
+});
+
+describe("a Carry-over's deficit, in its own column", () => {
+  const deficit = migrations["2026123207_add_carry_overs_deficit"]!;
+  const typeId = "01KH00000000000000000000TD";
+  const workerId = "an-overdrawn-worker";
+  const id = "01KH00000000000000000000CD";
+
+  /** A Carry-over in days as the server a deploy behind writes it, changed by `row`. */
+  const writtenBefore = (row: Record<string, unknown>) =>
+    owner
+      .insertInto("carryOvers")
+      .values({
+        id,
+        workerId,
+        typeId,
+        yearFirstDay: "2026-01-01",
+        yearLastDay: "2026-12-31",
+        anchor: "2027-01-01",
+        cap: 5,
+        expiryMonths: 3,
+        deficitCarries: true,
+        allowance: 25,
+        leftOver: 7,
+        days: 5,
+        ...row,
+      })
+      .execute();
+
+  /** The Carry-over's days and deficit, as they're stored. */
+  const stored = async () =>
+    (
+      await sql<Record<string, unknown>>`
+        select days, minutes, deficit, deficit_minutes from carry_overs
+        where id = ${id}
+      `.execute(owner)
+    ).rows[0];
+
+  beforeEach(async () => {
+    await sql`truncate carry_over_protected_days, carry_overs cascade`.execute(
+      owner,
+    );
+    await owner
+      .insertInto("types")
+      .values({
+        id: typeId,
+        name: "Overdrawn leave",
+        family: "leave",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .onConflict((oc) => oc.doNothing())
+      .execute();
+  });
+
+  it("backfills each Carry-over's deficit from its days carried, nothing unless one carried", async () => {
+    await deficit.down!(owner);
+    try {
+      await writtenBefore({ leftOver: -2, days: -2 });
+      await writtenBefore({ id: `${id.slice(0, -1)}E`, workerId: "another" });
+      await writtenBefore({
+        id: `${id.slice(0, -1)}F`,
+        workerId: "a-third",
+        unit: "hours",
+        cap: null,
+        allowance: null,
+        leftOver: null,
+        days: null,
+        protectedDays: null,
+        capMinutes: 300,
+        allowanceMinutes: 11250,
+        leftOverMinutes: -450,
+        minutes: -450,
+        protectedMinutes: 0,
+      });
+    } finally {
+      await deficit.up(owner);
+    }
+
+    const { rows } = await sql<Record<string, unknown>>`
+      select id, deficit, deficit_minutes from carry_overs order by id
+    `.execute(owner);
+    expect(rows).toEqual([
+      { id, deficit: "-2.0", deficitMinutes: null },
+      { id: `${id.slice(0, -1)}E`, deficit: "0.0", deficitMinutes: null },
+      { id: `${id.slice(0, -1)}F`, deficit: null, deficitMinutes: -450 },
+    ]);
+  });
+
+  it("keeps the deficit in step with the days the server a deploy behind writes", async () => {
+    await writtenBefore({});
+    expect(await stored()).toMatchObject({ days: "5.0", deficit: "0.0" });
+
+    await sql`update carry_overs set left_over = -1.5, days = -1.5
+      where id = ${id}`.execute(app);
+    expect(await stored()).toMatchObject({ deficit: "-1.5" });
+
+    await sql`update carry_overs set unit = 'hours', allowance = null,
+        left_over = null, days = null, protected_days = null, cap = null,
+        cap_minutes = 300, allowance_minutes = 11250, left_over_minutes = 60,
+        minutes = 60, protected_minutes = 0
+      where id = ${id}`.execute(app);
+    expect(await stored()).toMatchObject({
+      deficit: null,
+      deficitMinutes: 0,
+    });
+  });
+
+  it("refuses a deficit that isn't all that was left, or that doesn't carry", async () => {
+    await expect(
+      writtenBefore({ leftOver: -2, days: -2, deficit: -1 }),
+    ).rejects.toThrow(/carry_overs_deficit_carries_check/);
+    await expect(
+      writtenBefore({ leftOver: 7, days: 5, deficit: -1 }),
+    ).rejects.toThrow(/carry_overs_deficit_carries_check/);
+    await expect(
+      writtenBefore({
+        deficitCarries: false,
+        leftOver: -2,
+        days: 0,
+        deficit: -2,
+      }),
+    ).rejects.toThrow(/carry_overs_deficit_carries_check/);
+    await expect(
+      writtenBefore({
+        leftOver: -2,
+        days: -2,
+        deficit: -2,
+        deficitMinutes: -2,
+      }),
+    ).rejects.toThrow(/carry_overs_deficit_carries_check/);
+    await writtenBefore({ leftOver: -2, days: -2, deficit: -2 });
   });
 });

@@ -76,7 +76,7 @@ async function carriedInto2026(name: string) {
   return {
     leftOver: carryOver!.leftOver,
     days: carryOver!.days,
-    protectedDays: (carryOver!.protectedDays ?? [])
+    parts: (carryOver!.parts ?? [])
       .filter(({ days }) => days > 0)
       .map(({ protectorName, days, useBy }) => [protectorName, days, useBy]),
   };
@@ -123,8 +123,7 @@ const annual = (
     per: "leaveYear",
     allowance,
     carryOver: {
-      cap: 5,
-      expiryMonths,
+      tiers: [{ cap: 5, expiryMonths }],
       deficitCarries: false,
       protectedBy: Object.entries(protectedBy).map(([name, months]) => ({
         name,
@@ -254,7 +253,7 @@ describe("Time's seeded parental leave", () => {
       expect(await carriedInto2026("Emily Carter")).toEqual({
         leftOver: 18,
         days: 0,
-        protectedDays: [["Maternity leave", 18, "2026-12-31"]],
+        parts: [["Maternity leave", 18, "2026-12-31"]],
       });
     });
 
@@ -352,7 +351,7 @@ describe("Time's seeded parental leave", () => {
       expect(await carriedInto2026("Jonas Weber")).toEqual({
         leftOver: 22,
         days: 0,
-        protectedDays: [["Sickness", 22, "2027-03-31"]],
+        parts: [["Sickness", 22, "2027-03-31"]],
       });
     });
 

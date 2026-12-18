@@ -35,7 +35,10 @@ import type { DB } from "./types.ts";
 // be used until 31 March 2027, and are due a reminder from 3 March.
 // Sickness protects it for 12 months: Luka was off sick for 3 days in
 // 2026, so 3 days of his are protected until 31 December 2027, due a
-// reminder of their own from 3 December.
+// reminder of their own from 3 December. Long service leave carries all
+// of its 10 days for 15 months (ADR 0088), so days carried out of 2026 may
+// be used until 31 March 2028: they pass into the Carry-over into 2028,
+// and are reminded from 3 March 2028, once, as the year they came from.
 
 const db = await testDb<DB>();
 const owner = await testDb<DB>({ owner: true });
@@ -48,6 +51,7 @@ let entries: Record<string, string>[] = [];
 let server: Server;
 let connection: object;
 let annual: { id: string };
+let longService: { id: string };
 
 /** The job's handler, run at five past midnight UTC on `day`. */
 const jobOn = (day: string) =>
@@ -110,7 +114,26 @@ beforeAll(async () => {
   });
   if (!sicknessAdded.ok) throw new Error("Sickness was refused");
   const sickness = sicknessAdded.value;
+  const longServiceAdded = await policies.addType({
+    name: "Long service leave",
+    family: "leave",
+  });
+  if (!longServiceAdded.ok) throw new Error("Long service leave was refused");
+  longService = longServiceAdded.value;
   const { id } = await policies.defaultPolicy();
+  await policies.setPolicyType(id, longService.id, {
+    approval: true,
+    backdating: "none",
+    counting: {
+      per: "leaveYear",
+      allowance: 10,
+      carryOver: {
+        tiers: [{ cap: "unlimited", expiryMonths: 15 }],
+        deficitCarries: false,
+        protectedBy: [],
+      },
+    },
+  });
   await policies.setPolicyType(id, sickness.id, {
     approval: false,
     backdating: "unlimited",
@@ -123,8 +146,7 @@ beforeAll(async () => {
       per: "leaveYear",
       allowance: 25,
       carryOver: {
-        cap: 5,
-        expiryMonths: 3,
+        tiers: [{ cap: 5, expiryMonths: 3 }],
         deficitCarries: false,
         protectedBy: [{ typeId: sickness.id, expiryMonths: 12 }],
       },
@@ -171,6 +193,13 @@ afterEach(() => {
 const reminders = () =>
   entries.filter(({ DetailType }) => DetailType === "Carry-over expiring");
 
+/** Luka's reminders sent to the Bus. */
+const lukasReminders = () =>
+  reminders().filter(
+    ({ Detail }) =>
+      (JSON.parse(Detail) as { workerId: string }).workerId === luka.id,
+  );
+
 describe("TimeCarryOverJob's reminders", () => {
   it("makes the Carry-overs when the year ends, reminding none before they're due", async () => {
     await jobOn("2027-01-05")();
@@ -187,6 +216,7 @@ describe("TimeCarryOverJob's reminders", () => {
       .selectFrom("carryOvers")
       .select("id")
       .where("workerId", "=", luka.id)
+      .where("typeId", "=", annual.id)
       .executeTakeFirstOrThrow();
     const lukas = reminders().filter(
       ({ Detail }) =>
@@ -210,6 +240,7 @@ describe("TimeCarryOverJob's reminders", () => {
       typeName: "Annual leave",
       unusedDays: 5,
       lastDay: "2027-03-31",
+      carriedFromYear: 2026,
     });
     for (const { Detail } of reminders()) {
       expect(
@@ -227,7 +258,7 @@ describe("TimeCarryOverJob's reminders", () => {
     expect(reminders()).toEqual([]);
   });
 
-  it("sends a reminder of its own for each part of a Carry-over's Protected days, naming the Type that protected it, once", async () => {
+  it("sends a reminder of its own for each part of a Carry-over's Protected days, naming the Type that protected it and the year it came from, once", async () => {
     await jobOn("2027-12-02")();
     expect(reminders()).toEqual([]);
 
@@ -236,6 +267,7 @@ describe("TimeCarryOverJob's reminders", () => {
       .selectFrom("carryOvers")
       .select("id")
       .where("workerId", "=", luka.id)
+      .where("typeId", "=", annual.id)
       .executeTakeFirstOrThrow();
     const details: unknown[] = reminders().map(({ Detail }) =>
       JSON.parse(Detail),
@@ -251,6 +283,7 @@ describe("TimeCarryOverJob's reminders", () => {
         unusedDays: 3,
         lastDay: "2027-12-31",
         protectedBy: "Sickness",
+        carriedFromYear: 2026,
       },
     ]);
     expect(
@@ -260,5 +293,55 @@ describe("TimeCarryOverJob's reminders", () => {
 
     await jobOn("2027-12-04")();
     expect(reminders()).toEqual([]);
+  });
+
+  it("sends a reminder of its own for each Tier part, naming the year its days came from, once, as the latest Carry-over they passed into", async () => {
+    await jobOn("2028-01-05")();
+    await jobOn("2028-03-02")();
+    expect(lukasReminders()).toEqual([]);
+
+    await jobOn("2028-03-03")();
+    const into2028 = async (typeId: string) =>
+      (
+        await db
+          .selectFrom("carryOvers")
+          .select("id")
+          .where("workerId", "=", luka.id)
+          .where("typeId", "=", typeId)
+          .where("anchor", "=", "2028-01-01")
+          .executeTakeFirstOrThrow()
+      ).id;
+    const details = lukasReminders().map(
+      ({ Detail }) => JSON.parse(Detail) as Record<string, unknown>,
+    );
+    expect(
+      details.sort((a, b) =>
+        String(a.typeName).localeCompare(String(b.typeName)),
+      ),
+    ).toEqual([
+      expect.objectContaining({
+        carryOverId: await into2028(annual.id),
+        typeName: "Annual leave",
+        unusedDays: 5,
+        lastDay: "2028-03-31",
+        carriedFromYear: 2027,
+      }),
+      expect.objectContaining({
+        carryOverId: await into2028(longService.id),
+        typeName: "Long service leave",
+        unusedDays: 10,
+        lastDay: "2028-03-31",
+        carriedFromYear: 2026,
+      }),
+    ]);
+    for (const detail of details) {
+      expect(detailSchemas["Carry-over expiring"].schema.parse(detail)).toEqual(
+        detail,
+      );
+    }
+    entries = [];
+
+    await jobOn("2028-03-04")();
+    expect(lukasReminders()).toEqual([]);
   });
 });

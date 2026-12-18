@@ -369,7 +369,10 @@ export const timeOffDetail = z.object({
  * keeps a Copy of a Carry-over. In a Type counted in hours (ADR 0086),
  * `unit` is `hours` and `unusedMinutes` the minutes that would lapse in
  * place of `unusedDays`; a missing `unit` means days, as in every Event
- * before it, both added additively.
+ * before it, both added additively. `carriedFromYear` names the Leave
+ * year the days were left in (ADR 0088), by the calendar year it begins
+ * in, as Time names it ("carried from 2026"), for every part, Protected
+ * or not; missing in every Event before it, added additively (ADR 0024).
  */
 export const carryOverExpiringDetail = z
   .object({
@@ -384,6 +387,7 @@ export const carryOverExpiringDetail = z
     unusedMinutes: z.int().positive().optional(),
     lastDay: z.iso.date(),
     protectedBy: z.string().optional(),
+    carriedFromYear: z.int().positive().optional(),
   })
   .refine(
     ({ unit, unusedDays, unusedMinutes }) =>

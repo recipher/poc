@@ -2,15 +2,15 @@
 import { describe, expect, it } from "vitest";
 
 import type { CarryOver } from "./carry-overs.ts";
+import type { CarryOverRule } from "./policies.ts";
 import { fillCarryOver, yearUsesOf } from "./protected-days.ts";
 
 // Protected days (ADR 0085): what's left when a Leave year ends is filled
 // in order, Protected days passing through, then newly Protected days,
 // the longest expiry first, then the ordinary rule up to its cap.
 
-const fiveForThreeMonths = {
-  cap: 5,
-  expiryMonths: 3,
+const fiveForThreeMonths: CarryOverRule = {
+  tiers: [{ cap: 5, expiryMonths: 3 }],
   deficitCarries: true,
   protectedBy: [],
 };
@@ -141,7 +141,7 @@ const carryOver: CarryOver = {
   allowance: 25,
   leftOver: 40,
   days: 5,
-  protectedDays: [
+  parts: [
     {
       protectorTypeId: "sickness",
       protectorName: "Sickness",
@@ -227,5 +227,128 @@ describe("Using a Leave year's carried days", () => {
     expect(uses[0]).toMatchObject({ used: 0, unused: 5, lapse: 5 });
     expect(partUses[0]![0]).toMatchObject({ used: 2, unused: 2, lapse: 2 });
     expect(partUses[0]![1]).toMatchObject({ used: 0, unused: 10, lapse: 0 });
+  });
+});
+
+// Days carried by the ordinary rule that outlast the next Leave year pass
+// through as parts with no protecting Type (ADR 0088), each with the year
+// it came from.
+const carriedPart = (carriedFrom: string, useBy: string, unused: number) => ({
+  protectorTypeId: null,
+  protectorName: null,
+  carriedFrom,
+  expiryMonths: 24,
+  useBy,
+  remindedAt: null,
+  unused,
+});
+
+describe("Filling with days carried that pass through", () => {
+  it("fills the passing parts first, latest use-by first, the oldest year first and days carried by the ordinary rule first on a tie, then the Tier", () => {
+    const filled = fillCarryOver({
+      left: 40,
+      rule: fiveForThreeMonths,
+      anchor,
+      employed: true,
+      passing: [
+        { ...passing, carriedFrom: "2026-01-01" },
+        carriedPart("2026-01-01", "2028-06-30", 3),
+        carriedPart("2025-01-01", "2028-06-30", 2),
+        carriedPart("2025-01-01", "2027-12-31", 6),
+      ],
+      protectors: [],
+    });
+
+    expect(
+      filled.parts.map(({ protectorTypeId, carriedFrom, useBy, days }) => ({
+        protectorTypeId,
+        carriedFrom,
+        useBy,
+        days,
+      })),
+    ).toEqual([
+      {
+        protectorTypeId: null,
+        carriedFrom: "2025-01-01",
+        useBy: "2028-06-30",
+        days: 2,
+      },
+      {
+        protectorTypeId: null,
+        carriedFrom: "2026-01-01",
+        useBy: "2028-06-30",
+        days: 3,
+      },
+      {
+        protectorTypeId: "maternity",
+        carriedFrom: "2026-01-01",
+        useBy: "2028-06-30",
+        days: 8,
+      },
+      {
+        protectorTypeId: null,
+        carriedFrom: "2025-01-01",
+        useBy: "2027-12-31",
+        days: 6,
+      },
+    ]);
+    expect(filled.days).toBe(5);
+  });
+
+  it("fills none from a deficit, nor for a Worker not employed on the anchor day", () => {
+    const fill = (left: number, employed: boolean) =>
+      fillCarryOver({
+        left,
+        rule: fiveForThreeMonths,
+        anchor,
+        employed,
+        passing: [carriedPart("2026-01-01", "2028-06-30", 3)],
+        protectors: [],
+      });
+
+    expect(fill(-3, true).parts.map(({ days }) => days)).toEqual([0]);
+    expect(fill(40, false).parts.map(({ days }) => days)).toEqual([0]);
+  });
+});
+
+describe("Using days carried from several years", () => {
+  /** A part of days carried by the ordinary rule into `carryOver`. */
+  const part = (carriedFrom: string, useBy: string, days: number) => ({
+    protectorTypeId: null,
+    protectorName: null,
+    carriedFrom,
+    passing: true,
+    expiryMonths: 24,
+    useBy,
+    days,
+    remindedAt: null,
+  });
+  const into2027: CarryOver = {
+    ...carryOver,
+    rule: { ...fiveForThreeMonths, tiers: [{ cap: 5, expiryMonths: 24 }] },
+    days: 4,
+    parts: [
+      part("2024-01-01", "2028-12-31", 3),
+      part("2025-01-01", "2027-12-31", 2),
+      part("2025-01-01", "2028-12-31", 3),
+    ],
+  };
+
+  it("uses those lapsing in the year, then the year's own, then those outlasting it, soonest first, the oldest year first on a tie", () => {
+    const { uses, partUses } = yearUsesOf({
+      carryOvers: [into2027],
+      own: 25,
+      days: daysFrom("2027-02-01", 30),
+      bounds: year,
+      today: "2028-01-01",
+    });
+
+    // 2 lapsing first, then 25 of the year's own, then 3: all of 2024's.
+    expect(partUses[0]!.map(({ used, lapse }) => ({ used, lapse }))).toEqual([
+      { used: 3, lapse: 0 },
+      { used: 2, lapse: 0 },
+      { used: 0, lapse: 0 },
+    ]);
+    expect(uses[0]).toMatchObject({ used: 0, unused: 4, lapse: 0 });
   });
 });

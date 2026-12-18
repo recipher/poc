@@ -9,6 +9,8 @@ import {
   type PolicyEntry,
   type Protector,
   type TypeSettings,
+  type TierNumber,
+  unlimited,
   type Unit,
   type WindowCloseUnit,
 } from "../lib/policies.ts";
@@ -21,6 +23,7 @@ import {
   timesheetOf,
   type PolicyRow,
 } from "./policies-in-use.server.ts";
+import { oldColumnsCap } from "./tier-parts.server.ts";
 import type { Policy } from "./policies-data.ts";
 
 /** How a Type counts, as its `policy_types` row stores it. */
@@ -109,7 +112,10 @@ export function storedSettings(
       }),
       leaveYear: ({ unit, allowance, carryOver, proRate = null }) => {
         const allowed = storedAmount(unit ?? inherited, allowance);
-        const cap = storedAmount(unit ?? inherited, carryOver.cap);
+        const cap = storedAmount(
+          unit ?? inherited,
+          oldColumnsCap(carryOver.tiers[0].cap, unit ?? inherited),
+        );
         return {
           counts: true,
           unit: unit ?? null,
@@ -117,7 +123,7 @@ export function storedSettings(
           allowanceMinutes: allowed.minutes,
           carryOverCap: cap.days,
           carryOverCapMinutes: cap.minutes,
-          carryOverExpiryMonths: carryOver.expiryMonths,
+          carryOverExpiryMonths: carryOver.tiers[0].expiryMonths,
           carryOverDeficit: carryOver.deficitCarries,
           ...noArrival,
           proRate,
@@ -183,6 +189,33 @@ export const protectorsIn = (entry: PolicyEntry): readonly Protector[] =>
       });
 
 /**
+ * The Tiers of a Type's carry-over rule in `entry` as `policy_type_tiers`
+ * stores them (ADR 0088), each cap in its row's unit as `storedSettings`
+ * stores its amounts: none unless it counts per Leave year.
+ */
+export const tiersStored = (entry: PolicyEntry, inherited: DayUnit = "days") =>
+  entry === "withdrawn"
+    ? []
+    : byCounting(entry.counting, {
+        none: () => [],
+        leaveYear: ({ unit, carryOver }) =>
+          carryOver.tiers.map(({ cap, expiryMonths }, index) => {
+            const stored = storedAmount(
+              unit ?? inherited,
+              cap === unlimited ? null : cap,
+            );
+            return {
+              tier: (index + 1) as TierNumber,
+              cap: stored.days,
+              capMinutes: stored.minutes,
+              noLimit: cap === unlimited,
+              expiryMonths,
+            };
+          }),
+        arrival: () => [],
+      });
+
+/**
  * What a Policy's Change holds of a Type it touched: `withdrawn`, the whole
  * set as `policy_types` keeps it, with its protecting Types as
  * `protectedBy` where it has any, or `null` when it sets nothing.
@@ -216,6 +249,20 @@ export function changeValueOf(
     proRate,
   } = storedSettings(entry, inherited);
   const protectedBy = protectorsIn(entry);
+  const tiers =
+    entry.counting.per === "leaveYear"
+      ? entry.counting.carryOver.tiers
+      : undefined;
+  const second = tiers?.[1];
+  const secondTier = second && {
+    ...second,
+    ...storedAmount(
+      entry.counting.unit ?? inherited,
+      typeof second.cap === "number" ? second.cap : null,
+    ),
+  };
+  // No limit as itself, not as the old columns hold it (ADR 0088).
+  const noLimit = tiers?.[0].cap === unlimited;
   // A Type counting in days, as every one did before a unit, reads as it
   // did then, its unit only where it sets one; one in hours has its
   // amounts in minutes.
@@ -230,10 +277,26 @@ export function changeValueOf(
     ...(!perArrival && unit !== null && { unit }),
     allowance: numberOf(allowance),
     ...(inHours && counts && { allowanceMinutes }),
-    carryOverCap: numberOf(carryOverCap),
-    ...(inHours && counts && { carryOverCapMinutes }),
+    carryOverCap: noLimit ? unlimited : numberOf(carryOverCap),
+    ...(inHours &&
+      counts && {
+        carryOverCapMinutes: noLimit ? unlimited : carryOverCapMinutes,
+      }),
     carryOverExpiryMonths,
     carryOverDeficit,
+    // Only a rule with two Tiers has it, so a Change of one with one
+    // reads as it did before there were Tiers (ADR 0088).
+    ...(secondTier && {
+      carryOverSecondTier: {
+        cap:
+          secondTier.cap === unlimited ? unlimited : numberOf(secondTier.days),
+        ...(inHours && {
+          capMinutes:
+            secondTier.cap === unlimited ? unlimited : secondTier.minutes,
+        }),
+        expiryMonths: secondTier.expiryMonths,
+      },
+    }),
     // Only a Type counted per Arrival has these, so a Change of any other
     // reads as it did before there were any.
     ...(!perArrival
@@ -321,7 +384,12 @@ export async function readPolicy(trx: Kysely<DB>, id: string): Promise<Policy> {
     .selectAll()
     .where("policyId", "=", id)
     .execute();
-  return policyOf(row, types, protectors);
+  const tiers = await trx
+    .selectFrom("policyTypeTiers")
+    .selectAll()
+    .where("policyId", "=", id)
+    .execute();
+  return policyOf(row, types, protectors, tiers);
 }
 
 /**
@@ -359,7 +427,13 @@ export const entryIn = async (
     .where("policyId", "=", policyId)
     .where("typeId", "=", typeId)
     .execute();
-  return entryOf(row, protectors);
+  const tiers = await trx
+    .selectFrom("policyTypeTiers")
+    .selectAll()
+    .where("policyId", "=", policyId)
+    .where("typeId", "=", typeId)
+    .execute();
+  return entryOf(row, protectors, tiers);
 };
 
 /** Whether each of `protectors` is a Type, Archived or not, read in `trx`. */

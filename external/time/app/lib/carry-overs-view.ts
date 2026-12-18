@@ -12,7 +12,7 @@ import {
   unusedExpiring,
   type CarriedUse,
   type CarryOver,
-  protectedTotalOf,
+  type CarryOverExtension,
   type YearEnd,
 } from "./carry-overs.ts";
 import {
@@ -64,6 +64,8 @@ export interface CarryOverRow {
   /** What's changed of the rule in today's Policy since it was fixed, if anything. */
   policyChanged?: string;
   adjustedSince: Adjustment[];
+  /** The extensions of its parts' use-by dates made since (ADR 0088). */
+  extendedSince: CarryOverExtension[];
   /**
    * Some days carried, or of a part of its Protected days, are unused
    * near their date: about to lapse.
@@ -101,7 +103,7 @@ export function carryOverRowsOf(
       const use = uses?.[index];
       // Each part's use, worked out with the ordinary days' where there
       // are parts, otherwise as it was fixed, none used.
-      const parts = (carryOver.protectedDays ?? []).map(
+      const parts = (carryOver.parts ?? []).map(
         (part, partIndex): CarriedUse =>
           partUses?.[index]?.[partIndex] ?? {
             expiryDate: part.useBy,
@@ -142,6 +144,7 @@ export function carryOverRowsOf(
           adjustedSince: adjustments.filter(
             ({ madeAt }) => !history || madeAt > history.madeAt,
           ),
+          extendedSince: [...(carryOver.extensions ?? [])],
           expiring,
           lapse,
           wantsLook: looks.ordinary || looks.parts.some(Boolean),
@@ -183,12 +186,18 @@ export const carryOverFilters = [
   {
     key: "adjusted",
     name: "Adjusted since",
-    test: ({ adjustedSince }: CarryOverRow) => adjustedSince.length > 0,
+    test: ({ adjustedSince, extendedSince }: CarryOverRow) =>
+      adjustedSince.length + extendedSince.length > 0,
   },
   {
     key: "protected",
     name: "Protected",
-    test: ({ carryOver }: CarryOverRow) => protectedTotalOf(carryOver) > 0,
+    // Protected days alone: not a second Tier's, nor days carried passing
+    // through (ADR 0088).
+    test: ({ carryOver }: CarryOverRow) =>
+      (carryOver.parts ?? []).some(
+        ({ protectorTypeId, days }) => protectorTypeId !== null && days > 0,
+      ),
   },
 ] as const;
 

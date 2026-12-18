@@ -49,8 +49,7 @@ let maternity: { id: string };
 let defaultPolicy: string;
 
 const rule = (protectedBy: CarryOverRule["protectedBy"]): CarryOverRule => ({
-  cap: 5,
-  expiryMonths: 3,
+  tiers: [{ cap: 5, expiryMonths: 3 }],
   deficitCarries: false,
   protectedBy,
 });
@@ -99,7 +98,7 @@ async function carryOverOf(workerId: string, yearLastDay = "2026-12-31") {
 const partsOf = (
   carryOver: Awaited<ReturnType<typeof carryOverOf>>,
 ): unknown[] =>
-  (carryOver.protectedDays ?? []).map(
+  (carryOver.parts ?? []).map(
     ({ protectorName, passing, useBy, covered, days }) => ({
       protectorName,
       passing,
@@ -220,7 +219,7 @@ describe("Making a Carry-over with Protected days", () => {
         days: 20,
       },
     ]);
-    expect(carryOver.protectedDays![1]!.coveredInWeeks).toBe(20);
+    expect(carryOver.parts![1]!.coveredInWeeks).toBe(20);
     // 25 left: 22 protected, 3 carried by the ordinary rule.
     expect(carryOver).toMatchObject({ leftOver: 25, days: 3 });
   });
@@ -346,7 +345,7 @@ describe("Fixing a Carry-over with Protected days again", () => {
       .deleteFrom("carryOverProtectedDays")
       .where("carryOverId", "=", before.id)
       .execute();
-    expect((await carryOverOf(mariana.id)).protectedDays ?? []).toEqual([]);
+    expect((await carryOverOf(mariana.id)).parts ?? []).toEqual([]);
 
     await records(mariana, sickness.id, "2026-03-02", "2026-03-13");
 
@@ -354,7 +353,7 @@ describe("Fixing a Carry-over with Protected days again", () => {
       leftOver: 25,
       days: 5,
     });
-    expect((await carryOverOf(mariana.id)).protectedDays ?? []).toEqual([]);
+    expect((await carryOverOf(mariana.id)).parts ?? []).toEqual([]);
   });
 });
 
@@ -397,14 +396,10 @@ describe("Protected days passing through year ends", () => {
         days: 0,
       }),
     ]);
-    expect(out2027.protectedDays![0]!.remindedAt).toBe(
-      "2027-01-02T00:00:00.000Z",
-    );
+    expect(out2027.parts![0]!.remindedAt).toBe("2027-01-02T00:00:00.000Z");
     const out2028 = await carryOverOf(sione.id, "2028-12-31");
     expect(partsOf(out2028)[0]).toEqual(passed);
-    expect(out2028.protectedDays![0]!.remindedAt).toBe(
-      "2027-01-02T00:00:00.000Z",
-    );
+    expect(out2028.parts![0]!.remindedAt).toBe("2027-01-02T00:00:00.000Z");
 
     // Sickness in 2026 corrected to one day: one Protected day, down the chain.
     const [sickness2026] = await db

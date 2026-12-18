@@ -114,7 +114,24 @@ const carrying = (
   cap: number,
   expiryMonths: number | null,
   deficitCarries = false,
-): CarryOverRule => ({ cap, expiryMonths, deficitCarries, protectedBy: [] });
+): CarryOverRule => ({
+  tiers: [{ cap, expiryMonths }],
+  deficitCarries,
+  protectedBy: [],
+});
+
+/**
+ * A carry-over rule of two Tiers (ADR 0088): `first`'s, then up to
+ * `cap` days more for `expiryMonths`.
+ */
+const thenCarrying = (
+  first: CarryOverRule,
+  cap: number,
+  expiryMonths: number,
+): CarryOverRule => ({
+  ...first,
+  tiers: [first.tiers[0], { cap, expiryMonths }],
+});
 
 /** The Leave year from 15 June of Acme Construction in Ireland. */
 const fromMidJune: LeaveYear = { day: 15, month: 6 };
@@ -198,7 +215,13 @@ async function seedTypesAndPolicies(
   );
   const acme = seededAccount("Acme Construction");
   const acmeNetherlands = await policy("NL", acme);
-  await set(acmeNetherlands, types.annual, leave(perYear(27, carrying(5, 6))));
+  // The Dutch rule: the statutory days, 4 weeks of 5 days, for 6 months, then
+  // the extra days for 5 years.
+  await set(
+    acmeNetherlands,
+    types.annual,
+    leave(perYear(27, thenCarrying(carrying(20, 6), 7, 60))),
+  );
   await set(acmeNetherlands, types.sickness, {
     approval: false,
     backdating: 7,
@@ -227,7 +250,8 @@ async function seedTypesAndPolicies(
  *   lapsed.
  * - Hannah Price: nothing left, then 3 once her December is cancelled, all
  *   used in February.
- * - Sanne Visser: 4 left, to use by 30 June, 2.5 used, 1.5 unused.
+ * - Sanne Visser: 11 left, 7 of them extra, to use by 31 December 2030,
+ *   and 4 statutory, to use by 30 June, 2.5 used, 1.5 unused.
  * - Kenji Watanabe: 4 left of the year to 31 March, capped at 3, to use by
  *   30 June, all used in May.
  * - Rosa Tzul: 2 over, the deficit carried; Sofía Morales: 6 left, under
@@ -310,7 +334,7 @@ async function seedCarryOvers(
     );
   });
   await story("Sanne Visser", async (sanne, { span }) => {
-    await takenThrough(sanne, span, priya, calendarYear, [10, 10, 3]);
+    await takenThrough(sanne, span, priya, calendarYear, [10, 3, 3]);
   });
   await story("Kenji Watanabe", async (kenji, { span }) => {
     const year = lastYear(fromApril);

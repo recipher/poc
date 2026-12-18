@@ -16,6 +16,9 @@ import type { PolicyPageData } from "../data/policy-page.server";
 import { sumText } from "../lib/balances";
 import {
   doesNotCount,
+  type Tier,
+  tiersFrom,
+  unlimited,
   entrySummary,
   fullTimeWeekText,
   familyNames,
@@ -75,6 +78,15 @@ function changedProtectorsOf(value: unknown): Protector[] {
   });
 }
 
+/** A Tier as a Policy Change holds it: its cap, a number or no limit, and expiry. */
+const changedTierOf = ({
+  cap = null,
+  expiryMonths = null,
+}: Record<string, unknown>): Tier => ({
+  cap: cap === null ? null : cap === unlimited ? unlimited : Number(cap),
+  expiryMonths: expiryMonths === null ? null : Number(expiryMonths),
+});
+
 /**
  * What a Policy Change holds of a Type, as the Changes view says it: its
  * settings, its protecting Types named by `typeNames`, "Withdrawn", or
@@ -93,6 +105,7 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
     carryOverCap = null,
     carryOverExpiryMonths = null,
     carryOverDeficit = false,
+    carryOverSecondTier = null,
     arrivalUnit = null,
     arrivalAllowance = null,
     arrivalAllowanceForSeveral = null,
@@ -143,11 +156,20 @@ function typeChangeValue(value: unknown, typeNames: Record<string, string>) {
                 // A Change made before carry-over has none of the rule's fields:
                 // the Type carried nothing and wrote a deficit off.
                 carryOver: {
-                  cap: carryOverCap === null ? null : Number(carryOverCap),
-                  expiryMonths:
-                    carryOverExpiryMonths === null
-                      ? null
-                      : Number(carryOverExpiryMonths),
+                  // Only a Change of a rule with two Tiers has the second:
+                  // one from before reads as one Tier.
+                  tiers: tiersFrom(
+                    changedTierOf({
+                      cap: carryOverCap,
+                      expiryMonths: carryOverExpiryMonths,
+                    }),
+                    typeof carryOverSecondTier === "object" &&
+                      carryOverSecondTier !== null
+                      ? changedTierOf(
+                          carryOverSecondTier as Record<string, unknown>,
+                        )
+                      : undefined,
+                  ),
                   deficitCarries: carryOverDeficit === true,
                   protectedBy: changedProtectorsOf(protectedBy),
                 },

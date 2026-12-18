@@ -1408,8 +1408,7 @@ describe("The forecast at the Leave year's end", () => {
         per: "leaveYear",
         allowance: 25,
         carryOver: {
-          cap: 5,
-          expiryMonths: 3,
+          tiers: [{ cap: 5, expiryMonths: 3 }],
           deficitCarries: false,
           protectedBy: [],
         },
@@ -2021,8 +2020,7 @@ describe("a forecast with leave for an Arrival", () => {
         per: "leaveYear",
         allowance: 25,
         carryOver: {
-          cap: 5,
-          expiryMonths: 3,
+          tiers: [{ cap: 5, expiryMonths: 3 }],
           deficitCarries: false,
           protectedBy: [{ typeId: adoption.value.id, expiryMonths: 12 }],
         },
@@ -2161,6 +2159,163 @@ describe("Balances with Protected days", () => {
         "20 Protected days will carry over · 25 days will lapse",
       ),
     ).toBeVisible();
+  });
+});
+
+describe("Balances with days carried that outlast the year", () => {
+  /** The Annual leave card, once it shows. */
+  const card = async () =>
+    within(
+      within(await screen.findByRole("region", { name: "Balances" }))
+        .getByText("Annual leave")
+        .closest("li")!,
+    );
+  // 5 days carried for 18 months, to use by 30 June 2027 (ADR 0088); Time
+  // off on 19 and 20 January uses 2 of the year's own.
+  const catalina = worker("Catalina Muñoz");
+
+  beforeAll(async () => {
+    await carriedInto2026(catalina.id, "01KH000000000000000000TX01", {
+      days: 5,
+      expiryMonths: 18,
+    });
+    await recorded(catalina.id, "01KH000000000000000000TX02", [
+      "2026-01-19",
+      "2026-01-20",
+    ]);
+  });
+
+  /** Asserts the card has This year's row, then the carried days' own. */
+  async function expectOutlastingRow() {
+    const balance = await card();
+    expect(balance.getByText("28 days left")).toBeVisible();
+    const labels = balance
+      .getAllByText(/^(Carried over|This year’s)$/)
+      .map((label) => label.textContent);
+    expect(labels).toEqual(["This year’s", "Carried over"]);
+    expect(balance.getByText("23 of 25 left")).toBeVisible();
+    expect(balance.getByText("5 of 5 left")).toBeVisible();
+    expect(balance.getByText("use by 30 June 2027")).toBeVisible();
+  }
+
+  it("are a row after This year's, with what's left and its use-by date, used last", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(catalina),
+      today: "2026-02-09",
+    });
+
+    await expectOutlastingRow();
+  });
+
+  it("show the same on the Worker's page in Team", async () => {
+    renderAt(`/team/${catalina.id}/2026`, data, {
+      email: "approver@example.com",
+      grants: {
+        [`worker:${catalina.id}`]: [
+          "can_view",
+          "account_approver",
+          "can_manage_time",
+          "can_decide_time",
+        ],
+      } as Grants,
+      policies,
+      timeOff,
+      today: "2026-02-09",
+    });
+
+    await expectOutlastingRow();
+  });
+});
+
+describe("Balances with days carried from more than one year", () => {
+  /** The Annual leave card, once it shows. */
+  const card = async () =>
+    within(
+      within(await screen.findByRole("region", { name: "Balances" }))
+        .getByText("Annual leave")
+        .closest("li")!,
+    );
+  // 5 days carried out of 2025 for 18 months, to use by 30 June 2027, and
+  // 3 carried out of 2024 passing through with them (ADR 0088), to use by
+  // 30 June 2026; Time off on 19 and 20 January uses 2 of 2024's.
+  const sofia = worker("Sofía Morales");
+
+  beforeAll(async () => {
+    await carriedInto2026(sofia.id, "01KH000000000000000000PT01", {
+      days: 5,
+      leftOver: 8,
+      expiryMonths: 18,
+    });
+    await owner
+      .updateTable("carryOvers")
+      .set({ protectedDays: "3" })
+      .where("id", "=", "01KH000000000000000000PT01")
+      .execute();
+    await owner
+      .insertInto("carryOverProtectedDays")
+      .values({
+        id: "01KH000000000000000000PT02",
+        carryOverId: "01KH000000000000000000PT01",
+        protectorTypeId: null,
+        passing: true,
+        carriedFrom: "2024-01-01",
+        expiryMonths: 18,
+        useBy: "2026-06-30",
+        days: "3",
+      })
+      .execute();
+    await recorded(sofia.id, "01KH000000000000000000PT03", [
+      "2026-01-19",
+      "2026-01-20",
+    ]);
+  });
+
+  /** Asserts the card has a row for each year's, labelled by it, in the order they're used. */
+  async function expectRowsByYear() {
+    const balance = await card();
+    expect(balance.getByText("31 days left")).toBeVisible();
+    expect(balance.getByText("of 33 days")).toBeVisible();
+    const labels = balance
+      .getAllByText(/^(Carried over|Carried from \d{4}|This year’s)$/)
+      .map((label) => label.textContent);
+    expect(labels).toEqual([
+      "Carried from 2024",
+      "This year’s",
+      "Carried from 2025",
+    ]);
+    expect(balance.getByText("1 of 3 left")).toBeVisible();
+    expect(balance.getByText("use by 30 June 2026")).toBeVisible();
+    expect(balance.getByText("25 of 25 left")).toBeVisible();
+    expect(balance.getByText("5 of 5 left")).toBeVisible();
+    expect(balance.getByText("use by 30 June 2027")).toBeVisible();
+  }
+
+  it("have a row for each year's, labelled by it, the headline their total", async () => {
+    renderAt("/my-time-off/2026", data, {
+      ...ownerOf(sofia),
+      today: "2026-02-09",
+    });
+
+    await expectRowsByYear();
+  });
+
+  it("show the same on the Worker's page in Team", async () => {
+    renderAt(`/team/${sofia.id}/2026`, data, {
+      email: "approver@example.com",
+      grants: {
+        [`worker:${sofia.id}`]: [
+          "can_view",
+          "account_approver",
+          "can_manage_time",
+          "can_decide_time",
+        ],
+      } as Grants,
+      policies,
+      timeOff,
+      today: "2026-02-09",
+    });
+
+    await expectRowsByYear();
   });
 });
 

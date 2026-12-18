@@ -132,6 +132,66 @@ describe("setting a Policy up in one go", () => {
     });
   });
 
+  it("takes a Type's second Tier in the same dialog, refusing one that lasts no longer than the first", async () => {
+    const leave = await offered("Wizard tiered leave");
+    const wizard = await setUp("Netherlands");
+
+    await next(wizard);
+    await next(wizard);
+    fireEvent.click(
+      row(wizard, leave.name).getByRole("button", { name: "Change" }),
+    );
+    const settings = await editor(`${leave.name} in Netherlands`);
+    fireEvent.click(
+      settings.getByRole("checkbox", { name: "Unused days carry over" }),
+    );
+    fireEvent.change(
+      settings.getByRole("spinbutton", { name: "Most days carried over" }),
+      { target: { value: "20" } },
+    );
+    await chooseOption(settings, "Carried days last", "For 6 months");
+    fireEvent.click(
+      settings.getByRole("button", { name: "Add a second Tier" }),
+    );
+    fireEvent.change(
+      settings.getByRole("spinbutton", {
+        name: "Most days carried over in the second Tier",
+      }),
+      { target: { value: "5" } },
+    );
+    await chooseOption(settings, "Second Tier’s days last", "For 6 months");
+    fireEvent.click(settings.getByRole("button", { name: "Done" }));
+    expect(
+      await settings.findByText(
+        "Make the second Tier last longer than the first: its days are filled first",
+      ),
+    ).toBeVisible();
+    await chooseOption(settings, "Second Tier’s days last", "For 60 months");
+    await done(`${leave.name} in Netherlands`);
+    expect(
+      await row(wizard, leave.name).findByText(
+        /up to 20 days for 6 months, then up to 5 days for 60 months$/,
+      ),
+    ).toBeInTheDocument();
+
+    await next(wizard);
+    await next(wizard);
+    fireEvent.click(wizard.getByRole("button", { name: "Add Policy" }));
+    await waitFor(() => expect(location()).toBe("/policies/NL"));
+    expect(
+      (await policies.policyAt("NL", null))?.entries[leave.id],
+    ).toMatchObject({
+      counting: {
+        carryOver: {
+          tiers: [
+            { cap: 20, expiryMonths: 6 },
+            { cap: 5, expiryMonths: 60 },
+          ],
+        },
+      },
+    });
+  });
+
   it("shows a field the action refuses by its field, keeping the step open", async () => {
     const leave = await offered("Wizard refused allowance");
     const wizard = await setUp("Thailand");

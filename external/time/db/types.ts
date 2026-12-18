@@ -10,6 +10,7 @@ import type {
   BackdatingKind,
   Family,
   HolidaysKind,
+  TierNumber,
   TimesheetState,
   Unit,
   WindowCloseUnit,
@@ -110,11 +111,23 @@ export interface ArrivalTypes {
   windowOpensWeeks: number;
 }
 
+export interface CarryOverExtensions {
+  carryOverId: string;
+  extensionDays: number;
+  id: string;
+  madeAt: Generated<Timestamp>;
+  madeBy: Author;
+  partId: string | null;
+  reason: string;
+  tier: TierNumber | null;
+}
+
 export interface CarryOverGoLive {
   goLive: string;
 }
 
 export interface CarryOverProtectedDays {
+  carriedFrom: string | null;
   carryOverId: string;
   covered: Numeric | null;
   coveredInWeeks: Numeric | null;
@@ -125,7 +138,7 @@ export interface CarryOverProtectedDays {
   id: string;
   minutes: number | null;
   passing: boolean;
-  protectorTypeId: string;
+  protectorTypeId: string | null;
   remindedAt: Timestamp | null;
   unit: Generated<string>;
   useBy: string | null;
@@ -137,8 +150,11 @@ export interface CarryOvers {
   anchor: string;
   cap: Numeric | null;
   capMinutes: number | null;
+  capsProRatedPartYear: Generated<boolean>;
   days: Numeric | null;
+  deficit: Numeric | null;
   deficitCarries: boolean;
+  deficitMinutes: number | null;
   expiryMonths: number | null;
   fixedAt: Timestamp | null;
   floatingHolidays: number | null;
@@ -156,6 +172,22 @@ export interface CarryOvers {
   workerId: string;
   yearFirstDay: string;
   yearLastDay: string;
+}
+
+export interface CarryOverTierParts {
+  cap: Numeric | null;
+  capMinutes: number | null;
+  carryOverId: string;
+  days: Numeric | null;
+  expiryMonths: number | null;
+  minutes: number | null;
+  noLimit: Generated<boolean>;
+  proRatedCap: Numeric | null;
+  proRatedCapMinutes: number | null;
+  remindedAt: Timestamp | null;
+  tier: TierNumber;
+  unit: Generated<string>;
+  useBy: string | null;
 }
 
 export interface History {
@@ -267,6 +299,16 @@ export interface PolicyTypes {
   withdrawn: Generated<boolean>;
 }
 
+export interface PolicyTypeTiers {
+  cap: Numeric | null;
+  capMinutes: number | null;
+  expiryMonths: number | null;
+  noLimit: Generated<boolean>;
+  policyId: string;
+  tier: TierNumber;
+  typeId: string;
+}
+
 export interface TimeOff {
   arrivalId: string | null;
   countedTo: string | null;
@@ -369,9 +411,11 @@ export interface DB {
   arrivalAdjustments: ArrivalAdjustments;
   arrivals: Arrivals;
   arrivalTypes: ArrivalTypes;
+  carryOverExtensions: CarryOverExtensions;
   carryOverGoLive: CarryOverGoLive;
   carryOverProtectedDays: CarryOverProtectedDays;
   carryOvers: CarryOvers;
+  carryOverTierParts: CarryOverTierParts;
   history: History;
   holidayCountryYears: HolidayCountryYears;
   legalEntityCopies: LegalEntityCopies;
@@ -381,6 +425,7 @@ export interface DB {
   policies: Policies;
   policyTypeProtectors: PolicyTypeProtectors;
   policyTypes: PolicyTypes;
+  policyTypeTiers: PolicyTypeTiers;
   timeOff: TimeOff;
   timeOffDays: TimeOffDays;
   timesheetDays: TimesheetDays;

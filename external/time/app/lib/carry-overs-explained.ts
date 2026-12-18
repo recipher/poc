@@ -7,12 +7,16 @@
  */
 import {
   carriedOf,
-  protectedTotalOf,
+  isTierPart,
+  partsTotalOf,
+  partsTotalOfCarryOver,
   unusedExpiring,
   type CarriedUse,
   type CarryOver,
-  type ProtectedPart,
+  type CarryOverPart,
   amountsTextOf,
+  partLabelOf,
+  partSourceText,
 } from "./carry-overs.ts";
 import { addDays, dayMonthText, shortDayText } from "./days.ts";
 import type { LeaveYearBounds } from "./leave-year.ts";
@@ -23,6 +27,7 @@ import {
   type DayUnit,
   protectedDaysText,
   type CarryOverRule,
+  secondTierOf,
 } from "./policies.ts";
 
 /**
@@ -64,7 +69,8 @@ export function missedOf(carryOver: CarryOver) {
      * Days left over the cap (all of them, with none), that lapsed, beside
      * those Protected.
      */
-    cappedOff: leftOver > 0 ? leftOver - days - protectedTotalOf(carryOver) : 0,
+    cappedOff:
+      leftOver > 0 ? leftOver - days - partsTotalOfCarryOver(carryOver) : 0,
     /** A deficit that didn't carry, by the rule: written off. */
     writtenOff: notCarried && !notEmployed ? -leftOver : 0,
     /**
@@ -189,17 +195,19 @@ export function carryOverFixesOf(
     fixes.push({
       label: `Give back the ${daysText(use.lapse)} that lapsed on ${dayMonthText(use.expiryDate)}`,
       days: use.lapse,
-      reason: `${daysText(use.lapse)} carried over from ${year} that lapsed on ${shortDayText(use.expiryDate)}, given back.`,
+      reason: `${daysText(use.lapse)} ${partSourceText({ protectorName: null }, carryOver)} that lapsed on ${shortDayText(use.expiryDate)}, given back.`,
     });
   }
-  (carryOver.protectedDays ?? []).forEach((part, index) => {
+  (carryOver.parts ?? []).forEach((part, index) => {
     const lapsed = partUses[index];
     if (!lapsed || lapsed.lapse <= 0 || lapsed.expiryDate === null) return;
-    const protectedBy = `${daysText(lapsed.lapse)} protected by ${part.protectorName}`;
+    const protectedBy = `${daysText(lapsed.lapse)} ${partSourceText(part, carryOver)}`;
     fixes.push({
       label: `Give back the ${protectedBy} that lapsed on ${dayMonthText(lapsed.expiryDate)}`,
       days: lapsed.lapse,
-      reason: `${protectedBy}, carried over from ${year}, that lapsed on ${shortDayText(lapsed.expiryDate)}, given back.`,
+      // A Protected part says the year it came from too, as days carried
+      // by the ordinary rule do: "carried from 2026".
+      reason: `${protectedBy}${part.protectorName === null ? "" : `, ${partSourceText({ ...part, protectorName: null }, carryOver)}`}, that lapsed on ${shortDayText(lapsed.expiryDate)}, given back.`,
     });
   });
   if (writtenOff > 0) {
@@ -240,7 +248,18 @@ export function carryOverEntryText(
   // Its amounts in its unit: in hours, minutes.
   const daysText = amountsTextOf(carryOver);
   const { leftOver, days, allowance } = carryOver;
-  const kept = protectedTotalOf(carryOver);
+  // Beside the first Tier's days, those passing through, those Protected
+  // and a second Tier's (ADR 0088).
+  const parts = carryOver.parts ?? [];
+  const passed = partsTotalOf(
+    parts.filter(
+      ({ protectorTypeId, passing }) => protectorTypeId === null && passing,
+    ),
+  );
+  const kept = partsTotalOf(
+    parts.filter(({ protectorTypeId }) => protectorTypeId !== null),
+  );
+  const tiers = days + partsTotalOf(parts.filter(isTierPart));
   const { cappedOff, writtenOff } = missedOf(carryOver);
   const year = closedText(carryOver);
   const sentences: string[] = [];
@@ -256,10 +275,11 @@ export function carryOverEntryText(
     sentences.push(`Nothing was left in ${year}.`);
   } else {
     const carried =
-      kept > 0
+      kept > 0 || passed > 0
         ? [
-            `${daysText(kept)} protected`,
-            ...(days > 0 ? [`${daysText(days)} carried over`] : []),
+            ...(passed > 0 ? [`${daysText(passed)} passed through`] : []),
+            ...(kept > 0 ? [`${daysText(kept)} protected`] : []),
+            ...(tiers > 0 ? [`${daysText(tiers)} carried over`] : []),
             ...(cappedOff > 0
               ? [`${daysText(cappedOff)} over the cap lapsed`]
               : []),
@@ -268,11 +288,11 @@ export function carryOverEntryText(
             .replace(/, ([^,]*)$/, ", and $1")
         : cappedOff === 0
           ? "all carried over"
-          : days === 0
+          : tiers === 0
             ? notEmployedOnAnchor(carryOver)
               ? "none carried over, as they weren’t employed the day after it ended, so they lapsed"
               : "none carried over, so they lapsed"
-            : `${daysText(days)} carried over, and ${daysText(cappedOff)} over the cap lapsed`;
+            : `${daysText(tiers)} carried over, and ${daysText(cappedOff)} over the cap lapsed`;
     sentences.push(
       `${daysText(leftOver)} ${were(leftOver)} left in ${year}: ${carried}.`,
     );
@@ -299,18 +319,17 @@ export function carryOverEntryText(
   }
   // A part that kept nothing is in the rule below, not said on its own.
   sentences.push(
-    ...(carryOver.protectedDays ?? [])
+    ...(carryOver.parts ?? [])
       .filter(({ days }) => days > 0)
-      .map(partText),
+      .map((part) => partText(part, carryOver.yearFirstDay)),
   );
   const when = history
     ? ` on ${shortDayText(history.madeAt.slice(0, 10))}`
     : "";
   // The stored rule's protecting Types are named by its parts.
   const partName = (typeId: string) =>
-    carryOver.protectedDays?.find(
-      ({ protectorTypeId }) => protectorTypeId === typeId,
-    )?.protectorName ?? typeName(typeId);
+    carryOver.parts?.find(({ protectorTypeId }) => protectorTypeId === typeId)
+      ?.protectorName ?? typeName(typeId);
   const storedProtectors =
     carryOver.rule.protectedBy.length > 0
       ? `; Protected days kept by ${protectedDaysText(carryOver.rule.protectedBy, partName)}`
@@ -345,14 +364,21 @@ export function carryOverEntryText(
   return sentences;
 }
 
-/** A part of a Carry-over's Protected days in a sentence. */
-function partText(part: ProtectedPart) {
+/**
+ * A part of a Carry-over beyond its Tiers in a sentence: Protected days,
+ * or days carried passing through, from the Leave year starting
+ * `yearFirstDay` where it doesn't say.
+ */
+function partText(part: CarryOverPart, yearFirstDay: string) {
   const useBy =
     part.useBy === null
       ? "kept for good"
       : `to use by ${shortDayText(part.useBy)}`;
+  if (isTierPart(part)) {
+    return `Second Tier: ${daysText(part.days)}, ${useBy}.`;
+  }
   if (part.passing) {
-    return `Protected by ${part.protectorName}, passed through: ${daysText(part.days)}, ${useBy}.`;
+    return `${partLabelOf(part, { yearFirstDay })}, passed through: ${daysText(part.days)}, ${useBy}.`;
   }
   return `Protected by ${part.protectorName}: ${daysText(part.days)} of the ${daysText(part.covered ?? 0).replace(/days?$/, (unit) => `Working ${unit}`)} it covered, ${useBy}.`;
 }
@@ -363,10 +389,22 @@ function partText(part: ProtectedPart) {
  * which stores none, differs from a Policy that now names some.
  */
 export const sameRule = (a: CarryOverRule, b: CarryOverRule) =>
-  a.cap === b.cap &&
-  a.expiryMonths === b.expiryMonths &&
+  sameTiers(a, b) &&
   a.deficitCarries === b.deficitCarries &&
   sameProtectors(a, b);
+
+/** Whether two rules have the same Tiers (ADR 0088): as many, each's cap and expiry alike. */
+const sameTiers = (a: CarryOverRule, b: CarryOverRule) => {
+  const [aTiers, bTiers] = [a.tiers, b.tiers];
+  return (
+    aTiers.length === bTiers.length &&
+    aTiers.every(
+      (tier, index) =>
+        tier.cap === bTiers[index]!.cap &&
+        tier.expiryMonths === bTiers[index]!.expiryMonths,
+    )
+  );
+};
 
 /**
  * What the Carry-overs view says where today's `rule` differs from the
@@ -380,7 +418,12 @@ export function policyChangedText(
 ): string | undefined {
   if (sameRule(stored, rule)) return undefined;
   if (!sameRule({ ...stored, protectedBy: rule.protectedBy }, rule)) {
-    return "The Policy has changed since";
+    // Where either has two Tiers and only they differ, it says so.
+    return !sameTiers(stored, rule) &&
+      (secondTierOf(stored) || secondTierOf(rule)) &&
+      stored.deficitCarries === rule.deficitCarries
+      ? "The Policy’s Tiers have changed since"
+      : "The Policy has changed since";
   }
   if (stored.protectedBy.length === 0) {
     return "The Policy now keeps Protected days";

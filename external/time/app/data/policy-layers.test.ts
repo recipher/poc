@@ -8,7 +8,8 @@ import { describe, expect, it } from "vitest";
 
 import { seededAccount } from "../../db/seeded-accounts.ts";
 import type { DB } from "../../db/types.ts";
-import { noCarryOver, type TypeSettings } from "../lib/policies.ts";
+import { effectivePolicy } from "../lib/effective-policy.ts";
+import { byCounting, noCarryOver, type TypeSettings } from "../lib/policies.ts";
 import { createPoliciesData } from "./policies.server.ts";
 
 // Country and Account Policies: adding, removing and reviving them,
@@ -139,6 +140,70 @@ describe("a Policy's settings", () => {
       kind: "edited",
       before: { leaveYearMonth: 4, leaveYearDay: 6 },
       after: { leaveYearMonth: null, leaveYearDay: null },
+    });
+  });
+});
+
+describe("a carry-over rule with two Tiers", () => {
+  it("is replaced whole by an Account Policy's own rule, both Tiers and its Protected days", async () => {
+    const tiered = await added("Layered tiered leave");
+    const sickness = await added("Layered tiered sickness");
+    const country = await addedPolicy("LV");
+    const account = await addedPolicy("LV", acme);
+    const set = async (policyId: string, settings: TypeSettings) => {
+      const result = await data.setPolicyType(policyId, tiered.id, settings);
+      if (!result.ok) throw new Error(`Refused: ${JSON.stringify(result)}`);
+    };
+    await set(country.id, {
+      ...annual,
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: {
+          tiers: [
+            { cap: 20, expiryMonths: 6 },
+            { cap: 5, expiryMonths: 60 },
+          ],
+          deficitCarries: true,
+          protectedBy: [{ typeId: sickness.id, expiryMonths: 18 }],
+        },
+      },
+    });
+    await set(account.id, {
+      ...annual,
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: { ...noCarryOver, tiers: [{ cap: 3, expiryMonths: 3 }] },
+      },
+    });
+
+    const ruleFor = async (accountId: string | null) => {
+      const { types } = effectivePolicy({
+        policies: await data.policiesInUse(),
+        types: await data.listTypes(),
+        worker: { country: "LV", accountId },
+        accountArchived: false,
+      });
+      const { settings } = types.find(({ type }) => type.id === tiered.id)!;
+      return byCounting(settings.counting, {
+        none: () => undefined,
+        leaveYear: ({ carryOver }) => carryOver,
+        arrival: () => undefined,
+      });
+    };
+    expect(await ruleFor(acme)).toEqual({
+      tiers: [{ cap: 3, expiryMonths: 3 }],
+      deficitCarries: false,
+      protectedBy: [],
+    });
+    expect(await ruleFor(null)).toEqual({
+      tiers: [
+        { cap: 20, expiryMonths: 6 },
+        { cap: 5, expiryMonths: 60 },
+      ],
+      deficitCarries: true,
+      protectedBy: [{ typeId: sickness.id, expiryMonths: 18 }],
     });
   });
 });

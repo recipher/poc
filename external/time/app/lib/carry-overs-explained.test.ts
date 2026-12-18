@@ -13,8 +13,7 @@ const rule = (
   protectedBy: CarryOverRule["protectedBy"] = [],
   cap: number | null = 5,
 ): CarryOverRule => ({
-  cap,
-  expiryMonths: 3,
+  tiers: [{ cap, expiryMonths: 3 }],
   deficitCarries: false,
   protectedBy,
 });

@@ -435,8 +435,7 @@ describe("a Type's carry-over rule", () => {
         per: "leaveYear",
         allowance: 25,
         carryOver: {
-          cap: 5.5,
-          expiryMonths: 3,
+          tiers: [{ cap: 5.5, expiryMonths: 3 }],
           deficitCarries: true,
           protectedBy: [],
         },
@@ -480,8 +479,7 @@ describe("a Type's carry-over rule", () => {
         per: "leaveYear",
         allowance: 25,
         carryOver: {
-          cap: 5,
-          expiryMonths: null,
+          tiers: [{ cap: 5, expiryMonths: null }],
           deficitCarries: false,
           protectedBy: [],
         },
@@ -557,9 +555,29 @@ describe("a Type's carry-over rule", () => {
     await expect(
       owner
         .insertInto("policyTypes")
-        .values({ ...row, carryOverCap: "5", carryOverExpiryMonths: 12 })
+        .values({ ...row, carryOverCap: "5", carryOverExpiryMonths: 61 })
         .execute(),
     ).rejects.toThrow(/policy_types_carry_over_expiry_months_check/);
+  });
+
+  it("lasts up to 60 months, and carries with no limit, as its Tier says", async () => {
+    const type = await added("Lasting leave");
+    const { id } = await data.defaultPolicy();
+    const lasting: TypeSettings = {
+      ...annual,
+      counting: {
+        per: "leaveYear",
+        allowance: 25,
+        carryOver: {
+          ...noCarryOver,
+          tiers: [{ cap: "unlimited", expiryMonths: 60 }],
+        },
+      },
+    };
+
+    expect((await data.setPolicyType(id, type.id, lasting)).ok).toBe(true);
+
+    expect((await data.defaultPolicy()).entries[type.id]).toEqual(lasting);
   });
 });
 

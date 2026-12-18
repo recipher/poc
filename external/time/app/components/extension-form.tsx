@@ -1,0 +1,185 @@
+import { Button } from "@poc/ui/components/button";
+import { FormField } from "@poc/ui/components/form-field";
+import { Textarea } from "@poc/ui/components/textarea";
+import { useId, useState } from "react";
+
+import {
+  amountsTextOf,
+  type CarryOver,
+  isTierPart,
+  ordinaryUseByOf,
+  partSourceText,
+} from "../lib/carry-overs";
+import { addDays, shortDayText } from "../lib/days";
+import { useDialogForm } from "../lib/dialog-form";
+import { weeksAndDaysOf } from "../lib/units";
+import { WeeksAndDays } from "./arrival-adjustment-dialog";
+import { Buttons, FormError } from "./policy-dialogs/dialog-parts";
+
+/** One of a Carry-over's parts whose use-by date may be extended. */
+interface Line {
+  /** What the form sends: "tier:1", "tier:2" or "part:<id>". */
+  value: string;
+  label: string;
+  useBy: string;
+}
+
+/**
+ * The parts of `carryOver` with days and a use-by date, each as the form
+ * offers it: its first Tier's, a second Tier's, then those passing
+ * through or Protected.
+ */
+function extendableLinesOf(carryOver: CarryOver): Line[] {
+  const daysText = amountsTextOf(carryOver);
+  const twoTiers = carryOver.rule.tiers.length > 1;
+  const useBy = ordinaryUseByOf(carryOver);
+  const parts = carryOver.parts ?? [];
+  return [
+    ...(carryOver.days > 0 && useBy !== null
+      ? [
+          {
+            value: "tier:1",
+            label: `${daysText(carryOver.days)}${twoTiers ? ", first Tier" : " carried over"}, use by ${shortDayText(useBy)}`,
+            useBy,
+          },
+        ]
+      : []),
+    ...parts.filter(isTierPart).flatMap((part) =>
+      part.days > 0 && part.useBy !== null
+        ? [
+            {
+              value: "tier:2",
+              label: `${daysText(part.days)}, second Tier, use by ${shortDayText(part.useBy)}`,
+              useBy: part.useBy,
+            },
+          ]
+        : [],
+    ),
+    ...parts.flatMap((part) =>
+      !isTierPart(part) &&
+      part.partId !== undefined &&
+      part.days > 0 &&
+      part.useBy !== null
+        ? [
+            {
+              value: `part:${part.partId}`,
+              label: `${daysText(part.days)} ${partSourceText(part, carryOver)}, use by ${shortDayText(part.useBy)}`,
+              useBy: part.useBy,
+            },
+          ]
+        : [],
+    ),
+  ];
+}
+
+/**
+ * Extends the use-by date of one part of `carryOver`, a Worker's
+ * Carry-over into the Leave year they're in (ADR 0088), by weeks and
+ * days, with a reason, saying the date it comes to: as Austria's Karenz
+ * needs. Opened by its button; nothing where it has no part with a date.
+ */
+export function ExtensionForm({
+  worker,
+  carryOver,
+  close,
+}: {
+  worker: { id: string; name: string };
+  carryOver: CarryOver;
+  close: () => void;
+}) {
+  const id = useId();
+  const lines = extendableLinesOf(carryOver);
+  const { fetcher, saving, errors, values } = useDialogForm(close);
+  const [line, setLine] = useState(values?.line ?? lines[0]?.value ?? "");
+  const weeks = useState(values?.extensionWeeks ?? "");
+  const days = useState(values?.extensionDays ?? "");
+  const [reason, setReason] = useState(values?.reason ?? "");
+  const [opened, setOpened] = useState(false);
+  if (lines.length === 0) return null;
+  if (!opened) {
+    return (
+      <div className="border-t pt-4">
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => setOpened(true)}
+        >
+          Extend a use-by date
+        </Button>
+      </div>
+    );
+  }
+  const chosen = lines.find(({ value }) => value === line) ?? lines[0]!;
+  const extension = weeksAndDaysOf(weeks[0], days[0], true);
+  return (
+    <fetcher.Form
+      method="post"
+      noValidate
+      aria-label="Extension"
+      className="flex flex-col gap-4 border-t pt-4"
+    >
+      <h3 className="text-sm font-medium">Extend a use-by date</h3>
+      <input type="hidden" name="intent" value="extend-carry-over" />
+      <input type="hidden" name="workerId" value={worker.id} />
+      <input type="hidden" name="typeId" value={carryOver.typeId} />
+      <input type="hidden" name="carryOverId" value={carryOver.id} />
+      <div className="flex flex-col gap-1.5">
+        <label htmlFor={`${id}-line`} className="text-sm font-medium">
+          Days carried
+        </label>
+        <select
+          id={`${id}-line`}
+          name="line"
+          className="h-9 rounded-md border bg-transparent px-3 text-sm"
+          value={chosen.value}
+          onChange={(event) => setLine(event.target.value)}
+        >
+          {lines.map(({ value, label }) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
+      <WeeksAndDays
+        legend="Extend by"
+        name="extension"
+        weeks={weeks}
+        days={days}
+        hint="Added to its date"
+        error={errors.extension}
+      />
+      <p className="text-sm text-muted-foreground">
+        Use by {shortDayText(chosen.useBy)}
+        {extension !== undefined && extension !== 0 && (
+          <>
+            {" "}
+            →{" "}
+            <strong className="text-foreground">
+              {shortDayText(addDays(chosen.useBy, extension))}
+            </strong>
+          </>
+        )}
+      </p>
+      <FormField
+        name="reason"
+        id={`${id}-reason`}
+        label="Reason"
+        hint={`${worker.name} reads it`}
+        error={errors.reason}
+      >
+        {(control) => (
+          <Textarea
+            {...control}
+            name="reason"
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
+        )}
+      </FormField>
+      <FormError>{errors.form}</FormError>
+      <Buttons saving={saving} label="Extend" onCancel={close} />
+    </fetcher.Form>
+  );
+}

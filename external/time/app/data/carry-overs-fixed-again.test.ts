@@ -70,9 +70,8 @@ const notCounting: TypeSettings = {
   backdating: "unlimited",
   counting: doesNotCount,
 };
-const fiveForThreeMonths = {
-  cap: 5,
-  expiryMonths: 3,
+const fiveForThreeMonths: CarryOverRule = {
+  tiers: [{ cap: 5, expiryMonths: 3 }],
   deficitCarries: false,
   protectedBy: [],
 };
@@ -197,8 +196,7 @@ beforeAll(async () => {
       per: "leaveYear",
       allowance: 10,
       carryOver: {
-        cap: 2,
-        expiryMonths: null,
+        tiers: [{ cap: 2, expiryMonths: null }],
         deficitCarries: false,
         protectedBy: [],
       },
@@ -214,8 +212,7 @@ beforeAll(async () => {
     defaultPolicy,
     annual.id,
     settings(30, {
-      cap: 10,
-      expiryMonths: 6,
+      tiers: [{ cap: 10, expiryMonths: 6 }],
       deficitCarries: false,
       protectedBy: [],
     }),
@@ -394,8 +391,7 @@ describe("Fixing a Carry-over again", () => {
       defaultPolicy,
       annual.id,
       settings(30, {
-        cap: 10,
-        expiryMonths: 6,
+        tiers: [{ cap: 10, expiryMonths: 6 }],
         deficitCarries: false,
         protectedBy: [],
       }),
@@ -503,8 +499,7 @@ describe("What doesn't fix a Carry-over again", () => {
       defaultPolicy,
       annual.id,
       settings(30, {
-        cap: 10,
-        expiryMonths: 6,
+        tiers: [{ cap: 10, expiryMonths: 6 }],
         deficitCarries: false,
         protectedBy: [],
       }),

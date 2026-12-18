@@ -59,8 +59,7 @@ beforeAll(async () => {
             per: "leaveYear",
             allowance: 25,
             carryOver: {
-              cap: 5,
-              expiryMonths: 3,
+              tiers: [{ cap: 5, expiryMonths: 3 }],
               deficitCarries: false,
               protectedBy: [],
             },

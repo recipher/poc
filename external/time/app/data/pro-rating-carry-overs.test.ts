@@ -38,7 +38,7 @@ const capped = {
   counting: {
     per: "leaveYear",
     allowance: 20,
-    carryOver: { ...noCarryOver, cap: 5 },
+    carryOver: { ...noCarryOver, tiers: [{ cap: 5, expiryMonths: null }] },
   },
 } as const satisfies TypeSettings;
 

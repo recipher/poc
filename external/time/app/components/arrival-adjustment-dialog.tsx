@@ -113,7 +113,7 @@ function MadeUp({ arrival }: { arrival: ArrivalEntitlement }) {
 }
 
 /** Weeks and days, each a field of `name`, in a group with its error. */
-function WeeksAndDays({
+export function WeeksAndDays({
   legend,
   name,
   weeks,
