@@ -1,0 +1,314 @@
+{
+  "find_legal_entities": {
+    "brightside-homes": {
+      "total": 1,
+      "page": 1,
+      "pages": 1,
+      "legalEntities": [
+        {
+          "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+          "legalName": "Brightside Homes, Inc.",
+          "country": "US",
+          "region": null,
+          "registrationNumber": "84-1234567",
+          "archived": false,
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes",
+            "link": "/account/accounts/01KHA4R700G65WGGBC6TEJW7C0/legal-entities"
+          },
+          "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+        }
+      ]
+    },
+    "those-you-can-see": {
+      "note": "This covers only the Legal Entities the User can see, which may not be every Legal Entity.",
+      "total": 3,
+      "page": 1,
+      "pages": 1,
+      "legalEntities": [
+        {
+          "id": "01KJ8S8JD20R3NM8C9GS2AZFK5",
+          "legalName": "Acme Construction Ireland Ltd",
+          "country": "IE",
+          "region": null,
+          "registrationNumber": "654321",
+          "archived": false,
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction",
+            "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+          },
+          "link": "/entities/entities/01KJ8S8JD20R3NM8C9GS2AZFK5"
+        },
+        {
+          "id": "01KJNQKN5K5CZ3Z8HHS8STQ9GN",
+          "legalName": "Acme Construction Ltd",
+          "country": "GB",
+          "region": null,
+          "registrationNumber": "04567812",
+          "archived": false,
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction",
+            "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+          },
+          "link": "/entities/entities/01KJNQKN5K5CZ3Z8HHS8STQ9GN"
+        },
+        {
+          "id": "01KJDNKQ5538NDAC7GTNTBF3TS",
+          "legalName": "Acme Construction (Scotland) Ltd",
+          "country": "GB",
+          "region": "GB-SCT",
+          "registrationNumber": "SC 123456",
+          "archived": false,
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction",
+            "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+          },
+          "link": "/entities/entities/01KJDNKQ5538NDAC7GTNTBF3TS"
+        }
+      ]
+    },
+    "none-found": {
+      "note": "This covers every Legal Entity.",
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "legalEntities": []
+    },
+    "every-one": {
+      "note": "This covers every Legal Entity.",
+      "total": 12,
+      "page": 1,
+      "pages": 1,
+      "legalEntities": [
+        {
+          "id": "01KJ8S8JD20R3NM8C9GS2AZFK5",
+          "legalName": "Acme Construction Ireland Ltd",
+          "country": "IE",
+          "region": null,
+          "registrationNumber": "654321",
+          "archived": false,
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction",
+            "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+          },
+          "link": "/entities/entities/01KJ8S8JD20R3NM8C9GS2AZFK5"
+        },
+        {
+          "id": "01KJNQKN5K5CZ3Z8HHS8STQ9GN",
+          "legalName": "Acme Construction Ltd",
+          "country": "GB",
+          "region": null,
+          "registrationNumber": "04567812",
+          "archived": false,
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction",
+            "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+          },
+          "link": "/entities/entities/01KJNQKN5K5CZ3Z8HHS8STQ9GN"
+        },
+        {
+          "id": "01KJDNKQ5538NDAC7GTNTBF3TS",
+          "legalName": "Acme Construction (Scotland) Ltd",
+          "country": "GB",
+          "region": "GB-SCT",
+          "registrationNumber": "SC 123456",
+          "archived": false,
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction",
+            "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+          },
+          "link": "/entities/entities/01KJDNKQ5538NDAC7GTNTBF3TS"
+        },
+        {
+          "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+          "legalName": "Brightside Homes, Inc.",
+          "country": "US",
+          "region": null,
+          "registrationNumber": "84-1234567",
+          "archived": false,
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes",
+            "link": "/account/accounts/01KHA4R700G65WGGBC6TEJW7C0/legal-entities"
+          },
+          "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+        },
+        {
+          "id": "01KJWTZN4WHJ1FT5QZZJDNVH6B",
+          "legalName": "Dunmore Estates (Pty) Ltd",
+          "country": "ZA",
+          "region": null,
+          "registrationNumber": "2015/123456/07",
+          "archived": false,
+          "account": {
+            "id": "01KHSK4H004SR7C4EFY1NCMP2G",
+            "name": "Dunmore Estates",
+            "link": "/account/accounts/01KHSK4H004SR7C4EFY1NCMP2G/legal-entities"
+          },
+          "link": "/entities/entities/01KJWTZN4WHJ1FT5QZZJDNVH6B"
+        },
+        {
+          "id": "01KJ8CRWFYGFEB5AXEY9XCAXXQ",
+          "legalName": "Evergreen Maintenance K.K.",
+          "country": "JP",
+          "region": null,
+          "registrationNumber": "1010001234567",
+          "archived": false,
+          "account": {
+            "id": "01KJ1AAP00PSEQBBXCNDT44NS0",
+            "name": "Evergreen Maintenance",
+            "link": "/account/accounts/01KJ1AAP00PSEQBBXCNDT44NS0/legal-entities"
+          },
+          "link": "/entities/entities/01KJ8CRWFYGFEB5AXEY9XCAXXQ"
+        },
+        {
+          "id": "01KJZ74HDG3FS1H67W3ZZNPS5T",
+          "legalName": "Fairway Lettings Private Limited",
+          "country": "IN",
+          "region": null,
+          "registrationNumber": "U70100MH2015PTC123456",
+          "archived": false,
+          "account": {
+            "id": "01KJ91GV009EH32Y3ZDAE4GTMA",
+            "name": "Fairway Lettings",
+            "link": "/account/accounts/01KJ91GV009EH32Y3ZDAE4GTMA/legal-entities"
+          },
+          "link": "/entities/entities/01KJZ74HDG3FS1H67W3ZZNPS5T"
+        },
+        {
+          "id": "01KJJ2W4J6ZR13VRCP9099CPXD",
+          "legalName": "Granite & Co Pty Ltd",
+          "country": "AU",
+          "region": null,
+          "registrationNumber": "509123456",
+          "archived": false,
+          "account": {
+            "id": "01KJGRQ000DBGVB49K713GZJ9S",
+            "name": "Granite & Co",
+            "link": "/account/accounts/01KJGRQ000DBGVB49K713GZJ9S/legal-entities"
+          },
+          "link": "/entities/entities/01KJJ2W4J6ZR13VRCP9099CPXD"
+        },
+        {
+          "id": "01KJRQKXA0D619QC71HD0E262Y",
+          "legalName": "Harbour Property Group Ltda.",
+          "country": "BR",
+          "region": null,
+          "registrationNumber": null,
+          "archived": false,
+          "account": {
+            "id": "01KJRFX500SHZX7MWT5JRFK92V",
+            "name": "Harbour Property Group",
+            "link": "/account/accounts/01KJRFX500SHZX7MWT5JRFK92V/legal-entities"
+          },
+          "link": "/entities/entities/01KJRQKXA0D619QC71HD0E262Y"
+        },
+        {
+          "id": "01KJBT5WD57154QHX5BWPE3TJB",
+          "legalName": "Harbour Property Group Portugal, Lda.",
+          "country": "PT",
+          "region": null,
+          "registrationNumber": "509123456",
+          "archived": false,
+          "account": {
+            "id": "01KJRFX500SHZX7MWT5JRFK92V",
+            "name": "Harbour Property Group",
+            "link": "/account/accounts/01KJRFX500SHZX7MWT5JRFK92V/legal-entities"
+          },
+          "link": "/entities/entities/01KJBT5WD57154QHX5BWPE3TJB"
+        },
+        {
+          "id": "01KJ4M8Z2B3W5Q6R7T8V9XYZA2",
+          "legalName": "Recipher B.V.",
+          "country": "NL",
+          "region": null,
+          "registrationNumber": "81234567",
+          "archived": false,
+          "account": null,
+          "link": "/entities/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA2"
+        },
+        {
+          "id": "01KJ4M8Z2B3W5Q6R7T8V9XYZA1",
+          "legalName": "Recipher Ltd",
+          "country": "GB",
+          "region": null,
+          "registrationNumber": "09876543",
+          "archived": false,
+          "account": null,
+          "link": "/entities/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1"
+        }
+      ]
+    }
+  },
+  "get_legal_entity": {
+    "brightside-homes": {
+      "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+      "legalName": "Brightside Homes, Inc.",
+      "country": "US",
+      "region": null,
+      "registrationNumber": "84-1234567",
+      "archived": false,
+      "account": {
+        "id": "01KHA4R700G65WGGBC6TEJW7C0",
+        "name": "Brightside Homes",
+        "link": "/account/accounts/01KHA4R700G65WGGBC6TEJW7C0/legal-entities"
+      },
+      "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0",
+      "payGroups": {
+        "total": 1,
+        "items": [
+          {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "frequency": "semi-monthly",
+            "payDates": "Semi-monthly · paid 1 day before the period ends",
+            "archived": false,
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          }
+        ]
+      }
+    },
+    "acme-construction-ltd": {
+      "id": "01KJNQKN5K5CZ3Z8HHS8STQ9GN",
+      "legalName": "Acme Construction Ltd",
+      "country": "GB",
+      "region": null,
+      "registrationNumber": "04567812",
+      "archived": false,
+      "account": {
+        "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+        "name": "Acme Construction",
+        "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD/legal-entities"
+      },
+      "link": "/entities/entities/01KJNQKN5K5CZ3Z8HHS8STQ9GN",
+      "payGroups": {
+        "total": 2,
+        "items": [
+          {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG005",
+            "name": "Fortnightly site staff",
+            "frequency": "fortnightly",
+            "payDates": "Fortnightly from Mon 5 Jan 2026 · paid on the last Friday of the period",
+            "archived": false,
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG005"
+          },
+          {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG004",
+            "name": "Monthly",
+            "frequency": "monthly",
+            "payDates": "Monthly · paid on the last day of the period",
+            "archived": false,
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG004"
+          }
+        ]
+      }
+    }
+  }
+}

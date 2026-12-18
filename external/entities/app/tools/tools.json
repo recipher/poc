@@ -1,0 +1,60 @@
+{
+  "tools": [
+    {
+      "name": "find_legal_entities",
+      "description": "Searches and counts Legal Entities, the companies that employ and pay Workers, by legal name or registration number, the Account they belong to, Country and whether they're Archived, among those the User can see. `total` is the exact number that match, however many rows are returned: use it to answer how many. Returns at most 25 Legal Entities a page, by legal name, each with its id and a link to its page. `account` is null for an Internal Legal Entity, one of our own, which belongs to no Account. Use it to find a Legal Entity's id from its name, which other tools take. To filter by an Account, find the Account's id first.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "query": {
+            "description": "Text a Legal Entity's legal name or registration number contains, ignoring case. Leave out for every Legal Entity.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "account": {
+            "description": "An Account's id, for the Legal Entities belonging to it only, or `internal` for the Internal ones only.",
+            "type": "string",
+            "pattern": "^[\\w-]{1,64}$"
+          },
+          "country": {
+            "description": "A Country's two-letter code, such as GB, for its Legal Entities only.",
+            "type": "string"
+          },
+          "archived": {
+            "description": "true for the Archived Legal Entities only. Left out, Archived Legal Entities are left out.",
+            "type": "boolean"
+          },
+          "page": {
+            "description": "The page of matches, from 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "kind": "reads",
+      "holidays": false
+    },
+    {
+      "name": "get_legal_entity",
+      "description": "One Legal Entity by its id: its legal name, Country, Region, registration number, the Account it belongs to (null for an Internal one, which is ours) and whether it's Archived, with its Pay groups, each with how often and when it's paid. `payGroups.total` is the exact number of its Pay groups the User can see, of which at most 25 are returned, open ones first. Use it to answer how an Account's Workers are paid. Find the id with find_legal_entities first: it takes no name.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,64}$",
+            "description": "The Legal Entity's id, from find_legal_entities."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "kind": "reads",
+      "holidays": false
+    }
+  ]
+}
