@@ -42,7 +42,7 @@ What an App offers the Assistant: its Tools, each one thing the Assistant can lo
 
 ## The tool gate
 
-Every tool endpoint asks `can_use_tools` on `app:<slug>` through `mayUseTools`, the one gate, which `toolEndpoints`, the test helper and the script all go through. The model gives it to whoever holds `can_view` on the App, and to a `tool_user`, a relation that accepts every User and that no tuple grants yet ([`@poc/fga`'s README](../fga/README.md#the-model)). A "no" is a 403 and FGA's silence a 503.
+Every tool endpoint asks `can_use_tools` on `app:<slug>` through `mayUseTools`, the one gate, which `toolEndpoints`, the test helper and the script all go through. The model gives it to whoever holds `can_view` on the App, and to a `tool_user`, a relation that accepts every User and that one fixed tuple grants, on Holidays ([`@poc/fga`'s README](../fga/README.md#the-model)). A "no" is a 403 and FGA's silence a 503.
 
 ## Testing a Tool
 
