@@ -218,6 +218,38 @@ describe("/entities/:id/pay-groups/new", () => {
     expect(added).toHaveTextContent(/Added/);
   });
 
+  it("adds a Quarterly one from the 1st of a month, refusing any other day", async () => {
+    const id = await addLegalEntity();
+    await openAt(
+      `/entities/${id}/pay-groups/new`,
+      `Add a pay group to ${legalNameOf(id)}`,
+    );
+
+    await choose("Pay frequency", "Quarterly");
+    expect(
+      form().getByText("The 1st of a month one of its pay periods starts on"),
+    ).toBeVisible();
+    await pickDate(field("Period start"), "2027-02-02");
+    await choose("Pay date rule", "On a day of the month");
+    type("Day of the month", "25");
+    await choose("Month", "The month after it");
+    save();
+
+    expect(await errorFor("Period start")).toBe(
+      "Choose the 1st of a month: a quarterly pay period starts on one",
+    );
+
+    await pickDate(field("Period start"), "2027-02-01");
+    save();
+
+    expect(await screen.findByText("Added Quarterly")).toBeVisible();
+    expect(
+      (await row("Quarterly")).querySelector("[data-pay-date-structure]"),
+    ).toHaveTextContent(
+      "Quarterly from Mon 1 Feb 2027 · paid on the 25th of the following month",
+    );
+  });
+
   it("checks each field as Add a legal entity does, counting what's left to fix", async () => {
     const id = await addLegalEntity();
     await openAt(

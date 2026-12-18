@@ -1113,10 +1113,10 @@ describe("Entities' seeded Milestones", () => {
       ).n,
     );
 
-  it("gives each of the ten defaults a version 2 by System, over the migration's version 1 of the Pay date alone", async () => {
+  it("gives each of the sixteen defaults a version 2 by System, over the migration's version 1 of the Pay date alone", async () => {
     const sets = await defaults();
 
-    expect(sets).toHaveLength(10);
+    expect(sets).toHaveLength(16);
     for (const set of sets) {
       expect(set.latestVersion).toBe(2);
       const versions = await data.listMilestoneSetVersions(set.id);
@@ -1129,6 +1129,24 @@ describe("Entities' seeded Milestones", () => {
       const first = await data.findMilestoneSetVersion(set.id, "1");
       expect(first!.version.milestones).toEqual([payDateMilestone]);
     }
+  });
+
+  it("gives Annually (external) a year-end bonus's work around the Pay date, its pool agreed a month ahead", async () => {
+    const annual = (await defaults()).find(
+      ({ name }) => name === "Annually (external)",
+    )!;
+    const { version } = (await data.findMilestoneSet(annual.id))!;
+
+    expect(version.milestones.map(({ name, days }) => [name, days])).toEqual([
+      ["Bonus pool agreed", 30],
+      ["Variable pay cutoff", 5],
+      ["Payroll run", 2],
+      ["Approval", 2],
+      ["Funding", 2],
+      ["Pay date", 0],
+      ["Payslips issued", 0],
+      ["Journal posted", 2],
+    ]);
   });
 
   it("gives Monthly (internal) a month's work around the Pay date", async () => {

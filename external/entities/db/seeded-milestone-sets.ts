@@ -70,6 +70,51 @@ const after = (
 ) => milestone("after", name, days, parties, role);
 
 /**
+ * A Quarterly, Half-yearly or Annual default's Milestones, as a bonus or
+ * commission runs: its pool agreed `poolDays` before the input cutoff,
+ * the rest as a Monthly payroll's.
+ */
+const occasional = (
+  poolDays: number,
+): Record<MilestoneSetKind, Milestone[]> => ({
+  internal: [
+    before("Bonus pool agreed", poolDays, ["legalEntity", "operationsTeam"]),
+    before("Variable pay cutoff", 5, ["legalEntity"], "input-cutoff"),
+    before("Payroll run", 2, ["legalEntity", "payrollProvider"]),
+    before(
+      "Approval",
+      2,
+      ["legalEntity", "operationsTeam"],
+      "payroll-approval",
+    ),
+    before("Funding", 2, ["legalEntity"], "funding-due"),
+    payDateMilestone,
+    after("Payslips issued", 0, ["legalEntity"], "payslips-issued"),
+    after("Journal posted", 2, ["legalEntity"], "journal-posted"),
+  ],
+  external: [
+    before("Bonus pool agreed", poolDays, ["account", "operationsTeam"]),
+    before(
+      "Variable pay cutoff",
+      5,
+      ["legalEntity", "account"],
+      "input-cutoff",
+    ),
+    before("Payroll run", 2, ["payrollProvider"]),
+    before("Approval", 2, ["account", "operationsTeam"], "payroll-approval"),
+    before("Funding", 2, ["legalEntity", "account"], "funding-due"),
+    payDateMilestone,
+    after("Payslips issued", 0, ["payrollProvider"], "payslips-issued"),
+    after(
+      "Journal posted",
+      2,
+      ["payrollProvider", "account"],
+      "journal-posted",
+    ),
+  ],
+});
+
+/**
  * The Milestones the seed gives each default Milestone set, by Pay
  * frequency and kind, in order, each gap counting toward the Pay date
  * (ADR 0051): a Pay period's payroll from its cutoff to its reporting. An
@@ -288,4 +333,7 @@ export const seededMilestones: Record<
       after("Reconciliation", 3, ["account"]),
     ],
   },
+  quarterly: occasional(10),
+  "half-yearly": occasional(20),
+  annually: occasional(30),
 };

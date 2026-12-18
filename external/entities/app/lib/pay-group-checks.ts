@@ -2,12 +2,15 @@ import type { FieldErrors } from "@poc/ui/hooks/use-inline-checks";
 
 import {
   isCounted,
+  isCountedInMonths,
+  isFirstOfMonth,
   mostDayOfMonth,
   monthPlacements,
   payDateRuleKinds,
   payFrequencies,
-  payFrequencyNames,
+  payPeriodAdjectives,
   payPeriodDays,
+  takesDayOfMonth,
   weekdayPlacements,
   weekdays,
   type PayFrequency,
@@ -26,7 +29,8 @@ export const payGroupMessages = {
   frequency: "Choose a pay frequency",
   periodStart: "Choose the date a pay period starts",
   ruleKind: "Choose a pay date rule",
-  dayOfMonthMonthlyOnly: "A day of the month is for monthly pay groups only",
+  dayOfMonthFrequencies:
+    "A day of the month is for monthly, quarterly, half-yearly or annual pay groups only",
   weekday: "Choose a weekday",
   weekdayPlacement: "Choose which one",
   day: `Enter a day of the month from 1 to ${mostDayOfMonth}`,
@@ -49,7 +53,30 @@ export function payGroupNameTaken(
  * length, so a Pay date falls in its own period or the next.
  */
 export function daysMessage(frequency: PayFrequency) {
-  return `Enter 1 to ${payPeriodDays[frequency]} days: no more than one ${payFrequencyNames[frequency].toLowerCase()} pay period`;
+  return `Enter 1 to ${payPeriodDays[frequency]} days: no more than one ${payPeriodAdjectives[frequency]} pay period`;
+}
+
+/**
+ * Why a Period start doesn't fit `frequency`, counted in whole months: it's
+ * the 1st of a month (ADR 0090).
+ */
+export function firstOfMonthMessage(frequency: PayFrequency) {
+  return `Choose the 1st of a month: a ${payPeriodAdjectives[frequency]} pay period starts on one`;
+}
+
+/**
+ * Why `periodStart` doesn't fit the counted `frequency`, or nothing when
+ * it does: it's a date, and the 1st of a month for one counted in months.
+ */
+export function periodStartMessage(
+  frequency: PayFrequency,
+  periodStart: string | undefined,
+) {
+  if (!isIsoDate(periodStart)) return payGroupMessages.periodStart;
+  if (isCountedInMonths(frequency) && !isFirstOfMonth(periodStart!.trim())) {
+    return firstOfMonthMessage(frequency);
+  }
+  return undefined;
 }
 
 /**
@@ -124,8 +151,9 @@ export function checkPayGroup(
   }
   const frequency = oneOf(payFrequencies, values.frequency);
   if (!frequency) errors.frequency = messages.frequency;
-  if (frequency && isCounted(frequency) && !isIsoDate(values.periodStart)) {
-    errors.periodStart = messages.periodStart;
+  if (frequency && isCounted(frequency)) {
+    const why = periodStartMessage(frequency, values.periodStart);
+    if (why) errors.periodStart = why;
   }
   const kind = oneOf(payDateRuleKinds, values.ruleKind);
   switch (kind) {
@@ -150,8 +178,8 @@ export function checkPayGroup(
       }
       break;
     case "day-of-month":
-      if (frequency && frequency !== "monthly") {
-        errors.ruleKind = messages.dayOfMonthMonthlyOnly;
+      if (frequency && !takesDayOfMonth(frequency)) {
+        errors.ruleKind = messages.dayOfMonthFrequencies;
         break;
       }
       if (!wholeNumberUpTo(values.ruleDay, mostDayOfMonth)) {

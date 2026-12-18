@@ -19,11 +19,13 @@ import {
 } from "../lib/pay-group-checks";
 import {
   isCounted,
+  isCountedInMonths,
   monthPlacements,
   payDateRuleKinds,
   payFrequencies,
   payFrequencyNames,
   payPeriodDays,
+  takesDayOfMonth,
   weekdayPlacements,
   weekdays,
   type MonthPlacement,
@@ -118,12 +120,21 @@ const monthPlacementLabels = {
   "following-month": "The following month",
 } as const satisfies Record<MonthPlacement, string>;
 
+/** The same, for a period of several months: its last, or the one after (ADR 0090). */
+const lastMonthPlacementLabels = {
+  "period-month": "The period’s last month",
+  "following-month": "The month after it",
+} as const satisfies Record<MonthPlacement, string>;
+
 /** A line of help under each field, which an error replaces. */
 const hints: Partial<Record<Field, string>> = {
   payGroupName: "Unique within its legal entity",
   periodStart: "The first day of any of its pay periods",
   ruleDay: "Past a short month’s end, its last day",
 };
+
+/** Beneath the Period start of a frequency counted in months (ADR 0090). */
+const firstOfMonthHint = "The 1st of a month one of its pay periods starts on";
 
 /** Beneath the fields that feed a Pay group's Live Schedules' dates. */
 const keepTheirDates =
@@ -303,7 +314,7 @@ export function PayGroupFields({
 
   function changeFrequency(next: PayFrequency) {
     const cleared: Field[] = [];
-    if (ruleKind === "day-of-month" && next !== "monthly") {
+    if (ruleKind === "day-of-month" && !takesDayOfMonth(next)) {
       setRuleKind("");
       cleared.push("ruleKind");
     }
@@ -411,7 +422,10 @@ export function PayGroupFields({
                 className="w-full"
               />
             ),
-          structureHint ?? hints.periodStart,
+          structureHint ??
+            (isCountedInMonths(frequency)
+              ? firstOfMonthHint
+              : hints.periodStart),
         )}
       {row(
         "ruleKind",
@@ -422,9 +436,11 @@ export function PayGroupFields({
             name="ruleKind"
             placeholder="Choose a pay date rule"
             labels={ruleKindLabels}
-            // A day of the month only for Monthly.
+            // A day of the month only for a period of whole months.
             options={payDateRuleKinds.filter(
-              (kind) => kind !== "day-of-month" || frequency === "monthly",
+              (kind) =>
+                kind !== "day-of-month" ||
+                (frequency !== undefined && takesDayOfMonth(frequency)),
             )}
             value={ruleKind}
             onValueChange={setRuleKind}
@@ -480,7 +496,11 @@ export function PayGroupFields({
               control={control}
               name="ruleMonth"
               placeholder="Choose which month"
-              labels={monthPlacementLabels}
+              labels={
+                frequency && isCountedInMonths(frequency)
+                  ? lastMonthPlacementLabels
+                  : monthPlacementLabels
+              }
               options={monthPlacements}
               defaultValue={initial.ruleMonth}
             />

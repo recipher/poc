@@ -124,6 +124,12 @@ const counted = (
   frequency: "weekly" | "fortnightly" | "four-weekly",
   rule: PayDateStructure["rule"],
 ): PayDateStructure => ({ frequency, periodStart: "2026-01-05", rule });
+/** A Quarterly, Half-yearly or Annual structure from `periodStart`, a 1st of a month. */
+const inMonths = (
+  frequency: "quarterly" | "half-yearly" | "annually",
+  periodStart: string,
+  rule: PayDateStructure["rule"],
+): PayDateStructure => ({ frequency, periodStart, rule });
 
 /** Whether `date` is a working day for `party` in `calendar`, worked out by hand. */
 function isWorkingFor(
@@ -370,9 +376,157 @@ describe("calculateSchedule's Pay date", () => {
       "2026-02-02",
       "2026-02-02",
     ],
+    [
+      "Quarterly, the last day of a calendar quarter",
+      inMonths("quarterly", "2027-01-01", { kind: "last-day" }),
+      "2027-02-10",
+      "2027-03-31",
+      "2027-03-31",
+    ],
+    [
+      "Quarterly out of step with the calendar, the last day, off a Saturday",
+      inMonths("quarterly", "2027-02-01", { kind: "last-day" }),
+      "2027-05-10",
+      "2027-07-31",
+      "2027-07-30",
+    ],
+    [
+      "Quarterly, days before the end",
+      inMonths("quarterly", "2027-02-01", {
+        kind: "days-before-end",
+        days: 10,
+      }),
+      "2027-02-01",
+      "2027-04-20",
+      "2027-04-20",
+    ],
+    [
+      "Quarterly, 92 days after the end, the cap",
+      inMonths("quarterly", "2027-01-01", { kind: "days-after-end", days: 92 }),
+      "2027-04-01",
+      "2027-09-30",
+      "2027-09-30",
+    ],
+    [
+      "Quarterly, the last Friday",
+      inMonths("quarterly", "2027-01-01", {
+        kind: "weekday",
+        weekday: "friday",
+        placement: "last-of-period",
+      }),
+      "2027-01-01",
+      "2027-03-26",
+      "2027-03-26",
+    ],
+    [
+      "Quarterly, the first Monday after",
+      inMonths("quarterly", "2027-01-01", {
+        kind: "weekday",
+        weekday: "monday",
+        placement: "first-after-end",
+      }),
+      "2027-01-01",
+      "2027-04-05",
+      "2027-04-05",
+    ],
+    [
+      "Quarterly, the 25th of its last month, off a Sunday",
+      inMonths("quarterly", "2027-02-01", {
+        kind: "day-of-month",
+        day: 25,
+        month: "period-month",
+      }),
+      "2027-03-01",
+      "2027-04-25",
+      "2027-04-23",
+    ],
+    [
+      "Quarterly, day 31 of the month after",
+      inMonths("quarterly", "2027-02-01", {
+        kind: "day-of-month",
+        day: 31,
+        month: "following-month",
+      }),
+      "2027-03-01",
+      "2027-05-31",
+      "2027-05-31",
+    ],
+    [
+      "Half-yearly counted back from its start, the last day",
+      inMonths("half-yearly", "2027-07-01", { kind: "last-day" }),
+      "2027-03-01",
+      "2027-06-30",
+      "2027-06-30",
+    ],
+    [
+      "Half-yearly, 184 days after the end, the cap",
+      inMonths("half-yearly", "2027-01-01", {
+        kind: "days-after-end",
+        days: 184,
+      }),
+      "2027-01-01",
+      "2027-12-31",
+      "2027-12-31",
+    ],
+    [
+      "Half-yearly out of step, the 15th of the month after, off a Sunday and later",
+      inMonths("half-yearly", "2027-02-01", {
+        kind: "day-of-month",
+        day: 15,
+        month: "following-month",
+      }),
+      "2027-07-31",
+      "2027-08-15",
+      "2027-08-16",
+    ],
+    [
+      "Annually along a financial year, the last day",
+      inMonths("annually", "2027-04-01", { kind: "last-day" }),
+      "2027-06-01",
+      "2028-03-31",
+      "2028-03-31",
+    ],
+    [
+      "Annually, the 25th of its last month, off a Saturday",
+      inMonths("annually", "2027-01-01", {
+        kind: "day-of-month",
+        day: 25,
+        month: "period-month",
+      }),
+      "2027-06-01",
+      "2027-12-25",
+      "2027-12-24",
+    ],
+    [
+      "Annually along a financial year, the first Friday after",
+      inMonths("annually", "2026-04-01", {
+        kind: "weekday",
+        weekday: "friday",
+        placement: "first-after-end",
+      }),
+      "2027-01-01",
+      "2027-04-02",
+      "2027-04-02",
+    ],
   ])("%s", (_, structure, date, gapAlone, landed) => {
     const schedule = scheduleOf(input({ structure }), date);
     expect(datesOf(schedule)).toEqual({ "Pay date": [gapAlone, landed] });
+  });
+
+  it("puts an Annual Pay date 366 days after the end, the cap, off a Sunday into the next year", () => {
+    const schedule = scheduleOf(
+      input({
+        structure: inMonths("annually", "2027-01-01", {
+          kind: "days-after-end",
+          days: 366,
+        }),
+        held: ["GB 2027", "GB 2028", "GB 2029"],
+      }),
+      "2027-06-01",
+    );
+    expect(datesOf(schedule)).toEqual({
+      "Pay date": ["2028-12-31", "2029-01-01"],
+    });
   });
 });
 

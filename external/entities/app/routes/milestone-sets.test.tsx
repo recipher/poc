@@ -148,19 +148,25 @@ describe("/milestones", () => {
 
     expect(await shownNames()).toEqual([
       "Alternative weekly",
+      "Annually (external)",
+      "Annually (internal)",
       "Fortnightly (external)",
       "Fortnightly (internal)",
       "Fortnightly, operations team sign-off",
       "Four-weekly (external)",
       "Four-weekly (internal)",
+      "Half-yearly (external)",
+      "Half-yearly (internal)",
       "Monthly (external)",
       "Monthly (internal)",
+      "Quarterly (external)",
+      "Quarterly (internal)",
       "Semi-monthly (external)",
       "Semi-monthly (internal)",
       "Weekly (external)",
       "Weekly (internal)",
     ]);
-    const [alternative, , , , , , , monthly] = await rows();
+    const [alternative, , , , , , , , , , , monthly] = await rows();
     expect(alternative).toHaveTextContent(
       /^Alternative weeklyWeekly · Internal · Version 2$/,
     );
@@ -241,6 +247,9 @@ describe("/milestones", () => {
       "Four-weekly",
       "Semi-monthly",
       "Monthly",
+      "Quarterly",
+      "Half-yearly",
+      "Annually",
     ]);
   });
 
@@ -277,7 +286,7 @@ describe("/milestones", () => {
   });
 
   it("shows the last page for one past the end", async () => {
-    renderAt("/milestones?page=9&size=4", data);
+    renderAt("/milestones?page=9&size=7", data);
 
     expect(await within(await list()).findByText("Page 3 of 3")).toBeVisible();
     expect(await shownNames()).toEqual([
@@ -293,7 +302,7 @@ describe("/milestones", () => {
     const pager = within(await list()).getByRole("navigation", {
       name: "Pages",
     });
-    expect(within(pager).getByText("Page 2 of 6")).toBeVisible();
+    expect(within(pager).getByText("Page 2 of 9")).toBeVisible();
     expect(
       within(pager).getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", "/milestones?q=e&kind=external&size=1");

@@ -396,6 +396,31 @@ describe("/milestones/new", () => {
     ).toBeVisible();
   });
 
+  it("holds a Quarterly set's gaps to one quarterly pay period, 92 days", async () => {
+    await openAdd("/milestones/new?frequency=quarterly&kind=internal");
+    type(field("Name"), "Quarterly bonus");
+    addBefore();
+    fillRow(0, "Bonus pool agreed", "93");
+    fireEvent.focusOut(rowAt(0).days());
+    expect(errorFor(rowAt(0).days())).toBe(
+      "Enter 0 to 92 days: no more than one quarterly pay period",
+    );
+
+    type(rowAt(0).days(), "92");
+    save();
+
+    const page = await screen.findByRole("article");
+    expect(await screen.findByText("Added Quarterly bonus")).toBeVisible();
+    expect(
+      within(within(page).getByRole("list", { name: "Milestones" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual([
+      "Bonus pool agreedLegal entity92 days before Pay date",
+      "Pay dateLegal entity",
+    ]);
+  });
+
   it("refuses a role two Milestones play", async () => {
     await openAdd("/milestones/new?frequency=weekly&kind=internal");
     type(field("Name"), "Twice");
@@ -410,6 +435,19 @@ describe("/milestones/new", () => {
 
     expect(errorFor(rowAt(2).role())).toBe(
       "Another milestone already has this role",
+    );
+  });
+
+  it("names an Annual set already called that", async () => {
+    await openAdd("/milestones/new?frequency=annually&kind=external");
+    type(field("Name"), "Annually (external)");
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor(field("Name"))).toBe(
+        "There’s already an annual external milestone set called Annually (external)",
+      ),
     );
   });
 

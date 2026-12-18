@@ -2,17 +2,21 @@ import { z } from "zod";
 
 import {
   daysMessage,
+  firstOfMonthMessage,
   mostPayGroupNameCharacters,
   oneOf,
   payGroupMessages as messages,
 } from "../lib/pay-group-checks";
 import {
   isCounted,
+  isCountedInMonths,
+  isFirstOfMonth,
   mostDayOfMonth,
   monthPlacements,
   payDateRuleKinds,
   payFrequencies,
   payPeriodDays,
+  takesDayOfMonth,
   weekdayPlacements,
   weekdays,
   type PayDateStructure,
@@ -95,7 +99,8 @@ const ruleParameters = (frequency: PayFrequency) => {
  * set's id, none (`null`) when it follows the default. A period start counts only for a
  * counted frequency, which needs one; a rule's parameters count only for
  * its kind, which needs them all; N runs from 1 to one Pay period's length
- * for the frequency, and a day of the month is for Monthly only. The
+ * for the frequency, and a day of the month is for Monthly, Quarterly,
+ * Half-yearly and Annually only, whose Period start is the 1st of a month. The
  * action is the authority: it parses with this and returns its field
  * errors, each at its form field. Server only, so the browser gets no zod.
  */
@@ -113,20 +118,25 @@ export const payGroupInput = payGroupFieldsInput
         return;
       }
       if (isCounted(frequency)) {
+        const periodStart = z.iso.date({ error: messages.periodStart });
         report(
           ctx,
           z
             .object({
-              periodStart: z.iso.date({ error: messages.periodStart }),
+              periodStart: isCountedInMonths(frequency)
+                ? periodStart.refine(isFirstOfMonth, {
+                    error: firstOfMonthMessage(frequency),
+                  })
+                : periodStart,
             })
             .safeParse(fields),
         );
       }
-      if (kind === "day-of-month" && frequency !== "monthly") {
+      if (kind === "day-of-month" && !takesDayOfMonth(frequency)) {
         ctx.addIssue({
           code: "custom",
           path: ["ruleKind"],
-          message: messages.dayOfMonthMonthlyOnly,
+          message: messages.dayOfMonthFrequencies,
         });
         return;
       }

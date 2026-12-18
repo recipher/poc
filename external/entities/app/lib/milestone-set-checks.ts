@@ -13,7 +13,7 @@ import {
 import { oneOf, wholeNumberUpTo } from "./pay-group-checks";
 import {
   payFrequencies,
-  payFrequencyNames,
+  payPeriodAdjectives,
   payPeriodDays,
   type PayFrequency,
 } from "./pay-groups";
@@ -48,7 +48,7 @@ export const milestoneSetMessages = {
  * its neighbour, to one Pay period's length.
  */
 export function milestoneDaysMessage(frequency: PayFrequency) {
-  return `Enter 0 to ${payPeriodDays[frequency]} days: no more than one ${payFrequencyNames[frequency].toLowerCase()} pay period`;
+  return `Enter 0 to ${payPeriodDays[frequency]} days: no more than one ${payPeriodAdjectives[frequency]} pay period`;
 }
 
 /** Why a Milestone's name is refused: `holder`, before it, has it. */
@@ -68,7 +68,9 @@ export function milestoneSetNameTaken(
   frequency: PayFrequency,
   kind: MilestoneSetKind,
 ) {
-  return `There’s already a ${payFrequencyNames[frequency].toLowerCase()} ${milestoneSetKindNames[kind].toLowerCase()} milestone set called ${holder.name}${holder.archived ? " (archived)" : ""}`;
+  const adjective = payPeriodAdjectives[frequency];
+  const article = adjective.startsWith("a") ? "an" : "a";
+  return `There’s already ${article} ${adjective} ${milestoneSetKindNames[kind].toLowerCase()} milestone set called ${holder.name}${holder.archived ? " (archived)" : ""}`;
 }
 
 /** A Milestone's fields on the form, each named for its row's key. */

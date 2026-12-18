@@ -52,9 +52,16 @@ describe("legal_entities' registration numbers", () => {
 const recipherLtd = "01KJ4M8Z2B3W5Q6R7T8V9XYZA1";
 const recipherBv = "01KJ4M8Z2B3W5Q6R7T8V9XYZA2";
 
-/** A counted Pay frequency's period start, or none for the others. */
+/**
+ * A counted Pay frequency's period start, the 1st of a month for one
+ * counted in months, or none for the others.
+ */
 const periodStartFor = (frequency: string) =>
-  ["semi-monthly", "monthly"].includes(frequency) ? null : "2026-01-05";
+  ["semi-monthly", "monthly"].includes(frequency)
+    ? null
+    : ["quarterly", "half-yearly", "annually"].includes(frequency)
+      ? "2026-02-01"
+      : "2026-01-05";
 
 /**
  * Inserts a Pay group of `legalEntityId`'s, by default a Monthly one paid
@@ -104,7 +111,16 @@ describe("pay_groups' names", () => {
 });
 
 describe("pay_groups' Pay frequency and period start", () => {
-  it.each(["weekly", "fortnightly", "four-weekly", "semi-monthly", "monthly"])(
+  it.each([
+    "weekly",
+    "fortnightly",
+    "four-weekly",
+    "semi-monthly",
+    "monthly",
+    "quarterly",
+    "half-yearly",
+    "annually",
+  ])(
     "take %s, with a period start only when it's counted",
     async (frequency) => {
       await expect(
@@ -117,6 +133,9 @@ describe("pay_groups' Pay frequency and period start", () => {
     ["weekly", null],
     ["fortnightly", null],
     ["four-weekly", null],
+    ["quarterly", null],
+    ["half-yearly", null],
+    ["annually", null],
     ["semi-monthly", "2026-01-01"],
     ["monthly", "2026-01-01"],
   ])("refuse %s with a period start of %s", async (frequency, periodStart) => {
@@ -125,8 +144,17 @@ describe("pay_groups' Pay frequency and period start", () => {
     );
   });
 
+  it.each(["quarterly", "half-yearly", "annually"])(
+    "refuse %s with a period start that isn't the 1st of a month",
+    async (frequency) => {
+      await expect(
+        insertPayGroup({ frequency, periodStart: "2026-02-02" }),
+      ).rejects.toThrow(/pay_groups_period_start_day_check/);
+    },
+  );
+
   it("refuse any other Pay frequency", async () => {
-    await expect(insertPayGroup({ frequency: "quarterly" })).rejects.toThrow(
+    await expect(insertPayGroup({ frequency: "daily" })).rejects.toThrow(
       /pay_groups_frequency_check/,
     );
   });
@@ -204,6 +232,21 @@ describe("pay_groups' Pay date rules", () => {
     ).rejects.toThrow(/pay_groups_rule_month_check/);
   });
 
+  it.each(["quarterly", "half-yearly", "annually"])(
+    "take a day of the month for %s",
+    async (frequency) => {
+      await expect(
+        insertPayGroup({
+          frequency,
+          periodStart: periodStartFor(frequency),
+          ruleKind: "day-of-month",
+          ruleDay: 25,
+          ruleMonth: "following-month",
+        }),
+      ).resolves.toBeDefined();
+    },
+  );
+
   it.each(["weekly", "fortnightly", "four-weekly", "semi-monthly"])(
     "refuse a day of the month for %s",
     async (frequency) => {
@@ -225,6 +268,9 @@ describe("pay_groups' Pay date rules", () => {
     ["four-weekly", 28],
     ["semi-monthly", 15],
     ["monthly", 31],
+    ["quarterly", 92],
+    ["half-yearly", 184],
+    ["annually", 366],
   ])(
     "take N from 1 to %s's period, %i days, and no more",
     async (frequency, most) => {
@@ -485,6 +531,13 @@ describe("milestone_sets' names", () => {
     ).resolves.toBeDefined();
   });
 
+  it.each(["quarterly", "half-yearly", "annually"])(
+    "take %s",
+    async (frequency) => {
+      await expect(insertMilestoneSet({ frequency })).resolves.toBeDefined();
+    },
+  );
+
   it("refuse any other Pay frequency or kind", async () => {
     await expect(insertMilestoneSet({ frequency: "daily" })).rejects.toThrow(
       /milestone_sets_frequency_check/,
@@ -560,7 +613,7 @@ describe("milestones", () => {
     ).resolves.toBeDefined();
   });
 
-  it.each([-1, 32])("refuse a gap of %i days", async (days) => {
+  it.each([-1, 367])("refuse a gap of %i days", async (days) => {
     const version = await insertVersion(await insertMilestoneSet());
 
     await expect(insertMilestone(version, { days })).rejects.toThrow(
@@ -568,7 +621,7 @@ describe("milestones", () => {
     );
   });
 
-  it.each([0, 31])("take a gap of %i days", async (days) => {
+  it.each([0, 31, 366])("take a gap of %i days", async (days) => {
     const version = await insertVersion(await insertMilestoneSet());
 
     await expect(insertMilestone(version, { days })).resolves.toBeDefined();

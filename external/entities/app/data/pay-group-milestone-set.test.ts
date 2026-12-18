@@ -345,9 +345,12 @@ describe("listMilestoneSetChoices", () => {
 
     expect(choices.map(({ name }) => name)).toEqual([
       "Aardvark weekly",
+      "Annually (internal)",
       "Fortnightly (internal)",
       "Four-weekly (internal)",
+      "Half-yearly (internal)",
       "Monthly (internal)",
+      "Quarterly (internal)",
       "Semi-monthly (internal)",
       "Weekly (internal)",
     ]);
