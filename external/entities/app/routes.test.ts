@@ -34,6 +34,15 @@ describe("Entities' routes", () => {
       ],
     ],
     [
+      "/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1/supplementary-cycles",
+      [
+        "routes/sections.tsx",
+        "routes/legal-entities.tsx",
+        "routes/legal-entity.tsx",
+        "routes/legal-entity-supplementary-cycles.tsx",
+      ],
+    ],
+    [
       "/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1/workers",
       [
         "routes/sections.tsx",
@@ -81,6 +90,14 @@ describe("Entities' routes", () => {
         "routes/sections.tsx",
         "routes/legal-entities.tsx",
         "routes/pay-group-edit.tsx",
+      ],
+    ],
+    [
+      "/entities/01KJ4M8Z2B3W5Q6R7T8V9XYZA1/pay-groups/01KJ4M8Z2B3W5Q6R7T8V9PG001/supplementary-cycles/new",
+      [
+        "routes/sections.tsx",
+        "routes/legal-entities.tsx",
+        "routes/supplementary-cycle-new.tsx",
       ],
     ],
     [

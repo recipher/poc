@@ -14,19 +14,27 @@ export default [
       index("routes/legal-entities-index.tsx"),
       route("new", "routes/legal-entity-new.tsx"),
       // The Legal Entity's page and its tabs: Pay groups at the page's own
-      // address, then Workers, Holidays, at the current year or the one
-      // given, and Changes.
+      // address, then Supplementary cycles, Workers, Holidays, at the
+      // current year or the one given, and Changes.
       route(":id", "routes/legal-entity.tsx", [
         index("routes/legal-entity-pay-groups.tsx"),
+        route(
+          "supplementary-cycles",
+          "routes/legal-entity-supplementary-cycles.tsx",
+        ),
         route("workers", "routes/legal-entity-workers.tsx"),
         route("holidays/:year?", "routes/legal-entity-holidays.tsx"),
         route("changes", "routes/legal-entity-changes.tsx"),
       ]),
       // Edit replaces the Legal Entity's page, its header and tab, as do
-      // Add pay group and a Pay group's Edit.
+      // Add pay group, a Pay group's Edit and Add supplementary cycle.
       route(":id/edit", "routes/legal-entity-edit.tsx"),
       route(":id/pay-groups/new", "routes/pay-group-new.tsx"),
       route(":id/pay-groups/:payGroupId/edit", "routes/pay-group-edit.tsx"),
+      route(
+        ":id/pay-groups/:payGroupId/supplementary-cycles/new",
+        "routes/supplementary-cycle-new.tsx",
+      ),
     ]),
     // The Payroll providers list, beside a Payroll provider or Add.
     route("providers", "routes/payroll-providers.tsx", [

@@ -8,7 +8,15 @@ import {
   SelectValue,
 } from "@poc/ui/components/select";
 import { useState } from "react";
-import { data, Form, Link, redirect, useNavigation } from "react-router";
+import {
+  data,
+  Form,
+  Link,
+  redirect,
+  useLocation,
+  useNavigate,
+  useNavigation,
+} from "react-router";
 
 import {
   requireAdministrator,
@@ -31,7 +39,7 @@ import {
   todayInUtc,
   type PayPeriod,
 } from "../lib/schedules/pay-periods";
-import { regularCycleOf } from "../lib/schedules/schedule-keys";
+import { cycleKeyFrom } from "../lib/schedules/schedule-keys";
 import {
   toastSaveUnlessArchived,
   useLeaveUnsaved,
@@ -43,32 +51,49 @@ import type { UnmadeReason } from "../lib/schedules/schedule";
 import type { Route } from "./+types/schedules-generate";
 
 /**
- * The Pay group to generate Schedules for, the Pay periods it may have
- * them for (from the one containing today, UTC, to the last starting by
- * the end of next year), and its Milestone set's latest version. An
- * Archived Pay group, or one of an Archived Legal Entity, is read-only, so
- * this shows its page; not found for an unknown or malformed id. With
- * them, the periods generating would skip now, each with why.
+ * The Pay group to generate Schedules for, its Cycles to choose from (its
+ * Regular cycle, then its open Supplementary cycles, as added), the one
+ * `?cycle=` names chosen, the Regular cycle otherwise, the Pay periods
+ * that Cycle may have them for (from the one containing today, UTC, to
+ * the last starting by the end of next year), and its Milestone set's
+ * latest version. An Archived Pay group, or one of an Archived Legal
+ * Entity, is read-only, so this shows its page; not found for an unknown
+ * or malformed id. With them, the periods generating would skip now, each
+ * with why.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
-  const { payGroup, legalEntity, milestoneSet } = found;
+  const { payGroup, legalEntity } = found;
   if (payGroup.archived || legalEntity.archived) {
     throw redirect(schedulePayGroupPageOf(url, payGroup.id));
   }
-  const periods = schedulablePayPeriods(payGroup, todayInUtc());
+  const cycles = (await entities.listPayGroupCycles(payGroup.id)).filter(
+    ({ archived }) => !archived,
+  );
+  const chosen = cycles.find(({ id }) => id === url.searchParams.get("cycle"));
+  const structure = chosen ?? payGroup;
+  const milestoneSet = chosen
+    ? chosen.milestoneSet &&
+      (await entities.findMilestoneSet(chosen.milestoneSet.id))
+    : found.milestoneSet;
+  const periods = schedulablePayPeriods(structure, todayInUtc());
   return {
     // The pre-check: the periods generating would skip now, and why.
-    unmade: await entities.unmadePeriods(regularCycleOf(payGroup.id)),
+    unmade: await entities.unmadePeriods(cycleKeyFrom(payGroup.id, chosen?.id)),
+    cycles: [
+      { id: "", name: "Regular" },
+      ...cycles.map(({ id, name }) => ({ id, name })),
+    ],
+    cycle: chosen?.id ?? "",
     payGroup: { id: payGroup.id, name: payGroup.name },
     legalName: legalEntity.legalName,
     periods: periods.map((period) => ({
       first: period.first,
       year: Number(period.first.slice(0, 4)),
-      label: payPeriodLabel(period, payGroup.frequency),
+      label: payPeriodLabel(period, structure.frequency),
     })),
     range: rangeIn(url.searchParams, periods),
     milestoneSet: milestoneSet && {
@@ -91,16 +116,23 @@ function rangeIn(params: URLSearchParams, periods: readonly PayPeriod[]) {
     : { from: periods[0]?.first, to: periods.at(-1)?.first };
 }
 
+/** The Regular cycle's value in the Cycle select, which takes no blank. */
+const regular = "regular";
+
 /** Why the form's range can't be generated, as it says it. */
 const refusals = {
   outOfRange:
     "Choose From and To from the periods offered, From no later than To. Reload to see today’s.",
   noMilestoneSet:
-    "This pay group has no milestone set: choose one for it, or make one its default.",
+    "This cycle has no milestone set: choose one for it, or make one its default.",
+  supplementaryCycleArchived:
+    "This cycle has been archived, so its schedules can’t be generated.",
 };
 
 /**
- * Generates the Schedules of the periods from `from` to `to`, then goes to
+ * Generates the Schedules of the Cycle `cycle` (a Supplementary cycle's
+ * id, or none for the Regular cycle) for the periods from `from` to `to`,
+ * then goes to
  * the Generation's result, in the Pay group's Generations tab, keeping
  * the list's search. A range that
  * isn't offered (today has moved on since the form opened), or a Pay group
@@ -117,7 +149,10 @@ export async function action({
   const form = await request.formData();
   const entities = context.get(entitiesDataContext);
   const generated = await entities.generateSchedules(
-    regularCycleOf(params.payGroupId),
+    cycleKeyFrom(
+      params.payGroupId,
+      form.get("cycle") === regular ? null : (form.get("cycle") as string),
+    ),
     {
       from: String(form.get("from")),
       to: String(form.get("to")),
@@ -171,19 +206,33 @@ export function meta({ loaderData }: Route.MetaArgs) {
 }
 
 /**
- * Generate, in place of the Pay group's page: From and To, each a Pay
+ * Generate, in place of the Pay group's page: the Cycle, choosing which
+ * opens the form again on its periods, should the Pay group have more
+ * than its Regular cycle; From and To, each a Pay
  * period it may have Schedules for, every one at first; a button for each
  * calendar year, choosing the periods starting in it; how many periods
  * are chosen, and which Milestone set version they'll be built against.
  * Cancel goes back to the Pay group's page.
  */
-export default function SchedulesGenerate({
-  loaderData,
-  actionData,
-}: Route.ComponentProps) {
-  const { payGroup, legalName, periods, range, milestoneSet, unmade } =
-    loaderData;
+export default function SchedulesGenerate(props: Route.ComponentProps) {
+  // Each Cycle's form starts afresh, on its own periods.
+  return <GenerateForm key={props.loaderData.cycle} {...props} />;
+}
+
+function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
+  const {
+    payGroup,
+    legalName,
+    periods,
+    range,
+    milestoneSet,
+    unmade,
+    cycles,
+    cycle,
+  } = loaderData;
   const search = useScheduleSearch();
+  const location = useLocation();
+  const navigate = useNavigate();
   const generating = useNavigation().state === "submitting";
   useLeaveUnsaved();
   const [from, setFrom] = useState(range.from);
@@ -221,6 +270,38 @@ export default function SchedulesGenerate({
       </header>
       <input type="hidden" name="intent" value="generate" />
       <input type="hidden" name="payGroupName" value={payGroup.name} />
+      {cycles.length > 1 && (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="generate-cycle">Cycle</Label>
+          <Select
+            name="cycle"
+            value={cycle || regular}
+            onValueChange={(next) => {
+              const params = new URLSearchParams(location.search);
+              params.delete("from");
+              params.delete("to");
+              if (next === regular) params.delete("cycle");
+              else params.set("cycle", next);
+              const query = params.toString();
+              void navigate(
+                { search: query ? `?${query}` : "" },
+                { replace: true },
+              );
+            }}
+          >
+            <SelectTrigger id="generate-cycle" className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {cycles.map(({ id, name }) => (
+                <SelectItem key={id || regular} value={id || regular}>
+                  {name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      )}
       <div
         role="group"
         aria-labelledby="whole-year"

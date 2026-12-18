@@ -15,6 +15,11 @@ import { entitiesDataContext } from "../data/legal-entities.server";
 import { payGroupAnchor, payDateStructureInWords } from "../lib/pay-groups";
 import { legalEntityPageOf, useListSearch } from "../lib/search";
 import {
+  cyclesOfPayGroupAnchor,
+  supplementaryCyclesInWords,
+  supplementaryCyclesTabOf,
+} from "../lib/supplementary-cycles";
+import {
   leaveUnsaved,
   toastSubmission,
   useLeaveUnsaved,
@@ -25,8 +30,8 @@ import type { Route } from "./+types/legal-entity-pay-groups";
 /**
  * The Legal Entity's Pay groups, Archived ones too, each with the name of
  * the Payroll provider it names as its own, if it does, and of the
- * Milestone set it names, if it does, or the default it follows, and
- * whether they can be changed: only by an Administrator, and not while the
+ * Milestone set it names, if it does, or the default it follows, how many
+ * open Supplementary cycles it has, and whether they can be changed: only by an Administrator, and not while the
  * Legal Entity is Archived, which leaves them as they were.
  * Its page 404s for an unknown id first. Its Employer of record's Accounts
  * (ADR 0064) go to its Workers tab instead, keeping the search.
@@ -44,11 +49,12 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
       throw redirect(`/entities/${legalEntity.id}/workers${url.search}`);
     }
   }
-  const [payGroups, payrollProviders, drafts, administrator] =
+  const [payGroups, payrollProviders, drafts, cycles, administrator] =
     await Promise.all([
       entities.listPayGroups(params.id),
       entities.listPayrollProviders(),
       entities.countDrafts(params.id),
+      entities.listSupplementaryCycles(params.id),
       isAdministrator(context),
     ]);
   const named = payGroups.map(({ milestoneSetId }) => milestoneSetId);
@@ -103,6 +109,10 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
               : payGroup.payrollProviderId,
         // What Archiving it would discard.
         drafts: drafts[payGroup.id] ?? 0,
+        // Its open Supplementary cycles, which its own tab lists.
+        supplementaryCycles: cycles.filter(
+          (cycle) => cycle.payGroupId === payGroup.id && !cycle.archived,
+        ).length,
         // The default it follows now, if it names none.
         defaultMilestoneSetId: defaultMilestoneSetIds.get(payGroup.id) ?? null,
         ownMilestoneSet:
@@ -186,7 +196,8 @@ export async function clientAction({
  * one that names its own Payroll provider, but nothing for one that
  * follows its Legal Entity's (ADR 0050), its Milestone set, "Default" or
  * the name of the one it names, linking to the page of the set it uses,
- * open ones first, then Archived ones with their badge, each with an
+ * and "n supplementary cycles", should it have any, linking to it on the
+ * Supplementary cycles tab, open ones first, then Archived ones with their badge, each with an
  * actions menu, Edit, then Archive, or Restore once Archived, with one Add
  * pay group below them, unless they can't be changed. Archive is
  * disabled on the last open one. Each row's id is what the header's links
@@ -276,6 +287,19 @@ export default function LegalEntityPayGroups({
                   </>
                 )}
               </span>
+              {payGroup.supplementaryCycles > 0 && (
+                <Link
+                  data-pay-group-supplementary-cycles
+                  to={{
+                    pathname: supplementaryCyclesTabOf(params.id),
+                    search,
+                    hash: cyclesOfPayGroupAnchor(payGroup.id),
+                  }}
+                  className="self-start text-sm text-muted-foreground underline"
+                >
+                  {supplementaryCyclesInWords(payGroup.supplementaryCycles)}
+                </Link>
+              )}
             </span>
             <span className="flex shrink-0 items-center gap-1">
               {payGroup.archived && <ArchivedBadge />}

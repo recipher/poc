@@ -143,7 +143,7 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
 
     fireEvent.click(
       await within(await pane()).findByRole("link", {
-        name: /^Jan 2027 – Feb 2027/,
+        name: /^RegularJan 2027 – Feb 2027/,
       }),
     );
 
@@ -179,7 +179,9 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
 
     fireEvent.click(
       (
-        await within(await pane()).findAllByRole("link", { name: /^Dec 2026/ })
+        await within(await pane()).findAllByRole("link", {
+          name: /^RegularDec 2026/,
+        })
       )[0]!,
     );
 
@@ -227,7 +229,7 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
     );
     fireEvent.click(
       await within(await pane()).findByRole("link", {
-        name: /^Dec 2026 – Jan 2027/,
+        name: /^RegularDec 2026 – Jan 2027/,
       }),
     );
 
@@ -265,10 +267,10 @@ describe("/schedules/:payGroupId/generations", () => {
 
     const [newest, oldest] = await generations();
     expect(newest).toMatch(
-      /^Dec 2026 – Dec 2027Generated Jan – Dec 27Alice, \d{1,2} \w{3} \d{4}, \d\d:\d\d · 12 drafted, 1 unchanged, 0 skipped$/,
+      /^RegularDec 2026 – Dec 2027Generated Jan – Dec 27Alice, \d{1,2} \w{3} \d{4}, \d\d:\d\d · 12 drafted, 1 unchanged, 0 skipped$/,
     );
     expect(oldest).toMatch(
-      /^Dec 2026 – Dec 2027Generated Dec 26Alice, .* · 1 drafted, 0 unchanged, 12 skipped$/,
+      /^RegularDec 2026 – Dec 2027Generated Dec 26Alice, .* · 1 drafted, 0 unchanged, 12 skipped$/,
     );
     expect(
       within(await pane())
@@ -297,7 +299,7 @@ describe("/schedules/:payGroupId/generations", () => {
 
     const [newest] = await generations();
     expect(newest).toMatch(
-      /^Dec 2026 – Apr 2027Generated Dec 26, Mar – Apr 27/,
+      /^RegularDec 2026 – Apr 2027Generated Dec 26, Mar – Apr 27/,
     );
   });
 

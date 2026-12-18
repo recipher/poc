@@ -161,12 +161,17 @@ export interface SchedulesData {
   /** The Pay group `payGroupId`'s Drafts, by period: none for an unknown id. */
   listDrafts(payGroupId: string): Promise<DraftListing[]>;
   /**
-   * The Pay group `payGroupId`'s Schedules, by period, each period's Draft
-   * and its versions, newest first: only the periods that have any, none
-   * for an unknown id. Each Draft is recalculated, saying whether it's
-   * Out of date.
+   * The Pay group `payGroupId`'s Regular cycle's Schedules, by period,
+   * each period's Draft and its versions, newest first: only the periods
+   * that have any, none for an unknown id. Each Draft is recalculated,
+   * saying whether it's Out of date.
    */
   listSchedules(payGroupId: string): Promise<ReviewedPeriod[]>;
+  /**
+   * The Cycle `cycle`'s Schedules, as `listSchedules` gives the Regular
+   * cycle's: none for an unknown Pay group or cycle.
+   */
+  listCycleSchedules(cycle: CycleKey): Promise<ReviewedPeriod[]>;
   /**
    * Why each of `schedules`' dates moved, by Schedule id, worked out
    * again from the Copy as it is now, as `movesIn` says.
@@ -269,6 +274,17 @@ export function createSchedulesData(
       return reviewedSchedulesOf(db, payGroupId);
     },
 
+    async listCycleSchedules(cycle) {
+      if (
+        !ulid.test(cycle.payGroupId) ||
+        (cycle.kind === "supplementary" &&
+          !ulid.test(cycle.supplementaryCycleId))
+      ) {
+        return [];
+      }
+      return recalculateDrafts(db, cycle, await listSchedulesIn(db, cycle));
+    },
+
     explainMoves: (schedules) => movesIn(db, schedules),
 
     async findScheduleCalendar(payGroupId, years) {
@@ -347,6 +363,8 @@ export function createSchedulesData(
                     sb.fn.max("schedules.periodLastDay").as("liveTo"),
                   )
                   .whereRef("schedules.payGroupId", "=", "payGroups.id")
+                  // Its Regular cycle's.
+                  .where("schedules.supplementaryCycleId", "is", null)
                   .where("schedules.state", "=", "live")
                   .as("liveTo"),
               )

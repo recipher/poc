@@ -8,6 +8,7 @@ import type { DB } from "../../db/types.ts";
 import { partyKinds } from "../lib/milestone-sets.ts";
 import {
   effectivePayrollProviderId,
+  type PayDateStructure,
   type PayGroup,
 } from "../lib/pay-groups.ts";
 import { partsOf } from "../lib/schedules/days.ts";
@@ -23,6 +24,64 @@ import { ulid } from "../lib/ulid.ts";
 import { operationsTeamPartyOf } from "./operations-teams.server.ts";
 import { createPayGroupMilestoneSetData } from "./pay-group-milestone-sets.server.ts";
 import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
+import {
+  cyclesWithMilestoneSets,
+  supplementaryCycleOf,
+} from "./supplementary-cycles.server.ts";
+
+/**
+ * A Cycle's own pattern: its Pay frequency, Period start and Pay date
+ * rule, the id of the Milestone set it uses now (its own, else its
+ * frequency and kind's default), `null` should there be none, and whether
+ * it's an Archived Supplementary cycle.
+ */
+export interface CyclePattern {
+  structure: PayDateStructure;
+  milestoneSetId: string | null;
+  archived: boolean;
+}
+
+/**
+ * The Cycle `cycle`'s pattern, read in `db`: the Pay group's own for its
+ * Regular cycle, a Supplementary cycle's own for one. `undefined` for an
+ * unknown Pay group or cycle, or a cycle of another Pay group.
+ */
+export async function cyclePatternOf(
+  db: Kysely<DB>,
+  cycle: CycleKey,
+): Promise<CyclePattern | undefined> {
+  if (!ulid.test(cycle.payGroupId)) return undefined;
+  if (cycle.kind === "supplementary") {
+    if (!ulid.test(cycle.supplementaryCycleId)) return undefined;
+    const row = await cyclesWithMilestoneSets(db)
+      .where("supplementaryCycles.id", "=", cycle.supplementaryCycleId)
+      .where("supplementaryCycles.payGroupId", "=", cycle.payGroupId)
+      .executeTakeFirst();
+    if (!row) return undefined;
+    const { frequency, periodStart, rule, archived } =
+      supplementaryCycleOf(row);
+    return {
+      structure: { frequency, periodStart, rule },
+      milestoneSetId: row.effectiveId,
+      archived,
+    };
+  }
+  const row = await db
+    .selectFrom("payGroups")
+    .select(payGroupColumns)
+    .where("id", "=", cycle.payGroupId)
+    .executeTakeFirst();
+  if (!row) return undefined;
+  const { frequency, periodStart, rule, legalEntityId, id } = payGroupOf(row);
+  const milestoneSet = await createPayGroupMilestoneSetData(
+    db,
+  ).findEffectiveMilestoneSet(legalEntityId, id);
+  return {
+    structure: { frequency, periodStart, rule },
+    milestoneSetId: milestoneSet?.id ?? null,
+    archived: false,
+  };
+}
 
 /**
  * A Cycle's Pay group and what the Cycle's Schedules are calculated from
@@ -96,9 +155,9 @@ export async function partyDaysOf(
 
 /**
  * The Cycle `cycle`'s Pay group and the Cycle's Schedules' input for the
- * days `from` to `to` (ISO dates), read in `db`. For the Regular cycle:
- * its Pay group's Pay date structure; its
- * effective Milestone set's latest version; its Legal Entity, its Account,
+ * days `from` to `to` (ISO dates), read in `db`: the Cycle's own pattern
+ * (`cyclePatternOf`), its Pay date structure and its effective Milestone
+ * set's latest version, and its Pay group's Parties, for every Cycle: its Legal Entity, its Account,
  * if it has one, its effective Payroll provider (ADR 0050) and its Legal
  * Entity's Operations team, if it has them, each with its Country and
  * Region; the Working weeks set; and, from the year before `from` to the
@@ -148,17 +207,18 @@ export async function loadScheduleInputs(
   const payGroup = payGroupOf(payGroupRow);
   const loaded = { payGroup, legalEntityArchived };
 
-  const milestoneSet = await createPayGroupMilestoneSetData(
-    db,
-  ).findEffectiveMilestoneSet(payGroup.legalEntityId, payGroup.id);
+  const pattern = await cyclePatternOf(db, cycle);
+  if (!pattern) return undefined;
   const version =
-    milestoneSet &&
-    (await db
-      .selectFrom("milestoneSetVersions")
-      .select("id")
-      .where("milestoneSetId", "=", milestoneSet.id)
-      .where("number", "=", milestoneSet.latestVersion)
-      .executeTakeFirst());
+    pattern.milestoneSetId === null
+      ? undefined
+      : await db
+          .selectFrom("milestoneSetVersions")
+          .select("id")
+          .where("milestoneSetId", "=", pattern.milestoneSetId)
+          .orderBy("number", "desc")
+          .limit(1)
+          .executeTakeFirst();
   if (!version) return { ...loaded, input: undefined };
   const milestones = await db
     .selectFrom("milestones")
@@ -248,7 +308,7 @@ export async function loadScheduleInputs(
   return {
     ...loaded,
     input: {
-      structure: payGroup,
+      structure: pattern.structure,
       milestoneSetVersion: { id: version.id, milestones },
       parties,
       calendar: {

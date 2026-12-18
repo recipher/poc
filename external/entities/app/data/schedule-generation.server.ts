@@ -9,7 +9,10 @@ import {
   schedulablePayPeriods,
   todayInUtc,
 } from "../lib/schedules/pay-periods.ts";
-import type { CycleKey } from "../lib/schedules/schedule-keys.ts";
+import {
+  supplementaryCycleIdOf,
+  type CycleKey,
+} from "../lib/schedules/schedule-keys.ts";
 import {
   calculateSchedule,
   sameSchedule,
@@ -17,7 +20,10 @@ import {
 } from "../lib/schedules/schedule.ts";
 import { ulid } from "../lib/ulid.ts";
 
-import { loadScheduleInputs } from "./schedule-inputs.server.ts";
+import {
+  cyclePatternOf,
+  loadScheduleInputs,
+} from "./schedule-inputs.server.ts";
 import {
   addScheduleChange,
   changeDatesOf,
@@ -30,13 +36,15 @@ import {
 import { inTransaction } from "./writes.server.ts";
 
 /**
- * One run of generating a Pay group's Schedules: its range, by its first
- * and last periods' first days, when and by whom it ran, and what it did
- * to each period, in order.
+ * One run of generating a Cycle's Schedules: its Pay group, its
+ * Supplementary cycle, `null` for the Regular cycle, its range, by its
+ * first and last periods' first days, when and by whom it ran, and what
+ * it did to each period, in order.
  */
 export interface Generation {
   id: string;
   payGroupId: string;
+  supplementaryCycleId: string | null;
   from: string;
   to: string;
   madeAt: Date;
@@ -49,6 +57,7 @@ export type GenerateRefusal =
   | "notFound"
   | "payGroupArchived"
   | "legalEntityArchived"
+  | "supplementaryCycleArchived"
   | "outOfRange"
   | "noMilestoneSet";
 
@@ -63,22 +72,17 @@ export interface UnmadePeriod {
 /**
  * The Pay periods a Generation of the Cycle `cycle` would skip
  * now, of those it may have Schedules for (from the one containing today,
- * UTC), each with why, by the same calculation as generating: none for an
- * unknown id, or one with no Milestone set.
+ * UTC), by its own Pay frequency, each with why, by the same calculation
+ * as generating: none for an unknown Pay group or cycle, or one with no
+ * Milestone set.
  */
 export async function unmadePeriods(
   db: Kysely<DB>,
   cycle: CycleKey,
 ): Promise<UnmadePeriod[]> {
-  const { payGroupId } = cycle;
-  if (!ulid.test(payGroupId)) return [];
-  const structure = await db
-    .selectFrom("payGroups")
-    .select(["frequency", "periodStart"])
-    .where("id", "=", payGroupId)
-    .executeTakeFirst();
-  if (!structure) return [];
-  const periods = schedulablePayPeriods(structure, todayInUtc());
+  const pattern = await cyclePatternOf(db, cycle);
+  if (!pattern) return [];
+  const periods = schedulablePayPeriods(pattern.structure, todayInUtc());
   if (periods.length === 0) return [];
   const loaded = await loadScheduleInputs(db, cycle, {
     from: periods[0]!.first,
@@ -106,8 +110,10 @@ export async function unmadePeriods(
  * other gets a new Draft, `drafted`, replacing its Draft, with a
  * `generated` Change from the dates it had to the new ones. The range must
  * be periods a Pay group may have Schedules for, from the one containing
- * today (UTC), `from` no later than `to`. Refused for an Archived Pay
- * group or Legal Entity, and for one with no Milestone set.
+ * today (UTC), by the Cycle's own Pay frequency, `from` no later than
+ * `to`. Refused for an unknown Pay group or cycle, or a cycle of another
+ * Pay group, for an Archived Pay group, Legal Entity or Supplementary
+ * cycle, and for a Cycle with no Milestone set.
  */
 export async function generateSchedules(
   db: Kysely<DB>,
@@ -120,14 +126,16 @@ export async function generateSchedules(
   return inTransaction(db, async (trx) => {
     const refused = await lockPayGroupSchedules(trx, payGroupId);
     if (refused) return { ok: false, failure: refused };
-    const structure = await trx
-      .selectFrom("payGroups")
-      .select(["frequency", "periodStart"])
-      .where("id", "=", payGroupId)
-      .executeTakeFirstOrThrow();
-    const periods = schedulablePayPeriods(structure, todayInUtc()).filter(
-      ({ first }) => first >= from && first <= to,
-    );
+    // Read under the lock, which every write of the cycle holds.
+    const pattern = await cyclePatternOf(trx, cycle);
+    if (!pattern) return { ok: false, failure: "notFound" };
+    if (pattern.archived) {
+      return { ok: false, failure: "supplementaryCycleArchived" };
+    }
+    const periods = schedulablePayPeriods(
+      pattern.structure,
+      todayInUtc(),
+    ).filter(({ first }) => first >= from && first <= to);
     if (
       periods[0]?.first !== from ||
       periods.at(-1)?.first !== to ||
@@ -178,6 +186,7 @@ export async function generateSchedules(
       .values({
         id: newId(),
         payGroupId,
+        supplementaryCycleId: supplementaryCycleIdOf(cycle),
         fromFirstDay: from,
         toFirstDay: to,
         madeBy: author,
@@ -186,6 +195,7 @@ export async function generateSchedules(
       .returning([
         "id",
         "payGroupId",
+        "supplementaryCycleId",
         "fromFirstDay",
         "toFirstDay",
         "madeAt",

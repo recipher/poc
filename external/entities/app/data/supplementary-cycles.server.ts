@@ -1,0 +1,329 @@
+// A Pay group's Supplementary cycles (ADR 0089), in `supplementary_cycles`,
+// and their History, record kind `supplementary-cycle`, read beside the
+// Legal Entity's.
+import { newId, type Author, type Result } from "@poc/db";
+import { addChange } from "@poc/history";
+import { sql, type Kysely, type Selectable, type SqlBool } from "kysely";
+
+import type { DB, SupplementaryCycles } from "../../db/types.ts";
+import type { MilestoneSetKind } from "../lib/milestone-sets.ts";
+import {
+  milestoneSetKindOf,
+  type MilestoneSetRefusal,
+} from "../lib/pay-group-milestone-sets.ts";
+import type { PayDateStructure } from "../lib/pay-groups.ts";
+import type { SupplementaryCycle } from "../lib/supplementary-cycles.ts";
+import { ulid } from "../lib/ulid.ts";
+
+import {
+  milestoneSetChangeValue,
+  refuseNewMilestoneSet,
+} from "./pay-group-milestone-sets.server.ts";
+import {
+  payDateRuleOf,
+  payDateStructureColumnsOf,
+} from "./pay-groups.server.ts";
+import {
+  lockPayGroupSchedules,
+  type PayGroupLockRefusal,
+} from "./schedule-records.server.ts";
+import {
+  inTransaction,
+  refusingTakenName,
+  type NameHolder,
+  type NameTaken,
+} from "./writes.server.ts";
+
+/** What an Administrator submits for a Supplementary cycle, parsed. */
+export interface SupplementaryCycleInput extends PayDateStructure {
+  name: string;
+  milestoneSetId: string | null;
+}
+
+/**
+ * A Supplementary cycle as the Supplementary cycles tab lists it: with the
+ * Milestone set it uses, its own or the default it follows now, at its
+ * name, `undefined` should it follow a default there's none of.
+ */
+export interface SupplementaryCycleListing extends SupplementaryCycle {
+  milestoneSet: { id: string; name: string; archived: boolean } | undefined;
+}
+
+/**
+ * What adding a Supplementary cycle did: added it, or refused it because
+ * the Pay group is unknown or another Legal Entity's (`notFound`), it or
+ * its Legal Entity is Archived, the Milestone set it names is refused
+ * (`MilestoneSetRefusal`), or `holder`, another of the Pay group's
+ * cycles, Archived or not, has its name, ignoring case.
+ */
+export type SaveSupplementaryCycleResult =
+  | Result<SupplementaryCycle, PayGroupLockRefusal | MilestoneSetRefusal>
+  | NameTaken<NameHolder>;
+
+/** What Entities reads and writes of Supplementary cycles. */
+export interface SupplementaryCyclesData {
+  /**
+   * The Supplementary cycles of the Legal Entity `legalEntityId`'s Pay
+   * groups, Archived or not, open ones first, then Archived ones, each by
+   * name, ignoring case, then id, each with the Milestone set it uses. None
+   * for an unknown or malformed id.
+   */
+  listSupplementaryCycles(
+    legalEntityId: string | undefined,
+  ): Promise<SupplementaryCycleListing[]>;
+  /**
+   * The Pay group `payGroupId`'s Supplementary cycles, Archived or not, in
+   * the order they were added (then id), each with the Milestone set it
+   * uses. None for an unknown or malformed id.
+   */
+  listPayGroupCycles(
+    payGroupId: string | undefined,
+  ): Promise<SupplementaryCycleListing[]>;
+  /**
+   * Adds a Supplementary cycle to the Legal Entity `legalEntityId`'s Pay
+   * group `payGroupId`, by the User, with its Added Change, together, once
+   * it holds the Pay group's row lock. Refused for an Archived Pay group or
+   * Legal Entity, a newly named Milestone set that's unknown, of another
+   * Pay frequency (an Off-cycle milestone set included) or kind, or
+   * Archived, and a name another of the Pay group's cycles has: the unique
+   * index decides, so of two added at once, the second is refused.
+   */
+  addSupplementaryCycle(
+    legalEntityId: string,
+    payGroupId: string,
+    input: SupplementaryCycleInput,
+  ): Promise<SaveSupplementaryCycleResult>;
+}
+
+/** A cycle's columns, as the pages show it. */
+const cycleColumns = [
+  "id",
+  "payGroupId",
+  "name",
+  "frequency",
+  "periodStart",
+  "ruleKind",
+  "ruleDays",
+  "ruleWeekday",
+  "ruleWeekdayPlacement",
+  "ruleDay",
+  "ruleMonth",
+  "milestoneSetId",
+  "archived",
+  "createdAt",
+] as const;
+
+/** A `supplementary_cycles` row, as `cycleColumns` reads it. */
+type CycleRow = Pick<
+  Selectable<SupplementaryCycles>,
+  (typeof cycleColumns)[number]
+>;
+
+/** The Supplementary cycle a row holds. */
+export function supplementaryCycleOf(row: CycleRow): SupplementaryCycle {
+  return {
+    id: row.id,
+    payGroupId: row.payGroupId,
+    name: row.name,
+    frequency: row.frequency,
+    periodStart: row.periodStart,
+    rule: payDateRuleOf(row),
+    milestoneSetId: row.milestoneSetId,
+    archived: row.archived,
+    createdAt: row.createdAt.toISOString(),
+  };
+}
+
+/**
+ * `milestoneSetKindOf` in SQL, for the `legal_entities` row a query joins.
+ */
+const legalEntityKind = sql<MilestoneSetKind>`case when legal_entities.account_id is null then ${sql.lit(milestoneSetKindOf(null))} else ${sql.lit(milestoneSetKindOf(""))} end`;
+
+/**
+ * The Supplementary cycles, each with the Milestone set it uses: its own,
+ * else its Pay frequency and its Pay group's kind's default. The one place
+ * a cycle's effective set is worked out.
+ */
+export function cyclesWithMilestoneSets(db: Kysely<DB>) {
+  return db
+    .selectFrom("supplementaryCycles")
+    .innerJoin("payGroups", "payGroups.id", "supplementaryCycles.payGroupId")
+    .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
+    .leftJoin("milestoneSets as defaults", (join) =>
+      join
+        .onRef("defaults.frequency", "=", "supplementaryCycles.frequency")
+        .on("defaults.isDefault", "=", true)
+        .on("defaults.kind", "=", legalEntityKind),
+    )
+    .leftJoin("milestoneSets as effective", (join) =>
+      join.on(
+        sql<SqlBool>`effective.id = coalesce(supplementary_cycles.milestone_set_id, defaults.id)`,
+      ),
+    )
+    .select(
+      cycleColumns.map((column) => `supplementaryCycles.${column}` as const),
+    )
+    .select([
+      "effective.id as effectiveId",
+      "effective.name as effectiveName",
+      "effective.archived as effectiveArchived",
+    ]);
+}
+
+/** A cycle as `cyclesWithMilestoneSets` reads it, as the tab lists it. */
+function listingOf(
+  row: CycleRow & {
+    effectiveId: string | null;
+    effectiveName: string | null;
+    effectiveArchived: boolean | null;
+  },
+): SupplementaryCycleListing {
+  return {
+    ...supplementaryCycleOf(row),
+    milestoneSet:
+      row.effectiveId === null
+        ? undefined
+        : {
+            id: row.effectiveId,
+            name: row.effectiveName!,
+            archived: row.effectiveArchived!,
+          },
+  };
+}
+
+/**
+ * A Supplementary cycle's fields as its Changes hold them (record kind
+ * `supplementary-cycle`): whose it is, its name, its Pay frequency, its
+ * Period start, its rule as one field, its Milestone set by name or
+ * "Default", and whether it's Archived, with its `id` and `version`.
+ */
+export function supplementaryCycleChangeFields(
+  cycle: SupplementaryCycle & { version: number; milestoneSet: string },
+) {
+  const {
+    id,
+    version,
+    payGroupId,
+    name,
+    frequency,
+    periodStart,
+    rule,
+    milestoneSet,
+    archived,
+  } = cycle;
+  return {
+    id,
+    version,
+    payGroupId,
+    name,
+    frequency,
+    periodStart,
+    rule,
+    milestoneSet,
+    archived,
+  };
+}
+
+/** Entities' Supplementary cycles, in `db`, written by `author`. */
+export function createSupplementaryCyclesData(
+  db: Kysely<DB>,
+  author: Author,
+): SupplementaryCyclesData {
+  return {
+    async listSupplementaryCycles(legalEntityId) {
+      if (legalEntityId === undefined || !ulid.test(legalEntityId)) return [];
+      const rows = await cyclesWithMilestoneSets(db)
+        .where("payGroups.legalEntityId", "=", legalEntityId)
+        .orderBy("supplementaryCycles.archived")
+        .orderBy(sql`lower(supplementary_cycles.name)`)
+        .orderBy("supplementaryCycles.id")
+        .execute();
+      return rows.map(listingOf);
+    },
+
+    async listPayGroupCycles(payGroupId) {
+      if (payGroupId === undefined || !ulid.test(payGroupId)) return [];
+      const rows = await cyclesWithMilestoneSets(db)
+        .where("supplementaryCycles.payGroupId", "=", payGroupId)
+        .orderBy("supplementaryCycles.createdAt")
+        .orderBy("supplementaryCycles.id")
+        .execute();
+      return rows.map(listingOf);
+    },
+
+    async addSupplementaryCycle(legalEntityId, payGroupId, input) {
+      if (!ulid.test(legalEntityId) || !ulid.test(payGroupId)) {
+        return { ok: false, failure: "notFound" };
+      }
+      const { name, milestoneSetId, ...structure } = input;
+      return refusingTakenName(
+        "supplementary_cycles_name_key",
+        () =>
+          inTransaction(
+            db,
+            async (trx): Promise<SaveSupplementaryCycleResult> => {
+              const payGroup = await trx
+                .selectFrom("payGroups")
+                .innerJoin(
+                  "legalEntities",
+                  "legalEntities.id",
+                  "payGroups.legalEntityId",
+                )
+                .select("legalEntities.accountId")
+                .where("payGroups.id", "=", payGroupId)
+                .where("payGroups.legalEntityId", "=", legalEntityId)
+                .executeTakeFirst();
+              if (!payGroup) return { ok: false, failure: "notFound" };
+              const refused = await lockPayGroupSchedules(trx, payGroupId);
+              if (refused) return { ok: false, failure: refused };
+              const refusedSet = await refuseNewMilestoneSet(
+                trx,
+                milestoneSetId,
+                {
+                  frequency: structure.frequency,
+                  kind: milestoneSetKindOf(payGroup.accountId),
+                },
+              );
+              if (refusedSet) return { ok: false, failure: refusedSet };
+              const row = await trx
+                .insertInto("supplementaryCycles")
+                .values({
+                  id: newId(),
+                  payGroupId,
+                  name,
+                  ...payDateStructureColumnsOf(structure),
+                  milestoneSetId,
+                  createdBy: author,
+                  updatedBy: author,
+                })
+                .returning([...cycleColumns, "version"])
+                .executeTakeFirstOrThrow();
+              const cycle = supplementaryCycleOf(row);
+              await addChange(trx, {
+                record: "supplementary-cycle",
+                kind: "added",
+                by: author,
+                before: null,
+                after: supplementaryCycleChangeFields({
+                  ...cycle,
+                  version: row.version,
+                  milestoneSet: await milestoneSetChangeValue(
+                    trx,
+                    milestoneSetId,
+                  ),
+                }),
+              });
+              return { ok: true, value: cycle };
+            },
+          ),
+        () =>
+          db
+            .selectFrom("supplementaryCycles")
+            .select(["name", "archived"])
+            .where("payGroupId", "=", payGroupId)
+            .where(sql`lower(name)`, "=", sql`lower(${name})`)
+            .executeTakeFirstOrThrow(),
+      );
+    },
+  };
+}

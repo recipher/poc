@@ -1,4 +1,10 @@
+import { Cog6ToothIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@poc/ui/components/popover";
 import { Switch } from "@poc/ui/components/switch";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
@@ -28,6 +34,18 @@ import {
 } from "../lib/schedule-search";
 import { calendarSpan, type CalendarPeriod } from "../lib/schedules/calendar";
 import { cycleSwatchesOf } from "../lib/schedules/cycle-colours";
+import {
+  regularCycleOf,
+  supplementaryCycleKeyOf,
+} from "../lib/schedules/schedule-keys";
+import {
+  supplementaryCycleAnchor,
+  supplementaryCyclesTabOf,
+} from "../lib/supplementary-cycles";
+import {
+  payDateStructureInWords,
+  type PayDateStructure,
+} from "../lib/pay-groups";
 import { partsOf } from "../lib/schedules/days";
 import {
   dayLabel,
@@ -68,15 +86,28 @@ const cellsOf = (
   );
 
 /**
- * The Pay group's Pay periods, from the one containing today (UTC) to the
- * last starting by the end of next calendar year, each with its label,
- * its Draft, if it has one, reviewed against its Live Schedule (New, or
- * Replaces version n, with its changed dates and inputs), and its
- * versions, newest first; and its Milestone set's latest version's
- * Milestones, the grid's columns: the Pay date alone should it have no
- * set. Drafts are approved only while neither the Pay group nor its Legal
- * Entity is Archived. Its Employer of record's Accounts see none of its
- * Drafts. Not found for an unknown or malformed id.
+ * A Cycle as the Schedules tab shows it: its chip's id (`regular` for the
+ * Regular cycle), name and swatch, and, for a Supplementary cycle, its
+ * read-only panel: its pattern in words, its Milestone set, and where it's
+ * managed, on its Legal Entity's Supplementary cycles tab.
+ */
+interface ShownCycle extends TimelineCycle {
+  panel?: { pattern: string; milestoneSet: string; manage: string };
+}
+
+/**
+ * The Pay group's Cycles, its Regular cycle first, then its open
+ * Supplementary cycles, as added, each with its Pay periods, from the one
+ * containing today (UTC), or its earliest Schedule's, should that be
+ * past, to the last starting by the end of next calendar year, by its own
+ * Pay frequency; each period with its label, its Draft, if it has one,
+ * reviewed against its Live Schedule (New, or Replaces version n, with its
+ * changed dates and inputs), and its versions, newest first; and each
+ * Cycle's Milestone set's latest version's Milestones, the Pay date alone
+ * should it have no set. Drafts are approved only while neither the Pay
+ * group nor its Legal Entity is Archived, and only the Regular cycle's.
+ * Its Employer of record's Accounts see none of its Drafts. Not found for
+ * an unknown or malformed id.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const entities = context.get(entitiesDataContext);
@@ -87,47 +118,152 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     payGroupId: payGroup.id,
     accountId: legalEntity.accountId,
   });
-  // An Employer of record's Drafts are its own: its EOR workers' Accounts
-  // see only the periods it has approved (ADR 0064).
-  const listed = (await entities.listSchedules(payGroup.id)).flatMap(
-    (period) =>
-      !employerOfRecord
-        ? [period]
-        : period.versions.length > 0
-          ? [{ ...period, draft: undefined }]
-          : [],
-  );
-  const schedules = new Map(listed.map((period) => [period.first, period]));
-  const moves = await entities.explainMoves(
-    listed.flatMap(({ draft, versions }) => [
-      ...(draft ? [draft] : []),
-      ...versions,
-    ]),
-  );
-  const milestones = milestoneSet?.version.milestones ?? [payDateMilestone];
   const today = todayInUtc();
-  const schedulable = schedulablePayPeriods(payGroup, today);
+  const supplementary = (await entities.listPayGroupCycles(payGroup.id)).filter(
+    ({ archived }) => !archived,
+  );
+  const swatches = cycleSwatchesOf([
+    { id: "regular", kind: "regular", createdAt: "" },
+    ...supplementary.map(({ id, createdAt }) => ({
+      id,
+      kind: "supplementary" as const,
+      createdAt,
+    })),
+  ]);
+  const cycles = await Promise.all([
+    {
+      key: regularCycleOf(payGroup.id),
+      shown: {
+        id: "regular",
+        name: "Regular",
+        swatch: swatches.get("regular")!,
+      } satisfies ShownCycle,
+      structure: payGroup as PayDateStructure,
+      milestones: milestoneSet?.version.milestones,
+    },
+    ...supplementary.map(async (cycle) => {
+      const set =
+        cycle.milestoneSet &&
+        (await entities.findMilestoneSet(cycle.milestoneSet.id));
+      return {
+        key: supplementaryCycleKeyOf(payGroup.id, cycle.id),
+        shown: {
+          id: cycle.id,
+          name: cycle.name,
+          swatch: swatches.get(cycle.id)!,
+          panel: {
+            pattern: payDateStructureInWords(cycle),
+            milestoneSet: cycle.milestoneSet?.name ?? "None",
+            manage: `${supplementaryCyclesTabOf(legalEntity.id)}#${supplementaryCycleAnchor(cycle.id)}`,
+          },
+        } satisfies ShownCycle,
+        structure: cycle as PayDateStructure,
+        milestones: set?.version.milestones,
+      };
+    }),
+  ]);
+  const listedOf = await Promise.all(
+    cycles.map(async ({ key }) =>
+      // An Employer of record's Drafts are its own: its EOR workers'
+      // Accounts see only the periods it has approved (ADR 0064).
+      (await entities.listCycleSchedules(key)).flatMap((period) =>
+        !employerOfRecord
+          ? [period]
+          : period.versions.length > 0
+            ? [{ ...period, draft: undefined }]
+            : [],
+      ),
+    ),
+  );
+  const moves = await entities.explainMoves(
+    listedOf
+      .flat()
+      .flatMap(({ draft, versions }) => [
+        ...(draft ? [draft] : []),
+        ...versions,
+      ]),
+  );
   // From the earliest period with a Schedule, should it be past.
-  const span = calendarSpan([...schedules.keys()], today);
-  const shownFrom = [
-    listed[0]?.first ?? today,
-    schedulable[0]!.first,
-  ].sort()[0]!;
+  const span = calendarSpan(
+    listedOf.flat().map(({ first }) => first),
+    today,
+  );
   const { parties, calendar } = (await entities.findScheduleCalendar(
     payGroup.id,
     { from: partsOf(span.from).year, to: partsOf(span.to).year },
   )) ?? { parties: [], calendar: { workingWeeks: [], countryYears: [] } };
-  // The Pay group's Regular cycle.
-  const regular: TimelineCycle = {
-    id: "regular",
-    name: "Regular",
-    swatch: cycleSwatchesOf([
-      { id: "regular", kind: "regular", createdAt: "" },
-    ]).get("regular")!,
-  };
+  const shownCycles = cycles.map(({ shown, structure, milestones }, index) => {
+    const listed = listedOf[index]!;
+    const schedules = new Map(listed.map((period) => [period.first, period]));
+    const schedulable = schedulablePayPeriods(structure, today);
+    const shownFrom = [
+      listed[0]?.first ?? today,
+      schedulable[0]!.first,
+    ].sort()[0]!;
+    return {
+      cycle: shown,
+      columns: (milestones ?? [payDateMilestone]).map(({ name, side }) => ({
+        name,
+        payDate: side === "pay-date",
+      })),
+      periods: payPeriodsFromTo(
+        structure,
+        shownFrom,
+        schedulable.at(-1)!.first,
+      ).map((period) => {
+        const label = payPeriodLabel(period, structure.frequency);
+        const { draft, versions = [] } = schedules.get(period.first) ?? {};
+        const live = versions[0]?.state === "live" ? versions[0] : undefined;
+        const replacement = draft && live && replacementOf(live, draft);
+        const shownSchedule = draft ?? live;
+        const cells =
+          shownSchedule &&
+          cellsOf(shownSchedule.dates, moves.get(shownSchedule.id));
+        for (const changed of replacement?.dates ?? []) {
+          cells![changed.milestone]!.live = dayLabel(changed.live);
+          cells![changed.milestone]!.liveOn = changed.live;
+        }
+        // What its status tooltip says.
+        const periodStatus: PeriodStatus = draft
+          ? {
+              kind: "draft",
+              replaces: live?.number,
+              outOfDate: draft.outOfDate,
+            }
+          : live
+            ? { kind: "live", number: live.number }
+            : { kind: "none" };
+        return {
+          first: period.first,
+          last: period.last,
+          label,
+          // Wholly past: its Drafts can no longer be approved.
+          past: period.first < schedulable[0]!.first,
+          status: (draft
+            ? "draft"
+            : live
+              ? "live"
+              : "none") as TimelineEntry["status"],
+          periodStatus,
+          cells,
+          draft: draft && {
+            ...draftReviewOf(draft, live),
+            outOfDate: draft.outOfDate,
+          },
+          versions: versions.map((version) => ({
+            number: version.number,
+            state: version.state === "live" ? "Live" : "Superseded",
+            approved: `Approved by ${version.approvedBy.name}, ${formatDate(version.approvedAt.toISOString().slice(0, 10))}`,
+            cells: cellsOf(version.dates, moves.get(version.id)),
+          })),
+        };
+      }),
+    };
+  });
+  const [regular] = shownCycles;
   return {
     payGroupName: payGroup.name,
-    cycle: regular,
+    cycles: shownCycles.map(({ cycle }) => cycle),
     today,
     span,
     parties,
@@ -138,58 +274,23 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       !payGroup.archived &&
       !legalEntity.archived &&
       (await isAdministrator(context)),
-    columns: milestones.map(({ name, side }) => ({
-      name,
-      payDate: side === "pay-date",
-    })),
-    periods: payPeriodsFromTo(
-      payGroup,
-      shownFrom,
-      schedulable.at(-1)!.first,
-    ).map((period) => {
-      const label = payPeriodLabel(period, payGroup.frequency);
-      const { draft, versions = [] } = schedules.get(period.first) ?? {};
-      const live = versions[0]?.state === "live" ? versions[0] : undefined;
-      const replacement = draft && live && replacementOf(live, draft);
-      const shown = draft ?? live;
-      const cells = shown && cellsOf(shown.dates, moves.get(shown.id));
-      for (const changed of replacement?.dates ?? []) {
-        cells![changed.milestone]!.live = dayLabel(changed.live);
-        cells![changed.milestone]!.liveOn = changed.live;
-      }
-      // What its status tooltip says.
-      const periodStatus: PeriodStatus = draft
-        ? { kind: "draft", replaces: live?.number, outOfDate: draft.outOfDate }
-        : live
-          ? { kind: "live", number: live.number }
-          : { kind: "none" };
-      return {
-        first: period.first,
-        last: period.last,
-        label,
-        // Wholly past: its Drafts can no longer be approved.
-        past: period.first < schedulable[0]!.first,
-        status: (draft
-          ? "draft"
-          : live
-            ? "live"
-            : "none") as TimelineEntry["status"],
-        periodStatus,
-        cells,
-        draft: draft && {
-          ...draftReviewOf(draft, live),
-          outOfDate: draft.outOfDate,
-        },
-        versions: versions.map((version) => ({
-          number: version.number,
-          state: version.state === "live" ? "Live" : "Superseded",
-          approved: `Approved by ${version.approvedBy.name}, ${formatDate(version.approvedAt.toISOString().slice(0, 10))}`,
-          cells: cellsOf(version.dates, moves.get(version.id)),
-        })),
-      };
-    }),
+    // The Regular cycle's, which the calendars show.
+    columns: regular!.columns,
+    periods: regular!.periods,
+    // Every Cycle's periods, as the timeline shows them, each by its key.
+    entries: shownCycles.flatMap(({ cycle, columns, periods }) =>
+      periods.map((period) => ({
+        ...period,
+        key: entryKeyOf(cycle.id, period.first),
+        cycle,
+        milestones: columns,
+      })),
+    ),
   };
 }
+
+/** A period's key on the timeline: its Cycle's chip id and its first day. */
+const entryKeyOf = (cycleId: string, first: string) => `${cycleId}/${first}`;
 
 /** Why nothing was approved or discarded, as the page says it. */
 const refusals: Record<Exclude<ApproveRefusal, "notFound">, string> = {
@@ -301,7 +402,8 @@ export default function SchedulesPayGroupSchedules({
 const views = ["List", "Month", "Year"] as const;
 
 function SchedulesTab({
-  cycle,
+  cycles,
+  entries,
   columns,
   periods,
   drafts,
@@ -324,30 +426,17 @@ function SchedulesTab({
     () => new Set(drafts.map(({ draft }) => draft.id)),
   );
   const [view, setView] = useState<(typeof views)[number]>("List");
-  // The period chosen in a calendar, opened in the List.
+  // The period chosen in a calendar, opened in the List, by its key.
   const [focus, setFocus] = useState<string>();
+  // The Cycles whose Schedules the List leaves out, by chip id.
+  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
+  const shown = entries.filter(({ cycle }) => !hidden.has(cycle.id));
   const choosable = new Set(drafts.map(({ draft }) => draft.id));
   const CalendarView = view === "Year" ? SchedulesYear : SchedulesMonth;
 
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-xs font-medium text-muted-foreground uppercase">
-          Cycles
-        </span>
-        <ul aria-label="Cycles" className="flex flex-wrap gap-2">
-          <li className="flex items-center gap-1.5 rounded-full border px-2.5 py-0.5">
-            <span
-              aria-hidden
-              className={cn(
-                "inline-block size-2.5 shrink-0 rounded-full",
-                cycle.swatch,
-              )}
-            />
-            {cycle.name}
-          </li>
-        </ul>
-      </div>
+      <CyclesStrip cycles={cycles} hidden={hidden} onHidden={setHidden} />
       <div className="flex flex-wrap items-center gap-3">
         {drafts.length > 0 && (
           <SchedulesApprovalBar
@@ -394,17 +483,12 @@ function SchedulesTab({
       {view === "List" ? (
         <SchedulesTimeline
           key={focus}
-          entries={periods.map((period) => ({
-            ...period,
-            key: period.first,
-            cycle,
-            milestones: columns,
-          }))}
+          entries={shown}
           // A period focused from a calendar shows, Schedule or not.
           withoutSchedules={
             withoutSchedules ||
-            periods.some(
-              (period) => period.first === focus && period.status === "none",
+            shown.some(
+              (entry) => entry.key === focus && entry.status === "none",
             )
           }
           choosable={choosable}
@@ -424,12 +508,113 @@ function SchedulesTab({
           span={span}
           today={today}
           onPeriod={(first) => {
-            setFocus(first);
+            // The calendars show the Regular cycle's periods.
+            setFocus(entryKeyOf("regular", first));
+            setHidden(new Set());
             setView("List");
           }}
         />
       )}
     </div>
+  );
+}
+
+/**
+ * The Cycles strip: a chip for each Cycle, in its swatch, that shows or
+ * hides its Schedules on the List, and, for a Supplementary cycle, a
+ * settings button opening its panel: its pattern and Milestone set,
+ * read-only, and a link to it on its Legal Entity's Supplementary cycles
+ * tab, where it's managed.
+ */
+function CyclesStrip({
+  cycles,
+  hidden,
+  onHidden,
+}: {
+  cycles: readonly ShownCycle[];
+  hidden: ReadonlySet<string>;
+  onHidden: (hidden: ReadonlySet<string>) => void;
+}) {
+  function toggle(id: string) {
+    const next = new Set(hidden);
+    if (!next.delete(id)) next.add(id);
+    onHidden(next);
+  }
+  return (
+    <div className="flex flex-wrap items-center gap-2 text-sm">
+      <span className="text-xs font-medium text-muted-foreground uppercase">
+        Cycles
+      </span>
+      <ul aria-label="Cycles" className="flex flex-wrap gap-2">
+        {cycles.map((cycle) => {
+          const showing = !hidden.has(cycle.id);
+          return (
+            <li
+              key={cycle.id}
+              className={cn(
+                "flex items-center rounded-full border",
+                !showing && "opacity-50",
+              )}
+            >
+              <button
+                type="button"
+                aria-pressed={showing}
+                onClick={() => toggle(cycle.id)}
+                className="flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-0.5 hover:bg-muted"
+              >
+                <span
+                  aria-hidden
+                  className={cn(
+                    "inline-block size-2.5 shrink-0 rounded-full",
+                    cycle.swatch,
+                  )}
+                />
+                {cycle.name}
+              </button>
+              {cycle.panel && (
+                <CyclePanel name={cycle.name} panel={cycle.panel} />
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </div>
+  );
+}
+
+/** A Supplementary cycle's read-only panel, opened from its chip. */
+function CyclePanel({
+  name,
+  panel,
+}: {
+  name: string;
+  panel: NonNullable<ShownCycle["panel"]>;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          aria-label={`${name} settings`}
+          className="cursor-pointer rounded-full p-1 pr-2 text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          <Cog6ToothIcon aria-hidden className="size-4" />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label={name}
+        className="flex w-80 flex-col gap-2 text-sm"
+      >
+        <span className="font-medium">{name}</span>
+        <span>{panel.pattern}</span>
+        <span className="text-muted-foreground">
+          Milestone set: {panel.milestoneSet}
+        </span>
+        <Link to={panel.manage} className="self-start underline">
+          Open on its legal entity
+        </Link>
+      </PopoverContent>
+    </Popover>
   );
 }
 

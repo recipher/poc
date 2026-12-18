@@ -61,9 +61,13 @@ type PayGroupFieldsProps = {
   prefillName?: boolean;
   /**
    * The Payroll providers it may name as its own: the open ones, and, to
-   * edit one, its own, if that's Archived.
+   * edit one, its own, if that's Archived. None, for a Supplementary
+   * cycle's fields, which take its Pay group's Parties, leaves the field
+   * out.
    */
-  payrollProviders: readonly PayrollProvider[];
+  payrollProviders?: readonly PayrollProvider[];
+  /** The line of help under the name: by default, a Pay group's. */
+  nameHint?: string;
   /**
    * Its Legal Entity's Country, whose Payroll providers come first: the
    * form's field of this name, as Add a legal entity's is chosen, or else
@@ -267,6 +271,7 @@ export function PayGroupFields({
   values,
   prefillName = !payGroup,
   payrollProviders,
+  nameHint = hints.payGroupName,
   countryField,
   country,
   milestoneSets,
@@ -362,18 +367,23 @@ export function PayGroupFields({
 
   return (
     <>
-      {row("payGroupName", "Name", (control) => (
-        <Input
-          {...control}
-          name="payGroupName"
-          value={name}
-          onChange={(event) => {
-            setName(event.target.value);
-            setFollowsFrequency(prefillName && event.target.value === "");
-          }}
-          {...noSuggestions}
-        />
-      ))}
+      {row(
+        "payGroupName",
+        "Name",
+        (control) => (
+          <Input
+            {...control}
+            name="payGroupName"
+            value={name}
+            onChange={(event) => {
+              setName(event.target.value);
+              setFollowsFrequency(prefillName && event.target.value === "");
+            }}
+            {...noSuggestions}
+          />
+        ),
+        nameHint,
+      )}
       {fixed && <input type="hidden" name="structure" value="fixed" />}
       {row(
         "frequency",
@@ -524,23 +534,24 @@ export function PayGroupFields({
         ),
         feedsDates,
       )}
-      {row(
-        "payGroupPayrollProviderId",
-        "Payroll provider",
-        (control) => (
-          <PayrollProviderPicker
-            {...control}
-            name="payGroupPayrollProviderId"
-            none="Same as legal entity"
-            payrollProviders={payrollProviders}
-            countryField={countryField}
-            country={country}
-            defaultValue={initial.payGroupPayrollProviderId}
-            className="w-full"
-          />
-        ),
-        feedsDates,
-      )}
+      {payrollProviders &&
+        row(
+          "payGroupPayrollProviderId",
+          "Payroll provider",
+          (control) => (
+            <PayrollProviderPicker
+              {...control}
+              name="payGroupPayrollProviderId"
+              none="Same as legal entity"
+              payrollProviders={payrollProviders}
+              countryField={countryField}
+              country={country}
+              defaultValue={initial.payGroupPayrollProviderId}
+              className="w-full"
+            />
+          ),
+          feedsDates,
+        )}
     </>
   );
 }

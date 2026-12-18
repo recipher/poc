@@ -7,25 +7,26 @@ import { regularCycleOf } from "../lib/schedules/schedule-keys.ts";
 import {
   discardEveryDraft,
   discardReasons,
+  ofCycle,
 } from "./schedule-records.server.ts";
 
 /**
- * Whether the Pay group `payGroupId` has any Live or Superseded Schedule,
- * past ones included, which fixes its Pay frequency and Period start
- * (ADR 0060).
+ * Whether the Pay group `payGroupId`'s Regular cycle has any Live or
+ * Superseded Schedule, past ones included, which fixes its Pay frequency
+ * and Period start (ADR 0060). Its Supplementary cycles' don't count.
  */
 export async function hasLiveSchedules(db: Kysely<DB>, payGroupId: string) {
   const live = await db
     .selectFrom("schedules")
     .select("id")
-    .where("payGroupId", "=", payGroupId)
+    .where(ofCycle("schedules", regularCycleOf(payGroupId)))
     .where("state", "<>", "draft")
     .limit(1)
     .executeTakeFirst();
   return live !== undefined;
 }
 
-/** What the Pay group `payGroupId`'s Schedules make of its Edit form. */
+/** What the Pay group `payGroupId`'s Regular cycle's Schedules make of its Edit form. */
 export async function payGroupStructureOf(
   db: Kysely<DB>,
   payGroupId: string,
@@ -35,7 +36,7 @@ export async function payGroupStructureOf(
     db
       .selectFrom("schedules")
       .select((eb) => eb.fn.countAll<string>().as("drafts"))
-      .where("payGroupId", "=", payGroupId)
+      .where(ofCycle("schedules", regularCycleOf(payGroupId)))
       .where("state", "=", "draft")
       .executeTakeFirstOrThrow(),
   ]);

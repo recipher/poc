@@ -456,6 +456,7 @@ describe("listMilestoneSetUsedBy", () => {
     expect(await data.listMilestoneSetUsedBy(was)).toEqual({
       following: [],
       naming: [],
+      cycles: [],
     });
   });
 
@@ -509,6 +510,7 @@ describe("listMilestoneSetUsedBy", () => {
       expect(await data.listMilestoneSetUsedBy(id)).toEqual({
         following: [],
         naming: [],
+        cycles: [],
       });
     }
   });

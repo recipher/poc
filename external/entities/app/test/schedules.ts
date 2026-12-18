@@ -12,6 +12,8 @@ import type { DB } from "../../db/types.ts";
 import { applyCountryYears } from "../data/holiday-country-years.server.ts";
 import type { EntitiesData } from "../data/legal-entities.server.ts";
 import { receive } from "../data/receive.server.ts";
+import type { SupplementaryCycleInput } from "../data/supplementary-cycles.server.ts";
+import { supplementaryCycleKeyOf } from "../lib/schedules/schedule-keys.ts";
 import { payDateMilestone, type Milestone } from "../lib/milestone-sets.ts";
 import { addMilestoneSet } from "./milestone-sets.ts";
 import { monthlyPayGroup } from "./pay-groups.ts";
@@ -233,4 +235,42 @@ export async function addAccountPayGroup(
     .where("id", "=", added.payGroupId)
     .execute();
   return { ...added, milestoneSetId, accountId };
+}
+
+/**
+ * Adds, as the owner and through `data`, a Supplementary cycle to a Pay
+ * group `addSchedulablePayGroup` added: Quarterly from 1 January 2026,
+ * paid on the last day of the period, naming a new Quarterly Milestone
+ * set, Funding then the Pay date, unless `input` says otherwise. Its id
+ * and its Cycle key.
+ */
+export async function addSupplementaryCycle(
+  owner: Kysely<DB>,
+  data: EntitiesData,
+  { legalEntityId, payGroupId }: { legalEntityId: string; payGroupId: string },
+  input: Partial<SupplementaryCycleInput> = {},
+) {
+  const milestoneSetId =
+    input.milestoneSetId === undefined
+      ? await addMilestoneSet(owner, {
+          name: `Bonus set ${newId()}`,
+          frequency: input.frequency ?? "quarterly",
+          milestones: [funding, payDateMilestone],
+        })
+      : input.milestoneSetId;
+  const added = await data.addSupplementaryCycle(legalEntityId, payGroupId, {
+    name: `Bonus ${newId()}`,
+    frequency: "quarterly",
+    periodStart: "2026-01-01",
+    rule: { kind: "last-day" },
+    ...input,
+    milestoneSetId,
+  });
+  if (!added.ok) throw new Error(added.failure);
+  const cycleId = added.value.id;
+  return {
+    cycleId,
+    milestoneSetId,
+    cycle: supplementaryCycleKeyOf(payGroupId, cycleId),
+  };
 }

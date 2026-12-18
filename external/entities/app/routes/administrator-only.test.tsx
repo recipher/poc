@@ -26,6 +26,7 @@ import { action as addOperationsTeam } from "./operations-team-new";
 import { action as editPayGroup } from "./pay-group-edit";
 import { action as addPayGroup } from "./pay-group-new";
 import { action as archivePayrollProvider } from "./payroll-provider";
+import { action as addSupplementaryCycle } from "./supplementary-cycle-new";
 import { action as editPayrollProvider } from "./payroll-provider-edit";
 import { action as changePayrollProviderDays } from "./payroll-provider-holidays";
 import { action as addPayrollProvider } from "./payroll-provider-new";
@@ -149,6 +150,10 @@ describe("a User who isn't an Administrator", () => {
       "a Pay group's Edit",
       `/entities/${payGroup.legalEntityId}/pay-groups/${payGroup.id}/edit`,
     ],
+    [
+      "Add supplementary cycle",
+      `/entities/${payGroup.legalEntityId}/pay-groups/${payGroup.id}/supplementary-cycles/new`,
+    ],
     ["a Pay group's Generate", `/schedules/${payGroup.id}/generate`],
     ["a Pay group's Generations", `/schedules/${payGroup.id}/generations`],
     ["a Pay group's Changes", `/schedules/${payGroup.id}/changes`],
@@ -170,6 +175,11 @@ describe("a User who isn't an Administrator", () => {
     [
       "editing a Pay group",
       editPayGroup,
+      { id: payGroup.legalEntityId, payGroupId: payGroup.id },
+    ],
+    [
+      "adding a Supplementary cycle",
+      addSupplementaryCycle,
       { id: payGroup.legalEntityId, payGroupId: payGroup.id },
     ],
     ["generating Schedules", generate, { payGroupId: payGroup.id }],

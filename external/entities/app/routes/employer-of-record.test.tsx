@@ -273,6 +273,7 @@ describe("an Employer of record, for an Administrator", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
+      "Supplementary cycles",
       "Workers",
       "Holidays",
       "Changes",
