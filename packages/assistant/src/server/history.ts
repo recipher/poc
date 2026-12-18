@@ -1,5 +1,3 @@
-import type { NotAnswered } from "@poc/tools/client";
-
 import type { ModelToolCall, ModelToolResult, Turn } from "./model.ts";
 import { contextLine } from "./prompt.ts";
 import type { AssistantMessage, Message, StoredToolCall } from "./store.ts";
@@ -127,7 +125,7 @@ const asked = ({ id, app, tool, input }: StoredToolCall): ModelToolCall => ({
 function told({ id, app, answer }: StoredToolCall): ModelToolResult {
   const content =
     "unanswered" in answer
-      ? { error: sentenceFor(app, { kind: answer.unanswered } as NotAnswered) }
+      ? { error: sentenceFor(app, { kind: answer.unanswered }) }
       : answer;
   return { id, content };
 }

@@ -25,6 +25,12 @@ const coverage = {
 };
 
 /**
+ * The `note` for a search narrowed some other way by a User who sees every
+ * Worker: it covers all that match, which isn't every Worker.
+ */
+const everyMatch = "This covers every Worker that matches.";
+
+/**
  * Searches and counts the Workers the User may see, as Worker's list does:
  * by the same data functions and the same FGA list (ADR 0035), so it finds
  * no Worker the list wouldn't, and returns no more of one than its row
@@ -125,8 +131,18 @@ export const findWorkers = defineTool({
       );
     }
     const found = searched.value;
+    const narrowed =
+      query !== "" ||
+      account !== undefined ||
+      filters.country !== undefined ||
+      filters.status !== undefined ||
+      filters.eor !== undefined ||
+      filters.archived === true;
     return {
-      note: coverage[found.covers],
+      note:
+        narrowed && found.covers === "all"
+          ? everyMatch
+          : coverage[found.covers],
       total: found.total,
       page: found.page,
       pages: found.pages,

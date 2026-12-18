@@ -7,11 +7,9 @@ import type { UnansweredApp } from "../index.ts";
  * "Account and Worker", "Account, Time and Worker".
  */
 export function appNames(slugs: readonly string[]): string {
-  const names = [...new Set(slugs.map(appLabel))].sort((a, b) =>
-    a.localeCompare(b),
+  return phrase(
+    [...new Set(slugs.map(appLabel))].sort((a, b) => a.localeCompare(b)),
   );
-  if (names.length <= 1) return names.join("");
-  return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
 /** `names` as a phrase, in the order given: "Time and Entities". */
@@ -22,8 +20,8 @@ function phrase(names: readonly string[]): string {
 
 /**
  * What's said under a reply whose Apps didn't answer, in the order they
- * didn't: "Time and Entities didn't answer.", then any in Maintenance,
- * "Time is down for maintenance.".
+ * didn't: “Time and Entities didn’t answer.”, then any in Maintenance,
+ * “Time is down for maintenance.”
  */
 export function didntAnswer(unanswered: readonly UnansweredApp[]): string {
   const names = (maintenance: boolean) => [
@@ -36,7 +34,7 @@ export function didntAnswer(unanswered: readonly UnansweredApp[]): string {
   const silent = names(false);
   const down = names(true);
   return [
-    silent.length > 0 && `${phrase(silent)} didn't answer.`,
+    silent.length > 0 && `${phrase(silent)} didn’t answer.`,
     down.length > 0 &&
       `${phrase(down)} ${down.length > 1 ? "are" : "is"} down for maintenance.`,
   ]

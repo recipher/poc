@@ -1,6 +1,6 @@
 import type { IssuedCredential } from "@poc/auth/react-router.server";
+import { listedTool } from "@poc/tools";
 import type { AppTools } from "@poc/tools/client";
-import { z } from "zod";
 
 import type { ModelTool } from "./model.ts";
 import { openPageTool } from "./open-page.ts";
@@ -31,25 +31,15 @@ export interface GatheredTools {
   leftOut: string[];
   /** Those of `leftOut` that were in Maintenance when last asked. */
   inMaintenance?: string[];
+  /**
+   * The Apps that refused this reply's User their list (a 403): the User
+   * has no access to them, whether or not a list of theirs is known.
+   */
+  noAccess?: string[];
 }
 
 /** A credential for the App `app`, signed for one call (ADR 0091). */
 export type CredentialFor = (app: string) => Promise<IssuedCredential>;
-
-/**
- * A Tool as an App may list it: `kind` and `holidays` may be left out, and
- * a Tool that doesn't say whether it reads or acts counts as one that acts.
- * The name's characters are those Bedrock takes.
- */
-const listedTool = z.object({
-  name: z.string().regex(/^[a-zA-Z0-9_-]+$/),
-  description: z.string().min(1),
-  input: z
-    .record(z.string(), z.unknown())
-    .refine((schema) => schema.type === "object"),
-  kind: z.enum(["reads", "acts"]).default("acts"),
-  holidays: z.boolean().default(false),
-});
 
 /**
  * The name a Tool is offered to the model under: its App's slug, then its
@@ -124,7 +114,7 @@ export interface ToolGathererOptions {
 
 /**
  * Gathers the Apps' Tools for each reply, and keeps each App's list in this
- * server for about 5 minutes: one list for every User, since the Apps do
+ * server for `toolListCacheMs`: one list for every User, since the Apps do
  * the refusing.
  */
 export interface ToolGatherer {
@@ -133,7 +123,9 @@ export interface ToolGatherer {
    * allows is asked at once, with a credential of the reply's User, and
    * waited for {@link toolListWaitMs} at most. An App that doesn't answer
    * keeps its last known list; with none, it's left out. An App that
-   * answers 404 serves no Tools yet, which counts as offering none.
+   * answers 404 serves no Tools, which counts as offering none. One that
+   * answers 403 refuses this User, not the list every User shares: what's
+   * known of it stays as it was, and the reply is told (`noAccess`).
    */
   gather(credentialFor: CredentialFor): Promise<GatheredTools>;
   /**
@@ -156,11 +148,15 @@ export function toolGatherer({
   /** The Apps in Maintenance when last asked for their list. */
   const inMaintenance = new Set<string>();
 
-  /** Asks `app` for its list, and keeps it if it answers one. */
+  /**
+   * Asks `app` for its list, and keeps it if it answers one. An App that
+   * refuses the User is added to `noAccess`.
+   */
   async function ask(
     app: string,
     credentialFor: CredentialFor,
     signal: AbortSignal,
+    noAccess: Set<string>,
   ): Promise<void> {
     const issued = await credentialFor(app);
     if (issued.kind !== "credential") return;
@@ -174,6 +170,8 @@ export function toolGatherer({
       });
     } else if (listed.kind === "no-such-tool") {
       known.set(app, { tools: [], listed: now().getTime() });
+    } else if (listed.kind === "not-permitted") {
+      noAccess.add(app);
     }
   }
 
@@ -183,15 +181,17 @@ export function toolGatherer({
         const list = known.get(app);
         return !list || now().getTime() - list.listed >= cacheMs;
       });
+      const noAccess = new Set<string>();
       if (stale.length > 0) {
         const waiting = new AbortController();
         const timer = setTimeout(() => waiting.abort(), waitMs);
         const asked = Promise.all(
           stale.map((app) =>
-            ask(app, credentialFor, waiting.signal).catch((error: unknown) =>
-              log(
-                `The Assistant couldn't ask ${app} for its Tools: ${String(error)}`,
-              ),
+            ask(app, credentialFor, waiting.signal, noAccess).catch(
+              (error: unknown) =>
+                log(
+                  `The Assistant couldn't ask ${app} for its Tools: ${String(error)}`,
+                ),
             ),
           ),
         );
@@ -212,6 +212,7 @@ export function toolGatherer({
         tools: apps.flatMap((app) => known.get(app)?.tools ?? []),
         leftOut,
         inMaintenance: leftOut.filter((app) => inMaintenance.has(app)),
+        noAccess: apps.filter((app) => noAccess.has(app)),
       };
     },
 

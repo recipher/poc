@@ -106,7 +106,7 @@ describe("under a reply whose App didn't answer", () => {
     await send(...ended([{ app: "time" }]));
 
     const alert = within(panel).getByRole("alert");
-    expect(alert).toHaveTextContent("Time didn't answer.");
+    expect(alert).toHaveTextContent("Time didn’t answer.");
     expect(
       within(alert).getByRole("button", { name: "Try again" }),
     ).toBeInTheDocument();
@@ -118,7 +118,7 @@ describe("under a reply whose App didn't answer", () => {
     await send(...ended([{ app: "time" }, { app: "entities" }]));
 
     expect(within(panel).getByRole("alert")).toHaveTextContent(
-      "Time and Legal Entities didn't answer.",
+      "Time and Legal Entities didn’t answer.",
     );
   });
 
@@ -143,7 +143,7 @@ describe("under a reply whose App didn't answer", () => {
 
     const alert = within(panel).getByRole("alert");
     expect(alert).toHaveTextContent(
-      "Legal Entities didn't answer. Time is down for maintenance.",
+      "Legal Entities didn’t answer. Time is down for maintenance.",
     );
     expect(
       within(alert).getByRole("button", { name: "Try again" }),
@@ -157,7 +157,7 @@ describe("under a reply whose App didn't answer", () => {
 
     expect(within(panel).getByText("From Worker")).toBeInTheDocument();
     expect(within(panel).getByRole("alert")).toHaveTextContent(
-      "Time didn't answer.",
+      "Time didn’t answer.",
     );
   });
 
@@ -252,7 +252,7 @@ describe("an earlier Conversation whose last reply had an App that didn't answer
     await user.click(await within(panel).findByText("What Leave"));
 
     const alert = await within(panel).findByRole("alert");
-    expect(alert).toHaveTextContent("Time didn't answer.");
+    expect(alert).toHaveTextContent("Time didn’t answer.");
     expect(
       within(alert).getByRole("button", { name: "Try again" }),
     ).toBeInTheDocument();
