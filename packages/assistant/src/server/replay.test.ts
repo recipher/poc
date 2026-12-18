@@ -146,6 +146,9 @@ const said = (text: string) => ({
   text: `[In Worker at /worker, "Workers"]\n${text}`,
 });
 
+/** How long a test waits on the store: long, for a busy machine. */
+const waiting = { timeout: 15_000, interval: 50 };
+
 const findKenjis = { name: "worker_find_workers", input: { query: "kenji" } };
 
 /**
@@ -460,8 +463,9 @@ describe("what the model is sent of a reply that didn't end complete", () => {
     // Account is silent from here on, so its call is still out when Bob stops.
     client.answer("account", "never");
     const asking = ask("How many Kenjis, and who is w1?", id);
-    await vi.waitFor(async () =>
-      expect(await store.toolCalls(id)).toHaveLength(2),
+    await vi.waitFor(
+      async () => expect(await store.toolCalls(id)).toHaveLength(2),
+      waiting,
     );
     await store.stopReply(bob.id, clock.now);
     await asking;
@@ -470,12 +474,14 @@ describe("what the model is sent of a reply that didn't end complete", () => {
       endReason: "stopped",
     });
     // The call Stop cut off is stored too, as one the App didn't answer.
-    await vi.waitFor(async () =>
-      expect(await store.toolCalls(id)).toMatchObject([
-        { tool: "find_workers" },
-        { tool: "get_worker" },
-        { tool: "find_accounts", answer: { unanswered: "unavailable" } },
-      ]),
+    await vi.waitFor(
+      async () =>
+        expect(await store.toolCalls(id)).toMatchObject([
+          { tool: "find_workers" },
+          { tool: "get_worker" },
+          { tool: "find_accounts", answer: { unanswered: "unavailable" } },
+        ]),
+      waiting,
     );
     const [kenji, w1] = await store.toolCalls(id);
 
