@@ -214,6 +214,60 @@ test.describe("the Assistant", () => {
     ).toBeVisible();
   });
 
+  test("opens the Brightside Homes Account's page when asked to, saying so while it does and after", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+    // Only a link a Tool returned in the Conversation can be opened.
+    await message.fill(
+      'Which Account is Brightside Homes?\ncall account_find_accounts {"query":"Brightside Homes"}',
+    );
+    await message.press("Enter");
+    await expect(panel.getByText(/account_find_accounts found 1/)).toBeVisible(
+      within(20_000),
+    );
+    await expect(panel.getByText("From Account")).toBeVisible();
+    await expect(page).toHaveURL(/\/worker$/);
+    // The status line shows only for a moment: note what it says.
+    await panel.evaluate((element) => {
+      const seen = new Set<string>();
+      (window as { statuses?: Set<string> }).statuses = seen;
+      new MutationObserver(() => {
+        const line = element.querySelector("[data-testid='lookup']");
+        if (line?.textContent) seen.add(line.textContent);
+      }).observe(element, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    });
+
+    await message.fill(
+      `Take me to Brightside Homes\ncall open_page {"address":"/account/accounts/${brightside.id}"}`,
+    );
+    await message.press("Enter");
+
+    // The tab moves by itself, in place, with the panel still open.
+    await expect(page).toHaveURL(
+      new RegExp(`/account/accounts/${brightside.id}$`),
+      within(20_000),
+    );
+    await expect(
+      appIn(page).getByRole("heading", { name: "Brightside Homes" }),
+    ).toBeVisible();
+    await expect(panel.getByText(/The page was asked to open/)).toBeVisible(
+      within(20_000),
+    );
+    await expect(panel.getByText("Opened", { exact: true })).toBeVisible();
+    expect(
+      await page.evaluate(() => [
+        ...((window as { statuses?: Set<string> }).statuses ?? []),
+      ]),
+    ).toEqual(["Opening Brightside Homes…"]);
+    // Only Account answered a Tool, and only in the first reply.
+    await expect(panel.getByText(/^From /)).toHaveCount(1);
+  });
+
   test("is drawn but disabled in an Isolated App", async ({ page }) => {
     await page.goto(`${isolatedWorkerUrl}/`);
 
