@@ -57,6 +57,7 @@ import type {
   PayGroupCopies,
   Workers,
 } from "../../db/types.ts";
+import type { WorkerStatus } from "../../db/values.ts";
 import type { NoteInput, WorkerInput } from "./worker-input.server.ts";
 import {
   fitsWorker,
@@ -202,6 +203,30 @@ export interface WorkersPage {
   total: number;
 }
 
+/** What narrows a search of the Workers a User may see. */
+export interface WorkerFilters {
+  /** Only the Workers of the Account with this id, or `null` for the Unallocated. */
+  account?: string | null;
+  /** Only the Workers in this Country, by its two-letter code. */
+  country?: Worker["country"];
+  status?: WorkerStatus;
+  /** Only the EOR workers. */
+  eor?: boolean;
+  /** Only the Archived Workers, in place of those in use. */
+  archived?: boolean;
+  page?: number;
+  size?: number;
+}
+
+/**
+ * A page of the Workers a User searched, and what it covers: `"all"`
+ * Workers, only those `"visible"` to the User, or every Worker of the
+ * `"account"` it was filtered by.
+ */
+export type CoveredWorkersPage = WorkersPage & {
+  covers: "all" | "visible" | "account";
+};
+
 /** What Worker's loaders read and its actions write, for one request's User. */
 export interface WorkerData {
   /**
@@ -218,13 +243,19 @@ export interface WorkerData {
    * a blank query. Leaves Archived Workers out, or, with `archived`, lists
    * only them. With `misassigned`, lists only the Misassigned ones
    * (`whyMisassigned`), and with `eor`, only the EOR workers
-   * (`employerOfRecord`), both together if both are asked for. A page past
-   * the end is the last.
+   * (`employerOfRecord`), both together if both are asked for. With
+   * `account`, lists only the Workers of the Account with that id, or, for
+   * `null`, only the Unallocated; with `country`, only those in that
+   * Country; with `status`, only those with it. A page past the end is the
+   * last.
    */
   searchWorkers(
     query: string,
     options: {
       visible: Viewable;
+      account?: string | null;
+      country?: Worker["country"];
+      status?: WorkerStatus;
       archived?: boolean;
       misassigned?: boolean;
       eor?: boolean;
@@ -232,6 +263,23 @@ export interface WorkerData {
       size?: number;
     },
   ): Promise<WorkersPage>;
+  /**
+   * `searchWorkers` among the Workers `asker`'s User may see
+   * (`viewableWorkers`), saying what the page `covers`: `"all"` Workers, or
+   * only the `"visible"` ones.
+   *
+   * A count never passes for an Account's when it isn't: filtering by an
+   * Account's id needs `can_view_workers` on that Account, the check
+   * Account's Workers tab makes (ADR 0062). Without it the search fails
+   * with `accountWorkersHidden`, whether the Account exists or not, and
+   * with it the page covers the `"account"`. Throws `FgaUnavailable` when
+   * FGA doesn't answer.
+   */
+  searchWorkersAs(
+    asker: Asker,
+    query: string,
+    filters?: WorkerFilters,
+  ): Promise<Result<CoveredWorkersPage, "accountWorkersHidden">>;
   /**
    * The Worker with `id`, with its Account and its Pay group, or
    * `undefined` if there's none.
@@ -470,6 +518,9 @@ export function createWorkerData(
       query,
       {
         visible,
+        account: ofAccount,
+        country,
+        status,
         archived = false,
         misassigned = false,
         eor = false,
@@ -484,6 +535,11 @@ export function createWorkerData(
           qb.where("id", "=", sql<string>`any(${visible}::text[])`),
         )
         .where("archived", "=", archived)
+        .$if(ofAccount !== undefined, (qb) =>
+          qb.where("accountId", ofAccount === null ? "is" : "=", ofAccount!),
+        )
+        .$if(country !== undefined, (qb) => qb.where("country", "=", country!))
+        .$if(status !== undefined, (qb) => qb.where("status", "=", status!))
         .$if(misassigned, (qb) => qb.where(isMisassigned(db)))
         .$if(eor, (qb) => qb.where(isEorWorker(db)))
         .$if(pattern !== undefined, (qb) =>
@@ -510,6 +566,26 @@ export function createWorkerData(
         .offset(offsetOf(shown, size))
         .execute();
       return { workers, page: shown, pages, total };
+    },
+
+    async searchWorkersAs(asker, query, filters = {}) {
+      const { account } = filters;
+      const byAccount = typeof account === "string";
+      if (
+        byAccount &&
+        !(await asker.check(`account:${account}`, "can_view_workers"))
+      ) {
+        return { ok: false, failure: "accountWorkersHidden" };
+      }
+      const visible = await this.viewableWorkers(asker);
+      const page = await this.searchWorkers(query, { ...filters, visible });
+      return {
+        ok: true,
+        value: {
+          ...page,
+          covers: byAccount ? "account" : visible === "all" ? "all" : "visible",
+        },
+      };
     },
 
     async findWorker(id) {

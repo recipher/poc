@@ -206,8 +206,9 @@ function appEnv(
     // Novu's e2e organisation.
     ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
     ...(app === "account" || app === "worker" ? emailChangeFlag() : {}),
-    // Worker checks the credential the Shell signs for its Tools (ADR 0091).
-    ...(app === "worker" ? credentialLink() : {}),
+    // Worker and Account check the credential the Shell signs for their
+    // Tools (ADR 0091).
+    ...(app === "worker" || app === "account" ? credentialLink() : {}),
   };
 }
 
@@ -258,6 +259,8 @@ const maintenanceServers = [
     "shell",
     {
       ...shellEnv,
+      // Its own origin, so the Assistant's routes take its panel's posts.
+      SHELL_URL: maintenanceUrls.shell,
       SST_RESOURCE_Worker: resource(maintenanceUrls.worker),
       SST_RESOURCE_Account: resource(maintenanceUrls.account),
       POC_MAINTENANCE: JSON.stringify(maintenance.worker),

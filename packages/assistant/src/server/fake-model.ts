@@ -1,4 +1,4 @@
-import type { Model, ModelEvent, ModelRequest, Turn } from "./model.ts";
+import type { CutOff, Model, ModelEvent, ModelRequest, Turn } from "./model.ts";
 import type { Usage } from "./store.ts";
 
 /** The fake's model id, saved with its replies. */
@@ -23,9 +23,24 @@ export interface FakeToolResult {
   content: Record<string, unknown>;
 }
 
-/** What one model call of the fake's does: text, tool calls, or text then calls. */
+/**
+ * What one model call of the fake's does: text, tool calls, or text then
+ * calls. The last form can also think first (`thinking`, its blocks),
+ * report a `usage` of its own, wait `waitMs` before anything, and end
+ * `cutOff` as a model out of output tokens does: its calls are then never
+ * asked for.
+ */
 export type FakeTurn =
-  string | FakeToolCall[] | { text: string; calls: FakeToolCall[] };
+  | string
+  | FakeToolCall[]
+  | {
+      text?: string;
+      calls?: FakeToolCall[];
+      thinking?: unknown[];
+      usage?: Usage;
+      cutOff?: CutOff;
+      waitMs?: number;
+    };
 
 /**
  * One step of the fake's reply, a model call each: the text it streams, or
@@ -55,6 +70,8 @@ export interface FakeModelOptions {
  * line `call <tool> <input as JSON>`, such as
  * `call worker_find_workers {"query":"kenji"}`, several to a message. The
  * input may be left out, and one that isn't JSON is sent as an empty one.
+ * A line `wait <ms>` has it wait that long before it makes them
+ * ({@link waitIn}).
  */
 export function directivesIn(message: string): FakeToolCall[] {
   return [...message.matchAll(/^call (\S+)[ \t]*(.*)$/gm)].map(
@@ -71,13 +88,23 @@ export function directivesIn(message: string): FakeToolCall[] {
 }
 
 /**
+ * How long a User's message directs the fake to wait before its calls, in
+ * ms, from a line `wait <ms>`: time for e2e to do something mid-reply.
+ */
+function waitIn(message: string): number {
+  return Number(/^wait (\d+)[ \t]*$/m.exec(message)?.[1] ?? 0);
+}
+
+/**
  * The fake's reply to a directed message, once its calls are answered: a
  * line for each, with the result's `total` and a Markdown link for each
- * record that has one, or what it was told in place of a result.
+ * record that has one, or what it was told in place of a result. A search
+ * that found none is reported as the prompt has the model say it, by what
+ * it searched for (its `query`): never that there is none.
  */
 export function reportOf(results: FakeToolResult[]): string {
   return results
-    .map(({ name, content }) => {
+    .map(({ name, input, content }) => {
       if (!("result" in content)) {
         return `${name} answered: ${JSON.stringify(content)}`;
       }
@@ -93,6 +120,11 @@ export function reportOf(results: FakeToolResult[]): string {
         .map(({ name, link }) => (link ? `[${name}](${link})` : name));
       const total =
         typeof result.total === "number" ? result.total : records.length;
+      if (total === 0) {
+        const { query } = (input ?? {}) as { query?: unknown };
+        const what = typeof query === "string" && query ? query : "any";
+        return `I can't find ${what} among those you can see.`;
+      }
       return [`${name} found ${total}`, records.join(", ")]
         .filter(Boolean)
         .join(": ");
@@ -145,12 +177,20 @@ export function fakeModel({
             : reply;
     const next = steps[step] ?? cannedReply;
     const now = typeof next === "function" ? next(results, request) : next;
-    const { text, calls } =
-      typeof now === "string"
-        ? { text: now, calls: [] }
-        : Array.isArray(now)
-          ? { text: "", calls: now }
-          : now;
+    const {
+      text = "",
+      calls = [],
+      thinking = [],
+      usage: ownUsage,
+      cutOff,
+      waitMs = 0,
+    } = typeof now === "string"
+      ? { text: now }
+      : Array.isArray(now)
+        ? { calls: now }
+        : now;
+    if (waitMs > 0) await sleep(waitMs, request.signal);
+    for (const block of thinking) yield { type: "thinking", block };
     const deltas = text.match(/\S+\s*|\s+/g) ?? [];
     for (const [index, delta] of deltas.entries()) {
       if (failing === index) throw new Error("The fake model failed");
@@ -166,6 +206,7 @@ export function fakeModel({
       if (request.signal.aborted) return;
     }
     for (const [index, { name, input = {} }] of calls.entries()) {
+      if (cutOff) break;
       yield { type: "tool-call", id: `call-${step}-${index}`, name, input };
     }
     const input = [
@@ -177,12 +218,14 @@ export function fakeModel({
     ].join("").length;
     yield {
       type: "usage",
-      usage: usage ?? {
-        input: Math.ceil(input / 4),
-        output: Math.ceil((text + jsonOf(calls)).length / 4),
-        cacheWrite: 0,
-        cacheRead: 0,
-      },
+      usage: ownUsage ??
+        usage ?? {
+          input: Math.ceil(input / 4),
+          output: Math.ceil((text + jsonOf(calls)).length / 4),
+          cacheWrite: 0,
+          cacheRead: 0,
+        },
+      ...(cutOff && { cutOff }),
     };
   }
 
@@ -216,7 +259,9 @@ const jsonOf = (items: unknown[]) =>
 /** A directed message's steps: its calls, then the report of them. */
 function directed(said: string): FakeStep[] {
   const calls = directivesIn(said);
-  return calls.length > 0 ? [calls, reportOf] : [cannedReply];
+  return calls.length > 0
+    ? [{ text: "", calls, waitMs: waitIn(said) }, reportOf]
+    : [cannedReply];
 }
 
 /**

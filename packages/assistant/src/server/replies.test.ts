@@ -121,6 +121,7 @@ describe("POST /assistant/replies", () => {
         text: "How do I add a Worker?",
         created: now.toISOString(),
         ...fromWorker,
+        timeZone: "UTC",
       },
       {
         id: expect.any(String),
@@ -134,6 +135,7 @@ describe("POST /assistant/replies", () => {
           cacheWrite: 0,
           cacheRead: 0,
         },
+        lastCallInput: expect.any(Number),
         endReason: "complete",
       },
     ]);
@@ -213,7 +215,7 @@ describe("POST /assistant/replies", () => {
     expect(request.turns).toEqual([
       {
         role: "user",
-        text: '[In Worker at /worker/jobs/42, "Job 42"]\nWhat can I do here?',
+        text: '[Sun 20 Dec 2026. In Worker at /worker/jobs/42, "Job 42"]\nWhat can I do here?',
       },
     ]);
   });
@@ -247,11 +249,14 @@ describe("POST /assistant/replies", () => {
       title: "One",
     });
     expect(model.requests[1].turns).toEqual([
-      { role: "user", text: '[In Worker at /worker/jobs/42, "Job 42"]\nOne' },
+      {
+        role: "user",
+        text: '[Sun 20 Dec 2026. In Worker at /worker/jobs/42, "Job 42"]\nOne',
+      },
       { role: "assistant", text: "Sure." },
       {
         role: "user",
-        text: '[In Account at /account/accounts, "Accounts"]\nTwo',
+        text: '[Sun 20 Dec 2026. In Account at /account/accounts, "Accounts"]\nTwo',
       },
     ]);
     expect(await store.messages(conversationId)).toHaveLength(4);
@@ -691,7 +696,10 @@ describe("how a reply ends", () => {
 
     expect(events.at(-1)).toEqual({ type: "end", reason: "complete" });
     expect(model.requests[1].turns).toEqual([
-      { role: "user", text: '[In Worker at /worker/jobs/42, "Job 42"]\nHello' },
+      {
+        role: "user",
+        text: '[Sun 20 Dec 2026. In Worker at /worker/jobs/42, "Job 42"]\nHello',
+      },
     ]);
     expect(
       (await store.messages(conversationId)).map((message) => [
@@ -760,8 +768,8 @@ describe("how a reply ends", () => {
       {
         role: "user",
         text:
-          '[In Worker at /worker/jobs/42, "Job 42"]\nOne\n\n' +
-          '[In Worker at /worker/jobs/42, "Job 42"]\nTwo',
+          '[Sun 20 Dec 2026. In Worker at /worker/jobs/42, "Job 42"]\nOne\n\n' +
+          '[Sun 20 Dec 2026. In Worker at /worker/jobs/42, "Job 42"]\nTwo',
       },
     ]);
     expect(error).toHaveBeenCalledWith(
@@ -852,12 +860,12 @@ describe("how a reply ends", () => {
 
       expect(events.at(-1)).toEqual({ type: "end", reason: "failed" });
       // 1,000 tokens in last time, then "Sure.", the context line and 400
-      // characters: 446 characters, or 112 tokens.
+      // characters: 463 characters, or 116 tokens.
       expect((await store.messages(idOf(first))).at(-1)).toMatchObject({
         role: "assistant",
         text: "Sure.",
         endReason: "failed",
-        usage: { input: 1112, output: 2, cacheWrite: 0, cacheRead: 0 },
+        usage: { input: 1116, output: 2, cacheWrite: 0, cacheRead: 0 },
         usageEstimated: true,
       });
       expect(error).toHaveBeenCalledWith(

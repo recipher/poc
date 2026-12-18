@@ -3,7 +3,7 @@ import { accounts } from "@poc/account/seed";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { drainTupleOutbox, listCache } from "@poc/fga/server";
-import { fakeAsker, fakeWriter } from "@poc/fga/testing";
+import { administratorGrants, fakeAsker, fakeWriter } from "@poc/fga/testing";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { workers } from "../../db/seed.ts";
@@ -252,5 +252,106 @@ describe("searching the Workers a User may see", () => {
     const all = await data.searchWorkers("", { visible: "all", size: 100 });
 
     expect(all.workers.length).toBeGreaterThan(acmeWorkers.length);
+  });
+});
+
+describe("filtering the Workers a User may see", () => {
+  const all = { visible: "all" as const, size: 100 };
+  const seededIn = (accountId: string | null) =>
+    workers.filter((worker) => worker.accountId === accountId);
+
+  it("lists only an Account's Workers, by its id, with their exact total", async () => {
+    const dunmore = account("Dunmore Estates");
+    const found = await data.searchWorkers("", { ...all, account: dunmore.id });
+
+    expect(found.total).toBe(seededIn(dunmore.id).length);
+    expect(found.workers.map(({ id }) => id).sort()).toEqual(
+      seededIn(dunmore.id)
+        .map(({ id }) => id)
+        .sort(),
+    );
+  });
+
+  it("lists only the Unallocated for no Account", async () => {
+    const found = await data.searchWorkers("", { ...all, account: null });
+
+    expect(found.workers.every(({ accountId }) => accountId === null)).toBe(
+      true,
+    );
+    expect(found.workers.map(({ id }) => id)).toEqual(
+      expect.arrayContaining(seededIn(null).map(({ id }) => id)),
+    );
+  });
+
+  it("lists only a Country's, and only those with a status, together with the rest", async () => {
+    const iceland = await data.searchWorkers("", { ...all, country: "IS" });
+    expect(iceland.workers.map(({ name }) => name).sort()).toEqual(
+      workers
+        .filter(({ country }) => country === "IS")
+        .map(({ name }) => name)
+        .sort(),
+    );
+
+    const onLeave = await data.searchWorkers("", {
+      ...all,
+      country: "IS",
+      status: "On leave",
+      account: null,
+    });
+    expect(onLeave.workers.map(({ name }) => name)).toEqual(["Jón Einarsson"]);
+    expect(onLeave.total).toBe(1);
+  });
+});
+
+describe("searching Workers as a User", () => {
+  const dunmore = account("Dunmore Estates");
+  const dunmoreWorkers = workers.filter(
+    (worker) => worker.accountId === dunmore.id,
+  );
+  const administrator = fakeAsker(administratorGrants());
+  const owner = fakeAsker({
+    [`account:${dunmore.id}`]: ["can_view", "can_view_workers"],
+    ...Object.fromEntries(
+      dunmoreWorkers.map(({ id }) => [`worker:${id}`, ["can_view"]]),
+    ),
+  });
+  const themself = fakeAsker({
+    [`worker:${dunmoreWorkers[0]!.id}`]: ["can_view"],
+  });
+
+  it("covers every Worker for an Administrator, and only those visible for anyone else", async () => {
+    expect(await data.searchWorkersAs(administrator, "")).toMatchObject({
+      ok: true,
+      value: { covers: "all" },
+    });
+    expect(await data.searchWorkersAs(owner, "")).toMatchObject({
+      ok: true,
+      value: { covers: "visible", total: dunmoreWorkers.length },
+    });
+    expect(
+      await data.searchWorkersAs(themself, "", { account: null }),
+    ).toMatchObject({ ok: true, value: { covers: "visible", total: 0 } });
+  });
+
+  it("covers an Account, filtered by its id, for a User who may view its Workers", async () => {
+    expect(
+      await data.searchWorkersAs(owner, "", { account: dunmore.id }),
+    ).toMatchObject({
+      ok: true,
+      value: { covers: "account", total: dunmoreWorkers.length },
+    });
+  });
+
+  it("won't filter by an Account whose Workers the User may not all view, though they see one of them, nor by one that doesn't exist", async () => {
+    const hidden = { ok: false, failure: "accountWorkersHidden" };
+    expect(
+      await data.searchWorkersAs(themself, "", { account: dunmore.id }),
+    ).toEqual(hidden);
+    expect(await data.searchWorkersAs(owner, "", { account: acme.id })).toEqual(
+      hidden,
+    );
+    expect(
+      await data.searchWorkersAs(owner, "", { account: "no-such-account" }),
+    ).toEqual(hidden);
   });
 });

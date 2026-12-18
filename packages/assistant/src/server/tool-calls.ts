@@ -1,5 +1,12 @@
 import { appLabel } from "@poc/chrome/apps";
-import { logToolCall, rowCount, type ToolCallLog } from "@poc/tools";
+import type { UnansweredApp } from "../index.ts";
+import {
+  logToolCall,
+  resultBytes,
+  resultLimitBytes,
+  rowCount,
+  type ToolCallLog,
+} from "@poc/tools";
 import type { AppTools, NotAnswered, ToolOutcome } from "@poc/tools/client";
 
 import type { ModelToolCall, ModelToolResult } from "./model.ts";
@@ -22,10 +29,86 @@ export interface ToolCalls {
   now: () => Date;
   /** A new id that sorts after every one before it. */
   newId: () => string;
-  /** Told of each call: what `ToolCallLog` holds, never its input or result. */
-  log: (entry: ToolCallLog) => void;
+  /**
+   * Told of each call an App was asked: what `ToolCallLog` holds, never its
+   * input or result, and at which level.
+   */
+  log: (entry: ToolCallLog, level: LogLevel) => void;
   /** Ends the wait for an App when the reply ends. */
   signal: AbortSignal;
+  /** How long each call waits for its App, in ms. */
+  waitMs: number;
+  /** What the reply's Apps have come to so far: each call adds to it. */
+  apps: ReplyApps;
+  /** Told when an App refuses the credential (a 401), which ends the reply. */
+  onRefused: () => void;
+}
+
+/** How long a tool call waits for its App, in ms, unless it's given another. */
+export const toolCallWaitMs = 20_000;
+
+export type LogLevel = "info" | "warn" | "error";
+
+/**
+ * What a reply's Apps have come to, for the reply to keep and for its
+ * later calls: nobody retries inside a reply.
+ */
+export interface ReplyApps {
+  /** The Apps that answered a call, with a result or a refusal. */
+  answered: Set<string>;
+  /**
+   * The Apps the Shell answers for from now on, and why: one that didn't
+   * answer a call, was in Maintenance, or answered 403.
+   */
+  silent: Map<string, NotAnswered>;
+  /**
+   * The Apps left out of the reply, with no known list of Tools, and why:
+   * a call to one counts as the App not answering.
+   */
+  leftOut: ReadonlyMap<string, NotAnswered>;
+}
+
+/** A reply's Apps before its first call, given those left out of it. */
+export function replyApps({
+  leftOut,
+  inMaintenance = [],
+}: {
+  leftOut: string[];
+  inMaintenance?: string[];
+}): ReplyApps {
+  return {
+    answered: new Set(),
+    silent: new Map(),
+    leftOut: new Map(
+      leftOut.map((app): [string, NotAnswered] => [
+        app,
+        inMaintenance.includes(app)
+          ? { kind: "maintenance" }
+          : { kind: "unavailable", why: "network" },
+      ]),
+    ),
+  };
+}
+
+/**
+ * The Apps that didn't answer, as the reply keeps them. One that answered
+ * 403 did answer: the User just has no access to it.
+ */
+export function unansweredOf({ silent }: ReplyApps): UnansweredApp[] {
+  return [...silent].flatMap(([app, { kind }]): UnansweredApp[] =>
+    kind === "not-permitted"
+      ? []
+      : [{ app, ...(kind === "maintenance" && { maintenance: true }) }],
+  );
+}
+
+/**
+ * The line that tells the model, beside the Location, that an App's Tools
+ * aren't on offer in this reply: "[Time's tools aren't available just now]".
+ */
+export function leftOutLine(app: string): string {
+  const name = appLabel(app);
+  return `[${name}${name.endsWith("s") ? "'" : "'s"} tools aren't available just now]`;
 }
 
 /** What became of one tool call of a reply. */
@@ -76,12 +159,93 @@ export function notOffered(call: ModelToolCall): ModelToolResult {
   return { id: call.id, content: { error: noLongerOffered } };
 }
 
+/** The most tool calls a reply makes, refused tries included. */
+export const toolCallCap = 10;
+
+/**
+ * What the model is told of a call past the reply's cap, which no App is
+ * asked: worded so the model doesn't take the refusal for the App's.
+ */
+export function pastCap(call: ModelToolCall): ModelToolResult {
+  return {
+    id: call.id,
+    content: {
+      error: `Not run: this reply has made its ${toolCallCap} tool calls. That is the reply's limit, not the App's. Answer with what you have, and say what you couldn't check.`,
+    },
+  };
+}
+
+/** What the model is told of a result over the limit, in place of it. */
+const tooMuch =
+  "That result is too much to read. Narrow it down: ask for less at once.";
+
 /** A call's outcome as the log names it. */
 function loggedOutcome(outcome: ToolOutcome): string {
   if (outcome.kind === "refusal") return outcome.refusal.reason;
   return outcome.kind === "unavailable"
     ? `unavailable: ${outcome.why}`
     : outcome.kind;
+}
+
+/**
+ * How loudly a call is logged: one that wasn't answered is a warning, and
+ * an error where the App refused the credential (a 401) or its answer
+ * couldn't be read. A wait the reply's own end cut short is neither.
+ */
+function levelOf(outcome: ToolOutcome): LogLevel {
+  if (outcome.kind === "result" || outcome.kind === "refusal") return "info";
+  if (outcome.kind === "credential") return "error";
+  if (outcome.kind !== "unavailable") return "warn";
+  if (outcome.why === "aborted") return "info";
+  return outcome.why === "unreadable" ? "error" : "warn";
+}
+
+/** Whether the Shell answers the App's later calls in the reply itself. */
+function silences(outcome: ToolOutcome): outcome is NotAnswered {
+  return (
+    outcome.kind === "maintenance" ||
+    outcome.kind === "not-permitted" ||
+    (outcome.kind === "unavailable" && outcome.why !== "aborted")
+  );
+}
+
+/**
+ * `ask`'s outcome, given up on after `waitMs`, a `timeout`, or when
+ * `signal` ends the reply: no moment longer, even for a client slow to
+ * give up.
+ */
+async function within(
+  waitMs: number,
+  signal: AbortSignal,
+  ask: (signal: AbortSignal) => Promise<ToolOutcome>,
+): Promise<ToolOutcome> {
+  const waiting = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    waiting.abort();
+  }, waitMs);
+  const ended = () => waiting.abort();
+  if (signal.aborted) ended();
+  signal.addEventListener("abort", ended, { once: true });
+  try {
+    const outcome = await Promise.race([
+      ask(waiting.signal),
+      new Promise<ToolOutcome>((resolve) => {
+        const givenUp = () => resolve({ kind: "unavailable", why: "aborted" });
+        if (waiting.signal.aborted) givenUp();
+        waiting.signal.addEventListener("abort", givenUp, { once: true });
+      }),
+    ]);
+    return timedOut &&
+      outcome.kind === "unavailable" &&
+      outcome.why === "aborted"
+      ? { kind: "unavailable", why: "timeout" }
+      : outcome;
+  } finally {
+    clearTimeout(timer);
+    signal.removeEventListener("abort", ended);
+  }
 }
 
 /** A call's outcome as it's stored: in full. */
@@ -94,22 +258,37 @@ function storedAnswer(outcome: ToolOutcome): StoredToolCall["answer"] {
 /**
  * Runs one tool call of a reply's model call number `turn`: asks the
  * Tool's App as the User, with a credential signed for this call alone,
- * then logs the call and stores it in full with the Conversation. It never
- * throws for an App's trouble: the model is told a sentence instead.
+ * waiting `waitMs` at most, then logs the call and stores it in full with
+ * the Conversation. A result over `resultLimitBytes` is refused to the
+ * model as too much, and isn't stored. It never throws for an App's
+ * trouble: the model is told a sentence instead.
+ *
+ * An App is asked nothing once it's silent for the reply, or when it was
+ * left out of it: the Shell answers for it, with nothing logged or stored.
  */
 export async function runToolCall(
   call: ModelToolCall,
   turn: number,
   calls: ToolCalls,
 ): Promise<RanToolCall> {
-  const { offered, client, credentialFor, store, signal } = calls;
+  const { offered, client, credentialFor, store, signal, apps } = calls;
   const told = (content: Record<string, unknown>): ModelToolResult => ({
     id: call.id,
     content,
   });
   const tool = offered.find((each) => each.name === call.name);
-  if (!tool) return { result: notOffered(call) };
+  if (!tool) {
+    const leftOut = [...apps.leftOut].find(([app]) =>
+      call.name.startsWith(`${app}_`),
+    );
+    if (!leftOut) return { result: notOffered(call) };
+    const [app, why] = leftOut;
+    if (!apps.silent.has(app)) apps.silent.set(app, why);
+    return { result: told({ error: sentenceFor(app, why) }) };
+  }
   const { app } = tool;
+  const silent = apps.silent.get(app);
+  if (silent) return { result: told(toldOf(app, silent)), app };
   // Taken before anything is waited for, so a turn's calls are kept in the
   // order the model made them, whichever is answered first.
   const id = calls.newId();
@@ -118,32 +297,47 @@ export async function runToolCall(
   const issued = await credentialFor(app);
   const outcome: ToolOutcome =
     issued.kind === "credential"
-      ? await client.run(
-          app,
-          {
-            name: tool.tool,
-            input: call.input,
-            asked: {
-              conversation: calls.conversationId,
-              reply: calls.replyId,
+      ? await within(calls.waitMs, signal, (waiting) =>
+          client.run(
+            app,
+            {
+              name: tool.tool,
+              input: call.input,
+              asked: {
+                conversation: calls.conversationId,
+                reply: calls.replyId,
+              },
             },
-          },
-          issued.credential,
-          signal,
+            issued.credential,
+            waiting,
+          ),
         )
       : { kind: "credential" };
+  if (outcome.kind === "result" || outcome.kind === "refusal") {
+    apps.answered.add(app);
+  } else if (silences(outcome) && !apps.silent.has(app)) {
+    apps.silent.set(app, outcome);
+  }
+  const tooLarge =
+    outcome.kind === "result" && resultBytes(outcome.result) > resultLimitBytes;
 
-  calls.log({
-    tool: tool.tool,
-    app,
-    sub: calls.userSub,
-    conversation: calls.conversationId,
-    reply: calls.replyId,
-    ms: Math.round(performance.now() - started),
-    outcome: loggedOutcome(outcome),
-    ...(outcome.kind === "result" && { rows: rowCount(outcome.result) }),
-  });
+  calls.log(
+    {
+      tool: tool.tool,
+      app,
+      sub: calls.userSub,
+      conversation: calls.conversationId,
+      reply: calls.replyId,
+      // For a call that wasn't answered, how long the Shell waited.
+      ms: Math.round(performance.now() - started),
+      outcome: tooLarge ? "too_large" : loggedOutcome(outcome),
+      ...(outcome.kind === "result" &&
+        !tooLarge && { rows: rowCount(outcome.result) }),
+    },
+    levelOf(outcome),
+  );
   if (outcome.kind === "no-such-tool") calls.gatherer.askAgain(app);
+  if (tooLarge) return { result: told({ error: tooMuch }), app };
 
   await store.addToolCall(calls.conversationId, {
     id,
@@ -156,8 +350,12 @@ export async function runToolCall(
     answer: storedAnswer(outcome),
     fetched: calls.now().toISOString(),
   });
+  // The User has signed out, or the credential is refused: nothing more
+  // is asked of anyone in their name.
+  if (outcome.kind === "credential") calls.onRefused();
   return { result: told(toldOf(app, outcome)), app };
 }
 
-/** The log's default: a line of JSON for each call. */
-export const logCall = (entry: ToolCallLog) => logToolCall(entry);
+/** The log's default: a line of JSON for each call, at its level. */
+export const logCall = (entry: ToolCallLog, level: LogLevel) =>
+  logToolCall(entry, level);

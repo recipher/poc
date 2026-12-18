@@ -42,6 +42,7 @@ const holiday: ConversationDetail = {
       endReason: "complete",
     },
   ],
+  links: [],
   replying: false,
   full: false,
 };
@@ -313,6 +314,7 @@ describe("the Assistant's Conversations", () => {
       app: "worker",
       location: "/jobs/42",
       pageTitle: "Job 42",
+      timeZone: expect.any(String),
     });
     routes.send({ type: "conversation", id: "c2", title: "Booking a holiday" });
     routes.send({ type: "text", text: "Choose Cancel." });

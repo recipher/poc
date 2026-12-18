@@ -144,6 +144,152 @@ describe("find_workers", () => {
     });
   });
 
+  describe("filtered", () => {
+    const unallocated = seeded.filter(({ accountId }) => accountId === null);
+
+    it("counts an Account's Workers by the Account's id: Brightside Homes' 6", async () => {
+      const found = await find({ account: brightside.id });
+      expect(found.total).toBe(6);
+      expect(found.workers.map(({ id }) => id).sort()).toEqual(
+        brightsideWorkers.map(({ id }) => id).sort(),
+      );
+    });
+
+    it("counts the Unallocated, the Workers with no Account", async () => {
+      const found = await find({ account: "unallocated" });
+      expect(found.total).toBe(9);
+      expect(found.workers.map(({ id }) => id).sort()).toEqual(
+        unallocated.map(({ id }) => id).sort(),
+      );
+      expect(found.workers.every(({ account }) => account === null)).toBe(true);
+    });
+
+    it("counts by Country and by status, together with the rest", async () => {
+      expect((await find({ country: "IS" })).total).toBe(2);
+      expect((await find({ status: "On leave" })).total).toBe(8);
+      expect(
+        (await find({ account: brightside.id, country: "JP" })).workers.map(
+          ({ name }) => name,
+        ),
+      ).toEqual(["Kenji Watanabe"]);
+      expect(
+        (
+          await find({
+            account: "unallocated",
+            country: "IS",
+            status: "On leave",
+          })
+        ).workers.map(({ name }) => name),
+      ).toEqual(["Jón Einarsson"]);
+    });
+
+    it("counts only the EOR workers when asked, as the list's Show EOR workers does", async () => {
+      // An Internal Legal Entity pays Callum, who works for Brightside Homes.
+      const callum = seeded.find(({ name }) => name === "Callum Reid")!;
+      const [legalEntityId, payGroupId] = [newId(), newId()];
+      await owner
+        .insertInto("legalEntityCopies")
+        .values({
+          id: legalEntityId,
+          legalName: "Find Internal Ltd",
+          country: "GB",
+          accountId: null,
+          archived: false,
+          version: 1,
+        })
+        .execute();
+      await owner
+        .insertInto("payGroupCopies")
+        .values({
+          id: payGroupId,
+          legalEntityId,
+          name: "Monthly",
+          archived: false,
+          version: 1,
+        })
+        .execute();
+      await owner
+        .updateTable("workers")
+        .set({ payGroupId })
+        .where("id", "=", callum.id)
+        .execute();
+
+      const found = await find({ eor: true });
+      expect(found.total).toBe(1);
+      expect(found.workers.map(({ name }) => name)).toEqual(["Callum Reid"]);
+    });
+
+    it("refuses a Country that isn't a two-letter code, and a status Worker doesn't have", async () => {
+      for (const input of [{ country: "Japan" }, { status: "Off sick" }]) {
+        expect(
+          await workerToolsAs(db).run("find_workers", input),
+        ).toMatchObject({ status: 200, refusal: { reason: "invalid_input" } });
+      }
+    });
+  });
+
+  describe("what a result covers", () => {
+    const refusal = {
+      status: 200,
+      refusal: {
+        reason: "refused",
+        message: expect.stringMatching(
+          /^The User can't see all of that Account's Workers/,
+        ),
+      },
+    };
+
+    it("is every Worker for an Administrator, said in its note", async () => {
+      expect((await find()).note).toBe("This covers every Worker.");
+      expect((await find({ account: "unallocated" })).note).toBe(
+        "This covers every Worker.",
+      );
+    });
+
+    it("is only the Workers the User can see for anyone else, said in its note", async () => {
+      const found = await find(
+        { country: "JP" },
+        { grants: both(ownerOf([brightside.id]), toolUser) },
+      );
+      expect(found.total).toBe(1);
+      expect(found.note).toBe(
+        "This covers only the Workers the User can see, which may not be every Worker.",
+      );
+    });
+
+    it("is the whole Account, with no note, for a User who may view the Account's Workers", async () => {
+      const found = await find(
+        { account: brightside.id },
+        { grants: both(ownerOf([brightside.id]), toolUser) },
+      );
+      expect(found.total).toBe(6);
+      expect(found.note).toBeUndefined();
+    });
+
+    it("refuses a Worker who sees only themself their Account's Workers, never counting 1 as the Account's", async () => {
+      const themself = { grants: both(workerSelf(kenji.id), toolUser) };
+      expect(
+        await workerToolsAs(db, themself).run("find_workers", {
+          account: brightside.id,
+        }),
+      ).toEqual(refusal);
+    });
+
+    it("refuses an Account that doesn't exist in the same words as one whose Workers the User may not see", async () => {
+      const tom = { grants: both(ownerOf([brightside.id]), toolUser) };
+      const acme = accounts.find(({ name }) => name === "Acme Construction")!;
+      const hidden = await workerToolsAs(db, tom).run("find_workers", {
+        account: acme.id,
+      });
+      expect(hidden).toEqual(refusal);
+      expect(
+        await workerToolsAs(db, tom).run("find_workers", {
+          account: "01KZZZZZZZZZZZZZZZZZZZZZZZ",
+        }),
+      ).toEqual(hidden);
+    });
+  });
+
   describe("Archived Workers", () => {
     const archived = seeded.find(({ name }) => name === "Sanne Visser")!;
     beforeAll(async () => {
@@ -229,6 +375,7 @@ describe("find_workers", () => {
         expect(worker.name).toHaveLength(80);
         expect(worker.role).toHaveLength(80);
       }
+      expect(found.note).toBeDefined();
       expect(found.bytes).toBeGreaterThan(8 * 1024);
       expect(found.bytes).toBeLessThan(16 * 1024);
     });

@@ -10,7 +10,13 @@ import type { RouterContextProvider } from "react-router";
 import { monotonicFactory } from "ulid";
 import { z } from "zod";
 
-import { messageLimit, type Refusal, type RefusalError } from "../index.ts";
+import {
+  messageLimit,
+  type Refusal,
+  type RefusalError,
+  type UnansweredApp,
+  worthTryingAgain,
+} from "../index.ts";
 import { assistantDefaults } from "../infra.ts";
 import {
   type EndReason,
@@ -18,17 +24,19 @@ import {
   keepAlive,
   type ReplyEvent,
 } from "../sse.ts";
-import { turnsOf } from "./history.ts";
-import type { Model, ModelTool, ModelToolCall } from "./model.ts";
+import { type Replay, turnsOf, unreadTurnsOf } from "./history.ts";
+import { type Navigation, storedLinks } from "./links.ts";
+import type { CutOff, Model, ModelTool, ModelToolCall } from "./model.ts";
 import {
   costOf,
   dayOf,
   inputTokensOf,
   isFull,
+  lastInputOf,
   type Limits,
   resetOf,
 } from "./limits.ts";
-import { contextLine, systemPrompt } from "./prompt.ts";
+import { contextLine, knownTimeZone, systemPrompt } from "./prompt.ts";
 import {
   type Conversation,
   type ConversationStore,
@@ -36,11 +44,19 @@ import {
   titleOf,
   type Usage,
 } from "./store.ts";
+import { withoutReplaced } from "./replaced.ts";
 import {
+  leftOutLine,
   logCall,
+  type LogLevel,
   notOffered,
+  pastCap,
+  replyApps,
   runToolCall,
+  toolCallCap,
   type ToolCalls,
+  toolCallWaitMs,
+  unansweredOf,
 } from "./tool-calls.ts";
 import {
   type CredentialFor,
@@ -66,6 +82,18 @@ export const stopCheckEveryMs = 1_000;
 export const signInAgainReply =
   "Sign in again before I can look things up for you: sign out from the menu under your name, sign back in, then ask me again.";
 
+/**
+ * How a reply ends when it can't look up all it wants: the model asked for
+ * a Tool again after being told it was past the reply's cap on tool calls,
+ * or a model call that asked for one reached the Conversation cap.
+ */
+export const couldNotFinishReply =
+  "I couldn't finish looking that up. Try asking for less at once.";
+
+/** How a reply ends when the day's spend reaches the Daily limit inside it. */
+export const dailyLimitReply =
+  "You've reached today's limit, so I couldn't finish this. It resets at midnight UTC.";
+
 const replyRequest = z.object({
   conversationId: z.string().min(1).max(64).optional(),
   text: z.string().refine((text) => text.trim() !== ""),
@@ -73,10 +101,13 @@ const replyRequest = z.object({
   location: z.string().min(1).max(2048),
   pageTitle: z.string().max(512),
   /**
-   * Tries the Conversation's failed or timed-out last reply again: the
-   * User's message, `text`, isn't saved again.
+   * Tries the Conversation's last reply again, where it failed, timed out
+   * or had an App that didn't answer: the User's message, `text`, isn't
+   * saved again.
    */
   retry: z.literal(true).optional(),
+  /** The browser's time zone: one the server doesn't know is taken as UTC. */
+  timeZone: z.unknown().optional().transform(knownTimeZone),
 });
 
 type ReplyRequest = z.infer<typeof replyRequest>;
@@ -107,10 +138,21 @@ export interface RepliesOptions {
    */
   tools?: Omit<ToolGathererOptions, "now">;
   /**
-   * Told of each tool call: what `ToolCallLog` holds, never its input or
-   * result. A line of JSON by default.
+   * How long each tool call waits for its App, in ms: 20 s by default.
+   * Nobody retries inside a reply.
    */
-  logToolCall?: (entry: ToolCallLog) => void;
+  toolCallWaitMs?: number;
+  /**
+   * Told of each tool call an App was asked: what `ToolCallLog` holds,
+   * never its input or result, and its level, a warning or an error for
+   * one that wasn't answered. A line of JSON by default.
+   */
+  logToolCall?: (entry: ToolCallLog, level: LogLevel) => void;
+  /**
+   * The Apps in the request's User's navigation now, for the links the
+   * reply may show (`allowedLinks`). Without it, none are links.
+   */
+  navigation?: Navigation;
 }
 
 type ActionArgs = {
@@ -141,7 +183,9 @@ export function repliesAction({
   timeoutMs = shellTimeoutMs,
   stopCheckEveryMs: stopCheckEvery = stopCheckEveryMs,
   tools,
+  toolCallWaitMs: toolCallWait = toolCallWaitMs,
   logToolCall = logCall,
+  navigation = async () => [],
 }: RepliesOptions) {
   const { dailyLimit, conversationCap } = limits;
   const cutOffMs = timeoutMs * 0.9;
@@ -212,6 +256,7 @@ export function repliesAction({
       app: parsed.app,
       location: parsed.location,
       pageTitle: parsed.pageTitle,
+      timeZone: parsed.timeZone,
       ...(impersonatorSub && { impersonatorSub }),
     };
     // A Conversation deleted since it was found takes nothing more.
@@ -242,9 +287,17 @@ export function repliesAction({
     void reply({
       conversation,
       replyId,
-      messages: parsed.retry ? history : [...history, message],
+      // Try again takes the old reply's place: it's no part of the history.
+      messages: withoutReplaced(
+        parsed.retry ? history.slice(0, -1) : [...history, message],
+      ),
+      spent,
       // Read now: the request's context is the middleware's for this request.
       credential: (app) => credentialFor(context, app),
+      apps: navigation(context).catch((error: unknown) => {
+        console.error("The Assistant couldn't read the navigation:", error);
+        return [];
+      }),
       send: stream.send,
     }).finally(stream.close);
     return new Response(stream.body, {
@@ -260,20 +313,35 @@ export function repliesAction({
    * runs the Tools it asks for and calls it again with their results, until
    * it answers in text. It sends each delta, each lookup and a keep-alive
    * every `pingEvery` ms, then saves the reply and sends its end reason.
+   *
+   * It's bounded, whatever is asked. It makes at most `toolCallCap` tool
+   * calls: the rest are refused by the Shell, and if the model asks again
+   * after that the reply ends with `couldNotFinishReply`, as it does when a
+   * model call that asks for a Tool reaches the Conversation cap. After
+   * each model call the day's spend is checked: at the Daily limit no
+   * further call is made, and the reply ends with `dailyLimitReply`. A
+   * model call cut off mid-text ends it marked `cutOff`; cut off
+   * mid-tool-call, `failed`.
    */
   async function reply({
     conversation,
     replyId,
     messages,
+    spent,
     credential,
+    apps: navigable,
     send,
   }: {
     conversation: Conversation;
     replyId: string;
     /** The Conversation the model replies to, ending with the User's turn. */
     messages: Message[];
+    /** The User's spend today before this reply, in US dollars. */
+    spent: number;
     /** Signs a credential for an App, as the request's User. */
     credential: CredentialFor;
+    /** The Apps in the User's navigation, by slug, as the reply began. */
+    apps: Promise<readonly string[]>;
     send: (chunk: string) => void;
   }): Promise<void> {
     const { userSub } = conversation;
@@ -302,18 +370,56 @@ export function repliesAction({
     }, stopCheckEvery);
 
     let text = "";
-    /** The text of the model call in flight, for its estimate. */
+    /** The text of the last model call, for its estimate if it's in flight. */
     let said = "";
     /** The usage of each model call that finished. */
     const usages: Usage[] = [];
-    /** Whether a model call was cut short, so reported no usage. */
-    let cutShort = false;
+    /** Whether a model call is in flight: begun, with no usage reported yet. */
+    let inFlight = false;
+    /**
+     * What the model call in flight was sent that no finished call's input
+     * counts, as JSON: the tool results since the last one, or for the
+     * reply's first, the replayed turns the last reply never read.
+     */
+    let sent = "";
+    /** How many tool calls the reply has made, of `toolCallCap`. */
+    let made = 0;
+    /** Whether the model has been told it's past the cap on tool calls. */
+    let pastTheCap = false;
+    /** Where the last model call was cut off, if it ran out of length. */
+    let cutOff: CutOff | undefined;
+    /** Streams a fixed sentence of the Shell's, after any text so far. */
+    const say = (sentence: string) => {
+      const delta = text === "" ? sentence : `\n\n${sentence}`;
+      text += delta;
+      emit({ type: "text", text: delta });
+    };
     /** Whether the reply is a fixed one, with no model call. */
     let fixed = false;
     /** The Apps the reply's tool calls belonged to, in the order first called. */
     const apps: string[] = [];
+    /** Which of them answered, and which didn't. */
+    let came = replyApps({ leftOut: [] });
     let endReason: EndReason = "complete";
+    /**
+     * Sends the links the Conversation's replies may show, worked out from
+     * what's stored, unless they're the ones last sent: the panel starts
+     * with none.
+     */
+    let linked = "[]";
+    const sendLinks = async () => {
+      const links = await storedLinks(
+        store,
+        conversation.id,
+        await navigable,
+        messages,
+      );
+      if (JSON.stringify(links) === linked) return;
+      linked = JSON.stringify(links);
+      emit({ type: "links", links });
+    };
     try {
+      await sendLinks();
       const gathered = await gather(credential);
       if (gathered === "sign in again") {
         fixed = true;
@@ -337,13 +443,40 @@ export function repliesAction({
             newId,
             log: logToolCall,
             signal: ending.signal,
+            waitMs: toolCallWait,
+            apps: (came = replyApps(gathered)),
+            onRefused: () => end("failed"),
           };
-        const turns = turnsOf(messages);
+        // Earlier replies' lookups are read only where there are any.
+        const lookedUp = messages.some(
+          (message) =>
+            message.role === "assistant" &&
+            (message.apps || message.unanswered),
+        );
+        const replay: Replay = {
+          toolCalls: lookedUp ? await store.toolCalls(conversation.id) : [],
+          offered: offered.map(({ name }) => name),
+          now: now(),
+        };
+        const turns = turnsOf(messages, replay);
+        // Replayed turns the last reply's input count leaves out, for the
+        // first model call's estimate.
+        const unread = unreadTurnsOf(messages, replay);
+        if (unread.length > 0) sent = JSON.stringify(unread);
+        // Beside the Location: the Apps whose Tools aren't on offer.
+        const asking = turns.at(-1);
+        if (asking?.role === "user" && gathered.leftOut.length > 0) {
+          asking.text = [
+            ...gathered.leftOut.map(leftOutLine),
+            asking.text,
+          ].join("\n");
+        }
         // One model call a turn, until one asks for no Tool.
         for (let turn = 0; ; turn++) {
           const asked: ModelToolCall[] = [];
-          let finished = false;
+          const thinking: unknown[] = [];
           said = "";
+          inFlight = true;
           const events = model.stream({
             system: systemPrompt,
             ...(offered.length > 0 && { tools: offered }),
@@ -360,20 +493,43 @@ export function repliesAction({
               said += event.text;
               text += delta;
               emit({ type: "text", text: delta });
+            } else if (event.type === "thinking") {
+              thinking.push(event.block);
             } else if (event.type === "tool-call") {
               const { id, name, input } = event;
               asked.push({ id, name, input });
             } else {
               usages.push(event.usage);
-              finished = true;
+              cutOff = event.cutOff;
+              inFlight = false;
             }
           }
-          cutShort = !finished;
-          if (ending.signal.aborted || asked.length === 0) break;
+          if (ending.signal.aborted) break;
+          // A call out of length asked for nothing whole: its Tools aren't run.
+          if (cutOff || asked.length === 0) break;
+
+          // The reply wants another model call: whether it may have one.
+          if (spent + costOfAll(usages) >= dailyLimit) {
+            say(dailyLimitReply);
+            break;
+          }
+          const last = usages.at(-1);
+          if (
+            pastTheCap ||
+            (last !== undefined && inputTokensOf(last) >= conversationCap)
+          ) {
+            say(couldNotFinishReply);
+            break;
+          }
+          // Each call counts toward the cap, whatever becomes of it.
+          const running = asked.slice(0, toolCallCap - made);
+          const refused = asked.slice(running.length);
+          made += running.length;
+          pastTheCap = refused.length > 0;
 
           const looking = [
             ...new Set(
-              asked.flatMap(
+              running.flatMap(
                 ({ name }) =>
                   gathered.tools.find((tool) => tool.name === name)?.app ?? [],
               ),
@@ -384,7 +540,7 @@ export function repliesAction({
           // The calls of one turn run together, each with its own credential.
           const ran = await orAborted(
             Promise.all(
-              asked.map(async (call) =>
+              running.map(async (call) =>
                 calls
                   ? (await runToolCall(call, turn, calls)).result
                   : notOffered(call),
@@ -393,13 +549,29 @@ export function repliesAction({
             ending.signal,
           );
           if (!ran) break;
+          const results = [...ran, ...refused.map(pastCap)];
+          sent = JSON.stringify(results);
+          // Before the text that may write them.
+          await sendLinks();
           turns.push(
-            { role: "assistant", text: said, toolCalls: asked },
-            { role: "user", text: "", toolResults: ran },
+            {
+              role: "assistant",
+              text: said,
+              // Back whole, for this reply only: nothing keeps them.
+              ...(thinking.length > 0 && { thinking }),
+              toolCalls: asked,
+            },
+            { role: "user", text: "", toolResults: results },
           );
         }
       }
       if (ending.signal.aborted) endReason = ending.signal.reason;
+      else if (cutOff === "mid-tool-call") {
+        console.error(
+          "The Assistant's model was cut off, or malformed, mid-tool-call",
+        );
+        endReason = "failed";
+      }
     } catch (error) {
       // A model may throw when it's aborted: that's still a Stop or timeout.
       if (ending.signal.aborted) {
@@ -407,7 +579,6 @@ export function repliesAction({
       } else {
         console.error("The Assistant's model failed:", error);
         endReason = "failed";
-        cutShort = true;
       }
     } finally {
       clearInterval(ping);
@@ -416,12 +587,19 @@ export function repliesAction({
     }
 
     // Bedrock reports usage only at a model call's end, so one cut short
-    // has none: it's estimated, and added to the calls that finished.
-    const usageEstimated = !fixed && (cutShort || usages.length === 0);
-    const usage = sum(
-      usageEstimated ? [...usages, estimatedUsage(messages, said)] : usages,
-    );
+    // has none: it alone is estimated, and added to the calls that finished.
+    const usageEstimated = !fixed && (inFlight || usages.length === 0);
+    if (usageEstimated) {
+      usages.push(
+        estimatedUsage(messages, inFlight ? said : "", usages.at(-1), sent),
+      );
+    }
+    const usage = sum(usages);
+    const marked = endReason === "complete" && cutOff === "mid-text";
 
+    // "From …" names only the Apps that answered.
+    const from = apps.filter((app) => came.answered.has(app));
+    const unanswered: UnansweredApp[] = unansweredOf(came);
     const created = now().toISOString();
     try {
       const saved = await store.addMessage(userSub, conversation.id, {
@@ -433,15 +611,19 @@ export function repliesAction({
         modelId: model.id,
         usage,
         ...(usageEstimated && { usageEstimated }),
+        // What the Conversation cap reads: never the sum.
+        lastCallInput: inputTokensOf(usages.at(-1) ?? usage),
         endReason,
-        ...(apps.length > 0 && { apps }),
+        ...(marked && { cutOff: true as const }),
+        ...(from.length > 0 && { apps: from }),
+        ...(unanswered.length > 0 && { unanswered }),
       });
       if (!saved) throw new Error("The Conversation is gone");
     } catch (error) {
       console.error("The Assistant's reply wasn't saved:", error);
       endReason = "failed";
     }
-    await count(conversation.userSub, usage);
+    await count(conversation.userSub, costOfAll(usages));
     try {
       await store.endReply(userSub, replyId);
     } catch (error) {
@@ -451,8 +633,15 @@ export function repliesAction({
     emit({
       type: "end",
       reason: endReason,
-      ...(apps.length > 0 && { apps }),
+      ...(from.length > 0 && { apps: from }),
+      ...(unanswered.length > 0 && { unanswered }),
+      ...(marked && endReason === "complete" && { cutOff: true as const }),
     });
+  }
+
+  /** What a reply's model calls cost, each priced by its own input. */
+  function costOfAll(usages: Usage[]): number {
+    return usages.reduce((total, usage) => total + costOf(model.id, usage), 0);
   }
 
   /**
@@ -472,20 +661,17 @@ export function repliesAction({
   }
 
   /**
-   * Adds a reply's usage (actual, or estimated if it ended early), priced by its model, to the User's Daily
-   * limit, whatever its end reason. Counted after the reply, so a User can
-   * go over by at most the one reply already running.
+   * Adds what a reply cost (its model calls' actual usage, with an estimate
+   * for one in flight when it ended early) to the User's Daily limit,
+   * whatever its end reason. Counted after the reply, which is itself
+   * checked after each model call, so a User can go over by at most one
+   * model call's cost.
    */
-  async function count(userSub: string, usage: Usage): Promise<void> {
+  async function count(userSub: string, cost: number): Promise<void> {
     const at = now();
     const expiresAt = new Date(resetOf(at).getTime() + 24 * 60 * 60 * 1000);
     try {
-      await store.addDailySpend(
-        userSub,
-        dayOf(at),
-        costOf(model.id, usage),
-        expiresAt,
-      );
+      await store.addDailySpend(userSub, dayOf(at), cost, expiresAt);
     } catch (error) {
       console.error("The Assistant's use wasn't counted:", error);
     }
@@ -535,12 +721,17 @@ function refuse(error: RefusalError, status: number): Response {
   return Response.json({ error } satisfies Refusal, { status });
 }
 
-/** Whether the Conversation's last reply failed or timed out. */
+/**
+ * Whether the Conversation's last reply failed, timed out, or had an App
+ * that didn't answer for a reason other than Maintenance.
+ */
 function canTryAgain(history: Message[]): boolean {
   const last = history.at(-1);
   return (
     last?.role === "assistant" &&
-    (last.endReason === "failed" || last.endReason === "timed out")
+    (last.endReason === "failed" ||
+      last.endReason === "timed out" ||
+      worthTryingAgain(last.unanswered ?? []))
   );
 }
 
@@ -585,18 +776,41 @@ const lengthOf = (message: Message) =>
     : message.text.length;
 
 /**
- * A guess at the usage of a reply that ended before the model reported it
- * (Stopped, timed out or failed), so it still counts against the Daily
- * limit and the Conversation cap. Input is the last reply's input count,
- * plus the text since (that reply's own included), at about 4 characters a
- * token; with no reply before, it's the system prompt and every message.
- * Output is `text`, the same way. Nothing is put down to the cache.
+ * A guess at the usage of a model call that ended before the model
+ * reported it (Stopped, timed out or failed), so it still counts against
+ * the Daily limit and the Conversation cap. Output is `text`, what the
+ * call had said, at about 4 characters a token. Nothing is put down to
+ * the cache.
+ *
+ * After a model call of the same reply, `finished`, its input is what that
+ * call read and wrote, plus the tool results `sent` since, as JSON, at
+ * about 2 characters a token. For a reply's first call, it's the last
+ * reply's input count plus the text since (that reply's own included), at
+ * about 4 characters a token, plus the replayed tool-call turns `sent` that
+ * the last reply's count leaves out, as JSON, at about 2; with no reply
+ * before, it's the system prompt and every message. Earlier lookups
+ * replayed are otherwise in the last reply's count already: its last model
+ * call was sent them.
  */
-function estimatedUsage(messages: Message[], text: string): Usage {
+function estimatedUsage(
+  messages: Message[],
+  text: string,
+  finished?: Usage,
+  sent = "",
+): Usage {
+  if (finished) {
+    return {
+      input:
+        inputTokensOf(finished) + finished.output + Math.ceil(sent.length / 2),
+      output: tokensIn(text.length),
+      cacheWrite: 0,
+      cacheRead: 0,
+    };
+  }
   const lastReply = messages
     .filter((message) => message.role === "assistant")
     .at(-1);
-  const known = lastReply ? inputTokensOf(lastReply.usage) : 0;
+  const known = lastReply ? lastInputOf(lastReply) : 0;
   const since = lastReply
     ? messages.slice(messages.indexOf(lastReply))
     : messages;
@@ -605,7 +819,7 @@ function estimatedUsage(messages: Message[], text: string): Usage {
     lastReply ? 0 : systemPrompt.length,
   );
   return {
-    input: known + tokensIn(characters),
+    input: known + tokensIn(characters) + Math.ceil(sent.length / 2),
     output: tokensIn(text.length),
     cacheWrite: 0,
     cacheRead: 0,

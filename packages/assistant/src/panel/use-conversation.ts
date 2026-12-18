@@ -6,6 +6,7 @@ import {
   type Refusal,
   type RefusalError,
   type ReplyRequest,
+  type UnansweredApp,
   type Where,
 } from "../index.ts";
 import { type EndReason, parseReplyEvents } from "../sse.ts";
@@ -32,8 +33,12 @@ export type PanelMessage =
        * each lookup, in place of the last, and gone once text arrives.
        */
       lookup?: string[];
-      /** The Apps a finished reply's tool calls belonged to, by slug. */
+      /** The Apps that answered a finished reply's tool calls, by slug. */
       apps?: string[];
+      /** The Apps that didn't answer them. */
+      unanswered?: UnansweredApp[];
+      /** Set on a finished reply that ran out of length. */
+      cutOff?: true;
     };
 
 export interface PanelConversation {
@@ -41,6 +46,11 @@ export interface PanelConversation {
   id?: string;
   title?: string;
   messages: PanelMessage[];
+  /**
+   * The addresses its replies may show as links, as the server last listed
+   * them: none until it has.
+   */
+  links?: string[];
   /** While an earlier Conversation's messages load. */
   loading?: boolean;
 }
@@ -53,7 +63,7 @@ const empty: PanelConversation = { messages: [] };
  * and a body reader. The first reply names the Conversation, and later
  * sends carry it on. `stop` asks the server to stop the reply, which then
  * ends as `stopped`; `tryAgain` replies afresh, in place, to the message
- * before a failed or timed-out reply. `open` shows an earlier Conversation
+ * before a failed or timed-out reply, or one whose App didn't answer. `open` shows an earlier Conversation
  * to carry on, and `startNew` clears the panel for a new one. `remove`
  * deletes a Conversation.
  *
@@ -81,7 +91,8 @@ export function useConversation() {
   const shown = useRef(0);
 
   /**
-   * Posts `body` and streams the reply into message `replyKey`: the
+   * Posts `body`, with the browser's time zone, and streams the reply into
+   * message `replyKey`: the
    * refusal, if the send was refused, when nothing was saved.
    */
   const reply = useCallback(
@@ -110,7 +121,10 @@ export function useConversation() {
         const response = await fetch(assistantPaths.replies, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          body: JSON.stringify({
+            ...body,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          } satisfies ReplyRequest),
         });
         refused = await refusalOf(response);
         if (refused) {
@@ -131,6 +145,9 @@ export function useConversation() {
               id: event.id,
               title: event.title,
             }));
+          } else if (event.type === "links") {
+            if (shown.current !== sentTo) continue;
+            setConversation((shown) => ({ ...shown, links: event.links }));
           } else if (event.type === "lookup") {
             update((reply) => ({ ...reply, lookup: event.apps }));
           } else if (event.type === "text") {
@@ -147,6 +164,8 @@ export function useConversation() {
               status: event.reason,
               lookup: undefined,
               ...(event.apps && { apps: event.apps }),
+              ...(event.unanswered && { unanswered: event.unanswered }),
+              ...(event.cutOff && { cutOff: true as const }),
             }));
           }
         }
@@ -223,7 +242,10 @@ export function useConversation() {
     [reply, startNew],
   );
 
-  /** Tries the failed or timed-out reply `replyKey` again, in place. */
+  /**
+   * Tries the reply `replyKey` again, in place: one that failed, timed
+   * out, or had an App that didn't answer.
+   */
   const tryAgain = useCallback(
     async (replyKey: string) => {
       const { messages } = conversation;
@@ -235,7 +257,7 @@ export function useConversation() {
         ...shown,
         messages: shown.messages.map((message) =>
           message.key === replyKey
-            ? { ...message, text: "", status: "waiting" }
+            ? { key: replyKey, role: "assistant", text: "", status: "waiting" }
             : message,
         ),
       }));
@@ -376,10 +398,11 @@ export function useConversation() {
 }
 
 /** A Conversation from the server, as the panel shows it. */
-function fromDetail({ id, title, messages }: ConversationDetail) {
+function fromDetail({ id, title, messages, links }: ConversationDetail) {
   return {
     id,
     title,
+    links,
     messages: messages.map((message): PanelMessage =>
       message.role === "user"
         ? {
@@ -398,6 +421,8 @@ function fromDetail({ id, title, messages }: ConversationDetail) {
             text: message.text,
             status: message.endReason,
             ...(message.apps && { apps: message.apps }),
+            ...(message.unanswered && { unanswered: message.unanswered }),
+            ...(message.cutOff && { cutOff: true as const }),
           },
     ),
   } satisfies PanelConversation;

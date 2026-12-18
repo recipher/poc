@@ -9,6 +9,7 @@ import {
 } from "@aws-sdk/client-bedrock-runtime";
 
 import type {
+  CutOff,
   Model,
   ModelEvent,
   ModelRequest,
@@ -17,8 +18,19 @@ import type {
 } from "./model.ts";
 import type { Usage } from "./store.ts";
 
-/** The most a reply may run to, in tokens. */
+/** The most one model call may write, in tokens, its thinking included. */
 export const maxReplyTokens = 4096;
+
+/**
+ * How the model thinks: when it judges a turn needs it (adaptive), at
+ * `low` effort. Set explicitly on both models, since with no field at all
+ * they think anyway, at an effort of their own choosing. Anthropic's own
+ * fields, which ConverseStream passes through.
+ */
+const thinkingFields = {
+  thinking: { type: "adaptive" },
+  output_config: { effort: "low" },
+};
 
 export interface BedrockModelOptions {
   /**
@@ -44,12 +56,17 @@ export interface BedrockModelOptions {
  *   them, and the App checks a call's input anyway. A tool call is given
  *   once its input has streamed whole, and results go back in tool-result
  *   blocks, as JSON;
- * - no extended thinking, and at most `maxReplyTokens` out;
+ * - adaptive thinking at `low` effort, billed as output, within the
+ *   `maxReplyTokens` each call may write. A thinking block is given whole,
+ *   signature and all, and goes back first in its turn, as it must while
+ *   the reply that made it runs;
+ * - the stop reason: a call that ran out of tokens is reported cut off,
+ *   mid-text or mid-tool-call, and so is one whose tool call isn't JSON;
  * - usage with the cache-write and cache-read tokens, which Bedrock counts
  *   apart from `input`.
  *
- * Nothing in `npm test` or e2e uses it: it's checked by hand on a
- * personal stage.
+ * `npm test` runs it only against canned streams, and e2e not at all: it's
+ * checked against Bedrock by hand, on a personal stage.
  */
 export function bedrockModel({
   profileArn,
@@ -73,6 +90,10 @@ export function bedrockModel({
       number,
       { id: string; name: string; input: string }
     >();
+    /** The thinking blocks streaming in, by their content block's index. */
+    const thinking = new Map<number, ReasoningBlock>();
+    let stopReason: string | undefined;
+    let malformed = false;
     try {
       const response = await client.send(
         new ConverseStreamCommand({
@@ -80,6 +101,7 @@ export function bedrockModel({
           system: systemBlocks,
           messages,
           inferenceConfig: { maxTokens: maxReplyTokens },
+          additionalModelRequestFields: thinkingFields,
           ...(tools.length > 0 && {
             toolConfig: { tools: tools.map(bedrockTool) },
           }),
@@ -105,14 +127,40 @@ export function bedrockModel({
           );
           if (call) call.input += more;
         }
+        const reasoning = event.contentBlockDelta?.delta?.reasoningContent;
+        if (reasoning) {
+          const index = event.contentBlockDelta?.contentBlockIndex ?? 0;
+          if (reasoning.redactedContent) {
+            thinking.set(index, { redactedContent: reasoning.redactedContent });
+          } else {
+            const block = thinking.get(index) ?? {
+              reasoningText: { text: "" },
+            };
+            thinking.set(index, block);
+            if (block.reasoningText) {
+              if (reasoning.text) block.reasoningText.text += reasoning.text;
+              if (reasoning.signature) {
+                block.reasoningText.signature =
+                  (block.reasoningText.signature ?? "") + reasoning.signature;
+              }
+            }
+          }
+        }
         const stopped = event.contentBlockStop?.contentBlockIndex;
+        const thought =
+          stopped === undefined ? undefined : thinking.get(stopped);
+        if (thought) {
+          thinking.delete(stopped!);
+          yield { type: "thinking", block: { reasoningContent: thought } };
+        }
         const call = stopped === undefined ? undefined : calling.get(stopped);
         if (call) {
           calling.delete(stopped!);
-          // Input that isn't JSON throws: the call was malformed.
-          const input: unknown = call.input ? JSON.parse(call.input) : {};
-          yield { type: "tool-call", id: call.id, name: call.name, input };
+          const input = parsed(call.input);
+          if (input === notJson) malformed = true;
+          else yield { type: "tool-call", id: call.id, name: call.name, input };
         }
+        if (event.messageStop) stopReason = event.messageStop.stopReason;
         const tokens = event.metadata?.usage;
         if (tokens) {
           usage = {
@@ -135,10 +183,37 @@ export function bedrockModel({
       if (signal.aborted) return;
       throw error;
     }
-    if (usage) yield { type: "usage", usage };
+    if (!usage) return;
+    // Out of tokens with a tool call still streaming, or one that isn't
+    // JSON: there's no whole call to run.
+    const cutOff: CutOff | undefined =
+      malformed || (stopReason === "max_tokens" && calling.size > 0)
+        ? "mid-tool-call"
+        : stopReason === "max_tokens"
+          ? "mid-text"
+          : undefined;
+    yield { type: "usage", usage, ...(cutOff && { cutOff }) };
   }
 
   return { id: modelId, stream };
+}
+
+/** A thinking block as Bedrock streams it and takes it back. */
+interface ReasoningBlock {
+  reasoningText?: { text: string; signature?: string };
+  redactedContent?: Uint8Array;
+}
+
+const notJson = Symbol("not JSON");
+
+/** A tool call's streamed input, or `notJson`: none at all is `{}`. */
+function parsed(input: string): unknown {
+  if (!input) return {};
+  try {
+    return JSON.parse(input);
+  } catch {
+    return notJson;
+  }
 }
 
 /** JSON as the SDK types it. */
@@ -158,7 +233,8 @@ function bedrockTool({ name, description, input }: ModelTool): BedrockTool {
 /**
  * The turns as Bedrock takes them: no blank text, which it refuses, and
  * each run of one role as one message, since roles must alternate. An
- * Assistant turn's tool calls follow its text, and the results in the User
+ * Assistant turn's thinking blocks come first, as the model gave them, and
+ * its tool calls follow its text, and the results in the User
  * turn after it come before any text, each in a tool-result block, as JSON.
  * The reply route's history already leaves out failed, timed-out and empty
  * replies and joins the turns either side, so this only guards against a
@@ -166,8 +242,16 @@ function bedrockTool({ name, description, input }: ModelTool): BedrockTool {
  */
 function bedrockMessages(turns: Turn[]): BedrockMessage[] {
   const messages: BedrockMessage[] = [];
-  for (const { role, text, toolCalls = [], toolResults = [] } of turns) {
+  for (const turn of turns) {
+    const {
+      role,
+      text,
+      thinking = [],
+      toolCalls = [],
+      toolResults = [],
+    } = turn;
     const blocks: ContentBlock[] = [
+      ...(thinking as ContentBlock[]),
       ...toolResults.map(({ id, content }): ContentBlock => ({
         toolResult: {
           toolUseId: id,

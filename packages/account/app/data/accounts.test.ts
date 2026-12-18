@@ -118,6 +118,7 @@ describe("paging Account's list", () => {
       accounts: [],
       page: 1,
       pages: 1,
+      total: 0,
     });
   });
 

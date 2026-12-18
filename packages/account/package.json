@@ -22,7 +22,8 @@
     "db:seed": "node db/scripts.ts seed",
     "db:reset": "node db/scripts.ts reset",
     "db:types": "node db/scripts.ts types",
-    "announce": "node db/announce-script.ts"
+    "announce": "node db/announce-script.ts",
+    "tool": "node db/tool-script.ts"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",
@@ -34,6 +35,7 @@
     "@poc/frame": "*",
     "@poc/history": "*",
     "@poc/nudge": "*",
+    "@poc/tools": "*",
     "@poc/ui": "*",
     "@poc/worker": "*",
     "@react-router/node": "^8.5.3",

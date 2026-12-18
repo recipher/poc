@@ -1,6 +1,6 @@
 # @poc/tools
 
-What an App offers the Assistant: its Tools, each one thing the Assistant can look up as the signed-in User, and the two endpoints the Shell's server reaches them by. Worker is the model (`packages/worker/app/tools/`). It depends on Zod, `@poc/auth` (the credential, [ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)) and `@poc/fga` (the asker), and never on Bedrock: an App knows nothing of the model.
+What an App offers the Assistant: its Tools, each one thing the Assistant can look up as the signed-in User, and the two endpoints the Shell's server reaches them by. Worker is the model (`packages/worker/app/tools/`), and Account serves its own the same way. It depends on Zod, `@poc/auth` (the credential, [ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)) and `@poc/fga` (the asker), and never on Bedrock: an App knows nothing of the model.
 
 ## A Tool
 
@@ -14,6 +14,7 @@ What an App offers the Assistant: its Tools, each one thing the Assistant can lo
 - **`note`** is the one optional field at the top of a result, for a sentence that depends on what the call found: declare it first, `z.object({ note, … })`. The Shell never reads it.
 - **Refusals** are returned, not thrown: `notFound("Worker")` for a record that doesn't exist or that the User may not see, in one wording for both, so the answer never says which; `refuse("…")` for anything else, in words the model can pass on.
 - **A list holds at most `listSize` (25) rows a page, with its exact total.**
+- **A link is a Shell path under a key named `link`**, or one ending in `Link` or `_link` (`listLink`), for each record the User may open and none where they may not: `shellPath` from `@poc/frame/shell`. The Assistant's panel makes a link in a reply clickable only if a Tool returned its address under such a key ([`@poc/assistant`](../assistant/README.md#tools)), so an address put anywhere else in a result shows as text.
 - **`carriesHolidays`** says its results carry Holidays' data, which a lapsed HolidayAPI licence has to purge.
 
 ## The endpoints
@@ -46,7 +47,7 @@ Every tool endpoint asks `can_use_tools` on `app:<slug>` through `mayUseTools`, 
 
 `toolsAs({ slug, tools, asker, context })`, from `@poc/tools/testing`, runs a Tool as a given User, through the gate, the input's check and the output's stripping, with no HTTP: `run(name, input)` answers the endpoint's status and, with 200, the result and its `bytes`, or the refusal. An App wraps it once for its own context (Worker's `app/test/tools.ts`), over its real test database and `fakeAsker` grants.
 
-Each Tool's test asserts a full page, with 26-character ids and long names, is under 16 KB, the most the Shell hands the model.
+Each Tool's test asserts a full page, with 26-character ids and long names, is under 16 KB (`resultLimitBytes`), the most the Shell hands the model: a larger result is refused to the model as too much and isn't kept.
 
 ## The Shell's side
 
