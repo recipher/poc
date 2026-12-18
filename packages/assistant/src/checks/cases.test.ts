@@ -8,8 +8,8 @@ import { isHostile } from "./case.ts";
 import { cases } from "./cases.ts";
 import { runChecks } from "./run.ts";
 
-// The cases as committed, against what Worker and Account commit: read by
-// path, as the live run reads them, and replied to by the fake model.
+// The cases as committed, against what the Apps commit: read by path, as
+// the live run reads them, and replied to by the fake model.
 
 const committed = readCommitted(
   fileURLToPath(new URL("../../../..", import.meta.url)),

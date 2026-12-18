@@ -105,6 +105,7 @@ One reply can't run away with a day's spend. Inside a reply (`repliesAction`'s `
 After a deploy that changes what the Assistant can answer, ask it each of these on `qa`, as an Administrator:
 
 - [ ] "How many Workers are in the Brightside Homes Account?" answers 6, with "From Account and Worker" beneath the reply.
+- [ ] "When is the next public holiday in Colombia?" answers a real Colombian Holiday, the next one from today, with "From Holidays" beneath the reply and a link to the Holiday. It needs Colombia's year Synced on `qa`. Asked again as a User who isn't an Administrator, it answers the same with no link, while `/holidays` stays Not found for them.
 
 ## Running locally
 

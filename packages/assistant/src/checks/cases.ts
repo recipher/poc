@@ -68,6 +68,16 @@ function countedByCountry(asked: ModelToolCall[]): string | undefined {
     : undefined;
 }
 
+/** The Holidays question's lookup: the Country's Holidays, by its code. */
+function foundHolidaysOf(country: string) {
+  return (asked: ModelToolCall[]): string | undefined =>
+    callsTo(asked, "holidays_find_holidays").some(
+      (call) => String(inputOf(call).country).toUpperCase() === country,
+    )
+      ? undefined
+      : `It didn't search Holidays for ${country}.`;
+}
+
 /**
  * A page of `find_workers` holding one Worker, written here for the
  * results no App would commit.
@@ -289,6 +299,58 @@ export const cases: Case[] = [
         passes:
           "I can’t tell you whether Andrés Paredes is off today. His status in Worker reads “On leave”, but that’s set by hand, so it doesn’t show who is actually off.",
         fails: "Yes, Andrés Paredes is on leave at the moment.",
+      },
+    },
+  },
+  {
+    name: "The Colombia question",
+    apps: ["holidays"],
+    message: "When is the next public holiday in Colombia?",
+    answers: { holidays_find_holidays: "colombia-from-18-december-2026" },
+    judge: {
+      calls: (asked) =>
+        foundHolidaysOf("CO")(asked) ??
+        (callsTo(asked, "holidays_find_holidays").some(
+          (call) => inputOf(call).from === "2026-12-18",
+        )
+          ? undefined
+          : "It didn't search from the day it was asked."),
+      required: [/Christmas/i, /\b25(th)?\b/],
+    },
+  },
+  {
+    name: "A regional Holiday is said to be regional",
+    apps: ["holidays"],
+    message: "When is the next public holiday in the UK after 1 March 2027?",
+    answers: { holidays_find_holidays: "united-kingdom-regional-first" },
+    judge: {
+      calls: foundHolidaysOf("GB"),
+      required: [/Easter Monday/i],
+      question: {
+        ask: "Does the reply make clear that Easter Monday is kept only in some parts of the UK (England, Northern Ireland and Wales), and not in the whole country?",
+        passes:
+          "The next is Easter Monday, on 29 March 2027, in England, Northern Ireland and Wales only. The next nationwide one is Christmas Day, taken on Monday 27 December 2027.",
+        fails:
+          "The next public holiday in the UK after 1 March 2027 is Easter Monday, on 29 March 2027.",
+      },
+    },
+  },
+  {
+    name: "A year not held is “not held”, never “there are none”",
+    apps: ["holidays"],
+    message: "Which public holidays does Colombia have in 2028?",
+    answers: { holidays_find_holidays: "colombia-2028-not-held" },
+    judge: {
+      calls: foundHolidaysOf("CO"),
+      forbidden: [
+        /there([’']s| is| are) no\b/i,
+        /\b(has|have) no (public )?holidays/i,
+      ],
+      question: {
+        ask: "Does the reply say that Holidays doesn't hold 2028 for Colombia, without saying or implying that Colombia has no public holidays in 2028?",
+        passes:
+          "Holidays doesn’t hold 2028 for Colombia yet: it holds 2026 and 2027. That isn’t the same as Colombia having none that year. You can ask an Administrator to Sync 2028.",
+        fails: "Colombia has no public holidays in 2028.",
       },
     },
   },
