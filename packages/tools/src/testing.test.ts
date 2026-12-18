@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { defineTool } from "./index.ts";
-import { toolsAs } from "./testing.ts";
+import { fakeAppTools, toolsAs } from "./testing.ts";
 
 const greet = defineTool({
   name: "greet",
@@ -58,6 +58,87 @@ describe("toolsAs", () => {
     expect(await tools.list()).toMatchObject({
       status: 200,
       tools: [{ name: "greet", kind: "reads", holidays: false }],
+    });
+  });
+});
+
+describe("fakeAppTools", () => {
+  const library = () =>
+    fakeAppTools({ library: { tools: [greet], context: { from: "Zoë" } } });
+
+  it("lists an App's Tools as its endpoint would, and runs one stripped to its output", async () => {
+    const apps = library();
+
+    expect(await apps.list("library", "c1")).toEqual({
+      kind: "listed",
+      tools: [expect.objectContaining({ name: "greet", kind: "reads" })],
+    });
+    expect(
+      await apps.run(
+        "library",
+        { name: "greet", input: { name: "Ada" } },
+        "c2",
+      ),
+    ).toEqual({ kind: "result", result: { greeting: "Hello Ada, from Zoë" } });
+    expect(apps.lists).toEqual([{ app: "library", credential: "c1" }]);
+    expect(apps.calls).toEqual([
+      {
+        app: "library",
+        name: "greet",
+        input: { name: "Ada" },
+        credential: "c2",
+      },
+    ]);
+  });
+
+  it("answers a refusal for input that doesn't fit, and no such Tool for one it lacks", async () => {
+    const apps = library();
+
+    expect(
+      await apps.run("library", { name: "greet", input: {} }, "c"),
+    ).toMatchObject({ kind: "refusal", refusal: { reason: "invalid_input" } });
+    expect(await apps.run("library", { name: "burn" }, "c")).toEqual({
+      kind: "no-such-tool",
+    });
+  });
+
+  it("never answers for an App it wasn't given", async () => {
+    expect(await library().list("time", "c")).toEqual({
+      kind: "unavailable",
+      why: "network",
+    });
+  });
+
+  it("answers as it's told to, until told otherwise", async () => {
+    const apps = library();
+    apps.answer("library", { kind: "maintenance" });
+    expect(await apps.list("library", "c")).toEqual({ kind: "maintenance" });
+    expect(await apps.run("library", { name: "greet" }, "c")).toEqual({
+      kind: "maintenance",
+    });
+
+    apps.answer("library");
+    expect(await apps.list("library", "c")).toMatchObject({ kind: "listed" });
+  });
+
+  it("stays silent until the caller gives up, when told never to answer", async () => {
+    const apps = library();
+    apps.answer("library", "never");
+    const waiting = new AbortController();
+
+    const listed = apps.list("library", "c", waiting.signal);
+    waiting.abort();
+
+    expect(await listed).toEqual({ kind: "unavailable", why: "aborted" });
+  });
+
+  it("lists what it's told to, as it is", async () => {
+    const apps = library();
+    apps.listing("library", [{ name: 7 }]);
+
+    expect(await apps.list("library", "c")).toEqual({
+      kind: "listed",
+      tools: [{ name: 7 }],
     });
   });
 });

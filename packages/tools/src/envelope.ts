@@ -56,6 +56,11 @@ export interface ToolListing {
 /** What the running endpoint takes. */
 export interface ToolCall {
   input?: unknown;
+  /**
+   * The Conversation and reply the call is for, by their ids, which the App
+   * only logs beside the call. Optional: a call without them runs the same.
+   */
+  asked?: { conversation: string; reply: string };
 }
 
 /**
@@ -101,4 +106,59 @@ export const listSize = 25;
  */
 export function resultBytes(result: unknown): number {
   return new TextEncoder().encode(JSON.stringify(result)).length;
+}
+
+/**
+ * What the Shell and the App each log for one tool call: the Tool (by its
+ * name within its App), the App, the User's `sub`, the Conversation and
+ * reply it's for, how long it took in ms, what became of it and, for a
+ * result, its row count. Never the input or the result.
+ */
+export interface ToolCallLog {
+  tool: string;
+  app: string;
+  sub: string;
+  conversation?: string;
+  reply?: string;
+  ms: number;
+  /**
+   * `result`, a refusal's reason (`invalid_input`, `not_found`, `refused`),
+   * or why there was neither (such as `no_such_tool` or `unavailable`).
+   */
+  outcome: string;
+  rows?: number;
+}
+
+/**
+ * A result's row count, for the log: how many rows its list holds (the
+ * first list at its top), or 1 for a result that is one record.
+ */
+export function rowCount(result: unknown): number {
+  if (Array.isArray(result)) return result.length;
+  if (result === null || typeof result !== "object") return 1;
+  const list = Object.values(result).find((value) => Array.isArray(value));
+  return list ? (list as unknown[]).length : 1;
+}
+
+/** An id as a log may hold it: short, and nothing a log line could be forged with. */
+const loggable = /^[\w-]{1,64}$/;
+
+/** What `call` says it's for, for the log: only ids fit to log. */
+export function askedOf(
+  call: ToolCall | null | undefined,
+): Pick<ToolCallLog, "conversation" | "reply"> {
+  const { conversation, reply } = call?.asked ?? {};
+  const fit = (id: unknown) => typeof id === "string" && loggable.test(id);
+  return {
+    ...(fit(conversation) && { conversation }),
+    ...(fit(reply) && { reply }),
+  };
+}
+
+/** Logs one tool call, as a line of JSON at `level`. */
+export function logToolCall(
+  entry: ToolCallLog,
+  level: "info" | "warn" | "error" = "info",
+): void {
+  console[level](JSON.stringify({ log: "tool-call", ...entry }));
 }
