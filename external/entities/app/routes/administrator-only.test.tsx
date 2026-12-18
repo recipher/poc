@@ -27,6 +27,7 @@ import { action as editPayGroup } from "./pay-group-edit";
 import { action as addPayGroup } from "./pay-group-new";
 import { action as archivePayrollProvider } from "./payroll-provider";
 import { action as addSupplementaryCycle } from "./supplementary-cycle-new";
+import { action as archiveSupplementaryCycle } from "./legal-entity-supplementary-cycles";
 import { action as editPayrollProvider } from "./payroll-provider-edit";
 import { action as changePayrollProviderDays } from "./payroll-provider-holidays";
 import { action as addPayrollProvider } from "./payroll-provider-new";
@@ -170,6 +171,11 @@ describe("a User who isn't an Administrator", () => {
     ["editing a Legal Entity", editLegalEntity, { id: recipherLtd }],
     ["archiving a Legal Entity", archiveLegalEntity, { id: recipherLtd }],
     ["archiving a Pay group", archivePayGroup, { id: recipherLtd }],
+    [
+      "archiving a Supplementary cycle",
+      archiveSupplementaryCycle,
+      { id: recipherLtd },
+    ],
     ["changing a Legal Entity's Closures", changeClosures, { id: recipherLtd }],
     ["adding a Pay group", addPayGroup, { id: recipherLtd }],
     [

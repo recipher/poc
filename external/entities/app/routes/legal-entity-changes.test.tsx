@@ -364,6 +364,31 @@ describe("/entities/:id/changes, its Changes", () => {
     });
   });
 
+  it("lists a Supplementary cycle's Archived and Restored Changes", async () => {
+    const id = await add("internal", "Archived bonus SAS");
+    const [monthly] = await data.listPayGroups(id);
+    const added = await data.addSupplementaryCycle(id, monthly!.id, {
+      name: "Quarterly bonus",
+      frequency: "quarterly",
+      periodStart: "2027-01-01",
+      rule: { kind: "days-after-end", days: 25 },
+      milestoneSetId: null,
+    });
+    if (!added.ok) throw new Error(added.failure);
+    await data.archiveSupplementaryCycle(id, monthly!.id, added.value.id);
+    await data.restoreSupplementaryCycle(id, monthly!.id, added.value.id);
+    renderAt(`/entities/${id}/changes`, data);
+
+    const [restored, archived] = await changes();
+    expect(restored).toHaveTextContent(
+      /^Restored\s*Supplementary cycle Quarterly bonus, of Monthly\s*Alice/,
+    );
+    expect(fieldsOf(restored!)).toEqual({ Archived: "Yes → No" });
+    expect(archived).toHaveTextContent(
+      /^Archived\s*Supplementary cycle Quarterly bonus, of Monthly/,
+    );
+  });
+
   it("shows a backfilled Pay group's Added Change, by System", async () => {
     const id = await add("internal", "Backfilled SAS");
     // As if a server a deploy behind had added it, with no Pay group.

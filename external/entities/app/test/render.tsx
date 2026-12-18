@@ -44,6 +44,8 @@ import LegalEntityPayGroups, {
   loader as payGroupsLoader,
 } from "../routes/legal-entity-pay-groups";
 import LegalEntitySupplementaryCycles, {
+  action as supplementaryCyclesAction,
+  clientAction as supplementaryCyclesClientAction,
   loader as supplementaryCyclesLoader,
 } from "../routes/legal-entity-supplementary-cycles";
 import SupplementaryCycleNew, {
@@ -52,6 +54,12 @@ import SupplementaryCycleNew, {
   ErrorBoundary as SupplementaryCycleNewError,
   loader as supplementaryCycleNewLoader,
 } from "../routes/supplementary-cycle-new";
+import SupplementaryCycleEdit, {
+  action as supplementaryCycleEditAction,
+  clientAction as supplementaryCycleEditClientAction,
+  ErrorBoundary as SupplementaryCycleEditError,
+  loader as supplementaryCycleEditLoader,
+} from "../routes/supplementary-cycle-edit";
 import LegalEntityWorkers, {
   loader as workersLoader,
 } from "../routes/legal-entity-workers";
@@ -280,6 +288,10 @@ export function renderAt(
                         path: "supplementary-cycles",
                         Component: LegalEntitySupplementaryCycles,
                         loader: supplementaryCyclesLoader,
+                        action: withServer(
+                          supplementaryCyclesClientAction,
+                          server ?? supplementaryCyclesAction,
+                        ),
                       },
                       {
                         path: "workers",
@@ -337,6 +349,16 @@ export function renderAt(
                     action: withServer(
                       supplementaryCycleNewClientAction,
                       server ?? supplementaryCycleNewAction,
+                    ),
+                  },
+                  {
+                    path: ":id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edit",
+                    Component: SupplementaryCycleEdit,
+                    ErrorBoundary: SupplementaryCycleEditError,
+                    loader: supplementaryCycleEditLoader,
+                    action: withServer(
+                      supplementaryCycleEditClientAction,
+                      server ?? supplementaryCycleEditAction,
                     ),
                   },
                 ],

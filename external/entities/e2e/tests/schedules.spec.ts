@@ -335,6 +335,101 @@ test("an Administrator Archives a Pay group with Drafts, told they're discarded,
   ).toBeVisible();
 });
 
+test("an Administrator Archives a Supplementary cycle with Drafts, finds it read-only under Show archived, and Restores it with none", async ({
+  page,
+}) => {
+  // The longest journey: it adds, generates, Archives and Restores.
+  test.slow();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const legalEntityId = await addMonthlyPayGroup(
+    page,
+    "Schedules Journey Five Ltd",
+    "United Kingdom",
+  );
+  const cyclesTab = `${entitiesUrl}/entities/${legalEntityId}/supplementary-cycles`;
+
+  // Adds "Monthly commission", paid on the last day of the period.
+  await open(page, cyclesTab);
+  await page.getByRole("link", { name: "Add supplementary cycle" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Add a supplementary cycle to Monthly" }),
+  ).toBeVisible();
+  const form = page.getByRole("region", { name: "Selected legal entity" });
+  await form.getByLabel("Name").fill("Monthly commission");
+  await form.getByRole("combobox", { name: "Pay frequency" }).click();
+  await page.getByRole("option", { name: "Monthly", exact: true }).click();
+  await form.getByRole("combobox", { name: "Pay date rule" }).click();
+  await page
+    .getByRole("option", { name: "On the last day of the period" })
+    .click();
+  await form.getByRole("button", { name: /^Save/ }).click();
+  await expect(page.getByText("Added Monthly commission")).toBeVisible();
+
+  // Generates its next year: twelve Drafts.
+  await openSchedules(page, "Schedules Journey Five Ltd");
+  await page.getByRole("link", { name: "Generate", exact: true }).click();
+  await page.getByRole("combobox", { name: "Cycle" }).click();
+  await page.getByRole("option", { name: "Monthly commission" }).click();
+  await expect(page).toHaveURL(/[?&]cycle=[0-9A-Z]{26}/);
+  await page
+    .getByRole("group", { name: "Whole year" })
+    .getByRole("button", { name: String(nextYear) })
+    .click();
+  await page.getByRole("button", { name: "Generate" }).click();
+  await expect(
+    page.getByRole("region", { name: "Result" }).getByRole("listitem"),
+  ).toHaveCount(12);
+
+  // Archives it, told its Drafts are discarded.
+  await open(page, cyclesTab);
+  await page
+    .getByRole("button", { name: "Actions for Monthly commission" })
+    .click();
+  await page.getByRole("menuitem", { name: "Archive" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Archive Monthly commission?",
+  });
+  await expect(dialog).toContainText(
+    "It discards its 12 draft schedules, which restoring won’t bring back.",
+  );
+  await dialog.getByRole("button", { name: "Archive" }).click();
+  await expect(page.getByText("Archived Monthly commission")).toBeVisible();
+  const cycle = page.locator("[data-cycle]", { hasText: "Monthly commission" });
+  await expect(cycle).toHaveCount(0);
+
+  // Under Show archived, it's marked Archived.
+  await page.getByRole("switch", { name: "Show archived" }).click();
+  await expect(cycle).toContainText("Archived");
+
+  // The timeline leaves it out, and Show archived shows it, with no Draft
+  // and nothing to choose.
+  await openSchedules(page, "Schedules Journey Five Ltd");
+  const strip = page.getByRole("list", { name: "Cycles" });
+  await expect(strip.getByRole("listitem")).toHaveText(["Regular"]);
+  await page.getByRole("switch", { name: "Show archived" }).click();
+  await expect(strip.getByRole("listitem")).toHaveText([
+    "Regular",
+    /Monthly commission\s*Archived/,
+  ]);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+
+  // Restored, it's open again, with none of its Drafts back.
+  await open(page, cyclesTab);
+  await page.getByRole("switch", { name: "Show archived" }).click();
+  await page
+    .getByRole("button", { name: "Actions for Monthly commission" })
+    .click();
+  await page.getByRole("menuitem", { name: "Restore" }).click();
+  await expect(page.getByText("Restored Monthly commission")).toBeVisible();
+  await expect(cycle).not.toContainText("Archived");
+  await openSchedules(page, "Schedules Journey Five Ltd");
+  await expect(
+    page
+      .getByRole("table", { name: "Schedules" })
+      .locator("[data-status='draft']"),
+  ).toHaveCount(0);
+});
+
 test("an Administrator adds a Quarterly Supplementary cycle, generates it, sees it clash with the Regular cycle, and approves both Cycles' Drafts together", async ({
   page,
 }) => {
@@ -343,7 +438,7 @@ test("an Administrator adds a Quarterly Supplementary cycle, generates it, sees 
   await page.setViewportSize({ width: 1280, height: 900 });
   const legalEntityId = await addMonthlyPayGroup(
     page,
-    "Schedules Journey Five Ltd",
+    "Schedules Journey Six Ltd",
     "United Kingdom",
   );
 
@@ -373,11 +468,11 @@ test("an Administrator adds a Quarterly Supplementary cycle, generates it, sees 
   await page
     .getByRole("option", { name: "On the last day of the period" })
     .click();
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: /^Save/ }).click();
   await expect(page.getByText("Added Quarterly bonus")).toBeVisible();
 
   // Next year of each Cycle: 12 Regular Drafts, 4 Quarterly ones.
-  await openSchedules(page, "Schedules Journey Five Ltd");
+  await openSchedules(page, "Schedules Journey Six Ltd");
   const schedulesUrl = page.url();
   await generate(page, { wholeYear: nextYear });
   await page.getByRole("button", { name: "Generate" }).click();

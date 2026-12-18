@@ -12,7 +12,11 @@ import { openPayGroupActions } from "../test/pay-group-actions";
 import { monthlyPayGroup } from "../test/pay-groups";
 import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
-import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+import {
+  addSchedulablePayGroup,
+  addSupplementaryCycle,
+  holdCountryYears,
+} from "../test/schedules";
 import { networkFailure, serverError } from "../test/server-action";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
@@ -432,5 +436,32 @@ describe("the Archive dialog", () => {
     expect(
       await screen.findByRole("dialog", { name: "Archive Second?" }),
     ).not.toHaveTextContent("draft");
+  });
+
+  it("counts its Drafts across its Cycles", async () => {
+    const added = await addSchedulablePayGroup(owner, data, "LU");
+    await data.addPayGroup(added.legalEntityId, {
+      ...monthlyPayGroup,
+      name: "Second",
+      milestoneSetId: added.milestoneSetId,
+    });
+    await holdCountryYears(owner, "LU", { 2026: {}, 2027: {} });
+    const { cycle } = await addSupplementaryCycle(owner, data, added);
+    await data.generateSchedules(regularCycleOf(added.payGroupId), {
+      from: "2026-12-01",
+      to: "2027-02-01",
+    });
+    await data.generateSchedules(cycle, {
+      from: "2026-10-01",
+      to: "2027-01-01",
+    });
+    renderAt(`/entities/${added.legalEntityId}`, data);
+
+    fireEvent.click(await action("Monthly", "Archive"));
+    expect(
+      await screen.findByRole("dialog", { name: "Archive Monthly?" }),
+    ).toHaveTextContent(
+      "It discards 5 draft schedules across 2 cycles, which restoring won’t bring back.",
+    );
   });
 });
