@@ -157,5 +157,13 @@ function shown(message: Message): ConversationMessage {
     const { app, location, pageTitle } = message;
     return { id, role: "user", text, created, app, location, pageTitle };
   }
-  return { id, role: "assistant", text, created, endReason: message.endReason };
+  const { endReason, apps } = message;
+  return {
+    id,
+    role: "assistant",
+    text,
+    created,
+    endReason,
+    ...(apps && { apps }),
+  };
 }

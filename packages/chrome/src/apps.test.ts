@@ -16,6 +16,7 @@ import {
   findUnmigrated,
   notificationWorkflows,
   notifyingApps,
+  toolApps,
   type UnmigratedApplication,
   unmigratedApplications,
   type UnmigratedSlug,
@@ -90,6 +91,12 @@ describe("appSlugs", () => {
       "inbox",
       "settings",
     ]);
+  });
+});
+
+describe("toolApps", () => {
+  it("lists the Apps that offer the Assistant Tools", () => {
+    expect(toolApps).toEqual(["worker"]);
   });
 });
 

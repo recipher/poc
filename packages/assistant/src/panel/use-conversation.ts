@@ -22,7 +22,19 @@ export const pollEveryMs = 2000;
 
 export type PanelMessage =
   | { key: string; role: "user"; text: string; where: Where }
-  | { key: string; role: "assistant"; text: string; status: ReplyStatus };
+  | {
+      key: string;
+      role: "assistant";
+      text: string;
+      status: ReplyStatus;
+      /**
+       * The Apps the Assistant is looking in right now, by slug: set by
+       * each lookup, in place of the last, and gone once text arrives.
+       */
+      lookup?: string[];
+      /** The Apps a finished reply's tool calls belonged to, by slug. */
+      apps?: string[];
+    };
 
 export interface PanelConversation {
   /** Its id and title, once the reply route has said them. */
@@ -119,22 +131,34 @@ export function useConversation() {
               id: event.id,
               title: event.title,
             }));
+          } else if (event.type === "lookup") {
+            update((reply) => ({ ...reply, lookup: event.apps }));
           } else if (event.type === "text") {
             update((reply) => ({
               ...reply,
               text: reply.text + event.text,
               status: "streaming",
+              lookup: undefined,
             }));
           } else {
             ended = true;
-            update((reply) => ({ ...reply, status: event.reason }));
+            update((reply) => ({
+              ...reply,
+              status: event.reason,
+              lookup: undefined,
+              ...(event.apps && { apps: event.apps }),
+            }));
           }
         }
       } catch (error) {
         console.warn("The Assistant's reply failed:", error);
       } finally {
         if (!ended && !refused) {
-          update((reply) => ({ ...reply, status: "failed" }));
+          update((reply) => ({
+            ...reply,
+            status: "failed",
+            lookup: undefined,
+          }));
         }
         setStreaming(false);
       }
@@ -335,9 +359,12 @@ export function useConversation() {
     [startNew],
   );
 
+  const last = conversation.messages.at(-1);
   return {
     conversation,
     replying,
+    /** The Apps the reply in flight is looking in right now, if any. */
+    looking: last?.role === "assistant" ? last.lookup : undefined,
     refusal,
     send,
     stop,
@@ -370,6 +397,7 @@ function fromDetail({ id, title, messages }: ConversationDetail) {
             role: "assistant",
             text: message.text,
             status: message.endReason,
+            ...(message.apps && { apps: message.apps }),
           },
     ),
   } satisfies PanelConversation;

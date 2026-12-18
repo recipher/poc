@@ -104,6 +104,7 @@ async function ask(
   } = {},
 ) {
   const log = vi.fn();
+  const logCall = vi.fn();
   const pages = { signIn: vi.fn(), gate: vi.fn() };
   const endpoints = toolEndpoints<Library>({
     slug: "library",
@@ -117,6 +118,7 @@ async function ask(
       fga: context.get(fgaContext) as ReturnType<typeof fakeAsker>,
     }),
     log,
+    logCall,
   });
   const pagesMaintenance: MiddlewareFunction<Response> = (_, next) =>
     maintenance ?? next();
@@ -172,6 +174,7 @@ async function ask(
     body: (await response.json()) as unknown,
     pages,
     log,
+    logCall,
   };
 }
 
@@ -262,6 +265,52 @@ describe("the running endpoint", () => {
     );
   });
 
+  it("logs each call's Tool, App, User, Conversation and reply, time, outcome and row count, and never its input or result", async () => {
+    const { logCall } = await ask("/tools/who_am_i", {
+      method: "POST",
+      headers: asAlice,
+      body: {
+        input: { shout: true },
+        asked: { conversation: "01CONVERSATION", reply: "01REPLY" },
+      },
+    });
+    expect(logCall.mock.calls).toEqual([
+      [
+        {
+          tool: "who_am_i",
+          app: "library",
+          sub: "auth0|alice",
+          conversation: "01CONVERSATION",
+          reply: "01REPLY",
+          ms: expect.any(Number),
+          outcome: "result",
+          rows: 1,
+        },
+      ],
+    ]);
+
+    const refused = await run("get_book", { id: "b1" });
+    expect(refused.logCall.mock.calls).toEqual([
+      [expect.objectContaining({ tool: "get_book", outcome: "not_found" })],
+    ]);
+    const missing = await run("burn_book", {});
+    expect(missing.logCall.mock.calls).toEqual([
+      [expect.objectContaining({ tool: "burn_book", outcome: "no_such_tool" })],
+    ]);
+  });
+
+  it("logs no Conversation or reply id that isn't fit to log", async () => {
+    const { logCall, status } = await ask("/tools/who_am_i", {
+      method: "POST",
+      headers: asAlice,
+      body: { input: {}, asked: { conversation: "a\nforged line", reply: 7 } },
+    });
+    expect(status).toBe(200);
+    const [[entry]] = logCall.mock.calls as [[Record<string, unknown>]];
+    expect(entry).not.toHaveProperty("conversation");
+    expect(entry).not.toHaveProperty("reply");
+  });
+
   it("answers 404 for no such Tool", async () => {
     expect(await run("burn_book", {})).toMatchObject({
       status: 404,
@@ -271,6 +320,7 @@ describe("the running endpoint", () => {
 
   it("answers 503, unmarked, when FGA stops answering while the Tool runs", async () => {
     const fga = fakeAsker(mayUse);
+    const logCall = vi.fn();
     const check = fga.check.bind(fga);
     // Answers the gate, then goes quiet.
     fga.check = async (...args) => {
@@ -288,16 +338,22 @@ describe("the running endpoint", () => {
         impersonator: undefined,
         fga,
       }),
+      logCall,
     });
     await fga.check("app:library", "can_use_tools");
+    const context = new RouterContextProvider();
+    context.set(userContext, alice);
     const response = await endpoints.run.action({
       request: new Request("https://library.test/tools/get_book", {
         method: "POST",
         body: JSON.stringify({ input: { id: "1" } }),
       }),
       params: { name: "get_book" },
-      context: new RouterContextProvider(),
+      context,
     });
+    expect(logCall).toHaveBeenCalledWith(
+      expect.objectContaining({ outcome: "unavailable" }),
+    );
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: "unavailable" });
   });

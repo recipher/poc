@@ -37,6 +37,7 @@ import {
 } from "./stub/config.ts";
 import { devPayrollUrl } from "../../infra/unmigrated.ts";
 import { localAssistantEnvironment } from "../../infra/local-assistant.ts";
+import { credentialLink, credentialSignerLink } from "./stub/credential.ts";
 import { databaseLink } from "./stub/databases.ts";
 import { fgaLink, fgaWriterLink } from "./stub/fga.ts";
 import { impersonationLinks } from "./stub/impersonation.ts";
@@ -205,6 +206,8 @@ function appEnv(
     // Novu's e2e organisation.
     ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
     ...(app === "account" || app === "worker" ? emailChangeFlag() : {}),
+    // Worker checks the credential the Shell signs for its Tools (ADR 0091).
+    ...(app === "worker" ? credentialLink() : {}),
   };
 }
 
@@ -236,6 +239,8 @@ const shellEnv = {
   // The Assistant, on the suite's own table in DynamoDB Local, made on
   // first use, and the fake model, slow enough to watch it stream.
   ...localAssistantEnvironment("poc-e2e-Assistant", { fakeDelayMs: 150 }),
+  // The key it signs each tool call's credential with (ADR 0091).
+  ...credentialSignerLink(),
 };
 
 /**

@@ -30,7 +30,8 @@ What an App offers the Assistant: its Tools, each one thing the Assistant can lo
 |                      | 503 `{ error: "maintenance", maintenance: true }` under Maintenance, with `Retry-After`         |
 |                      | 503 `{ error: "unavailable" }`: FGA, or a record the credential's check reads, didn't answer    |
 
-- **The credential travels in `X-Poc-Credential`** (`credentialHeader`), never `Authorization`, which a CDN may replace on its way to the App's server. The body of a run is `{ "input": … }`.
+- **The credential travels in `X-Poc-Credential`** (`credentialHeader`), never `Authorization`, which a CDN may replace on its way to the App's server. The body of a run is `{ "input": … }`, with an optional `asked: { conversation, reply }`, the ids of the Conversation and reply the call is for, which the App only logs.
+- **Each call that reaches a Tool is logged**, as one line of JSON (`ToolCallLog`, `logToolCall`): the Tool, the App, the User's `sub`, the Conversation and reply ids (only if they're fit to log), how long it took, the outcome and, for a result, its row count (`rowCount`: the length of the first list at its top, or 1). Never the input or the result. `toolEndpoints`' `logCall` replaces it.
 - **Only the credential is accepted.** A Session cookie is never read there, and nothing redirects to sign in. There's no dev-only bypass: use [the script](#running-a-tool-by-hand).
 - **The root's middleware stays**, with three entries wrapped (`tools.maintenance(…)`, `tools.signIn(…)`, `tools.gate(…)`: Worker's `app/root.tsx`), so a tool endpoint gets Maintenance as the marked 503, the credential's check in place of sign-in, and the tool gate in place of the App gate. Everything between runs as it does for a page, since the credential's User, `sid` and Impersonation are put in context as sign-in puts a Session's.
 - **Two resource routes**: `route("tools", …)` exporting `tools.list.loader`, and `route("tools/:name", …)` exporting `tools.run.action`.
@@ -46,6 +47,14 @@ Every tool endpoint asks `can_use_tools` on `app:<slug>` through `mayUseTools`, 
 `toolsAs({ slug, tools, asker, context })`, from `@poc/tools/testing`, runs a Tool as a given User, through the gate, the input's check and the output's stripping, with no HTTP: `run(name, input)` answers the endpoint's status and, with 200, the result and its `bytes`, or the refusal. An App wraps it once for its own context (Worker's `app/test/tools.ts`), over its real test database and `fakeAsker` grants.
 
 Each Tool's test asserts a full page, with 26-character ids and long names, is under 16 KB, the most the Shell hands the model.
+
+## The Shell's side
+
+`@poc/tools/client` is how the Shell's server reaches the Apps' Tools ([ADR 0092](../../docs/adr/0092-apps-offer-the-assistant-tools-over-plain-http-asked-for-at-run-time.md)): the `AppTools` interface, `list(app, credential)` and `run(app, { name, input, asked }, credential)`, and `httpAppTools({ urlOf })`, which speaks the envelope at each App's own address. Neither method throws. What an App answered is a `ToolOutcome`: its `result`, its `refusal`, or why it gave neither (`NotAnswered`: `credential` for a 401, `not-permitted` for a 403, `no-such-tool` for a 404, `maintenance` for a marked 503, and `unavailable` for anything else, with why).
+
+- **It never follows a redirect**, so an App that doesn't serve the endpoints yet, and answers with its sign-in, reads as not answering.
+- **An App at a hostname under `localhost`** (`sst dev`, e2e) is asked at `localhost` itself, on its port: a browser resolves `worker.poc.localhost`, but Node may not.
+- **`fakeAppTools({ worker: { tools, context } })`**, from `@poc/tools/testing`, is the same interface in memory, for the Shell's tests: no HTTP, credential check or tool gate, but the input's check and the output's stripping. It records its `lists` and `calls`, `answer(app, …)` makes an App stop answering in a given way (or `"never"`, until the caller gives up), and `listing(app, tools)` has it list anything, malformed Tools included.
 
 ## Running a Tool by hand
 

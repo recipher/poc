@@ -106,6 +106,22 @@ The real local Novu, in an organisation of its own, `e2e` ([ADR 0022](../../docs
 - **Toasts** show in the Shell's window as a `status`. To check none shows, wait for the bell to count the arrival, then a moment more.
 - **`record-changed`**, the workflow from before the per-App split ([ADR 0032](../../docs/adr/0032-notification-preferences-live-in-novu-one-workflow-per-app.md)), is made and deleted by `notifications.spec.ts` in a `finally`; `npm run e2e`'s setup deletes one a stopped run left.
 
+## The Assistant
+
+The Shell's Assistant runs on DynamoDB Local and the fake model (`infra/local-assistant.ts`), and reaches Worker's Tools with the real credential: `stub/credential.ts` makes the suite's signing key on first use, beside the certificate, and links the private half to the Shell and the public half to Worker ([ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)).
+
+**The fake model reads a directive from the User's message.** Each line of the form
+
+```
+call worker_find_workers {"query":"kenji"}
+```
+
+makes it ask for that Tool, by the name the model is offered (the App's slug, then the Tool's), with that input as JSON, which may be left out. A message may hold several, which it asks for in one turn. Its reply is then a line for each: `worker_find_workers found 1: [Kenji Watanabe](/worker/workers/…)`, with the result's `total` and a link for each record that has one, or `… answered: {…}` with what the Shell told it in place of a result. A message with no directive gets the canned reply.
+
+- **Type the message with `fill`**, which keeps its line breaks, then press Enter.
+- **The status line shows only while the App answers**, which may be a few milliseconds: watch for it with a `MutationObserver` set before sending, as `assistant.spec.ts` does, not with `toBeVisible`.
+- **A directive for a Tool that isn't offered** (an App that isn't flagged `tools: true`, or isn't running) is answered "That tool is no longer offered."
+
 ## Browsers
 
 - **Firefox** runs only the sign-in specs, for its rules on cookies after a cross-site redirect into a frame.

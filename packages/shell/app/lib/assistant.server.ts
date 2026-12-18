@@ -16,6 +16,10 @@ import {
   repliesAction,
   stopAction,
 } from "@poc/assistant/server";
+import { type AppSlug, toolApps } from "@poc/chrome/apps";
+import { httpAppTools } from "@poc/tools/client";
+
+import { appUrl } from "./apps.server";
 
 /** The environment as the Assistant reads it: any variable may be unset. */
 type Environment = Partial<Record<keyof AssistantEnvironment, string>>;
@@ -74,6 +78,12 @@ function assistantFromEnvironment(env: Environment = process.env) {
         env.ASSISTANT_TIMEOUT_MS,
         assistantDefaults.timeoutMs,
       ),
+      // The Apps flagged `tools` in `@poc/chrome`, each asked for its Tools
+      // at its own address, where it has one on this stage.
+      tools: {
+        apps: toolApps,
+        client: httpAppTools({ urlOf: (app) => appUrl(app as AppSlug) }),
+      },
     }),
     stop: stopAction({ store }),
     conversations: conversationsLoader({ store, limits }),

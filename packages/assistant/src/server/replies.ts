@@ -1,6 +1,11 @@
 import { fromOrigin } from "@poc/auth/origin";
-import { getImpersonation, getUser } from "@poc/auth/react-router.server";
+import {
+  credentialFor,
+  getImpersonation,
+  getUser,
+} from "@poc/auth/react-router.server";
 import { findApp } from "@poc/chrome/apps";
+import type { ToolCallLog } from "@poc/tools";
 import type { RouterContextProvider } from "react-router";
 import { monotonicFactory } from "ulid";
 import { z } from "zod";
@@ -18,7 +23,8 @@ import {
   keepAlive,
   type ReplyEvent,
 } from "../sse.ts";
-import type { Model, Turn } from "./model.ts";
+import { turnsOf } from "./history.ts";
+import type { Model, ModelTool, ModelToolCall } from "./model.ts";
 import {
   costOf,
   dayOf,
@@ -34,6 +40,18 @@ import type {
   Message,
   Usage,
 } from "./store.ts";
+import {
+  logCall,
+  notOffered,
+  runToolCall,
+  type ToolCalls,
+} from "./tool-calls.ts";
+import {
+  type CredentialFor,
+  type GatheredTools,
+  toolGatherer,
+  type ToolGathererOptions,
+} from "./tools.ts";
 
 /** How often a keep-alive goes down the stream, in ms. */
 export const pingEveryMs = 15_000;
@@ -43,6 +61,14 @@ export const shellTimeoutMs = assistantDefaults.timeoutMs;
 
 /** How often a reply checks whether it's been stopped, in ms. */
 export const stopCheckEveryMs = 1_000;
+
+/**
+ * The whole reply to a Session that began before the Shell kept ID tokens,
+ * so has nothing to prove its User to an App with (ADR 0091): no model is
+ * called.
+ */
+export const signInAgainReply =
+  "Sign in again before I can look things up for you: sign out from the menu under your name, sign back in, then ask me again.";
 
 const replyRequest = z.object({
   conversationId: z.string().min(1).max(64).optional(),
@@ -79,6 +105,16 @@ export interface RepliesOptions {
   timeoutMs?: number;
   /** How often a reply checks whether it's been stopped, in ms: every 1 s. */
   stopCheckEveryMs?: number;
+  /**
+   * The Apps that offer Tools and how they're reached (`ToolGathererOptions`
+   * says what each holds). Without it, a reply looks nothing up.
+   */
+  tools?: Omit<ToolGathererOptions, "now">;
+  /**
+   * Told of each tool call: what `ToolCallLog` holds, never its input or
+   * result. A line of JSON by default.
+   */
+  logToolCall?: (entry: ToolCallLog) => void;
 }
 
 type ActionArgs = {
@@ -108,11 +144,14 @@ export function repliesAction({
   limits,
   timeoutMs = shellTimeoutMs,
   stopCheckEveryMs: stopCheckEvery = stopCheckEveryMs,
+  tools,
+  logToolCall = logCall,
 }: RepliesOptions) {
   const { dailyLimit, conversationCap } = limits;
   const cutOffMs = timeoutMs * 0.9;
   const nextId = monotonicFactory();
   const newId = () => nextId(now().getTime());
+  const gatherer = tools && toolGatherer({ ...tools, now });
 
   return async ({ request, context }: ActionArgs): Promise<Response> => {
     if (!fromOrigin(request, shellUrl)) {
@@ -154,6 +193,9 @@ export function repliesAction({
       };
     }
 
+    // In the order they're kept: the reply's id is its message's, and its
+    // tool calls' ids follow.
+    const messageId = newId();
     const replyId = newId();
     const started = await store.startReply(
       userSub,
@@ -167,7 +209,7 @@ export function repliesAction({
     if (!started) return refuse("replying", 409);
 
     const message: Message = {
-      id: newId(),
+      id: messageId,
       role: "user",
       text: parsed.text,
       created,
@@ -205,6 +247,8 @@ export function repliesAction({
       conversation,
       replyId,
       messages: parsed.retry ? history : [...history, message],
+      // Read now: the request's context is the middleware's for this request.
+      credential: (app) => credentialFor(context, app),
       send: stream.send,
     }).finally(stream.close);
     return new Response(stream.body, {
@@ -216,29 +260,33 @@ export function repliesAction({
   };
 
   /**
-   * Runs the model to its end, sending each delta and a keep-alive every
-   * `pingEvery` ms, then saves the reply and sends its end reason.
+   * The reply, to its end: gathers the Apps' Tools, then calls the model,
+   * runs the Tools it asks for and calls it again with their results, until
+   * it answers in text. It sends each delta, each lookup and a keep-alive
+   * every `pingEvery` ms, then saves the reply and sends its end reason.
    */
   async function reply({
     conversation,
     replyId,
     messages,
+    credential,
     send,
   }: {
     conversation: Conversation;
     replyId: string;
     /** The Conversation the model replies to, ending with the User's turn. */
     messages: Message[];
+    /** Signs a credential for an App, as the request's User. */
+    credential: CredentialFor;
     send: (chunk: string) => void;
   }): Promise<void> {
     const { userSub } = conversation;
-    send(
-      encodeReplyEvent({
-        type: "conversation",
-        id: conversation.id,
-        title: conversation.title,
-      }),
-    );
+    const emit = (event: ReplyEvent) => send(encodeReplyEvent(event));
+    emit({
+      type: "conversation",
+      id: conversation.id,
+      title: conversation.title,
+    });
     const ping = setInterval(() => send(keepAlive), pingEvery);
 
     // The reply ends early when the User stops it, or at the timeout.
@@ -258,20 +306,101 @@ export function repliesAction({
     }, stopCheckEvery);
 
     let text = "";
-    let usage: Usage | undefined;
+    /** The text of the model call in flight, for its estimate. */
+    let said = "";
+    /** The usage of each model call that finished. */
+    const usages: Usage[] = [];
+    /** Whether a model call was cut short, so reported no usage. */
+    let cutShort = false;
+    /** Whether the reply is a fixed one, with no model call. */
+    let fixed = false;
+    /** The Apps the reply's tool calls belonged to, in the order first called. */
+    const apps: string[] = [];
     let endReason: EndReason = "complete";
     try {
-      const events = model.stream({
-        system: systemPrompt,
-        turns: turnsOf(messages),
-        signal: ending.signal,
-      });
-      for await (const event of untilAborted(events, ending.signal)) {
-        if (event.type === "text") {
-          text += event.text;
-          send(encodeReplyEvent(event satisfies ReplyEvent));
-        } else {
-          usage = event.usage;
+      const gathered = await gather(credential);
+      if (gathered === "sign in again") {
+        fixed = true;
+        text = signInAgainReply;
+        emit({ type: "text", text });
+      } else {
+        const offered: ModelTool[] = gathered.tools.map(
+          ({ name, description, input }) => ({ name, description, input }),
+        );
+        const calls: ToolCalls | undefined = tools &&
+          gatherer && {
+            offered: gathered.tools,
+            client: tools.client,
+            gatherer,
+            credentialFor: credential,
+            store,
+            userSub,
+            conversationId: conversation.id,
+            replyId,
+            now,
+            newId,
+            log: logToolCall,
+            signal: ending.signal,
+          };
+        const turns = turnsOf(messages);
+        // One model call a turn, until one asks for no Tool.
+        for (let turn = 0; ; turn++) {
+          const asked: ModelToolCall[] = [];
+          let finished = false;
+          said = "";
+          const events = model.stream({
+            system: systemPrompt,
+            ...(offered.length > 0 && { tools: offered }),
+            turns: [...turns],
+            signal: ending.signal,
+          });
+          for await (const event of untilAborted(events, ending.signal)) {
+            if (event.type === "text") {
+              // Text after a lookup starts its own paragraph.
+              const delta =
+                said === "" && text !== "" && !text.endsWith("\n")
+                  ? `\n\n${event.text}`
+                  : event.text;
+              said += event.text;
+              text += delta;
+              emit({ type: "text", text: delta });
+            } else if (event.type === "tool-call") {
+              const { id, name, input } = event;
+              asked.push({ id, name, input });
+            } else {
+              usages.push(event.usage);
+              finished = true;
+            }
+          }
+          cutShort = !finished;
+          if (ending.signal.aborted || asked.length === 0) break;
+
+          const looking = [
+            ...new Set(
+              asked.flatMap(
+                ({ name }) =>
+                  gathered.tools.find((tool) => tool.name === name)?.app ?? [],
+              ),
+            ),
+          ];
+          if (looking.length > 0) emit({ type: "lookup", apps: looking });
+          for (const app of looking) if (!apps.includes(app)) apps.push(app);
+          // The calls of one turn run together, each with its own credential.
+          const ran = await orAborted(
+            Promise.all(
+              asked.map(async (call) =>
+                calls
+                  ? (await runToolCall(call, turn, calls)).result
+                  : notOffered(call),
+              ),
+            ),
+            ending.signal,
+          );
+          if (!ran) break;
+          turns.push(
+            { role: "assistant", text: said, toolCalls: asked },
+            { role: "user", text: "", toolResults: ran },
+          );
         }
       }
       if (ending.signal.aborted) endReason = ending.signal.reason;
@@ -282,6 +411,7 @@ export function repliesAction({
       } else {
         console.error("The Assistant's model failed:", error);
         endReason = "failed";
+        cutShort = true;
       }
     } finally {
       clearInterval(ping);
@@ -289,14 +419,18 @@ export function repliesAction({
       clearInterval(stopCheck);
     }
 
-    // Bedrock reports usage only at the end, so a reply cut short has none.
-    const usageEstimated = usage === undefined;
-    usage ??= estimatedUsage(messages, text);
+    // Bedrock reports usage only at a model call's end, so one cut short
+    // has none: it's estimated, and added to the calls that finished.
+    const usageEstimated = !fixed && (cutShort || usages.length === 0);
+    const usage = sum(
+      usageEstimated ? [...usages, estimatedUsage(messages, said)] : usages,
+    );
 
     const created = now().toISOString();
     try {
       const saved = await store.addMessage(userSub, conversation.id, {
-        id: newId(),
+        // The reply's own id: its tool calls are kept under it.
+        id: replyId,
         role: "assistant",
         text,
         created,
@@ -304,6 +438,7 @@ export function repliesAction({
         usage,
         ...(usageEstimated && { usageEstimated }),
         endReason,
+        ...(apps.length > 0 && { apps }),
       });
       if (!saved) throw new Error("The Conversation is gone");
     } catch (error) {
@@ -317,7 +452,27 @@ export function repliesAction({
       // The marker expires by itself at the timeout.
       console.error("The Assistant's in-flight marker wasn't cleared:", error);
     }
-    send(encodeReplyEvent({ type: "end", reason: endReason }));
+    emit({
+      type: "end",
+      reason: endReason,
+      ...(apps.length > 0 && { apps }),
+    });
+  }
+
+  /**
+   * The Tools for one reply, the same for its every model call: none where
+   * the Assistant has no Apps to ask, or the Shell no key to sign with. A
+   * Session with no ID token can't prove its User to any App, so its reply
+   * is to sign in again.
+   */
+  async function gather(
+    credential: CredentialFor,
+  ): Promise<GatheredTools | "sign in again"> {
+    const none: GatheredTools = { tools: [], leftOut: [] };
+    if (!tools || !gatherer || tools.apps.length === 0) return none;
+    const issued = await credential(tools.apps[0]);
+    if (issued.kind === "credential") return gatherer.gather(credential);
+    return issued.reason === "no-id-token" ? "sign in again" : none;
   }
 
   /**
@@ -394,30 +549,34 @@ function canTryAgain(history: Message[]): boolean {
 }
 
 /**
- * A Conversation's messages as the model sees them: each User message after
- * its context line. A reply that failed or timed out is left out, as is an
- * empty one, so the User's messages either side of it join into one turn.
+ * What `work` comes to, or nothing once `signal` aborts: the reply stops
+ * waiting, and work already started finishes by itself.
  */
-function turnsOf(messages: Message[]): Turn[] {
-  const turns: Turn[] = [];
-  for (const message of messages) {
-    if (
-      message.role === "assistant" &&
-      (message.text === "" ||
-        message.endReason === "failed" ||
-        message.endReason === "timed out")
-    ) {
-      continue;
-    }
-    const text =
-      message.role === "user"
-        ? `${contextLine(message)}\n${message.text}`
-        : message.text;
-    const last = turns.at(-1);
-    if (last?.role === message.role) last.text += `\n\n${text}`;
-    else turns.push({ role: message.role, text });
+function orAborted<T>(
+  work: Promise<T>,
+  signal: AbortSignal,
+): Promise<T | undefined> {
+  return Promise.race([
+    work,
+    new Promise<undefined>((resolve) => {
+      if (signal.aborted) resolve(undefined);
+      signal.addEventListener("abort", () => resolve(undefined), {
+        once: true,
+      });
+    }),
+  ]);
+}
+
+/** A reply's usage: that of its every model call, added up. */
+function sum(usages: Usage[]): Usage {
+  const total: Usage = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
+  for (const usage of usages) {
+    total.input += usage.input;
+    total.output += usage.output;
+    total.cacheWrite += usage.cacheWrite;
+    total.cacheRead += usage.cacheRead;
   }
-  return turns;
+  return total;
 }
 
 /** About how many tokens `characters` of text are: one per 4 characters. */

@@ -12,6 +12,8 @@ import {
   UpdateItemCommand,
 } from "@aws-sdk/client-dynamodb";
 
+import type { Refusal } from "@poc/tools";
+
 import type { EndReason } from "../sse.ts";
 
 /** A model call's tokens, as Bedrock reports them. */
@@ -62,6 +64,38 @@ export interface AssistantMessage {
    */
   usageEstimated?: true;
   endReason: EndReason;
+  /**
+   * The Apps its tool calls belonged to, by slug, in the order first
+   * called: none for a reply that called no Tool.
+   */
+  apps?: string[];
+}
+
+/**
+ * One tool call of a reply, kept in full with its Conversation and deleted
+ * with it. Never sent to the panel, and never logged.
+ */
+export interface StoredToolCall {
+  /** A ULID, so a Conversation's calls read back in the order made. */
+  id: string;
+  /** The reply it was made for: that reply's message id. */
+  replyId: string;
+  /** Which of the reply's model calls asked for it, from 0. */
+  turn: number;
+  /** The model's own id for the call. */
+  callId: string;
+  /** The Tool's App, by slug, and its name within that App. */
+  app: string;
+  tool: string;
+  input: unknown;
+  /**
+   * What it came to: the Tool's result, its refusal, or, where the App
+   * gave neither, the kind of non-answer (`@poc/tools/client`'s
+   * `NotAnswered`).
+   */
+  answer: { result: unknown } | { refusal: Refusal } | { unanswered: string };
+  /** When it was fetched, ISO 8601. */
+  fetched: string;
 }
 
 export type Message = UserMessage | AssistantMessage;
@@ -103,8 +137,8 @@ export interface ConversationStore {
     updated: string,
   ): Promise<boolean>;
   /**
-   * Deletes `userSub`'s Conversation `id` and every message in it, for
-   * good. The Conversation goes first, so nothing can be added to it once
+   * Deletes `userSub`'s Conversation `id` and everything in it, its
+   * messages and tool calls, for good. The Conversation goes first, so nothing can be added to it once
    * the delete has begun.
    */
   deleteConversation(userSub: string, id: string): Promise<void>;
@@ -121,6 +155,10 @@ export interface ConversationStore {
   ): Promise<boolean>;
   /** A Conversation's messages, oldest first. */
   messages(conversationId: string): Promise<Message[]>;
+  /** Keeps `call` in the Conversation `conversationId`'s partition. */
+  addToolCall(conversationId: string, call: StoredToolCall): Promise<void>;
+  /** A Conversation's tool calls, of every reply, oldest first. */
+  toolCalls(conversationId: string): Promise<StoredToolCall[]>;
   /** What `userSub` has spent on UTC `day` (`YYYY-MM-DD`), in dollars. */
   dailySpend(userSub: string, day: string): Promise<number>;
   /**
@@ -153,6 +191,7 @@ export interface ConversationStore {
 const userKey = (userSub: string) => `USER#${userSub}`;
 const conversationKey = (id: string) => `CONV#${id}`;
 const messageKey = (id: string) => `MSG#${id}`;
+const toolCallKey = (id: string) => `TOOL#${id}`;
 const dayKey = (day: string) => `DAY#${day}`;
 const replyingKey = "REPLYING";
 
@@ -264,11 +303,9 @@ export function dynamoConversationStore(
         const { Items = [] } = await client.send(
           new QueryCommand({
             TableName: tableName,
-            KeyConditionExpression: "pk = :pk AND begins_with(sk, :msg)",
-            ExpressionAttributeValues: {
-              ":pk": s(conversationKey(id)),
-              ":msg": s("MSG#"),
-            },
+            // Everything in its partition: its messages and tool calls.
+            KeyConditionExpression: "pk = :pk",
+            ExpressionAttributeValues: { ":pk": s(conversationKey(id)) },
             ProjectionExpression: "pk, sk",
             ConsistentRead: true,
             Limit: 25,
@@ -341,6 +378,41 @@ export function dynamoConversationStore(
         start = LastEvaluatedKey;
       } while (start);
       return messages;
+    },
+
+    async addToolCall(conversationId, call) {
+      await client.send(
+        new PutItemCommand({
+          TableName: tableName,
+          Item: {
+            pk: s(conversationKey(conversationId)),
+            sk: s(toolCallKey(call.id)),
+            ...toolCallItem(call),
+          },
+        }),
+      );
+    },
+
+    async toolCalls(conversationId) {
+      const calls: StoredToolCall[] = [];
+      let start: Item | undefined;
+      do {
+        const { Items = [], LastEvaluatedKey } = await client.send(
+          new QueryCommand({
+            TableName: tableName,
+            KeyConditionExpression: "pk = :pk AND begins_with(sk, :tool)",
+            ExpressionAttributeValues: {
+              ":pk": s(conversationKey(conversationId)),
+              ":tool": s("TOOL#"),
+            },
+            ConsistentRead: true,
+            ExclusiveStartKey: start,
+          }),
+        );
+        calls.push(...Items.map(toolCallFrom));
+        start = LastEvaluatedKey;
+      } while (start);
+      return calls;
     },
 
     async dailySpend(userSub, day) {
@@ -479,6 +551,7 @@ function messageItem(message: Message): Item {
     cacheReadTokens: n(usage.cacheRead),
     ...(message.usageEstimated && { usageEstimated: { BOOL: true } }),
     endReason: s(message.endReason),
+    ...(message.apps?.length && { apps: { L: message.apps.map(s) } }),
   };
 }
 
@@ -509,5 +582,34 @@ function messageFrom(item: Item): Message {
     },
     ...(item.usageEstimated?.BOOL && { usageEstimated: true as const }),
     endReason: str(item, "endReason") as EndReason,
+    ...(item.apps?.L && { apps: item.apps.L.map((app) => app.S ?? "") }),
+  };
+}
+
+/** A tool call's item: its input and answer as JSON, whatever their shape. */
+function toolCallItem(call: StoredToolCall): Item {
+  return {
+    replyId: s(call.replyId),
+    turn: n(call.turn),
+    callId: s(call.callId),
+    app: s(call.app),
+    tool: s(call.tool),
+    input: s(JSON.stringify(call.input ?? null)),
+    answer: s(JSON.stringify(call.answer)),
+    fetched: s(call.fetched),
+  };
+}
+
+function toolCallFrom(item: Item): StoredToolCall {
+  return {
+    id: str(item, "sk").slice("TOOL#".length),
+    replyId: str(item, "replyId"),
+    turn: num(item, "turn"),
+    callId: str(item, "callId"),
+    app: str(item, "app"),
+    tool: str(item, "tool"),
+    input: JSON.parse(str(item, "input")) as unknown,
+    answer: JSON.parse(str(item, "answer")) as StoredToolCall["answer"],
+    fetched: str(item, "fetched"),
   };
 }

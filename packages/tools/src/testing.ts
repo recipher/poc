@@ -1,8 +1,16 @@
 // `@poc/tools/testing`: an App's Tools as a given User, without HTTP or the
-// credential, for the tests beside each Tool.
+// credential, for the tests beside each Tool; and the Apps' Tools in memory,
+// standing in for the Shell's client in the Shell's tests.
 
 import { type Asker, FgaUnavailable } from "@poc/fga";
 
+import type {
+  AppToolCall,
+  AppTools,
+  NotAnswered,
+  ToolOutcome,
+  ToolsListed,
+} from "./client.ts";
 import { type ListedTool, type Refusal, resultBytes } from "./envelope.ts";
 import { mayUseTools } from "./gate.ts";
 import { type AnyTool, callTool, listTools } from "./tool.ts";
@@ -66,3 +74,89 @@ export function toolsAs<Context>({
     > => gated(async () => ({ status: 200 as const, ...listTools(tools) })),
   };
 }
+
+/** An App in {@link fakeAppTools}: its Tools, and what it hands them. */
+export interface FakeApp {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each App's own context
+  tools: readonly AnyTool<any>[];
+  context?: unknown;
+}
+
+/**
+ * The Apps' Tools in memory, with no HTTP, credential check or tool gate:
+ * what the Shell's tests give it in place of `httpAppTools`. Tests can read
+ * what it was asked and make an App stop answering.
+ */
+export interface FakeAppTools extends AppTools {
+  /** Every Tool run, oldest first, with the credential it came with. */
+  readonly calls: (AppToolCall & { app: string; credential: string })[];
+  /** Every App asked for its list, oldest first. */
+  readonly lists: { app: string; credential: string }[];
+  /**
+   * From now on `app` answers every request with `as`: one of the ways an
+   * App doesn't answer, or `"never"`, when it's silent until the caller
+   * gives up. With no `as` it answers as itself again.
+   */
+  answer(app: string, as?: NotAnswered | "never"): void;
+  /** From now on `app` lists `tools`, as they are, whatever its own. */
+  listing(app: string, tools: unknown[]): void;
+}
+
+/**
+ * {@link FakeAppTools} for `apps`, by slug. Each runs its Tools through the
+ * input's check and the output's stripping, as its endpoint does. An App
+ * that isn't among them has no address: it never answers.
+ */
+export function fakeAppTools(apps: Record<string, FakeApp>): FakeAppTools {
+  const calls: FakeAppTools["calls"] = [];
+  const lists: FakeAppTools["lists"] = [];
+  const answers = new Map<string, NotAnswered | "never">();
+  const listings = new Map<string, unknown[]>();
+
+  /** What `app` answers before its Tools are looked at, if anything. */
+  async function unanswered(
+    app: string,
+    signal: AbortSignal | undefined,
+  ): Promise<NotAnswered | undefined> {
+    const as = apps[app] ? answers.get(app) : noAddress;
+    if (as !== "never") return as;
+    await new Promise<void>((resolve) => {
+      if (signal?.aborted) resolve();
+      signal?.addEventListener("abort", () => resolve(), { once: true });
+    });
+    return { kind: "unavailable", why: "aborted" };
+  }
+
+  return {
+    calls,
+    lists,
+    answer(app, as) {
+      if (as) answers.set(app, as);
+      else answers.delete(app);
+    },
+    listing(app, tools) {
+      listings.set(app, tools);
+    },
+
+    async list(app, credential, signal): Promise<ToolsListed> {
+      lists.push({ app, credential });
+      const not = await unanswered(app, signal);
+      if (not) return not;
+      return {
+        kind: "listed",
+        tools: listings.get(app) ?? listTools(apps[app].tools).tools,
+      };
+    },
+
+    async run(app, call, credential, signal): Promise<ToolOutcome> {
+      calls.push({ ...call, app, credential });
+      const not = await unanswered(app, signal);
+      if (not) return not;
+      const { tools, context } = apps[app];
+      const called = await callTool(tools, call.name, call.input, context);
+      return called.kind === "no-such-tool" ? { kind: "no-such-tool" } : called;
+    },
+  };
+}
+
+const noAddress: NotAnswered = { kind: "unavailable", why: "network" };

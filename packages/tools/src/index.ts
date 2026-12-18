@@ -3,14 +3,18 @@
 // `@poc/tools/react-router.server`.
 
 export {
+  askedOf,
   credentialHeader,
   isToolPath,
   type ListedTool,
   listSize,
+  logToolCall,
   type Refusal,
   resultBytes,
+  rowCount,
   type ToolAnswer,
   type ToolCall,
+  type ToolCallLog,
   type ToolError,
   type ToolKind,
   type ToolListing,

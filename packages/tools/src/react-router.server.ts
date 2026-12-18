@@ -12,10 +12,14 @@ import { fgaContext } from "@poc/fga/react-router.server";
 import type { MiddlewareFunction, RouterContextProvider } from "react-router";
 
 import {
+  askedOf,
   credentialHeader,
   isToolPath,
+  logToolCall,
+  rowCount,
   type ToolAnswer,
   type ToolCall,
+  type ToolCallLog,
   type ToolError,
 } from "./envelope.ts";
 import { mayUseTools } from "./gate.ts";
@@ -38,13 +42,13 @@ function refusedWith(
 
 const unavailable = () => refusedWith(503, { error: "unavailable" });
 
-/** The running endpoint's body: its `input`, or none for one that isn't JSON. */
-async function inputOf(request: Request): Promise<unknown> {
+/** The running endpoint's body: a call with no `input` for one that isn't JSON. */
+async function callOf(request: Request): Promise<ToolCall> {
   try {
     const call = (await request.json()) as ToolCall | null;
-    return call !== null && typeof call === "object" ? call.input : null;
+    return call !== null && typeof call === "object" ? call : {};
   } catch {
-    return null;
+    return {};
   }
 }
 
@@ -73,7 +77,9 @@ async function inputOf(request: Request): Promise<unknown> {
  *
  * `context` gives the Tools what the App hands them, from the request's
  * context: its data, read as the User, and their asker. `log` is told why a
- * credential was refused, never the credential.
+ * credential was refused, never the credential. `logCall` is told of each
+ * call that reached a Tool: what `ToolCallLog` holds, never its input or
+ * result.
  */
 export function toolEndpoints<Context>({
   slug,
@@ -81,12 +87,14 @@ export function toolEndpoints<Context>({
   checkCredential,
   context: toolContext,
   log = (message) => console.warn(message),
+  logCall = (entry) => logToolCall(entry),
 }: {
   slug: string;
   tools: readonly AnyTool<Context>[];
   checkCredential: (credential: string) => Promise<CheckedCredential>;
   context: (context: Readonly<RouterContextProvider>) => Context;
   log?: (message: string) => void;
+  logCall?: (entry: ToolCallLog) => void;
 }) {
   type Middleware = MiddlewareFunction<Response>;
   // Fails as the server starts, not at the first listing.
@@ -166,23 +174,42 @@ export function toolEndpoints<Context>({
         params: { name?: string };
         context: Readonly<RouterContextProvider>;
       }): Promise<Response> => {
+        const name = params.name ?? "";
+        const call = await callOf(request);
+        const started = performance.now();
+        const logged = (outcome: string, rows?: number) =>
+          logCall({
+            tool: name,
+            app: slug,
+            sub: context.get(userContext).id,
+            ...askedOf(call),
+            ms: Math.round(performance.now() - started),
+            outcome,
+            ...(rows !== undefined && { rows }),
+          });
         try {
           const called = await callTool(
             tools,
-            params.name ?? "",
-            await inputOf(request),
+            name,
+            call.input,
             toolContext(context),
           );
           if (called.kind === "no-such-tool") {
+            logged("no_such_tool");
             return refusedWith(404, { error: "no_such_tool" });
           }
-          const answer: ToolAnswer =
-            called.kind === "result"
-              ? { result: called.result }
-              : { refusal: called.refusal };
-          return json(answer);
+          if (called.kind === "refusal") {
+            logged(called.refusal.reason);
+            return json({ refusal: called.refusal } satisfies ToolAnswer);
+          }
+          logged("result", rowCount(called.result));
+          return json({ result: called.result } satisfies ToolAnswer);
         } catch (error) {
-          if (!(error instanceof FgaUnavailable)) throw error;
+          if (!(error instanceof FgaUnavailable)) {
+            logged("error");
+            throw error;
+          }
+          logged("unavailable");
           return unavailable();
         }
       },
