@@ -16,7 +16,11 @@ import {
 import { monthlyPayGroup } from "../test/pay-groups";
 import { recipherPayroll } from "../test/payroll-providers";
 import { renderAt } from "../test/render";
-import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+import {
+  addSchedulablePayGroup,
+  addSupplementaryCycle,
+  holdCountryYears,
+} from "../test/schedules";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
@@ -364,6 +368,122 @@ describe("/schedules/:payGroupId", () => {
       );
     });
 
+    /**
+     * Adds a Pay group in `country` with a Quarterly Supplementary cycle,
+     * "Quarterly bonus", and generates December's Regular Draft and the
+     * cycle's Oct – Dec 2026. Their ids.
+     */
+    async function addWithQuarterlyBonus(country: Country) {
+      const added = await addSchedulablePayGroup(owner, data, country);
+      await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
+      const bonus = await addSupplementaryCycle(owner, data, added, {
+        name: "Quarterly bonus",
+      });
+      await data.generateSchedules(regularCycleOf(added.payGroupId), {
+        from: "2026-12-01",
+        to: "2026-12-01",
+      });
+      await data.generateSchedules(bonus.cycle, {
+        from: "2026-10-01",
+        to: "2026-10-01",
+      });
+      return { ...added, ...bonus };
+    }
+
+    /** The Cycles strip's chip of the cycle `name`. */
+    async function chip(name: string) {
+      const strip = await within(await pane()).findByRole("list", {
+        name: "Cycles",
+      });
+      return within(strip).getByRole("button", { name });
+    }
+
+    it("lists a Supplementary cycle's Schedules beside the Regular cycle's, each tagged by its cycle in its own swatch", async () => {
+      const { payGroupId } = await addWithQuarterlyBonus("MT");
+
+      renderAt(`/schedules/${payGroupId}`, data);
+
+      expect(await timelineText()).toEqual([
+        "December 2026",
+        "Thu 31 Dec | Regular | Dec 2026 | Funding Tue 29 Dec→Pay date Thu 31 Dec",
+        "Thu 31 Dec | Quarterly bonus | Oct – Dec 2026 | Funding Tue 29 Dec→Pay date Thu 31 Dec",
+      ]);
+      const [, bonus] = await rows();
+      expect(bonus!.querySelector("[data-swatch]")).toHaveClass(
+        "bg-orange-500",
+      );
+      expect(bonus).toHaveAttribute("data-status", "draft");
+      expect(
+        (await chip("Quarterly bonus")).querySelector("[aria-hidden]"),
+      ).toHaveClass("bg-orange-500");
+    });
+
+    it("shows and hides a cycle's Schedules with its chip", async () => {
+      const { payGroupId } = await addWithQuarterlyBonus("MT");
+      renderAt(`/schedules/${payGroupId}`, data);
+
+      const bonus = await chip("Quarterly bonus");
+      expect(bonus).toHaveAttribute("aria-pressed", "true");
+      fireEvent.click(bonus);
+
+      expect(bonus).toHaveAttribute("aria-pressed", "false");
+      expect(await periods()).toEqual(["Dec 2026"]);
+
+      fireEvent.click(await chip("Regular"));
+      fireEvent.click(bonus);
+
+      expect(await periods()).toEqual(["Oct – Dec 2026"]);
+    });
+
+    it("opens a Supplementary cycle's panel from its chip, read-only, linking to it on its Legal Entity's Supplementary cycles tab", async () => {
+      const { payGroupId, legalEntityId, cycleId, milestoneSetId } =
+        await addWithQuarterlyBonus("MT");
+      renderAt(`/schedules/${payGroupId}`, data);
+
+      fireEvent.click(
+        await within(await pane()).findByRole("button", {
+          name: "Quarterly bonus settings",
+        }),
+      );
+
+      const panel = await screen.findByRole("dialog", {
+        name: "Quarterly bonus",
+      });
+      const set = await data.findMilestoneSet(milestoneSetId!);
+      expect(panel).toHaveTextContent(
+        `Quarterly from Thu 1 Jan 2026 · paid on the last day of the period`,
+      );
+      expect(panel).toHaveTextContent(`Milestone set: ${set!.name}`);
+      expect(
+        within(panel).getByRole("link", { name: "Open on its legal entity" }),
+      ).toHaveAttribute(
+        "href",
+        `/entities/${legalEntityId}/supplementary-cycles#supplementary-cycle-${cycleId}`,
+      );
+      expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
+    });
+
+    it("leaves out an Archived Supplementary cycle and its Schedules", async () => {
+      const { payGroupId, cycleId } = await addWithQuarterlyBonus("MT");
+      await owner
+        .updateTable("supplementaryCycles")
+        .set({ archived: true })
+        .where("id", "=", cycleId)
+        .execute();
+
+      renderAt(`/schedules/${payGroupId}`, data);
+
+      expect(await periods()).toEqual(["Dec 2026"]);
+      const strip = await within(await pane()).findByRole("list", {
+        name: "Cycles",
+      });
+      expect(
+        within(strip)
+          .getAllByRole("listitem")
+          .map((item) => item.textContent),
+      ).toEqual(["Regular"]);
+    });
+
     it("lists a Weekly Pay group's periods, counted from its Period start, from this week's to the last starting next year", async () => {
       renderAt(`/schedules/${recipherWeekly}`, data);
       await showPeriodsWithoutASchedule();
@@ -481,6 +601,33 @@ describe("/schedules/:payGroupId/changes", () => {
         "Pay date: Thu 31 Dec → Thu 31 Dec",
       ],
       ["GeneratedJan 2027Alice", "Funding: Wed 27 Jan", "Pay date: Fri 29 Jan"],
+      ["GeneratedDec 2026Alice", "Funding: Tue 29 Dec", "Pay date: Thu 31 Dec"],
+    ]);
+  });
+
+  it("heads a Supplementary cycle's Changes by its cycle and period, beside the Regular cycle's", async () => {
+    const added = await addSchedulablePayGroup(owner, data, "MT");
+    await holdCountryYears(owner, "MT", { 2026: {}, 2027: {} });
+    const { cycle } = await addSupplementaryCycle(owner, data, added, {
+      name: "Quarterly bonus",
+    });
+    await data.generateSchedules(regularCycleOf(added.payGroupId), {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+    await data.generateSchedules(cycle, {
+      from: "2026-10-01",
+      to: "2026-10-01",
+    });
+
+    renderAt(`/schedules/${added.payGroupId}/changes`, data);
+
+    expect(await changes()).toEqual([
+      [
+        "GeneratedQuarterly bonus · Oct – Dec 2026Alice",
+        "Funding: Tue 29 Dec",
+        "Pay date: Thu 31 Dec",
+      ],
       ["GeneratedDec 2026Alice", "Funding: Tue 29 Dec", "Pay date: Thu 31 Dec"],
     ]);
   });

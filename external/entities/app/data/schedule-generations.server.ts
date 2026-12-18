@@ -4,6 +4,11 @@ import type { Author } from "@poc/db";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import {
+  regularCycleOf,
+  scheduleRecordIdOf,
+  supplementaryCycleKeyOf,
+} from "../lib/schedules/schedule-keys.ts";
 import type { UnmadeReason } from "../lib/schedules/schedule.ts";
 
 /**
@@ -29,9 +34,13 @@ export type GenerationPeriod =
   | { first: string; kind: "unchanged" }
   | { first: string; kind: "skipped"; reasons: UnmadeReason[] };
 
-/** A Generation as it's read back: its record, and its Drafts now. */
+/**
+ * A Generation as it's read back: its record, the Supplementary cycle it
+ * generated, `null` for the Regular cycle, and its Drafts now.
+ */
 export interface GenerationListing {
   id: string;
+  supplementaryCycleId: string | null;
   from: string;
   to: string;
   madeAt: Date;
@@ -40,7 +49,8 @@ export interface GenerationListing {
 }
 
 /**
- * The Pay group `payGroupId`'s Generations, newest first, each with what
+ * The Pay group `payGroupId`'s Generations, of every Cycle, newest first,
+ * each with what
  * it did to each period, in order. What it did never changes; what has
  * become of a Draft it left is read from its period's History since: the
  * first Change after the `generated` one that made the Draft, which
@@ -57,6 +67,7 @@ export async function listGenerationsIn(
       .selectFrom("generations")
       .select([
         "id",
+        "supplementaryCycleId",
         "fromFirstDay",
         "toFirstDay",
         "madeAt",
@@ -76,16 +87,33 @@ export async function listGenerationsIn(
       .execute(),
     db
       .selectFrom("schedules")
-      .select(["id", "periodFirstDay"])
+      .select(["id", "supplementaryCycleId", "periodFirstDay"])
       .where("payGroupId", "=", payGroupId)
       .where("state", "=", "draft")
       .execute(),
   ]);
-  const draftOf = new Map(drafts.map((row) => [row.periodFirstDay, row.id]));
+  // Each of the Pay group's Schedule keys by its History record id, which
+  // names its Cycle and its period.
+  const recordIdOf = (cycleId: string | null, first: string) =>
+    scheduleRecordIdOf({
+      cycle:
+        cycleId === null
+          ? regularCycleOf(payGroupId)
+          : supplementaryCycleKeyOf(payGroupId, cycleId),
+      first,
+    });
+  const draftOf = new Map(
+    drafts.map((row) => [
+      recordIdOf(row.supplementaryCycleId, row.periodFirstDay),
+      row.id,
+    ]),
+  );
   const changesOf = new Map<string, typeof changes>();
   for (const change of changes) {
-    const first = change.recordId.slice(payGroupId.length + 1);
-    changesOf.set(first, [...(changesOf.get(first) ?? []), change]);
+    changesOf.set(change.recordId, [
+      ...(changesOf.get(change.recordId) ?? []),
+      change,
+    ]);
   }
   const numberOf = (after: unknown) => (after as { number: number }).number;
 
@@ -96,29 +124,41 @@ export async function listGenerationsIn(
   // transaction, do.
   const draftedSoFar = new Map<string, number>();
   const generatedOf = new Map(
-    [...generations].reverse().map(({ id, outcomes }) => {
-      const generated = new Map<string, number>();
-      for (const { first, kind } of outcomes) {
-        if (kind === "drafted") {
-          draftedSoFar.set(first, (draftedSoFar.get(first) ?? 0) + 1);
+    [...generations]
+      .reverse()
+      .map(({ id, supplementaryCycleId, outcomes }) => {
+        const generated = new Map<string, number>();
+        for (const { first, kind } of outcomes) {
+          const key = recordIdOf(supplementaryCycleId, first);
+          if (kind === "drafted") {
+            draftedSoFar.set(key, (draftedSoFar.get(key) ?? 0) + 1);
+          }
+          if (kind === "drafted" || kind === "kept") {
+            generated.set(first, draftedSoFar.get(key) ?? 0);
+          }
         }
-        if (kind === "drafted" || kind === "kept") {
-          generated.set(first, draftedSoFar.get(first) ?? 0);
-        }
-      }
-      return [id, generated];
-    }),
+        return [id, generated];
+      }),
   );
 
   return generations.map(
-    ({ id, fromFirstDay, toFirstDay, madeAt, madeBy, outcomes }) => {
+    ({
+      id,
+      supplementaryCycleId,
+      fromFirstDay,
+      toFirstDay,
+      madeAt,
+      madeBy,
+      outcomes,
+    }) => {
       /**
        * The period `first`'s Changes, by version, split at the `generated`
        * one that made the Draft this Generation left: those before, and
        * those after.
        */
       function around(first: string) {
-        const periodChanges = changesOf.get(first) ?? [];
+        const periodChanges =
+          changesOf.get(recordIdOf(supplementaryCycleId, first)) ?? [];
         const nth = generatedOf.get(id)!.get(first)!;
         let seen = 0;
         const at = periodChanges.findIndex(
@@ -135,7 +175,10 @@ export async function listGenerationsIn(
         const [after] = around(first).after;
         switch (after?.kind) {
           case undefined:
-            return { state: "draft", id: draftOf.get(first)! };
+            return {
+              state: "draft",
+              id: draftOf.get(recordIdOf(supplementaryCycleId, first))!,
+            };
           case "approved":
             return { state: "approved", number: numberOf(after.after) };
           case "generated":
@@ -147,6 +190,7 @@ export async function listGenerationsIn(
 
       return {
         id,
+        supplementaryCycleId,
         from: fromFirstDay,
         to: toFirstDay,
         madeAt,

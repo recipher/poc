@@ -1,14 +1,15 @@
 // Schedules as `schedules` and `schedule_dates` hold them (ADRs 0057 and
 // 0059), and their History, record kind `schedule`, one record for each
-// Schedule key (ADR 0089): a Pay group's Pay period.
+// Schedule key (ADR 0089): a Cycle's Pay period.
 import { newId, type Author } from "@poc/db";
-import type { Kysely, Transaction } from "kysely";
+import { sql, type Kysely, type SqlBool, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { ScheduleState } from "../lib/schedules/generations.ts";
 import type { PayPeriod } from "../lib/schedules/pay-periods.ts";
 import {
   scheduleRecordIdOf,
+  supplementaryCycleIdOf,
   type CycleKey,
   type ScheduleKey,
 } from "../lib/schedules/schedule-keys.ts";
@@ -32,6 +33,19 @@ export interface StoredSchedule {
 }
 
 /**
+ * Whether a row of `table` (`schedules` or `generations`) is the Cycle
+ * `cycle`'s: its Pay group's, and its Supplementary cycle's, none for the
+ * Regular cycle.
+ */
+export function ofCycle(
+  table: "schedules" | "generations",
+  cycle: CycleKey,
+) {
+  const cycleId = supplementaryCycleIdOf(cycle);
+  return sql<SqlBool>`${sql.ref(`${table}.payGroupId`)} = ${cycle.payGroupId} and ${sql.ref(`${table}.supplementaryCycleId`)} ${cycleId === null ? sql`is null` : sql`= ${cycleId}`}`;
+}
+
+/**
  * The Cycle `cycle`'s Schedules in `state` for the periods whose first
  * days are from `from` to `to`, by first day.
  */
@@ -52,7 +66,7 @@ export async function storedSchedules(
       "parties",
       "workingWeeks",
     ])
-    .where("payGroupId", "=", cycle.payGroupId)
+    .where(ofCycle("schedules", cycle))
     .where("state", "=", state)
     .where("periodFirstDay", ">=", from)
     .where("periodFirstDay", "<=", to)
@@ -195,7 +209,7 @@ export async function listSchedulesIn(
       "schedules.parties",
       "schedules.workingWeeks",
     ])
-    .where("schedules.payGroupId", "=", cycle.payGroupId)
+    .where(ofCycle("schedules", cycle))
     .orderBy("schedules.periodFirstDay")
     .orderBy("schedules.number", (ob) => ob.desc().nullsFirst())
     .execute();
@@ -257,6 +271,7 @@ export async function insertDraft(
     .values({
       id,
       payGroupId: cycle.payGroupId,
+      supplementaryCycleId: supplementaryCycleIdOf(cycle),
       periodFirstDay: schedule.period.first,
       periodLastDay: schedule.period.last,
       state: "draft",

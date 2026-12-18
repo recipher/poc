@@ -902,3 +902,260 @@ describe("schedules and their dates", () => {
     ).resolves.toBeDefined();
   });
 });
+
+/** The `entities_app` role, which ADR 0057's guard holds to its rules. */
+const app = await testDb<DB>();
+
+/** Recipher Ltd's seeded Monthly and Weekly Pay groups. */
+const monthlySalaried = "01KJ4M8Z2B3W5Q6R7T8V9PG001";
+const weeklyHourly = "01KJ4M8Z2B3W5Q6R7T8V9PG002";
+
+/**
+ * Inserts a Supplementary cycle of `payGroupId`'s, by default a Quarterly
+ * one from 1 January paid on the last day, with `columns` over it. Its id.
+ */
+async function insertSupplementaryCycle(
+  columns: Record<string, unknown> = {},
+  payGroupId = monthlySalaried,
+) {
+  const id = newId();
+  await owner
+    .insertInto("supplementaryCycles")
+    .values({
+      id,
+      payGroupId,
+      name: `Cycle ${id}`,
+      frequency: "quarterly",
+      periodStart: "2026-01-01",
+      ruleKind: "last-day",
+      createdBy: SYSTEM,
+      updatedBy: SYSTEM,
+      ...columns,
+    } as never)
+    .execute();
+  return id;
+}
+
+describe("supplementary_cycles", () => {
+  it("have names unique within their Pay group, ignoring case, Archived ones included", async () => {
+    await insertSupplementaryCycle({ name: "Quarterly bonus", archived: true });
+
+    await expect(
+      insertSupplementaryCycle({ name: "QUARTERLY BONUS" }),
+    ).rejects.toThrow(/supplementary_cycles_name_key/);
+    await expect(
+      insertSupplementaryCycle({ name: "Quarterly bonus" }, weeklyHourly),
+    ).resolves.toBeDefined();
+  });
+
+  it("belong to a Pay group that exists", async () => {
+    await expect(
+      insertSupplementaryCycle({}, "01KJ4M8Z2B3W5Q6R7T8V9XYZZZ"),
+    ).rejects.toThrow(/supplementary_cycles_pay_group_id_fkey/);
+  });
+
+  it("take every Pay frequency, with a period start only when it's counted", async () => {
+    for (const frequency of [
+      "weekly",
+      "fortnightly",
+      "four-weekly",
+      "semi-monthly",
+      "monthly",
+      "quarterly",
+      "half-yearly",
+      "annually",
+    ]) {
+      await expect(
+        insertSupplementaryCycle({
+          frequency,
+          periodStart: periodStartFor(frequency),
+        }),
+      ).resolves.toBeDefined();
+    }
+  });
+
+  it.each([
+    [{ frequency: "daily" }, /supplementary_cycles_frequency_check/],
+    [{ periodStart: null }, /supplementary_cycles_period_start_check/],
+    [
+      { frequency: "monthly", periodStart: "2026-01-01" },
+      /supplementary_cycles_period_start_check/,
+    ],
+    [{ periodStart: "2026-01-02" }, /supplementary_cycles_period_start_day_check/],
+    [{ ruleKind: "days-before-end" }, /supplementary_cycles_rule_check/],
+    [
+      { ruleKind: "days-after-end", ruleDays: 93 },
+      /supplementary_cycles_rule_days_check/,
+    ],
+    [
+      {
+        frequency: "weekly",
+        periodStart: "2026-01-05",
+        ruleKind: "day-of-month",
+        ruleDay: 25,
+        ruleMonth: "period-month",
+      },
+      /supplementary_cycles_day_of_month_check/,
+    ],
+  ])("refuse %o", async (columns, error) => {
+    await expect(insertSupplementaryCycle(columns)).rejects.toThrow(error);
+  });
+
+  it("name a Milestone set that exists, or none", async () => {
+    await expect(
+      insertSupplementaryCycle({ milestoneSetId: "01KJ4M8Z2B3W5Q6R7T8V9XYZZZ" }),
+    ).rejects.toThrow(/supplementary_cycles_milestone_set_id_fkey/);
+  });
+
+  it("are never deleted by the App", async () => {
+    const id = await insertSupplementaryCycle();
+
+    await expect(
+      app.deleteFrom("supplementaryCycles").where("id", "=", id).execute(),
+    ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("schedules and generations of a Supplementary cycle", () => {
+  const approval = { number: 1, approvedAt: new Date(), approvedBy: SYSTEM };
+
+  /** Adds a Generation of `payGroupId`'s, of its cycle `cycleId` if given. Its id. */
+  async function insertGeneration(
+    payGroupId = monthlySalaried,
+    cycleId: string | null = null,
+  ) {
+    const id = newId();
+    await owner
+      .insertInto("generations")
+      .values({
+        id,
+        payGroupId,
+        supplementaryCycleId: cycleId,
+        fromFirstDay: "2031-01-01",
+        toFirstDay: "2031-01-01",
+        madeBy: SYSTEM,
+        outcomes: JSON.stringify([]),
+      })
+      .execute();
+    return id;
+  }
+
+  /**
+   * Inserts a Schedule of the Monthly salaried Pay group's, of its cycle
+   * `cycleId` (the Regular cycle for `null`), for the period from
+   * `first`, a Draft unless `columns` say otherwise, as `db`. Its id.
+   */
+  async function insertSchedule(
+    cycleId: string | null,
+    first: string,
+    columns: Record<string, unknown> = {},
+    db = owner,
+  ) {
+    const id = newId();
+    const version = await owner
+      .selectFrom("milestoneSetVersions")
+      .select("id")
+      .limit(1)
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto("schedules")
+      .values({
+        id,
+        payGroupId: monthlySalaried,
+        supplementaryCycleId: cycleId,
+        periodFirstDay: first,
+        periodLastDay: first,
+        state: "draft",
+        generationId: await insertGeneration(),
+        milestoneSetVersionId: version.id,
+        structure: {
+          frequency: "quarterly",
+          periodStart: "2026-01-01",
+          rule: { kind: "last-day" },
+        },
+        parties: {},
+        workingWeeks: JSON.stringify([]),
+        ...columns,
+      } as never)
+      .execute();
+    return id;
+  }
+
+  it("belong to a cycle of their own Pay group", async () => {
+    const another = await insertSupplementaryCycle({}, weeklyHourly);
+
+    await expect(insertSchedule(another, "2031-01-01")).rejects.toThrow(
+      /schedules_supplementary_cycle_fkey/,
+    );
+    await expect(insertGeneration(monthlySalaried, another)).rejects.toThrow(
+      /generations_supplementary_cycle_fkey/,
+    );
+    await expect(
+      insertGeneration(weeklyHourly, another),
+    ).resolves.toBeDefined();
+  });
+
+  it("stand beside the Regular cycle's Draft and Live of the same period", async () => {
+    const cycle = await insertSupplementaryCycle();
+    await insertSchedule(null, "2031-01-01");
+    await insertSchedule(null, "2031-01-01", { state: "live", ...approval });
+
+    await expect(insertSchedule(cycle, "2031-01-01")).resolves.toBeDefined();
+    await expect(
+      insertSchedule(cycle, "2031-01-01", { state: "live", ...approval }),
+    ).resolves.toBeDefined();
+  });
+
+  it("allow one Draft and one Live for each cycle and period, numbered uniquely", async () => {
+    const cycle = await insertSupplementaryCycle();
+    const other = await insertSupplementaryCycle();
+    await insertSchedule(cycle, "2031-04-01");
+    await insertSchedule(cycle, "2031-04-01", { state: "live", ...approval });
+    await insertSchedule(other, "2031-04-01");
+    await insertSchedule(other, "2031-04-01", { state: "live", ...approval });
+
+    await expect(insertSchedule(cycle, "2031-04-01")).rejects.toThrow(
+      /schedules_supplementary_draft_key/,
+    );
+    await expect(
+      insertSchedule(cycle, "2031-04-01", {
+        state: "live",
+        ...approval,
+        number: 2,
+      }),
+    ).rejects.toThrow(/schedules_supplementary_live_key/);
+    await expect(
+      insertSchedule(cycle, "2031-04-01", { state: "superseded", ...approval }),
+    ).rejects.toThrow(/schedules_supplementary_number_key/);
+  });
+
+  it("are deleted by the App only while Drafts, and never move between cycles", async () => {
+    const cycle = await insertSupplementaryCycle();
+    const draft = await insertSchedule(cycle, "2031-07-01", {}, app);
+    const live = await insertSchedule(
+      cycle,
+      "2031-10-01",
+      { state: "live", ...approval },
+      app,
+    );
+
+    await expect(
+      app
+        .updateTable("schedules")
+        .set({ supplementaryCycleId: null })
+        .where("id", "=", draft)
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      app.deleteFrom("schedules").where("id", "=", live).execute(),
+    ).rejects.toThrow(/permission denied/);
+    await app.deleteFrom("schedules").where("id", "=", draft).execute();
+    expect(
+      await app
+        .selectFrom("schedules")
+        .select("id")
+        .where("id", "in", [draft, live])
+        .execute(),
+    ).toEqual([{ id: live }]);
+  });
+});

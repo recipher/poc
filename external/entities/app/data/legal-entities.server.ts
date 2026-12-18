@@ -102,6 +102,10 @@ import {
   type PartyHolidaysData,
 } from "./party-holidays.server.ts";
 import { createSchedulesData, type SchedulesData } from "./schedules.server.ts";
+import {
+  createSupplementaryCyclesData,
+  type SupplementaryCyclesData,
+} from "./supplementary-cycles.server.ts";
 import { discardDraftsOnArchive } from "./schedule-archive.server.ts";
 import {
   createWorkersData,
@@ -283,7 +287,8 @@ export type SavePayGroupResult =
  * the ones its Pay groups use from `PayGroupMilestoneSetData`, its
  * Working weeks from `WorkingWeeksData`, its Operations teams from
  * `OperationsTeamsData`, what its Schedules section
- * lists from `SchedulesData`, Parties' Holidays and Closures from
+ * lists from `SchedulesData`, Pay groups' Supplementary cycles from
+ * `SupplementaryCyclesData`, Parties' Holidays and Closures from
  * `PartyHolidaysData`, and its Copy of Workers from `WorkersData`.
  */
 export interface EntitiesData
@@ -295,6 +300,7 @@ export interface EntitiesData
     WorkingWeeksData,
     OperationsTeamsData,
     SchedulesData,
+    SupplementaryCyclesData,
     PartyHolidaysData,
     WorkersData {
   /**
@@ -464,9 +470,10 @@ export interface EntitiesData
   ): Promise<RestorePayGroupResult>;
   /**
    * Page `page` (1 by default) of the History of the Legal Entity with
-   * `id` and its Pay groups', Archived ones included, as one, newest first,
-   * `size` (`pageSize` by default) to a page. Each Change says which record
-   * it's to: `legal-entity` or `pay-group`, and its id. A page past the end
+   * `id`, its Pay groups' and their Supplementary cycles', Archived ones
+   * included, as one, newest first, `size` (`pageSize` by default) to a
+   * page. Each Change says which record it's to: `legal-entity`,
+   * `pay-group` or `supplementary-cycle`, and its id. A page past the end
    * is the last.
    */
   listChanges(
@@ -679,6 +686,7 @@ export function createEntitiesData(
       drain: () => drainAfterWrite(db, publisher),
     }),
     ...createWorkersData(db),
+    ...createSupplementaryCyclesData(db, author),
     ...createSchedulesData(db, author, {
       ...milestoneSets,
       ...payGroupMilestoneSets,
@@ -1100,16 +1108,30 @@ export function createEntitiesData(
     },
 
     async listChanges(id, { page, size } = {}) {
-      // A Pay group never moves, so its History is always this one's.
-      const payGroups = await db
-        .selectFrom("payGroups")
-        .select("id")
-        .where("legalEntityId", "=", id)
-        .execute();
+      // A Pay group never moves, nor does a cycle, so their History is
+      // always this one's.
+      const [payGroups, cycles] = await Promise.all([
+        db
+          .selectFrom("payGroups")
+          .select("id")
+          .where("legalEntityId", "=", id)
+          .execute(),
+        db
+          .selectFrom("supplementaryCycles")
+          .innerJoin(
+            "payGroups",
+            "payGroups.id",
+            "supplementaryCycles.payGroupId",
+          )
+          .select("supplementaryCycles.id")
+          .where("payGroups.legalEntityId", "=", id)
+          .execute(),
+      ]);
       return readHistory(db, {
         records: [
           { record: "legal-entity", id },
           ...payGroups.map(({ id }) => ({ record: "pay-group", id })),
+          ...cycles.map(({ id }) => ({ record: "supplementary-cycle", id })),
         ],
         page,
         size,

@@ -76,6 +76,7 @@ export interface Generations {
   madeBy: Author;
   outcomes: ColumnType<PeriodOutcome[], string, never>;
   payGroupId: string;
+  supplementaryCycleId: string | null;
   toFirstDay: string;
 }
 
@@ -238,7 +239,29 @@ export interface Schedules {
   periodLastDay: string;
   state: ScheduleState;
   structure: StoredStructure;
+  supplementaryCycleId: string | null;
   workingWeeks: ColumnType<StoredWorkingWeeks, string, never>;
+}
+
+export interface SupplementaryCycles {
+  archived: Generated<boolean>;
+  createdAt: Generated<Timestamp>;
+  createdBy: Author;
+  frequency: PayFrequency;
+  id: string;
+  milestoneSetId: string | null;
+  name: string;
+  payGroupId: string;
+  periodStart: string | null;
+  ruleDay: number | null;
+  ruleDays: number | null;
+  ruleKind: PayDateRuleKind;
+  ruleMonth: MonthPlacement | null;
+  ruleWeekday: Weekday | null;
+  ruleWeekdayPlacement: WeekdayPlacement | null;
+  updatedAt: Generated<Timestamp>;
+  updatedBy: Author;
+  version: Generated<number>;
 }
 
 export interface WorkedHolidays {
@@ -288,6 +311,7 @@ export interface DB {
   payrollProviders: PayrollProviders;
   scheduleDates: ScheduleDates;
   schedules: Schedules;
+  supplementaryCycles: SupplementaryCycles;
   workedHolidays: WorkedHolidays;
   workerCopies: WorkerCopies;
   workingWeeks: WorkingWeeks;

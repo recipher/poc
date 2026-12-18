@@ -16,6 +16,7 @@ import {
   type PayPeriodStructure,
 } from "../lib/schedules/pay-periods";
 import type { PayFrequency } from "../lib/pay-groups";
+import { scheduleKeyOf } from "../lib/schedules/schedule-keys";
 
 import type { Route } from "./+types/schedules-pay-group-changes";
 
@@ -60,22 +61,38 @@ function fieldsOf({ dates, ...rest }: Record<string, unknown>) {
 }
 
 /**
- * A Schedule's period, by its record id's first day, labelled as the grid
- * labels it; the record id itself should it hold no first day.
+ * A Schedule Change's heading, by its record id: its period, labelled as
+ * the timeline labels it, by its Cycle's own Pay frequency, after its
+ * Supplementary cycle's name, should it be one's (`cycles`); the record
+ * id itself should it name no period of a known Cycle.
  */
-function periodOf(
+function subjectOf(
+  payGroup: PayPeriodStructure & { id: string; frequency: PayFrequency },
+  cycles: ReadonlyMap<
+    string,
+    PayPeriodStructure & { name: string; frequency: PayFrequency }
+  >,
   recordId: string,
-  structure: PayPeriodStructure & { frequency: PayFrequency },
 ) {
-  const first = recordId.slice(recordId.indexOf("/") + 1);
-  return isDate(first)
-    ? payPeriodLabel(payPeriodContaining(structure, first), structure.frequency)
-    : recordId;
+  const key = scheduleKeyOf(payGroup.id, recordId);
+  if (!key || !isDate(key.first)) return recordId;
+  const cycle =
+    key.cycle.kind === "supplementary"
+      ? cycles.get(key.cycle.supplementaryCycleId)
+      : undefined;
+  if (key.cycle.kind === "supplementary" && !cycle) return recordId;
+  const structure = cycle ?? payGroup;
+  const label = payPeriodLabel(
+    payPeriodContaining(structure, key.first),
+    structure.frequency,
+  );
+  return cycle ? `${cycle.name} · ${label}` : label;
 }
 
 /**
- * A page of the Pay group's Schedules' History, `changes-page`, each
- * Change headed by its period's label, with its dates by Milestone. A
+ * A page of the Pay group's Schedules' History, every Cycle's,
+ * `changes-page`, each Change headed by its period's label, after its
+ * Supplementary cycle's name for one of its, with its dates by Milestone. A
  * discarded Change's Draft's dates go to nothing. Not found for an unknown
  * or malformed id.
  */
@@ -83,13 +100,15 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   // A Pay group's History, as a Legal Entity's, is an Administrator's alone.
   await requireAdministrator(context);
   const entities = context.get(entitiesDataContext);
-  const [found, { changes, ...pages }] = await Promise.all([
+  const [found, { changes, ...pages }, cycles] = await Promise.all([
     entities.findSchedulePayGroup(params.payGroupId),
     entities.listScheduleChanges(params.payGroupId, {
       page: tabPageOf(url.search, "changes-page"),
     }),
+    entities.listPayGroupCycles(params.payGroupId),
   ]);
   if (!found) throw data(null, { status: 404 });
+  const cyclesById = new Map(cycles.map((cycle) => [cycle.id, cycle]));
   return {
     ...pages,
     changes: changes.map(({ recordId, kind, before, after, ...change }) => {
@@ -99,7 +118,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
       return {
         ...change,
         kind: kindLabels[scheduleKind] ?? scheduleKind,
-        subject: periodOf(recordId, found.payGroup),
+        subject: subjectOf(found.payGroup, cyclesById, recordId),
         before: was,
         after:
           scheduleKind === "discarded" && was

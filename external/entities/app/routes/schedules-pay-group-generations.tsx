@@ -44,7 +44,9 @@ function nowInWords(now: DraftNow) {
 }
 
 /**
- * The Pay group's Generations, newest first: each one's range, a summary
+ * The Pay group's Generations, of every Cycle, newest first: each one's
+ * Cycle, "Regular" or its Supplementary cycle's name, its range, by the
+ * Cycle's own Pay periods, a summary
  * of what it drafted, who ran it and when, and its drafted, unchanged
  * (matching Live or its Draft) and skipped counts; and, for the one
  * `generationId` names, its result: the periods it drafted (New, or
@@ -60,14 +62,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity } = found;
-  const [generations, schedules] = await Promise.all([
+  const [generations, schedules, cycles] = await Promise.all([
     entities.listGenerations(payGroup.id),
     entities.listSchedules(payGroup.id),
+    entities.listPayGroupCycles(payGroup.id),
   ]);
-  const periodOf = (first: string) => {
-    const period = payPeriodContaining(payGroup, first);
-    return { ...period, label: payPeriodLabel(period, payGroup.frequency) };
-  };
+  const cyclesById = new Map(cycles.map((cycle) => [cycle.id, cycle]));
   const reviewOf = (first: string) => {
     const { draft, versions = [] } =
       schedules.find((period) => period.first === first) ?? {};
@@ -85,6 +85,18 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       !legalEntity.archived &&
       (await isAdministrator(context)),
     generations: generations.map((generation) => {
+      const cycle =
+        generation.supplementaryCycleId === null
+          ? undefined
+          : cyclesById.get(generation.supplementaryCycleId);
+      const structure = cycle ?? payGroup;
+      const periodOf = (first: string) => {
+        const period = payPeriodContaining(structure, first);
+        return {
+          ...period,
+          label: payPeriodLabel(period, structure.frequency),
+        };
+      };
       const periods = generation.periods.map((outcome) => ({
         ...outcome,
         ...periodOf(outcome.first),
@@ -95,13 +107,14 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         periods.filter(({ kind }) => kinds.includes(kind)).length;
       return {
         id: generation.id,
+        cycle: cycle?.name ?? "Regular",
         range: from === to ? from : `${from} – ${to}`,
         summary: draftedSummary(
           periods.map((period) => ({
             ...period,
             drafted: period.kind === "drafted",
           })),
-          payGroup.frequency,
+          structure.frequency,
         ),
         ran: `${generation.madeBy.name}, ${whenFormat.format(generation.madeAt)}`,
         counts: `${count("drafted")} drafted, ${count("unchanged", "kept")} unchanged, ${count("skipped")} skipped`,
@@ -128,8 +141,10 @@ export async function loader({ params, context }: Route.LoaderArgs) {
               ]
             : [],
         ),
-        // Its Drafts that are Drafts still, to approve from its result.
+        // Its Drafts that are Drafts still, to approve from its result:
+        // the Regular cycle's, which approving chooses among.
         drafts: periods.flatMap((period) => {
+          if (generation.supplementaryCycleId !== null) return [];
           if (period.kind !== "drafted" && period.kind !== "kept") return [];
           if (period.now.state !== "draft") return [];
           const draft = reviewOf(period.first);
@@ -177,6 +192,12 @@ export default function SchedulesPayGroupGenerations({
               aria-expanded={opened}
               className="flex flex-col px-2 py-3 hover:bg-muted/50"
             >
+              <span
+                data-cycle
+                className="text-xs text-muted-foreground uppercase"
+              >
+                {generation.cycle}
+              </span>
               <span className="font-medium">{generation.range}</span>
               <span>{generation.summary}</span>
               <span className="text-muted-foreground">
