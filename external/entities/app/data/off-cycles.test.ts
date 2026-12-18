@@ -544,3 +544,304 @@ describe("Archiving an Off-cycle's Pay group", () => {
     ]);
   });
 });
+
+/**
+ * A Pay group in `country` with the Off-cycle "Retention payment", picked
+ * for Saturday 16 January 2027, its Draft generated.
+ */
+async function withOffCycle(country: Country) {
+  const added = await withOffCycleSet(country);
+  await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
+  const offCycle = await data.addOffCycle(
+    added.payGroupId,
+    retention(added.offCycleSetId),
+  );
+  if (!offCycle.ok) throw new Error(offCycle.failure);
+  const { id } = offCycle.value.offCycle;
+  return { ...added, offCycleId: id, key: offCycleKeyOf(added.payGroupId, id) };
+}
+
+describe("editOffCycle", () => {
+  it("saves its name, picked date and Milestone set, making its Draft Out of date without generating, and records an edited Change", async () => {
+    const { payGroupId, offCycleId, key } = await withOffCycle("LI");
+    const { draft: before } = await data.listOffCycleSchedules(key);
+
+    const edited = await data.editOffCycle(payGroupId, offCycleId, {
+      name: "Retention bonus",
+      payDate: "2027-02-10",
+      milestoneSetId: null,
+    });
+
+    expect(edited).toEqual({
+      ok: true,
+      value: expect.objectContaining({
+        name: "Retention bonus",
+        payDate: "2027-02-10",
+        milestoneSetId: null,
+      }),
+    });
+    const { draft } = await data.listOffCycleSchedules(key);
+    expect(draft).toMatchObject({ id: before!.id, outOfDate: true });
+    const { changes } = await readHistory(db, {
+      record: "off-cycle",
+      id: offCycleId,
+    });
+    expect(changes[0]).toMatchObject({
+      kind: "edited",
+      by: alice,
+      before: expect.objectContaining({
+        name: "Retention payment",
+        payDate: "2027-01-16",
+      }),
+      after: expect.objectContaining({
+        name: "Retention bonus",
+        payDate: "2027-02-10",
+        milestoneSet: "Default",
+      }),
+    });
+  });
+
+  it("edits one with a Live Schedule", async () => {
+    const { payGroupId, offCycleId, key } = await withOffCycle("MT");
+    const { draft } = await data.listOffCycleSchedules(key);
+    await data.approveSchedules(payGroupId, [draft!.id]);
+
+    expect(
+      await data.editOffCycle(payGroupId, offCycleId, {
+        ...retention(null),
+        payDate: "2027-02-10",
+      }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("writes nothing for a save that changes nothing", async () => {
+    const { payGroupId, offCycleId, offCycleSetId } = await withOffCycle("SM");
+
+    await data.editOffCycle(payGroupId, offCycleId, retention(offCycleSetId));
+
+    const { changes } = await readHistory(db, {
+      record: "off-cycle",
+      id: offCycleId,
+    });
+    expect(changes.map(({ kind }) => kind)).toEqual(["added"]);
+  });
+
+  it.each([
+    ["yesterday", "2026-12-10"],
+    ["after the end of next year", "2028-01-01"],
+  ])("refuses a Pay date picked for %s", async (_, payDate) => {
+    const { payGroupId, offCycleId, offCycleSetId } = await withOffCycle("MD");
+
+    expect(
+      await data.editOffCycle(payGroupId, offCycleId, {
+        ...retention(offCycleSetId),
+        payDate,
+      }),
+    ).toEqual({ ok: false, failure: "payDateOutOfRange" });
+  });
+
+  it("refuses a name another of the Pay group's cycles or Off-cycles has, but not its own in another case", async () => {
+    const { payGroupId, offCycleId, offCycleSetId } = await withOffCycle("AM");
+    await data.addOffCycle(payGroupId, {
+      ...retention(offCycleSetId),
+      name: "Signing bonus",
+    });
+
+    expect(
+      await data.editOffCycle(payGroupId, offCycleId, {
+        ...retention(offCycleSetId),
+        name: "signing BONUS",
+      }),
+    ).toEqual({
+      ok: false,
+      failure: "nameTaken",
+      holder: { name: "Signing bonus", archived: false },
+    });
+    expect(
+      await data.editOffCycle(payGroupId, offCycleId, {
+        ...retention(offCycleSetId),
+        name: "RETENTION payment",
+      }),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("refuses a Milestone set with a Pay frequency", async () => {
+    const { payGroupId, offCycleId, milestoneSetId } = await withOffCycle("GE");
+
+    expect(
+      await data.editOffCycle(
+        payGroupId,
+        offCycleId,
+        retention(milestoneSetId),
+      ),
+    ).toEqual({ ok: false, failure: "milestoneSetOtherFrequency" });
+  });
+
+  it("refuses an Archived Off-cycle, and another Pay group's", async () => {
+    const { payGroupId, offCycleId, offCycleSetId } = await withOffCycle("KZ");
+    const other = await withOffCycle("UZ");
+
+    expect(
+      await data.editOffCycle(
+        payGroupId,
+        other.offCycleId,
+        retention(offCycleSetId),
+      ),
+    ).toEqual({ ok: false, failure: "notFound" });
+    await data.archiveOffCycle(payGroupId, offCycleId);
+    expect(
+      await data.editOffCycle(payGroupId, offCycleId, retention(null)),
+    ).toEqual({ ok: false, failure: "offCycleArchived" });
+  });
+});
+
+describe("generateOffCycleAgain", () => {
+  it("keeps an unchanged Draft, moving it to the new Generation", async () => {
+    const { payGroupId, offCycleId, key } = await withOffCycle("LI");
+    const { draft: before } = await data.listOffCycleSchedules(key);
+
+    const again = await data.generateOffCycleAgain(payGroupId, offCycleId);
+
+    expect(again).toMatchObject({
+      ok: true,
+      value: { outcome: { kind: "kept" } },
+    });
+    expect((await data.listOffCycleSchedules(key)).draft?.id).toBe(before!.id);
+  });
+
+  it("replaces an Out of date Draft with one for its new Pay date", async () => {
+    const { payGroupId, offCycleId, offCycleSetId, key } =
+      await withOffCycle("MT");
+    await data.editOffCycle(payGroupId, offCycleId, {
+      ...retention(offCycleSetId),
+      payDate: "2027-02-10",
+    });
+
+    expect(
+      await data.generateOffCycleAgain(payGroupId, offCycleId),
+    ).toMatchObject({ ok: true, value: { outcome: { kind: "drafted" } } });
+    const { draft } = await data.listOffCycleSchedules(key);
+    expect(draft).toMatchObject({ outOfDate: false });
+    expect(draft!.dates.at(-1)!.landed).toBe("2027-02-10");
+  });
+
+  it("is refused while its picked Pay date is past, until it's re-dated", async () => {
+    const { payGroupId, offCycleId, offCycleSetId } = await withOffCycle("SM");
+
+    vi.setSystemTime(new Date("2027-01-17T00:00:00Z"));
+    expect(await data.generateOffCycleAgain(payGroupId, offCycleId)).toEqual({
+      ok: false,
+      failure: "payDatePast",
+    });
+    await data.editOffCycle(payGroupId, offCycleId, {
+      ...retention(offCycleSetId),
+      payDate: "2027-02-10",
+    });
+    expect(
+      await data.generateOffCycleAgain(payGroupId, offCycleId),
+    ).toMatchObject({ ok: true });
+  });
+
+  it("is refused for an Archived Off-cycle", async () => {
+    const { payGroupId, offCycleId } = await withOffCycle("AD");
+    await data.archiveOffCycle(payGroupId, offCycleId);
+
+    expect(await data.generateOffCycleAgain(payGroupId, offCycleId)).toEqual({
+      ok: false,
+      failure: "offCycleArchived",
+    });
+  });
+});
+
+describe("archiveOffCycle and restoreOffCycle", () => {
+  it('Archives it, discarding its Draft as "Off-cycle archived", keeping its Live Schedule Live and its name taken', async () => {
+    const { payGroupId, offCycleId, offCycleSetId, key } =
+      await withOffCycle("KG");
+    const { draft: first } = await data.listOffCycleSchedules(key);
+    await data.approveSchedules(payGroupId, [first!.id]);
+    await data.editOffCycle(payGroupId, offCycleId, {
+      ...retention(offCycleSetId),
+      payDate: "2027-02-10",
+    });
+    await data.generateOffCycleAgain(payGroupId, offCycleId);
+
+    expect(await data.archiveOffCycle(payGroupId, offCycleId)).toMatchObject({
+      ok: true,
+      value: { archived: true },
+    });
+
+    const { draft, versions } = await data.listOffCycleSchedules(key);
+    expect(draft).toBeUndefined();
+    expect(versions).toMatchObject([{ number: 1, state: "live" }]);
+    const schedule = await readHistory(db, {
+      record: "schedule",
+      id: scheduleRecordIdOf({ offCycle: key }),
+    });
+    expect(schedule.changes[0]).toMatchObject({
+      kind: "discarded",
+      reason: "Off-cycle archived",
+    });
+    const own = await readHistory(db, { record: "off-cycle", id: offCycleId });
+    expect(own.changes[0]).toMatchObject({
+      kind: "archived",
+      by: alice,
+      after: { archived: true },
+    });
+    expect(
+      await data.addOffCycle(payGroupId, retention(offCycleSetId)),
+    ).toMatchObject({
+      ok: false,
+      failure: "nameTaken",
+      holder: { name: "Retention payment", archived: true },
+    });
+  });
+
+  it("Restores it, bringing no Draft back, with a restored Change", async () => {
+    const { payGroupId, offCycleId, key } = await withOffCycle("BA");
+    await data.archiveOffCycle(payGroupId, offCycleId);
+
+    expect(await data.restoreOffCycle(payGroupId, offCycleId)).toMatchObject({
+      ok: true,
+      value: { archived: false },
+    });
+
+    expect((await data.listOffCycleSchedules(key)).draft).toBeUndefined();
+    const own = await readHistory(db, { record: "off-cycle", id: offCycleId });
+    expect(own.changes.map(({ kind }) => kind)).toEqual([
+      "restored",
+      "archived",
+      "added",
+    ]);
+  });
+
+  it("refuses to Restore it while its Pay group is Archived", async () => {
+    const { legalEntityId, payGroupId, offCycleId } = await withOffCycle("GE");
+    await data.archiveOffCycle(payGroupId, offCycleId);
+    const second = await data.addPayGroup(legalEntityId, {
+      name: "Second",
+      frequency: "monthly",
+      periodStart: null,
+      rule: { kind: "last-day" },
+      payrollProviderId: null,
+      milestoneSetId: null,
+    });
+    if (!second.ok) throw new Error(second.failure);
+    await data.archivePayGroup(legalEntityId, payGroupId);
+
+    expect(await data.restoreOffCycle(payGroupId, offCycleId)).toEqual({
+      ok: false,
+      failure: "payGroupArchived",
+    });
+  });
+
+  it("refuses to Restore it while its Legal Entity is Archived", async () => {
+    const { legalEntityId, payGroupId, offCycleId } = await withOffCycle("MN");
+    await data.archiveOffCycle(payGroupId, offCycleId);
+    await data.archiveLegalEntity(legalEntityId);
+
+    expect(await data.restoreOffCycle(payGroupId, offCycleId)).toEqual({
+      ok: false,
+      failure: "legalEntityArchived",
+    });
+  });
+});

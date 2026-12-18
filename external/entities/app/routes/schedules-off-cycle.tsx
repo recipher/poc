@@ -1,4 +1,5 @@
 import { formatDate, isDate } from "@poc/ui/lib/date";
+import { toastError } from "@poc/ui/components/sonner";
 import { data, redirect } from "react-router";
 
 import {
@@ -9,8 +10,15 @@ import { entitiesDataContext } from "../data/legal-entities.server";
 import { milestoneSetKindOf } from "../lib/pay-group-milestone-sets";
 import { mostPayGroupNameCharacters } from "../lib/pay-group-checks";
 import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
-import { offCycleNameTaken, pickablePayDates } from "../lib/off-cycles";
-import { keepScheduleSearch } from "../lib/schedule-search";
+import {
+  offCycleNameTaken,
+  payDatePastRefusal,
+  pickablePayDates,
+} from "../lib/off-cycles";
+import {
+  keepScheduleSearch,
+  schedulePayGroupPageOf,
+} from "../lib/schedule-search";
 import { todayInUtc } from "../lib/schedules/pay-periods";
 import { toastSubmission } from "../lib/submission-toast";
 
@@ -67,27 +75,41 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   };
 }
 
-/** Why the form's Off-cycle can't be added, beside no one field. */
+/** Why the form's Off-cycle can't be added or saved, beside no one field. */
 const refusals = {
   payGroupArchived:
-    "This pay group has been archived, so off-cycles can’t be added to it.",
+    "This pay group has been archived, so its off-cycles can’t be changed.",
   legalEntityArchived:
-    "This pay group’s legal entity has been archived, so off-cycles can’t be added to it.",
+    "This pay group’s legal entity has been archived, so its off-cycles can’t be changed.",
+  offCycleArchived:
+    "This off-cycle has been archived. Restore it to change it.",
+  payDatePast: payDatePastRefusal,
+  noMilestoneSet:
+    "There’s no default off-cycle milestone set: edit it to choose one.",
+  notFound:
+    "This off-cycle is no longer here. Reload to see the pay group as it is now.",
 };
 
 /** The form's fields, and what was typed, should it come back. */
 export type OffCycleFields = "name" | "payDate" | "milestoneSetId";
 
 /**
- * Adds the Off-cycle the form submitted (its `name`, `payDate` and
- * `milestoneSetId`, blank for Default) to the Pay group and generates its
- * Draft, then goes to that Generation's result, in the Generations tab,
- * keeping the list's search, which says why should it have made no Draft.
+ * Adds (`intent=add`) the Off-cycle the form submitted (its `name`,
+ * `payDate` and `milestoneSetId`, blank for Default) to the Pay group and
+ * generates its Draft, then goes to that Generation's result, in the
+ * Generations tab, keeping the list's search, which says why should it
+ * have made no Draft; or saves the Off-cycle `offCycleId` as edited
+ * (`intent=edit`), generating nothing, and shows the Schedules tab again.
  * A form that doesn't validate, whose name another of the Pay group's
  * Supplementary cycles or Off-cycles has, whose Pay date isn't pickable
  * today, or whose Milestone set is refused, comes back with each wrong
- * field's error; one whose Pay group or Legal Entity was Archived since it
- * opened, with why.
+ * field's error; one whose Pay group, Legal Entity or Off-cycle was
+ * Archived since it opened, with why.
+ *
+ * Generates the Off-cycle `offCycleId` again (`intent=generate`), then
+ * goes to the Generation's result, or Archives (`intent=archive`) or
+ * Restores (`intent=restore`) it, then shows the Schedules tab again;
+ * each refusal comes back as `refusal`, which the clientAction toasts.
  */
 export async function action({
   request,
@@ -98,6 +120,31 @@ export async function action({
   await requireAdministratorToWrite(context);
   const form = await request.formData();
   const entities = context.get(entitiesDataContext);
+  const intent = String(form.get("intent") ?? "add");
+  const offCycleId = String(form.get("offCycleId") ?? "");
+  const { payGroupId } = params;
+  const refused = (refusal: string) =>
+    data({ errors: {}, refusal }, { status: 400 });
+  const tab = () => redirect(schedulePayGroupPageOf(url, payGroupId));
+  if (intent === "generate") {
+    const generated = await entities.generateOffCycleAgain(
+      payGroupId,
+      offCycleId,
+    );
+    if (!generated.ok) return refused(refusals[generated.failure]);
+    return redirect(
+      `/schedules/${payGroupId}/generations/${generated.value.id}${keepScheduleSearch(url.search)}`,
+    );
+  }
+  if (intent === "archive" || intent === "restore") {
+    const done =
+      intent === "archive"
+        ? await entities.archiveOffCycle(payGroupId, offCycleId)
+        : await entities.restoreOffCycle(payGroupId, offCycleId);
+    if (!done.ok) return refused(refusals[done.failure]);
+    return tab();
+  }
+
   const name = String(form.get("name") ?? "").trim();
   const payDate = String(form.get("payDate") ?? "");
   const milestoneSetId = String(form.get("milestoneSetId") ?? "");
@@ -111,21 +158,20 @@ export async function action({
   if (!isDate(payDate)) errors.payDate = "Pick a pay date";
   if (Object.keys(errors).length > 0) return invalid(errors);
 
-  const added = await entities.addOffCycle(params.payGroupId, {
-    name,
-    payDate,
-    milestoneSetId: milestoneSetId || null,
-  });
-  if (!added.ok) {
-    switch (added.failure) {
+  const input = { name, payDate, milestoneSetId: milestoneSetId || null };
+  const saved =
+    intent === "edit"
+      ? await entities.editOffCycle(payGroupId, offCycleId, input)
+      : await entities.addOffCycle(payGroupId, input);
+  if (!saved.ok) {
+    switch (saved.failure) {
       case "notFound":
+        if (intent === "edit") return refused(refusals.notFound);
         throw data(null, { status: 404 });
       case "payGroupArchived":
       case "legalEntityArchived":
-        return data(
-          { errors: {}, refusal: refusals[added.failure] },
-          { status: 400 },
-        );
+      case "offCycleArchived":
+        return refused(refusals[saved.failure]);
       case "payDateOutOfRange": {
         const { from, to } = pickablePayDates(todayInUtc());
         return invalid({
@@ -138,30 +184,44 @@ export async function action({
             "There’s no default off-cycle milestone set: choose one",
         });
       case "nameTaken": {
-        const found = await entities.findSchedulePayGroup(params.payGroupId);
+        const found = await entities.findSchedulePayGroup(payGroupId);
         return invalid({
           name: offCycleNameTaken(
             found?.payGroup.name ?? "Its pay group",
-            added.holder,
+            saved.holder,
           ),
         });
       }
       default:
-        return invalid(milestoneSetRefused(added.failure));
+        return invalid(milestoneSetRefused(saved.failure));
     }
   }
+  if (!("generation" in saved.value)) return tab();
   return redirect(
-    `/schedules/${params.payGroupId}/generations/${added.value.generation.id}${keepScheduleSearch(url.search)}`,
+    `/schedules/${payGroupId}/generations/${saved.value.generation.id}${keepScheduleSearch(url.search)}`,
   );
 }
 
 /**
- * Says it added the Off-cycle once it has, by its name, or keeps the
- * dialog as it was, with an error toast, should adding fail unexpectedly.
+ * Says it added, saved, generated, Archived or Restored the Off-cycle
+ * once it has, by its name, or keeps the dialog as it was, with an error
+ * toast, should it fail unexpectedly. A refusal to generate, Archive or
+ * Restore, which has no form to show it, is an error toast too.
  */
 export async function clientAction({
   request,
   serverAction,
 }: Route.ClientActionArgs) {
-  return toastSubmission(serverAction, request, "name");
+  const intent = (await request.clone().formData()).get("intent");
+  const done = await toastSubmission(serverAction, request, "name");
+  if (
+    (intent === "generate" || intent === "archive" || intent === "restore") &&
+    done &&
+    typeof done === "object" &&
+    "refusal" in done &&
+    done.refusal
+  ) {
+    toastError(done.refusal);
+  }
+  return done;
 }

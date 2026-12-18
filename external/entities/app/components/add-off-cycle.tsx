@@ -20,7 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@poc/ui/components/select";
-import { useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useFetcher } from "react-router";
 
 import { listInWords, unmadeReasonWords } from "../lib/schedules/generations";
@@ -53,22 +53,95 @@ export function AddOffCycle({
   payGroupId: string;
   payGroupName: string;
 }) {
-  const offers = useFetcher<typeof loader>();
-  const adding = useFetcher<typeof action>();
-  const search = useScheduleSearch();
   const [open, setOpen] = useState(false);
-  const [payDate, setPayDate] = useState("");
-  const [milestoneSetId, setMilestoneSetId] = useState("");
+  return (
+    <OffCycleDialog
+      payGroupId={payGroupId}
+      payGroupName={payGroupName}
+      open={open}
+      onOpenChange={setOpen}
+      trigger={
+        <Button size="sm" variant="outline">
+          <PlusIcon aria-hidden className="size-4" />
+          Add off-cycle
+        </Button>
+      }
+    />
+  );
+}
+
+/** An Off-cycle as its Edit dialog starts. */
+export interface EditedOffCycle {
+  id: string;
+  name: string;
+  payDate: string;
+  milestoneSetId: string | null;
+  /** The name of the set it names, offered should it be Archived since. */
+  milestoneSetName: string | undefined;
+}
+
+/**
+ * The Add off-cycle dialog, or, given `offCycle`, its Edit dialog, "Edit
+ * <name>", filled in with it and saved with **Save**, which generates
+ * nothing: its Draft, if any, is then Out of date. Saving closes it.
+ */
+export function OffCycleDialog({
+  open,
+  onOpenChange,
+  trigger,
+  ...props
+}: {
+  payGroupId: string;
+  payGroupName: string;
+  offCycle?: EditedOffCycle;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  trigger?: ReactNode;
+}) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
+      <DialogContent>
+        <OffCycleForm {...props} onSaved={() => onOpenChange(false)} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/**
+ * The dialog's form, mounted as it opens, so it starts afresh, loading
+ * what it offers then.
+ */
+function OffCycleForm({
+  payGroupId,
+  payGroupName,
+  offCycle,
+  onSaved,
+}: {
+  payGroupId: string;
+  payGroupName: string;
+  offCycle?: EditedOffCycle;
+  onSaved: () => void;
+}) {
+  const offers = useFetcher<typeof loader>();
+  const saving = useFetcher<typeof action>();
+  const search = useScheduleSearch();
+  const [payDate, setPayDate] = useState(offCycle?.payDate ?? "");
+  const [milestoneSetId, setMilestoneSetId] = useState(
+    offCycle?.milestoneSetId ?? "",
+  );
   const route = `/schedules/${payGroupId}/off-cycle`;
   const offered = offers.data && !offers.data.closed ? offers.data : undefined;
-  // Its refusal, should adding come back with one, Unsaved otherwise.
+  // Its refusal, should saving come back with one, Unsaved otherwise.
   const result =
-    adding.data && "errors" in adding.data ? adding.data : undefined;
+    saving.data && "errors" in saving.data ? saving.data : undefined;
   const errors: Partial<Record<OffCycleFields, string>> = result?.errors ?? {};
   const refusal =
     result?.refusal ??
     (offers.data?.closed
-      ? "This pay group is archived, so off-cycles can’t be added to it."
+      ? offCycle
+        ? "This pay group is archived, so its off-cycles can’t be changed."
+        : "This pay group is archived, so off-cycles can’t be added to it."
       : undefined);
   const reasons =
     offered && payDate
@@ -76,120 +149,143 @@ export function AddOffCycle({
           ({ from, to }) => payDate >= from && payDate <= to,
         )?.reasons
       : undefined;
+  const choices = offered?.choices ?? [{ value: "", label: "Default" }];
+  // The set it names, should it no longer be offered.
+  if (
+    offCycle?.milestoneSetId &&
+    !choices.some(({ value }) => value === offCycle.milestoneSetId)
+  ) {
+    choices.push({
+      value: offCycle.milestoneSetId,
+      label: offCycle.milestoneSetName ?? "Its milestone set",
+    });
+  }
+
+  const { load } = offers;
+  useEffect(() => void load(route), [load, route]);
+  // Closed once an edit's saved: its redirect leaves no data behind.
+  const submitted = useRef(false);
+  const editing = offCycle !== undefined;
+  useEffect(() => {
+    if (saving.state !== "idle") submitted.current = true;
+    else if (submitted.current) {
+      submitted.current = false;
+      if (editing && !(saving.data && "errors" in saving.data)) onSaved();
+    }
+  }, [saving.state, saving.data, editing, onSaved]);
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) void offers.load(route);
-      }}
-    >
-      <DialogTrigger asChild>
-        <Button size="sm" variant="outline">
-          <PlusIcon aria-hidden className="size-4" />
-          Add off-cycle
-        </Button>
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Add an off-cycle to {payGroupName}</DialogTitle>
-          <DialogDescription>
-            A one-off payment on a pay date you pick. Adding it generates its
-            draft schedule.
-          </DialogDescription>
-        </DialogHeader>
-        <adding.Form
-          method="post"
-          action={`${route}${search}`}
-          className="flex flex-col gap-4"
+    <>
+      <DialogHeader>
+        <DialogTitle>
+          {offCycle
+            ? `Edit ${offCycle.name}`
+            : `Add an off-cycle to ${payGroupName}`}
+        </DialogTitle>
+        <DialogDescription>
+          {offCycle
+            ? "Saving generates nothing: its draft schedule is then out of date until you generate it again."
+            : "A one-off payment on a pay date you pick. Adding it generates its draft schedule."}
+        </DialogDescription>
+      </DialogHeader>
+      <saving.Form
+        method="post"
+        action={`${route}${search}`}
+        className="flex flex-col gap-4"
+      >
+        <input type="hidden" name="intent" value={offCycle ? "edit" : "add"} />
+        {offCycle && (
+          <input type="hidden" name="offCycleId" value={offCycle.id} />
+        )}
+        <FormField
+          name="name"
+          id="off-cycle-name"
+          label="Name"
+          error={errors.name}
         >
-          <input type="hidden" name="intent" value="add" />
-          <FormField
-            name="name"
-            id="off-cycle-name"
-            label="Name"
-            error={errors.name}
-          >
-            {(control) => <Input {...control} name="name" required />}
-          </FormField>
-          <FormField
-            name="payDate"
-            id="off-cycle-pay-date"
-            label="Pay date"
-            hint="Moved to the working day before, should it fall on a non-working day"
-            error={errors.payDate}
-          >
-            {(control) => (
-              <DatePicker
-                {...control}
-                name="payDate"
-                value={payDate}
-                onValueChange={setPayDate}
-                min={offered?.pickable.from}
-                max={offered?.pickable.to}
-                required
-                className="w-full"
-              />
-            )}
-          </FormField>
-          <FormField
-            name="milestoneSetId"
-            id="off-cycle-milestone-set"
-            label="Milestone set"
-            error={errors.milestoneSetId}
-          >
-            {(control) => (
-              <>
-                <input
-                  type="hidden"
-                  name="milestoneSetId"
-                  value={milestoneSetId}
-                />
-                <Select
-                  value={milestoneSetId || defaultKey}
-                  onValueChange={(next) =>
-                    setMilestoneSetId(next === defaultKey ? "" : next)
-                  }
-                >
-                  <SelectTrigger {...control} className="w-full">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {(
-                      offered?.choices ?? [{ value: "", label: "Default" }]
-                    ).map(({ value, label }) => (
-                      <SelectItem key={value} value={value || defaultKey}>
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </>
-            )}
-          </FormField>
-          {reasons && <Unmade reasons={reasons} />}
-          {refusal && (
-            <p role="alert" className="text-sm font-medium text-destructive">
-              {refusal}
-            </p>
+          {(control) => (
+            <Input
+              {...control}
+              name="name"
+              defaultValue={offCycle?.name}
+              required
+            />
           )}
-          <DialogFooter>
-            <DialogClose asChild>
-              <Button type="button" variant="outline">
-                Cancel
-              </Button>
-            </DialogClose>
-            <Button
-              type="submit"
-              disabled={!offered || adding.state === "submitting"}
-            >
-              Add
+        </FormField>
+        <FormField
+          name="payDate"
+          id="off-cycle-pay-date"
+          label="Pay date"
+          hint="Moved to the working day before, should it fall on a non-working day"
+          error={errors.payDate}
+        >
+          {(control) => (
+            <DatePicker
+              {...control}
+              name="payDate"
+              value={payDate}
+              onValueChange={setPayDate}
+              min={offered?.pickable.from}
+              max={offered?.pickable.to}
+              required
+              className="w-full"
+            />
+          )}
+        </FormField>
+        <FormField
+          name="milestoneSetId"
+          id="off-cycle-milestone-set"
+          label="Milestone set"
+          error={errors.milestoneSetId}
+        >
+          {(control) => (
+            <>
+              <input
+                type="hidden"
+                name="milestoneSetId"
+                value={milestoneSetId}
+              />
+              <Select
+                value={milestoneSetId || defaultKey}
+                onValueChange={(next) =>
+                  setMilestoneSetId(next === defaultKey ? "" : next)
+                }
+              >
+                <SelectTrigger {...control} className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {choices.map(({ value, label }) => (
+                    <SelectItem key={value} value={value || defaultKey}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </>
+          )}
+        </FormField>
+        {reasons && <Unmade reasons={reasons} editing={!!offCycle} />}
+        {refusal && (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {refusal}
+          </p>
+        )}
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              Cancel
             </Button>
-          </DialogFooter>
-        </adding.Form>
-      </DialogContent>
-    </Dialog>
+          </DialogClose>
+          <Button
+            type="submit"
+            disabled={!offered || saving.state === "submitting"}
+          >
+            {offCycle ? "Save" : "Add"}
+          </Button>
+        </DialogFooter>
+      </saving.Form>
+    </>
   );
 }
 
@@ -197,7 +293,14 @@ export function AddOffCycle({
  * The pre-check, for the picked Pay date: that it'll be added with no
  * draft, and why, each reason once.
  */
-function Unmade({ reasons }: { reasons: readonly UnmadeReason[] }) {
+function Unmade({
+  reasons,
+  editing,
+}: {
+  reasons: readonly UnmadeReason[];
+  /** Whether it's an edit, which generates nothing until generated again. */
+  editing: boolean;
+}) {
   const countryYears = [
     ...new Set(
       reasons
@@ -215,11 +318,13 @@ function Unmade({ reasons }: { reasons: readonly UnmadeReason[] }) {
   return (
     <div
       role="note"
-      aria-label="Before adding"
+      aria-label={editing ? "Before saving" : "Before adding"}
       className="flex flex-col gap-1 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm dark:border-amber-800 dark:bg-amber-950"
     >
       <p className="font-medium">
-        It will be added with no draft for this pay date:
+        {editing
+          ? "It can’t be generated for this pay date:"
+          : "It will be added with no draft for this pay date:"}
       </p>
       <ul className="list-disc pl-5">
         {countryYears.length > 0 && (

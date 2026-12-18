@@ -13,7 +13,14 @@ import { Switch } from "@poc/ui/components/switch";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
-import { data, Link, redirect, useLocation } from "react-router";
+import {
+  data,
+  Link,
+  redirect,
+  useFetcher,
+  useLocation,
+  useParams,
+} from "react-router";
 
 import {
   isAdministrator,
@@ -21,6 +28,10 @@ import {
 } from "../lib/fga.server";
 import { requirePayGroupView } from "../lib/legal-entity-access.server";
 import { AddOffCycle } from "../components/add-off-cycle";
+import {
+  OffCyclePanel,
+  type OffCyclePanelOf,
+} from "../components/off-cycle-panel";
 import { SchedulesApprovalBar } from "../components/schedules-approval-bar";
 import { SchedulesMonth } from "../components/schedules-month";
 import {
@@ -108,13 +119,13 @@ const regularChip = "regular";
 
 /**
  * A Cycle or Off-cycle as the Schedules tab's Cycles strip shows it: its
- * chip's id (`regular` for the Regular cycle), name and swatch, whether
- * it's an Off-cycle, and, for a Supplementary cycle, its read-only panel:
+ * chip's id (`regular` for the Regular cycle), name and swatch, an
+ * Off-cycle's panel, and, for a Supplementary cycle, its read-only panel:
  * its pattern in words, its Milestone set, and where it's managed, on its
  * Legal Entity's Supplementary cycles tab.
  */
 interface ShownCycle extends TimelineCycle {
-  offCycle?: boolean;
+  offCycle?: OffCyclePanelOf;
   panel?: { pattern: string; milestoneSet: string; manage: string };
 }
 
@@ -388,13 +399,32 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     payGroupName: payGroup.name,
     cycles: [
       ...shownCycles.map(({ cycle }): ShownCycle => cycle),
-      ...offCycles.map((offCycle): ShownCycle => ({
-        id: offCycle.id,
-        name: offCycle.name,
-        swatch: swatches.get(offCycle.id)!,
-        archived: offCycle.archived,
-        offCycle: true,
-      })),
+      ...offCycles.map((offCycle, index): ShownCycle => {
+        const { first, draft } = offCycleEntries[index]!;
+        const shownSet = offCycle.milestoneSet?.name;
+        return {
+          id: offCycle.id,
+          name: offCycle.name,
+          swatch: swatches.get(offCycle.id)!,
+          archived: offCycle.archived,
+          offCycle: {
+            id: offCycle.id,
+            name: offCycle.name,
+            payDate: offCycle.payDate,
+            milestoneSetId: offCycle.milestoneSetId,
+            milestoneSetName: shownSet,
+            archived: offCycle.archived,
+            landed: first === offCycle.payDate ? undefined : first,
+            milestoneSet:
+              offCycle.milestoneSetId === null
+                ? shownSet
+                  ? `Default (${shownSet})`
+                  : "Default"
+                : (shownSet ?? "None"),
+            drafted: draft !== undefined,
+          },
+        };
+      }),
     ],
     today,
     span,
@@ -452,7 +482,8 @@ const refusals: Record<Exclude<ApproveRefusal, "notFound">, string> = {
  * keeping the list's search; if any refusal applies, does nothing and
  * says why. Approving with Out of date Drafts chosen names them, each but
  * the Regular cycle's by its Cycle, an Off-cycle's as "Off-cycle" and its
- * name, offering to generate each affected Cycle's range again.
+ * name, offering to generate each affected Cycle's range, and each
+ * affected Off-cycle, again.
  */
 export async function action({
   request,
@@ -484,13 +515,13 @@ export async function action({
     cycle: { id: string; name: string; frequency: PayFrequency };
     periods: PayPeriod[];
   }[] = [];
-  // Then each affected Off-cycle, by name.
-  const offCycleNames: string[] = [];
+  // Then each affected Off-cycle.
+  const offCyclesAffected: { id: string; name: string }[] = [];
   for (const each of done.outOfDate) {
     if ("offCycle" in each) {
       const { offCycleId } = each.offCycle;
       const offCycle = offCycles.find(({ id }) => id === offCycleId)!;
-      offCycleNames.push(`${offCycleTag} ${offCycle.name}`);
+      offCyclesAffected.push({ id: offCycleId, name: offCycle.name });
       continue;
     }
     const { cycle, ...period } = each;
@@ -510,7 +541,7 @@ export async function action({
         return cycle.id ? `${cycle.name} ${label}` : label;
       }),
     ),
-    ...offCycleNames,
+    ...offCyclesAffected.map(({ name }) => `${offCycleTag} ${name}`),
   ];
   const named = new Intl.ListFormat("en-GB").format(labels);
   return data(
@@ -525,6 +556,7 @@ export async function action({
         from: periods[0]!.first,
         to: periods.at(-1)!.first,
       })),
+      generateOffCyclesAgain: offCyclesAffected,
     },
     { status: 400 },
   );
@@ -693,6 +725,10 @@ function SchedulesTab({
     <div className="flex flex-col gap-3">
       <CyclesStrip
         cycles={cycles}
+        payGroupId={payGroupId}
+        payGroupName={payGroupName}
+        manages={addsOffCycles}
+        today={today}
         hidden={hidden}
         onHidden={(next) => onPlace({ hidden: next })}
         archived={archived}
@@ -784,17 +820,27 @@ function SchedulesTab({
  * hides its Schedules on the List, and, for a Supplementary cycle, a
  * settings button opening its panel: its pattern and Milestone set,
  * read-only, and a link to it on its Legal Entity's Supplementary cycles
- * tab, where it's managed; an Archived one's marked so. Then Show
- * archived, which shows the Archived ones.
+ * tab, where it's managed, and, for an Off-cycle, its panel, where it's
+ * managed; an Archived one's marked so. Then Show archived, which shows
+ * the Archived ones.
  */
 function CyclesStrip({
   cycles,
+  payGroupId,
+  payGroupName,
+  manages,
+  today,
   hidden,
   onHidden,
   archived,
   onArchived,
 }: {
   cycles: readonly ShownCycle[];
+  payGroupId: string;
+  payGroupName: string;
+  /** Whether an Off-cycle's panel offers its actions. */
+  manages: boolean;
+  today: string;
   hidden: ReadonlySet<string>;
   onHidden: (hidden: ReadonlySet<string>) => void;
   archived: boolean;
@@ -839,6 +885,15 @@ function CyclesStrip({
               </button>
               {cycle.panel && (
                 <CyclePanel name={cycle.name} panel={cycle.panel} />
+              )}
+              {cycle.offCycle && (
+                <OffCyclePanel
+                  offCycle={cycle.offCycle}
+                  payGroupId={payGroupId}
+                  payGroupName={payGroupName}
+                  manages={manages}
+                  today={today}
+                />
               )}
             </li>
           );
@@ -969,45 +1024,72 @@ function Clashes({ clashes }: { clashes: readonly Clash<ClashingEntry>[] }) {
 /**
  * Why nothing was approved or discarded, and, should it be Out of date
  * Drafts, the range of periods to generate again of each affected Cycle
- * (`cycle` a Supplementary cycle's id, blank for the Regular cycle).
+ * (`cycle` a Supplementary cycle's id, blank for the Regular cycle), and
+ * each affected Off-cycle.
  */
 interface Refused {
   refusal: string;
   generateAgain?: { cycle: string; name: string; from: string; to: string }[];
+  /** Each affected Off-cycle, generated again from here. */
+  generateOffCyclesAgain?: { id: string; name: string }[];
 }
 
 /**
  * Why nothing was approved or discarded, with Reload, or, for Out of date
  * Drafts, Generate again for each affected Cycle, opening the form on its
- * range, named by its Cycle should there be more than one.
+ * range, and for each affected Off-cycle, generating it at once, each
+ * named by its Cycle or Off-cycle should there be more than one.
  */
-function Refusal({ refusal, generateAgain }: Refused) {
+function Refusal({
+  refusal,
+  generateAgain,
+  generateOffCyclesAgain = [],
+}: Refused) {
   const { pathname, search } = useLocation();
+  const generating = useFetcher();
+  const { payGroupId } = useParams();
+  const many = (generateAgain?.length ?? 0) + generateOffCyclesAgain.length > 1;
   return (
     <p
       role="alert"
       className="flex flex-wrap items-center gap-3 text-sm font-medium text-destructive"
     >
       {refusal}
-      {generateAgain ? (
-        generateAgain.map(({ cycle, name, from, to }) => {
-          const again = new URLSearchParams(keepScheduleSearch(search));
-          if (cycle) again.set("cycle", cycle);
-          again.set("from", from);
-          again.set("to", to);
-          return (
-            <Button key={cycle} size="xs" variant="outline" asChild>
-              <Link
-                to={{ pathname: `${pathname}/generate`, search: `?${again}` }}
-              >
-                {generateAgain.length === 1
-                  ? "Generate again"
-                  : `Generate again: ${name}`}
-              </Link>
-            </Button>
-          );
-        })
-      ) : (
+      {generateAgain?.map(({ cycle, name, from, to }) => {
+        const again = new URLSearchParams(keepScheduleSearch(search));
+        if (cycle) again.set("cycle", cycle);
+        again.set("from", from);
+        again.set("to", to);
+        return (
+          <Button key={cycle} size="xs" variant="outline" asChild>
+            <Link
+              to={{ pathname: `${pathname}/generate`, search: `?${again}` }}
+            >
+              {many ? `Generate again: ${name}` : "Generate again"}
+            </Link>
+          </Button>
+        );
+      })}
+      {generateOffCyclesAgain.map(({ id, name }) => (
+        <Button
+          key={id}
+          size="xs"
+          variant="outline"
+          disabled={generating.state !== "idle"}
+          onClick={() =>
+            void generating.submit(
+              { intent: "generate", offCycleId: id, name },
+              {
+                method: "post",
+                action: `/schedules/${payGroupId}/off-cycle${keepScheduleSearch(search)}`,
+              },
+            )
+          }
+        >
+          {many ? `Generate again: ${offCycleTag} ${name}` : "Generate again"}
+        </Button>
+      ))}
+      {!generateAgain && (
         <Button size="xs" variant="outline" asChild>
           <Link to={{ pathname, search }} replace>
             Reload
