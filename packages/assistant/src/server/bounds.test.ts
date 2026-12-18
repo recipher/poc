@@ -30,9 +30,9 @@ const shellUrl = "https://poc.example";
 const start = new Date("2026-12-20T10:00:00.000Z");
 
 const couldNotFinish =
-  "I couldn't finish looking that up. Try asking for less at once.";
+  "I couldn’t finish looking that up. Try asking for less at once.";
 const dailyLimitReached =
-  "You've reached today's limit, so I couldn't finish this. It resets at midnight UTC.";
+  "You’ve reached today’s limit, so I couldn’t finish this. It resets at midnight UTC.";
 
 const tokens = (usage: Partial<Usage>): Usage => ({
   input: 0,

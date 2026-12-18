@@ -90,11 +90,11 @@ export const signInAgainReply =
  * or a model call that asked for one reached the Conversation cap.
  */
 export const couldNotFinishReply =
-  "I couldn't finish looking that up. Try asking for less at once.";
+  "I couldn’t finish looking that up. Try asking for less at once.";
 
 /** How a reply ends when the day's spend reaches the Daily limit inside it. */
 export const dailyLimitReply =
-  "You've reached today's limit, so I couldn't finish this. It resets at midnight UTC.";
+  "You’ve reached today’s limit, so I couldn’t finish this. It resets at midnight UTC.";
 
 const replyRequest = z.object({
   conversationId: z.string().min(1).max(64).optional(),
