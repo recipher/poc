@@ -121,6 +121,8 @@ makes it ask for that Tool, by the name the model is offered (the App's slug, th
 - **Type the message with `fill`**, which keeps its line breaks, then press Enter.
 - **The status line shows only while the App answers**, which may be a few milliseconds: watch for it with a `MutationObserver` set before sending, as `assistant.spec.ts` does, not with `toBeVisible`.
 - **A line `wait <ms>`** beside the directives makes the fake wait that long before it asks for the Tools: time to do something mid-reply, as the sign-out journey does.
+- **Frame an App before asking the Assistant about it.** The Shell waits 3 seconds for each App's list of Tools, and a dev server's first answer can take 10 under load, which leaves the App out of that reply: `openAssistant` opens the panel over Worker, and the Maintenance journey waits for Worker's Maintenance page.
+- **Repeat `assistant.spec.ts` with one worker** (`--repeat-each=5 --workers=1`): its journeys are alice's, who may have one reply in flight, so repeats run side by side are refused with "The Assistant is replying in another tab."
 - **A directive for a Tool that isn't offered** (an App that isn't flagged `tools: true`) is answered "That tool is no longer offered."
 - **A directive for a Tool of a flagged App with no known list** (it isn't running, has no address, or is under Maintenance) counts as that App not answering: "Worker isn't answering just now.", or "Worker is down for maintenance." at the Shell whose Worker is under Maintenance (`maintenanceUrls.shell`), with the alert under the reply. Holidays is flagged and, as every External App, has no address here, so `call holidays_<any name>` gives "Holidays didn’t answer." with Try again.
 

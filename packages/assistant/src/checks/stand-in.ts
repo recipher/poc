@@ -1,4 +1,6 @@
+import { invalidInput, listedTool, type Refusal } from "@poc/tools";
 import type { AppTools, ToolOutcome } from "@poc/tools/client";
+import { z } from "zod";
 
 import { offeredName } from "../server/tools.ts";
 import type { Committed } from "./apps.ts";
@@ -25,7 +27,8 @@ export function toolOf(
  * The Apps as the live checks serve them to the reply loop, in place of
  * HTTP: each lists its committed Tools, and answers a call as the case
  * says (`answers`, by the name the Tool is offered under), or with the
- * Tool's first committed example.
+ * Tool's first committed example. Input that doesn't fit the Tool's
+ * committed schema is refused first, as its App would refuse it.
  */
 export function standInApps(
   committed: Committed,
@@ -41,6 +44,8 @@ export function standInApps(
     async run(app, { name, input }): Promise<ToolOutcome> {
       const examples = committed[app]?.examples[name];
       if (!examples) return { kind: "no-such-tool" };
+      const refusal = misfit(committed[app].tools, name, input);
+      if (refusal) return { kind: "refusal", refusal };
       const answer = answers[offeredName(app, name)];
       if (answer === undefined) {
         return { kind: "result", result: Object.values(examples)[0] };
@@ -51,4 +56,23 @@ export function standInApps(
       return typeof answer === "function" ? answer(input) : answer;
     },
   };
+}
+
+/**
+ * The refusal an App gives input that doesn't fit the Tool `name`'s listed
+ * schema: none for input that fits, or a Tool listed without one. The
+ * listed schema leaves out what JSON Schema can't say (a Country's code
+ * being a real one), so the App may still refuse what passes here.
+ */
+function misfit(
+  listed: unknown[],
+  name: string,
+  input: unknown,
+): Refusal | undefined {
+  const tool = listed
+    .map((each) => listedTool.safeParse(each))
+    .find((each) => each.success && each.data.name === name);
+  if (!tool?.success) return undefined;
+  const parsed = z.fromJSONSchema(tool.data.input).safeParse(input ?? {});
+  return parsed.success ? undefined : invalidInput(parsed.error);
 }

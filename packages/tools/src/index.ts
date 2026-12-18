@@ -31,6 +31,7 @@ export {
   callTool,
   type Called,
   defineTool,
+  invalidInput,
   listTools,
   notFound,
   note,

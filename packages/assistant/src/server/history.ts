@@ -1,6 +1,7 @@
 import type { ModelToolCall, ModelToolResult, Turn } from "./model.ts";
 import { contextLine } from "./prompt.ts";
 import type { AssistantMessage, Message, StoredToolCall } from "./store.ts";
+import { appLabel } from "@poc/chrome/apps";
 import { sentenceFor } from "./tool-calls.ts";
 import { offeredName } from "./tools.ts";
 
@@ -27,7 +28,10 @@ export interface Replay {
  * told then, while they were fetched under {@link replayForMs} ago: after
  * that the reply's text stands alone. A stopped reply replays only the
  * calls an App answered, and no reply a call to a Tool the model isn't
- * offered now. Nothing else of a model call is replayed: never its thinking.
+ * offered now: of those, one its App refused the User (a 403) is told in
+ * words instead ({@link refusedLine}), before the reply's text, so what
+ * the reply says of it still stands on something. Nothing else of a model
+ * call is replayed: never its thinking.
  */
 export function turnsOf(messages: Message[], replay?: Replay): Turn[] {
   const turns: Turn[] = [];
@@ -59,6 +63,10 @@ export function turnsOf(messages: Message[], replay?: Replay): Turn[] {
       add(call);
       turns.push(results);
     }
+    const refused = replay ? refusedApps(message, replay) : [];
+    if (refused.length > 0) {
+      add({ role: "user", text: refused.map(refusedLine).join("\n") });
+    }
     add({ role: "assistant", text: message.text });
   }
   return turns;
@@ -89,26 +97,67 @@ export function unreadTurnsOf(messages: Message[], replay: Replay): Turn[] {
 }
 
 /**
+ * The tool calls of `reply` that the model is still told of at `now`, in
+ * the order made: those fetched under {@link replayForMs} ago, and for a
+ * stopped reply only those an App answered.
+ */
+function recalled(
+  reply: AssistantMessage,
+  { toolCalls, now }: Replay,
+): StoredToolCall[] {
+  const since = now.getTime() - replayForMs;
+  return toolCalls.filter(
+    (call) =>
+      call.replyId === reply.id &&
+      new Date(call.fetched).getTime() > since &&
+      // A call cut off by Stop has no answer worth telling again.
+      !(reply.endReason === "stopped" && "unanswered" in call.answer),
+  );
+}
+
+const isOffered = ({ app, tool }: StoredToolCall, { offered }: Replay) =>
+  offered.includes(offeredName(app, tool));
+
+/**
  * The tool calls of `reply` that the model is still shown at `now`, in the
  * order made, grouped by the model call that asked for them.
  */
-function replayed(
-  reply: AssistantMessage,
-  { toolCalls, offered, now }: Replay,
-): StoredToolCall[][] {
-  const since = now.getTime() - replayForMs;
+function replayed(reply: AssistantMessage, replay: Replay): StoredToolCall[][] {
   const byTurn = new Map<number, StoredToolCall[]>();
-  for (const call of toolCalls) {
-    if (call.replyId !== reply.id) continue;
-    if (new Date(call.fetched).getTime() <= since) continue;
-    // A call cut off by Stop has no answer worth telling again.
-    if (reply.endReason === "stopped" && "unanswered" in call.answer) continue;
-    if (!offered.includes(offeredName(call.app, call.tool))) continue;
+  for (const call of recalled(reply, replay)) {
+    if (!isOffered(call, replay)) continue;
     byTurn.set(call.turn, [...(byTurn.get(call.turn) ?? []), call]);
   }
   return [...byTurn.entries()]
     .sort(([one], [other]) => one - other)
     .map(([, calls]) => calls);
+}
+
+/**
+ * The Apps that refused the User a call of `reply`'s (a 403) whose Tool
+ * the model isn't offered now, so the call can't be replayed: each once,
+ * in the order first asked.
+ */
+function refusedApps(reply: AssistantMessage, replay: Replay): string[] {
+  const apps = recalled(reply, replay)
+    .filter(
+      (call) =>
+        !isOffered(call, replay) &&
+        "unanswered" in call.answer &&
+        call.answer.unanswered === "not-permitted",
+    )
+    .map(({ app }) => app);
+  return [...new Set(apps)];
+}
+
+/**
+ * The line that tells the model, before a reply's text, of a call the
+ * reply made that its App refused the User, in the sentence the model was
+ * told then: "[You asked Time then and were told: The User doesn't have
+ * access to Time.]". It says "then": the refusal was that call's.
+ */
+function refusedLine(app: string): string {
+  return `[You asked ${appLabel(app)} then and were told: ${sentenceFor(app, { kind: "not-permitted" })}]`;
 }
 
 /**

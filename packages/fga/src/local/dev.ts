@@ -33,8 +33,8 @@ export const keysFile = fileURLToPath(
 /**
  * What `npm run dev` runs first: starts the local OpenFGA, makes each fixed
  * store up to date (`setUpStore`), with the `dev` store's Administrators
- * those in `POC_ADMINISTRATORS`, and writes their ids to the keys file.
- * Running it again changes nothing.
+ * those in `POC_ADMINISTRATORS`, or left as they are where it isn't set,
+ * and writes their ids to the keys file. Running it again changes nothing.
  */
 export async function dev(): Promise<void> {
   await up();

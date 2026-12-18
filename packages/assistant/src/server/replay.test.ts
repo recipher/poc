@@ -118,7 +118,7 @@ function setUp({
     shellUrl,
     stopCheckEveryMs: 20,
     timeoutMs,
-    tools: { apps: ["worker", "account"], client },
+    tools: { apps: ["worker", "account"], client, logUnlisted: () => {} },
     logToolCall: () => {},
   });
   /** Bob's message, replied to its end: the Conversation's id. */
@@ -336,6 +336,162 @@ describe("what the model is sent of earlier lookups", () => {
     );
     expect(ids).toEqual([first.id, second.id]);
     expect(first.id).not.toBe(second.id);
+  });
+
+  it("asks the App afresh for each later message's lookup, with the input the model gave, and answers each with a result", async () => {
+    const findIn = (query: string) => ({
+      name: "worker_find_workers",
+      input: { query },
+    });
+    const { ask, client, model } = setUp({
+      steps: scripted({
+        "How many in the US?": [[findIn("us")], "Two."],
+        "And in Brightside?": [
+          [{ name: "account_find_accounts", input: { query: "brightside" } }],
+          [findIn("brightside")],
+          "Two there too.",
+        ],
+        "And in the UK?": [[findIn("uk")], "Two again."],
+      }),
+    });
+
+    const id = await ask("How many in the US?");
+    await ask("And in Brightside?", id);
+    await ask("And in the UK?", id);
+
+    // Every call reached its App, none answered by the Shell itself.
+    expect(
+      client.calls.map(({ app, name, input }) => ({ app, name, input })),
+    ).toEqual([
+      { app: "worker", name: "find_workers", input: { query: "us" } },
+      { app: "account", name: "find_accounts", input: { query: "brightside" } },
+      { app: "worker", name: "find_workers", input: { query: "brightside" } },
+      { app: "worker", name: "find_workers", input: { query: "uk" } },
+    ]);
+    expect(
+      (await store.toolCalls(id)).map(({ answer }) => Object.keys(answer)),
+    ).toEqual([["result"], ["result"], ["result"], ["result"]]);
+    // The last reply's model was told its own lookup's result, after every
+    // earlier lookup replayed with its result.
+    const told = model.requests
+      .at(-1)!
+      .turns.flatMap(({ toolResults = [] }) => toolResults)
+      .map(({ content }) => content);
+    expect(told).toEqual([
+      twoKenjis,
+      { result: { total: 1 } },
+      twoKenjis,
+      twoKenjis,
+    ]);
+  });
+
+  it("asks an App again in a later reply though it refused the User a call in the one before, replaying that refusal as it was told", async () => {
+    const { ask, client, model } = setUp({
+      steps: scripted({
+        "How many Kenjis?": [[findKenjis], "Two."],
+        "Count them again": [[findKenjis], "You don't have access to Worker."],
+        "And again": [[findKenjis], "Two, now."],
+      }),
+    });
+    const id = await ask("How many Kenjis?");
+    // The User loses their access to Worker's Tools, then gets it back.
+    client.answer("worker", { kind: "not-permitted" });
+    await ask("Count them again", id);
+    client.answer("worker");
+
+    await ask("And again", id);
+
+    expect(client.calls).toHaveLength(3);
+    const noAccess = { error: "The User doesn't have access to Worker." };
+    expect(
+      model.requests
+        .at(-1)!
+        .turns.flatMap(({ toolResults = [] }) => toolResults)
+        .map(({ content }) => content),
+    ).toEqual([twoKenjis, noAccess, twoKenjis]);
+  });
+
+  it("replays a reply's only call though its App refused the User, so the reply's own account of it stands on a call", async () => {
+    const { ask, client, sent } = setUp({
+      steps: scripted({
+        "How many Kenjis?": [
+          // Once Worker's Tools are gathered: the call itself is refused.
+          () => {
+            client.answer("worker", { kind: "not-permitted" });
+            return [findKenjis];
+          },
+          "Worker refused my search.",
+        ],
+      }),
+    });
+    const id = await ask("How many Kenjis?");
+    const [stored] = await store.toolCalls(id);
+    client.answer("worker");
+
+    await ask("Thanks", id);
+
+    expect(sent()).toEqual([
+      said("How many Kenjis?"),
+      {
+        role: "assistant",
+        text: "",
+        toolCalls: [{ id: stored.id, ...findKenjis }],
+      },
+      {
+        role: "user",
+        text: "",
+        toolResults: [
+          {
+            id: stored.id,
+            content: { error: "The User doesn't have access to Worker." },
+          },
+        ],
+      },
+      { role: "assistant", text: "Worker refused my search." },
+      said("Thanks"),
+    ]);
+  });
+
+  it("tells the model in words of a call an App refused the User, once the App's Tools aren't offered them, so the reply's own account of it still stands", async () => {
+    const { ask, client, clock, model, sent } = setUp({
+      steps: scripted({
+        "How many Kenjis?": [
+          // Once Worker's Tools are gathered: the call itself is refused.
+          () => {
+            client.answer("worker", { kind: "not-permitted" });
+            return [findKenjis];
+          },
+          "Worker refused my search.",
+        ],
+      }),
+    });
+    const id = await ask("How many Kenjis?");
+
+    // Every App's list is asked for again, and each refuses the User.
+    clock.now = hours(1);
+    client.answer("account", { kind: "not-permitted" });
+    await ask("Thanks", id);
+
+    expect(model.requests.at(-1)!.tools).toBeUndefined();
+    expect(sent()).toEqual([
+      {
+        role: "user",
+        text: expect.stringMatching(
+          new RegExp(
+            `^${afterContextLine("How many Kenjis?")}\\n\\n\\[You asked Worker then and were told: The User doesn't have access to Worker\\.\\]$`,
+          ),
+        ),
+      },
+      { role: "assistant", text: "Worker refused my search." },
+      {
+        role: "user",
+        text: expect.stringMatching(
+          new RegExp(
+            `^\\[The User doesn't have access to Worker\\.\\]\\n\\[The User doesn't have access to Account\\.\\]\\n${afterContextLine("Thanks")}$`,
+          ),
+        ),
+      },
+    ]);
   });
 
   it("replays tool calls and results only, never thinking", async () => {
