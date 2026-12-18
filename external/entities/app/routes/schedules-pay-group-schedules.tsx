@@ -231,6 +231,10 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         (await entities.findMilestoneSet(offCycle.milestoneSet.id));
       return {
         offCycle,
+        landing: await entities.offCyclePayDateLanding(
+          payGroup.id,
+          offCycle.id,
+        ),
         // As for a Cycle's period (ADR 0064).
         draft: employerOfRecord ? undefined : draft,
         versions,
@@ -400,7 +404,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     cycles: [
       ...shownCycles.map(({ cycle }): ShownCycle => cycle),
       ...offCycles.map((offCycle, index): ShownCycle => {
-        const { first, draft } = offCycleEntries[index]!;
+        const { draft } = offCycleEntries[index]!;
+        const { landing } = offCyclesListed[index]!;
         const shownSet = offCycle.milestoneSet?.name;
         return {
           id: offCycle.id,
@@ -414,7 +419,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
             milestoneSetId: offCycle.milestoneSetId,
             milestoneSetName: shownSet,
             archived: offCycle.archived,
-            landed: first === offCycle.payDate ? undefined : first,
+            landed: landing === offCycle.payDate ? undefined : landing,
             milestoneSet:
               offCycle.milestoneSetId === null
                 ? shownSet

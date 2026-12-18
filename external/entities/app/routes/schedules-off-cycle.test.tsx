@@ -278,6 +278,36 @@ describe("an Off-cycle's panel", () => {
     ).toEqual(["Edit", "Generate again", "Archive"]);
   });
 
+  it("works the moved Pay date out from the picked one, not from its Out of date Draft", async () => {
+    const { payGroupId, offCycleId } = await withOffCycle("SI");
+    await data.editOffCycle(payGroupId, offCycleId, {
+      name: "Retention payment",
+      payDate: "2027-01-24",
+      milestoneSetId: null,
+    });
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    expect(
+      (await openPanel()).getByText(
+        "Pay date: Sun 24 Jan 2027, moved to Fri 22 Jan 2027",
+      ),
+    ).toBeVisible();
+  });
+
+  it("shows no move for a picked Pay date that's a working day", async () => {
+    const { payGroupId, offCycleId } = await withOffCycle("LI");
+    await data.editOffCycle(payGroupId, offCycleId, {
+      name: "Retention payment",
+      payDate: "2027-01-20",
+      milestoneSetId: null,
+    });
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    expect(
+      (await openPanel()).getByText("Pay date: Wed 20 Jan 2027"),
+    ).toBeVisible();
+  });
+
   it("edits it in the Add dialog, saved with Save, leaving its Draft Out of date", async () => {
     const { payGroupId, key } = await withOffCycle("SM");
     renderAt(`/schedules/${payGroupId}`, data);
