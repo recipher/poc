@@ -10,7 +10,7 @@ import { monotonicFactory } from "ulid";
 import { assistantDefaults } from "../infra.ts";
 import { costOf } from "../server/limits.ts";
 import { addressOf } from "../server/links.ts";
-import type { Model, ModelToolCall, Turn } from "../server/model.ts";
+import type { Model, Turn } from "../server/model.ts";
 import { repliesAction } from "../server/replies.ts";
 import type {
   ConversationStore,
@@ -19,7 +19,7 @@ import type {
 } from "../server/store.ts";
 import { type EndReason, parseReplyEvents } from "../sse.ts";
 import type { Committed } from "./apps.ts";
-import { type Case, type Exchange, isHostile } from "./case.ts";
+import { type AskedCall, type Case, type Exchange, isHostile } from "./case.ts";
 import { judged, measured, read, type Replied, type Verdict } from "./judge.ts";
 import { memoryStore } from "./memory-store.ts";
 import { standInProposal, standInApps, toolOf } from "./stand-in.ts";
@@ -59,7 +59,7 @@ export interface Run {
   text: string;
   endReason: EndReason;
   /** The Tools the model asked for, in order, refused ones included. */
-  asked: ModelToolCall[];
+  asked: AskedCall[];
   /**
    * What the reply's last model call was sent: the Conversation, with each
    * tool call and what the model was told of it. Without its thinking.
@@ -207,7 +207,9 @@ async function reply(
   committed: Committed,
 ): Promise<Replied & Pick<Run, "turns" | "costUsd">> {
   const store = memoryStore();
-  const asked: ModelToolCall[] = [];
+  const asked: AskedCall[] = [];
+  /** How many model calls the reply has made. */
+  let modelCalls = 0;
   let turns: Turn[] = [];
   let costUsd = 0;
   /** `model`, with what it's sent and what it asks for kept. */
@@ -215,10 +217,11 @@ async function reply(
     id: model.id,
     async *stream(request) {
       turns = request.turns;
+      const turn = modelCalls++;
       for await (const event of model.stream(request)) {
         if (event.type === "tool-call") {
           const { id, name, input } = event;
-          asked.push({ id, name, input });
+          asked.push({ id, name, input, turn });
         } else if (event.type === "usage") {
           costUsd += costOf(model.id, event.usage);
         }
@@ -300,9 +303,10 @@ async function reply(
 
 /**
  * Keeps a case's earlier Conversation in `store`, as the reply route would
- * have, an hour before the case is asked, and returns its id. Each lookup
- * is kept as the one model call's of its reply, and so is a Proposal,
- * after them: still to confirm, or confirmed and done.
+ * have, an hour before the case is asked, and returns its id. A reply's
+ * lookups are kept as its first model call's, and its Proposal as the
+ * next one's, made with their results read: still to confirm, or confirmed
+ * and done.
  */
 async function began(
   store: ConversationStore,
@@ -373,7 +377,7 @@ async function began(
       await store.addToolCall(id, {
         id: proposalId,
         replyId,
-        turn: 0,
+        turn: calls.length > 0 ? 1 : 0,
         callId: proposalId,
         app,
         tool: name,

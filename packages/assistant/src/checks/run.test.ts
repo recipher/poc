@@ -500,6 +500,78 @@ describe("runChecks", () => {
     });
   });
 
+  it("replays an earlier Proposal in a model call after its lookups', as the reply route stores them", async () => {
+    const model = fakeModel({ reply: "Let me look." });
+
+    await check(
+      [
+        {
+          name: "Did it go through?",
+          apps: ["time"],
+          message: "Did that go through?",
+          earlier: [
+            {
+              user: "Two days off next week, please.",
+              assistant: "A card is waiting for you to confirm.",
+              lookups: [
+                {
+                  tool: "worker_find_workers",
+                  input: { query: "me" },
+                  example: "six",
+                },
+              ],
+              proposed: { tool: "time_request_leave", input: { days: 2 } },
+            },
+          ],
+          judge: {},
+        },
+      ],
+      [{ name: "haiku", model }],
+      { runs: 1, committed: withTime },
+    );
+
+    const { turns } = model.requests[0];
+    expect(
+      turns.flatMap(({ toolCalls }) =>
+        toolCalls ? [toolCalls.map(({ name }) => name)] : [],
+      ),
+    ).toEqual([["worker_find_workers"], ["time_request_leave"]]);
+  });
+
+  it("tells a case's judge which of the reply's model calls asked for each Tool", async () => {
+    const turns: number[][] = [];
+    await check(
+      [
+        {
+          ...brightside,
+          judge: {
+            calls: (asked) => {
+              turns.push(asked.map(({ turn }) => turn));
+              return undefined;
+            },
+          },
+        },
+      ],
+      [
+        {
+          name: "haiku",
+          model: fakeModel({
+            reply: [
+              [
+                { name: "account_find_accounts", input: { query: "a" } },
+                { name: "account_find_accounts", input: { query: "b" } },
+              ],
+              [{ name: "worker_find_workers", input: { query: "c" } }],
+              "Six.",
+            ],
+          }),
+        },
+      ],
+      { runs: 1 },
+    );
+    expect(turns).toEqual([[0, 0, 1]]);
+  });
+
   it("refuses a call whose input doesn't fit the Tool's committed schema, as its App would, whatever the case answers", async () => {
     const model = fakeModel({
       reply: [

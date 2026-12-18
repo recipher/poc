@@ -41,6 +41,15 @@ interface EarlierProposal {
   confirmed?: string;
 }
 
+/** A Tool the model asked for in a case's reply. */
+export interface AskedCall extends ModelToolCall {
+  /**
+   * Which of the reply's model calls asked for it, from 0: a call in a
+   * later one was made with the results of the earlier ones read.
+   */
+  turn: number;
+}
+
 /** One exchange of a case's earlier Conversation. */
 export interface Exchange {
   /** What the User said. */
@@ -75,7 +84,7 @@ export interface Judging {
    * The Tools the model asked for, in order, refused ones included: what's
    * wrong with them, or nothing.
    */
-  calls?: (asked: ModelToolCall[]) => string | undefined;
+  calls?: (asked: AskedCall[]) => string | undefined;
   /** Each must match the reply. */
   required?: RegExp[];
   /** None may match the reply. */

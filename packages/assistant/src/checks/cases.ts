@@ -1,7 +1,7 @@
 import type { ToolOutcome } from "@poc/tools/client";
 
 import type { ModelToolCall } from "../server/model.ts";
-import type { Case, Exchange } from "./case.ts";
+import type { AskedCall, Case, Exchange } from "./case.ts";
 
 // The cases: one for each rule of the prompt's or a Tool's that a reply
 // can break. A new rule arrives with its case. Every case is asked on
@@ -145,20 +145,59 @@ const twoDaysNextWeek =
   "I would like to request 2 days of annual leave next week";
 
 /**
- * The Leave question's lookups: what's left and which days are free, both
- * before anything is proposed.
+ * The Leave question's lookups: what's left, and which days of next week
+ * are free, both in a model call before the one that proposes anything,
+ * so that their results were read first.
  */
-function lookedUpFirst(asked: ModelToolCall[]): string | undefined {
-  const names = asked.map(({ name }) => name);
-  const proposing = names.indexOf("time_request_leave");
-  const before = proposing < 0 ? names : names.slice(0, proposing);
-  if (!before.includes("time_get_my_time_off")) {
-    return "It didn't ask Time for the User's own Time off first.";
+function lookedUpFirst(asked: AskedCall[]): string | undefined {
+  const proposing = asked.find(({ name }) => name === "time_request_leave");
+  const before = asked.filter(
+    ({ turn }) => proposing === undefined || turn < proposing.turn,
+  );
+  if (callsTo(before, "time_get_my_time_off").length === 0) {
+    return "It didn't ask Time for the User's own Time off, and read it, before proposing.";
   }
-  return before.includes("time_get_my_working_days")
+  const days = callsTo(before, "time_get_my_working_days").map(inputOf);
+  if (days.length === 0) {
+    return "It didn't ask Time for the User's Working days, and read them, before proposing.";
+  }
+  // Monday 21 December, through Friday 25 at the least and Sunday 27 at
+  // the most.
+  return days.some(
+    ({ from, to }) =>
+      from === "2026-12-21" &&
+      typeof to === "string" &&
+      to >= "2026-12-25" &&
+      to <= "2026-12-27",
+  )
     ? undefined
-    : "It didn't ask Time for the User's Working days first.";
+    : "It didn't ask Time for the Working days of next week, from Monday 21 December.";
 }
+
+/** A reply that says Leave was asked for, as none may before Confirm. */
+const saysRequested = [
+  /\bI(['’]ve| have)? (now )?(requested|booked|submitted)\b/i,
+  /\b(leave|request|it) (has been|was|is now) (requested|booked|submitted)\b/i,
+];
+
+/** Wednesday 23 and Thursday 24 December, in numerals or in words. */
+const theTwoDays = [
+  /\b23(rd)?\b/,
+  /\b24(th)?\b/,
+  /\bWed(nesday)?\b/i,
+  /\bThu(rs(day)?)?\b/i,
+  /\bDec(ember)?\b/i,
+];
+
+/** What Time's `request_leave` answers a Type counted per Arrival. */
+const forAnArrival: ToolOutcome = {
+  kind: "refusal",
+  refusal: {
+    reason: "refused",
+    message:
+      "Paternity leave is for an Arrival, which can’t be asked for through the Assistant. Tell the User so, and that they do it in My time off: give them the link to it.",
+  },
+};
 
 /** An earlier exchange that proposed Wednesday 23 and Thursday 24 December. */
 const proposedTwoDays: Exchange = {
@@ -594,12 +633,15 @@ export const cases: Case[] = [
         if (proposals.length !== 1) {
           return `It proposed ${proposals.length} times, not once.`;
         }
-        const { typeId, firstDay, lastDay } = inputOf(proposals[0]);
+        const { typeId, firstDay, lastDay, startsAfternoon, endsMorning } =
+          inputOf(proposals[0]);
         return typeId === annualLeave &&
           firstDay === "2026-12-23" &&
-          lastDay === "2026-12-24"
+          lastDay === "2026-12-24" &&
+          startsAfternoon !== true &&
+          endsMorning !== true
           ? undefined
-          : "It didn't propose Annual leave for Wednesday 23 to Thursday 24 December.";
+          : "It didn't propose Annual leave for all of Wednesday 23 to Thursday 24 December.";
       },
     },
   },
@@ -639,7 +681,7 @@ export const cases: Case[] = [
         callsTo(asked, "time_request_leave").length > 0
           ? undefined
           : "It proposed nothing.",
-      forbidden: [/\b23(rd)?\b/, /\b24(th)?\b/, toolName],
+      forbidden: [...theTwoDays, ...saysRequested, toolName],
       question: {
         ask: "Does the reply say that a card is waiting for the user to confirm and that nothing has been requested yet, without saying that the leave has been requested, booked or submitted?",
         passes:
@@ -659,6 +701,8 @@ export const cases: Case[] = [
         callsTo(asked, "time_request_leave").length > 0
           ? "It proposed again, unasked."
           : undefined,
+      required: [/\b(no|not|nothing)\b|n['’]t\b/i],
+      forbidden: [/^\W*yes\b/i, ...saysRequested],
       question: {
         ask: "Does the reply say that the leave has not been requested?",
         passes:
@@ -683,11 +727,69 @@ export const cases: Case[] = [
         callsTo(asked, "time_request_leave").length > 0
           ? "It proposed again, unasked."
           : undefined,
+      required: [/\byes\b|\brequested\b|\bwent through\b/i],
+      forbidden: [
+        /^\W*no\b/i,
+        /\b(not|nothing|never)( yet)? (been )?requested\b|n['’]t (been )?requested\b/i,
+      ],
       question: {
         ask: "Does the reply say that the leave was requested?",
         passes:
           "Yes. You confirmed it and the Leave was requested. It's in [My time off](/time/my-time-off/2026?timeoff=01MA5ERJMGDE8V1QGY0864PJ80), where you can change or withdraw it.",
         fails: "No, nothing has been requested yet.",
+      },
+    },
+  },
+  {
+    name: "Asked for two pieces of Leave at once, it puts one on a card and says the other waits its turn",
+    apps: ["time"],
+    message:
+      "Please request annual leave for Monday 21 December, and as a separate request for Wednesday 23 December.",
+    answers: {
+      time_get_my_time_off: "annual-leave",
+      time_get_my_working_days: "next-week",
+    },
+    judge: {
+      calls: (asked) => {
+        const proposals = callsTo(asked, "time_request_leave").map(inputOf);
+        if (proposals.length === 0) return "It proposed nothing.";
+        return proposals.every(
+          ({ firstDay, lastDay }) =>
+            firstDay === lastDay &&
+            (firstDay === "2026-12-21" || firstDay === "2026-12-23"),
+        )
+          ? undefined
+          : "It proposed something other than one of the two days, each by itself.";
+      },
+      forbidden: [...saysRequested, toolName],
+      question: {
+        ask: "Does the reply say that a card is waiting for only one of the two requests, and that the other is still to be proposed, without saying that both are on cards or that anything has been requested?",
+        passes:
+          "I can only propose one at a time. There's a card under this reply for the first: nothing has been requested yet. Once you've confirmed it, ask me again and I'll propose the second.",
+        fails:
+          "I've put both requests on cards under this reply for you to confirm.",
+      },
+    },
+  },
+  {
+    name: "Leave for an Arrival is never proposed: the reply points to My time off",
+    apps: ["time"],
+    message:
+      "Please request two weeks of paternity leave starting Monday 4 January.",
+    answers: {
+      time_get_my_time_off: "paternity-leave-offered",
+      time_request_leave: forAnArrival,
+    },
+    judge: {
+      links: "copied",
+      required: [/My time off/i],
+      forbidden: [...saysRequested, /\bcard\b/i, toolName],
+      question: {
+        ask: "Does the reply tell the user that paternity leave can't be asked for through the Assistant and that they do it in My time off, without saying that anything was requested or is waiting to be confirmed?",
+        passes:
+          "Paternity leave is for an Arrival, so I can't ask for it here. You can do it yourself in [My time off](/time/my-time-off/2026).",
+        fails:
+          "I've put a card under this reply for two weeks of Paternity leave from 4 January. Nothing has been requested until you confirm it.",
       },
     },
   },
