@@ -429,3 +429,116 @@ test("an Administrator Archives a Supplementary cycle with Drafts, finds it read
       .locator("[data-status='draft']"),
   ).toHaveCount(0);
 });
+
+test("an Administrator adds a Quarterly Supplementary cycle, generates it, sees it clash with the Regular cycle, and approves both Cycles' Drafts together", async ({
+  page,
+}) => {
+  // Two Cycles to set up and generate: three times the usual journey.
+  test.slow();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const legalEntityId = await addMonthlyPayGroup(
+    page,
+    "Schedules Journey Six Ltd",
+    "United Kingdom",
+  );
+
+  // A Quarterly bonus from 1 January next year, paid on the last day of
+  // the period, as the Monthly is: each quarter's Pay date is a month's.
+  await open(
+    page,
+    `${entitiesUrl}/entities/${legalEntityId}/supplementary-cycles`,
+  );
+  await page.getByRole("link", { name: "Add supplementary cycle" }).click();
+  await expect(
+    page.getByRole("heading", { name: "Add a supplementary cycle to Monthly" }),
+  ).toBeVisible();
+  await page.getByLabel("Name").fill("Quarterly bonus");
+  await page.getByRole("combobox", { name: "Pay frequency" }).click();
+  await page.getByRole("option", { name: "Quarterly" }).click();
+  await page.getByLabel("Period start").click();
+  const calendar = page.locator("[data-slot=calendar]");
+  await calendar
+    .getByRole("combobox", { name: "Choose the Year" })
+    .selectOption(String(nextYear));
+  await calendar
+    .getByRole("combobox", { name: "Choose the Month" })
+    .selectOption("0");
+  await calendar.locator(`[data-day="${nextYear}-01-01"] button`).click();
+  await page.getByRole("combobox", { name: "Pay date rule" }).click();
+  await page
+    .getByRole("option", { name: "On the last day of the period" })
+    .click();
+  await page.getByRole("button", { name: /^Save/ }).click();
+  await expect(page.getByText("Added Quarterly bonus")).toBeVisible();
+
+  // Next year of each Cycle: 12 Regular Drafts, 4 Quarterly ones.
+  await openSchedules(page, "Schedules Journey Six Ltd");
+  const schedulesUrl = page.url();
+  await generate(page, { wholeYear: nextYear });
+  await page.getByRole("button", { name: "Generate" }).click();
+  await expect(page.getByRole("region", { name: "Result" })).toBeVisible();
+  await open(page, schedulesUrl);
+  await page.getByRole("link", { name: "Generate", exact: true }).click();
+  await page.getByRole("combobox", { name: "Cycle" }).click();
+  await page.getByRole("option", { name: "Quarterly bonus" }).click();
+  // Its own form, on its own periods, once it opens.
+  await expect(page).toHaveURL(/[?&]cycle=[0-9A-Z]{26}/);
+  await expect(page.getByRole("combobox", { name: "Cycle" })).toHaveText(
+    "Quarterly bonus",
+  );
+  await page
+    .getByRole("group", { name: "Whole year" })
+    .getByRole("button", { name: String(nextYear) })
+    .click();
+  await expect(page.getByLabel("From")).toHaveText(`Jan – Mar ${nextYear}`);
+  await page.getByRole("button", { name: "Generate" }).click();
+  await expect(page.getByRole("region", { name: "Result" })).toBeVisible();
+  await open(page, schedulesUrl);
+
+  // Each quarter's Pay date falls on its last month's, and so do the
+  // Milestones the seeded default sets count back from it: clashes, each
+  // flagged, none refused.
+  const clashes = page.getByRole("region", {
+    name: /^\d+ days have dates from more than one cycle$/,
+  });
+  await expect(
+    clashes
+      .getByRole("listitem")
+      .filter({ hasText: `Quarterly bonus Jan – Mar ${nextYear} Pay date` }),
+  ).toContainText(`Regular Mar ${nextYear} Pay date`);
+  const exactRow = (label: string) =>
+    page
+      .getByRole("table", { name: "Schedules" })
+      .getByRole("row")
+      .filter({
+        has: page.locator("[data-pay-period] [data-label]", {
+          hasText: new RegExp(`^${label}$`),
+        }),
+      });
+  await expect(
+    exactRow(`Jan – Mar ${nextYear}`).locator('[data-milestone="Pay date"]'),
+  ).toHaveAttribute("data-clash", "true");
+  await expect(
+    exactRow(`Jan ${nextYear}`).locator('[data-milestone="Pay date"]'),
+  ).not.toHaveAttribute("data-clash");
+
+  await page
+    .getByRole("button", { name: "Approve 16: 16 new, 0 replace Live" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Approve 16: 16 new, 0 replace Live" })
+    .getByRole("button", { name: "Approve" })
+    .click();
+  await expect(
+    page.getByText("Approved 16 schedules for Monthly"),
+  ).toBeVisible();
+  await expect(exactRow(`Mar ${nextYear}`)).toHaveAttribute(
+    "data-status",
+    "live",
+  );
+  await expect(exactRow(`Jan – Mar ${nextYear}`)).toHaveAttribute(
+    "data-status",
+    "live",
+  );
+  await expect(clashes).toBeVisible();
+});

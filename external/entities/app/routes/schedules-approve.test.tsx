@@ -1,7 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
-import { fireEvent, screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Country } from "@poc/ui/lib/countries";
@@ -52,6 +52,18 @@ async function row(label: string) {
     selector: "[data-pay-period] *, [data-pay-period]",
   });
   return cell.closest("tr")!;
+}
+
+/**
+ * Waits for the row labelled `label` to show `status`, once an approval or
+ * discard has revalidated the page: as long as a `findBy…` waits
+ * (vitest.setup.ts), where `expect.poll`'s 1 s falls short of the action
+ * and loaders against Postgres while the test files run side by side.
+ */
+async function untilStatus(label: string, status: string) {
+  await waitFor(async () =>
+    expect((await row(label)).dataset.status).toBe(status),
+  );
 }
 
 /** Each row's text, cell by cell, below the headings, but months'. */
@@ -185,9 +197,7 @@ describe("approving Drafts from the Schedules tab", () => {
     expect(dialog).not.toHaveTextContent("Jan 2027");
     fireEvent.click(within(dialog).getByRole("button", { name: "Approve" }));
 
-    await expect
-      .poll(async () => (await row("Dec 2026")).dataset.status)
-      .toBe("live");
+    await untilStatus("Dec 2026", "live");
     expect((await row("Jan 2027")).dataset.status).toBe("live");
     expect((await row("Feb 2027")).dataset.status).toBe("draft");
     expect(
@@ -421,15 +431,91 @@ describe("Out of date Drafts, and discarding Drafts", () => {
       await screen.findByRole("switch", { name: "Periods without a schedule" }),
     );
 
-    await expect
-      .poll(async () => (await row("Dec 2026")).dataset.status)
-      .toBe("none");
+    await untilStatus("Dec 2026", "none");
     expect((await row("Jan 2027")).dataset.status).toBe("none");
     expect((await row("Feb 2027")).dataset.status).toBe("draft");
     expect((await row("Mar 2027")).dataset.status).toBe("none");
     expect(
       (await data.listSchedules(payGroupId)).map(({ first }) => first),
     ).toEqual(["2027-02-01"]);
+  });
+
+  /** The view switch's button `name`. */
+  const viewButton = async (name: string) =>
+    within(within(await pane()).getByRole("group", { name: "View" })).getByRole(
+      "button",
+      { name },
+    );
+
+  /** The tones of the Month calendar's chips on day `label`. */
+  const tonesOn = async (label: string) =>
+    within(within(await pane()).getByRole("group", { name: label }))
+      .queryAllByRole("button")
+      .flatMap((button) => button.dataset.tone ?? []);
+
+  it("stays on Month, on the month shown, after approving from it", async () => {
+    const { payGroupId } = await fourDrafts("RO");
+    renderAt(`/schedules/${payGroupId}`, data);
+    await row("Dec 2026");
+
+    fireEvent.click(await viewButton("Month"));
+    fireEvent.click(
+      within(await pane()).getByRole("button", { name: "Next month" }),
+    );
+    expect(await tonesOn("Fri 29 Jan 2027")).toEqual(["draft"]);
+    fireEvent.click(
+      await within(await pane()).findByRole("button", {
+        name: "Approve 4: 4 new, 0 replace Live",
+      }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Approve",
+      }),
+    );
+
+    await waitFor(async () =>
+      expect(await tonesOn("Fri 29 Jan 2027")).toEqual(["live"]),
+    );
+    expect(await viewButton("Month")).toHaveAttribute("aria-pressed", "true");
+    expect(
+      within(await pane()).getByRole("heading", { name: "January 2027" }),
+    ).toBeInTheDocument();
+  });
+
+  it("stays on Year, on the year shown, after discarding from it", async () => {
+    const { payGroupId } = await fourDrafts("BG");
+    renderAt(`/schedules/${payGroupId}`, data);
+    await row("Dec 2026");
+
+    fireEvent.click(await viewButton("Year"));
+    const years = () =>
+      within(
+        within(
+          screen.getByRole("region", { name: "Selected pay group" }),
+        ).getByRole("group", { name: "Year" }),
+      );
+    fireEvent.click(years().getByRole("button", { name: "2027" }));
+    const payDay = async () =>
+      within(await pane()).getByRole("button", { name: "Fri 29 Jan 2027" });
+    expect(await payDay()).toHaveAttribute("data-mark", "pay-date");
+    fireEvent.click(
+      await within(await pane()).findByRole("button", { name: "Discard 4" }),
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole("dialog", { name: "Discard 4 drafts?" }),
+      ).getByRole("button", { name: "Discard" }),
+    );
+
+    await waitFor(async () =>
+      expect(await payDay()).not.toHaveAttribute("data-mark"),
+    );
+    expect(await viewButton("Year")).toHaveAttribute("aria-pressed", "true");
+    expect(years().getByRole("button", { name: "2027" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
   });
 
   it("counts each Pay group's Drafts and Out of date ones in the list", async () => {
@@ -492,9 +578,7 @@ describe("approving Drafts across Cycles", () => {
       }),
     );
 
-    await expect
-      .poll(async () => (await row("Oct – Dec 2026")).dataset.status)
-      .toBe("live");
+    await untilStatus("Oct – Dec 2026", "live");
     expect((await row("Dec 2026")).dataset.status).toBe("live");
     expect((await row("Jan 2027")).dataset.status).toBe("live");
     expect((await row("Jan – Mar 2027")).dataset.status).toBe("draft");

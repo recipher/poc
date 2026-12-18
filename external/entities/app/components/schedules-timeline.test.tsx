@@ -205,4 +205,23 @@ describe("TimelineRow", () => {
     expect(row).toHaveAttribute("data-focused");
     expect(row).toHaveClass("ring-2");
   });
+
+  it("marks the chips on a day with dates from more than one Cycle, saying so in their tooltips", async () => {
+    const [row] = renderRow(replacing, {
+      clashes: new Set(["2026-12-25", "2026-12-29"]),
+    });
+    const chip = (name: string) =>
+      row!.querySelector(`[data-milestone="${name}"]`)!;
+
+    expect(chip("Cutoff")).toHaveAttribute("data-clash");
+    expect(chip("Cutoff").querySelector("[data-clash-mark]")).not.toBeNull();
+    // Only its landed date counts, not the Live one it replaces.
+    expect(chip("Funding")).not.toHaveAttribute("data-clash");
+    expect(chip("Pay date")).not.toHaveAttribute("data-clash");
+    expect(
+      await tooltipOf(
+        chip("Cutoff").querySelector("[data-slot=tooltip-trigger]")!,
+      ),
+    ).toBe("Dates from more than one cycle on this day");
+  });
 });
