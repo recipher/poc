@@ -104,6 +104,37 @@ Once per AWS account, before a stage's first deploy with the Assistant (its depl
   - $50 on all Assistant spend: filter on tag `poc:assistant`, values `haiku` and `sonnet`;
   - $10 on the Haiku profile: filter on tag `poc:assistant`, value `haiku`.
 
+## Erasing a User
+
+When a User asks to be erased, `npm run erase` deletes everything the Assistant holds of theirs, for good (`eraseUser` in `src/server/erase.ts`, run by `scripts/erase.ts`):
+
+- **What they own**: every Conversation, with its messages and tool calls, their Daily limit counters and their in-flight marker.
+- **What they sent as an Impersonator**, in other Users' Conversations: each message with their `sub` as its `impersonatorSub`, every reply to it (the failed one too, where it was tried again) and those replies' tool calls. The rest of the Conversation stays, with no placeholder.
+- **A Conversation they began as an Impersonator** was titled from their message, so it's titled again from the first message left. One left with no message is deleted whole.
+
+Their messages as an Impersonator are found by scanning the whole table, as no index runs from an Impersonator to their messages. The Shell may not scan, so the script runs with your own AWS credentials, which must allow `dynamodb:Scan`, `Query`, `GetItem`, `UpdateItem` and `BatchWriteItem` on the table. It reads every item once: fine by hand, on request.
+
+A stored item carrying a deleted reply's id as its `replyId` goes with that reply, so whatever a reply keeps beside it must carry it, as a tool call does.
+
+Run it from the repository's root, once for each stage the User has used:
+
+1. **Find the User's `sub`** in Auth0, as `user_id` (`auth0|64f0c1…`): the table is keyed by it, never by an email ([ADR 0040](../../docs/adr/0040-the-shell-keeps-conversations-in-dynamodb-keyed-by-the-auth0-user-id.md)), and the script refuses anything that isn't one. Take it before the User is deleted from Auth0. A User who signs in more than one way has a `sub` for each: erase each.
+2. **Check they can no longer sign in**, blocked or deleted in Auth0, so no message of theirs arrives after it runs.
+3. **Find the stage's table**, the Shell's `ASSISTANT_TABLE`. Its name holds the stage and `AssistantTable`:
+   ```sh
+   aws dynamodb list-tables --region eu-west-2 \
+     --query "TableNames[?contains(@, '-<stage>-AssistantTable')]"
+   ```
+4. **Erase**, with credentials for that stage's account, quoting the `sub` for its `|`:
+   ```sh
+   AWS_REGION=eu-west-2 npm run erase -w @poc/assistant -- '<sub>' --table <table>
+   ```
+   It names the User and the table and asks you to type `erase` first (`--yes` doesn't), then says how many Conversations, Daily limit counters, Impersonator messages, replies and tool calls it deleted.
+5. **Run it again** and see every count at 0. It's safe to: it deletes whatever a stopped run, or a reply that was still running, left.
+6. **Tell whoever asked when the backups run out.** On `qa` and production, point-in-time recovery keeps deleted items for up to 35 days more, restorable only as a new table: nothing can take them out sooner, and nobody restores them. The erasure is complete 35 days after the run. A personal stage has no point-in-time recovery, so there it's complete at once.
+
+Locally, against DynamoDB Local, add `--endpoint http://localhost:8100`.
+
 ## Things the code won't tell you
 
 - **While it looks things up** the panel shows one status line in the reply, "Looking in Worker…", set by each `lookup` event in place of the last and gone at the first text; the pill reads the same, then "Replying…". One polite live region, outside the panel so it speaks while minimised too, announces each lookup, and focus never moves. Under a finished reply a muted line names its Apps in alphabetical order: "From Account and Worker".

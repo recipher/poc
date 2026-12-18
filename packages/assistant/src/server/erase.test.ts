@@ -1,0 +1,281 @@
+import { DYNAMODB_ENDPOINT } from "@poc/db/local/constants";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+
+import { localTable } from "../testing/index.ts";
+import { dynamoClient } from "./client.ts";
+import { eraseUser } from "./erase.ts";
+import type { AssistantMessage, StoredToolCall, UserMessage } from "./store.ts";
+
+const { store, tableName, ready } = localTable();
+beforeAll(() => ready);
+
+const client = dynamoClient(DYNAMODB_ENDPOINT);
+afterAll(() => {
+  client.destroy();
+});
+
+const erase = (userSub: string) => eraseUser(client, tableName, userSub);
+
+/** Ids that sort in the order made, as the routes' ULIDs do. */
+let made = 0;
+const nextId = () => `01J${String(++made).padStart(23, "0")}`;
+
+const created = "2026-12-01T10:00:00.000Z";
+const day = "2026-12-01";
+const later = new Date("2026-12-02T00:00:00.000Z");
+
+/** A new Conversation of `userSub`'s, with no messages yet; its id. */
+async function conversation(userSub: string, title = "Hello") {
+  const id = nextId();
+  await store.createConversation({
+    id,
+    userSub,
+    title,
+    created,
+    updated: created,
+  });
+  return id;
+}
+
+/** `owner`'s message `text` in their Conversation, sent by `impersonatorSub` if given. */
+async function said(
+  owner: string,
+  conversationId: string,
+  text: string,
+  impersonatorSub?: string,
+) {
+  const message: UserMessage = {
+    id: nextId(),
+    role: "user",
+    text,
+    created,
+    app: "worker",
+    location: "/workers",
+    pageTitle: "Workers",
+    ...(impersonatorSub && { impersonatorSub }),
+  };
+  expect(await store.addMessage(owner, conversationId, message)).toBe(true);
+  return message.id;
+}
+
+/** A reply `text` in `owner`'s Conversation, with `calls` tool calls; its id. */
+async function replied(
+  owner: string,
+  conversationId: string,
+  text: string,
+  { calls = 0, endReason = "complete" as AssistantMessage["endReason"] } = {},
+) {
+  const id = nextId();
+  for (let turn = 0; turn < calls; turn++) {
+    const call: StoredToolCall = {
+      id: nextId(),
+      replyId: id,
+      turn,
+      callId: `call-${turn}-0`,
+      app: "worker",
+      tool: "find_workers",
+      input: { name: text },
+      answer: { result: { workers: [] } },
+      fetched: created,
+    };
+    await store.addToolCall(conversationId, call);
+  }
+  const reply: AssistantMessage = {
+    id,
+    role: "assistant",
+    text,
+    created,
+    modelId: "fake",
+    usage: { input: 1, output: 1, cacheWrite: 0, cacheRead: 0 },
+    endReason,
+    ...(calls > 0 && { apps: ["worker"] }),
+  };
+  expect(await store.addMessage(owner, conversationId, reply)).toBe(true);
+  return id;
+}
+
+const texts = async (conversationId: string) =>
+  (await store.messages(conversationId)).map(({ text }) => text);
+const callsFor = async (conversationId: string) =>
+  (await store.toolCalls(conversationId)).map(({ replyId }) => replyId);
+
+describe("erasing a User", () => {
+  it("deletes every Conversation they own, with its messages and tool calls, and their Daily limit counters", async () => {
+    const erin = "auth0|erin-1";
+    const bob = "auth0|bob-1";
+    // The first holds more than one batch of deletes takes.
+    const erins: string[] = [];
+    for (let index = 0; index < 3; index++) {
+      const id = await conversation(erin);
+      await said(erin, id, "Who works at Brightside?");
+      await replied(erin, id, "Nobody.", { calls: index === 0 ? 30 : 1 });
+      erins.push(id);
+    }
+    await store.addDailySpend(erin, day, 0.2, later);
+    await store.addDailySpend(erin, "2026-11-30", 0.1, later);
+    await store.startReply(
+      erin,
+      { conversationId: erins[0]!, replyId: "reply-1", expires: later },
+      new Date(created),
+    );
+
+    const bobs = await conversation(bob);
+    await said(bob, bobs, "Hi");
+    const bobsReply = await replied(bob, bobs, "Hello Bob.", { calls: 1 });
+    await store.addDailySpend(bob, day, 0.05, later);
+
+    const erased = await erase(erin);
+
+    expect(erased).toMatchObject({ conversations: 3, dailyLimitCounters: 2 });
+    expect(await store.listConversations(erin)).toEqual([]);
+    for (const id of erins) {
+      expect(await store.findConversation(erin, id)).toBeUndefined();
+      expect(await texts(id)).toEqual([]);
+      expect(await callsFor(id)).toEqual([]);
+    }
+    expect(await store.dailySpend(erin, day)).toBe(0);
+    expect(await store.dailySpend(erin, "2026-11-30")).toBe(0);
+    expect(await store.replying(erin, new Date(created))).toBeUndefined();
+
+    expect(await store.listConversations(bob)).toHaveLength(1);
+    expect(await texts(bobs)).toEqual(["Hi", "Hello Bob."]);
+    expect(await callsFor(bobs)).toEqual([bobsReply]);
+    expect(await store.dailySpend(bob, day)).toBe(0.05);
+  });
+
+  it("deletes each message they sent as an Impersonator in another User's Conversation, with the reply to it and its tool calls, and leaves the rest", async () => {
+    const ivy = "auth0|ivy-2";
+    const bob = "auth0|bob-2";
+    const id = await conversation(bob, "Who is on leave?");
+    await said(bob, id, "Who is on leave?");
+    const bobsReply = await replied(bob, id, "Dana is.", { calls: 2 });
+    await said(bob, id, "Show me Dana's payslip", ivy);
+    await replied(bob, id, "Here it is.", { calls: 3 });
+    await said(bob, id, "And her manager?", ivy);
+    await replied(bob, id, "Sam.");
+    await said(bob, id, "Thanks");
+    const lastReply = await replied(bob, id, "Any time.", { calls: 1 });
+
+    const erased = await erase(ivy);
+
+    expect(erased).toMatchObject({
+      conversations: 0,
+      impersonatorMessages: 2,
+      impersonatorReplies: 2,
+      impersonatorReplyItems: 3,
+      impersonatedConversations: 1,
+      emptiedConversations: 0,
+    });
+    expect(await texts(id)).toEqual([
+      "Who is on leave?",
+      "Dana is.",
+      "Thanks",
+      "Any time.",
+    ]);
+    expect(await callsFor(id)).toEqual([bobsReply, bobsReply, lastReply]);
+    expect(await store.findConversation(bob, id)).toMatchObject({
+      title: "Who is on leave?",
+    });
+  });
+
+  it("deletes every reply to their message, when it was tried again", async () => {
+    const ivy = "auth0|ivy-3";
+    const bob = "auth0|bob-3";
+    const id = await conversation(bob);
+    await said(bob, id, "Hello");
+    await replied(bob, id, "Hello Bob.");
+    await said(bob, id, "Find Dana", ivy);
+    await replied(bob, id, "Looking", { calls: 1, endReason: "failed" });
+    await replied(bob, id, "Dana is in Leeds.", { calls: 1 });
+
+    expect(await erase(ivy)).toMatchObject({
+      impersonatorMessages: 1,
+      impersonatorReplies: 2,
+      impersonatorReplyItems: 2,
+    });
+
+    expect(await texts(id)).toEqual(["Hello", "Hello Bob."]);
+    expect(await callsFor(id)).toEqual([]);
+  });
+
+  it("leaves what another Impersonator sent, and what the User sent themselves", async () => {
+    const ivy = "auth0|ivy-4";
+    const ian = "auth0|ian-4";
+    const bob = "auth0|bob-4";
+    const id = await conversation(bob);
+    await said(bob, id, "From Ian", ian);
+    const iansReply = await replied(bob, id, "To Ian.", { calls: 1 });
+    await said(bob, id, "From Ivy", ivy);
+    await replied(bob, id, "To Ivy.", { calls: 1 });
+
+    await erase(ivy);
+
+    expect(await texts(id)).toEqual(["From Ian", "To Ian."]);
+    expect(await callsFor(id)).toEqual([iansReply]);
+    expect((await store.messages(id))[0]).toMatchObject({
+      impersonatorSub: ian,
+    });
+  });
+
+  it("titles a Conversation they began from the first message left", async () => {
+    const ivy = "auth0|ivy-5";
+    const bob = "auth0|bob-5";
+    const id = await conversation(bob, "Ivy's question about Dana");
+    await said(bob, id, "Ivy's question about Dana", ivy);
+    await replied(bob, id, "An answer.");
+    await said(
+      bob,
+      id,
+      "  Bob's own question, which runs on for longer than a title may be  ",
+    );
+    await replied(bob, id, "Another.");
+
+    await erase(ivy);
+
+    expect(await store.findConversation(bob, id)).toMatchObject({
+      title: "Bob's own question, which runs on for longer tha",
+    });
+    expect(await store.listConversations(bob)).toHaveLength(1);
+  });
+
+  it("deletes a Conversation left with no message", async () => {
+    const ivy = "auth0|ivy-6";
+    const bob = "auth0|bob-6";
+    const id = await conversation(bob, "Only Ivy's");
+    await said(bob, id, "Only Ivy's", ivy);
+    await replied(bob, id, "Yes.", { calls: 1 });
+    const other = await conversation(bob, "Bob's");
+    await said(bob, other, "Bob's");
+
+    expect(await erase(ivy)).toMatchObject({ emptiedConversations: 1 });
+
+    expect(await store.findConversation(bob, id)).toBeUndefined();
+    expect(await callsFor(id)).toEqual([]);
+    expect((await store.listConversations(bob)).map(({ id }) => id)).toEqual([
+      other,
+    ]);
+  });
+
+  it("finds nothing more when run again", async () => {
+    const ivy = "auth0|ivy-7";
+    const bob = "auth0|bob-7";
+    const own = await conversation(ivy);
+    await said(ivy, own, "Mine");
+    const id = await conversation(bob);
+    await said(bob, id, "Bob's");
+    await said(bob, id, "Ivy's", ivy);
+
+    await erase(ivy);
+
+    expect(await erase(ivy)).toEqual({
+      conversations: 0,
+      dailyLimitCounters: 0,
+      impersonatorMessages: 0,
+      impersonatorReplies: 0,
+      impersonatorReplyItems: 0,
+      impersonatedConversations: 0,
+      emptiedConversations: 0,
+    });
+    expect(await texts(id)).toEqual(["Bob's"]);
+  });
+});
