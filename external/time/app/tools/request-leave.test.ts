@@ -216,6 +216,8 @@ beforeAll(async () => {
   });
 });
 
+const twoDays = { firstDay: "2026-07-07", lastDay: "2026-07-08" };
+
 describe("request_leave, proposing", () => {
   it("says what it would ask for, in Time's words, with what it leaves, and writes nothing", async () => {
     const worker = aWorker();
@@ -435,6 +437,19 @@ describe("request_leave, proposing", () => {
       ).reason,
     ).toBe("invalid_input");
   });
+
+  it("tells the model where an id comes from when it sends a Type's name for its id", async () => {
+    const worker = aWorker();
+
+    expect(
+      await refusalOf(proposed(worker, { typeId: "Annual leave", ...twoDays })),
+    ).toEqual({
+      reason: "invalid_input",
+      message: expect.stringMatching(
+        /typeId[^]*\nAn id comes from the result of a find tool, never from a name: look the record up first, then send its id\.$/,
+      ),
+    });
+  });
 });
 
 /** What `ran` answered, of a call that gave a result. */
@@ -456,8 +471,6 @@ const shapeOf = (value: unknown, ...ids: string[]) =>
       ),
     ),
   ) as unknown;
-
-const twoDays = { firstDay: "2026-07-07", lastDay: "2026-07-08" };
 
 describe("request_leave, doing", () => {
   it("adds the Leave as the form does, by the User, with the same History and Event, and links to it in My time off", async () => {
