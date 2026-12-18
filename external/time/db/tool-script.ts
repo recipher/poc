@@ -3,7 +3,8 @@
 // has the command). It reads the local `time` database as `time_app` and
 // asks the local OpenFGA's `dev` store, so it needs `npm run db:dev` here
 // and the platform's `npm run fga:dev` to have run. Today is `TIME_TODAY`
-// when it's set, as a dev server's. It writes no Events.
+// when it's set, as a dev server's. `request_leave --step do` really adds
+// the Leave to the local database, and its Event goes nowhere.
 import { fileURLToPath } from "node:url";
 
 import { createDb } from "@poc/db";
@@ -48,7 +49,7 @@ try {
       asker,
       today: localTodayOf(),
       time: createTimeData(db),
-      // Tools only read: nothing is published.
+      // Nothing is published: what a Tool that acts announces is dropped.
       policies: createPoliciesData(db, user, memoryPublisher()),
       timeOff: createTimeOffData(db, user, memoryPublisher()),
     }),
