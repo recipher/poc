@@ -6,7 +6,7 @@
 // record of one of those Accounts' EOR workers (ADR 0064), while Entities'
 // Copy of Workers holds one there. Each throws `FgaUnavailable` when FGA
 // doesn't answer, never a "no".
-import { type Asker, platform, type Viewable } from "@poc/fga";
+import { type AskOptions, type Asker, platform, type Viewable } from "@poc/fga";
 
 import type { PayGroup } from "../lib/pay-groups.ts";
 import type {
@@ -15,9 +15,12 @@ import type {
   EntitiesData,
 } from "./legal-entities.server.ts";
 
-/** Whether `asker`'s User is an Administrator: `administrator` on `platform:poc`. */
-const isAdministrator = (asker: Asker) =>
-  asker.check(platform, "administrator");
+/**
+ * Whether `asker`'s User is an Administrator: `administrator` on
+ * `platform:poc`. Pass `{ mutation: true }` before a write.
+ */
+export const isAdministratorAs = (asker: Asker, options?: AskOptions) =>
+  asker.check(platform, "administrator", options);
 
 /**
  * Whether `asker`'s User may view a Legal Entity belonging to the Account
@@ -29,7 +32,7 @@ export async function legalEntitiesViewableOf(
   asker: Asker,
   accountId: string | null,
 ): Promise<boolean> {
-  if (await isAdministrator(asker)) return true;
+  if (await isAdministratorAs(asker)) return true;
   return (
     accountId !== null &&
     (await asker.check(`account:${accountId}`, "can_view_legal_entities"))
@@ -68,7 +71,7 @@ export async function legalEntityViewAs(
       ? { employerOfRecord: false }
       : undefined;
   }
-  if (await isAdministrator(asker)) return { employerOfRecord: false };
+  if (await isAdministratorAs(asker)) return { employerOfRecord: false };
   const viewable = await entities.viewableAccounts(asker);
   // Only an Administrator sees every Account, and they've been let in.
   if (viewable === "all") return undefined;
@@ -133,7 +136,7 @@ export async function workersViewableOf(
   asker: Asker,
   accountIds: readonly (string | null)[],
 ): Promise<(accountId: string | null) => boolean> {
-  if (await isAdministrator(asker)) return () => true;
+  if (await isAdministratorAs(asker)) return () => true;
   const distinct = [
     ...new Set(accountIds.filter((id): id is string => id !== null)),
   ];

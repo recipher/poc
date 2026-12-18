@@ -1,6 +1,7 @@
 // What a Legal Entity's Workers tab and the Assistant's `find_paid_workers`
-// read from Entities' Copy of Workers (ADR 0064). Only for showing Workers: Entities never refuses a change, or
-// decides who is Misassigned, by it (ADR 0061).
+// read from Entities' Copy of Workers (ADR 0064). Only for showing Workers:
+// Entities never refuses a change, or decides who is Misassigned, by it
+// (ADR 0061).
 import { offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
 import type { Viewable } from "@poc/fga";
 import { expressionBuilder, sql, type Kysely } from "kysely";
@@ -40,7 +41,9 @@ export interface LegalEntityWorkers {
 
 /** Whose Workers paid are asked for: an Account's, a Legal Entity's or a Pay group's. */
 export type PaidBy =
-  { accountId: string } | { legalEntityId: string } | { payGroupId: string };
+  | { by: "account"; accountId: string }
+  | { by: "legalEntity"; legalEntityId: string }
+  | { by: "payGroup"; payGroupId: string };
 
 /** A Worker paid: one in a Pay group, with the Legal Entity that pays them. */
 export interface PaidWorker extends WorkerListing {
@@ -231,9 +234,9 @@ export function createWorkersData(db: Kysely<DB>): WorkersData {
         )
         .where(workingFor(accounts))
         .where((eb) =>
-          "payGroupId" in paidBy
+          paidBy.by === "payGroup"
             ? eb("payGroups.id", "=", paidBy.payGroupId)
-            : "legalEntityId" in paidBy
+            : paidBy.by === "legalEntity"
               ? eb("legalEntities.id", "=", paidBy.legalEntityId)
               : eb.and([
                   eb("workerCopies.accountId", "=", paidBy.accountId),

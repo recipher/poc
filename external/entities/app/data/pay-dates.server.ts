@@ -10,7 +10,7 @@ import type { PayPeriod } from "../lib/schedules/pay-periods.ts";
 import type { MoveReason } from "../lib/schedules/schedule.ts";
 
 import { movesIn } from "./schedule-moves.server.ts";
-import { listedSchedules } from "./schedule-records.server.ts";
+import { listSchedulesById } from "./schedule-records.server.ts";
 import { paysWorkersOf } from "./workers.server.ts";
 
 /**
@@ -19,7 +19,7 @@ import { paysWorkersOf } from "./workers.server.ts";
  * open Pay groups and the open Pay groups of Internal Legal Entities that
  * Entities' Copy of Workers shows have one of its Workers, not Archived:
  * its Employer of record's (ADR 0064), as the Schedules list shows them to
- * its users.
+ * its Owner and Payroll managers.
  */
 export type PaidThrough =
   { payGroupIds: readonly string[] } | { accountId: string };
@@ -120,7 +120,7 @@ export async function comingPayDatesIn(
     .execute();
   const moves = await movesIn(
     db,
-    await listedSchedules(
+    await listSchedulesById(
       db,
       rows.flatMap((row) =>
         row.gapAlone === row.landed ? [] : [row.scheduleId],

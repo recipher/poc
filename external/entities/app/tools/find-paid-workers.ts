@@ -7,7 +7,7 @@ import type { EntitiesToolContext } from "./context.server.ts";
 import { paidByAs, paidByFields, workersSeenIn } from "./paid-by.ts";
 
 /** What every result says it is, then what it covers, by whose it is. */
-const paid =
+const workersPaidNote =
   "These are Workers paid: the Workers in a Pay group. A Worker with no Pay group is missing, so call them Workers paid, never an Account's Workers.";
 const coverage = {
   all: "This covers every Worker paid.",
@@ -78,7 +78,7 @@ export const findPaidWorkers = defineTool({
       found.workers.map(({ account }) => account?.id ?? null),
     );
     return {
-      note: `${paid} ${coverage[paidBy.viewable === "all" ? "all" : "visible"]}`,
+      note: `${workersPaidNote} ${coverage[paidBy.viewable === "all" ? "all" : "visible"]}`,
       total: found.total,
       page: found.page,
       pages: found.pages,

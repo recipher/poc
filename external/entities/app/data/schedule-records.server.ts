@@ -237,7 +237,7 @@ export async function listSchedulesIn(
  * The Schedules `ids`, of any Pay group and in any state, as the grid
  * shows each: for explaining their moves.
  */
-export async function listedSchedules(
+export async function listSchedulesById(
   db: Kysely<DB>,
   ids: readonly string[],
 ): Promise<ListedSchedule[]> {

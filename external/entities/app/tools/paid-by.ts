@@ -6,6 +6,7 @@ import {
   type LegalEntityView,
   legalEntityViewAs,
 } from "../data/legal-entity-access.server.ts";
+import type { PaidBy } from "../data/workers.server.ts";
 import type { EntitiesToolContext } from "./context.server.ts";
 import { recordId } from "./record-id.ts";
 
@@ -34,9 +35,8 @@ type PaidByInput = z.infer<z.ZodObject<typeof paidByFields>>;
  * Administrator), and, of a Legal Entity or a Pay group, how they see it.
  */
 export type PaidByView = { viewable: Viewable } & (
-  | { by: "account"; accountId: string }
-  | { by: "legalEntity"; legalEntityId: string; view: LegalEntityView }
-  | { by: "payGroup"; payGroupId: string; view: LegalEntityView }
+  | Extract<PaidBy, { by: "account" }>
+  | (Exclude<PaidBy, { by: "account" }> & { view: LegalEntityView })
 );
 
 /**
