@@ -1,6 +1,7 @@
 // Supplementary cycles (ADR 0089): a Pay group's named patterns beside its
 // Regular cycle, each with a Pay frequency, Period start, Pay date rule and
 // Milestone set of its own, paid by the Pay group's own Parties.
+import { payGroupFields } from "./pay-group-checks";
 import type { PayDateStructure } from "./pay-groups";
 
 /** A Supplementary cycle, as the pages show it. */
@@ -44,3 +45,11 @@ export function supplementaryCycleNameTaken(
 ) {
   return `${payGroupName} already has a cycle called ${holder.name}${holder.archived ? " (archived)" : ""}`;
 }
+
+/**
+ * The fields the Supplementary cycle form submits, in its order: a Pay
+ * group's, but its Payroll provider, as its Pay group's Parties pay it.
+ */
+export const supplementaryCycleFields = payGroupFields.filter(
+  (field) => field !== "payGroupPayrollProviderId",
+);

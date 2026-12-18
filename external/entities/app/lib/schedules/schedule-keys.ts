@@ -72,7 +72,8 @@ export function scheduleKeyOf(
 ): ScheduleKey | undefined {
   const [group, ...rest] = recordId.split("/");
   if (group !== payGroupId) return undefined;
-  if (rest.length === 1) return { cycle: regularCycleOf(group), first: rest[0]! };
+  if (rest.length === 1)
+    return { cycle: regularCycleOf(group), first: rest[0]! };
   if (rest.length === 2) {
     return {
       cycle: supplementaryCycleKeyOf(group, rest[0]!),
@@ -91,4 +92,6 @@ export const cycleKeyFrom = (
   payGroupId: string,
   value: string | null | undefined,
 ): CycleKey =>
-  value ? supplementaryCycleKeyOf(payGroupId, value) : regularCycleOf(payGroupId);
+  value
+    ? supplementaryCycleKeyOf(payGroupId, value)
+    : regularCycleOf(payGroupId);

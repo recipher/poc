@@ -124,21 +124,19 @@ export async function listGenerationsIn(
   // transaction, do.
   const draftedSoFar = new Map<string, number>();
   const generatedOf = new Map(
-    [...generations]
-      .reverse()
-      .map(({ id, supplementaryCycleId, outcomes }) => {
-        const generated = new Map<string, number>();
-        for (const { first, kind } of outcomes) {
-          const key = recordIdOf(supplementaryCycleId, first);
-          if (kind === "drafted") {
-            draftedSoFar.set(key, (draftedSoFar.get(key) ?? 0) + 1);
-          }
-          if (kind === "drafted" || kind === "kept") {
-            generated.set(first, draftedSoFar.get(key) ?? 0);
-          }
+    [...generations].reverse().map(({ id, supplementaryCycleId, outcomes }) => {
+      const generated = new Map<string, number>();
+      for (const { first, kind } of outcomes) {
+        const key = recordIdOf(supplementaryCycleId, first);
+        if (kind === "drafted") {
+          draftedSoFar.set(key, (draftedSoFar.get(key) ?? 0) + 1);
         }
-        return [id, generated];
-      }),
+        if (kind === "drafted" || kind === "kept") {
+          generated.set(first, draftedSoFar.get(key) ?? 0);
+        }
+      }
+      return [id, generated];
+    }),
   );
 
   return generations.map(

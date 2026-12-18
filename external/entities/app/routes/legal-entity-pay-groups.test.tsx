@@ -102,19 +102,21 @@ describe("/entities/:id, its Pay groups", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
+      "Supplementary cycles",
       "Workers",
       "Holidays",
       "Changes",
     ]);
     expect(tabs[0]).toHaveAttribute("href", `/entities/${id}?q=payroll`);
     expect(tabs[0]).toHaveAttribute("aria-current", "page");
-    expect(tabs[3]).toHaveAttribute(
+    expect(tabs[4]).toHaveAttribute(
       "href",
       `/entities/${id}/changes?q=payroll`,
     );
     expect(tabs[1]).not.toHaveAttribute("aria-current");
     expect(tabs[2]).not.toHaveAttribute("aria-current");
     expect(tabs[3]).not.toHaveAttribute("aria-current");
+    expect(tabs[4]).not.toHaveAttribute("aria-current");
   });
 
   it("lists each one's name and its Pay frequency and rule in words, open ones first, then Archived ones with a badge", async () => {
@@ -302,6 +304,42 @@ describe("/entities/:id, its Pay groups", () => {
         (row) => row.querySelector("[data-pay-group-name]")!.textContent,
       ),
     ).toEqual(["Monthly"]);
+  });
+
+  it("counts each one's open Supplementary cycles, linking to them on their tab, keeping the list's search", async () => {
+    const id = await addLegalEntity();
+    const monthly = await addPayGroup(id, "Monthly");
+    await addPayGroup(id, "Weekly");
+    const cycleOf = (name: string) =>
+      data.addSupplementaryCycle(id, monthly, {
+        name,
+        frequency: "quarterly",
+        periodStart: "2026-01-01",
+        rule: { kind: "last-day" },
+        milestoneSetId: null,
+      });
+    await cycleOf("Quarterly bonus");
+    await cycleOf("Commission");
+    const old = await cycleOf("Old bonus");
+    if (!old.ok) throw new Error(old.failure);
+    await owner
+      .updateTable("supplementaryCycles")
+      .set({ archived: true })
+      .where("id", "=", old.value.id)
+      .execute();
+    renderAt(`/entities/${id}?q=payroll`, data);
+
+    const [monthlyRow, weeklyRow] = await rows();
+    const count = within(monthlyRow!).getByRole("link", {
+      name: "2 supplementary cycles",
+    });
+    expect(count).toHaveAttribute(
+      "href",
+      `/entities/${id}/supplementary-cycles?q=payroll#cycles-of-${monthly}`,
+    );
+    expect(
+      weeklyRow!.querySelector("[data-pay-group-supplementary-cycles]"),
+    ).toBeNull();
   });
 
   it("never shows another Legal Entity's Pay groups", async () => {

@@ -381,7 +381,9 @@ describe("/schedules/:payGroupId/generate", () => {
 
   it("offers the Regular cycle and the Pay group's open Supplementary cycles, the Regular first", async () => {
     const added = await addSchedulablePayGroup(owner, data, "PL");
-    await addSupplementaryCycle(owner, data, added, { name: "Quarterly bonus" });
+    await addSupplementaryCycle(owner, data, added, {
+      name: "Quarterly bonus",
+    });
     const { cycleId } = await addSupplementaryCycle(owner, data, added, {
       name: "Annual bonus",
       frequency: "annually",
@@ -399,7 +401,9 @@ describe("/schedules/:payGroupId/generate", () => {
 
   it("offers a Supplementary cycle's own periods, once it's chosen", async () => {
     const added = await addSchedulablePayGroup(owner, data, "PL");
-    await addSupplementaryCycle(owner, data, added, { name: "Quarterly bonus" });
+    await addSupplementaryCycle(owner, data, added, {
+      name: "Quarterly bonus",
+    });
     renderAt(`/schedules/${added.payGroupId}/generate?q=payroll`, data);
 
     await chooseCycle("Quarterly bonus", "Oct – Dec 2026");
@@ -413,14 +417,18 @@ describe("/schedules/:payGroupId/generate", () => {
     ]);
     expect(await shown("Cycle")).toBe("Quarterly bonus");
     expect(location()).toMatch(
-      new RegExp(`^/schedules/${added.payGroupId}/generate\\?q=payroll&cycle=\\w{26}$`),
+      new RegExp(
+        `^/schedules/${added.payGroupId}/generate\\?q=payroll&cycle=\\w{26}$`,
+      ),
     );
   });
 
   it("generates the chosen Supplementary cycle's Drafts, landing on its Generation, headed by the cycle", async () => {
     const added = await addSchedulablePayGroup(owner, data, "SK");
     await holdCountryYears(owner, "SK", { 2026: {}, 2027: {} });
-    await addSupplementaryCycle(owner, data, added, { name: "Quarterly bonus" });
+    await addSupplementaryCycle(owner, data, added, {
+      name: "Quarterly bonus",
+    });
     renderAt(`/schedules/${added.payGroupId}/generate`, data);
 
     await chooseCycle("Quarterly bonus", "Oct – Dec 2026");
@@ -434,14 +442,13 @@ describe("/schedules/:payGroupId/generate", () => {
       within(result)
         .getAllByRole("listitem")
         .map((item) => item.textContent),
-    ).toEqual([
-      "Oct – Dec 2026 · New · Draft",
-      "Jan – Mar 2027 · New · Draft",
-    ]);
+    ).toEqual(["Oct – Dec 2026 · New · Draft", "Jan – Mar 2027 · New · Draft"]);
     const [generation] = within(
       await within(await pane()).findByRole("list", { name: "Generations" }),
     ).getAllByRole("link", { expanded: true });
-    expect(generation).toHaveTextContent(/^Quarterly bonusOct – Dec 2026 – Jan – Mar 2027/);
+    expect(generation).toHaveTextContent(
+      /^Quarterly bonusOct – Dec 2026 – Jan – Mar 2027/,
+    );
   });
 
   it("warns before generating of what a Supplementary cycle's periods need", async () => {
@@ -450,7 +457,9 @@ describe("/schedules/:payGroupId/generate", () => {
     const { cycleId } = await addSupplementaryCycle(owner, data, added);
     renderAt(`/schedules/${added.payGroupId}/generate?cycle=${cycleId}`, data);
 
-    const note = (await form()).getByRole("note", { name: "Before generating" });
+    const note = (await form()).getByRole("note", {
+      name: "Before generating",
+    });
     expect(note).toHaveTextContent(
       "4 of these pay periods will be skipped:Entities doesn’t hold the Holidays for LT 2027",
     );

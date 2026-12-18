@@ -981,7 +981,10 @@ describe("supplementary_cycles", () => {
       { frequency: "monthly", periodStart: "2026-01-01" },
       /supplementary_cycles_period_start_check/,
     ],
-    [{ periodStart: "2026-01-02" }, /supplementary_cycles_period_start_day_check/],
+    [
+      { periodStart: "2026-01-02" },
+      /supplementary_cycles_period_start_day_check/,
+    ],
     [{ ruleKind: "days-before-end" }, /supplementary_cycles_rule_check/],
     [
       { ruleKind: "days-after-end", ruleDays: 93 },
@@ -1003,7 +1006,9 @@ describe("supplementary_cycles", () => {
 
   it("name a Milestone set that exists, or none", async () => {
     await expect(
-      insertSupplementaryCycle({ milestoneSetId: "01KJ4M8Z2B3W5Q6R7T8V9XYZZZ" }),
+      insertSupplementaryCycle({
+        milestoneSetId: "01KJ4M8Z2B3W5Q6R7T8V9XYZZZ",
+      }),
     ).rejects.toThrow(/supplementary_cycles_milestone_set_id_fkey/);
   });
 

@@ -37,10 +37,7 @@ export interface StoredSchedule {
  * `cycle`'s: its Pay group's, and its Supplementary cycle's, none for the
  * Regular cycle.
  */
-export function ofCycle(
-  table: "schedules" | "generations",
-  cycle: CycleKey,
-) {
+export function ofCycle(table: "schedules" | "generations", cycle: CycleKey) {
   const cycleId = supplementaryCycleIdOf(cycle);
   return sql<SqlBool>`${sql.ref(`${table}.payGroupId`)} = ${cycle.payGroupId} and ${sql.ref(`${table}.supplementaryCycleId`)} ${cycleId === null ? sql`is null` : sql`= ${cycleId}`}`;
 }

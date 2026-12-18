@@ -59,8 +59,8 @@ describe("two Cycles", () => {
         supplementaryCycleKeyOf("A", "Y"),
       ),
     ).toBe(false);
-    expect(sameCycle(supplementaryCycleKeyOf("A", "X"), regularCycleOf("A"))).toBe(
-      false,
-    );
+    expect(
+      sameCycle(supplementaryCycleKeyOf("A", "X"), regularCycleOf("A")),
+    ).toBe(false);
   });
 });

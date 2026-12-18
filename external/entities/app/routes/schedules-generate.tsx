@@ -82,9 +82,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   const periods = schedulablePayPeriods(structure, todayInUtc());
   return {
     // The pre-check: the periods generating would skip now, and why.
-    unmade: await entities.unmadePeriods(
-      cycleKeyFrom(payGroup.id, chosen?.id),
-    ),
+    unmade: await entities.unmadePeriods(cycleKeyFrom(payGroup.id, chosen?.id)),
     cycles: [
       { id: "", name: "Regular" },
       ...cycles.map(({ id, name }) => ({ id, name })),

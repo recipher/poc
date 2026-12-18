@@ -179,7 +179,9 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
 
     fireEvent.click(
       (
-        await within(await pane()).findAllByRole("link", { name: /^RegularDec 2026/ })
+        await within(await pane()).findAllByRole("link", {
+          name: /^RegularDec 2026/,
+        })
       )[0]!,
     );
 

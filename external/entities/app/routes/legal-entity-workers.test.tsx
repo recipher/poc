@@ -39,15 +39,16 @@ describe("/entities/:id/workers, for an Administrator", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
+      "Supplementary cycles",
       "Workers",
       "Holidays",
       "Changes",
     ]);
-    expect(tabs[1]).toHaveAttribute(
+    expect(tabs[2]).toHaveAttribute(
       "href",
       `/entities/${id}/workers?q=payroll`,
     );
-    expect(tabs[1]).toHaveAttribute("aria-current", "page");
+    expect(tabs[2]).toHaveAttribute("aria-current", "page");
   });
 
   it("lists every Worker not Archived in one of its Pay groups, by name, with their Pay group", async () => {
@@ -243,6 +244,7 @@ describe("/entities/:id/workers, for an Account's Owner", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
+      "Supplementary cycles",
       "Workers",
       "Holidays",
     ]);
@@ -280,6 +282,7 @@ describe("/entities/:id/workers, for a Payroll manager", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
+      "Supplementary cycles",
       "Workers",
       "Holidays",
     ]);

@@ -196,6 +196,72 @@ describe("/milestones/:id, its Used by tab", () => {
     ]);
   });
 
+  it("lists the open Supplementary cycles that name it, each with its Pay group and Legal Entity, linking to its row", async () => {
+    const set = await addMilestoneSet(owner, {
+      name: "Bonus quarterly",
+      frequency: "quarterly",
+    });
+    const { id, payGroup } = await addLegalEntity("Bonus Pays Ltd");
+    const cycleOf = async (name: string) => {
+      const added = await data.addSupplementaryCycle(id, payGroup, {
+        name,
+        frequency: "quarterly",
+        periodStart: "2026-01-01",
+        rule: { kind: "last-day" },
+        milestoneSetId: set,
+      });
+      if (!added.ok) throw new Error(added.failure);
+      return added.value.id;
+    };
+    const quarterly = await cycleOf("Quarterly bonus");
+    const old = await cycleOf("Old bonus");
+    await owner
+      .updateTable("supplementaryCycles")
+      .set({ archived: true })
+      .where("id", "=", old)
+      .execute();
+    renderAt(`/milestones/${set}`, data);
+
+    expect(await rowsOf("Supplementary cycles naming it")).toEqual([
+      "Quarterly bonus · Fortnightly · Bonus Pays Ltd",
+    ]);
+    expect(
+      screen.getByRole("link", { name: "Quarterly bonus" }),
+    ).toHaveAttribute(
+      "href",
+      `/entities/${id}/supplementary-cycles#supplementary-cycle-${quarterly}`,
+    );
+    expect(
+      screen.queryByText("No pay group uses this milestone set yet."),
+    ).toBeNull();
+  });
+
+  it("shows Archived Supplementary cycles too, marked Archived, with the list's Show archived", async () => {
+    const set = await addMilestoneSet(owner, {
+      name: "Archived bonus quarterly",
+      frequency: "quarterly",
+    });
+    const { id, payGroup } = await addLegalEntity("Old Bonus Ltd");
+    const added = await data.addSupplementaryCycle(id, payGroup, {
+      name: "Old bonus",
+      frequency: "quarterly",
+      periodStart: "2026-01-01",
+      rule: { kind: "last-day" },
+      milestoneSetId: set,
+    });
+    if (!added.ok) throw new Error(added.failure);
+    await owner
+      .updateTable("supplementaryCycles")
+      .set({ archived: true })
+      .where("id", "=", added.value.id)
+      .execute();
+    renderAt(`/milestones/${set}?archived`, data);
+
+    expect(await rowsOf("Supplementary cycles naming it")).toEqual([
+      "Old bonus · Fortnightly · Old Bonus LtdArchived",
+    ]);
+  });
+
   it("says when nothing uses it", async () => {
     const set = await addMilestoneSet(owner, {
       name: "Unused fortnightly",

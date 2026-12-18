@@ -90,15 +90,16 @@ describe("/entities/:id/holidays, the Holidays tab", () => {
     ).getAllByRole("link");
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       "Pay groups",
+      "Supplementary cycles",
       "Workers",
       "Holidays",
       "Changes",
     ]);
-    expect(tabs[2]).toHaveAttribute(
+    expect(tabs[3]).toHaveAttribute(
       "href",
       `/entities/${id}/holidays?q=recipher`,
     );
-    expect(tabs[2]).toHaveAttribute("aria-current", "page");
+    expect(tabs[3]).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("combobox", { name: "Year" })).toHaveTextContent(
       "2026",
     );

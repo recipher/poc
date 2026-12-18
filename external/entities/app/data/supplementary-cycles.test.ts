@@ -166,7 +166,11 @@ describe("addSupplementaryCycle", () => {
     ],
     ["of another kind", "milestoneSetOtherKind", { kind: "external" }],
     ["Archived", "milestoneSetArchived", { archived: true }],
-    ["in the Off-cycle pool", "milestoneSetOtherFrequency", { frequency: null }],
+    [
+      "in the Off-cycle pool",
+      "milestoneSetOtherFrequency",
+      { frequency: null },
+    ],
   ] as const)(
     "refuses a Milestone set that's %s",
     async (_, failure, columns) => {

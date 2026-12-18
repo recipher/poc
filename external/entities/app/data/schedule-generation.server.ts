@@ -135,9 +135,7 @@ export async function generateSchedules(
     const periods = schedulablePayPeriods(
       pattern.structure,
       todayInUtc(),
-    ).filter(
-      ({ first }) => first >= from && first <= to,
-    );
+    ).filter(({ first }) => first >= from && first <= to);
     if (
       periods[0]?.first !== from ||
       periods.at(-1)?.first !== to ||

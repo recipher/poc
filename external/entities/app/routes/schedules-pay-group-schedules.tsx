@@ -119,9 +119,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     accountId: legalEntity.accountId,
   });
   const today = todayInUtc();
-  const supplementary = (
-    await entities.listPayGroupCycles(payGroup.id)
-  ).filter(({ archived }) => !archived);
+  const supplementary = (await entities.listPayGroupCycles(payGroup.id)).filter(
+    ({ archived }) => !archived,
+  );
   const swatches = cycleSwatchesOf([
     { id: "regular", kind: "regular", createdAt: "" },
     ...supplementary.map(({ id, createdAt }) => ({
@@ -176,10 +176,12 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     ),
   );
   const moves = await entities.explainMoves(
-    listedOf.flat().flatMap(({ draft, versions }) => [
-      ...(draft ? [draft] : []),
-      ...versions,
-    ]),
+    listedOf
+      .flat()
+      .flatMap(({ draft, versions }) => [
+        ...(draft ? [draft] : []),
+        ...versions,
+      ]),
   );
   // From the earliest period with a Schedule, should it be past.
   const span = calendarSpan(

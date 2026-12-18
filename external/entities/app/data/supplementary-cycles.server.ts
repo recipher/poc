@@ -19,7 +19,10 @@ import {
   milestoneSetChangeValue,
   refuseNewMilestoneSet,
 } from "./pay-group-milestone-sets.server.ts";
-import { payDateRuleOf, payDateStructureColumnsOf } from "./pay-groups.server.ts";
+import {
+  payDateRuleOf,
+  payDateStructureColumnsOf,
+} from "./pay-groups.server.ts";
 import {
   lockPayGroupSchedules,
   type PayGroupLockRefusal,

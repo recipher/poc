@@ -5,15 +5,23 @@ import { Link } from "react-router";
 
 import { requireAdministrator } from "../lib/fga.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import type { MilestoneSetPayGroup } from "../data/pay-group-milestone-sets.server";
+import type {
+  MilestoneSetPayGroup,
+  MilestoneSetSupplementaryCycle,
+} from "../data/pay-group-milestone-sets.server";
 import { milestoneSetListSearchOf } from "../lib/milestone-set-search";
 import { payGroupAnchor } from "../lib/pay-groups";
+import {
+  supplementaryCycleAnchor,
+  supplementaryCyclesTabOf,
+} from "../lib/supplementary-cycles";
 
 import type { Route } from "./+types/milestone-set-used-by";
 
 /**
  * The Pay groups that use the Milestone set: those that follow it as the
- * default and those that name it, the open ones, or, with the list's Show
+ * default and those that name it, and the Supplementary cycles that name
+ * it, the open ones, or, with the list's Show
  * archived, the Archived ones too. Its page 404s for an unknown id first.
  */
 export async function loader({ url, params, context }: Route.LoaderArgs) {
@@ -71,16 +79,56 @@ function PayGroups({
 }
 
 /**
+ * The Supplementary cycles that name the set: each cycle, linking to its
+ * row on its Legal Entity's Supplementary cycles tab, then its Pay group
+ * and Legal Entity, not keeping this section's query, and Archived ones
+ * badged.
+ */
+function SupplementaryCycles({
+  cycles,
+}: {
+  cycles: readonly MilestoneSetSupplementaryCycle[];
+}) {
+  if (cycles.length === 0) return null;
+  const label = "Supplementary cycles naming it";
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="text-sm font-medium text-muted-foreground">{label}</h3>
+      <ul aria-label={label} className="flex flex-col divide-y">
+        {cycles.map((cycle) => (
+          <li key={cycle.id} className="flex items-center gap-1.5 py-2">
+            <Link
+              to={{
+                pathname: supplementaryCyclesTabOf(cycle.legalEntity.id),
+                hash: supplementaryCycleAnchor(cycle.id),
+              }}
+              className="underline"
+            >
+              {cycle.name}
+            </Link>
+            <span className="truncate whitespace-pre text-muted-foreground">
+              {` · ${cycle.payGroup.name} · ${cycle.legalEntity.legalName}`}
+            </span>
+            {cycle.archived && <ArchivedBadge />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
  * A Milestone set's Used by tab, at its page's own address: the Pay groups
  * whose effective set it is (ADR 0051, following ADR 0050's pattern),
  * under "Follow it as the default" and "Name it", each by its Legal
- * Entity's legal name. A note says so when nothing uses it.
+ * Entity's legal name, then the Supplementary cycles naming it (ADR 0089).
+ * A note says so when nothing uses it.
  */
 export default function MilestoneSetUsedBy({
   loaderData,
 }: Route.ComponentProps) {
-  const { following, naming } = loaderData;
-  if (following.length === 0 && naming.length === 0) {
+  const { following, naming, cycles } = loaderData;
+  if (following.length === 0 && naming.length === 0 && cycles.length === 0) {
     return (
       <Alert role="note" className="border-0 bg-transparent px-0">
         <InformationCircleIcon aria-hidden className="size-4" />
@@ -92,6 +140,7 @@ export default function MilestoneSetUsedBy({
     <div className="flex flex-col gap-4">
       <PayGroups label="Follow it as the default" payGroups={following} />
       <PayGroups label="Name it" payGroups={naming} />
+      <SupplementaryCycles cycles={cycles} />
     </div>
   );
 }
