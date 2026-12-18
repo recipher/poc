@@ -341,7 +341,7 @@ To see what a Tool returns while building it, run it as a given User, without th
 npm run tool -w @poc/worker -- find_workers '{"query":"kenji"}' --as alice@example.com
 ```
 
-Account has the same script: `npm run tool -w @poc/account -- find_accounts '{"query":"brightside"}' --as alice@example.com`. So has an External App that offers Tools, run from its own directory: in `external/holidays`, `npm run tool -- find_holidays '{"country":"CO","from":"2026-12-18"}' --as alice@example.com`.
+Account has the same script: `npm run tool -w @poc/account -- find_accounts '{"query":"brightside"}' --as alice@example.com`. So has an External App that offers Tools, run from its own directory, as its README shows.
 
 - **It prints what the Shell would get**, the result or the refusal, then the endpoint's status and the result's size in bytes against the most a result may be (`@poc/tools`' `resultLimitBytes`).
 - **It reads the local database** as the App's read-only role, and **asks the local OpenFGA's `dev` store** as the User with that email, through the tool gate as the endpoint does: a User without `can_use_tools` on the App gets its 403. So it needs `npm run db:dev` and `npm run fga:dev` to have run, and no personal stage or AWS credentials. After a change to the model, run `npm run fga:dev` again: until then the store doesn't know the new relation and the script says FGA didn't answer.

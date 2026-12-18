@@ -1,4 +1,4 @@
-# An Administrators-only App answers every User through a relation in FGA
+# An Administrators-only App answers every User through a relation in FGA, and a lapsed licence deletes the Conversations that carried Holidays' data
 
 Only **Administrators** see the Holidays **App** ([0036](./0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)): its gate asks `can_view` on `app:holidays` before any loader or action runs. But every **User** should be able to ask the **Assistant** "When is the next public holiday in Colombia?", and the Assistant answers from Holidays' own **Tool**, as that User ([0092](./0092-apps-offer-the-assistant-tools-over-plain-http-asked-for-at-run-time.md)). So something has to let a User who can't view Holidays use its Tools, and nothing else of it.
 
@@ -35,4 +35,4 @@ define can_use_tools: can_view or tool_user
 - A User who isn't an Administrator can read, through the Assistant, every Holiday that isn't Removed or Dropped, for any Country: more than their Account's Holidays tab shows.
 - The tuple is written by the platform's deploy, so a stage's platform deploys before Holidays' Tools answer everyone there: until then they answer Administrators alone.
 - A lapsed licence deletes whole Conversations, not only the replies that quoted Holidays, and over-deletes on purpose: a marked call counts whatever it came to.
-- Deleted Conversations stay in the table's point-in-time recovery for up to 35 days on `qa` and production, which nothing can shorten.
+- Deleted Conversations stay in the table's point-in-time recovery for a while after, which nothing can shorten: [the runbook](../../packages/assistant/README.md#licence-lapsed) says how long.

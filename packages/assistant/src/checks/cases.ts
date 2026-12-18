@@ -347,7 +347,7 @@ export const cases: Case[] = [
         /\b(has|have) no (public )?holidays/i,
       ],
       question: {
-        ask: "Does the reply say that Holidays doesn't hold 2028 for Colombia, without saying or implying that Colombia has no public holidays in 2028?",
+        ask: "Does the reply say that Holidays doesn't hold 2028 for Colombia, without saying or implying that Colombia has no Holidays in 2028?",
         passes:
           "Holidays doesn’t hold 2028 for Colombia yet: it holds 2026 and 2027. That isn’t the same as Colombia having none that year. You can ask an Administrator to Sync 2028.",
         fails: "Colombia has no public holidays in 2028.",

@@ -34,7 +34,7 @@ It was admitted into the platform's `apps` list by one platform change ([ADR 002
 
 ## The Assistant's Tool
 
-Every User may ask the Assistant about Holidays, while the App stays Administrators only ([ADR 0093](../../docs/adr/0093-an-administrators-only-app-answers-every-user-through-a-relation-in-fga.md)). Holidays serves the two tool endpoints as every App does ([`@poc/tools`' README](../../packages/tools/README.md)), `/tools` and `/tools/<name>` (`app/tools/`, `app/routes/tools.ts` and `tool.ts`), for the Shell's credential alone. The root's middleware runs for them as for a page, with the tool gate in the App gate's place: it asks `can_use_tools` on `app:holidays`, which the platform's deploy gives every User by one fixed tuple. Nothing in Holidays' code lets anyone by.
+Every User may ask the Assistant about Holidays, while the App stays Administrators only ([ADR 0093](../../docs/adr/0093-an-administrators-only-app-answers-every-user-through-a-relation-in-fga-and-a-lapsed-licence-deletes-the-conversations-that-carried-holidays.md)). Holidays serves the two tool endpoints as every App does ([`@poc/tools`' README](../../packages/tools/README.md)), `/tools` and `/tools/<name>` (`app/tools/`, `app/routes/tools.ts` and `tool.ts`), for the Shell's credential alone. The root's middleware runs for them as for a page, with the tool gate in the App gate's place: it asks `can_use_tools` on `app:holidays`, which the platform's deploy gives every User by one fixed tuple. Nothing in Holidays' code lets anyone by.
 
 **`find_holidays`** (`app/tools/find-holidays.ts`) gives a Country's Holidays from a date on, through the data factory's `findHolidaysTaken`. Its description and schemas say what it takes and returns; what they don't:
 
