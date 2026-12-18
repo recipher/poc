@@ -244,6 +244,7 @@ describe("searching the Workers a User may see", () => {
       workers: [],
       page: 1,
       pages: 1,
+      total: 0,
     });
   });
 

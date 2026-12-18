@@ -237,7 +237,7 @@ npm run e2e
 
 ## The vendored `@poc/*` packages
 
-Each App depends on the `@poc/*` packages it needs (`@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history`, `@poc/events`, `@poc/fga`, and for Time `@poc/nudge`), and, as a dev dependency, `@poc/stub`, as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`, all from one platform commit (`PACKAGES` in the platform's `scripts/pack-poc.ts` lists them), whose full sha is in their names ([Packing](development.md#packing)). They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
+Each App depends on the `@poc/*` packages it needs (`@poc/frame`, `@poc/chrome`, `@poc/auth`, `@poc/ui`, `@poc/db`, `@poc/history`, `@poc/events`, `@poc/fga`, for Time `@poc/nudge`, and `@poc/tools` once it offers the Assistant Tools), and, as a dev dependency, `@poc/stub`, as `npm pack` tarballs in `vendor/`, referenced as `file:vendor/poc-<name>-0.1.0-<sha>.tgz`, all from one platform commit (`PACKAGES` in the platform's `scripts/pack-poc.ts` lists them), whose full sha is in their names ([Packing](development.md#packing)). They hold raw `.ts` and `.tsx` source with no build step: Vite inlines them, and the lockfile's integrity hashes pin them.
 
 - **`vendor/` changes only by re-vendoring**, and a `@poc/*` package is installed no other way.
 - **Styles:** the root imports `@poc/ui/globals.css`. Its `@source` lines are relative, so Tailwind finds the classes in the vendored `@poc/ui` and `@poc/chrome` under `node_modules/@poc/`, as well as the App's own.

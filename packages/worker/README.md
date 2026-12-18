@@ -30,6 +30,12 @@ FGA decides ([ADR 0036](../../docs/adr/0036-the-check-lives-in-poc-fga-asked-liv
 - **Mutations** ask as mutations (`{ mutation: true }`). A move needs `can_change_account` on the Worker and `can_add_worker` on the Account it moves to. Only an Administrator may leave a Worker with no Account: for anyone else who may change it the Account is required; one who may not keeps it as it is. A refusal the form never offers is a 403.
 - **The form's Account choices** are the Copy's un-Archived Accounts among those ListObjects of `can_add_worker` gives, cached as the lists are, or all of them for an Administrator. New takes `?account=` (Account's Workers tab links there) only if it's one of those.
 
+## Tools
+
+Worker offers the Assistant its Tools from `/tools` and `/tools/<name>`, to the Shell's server with the credential alone ([`@poc/tools`' README](../tools/README.md), [ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)). They sit in `app/tools/`, one file each, and are handed the request's `WorkerData` and asker, as a loader is. `npm run tool -w @poc/worker` runs one by hand ([docs/development.md](../../docs/development.md#running-a-tool-by-hand)).
+
+- **`find_workers`** searches and counts the Workers the User may see by name or role, by the list's own `viewableWorkers` and `searchWorkers`: at most 25 a page with the exact total, each with its id and its Shell path as a link. It returns what a row of the list shows (name, role, status, Country, Account, Archived), and `archived` lists only the Archived, as Show archived does. Names have no length limit, so a page of very long ones could pass the Shell's 16 KB: its test holds 80-character names, roles and Account names to under it.
+
 ## FGA tuples
 
 Worker writes each Worker's tuples to FGA, and its Owners' membership of the Worker App, which the gate reads; Access's Permissions tab reads what a User Owns from them ([ADR 0034](../../docs/adr/0034-each-app-writes-its-records-tuples-from-an-outbox-by-their-current-state.md)). How a drain writes is `@poc/fga`'s ([its README](../fga/README.md#tuples)); what Worker writes is `app/data/worker-tuples.server.ts`'s `workerTuples`, exported as `@poc/worker/tuples` for the reconcile.

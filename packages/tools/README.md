@@ -1,0 +1,52 @@
+# @poc/tools
+
+What an App offers the Assistant: its Tools, each one thing the Assistant can look up as the signed-in User, and the two endpoints the Shell's server reaches them by. Worker is the model (`packages/worker/app/tools/`). It depends on Zod, `@poc/auth` (the credential, [ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)) and `@poc/fga` (the asker), and never on Bedrock: an App knows nothing of the model.
+
+## A Tool
+
+`defineTool` takes a plain object in MCP's shape, which knows nothing of how it's reached: a `name`, a `description` for the model, `input` and `output` as Zod schemas, `kind`, `carriesHolidays`, and `run(input, context)`.
+
+- **One file each**, together in the App's `app/tools/`, beside its routes, with its test beside it. `app/tools/index.ts` lists them.
+- **`kind` is `reads` or `acts`.** A Tool that doesn't say is listed as one that acts, and the running endpoint refuses to run one that acts: that needs a `step`, which isn't built yet.
+- **`context` is whatever the App hands its Tools**, typed by the second parameter of `run`: its data, read as the request's User, and their asker, the same two a loader takes from the request's context.
+- **A Tool has no permission or validation rule of its own.** It calls the same data functions and FGA lists as the App's loaders, so it can't see more than the pages. A rule that sits in a loader moves into the App's data layer, and both use it.
+- **Anything `run` returns beyond `output` is removed** before it leaves the App, so a column added later can't reach the model by accident. A result that doesn't fit `output` throws, and nothing is sent.
+- **`note`** is the one optional field at the top of a result, for a sentence that depends on what the call found: declare it first, `z.object({ note, … })`. The Shell never reads it.
+- **Refusals** are returned, not thrown: `notFound("Worker")` for a record that doesn't exist or that the User may not see, in one wording for both, so the answer never says which; `refuse("…")` for anything else, in words the model can pass on.
+- **A list holds at most `listSize` (25) rows a page, with its exact total.**
+- **`carriesHolidays`** says its results carry Holidays' data, which a lapsed HolidayAPI licence has to purge.
+
+## The endpoints
+
+`toolEndpoints({ slug, tools, checkCredential, context })`, from `@poc/tools/react-router.server`, gives a React Router App both, as the envelope (`src/envelope.ts`) says. The envelope is part of the Shell–App contract ([`@poc/frame`'s README](../frame/README.md#the-contract)): change it additively. The Tools aren't: an App adds, renames or drops one by itself.
+
+| Request              | Answers                                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| `GET /tools`         | 200 `{ tools }`: each Tool's `name`, `description`, `input` (JSON Schema), `kind`, `holidays`   |
+| `POST /tools/<name>` | 200 `{ result }`, or 200 `{ refusal: { reason, message } }` for the model to correct or explain |
+| either               | 401 `{ error: "credential" }`: no credential, a refused one, or a signed-out User               |
+|                      | 403 `{ error: "not_permitted" }`: the User may not use the App's Tools                          |
+|                      | 404 `{ error: "no_such_tool" }`                                                                 |
+|                      | 503 `{ error: "maintenance", maintenance: true }` under Maintenance, with `Retry-After`         |
+|                      | 503 `{ error: "unavailable" }`: FGA, or a record the credential's check reads, didn't answer    |
+
+- **The credential travels in `X-Poc-Credential`** (`credentialHeader`), never `Authorization`, which a CDN may replace on its way to the App's server. The body of a run is `{ "input": … }`.
+- **Only the credential is accepted.** A Session cookie is never read there, and nothing redirects to sign in. There's no dev-only bypass: use [the script](#running-a-tool-by-hand).
+- **The root's middleware stays**, with three entries wrapped (`tools.maintenance(…)`, `tools.signIn(…)`, `tools.gate(…)`: Worker's `app/root.tsx`), so a tool endpoint gets Maintenance as the marked 503, the credential's check in place of sign-in, and the tool gate in place of the App gate. Everything between runs as it does for a page, since the credential's User, `sid` and Impersonation are put in context as sign-in puts a Session's.
+- **Two resource routes**: `route("tools", …)` exporting `tools.list.loader`, and `route("tools/:name", …)` exporting `tools.run.action`.
+- **An App that can't check a credential** (no public key or stage, or a record it couldn't read) answers 503, not 401: the User needn't sign in again. The refusal's reason is logged, never the credential.
+- **Each App adds one route test** showing both endpoints refuse a request without the credential (Worker's `app/routes/tools.test.ts`).
+
+## The tool gate
+
+Every tool endpoint asks `can_use_tools` on `app:<slug>` through `mayUseTools`, the one gate, which `toolEndpoints`, the test helper and the script all go through. The model gives it to whoever holds `can_view` on the App, and to a `tool_user`, a relation that accepts every User and that no tuple grants yet ([`@poc/fga`'s README](../fga/README.md#the-model)). A "no" is a 403 and FGA's silence a 503.
+
+## Testing a Tool
+
+`toolsAs({ slug, tools, asker, context })`, from `@poc/tools/testing`, runs a Tool as a given User, through the gate, the input's check and the output's stripping, with no HTTP: `run(name, input)` answers the endpoint's status and, with 200, the result and its `bytes`, or the refusal. An App wraps it once for its own context (Worker's `app/test/tools.ts`), over its real test database and `fakeAsker` grants.
+
+Each Tool's test asserts a full page, with 26-character ids and long names, is under 16 KB, the most the Shell hands the model.
+
+## Running a Tool by hand
+
+`runToolScript`, from `@poc/tools/script`, runs one Tool as a given User and prints what the Shell would get and its size in bytes. Each App has a thin script that gives it the local database and the local OpenFGA's `dev` store ([docs/development.md](../../docs/development.md#running-a-tool-by-hand)).

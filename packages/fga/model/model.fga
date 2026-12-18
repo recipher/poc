@@ -33,6 +33,11 @@ type app
     define creator: member from account_app or workforce_manager
     define can_view: member or member from viewer_app or account_member or payroll_manager or workforce_manager or can_view from viewers_of or administrator from platform
     define can_create: creator or administrator from platform
+    # Every User, on an App whose Tools the Assistant may use for anyone:
+    # the model's one wildcard. It grants no viewing.
+    define tool_user: [user:*]
+    # Asked by every tool endpoint, through @poc/tools' gate.
+    define can_use_tools: can_view or tool_user
 
 type account
   relations

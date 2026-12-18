@@ -1131,3 +1131,81 @@ tests:
             users: [user:ada@example.com]
           can_decide_time:
             users: []
+
+  - name: Whoever may view an App may use its Tools, and no one else
+    check:
+      - user: user:ada@example.com
+        object: app:worker
+        assertions: { can_view: true, can_use_tools: true }
+      - user: user:ada@example.com
+        object: app:holidays
+        assertions: { can_view: true, can_use_tools: true }
+      - user: user:owen@example.com
+        object: app:worker
+        assertions: { can_view: true, can_use_tools: true }
+      - user: user:owen@example.com
+        object: app:account
+        assertions: { can_view: true, can_use_tools: true }
+      - user: user:owen@example.com
+        object: app:entities
+        assertions: { can_view: true, can_use_tools: true }
+      - user: user:owen@example.com
+        object: app:time
+        assertions: { can_view: true, can_use_tools: true }
+      - user: user:owen@example.com
+        object: app:holidays
+        assertions: { can_view: false, can_use_tools: false }
+      - user: user:will@example.com
+        object: app:worker
+        assertions: { can_view: true, can_use_tools: true }
+      - user: user:will@example.com
+        object: app:account
+        assertions: { can_view: false, can_use_tools: false }
+      - user: user:wes@example.com
+        object: app:worker
+        assertions: { can_view: true, can_use_tools: true }
+      - user: user:pam@example.com
+        object: app:entities
+        assertions: { can_view: true, can_use_tools: true }
+      - user: user:pam@example.com
+        object: app:worker
+        assertions: { can_view: false, can_use_tools: false }
+      - user: user:nora@example.com
+        object: app:worker
+        assertions: { can_view: false, can_use_tools: false }
+      - user: user:nora@example.com
+        object: app:account
+        assertions: { can_view: false, can_use_tools: false }
+      - user: user:nora@example.com
+        object: app:holidays
+        assertions: { can_view: false, can_use_tools: false }
+      - user: user:nora@example.com
+        object: app:entities
+        assertions: { can_view: false, can_use_tools: false }
+      - user: user:nora@example.com
+        object: app:time
+        assertions: { can_view: false, can_use_tools: false }
+
+  # No such tuple is written yet: this one is the scenario's own.
+  - name: An App whose tool_user is every User lets them all use its Tools, and view or create nothing
+    tuples:
+      - { user: "user:*", relation: tool_user, object: app:holidays }
+    check:
+      - user: user:nora@example.com
+        object: app:holidays
+        assertions: { can_use_tools: true, can_view: false, can_create: false }
+      - user: user:will@example.com
+        object: app:holidays
+        assertions: { can_use_tools: true, can_view: false, can_create: false }
+      - user: user:ada@example.com
+        object: app:holidays
+        assertions: { can_use_tools: true, can_view: true }
+      - user: user:nora@example.com
+        object: app:worker
+        assertions: { can_use_tools: false, can_view: false }
+      - user: user:nora@example.com
+        object: app:time
+        assertions: { can_use_tools: false, can_view: false }
+      - user: user:nora@example.com
+        object: platform:poc
+        assertions: { administrator: false }
