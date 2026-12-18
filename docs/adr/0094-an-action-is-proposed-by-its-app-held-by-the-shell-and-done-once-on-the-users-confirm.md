@@ -10,7 +10,7 @@ The **Assistant** can ask for things to be done as the **User**, starting with a
 
 **Only the User's Confirm does it.** Confirm is a route of the Shell's own, with the origin check its other routes make. The browser sends the Proposal's id and nothing else, and the Shell's server sends the App the input it kept. It calls no model, so it is outside the Daily limit, and no reply follows: the card shows the outcome, and the model is told it at the User's next message.
 
-**What runs is what was shown.** On `do` the App asks FGA afresh, runs `propose` again and compares fingerprints. If they differ it does nothing and answers what it would do now, and the card reads Out of date.
+**What runs is what was shown.** On `do` the App asks FGA afresh, runs `propose` again and compares fingerprints. If they differ it does nothing and answers what it would do now, and the card reads Out of date. An App whose records can change between that comparison and its write compares once more inside the write's own transaction, from what it is about to write, and rolls back where it differs.
 
 **It's done once, by two guards.** The Shell moves the Proposal from "to confirm" to "asking" by a conditional write, so a double click or a second tab loses. And the Proposal's id travels as the call's key, which the App stores in a small table of its own in the same transaction as what it writes: a call whose key is already there does nothing and answers what the first did. The table (the key, the User, the Tool, the record made, when) is a migration `@poc/tools` gives each App, and its rows are kept for good: the App's database role can't change or delete one. Try again sends the same key.
 

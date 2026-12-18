@@ -40,6 +40,7 @@ export {
   listTools,
   notFound,
   note,
+  outOfDate,
   refuse,
   type Tool,
   ToolRefusal,

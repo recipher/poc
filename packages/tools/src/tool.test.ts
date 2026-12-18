@@ -9,6 +9,7 @@ import {
   listTools,
   notFound,
   note,
+  outOfDate,
   refuse,
   resultBytes,
 } from "./index.ts";
@@ -493,6 +494,69 @@ describe("a Tool that acts, once its do has begun", () => {
 
   it("throws what was thrown before do began as it is", async () => {
     expect(await call("propose").catch((error: unknown) => error)).toBe(lost);
+  });
+});
+
+describe("a Tool whose do holds its own write to what was confirmed", () => {
+  /**
+   * A Tool whose shelf changes between the fresh look and the write: its
+   * `do` works out what it's about to do where it writes, and does nothing
+   * where that isn't what was confirmed.
+   */
+  const holding = () => {
+    let title = "Emma";
+    const lent: string[] = [];
+    let made: { lent: boolean } | undefined;
+    const tool = defineTool({
+      name: "lend_book",
+      description: "Lends a book.",
+      kind: "acts",
+      action: "Lend a book",
+      input: z.object({}),
+      output: z.object({ lent: z.boolean() }),
+      async propose() {
+        return { summary: title, fingerprint: title, link: "/library/loans" };
+      },
+      async done() {
+        return made;
+      },
+      async do(_input, context: { changeTo?: string }, _key, confirmed) {
+        // Changed by somebody else, after the fresh look.
+        title = context.changeTo ?? title;
+        if (title !== confirmed) {
+          return outOfDate({ summary: title, fingerprint: title });
+        }
+        lent.push(title);
+        made = { lent: true };
+        return made;
+      },
+    });
+    const call = (context: { changeTo?: string }) =>
+      callTool([tool], "lend_book", {}, context, {
+        step: "do",
+        key: "k1",
+        fingerprint: "Emma",
+      });
+    return { call, lent };
+  };
+
+  it("hands do the fingerprint the User confirmed", async () => {
+    const { call, lent } = holding();
+    expect(await call({})).toEqual({ kind: "result", result: { lent: true } });
+    expect(lent).toEqual(["Emma"]);
+  });
+
+  it("answers what do says it would do now, as a proposal, where do found it out of date and did nothing", async () => {
+    const { call, lent } = holding();
+    expect(await call({ changeTo: "Persuasion" })).toEqual({
+      kind: "proposal",
+      proposal: {
+        action: "Lend a book",
+        summary: "Persuasion",
+        fingerprint: "Persuasion",
+      },
+    });
+    expect(lent).toEqual([]);
   });
 });
 

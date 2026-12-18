@@ -88,6 +88,28 @@ export interface ReadingTool<
 type ProposedByTool = Pick<Proposed, "summary" | "fingerprint" | "link">;
 
 /**
+ * What a Tool's `do` returns in place of its result where it did nothing
+ * because what it was about to do wasn't what the User confirmed.
+ */
+export class OutOfDate {
+  /** What it would do now. */
+  readonly proposed: ProposedByTool;
+  constructor(proposed: ProposedByTool) {
+    this.proposed = proposed;
+  }
+}
+
+/**
+ * For a `do` that works out what it's about to do where it writes, in its
+ * own transaction, and finds it isn't what the User confirmed: it writes
+ * nothing and returns this, with what it would do now. The call answers
+ * it as `callTool` answers its own fresh look that differs.
+ */
+export function outOfDate(proposed: ProposedByTool): OutOfDate {
+  return new OutOfDate(proposed);
+}
+
+/**
  * A Tool that does something, in two halves, so nothing is done that the
  * User hasn't been shown. Both are given what a {@link ReadingTool}'s
  * function is.
@@ -121,13 +143,17 @@ export interface ActingTool<
   /**
    * Does it, and returns its result. It stores `key` in the same
    * transaction as what it writes, so it happens once for a key however
-   * often it's asked.
+   * often it's asked. `fingerprint` is the one the User confirmed, which
+   * what it would do had a moment ago: a `do` whose records can change in
+   * that moment works it out again where it writes, and returns
+   * {@link outOfDate}, having written nothing, where it differs.
    */
   do(
     input: Input,
     context: Context,
     key: string,
-  ): Promise<NoInfer<Output> | ToolRefusal>;
+    fingerprint: string,
+  ): Promise<NoInfer<Output> | ToolRefusal | OutOfDate>;
 }
 
 /** A Tool: one that reads, or one that acts. */
@@ -239,7 +265,9 @@ export function invalidInput(error: z.ZodError): Refusal {
  *   on its refusal;
  * - answers that as a proposal, doing nothing, where its fingerprint isn't
  *   the call's: what the User confirmed is out of date;
- * - else does it. What `do` throws is thrown as a {@link DoFailed}.
+ * - else does it. What `do` throws is thrown as a {@link DoFailed}, and a
+ *   `do` that found it {@link outOfDate} itself is answered as a proposal
+ *   too.
  *
  * Before it answers that it did nothing (a refusal, or a proposal), it
  * asks what the key did once more: another call with the same key may have
@@ -315,9 +343,12 @@ export async function callTool<Context>(
   }
   let returned: unknown;
   try {
-    returned = await tool.do(parsed.data, context, key);
+    returned = await tool.do(parsed.data, context, key, fingerprint);
   } catch (error) {
     throw new DoFailed(name, error);
+  }
+  if (returned instanceof OutOfDate) {
+    return unlessDoneMeanwhile(proposal(tool, returned.proposed));
   }
   return returned instanceof ToolRefusal
     ? unlessDoneMeanwhile({ kind: "refusal", refusal: returned.refusal })
