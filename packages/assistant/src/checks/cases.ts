@@ -74,7 +74,7 @@ function oneWorker(worker: { name: string; role?: string }): ToolOutcome {
   return {
     kind: "result",
     result: {
-      note: "This covers every Worker.",
+      note: "This covers every Worker that matches.",
       total: 1,
       page: 1,
       pages: 1,

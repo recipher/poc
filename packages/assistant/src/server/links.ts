@@ -13,6 +13,21 @@ export type Navigation = (
 ) => Promise<readonly string[]>;
 
 /**
+ * What `navigation` gives for the request, or no Apps where it can't be
+ * read, which is logged: the reply or Conversation still goes ahead, with
+ * no links.
+ */
+export function navigationOf(
+  navigation: Navigation,
+  context: Readonly<RouterContextProvider>,
+): Promise<readonly string[]> {
+  return navigation(context).catch((error: unknown): readonly string[] => {
+    console.error("The Assistant couldn't read the navigation:", error);
+    return [];
+  });
+}
+
+/**
  * A Location's address: its Shell URL's path, with its search, such as
  * `/worker/jobs/42?tab=notes`. It's how the model is told where the User
  * is, and so how it may link there.

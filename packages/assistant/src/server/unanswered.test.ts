@@ -9,7 +9,7 @@ import { defineTool, notFound, type ToolCallLog } from "@poc/tools";
 import type { NotAnswered } from "@poc/tools/client";
 import { fakeAppTools } from "@poc/tools/testing";
 import { RouterContextProvider } from "react-router";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import type { ConversationDetail } from "../index.ts";
@@ -55,6 +55,12 @@ const workerApp = {
   ],
 };
 
+/** How long Account's stand-in takes to answer, in ms. */
+let accountTakesMs = 0;
+afterEach(() => {
+  accountTakesMs = 0;
+});
+
 /** Account's stand-in. */
 const accountApp = {
   tools: [
@@ -64,7 +70,12 @@ const accountApp = {
       kind: "reads",
       input: z.object({ query: z.string().optional() }),
       output: z.object({ total: z.number() }),
-      run: async () => ({ total: 1 }),
+      run: async () => {
+        if (accountTakesMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, accountTakesMs));
+        }
+        return { total: 1 };
+      },
     }),
   ],
 };
@@ -103,15 +114,17 @@ function setUp({
   steps,
   toolCallWaitMs,
   listWaitMs,
+  now = () => start,
 }: {
   steps?: FakeStep[];
   toolCallWaitMs?: number;
   listWaitMs?: number;
+  now?: () => Date;
 } = {}) {
   const model = fakeModel(steps && { reply: steps });
   const client = fakeAppTools({ worker: workerApp, account: accountApp });
   const logged: Logged[] = [];
-  const options = { store, limits: defaultLimits, now: () => start, shellUrl };
+  const options = { store, limits: defaultLimits, now, shellUrl };
   const action = repliesAction({
     ...options,
     model,
@@ -483,6 +496,88 @@ describe("an App with no known list of Tools", () => {
   );
 });
 
+describe("an App the User has no access to, refusing them its list of Tools", () => {
+  const noAccess: NotAnswered = { kind: "not-permitted" };
+  const told = "The User doesn't have access to Account.";
+
+  it("is said so to the model beside the Location, never as not available, when no list of its Tools is known", async () => {
+    const { ask, client, model, toldBefore } = setUp({
+      steps: [[findAccounts], "You don't have access to Account."],
+    });
+    client.answer("account", noAccess);
+
+    const { reply, toolCalls } = await ask("How many Accounts?");
+
+    expect(model.requests[0].turns).toEqual([
+      {
+        role: "user",
+        text: `[${told}]\n[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHow many Accounts?`,
+      },
+    ]);
+    // Asked for one of its Tools anyway, the model is told the same.
+    expect(toldBefore(1)).toEqual([{ error: told }]);
+    expect(client.calls).toEqual([]);
+    expect(toolCalls).toEqual([]);
+    // Plainly complete: the App answered, the User just has no access.
+    expect(reply.endReason).toBe("complete");
+    expect(reply).not.toHaveProperty("unanswered");
+  });
+
+  it("leaves the list every User shares as it was: the next User with access is offered the App's Tools", async () => {
+    const { ask, client, model } = setUp({ steps: ["Hello."] });
+    client.answer("account", noAccess);
+    await ask("Hello");
+    expect(model.requests[0].tools?.map(({ name }) => name)).toEqual([
+      "worker_find_workers",
+      "worker_get_worker",
+    ]);
+
+    client.answer("account");
+    await ask("Hello");
+
+    expect(model.requests[1].tools?.map(({ name }) => name)).toEqual([
+      "worker_find_workers",
+      "worker_get_worker",
+      "account_find_accounts",
+    ]);
+    expect(model.requests[1].turns[0].text).not.toContain("Account");
+  });
+
+  it("is said so beside the Location when another User's list is known too, its Tools still offered and each call refused by the App", async () => {
+    let at = start;
+    const { ask, client, model, toldBefore } = setUp({
+      steps: [[findAccounts], "You don't have access to Account."],
+      now: () => at,
+    });
+    // Someone with access is listed Account's Tools, which are then kept.
+    await ask("How many Accounts?");
+    at = new Date(start.getTime() + 6 * 60 * 1000);
+    client.answer("account", noAccess);
+
+    const { reply } = await ask("How many Accounts?");
+
+    const request = model.requests[2];
+    expect(request.turns[0].text).toBe(
+      `[${told}]\n[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHow many Accounts?`,
+    );
+    expect(request.tools?.map(({ name }) => name)).toContain(
+      "account_find_accounts",
+    );
+    expect(toldBefore(3)).toEqual([{ error: told }]);
+    expect(client.calls.map(({ app }) => app)).toEqual(["account", "account"]);
+    expect(reply.endReason).toBe("complete");
+    expect(reply).not.toHaveProperty("unanswered");
+
+    // The list is still the one known: a User with access is offered it.
+    client.answer("account");
+    await ask("How many Accounts?");
+    expect(model.requests[4].tools?.map(({ name }) => name)).toContain(
+      "account_find_accounts",
+    );
+    expect(model.requests[4].turns[0].text).not.toContain("access");
+  });
+});
+
 describe("an App that refuses the credential", () => {
   it("stops the reply at once, with no further model or tool calls, and ends it failed with what streamed", async () => {
     const { ask, client, model } = setUp({
@@ -503,6 +598,30 @@ describe("an App that refuses the credential", () => {
     expect(reply).toMatchObject({ text: "Let me look. ", endReason: "failed" });
     expect(model.requests).toHaveLength(1);
     expect(client.calls.map(({ app }) => app)).toEqual(["worker"]);
+  });
+
+  it("lets a call already running finish, and keeps it as it answered", async () => {
+    accountTakesMs = 150;
+    const { ask, client, model } = setUp({
+      steps: [
+        () => {
+          client.answer("worker", { kind: "credential" });
+          return [findWorkers, findAccounts];
+        },
+        "Never said.",
+      ],
+    });
+
+    const { end, reply, toolCalls } = await ask("How many of each?");
+
+    expect(toolCalls.map(({ app, answer }) => [app, answer]).sort()).toEqual([
+      ["account", { result: { total: 1 } }],
+      ["worker", { unanswered: "credential" }],
+    ]);
+    // Account answered, so the reply is from it.
+    expect(end).toEqual({ type: "end", reason: "failed", apps: ["account"] });
+    expect(reply.endReason).toBe("failed");
+    expect(model.requests).toHaveLength(1);
   });
 });
 
@@ -687,6 +806,95 @@ describe("the log of a call that wasn't answered", () => {
       ["worker", "unavailable: timeout", "warn"],
     ]);
     expect(logged[1].ms).toBeGreaterThanOrEqual(25);
+  });
+});
+
+describe("the log of a call the Shell answers itself", () => {
+  /** What a call nobody was asked logs, beside what says which it was. */
+  const notAsked = (bob: object) => ({
+    sub: "auth0|bob",
+    conversation: expect.any(String),
+    reply: expect.any(String),
+    ms: 0,
+    level: "warn",
+    ...bob,
+  });
+
+  it("holds the Tool, the App and why for a later call to an App that didn't answer, and keeps no such call", async () => {
+    const { ask, client, logged } = setUp({
+      steps: [
+        () => {
+          client.answer("worker", down);
+          return [findWorkers];
+        },
+        [{ name: "worker_get_worker", input: { id: "w9" } }],
+        "I couldn't check Worker.",
+      ],
+    });
+
+    const { toolCalls } = await ask("Who is w9?");
+
+    expect(logged).toEqual([
+      expect.objectContaining({ outcome: "unavailable: status" }),
+      notAsked({
+        tool: "get_worker",
+        app: "worker",
+        outcome: "not_asked: unavailable: status",
+      }),
+    ]);
+    expect(toolCalls).toHaveLength(1);
+    expect(JSON.stringify(logged)).not.toContain("w9");
+  });
+
+  it("holds the same for a call to an App left out of the reply", async () => {
+    const { ask, client, logged } = setUp({
+      steps: [[findAccounts], "I couldn't check Account."],
+    });
+    client.answer("account", { kind: "maintenance" });
+
+    const { toolCalls } = await ask("How many Accounts?");
+
+    expect(logged).toEqual([
+      notAsked({
+        tool: "find_accounts",
+        app: "account",
+        outcome: "not_asked: maintenance",
+      }),
+    ]);
+    expect(toolCalls).toEqual([]);
+  });
+
+  it("holds the name the model gave, and no App, for a Tool that isn't on offer", async () => {
+    const { ask, logged } = setUp({
+      steps: [
+        [{ name: "time_find_leave" }, { name: "a name\nno Tool could have" }],
+        "I can't look that up.",
+      ],
+    });
+
+    await ask("Who's off?");
+
+    expect(logged).toEqual([
+      notAsked({ tool: "time_find_leave", outcome: "not_asked: not_offered" }),
+      notAsked({ tool: "unnamed", outcome: "not_asked: not_offered" }),
+    ]);
+  });
+
+  it("holds each call past the reply's cap", async () => {
+    const { ask, logged } = setUp({
+      steps: [Array(11).fill(findWorkers), "That's 10 of them."],
+    });
+
+    const { toolCalls } = await ask("How many Workers?");
+
+    expect(logged.filter(({ level }) => level === "warn")).toEqual([
+      notAsked({
+        tool: "find_workers",
+        app: "worker",
+        outcome: "not_asked: past_cap",
+      }),
+    ]);
+    expect(toolCalls).toHaveLength(10);
   });
 });
 
