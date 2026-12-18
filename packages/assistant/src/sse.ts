@@ -6,6 +6,9 @@
  * - `conversation`: first, the Conversation replying, with its title.
  * - `lookup`: the Assistant is looking things up in these Apps, by slug:
  *   each time a turn's tool calls start. Nothing of what it asks or finds.
+ * - `links`: the addresses the Conversation's replies may show as links
+ *   (`server/links.ts`): after `conversation`, and again whenever a turn's
+ *   tool calls add to them. Each list replaces the last.
  * - `text`: a delta of the reply's text.
  * - `end`: last, with the end reason, the Apps the reply's tool calls
  *   belonged to, if it made any, and `cutOff` if it ran out of length.
@@ -19,6 +22,7 @@ export type EndReason = "complete" | "stopped" | "failed" | "timed out";
 export type ReplyEvent =
   | { type: "conversation"; id: string; title: string }
   | { type: "lookup"; apps: string[] }
+  | { type: "links"; links: string[] }
   | { type: "text"; text: string }
   | { type: "end"; reason: EndReason; apps?: string[]; cutOff?: true };
 
@@ -59,7 +63,13 @@ export async function* parseReplyEvents(
   }
 }
 
-const types = new Set<string>(["conversation", "lookup", "text", "end"]);
+const types = new Set<string>([
+  "conversation",
+  "lookup",
+  "links",
+  "text",
+  "end",
+]);
 
 function parseEvent(block: string): ReplyEvent | undefined {
   let type: string | undefined;

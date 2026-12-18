@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { limitsFromEnvironment } from "./assistant.server";
+import { limitsFromEnvironment, navigable } from "./assistant.server";
 
 describe("the Assistant's limits", () => {
   it("are the stage's, from its environment", () => {
@@ -26,5 +26,20 @@ describe("the Assistant's limits", () => {
         ASSISTANT_CONVERSATION_CAP_TOKENS: "0",
       }),
     ).toEqual({ dailyLimit: 0.25, conversationCap: 100_000 });
+  });
+});
+
+describe("the Apps a reply's links may go into", () => {
+  it("are those every User sees and the gated ones this User sees", () => {
+    expect(navigable(["worker", "payroll"])).toEqual([
+      "home",
+      "worker",
+      "inbox",
+      "settings",
+    ]);
+  });
+
+  it("are only those every User sees while FGA is unavailable", () => {
+    expect(navigable("unavailable")).toEqual(["home", "inbox", "settings"]);
   });
 });

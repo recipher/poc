@@ -14,6 +14,7 @@ What an App offers the Assistant: its Tools, each one thing the Assistant can lo
 - **`note`** is the one optional field at the top of a result, for a sentence that depends on what the call found: declare it first, `z.object({ note, … })`. The Shell never reads it.
 - **Refusals** are returned, not thrown: `notFound("Worker")` for a record that doesn't exist or that the User may not see, in one wording for both, so the answer never says which; `refuse("…")` for anything else, in words the model can pass on.
 - **A list holds at most `listSize` (25) rows a page, with its exact total.**
+- **A link is a Shell path under a key named `link`**, or one ending in `Link` or `_link` (`listLink`), for each record the User may open and none where they may not: `shellPath` from `@poc/frame/shell`. The Assistant's panel makes a link in a reply clickable only if a Tool returned its address under such a key ([`@poc/assistant`](../assistant/README.md#tools)), so an address put anywhere else in a result shows as text.
 - **`carriesHolidays`** says its results carry Holidays' data, which a lapsed HolidayAPI licence has to purge.
 
 ## The endpoints
