@@ -1,7 +1,6 @@
 import { appLabel, apps } from "@poc/chrome/apps";
-import { shellPath } from "@poc/frame/shell";
-
 import type { Where } from "../index.ts";
+import { addressOf } from "./links.ts";
 
 /**
  * What each App is for, in a line. An App without one (an External App
@@ -57,11 +56,6 @@ export const systemPrompt = [
  */
 export function contextLine({ app, location, pageTitle }: Where): string {
   const label = appLabel(app);
-  const path = /^[^?#]*/.exec(location)![0];
-  const at = shellPath(app, {
-    path,
-    search: location.slice(path.length),
-    hash: "",
-  });
+  const at = addressOf({ app, location });
   return `[In ${label} at ${at}, ${JSON.stringify(pageTitle)}]`;
 }

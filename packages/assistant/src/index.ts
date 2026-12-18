@@ -133,6 +133,11 @@ export interface ConversationDetail {
   id: string;
   title: string;
   messages: ConversationMessage[];
+  /**
+   * The addresses its replies may show as links, each a Shell path, worked
+   * out afresh at each load: any other link in a reply shows as its label.
+   */
+  links: string[];
   /** Whether the User has a reply in flight for this Conversation. */
   replying: boolean;
   /**

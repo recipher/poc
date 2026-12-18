@@ -15,12 +15,15 @@ import type {
   ConversationSummary,
   RefusalError,
 } from "../index.ts";
+import { AllowedLinks } from "./allowed-links.ts";
 import { Composer } from "./composer.tsx";
 import { ConversationList } from "./conversation-list.tsx";
 import { LimitNotice } from "./limit-notice.tsx";
 import { Transcript } from "./transcript.tsx";
 import type { PanelConversation } from "./use-conversation.ts";
 import { limitReached } from "./use-conversation-list.ts";
+
+const noLinks: readonly string[] = [];
 
 /**
  * The Assistant's floating window: 380px wide and up to 600px tall, 1rem in
@@ -34,7 +37,8 @@ import { limitReached } from "./use-conversation-list.ts";
  * any limit notice and the composer. The Conversations
  * view lists the User's Conversations, with a back arrow to the Conversation view;
  * choosing one opens it in the Conversation view, and each can be deleted there. The Conversation view stays mounted, hidden, behind
- * the list, so the composer keeps its draft.
+ * the list, so the composer keeps its draft. A reply's links are links only
+ * where the Conversation's `links` hold their address (`AllowedLinks`).
  */
 export function AssistantPanel({
   conversation,
@@ -168,11 +172,13 @@ export function AssistantPanel({
         />
       )}
       <div hidden={listing} className="flex min-h-0 flex-1 flex-col">
-        <Transcript
-          messages={conversation.messages}
-          loading={conversation.loading}
-          onTryAgain={replying ? undefined : onTryAgain}
-        />
+        <AllowedLinks value={conversation.links ?? noLinks}>
+          <Transcript
+            messages={conversation.messages}
+            loading={conversation.loading}
+            onTryAgain={replying ? undefined : onTryAgain}
+          />
+        </AllowedLinks>
         <div className="shrink-0 border-t">
           {refusal === "replying" && (
             <p className="px-3 pt-2 text-xs text-muted-foreground">
