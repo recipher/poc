@@ -329,6 +329,23 @@ Worker and Account keep their records' tuples in line as they write ([ADR 0034](
 
 It runs itself through `sst shell --stage <stage>`, as the `deploy` client (the `FgaDeploy` link), and connects to each database as `<app>_app` through its tunnel (TLS, unverified, as `sslmode=require`). For each of Worker and Account it enqueues every record again, Archived ones included, in the App's tuple outbox and drains it, so every record's tuples and its Owner's `app:<type>#member` are written as its row says now. Then it Reads the `app:worker` and `app:account` member tuples and deletes those of Users who own nothing of that type, as the owning App's database says, under the same lock per email as the drains. It prints how many records it wrote and memberships it removed. Running it again changes nothing. It doesn't touch Administrators, or the tuples of a record deleted from the database.
 
+## The Assistant's Tools
+
+An App offers the Assistant Tools from two endpoints that accept only the credential the Shell's server signs ([`@poc/tools`](../packages/tools/README.md), [ADR 0091](adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)), so neither a browser nor `curl` can call one.
+
+### Running a Tool by hand
+
+To see what a Tool returns while building it, run it as a given User, without the Shell:
+
+```sh
+npm run tool -w @poc/worker -- find_workers '{"query":"kenji"}' --as alice@example.com
+```
+
+- **It prints what the Shell would get**, the result or the refusal, then the endpoint's status and the result's size in bytes against the 16 KB a result may be.
+- **It reads the local database** as the App's read-only role, and **asks the local OpenFGA's `dev` store** as the User with that email, through the tool gate as the endpoint does: a User without `can_use_tools` on the App gets its 403. So it needs `npm run db:dev` and `npm run fga:dev` to have run, and no personal stage or AWS credentials. After a change to the model, run `npm run fga:dev` again: until then the store doesn't know the new relation and the script says FGA didn't answer.
+- **The input is optional**, and without arguments it lists the App's Tools.
+- **The User needs no Auth0 account**: FGA knows a User by their email. Who holds what in the `dev` store follows the seed and `POC_ADMINISTRATORS` ([The local OpenFGA](#the-local-openfga)).
+
 ## Test coverage
 
 `npm run test:coverage` runs `npm test`'s suites with coverage, on demand, one package at a time rather than in `npm test`'s single run (under Vitest's projects, coverage settings are the whole run's, not each package's): it's not one of the checks, and it reports without failing on low numbers. Like `npm test`, it needs Docker. `npm run test:coverage -w @poc/<name>` runs one package's.
@@ -446,7 +463,7 @@ The platform's deploy reads every `/poc/<stage>/apps/*/contract` before it publi
 
 ### Packing
 
-An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui`, `@poc/db` if it has a database, `@poc/history` (which needs `@poc/db`) if it keeps History, `@poc/events` (which needs both) if it announces on the platform's Bus ([ADR 0028](adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), and `@poc/fga` (which needs `@poc/db`) to ask FGA who may see it ([ADR 0036](adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), as `npm pack` tarballs, and `@poc/stub` for its e2e as a dev dependency ([ADR 0029](adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), all from one platform commit. Pack them with:
+An External App vendors `@poc/frame`, `@poc/chrome`, `@poc/auth` and `@poc/ui`, `@poc/db` if it has a database, `@poc/history` (which needs `@poc/db`) if it keeps History, `@poc/events` (which needs both) if it announces on the platform's Bus ([ADR 0028](adr/0028-an-external-app-announces-on-the-platforms-bus-with-shapes-from-poc-events.md)), and `@poc/fga` (which needs `@poc/db`) to ask FGA who may see it ([ADR 0036](adr/0036-the-check-lives-in-poc-fga-asked-live-as-the-requests-user-and-an-external-app-asks-fga-itself.md)), and `@poc/tools` (which needs `@poc/auth` and `@poc/fga`) if it offers the Assistant Tools, as `npm pack` tarballs, and `@poc/stub` for its e2e as a dev dependency ([ADR 0029](adr/0029-an-external-app-runs-its-e2e-in-isolation-against-a-vendored-poc-stub.md)), all from one platform commit. Pack them with:
 
 ```sh
 npm run pack:poc -- <out-dir>

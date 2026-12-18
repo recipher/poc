@@ -198,6 +198,8 @@ export interface WorkersPage {
   page: number;
   /** How many pages the list fills: at least 1, even when it's empty. */
   pages: number;
+  /** How many Workers the list holds, on every page together. */
+  total: number;
 }
 
 /** What Worker's loaders read and its actions write, for one request's User. */
@@ -496,7 +498,8 @@ export function createWorkerData(
       const { count } = await matching
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), size);
+      const total = Number(count);
+      const pages = pagesOf(total, size);
       const shown = shownPage(page, pages);
       const workers = await matching
         .select(columns)
@@ -506,7 +509,7 @@ export function createWorkerData(
         .limit(size)
         .offset(offsetOf(shown, size))
         .execute();
-      return { workers, page: shown, pages };
+      return { workers, page: shown, pages, total };
     },
 
     async findWorker(id) {
@@ -757,7 +760,8 @@ export function createWorkerData(
       const { count } = await about
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), size);
+      const total = Number(count);
+      const pages = pagesOf(total, size);
       const shown = shownPage(page, pages);
       const notes = await about
         .select(noteColumns)
