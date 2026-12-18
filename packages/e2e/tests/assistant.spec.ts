@@ -291,6 +291,47 @@ test.describe("the Assistant", () => {
     ).toBeVisible();
   });
 
+  test("looks things up afresh for each later message of a Conversation, from Worker and then Account and Worker", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+
+    await message.fill(
+      'How many Workers are called Kenji?\ncall worker_find_workers {"query":"kenji"}',
+    );
+    await message.press("Enter");
+    // Shown once the reply has ended, when the next message can be sent.
+    await expect(panel.getByText("From Worker")).toBeVisible(within(20_000));
+
+    // The second message's lookups reach both Apps, the first's replayed.
+    await message.fill(
+      [
+        "And how many are in the Brightside Homes Account?",
+        'call account_find_accounts {"query":"Brightside Homes"}',
+        `call worker_find_workers {"account":"${brightside.id}"}`,
+      ].join("\n"),
+    );
+    await message.press("Enter");
+    await expect(panel.getByText(/account_find_accounts found 1/)).toBeVisible(
+      within(20_000),
+    );
+    await expect(
+      panel.getByText(/worker_find_workers found ([6-9]|\d\d)\b/),
+    ).toBeVisible();
+    await expect(panel.getByText("From Account and Worker")).toBeVisible();
+
+    // And the third's, by the search that answered the first.
+    await message.fill(
+      'And Kenji again?\ncall worker_find_workers {"query":"kenji"}',
+    );
+    await message.press("Enter");
+    await expect(panel.getByText("From Worker")).toHaveCount(2, within(20_000));
+    await expect(panel.getByText(/worker_find_workers found 1\b/)).toHaveCount(
+      2,
+    );
+    await expect(panel.getByRole("alert")).toHaveCount(0);
+  });
+
   test("is drawn but disabled in an Isolated App", async ({ page }) => {
     await page.goto(`${isolatedWorkerUrl}/`);
 
