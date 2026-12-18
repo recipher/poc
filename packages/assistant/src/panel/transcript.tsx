@@ -6,7 +6,8 @@ import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-import { appNames, statusOf } from "./app-names.ts";
+import { worthTryingAgain } from "../index.ts";
+import { appNames, didntAnswer, statusOf } from "./app-names.ts";
 import { loadMarkdown, ReplyText } from "./reply-text.tsx";
 import type { PanelMessage } from "./use-conversation.ts";
 
@@ -22,11 +23,15 @@ import type { PanelMessage } from "./use-conversation.ts";
  * Markdown, with a cursor after its last block while it streams; one in
  * flight on the server, in a Conversation opened mid-reply, shows the dots
  * and "Replying…" until it lands. A finished reply that looked things up
- * names the Apps beneath it, muted: "From Account and Worker". One that
- * opened a page in this tab says "Opened" there, from its first text. One that
- * ran out of length says "This reply was cut short" there. A stopped
+ * names the Apps that answered beneath it, muted: "From Account and
+ * Worker". One that opened a page in this tab says "Opened" there, from
+ * its first text. One that ran out of length says "This reply was cut
+ * short" there. A stopped
  * reply is labelled so; a failed or timed-out one has an alert, and the
- * last one Try again (`onTryAgain`, unless a reply is running). With no
+ * last one Try again (`onTryAgain`, unless a reply is running). A finished
+ * reply whose App didn't answer has an alert too, while it's the last:
+ * "Time didn't answer.", with Try again, or "Time is down for
+ * maintenance.", with none when that's the only cause. With no
  * messages it says what the Assistant is, unless they're `loading`.
  */
 export function Transcript({
@@ -93,6 +98,7 @@ export function Transcript({
             <li key={message.key} className="flex flex-col gap-1 text-sm">
               <Reply
                 message={message}
+                last={message === last}
                 onTryAgain={
                   onTryAgain && message === last
                     ? () => onTryAgain(message.key)
@@ -112,13 +118,22 @@ function toBottom(scroller: HTMLElement | null) {
 }
 
 function Reply({
-  message: { text, status, lookup, opening, opened, apps, cutOff },
+  message: { text, status, lookup, opening, opened, apps, unanswered, cutOff },
+  last,
   onTryAgain,
 }: {
   message: PanelMessage & { role: "assistant" };
+  /** Whether it's the Conversation's last message. */
+  last: boolean;
   onTryAgain: (() => void) | undefined;
 }) {
   const doing = statusOf({ opening, lookup });
+  const failed = status === "failed" || status === "timed out";
+  // The Apps that didn't answer a reply that otherwise finished.
+  const silent =
+    status === "complete" && last && unanswered && unanswered.length > 0
+      ? unanswered
+      : undefined;
   if (status === "waiting") {
     return doing ? (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -167,18 +182,20 @@ function Reply({
       {status === "stopped" && (
         <span className="text-xs text-muted-foreground">Stopped</span>
       )}
-      {(status === "failed" || status === "timed out") && (
+      {(failed || silent) && (
         <div
           role="alert"
           className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-xs text-destructive"
         >
           <ExclamationTriangleIcon aria-hidden className="size-4 shrink-0" />
           <span className="flex-1">
-            {text
-              ? "The reply stopped part-way."
-              : "The Assistant couldn’t reply."}
+            {silent
+              ? didntAnswer(silent)
+              : text
+                ? "The reply stopped part-way."
+                : "The Assistant couldn’t reply."}
           </span>
-          {onTryAgain && (
+          {onTryAgain && (!silent || worthTryingAgain(silent)) && (
             <Button
               size="xs"
               variant="outline"

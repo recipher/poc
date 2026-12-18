@@ -39,14 +39,33 @@ export interface Where {
   pageTitle: string;
 }
 
+/**
+ * An App that didn't answer a reply's tool call: it was slow, down or in
+ * Maintenance. Never one that answered with a refusal, a 403 or a 404.
+ */
+export interface UnansweredApp {
+  /** The App, by slug. */
+  app: string;
+  /** Set when it was in Maintenance, so trying again can't help yet. */
+  maintenance?: true;
+}
+
+/**
+ * Whether a reply some of whose Apps didn't answer may be tried again: not
+ * when Maintenance was the only cause.
+ */
+export const worthTryingAgain = (unanswered: readonly UnansweredApp[]) =>
+  unanswered.some(({ maintenance }) => !maintenance);
+
 /** What the panel posts to `POST /assistant/replies`. */
 export interface ReplyRequest extends Where {
   /** The Conversation to carry on; without one, a new one is made. */
   conversationId?: string;
   text: string;
   /**
-   * Tries the Conversation's failed or timed-out last reply again, to the
-   * User's message `text`, which isn't saved again.
+   * Tries the Conversation's last reply again, where it failed, timed out
+   * or had an App that didn't answer, to the User's message `text`, which
+   * isn't saved again.
    */
   retry?: true;
   /**
@@ -125,15 +144,18 @@ export type ConversationMessage =
       text: string;
       created: string;
       endReason: EndReason;
-      /** The Apps its tool calls belonged to, by slug, if it made any. */
+      /** The Apps that answered its tool calls, by slug, if any did. */
       apps?: string[];
+      /** The Apps that didn't answer, if any. */
+      unanswered?: UnansweredApp[];
       /** Set when it ran out of length, so isn't finished. */
       cutOff?: true;
     };
 
 /**
  * `GET /assistant/conversations/:id`'s body: one Conversation and its
- * messages, oldest first. An object, so it can carry more about the
+ * messages, oldest first, without any reply Try again has since taken the
+ * place of. An object, so it can carry more about the
  * Conversation beside them. A missing Conversation, or another User's, is
  * a 404 with the `not-found` refusal.
  */

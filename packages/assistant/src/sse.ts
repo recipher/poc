@@ -14,11 +14,14 @@
  *   gives it: once a reply at most. The panel whose stream this is follows
  *   it as it would a clicked link. It's never saved, so no other tab moves.
  * - `text`: a delta of the reply's text.
- * - `end`: last, with the end reason, the Apps the reply's tool calls
- *   belonged to, if it made any, and `cutOff` if it ran out of length.
+ * - `end`: last, with the end reason, the Apps that answered the reply's
+ *   tool calls, if any did, those that didn't answer, if any, and `cutOff`
+ *   if it ran out of length.
  *
  * A keep-alive is an SSE comment, which the parser skips.
  */
+
+import type { UnansweredApp } from "./index.ts";
 
 /** How a reply ended, as saved with it and sent in the stream's `end`. */
 export type EndReason = "complete" | "stopped" | "failed" | "timed out";
@@ -29,7 +32,13 @@ export type ReplyEvent =
   | { type: "links"; links: string[] }
   | { type: "navigate"; address: string; name: string }
   | { type: "text"; text: string }
-  | { type: "end"; reason: EndReason; apps?: string[]; cutOff?: true };
+  | {
+      type: "end";
+      reason: EndReason;
+      apps?: string[];
+      unanswered?: UnansweredApp[];
+      cutOff?: true;
+    };
 
 /** One event as SSE: its type as the event name, the rest as JSON data. */
 export function encodeReplyEvent(event: ReplyEvent): string {

@@ -6,6 +6,7 @@ import {
   type Refusal,
   type RefusalError,
   type ReplyRequest,
+  type UnansweredApp,
   type Where,
 } from "../index.ts";
 import { type EndReason, parseReplyEvents } from "../sse.ts";
@@ -40,8 +41,10 @@ export type PanelMessage =
       opening?: string;
       /** Set once the reply has opened a page in this tab: never saved. */
       opened?: true;
-      /** The Apps a finished reply's tool calls belonged to, by slug. */
+      /** The Apps that answered a finished reply's tool calls, by slug. */
       apps?: string[];
+      /** The Apps that didn't answer them. */
+      unanswered?: UnansweredApp[];
       /** Set on a finished reply that ran out of length. */
       cutOff?: true;
     };
@@ -68,7 +71,7 @@ const empty: PanelConversation = { messages: [] };
  * and a body reader. The first reply names the Conversation, and later
  * sends carry it on. `stop` asks the server to stop the reply, which then
  * ends as `stopped`; `tryAgain` replies afresh, in place, to the message
- * before a failed or timed-out reply. `open` shows an earlier Conversation
+ * before a failed or timed-out reply, or one whose App didn't answer. `open` shows an earlier Conversation
  * to carry on, and `startNew` clears the panel for a new one. `remove`
  * deletes a Conversation.
  *
@@ -193,6 +196,7 @@ export function useConversation(openPage?: (address: string) => void) {
               lookup: undefined,
               opening: undefined,
               ...(event.apps && { apps: event.apps }),
+              ...(event.unanswered && { unanswered: event.unanswered }),
               ...(event.cutOff && { cutOff: true as const }),
             }));
           }
@@ -271,7 +275,10 @@ export function useConversation(openPage?: (address: string) => void) {
     [reply, startNew],
   );
 
-  /** Tries the failed or timed-out reply `replyKey` again, in place. */
+  /**
+   * Tries the reply `replyKey` again, in place: one that failed, timed
+   * out, or had an App that didn't answer.
+   */
   const tryAgain = useCallback(
     async (replyKey: string) => {
       const { messages } = conversation;
@@ -283,7 +290,7 @@ export function useConversation(openPage?: (address: string) => void) {
         ...shown,
         messages: shown.messages.map((message) =>
           message.key === replyKey
-            ? { ...message, text: "", status: "waiting", opened: undefined }
+            ? { key: replyKey, role: "assistant", text: "", status: "waiting" }
             : message,
         ),
       }));
@@ -447,6 +454,7 @@ function fromDetail({ id, title, messages, links }: ConversationDetail) {
             text: message.text,
             status: message.endReason,
             ...(message.apps && { apps: message.apps }),
+            ...(message.unanswered && { unanswered: message.unanswered }),
             ...(message.cutOff && { cutOff: true as const }),
           },
     ),

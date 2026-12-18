@@ -10,6 +10,7 @@ import type {
 import { type Navigation, storedLinks } from "./links.ts";
 import { dailyLimitOf, isFull, type Limits } from "./limits.ts";
 import { fromOrigin } from "@poc/auth/origin";
+import { withoutReplaced } from "./replaced.ts";
 import type { ConversationStore, Message } from "./store.ts";
 
 export interface ConversationsOptions {
@@ -72,7 +73,8 @@ export function conversationsLoader({
 
 /**
  * `GET /assistant/conversations/:id`'s loader: the Session's User's
- * Conversation `id`, its messages oldest first, whether a reply is in
+ * Conversation `id`, its messages oldest first (but for a reply Try again
+ * has taken the place of), whether a reply is in
  * flight for it, and whether it's reached the Conversation cap, as a
  * `ConversationDetail`, with the links its replies may show
  * (`allowedLinks`), worked out from what's stored and the User's navigation
@@ -108,7 +110,7 @@ export function conversationLoader({
     return Response.json({
       id: conversation.id,
       title: conversation.title,
-      messages: messages.map(shown),
+      messages: withoutReplaced(messages).map(shown),
       links: await storedLinks(store, conversation.id, apps, messages),
       replying: replying?.conversationId === conversation.id,
       full: isFull(messages, conversationCap),
@@ -172,7 +174,7 @@ function shown(message: Message): ConversationMessage {
     const { app, location, pageTitle } = message;
     return { id, role: "user", text, created, app, location, pageTitle };
   }
-  const { endReason, apps, cutOff } = message;
+  const { endReason, apps, unanswered, cutOff } = message;
   return {
     id,
     role: "assistant",
@@ -180,6 +182,7 @@ function shown(message: Message): ConversationMessage {
     created,
     endReason,
     ...(apps && { apps }),
+    ...(unanswered && { unanswered }),
     ...(cutOff && { cutOff }),
   };
 }
