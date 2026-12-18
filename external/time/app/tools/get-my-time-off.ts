@@ -6,34 +6,20 @@ import { families } from "../lib/policies.ts";
 import { timeOffStates } from "../lib/time-off.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import type { TimeToolContext } from "./context.server.ts";
+import {
+  balanceFields,
+  balanceFieldsOf,
+  counted,
+  leaveYear,
+  leaveYearOf,
+} from "./leave-year-fields.ts";
 import { listed, listOf } from "./lists.ts";
 import { myTimeOffLink } from "./my-time-off-link.ts";
 import { noWorkerOfTheirOwn, ownWorkerOf } from "./own-worker.ts";
 
-/** What a Balance's figures count, by the unit its Type or Arrival counts in. */
-const counted = {
-  days: "working days",
-  hours: "minutes",
-  weeks: "calendar days",
-} as const;
-
-/** A Balance: what's left of one Entitlement, and what took the rest. */
+/** A Balance, of a Leave year or, with a `window`, of parental leave. */
 const balance = z.object({
-  typeId: z.string(),
-  unit: z
-    .enum(["working days", "minutes", "calendar days"])
-    .describe("What every figure of this Balance counts."),
-  entitlement: z
-    .number()
-    .nullable()
-    .describe("null for leave with no limit but its Window."),
-  taken: z.number(),
-  booked: z.number(),
-  awaiting: z.number().describe("Requested, awaiting a decision."),
-  left: z
-    .number()
-    .nullable()
-    .describe("Below nothing when over. null with no limit."),
+  ...balanceFields,
   window: z
     .object({ firstDay: z.string(), lastDay: z.string(), ended: z.boolean() })
     .optional()
@@ -75,11 +61,7 @@ export const getMyTimeOff = defineTool({
   }),
   output: z.object({
     note,
-    leaveYear: z.object({
-      year: z.number(),
-      firstDay: z.string(),
-      lastDay: z.string(),
-    }),
+    leaveYear,
     link: z.string().describe("My time off, in this Leave year."),
     types: listOf(
       z.object({
@@ -151,11 +133,7 @@ export const getMyTimeOff = defineTool({
 
     return {
       ...(notes.length > 0 && { note: notes.join(" ") }),
-      leaveYear: {
-        year,
-        firstDay: view.bounds.start,
-        lastDay: view.bounds.end,
-      },
+      leaveYear: leaveYearOf(year, view.bounds),
       link: myTimeOffLink(year),
       types: listed(
         read.types
@@ -171,17 +149,7 @@ export const getMyTimeOff = defineTool({
       balances: listed([
         ...view.balances
           .filter((balance) => balance.year === year)
-          .map(
-            ({ type, unit, entitlement, taken, booked, awaiting, left }) => ({
-              typeId: type.id,
-              unit: counted[unit],
-              entitlement: entitlement.days,
-              taken,
-              booked,
-              awaiting,
-              left,
-            }),
-          ),
+          .map(balanceFieldsOf),
         ...view.arrivalCards.map((card) => ({
           typeId: card.typeId,
           unit: counted[card.unit],
