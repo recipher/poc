@@ -90,7 +90,7 @@ function assistantFromEnvironment(env: Environment = process.env) {
   const navigation: Navigation = async (context) =>
     navigable(await visibleAppsOf(context));
   // Each App is asked at its own address, where it has one on this stage.
-  const client = httpAppTools({ urlOf: (app) => appUrl(app as AppSlug) });
+  const appTools = httpAppTools({ urlOf: (app) => appUrl(app as AppSlug) });
   return {
     ready,
     replies: repliesAction({
@@ -103,14 +103,14 @@ function assistantFromEnvironment(env: Environment = process.env) {
       ),
       navigation,
       // The Apps flagged `tools` in `@poc/chrome`.
-      tools: { apps: toolApps, client },
+      tools: { apps: toolApps, client: appTools },
     }),
     stop: stopAction({ store }),
     conversations: conversationsLoader({ store, limits }),
     conversation: conversationLoader({ store, limits, navigation }),
     deleteConversation: conversationAction({ store }),
     cancelProposal: cancelProposalAction({ store }),
-    confirmProposal: confirmProposalAction({ store, client }),
+    confirmProposal: confirmProposalAction({ store, client: appTools }),
   };
 }
 
