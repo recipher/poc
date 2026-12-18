@@ -20,6 +20,7 @@ import {
   callStepOf,
   credentialHeader,
   isToolPath,
+  loggedOutOfDate,
   logToolCall,
   rowCount,
   type ToolAnswer,
@@ -202,7 +203,7 @@ export function toolEndpoints<Context>({
         if (!context.get(credentialCheckedContext)) return noCredential();
         const name = params.name ?? "";
         const call = await callOf(request);
-        const at = callStepOf(call);
+        const step = callStepOf(call);
         const started = performance.now();
         const logged = (outcome: string, rows?: number) =>
           logCall({
@@ -220,7 +221,7 @@ export function toolEndpoints<Context>({
             name,
             call.input,
             toolContext(context),
-            at,
+            step,
           );
           if (called.kind === "no-such-tool") {
             logged("no_such_tool");
@@ -232,7 +233,7 @@ export function toolEndpoints<Context>({
           }
           if (called.kind === "proposal") {
             // At `do`, what it would do now isn't what was confirmed.
-            logged(at.step === "do" ? "out_of_date" : "proposal");
+            logged(step.step === "do" ? loggedOutOfDate : "proposal");
             return json({ proposal: called.proposal } satisfies ToolAnswer);
           }
           logged("result", rowCount(called.result));

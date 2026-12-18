@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   callTool,
   defineTool,
+  DoFailed,
   listTools,
   notFound,
   note,
@@ -250,7 +251,7 @@ describe("running a Tool that acts", () => {
     expect(await callTool(tools, "lend_book", { id: "1" }, shelf)).toEqual({
       kind: "refusal",
       refusal: {
-        reason: "refused",
+        reason: "invalid_call",
         message: "This tool acts, so it can't be run without a step.",
       },
     });
@@ -311,7 +312,7 @@ describe("running a Tool that acts", () => {
     for (const at of [{ key: "k2" }, { fingerprint: "2:Persuasion" }, {}]) {
       expect(await lend("2", at)).toMatchObject({
         kind: "refusal",
-        refusal: { reason: "refused" },
+        refusal: { reason: "invalid_call" },
       });
     }
     expect(lent).toEqual([]);
@@ -355,6 +356,138 @@ describe("running a Tool that acts", () => {
     expect(await lend("1", { key: "k5", fingerprint: "stale" })).toEqual(first);
     expect(first).toEqual({ kind: "result", result: { lent: true } });
     expect(lent).toEqual(["1"]);
+  });
+});
+
+describe("a call that repeats a key while the first is still being done", () => {
+  /**
+   * A Tool whose first call finishes at `finishFirst()`, which a test calls
+   * from inside the half of the repeat it races.
+   */
+  const racing = (finishFirstDuring: "propose" | "do") => {
+    let made: { lent: boolean } | undefined;
+    const did: string[] = [];
+    const tool = defineTool({
+      name: "lend_book",
+      description: "Lends a book.",
+      kind: "acts",
+      action: "Lend a book",
+      input: z.object({ id: z.string(), now: z.string() }),
+      output: z.object({ lent: z.boolean() }),
+      // What it would do changes once the first call has lent the book.
+      async propose({ now }) {
+        if (finishFirstDuring === "propose") made = { lent: true };
+        if (now === "on loan") return refuse("It's already on loan.");
+        return { summary: "Emma", fingerprint: now };
+      },
+      async done() {
+        return made;
+      },
+      async do(_input, _context: undefined, key) {
+        made = { lent: true };
+        did.push(key);
+        return refuse("It's already on loan.");
+      },
+    });
+    const repeat = (now: string) =>
+      callTool([tool], "lend_book", { id: "1", now }, undefined, {
+        step: "do",
+        key: "k1",
+        fingerprint: "free",
+      });
+    return { repeat, did };
+  };
+  const first = { kind: "result", result: { lent: true } };
+
+  it("answers what the first did, not a refusal to propose what's now done", async () => {
+    const { repeat, did } = racing("propose");
+    expect(await repeat("on loan")).toEqual(first);
+    expect(did).toEqual([]);
+  });
+
+  it("answers what the first did, not that what it would do has changed", async () => {
+    const { repeat, did } = racing("propose");
+    expect(await repeat("changed")).toEqual(first);
+    expect(did).toEqual([]);
+  });
+
+  it("answers what the first did, not do's own refusal of what's now done", async () => {
+    const { repeat } = racing("do");
+    expect(await repeat("free")).toEqual(first);
+  });
+});
+
+describe("a Tool that acts, once its do has begun", () => {
+  const failing = (thrown: unknown) =>
+    defineTool({
+      name: "lend_book",
+      description: "Lends a book.",
+      kind: "acts",
+      action: "Lend a book",
+      input: z.object({}),
+      output: z.object({ lent: z.boolean() }),
+      async propose(_input, context: { failAt: "propose" | "do" }) {
+        if (context.failAt === "propose") throw thrown;
+        return { summary: "Emma", fingerprint: "1" };
+      },
+      async done() {
+        return undefined;
+      },
+      async do() {
+        throw thrown;
+      },
+    });
+  const lost = new Error("the connection dropped");
+  const call = (failAt: "propose" | "do") =>
+    callTool(
+      [failing(lost)],
+      "lend_book",
+      {},
+      { failAt },
+      { step: "do", key: "k1", fingerprint: "1" },
+    );
+
+  it("throws what do threw as a DoFailed, since it may have been done all the same", async () => {
+    const thrown = await call("do").catch((error: unknown) => error);
+    expect(thrown).toBeInstanceOf(DoFailed);
+    expect((thrown as DoFailed).cause).toBe(lost);
+  });
+
+  it("throws what was thrown before do began as it is", async () => {
+    expect(await call("propose").catch((error: unknown) => error)).toBe(lost);
+  });
+});
+
+describe("a proposal's link", () => {
+  it("is passed on where the Tool gives one, for the User to check what was done", async () => {
+    const tool = defineTool({
+      name: "lend_book",
+      description: "Lends a book.",
+      kind: "acts",
+      action: "Lend a book",
+      input: z.object({}),
+      output: z.object({}),
+      async propose() {
+        return { summary: "Emma", fingerprint: "1", link: "/library/loans" };
+      },
+      async done() {
+        return undefined;
+      },
+      async do() {
+        return {};
+      },
+    });
+    expect(
+      await callTool([tool], "lend_book", {}, undefined, { step: "propose" }),
+    ).toEqual({
+      kind: "proposal",
+      proposal: {
+        action: "Lend a book",
+        summary: "Emma",
+        fingerprint: "1",
+        link: "/library/loans",
+      },
+    });
   });
 });
 

@@ -21,11 +21,11 @@ function parse(argv: string[]) {
   const as = argv.indexOf("--as");
   const email = as === -1 ? undefined : argv[as + 1];
   const before = as === -1 ? argv : argv.slice(0, as);
-  const at = before.indexOf("--step");
-  const step = at === -1 ? undefined : stepOf(before[at + 1]);
-  const [name, json, ...rest] = at === -1 ? before : before.slice(0, at);
+  const flag = before.indexOf("--step");
+  const step = flag === -1 ? undefined : stepOf(before[flag + 1]);
+  const [name, json, ...rest] = flag === -1 ? before : before.slice(0, flag);
   if (!name || !email || rest.length > 0) return undefined;
-  if (at !== -1 && (!step || before.length !== at + 2)) return undefined;
+  if (flag !== -1 && (!step || before.length !== flag + 2)) return undefined;
   try {
     return {
       name,

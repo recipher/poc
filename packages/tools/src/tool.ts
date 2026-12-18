@@ -84,6 +84,9 @@ export interface ReadingTool<
   run(input: Input, context: Context): Promise<NoInfer<Output> | ToolRefusal>;
 }
 
+/** What a Tool's `propose` returns: a proposal, but for its `action`. */
+type ProposedByTool = Pick<Proposed, "summary" | "fingerprint" | "link">;
+
 /**
  * A Tool that does something, in two halves, so nothing is done that the
  * User hasn't been shown. Both are given what a {@link ReadingTool}'s
@@ -100,12 +103,14 @@ export interface ActingTool<
   /**
    * Runs every check `do` would and writes nothing: what it would do with
    * this input, as a summary that states all of it, and a fingerprint of
-   * what the summary was worked out from. Or its refusal.
+   * what the summary was worked out from, with the `link` to where the
+   * User would see it once done, if there's a page for that. Or its
+   * refusal.
    */
   propose(
     input: Input,
     context: Context,
-  ): Promise<Pick<Proposed, "summary" | "fingerprint"> | ToolRefusal>;
+  ): Promise<ProposedByTool | ToolRefusal>;
   /**
    * What the call with `key` did, as `do` returned it then, or nothing if
    * no call with that key has done anything: read from where `do` stored
@@ -198,7 +203,11 @@ export type Called =
  *   on its refusal;
  * - answers that as a proposal, doing nothing, where its fingerprint isn't
  *   the call's: what the User confirmed is out of date;
- * - else does it.
+ * - else does it. What `do` throws is thrown as a {@link DoFailed}.
+ *
+ * Before it answers that it did nothing (a refusal, or a proposal), it
+ * asks what the key did once more: another call with the same key may have
+ * done it meanwhile, after which a fresh look would refuse or differ.
  *
  * A Tool that reads takes no step.
  */
@@ -212,7 +221,7 @@ export async function callTool<Context>(
   const tool = tools.find((each) => each.name === name);
   if (!tool) return { kind: "no-such-tool" };
   if (tool.kind === "acts" && !step) {
-    return refused("This tool acts, so it can't be run without a step.");
+    return miscalled("This tool acts, so it can't be run without a step.");
   }
   const parsed = tool.input.safeParse(input ?? {});
   if (!parsed.success) {
@@ -241,36 +250,79 @@ export async function callTool<Context>(
       : result(returned);
   }
 
-  if (step === "do") {
-    if (!key || fingerprint === undefined) {
-      return refused(
-        "This tool does nothing without the key and the fingerprint of what was confirmed.",
-      );
-    }
-    const first = await tool.done(key, context);
-    if (first !== undefined) return result(first);
+  if (step !== "do") {
+    const proposed = await tool.propose(parsed.data, context);
+    return proposed instanceof ToolRefusal
+      ? { kind: "refusal", refusal: proposed.refusal }
+      : proposal(tool, proposed);
   }
+
+  if (!key || fingerprint === undefined) {
+    return miscalled(
+      "This tool does nothing without the key and the fingerprint of what was confirmed.",
+    );
+  }
+  /** What the call with this key did, if one has done anything by now. */
+  const first = async () => {
+    const made = await tool.done(key, context);
+    return made === undefined ? undefined : result(made);
+  };
+  /**
+   * `answer`, that this call did nothing, unless another with its key has
+   * done it meanwhile: then what that one did, which is what became of it.
+   */
+  const unlessDoneMeanwhile = async (answer: Called) =>
+    (await first()) ?? answer;
+
+  const already = await first();
+  if (already) return already;
   const proposed = await tool.propose(parsed.data, context);
   if (proposed instanceof ToolRefusal) {
-    return { kind: "refusal", refusal: proposed.refusal };
+    return unlessDoneMeanwhile({ kind: "refusal", refusal: proposed.refusal });
   }
-  if (step !== "do" || proposed.fingerprint !== fingerprint) {
-    return {
-      kind: "proposal",
-      proposal: {
-        action: tool.action,
-        summary: proposed.summary,
-        fingerprint: proposed.fingerprint,
-      },
-    };
+  if (proposed.fingerprint !== fingerprint) {
+    return unlessDoneMeanwhile(proposal(tool, proposed));
   }
-  const returned = await tool.do(parsed.data, context, key!);
+  let returned: unknown;
+  try {
+    returned = await tool.do(parsed.data, context, key);
+  } catch (error) {
+    throw new DoFailed(name, error);
+  }
   return returned instanceof ToolRefusal
-    ? { kind: "refusal", refusal: returned.refusal }
+    ? unlessDoneMeanwhile({ kind: "refusal", refusal: returned.refusal })
     : result(returned);
 }
 
+/**
+ * Thrown in place of whatever a Tool's `do` threw, its `cause`. Once `do`
+ * has begun, nobody can say that nothing was done, whatever went wrong: so
+ * it's never answered as the App's own "unavailable", which says just that.
+ */
+export class DoFailed extends Error {
+  constructor(tool: string, cause: unknown) {
+    super(`The Tool ${tool} failed once its do had begun.`, { cause });
+    this.name = "DoFailed";
+  }
+}
+
+/** What `tool` would do, as its call answers it. */
+function proposal(
+  tool: ActingTool<never>,
+  { summary, fingerprint, link }: ProposedByTool,
+): Called {
+  return {
+    kind: "proposal",
+    proposal: {
+      action: tool.action,
+      summary,
+      fingerprint,
+      ...(link !== undefined && { link }),
+    },
+  };
+}
+
 /** A refusal in `@poc/tools`' own words, of a call it can't run as asked. */
-function refused(message: string): Called {
-  return { kind: "refusal", refusal: { reason: "refused", message } };
+function miscalled(message: string): Called {
+  return { kind: "refusal", refusal: { reason: "invalid_call", message } };
 }

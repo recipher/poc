@@ -6,6 +6,7 @@ import {
   getUser,
 } from "@poc/auth/react-router.server";
 import {
+  loggedOutOfDate,
   logToolCall as logToolCallLine,
   resultBytes,
   resultLimitBytes,
@@ -22,8 +23,8 @@ import {
   type ProposalAnswer,
   proposalMinutes,
   type ProposalRequest,
-  type Refusal,
 } from "../index.ts";
+import { type ActionArgs, refuse } from "./action.ts";
 import { withoutReplaced } from "./replaced.ts";
 import type {
   ConversationStore,
@@ -121,12 +122,21 @@ export function proposalSession(
   };
 }
 
-/** What says whether a Proposal still waits: when, for whom, and after what. */
-interface Asking {
+/** Who a Proposal is shown to, and when: what says whether it still waits. */
+export interface Viewer {
   now: Date;
   session: ProposalSession;
   /** Its Conversation's messages. */
   messages: Message[];
+}
+
+/** The request's {@link Viewer} at `now`, of a Conversation's `messages`. */
+export function viewerOf(
+  context: Readonly<RouterContextProvider>,
+  now: Date,
+  messages: Message[],
+): Viewer {
+  return { now, session: proposalSession(context), messages };
 }
 
 /**
@@ -139,9 +149,9 @@ interface Asking {
  *   `proposalMinutes`, in this Session, so not after sign-out, and under
  *   the same Impersonator, or none, so not once an Impersonation has ended.
  */
-function standing(
+function stillWaiting(
   proposal: StoredProposal,
-  { now, session, messages }: Asking,
+  { now, session, messages }: Viewer,
 ): "waits" | "replaced" | "lapsed" {
   const last = withoutReplaced(messages).at(-1);
   if (last?.id !== proposal.replyId) return "replaced";
@@ -156,12 +166,14 @@ function standing(
 }
 
 /**
- * The Shell path a done Proposal can be seen at: the `link` at the top of
- * the Tool's result, where it's in the Tool's own App, or that App's root.
+ * The Shell path a confirmed Proposal can be seen at, or looked for: the
+ * `link` at the top of `from`, where it's in the Tool's own App, or that
+ * App's root. `from` is the Tool's result once it's done, and until
+ * anybody knows, the Proposal with the link its App proposed.
  */
-function linkOf(app: string, result: unknown): string {
+function linkIn(app: string, from: unknown): string {
   const root = `/${app}`;
-  const { link } = (result ?? {}) as { link?: unknown };
+  const { link } = (from ?? {}) as { link?: unknown };
   return typeof link === "string" &&
     (link === root ||
       ["/", "?", "#"].some((next) => link.startsWith(root + next)))
@@ -174,7 +186,7 @@ function linkOf(app: string, result: unknown): string {
  * Conversation's `messages`: the one place that decides whether it can be
  * confirmed, or tried again.
  *
- * One kept as `to confirm` still waits only while {@link standing} says
+ * One kept as `to confirm` still waits only while {@link stillWaiting} says
  * so: otherwise it's out of date, `replaced` or `never confirmed`. One
  * kept as `asking` for over `askingSeconds` is `unknown`: the server that
  * asked has died, or its answer was lost. And one whose Confirm might yet
@@ -183,12 +195,18 @@ function linkOf(app: string, result: unknown): string {
  */
 export function shownProposal(
   proposal: StoredProposal,
-  asking: Asking,
+  viewer: Viewer,
 ): Proposal {
   const { id, app, action, summary, state, outcome } = proposal;
   const shown = { id, app, action, summary };
-  const retriable = standing(proposal, asking) === "waits" && {
+  const retriable = stillWaiting(proposal, viewer) === "waits" && {
     retriable: true as const,
+  };
+  const unknown = {
+    ...shown,
+    state: "unknown" as const,
+    link: linkIn(app, proposal),
+    ...retriable,
   };
   switch (state) {
     case "cancelled":
@@ -199,35 +217,38 @@ export function shownProposal(
         const { changedTo } = outcome;
         return { ...shown, state: "out of date", why: "changed", changedTo };
       }
-      const stands = state === "to confirm" && standing(proposal, asking);
-      if (stands === "waits") return { ...shown, state: "to confirm" };
+      const waiting = state === "to confirm" && stillWaiting(proposal, viewer);
+      if (waiting === "waits") return { ...shown, state: "to confirm" };
       return {
         ...shown,
         state: "out of date",
-        why: stands === "lapsed" ? "never confirmed" : "replaced",
+        why: waiting === "lapsed" ? "never confirmed" : "replaced",
       };
     }
     case "asking": {
       const since = new Date(proposal.asked ?? proposal.created).getTime();
-      if (asking.now.getTime() - since <= askingMs) return { ...shown, state };
-      return { ...shown, state: "unknown", link: `/${app}`, ...retriable };
+      if (viewer.now.getTime() - since <= askingMs) return { ...shown, state };
+      return unknown;
     }
     case "unknown":
-      return { ...shown, state, link: `/${app}`, ...retriable };
+      return unknown;
     case "done":
       return {
         ...shown,
         state,
-        link: linkOf(app, outcome?.state === "done" && outcome.result),
+        link: linkIn(
+          app,
+          outcome?.state === "done" ? outcome.result : undefined,
+        ),
       };
     case "not done": {
-      const failed = outcome?.state === "not done" ? outcome : undefined;
-      const why = failed?.why ?? "cannot";
+      const notDone = outcome?.state === "not done" ? outcome : undefined;
+      const why = notDone?.why ?? "cannot";
       return {
         ...shown,
         state,
         why,
-        ...(failed?.why === "refused" && { reason: failed.reason }),
+        ...(notDone?.why === "refused" && { reason: notDone.reason }),
         ...(why === "unavailable" && retriable),
       };
     }
@@ -275,11 +296,6 @@ export interface ConfirmProposalOptions extends ProposalsOptions {
   logToolCall?: (entry: ToolCallLog, level: ToolCallLogLevel) => void;
 }
 
-type ActionArgs = {
-  request: Request;
-  context: Readonly<RouterContextProvider>;
-};
-
 const proposalRequest = z.object({
   conversationId: z.string().min(1).max(64),
   proposalId: z.string().min(1).max(64),
@@ -291,7 +307,7 @@ const proposalRequest = z.object({
  * that isn't a `ProposalRequest`, and 404 `not-found` for another User's
  * Conversation, a missing one, or no such Proposal in it.
  */
-async function requested(
+async function proposalOf(
   { request, context }: ActionArgs,
   { store, shellUrl }: Pick<ProposalsOptions, "store" | "shellUrl">,
 ): Promise<Response | { conversationId: string; proposal: StoredProposal }> {
@@ -308,41 +324,46 @@ async function requested(
     conversationId,
   );
   const proposal =
-    conversation && (await stored(store, conversation.id, proposalId));
+    conversation && (await storedProposal(store, conversation.id, proposalId));
   if (!conversation || !proposal) return refuse("not-found", 404);
   return { conversationId: conversation.id, proposal };
 }
 
 /** The Conversation's Proposal `id` as it's kept now, if it is. */
-const stored = async (
+const storedProposal = async (
   store: ConversationStore,
   conversationId: string,
   id: string,
 ) => (await store.proposals(conversationId)).find((each) => each.id === id);
 
-/** A Proposal's route's answer: `proposal` as it is for the request now. */
-async function answer(
-  proposal: StoredProposal,
+/**
+ * A Proposal's route's answer: the Conversation's Proposal `id` as it's
+ * kept now, or else as `read` earlier, shown as it is for the request.
+ */
+async function answerAsKept(
+  read: StoredProposal,
   conversationId: string,
   { context }: ActionArgs,
   { store, now }: { store: ConversationStore; now: () => Date },
 ): Promise<Response> {
+  const [kept, messages] = await Promise.all([
+    storedProposal(store, conversationId, read.id),
+    store.messages(conversationId),
+  ]);
   return Response.json({
-    proposal: shownProposal(proposal, {
-      now: now(),
-      session: proposalSession(context),
-      messages: await store.messages(conversationId),
-    }),
+    proposal: shownProposal(kept ?? read, viewerOf(context, now(), messages)),
   } satisfies ProposalAnswer);
 }
 
 /**
  * `POST /assistant/proposals/cancel`'s action: cancels a Proposal of the
- * Session's User's Conversation that's still `to confirm`, for good, and
- * answers it as it is now (`ProposalAnswer`). One that isn't waiting is
- * left as it is. The App is asked nothing: nothing was ever done.
+ * Session's User's Conversation, for good, and answers it as it is now
+ * (`ProposalAnswer`). Only one {@link shownProposal} gives as `to confirm`
+ * is cancelled, as only that one can be confirmed: so in the Session it
+ * was made in, and by nobody impersonating its User. Any other is left as
+ * it is. The App is asked nothing: nothing was ever done.
  *
- * It's refused as {@link requested} says.
+ * It's refused as {@link proposalOf} says.
  */
 export function cancelProposalAction({
   store,
@@ -350,20 +371,19 @@ export function cancelProposalAction({
   shellUrl = process.env.SHELL_URL,
 }: ProposalsOptions) {
   return async (args: ActionArgs): Promise<Response> => {
-    const found = await requested(args, { store, shellUrl });
+    const found = await proposalOf(args, { store, shellUrl });
     if (found instanceof Response) return found;
     const { conversationId, proposal } = found;
 
-    const cancelled = await store.endProposal(
-      conversationId,
-      proposal.id,
-      "cancelled",
+    const shown = shownProposal(
+      proposal,
+      viewerOf(args.context, now(), await store.messages(conversationId)),
     );
-    // One that wasn't waiting may have changed since it was read.
-    const current = cancelled
-      ? { ...proposal, state: "cancelled" as const }
-      : ((await stored(store, conversationId, proposal.id)) ?? proposal);
-    return answer(current, conversationId, args, { store, now });
+    if (shown.state === "to confirm") {
+      // Lost to a Confirm or a message that came first: answered as it is.
+      await store.endProposal(conversationId, proposal.id, "cancelled");
+    }
+    return answerAsKept(proposal, conversationId, args, { store, now });
   };
 }
 
@@ -371,13 +391,17 @@ export function cancelProposalAction({
  * What a confirmed Proposal came to, from what its App answered `do`:
  *
  * - a result: `done`. One over the result limit isn't kept.
- * - a refusal: `not done`, with the App's reason.
+ * - the Tool's own refusal (`refused`): `not done`, with its reason. Any
+ *   other refusal is worded for the model or for the Shell, not the User:
+ *   `cannot`.
  * - a proposal: what the App would do now isn't what the card showed, so
  *   it did nothing: `out of date`.
  * - a 404 or a 403: `cannot`. A 401: `signed out`.
- * - Maintenance, or a 503, which is the App saying it did nothing (FGA
- *   didn't answer it): `unavailable`.
+ * - Maintenance, or the App's own word that it ran nothing (FGA didn't
+ *   answer it before `do` began): `unavailable`.
  * - anything else, when the App may have done it all the same: `unknown`.
+ *   That includes a 503 that isn't in the App's own words, which whatever
+ *   sits in front of the App can answer after the App has done it.
  */
 function outcomeOf(answered: ToolOutcome): ProposalOutcome {
   switch (answered.kind) {
@@ -390,11 +414,13 @@ function outcomeOf(answered: ToolOutcome): ProposalOutcome {
             : answered.result,
       };
     case "refusal":
-      return {
-        state: "not done",
-        why: "refused",
-        reason: answered.refusal.message,
-      };
+      return answered.refusal.reason === "refused"
+        ? {
+            state: "not done",
+            why: "refused",
+            reason: answered.refusal.message,
+          }
+        : { state: "not done", why: "cannot" };
     case "proposal":
       return { state: "out of date", changedTo: answered.proposal.summary };
     case "no-such-tool":
@@ -405,10 +431,31 @@ function outcomeOf(answered: ToolOutcome): ProposalOutcome {
     case "maintenance":
       return { state: "not done", why: "unavailable" };
     case "unavailable":
-      return answered.why === "status" && answered.status === 503
+      return answered.ranNothing
         ? { state: "not done", why: "unavailable" }
         : { state: "unknown" };
   }
+}
+
+/**
+ * What a Try again came to, of a Proposal read as `before` it: `outcome`,
+ * unless nobody could tell what the earlier Confirm did and this one was
+ * turned away before the App looked its key up (Maintenance, FGA's
+ * silence, a 403, a 404 or a 401). That says only that nothing was done
+ * this time, so it's still `unknown`. The App's own refusal, or its
+ * changed proposal, comes after it found the key unused, and stands.
+ */
+function afterUnknown(
+  before: StoredProposal,
+  outcome: ProposalOutcome,
+): ProposalOutcome {
+  const couldNotTell =
+    before.state === "asking" || before.outcome?.state === "unknown";
+  return couldNotTell &&
+    outcome.state === "not done" &&
+    outcome.why !== "refused"
+    ? { state: "unknown" }
+    : outcome;
 }
 
 /**
@@ -425,13 +472,13 @@ function outcomeOf(answered: ToolOutcome): ProposalOutcome {
  * its Tool as the User: with the kept input, the Proposal's id as the key,
  * which Try again therefore sends again, and the fingerprint of what the
  * card showed. What the App answers is kept as the Proposal's outcome
- * ({@link outcomeOf}).
+ * ({@link outcomeOf}, {@link afterUnknown}).
  *
  * No model is called, so it's free of the Daily limit and allowed past it,
  * and no reply follows: a later reply is told the outcome
  * ({@link laterToldOf}).
  *
- * It's refused as {@link requested} says.
+ * It's refused as {@link proposalOf} says.
  */
 export function confirmProposalAction({
   store,
@@ -442,27 +489,21 @@ export function confirmProposalAction({
   logToolCall = logToolCallLine,
 }: ConfirmProposalOptions) {
   return async (args: ActionArgs): Promise<Response> => {
-    const found = await requested(args, { store, shellUrl });
+    const found = await proposalOf(args, { store, shellUrl });
     if (found instanceof Response) return found;
     const { conversationId, proposal } = found;
     const { id, app, tool } = proposal;
-    const current = async () =>
-      answer(
-        (await stored(store, conversationId, id)) ?? proposal,
-        conversationId,
-        args,
-        { store, now },
-      );
+    const asItIsNow = () =>
+      answerAsKept(proposal, conversationId, args, { store, now });
 
-    const shown = shownProposal(proposal, {
-      now: now(),
-      session: proposalSession(args.context),
-      messages: await store.messages(conversationId),
-    });
-    if (shown.state !== "to confirm" && !shown.retriable) return current();
+    const shown = shownProposal(
+      proposal,
+      viewerOf(args.context, now(), await store.messages(conversationId)),
+    );
+    if (shown.state !== "to confirm" && !shown.retriable) return asItIsNow();
     const asked = now().toISOString();
     if (!(await store.askProposal(conversationId, proposal, asked))) {
-      return current();
+      return asItIsNow();
     }
 
     const started = performance.now();
@@ -498,17 +539,18 @@ export function confirmProposalAction({
         ms: Math.round(performance.now() - started),
         outcome:
           answered.kind === "proposal"
-            ? "out_of_date"
+            ? loggedOutOfDate
             : loggedOutcome(answered),
       },
       levelOf(answered),
     );
     // Lost only to a later Confirm, once this one was given up on.
-    await store.settleProposal(conversationId, id, asked, outcomeOf(answered));
-    return current();
+    await store.settleProposal(
+      conversationId,
+      id,
+      asked,
+      afterUnknown(proposal, outcomeOf(answered)),
+    );
+    return asItIsNow();
   };
-}
-
-function refuse(error: Refusal["error"], status: number): Response {
-  return Response.json({ error } satisfies Refusal, { status });
 }

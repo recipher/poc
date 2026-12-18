@@ -1,5 +1,5 @@
 import { getImpersonation, getUser } from "@poc/auth/react-router.server";
-import { proposalSession, shownProposal } from "./proposals.ts";
+import { shownProposal, viewerOf } from "./proposals.ts";
 import type { RouterContextProvider } from "react-router";
 
 import type {
@@ -117,11 +117,7 @@ export function conversationLoader({
         return shown(
           message,
           proposal &&
-            shownProposal(proposal, {
-              now: now(),
-              session: proposalSession(context),
-              messages,
-            }),
+            shownProposal(proposal, viewerOf(context, now(), messages)),
         );
       }),
       links: await storedLinks(store, conversation.id, apps, messages),

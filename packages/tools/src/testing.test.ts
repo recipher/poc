@@ -1,3 +1,4 @@
+import { FgaUnavailable } from "@poc/fga";
 import { fakeAsker } from "@poc/fga/testing";
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -65,7 +66,7 @@ describe("toolsAs", () => {
     });
     expect(await tools.run("wave", { at: "Al" })).toMatchObject({
       status: 200,
-      refusal: { reason: "refused" },
+      refusal: { reason: "invalid_call" },
     });
   });
 
@@ -147,7 +148,7 @@ describe("fakeAppTools", () => {
     });
     expect(
       await apps.run("library", { name: "wave", input: { at: "Ada" } }, "c"),
-    ).toMatchObject({ kind: "refusal", refusal: { reason: "refused" } });
+    ).toMatchObject({ kind: "refusal", refusal: { reason: "invalid_call" } });
     expect(apps.calls.map(({ step }) => step)).toEqual(["propose", undefined]);
   });
 
@@ -247,5 +248,52 @@ describe("exampleProblems", () => {
     expect(exampleProblems([greet], { greet: [] })).toEqual([
       "The examples aren't results by name, by Tool.",
     ]);
+  });
+});
+
+describe("fakeAppTools, where a Tool throws", () => {
+  const failing = (failAt: "propose" | "do") =>
+    fakeAppTools({
+      library: {
+        tools: [
+          defineTool({
+            name: "wave",
+            description: "Waves at someone.",
+            kind: "acts",
+            action: "Wave",
+            input: z.object({}),
+            output: z.object({ waved: z.boolean() }),
+            propose: async () => {
+              if (failAt === "propose") throw new FgaUnavailable();
+              return { summary: "A wave", fingerprint: "1" };
+            },
+            done: async () => undefined,
+            do: async () => {
+              throw new FgaUnavailable();
+            },
+          }),
+        ],
+      },
+    }).run(
+      "library",
+      { name: "wave", input: {}, step: "do", key: "k1", fingerprint: "1" },
+      "c",
+    );
+
+  it("answers FGA's silence before do begins as the App's 503 that it ran nothing", async () => {
+    expect(await failing("propose")).toEqual({
+      kind: "unavailable",
+      why: "status",
+      status: 503,
+      ranNothing: true,
+    });
+  });
+
+  it("answers whatever do throws, FGA's silence included, as a 500: nobody knows what was done", async () => {
+    expect(await failing("do")).toEqual({
+      kind: "unavailable",
+      why: "status",
+      status: 500,
+    });
   });
 });

@@ -15,7 +15,9 @@ import {
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { credentialHeader, defineTool, notFound } from "./index.ts";
+import { FgaUnavailable } from "@poc/fga";
+
+import { credentialHeader, defineTool, DoFailed, notFound } from "./index.ts";
 import { toolEndpoints } from "./react-router.server.ts";
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
@@ -72,13 +74,20 @@ const borrowBook = defineTool({
   action: "Borrow a book",
   input: z.object({ id: z.string() }),
   output: z.object({ borrowed: z.boolean() }),
-  async propose({ id }, { reader }: Library) {
+  async propose({ id }, { reader, fga }: Library) {
+    if (id === "unsure") {
+      // FGA goes silent once the gate has asked it, as the Tool asks.
+      fga.unavailable = true;
+      await fga.check(`book:${id}`, "can_view");
+    }
     return { summary: `Book ${id}, for ${reader}`, fingerprint: `${id}` };
   },
   async done(key) {
     return borrowed.includes(key) ? { borrowed: true } : undefined;
   },
-  async do(_input, _context, key) {
+  async do({ id }, _context, key) {
+    // As if FGA went silent after the loan was written.
+    if (id === "written") throw new FgaUnavailable();
     borrowed.push(key);
     return { borrowed: true };
   },
@@ -489,7 +498,7 @@ describe("the running endpoint, for a Tool that acts", () => {
     for (const step of [undefined, "run", true]) {
       expect(await borrow(step)).toMatchObject({
         status: 200,
-        body: { refusal: { reason: "refused" } },
+        body: { refusal: { reason: "invalid_call" } },
       });
     }
     expect(borrowed).toEqual([]);
@@ -530,7 +539,7 @@ describe("the running endpoint, for a Tool that acts", () => {
     for (const at of [{}, { key: 7, fingerprint: "7" }, { key: "01KEY" }]) {
       expect(await borrow("do", at)).toMatchObject({
         status: 200,
-        body: { refusal: { reason: "refused" } },
+        body: { refusal: { reason: "invalid_call" } },
       });
     }
     expect(borrowed).toEqual([]);
@@ -553,6 +562,24 @@ describe("the running endpoint, for a Tool that acts", () => {
     expect(logCall).toHaveBeenCalledWith(
       expect.objectContaining({ tool: "borrow_book", outcome: "out_of_date" }),
     );
+  });
+
+  const borrowing = (id: string) =>
+    ask("/tools/borrow_book", {
+      method: "POST",
+      headers: asAlice,
+      body: { input: { id }, step: "do", key: "01KEY", fingerprint: id },
+    });
+
+  it("answers 503, its word that it did nothing, where FGA doesn't answer before do begins", async () => {
+    const { status, body } = await borrowing("unsure");
+    expect(status).toBe(503);
+    expect(body).toEqual({ error: "unavailable" });
+    expect(borrowed).toEqual([]);
+  });
+
+  it("never answers that 503 for what do throws, FGA's silence included: it may have been done", async () => {
+    await expect(borrowing("written")).rejects.toBeInstanceOf(DoFailed);
   });
 
   it("asks the tool gate afresh at the do step", async () => {

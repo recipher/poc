@@ -96,8 +96,8 @@ export function useConversation() {
    */
   const [refusal, setRefusal] = useState<RefusalError>();
   /**
-   * What the last Confirm came to, for the live region, until the next
-   * message or another Conversation.
+   * What the last Confirm or Cancel came to, for the live region, until
+   * the next message or another Conversation.
    */
   const [outcome, setOutcome] = useState<Proposal>();
   /** The Proposals a Confirm of this tab's is waiting on the server for. */
@@ -333,23 +333,24 @@ export function useConversation() {
 
   /**
    * Cancels the Conversation's Proposal `proposalId`, and shows it as the
-   * server then has it. Nothing changes if the server can't be reached.
+   * server then has it, and says so. Nothing changes if the server can't
+   * be reached.
    */
   const cancelProposal = useCallback(
     async (proposalId: string) => {
       const conversationId = id.current;
       if (!conversationId) return;
+      const sentTo = shown.current;
       try {
-        const response = await fetch(assistantPaths.cancelProposal, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            conversationId,
-            proposalId,
-          } satisfies ProposalRequest),
+        const response = await postProposal(assistantPaths.cancelProposal, {
+          conversationId,
+          proposalId,
         });
         if (!response.ok) throw new Error(`${response.status}`);
-        showProposal(((await response.json()) as ProposalAnswer).proposal);
+        const { proposal } = (await response.json()) as ProposalAnswer;
+        if (shown.current !== sentTo) return;
+        showProposal(proposal);
+        setOutcome(proposal);
       } catch (error) {
         console.warn("The Assistant's Proposal wasn't cancelled:", error);
       }
@@ -358,21 +359,22 @@ export function useConversation() {
   );
 
   /**
-   * Confirms the Proposal `asked`, or tries it again: its card reads
+   * Confirms the Proposal `confirmed`, or tries it again: its card reads
    * asking at once, so it can't be pressed twice, then as the server
    * answers. Only the ids are sent.
    *
    * Where the server gives no answer, nobody can tell whether it was done,
    * and the card says so, with Try again. Where the Shell has signed the
-   * User out, nothing was done. Where it refuses the request, the card
-   * goes back to how it was.
+   * User out, it answers with a redirect to its sign-in, having asked no
+   * App: nothing was done. Where it refuses the request, the card goes
+   * back to how it was.
    */
   const confirmProposal = useCallback(
-    async (asked: Proposal) => {
+    async (confirmed: Proposal) => {
       const conversationId = id.current;
       if (!conversationId) return;
       const sentTo = shown.current;
-      const { id: proposalId, app, action, summary } = asked;
+      const { id: proposalId, app, action, summary } = confirmed;
       const card = { id: proposalId, app, action, summary };
       /** Shows what it came to, and says it, if it's still on screen. */
       const settle = (proposal: Proposal) => {
@@ -384,21 +386,18 @@ export function useConversation() {
       setConfirming((ids) => [...ids, proposalId]);
       showProposal({ ...card, state: "asking" });
       try {
-        const response = await fetch(assistantPaths.confirmProposal, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            conversationId,
-            proposalId,
-          } satisfies ProposalRequest),
+        const response = await postProposal(assistantPaths.confirmProposal, {
+          conversationId,
+          proposalId,
         });
-        if (response.ok && !response.redirected) {
+        if (response.ok) {
           settle(((await response.json()) as ProposalAnswer).proposal);
-        } else if (response.redirected || response.status === 401) {
+        } else if (response.type === "opaqueredirect") {
+          // The route never redirects: only the Shell's sign-in does.
           settle({ ...card, state: "not done", why: "signed out" });
         } else if (response.status < 500) {
           // Refused before anything was asked: as it was.
-          if (shown.current === sentTo) showProposal(asked);
+          if (shown.current === sentTo) showProposal(confirmed);
         } else {
           throw new Error(`${response.status}`);
         }
@@ -515,6 +514,13 @@ export function useConversation() {
         const response = await fetch(
           assistantPaths.conversation(conversationId),
         );
+        if (shown.current !== polled) return;
+        if (response.status === 404) {
+          // Deleted elsewhere: the empty state, quietly, and no more asking.
+          id.current = undefined;
+          setConversation(empty);
+          return;
+        }
         if (!response.ok) throw new Error(`${response.status}`);
         const detail = (await response.json()) as ConversationDetail;
         if (shown.current !== polled) return;
@@ -608,6 +614,20 @@ function fromDetail({ id, title, messages, links }: ConversationDetail) {
           },
     ),
   } satisfies PanelConversation;
+}
+
+/**
+ * Posts a Proposal's ids to one of its routes, `path`. A redirect isn't
+ * followed: the Shell's sign-in answers a signed-out request with one back
+ * to the route itself, which a browser would follow without end.
+ */
+function postProposal(path: string, ids: ProposalRequest): Promise<Response> {
+  return fetch(path, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(ids),
+    redirect: "manual",
+  });
 }
 
 /** `proposal`, out of date for `why` if it was still to confirm. */

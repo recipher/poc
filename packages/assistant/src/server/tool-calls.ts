@@ -362,7 +362,7 @@ function storedAnswer(
 ): StoredToolCall["answer"] {
   if (outcome.kind === "result") return { result: outcome.result };
   if (outcome.kind === "refusal") return { refusal: outcome.refusal };
-  if (outcome.kind === "proposal") return { proposal: id };
+  if (outcome.kind === "proposal") return { proposalId: id };
   return { unanswered: outcome.kind };
 }
 
@@ -496,7 +496,7 @@ export async function runToolCall(
     fetched: calls.now().toISOString(),
   });
   if (outcome.kind === "proposal") {
-    const { action, summary, fingerprint } = outcome.proposal;
+    const { action, summary, fingerprint, link } = outcome.proposal;
     const made: StoredProposal = {
       id,
       replyId: calls.replyId,
@@ -506,6 +506,7 @@ export async function runToolCall(
       input: call.input,
       summary,
       fingerprint,
+      ...(link !== undefined && { link }),
       state: "to confirm",
       ...calls.session,
       created: calls.now().toISOString(),

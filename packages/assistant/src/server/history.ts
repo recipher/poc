@@ -149,8 +149,8 @@ function told(
   { id, app, answer }: StoredToolCall,
   proposals: StoredProposal[],
 ): ModelToolResult {
-  if ("proposal" in answer) {
-    const proposal = proposals.find((each) => each.id === answer.proposal);
+  if ("proposalId" in answer) {
+    const proposal = proposals.find((each) => each.id === answer.proposalId);
     return { id, content: laterToldOf(proposal) };
   }
   const content =

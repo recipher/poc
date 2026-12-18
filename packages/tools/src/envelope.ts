@@ -112,6 +112,12 @@ export interface Proposed {
    * App compares it with a fresh one before it does anything.
    */
   fingerprint: string;
+  /**
+   * The Shell path where the User would see it once done, inside the
+   * Tool's own App: what they're sent to check when nobody can say whether
+   * it was done.
+   */
+  link?: string;
 }
 
 /** A Tool as the listing endpoint gives it. */
@@ -176,9 +182,12 @@ export interface ToolCall {
  * - `not_found`: no such record, or one the User may not see, in the one
  *   wording for both.
  * - `refused`: anything else the Tool won't do, in its own words.
+ * - `invalid_call`: the call can't be run as it was made, which is its
+ *   caller's mistake and never the model's: a Tool that acts called with no
+ *   step, or `do` without its key and fingerprint.
  */
 export interface Refusal {
-  reason: "invalid_input" | "not_found" | "refused";
+  reason: "invalid_input" | "not_found" | "refused" | "invalid_call";
   message: string;
 }
 
@@ -188,7 +197,9 @@ export type ToolAnswer =
 
 /**
  * What either endpoint answers when it isn't 200. `maintenance` marks a 503
- * that is Maintenance (ADR 0048), not FGA's or a record's silence.
+ * that is Maintenance (ADR 0048), not FGA's or a record's silence, which is
+ * `unavailable`. Either is the App's word that the call ran nothing: an
+ * endpoint never answers one once a Tool's `do` has begun.
  */
 export interface ToolError {
   error:
@@ -236,13 +247,20 @@ export interface ToolCallLog {
   ms: number;
   /**
    * `result`, `proposal`, `out_of_date` for a `do` whose proposal had
-   * changed, a refusal's reason (`invalid_input`, `not_found`, `refused`),
+   * changed ({@link loggedOutOfDate}), a refusal's reason (`invalid_input`,
+   * `not_found`, `refused`, `invalid_call`),
    * or why there was none of them (such as `no_such_tool` or
    * `unavailable`).
    */
   outcome: string;
   rows?: number;
 }
+
+/**
+ * A call's `outcome` in the log where a `do` did nothing because what it
+ * would do was no longer what the User confirmed.
+ */
+export const loggedOutOfDate = "out_of_date";
 
 /**
  * A result's row count, for the log: how many rows its list holds (the

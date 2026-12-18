@@ -5,7 +5,7 @@ import { z } from "zod";
 
 import type { FixtureDatabase } from "../test/fixture.ts";
 import { callTool, defineTool } from "./index.ts";
-import { recordOfKey, storeKey } from "./keys.ts";
+import { recordIdOfKey, storeKey } from "./keys.ts";
 
 const db = await testDb<FixtureDatabase>();
 
@@ -23,14 +23,14 @@ const lendBook = defineTool({
     return { summary: `${book}, for two weeks`, fingerprint: book };
   },
   async done(key, { userSub }: { userSub: string }) {
-    const loan = await recordOfKey(db, { key, userSub, tool: "lend_book" });
+    const loan = await recordIdOfKey(db, { key, userSub, tool: "lend_book" });
     return loan === undefined ? undefined : { loan };
   },
   async do({ book }, { userSub }, key) {
     return db.transaction().execute(async (trx) => {
       const loan = newId();
       await trx.insertInto("loans").values({ id: loan, book }).execute();
-      await storeKey(trx, { key, userSub, tool: "lend_book", record: loan });
+      await storeKey(trx, { key, userSub, tool: "lend_book", recordId: loan });
       return { loan };
     });
   },
@@ -66,7 +66,7 @@ describe("the keys table", () => {
         key,
         userSub: alice,
         tool: "lend_book",
-        record: loan,
+        recordId: loan,
         at: expect.any(Date),
       },
     ]);
@@ -103,6 +103,22 @@ describe("the keys table", () => {
     expect(await lend(key, "Lady Susan")).toEqual(done);
   });
 
+  it("can't be changed or deleted by the App once kept", async () => {
+    const key = newId();
+    await lend(key, "Evelina");
+
+    await expect(
+      db
+        .updateTable("toolKeys")
+        .set({ recordId: newId() })
+        .where("key", "=", key)
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      db.deleteFrom("toolKeys").where("key", "=", key).execute(),
+    ).rejects.toThrow(/permission denied/);
+  });
+
   it("loses the key with a write that rolls back", async () => {
     const key = newId();
     await expect(
@@ -111,14 +127,14 @@ describe("the keys table", () => {
           key,
           userSub: alice,
           tool: "lend_book",
-          record: newId(),
+          recordId: newId(),
         });
         throw new Error("The write failed");
       }),
     ).rejects.toThrow("The write failed");
 
     expect(
-      await recordOfKey(db, { key, userSub: alice, tool: "lend_book" }),
+      await recordIdOfKey(db, { key, userSub: alice, tool: "lend_book" }),
     ).toBeUndefined();
   });
 });

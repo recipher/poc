@@ -5,7 +5,8 @@ import {
   sidContext,
   userContext,
 } from "@poc/auth/react-router.server";
-import { defineTool, refuse } from "@poc/tools";
+import { FgaUnavailable } from "@poc/fga";
+import { defineTool, refuse, type Refusal } from "@poc/tools";
 import type { NotAnswered } from "@poc/tools/client";
 import { fakeAppTools } from "@poc/tools/testing";
 import { RouterContextProvider } from "react-router";
@@ -58,7 +59,8 @@ const json = (path: string, body: unknown, origin = shellUrl) =>
 function setUp({
   waitMs,
   user = bob,
-}: { waitMs?: number; user?: typeof bob } = {}) {
+  apps = ["time"],
+}: { waitMs?: number; user?: typeof bob; apps?: string[] } = {}) {
   const signedIn = (options: Parameters<typeof signedInAs>[0] = {}) =>
     signedInAs({ user, ...options });
   /** The stand-in Time: what it has done, and how it stands now. */
@@ -69,6 +71,10 @@ function setUp({
     left: 10,
     /** Held, if set, before `do` does anything. */
     hold: undefined as Promise<void> | undefined,
+    /** Where it says a request can be looked for: part of what it proposes. */
+    link: "/time/my-time-off" as string | undefined,
+    /** Thrown, if set, once `do` has made the request. */
+    failsOnceMade: undefined as Error | undefined,
   };
   const leave = (key: string) => ({
     requested: true,
@@ -90,6 +96,7 @@ function setUp({
           return {
             summary: `Annual leave, ${days} days, leaving ${time.left - days}`,
             fingerprint: `annual:${days}:${time.left}`,
+            ...(time.link && { link: time.link }),
           };
         },
         async done(key) {
@@ -99,6 +106,7 @@ function setUp({
           await time.hold;
           time.requested.set(key, input);
           time.left -= input.days;
+          if (time.failsOnceMade) throw time.failsOnceMade;
           return leave(key);
         },
       }),
@@ -124,11 +132,12 @@ function setUp({
     limits: defaultLimits,
     now: () => clock.now,
     shellUrl,
+    navigation: async () => ["time"],
   };
   const replies = repliesAction({
     ...options,
     model,
-    tools: { apps: ["time"], client },
+    tools: { apps, client },
     logToolCall: () => {},
   });
   const load = conversationLoader(options);
@@ -160,6 +169,37 @@ function setUp({
       if (event.type === "conversation") conversationId = event.id;
     }
     return conversationId!;
+  }
+
+  /** Presses the last reply's own Try again: the route's status. */
+  async function tryReplyAgain(conversationId: string) {
+    steps = ["Sorry about that."];
+    const response = await replies({
+      request: json("/assistant/replies", {
+        text: "Two days off, please",
+        app: "time",
+        location: "/",
+        pageTitle: "My time off",
+        conversationId,
+        retry: true,
+      }),
+      context: signedIn(),
+    });
+    // Read to its end, so the reply is over before the next request.
+    await response.text();
+    return response.status;
+  }
+
+  /** The links the Conversation's replies may show, as the panel loads them. */
+  async function links(conversationId: string) {
+    const response = await load({
+      request: new Request(
+        `${shellUrl}/assistant/conversations/${conversationId}`,
+      ),
+      context: signedIn(),
+      params: { id: conversationId },
+    });
+    return ((await response.json()) as ConversationDetail).links;
   }
 
   /** A Conversation whose last reply proposes `days` of Leave. */
@@ -223,6 +263,8 @@ function setUp({
   return {
     ask,
     proposed,
+    tryReplyAgain,
+    links,
     cards,
     confirm,
     asksToDo,
@@ -496,8 +538,8 @@ describe("when Confirm goes wrong", () => {
   it.each<[string, NotAnswered]>([
     ["Maintenance", { kind: "maintenance" }],
     [
-      "FGA not answering the App",
-      { kind: "unavailable", why: "status", status: 503 },
+      "FGA not answering the App, in the App's own word that it ran nothing",
+      { kind: "unavailable", why: "status", status: 503, ranNothing: true },
     ],
   ])(
     "reads not done, with Try again, for %s, and Try again does it with the same key",
@@ -549,6 +591,10 @@ describe("when Confirm goes wrong", () => {
   it.each<[string, NotAnswered | "never"]>([
     ["doesn't answer in time", "never"],
     ["fails part-way", { kind: "unavailable", why: "status", status: 500 }],
+    [
+      "is behind something that answers 503 for it, which says nothing of the App",
+      { kind: "unavailable", why: "status", status: 503 },
+    ],
     ["can't be reached", { kind: "unavailable", why: "network" }],
     ["answers what can't be read", { kind: "unavailable", why: "unreadable" }],
   ])(
@@ -561,7 +607,7 @@ describe("when Confirm goes wrong", () => {
       const unknown = {
         ...card,
         state: "unknown",
-        link: "/time",
+        link: "/time/my-time-off",
         retriable: true,
       };
       expect(await confirm(ids)).toEqual({ status: 200, card: unknown });
@@ -584,7 +630,189 @@ describe("when Confirm goes wrong", () => {
     ]);
     clock.now = seconds(31);
     expect(await cards(ids.conversationId)).toEqual([
-      { ...card, state: "unknown", link: "/time", retriable: true },
+      {
+        ...card,
+        state: "unknown",
+        link: "/time/my-time-off",
+        retriable: true,
+      },
+    ]);
+  });
+
+  it("can't tell where the App fails once it has begun to do it, FGA's silence included, and Try again answers what it did", async () => {
+    const { proposed, confirm, cards, time } = setUp();
+    const ids = await proposed();
+    time.failsOnceMade = new FgaUnavailable();
+
+    const unknown = {
+      ...card,
+      state: "unknown",
+      link: "/time/my-time-off",
+      retriable: true,
+    };
+    expect(await confirm(ids)).toEqual({ status: 200, card: unknown });
+    expect(await cards(ids.conversationId)).toEqual([unknown]);
+    expect(time.requested.size).toBe(1);
+
+    expect(await confirm(ids)).toMatchObject({ card: { state: "done" } });
+    expect(time.requested.size).toBe(1);
+  });
+
+  it.each<[string, NotAnswered]>([
+    ["Maintenance", { kind: "maintenance" }],
+    [
+      "FGA not answering the App",
+      { kind: "unavailable", why: "status", status: 503, ranNothing: true },
+    ],
+    ["access lost", { kind: "not-permitted" }],
+    ["the credential refused", { kind: "credential" }],
+  ])(
+    "still can't tell when a Try again after that meets %s: the App said only that it did nothing this time",
+    async (_, as) => {
+      const { proposed, confirm, cards, client, time } = setUp();
+      const ids = await proposed();
+      time.failsOnceMade = new Error("The connection dropped");
+      await confirm(ids);
+      expect(time.requested.size).toBe(1);
+
+      client.answer("time", as);
+      const unknown = {
+        ...card,
+        state: "unknown",
+        link: "/time/my-time-off",
+        retriable: true,
+      };
+      expect(await confirm(ids)).toEqual({ status: 200, card: unknown });
+      expect(await cards(ids.conversationId)).toEqual([unknown]);
+
+      client.answer("time");
+      expect(await confirm(ids)).toMatchObject({ card: { state: "done" } });
+    },
+  );
+
+  it("links where nobody can tell to the App's root, unless the App proposed a path of its own to look at", async () => {
+    for (const link of [undefined, "/worker/w1", "//evil.example/time"]) {
+      const { proposed, confirm, client, time } = setUp();
+      time.link = link;
+      const ids = await proposed();
+      client.answer("time", { kind: "unavailable", why: "network" });
+
+      expect(await confirm(ids)).toMatchObject({
+        card: { state: "unknown", link: "/time" },
+      });
+    }
+  });
+
+  it.each<[string, Refusal]>([
+    [
+      "a call the Shell made wrongly",
+      {
+        reason: "invalid_call",
+        message:
+          "This tool does nothing without the key and the fingerprint of what was confirmed.",
+      },
+    ],
+    [
+      "input that no longer fits",
+      { reason: "invalid_input", message: "The input doesn't fit: days" },
+    ],
+    [
+      "a record that has gone",
+      {
+        reason: "not_found",
+        message: "No such Worker among those the User can see.",
+      },
+    ],
+  ])(
+    "reads not done, as the App can't do it now, for %s: only the Tool's own refusal is the card's to show",
+    async (_, refusal) => {
+      const { proposed, confirm, cards, client } = setUp();
+      const ids = await proposed();
+      client.run = async () => ({ kind: "refusal", refusal });
+
+      const cannot = { ...card, state: "not done", why: "cannot" };
+      expect(await confirm(ids)).toEqual({ status: 200, card: cannot });
+      expect(await cards(ids.conversationId)).toEqual([cannot]);
+    },
+  );
+});
+
+describe("a done Proposal's link", () => {
+  it("is one the Conversation's replies may show, as any link a Tool returned is", async () => {
+    const { proposed, confirm, links } = setUp();
+    const ids = await proposed();
+    const made = `/time/my-time-off?request=${ids.proposalId}`;
+    expect(await links(ids.conversationId)).not.toContain(made);
+
+    await confirm(ids);
+
+    expect(await links(ids.conversationId)).toContain(made);
+  });
+});
+
+describe("the reply's own Try again, where an App of its didn't answer and it made a Proposal", () => {
+  /** A reply that proposes, with a lookup in Worker that got no answer. */
+  const proposedBesideNoAnswer = async (context: ReturnType<typeof setUp>) => {
+    const conversationId = await context.ask("Two days off, please", [
+      [
+        { name: "worker_find_workers", input: {} },
+        { name: "time_request_leave", input: { days: 2 } },
+      ],
+      "A card is waiting for you to confirm.",
+    ]);
+    const [{ id: proposalId }] = await store.proposals(conversationId);
+    return { conversationId, proposalId };
+  };
+  const withWorker = () => setUp({ apps: ["time", "worker"], waitMs: 20 });
+
+  it("replaces the reply while its Proposal has only waited", async () => {
+    const context = withWorker();
+    const ids = await proposedBesideNoAnswer(context);
+
+    expect(await context.tryReplyAgain(ids.conversationId)).toBe(200);
+    expect(await context.cards(ids.conversationId)).toEqual([]);
+  });
+
+  it("is refused once the Proposal is done, so the card and what the model is told of it stay", async () => {
+    const context = withWorker();
+    const { confirm, tryReplyAgain, cards, ask, model } = context;
+    const ids = await proposedBesideNoAnswer(context);
+    await confirm(ids);
+
+    expect(await tryReplyAgain(ids.conversationId)).toBe(400);
+
+    expect(await cards(ids.conversationId)).toMatchObject([{ state: "done" }]);
+    await ask("And now?", ["Let me see."], ids.conversationId);
+    expect(
+      model.requests
+        .at(-1)!
+        .turns.flatMap((turn) => turn.toolResults ?? [])
+        .map(({ content }) => content),
+    ).toContainEqual(
+      expect.objectContaining({
+        proposed: "The User confirmed this, and it was done.",
+      }),
+    );
+  });
+
+  it("is refused while the App is being asked, and where nobody can tell whether it was done", async () => {
+    const asking = withWorker();
+    const first = await proposedBesideNoAnswer(asking);
+    let release = () => {};
+    asking.time.hold = new Promise((resolve) => (release = resolve));
+    const confirming = asking.confirm(first);
+    await vi.waitFor(() => expect(asking.asksToDo()).toHaveLength(1));
+    expect(await asking.tryReplyAgain(first.conversationId)).toBe(400);
+    release();
+    await confirming;
+
+    const unknown = withWorker();
+    const second = await proposedBesideNoAnswer(unknown);
+    unknown.client.answer("time", { kind: "unavailable", why: "network" });
+    await unknown.confirm(second);
+    expect(await unknown.tryReplyAgain(second.conversationId)).toBe(400);
+    expect(await unknown.cards(second.conversationId)).toMatchObject([
+      { state: "unknown" },
     ]);
   });
 });
@@ -755,6 +983,27 @@ describe("what the model is told of a confirmed Proposal, at the User's next mes
     );
 
     expect(told).toEqual([
+      { proposed: expect.stringMatching(/nobody knows whether it was done/) },
+    ]);
+  });
+
+  it("is never that nothing was done, where a Try again of one nobody could tell of met an App that was unavailable", async () => {
+    const context = setUp({ waitMs: 20 });
+    const { ask, proposed, confirm, model, client, time } = context;
+    const ids = await proposed();
+    time.failsOnceMade = new FgaUnavailable();
+    await confirm(ids);
+    client.answer("time", { kind: "maintenance" });
+    await confirm(ids);
+
+    await ask("And now?", ["Let me see."], ids.conversationId);
+
+    expect(
+      model.requests
+        .at(-1)!
+        .turns.flatMap((turn) => turn.toolResults ?? [])
+        .map(({ content }) => content),
+    ).toEqual([
       { proposed: expect.stringMatching(/nobody knows whether it was done/) },
     ]);
   });

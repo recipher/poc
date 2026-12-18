@@ -167,16 +167,17 @@ async function eraseImpersonatorFrom(
   );
   // Whatever a reply keeps beside itself carries its id, as a tool call
   // and a Proposal do.
-  const kept = items.filter(
+  const besideReplies = items.filter(
     (item) =>
       !isA("message")(item) && item.replyId?.S && toTheirs(item.replyId.S),
   );
+  const toolCalls = besideReplies.filter(isA("toolCall"));
+  const proposals = besideReplies.filter(isA("proposal"));
 
   // Their messages go last, so a run that stops halfway leaves them to
   // lead the next to whatever is left: nothing else says whose a reply,
   // a tool call or a title is.
-  await remove([...kept, ...replies]);
-  const proposals = kept.filter(isA("proposal"));
+  await remove([...besideReplies, ...replies]);
 
   const erasedMessages = new Set([...theirMessages, ...replies]);
   const remaining = messages.filter((message) => !erasedMessages.has(message));
@@ -226,7 +227,7 @@ async function eraseImpersonatorFrom(
   return {
     messages: theirMessages.length,
     replies: replies.length,
-    toolCalls: kept.length - proposals.length,
+    toolCalls: toolCalls.length,
     proposals: proposals.length,
     emptied: Boolean(conversation) && !firstRemaining,
   };

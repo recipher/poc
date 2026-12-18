@@ -1,4 +1,3 @@
-import { appLabel } from "@poc/chrome/apps";
 import type { LiveAssistant } from "@poc/chrome/components/assistant-button";
 import {
   useCallback,
@@ -12,7 +11,12 @@ import { lookingIn } from "./app-names.ts";
 import { AssistantPanel } from "./assistant-panel.tsx";
 import { BridgedShellUrl } from "./bridged-shell-url.ts";
 import { Pill } from "./pill.tsx";
-import { failed, proposalHeading, standing } from "./proposal-card.tsx";
+import {
+  cameToNothing,
+  proposalBadge,
+  proposalHeading,
+  proposalLine,
+} from "./proposal-card.tsx";
 import {
   forgetAssistant,
   readStoredPanel,
@@ -75,7 +79,7 @@ export function useAssistantPanel(
   const { list, drop } = useConversationList(open, replying);
   const read = useCallback(() => readWhere(current), [current]);
   /** The Proposal whose App is being asked right now, if one is. */
-  const asking = conversation.messages.flatMap((message) =>
+  const beingAsked = conversation.messages.flatMap((message) =>
     message.role === "assistant" && message.proposal?.state === "asking"
       ? [message.proposal]
       : [],
@@ -153,24 +157,26 @@ export function useAssistantPanel(
             onClose={() => setShown("closed")}
           />
           {/* The one polite live region: outside the panel, which is hidden
-              while minimised, so a lookup, a Proposal or what its Confirm
-              came to is announced then too. */}
+              while minimised, so a lookup, a Proposal, its Cancel or what
+              its Confirm came to is announced then too. */}
           <p aria-live="polite" className="sr-only">
             {replying && looking
               ? lookingIn(looking)
               : waiting
                 ? `The Assistant asks you to confirm: ${proposalHeading(waiting)}. ${waiting.summary}. Nothing happens until you confirm.`
-                : asking
-                  ? `Asking ${appLabel(asking.app)}…`
-                  : outcome && !failed(outcome)
-                    ? `${proposalHeading(outcome)}. ${standing(outcome)} ${outcome.summary}.`
+                : beingAsked
+                  ? proposalBadge(beingAsked)
+                  : outcome && !cameToNothing(outcome)
+                    ? outcome.state === "done"
+                      ? `${proposalHeading(outcome)}. ${proposalLine(outcome)} ${outcome.summary}.`
+                      : `${proposalHeading(outcome)}. ${proposalBadge(outcome)}. ${proposalLine(outcome)}`
                     : ""}
           </p>
           {/* A Confirm that came to nothing, or to nobody knowing, is an
               alert. */}
           <p role="alert" className="sr-only">
-            {outcome && failed(outcome)
-              ? `${proposalHeading(outcome)}. ${standing(outcome)}`
+            {outcome && cameToNothing(outcome)
+              ? `${proposalHeading(outcome)}. ${proposalLine(outcome)}`
               : ""}
           </p>
           {shown === "minimised" && (

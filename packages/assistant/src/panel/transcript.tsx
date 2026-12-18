@@ -6,7 +6,7 @@ import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
-import { type Proposal, worthTryingAgain } from "../index.ts";
+import { holdsItsReply, type Proposal, worthTryingAgain } from "../index.ts";
 import { appNames, didntAnswer, lookingIn } from "./app-names.ts";
 import { ProposalCard } from "./proposal-card.tsx";
 import { loadMarkdown, ReplyText } from "./reply-text.tsx";
@@ -34,7 +34,8 @@ import type { PanelMessage } from "./use-conversation.ts";
  * maintenance.", with none when that's the only cause. A reply that made
  * a Proposal has its card under it (`ProposalCard`), whose Cancel is
  * `onCancelProposal`, and whose Confirm and Try again are
- * `onConfirmProposal`. With no
+ * `onConfirmProposal`; once Confirm has asked its App, the reply has no
+ * Try again of its own, which would take the card away. With no
  * messages it says what the Assistant is, unless they're `loading`.
  */
 export function Transcript({
@@ -220,16 +221,18 @@ function Reply({
                 ? "The reply stopped part-way."
                 : "The Assistant couldn’t reply."}
           </span>
-          {onTryAgain && (!silent || worthTryingAgain(silent)) && (
-            <Button
-              size="xs"
-              variant="outline"
-              className="cursor-pointer"
-              onClick={onTryAgain}
-            >
-              <ArrowPathIcon className="size-4" /> Try again
-            </Button>
-          )}
+          {onTryAgain &&
+            (!silent || worthTryingAgain(silent)) &&
+            !(proposal && holdsItsReply(proposal.state)) && (
+              <Button
+                size="xs"
+                variant="outline"
+                className="cursor-pointer"
+                onClick={onTryAgain}
+              >
+                <ArrowPathIcon className="size-4" /> Try again
+              </Button>
+            )}
         </div>
       )}
     </>

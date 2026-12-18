@@ -2,17 +2,17 @@ import { ArrowPathIcon } from "@heroicons/react/16/solid";
 import { appLabel } from "@poc/chrome/apps";
 import { Badge } from "@poc/ui/components/badge";
 import { Button } from "@poc/ui/components/button";
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
 
 import type { Proposal } from "../index.ts";
-import { ShellLink } from "./shell-link.tsx";
+import { linkClassName, ShellLink } from "./shell-link.tsx";
 
 /** A Proposal's heading: what would be done, and in which App. */
 export const proposalHeading = ({ action, app }: Proposal) =>
   `${action} · ${appLabel(app)}`;
 
 /** The card's badge, for where the Proposal stands. */
-function badge({ state, app }: Proposal): string {
+export function proposalBadge({ state, app }: Proposal): string {
   switch (state) {
     case "to confirm":
       return "To confirm";
@@ -35,7 +35,7 @@ function badge({ state, app }: Proposal): string {
  * What the card says under the summary, for where the Proposal stands:
  * none while its App is asked.
  */
-export function standing(proposal: Proposal): string | undefined {
+export function proposalLine(proposal: Proposal): string | undefined {
   const { state, why, reason, changedTo } = proposal;
   const app = appLabel(proposal.app);
   switch (state) {
@@ -48,7 +48,7 @@ export function standing(proposal: Proposal): string | undefined {
     case "cancelled":
       return "Nothing was requested.";
     case "unknown":
-      return `Couldn’t tell whether it was requested: ${app} didn’t answer in time. Check in ${app} before you try again.`;
+      return `Couldn’t tell whether it was requested: ${app} didn’t give a clear answer. Check in ${app} before you try again.`;
     case "not done":
       if (why === "refused") return `Not requested. ${reason ?? ""}`.trim();
       if (why === "unavailable") {
@@ -71,7 +71,7 @@ export function standing(proposal: Proposal): string | undefined {
  * Whether Confirm came to nothing, or to nobody knowing: what the live
  * region says as an alert.
  */
-export const failed = ({ state, why }: Proposal) =>
+export const cameToNothing = ({ state, why }: Proposal) =>
   state === "not done" ||
   state === "unknown" ||
   (state === "out of date" && why === "changed");
@@ -89,6 +89,10 @@ export const failed = ({ state, why }: Proposal) =>
  * not done, with why, and a link to sign in where that's why; or that
  * nobody could tell, with a link to look in its App. Try again, which is
  * Confirm again, shows while the Proposal is `retriable`.
+ *
+ * A button that is pressed goes as the card changes. The keyboard's focus
+ * then rests on the card itself, and isn't dropped to the page: it moves
+ * nowhere else, and never when it wasn't in the card.
  */
 export function ProposalCard({
   proposal,
@@ -107,19 +111,35 @@ export function ProposalCard({
   const waiting = state === "to confirm";
   const struck = state === "cancelled" || state === "out of date";
   const app = appLabel(proposal.app);
-  const says = standing(proposal);
+  const says = proposalLine(proposal);
+  const group = useRef<HTMLDivElement>(null);
+  /** Whether focus is in the card, as its focus events last said. */
+  const focused = useRef(false);
+  // After each change: a focused button that has just gone leaves focus on
+  // nothing, with no event to say so.
+  useLayoutEffect(() => {
+    const card = group.current;
+    if (focused.current && card && !card.contains(document.activeElement)) {
+      card.focus();
+    }
+  });
   return (
     <div
+      ref={group}
       role="group"
       aria-labelledby={heading}
-      className="mt-1 flex flex-col gap-2 rounded-lg border p-3"
+      // Focusable only by the card itself, never a stop for Tab.
+      tabIndex={-1}
+      onFocus={() => (focused.current = true)}
+      onBlur={() => (focused.current = false)}
+      className="mt-1 flex flex-col gap-2 rounded-lg border p-3 outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <div className="flex items-center justify-between gap-2">
         <h3 id={heading} className="min-w-0 truncate font-medium">
           {proposalHeading(proposal)}
         </h3>
         <Badge variant={waiting || state === "done" ? "default" : "outline"}>
-          {badge(proposal)}
+          {proposalBadge(proposal)}
         </Badge>
       </div>
       <p className="wrap-break-word">
@@ -128,7 +148,7 @@ export function ProposalCard({
       {says && (
         <p
           className={
-            failed(proposal)
+            cameToNothing(proposal)
               ? "text-xs text-destructive"
               : "text-xs text-muted-foreground"
           }
@@ -145,10 +165,7 @@ export function ProposalCard({
           )}
           {why === "signed out" && (
             // A full page load, which the Shell answers with its sign-in.
-            <a
-              href={window.location.href}
-              className="font-medium text-primary underline underline-offset-2"
-            >
+            <a href={window.location.href} className={linkClassName}>
               Sign in
             </a>
           )}

@@ -10,6 +10,7 @@ export {
   type ListedTool,
   listedTool,
   listSize,
+  loggedOutOfDate,
   logToolCall,
   type Proposed,
   type Refusal,
@@ -32,6 +33,7 @@ export { mayUseTools } from "./gate.ts";
 export {
   type AnyTool,
   callTool,
+  DoFailed,
   type Called,
   defineTool,
   listTools,

@@ -609,6 +609,36 @@ describe("Cancel", () => {
     });
   });
 
+  it("is held to the Session the Proposal was made in, as Confirm is: another Session, an Impersonator or a late one changes nothing", async () => {
+    const { ask, cards, cancel, clock } = setUp(propose());
+    const { id, proposed } = await ask("Two days off, please");
+    const lapsed = {
+      ...toConfirm,
+      state: "out of date",
+      why: "never confirmed",
+    };
+
+    for (const context of [
+      signedIn({ sid: "sid-2" }),
+      signedIn({ impersonator: ada }),
+    ]) {
+      expect(await cancel(id, proposed[0].id, { context })).toEqual({
+        status: 200,
+        body: { proposal: lapsed },
+      });
+    }
+    // Still the User's own to confirm or cancel, in the Session it was made in.
+    expect(await cards(id)).toEqual([toConfirm]);
+
+    clock.now = minutes(30);
+    expect(await cancel(id, proposed[0].id)).toEqual({
+      status: 200,
+      body: { proposal: lapsed },
+    });
+    const [kept] = (await ask("Thanks", { conversationId: id })).proposals;
+    expect(kept.state).toBe("out of date");
+  });
+
   it("is refused from another origin", async () => {
     const { ask, cards, cancel } = setUp(propose());
     const { id, proposed } = await ask("Two days off, please");

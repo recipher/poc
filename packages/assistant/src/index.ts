@@ -146,6 +146,15 @@ export interface ProposalRequest {
   proposalId: string;
 }
 
+/**
+ * Whether a Proposal in `state` holds its reply in place: the User's
+ * Confirm has asked its App, which did it, may have, or hasn't answered
+ * yet. Such a reply can't be tried again, since that would take the card,
+ * and what the model is told of it, out of the Conversation.
+ */
+export const holdsItsReply = (state: Proposal["state"]) =>
+  state === "asking" || state === "done" || state === "unknown";
+
 /** What both routes answer: the Proposal as it is now. */
 export interface ProposalAnswer {
   proposal: Proposal;

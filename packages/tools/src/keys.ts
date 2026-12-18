@@ -28,7 +28,7 @@ export const toolKeysMigration: Migration = {
       // The Tool that did it, by its name within the App.
       .addColumn("tool", "text", (col) => col.notNull())
       // The id of the record it made.
-      .addColumn("record", "text", (col) => col.notNull())
+      .addColumn("record_id", "text", (col) => col.notNull())
       // The write's transaction's time.
       .addColumn("at", "timestamptz", (col) =>
         col.notNull().defaultTo(sql`now()`),
@@ -44,13 +44,15 @@ export const toolKeysMigration: Migration = {
 
 /**
  * An App's `tool_keys` table, as {@link toolKeysMigration} creates it: one
- * row per key a Tool has done something for, kept for good.
+ * row per key a Tool has done something for, kept for good: the App's
+ * database role may add to it and never change or delete a row (`@poc/db`'s
+ * role step).
  */
 export interface ToolKeysTable {
   key: string;
   userSub: string;
   tool: string;
-  record: string;
+  recordId: string;
   at: ColumnType<Date, Date | string | undefined, never>;
 }
 
@@ -72,18 +74,18 @@ export interface UsedKey {
 }
 
 /**
- * Stores `key` as done, with the id of the `record` made: call it in the
+ * Stores `key` as done, with the id of the record made: call it in the
  * same transaction as the write, so a rollback loses both and a commit
  * keeps both. A key that's already stored fails the insert, and so the
  * transaction: nothing is done twice for one key, whoever asks.
  */
 export async function storeKey(
   trx: WithToolKeys,
-  { key, userSub, tool, record }: UsedKey & { record: string },
+  { key, userSub, tool, recordId }: UsedKey & { recordId: string },
 ): Promise<void> {
   await keys(trx)
     .insertInto("toolKeys")
-    .values({ key, userSub, tool, record })
+    .values({ key, userSub, tool, recordId })
     .execute();
 }
 
@@ -92,16 +94,16 @@ export async function storeKey(
  * has done nothing with it through that Tool: what a Tool's `done` builds
  * its first outcome from.
  */
-export async function recordOfKey(
+export async function recordIdOfKey(
   db: WithToolKeys,
   { key, userSub, tool }: UsedKey,
 ): Promise<string | undefined> {
   const row = await keys(db)
     .selectFrom("toolKeys")
-    .select("record")
+    .select("recordId")
     .where("key", "=", key)
     .where("userSub", "=", userSub)
     .where("tool", "=", tool)
     .executeTakeFirst();
-  return row?.record;
+  return row?.recordId;
 }

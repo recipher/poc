@@ -1,7 +1,11 @@
 import { AssistantButton } from "@poc/chrome/components/assistant-button";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { createMemoryRouter, RouterProvider } from "react-router";
+import {
+  createMemoryRouter,
+  redirectDocument,
+  RouterProvider,
+} from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -87,7 +91,7 @@ function stubRoutes(detail?: ConversationDetail) {
         confirms.push(JSON.parse(String(init?.body)));
         const confirmed = await routes.confirmed();
         return confirmed instanceof Response
-          ? confirmed
+          ? asABrowserGives(confirmed, init)
           : Response.json({ proposal: confirmed });
       }
       if (init?.method === "POST") {
@@ -113,6 +117,24 @@ function stubRoutes(detail?: ConversationDetail) {
     }),
   );
   return routes;
+}
+
+/**
+ * The Shell's answer as a browser's `fetch` gives it to the page. A
+ * redirect is followed unless the page asked not to: then it's opaque.
+ * Followed, one back to the route itself (the Shell's answer to a
+ * signed-out data request) is redirected again without end, which the
+ * browser gives up on.
+ */
+function asABrowserGives(answer: Response, init?: RequestInit): Response {
+  if (answer.status < 300 || answer.status > 399) return answer;
+  if (init?.redirect !== "manual") throw new TypeError("Failed to fetch");
+  return {
+    type: "opaqueredirect",
+    status: 0,
+    ok: false,
+    redirected: false,
+  } as Response;
 }
 
 beforeEach(() => {
@@ -275,6 +297,33 @@ describe("a Proposal's card", () => {
     ).toBeInTheDocument();
   });
 
+  it("says so politely once it's cancelled, and keeps the keyboard's focus on the card when its buttons go", async () => {
+    const { user, panel } = await proposed();
+
+    await user.click(
+      within(card(panel)).getByRole("button", { name: "Cancel" }),
+    );
+
+    await waitFor(() =>
+      expect(live()).toHaveTextContent(
+        "Request Leave · Time. Cancelled. Nothing was requested.",
+      ),
+    );
+    expect(alert()).toBeEmptyDOMElement();
+    expect(card(panel)).toHaveFocus();
+  });
+
+  it("leaves focus where it is when it changes with focus elsewhere", async () => {
+    const { user, panel, message, send } = await proposed();
+
+    await user.type(message, "Make it three days{Enter}");
+    await send({ type: "conversation", id: "c1", title: "Two days" });
+
+    expect(within(card(panel)).getByText("Out of date")).toBeInTheDocument();
+    expect(message).toHaveFocus();
+    await send({ type: "end", reason: "complete" });
+  });
+
   it("leaves the composer free while it waits, and goes out of date when another message is sent", async () => {
     const { user, panel, message, send } = await proposed();
     expect(message).toBeEnabled();
@@ -370,8 +419,12 @@ describe("while a Proposal waits", () => {
 });
 
 const summary = "Annual leave, Tue 22 to Wed 23 Dec, 2 days";
-const live = () => document.querySelector('[aria-live="polite"]');
-const alert = () => screen.getByRole("alert");
+function live() {
+  return document.querySelector('[aria-live="polite"]');
+}
+function alert() {
+  return screen.getByRole("alert");
+}
 const confirmIn = (panel: HTMLElement) =>
   within(card(panel)).getByRole("button", { name: "Confirm" });
 
@@ -389,6 +442,8 @@ describe("Confirm", () => {
     expect(within(group).queryByRole("button")).not.toBeInTheDocument();
     expect(confirms).toEqual([{ conversationId: "c1", proposalId: "p1" }]);
     await waitFor(() => expect(live()).toHaveTextContent("Asking Time…"));
+    // Its buttons have gone: the keyboard stays on the card.
+    expect(group).toHaveFocus();
 
     await act(async () =>
       answer({ ...proposal, state: "done", link: "/time" }),
@@ -511,7 +566,8 @@ describe("a Confirm that came to nothing", () => {
 
   it.each([
     ["the App", () => ({ state: "not done", why: "signed out" }) as const],
-    ["the Shell", () => new Response(null, { status: 401 })],
+    // What the Shell's sign-in answers a signed-out data request.
+    ["the Shell", () => redirectDocument(assistantPaths.confirmProposal)],
   ])(
     "reads Not requested with a way to sign in when %s says the User is signed out",
     async (_, answer) => {
@@ -536,7 +592,7 @@ describe("a Confirm that came to nothing", () => {
 
     expect(within(group).getByText("Couldn’t tell")).toBeInTheDocument();
     const says =
-      "Couldn’t tell whether it was requested: Time didn’t answer in time. Check in Time before you try again.";
+      "Couldn’t tell whether it was requested: Time didn’t give a clear answer. Check in Time before you try again.";
     expect(within(group).getByText(says)).toBeInTheDocument();
     expect(within(group).getByText(summary).tagName).toBe("P");
     expect(
@@ -611,4 +667,79 @@ describe("a card confirmed elsewhere", () => {
       vi.useRealTimers();
     }
   });
+});
+
+describe("a card asking in a Conversation that has since been deleted", () => {
+  it("stops fetching it, and the panel is cleared", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { panel } = await opened(loaded({ ...proposal, state: "asking" }));
+      const fetches = () =>
+        vi
+          .mocked(fetch)
+          .mock.calls.filter(([url]) => String(url).endsWith("/c1")).length;
+      vi.mocked(fetch).mockImplementation(async (url) =>
+        String(url).endsWith("/c1")
+          ? Response.json({ error: "not-found" }, { status: 404 })
+          : Response.json({
+              conversations: [],
+              dailyLimit: { percentUsed: 0, resetsAt: "" },
+              deletable: true,
+            }),
+      );
+
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+      await waitFor(() =>
+        expect(
+          within(panel).queryByRole("group", { name: "Request Leave · Time" }),
+        ).not.toBeInTheDocument(),
+      );
+      const asked = fetches();
+      await act(() => vi.advanceTimersByTimeAsync(6000));
+
+      expect(fetches()).toBe(asked);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("the reply's own Try again, beside its Proposal's card", () => {
+  /** A Conversation whose last reply made `made`, and got no answer from Worker. */
+  const besideNoAnswer = (made: Proposal): ConversationDetail => {
+    const detail = loaded(made);
+    return {
+      ...detail,
+      messages: detail.messages.map((message) =>
+        message.role === "assistant"
+          ? { ...message, unanswered: [{ app: "worker" }] }
+          : message,
+      ),
+    };
+  };
+  const tryAgain = (panel: HTMLElement) =>
+    within(panel).queryByRole("button", { name: "Try again" });
+
+  it("is offered while the Proposal has only waited", async () => {
+    const { panel } = await opened(besideNoAnswer(proposal));
+
+    expect(within(panel).getByRole("alert")).toHaveTextContent(
+      "Worker didn’t answer.",
+    );
+    expect(tryAgain(panel)).toBeInTheDocument();
+  });
+
+  it.each<Proposal["state"]>(["asking", "done", "unknown"])(
+    "isn't offered once the Proposal is %s: replacing the reply would take its card away",
+    async (state) => {
+      const { panel } = await opened(
+        besideNoAnswer({ ...proposal, state, link: "/time" }),
+      );
+
+      expect(within(panel).getByRole("alert")).toHaveTextContent(
+        "Worker didn’t answer.",
+      );
+      expect(tryAgain(panel)).not.toBeInTheDocument();
+    },
+  );
 });

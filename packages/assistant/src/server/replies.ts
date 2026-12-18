@@ -10,13 +10,12 @@ import {
   type ToolCallLog,
   type ToolCallLogLevel,
 } from "@poc/tools";
-import type { RouterContextProvider } from "react-router";
 import { monotonicFactory } from "ulid";
 import { z } from "zod";
 
 import {
   messageLimit,
-  type Refusal,
+  holdsItsReply,
   type RefusalError,
   type UnansweredApp,
   worthTryingAgain,
@@ -41,6 +40,7 @@ import {
   resetOf,
 } from "./limits.ts";
 import { contextLine, knownTimeZone, systemPrompt } from "./prompt.ts";
+import { type ActionArgs, refuse } from "./action.ts";
 import {
   type ProposalSession,
   proposalSession,
@@ -165,11 +165,6 @@ export interface RepliesOptions {
   navigation?: Navigation;
 }
 
-type ActionArgs = {
-  request: Request;
-  context: Readonly<RouterContextProvider>;
-};
-
 /**
  * `POST /assistant/replies`'s action: saves the User's message to their
  * Conversation (a new one without `conversationId`), then streams the
@@ -273,6 +268,8 @@ export function repliesAction({
     };
     // A Conversation deleted since it was found takes nothing more.
     let saved: boolean;
+    // Try again can't replace a reply whose Proposal the User confirmed.
+    let held: boolean;
     try {
       if (parsed.retry) {
         saved = await store.touchConversation(
@@ -291,13 +288,19 @@ export function repliesAction({
       if (saved && parsed.conversationId) {
         await putProposalsOutOfDate(store, conversation.id);
       }
+      // Asked once nothing waits any more, so a Confirm can't slip in
+      // between: it has either asked its App by now, or never will.
+      held =
+        saved &&
+        parsed.retry === true &&
+        (await holdsLastReply(store, conversation.id, history));
     } catch (error) {
       await store.endReply(userSub, replyId);
       throw error;
     }
-    if (!saved) {
+    if (!saved || held) {
       await store.endReply(userSub, replyId);
-      return refuse("not-found", 404);
+      return held ? refuse("invalid", 400) : refuse("not-found", 404);
     }
 
     const stream = replyStream();
@@ -761,13 +764,25 @@ async function parse(request: Request): Promise<ReplyRequest | RefusalError> {
   return result.data;
 }
 
-function refuse(error: RefusalError, status: number): Response {
-  return Response.json({ error } satisfies Refusal, { status });
+/**
+ * Whether a Proposal of the Conversation's last reply holds it in place
+ * (`holdsItsReply`), so Try again can't replace it.
+ */
+async function holdsLastReply(
+  store: ConversationStore,
+  conversationId: string,
+  history: Message[],
+): Promise<boolean> {
+  const last = history.at(-1);
+  return (await store.proposals(conversationId)).some(
+    ({ replyId, state }) => replyId === last?.id && holdsItsReply(state),
+  );
 }
 
 /**
  * Whether the Conversation's last reply failed, timed out, or had an App
- * that didn't answer for a reason other than Maintenance.
+ * that didn't answer for a reason other than Maintenance. A reply whose
+ * Proposal the User confirmed is held all the same (`holdsLastReply`).
  */
 function canTryAgain(history: Message[]): boolean {
   const last = history.at(-1);

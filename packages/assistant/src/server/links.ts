@@ -2,7 +2,12 @@ import { shellPath } from "@poc/frame/shell";
 import type { RouterContextProvider } from "react-router";
 
 import type { Where } from "../index.ts";
-import type { ConversationStore, Message, StoredToolCall } from "./store.ts";
+import type {
+  ConversationStore,
+  Message,
+  StoredProposal,
+  StoredToolCall,
+} from "./store.ts";
 
 /**
  * The Apps in the request's User's navigation now, by slug: those every
@@ -48,7 +53,8 @@ export function addressOf({
  * The addresses a Conversation's replies may show as links, each a Shell
  * path, compared exactly: the root of each App in the User's navigation
  * now (`apps`, by slug), each Location the User sent a message from, and
- * each link a Tool returned. Nothing else is ever clickable, so text inside
+ * each link a Tool returned: to a lookup, or as what a confirmed Proposal
+ * did. Nothing else is ever clickable, so text inside
  * a record can't send the User anywhere nobody offered them, and no other
  * site or `mailto` address is ever among them.
  *
@@ -60,10 +66,12 @@ export function allowedLinks({
   apps,
   messages,
   toolCalls,
+  proposals,
 }: {
   apps: readonly string[];
   messages: readonly Message[];
   toolCalls: readonly StoredToolCall[];
+  proposals: readonly StoredProposal[];
 }): string[] {
   const offered = [
     ...messages.flatMap((message) =>
@@ -72,13 +80,16 @@ export function allowedLinks({
     ...toolCalls.flatMap(({ answer }) =>
       "result" in answer ? linksIn(answer.result) : [],
     ),
+    ...proposals.flatMap(({ outcome }) =>
+      outcome?.state === "done" ? linksIn(outcome.result) : [],
+    ),
   ].filter((address) => isShellPath(address) && apps.includes(appOf(address)));
   return [...new Set([...apps.map((app) => `/${app}`), ...offered])];
 }
 
 /**
  * {@link allowedLinks} for the Conversation `conversationId` as it's
- * stored now, its tool calls read afresh.
+ * stored now, its tool calls and Proposals read afresh.
  */
 export async function storedLinks(
   store: ConversationStore,
@@ -86,8 +97,11 @@ export async function storedLinks(
   apps: readonly string[],
   messages: readonly Message[],
 ): Promise<string[]> {
-  const toolCalls = await store.toolCalls(conversationId);
-  return allowedLinks({ apps, messages, toolCalls });
+  const [toolCalls, proposals] = await Promise.all([
+    store.toolCalls(conversationId),
+    store.proposals(conversationId),
+  ]);
+  return allowedLinks({ apps, messages, toolCalls, proposals });
 }
 
 /** A path on the Shell, and not another site's protocol-relative URL. */

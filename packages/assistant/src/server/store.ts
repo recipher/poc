@@ -119,7 +119,7 @@ export interface StoredToolCall {
     | { result: unknown }
     | { refusal: Refusal }
     | { unanswered: NotAnswered["kind"] }
-    | { proposal: string };
+    | { proposalId: string };
   /** When it was fetched, ISO 8601. */
   fetched: string;
 }
@@ -145,6 +145,12 @@ export interface StoredProposal {
   summary: string;
   fingerprint: string;
   /**
+   * Where the App said it could be looked for once done, as the App sent
+   * it: shown only if it's a Shell path inside the App (`proposals.ts`'
+   * `linkIn`).
+   */
+  link?: string;
+  /**
    * `to confirm` until the User cancels it, sends another message, or
    * confirms it, which makes it `asking` until its `outcome` is known. A
    * Proposal still `to confirm` may have stopped waiting all the same, and
@@ -156,7 +162,10 @@ export interface StoredProposal {
   asked?: string;
   /** What Confirm came to, once it's known. */
   outcome?: ProposalOutcome;
-  /** The Session it was made in, the only one it waits in: none, none. */
+  /**
+   * The `sid` of the Session it was made in, the only one it waits in. One
+   * made in a Session with no `sid` has none, and never waits.
+   */
   sid?: string;
   /** The Impersonator's `sub`, when made during an Impersonation. */
   impersonatorSub?: string;
@@ -168,13 +177,15 @@ export interface StoredProposal {
  * What a confirmed Proposal came to:
  *
  * - `done`, with the Tool's `result`;
- * - `not done`, where the App answered and did nothing: `refused` with its
- *   own `reason`; `cannot`, the Tool gone or the User's access lost;
- *   `unavailable`, in Maintenance or with FGA not answering; or
- *   `signed out`;
+ * - `not done`, where the App answered that it did nothing: `refused` with
+ *   the Tool's own `reason`; `cannot`, the Tool gone, the User's access
+ *   lost, or a refusal that isn't the Tool's own words for the User;
+ *   `unavailable`, in Maintenance or with FGA not answering it before it
+ *   began; or `signed out`;
  * - `out of date`, where the App would no longer do what was shown, with
  *   its summary now as `changedTo`;
- * - `unknown`, where the App gave no answer the Shell could read.
+ * - `unknown`, where the App gave no answer that says what it did, so it
+ *   may have done it.
  */
 export type ProposalOutcome =
   | { state: "done"; result: unknown }
@@ -962,6 +973,7 @@ function proposalItem(proposal: StoredProposal): Item {
     input: s(JSON.stringify(proposal.input ?? null)),
     summary: s(proposal.summary),
     fingerprint: s(proposal.fingerprint),
+    ...(proposal.link && { link: s(proposal.link) }),
     state: s(proposal.state),
     ...(proposal.asked && { asked: s(proposal.asked) }),
     ...(proposal.outcome && { outcome: s(JSON.stringify(proposal.outcome)) }),
@@ -983,6 +995,7 @@ function proposalFrom(item: Item): StoredProposal {
     input: JSON.parse(str(item, "input")) as unknown,
     summary: str(item, "summary"),
     fingerprint: str(item, "fingerprint"),
+    ...(item.link && { link: str(item, "link") }),
     state: str(item, "state") as StoredProposal["state"],
     ...(item.asked && { asked: str(item, "asked") }),
     ...(item.outcome && {

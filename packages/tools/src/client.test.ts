@@ -108,6 +108,23 @@ describe("httpAppTools", () => {
     ).toEqual({ kind: "unavailable", why: "unreadable" });
   });
 
+  it("answers a proposal's link with it, and reads one that isn't a string as unreadable", async () => {
+    const proposal = { action: "Request Leave", summary: "2 days" };
+    const linked = { ...proposal, fingerprint: "f1", link: "/time/mine" };
+    const ask = (answered: unknown) =>
+      setUp(() => json({ proposal: answered })).tools.run(
+        "worker",
+        { name: "request_leave", step: "propose" },
+        "c",
+      );
+
+    expect(await ask(linked)).toEqual({ kind: "proposal", proposal: linked });
+    expect(await ask({ ...linked, link: 7 })).toEqual({
+      kind: "unavailable",
+      why: "unreadable",
+    });
+  });
+
   it("answers a Tool's refusal", async () => {
     const refusal = { reason: "not_found", message: "No such Worker." };
     const { tools } = setUp(() => json({ refusal }));
@@ -123,9 +140,17 @@ describe("httpAppTools", () => {
     [403, { error: "not_permitted" }, { kind: "not-permitted" }],
     [404, { error: "no_such_tool" }, { kind: "no-such-tool" }],
     [503, { error: "maintenance", maintenance: true }, { kind: "maintenance" }],
+    // The App's own word that it ran nothing: FGA didn't answer it.
     [
       503,
       { error: "unavailable" },
+      { kind: "unavailable", why: "status", status: 503, ranNothing: true },
+    ],
+    // Whatever sits in front of the App, which says nothing of the App.
+    [503, null, { kind: "unavailable", why: "status", status: 503 }],
+    [
+      503,
+      { message: "Service Unavailable" },
       { kind: "unavailable", why: "status", status: 503 },
     ],
     [302, null, { kind: "unavailable", why: "status", status: 302 }],
