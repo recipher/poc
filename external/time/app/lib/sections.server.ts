@@ -62,11 +62,10 @@ async function ask(
 ): Promise<Sections> {
   const timeData = context.get(timeDataContext);
   const { email } = getUser(context);
-  const candidates = await timeData.workerIdsByEmail(email);
   return askFga(context, async (asker) => {
     const [administrator, owned] = await Promise.all([
       asker.check(platform, "administrator"),
-      ownedOf(candidates, (id) => asker.check(`worker:${id}`, "owner")),
+      timeData.ownedWorkers(asker, email),
     ]);
     if (administrator) {
       return {
@@ -94,15 +93,6 @@ export async function myTimesheetOf(
   if (!myTime) return undefined;
   const access = await context.get(timesheetDataContext).access(myTime);
   return access?.shown ? { workerId: myTime, access } : undefined;
-}
-
-/** Those of `ids`, in order, whose Worker `owns` says the User owns. */
-async function ownedOf(
-  ids: readonly string[],
-  owns: (id: string) => Promise<boolean>,
-) {
-  const answers = await Promise.all(ids.map(owns));
-  return ids.filter((_, i) => answers[i]);
 }
 
 /**

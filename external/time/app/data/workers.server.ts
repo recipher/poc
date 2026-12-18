@@ -123,6 +123,23 @@ async function calendarPolicy(
 
 /** Time's `TimeData` on `db`, as `time_app`. */
 export function createTimeData(db: Kysely<DB>) {
+  /**
+   * The ids of the Workers in Time's Copy whose email is `email`, ignoring
+   * case, the ones in use first: a Worker's email is its Owner's
+   * (`packages/worker/README.md`). Copies lag, so FGA decides whether
+   * the User owns one.
+   */
+  async function workerIdsByEmail(email: string) {
+    const workers = await db
+      .selectFrom("workerCopies")
+      .select("id")
+      .where(sql<string>`lower(email)`, "=", email.toLowerCase())
+      .orderBy("archived")
+      .orderBy("id")
+      .execute();
+    return workers.map(({ id }) => id);
+  }
+
   return {
     /**
      * The Workers FGA says the User `asker` asks for may manage the time of
@@ -138,20 +155,17 @@ export function createTimeData(db: Kysely<DB>) {
     },
 
     /**
-     * The ids of the Workers in Time's Copy whose email is `email`, ignoring
-     * case, the ones in use first: a Worker's email is its Owner's
-     * (`packages/worker/README.md`). Copies lag, so FGA decides whether
-     * the User owns one.
+     * The ids of the Workers the User with `email` owns, whom `asker` asks
+     * for: those of `workerIdsByEmail` that FGA says they're `owner` of,
+     * in its order. The first is the one My time off is theirs for. Throws
+     * `FgaUnavailable` when FGA doesn't answer.
      */
-    async workerIdsByEmail(email: string) {
-      const workers = await db
-        .selectFrom("workerCopies")
-        .select("id")
-        .where(sql<string>`lower(email)`, "=", email.toLowerCase())
-        .orderBy("archived")
-        .orderBy("id")
-        .execute();
-      return workers.map(({ id }) => id);
+    async ownedWorkers(asker: Asker, email: string) {
+      const ids = await workerIdsByEmail(email);
+      const owns = await Promise.all(
+        ids.map((id) => asker.check(`worker:${id}`, "owner")),
+      );
+      return ids.filter((_, index) => owns[index]);
     },
 
     /**
