@@ -17,8 +17,9 @@ import { expect, open, test } from "../test.ts";
 // the seed leaves her Carry-over for the job. Under Acme in Ireland's rule,
 // up to 5 carry over for 3 months, so after the job her new year's 25 has
 // +5 carried, to use by 14 September, all in use by her Requested 6 to 10
-// July. The job also reminds Sanne Visser, whose carried days lapse after
-// 30 June, inside the 28 days, with 1.5 of them unused: its one Event.
+// July. The job also reminds Sanne Visser, whose statutory carried days
+// lapse after 30 June, inside the 28 days, with 1.5 of them unused: its one
+// Event. Her extra days last to 2030, far outside it.
 // No other spec touches Aoife, and none other runs the job.
 
 const { id, name } = yearEndingWorker;
