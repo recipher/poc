@@ -99,7 +99,11 @@ export function conversationLoader({
     const [messages, replying, apps] = await Promise.all([
       store.messages(conversation.id),
       store.replying(userSub, now()),
-      navigation(context),
+      // Without the navigation, the Conversation still loads, with no links.
+      navigation(context).catch((error: unknown): readonly string[] => {
+        console.error("The Assistant couldn't read the navigation:", error);
+        return [];
+      }),
     ]);
     return Response.json({
       id: conversation.id,

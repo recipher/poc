@@ -8,7 +8,7 @@ import {
 import { defineTool } from "@poc/tools";
 import { fakeAppTools } from "@poc/tools/testing";
 import { RouterContextProvider } from "react-router";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import type { ConversationDetail } from "../index.ts";
@@ -87,12 +87,18 @@ function signedIn() {
 
 function setUp(steps: FakeStep[]) {
   /** The Apps in Bob's navigation now, by slug. */
-  const seen = { apps: ["home", "worker", "account", "settings"] };
+  const seen = {
+    apps: ["home", "worker", "account", "settings"],
+    fails: false,
+  };
   const options = {
     store,
     limits: defaultLimits,
     shellUrl,
-    navigation: async () => seen.apps,
+    navigation: async () => {
+      if (seen.fails) throw new Error("No navigation");
+      return seen.apps;
+    },
   };
   const action = repliesAction({
     ...options,
@@ -254,5 +260,20 @@ describe("the links a reply may show", () => {
       "/settings",
       "/account/accounts/a1",
     ]);
+  });
+
+  it("are none while the navigation can't be read, and the reply and the Conversation still come", async () => {
+    const { ask, load, seen } = setUp(["Look in [Worker](/worker)."]);
+    seen.fails = true;
+    const logged = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const { id, events, sent } = await ask("Where are the Workers?");
+    const detail = await load(id);
+    logged.mockRestore();
+
+    expect(sent).toEqual([]);
+    expect(events.at(-1)).toEqual({ type: "end", reason: "complete" });
+    expect(detail.links).toEqual([]);
+    expect(detail.messages).toHaveLength(2);
   });
 });
