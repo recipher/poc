@@ -3,6 +3,8 @@
 // and its size. The App's own script gives it the local database and the
 // local FGA store.
 
+import { randomUUID } from "node:crypto";
+
 import type { User } from "@poc/auth/react-router.server";
 import type { Asker } from "@poc/fga";
 
@@ -40,9 +42,10 @@ function parse(argv: string[]) {
  * Runs the Tool `argv` names, with the input it gives, as the User whose
  * email follows `--as`: through the tool gate, the input's check and the
  * output's stripping, as the running endpoint does: a Tool that acts, at
- * the step that follows `--step`, which really does it at `do`. FGA knows a User by
- * their email, so that's all it takes: their id is made up, and their name
- * is their email.
+ * the step that follows `--step`. At `do` it proposes first, prints what
+ * it would do, then really does it, under a key of its own making. FGA
+ * knows a User by their email, so that's all it takes: their id is made
+ * up, and their name is their email.
  *
  * `asker` gives the User's asker, and `context` what the App hands its
  * Tools for them. Prints the answer and its size in bytes with `print`,
@@ -73,12 +76,21 @@ export async function runToolScript<Context>({
   const { name, email, input, step } = call;
   const user = { id: `script|${email}`, name: email, email };
   const asker = askerFor(email);
-  const ran = await toolsAs({
+  const as = toolsAs({
     slug,
     tools,
     asker,
     context: await context(user, asker),
-  }).run(name, input, step);
+  });
+  let ran = await as.run(name, input, { step: step && "propose" });
+  if (step === "do" && ran.status === 200 && "proposal" in ran) {
+    print(JSON.stringify({ proposal: ran.proposal }, null, 2));
+    ran = await as.run(name, input, {
+      step,
+      key: randomUUID(),
+      fingerprint: ran.proposal.fingerprint,
+    });
+  }
 
   if (ran.status !== 200) {
     const why = {

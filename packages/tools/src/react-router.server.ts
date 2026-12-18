@@ -13,11 +13,11 @@ import type { MiddlewareFunction, RouterContextProvider } from "react-router";
 
 import {
   askedOf,
+  callStepOf,
   credentialHeader,
   isToolPath,
   logToolCall,
   rowCount,
-  stepOf,
   type ToolAnswer,
   type ToolCall,
   type ToolCallLog,
@@ -56,7 +56,8 @@ async function callOf(request: Request): Promise<ToolCall> {
 /**
  * An App's two tool endpoints: its Tools listed at `GET /tools` and run at
  * `POST /tools/<name>`, as the envelope says, accepting only the credential
- * (ADR 0091). A Tool that acts runs the half the call's `step` names.
+ * (ADR 0091). A Tool that acts runs the half the call's `step` names, and
+ * its `do` only with the call's `key` and `fingerprint` (`callTool`).
  *
  * The App's root middleware stays as it is, with three of its entries
  * wrapped, so that at a tool endpoint, and nowhere else:
@@ -177,6 +178,7 @@ export function toolEndpoints<Context>({
       }): Promise<Response> => {
         const name = params.name ?? "";
         const call = await callOf(request);
+        const at = callStepOf(call);
         const started = performance.now();
         const logged = (outcome: string, rows?: number) =>
           logCall({
@@ -194,7 +196,7 @@ export function toolEndpoints<Context>({
             name,
             call.input,
             toolContext(context),
-            stepOf(call.step),
+            at,
           );
           if (called.kind === "no-such-tool") {
             logged("no_such_tool");
@@ -205,7 +207,8 @@ export function toolEndpoints<Context>({
             return json({ refusal: called.refusal } satisfies ToolAnswer);
           }
           if (called.kind === "proposal") {
-            logged("proposal");
+            // At `do`, what it would do now isn't what was confirmed.
+            logged(at.step === "do" ? "out_of_date" : "proposal");
             return json({ proposal: called.proposal } satisfies ToolAnswer);
           }
           logged("result", rowCount(called.result));

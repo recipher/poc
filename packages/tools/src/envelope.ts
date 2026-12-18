@@ -6,8 +6,9 @@
  * - `GET /tools` answers 200 with a {@link ToolListing}.
  * - `POST /tools/<name>`, with a {@link ToolCall} as JSON, answers 200 with
  *   a {@link ToolAnswer}: the Tool's result, a refusal the model can
- *   correct or explain, or, at the `propose` step of a Tool that acts, what
- *   it would do.
+ *   correct or explain, or, of a Tool that acts, what it would do: at its
+ *   `propose` step, and at its `do` step where that's no longer what the
+ *   call's fingerprint is of, when nothing was done.
  * - Either answers a {@link ToolError} otherwise: 401 for a refused
  *   credential or a signed-out User, 403 when the User may not use the
  *   App's Tools, 404 for no such Tool, and 503 under Maintenance, marked
@@ -40,8 +41,10 @@ export type ToolKind = "reads" | "acts";
 
 /**
  * Which half of a Tool that acts a call runs: `propose` checks the input
- * and says what would be done, writing nothing, and `do` does it. One that
- * acts is refused without a step; one that reads takes none.
+ * and says what would be done, writing nothing, and `do` does it, once for
+ * the call's `key` and only if what it would do still has the call's
+ * `fingerprint`. One that acts is refused without a step; one that reads
+ * takes none.
  */
 export type ToolStep = "propose" | "do";
 
@@ -51,6 +54,22 @@ const toolSteps: readonly ToolStep[] = ["propose", "do"];
 /** `value` as a call's step, or none where it isn't one. */
 export function stepOf(value: unknown): ToolStep | undefined {
   return toolSteps.find((step) => step === value);
+}
+
+/** How a call runs a Tool that acts: its step, and what `do` takes with it. */
+export type ToolCallStep = Pick<ToolCall, "step" | "key" | "fingerprint">;
+
+/**
+ * How `call` runs a Tool that acts, whatever its body holds: a step that
+ * is one, and a key and a fingerprint that are strings.
+ */
+export function callStepOf(call: ToolCall): ToolCallStep {
+  const { key, fingerprint } = call as Record<string, unknown>;
+  return {
+    step: stepOf(call.step),
+    ...(typeof key === "string" && { key }),
+    ...(typeof fingerprint === "string" && { fingerprint }),
+  };
 }
 
 /**
@@ -90,6 +109,16 @@ export interface ToolCall {
   input?: unknown;
   /** The step of a Tool that acts. */
   step?: ToolStep;
+  /**
+   * With `do`: what the App does only once. A later call with the same key
+   * does nothing, and is answered what the first did.
+   */
+  key?: string;
+  /**
+   * With `do`: the fingerprint of the proposal the User confirmed. The App
+   * does nothing if what it would do now has another.
+   */
+  fingerprint?: string;
   /**
    * The Conversation and reply the call is for, by their ids, which the App
    * only logs beside the call. Optional: a call without them runs the same.
@@ -163,8 +192,9 @@ export interface ToolCallLog {
   reply?: string;
   ms: number;
   /**
-   * `result`, `proposal`, a refusal's reason (`invalid_input`, `not_found`,
-   * `refused`), or why there was none of them (such as `no_such_tool` or
+   * `result`, `proposal`, `out_of_date` for a `do` whose proposal had
+   * changed, a refusal's reason (`invalid_input`, `not_found`, `refused`),
+   * or why there was none of them (such as `no_such_tool` or
    * `unavailable`).
    */
   outcome: string;

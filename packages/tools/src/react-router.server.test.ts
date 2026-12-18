@@ -62,7 +62,7 @@ const getBook = defineTool({
   },
 });
 
-/** The ids of the books `borrow_book` has lent. */
+/** The keys `borrow_book` has lent a book for. */
 const borrowed: string[] = [];
 
 const borrowBook = defineTool({
@@ -75,8 +75,11 @@ const borrowBook = defineTool({
   async propose({ id }, { reader }: Library) {
     return { summary: `Book ${id}, for ${reader}`, fingerprint: `${id}` };
   },
-  async do({ id }) {
-    borrowed.push(id);
+  async done(key) {
+    return borrowed.includes(key) ? { borrowed: true } : undefined;
+  },
+  async do(_input, _context, key) {
+    borrowed.push(key);
     return { borrowed: true };
   },
 });
@@ -213,12 +216,15 @@ function run(
   });
 }
 
-/** Runs the acting Tool `borrow_book` on book 7, with `step` as the call's. */
-const borrow = (step?: unknown) =>
+/**
+ * Runs the acting Tool `borrow_book` on book 7, with `step` as the call's
+ * and whatever else of a call `at` holds.
+ */
+const borrow = (step?: unknown, at: Record<string, unknown> = {}) =>
   ask("/tools/borrow_book", {
     method: "POST",
     headers: asAlice,
-    body: { input: { id: "7" }, ...(step !== undefined && { step }) },
+    body: { input: { id: "7" }, ...(step !== undefined && { step }), ...at },
   });
 
 describe("the listing endpoint", () => {
@@ -492,12 +498,65 @@ describe("the running endpoint, for a Tool that acts", () => {
     );
   });
 
-  it("does it at the do step", async () => {
-    expect(await borrow("do")).toMatchObject({
+  it("does it at the do step, once for the call's key", async () => {
+    const at = { key: "01KEY", fingerprint: "7" };
+    const { body, logCall } = await borrow("do", at);
+    expect(body).toEqual({ result: { borrowed: true } });
+    expect(logCall).toHaveBeenCalledWith(
+      expect.objectContaining({ tool: "borrow_book", outcome: "result" }),
+    );
+
+    expect(await borrow("do", at)).toMatchObject({
       status: 200,
       body: { result: { borrowed: true } },
     });
-    expect(borrowed).toEqual(["7"]);
+    expect(borrowed).toEqual(["01KEY"]);
+  });
+
+  it("does nothing at the do step without a key and a fingerprint that are strings", async () => {
+    for (const at of [{}, { key: 7, fingerprint: "7" }, { key: "01KEY" }]) {
+      expect(await borrow("do", at)).toMatchObject({
+        status: 200,
+        body: { refusal: { reason: "refused" } },
+      });
+    }
+    expect(borrowed).toEqual([]);
+  });
+
+  it("does nothing where the fingerprint isn't what it would do now, and answers that", async () => {
+    const { status, body, logCall } = await borrow("do", {
+      key: "01KEY",
+      fingerprint: "6",
+    });
+    expect(status).toBe(200);
+    expect(body).toEqual({
+      proposal: {
+        action: "Borrow a book",
+        summary: "Book 7, for alice@example.com",
+        fingerprint: "7",
+      },
+    });
+    expect(borrowed).toEqual([]);
+    expect(logCall).toHaveBeenCalledWith(
+      expect.objectContaining({ tool: "borrow_book", outcome: "out_of_date" }),
+    );
+  });
+
+  it("asks the tool gate afresh at the do step", async () => {
+    expect(
+      await ask("/tools/borrow_book", {
+        method: "POST",
+        headers: asAlice,
+        body: {
+          input: { id: "7" },
+          step: "do",
+          key: "01KEY",
+          fingerprint: "7",
+        },
+        grants: {},
+      }),
+    ).toMatchObject({ status: 403 });
+    expect(borrowed).toEqual([]);
   });
 });
 
