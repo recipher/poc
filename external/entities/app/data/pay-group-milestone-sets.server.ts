@@ -316,7 +316,14 @@ export function createPayGroupMilestoneSetData(
 export function refuseNewMilestoneSet(
   trx: Kysely<DB>,
   chosen: string | null,
-  { frequency, kind }: { frequency: PayFrequency; kind: MilestoneSetKind },
+  {
+    frequency,
+    kind,
+  }: {
+    /** `null` for an Off-cycle, which names an Off-cycle milestone set. */
+    frequency: PayFrequency | null;
+    kind: MilestoneSetKind;
+  },
   current: string | null = null,
 ): Promise<MilestoneSetRefusal | undefined> {
   return refuseNewChoice(chosen, current, {

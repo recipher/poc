@@ -1,6 +1,7 @@
 // Schedule keys (ADR 0089): what addresses a Pay group's Schedules. A
 // Cycle has at most one Draft and one Live for each of its Pay periods:
-// the Pay group's Regular cycle, or one of its Supplementary cycles.
+// the Pay group's Regular cycle, or one of its Supplementary cycles. An
+// Off-cycle, which isn't a Cycle, has at most one of each.
 
 /** A Pay group's Regular cycle: its own Pay frequency, Period start and rule. */
 export interface RegularCycle {
@@ -38,28 +39,68 @@ export const supplementaryCycleKeyOf = (
 export const supplementaryCycleIdOf = (cycle: CycleKey): string | null =>
   cycle.kind === "supplementary" ? cycle.supplementaryCycleId : null;
 
+/** One of a Pay group's Off-cycles: a one-off, with no Pay period. */
+export interface OffCycleKey {
+  kind: "off-cycle";
+  payGroupId: string;
+  offCycleId: string;
+}
+
+/** The Pay group `payGroupId`'s Off-cycle `offCycleId`. */
+export const offCycleKeyOf = (
+  payGroupId: string,
+  offCycleId: string,
+): OffCycleKey => ({ kind: "off-cycle", payGroupId, offCycleId });
+
+/** What a Pay group's Schedules belong to: a Cycle or an Off-cycle. */
+export type CycleOrOffCycle = CycleKey | OffCycleKey;
+
 /** Whether `a` and `b` are the same Cycle. */
 export const sameCycle = (a: CycleKey, b: CycleKey): boolean =>
   a.kind === b.kind &&
   a.payGroupId === b.payGroupId &&
   supplementaryCycleIdOf(a) === supplementaryCycleIdOf(b);
 
-/** A Schedule's key: its Cycle and its Pay period, by first day. */
-export interface ScheduleKey {
+/** A Cycle's Schedule's key: its Cycle and its Pay period, by first day. */
+export interface CycleScheduleKey {
   cycle: CycleKey;
   first: string;
 }
 
+/** An Off-cycle's Schedule's key: its Off-cycle alone. */
+export interface OffCycleScheduleKey {
+  offCycle: OffCycleKey;
+}
+
+/** A Schedule's key: a Cycle's Pay period, or an Off-cycle. */
+export type ScheduleKey = CycleScheduleKey | OffCycleScheduleKey;
+
+/** The Schedule key of `of`'s Schedule for the period from `first`, should it be a Cycle. */
+export const scheduleKeyIn = (
+  of: CycleOrOffCycle,
+  first: string | undefined,
+): ScheduleKey =>
+  of.kind === "off-cycle" ? { offCycle: of } : { cycle: of, first: first! };
+
 /**
  * The id of the `schedule` History record of the Schedules `key` names:
  * `<payGroupId>/<first>` for the Regular cycle, as in v1, never renamed,
- * and `<payGroupId>/<cycleId>/<first>` for a Supplementary cycle. Leading
- * with the Pay group lets its Changes tab find every Cycle's.
+ * `<payGroupId>/<cycleId>/<first>` for a Supplementary cycle and
+ * `<payGroupId>/<offCycleId>` for an Off-cycle. Leading with the Pay group
+ * lets its Changes tab find every Cycle's and Off-cycle's.
  */
-export const scheduleRecordIdOf = ({ cycle, first }: ScheduleKey): string =>
-  cycle.kind === "supplementary"
+export function scheduleRecordIdOf(key: ScheduleKey): string {
+  if ("offCycle" in key) {
+    return `${key.offCycle.payGroupId}/${key.offCycle.offCycleId}`;
+  }
+  const { cycle, first } = key;
+  return cycle.kind === "supplementary"
     ? `${cycle.payGroupId}/${cycle.supplementaryCycleId}/${first}`
     : `${cycle.payGroupId}/${first}`;
+}
+
+/** A Pay period's first day, as a record id's last part may be. */
+const isoDate = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
  * The Schedule key a `schedule` History record id of the Pay group
@@ -72,8 +113,12 @@ export function scheduleKeyOf(
 ): ScheduleKey | undefined {
   const [group, ...rest] = recordId.split("/");
   if (group !== payGroupId) return undefined;
-  if (rest.length === 1)
-    return { cycle: regularCycleOf(group), first: rest[0]! };
+  // A date names a Regular period; anything else, an Off-cycle's id.
+  if (rest.length === 1) {
+    return isoDate.test(rest[0]!)
+      ? { cycle: regularCycleOf(group), first: rest[0]! }
+      : { offCycle: offCycleKeyOf(group, rest[0]!) };
+  }
   if (rest.length === 2) {
     return {
       cycle: supplementaryCycleKeyOf(group, rest[0]!),

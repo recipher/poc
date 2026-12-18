@@ -12,10 +12,13 @@ import type { PayDateStructure } from "../pay-groups";
 import { mondayToFriday, type IsoWeekday } from "../working-weeks";
 import { payPeriodContaining } from "./pay-periods";
 import {
+  calculateOffCycleSchedule,
   calculateSchedule,
   sameSchedule,
   type Calendar,
   type Holiday,
+  type OffCycleSchedule,
+  type OffCycleScheduleInput,
   type PartyPlace,
   type Schedule,
   type ScheduleInput,
@@ -133,7 +136,7 @@ const inMonths = (
 
 /** Whether `date` is a working day for `party` in `calendar`, worked out by hand. */
 function isWorkingFor(
-  { calendar }: ScheduleInput,
+  { calendar }: { calendar: Calendar },
   party: PartyPlace,
   date: string,
 ) {
@@ -164,7 +167,10 @@ function isWorkingFor(
  * on a working day for its Milestone's Parties, and none nearer the Pay
  * date than its gap alone put it.
  */
-function expectInvariants(made: ScheduleInput, schedule: Schedule) {
+function expectInvariants(
+  made: ScheduleInput | OffCycleScheduleInput,
+  schedule: Schedule | OffCycleSchedule,
+) {
   const { milestones } = made.milestoneSetVersion;
   const landed = schedule.dates.map(({ landed }) => landed);
   expect(landed).toEqual([...landed].sort());
@@ -182,7 +188,9 @@ function expectInvariants(made: ScheduleInput, schedule: Schedule) {
     }
     const later =
       each.side === "after" ||
-      (each.side === "pay-date" && gapAlone > schedule.period.last);
+      (each.side === "pay-date" &&
+        "period" in schedule &&
+        gapAlone > schedule.period.last);
     if (later) expect(landed >= gapAlone).toBe(true);
     else expect(landed <= gapAlone).toBe(true);
   });
@@ -202,7 +210,7 @@ function scheduleOf(made: ScheduleInput, date: string) {
 }
 
 /** Each Milestone's name with its gap-alone and landed dates. */
-const datesOf = (schedule: Schedule) =>
+const datesOf = (schedule: Schedule | OffCycleSchedule) =>
   Object.fromEntries(
     schedule.dates.map(({ milestone, gapAlone, landed }) => [
       milestone,
@@ -1511,5 +1519,148 @@ describe("sameSchedule", () => {
     const after = march(input({ ...base, weeks: { GB: [1, 2, 3, 4, 5, 6] } }));
     expect(datesOf(after)).toEqual(datesOf(before));
     expect(sameSchedule(before, after)).toBe(false);
+  });
+});
+
+describe("calculateOffCycleSchedule", () => {
+  /** An Off-cycle's input, paid on the picked `payDate`. */
+  const offCycle = (
+    payDate: string,
+    rest: Omit<Parameters<typeof input>[0], "structure"> = {},
+  ): OffCycleScheduleInput => {
+    const made = input({ structure: monthly({ kind: "last-day" }), ...rest });
+    return {
+      payDate,
+      milestoneSetVersion: made.milestoneSetVersion,
+      parties: made.parties,
+      calendar: made.calendar,
+    };
+  };
+  const scheduleOn = (made: OffCycleScheduleInput) => {
+    const outcome = calculateOffCycleSchedule(made);
+    if (outcome.kind !== "made") {
+      throw new Error(`No Schedule: ${JSON.stringify(outcome.reasons)}`);
+    }
+    expectInvariants(made, outcome.schedule);
+    return outcome.schedule;
+  };
+  const funding = milestone("Funding", "before", 3, ["le", "provider"]);
+  const report = milestone("Report", "after", 2);
+
+  it.each([
+    ["a working day stays", "2027-03-10", "2027-03-10"],
+    ["a Saturday moves to the Friday before", "2027-03-13", "2027-03-12"],
+    ["a Sunday moves to the Friday before", "2027-03-14", "2027-03-12"],
+  ])("pays on the picked date: %s", (_, picked, landed) => {
+    expect(datesOf(scheduleOn(offCycle(picked)))).toEqual({
+      "Pay date": [picked, landed],
+    });
+  });
+
+  it("moves a picked date off a Holiday to the working day before, saying why", () => {
+    const schedule = scheduleOn(
+      offCycle("2027-03-26", {
+        holidays: [
+          {
+            country: "GB",
+            name: "Good Friday",
+            date: "2027-03-26",
+            regions: [],
+          },
+        ],
+      }),
+    );
+    expect(schedule.dates).toEqual([
+      {
+        milestone: "Pay date",
+        gapAlone: "2027-03-26",
+        landed: "2027-03-25",
+        movedBecause: [
+          {
+            kind: "holiday",
+            name: "Good Friday",
+            party: "legalEntity",
+            place: "GB",
+          },
+        ],
+      },
+    ]);
+  });
+
+  it("counts its Milestones out from where the Pay date landed, away from it", () => {
+    // Picked Sunday 14 March lands Friday 12; Funding 3 days before is
+    // Tuesday 9; the Report 2 days after is Sunday 14, moved to Monday 15.
+    expect(
+      datesOf(
+        scheduleOn(
+          offCycle("2027-03-14", { milestones: [funding, payDateMilestone, report] }),
+        ),
+      ),
+    ).toEqual({
+      Funding: ["2027-03-09", "2027-03-09"],
+      "Pay date": ["2027-03-14", "2027-03-12"],
+      Report: ["2027-03-14", "2027-03-15"],
+    });
+  });
+
+  it("keeps its picked date in place of a pattern, and no Pay period", () => {
+    const schedule = scheduleOn(
+      offCycle("2027-03-13", { milestones: [funding, payDateMilestone] }),
+    );
+    expect(schedule).not.toHaveProperty("period");
+    expect(schedule.inputs).toEqual({
+      milestoneSetVersionId: "msv-1",
+      payDate: "2027-03-13",
+      parties: { legalEntity: gb, payrollProvider: gbProvider },
+      workingWeeks: [{ country: "GB", days: [1, 2, 3, 4, 5] }],
+    });
+  });
+
+  it("names a missing Country-year", () => {
+    expect(
+      calculateOffCycleSchedule(offCycle("2027-03-10", { held: ["GB 2026"] })),
+    ).toEqual({
+      kind: "unmade",
+      reasons: [{ kind: "missing-country-year", country: "GB", year: 2027 }],
+    });
+  });
+
+  it("names a missing Party", () => {
+    expect(
+      calculateOffCycleSchedule(
+        offCycle("2027-03-10", {
+          milestones: [
+            milestone("Funding", "before", 3, ["provider"]),
+            payDateMilestone,
+          ],
+          parties: {
+            legalEntity: gb,
+            account: null,
+            payrollProvider: null,
+            operationsTeam: null,
+          },
+        }),
+      ),
+    ).toEqual({
+      kind: "unmade",
+      reasons: [{ kind: "missing-party", party: "payrollProvider" }],
+    });
+  });
+
+  it("is the same Schedule only for the same picked date", () => {
+    const march = scheduleOn(offCycle("2027-03-13"));
+    expect(sameSchedule(march, scheduleOn(offCycle("2027-03-13")))).toBe(true);
+    // Both land on Friday 12, but were picked differently.
+    expect(sameSchedule(march, scheduleOn(offCycle("2027-03-14")))).toBe(false);
+  });
+
+  it("is never the same Schedule as a Cycle's", () => {
+    const cycle = scheduleOf(
+      input({ structure: monthly({ kind: "last-day" }) }),
+      "2027-03-01",
+    );
+    const off = scheduleOn(offCycle("2027-03-31"));
+    expect(datesOf(off)).toEqual(datesOf(cycle));
+    expect(sameSchedule(cycle, off)).toBe(false);
   });
 });

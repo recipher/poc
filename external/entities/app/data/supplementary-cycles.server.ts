@@ -16,6 +16,7 @@ import { supplementaryCycleKeyOf } from "../lib/schedules/schedule-keys.ts";
 import type { SupplementaryCycle } from "../lib/supplementary-cycles.ts";
 import { ulid } from "../lib/ulid.ts";
 
+import { cycleNameHolderOf } from "./off-cycle-records.server.ts";
 import {
   milestoneSetChangeValue,
   refuseNewMilestoneSet,
@@ -374,6 +375,10 @@ export function createSupplementaryCyclesData(
                 },
               );
               if (refusedSet) return { ok: false, failure: refusedSet };
+              // The Off-cycles' names, under the lock every save of either
+              // holds.
+              const holder = await cycleNameHolderOf(trx, payGroupId, name);
+              if (holder) return { ok: false, failure: "nameTaken", holder };
               const row = await trx
                 .insertInto("supplementaryCycles")
                 .values({
@@ -506,6 +511,13 @@ export function createSupplementaryCyclesData(
               if (JSON.stringify(edited) === JSON.stringify(before)) {
                 return { ok: true, value: before };
               }
+              const holder = await cycleNameHolderOf(
+                trx,
+                payGroupId,
+                name,
+                cycleId,
+              );
+              if (holder) return { ok: false, failure: "nameTaken", holder };
               // Last, as a refused save still commits what it's written.
               const fixed = await applyStructureChange(
                 trx,
@@ -629,13 +641,7 @@ export function createSupplementaryCyclesData(
    * The Pay group `payGroupId`'s cycle, other than `except`, whose name is
    * `name`, ignoring case: what a clash on its name index was with.
    */
-  function holderOf(payGroupId: string, name: string, except?: string) {
-    let query = db
-      .selectFrom("supplementaryCycles")
-      .select(["name", "archived"])
-      .where("payGroupId", "=", payGroupId)
-      .where(sql`lower(name)`, "=", sql`lower(${name})`);
-    if (except) query = query.where("id", "<>", except);
-    return query.executeTakeFirstOrThrow();
+  async function holderOf(payGroupId: string, name: string, except?: string) {
+    return (await cycleNameHolderOf(db, payGroupId, name, except))!;
   }
 }

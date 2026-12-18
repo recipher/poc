@@ -1,10 +1,14 @@
 // Generating a Cycle's Schedules: a Generation, and a Draft for each
-// period that needs one (ADRs 0057 and 0089).
+// period that needs one (ADRs 0057 and 0089). Or an Off-cycle's: a
+// Generation, and its one Draft, should it need one.
 import { newId, type Author, type Result } from "@poc/db";
-import type { Kysely } from "kysely";
+import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
-import type { PeriodOutcome } from "../lib/schedules/generations.ts";
+import type {
+  OffCycleOutcome,
+  PeriodOutcome,
+} from "../lib/schedules/generations.ts";
 import {
   schedulablePayPeriods,
   todayInUtc,
@@ -12,8 +16,10 @@ import {
 import {
   supplementaryCycleIdOf,
   type CycleKey,
+  type OffCycleKey,
 } from "../lib/schedules/schedule-keys.ts";
 import {
+  calculateOffCycleSchedule,
   calculateSchedule,
   sameSchedule,
   type UnmadeReason,
@@ -22,6 +28,7 @@ import { ulid } from "../lib/ulid.ts";
 
 import {
   cyclePatternOf,
+  loadOffCycleScheduleInputs,
   loadScheduleInputs,
 } from "./schedule-inputs.server.ts";
 import {
@@ -31,6 +38,7 @@ import {
   discardReasons,
   insertDraft,
   lockPayGroupSchedules,
+  storedOffCycleSchedule,
   storedSchedules,
 } from "./schedule-records.server.ts";
 import { inTransaction } from "./writes.server.ts";
@@ -50,6 +58,20 @@ export interface Generation {
   madeAt: Date;
   madeBy: Author;
   outcomes: PeriodOutcome[];
+}
+
+/**
+ * One run of generating an Off-cycle's Schedule: its Pay group, its
+ * Off-cycle, when and by whom it ran, and what it did to its one
+ * Schedule.
+ */
+export interface OffCycleGeneration {
+  id: string;
+  payGroupId: string;
+  offCycleId: string;
+  madeAt: Date;
+  madeBy: Author;
+  outcome: OffCycleOutcome;
 }
 
 /** Why a Generation wasn't run. */
@@ -249,10 +271,110 @@ export async function generateSchedules(
       }
     }
 
+    // A Cycle's Generation has its range.
     const { fromFirstDay, toFirstDay, ...rest } = generation;
     return {
       ok: true,
-      value: { ...rest, from: fromFirstDay, to: toFirstDay },
+      value: { ...rest, from: fromFirstDay!, to: toFirstDay! },
     };
   });
+}
+
+/**
+ * Generates the Off-cycle `offCycle`'s Schedule, by `author`, in `trx`,
+ * which must hold its Pay group's row lock: a Generation with no range and
+ * one outcome, as `generateSchedules` makes a period's. Its Schedule is
+ * calculated afresh from its picked Pay date: `skipped`, with its reasons,
+ * its Draft left as it was; `unchanged`, matching its Live Schedule, any
+ * Draft discarded ("Matched Live"); `kept`, matching its Draft, moved to
+ * this Generation; or `drafted`, replacing its Draft, with a `generated`
+ * Change. Refused for an unknown Off-cycle and for one with no Milestone
+ * set; the caller refuses the rest.
+ */
+export async function generateOffCycleIn(
+  trx: Transaction<DB>,
+  author: Author,
+  offCycle: OffCycleKey,
+): Promise<Result<OffCycleGeneration, "notFound" | "noMilestoneSet">> {
+  const loaded = await loadOffCycleScheduleInputs(trx, offCycle);
+  if (!loaded) return { ok: false, failure: "notFound" };
+  const { input } = loaded;
+  if (!input) return { ok: false, failure: "noMilestoneSet" };
+  const calculated = calculateOffCycleSchedule(input);
+  const [draft, live] = await Promise.all([
+    storedOffCycleSchedule(trx, offCycle, "draft"),
+    storedOffCycleSchedule(trx, offCycle, "live"),
+  ]);
+  const outcome: OffCycleOutcome =
+    calculated.kind === "unmade"
+      ? { kind: "skipped", reasons: calculated.reasons }
+      : {
+          kind:
+            live && sameSchedule(live.schedule, calculated.schedule)
+              ? "unchanged"
+              : draft && sameSchedule(draft.schedule, calculated.schedule)
+                ? "kept"
+                : "drafted",
+        };
+  const generation = await trx
+    .insertInto("generations")
+    .values({
+      id: newId(),
+      payGroupId: offCycle.payGroupId,
+      offCycleId: offCycle.offCycleId,
+      fromFirstDay: null,
+      toFirstDay: null,
+      madeBy: author,
+      outcomes: JSON.stringify([outcome]),
+    })
+    .returning(["id", "madeAt", "madeBy"])
+    .executeTakeFirstOrThrow();
+  const key = { offCycle };
+  switch (outcome.kind) {
+    case "kept":
+      await trx
+        .updateTable("schedules")
+        .set({ generationId: generation.id })
+        .where("id", "=", draft!.id)
+        .execute();
+      break;
+    case "unchanged":
+      if (draft) {
+        await discardDrafts(
+          trx,
+          author,
+          [{ id: draft.id, key, dates: changeDatesOf(draft.schedule) }],
+          discardReasons.matchedLive,
+        );
+      }
+      break;
+    case "drafted": {
+      // Calculated, as it's drafted.
+      const { schedule } = calculated as Extract<
+        typeof calculated,
+        { kind: "made" }
+      >;
+      if (draft) {
+        await trx.deleteFrom("schedules").where("id", "=", draft.id).execute();
+      }
+      await insertDraft(trx, offCycle, generation.id, input, schedule);
+      await addScheduleChange(trx, {
+        key,
+        by: author,
+        kind: "generated",
+        before: draft ? changeDatesOf(draft.schedule) : null,
+        after: changeDatesOf(schedule),
+      });
+      break;
+    }
+  }
+  return {
+    ok: true,
+    value: {
+      ...generation,
+      payGroupId: offCycle.payGroupId,
+      offCycleId: offCycle.offCycleId,
+      outcome,
+    },
+  };
 }

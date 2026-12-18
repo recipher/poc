@@ -108,9 +108,13 @@ export async function removeAddedMilestoneSets(owner: Kysely<DB>) {
     .selectFrom("milestoneSets")
     .select("id")
     .where("name", "not in", seededNames);
-  // Any Pay group or Supplementary cycle that names one follows the
+  // Any Pay group, Supplementary cycle or Off-cycle that names one follows the
   // default again.
-  for (const table of ["payGroups", "supplementaryCycles"] as const) {
+  for (const table of [
+    "payGroups",
+    "supplementaryCycles",
+    "offCycles",
+  ] as const) {
     await owner
       .updateTable(table)
       .set({ milestoneSetId: null })

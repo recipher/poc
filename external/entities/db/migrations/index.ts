@@ -33,6 +33,8 @@ import * as seedMoreDefaultMilestoneSets from "./2026121222_seed_more_default_mi
 import * as seedOffCycleMilestoneSets from "./2026121223_seed_off_cycle_milestone_sets.ts";
 import * as createSupplementaryCycles from "./2026121224_create_supplementary_cycles.ts";
 import * as addScheduleSupplementaryCycles from "./2026121225_add_schedule_supplementary_cycles.ts";
+import * as createOffCycles from "./2026121226_create_off_cycles.ts";
+import * as addScheduleOffCycles from "./2026121227_add_schedule_off_cycles.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -78,4 +80,6 @@ export const migrations: Migrations = {
   "2026121224_create_supplementary_cycles": createSupplementaryCycles,
   "2026121225_add_schedule_supplementary_cycles":
     addScheduleSupplementaryCycles,
+  "2026121226_create_off_cycles": createOffCycles,
+  "2026121227_add_schedule_off_cycles": addScheduleOffCycles,
 };
