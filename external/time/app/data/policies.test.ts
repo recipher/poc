@@ -525,39 +525,31 @@ describe("a Type's carry-over rule", () => {
     await expect(
       owner
         .insertInto("policyTypes")
-        .values({ ...notCounting, carryOverCap: "5" })
-        .execute(),
-    ).rejects.toThrow(/policy_types_carry_over_check/);
-    await expect(
-      owner
-        .insertInto("policyTypes")
         .values({ ...notCounting, carryOverDeficit: true })
         .execute(),
     ).rejects.toThrow(/policy_types_carry_over_check/);
-    await expect(
+    await owner.insertInto("policyTypes").values(row).execute();
+    /** Writes its first Tier as `tier` says. */
+    const tier = (tier: Record<string, unknown>) =>
       owner
-        .insertInto("policyTypes")
-        .values({ ...row, carryOverExpiryMonths: 3 })
-        .execute(),
-    ).rejects.toThrow(/policy_types_carry_over_check/);
-    await expect(
-      owner
-        .insertInto("policyTypes")
-        .values({ ...row, carryOverCap: "0" })
-        .execute(),
-    ).rejects.toThrow(/policy_types_carry_over_cap_check/);
-    await expect(
-      owner
-        .insertInto("policyTypes")
-        .values({ ...row, carryOverCap: "2.25" })
-        .execute(),
-    ).rejects.toThrow(/policy_types_carry_over_cap_check/);
-    await expect(
-      owner
-        .insertInto("policyTypes")
-        .values({ ...row, carryOverCap: "5", carryOverExpiryMonths: 61 })
-        .execute(),
-    ).rejects.toThrow(/policy_types_carry_over_expiry_months_check/);
+        .insertInto("policyTypeTiers")
+        .values({ policyId: id, typeId: type.id, tier: 1, ...tier })
+        .onConflict((oc) =>
+          oc.columns(["policyId", "typeId", "tier"]).doUpdateSet(tier),
+        )
+        .execute();
+    await expect(tier({ cap: null, expiryMonths: 3 })).rejects.toThrow(
+      /policy_type_tiers_check/,
+    );
+    await expect(tier({ cap: "0" })).rejects.toThrow(
+      /policy_type_tiers_cap_check/,
+    );
+    await expect(tier({ cap: "2.25" })).rejects.toThrow(
+      /policy_type_tiers_cap_check/,
+    );
+    await expect(tier({ cap: "5", expiryMonths: 61 })).rejects.toThrow(
+      /policy_type_tiers_expiry_months_check/,
+    );
   });
 
   it("lasts up to 60 months, and carries with no limit, as its Tier says", async () => {

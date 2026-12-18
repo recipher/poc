@@ -226,12 +226,12 @@ describe("Making the missing Carry-overs", () => {
 
     expect(carryOver).toMatchObject({ leftOver: -1, days: 0 });
     expect(await storedDeficit(carryOver.id)).toEqual({
-      days: "0.0",
+      days: null,
       deficit: "0.0",
     });
   });
 
-  it("carries a deficit in full where the Policy carries one, in its own column and the old days both", async () => {
+  it("carries a deficit in full where the Policy carries one, in its own column", async () => {
     const carryOver = (await carryOversOf(sanne.id)).get(annual.id)!;
 
     expect(carryOver).toMatchObject({
@@ -244,9 +244,9 @@ describe("Making the missing Carry-overs", () => {
       leftOver: -1,
       days: -1,
     });
-    // The old days for the server a deploy behind (ADR 0012).
+    // The old days no longer written (ADR 0012).
     expect(await storedDeficit(carryOver.id)).toEqual({
-      days: "-1.0",
+      days: null,
       deficit: "-1.0",
     });
   });
@@ -397,53 +397,77 @@ describe("The carry_overs table", () => {
         yearFirstDay: "2025-01-01",
         yearLastDay: "2025-12-31",
         anchor: "2026-01-01",
-        cap: 5,
-        expiryMonths: 3,
         deficitCarries: false,
         allowance: 25,
         leftOver: 3,
-        days: 3,
+        deficit: 0,
         ...row,
       })
       .execute();
 
-  it("keeps the rule whole", async () => {
-    await expect(insert({ cap: null, days: 0 })).rejects.toThrow(
-      /carry_overs_rule_check/,
+  /** Its Tier part as the job writes one, changed by `row`, in `trx`. */
+  const withTierPart = (row: Record<string, unknown>) =>
+    owner.transaction().execute(async (trx) => {
+      await trx
+        .insertInto("carryOvers")
+        .values({
+          id: "01KH00000000000000000000C7",
+          workerId: hannah.id,
+          typeId: sickness.id,
+          yearFirstDay: "2023-01-01",
+          yearLastDay: "2023-12-31",
+          anchor: "2024-01-01",
+          deficitCarries: false,
+          allowance: 25,
+          leftOver: 3,
+          deficit: 0,
+        })
+        .execute();
+      await trx
+        .insertInto("carryOverTierParts")
+        .values({
+          carryOverId: "01KH00000000000000000000C7",
+          tier: 1,
+          cap: "5",
+          expiryMonths: 3,
+          useBy: "2024-03-31",
+          days: "3",
+          ...row,
+        })
+        .execute();
+      // Undone, whatever it held.
+      throw new Error("Written");
+    });
+
+  it("keeps the rule whole, in its Tier part", async () => {
+    await expect(withTierPart({ cap: null, days: "0" })).rejects.toThrow(
+      /carry_over_tier_parts_expiry_check/,
     );
-    await expect(insert({ expiryMonths: 61 })).rejects.toThrow(
-      /carry_overs_expiry_months_check/,
+    await expect(withTierPart({ expiryMonths: 61 })).rejects.toThrow(
+      /carry_over_tier_parts_expiry_months_check/,
     );
-    await expect(insert({ cap: 0.25, days: 0.25 })).rejects.toThrow(
-      /carry_overs_cap_check/,
+    await expect(withTierPart({ cap: "0.25", days: "0.25" })).rejects.toThrow(
+      /carry_over_tier_parts_cap_check/,
     );
+    await expect(withTierPart({})).rejects.toThrow("Written");
     await expect(insert({ anchor: "2026-01-02" })).rejects.toThrow(
       /carry_overs_year_check/,
     );
   });
 
-  it("keeps the days carried the carry sum of what was left, or under it as a pro-rated cap leaves them", async () => {
-    await expect(insert({ days: 4 })).rejects.toThrow(
-      /carry_overs_carry_sum_check/,
+  it("keeps the days carried within their Tier's cap, and a deficit all that was left where one carries", async () => {
+    await expect(withTierPart({ days: "5.5" })).rejects.toThrow(
+      /carry_over_tier_parts_within_cap_check/,
     );
-    await expect(insert({ leftOver: 7, days: 7 })).rejects.toThrow(
-      /carry_overs_carry_sum_check/,
-    );
-    await expect(insert({ leftOver: -2, days: -2 })).rejects.toThrow(
-      /carry_overs_carry_sum_check/,
-    );
-    await expect(insert({ leftOver: 2.25, days: 2.25 })).rejects.toThrow(
-      /carry_overs_(left_over|days)_check/,
+    await expect(insert({ leftOver: -2, deficit: -2 })).rejects.toThrow(
+      /carry_overs_deficit_carries_check/,
     );
     await expect(
-      insert({ leftOver: -2, days: -2, deficitCarries: true, deficit: -1 }),
+      insert({ leftOver: -2, deficit: -1, deficitCarries: true }),
     ).rejects.toThrow(/carry_overs_deficit_carries_check/);
-    // 7 left, the cap of 5 pro-rated to 3.
-    await insert({ id: "01KH00000000000000000000C8", leftOver: 7, days: 3 });
-    await owner
-      .deleteFrom("carryOvers")
-      .where("id", "=", "01KH00000000000000000000C8")
-      .execute();
+    await expect(insert({ leftOver: 2.25 })).rejects.toThrow(
+      /carry_overs_left_over_check/,
+    );
   });
 
   it("carries nothing at all, whatever was left, for a Worker no longer employed on the anchor day", async () => {
@@ -453,7 +477,6 @@ describe("The carry_overs table", () => {
         yearFirstDay: "2024-01-01",
         yearLastDay: "2024-12-31",
         anchor: "2025-01-01",
-        days: 0,
       }),
     ).resolves.toBeDefined();
   });

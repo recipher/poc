@@ -12,9 +12,9 @@ import { makeCarryOvers, readCarryOvers } from "./carry-overs.server.ts";
 import { createPoliciesData } from "./policies.server.ts";
 import { createTimeOffData } from "./time-off.server.ts";
 
-// Carry-over Tiers (ADR 0088), as the expand stores them: a Type's rule as
-// one Tier and a Carry-over's days carried as one Tier part, the old
-// columns written beside them for the server a deploy behind. Sione's
+// Carry-over Tiers (ADR 0088), as the contract stores them: a Type's rule
+// as its Tiers and a Carry-over's days carried as its Tier parts alone,
+// the old columns no longer written. Sione's
 // Leave year runs from 1 January under the Default Policy: 25 days of
 // Annual leave, of which 5 carry for 3 months. Carry-overs out of 2026 are
 // made on 5 January 2027.
@@ -96,7 +96,7 @@ beforeAll(async () => {
 });
 
 describe("A Type's carry-over rule", () => {
-  it("is stored as one Tier, and in the old columns beside it", async () => {
+  it("is stored as one Tier alone, the old columns left empty", async () => {
     const where = { policyId: defaultPolicy, typeId: annual.id };
 
     expect(
@@ -115,8 +115,8 @@ describe("A Type's carry-over rule", () => {
         .where("typeId", "=", where.typeId)
         .executeTakeFirst(),
     ).toEqual({
-      carryOverCap: "5.0",
-      carryOverExpiryMonths: 3,
+      carryOverCap: null,
+      carryOverExpiryMonths: null,
       carryOverDeficit: false,
     });
   });
@@ -140,7 +140,7 @@ describe("A Type's carry-over rule", () => {
 });
 
 describe("A Carry-over's days carried", () => {
-  it("are stored as one Tier part with its use-by date, and in the old columns beside it", async () => {
+  it("are stored as one Tier part with its use-by date alone, the old columns left empty", async () => {
     const { id } = await carryOver();
 
     expect(await tierParts(id)).toEqual([
@@ -156,10 +156,16 @@ describe("A Carry-over's days carried", () => {
     expect(
       await owner
         .selectFrom("carryOvers")
-        .select(["cap", "expiryMonths", "leftOver", "days"])
+        .select(["cap", "expiryMonths", "leftOver", "days", "deficit"])
         .where("id", "=", id)
         .executeTakeFirst(),
-    ).toEqual({ cap: "5.0", expiryMonths: 3, leftOver: "7.0", days: "5.0" });
+    ).toEqual({
+      cap: null,
+      expiryMonths: null,
+      leftOver: "7.0",
+      days: null,
+      deficit: "0.0",
+    });
   });
 
   it("are read with their rule from their Tier part", async () => {
@@ -179,7 +185,7 @@ describe("A Carry-over's days carried", () => {
     }
   });
 
-  it("are fixed again in their Tier part and the old columns both", async () => {
+  it("are fixed again in their Tier part alone", async () => {
     // 2 more days in the closed year, leaving 5, all carried.
     await records("2026-07-01", "2026-07-02");
     const { id, days } = await carryOver();
@@ -195,10 +201,10 @@ describe("A Carry-over's days carried", () => {
         .select(["days"])
         .where("id", "=", id)
         .executeTakeFirst(),
-    ).toEqual({ days: "3.0" });
+    ).toEqual({ days: null });
   });
 
-  it("are reminded once, by their Tier part's mark, written in the old column too", async () => {
+  it("are reminded once, by their Tier part's mark alone", async () => {
     const { id } = await carryOver();
     await sql`update carry_over_tier_parts set reminded_at = now() where carry_over_id = ${id}`.execute(
       owner,
@@ -228,6 +234,6 @@ describe("A Carry-over's days carried", () => {
         .select(["remindedAt"])
         .where("id", "=", id)
         .executeTakeFirst(),
-    ).toEqual({ remindedAt: expect.any(Date) });
+    ).toEqual({ remindedAt: null });
   });
 });

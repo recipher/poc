@@ -196,14 +196,10 @@ export async function extendCarryOver(
       madeBy: author,
     };
     await trx.insertInto("carryOverExtensions").values(made).execute();
-    // Its version moves on with its Change. Tier 1's mark on the
-    // Carry-over, which the server a deploy behind reads, goes with it.
+    // Its version moves on with its Change.
     const { version } = await trx
       .updateTable("carryOvers")
-      .set({
-        version: sql<number>`version + 1`,
-        ...(part.tier === 1 && { remindedAt: null }),
-      })
+      .set({ version: sql<number>`version + 1` })
       .where("id", "=", carryOver.id)
       .returning("version")
       .executeTakeFirstOrThrow();

@@ -23,7 +23,6 @@ import {
   timesheetOf,
   type PolicyRow,
 } from "./policies-in-use.server.ts";
-import { oldColumnsCap } from "./tier-parts.server.ts";
 import type { Policy } from "./policies-data.ts";
 
 /** How a Type counts, as its `policy_types` row stores it. */
@@ -32,9 +31,6 @@ interface StoredCounting {
   unit: Unit | null;
   allowance: string | null;
   allowanceMinutes: number | null;
-  carryOverCap: string | null;
-  carryOverCapMinutes: number | null;
-  carryOverExpiryMonths: number | null;
   carryOverDeficit: boolean;
   arrivalAllowance: string | null;
   arrivalAllowanceMinutes: number | null;
@@ -59,13 +55,12 @@ const noArrival = {
   mostBlocks: null,
 } as const;
 
-/** The carry-over columns of a row that doesn't count per Leave year. */
-const noCarryOverColumns = {
-  carryOverCap: null,
-  carryOverCapMinutes: null,
-  carryOverExpiryMonths: null,
-  carryOverDeficit: false,
-} as const;
+/**
+ * The carry-over column of a row that doesn't count per Leave year: its
+ * rule's Tiers are in `policy_type_tiers` (ADR 0088), and the old cap and
+ * expiry columns are no longer written.
+ */
+const noCarryOverColumns = { carryOverDeficit: false } as const;
 
 /** A number of days or weeks as `numeric` stores it, or `null`. */
 const storedNumber = (value: number | null) =>
@@ -112,18 +107,11 @@ export function storedSettings(
       }),
       leaveYear: ({ unit, allowance, carryOver, proRate = null }) => {
         const allowed = storedAmount(unit ?? inherited, allowance);
-        const cap = storedAmount(
-          unit ?? inherited,
-          oldColumnsCap(carryOver.tiers[0].cap, unit ?? inherited),
-        );
         return {
           counts: true,
           unit: unit ?? null,
           allowance: allowed.days,
           allowanceMinutes: allowed.minutes,
-          carryOverCap: cap.days,
-          carryOverCapMinutes: cap.minutes,
-          carryOverExpiryMonths: carryOver.tiers[0].expiryMonths,
           carryOverDeficit: carryOver.deficitCarries,
           ...noArrival,
           proRate,
@@ -234,9 +222,6 @@ export function changeValueOf(
     unit,
     allowance,
     allowanceMinutes,
-    carryOverCap,
-    carryOverCapMinutes,
-    carryOverExpiryMonths,
     carryOverDeficit,
     arrivalAllowance,
     arrivalAllowanceMinutes,
@@ -253,6 +238,14 @@ export function changeValueOf(
     entry.counting.per === "leaveYear"
       ? entry.counting.carryOver.tiers
       : undefined;
+  // Its first Tier, as the old cap and expiry columns held it, which a
+  // Change keeps doing, so Changes from before read the same (ADR 0088).
+  const first = tiers?.[0];
+  const { days: carryOverCap, minutes: carryOverCapMinutes } = storedAmount(
+    (entry.counting.per === "leaveYear" && entry.counting.unit) || inherited,
+    typeof first?.cap === "number" ? first.cap : null,
+  );
+  const carryOverExpiryMonths = first?.expiryMonths ?? null;
   const second = tiers?.[1];
   const secondTier = second && {
     ...second,
@@ -261,8 +254,8 @@ export function changeValueOf(
       typeof second.cap === "number" ? second.cap : null,
     ),
   };
-  // No limit as itself, not as the old columns hold it (ADR 0088).
-  const noLimit = tiers?.[0].cap === unlimited;
+  // No limit as itself (ADR 0088).
+  const noLimit = first?.cap === unlimited;
   // A Type counting in days, as every one did before a unit, reads as it
   // did then, its unit only where it sets one; one in hours has its
   // amounts in minutes.

@@ -665,8 +665,19 @@ describe("Time's seeded records", () => {
       const carrying = await owner
         .selectFrom("carryOvers")
         .innerJoin("workerCopies", "workerCopies.id", "carryOvers.workerId")
+        .innerJoin(
+          "carryOverTierParts",
+          "carryOverTierParts.carryOverId",
+          "carryOvers.id",
+        )
         .select("workerCopies.name")
-        .where("carryOvers.days", "<>", "0")
+        .where("carryOverTierParts.tier", "=", 1)
+        .where((eb) =>
+          eb.or([
+            eb("carryOverTierParts.days", "<>", "0"),
+            eb("carryOvers.deficit", "<>", "0"),
+          ]),
+        )
         .orderBy("workerCopies.name")
         .execute();
       // Besides those above, the other Workers on Policies that carry:

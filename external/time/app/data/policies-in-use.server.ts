@@ -34,9 +34,6 @@ interface PolicyTypeRow {
   unit: Unit | null;
   allowance: string | null;
   allowanceMinutes: number | null;
-  carryOverCap: string | null;
-  carryOverCapMinutes: number | null;
-  carryOverExpiryMonths: number | null;
   carryOverDeficit: boolean;
   arrivalAllowance: string | null;
   arrivalAllowanceMinutes: number | null;
