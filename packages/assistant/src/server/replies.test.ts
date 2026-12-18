@@ -134,6 +134,7 @@ describe("POST /assistant/replies", () => {
           cacheWrite: 0,
           cacheRead: 0,
         },
+        lastCallInput: expect.any(Number),
         endReason: "complete",
       },
     ]);

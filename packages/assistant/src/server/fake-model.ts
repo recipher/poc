@@ -1,4 +1,4 @@
-import type { Model, ModelEvent, ModelRequest, Turn } from "./model.ts";
+import type { CutOff, Model, ModelEvent, ModelRequest, Turn } from "./model.ts";
 import type { Usage } from "./store.ts";
 
 /** The fake's model id, saved with its replies. */
@@ -23,9 +23,22 @@ export interface FakeToolResult {
   content: Record<string, unknown>;
 }
 
-/** What one model call of the fake's does: text, tool calls, or text then calls. */
+/**
+ * What one model call of the fake's does: text, tool calls, or text then
+ * calls. The last form can also think first (`thinking`, its blocks),
+ * report a `usage` of its own, and end `cutOff` as a model out of output
+ * tokens does: its calls are then never asked for.
+ */
 export type FakeTurn =
-  string | FakeToolCall[] | { text: string; calls: FakeToolCall[] };
+  | string
+  | FakeToolCall[]
+  | {
+      text?: string;
+      calls?: FakeToolCall[];
+      thinking?: unknown[];
+      usage?: Usage;
+      cutOff?: CutOff;
+    };
 
 /**
  * One step of the fake's reply, a model call each: the text it streams, or
@@ -145,12 +158,18 @@ export function fakeModel({
             : reply;
     const next = steps[step] ?? cannedReply;
     const now = typeof next === "function" ? next(results, request) : next;
-    const { text, calls } =
-      typeof now === "string"
-        ? { text: now, calls: [] }
-        : Array.isArray(now)
-          ? { text: "", calls: now }
-          : now;
+    const {
+      text = "",
+      calls = [],
+      thinking = [],
+      usage: ownUsage,
+      cutOff,
+    } = typeof now === "string"
+      ? { text: now }
+      : Array.isArray(now)
+        ? { calls: now }
+        : now;
+    for (const block of thinking) yield { type: "thinking", block };
     const deltas = text.match(/\S+\s*|\s+/g) ?? [];
     for (const [index, delta] of deltas.entries()) {
       if (failing === index) throw new Error("The fake model failed");
@@ -166,6 +185,7 @@ export function fakeModel({
       if (request.signal.aborted) return;
     }
     for (const [index, { name, input = {} }] of calls.entries()) {
+      if (cutOff) break;
       yield { type: "tool-call", id: `call-${step}-${index}`, name, input };
     }
     const input = [
@@ -177,12 +197,14 @@ export function fakeModel({
     ].join("").length;
     yield {
       type: "usage",
-      usage: usage ?? {
-        input: Math.ceil(input / 4),
-        output: Math.ceil((text + jsonOf(calls)).length / 4),
-        cacheWrite: 0,
-        cacheRead: 0,
-      },
+      usage: ownUsage ??
+        usage ?? {
+          input: Math.ceil(input / 4),
+          output: Math.ceil((text + jsonOf(calls)).length / 4),
+          cacheWrite: 0,
+          cacheRead: 0,
+        },
+      ...(cutOff && { cutOff }),
     };
   }
 

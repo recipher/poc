@@ -157,7 +157,7 @@ function shown(message: Message): ConversationMessage {
     const { app, location, pageTitle } = message;
     return { id, role: "user", text, created, app, location, pageTitle };
   }
-  const { endReason, apps } = message;
+  const { endReason, apps, cutOff } = message;
   return {
     id,
     role: "assistant",
@@ -165,5 +165,6 @@ function shown(message: Message): ConversationMessage {
     created,
     endReason,
     ...(apps && { apps }),
+    ...(cutOff && { cutOff }),
   };
 }

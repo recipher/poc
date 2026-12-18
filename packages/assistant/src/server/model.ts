@@ -22,6 +22,12 @@ export interface ModelToolResult {
 export interface Turn {
   role: "user" | "assistant";
   text: string;
+  /**
+   * The thinking blocks of an Assistant turn that asked for Tools, whole
+   * and as the model gave them, before its text: the model is owed them
+   * back within the reply. Only the model that made them reads them.
+   */
+  thinking?: unknown[];
   toolCalls?: ModelToolCall[];
   toolResults?: ModelToolResult[];
 }
@@ -45,14 +51,23 @@ export interface ModelRequest {
 }
 
 /**
- * What a model call streams: text deltas and the Tools it asks for, each
- * once it's whole, then, if it finishes, its usage. A failed call throws
- * from the iterator.
+ * Where a model call that ran out of output tokens was cut off: in its
+ * thinking or text, or part-way through asking for a Tool. A tool call
+ * whose input isn't JSON counts as cut off `mid-tool-call` too.
+ */
+export type CutOff = "mid-text" | "mid-tool-call";
+
+/**
+ * What a model call streams: text deltas, its thinking blocks and the
+ * Tools it asks for, each once it's whole, then, if it finishes, its usage
+ * and, read from its stop reason, whether it was cut off. A failed call
+ * throws from the iterator.
  */
 export type ModelEvent =
   | { type: "text"; text: string }
+  | { type: "thinking"; block: unknown }
   | ({ type: "tool-call" } & ModelToolCall)
-  | { type: "usage"; usage: Usage };
+  | { type: "usage"; usage: Usage; cutOff?: CutOff };
 
 /**
  * The Assistant's model: Bedrock on a stage and under `sst dev`, the fake

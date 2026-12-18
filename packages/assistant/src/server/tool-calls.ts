@@ -1,5 +1,11 @@
 import { appLabel } from "@poc/chrome/apps";
-import { logToolCall, rowCount, type ToolCallLog } from "@poc/tools";
+import {
+  logToolCall,
+  resultBytes,
+  resultLimitBytes,
+  rowCount,
+  type ToolCallLog,
+} from "@poc/tools";
 import type { AppTools, NotAnswered, ToolOutcome } from "@poc/tools/client";
 
 import type { ModelToolCall, ModelToolResult } from "./model.ts";
@@ -76,6 +82,26 @@ export function notOffered(call: ModelToolCall): ModelToolResult {
   return { id: call.id, content: { error: noLongerOffered } };
 }
 
+/** The most tool calls a reply makes, refused tries included. */
+export const toolCallCap = 10;
+
+/**
+ * What the model is told of a call past the reply's cap, which no App is
+ * asked: worded so the model doesn't take the refusal for the App's.
+ */
+export function pastCap(call: ModelToolCall): ModelToolResult {
+  return {
+    id: call.id,
+    content: {
+      error: `Not run: this reply has made its ${toolCallCap} tool calls. That is the reply's limit, not the App's. Answer with what you have, and say what you couldn't check.`,
+    },
+  };
+}
+
+/** What the model is told of a result over the limit, in place of it. */
+const tooMuch =
+  "That result is too much to read. Narrow it down: ask for less at once.";
+
 /** A call's outcome as the log names it. */
 function loggedOutcome(outcome: ToolOutcome): string {
   if (outcome.kind === "refusal") return outcome.refusal.reason;
@@ -94,8 +120,10 @@ function storedAnswer(outcome: ToolOutcome): StoredToolCall["answer"] {
 /**
  * Runs one tool call of a reply's model call number `turn`: asks the
  * Tool's App as the User, with a credential signed for this call alone,
- * then logs the call and stores it in full with the Conversation. It never
- * throws for an App's trouble: the model is told a sentence instead.
+ * then logs the call and stores it in full with the Conversation. A result
+ * over `resultLimitBytes` is refused to the model as too much, and isn't
+ * stored. It never throws for an App's trouble: the model is told a
+ * sentence instead.
  */
 export async function runToolCall(
   call: ModelToolCall,
@@ -132,6 +160,8 @@ export async function runToolCall(
           signal,
         )
       : { kind: "credential" };
+  const tooLarge =
+    outcome.kind === "result" && resultBytes(outcome.result) > resultLimitBytes;
 
   calls.log({
     tool: tool.tool,
@@ -140,10 +170,12 @@ export async function runToolCall(
     conversation: calls.conversationId,
     reply: calls.replyId,
     ms: Math.round(performance.now() - started),
-    outcome: loggedOutcome(outcome),
-    ...(outcome.kind === "result" && { rows: rowCount(outcome.result) }),
+    outcome: tooLarge ? "too_large" : loggedOutcome(outcome),
+    ...(outcome.kind === "result" &&
+      !tooLarge && { rows: rowCount(outcome.result) }),
   });
   if (outcome.kind === "no-such-tool") calls.gatherer.askAgain(app);
+  if (tooLarge) return { result: told({ error: tooMuch }), app };
 
   await store.addToolCall(calls.conversationId, {
     id,

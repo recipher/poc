@@ -121,6 +121,8 @@ export type ConversationMessage =
       endReason: EndReason;
       /** The Apps its tool calls belonged to, by slug, if it made any. */
       apps?: string[];
+      /** Set when it ran out of length, so isn't finished. */
+      cutOff?: true;
     };
 
 /**

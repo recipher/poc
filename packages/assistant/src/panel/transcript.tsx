@@ -22,7 +22,8 @@ import type { PanelMessage } from "./use-conversation.ts";
  * Markdown, with a cursor after its last block while it streams; one in
  * flight on the server, in a Conversation opened mid-reply, shows the dots
  * and "Replying…" until it lands. A finished reply that looked things up
- * names the Apps beneath it, muted: "From Account and Worker". A stopped
+ * names the Apps beneath it, muted: "From Account and Worker". One that
+ * ran out of length says "This reply was cut short" there. A stopped
  * reply is labelled so; a failed or timed-out one has an alert, and the
  * last one Try again (`onTryAgain`, unless a reply is running). With no
  * messages it says what the Assistant is, unless they're `loading`.
@@ -110,7 +111,7 @@ function toBottom(scroller: HTMLElement | null) {
 }
 
 function Reply({
-  message: { text, status, lookup, apps },
+  message: { text, status, lookup, apps, cutOff },
   onTryAgain,
 }: {
   message: PanelMessage & { role: "assistant" };
@@ -153,6 +154,11 @@ function Reply({
       {status !== "streaming" && apps && apps.length > 0 && (
         <span className="text-xs text-muted-foreground">
           From {appNames(apps)}
+        </span>
+      )}
+      {status === "complete" && cutOff && (
+        <span className="text-xs text-muted-foreground">
+          This reply was cut short
         </span>
       )}
       {status === "stopped" && (
