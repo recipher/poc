@@ -1,4 +1,9 @@
-import { invalidInput, listedTool, type Refusal } from "@poc/tools";
+import {
+  invalidInput,
+  listedTool,
+  type Proposed,
+  type Refusal,
+} from "@poc/tools";
 import type { AppTools, ToolOutcome } from "@poc/tools/client";
 import { z } from "zod";
 
@@ -27,7 +32,8 @@ export function toolOf(
  * The Apps as the live checks serve them to the reply loop, in place of
  * HTTP: each lists its committed Tools, and answers a call as the case
  * says (`answers`, by the name the Tool is offered under), or with the
- * Tool's first committed example. Input that doesn't fit the Tool's
+ * Tool's first committed example; a Tool asked to propose answers a
+ * Proposal, unless the case writes its answer out. Input that doesn't fit the Tool's
  * committed schema is refused first, as its App would refuse it.
  */
 export function standInApps(
@@ -41,22 +47,35 @@ export function standInApps(
         ? { kind: "listed", tools: found.tools }
         : { kind: "unavailable", why: "network" };
     },
-    async run(app, { name, input }): Promise<ToolOutcome> {
+    async run(app, { name, input, step }): Promise<ToolOutcome> {
       const examples = committed[app]?.examples[name];
       if (!examples) return { kind: "no-such-tool" };
       const refusal = misfit(committed[app].tools, name, input);
       if (refusal) return { kind: "refusal", refusal };
       const answer = answers[offeredName(app, name)];
-      if (answer === undefined) {
-        return { kind: "result", result: Object.values(examples)[0] };
-      }
-      if (typeof answer === "string") {
-        return { kind: "result", result: examples[answer] };
-      }
-      return typeof answer === "function" ? answer(input) : answer;
+      if (typeof answer === "function") return answer(input);
+      if (typeof answer === "object") return answer;
+      // Its examples are what it answers once done, which no reply sees.
+      if (step === "propose")
+        return { kind: "proposal", proposal: standInProposal };
+      return {
+        kind: "result",
+        result:
+          answer === undefined ? Object.values(examples)[0] : examples[answer],
+      };
     },
   };
 }
+
+/**
+ * What a Tool that acts proposes here, whatever its input: the model is
+ * told only that a card waits, never what the card says.
+ */
+export const standInProposal: Proposed = {
+  action: "Proposed in the live checks",
+  summary: "What the App would say it would do.",
+  fingerprint: "live-checks",
+};
 
 /**
  * The refusal an App gives input that doesn't fit the Tool `name`'s listed

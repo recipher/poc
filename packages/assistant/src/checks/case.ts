@@ -25,6 +25,22 @@ type EarlierLookup = {
     }
 );
 
+/**
+ * An earlier Proposal of a case's Conversation: what a Tool that acts was
+ * asked to propose, whose card the User was then shown.
+ */
+interface EarlierProposal {
+  /** The Tool as the model was offered it: `time_request_leave`. */
+  tool: string;
+  input: unknown;
+  /**
+   * The User confirmed it and it was done, with this one of the Tool's
+   * committed examples as its result. Left out, the card was never
+   * confirmed.
+   */
+  confirmed?: string;
+}
+
 /** One exchange of a case's earlier Conversation. */
 export interface Exchange {
   /** What the User said. */
@@ -32,6 +48,8 @@ export interface Exchange {
   /** What the Assistant replied, after its lookups, if it made any. */
   assistant: string;
   lookups?: EarlierLookup[];
+  /** What the reply proposed, after its lookups, if anything. */
+  proposed?: EarlierProposal;
 }
 
 /**
