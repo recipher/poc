@@ -99,7 +99,7 @@ describe("adding an Off-cycle from the Schedules tab", () => {
     ).rejects.toThrow("doesn't offer");
   });
 
-  it("adds it and generates its Draft, then shows the Generation, headed by the Off-cycle", async () => {
+  it("adds it and generates its Draft, then shows the Generation, headed by the Off-cycle's name", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "SM");
     await holdCountryYears(owner, "SM", { 2026: {}, 2027: {} });
     renderAt(`/schedules/${payGroupId}`, data);
@@ -118,7 +118,15 @@ describe("adding an Off-cycle from the Schedules tab", () => {
     expect(
       await within(await pane()).findByText("Generated its draft"),
     ).toBeVisible();
-    expect(within(await pane()).getAllByText("Off-cycle")[0]).toBeVisible();
+    const generation = within(
+      (await within(await pane()).findByText("Generated its draft")).closest(
+        "a",
+      )!,
+    );
+    expect(generation.getByText("Retention payment")).toHaveAttribute(
+      "data-cycle",
+    );
+    expect(generation.getByText("Off-cycle")).toBeVisible();
   });
 
   it("warns first when Entities doesn't hold a Country-year, then adds it with no Draft, saying why", async () => {
@@ -298,6 +306,26 @@ describe("an Off-cycle's panel", () => {
       ),
     );
     expect((await data.listOffCycleSchedules(key)).draft?.outOfDate).toBe(true);
+  });
+
+  it("renames one whose picked Pay date has passed, keeping that date", async () => {
+    const { payGroupId } = await withOffCycle("SK");
+    vi.setSystemTime(new Date("2027-01-17T12:00:00Z"));
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    fireEvent.click((await openPanel()).getByRole("button", { name: "Edit" }));
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Edit Retention payment" }),
+    );
+    await waitFor(() =>
+      expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled(),
+    );
+    fireEvent.change(dialog.getByLabelText("Name"), {
+      target: { value: "Retention bonus" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Saved Retention bonus")).toBeVisible();
   });
 
   it("generates it again, showing the Generation", async () => {

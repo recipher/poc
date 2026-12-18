@@ -176,6 +176,27 @@ describe("addOffCycle", () => {
     expect(added.value.generation.outcome).toEqual({ kind: "drafted" });
   });
 
+  it("renames one whose picked Pay date has passed, keeping that date, but refuses re-dating it to another past day", async () => {
+    const { payGroupId, offCycleId, offCycleSetId } = await withOffCycle("SK");
+    vi.setSystemTime(new Date("2027-01-20T12:00:00Z"));
+
+    expect(
+      await data.editOffCycle(payGroupId, offCycleId, {
+        ...retention(offCycleSetId),
+        name: "Retention bonus",
+      }),
+    ).toMatchObject({
+      ok: true,
+      value: { name: "Retention bonus", payDate: "2027-01-16" },
+    });
+    expect(
+      await data.editOffCycle(payGroupId, offCycleId, {
+        ...retention(offCycleSetId),
+        payDate: "2027-01-18",
+      }),
+    ).toEqual({ ok: false, failure: "payDateOutOfRange" });
+  });
+
   it.each([
     ["yesterday", "2026-12-10"],
     ["after the end of next year", "2028-01-01"],
@@ -624,6 +645,27 @@ describe("editOffCycle", () => {
       id: offCycleId,
     });
     expect(changes.map(({ kind }) => kind)).toEqual(["added"]);
+  });
+
+  it("renames one whose picked Pay date has passed, keeping that date, but refuses re-dating it to another past day", async () => {
+    const { payGroupId, offCycleId, offCycleSetId } = await withOffCycle("SK");
+    vi.setSystemTime(new Date("2027-01-20T12:00:00Z"));
+
+    expect(
+      await data.editOffCycle(payGroupId, offCycleId, {
+        ...retention(offCycleSetId),
+        name: "Retention bonus",
+      }),
+    ).toMatchObject({
+      ok: true,
+      value: { name: "Retention bonus", payDate: "2027-01-16" },
+    });
+    expect(
+      await data.editOffCycle(payGroupId, offCycleId, {
+        ...retention(offCycleSetId),
+        payDate: "2027-01-18",
+      }),
+    ).toEqual({ ok: false, failure: "payDateOutOfRange" });
   });
 
   it.each([

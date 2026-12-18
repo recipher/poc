@@ -1,12 +1,12 @@
 import { data, redirect } from "react-router";
 
+import { cycleNameTaken } from "../lib/off-cycles";
 import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
 import { keepListSearch } from "../lib/search";
 import type { ArchivedMeanwhile } from "../lib/submission-toast";
 import {
   supplementaryCycleFields,
   supplementaryCycleFixedHint,
-  supplementaryCycleNameTaken,
   supplementaryCyclesTabOf,
 } from "../lib/supplementary-cycles";
 import type { EntitiesData } from "./legal-entities.server";
@@ -86,7 +86,7 @@ export async function saveSupplementaryCycle(
       case "nameTaken": {
         const payGroup = await entities.findPayGroup(legalEntityId, payGroupId);
         return invalid({
-          payGroupName: supplementaryCycleNameTaken(
+          payGroupName: cycleNameTaken(
             payGroup?.name ?? "Its pay group",
             saved.holder,
           ),

@@ -177,15 +177,23 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       }));
       const from = periodOf(generation.from).label;
       const to = periodOf(generation.to).label;
+      // An Off-cycle's Generation is headed by its name, and holds no range:
+      // its record keeps no date, and the Off-cycle may be re-dated since.
+      const offCycleName =
+        generation.kind === "off-cycle"
+          ? (offCycle?.name ?? generation.offCycleId)
+          : undefined;
       const count = (...kinds: string[]) =>
         periods.filter(({ kind }) => kinds.includes(kind)).length;
       return {
         id: generation.id,
-        cycle:
-          generation.kind === "off-cycle"
+        cycle: offCycleName ?? cycle?.name ?? "Regular",
+        range:
+          offCycleName !== undefined
             ? "Off-cycle"
-            : (cycle?.name ?? "Regular"),
-        range: from === to ? from : `${from} – ${to}`,
+            : from === to
+              ? from
+              : `${from} – ${to}`,
         summary:
           generation.kind === "off-cycle"
             ? periods[0]!.kind === "drafted"

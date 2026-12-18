@@ -239,7 +239,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "Monthly already has a cycle called Quarterly bonus (archived)",
+        "Monthly already has a cycle or off-cycle called Quarterly bonus (archived)",
       ),
     );
     expect(field("Name")).toHaveValue("QUARTERLY BONUS");
@@ -257,7 +257,7 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
 
     await waitFor(() =>
       expect(errorFor("Name")).toBe(
-        "Monthly already has a cycle called quarterly bonus",
+        "Monthly already has a cycle or off-cycle called quarterly bonus",
       ),
     );
   });

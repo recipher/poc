@@ -6,7 +6,7 @@ import { addChange } from "@poc/history";
 import { sql, type Kysely, type Selectable, type SqlBool } from "kysely";
 
 import type { DB, SupplementaryCycles } from "../../db/types.ts";
-import type { MilestoneSetKind } from "../lib/milestone-sets.ts";
+import { legalEntityMilestoneSetKind } from "../lib/milestone-set-kinds.server.ts";
 import {
   milestoneSetKindOf,
   type MilestoneSetRefusal,
@@ -225,11 +225,6 @@ export function supplementaryCycleOf(row: CycleRow): SupplementaryCycle {
 }
 
 /**
- * `milestoneSetKindOf` in SQL, for the `legal_entities` row a query joins.
- */
-const legalEntityKind = sql<MilestoneSetKind>`case when legal_entities.account_id is null then ${sql.lit(milestoneSetKindOf(null))} else ${sql.lit(milestoneSetKindOf(""))} end`;
-
-/**
  * The Supplementary cycles, each with the Milestone set it uses: its own,
  * else its Pay frequency and its Pay group's kind's default. The one place
  * a cycle's effective set is worked out.
@@ -243,7 +238,7 @@ export function cyclesWithMilestoneSets(db: Kysely<DB>) {
       join
         .onRef("defaults.frequency", "=", "supplementaryCycles.frequency")
         .on("defaults.isDefault", "=", true)
-        .on("defaults.kind", "=", legalEntityKind),
+        .on("defaults.kind", "=", legalEntityMilestoneSetKind),
     )
     .leftJoin("milestoneSets as effective", (join) =>
       join.on(

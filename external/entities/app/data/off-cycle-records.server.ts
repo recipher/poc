@@ -4,9 +4,8 @@
 import { sql, type Kysely, type Selectable, type SqlBool } from "kysely";
 
 import type { DB, OffCycles } from "../../db/types.ts";
-import type { MilestoneSetKind } from "../lib/milestone-sets.ts";
+import { legalEntityMilestoneSetKind } from "../lib/milestone-set-kinds.server.ts";
 import type { OffCycle } from "../lib/off-cycles.ts";
-import { milestoneSetKindOf } from "../lib/pay-group-milestone-sets.ts";
 
 import type { NameHolder } from "./writes.server.ts";
 
@@ -41,11 +40,6 @@ export function offCycleOf(row: OffCycleRow): OffCycle {
 }
 
 /**
- * `milestoneSetKindOf` in SQL, for the `legal_entities` row a query joins.
- */
-const legalEntityKind = sql<MilestoneSetKind>`case when legal_entities.account_id is null then ${sql.lit(milestoneSetKindOf(null))} else ${sql.lit(milestoneSetKindOf(""))} end`;
-
-/**
  * The Off-cycles, each with the Milestone set it uses: its own, else the
  * Off-cycle pool's default of its Pay group's kind. The one place an
  * Off-cycle's effective set is worked out.
@@ -59,7 +53,7 @@ export function offCyclesWithMilestoneSets(db: Kysely<DB>) {
       join
         .on("defaults.frequency", "is", null)
         .on("defaults.isDefault", "=", true)
-        .on("defaults.kind", "=", legalEntityKind),
+        .on("defaults.kind", "=", legalEntityMilestoneSetKind),
     )
     .leftJoin("milestoneSets as effective", (join) =>
       join.on(

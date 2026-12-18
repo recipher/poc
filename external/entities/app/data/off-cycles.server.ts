@@ -350,9 +350,6 @@ export function createOffCyclesData(
         return { ok: false, failure: "notFound" };
       }
       const { name, payDate, milestoneSetId } = input;
-      if (!isPickablePayDate(payDate, todayInUtc())) {
-        return { ok: false, failure: "payDateOutOfRange" };
-      }
       return refusingTakenName(
         "off_cycles_name_key",
         () =>
@@ -362,6 +359,14 @@ export function createOffCyclesData(
             const { accountId, current } = locked.value;
             if (current.archived) {
               return { ok: false, failure: "offCycleArchived" };
+            }
+            // Only a new date is bounded: one whose picked date has passed
+            // can still be renamed or given another set.
+            if (
+              payDate !== current.payDate &&
+              !isPickablePayDate(payDate, todayInUtc())
+            ) {
+              return { ok: false, failure: "payDateOutOfRange" };
             }
             const kind = milestoneSetKindOf(accountId);
             const refusedSet = await refuseNewMilestoneSet(
