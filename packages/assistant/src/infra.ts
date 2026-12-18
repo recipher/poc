@@ -8,7 +8,7 @@ export type AssistantModelKind = "fake" | "bedrock";
 
 /**
  * The defaults: the Shell's timeout, in ms; the Daily limit, in US dollars
- * of model spend a day, off production; the Conversation cap, in input
+ * of model spend a day, on a personal stage; the Conversation cap, in input
  * tokens; and how long the fake model waits before each delta, in ms.
  */
 export const assistantDefaults = {
@@ -17,6 +17,23 @@ export const assistantDefaults = {
   conversationCapTokens: 100_000,
   fakeDelayMs: 30,
 } as const;
+
+/**
+ * What a stage runs the Assistant on: its application inference profile,
+ * by name, and its Daily limit, in US dollars. Sonnet at $1 on production
+ * and `qa`; Haiku at the default on every other stage, the personal ones.
+ */
+export function assistantStage(stage: string): {
+  profileName: string;
+  dailyLimitUsd: number;
+} {
+  return stage === "production" || stage === "qa"
+    ? { profileName: "poc-assistant-sonnet", dailyLimitUsd: 1 }
+    : {
+        profileName: "poc-assistant-haiku",
+        dailyLimitUsd: assistantDefaults.dailyLimitUsd,
+      };
+}
 
 /**
  * The Shell's Assistant environment: the one place each variable is

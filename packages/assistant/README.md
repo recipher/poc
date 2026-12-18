@@ -58,14 +58,20 @@ Under `sst dev`, as on a deployed stage, the Shell gets `infra/assistant.ts`'s e
 
 ## On a stage
 
-`infra/assistant.ts` declares the table and the `Assistant` link, which grants the Shell's server what it does with the table, and `bedrock:InvokeModelWithResponseStream` on the stage's profile and the foundation models it routes to, nothing else. It looks the profile up by name: `poc-assistant-sonnet` on production, `poc-assistant-haiku` everywhere else. It sets the Shell's environment, as `AssistantEnvironment` in `src/infra.ts` describes it, with a Daily limit of $1.00 on production and the default elsewhere.
+`infra/assistant.ts` declares the table and the `Assistant` link, which grants the Shell's server what it does with the table, and `bedrock:InvokeModelWithResponseStream` on the stage's profile and the foundation models it routes to, nothing else. It looks the stage's profile up by name, and sets the Shell's environment, as `AssistantEnvironment` in `src/infra.ts` describes it. Which stage runs which model, and its Daily limit, is `assistantStage` in `src/infra.ts`:
+
+| Stage            | Model      | Profile                | Daily limit |
+| ---------------- | ---------- | ---------------------- | ----------- |
+| production       | Sonnet 5.5 | `poc-assistant-sonnet` | $1.00       |
+| `qa`             | Sonnet 5.5 | `poc-assistant-sonnet` | $1.00       |
+| a personal stage | Haiku 5.5  | `poc-assistant-haiku`  | $0.25       |
 
 ## Made by hand
 
 Once per AWS account, before a stage's first deploy with the Assistant (its deploy fails until its profile exists). All in `eu-west-2`.
 
-- [ ] **Model access**: Claude Haiku 5.5 (and, in production's account, Sonnet 5.5) is enabled in Bedrock, with Anthropic's first-use form submitted.
-- [ ] **`poc-assistant-haiku`** (for `qa` and personal stages), copied from the `eu.` system profile:
+- [ ] **Model access**: Claude Haiku 5.5 (and, in production's and `qa`'s accounts, Sonnet 5.5) is enabled in Bedrock, with Anthropic's first-use form submitted.
+- [ ] **`poc-assistant-haiku`** (for personal stages), copied from the `eu.` system profile:
   ```sh
   aws bedrock list-inference-profiles --region eu-west-2 --type-equals SYSTEM_DEFINED \
     --query "inferenceProfileSummaries[?starts_with(inferenceProfileId, 'eu.anthropic.claude-haiku-5-5')].inferenceProfileArn"
@@ -74,7 +80,7 @@ Once per AWS account, before a stage's first deploy with the Assistant (its depl
     --model-source copyFrom=<the eu. Haiku profile's ARN> \
     --tags key=poc:assistant,value=haiku
   ```
-- [ ] **`poc-assistant-sonnet`** (for production), the same from the `eu.` Sonnet 5.5 profile, tagged `key=poc:assistant,value=sonnet`.
+- [ ] **`poc-assistant-sonnet`** (for production and `qa`), the same from the `eu.` Sonnet 5.5 profile, tagged `key=poc:assistant,value=sonnet`.
 - [ ] **The `poc:assistant` cost allocation tag** is activated in Billing (it shows once tagged spend appears, up to a day later), so Budgets can filter on it.
 - [ ] **Two email-only Budgets alerts**, monthly cost budgets on actual spend:
   - $50 on all Assistant spend: filter on tag `poc:assistant`, values `haiku` and `sonnet`;
