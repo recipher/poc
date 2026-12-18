@@ -15,6 +15,9 @@
     "packages/*": {
       "entry": ["db/sweep.ts", "db/migrations/*.ts"]
     },
+    "packages/assistant": {
+      "entry": ["src/checks/live.ts"]
+    },
     "packages/nudge": {
       "entry": ["handlers/*.ts"]
     },
