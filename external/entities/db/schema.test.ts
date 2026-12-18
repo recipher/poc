@@ -1163,4 +1163,109 @@ describe("schedules and generations of a Supplementary cycle", () => {
         .execute(),
     ).toEqual([{ id: live }]);
   });
+
+  // ADR 0012: the server a deploy behind, v1, runs on this schema. Its
+  // statements, as on main: no ON CONFLICT and no constraint names, each
+  // write naming no cycle, so each row it writes is the Regular cycle's.
+  it("still take v1's Regular generate and approve, beside a Supplementary cycle's", async () => {
+    const cycle = await insertSupplementaryCycle();
+    await insertSchedule(cycle, "2032-01-01");
+    await insertSchedule(cycle, "2032-01-01", { state: "live", ...approval });
+    const version = await owner
+      .selectFrom("milestoneSetVersions")
+      .select("id")
+      .limit(1)
+      .executeTakeFirstOrThrow();
+
+    /** v1's generating: a Generation, then a Draft and its dates in it. */
+    async function v1Generate() {
+      const generationId = newId();
+      await app
+        .insertInto("generations")
+        .values({
+          id: generationId,
+          payGroupId: monthlySalaried,
+          fromFirstDay: "2032-01-01",
+          toFirstDay: "2032-01-01",
+          madeBy: SYSTEM,
+          outcomes: JSON.stringify([]),
+        })
+        .execute();
+      const id = newId();
+      await app
+        .insertInto("schedules")
+        .values({
+          id,
+          payGroupId: monthlySalaried,
+          periodFirstDay: "2032-01-01",
+          periodLastDay: "2032-01-31",
+          state: "draft",
+          generationId,
+          milestoneSetVersionId: version.id,
+          structure: {
+            frequency: "monthly",
+            periodStart: null,
+            rule: { kind: "last-day" },
+          },
+          parties: {},
+          workingWeeks: JSON.stringify([]),
+        })
+        .execute();
+      await app
+        .insertInto("scheduleDates")
+        .values({
+          scheduleId: id,
+          position: 0,
+          side: "pay-date",
+          gapAlone: "2032-01-30",
+          landed: "2032-01-30",
+        })
+        .execute();
+      return id;
+    }
+
+    /** v1's approving: any Live Superseded, then the Draft Live, numbered on. */
+    async function v1Approve(draft: string, number: number, live?: string) {
+      if (live) {
+        await app
+          .updateTable("schedules")
+          .set({ state: "superseded" })
+          .where("id", "=", live)
+          .execute();
+      }
+      await app
+        .updateTable("schedules")
+        .set({
+          state: "live",
+          number,
+          approvedAt: new Date(),
+          approvedBy: SYSTEM,
+        })
+        .where("id", "=", draft)
+        .execute();
+    }
+
+    const first = await v1Generate();
+    await expect(v1Generate()).rejects.toThrow(/schedules_draft_key/);
+    // Regenerating replaces the Draft.
+    await app.deleteFrom("schedules").where("id", "=", first).execute();
+    const draft = await v1Generate();
+    await v1Approve(draft, 1);
+    const next = await v1Generate();
+    await v1Approve(next, 2, draft);
+
+    expect(
+      await app
+        .selectFrom("schedules")
+        .select(["id", "state", "number", "supplementaryCycleId"])
+        .where("payGroupId", "=", monthlySalaried)
+        .where("periodFirstDay", "=", "2032-01-01")
+        .where("supplementaryCycleId", "is", null)
+        .orderBy("number")
+        .execute(),
+    ).toEqual([
+      { id: draft, state: "superseded", number: 1, supplementaryCycleId: null },
+      { id: next, state: "live", number: 2, supplementaryCycleId: null },
+    ]);
+  });
 });
