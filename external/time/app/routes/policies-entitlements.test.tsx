@@ -1538,6 +1538,7 @@ describe("Protected days in the Entitlements tab", () => {
         {
           id: "01KH000000000000000000EP02",
           carryOverId: "01KH000000000000000000EP01",
+          carriedFrom: "2025-01-01",
           protectorTypeId: sicknessId,
           passing: true,
           expiryMonths: 18,
@@ -1547,6 +1548,7 @@ describe("Protected days in the Entitlements tab", () => {
         {
           id: "01KH000000000000000000EP03",
           carryOverId: "01KH000000000000000000EP01",
+          carriedFrom: "2025-01-01",
           protectorTypeId: sicknessId,
           passing: false,
           expiryMonths: 24,
@@ -1559,6 +1561,7 @@ describe("Protected days in the Entitlements tab", () => {
         {
           id: "01KH000000000000000000EP05",
           carryOverId: "01KH000000000000000000EP01",
+          carriedFrom: "2025-01-01",
           protectorTypeId: lieu.id,
           passing: false,
           expiryMonths: 12,

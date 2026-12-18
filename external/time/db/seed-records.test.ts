@@ -717,7 +717,11 @@ describe("Time's seeded records", () => {
         new Set(made.map(({ id }) => id)),
       );
       for (const { author } of added) expect(author).toEqual(SYSTEM);
-      for (const { remindedAt } of made) expect(remindedAt).toBeNull();
+      const tierParts = await owner
+        .selectFrom("carryOverTierParts")
+        .select("remindedAt")
+        .execute();
+      for (const { remindedAt } of tierParts) expect(remindedAt).toBeNull();
       expect(await owner.selectFrom("outbox").selectAll().execute()).toEqual(
         [],
       );

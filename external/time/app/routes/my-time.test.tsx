@@ -2105,6 +2105,7 @@ describe("Balances with Protected days", () => {
         {
           id: "01KH000000000000000000PR02",
           carryOverId: "01KH000000000000000000PR01",
+          carriedFrom: "2025-01-01",
           protectorTypeId: sicknessId,
           passing: true,
           expiryMonths: 18,
@@ -2114,6 +2115,7 @@ describe("Balances with Protected days", () => {
         {
           id: "01KH000000000000000000PR03",
           carryOverId: "01KH000000000000000000PR01",
+          carriedFrom: "2025-01-01",
           protectorTypeId: sicknessId,
           passing: false,
           expiryMonths: 24,

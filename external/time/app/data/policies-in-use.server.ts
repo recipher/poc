@@ -65,6 +65,10 @@ export interface TierRow {
   expiryMonths: number | null;
 }
 
+/** The first Tier of a rule stored without one: it carries nothing. */
+const noTier: Pick<TierRow, "cap" | "capMinutes" | "noLimit" | "expiryMonths"> =
+  { cap: null, capMinutes: null, noLimit: false, expiryMonths: null };
+
 /** A stored amount: `numeric` days or weeks, or whole minutes in hours. */
 const amountOf = (
   inHours: boolean,
@@ -112,12 +116,12 @@ function countingOf(
       : { ...doesNotCount, unit: row.unit };
   }
   const minutes = inHours || (row.unit === null && row.allowance === null);
-  // Its rule's Tiers (ADR 0088).
-  const tierOf = (row: TierRow): Tier => ({
+  // Its rule's Tiers (ADR 0088): a row with none carries nothing.
+  const tierOf = (row: typeof noTier): Tier => ({
     cap: row.noLimit ? unlimited : amountOf(minutes, row.cap, row.capMinutes),
     expiryMonths: row.expiryMonths,
   });
-  const first = tiers.find(({ tier }) => tier === 1)!;
+  const first = tiers.find(({ tier }) => tier === 1) ?? noTier;
   const second = tiers.find(({ tier }) => tier === 2);
   return {
     per: "leaveYear",

@@ -463,7 +463,9 @@ describe("Reminding each part of Protected days", () => {
           passing: part.passing ?? false,
           expiryMonths: part.useBy === null ? null : 12,
           useBy: part.useBy,
-          ...(part.carriedFrom && { carriedFrom: part.carriedFrom }),
+          carriedFrom:
+            part.carriedFrom ??
+            `${Number(anchor.slice(0, 4)) - 1}${anchor.slice(4)}`,
           ...(part.passing
             ? {}
             : { covered: String(part.days), coveredInWeeks: "0" }),
@@ -548,7 +550,15 @@ describe("Reminding each part of Protected days", () => {
     // Then it passes into the Carry-over into 2028.
     const into2028 = await protectedFor(
       sofia,
-      [{ typeId: sickness.id, days: 4, useBy: "2028-01-10", passing: true }],
+      [
+        {
+          typeId: sickness.id,
+          days: 4,
+          useBy: "2028-01-10",
+          passing: true,
+          carriedFrom: "2026-01-01",
+        },
+      ],
       { anchor: "2028-01-01" },
     );
     expect(await remindCarryOvers(db, "2028-01-02")).toBe(0);
@@ -563,7 +573,15 @@ describe("Reminding each part of Protected days", () => {
     ]);
     const into2028 = await protectedFor(
       sefo,
-      [{ typeId: sickness.id, days: 3, useBy: "2028-01-20", passing: true }],
+      [
+        {
+          typeId: sickness.id,
+          days: 3,
+          useBy: "2028-01-20",
+          passing: true,
+          carriedFrom: "2026-01-01",
+        },
+      ],
       { anchor: "2028-01-01" },
     );
 
