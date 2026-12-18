@@ -12,6 +12,8 @@ SST v4 monorepo on AWS (`eu-west-2`): the Shell and the Apps it frames, plus sha
 
 Run from the root before calling work done: `npm run typecheck`, `npm run lint`, `npm run knip`, `npm test`, `npm run format:check`; CI runs them on every pull request (`.github/workflows/ci.yml`). Run the e2e suite on demand with `npm run e2e`, one run per machine (see `packages/e2e/README.md`), and coverage with `npm run test:coverage` (see `docs/development.md`). `npm test` and `npm run e2e` need Docker running, for the local Postgres.
 
+In a Claude Code cloud session, the default Node is 22 and the Docker daemon isn't running: put Node 24 first on the path (`export PATH=/opt/node24/bin:$PATH`) and start the daemon (`dockerd` in the background) before running the checks. If `node_modules` is missing, install with `SST_STAGE=cloud npm ci`: `sst install` can't name a stage for the `root` user, and the name deploys nothing.
+
 The root checks don't cover `external/`: run an External App's own checks from its directory (see its `AGENTS.md`).
 
 ## Conventions
