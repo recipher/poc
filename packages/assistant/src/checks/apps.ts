@@ -13,6 +13,7 @@ import { z } from "zod";
 const committedApps: Record<string, string> = {
   worker: "packages/worker/app/tools",
   account: "packages/account/app/tools",
+  entities: "external/entities/app/tools",
 };
 
 /** What an App commits: its tool list as its listing endpoint gives it. */
