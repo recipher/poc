@@ -1,6 +1,7 @@
 import { AssistantButton } from "@poc/chrome/components/assistant-button";
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -32,17 +33,36 @@ const proposal: Proposal = {
   state: "to confirm",
 };
 
+/** The Shell's layout, in a router: a card's links are its links. */
+function renderShell() {
+  const router = createMemoryRouter([{ path: "*", element: <Shell /> }], {
+    initialEntries: ["/time"],
+  });
+  render(<RouterProvider router={router} />);
+  return router;
+}
+
 /**
  * The Assistant's routes behind `fetch`: a reply's stream is fed with
- * `send`, Cancel answers the Proposal as `cancelled` holds it, and a
- * Conversation opens as `detail`.
+ * `send`, Cancel answers the Proposal as `cancelled` holds it, Confirm
+ * answers what `confirmed` gives, and a Conversation opens as `detail`,
+ * which a test may change.
  */
 function stubRoutes(detail?: ConversationDetail) {
   const encoder = new TextEncoder();
   let controller!: ReadableStreamDefaultController<Uint8Array>;
   const cancels: unknown[] = [];
+  const confirms: unknown[] = [];
   const routes = {
+    detail,
     cancels,
+    confirms,
+    /** What Confirm answers: the Proposal as it then is, or a response. */
+    confirmed: (): Proposal | Response | Promise<Proposal | Response> => ({
+      ...proposal,
+      state: "done",
+      link: "/time/my-time-off",
+    }),
     /** What Cancel answers. */
     cancelled: { ...proposal, state: "cancelled" } as Proposal,
     /** Feeds the reply's stream, and waits for the panel to take it in. */
@@ -63,6 +83,13 @@ function stubRoutes(detail?: ConversationDetail) {
         cancels.push(JSON.parse(String(init?.body)));
         return Response.json({ proposal: routes.cancelled });
       }
+      if (String(url) === assistantPaths.confirmProposal) {
+        confirms.push(JSON.parse(String(init?.body)));
+        const confirmed = await routes.confirmed();
+        return confirmed instanceof Response
+          ? confirmed
+          : Response.json({ proposal: confirmed });
+      }
       if (init?.method === "POST") {
         return new Response(
           new ReadableStream<Uint8Array>({
@@ -74,7 +101,7 @@ function stubRoutes(detail?: ConversationDetail) {
         );
       }
       if (detail && String(url).endsWith(`/${detail.id}`)) {
-        return Response.json(detail);
+        return Response.json(routes.detail);
       }
       return Response.json({
         conversations: detail
@@ -100,13 +127,13 @@ afterEach(() => {
 /** The panel, open, with a request sent and its reply on the way. */
 async function ask(routes = stubRoutes()) {
   const user = userEvent.setup();
-  render(<Shell />);
+  const router = renderShell();
   await user.click(screen.getByRole("button", { name: "Assistant" }));
   const panel = screen.getByRole("region", { name: "Assistant" });
   const message = within(panel).getByRole("textbox", { name: "Message" });
   await user.type(message, "Two days off next week, please{Enter}");
   await routes.send({ type: "conversation", id: "c1", title: "Two days" });
-  return { user, panel, message, ...routes };
+  return { user, panel, message, router, routes, ...routes };
 }
 
 /** The panel with a Proposal made and its reply ended. */
@@ -155,9 +182,9 @@ const loaded = (made: Proposal): ConversationDetail => ({
 
 /** The panel, open on the Conversation `detail`. */
 async function opened(detail: ConversationDetail) {
-  stubRoutes(detail);
+  const routes = stubRoutes(detail);
   const user = userEvent.setup();
-  render(<Shell />);
+  const router = renderShell();
   await user.click(screen.getByRole("button", { name: "Assistant" }));
   const panel = screen.getByRole("region", { name: "Assistant" });
   await user.click(
@@ -165,7 +192,7 @@ async function opened(detail: ConversationDetail) {
   );
   await user.click(await within(panel).findByText(detail.title));
   await within(panel).findByText("A card is waiting for you to confirm.");
-  return { user, panel };
+  return { user, panel, router, routes };
 }
 
 describe("a Proposal's card", () => {
@@ -339,5 +366,249 @@ describe("while a Proposal waits", () => {
         "The Assistant asks you to confirm: Request Leave · Time. Annual leave, Tue 22 to Wed 23 Dec, 2 days. Nothing happens until you confirm.",
       ),
     );
+  });
+});
+
+const summary = "Annual leave, Tue 22 to Wed 23 Dec, 2 days";
+const live = () => document.querySelector('[aria-live="polite"]');
+const alert = () => screen.getByRole("alert");
+const confirmIn = (panel: HTMLElement) =>
+  within(card(panel)).getByRole("button", { name: "Confirm" });
+
+describe("Confirm", () => {
+  it("sends only the Proposal's ids, and reads asking its App, with no buttons, until the server answers", async () => {
+    const { user, panel, routes, confirms } = await proposed();
+    let answer!: (confirmed: Proposal) => void;
+    routes.confirmed = () => new Promise((resolve) => (answer = resolve));
+
+    await user.click(confirmIn(panel));
+
+    const group = card(panel);
+    expect(within(group).getByText("Asking Time…")).toBeInTheDocument();
+    expect(within(group).getByText(summary).tagName).toBe("P");
+    expect(within(group).queryByRole("button")).not.toBeInTheDocument();
+    expect(confirms).toEqual([{ conversationId: "c1", proposalId: "p1" }]);
+    await waitFor(() => expect(live()).toHaveTextContent("Asking Time…"));
+
+    await act(async () =>
+      answer({ ...proposal, state: "done", link: "/time" }),
+    );
+    expect(within(card(panel)).getByText("Requested")).toBeInTheDocument();
+  });
+
+  it("can't be pressed twice", async () => {
+    const { user, panel, routes, confirms } = await proposed();
+    routes.confirmed = () => new Promise(() => {});
+
+    await user.dblClick(confirmIn(panel));
+
+    expect(confirms).toHaveLength(1);
+  });
+
+  it("reads Requested, with a link that opens it in its App, and says so politely", async () => {
+    const { user, panel, router } = await proposed();
+
+    await user.click(confirmIn(panel));
+
+    const group = card(panel);
+    expect(await within(group).findByText("Requested")).toBeInTheDocument();
+    expect(within(group).getByText(summary).tagName).toBe("P");
+    expect(within(group).queryByRole("button")).not.toBeInTheDocument();
+    expect(live()).toHaveTextContent(
+      `Request Leave · Time. Requested. ${summary}.`,
+    );
+    expect(alert()).toBeEmptyDOMElement();
+
+    await user.click(
+      within(group).getByRole("link", { name: "See it in Time" }),
+    );
+    expect(router.state.location.pathname).toBe("/time/my-time-off");
+  });
+
+  it("goes back to the title on the pill once it's confirmed", async () => {
+    const { user, panel } = await proposed();
+
+    await user.click(confirmIn(panel));
+    await within(card(panel)).findByText("Requested");
+    await user.click(within(panel).getByRole("button", { name: "Minimise" }));
+
+    expect(
+      screen.getByRole("button", { name: "Show the Assistant: Two days" }),
+    ).toBeInTheDocument();
+  });
+});
+
+describe("a Confirm that came to nothing", () => {
+  /** The card and the alert once Confirm has answered `confirmed`. */
+  async function confirmed(answer: Partial<Proposal> | Response) {
+    const asked = await proposed();
+    asked.routes.confirmed = () =>
+      answer instanceof Response ? answer : { ...proposal, ...answer };
+    await asked.user.click(confirmIn(asked.panel));
+    const group = card(asked.panel);
+    await waitFor(() =>
+      expect(within(group).queryByText("Asking Time…")).not.toBeInTheDocument(),
+    );
+    return { ...asked, group };
+  }
+
+  it("reads Not requested with the App's reason, and no Try again, for the App's own refusal, as an alert", async () => {
+    const { group } = await confirmed({
+      state: "not done",
+      why: "refused",
+      reason: "That overlaps Leave you already have.",
+    });
+
+    expect(within(group).getByText("Not requested")).toBeInTheDocument();
+    const reason = "Not requested. That overlaps Leave you already have.";
+    expect(within(group).getByText(reason)).toBeInTheDocument();
+    expect(within(group).queryByRole("button")).not.toBeInTheDocument();
+    expect(alert()).toHaveTextContent(`Request Leave · Time. ${reason}`);
+    expect(live()).toBeEmptyDOMElement();
+  });
+
+  it("reads “Not requested: Time can’t do this now” for a Tool that has gone or access lost", async () => {
+    const { group } = await confirmed({ state: "not done", why: "cannot" });
+
+    expect(
+      within(group).getByText("Not requested: Time can’t do this now."),
+    ).toBeInTheDocument();
+    expect(within(group).queryByRole("button")).not.toBeInTheDocument();
+    expect(alert()).toHaveTextContent("Not requested: Time can’t do this now.");
+  });
+
+  it("reads Not requested with Try again where the App wasn't available, and Try again confirms the same Proposal", async () => {
+    const { user, panel, group, routes, confirms } = await confirmed({
+      state: "not done",
+      why: "unavailable",
+      retriable: true,
+    });
+    expect(
+      within(group).getByText("Not requested: Time isn’t available just now."),
+    ).toBeInTheDocument();
+
+    routes.confirmed = () => ({ ...proposal, state: "done", link: "/time" });
+    await user.click(within(group).getByRole("button", { name: "Try again" }));
+
+    expect(
+      await within(card(panel)).findByText("Requested"),
+    ).toBeInTheDocument();
+    expect(confirms).toEqual([
+      { conversationId: "c1", proposalId: "p1" },
+      { conversationId: "c1", proposalId: "p1" },
+    ]);
+    expect(alert()).toBeEmptyDOMElement();
+  });
+
+  it("has no Try again once the Proposal can't be tried again", async () => {
+    const { group } = await confirmed({
+      state: "not done",
+      why: "unavailable",
+    });
+
+    expect(within(group).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["the App", () => ({ state: "not done", why: "signed out" }) as const],
+    ["the Shell", () => new Response(null, { status: 401 })],
+  ])(
+    "reads Not requested with a way to sign in when %s says the User is signed out",
+    async (_, answer) => {
+      const { group } = await confirmed(answer());
+
+      expect(
+        within(group).getByText("Not requested: you’re signed out."),
+      ).toBeInTheDocument();
+      expect(
+        within(group).getByRole("link", { name: "Sign in" }),
+      ).toHaveAttribute("href", window.location.href);
+      expect(within(group).queryByRole("button")).not.toBeInTheDocument();
+    },
+  );
+
+  it("reads that it couldn't tell whether it was requested, with Try again and a link to look in the App, as an alert", async () => {
+    const { group, router, user } = await confirmed({
+      state: "unknown",
+      link: "/time",
+      retriable: true,
+    });
+
+    expect(within(group).getByText("Couldn’t tell")).toBeInTheDocument();
+    const says =
+      "Couldn’t tell whether it was requested: Time didn’t answer in time. Check in Time before you try again.";
+    expect(within(group).getByText(says)).toBeInTheDocument();
+    expect(within(group).getByText(summary).tagName).toBe("P");
+    expect(
+      within(group).getByRole("button", { name: "Try again" }),
+    ).toBeInTheDocument();
+    expect(alert()).toHaveTextContent(says);
+
+    await user.click(
+      within(group).getByRole("link", { name: "Check in Time" }),
+    );
+    expect(router.state.location.pathname).toBe("/time");
+  });
+
+  it("couldn't tell, either, when the Shell's server gives no answer", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const { group } = await confirmed(new Response(null, { status: 502 }));
+
+    expect(warn).toHaveBeenCalledWith(
+      "The Assistant's Proposal got no answer:",
+      expect.any(Error),
+    );
+
+    expect(within(group).getByText("Couldn’t tell")).toBeInTheDocument();
+    expect(
+      within(group).getByRole("button", { name: "Try again" }),
+    ).toBeInTheDocument();
+  });
+
+  it("is out of date, struck through, with what it would now be, where it had changed", async () => {
+    const { group } = await confirmed({
+      state: "out of date",
+      why: "changed",
+      changedTo: "Annual leave, Tue 22 Dec, 1 day",
+    });
+
+    expect(within(group).getByText("Out of date")).toBeInTheDocument();
+    expect(within(group).getByText(summary).tagName).toBe("S");
+    const says =
+      "It has changed since: it would now be “Annual leave, Tue 22 Dec, 1 day”. Nothing was requested. To request that, tell the Assistant.";
+    expect(within(group).getByText(says)).toBeInTheDocument();
+    expect(within(group).queryByRole("button")).not.toBeInTheDocument();
+    expect(alert()).toHaveTextContent(says);
+  });
+
+  it("waits on, as it was, when the Shell refuses the request", async () => {
+    const { panel } = await confirmed(
+      Response.json({ error: "not-found" }, { status: 404 }),
+    );
+
+    expect(confirmIn(panel)).toBeEnabled();
+  });
+});
+
+describe("a card confirmed elsewhere", () => {
+  it("reads asking in a Conversation opened meanwhile, and is fetched again until the server says what became of it, without an announcement", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { panel, routes } = await opened(
+        loaded({ ...proposal, state: "asking" }),
+      );
+      expect(within(card(panel)).getByText("Asking Time…")).toBeInTheDocument();
+
+      routes.detail = loaded({ ...proposal, state: "done", link: "/time" });
+      await act(() => vi.advanceTimersByTimeAsync(2000));
+
+      expect(
+        await within(card(panel)).findByText("Requested"),
+      ).toBeInTheDocument();
+      expect(alert()).toBeEmptyDOMElement();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

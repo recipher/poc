@@ -17,6 +17,7 @@ export {
   type ToolAnswer,
   type ToolCall,
   type ToolCallLog,
+  type ToolCallStep,
   type ToolError,
   type ToolKind,
   type ToolListing,

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   assistantPaths,
-  type CancelProposalRequest,
+  type ProposalRequest,
   type ConversationDetail,
   type Proposal,
   type ProposalAnswer,
@@ -71,8 +71,11 @@ const empty: PanelConversation = { messages: [] };
  * before a failed or timed-out reply, or one whose App didn't answer. `open` shows an earlier Conversation
  * to carry on, and `startNew` clears the panel for a new one. `remove`
  * deletes a Conversation. A reply's Proposal shows on its card, to confirm
- * until `cancelProposal` cancels it, the server takes another message, or
- * its reply ends other than `complete`.
+ * until `cancelProposal` cancels it, `confirmProposal` confirms it, the
+ * server takes another message, or its reply ends other than `complete`.
+ * A card left asking its App, with no Confirm of this tab's waiting on the
+ * answer, is fetched again every 2 s until the server says what became of
+ * it.
  *
  * A Conversation opened while its reply is in flight (after a full page
  * load, say) shows "Replying…", and is fetched again every 2 s until the
@@ -92,6 +95,13 @@ export function useConversation() {
    * straight away, as a send to it would be.
    */
   const [refusal, setRefusal] = useState<RefusalError>();
+  /**
+   * What the last Confirm came to, for the live region, until the next
+   * message or another Conversation.
+   */
+  const [outcome, setOutcome] = useState<Proposal>();
+  /** The Proposals a Confirm of this tab's is waiting on the server for. */
+  const [confirming, setConfirming] = useState<readonly string[]>([]);
   const id = useRef<string | undefined>(undefined);
   const keys = useRef(0);
   /** Counts the Conversations shown, so a stale reply or load is ignored. */
@@ -110,6 +120,7 @@ export function useConversation() {
       const sentTo = shown.current;
       setStreaming(true);
       setRefusal(undefined);
+      setOutcome(undefined);
       const update = (
         change: (reply: PanelMessage & { role: "assistant" }) => PanelMessage,
       ) =>
@@ -216,6 +227,7 @@ export function useConversation() {
     setConversation(empty);
     setRefusal(undefined);
     setPolling(undefined);
+    setOutcome(undefined);
   }, []);
 
   /**
@@ -307,36 +319,103 @@ export function useConversation() {
     [conversation, reply, startNew],
   );
 
+  /** Shows `proposal` on its card, wherever its reply is on screen. */
+  const showProposal = useCallback((proposal: Proposal) => {
+    setConversation((shown) => ({
+      ...shown,
+      messages: shown.messages.map((message) =>
+        message.role === "assistant" && message.proposal?.id === proposal.id
+          ? { ...message, proposal }
+          : message,
+      ),
+    }));
+  }, []);
+
   /**
    * Cancels the Conversation's Proposal `proposalId`, and shows it as the
    * server then has it. Nothing changes if the server can't be reached.
    */
-  const cancelProposal = useCallback(async (proposalId: string) => {
-    const conversationId = id.current;
-    if (!conversationId) return;
-    try {
-      const response = await fetch(assistantPaths.cancelProposal, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          conversationId,
-          proposalId,
-        } satisfies CancelProposalRequest),
-      });
-      if (!response.ok) throw new Error(`${response.status}`);
-      const { proposal } = (await response.json()) as ProposalAnswer;
-      setConversation((shown) => ({
-        ...shown,
-        messages: shown.messages.map((message) =>
-          message.role === "assistant" && message.proposal?.id === proposal.id
-            ? { ...message, proposal }
-            : message,
-        ),
-      }));
-    } catch (error) {
-      console.warn("The Assistant's Proposal wasn't cancelled:", error);
-    }
-  }, []);
+  const cancelProposal = useCallback(
+    async (proposalId: string) => {
+      const conversationId = id.current;
+      if (!conversationId) return;
+      try {
+        const response = await fetch(assistantPaths.cancelProposal, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            conversationId,
+            proposalId,
+          } satisfies ProposalRequest),
+        });
+        if (!response.ok) throw new Error(`${response.status}`);
+        showProposal(((await response.json()) as ProposalAnswer).proposal);
+      } catch (error) {
+        console.warn("The Assistant's Proposal wasn't cancelled:", error);
+      }
+    },
+    [showProposal],
+  );
+
+  /**
+   * Confirms the Proposal `asked`, or tries it again: its card reads
+   * asking at once, so it can't be pressed twice, then as the server
+   * answers. Only the ids are sent.
+   *
+   * Where the server gives no answer, nobody can tell whether it was done,
+   * and the card says so, with Try again. Where the Shell has signed the
+   * User out, nothing was done. Where it refuses the request, the card
+   * goes back to how it was.
+   */
+  const confirmProposal = useCallback(
+    async (asked: Proposal) => {
+      const conversationId = id.current;
+      if (!conversationId) return;
+      const sentTo = shown.current;
+      const { id: proposalId, app, action, summary } = asked;
+      const card = { id: proposalId, app, action, summary };
+      /** Shows what it came to, and says it, if it's still on screen. */
+      const settle = (proposal: Proposal) => {
+        if (shown.current !== sentTo) return;
+        showProposal(proposal);
+        setOutcome(proposal);
+      };
+      setOutcome(undefined);
+      setConfirming((ids) => [...ids, proposalId]);
+      showProposal({ ...card, state: "asking" });
+      try {
+        const response = await fetch(assistantPaths.confirmProposal, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            conversationId,
+            proposalId,
+          } satisfies ProposalRequest),
+        });
+        if (response.ok && !response.redirected) {
+          settle(((await response.json()) as ProposalAnswer).proposal);
+        } else if (response.redirected || response.status === 401) {
+          settle({ ...card, state: "not done", why: "signed out" });
+        } else if (response.status < 500) {
+          // Refused before anything was asked: as it was.
+          if (shown.current === sentTo) showProposal(asked);
+        } else {
+          throw new Error(`${response.status}`);
+        }
+      } catch (error) {
+        console.warn("The Assistant's Proposal got no answer:", error);
+        settle({
+          ...card,
+          state: "unknown",
+          link: `/${app}`,
+          retriable: true,
+        });
+      } finally {
+        setConfirming((ids) => ids.filter((each) => each !== proposalId));
+      }
+    },
+    [showProposal],
+  );
 
   const stop = useCallback(async () => {
     try {
@@ -357,6 +436,7 @@ export function useConversation() {
     setConversation({ id: openId, title, messages: [], loading: true });
     setRefusal(undefined);
     setPolling(undefined);
+    setOutcome(undefined);
     let loaded: PanelConversation = empty;
     let inFlight = false;
     let full = false;
@@ -414,6 +494,44 @@ export function useConversation() {
     return () => clearInterval(timer);
   }, [polling]);
 
+  // Fetches the Conversation again every 2 s while a card of its reads
+  // asking with nothing here waiting on the answer: confirmed in another
+  // tab, or before a reload. The server gives up on it itself, in time.
+  const askingElsewhere = conversation.messages.some(
+    (message) =>
+      message.role === "assistant" &&
+      message.proposal?.state === "asking" &&
+      !confirming.includes(message.proposal.id),
+  );
+  const conversationId = conversation.id;
+  useEffect(() => {
+    if (!askingElsewhere || !conversationId) return;
+    const polled = shown.current;
+    let fetching = false;
+    const timer = setInterval(async () => {
+      if (fetching) return;
+      fetching = true;
+      try {
+        const response = await fetch(
+          assistantPaths.conversation(conversationId),
+        );
+        if (!response.ok) throw new Error(`${response.status}`);
+        const detail = (await response.json()) as ConversationDetail;
+        if (shown.current !== polled) return;
+        for (const message of detail.messages) {
+          if (message.role !== "assistant" || !message.proposal) continue;
+          if (message.proposal.state === "asking") continue;
+          showProposal(message.proposal);
+        }
+      } catch (error) {
+        console.warn("The Assistant's Proposal didn't load:", error);
+      } finally {
+        fetching = false;
+      }
+    }, pollEveryMs);
+    return () => clearInterval(timer);
+  }, [askingElsewhere, conversationId, showProposal]);
+
   /**
    * Deletes the User's Conversation `deleteId`, for good: whether it was.
    * Deleting the one on screen clears the panel, as `startNew` does.
@@ -446,10 +564,13 @@ export function useConversation() {
       last?.role === "assistant" && last.proposal?.state === "to confirm"
         ? last.proposal
         : undefined,
+    /** What the last Confirm came to, if one has since the last message. */
+    outcome,
     refusal,
     send,
     stop,
     cancelProposal,
+    confirmProposal,
     tryAgain,
     open,
     startNew,

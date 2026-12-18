@@ -2,7 +2,7 @@ import type { NotAnswered } from "@poc/tools/client";
 
 import type { ModelToolCall, ModelToolResult, Turn } from "./model.ts";
 import { contextLine } from "./prompt.ts";
-import { laterSentenceFor } from "./proposals.ts";
+import { laterToldOf } from "./proposals.ts";
 import type {
   AssistantMessage,
   Message,
@@ -153,7 +153,7 @@ function told(
 ): ModelToolResult {
   if ("proposal" in answer) {
     const proposal = proposals.find((each) => each.id === answer.proposal);
-    return { id, content: { proposed: laterSentenceFor(proposal) } };
+    return { id, content: laterToldOf(proposal) };
   }
   const content =
     "unanswered" in answer

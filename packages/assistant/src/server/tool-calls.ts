@@ -199,7 +199,7 @@ const tooMuch =
   "That result is too much to read. Narrow it down: ask for less at once.";
 
 /** A call's outcome as the log names it. */
-function loggedOutcome(outcome: ToolOutcome): string {
+export function loggedOutcome(outcome: ToolOutcome): string {
   if (outcome.kind === "refusal") return outcome.refusal.reason;
   return outcome.kind === "unavailable"
     ? `unavailable: ${outcome.why}`
@@ -211,7 +211,7 @@ function loggedOutcome(outcome: ToolOutcome): string {
  * an error where the App refused the credential (a 401) or its answer
  * couldn't be read. A wait the reply's own end cut short is neither.
  */
-function levelOf(outcome: ToolOutcome): LogLevel {
+export function levelOf(outcome: ToolOutcome): LogLevel {
   if (answered(outcome)) return "info";
   if (outcome.kind === "credential") return "error";
   if (outcome.kind !== "unavailable") return "warn";
@@ -256,7 +256,7 @@ function silences(outcome: ToolOutcome): outcome is NotAnswered {
  * `signal` ends the reply: no moment longer, even for a client slow to
  * give up.
  */
-async function within(
+export async function within(
   waitMs: number,
   signal: AbortSignal,
   ask: (signal: AbortSignal) => Promise<ToolOutcome>,

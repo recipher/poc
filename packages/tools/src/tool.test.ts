@@ -54,6 +54,8 @@ const getBook = defineTool({
 
 /** The ids of the books `lend_book` has lent. */
 const lent: string[] = [];
+/** What `lend_book` did for each key it has done something for. */
+const lentFor = new Map<string, { lent: boolean; isbn: string }>();
 
 const lendBook = defineTool({
   name: "lend_book",
@@ -72,11 +74,15 @@ const lendBook = defineTool({
       isbn: book.isbn,
     };
   },
-  async do({ id }, { books }: Shelf) {
+  async done(key) {
+    return lentFor.get(key);
+  },
+  async do({ id }, { books }: Shelf, key) {
     const book = books.find((each) => each.id === id);
-    if (!book) return notFound("book");
+    if (id === "2" && key === "refused") return refuse("It's being rebound.");
     lent.push(id);
-    return { lent: true, isbn: book.isbn };
+    lentFor.set(key, { lent: true, isbn: book!.isbn });
+    return { lent: true, isbn: book!.isbn };
   },
 });
 
@@ -194,9 +200,9 @@ describe("running a Tool", () => {
   });
 
   it("ignores a step for a Tool that reads", async () => {
-    expect(await callTool(tools, "get_book", { id: "1" }, shelf, "do")).toEqual(
-      { kind: "result", result: { title: "Emma" } },
-    );
+    expect(
+      await callTool(tools, "get_book", { id: "1" }, shelf, { step: "do" }),
+    ).toEqual({ kind: "result", result: { title: "Emma" } });
   });
 
   it("throws when a Tool's result doesn't fit its declared output, sending nothing", async () => {
@@ -215,7 +221,7 @@ describe("running a Tool", () => {
 });
 
 describe("defining a Tool that acts", () => {
-  it("needs both a propose and a do function", () => {
+  it("needs a propose, a do and a done function", () => {
     const acting = {
       name: "return_book",
       description: "Takes a book back.",
@@ -226,11 +232,14 @@ describe("defining a Tool that acts", () => {
     };
     const propose = async () => ({ summary: "Emma", fingerprint: "1" });
     const act = async () => ({ returned: true });
-    defineTool({ ...acting, propose, do: act });
+    const done = async () => undefined;
+    defineTool({ ...acting, propose, done, do: act });
     // @ts-expect-error -- with no do function
-    defineTool({ ...acting, propose });
+    defineTool({ ...acting, propose, done });
     // @ts-expect-error -- with no propose function
-    defineTool({ ...acting, do: act });
+    defineTool({ ...acting, done, do: act });
+    // @ts-expect-error -- with no way to tell what a key has done
+    defineTool({ ...acting, propose, do: act });
     // @ts-expect-error -- a function that just runs isn't either
     defineTool({ ...acting, run: act });
   });
@@ -250,7 +259,9 @@ describe("running a Tool that acts", () => {
 
   it("proposes, with its action, the App's summary and a fingerprint of it, and does nothing", async () => {
     expect(
-      await callTool(tools, "lend_book", { id: "1" }, shelf, "propose"),
+      await callTool(tools, "lend_book", { id: "1" }, shelf, {
+        step: "propose",
+      }),
     ).toEqual({
       kind: "proposal",
       proposal: {
@@ -264,14 +275,20 @@ describe("running a Tool that acts", () => {
 
   it("passes on a refusal to propose", async () => {
     expect(
-      await callTool(tools, "lend_book", { id: "9" }, shelf, "propose"),
+      await callTool(tools, "lend_book", { id: "9" }, shelf, {
+        step: "propose",
+      }),
     ).toMatchObject({ kind: "refusal", refusal: { reason: "not_found" } });
   });
 
   it("refuses input that doesn't fit before either step", async () => {
     for (const step of ["propose", "do"] as const) {
       expect(
-        await callTool(tools, "lend_book", { id: 1 }, shelf, step),
+        await callTool(tools, "lend_book", { id: 1 }, shelf, {
+          step,
+          key: "k0",
+          fingerprint: "1:Emma",
+        }),
       ).toMatchObject({
         kind: "refusal",
         refusal: { reason: "invalid_input" },
@@ -280,11 +297,64 @@ describe("running a Tool that acts", () => {
     expect(lent).toEqual([]);
   });
 
-  it("does it at the do step, answering its result stripped to its declared output", async () => {
-    expect(
-      await callTool(tools, "lend_book", { id: "2" }, shelf, "do"),
-    ).toEqual({ kind: "result", result: { lent: true } });
+  const lend = (id: string, at: { key?: string; fingerprint?: string }) =>
+    callTool(tools, "lend_book", { id }, shelf, { step: "do", ...at });
+
+  it("does it at the do step, given a key and the fingerprint of what it would do, answering its result stripped to its declared output", async () => {
+    expect(await lend("2", { key: "k1", fingerprint: "2:Persuasion" })).toEqual(
+      { kind: "result", result: { lent: true } },
+    );
     expect(lent).toEqual(["2"]);
+  });
+
+  it("does nothing at the do step without a key or without a fingerprint", async () => {
+    for (const at of [{ key: "k2" }, { fingerprint: "2:Persuasion" }, {}]) {
+      expect(await lend("2", at)).toMatchObject({
+        kind: "refusal",
+        refusal: { reason: "refused" },
+      });
+    }
+    expect(lent).toEqual([]);
+  });
+
+  it("does nothing where what it would do no longer has the fingerprint, and answers what it would do now", async () => {
+    expect(await lend("2", { key: "k3", fingerprint: "2:Emma" })).toEqual({
+      kind: "proposal",
+      proposal: {
+        action: "Lend a book",
+        summary: "Persuasion, for two weeks",
+        fingerprint: "2:Persuasion",
+      },
+    });
+    expect(lent).toEqual([]);
+  });
+
+  it("passes on a refusal to propose afresh at the do step, and does nothing", async () => {
+    expect(await lend("9", { key: "k4", fingerprint: "9:Gone" })).toMatchObject(
+      { kind: "refusal", refusal: { reason: "not_found" } },
+    );
+    expect(lent).toEqual([]);
+  });
+
+  it("passes on do's own refusal", async () => {
+    expect(
+      await lend("2", { key: "refused", fingerprint: "2:Persuasion" }),
+    ).toMatchObject({
+      kind: "refusal",
+      refusal: { message: "It's being rebound." },
+    });
+  });
+
+  it("answers a repeated key what the first call did, and does nothing more, whatever it would do now", async () => {
+    const first = await lend("1", { key: "k5", fingerprint: "1:Emma" });
+
+    expect(await lend("1", { key: "k5", fingerprint: "1:Emma" })).toEqual(
+      first,
+    );
+    // Even with a fingerprint that's since changed: it's already done.
+    expect(await lend("1", { key: "k5", fingerprint: "stale" })).toEqual(first);
+    expect(first).toEqual({ kind: "result", result: { lent: true } });
+    expect(lent).toEqual(["1"]);
   });
 });
 

@@ -12,11 +12,12 @@ import type {
   ToolsListed,
 } from "./client.ts";
 import {
+  callStepOf,
   type ListedTool,
   type Proposed,
   type Refusal,
   resultBytes,
-  type ToolStep,
+  type ToolCallStep,
 } from "./envelope.ts";
 import { mayUseTools } from "./gate.ts";
 import { type AnyTool, callTool, listTools } from "./tool.ts";
@@ -62,10 +63,13 @@ export function toolsAs<Context>({
   }
 
   return {
-    /** Runs the Tool `name` with `input`: one that acts, at `step`. */
-    run: (name: string, input: unknown, step?: ToolStep): Promise<Ran> =>
+    /**
+     * Runs the Tool `name` with `input`: one that acts, at `at`'s step,
+     * with the key and fingerprint its `do` takes.
+     */
+    run: (name: string, input: unknown, at?: ToolCallStep): Promise<Ran> =>
       gated(async (): Promise<Ran> => {
-        const called = await callTool(tools, name, input, context, step);
+        const called = await callTool(tools, name, input, context, at);
         if (called.kind === "no-such-tool") return { status: 404 };
         if (called.kind === "proposal") {
           return { status: 200, proposal: called.proposal };
@@ -168,7 +172,7 @@ export function fakeAppTools(apps: Record<string, FakeApp>): FakeAppTools {
         call.name,
         call.input,
         context,
-        call.step,
+        callStepOf(call),
       );
       return called.kind === "no-such-tool" ? { kind: "no-such-tool" } : called;
     },

@@ -8,8 +8,8 @@ import type {
   ListedTool,
   Proposed,
   Refusal,
+  ToolCallStep,
   ToolListing,
-  ToolStep,
 } from "./envelope.ts";
 
 /** A refusal a Tool's function returns in place of its result. */
@@ -106,8 +106,23 @@ export interface ActingTool<
     input: Input,
     context: Context,
   ): Promise<Pick<Proposed, "summary" | "fingerprint"> | ToolRefusal>;
-  /** Does it, and returns its result. */
-  do(input: Input, context: Context): Promise<NoInfer<Output> | ToolRefusal>;
+  /**
+   * What the call with `key` did, as `do` returned it then, or nothing if
+   * no call with that key has done anything: read from where `do` stored
+   * the key (`@poc/tools/keys`). A call with a key that has been used does
+   * nothing more, and answers this.
+   */
+  done(key: string, context: Context): Promise<NoInfer<Output> | undefined>;
+  /**
+   * Does it, and returns its result. It stores `key` in the same
+   * transaction as what it writes, so it happens once for a key however
+   * often it's asked.
+   */
+  do(
+    input: Input,
+    context: Context,
+    key: string,
+  ): Promise<NoInfer<Output> | ToolRefusal>;
 }
 
 /** A Tool: one that reads, or one that acts. */
@@ -123,7 +138,7 @@ export type AnyTool<Context> = Tool<Context, any, any>;
 /**
  * Defines a Tool: its types come from its schemas, and its `Context` from
  * its function's second parameter. One that acts can't be defined without
- * both its `propose` and its `do`.
+ * its `propose`, its `do` and its `done`.
  */
 export function defineTool<Context, Input, Output>(
   tool: ReadingTool<Context, Input, Output>,
@@ -175,26 +190,29 @@ export type Called =
  * credential's and the gate's, before this.
  *
  * A Tool that acts runs only the half `step` names, and is refused without
- * one: `propose` answers what it would do, and `do` does it. A Tool that
- * reads takes no step.
+ * one: `propose` answers what it would do, and writes nothing. `do` takes
+ * the call's `key` and `fingerprint`, and:
+ *
+ * - answers what the first call with that key did, doing nothing more;
+ * - else works out afresh what it would do, as `propose` does, and passes
+ *   on its refusal;
+ * - answers that as a proposal, doing nothing, where its fingerprint isn't
+ *   the call's: what the User confirmed is out of date;
+ * - else does it.
+ *
+ * A Tool that reads takes no step.
  */
 export async function callTool<Context>(
   tools: readonly AnyTool<Context>[],
   name: string,
   input: unknown,
   context: Context,
-  step?: ToolStep,
+  { step, key, fingerprint }: ToolCallStep = {},
 ): Promise<Called> {
   const tool = tools.find((each) => each.name === name);
   if (!tool) return { kind: "no-such-tool" };
   if (tool.kind === "acts" && !step) {
-    return {
-      kind: "refusal",
-      refusal: {
-        reason: "refused",
-        message: "This tool acts, so it can't be run without a step.",
-      },
-    };
+    return refused("This tool acts, so it can't be run without a step.");
   }
   const parsed = tool.input.safeParse(input ?? {});
   if (!parsed.success) {
@@ -206,29 +224,53 @@ export async function callTool<Context>(
       },
     };
   }
-  if (tool.kind === "acts" && step === "propose") {
-    const proposed = await tool.propose(parsed.data, context);
-    if (proposed instanceof ToolRefusal) {
-      return { kind: "refusal", refusal: proposed.refusal };
+  /** `returned`, stripped to the Tool's declared output. */
+  const result = (returned: unknown): Called => {
+    const declared = tool.output.safeParse(returned);
+    if (!declared.success) {
+      throw new Error(
+        `The Tool ${name} returned what its output doesn't declare: ${z.prettifyError(declared.error)}`,
+      );
     }
-    const { summary, fingerprint } = proposed;
+    return { kind: "result", result: declared.data };
+  };
+  if (tool.kind === "reads") {
+    const returned = await tool.run(parsed.data, context);
+    return returned instanceof ToolRefusal
+      ? { kind: "refusal", refusal: returned.refusal }
+      : result(returned);
+  }
+
+  if (step === "do") {
+    if (!key || fingerprint === undefined) {
+      return refused(
+        "This tool does nothing without the key and the fingerprint of what was confirmed.",
+      );
+    }
+    const first = await tool.done(key, context);
+    if (first !== undefined) return result(first);
+  }
+  const proposed = await tool.propose(parsed.data, context);
+  if (proposed instanceof ToolRefusal) {
+    return { kind: "refusal", refusal: proposed.refusal };
+  }
+  if (step !== "do" || proposed.fingerprint !== fingerprint) {
     return {
       kind: "proposal",
-      proposal: { action: tool.action, summary, fingerprint },
+      proposal: {
+        action: tool.action,
+        summary: proposed.summary,
+        fingerprint: proposed.fingerprint,
+      },
     };
   }
-  const returned =
-    tool.kind === "acts"
-      ? await tool.do(parsed.data, context)
-      : await tool.run(parsed.data, context);
-  if (returned instanceof ToolRefusal) {
-    return { kind: "refusal", refusal: returned.refusal };
-  }
-  const declared = tool.output.safeParse(returned);
-  if (!declared.success) {
-    throw new Error(
-      `The Tool ${name} returned what its output doesn't declare: ${z.prettifyError(declared.error)}`,
-    );
-  }
-  return { kind: "result", result: declared.data };
+  const returned = await tool.do(parsed.data, context, key!);
+  return returned instanceof ToolRefusal
+    ? { kind: "refusal", refusal: returned.refusal }
+    : result(returned);
+}
+
+/** A refusal in `@poc/tools`' own words, of a call it can't run as asked. */
+function refused(message: string): Called {
+  return { kind: "refusal", refusal: { reason: "refused", message } };
 }

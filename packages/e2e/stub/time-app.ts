@@ -6,7 +6,7 @@
 // Loaded through Vite (`time.ts`).
 
 import { appAuth, withUser } from "@poc/auth/react-router.server";
-import { fgaReader, fgaReaderLink } from "@poc/fga";
+import { FgaUnavailable, fgaReader, fgaReaderLink } from "@poc/fga";
 import { fgaContext, routerFga } from "@poc/fga/react-router.server";
 import { defineTool } from "@poc/tools";
 import { toolEndpoints } from "@poc/tools/react-router.server";
@@ -46,26 +46,63 @@ const reader = fgaReaderLink({ Fga: e2eFga() });
 const fga = routerFga(reader && fgaReader(reader));
 
 /**
- * Asks for Leave: it proposes what it would ask for and writes nothing,
- * and has nowhere to keep a request once it's done.
+ * What the stand-in has requested, in memory: by a call's key, as an App's
+ * keys table holds it, and the days so far under each `ref`, which is all
+ * that can change what it would do.
+ */
+const requested = {
+  byKey: new Map<string, { days: number }>(),
+  daysByRef: new Map<string, number>(),
+  /** The keys a `flaky` request has failed for, once each. */
+  failed: new Set<string>(),
+};
+
+const days = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
+
+/**
+ * Asks for Leave: it proposes what it would ask for and writes nothing.
+ * A request with a `ref` counts towards that ref's days, which its summary
+ * and fingerprint then carry, so a journey can put a waiting Proposal out
+ * of date by having another request made under the same ref. One that's
+ * `flaky` fails as an App whose FGA didn't answer the first time it's
+ * done, and works when tried again.
  */
 const requestLeave = defineTool({
   name: "request_leave",
   description: "Asks for Annual leave for the User.",
   kind: "acts",
   action: "Request Leave",
-  input: z.object({ days: z.number().int().min(1) }),
-  output: z.object({ requested: z.boolean() }),
-  async propose({ days }) {
+  input: z.object({
+    days: z.number().int().min(1),
+    ref: z.string().optional(),
+    flaky: z.boolean().optional(),
+  }),
+  output: z.object({ requested: z.boolean(), link: z.string() }),
+  async propose({ days: count, ref }) {
+    const already = ref === undefined ? 0 : (requested.daysByRef.get(ref) ?? 0);
     return {
-      summary: `Annual leave, ${days} ${days === 1 ? "day" : "days"}`,
-      fingerprint: `annual:${days}`,
+      summary: `Annual leave, ${days(count)}${already > 0 ? `, with ${days(already)} already requested` : ""}`,
+      fingerprint: `annual:${count}:${already}`,
     };
   },
-  async do() {
-    return { requested: true };
+  async done(key) {
+    return requested.byKey.has(key) ? made : undefined;
+  },
+  async do({ days: count, ref, flaky }, _context, key) {
+    if (flaky && !requested.failed.has(key)) {
+      requested.failed.add(key);
+      throw new FgaUnavailable();
+    }
+    requested.byKey.set(key, { days: count });
+    if (ref !== undefined) {
+      requested.daysByRef.set(ref, (requested.daysByRef.get(ref) ?? 0) + count);
+    }
+    return made;
   },
 });
+
+/** What a request answers once it's made: there's no page to see it on. */
+const made = { requested: true, link: "/time" };
 
 const tools = toolEndpoints({
   slug: "time",

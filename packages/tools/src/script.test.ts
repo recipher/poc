@@ -32,6 +32,7 @@ const tools = [
       summary: `A wave at ${at}`,
       fingerprint: at,
     }),
+    done: async () => undefined,
     do: async () => ({ waved: true }),
   }),
 ];
@@ -90,6 +91,21 @@ describe("the tool script", () => {
       proposal: { action: "Wave", summary: "A wave at Al", fingerprint: "Al" },
     });
     expect(printed).toMatch(/wave answered 200, what it would do\./);
+  });
+
+  it("proposes, then does it, at --step do", async () => {
+    const { code, printed } = await script([
+      "wave",
+      '{"at":"Al"}',
+      "--step",
+      "do",
+      "--as",
+      "ada@example.com",
+    ]);
+    expect(code).toBe(0);
+    expect(printed).toContain('"summary": "A wave at Al"');
+    expect(printed).toContain('"waved": true');
+    expect(printed).toMatch(/wave answered 200: /);
   });
 
   it("prints the usage for a step that isn't one", async () => {

@@ -25,6 +25,7 @@ const wave = defineTool({
   input: z.object({ at: z.string() }),
   output: z.object({ waved: z.boolean() }),
   propose: async ({ at }) => ({ summary: `A wave at ${at}`, fingerprint: at }),
+  done: async () => undefined,
   do: async () => ({ waved: true }),
 });
 
@@ -48,11 +49,17 @@ describe("toolsAs", () => {
 
   it("runs a Tool that acts at the step given, and refuses it with none", async () => {
     const tools = as({ "app:library": ["can_use_tools"] });
-    expect(await tools.run("wave", { at: "Al" }, "propose")).toEqual({
+    expect(await tools.run("wave", { at: "Al" }, { step: "propose" })).toEqual({
       status: 200,
       proposal: { action: "Wave", summary: "A wave at Al", fingerprint: "Al" },
     });
-    expect(await tools.run("wave", { at: "Al" }, "do")).toMatchObject({
+    expect(
+      await tools.run(
+        "wave",
+        { at: "Al" },
+        { step: "do", key: "k1", fingerprint: "Al" },
+      ),
+    ).toMatchObject({
       status: 200,
       result: { waved: true },
     });
@@ -142,6 +149,18 @@ describe("fakeAppTools", () => {
       await apps.run("library", { name: "wave", input: { at: "Ada" } }, "c"),
     ).toMatchObject({ kind: "refusal", refusal: { reason: "refused" } });
     expect(apps.calls.map(({ step }) => step)).toEqual(["propose", undefined]);
+  });
+
+  it("does it at the do step with the call's key and fingerprint, and not without", async () => {
+    const apps = fakeAppTools({ library: { tools: [wave] } });
+    const call = { name: "wave", input: { at: "Ada" }, step: "do" as const };
+
+    expect(await apps.run("library", call, "c")).toMatchObject({
+      kind: "refusal",
+    });
+    expect(
+      await apps.run("library", { ...call, key: "k", fingerprint: "Ada" }, "c"),
+    ).toEqual({ kind: "result", result: { waved: true } });
   });
 
   it("answers a refusal for input that doesn't fit, and no such Tool for one it lacks", async () => {

@@ -77,6 +77,23 @@ describe("httpAppTools", () => {
     });
   });
 
+  it("sends the do step's key and fingerprint", async () => {
+    const { tools, requests } = setUp(() =>
+      json({ result: { requested: true } }),
+    );
+    const call = {
+      input: { days: 2 },
+      step: "do",
+      key: "01K",
+      fingerprint: "f1",
+    } as const;
+
+    expect(
+      await tools.run("worker", { name: "request_leave", ...call }, "c"),
+    ).toEqual({ kind: "result", result: { requested: true } });
+    expect(JSON.parse(requests[0].init.body as string)).toEqual(call);
+  });
+
   it("reads a proposal missing its action, summary or fingerprint as unreadable", async () => {
     const { tools } = setUp(() =>
       json({ proposal: { action: "Request Leave", summary: "2 days" } }),

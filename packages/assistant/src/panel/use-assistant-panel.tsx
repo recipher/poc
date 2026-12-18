@@ -1,3 +1,4 @@
+import { appLabel } from "@poc/chrome/apps";
 import type { LiveAssistant } from "@poc/chrome/components/assistant-button";
 import {
   useCallback,
@@ -11,7 +12,7 @@ import { lookingIn } from "./app-names.ts";
 import { AssistantPanel } from "./assistant-panel.tsx";
 import { BridgedShellUrl } from "./bridged-shell-url.ts";
 import { Pill } from "./pill.tsx";
-import { proposalHeading } from "./proposal-card.tsx";
+import { failed, proposalHeading, standing } from "./proposal-card.tsx";
 import {
   forgetAssistant,
   readStoredPanel,
@@ -60,10 +61,12 @@ export function useAssistantPanel(
     replying,
     looking,
     waiting,
+    outcome,
     refusal,
     send,
     stop,
     cancelProposal,
+    confirmProposal,
     tryAgain,
     open: openConversation,
     startNew,
@@ -71,6 +74,12 @@ export function useAssistantPanel(
   } = useConversation();
   const { list, drop } = useConversationList(open, replying);
   const read = useCallback(() => readWhere(current), [current]);
+  /** The Proposal whose App is being asked right now, if one is. */
+  const asking = conversation.messages.flatMap((message) =>
+    message.role === "assistant" && message.proposal?.state === "asking"
+      ? [message.proposal]
+      : [],
+  )[0];
 
   // Given back once hydrated, so the server's render (closed) matches. The
   // panel is stored only once it's been given back to `userSub`.
@@ -132,6 +141,7 @@ export function useAssistantPanel(
             onStop={() => void stop()}
             onTryAgain={(replyKey) => void tryAgain(replyKey)}
             onCancelProposal={(proposalId) => void cancelProposal(proposalId)}
+            onConfirmProposal={(proposal) => void confirmProposal(proposal)}
             onOpen={({ id, title }) => void openConversation(id, title)}
             onNew={startNew}
             onDelete={async (id) => {
@@ -143,14 +153,25 @@ export function useAssistantPanel(
             onClose={() => setShown("closed")}
           />
           {/* The one polite live region: outside the panel, which is hidden
-              while minimised, so a lookup or a Proposal is announced then
-              too. */}
+              while minimised, so a lookup, a Proposal or what its Confirm
+              came to is announced then too. */}
           <p aria-live="polite" className="sr-only">
             {replying && looking
               ? lookingIn(looking)
               : waiting
                 ? `The Assistant asks you to confirm: ${proposalHeading(waiting)}. ${waiting.summary}. Nothing happens until you confirm.`
-                : ""}
+                : asking
+                  ? `Asking ${appLabel(asking.app)}…`
+                  : outcome && !failed(outcome)
+                    ? `${proposalHeading(outcome)}. ${standing(outcome)} ${outcome.summary}.`
+                    : ""}
+          </p>
+          {/* A Confirm that came to nothing, or to nobody knowing, is an
+              alert. */}
+          <p role="alert" className="sr-only">
+            {outcome && failed(outcome)
+              ? `${proposalHeading(outcome)}. ${standing(outcome)}`
+              : ""}
           </p>
           {shown === "minimised" && (
             <Pill
