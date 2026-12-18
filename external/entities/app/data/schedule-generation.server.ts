@@ -1,5 +1,5 @@
-// Generating a Pay group's Schedules: a Generation, and a Draft for each
-// period that needs one (ADR 0057).
+// Generating a Cycle's Schedules: a Generation, and a Draft for each
+// period that needs one (ADRs 0057 and 0089).
 import { newId, type Author, type Result } from "@poc/db";
 import type { Kysely } from "kysely";
 
@@ -9,6 +9,7 @@ import {
   schedulablePayPeriods,
   todayInUtc,
 } from "../lib/schedules/pay-periods.ts";
+import type { CycleKey } from "../lib/schedules/schedule-keys.ts";
 import {
   calculateSchedule,
   sameSchedule,
@@ -60,15 +61,16 @@ export interface UnmadePeriod {
 }
 
 /**
- * The Pay periods a Generation of the Pay group `payGroupId` would skip
+ * The Pay periods a Generation of the Cycle `cycle` would skip
  * now, of those it may have Schedules for (from the one containing today,
  * UTC), each with why, by the same calculation as generating: none for an
  * unknown id, or one with no Milestone set.
  */
 export async function unmadePeriods(
   db: Kysely<DB>,
-  payGroupId: string,
+  cycle: CycleKey,
 ): Promise<UnmadePeriod[]> {
+  const { payGroupId } = cycle;
   if (!ulid.test(payGroupId)) return [];
   const structure = await db
     .selectFrom("payGroups")
@@ -78,7 +80,7 @@ export async function unmadePeriods(
   if (!structure) return [];
   const periods = schedulablePayPeriods(structure, todayInUtc());
   if (periods.length === 0) return [];
-  const loaded = await loadScheduleInputs(db, payGroupId, {
+  const loaded = await loadScheduleInputs(db, cycle, {
     from: periods[0]!.first,
     to: periods.at(-1)!.last,
   });
@@ -93,10 +95,10 @@ export async function unmadePeriods(
 }
 
 /**
- * Generates the Pay group `payGroupId`'s Schedules for the Pay periods
- * whose first days are `from` to `to`, by `author`, in one transaction,
- * once it holds the Pay group's row lock, so two Generations for one Pay
- * group run one after the other. Each period is calculated afresh: one
+ * Generates the Cycle `cycle`'s Schedules for the Pay periods whose first
+ * days are `from` to `to`, by `author`, in one transaction, once it holds
+ * its Pay group's row lock, so two Generations for one Pay group run one
+ * after the other. Each period is calculated afresh: one
  * that can't be made is `skipped`, with its reasons, its Draft left as it
  * was; one that matches its Live Schedule is `unchanged`, any Draft of it
  * discarded (a `discarded` Change, "Matched Live"); one that matches its
@@ -110,9 +112,10 @@ export async function unmadePeriods(
 export async function generateSchedules(
   db: Kysely<DB>,
   author: Author,
-  payGroupId: string,
+  cycle: CycleKey,
   { from, to }: { from: string; to: string },
 ): Promise<GenerateSchedulesResult> {
+  const { payGroupId } = cycle;
   if (!ulid.test(payGroupId)) return { ok: false, failure: "notFound" };
   return inTransaction(db, async (trx) => {
     const refused = await lockPayGroupSchedules(trx, payGroupId);
@@ -132,7 +135,7 @@ export async function generateSchedules(
     ) {
       return { ok: false, failure: "outOfRange" };
     }
-    const loaded = await loadScheduleInputs(trx, payGroupId, {
+    const loaded = await loadScheduleInputs(trx, cycle, {
       from,
       to: periods.at(-1)!.last,
     });
@@ -140,8 +143,8 @@ export async function generateSchedules(
     if (!input) return { ok: false, failure: "noMilestoneSet" };
 
     const [drafts, lives] = await Promise.all([
-      storedSchedules(trx, payGroupId, "draft", { from, to }),
-      storedSchedules(trx, payGroupId, "live", { from, to }),
+      storedSchedules(trx, cycle, "draft", { from, to }),
+      storedSchedules(trx, cycle, "live", { from, to }),
     ]);
     const plans = periods.map((period) => {
       const outcome = calculateSchedule(input, period);
@@ -192,7 +195,7 @@ export async function generateSchedules(
       .executeTakeFirstOrThrow();
 
     for (const { outcome, schedule, draft } of plans) {
-      const change = { payGroupId, first: outcome.first, by: author };
+      const key = { cycle, first: outcome.first };
       switch (outcome.kind) {
         case "kept":
           await trx
@@ -206,11 +209,10 @@ export async function generateSchedules(
             await discardDrafts(
               trx,
               author,
-              payGroupId,
               [
                 {
                   id: draft.id,
-                  first: outcome.first,
+                  key,
                   dates: changeDatesOf(draft.schedule),
                 },
               ],
@@ -225,9 +227,10 @@ export async function generateSchedules(
               .where("id", "=", draft.id)
               .execute();
           }
-          await insertDraft(trx, payGroupId, generation.id, input, schedule!);
+          await insertDraft(trx, cycle, generation.id, input, schedule!);
           await addScheduleChange(trx, {
-            ...change,
+            key,
+            by: author,
             kind: "generated",
             before: draft ? changeDatesOf(draft.schedule) : null,
             after: changeDatesOf(schedule!),

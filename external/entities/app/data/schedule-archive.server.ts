@@ -4,6 +4,8 @@ import type { Author } from "@poc/db";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { regularCycleOf } from "../lib/schedules/schedule-keys.ts";
+
 import {
   discardEveryDraft,
   discardReasons,
@@ -35,7 +37,7 @@ export async function discardDraftsOnArchive(
     await discardEveryDraft(
       trx,
       author,
-      id,
+      regularCycleOf(id),
       legalEntity
         ? discardReasons.legalEntityArchived
         : discardReasons.payGroupArchived,

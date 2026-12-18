@@ -17,6 +17,7 @@ import {
   receiveAccount,
 } from "../test/schedules.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The cases add Legal Entities, generate their Schedules, then change what
 // they were made from, discard or approve them, so they get their own
@@ -74,7 +75,7 @@ async function threeDrafts(country: Country, operationsTeamId?: string) {
     operationsTeamId,
   });
   await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
-  await data.generateSchedules(added.payGroupId, {
+  await data.generateSchedules(regularCycleOf(added.payGroupId), {
     from: "2026-12-01",
     to: "2027-02-01",
   });
@@ -173,7 +174,7 @@ describe("Out of date Drafts of a Pay group operated by an Operations team", () 
       await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
     }
     await fundingByOperationsTeam(data, added.milestoneSetId);
-    await data.generateSchedules(added.payGroupId, {
+    await data.generateSchedules(regularCycleOf(added.payGroupId), {
       from: "2026-12-01",
       to: "2026-12-01",
     });
@@ -181,7 +182,7 @@ describe("Out of date Drafts of a Pay group operated by an Operations team", () 
       added.payGroupId,
       Object.values(await draftIds(added.payGroupId)),
     );
-    await data.generateSchedules(added.payGroupId, {
+    await data.generateSchedules(regularCycleOf(added.payGroupId), {
       from: "2027-01-01",
       to: "2027-02-01",
     });
@@ -345,7 +346,7 @@ describe("Out of date Drafts, as an Account's Closures and Worked Holidays chang
       "AL",
     );
     await holdCountryYears(owner, "AL", { 2026: {}, 2027: {} });
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-02-01",
     });
@@ -458,16 +459,16 @@ describe("discardSchedules", () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "NO");
     await holdCountryYears(owner, "NO", { 2026: {}, 2027: {} });
     const range = { from: "2026-12-01", to: "2026-12-01" };
-    await data.generateSchedules(payGroupId, range);
+    await data.generateSchedules(regularCycleOf(payGroupId), range);
     await data.approveSchedules(
       payGroupId,
       Object.values(await draftIds(payGroupId)),
     );
     await holdCountryYears(owner, "NO", { 2026: { Nyttår: "2026-12-31" } }, 2);
-    await data.generateSchedules(payGroupId, range);
+    await data.generateSchedules(regularCycleOf(payGroupId), range);
     await holdCountryYears(owner, "NO", { 2026: {} }, 3);
 
-    await asBob.generateSchedules(payGroupId, range);
+    await asBob.generateSchedules(regularCycleOf(payGroupId), range);
 
     const [latest, ...earlier] = await changesOf(payGroupId, "2026-12-01");
     expect(latest).toEqual(

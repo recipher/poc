@@ -11,6 +11,7 @@ import { createEntitiesData } from "../data/legal-entities.server";
 import { renderAt } from "../test/render";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { acme, brightside, workerFixtures } from "../test/workers";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // An Account's Owner and Payroll managers see, in the Schedules list, the
 // Internal Pay groups their EOR workers are in, and open their Live
@@ -143,7 +144,7 @@ async function liveAndDraft(country: Country) {
     country,
   );
   await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
-  await data.generateSchedules(payGroupId, {
+  await data.generateSchedules(regularCycleOf(payGroupId), {
     from: "2026-12-01",
     to: "2027-01-01",
   });
