@@ -1,6 +1,6 @@
 import type { IssuedCredential } from "@poc/auth/react-router.server";
 import { listedTool } from "@poc/tools";
-import type { AppTools, ToolsListed } from "@poc/tools/client";
+import type { AppTools, NotAnswered, ToolsListed } from "@poc/tools/client";
 
 import type { ModelTool } from "./model.ts";
 
@@ -93,6 +93,29 @@ function offered(
   return tools;
 }
 
+/** Why an App gave neither a result nor a refusal, as a log names it. */
+export const loggedAs = (not: NotAnswered): string =>
+  not.kind === "unavailable" ? `unavailable: ${not.why}` : not.kind;
+
+/**
+ * What the Shell logs for a list of Tools an App didn't give: the App, the
+ * `sub` of the User whose reply asked, how long the App was waited for in
+ * ms, and what became of it: `limit` for one given up on at
+ * {@link toolListLimitMs}, `not-permitted` (a 403), `credential` (a 401),
+ * or `unavailable: …` by how it failed. Never the credential.
+ */
+export interface ToolListLog {
+  app: string;
+  sub: string;
+  ms: number;
+  outcome: string;
+}
+
+/** Logs one list of Tools that didn't come, as a line of JSON, a warning. */
+function logToolList(entry: ToolListLog): void {
+  console.warn(JSON.stringify({ log: "tool-list", ...entry }));
+}
+
 export interface ToolGathererOptions {
   /** The Apps that offer Tools, by slug, in the order they're offered. */
   apps: readonly string[];
@@ -108,6 +131,12 @@ export interface ToolGathererOptions {
   limitMs?: number;
   /** Told of each Tool dropped, and of an App that couldn't be asked. */
   log?: (message: string) => void;
+  /**
+   * Told of each list an App was asked for and didn't give: given up on,
+   * refused or failed. A list that came, Maintenance and an App serving no
+   * Tools are told to nobody. A warning line of JSON by default.
+   */
+  logUnlisted?: (entry: ToolListLog) => void;
 }
 
 /**
@@ -128,8 +157,10 @@ export interface ToolGatherer {
    * refuses the User whose credential asked, not the list every User
    * shares: what's known of it stays as it was, and that User's reply is
    * told (`noAccess`) if it's still waiting, and offered none of its Tools.
+   *
+   * `userSub` is that User's, for the log of a list that doesn't come.
    */
-  gather(credentialFor: CredentialFor): Promise<GatheredTools>;
+  gather(credentialFor: CredentialFor, userSub: string): Promise<GatheredTools>;
   /**
    * Has the App `app` asked again for the next reply, keeping its last
    * known list meanwhile: for a call to a Tool that has gone.
@@ -155,6 +186,7 @@ export function toolGatherer({
   waitMs = toolListWaitMs,
   limitMs = toolListLimitMs,
   log = (message) => console.warn(message),
+  logUnlisted = logToolList,
 }: ToolGathererOptions): ToolGatherer {
   /** Each App's last known list, and when it was listed. */
   const known = new Map<string, { tools: OfferedTool[]; listed: number }>();
@@ -183,6 +215,8 @@ export function toolGatherer({
    * `credentialFor`'s unless one is running. It outlives the reply that
    * began it, to `limitMs` at most, and keeps what the App answers within
    * that. It never rejects: an App that couldn't be asked answers nothing.
+   * A list that doesn't come is logged once, under `userSub`, whose
+   * credential asked.
    *
    * A request older than `limitMs` by the clock is one whose own timer
    * hasn't run, the server having been frozen meanwhile: it's given up on
@@ -191,6 +225,7 @@ export function toolGatherer({
   function ask(
     app: string,
     credentialFor: CredentialFor,
+    userSub: string,
   ): { answered: Asking["answered"]; begun: boolean } {
     const running = asking.get(app);
     const overdue = (since: number) => now().getTime() - since >= limitMs;
@@ -208,7 +243,24 @@ export function toolGatherer({
       const issued = await credentialFor(app);
       if (issued.kind !== "credential") return undefined;
       const listed = await client.list(app, issued.credential, givenUp.signal);
-      if (givenUp.signal.aborted || overdue(since)) return undefined;
+      const unlisted = (outcome: string) =>
+        logUnlisted({
+          app,
+          sub: userSub,
+          ms: now().getTime() - since,
+          outcome,
+        });
+      if (givenUp.signal.aborted || overdue(since)) {
+        unlisted("limit");
+        return undefined;
+      }
+      if (
+        listed.kind === "not-permitted" ||
+        listed.kind === "credential" ||
+        listed.kind === "unavailable"
+      ) {
+        unlisted(loggedAs(listed));
+      }
       keep(app, listed);
       return listed;
     })()
@@ -227,7 +279,7 @@ export function toolGatherer({
   }
 
   return {
-    async gather(credentialFor) {
+    async gather(credentialFor, userSub) {
       const stale = apps.filter((app) => {
         const list = known.get(app);
         return !list || now().getTime() - list.listed >= cacheMs;
@@ -236,7 +288,7 @@ export function toolGatherer({
       if (stale.length > 0) {
         const asked = Promise.all(
           stale.map(async (app) => {
-            const { answered, begun } = ask(app, credentialFor);
+            const { answered, begun } = ask(app, credentialFor, userSub);
             const listed = await answered;
             // A 403 is the answer to the User whose credential asked.
             if (begun && listed?.kind === "not-permitted") noAccess.add(app);

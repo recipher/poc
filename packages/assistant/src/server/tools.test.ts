@@ -1,11 +1,16 @@
 import type { IssuedCredential } from "@poc/auth/react-router.server";
 import { defineTool } from "@poc/tools";
-import type { AppTools, ToolsListed } from "@poc/tools/client";
+import type { AppTools, NotAnswered, ToolsListed } from "@poc/tools/client";
 import { fakeAppTools } from "@poc/tools/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
-import { toolGatherer, toolListLimitMs, toolListWaitMs } from "./tools.ts";
+import {
+  toolGatherer,
+  type ToolListLog,
+  toolListLimitMs,
+  toolListWaitMs,
+} from "./tools.ts";
 
 // A listing that outlasts a reply's wait: the reply goes without it, and
 // the listing runs on for the replies after. The clock is Vitest's, and
@@ -55,16 +60,19 @@ function listingAfter(client: AppTools, ms: number): AppTools {
 function setUp({ listingTakesMs = 0 }: { listingTakesMs?: number } = {}) {
   const client = fakeAppTools({ account: accountApp });
   const logged: string[] = [];
+  const unlisted: ToolListLog[] = [];
   const gatherer = toolGatherer({
     apps: ["account"],
     client: listingTakesMs > 0 ? listingAfter(client, listingTakesMs) : client,
     log: (message) => logged.push(message),
+    logUnlisted: (entry) => unlisted.push(entry),
   });
-  /** A reply's gathering, begun now. */
-  const gather = (credentialFor = bob) => gatherer.gather(credentialFor);
+  /** A reply's gathering, begun now, by default Bob's. */
+  const gather = (credentialFor = bob, userSub = "auth0|bob") =>
+    gatherer.gather(credentialFor, userSub);
   const names = async (credentialFor = bob) =>
     (await gather(credentialFor)).tools.map(({ name }) => name);
-  return { client, gatherer, gather, names, logged };
+  return { client, gatherer, gather, names, logged, unlisted };
 }
 
 beforeEach(() => {
@@ -232,11 +240,71 @@ describe("an App that can't be asked for its list of Tools", () => {
 
     const gathered = await gatherer.gather(async () => {
       throw new Error("no key");
-    });
+    }, "auth0|bob");
 
     expect(gathered).toMatchObject({ tools: [], leftOut: ["account"] });
     expect(logged).toEqual([
       "The Assistant couldn't ask account for its Tools: Error: no key",
     ]);
+  });
+});
+
+describe("the log of a list of Tools an App didn't give", () => {
+  it("holds the App, the User and how long it was waited for, for one given up on at the limit", async () => {
+    const { client, gather, unlisted } = setUp();
+    client.answer("account", "never");
+
+    void gather();
+    await vi.advanceTimersByTimeAsync(toolListLimitMs - 1);
+    expect(unlisted).toEqual([]);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(unlisted).toEqual([
+      { app: "account", sub: "auth0|bob", ms: 20_000, outcome: "limit" },
+    ]);
+  });
+
+  it.each<[NotAnswered, string]>([
+    [{ kind: "not-permitted" }, "not-permitted"],
+    [{ kind: "credential" }, "credential"],
+    [
+      { kind: "unavailable", why: "status", status: 500 },
+      "unavailable: status",
+    ],
+    [{ kind: "unavailable", why: "network" }, "unavailable: network"],
+  ])(
+    "names one refused or failed by how, once, for the User whose reply asked",
+    async (as, outcome) => {
+      const { client, gather, unlisted } = setUp({ listingTakesMs: 2_000 });
+      client.answer("account", as);
+
+      const bobs = gather();
+      await vi.advanceTimersByTimeAsync(1_000);
+      // Waiting on Bob's request: nothing more is asked or logged.
+      const carols = gather(carol, "auth0|carol");
+      await vi.advanceTimersByTimeAsync(1_000);
+      await Promise.all([bobs, carols]);
+
+      expect(unlisted).toEqual([
+        { app: "account", sub: "auth0|bob", ms: 2_000, outcome },
+      ]);
+    },
+  );
+
+  it("holds nothing for a list that came, late or not, for an App in Maintenance, or for one that serves no Tools", async () => {
+    const { client, gather, unlisted } = setUp({ listingTakesMs: 5_000 });
+
+    for (const as of [
+      undefined,
+      { kind: "maintenance" },
+      { kind: "no-such-tool" },
+    ] satisfies (NotAnswered | undefined)[]) {
+      client.answer("account", as);
+      void gather();
+      await vi.advanceTimersByTimeAsync(10 * 60 * 1000);
+    }
+
+    expect(client.lists).toHaveLength(3);
+    expect(unlisted).toEqual([]);
   });
 });

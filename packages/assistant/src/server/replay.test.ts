@@ -118,7 +118,7 @@ function setUp({
     shellUrl,
     stopCheckEveryMs: 20,
     timeoutMs,
-    tools: { apps: ["worker", "account"], client },
+    tools: { apps: ["worker", "account"], client, logUnlisted: () => {} },
     logToolCall: () => {},
   });
   /** Bob's message, replied to its end: the Conversation's id. */

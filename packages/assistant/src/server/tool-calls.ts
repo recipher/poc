@@ -14,6 +14,7 @@ import type { ModelToolCall, ModelToolResult } from "./model.ts";
 import type { ConversationStore, StoredToolCall } from "./store.ts";
 import {
   type CredentialFor,
+  loggedAs,
   offeredName,
   type OfferedTool,
   type ToolGatherer,
@@ -210,9 +211,7 @@ const tooMuch =
 /** A call's outcome as the log names it. */
 function loggedOutcome(outcome: ToolOutcome): string {
   if (outcome.kind === "refusal") return outcome.refusal.reason;
-  return outcome.kind === "unavailable"
-    ? `unavailable: ${outcome.why}`
-    : outcome.kind;
+  return outcome.kind === "result" ? outcome.kind : loggedAs(outcome);
 }
 
 /**

@@ -428,7 +428,7 @@ export function repliesAction({
     };
     try {
       await sendLinks();
-      const gathered = await gather(credential);
+      const gathered = await gather(credential, userSub);
       if (gathered === "sign in again") {
         fixed = true;
         text = signInAgainReply;
@@ -672,11 +672,14 @@ export function repliesAction({
    */
   async function gather(
     credential: CredentialFor,
+    userSub: string,
   ): Promise<GatheredTools | "sign in again"> {
     const none: GatheredTools = { tools: [], leftOut: [] };
     if (!tools || !gatherer || tools.apps.length === 0) return none;
     const issued = await credential(tools.apps[0]);
-    if (issued.kind === "credential") return gatherer.gather(credential);
+    if (issued.kind === "credential") {
+      return gatherer.gather(credential, userSub);
+    }
     return issued.reason === "no-id-token" ? "sign in again" : none;
   }
 

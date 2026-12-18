@@ -21,6 +21,7 @@ import type { Turn } from "./model.ts";
 import { defaultLimits } from "./limits.ts";
 import { repliesAction } from "./replies.ts";
 import type { AssistantMessage } from "./store.ts";
+import type { ToolListLog } from "./tools.ts";
 
 // What a reply comes to when an App is slow, down, in Maintenance or
 // refuses: the scripted fake model asks for Tools, and `@poc/tools`'
@@ -124,6 +125,7 @@ function setUp({
   const model = fakeModel(steps && { reply: steps });
   const client = fakeAppTools({ worker: workerApp, account: accountApp });
   const logged: Logged[] = [];
+  const unlisted: ToolListLog[] = [];
   const options = { store, limits: defaultLimits, now, shellUrl };
   const action = repliesAction({
     ...options,
@@ -133,6 +135,7 @@ function setUp({
       client,
       waitMs: listWaitMs,
       log: () => {},
+      logUnlisted: (entry) => unlisted.push(entry),
     },
     toolCallWaitMs,
     logToolCall: (entry, level) => logged.push({ ...entry, level }),
@@ -181,7 +184,7 @@ function setUp({
     model.requests[index].turns
       .at(-1)!
       .toolResults!.map(({ content }) => content);
-  return { ask, tryAgain, load, model, client, logged, toldBefore };
+  return { ask, tryAgain, load, model, client, logged, unlisted, toldBefore };
 }
 
 const down: NotAnswered = { kind: "unavailable", why: "status", status: 500 };
@@ -810,6 +813,24 @@ describe("the log of a call that wasn't answered", () => {
       ["worker", "unavailable: timeout", "warn"],
     ]);
     expect(logged[1].ms).toBeGreaterThanOrEqual(25);
+  });
+});
+
+describe("the log of a list of Tools an App didn't give a reply", () => {
+  it("holds the App, the reply's User and why, and nothing for an App that listed its Tools", async () => {
+    const { ask, client, unlisted } = setUp({ steps: ["Hello."] });
+    client.answer("account", { kind: "not-permitted" });
+
+    await ask("Hello");
+
+    expect(unlisted).toEqual([
+      {
+        app: "account",
+        sub: bob.id,
+        ms: expect.any(Number),
+        outcome: "not-permitted",
+      },
+    ]);
   });
 });
 
