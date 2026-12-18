@@ -9,7 +9,7 @@ Personal stages, Isolation and e2e use OpenFGA in Docker ([0039](./0039-qa-and-p
 1. finds the `dev` and `e2e` stores by name, or creates them;
 2. writes the model if it changed;
 3. writes the fixed tuples;
-4. makes Administrators of the emails in `.env`'s `POC_ADMINISTRATORS`, and removes any Administrator no longer listed (the `dev` store only);
+4. makes Administrators of the emails in `.env`'s `POC_ADMINISTRATORS`, and removes any Administrator no longer listed (the `dev` store only, and only where `POC_ADMINISTRATORS` is set, even if empty: a checkout without it, such as a second worktree, leaves the Administrators alone);
 5. writes the store ids and model id to a gitignored `.fga-keys.json`.
 
 `sst dev`, and through it Isolation's `sst shell`, builds the `Fga` link from that file. Without the file, it stops, saying to run `npm run fga:dev`. Holidays' own `sst.config.ts` reads the same file at the repo root, so in Shell mode it asks the Shell's `dev` store.

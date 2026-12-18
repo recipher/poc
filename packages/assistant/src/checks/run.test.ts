@@ -327,6 +327,71 @@ describe("runChecks", () => {
     expect(turns[4].text).toContain("Where did that come from?");
   });
 
+  it("replays an earlier lookup its App refused the User as the model was told it then, beside one that got a result", async () => {
+    const model = fakeModel({ reply: "From Worker." });
+    await check(
+      [
+        {
+          ...brightside,
+          message: "And in the UK?",
+          earlier: [
+            {
+              user: "Is anyone called Zed at Acme?",
+              assistant:
+                "I can't check Acme: you don't have access to Account.",
+              lookups: [
+                {
+                  tool: "worker_find_workers",
+                  input: { query: "Zed" },
+                  example: "none",
+                },
+                {
+                  tool: "account_find_accounts",
+                  input: { query: "Acme" },
+                  noAccess: true,
+                },
+              ],
+            },
+          ],
+          judge: {},
+        },
+      ],
+      [{ name: "haiku", model }],
+      { runs: 1 },
+    );
+    const { turns } = model.requests[0];
+    expect(turns[1].toolCalls?.map(({ name }) => name)).toEqual([
+      "worker_find_workers",
+      "account_find_accounts",
+    ]);
+    expect(turns[2].toolResults?.map(({ content }) => content)).toEqual([
+      { result: { total: 0, workers: [] } },
+      { error: "The User doesn't have access to Account." },
+    ]);
+  });
+
+  it("refuses a call whose input doesn't fit the Tool's committed schema, as its App would, whatever the case answers", async () => {
+    const model = fakeModel({
+      reply: [
+        [{ name: "worker_find_workers", input: { query: 5 } }],
+        ([refused]) => JSON.stringify(refused.content),
+      ],
+    });
+    const report = await check(
+      [{ ...brightside, judge: {} }],
+      [{ name: "haiku", model }],
+      { runs: 1 },
+    );
+    expect(JSON.parse(report.runs[0].text)).toEqual({
+      refusal: {
+        reason: "invalid_input",
+        message: expect.stringMatching(
+          /^The input doesn't fit: .*expected string[^]*query/,
+        ),
+      },
+    });
+  });
+
   it("answers a Tool as the case writes it: an App that doesn't answer, or a result worked out from the call's input", async () => {
     const model = fakeModel({
       reply: [

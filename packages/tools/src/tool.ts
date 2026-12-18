@@ -124,6 +124,17 @@ export type Called =
   | { kind: "no-such-tool" };
 
 /**
+ * The refusal for input that doesn't fit a Tool's schema, saying which
+ * fields and why, for the model to correct.
+ */
+export function invalidInput(error: z.ZodError): Refusal {
+  return {
+    reason: "invalid_input",
+    message: `The input doesn't fit: ${z.prettifyError(error)}`,
+  };
+}
+
+/**
  * Runs the Tool `name` of `tools` with `input`, in `context`: checks the
  * input against the Tool's schema, runs it, and strips its result to its
  * declared output. A result that doesn't fit its output throws, so nothing
@@ -149,13 +160,7 @@ export async function callTool<Context>(
   }
   const parsed = tool.input.safeParse(input ?? {});
   if (!parsed.success) {
-    return {
-      kind: "refusal",
-      refusal: {
-        reason: "invalid_input",
-        message: `The input doesn't fit: ${z.prettifyError(parsed.error)}`,
-      },
-    };
+    return { kind: "refusal", refusal: invalidInput(parsed.error) };
   }
   const returned = await tool.run(parsed.data, context);
   if (returned instanceof ToolRefusal) {

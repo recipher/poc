@@ -12,7 +12,7 @@ import { costOf } from "../server/limits.ts";
 import { addressOf } from "../server/links.ts";
 import type { Model, ModelToolCall, Turn } from "../server/model.ts";
 import { repliesAction } from "../server/replies.ts";
-import type { ConversationStore } from "../server/store.ts";
+import type { ConversationStore, StoredToolCall } from "../server/store.ts";
 import { type EndReason, parseReplyEvents } from "../sse.ts";
 import type { Committed } from "./apps.ts";
 import { type Case, type Exchange, isHostile } from "./case.ts";
@@ -173,7 +173,12 @@ function caseProblems(check: Case, committed: Committed): string[] {
       tool,
       example: typeof answer === "string" ? answer : undefined,
     })),
-    ...(check.earlier ?? []).flatMap(({ lookups = [] }) => lookups),
+    ...(check.earlier ?? []).flatMap(({ lookups = [] }) =>
+      lookups.map((lookup) => ({
+        tool: lookup.tool,
+        example: "example" in lookup ? lookup.example : undefined,
+      })),
+    ),
   ];
   return named.flatMap(({ tool, example }) => {
     const found = toolOf(committed, tool);
@@ -317,8 +322,8 @@ async function began(
       timeZone: "UTC",
     });
     const replyId = newId();
-    const calls = lookups.map(({ tool, input, example }) => {
-      const { app, tool: name } = toolOf(committed, tool)!;
+    const calls = lookups.map((lookup): StoredToolCall => {
+      const { app, tool: name } = toolOf(committed, lookup.tool)!;
       const callId = newId();
       return {
         id: callId,
@@ -327,11 +332,16 @@ async function began(
         callId,
         app,
         tool: name,
-        input,
-        answer: { result: committed[app].examples[name][example] },
+        input: lookup.input,
+        answer:
+          "example" in lookup
+            ? { result: committed[app].examples[name][lookup.example] }
+            : { unanswered: "not-permitted" },
         fetched: created,
       };
     });
+    // A reply's Apps are those that answered: one that refused the User isn't.
+    const answered = calls.filter(({ answer }) => "result" in answer);
     await store.addMessage(user.id, id, {
       id: replyId,
       role: "assistant",
@@ -341,8 +351,8 @@ async function began(
       usage: none,
       lastCallInput: 0,
       endReason: "complete",
-      ...(calls.length > 0 && {
-        apps: [...new Set(calls.map(({ app }) => app))],
+      ...(answered.length > 0 && {
+        apps: [...new Set(answered.map(({ app }) => app))],
       }),
     });
     for (const call of calls) await store.addToolCall(id, call);
