@@ -105,7 +105,7 @@ export const getAccount = defineTool({
       ),
       workedHolidays: listed(
         holidays.days
-          .flatMap((day) =>
+          .flatMap((day): { date: string; holiday: string | null }[] =>
             day.kind === "workedHoliday"
               ? [{ date: day.date, holiday: null }]
               : day.kind === "holiday" && day.worked
