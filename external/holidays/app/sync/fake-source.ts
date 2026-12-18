@@ -7,10 +7,15 @@ import {
 
 /**
  * The fake's Countries: the United Kingdom with its four Regions, the
- * United States with two of its states, France with none, and HolidayAPI's
- * own `UN` and `XK`, which Sync ignores. Invented, never recorded.
+ * United States with two of its states, France and Colombia with none, and
+ * HolidayAPI's own `UN` and `XK`, which Sync ignores. Invented, never
+ * recorded.
  */
 export const fakeCountries: SourceCountry[] = [
+  {
+    country: "CO",
+    regions: [],
+  },
   {
     country: "FR",
     regions: [],
@@ -39,7 +44,10 @@ export const fakeCountries: SourceCountry[] = [
  * The fake's Holidays, by year: Easter Monday in England and Wales (a
  * grouping), two "Washington's Birthday"s, Observed dates (one the date
  * itself), a one-off Holiday in 2026, and France listed in 2026 and not
- * 2027. Invented, never recorded.
+ * 2027. Invented, never recorded, but for Colombia's, which are its real
+ * Holidays of both years, worked out from its law and never recorded
+ * either: one its law moves to the following Monday has that Monday as its
+ * Observed date.
  */
 export const fakeHolidays: Record<number, SourceHoliday[]> = {
   2026: [
@@ -62,6 +70,40 @@ export const fakeHolidays: Record<number, SourceHoliday[]> = {
       observed: "2026-07-03",
     }),
     fr("bastille-day", "Bastille Day", "2026-07-14"),
+    co("new-year", "New Year's Day", "2026-01-01"),
+    co("epiphany", "Epiphany", "2026-01-06", { observed: "2026-01-12" }),
+    co("saint-joseph", "Saint Joseph's Day", "2026-03-19", {
+      observed: "2026-03-23",
+    }),
+    co("maundy-thursday", "Maundy Thursday", "2026-04-02"),
+    co("good-friday", "Good Friday", "2026-04-03"),
+    co("labour-day", "Labour Day", "2026-05-01"),
+    co("ascension", "Ascension Day", "2026-05-14", { observed: "2026-05-18" }),
+    co("corpus-christi", "Corpus Christi", "2026-06-04", {
+      observed: "2026-06-08",
+    }),
+    co("sacred-heart", "Sacred Heart", "2026-06-12", {
+      observed: "2026-06-15",
+    }),
+    co(
+      "saint-peter-and-saint-paul",
+      "Saint Peter and Saint Paul",
+      "2026-06-29",
+    ),
+    co("independence-day", "Independence Day", "2026-07-20"),
+    co("battle-of-boyaca", "Battle of Boyacá", "2026-08-07"),
+    co("assumption", "Assumption of Mary", "2026-08-15", {
+      observed: "2026-08-17",
+    }),
+    co("columbus-day", "Columbus Day", "2026-10-12"),
+    co("all-saints", "All Saints' Day", "2026-11-01", {
+      observed: "2026-11-02",
+    }),
+    co("independence-of-cartagena", "Independence of Cartagena", "2026-11-11", {
+      observed: "2026-11-16",
+    }),
+    co("immaculate-conception", "Immaculate Conception", "2026-12-08"),
+    co("christmas-day", "Christmas Day", "2026-12-25"),
     {
       uuid: "un-day",
       country: "UN",
@@ -90,6 +132,43 @@ export const fakeHolidays: Record<number, SourceHoliday[]> = {
     us("independence-day", "Independence Day", "2027-07-04", {
       observed: "2027-07-05",
     }),
+    co("new-year", "New Year's Day", "2027-01-01"),
+    co("epiphany", "Epiphany", "2027-01-06", { observed: "2027-01-11" }),
+    co("saint-joseph", "Saint Joseph's Day", "2027-03-19", {
+      observed: "2027-03-22",
+    }),
+    co("maundy-thursday", "Maundy Thursday", "2027-03-25"),
+    co("good-friday", "Good Friday", "2027-03-26"),
+    co("labour-day", "Labour Day", "2027-05-01"),
+    co("ascension", "Ascension Day", "2027-05-06", { observed: "2027-05-10" }),
+    co("corpus-christi", "Corpus Christi", "2027-05-27", {
+      observed: "2027-05-31",
+    }),
+    co("sacred-heart", "Sacred Heart", "2027-06-04", {
+      observed: "2027-06-07",
+    }),
+    co(
+      "saint-peter-and-saint-paul",
+      "Saint Peter and Saint Paul",
+      "2027-06-29",
+      {
+        observed: "2027-07-05",
+      },
+    ),
+    co("independence-day", "Independence Day", "2027-07-20"),
+    co("battle-of-boyaca", "Battle of Boyacá", "2027-08-07"),
+    co("assumption", "Assumption of Mary", "2027-08-15", {
+      observed: "2027-08-16",
+    }),
+    co("columbus-day", "Columbus Day", "2027-10-12", {
+      observed: "2027-10-18",
+    }),
+    co("all-saints", "All Saints' Day", "2027-11-01"),
+    co("independence-of-cartagena", "Independence of Cartagena", "2027-11-11", {
+      observed: "2027-11-15",
+    }),
+    co("immaculate-conception", "Immaculate Conception", "2027-12-08"),
+    co("christmas-day", "Christmas Day", "2027-12-25"),
   ],
 };
 
@@ -116,6 +195,10 @@ function gb(...args: Tail<Parameters<typeof holiday>>) {
 
 function us(...args: Tail<Parameters<typeof holiday>>) {
   return holiday("US", ...args);
+}
+
+function co(...args: Tail<Parameters<typeof holiday>>) {
+  return holiday("CO", ...args);
 }
 
 function fr(...args: Tail<Parameters<typeof holiday>>) {
