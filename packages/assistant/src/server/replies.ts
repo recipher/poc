@@ -15,6 +15,8 @@ import {
   type Refusal,
   type RefusalError,
   titleLength,
+  type UnansweredApp,
+  worthTryingAgain,
 } from "../index.ts";
 import { assistantDefaults } from "../infra.ts";
 import {
@@ -40,11 +42,17 @@ import type {
   Message,
   Usage,
 } from "./store.ts";
+import { withoutReplaced } from "./replaced.ts";
 import {
+  leftOutLine,
   logCall,
+  type LogLevel,
   notOffered,
+  replyApps,
   runToolCall,
   type ToolCalls,
+  toolCallWaitMs,
+  unansweredOf,
 } from "./tool-calls.ts";
 import {
   type CredentialFor,
@@ -77,8 +85,9 @@ const replyRequest = z.object({
   location: z.string().min(1).max(2048),
   pageTitle: z.string().max(512),
   /**
-   * Tries the Conversation's failed or timed-out last reply again: the
-   * User's message, `text`, isn't saved again.
+   * Tries the Conversation's last reply again, where it failed, timed out
+   * or had an App that didn't answer: the User's message, `text`, isn't
+   * saved again.
    */
   retry: z.literal(true).optional(),
 });
@@ -111,10 +120,16 @@ export interface RepliesOptions {
    */
   tools?: Omit<ToolGathererOptions, "now">;
   /**
-   * Told of each tool call: what `ToolCallLog` holds, never its input or
-   * result. A line of JSON by default.
+   * How long each tool call waits for its App, in ms: 20 s by default.
+   * Nobody retries inside a reply.
    */
-  logToolCall?: (entry: ToolCallLog) => void;
+  toolCallWaitMs?: number;
+  /**
+   * Told of each tool call an App was asked: what `ToolCallLog` holds,
+   * never its input or result, and its level, a warning or an error for
+   * one that wasn't answered. A line of JSON by default.
+   */
+  logToolCall?: (entry: ToolCallLog, level: LogLevel) => void;
 }
 
 type ActionArgs = {
@@ -145,6 +160,7 @@ export function repliesAction({
   timeoutMs = shellTimeoutMs,
   stopCheckEveryMs: stopCheckEvery = stopCheckEveryMs,
   tools,
+  toolCallWaitMs: toolCallWait = toolCallWaitMs,
   logToolCall = logCall,
 }: RepliesOptions) {
   const { dailyLimit, conversationCap } = limits;
@@ -246,7 +262,10 @@ export function repliesAction({
     void reply({
       conversation,
       replyId,
-      messages: parsed.retry ? history : [...history, message],
+      // Try again takes the old reply's place: it's no part of the history.
+      messages: withoutReplaced(
+        parsed.retry ? history.slice(0, -1) : [...history, message],
+      ),
       // Read now: the request's context is the middleware's for this request.
       credential: (app) => credentialFor(context, app),
       send: stream.send,
@@ -316,6 +335,8 @@ export function repliesAction({
     let fixed = false;
     /** The Apps the reply's tool calls belonged to, in the order first called. */
     const apps: string[] = [];
+    /** Which of them answered, and which didn't. */
+    let came = replyApps({ leftOut: [] });
     let endReason: EndReason = "complete";
     try {
       const gathered = await gather(credential);
@@ -341,8 +362,19 @@ export function repliesAction({
             newId,
             log: logToolCall,
             signal: ending.signal,
+            waitMs: toolCallWait,
+            apps: (came = replyApps(gathered)),
+            onRefused: () => end("failed"),
           };
         const turns = turnsOf(messages);
+        // Beside the Location: the Apps whose Tools aren't on offer.
+        const asking = turns.at(-1);
+        if (asking?.role === "user" && gathered.leftOut.length > 0) {
+          asking.text = [
+            ...gathered.leftOut.map(leftOutLine),
+            asking.text,
+          ].join("\n");
+        }
         // One model call a turn, until one asks for no Tool.
         for (let turn = 0; ; turn++) {
           const asked: ModelToolCall[] = [];
@@ -426,6 +458,9 @@ export function repliesAction({
       usageEstimated ? [...usages, estimatedUsage(messages, said)] : usages,
     );
 
+    // "From …" names only the Apps that answered.
+    const from = apps.filter((app) => came.answered.has(app));
+    const unanswered: UnansweredApp[] = unansweredOf(came);
     const created = now().toISOString();
     try {
       const saved = await store.addMessage(userSub, conversation.id, {
@@ -438,7 +473,8 @@ export function repliesAction({
         usage,
         ...(usageEstimated && { usageEstimated }),
         endReason,
-        ...(apps.length > 0 && { apps }),
+        ...(from.length > 0 && { apps: from }),
+        ...(unanswered.length > 0 && { unanswered }),
       });
       if (!saved) throw new Error("The Conversation is gone");
     } catch (error) {
@@ -455,7 +491,8 @@ export function repliesAction({
     emit({
       type: "end",
       reason: endReason,
-      ...(apps.length > 0 && { apps }),
+      ...(from.length > 0 && { apps: from }),
+      ...(unanswered.length > 0 && { unanswered }),
     });
   }
 
@@ -539,12 +576,17 @@ function refuse(error: RefusalError, status: number): Response {
   return Response.json({ error } satisfies Refusal, { status });
 }
 
-/** Whether the Conversation's last reply failed or timed out. */
+/**
+ * Whether the Conversation's last reply failed, timed out, or had an App
+ * that didn't answer for a reason other than Maintenance.
+ */
 function canTryAgain(history: Message[]): boolean {
   const last = history.at(-1);
   return (
     last?.role === "assistant" &&
-    (last.endReason === "failed" || last.endReason === "timed out")
+    (last.endReason === "failed" ||
+      last.endReason === "timed out" ||
+      worthTryingAgain(last.unanswered ?? []))
   );
 }
 

@@ -14,6 +14,7 @@ import {
 
 import type { Refusal } from "@poc/tools";
 
+import type { UnansweredApp } from "../index.ts";
 import type { EndReason } from "../sse.ts";
 
 /** A model call's tokens, as Bedrock reports them. */
@@ -65,10 +66,15 @@ export interface AssistantMessage {
   usageEstimated?: true;
   endReason: EndReason;
   /**
-   * The Apps its tool calls belonged to, by slug, in the order first
-   * called: none for a reply that called no Tool.
+   * The Apps that answered its tool calls, with a result or a refusal, by
+   * slug, in the order first called: none where no App did.
    */
   apps?: string[];
+  /**
+   * The Apps that didn't answer one, and which of them were in
+   * Maintenance: none where every App asked answered.
+   */
+  unanswered?: UnansweredApp[];
 }
 
 /**
@@ -552,6 +558,16 @@ function messageItem(message: Message): Item {
     ...(message.usageEstimated && { usageEstimated: { BOOL: true } }),
     endReason: s(message.endReason),
     ...(message.apps?.length && { apps: { L: message.apps.map(s) } }),
+    ...(message.unanswered?.length && {
+      unanswered: {
+        L: message.unanswered.map(({ app, maintenance }) => ({
+          M: {
+            app: s(app),
+            ...(maintenance && { maintenance: { BOOL: true } }),
+          },
+        })),
+      },
+    }),
   };
 }
 
@@ -583,6 +599,12 @@ function messageFrom(item: Item): Message {
     ...(item.usageEstimated?.BOOL && { usageEstimated: true as const }),
     endReason: str(item, "endReason") as EndReason,
     ...(item.apps?.L && { apps: item.apps.L.map((app) => app.S ?? "") }),
+    ...(item.unanswered?.L && {
+      unanswered: item.unanswered.L.map(({ M }): UnansweredApp => ({
+        app: M?.app?.S ?? "",
+        ...(M?.maintenance?.BOOL && { maintenance: true }),
+      })),
+    }),
   };
 }
 

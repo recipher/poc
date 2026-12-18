@@ -9,6 +9,7 @@ import type {
 } from "../index.ts";
 import { dailyLimitOf, isFull, type Limits } from "./limits.ts";
 import { fromOrigin } from "@poc/auth/origin";
+import { withoutReplaced } from "./replaced.ts";
 import type { ConversationStore, Message } from "./store.ts";
 
 export interface ConversationsOptions {
@@ -66,7 +67,8 @@ export function conversationsLoader({
 
 /**
  * `GET /assistant/conversations/:id`'s loader: the Session's User's
- * Conversation `id`, its messages oldest first, whether a reply is in
+ * Conversation `id`, its messages oldest first (but for a reply Try again
+ * has taken the place of), whether a reply is in
  * flight for it, and whether it's reached the Conversation cap, as a
  * `ConversationDetail`. Another User's Conversation, or a missing one, is a
  * 404.
@@ -94,7 +96,7 @@ export function conversationLoader({
     return Response.json({
       id: conversation.id,
       title: conversation.title,
-      messages: messages.map(shown),
+      messages: withoutReplaced(messages).map(shown),
       replying: replying?.conversationId === conversation.id,
       full: isFull(messages, conversationCap),
     } satisfies ConversationDetail);
@@ -157,7 +159,7 @@ function shown(message: Message): ConversationMessage {
     const { app, location, pageTitle } = message;
     return { id, role: "user", text, created, app, location, pageTitle };
   }
-  const { endReason, apps } = message;
+  const { endReason, apps, unanswered } = message;
   return {
     id,
     role: "assistant",
@@ -165,5 +167,6 @@ function shown(message: Message): ConversationMessage {
     created,
     endReason,
     ...(apps && { apps }),
+    ...(unanswered && { unanswered }),
   };
 }

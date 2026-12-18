@@ -28,6 +28,8 @@ export interface GatheredTools {
   tools: OfferedTool[];
   /** The Apps with no known list, by slug: none of their Tools are offered. */
   leftOut: string[];
+  /** Those of `leftOut` that were in Maintenance when last asked. */
+  inMaintenance?: string[];
 }
 
 /** A credential for the App `app`, signed for one call (ADR 0091). */
@@ -137,6 +139,8 @@ export function toolGatherer({
 }: ToolGathererOptions): ToolGatherer {
   /** Each App's last known list, and when it was listed. */
   const known = new Map<string, { tools: OfferedTool[]; listed: number }>();
+  /** The Apps in Maintenance when last asked for their list. */
+  const inMaintenance = new Set<string>();
 
   /** Asks `app` for its list, and keeps it if it answers one. */
   async function ask(
@@ -147,6 +151,8 @@ export function toolGatherer({
     const issued = await credentialFor(app);
     if (issued.kind !== "credential") return;
     const listed = await client.list(app, issued.credential, signal);
+    if (listed.kind === "maintenance") inMaintenance.add(app);
+    else if (signal.aborted === false) inMaintenance.delete(app);
     if (listed.kind === "listed") {
       known.set(app, {
         tools: offered(app, listed.tools, log),
@@ -187,9 +193,11 @@ export function toolGatherer({
           clearTimeout(timer);
         }
       }
+      const leftOut = apps.filter((app) => !known.has(app));
       return {
         tools: apps.flatMap((app) => known.get(app)?.tools ?? []),
-        leftOut: apps.filter((app) => !known.has(app)),
+        leftOut,
+        inMaintenance: leftOut.filter((app) => inMaintenance.has(app)),
       };
     },
 

@@ -7,11 +7,13 @@
  * - `lookup`: the Assistant is looking things up in these Apps, by slug:
  *   each time a turn's tool calls start. Nothing of what it asks or finds.
  * - `text`: a delta of the reply's text.
- * - `end`: last, with the end reason, and the Apps the reply's tool calls
- *   belonged to, if it made any.
+ * - `end`: last, with the end reason, the Apps that answered the reply's
+ *   tool calls, if any did, and those that didn't answer, if any.
  *
  * A keep-alive is an SSE comment, which the parser skips.
  */
+
+import type { UnansweredApp } from "./index.ts";
 
 /** How a reply ended, as saved with it and sent in the stream's `end`. */
 export type EndReason = "complete" | "stopped" | "failed" | "timed out";
@@ -20,7 +22,12 @@ export type ReplyEvent =
   | { type: "conversation"; id: string; title: string }
   | { type: "lookup"; apps: string[] }
   | { type: "text"; text: string }
-  | { type: "end"; reason: EndReason; apps?: string[] };
+  | {
+      type: "end";
+      reason: EndReason;
+      apps?: string[];
+      unanswered?: UnansweredApp[];
+    };
 
 /** One event as SSE: its type as the event name, the rest as JSON data. */
 export function encodeReplyEvent(event: ReplyEvent): string {
