@@ -159,6 +159,8 @@ export interface LegalEntity {
 export interface LegalEntitiesPage {
   /** At most a page's size of Legal Entities, by legal name and then id. */
   legalEntities: LegalEntity[];
+  /** How many Legal Entities match, on every page together. */
+  total: number;
   /** The page shown: the last, for one past the end. */
   page: number;
   /** How many pages the list fills: at least 1, even when it's empty. */
@@ -302,7 +304,8 @@ export interface EntitiesData
    * registration number contains `query`, ignoring case (and spaces, in a
    * registration number), by legal name and then id, `size` (`pageSize` by
    * default) to a page. Every one for a blank query. Only those belonging to
-   * `belongsTo`, if given, whether or not its Account is Archived. Leaves
+   * `belongsTo`, if given, whether or not its Account is Archived, and only
+   * those in `country`, if given. Leaves
    * Archived Legal Entities out, or, with `archived`, lists only them. Only
    * those of the Accounts `viewable` names, if it names any (ADR 0062), and
    * the Internal ones employing those Accounts' EOR workers, by Entities'
@@ -313,6 +316,7 @@ export interface EntitiesData
     query: string,
     options?: {
       belongsTo?: BelongsTo;
+      country?: Country;
       archived?: boolean;
       page?: number;
       size?: number;
@@ -688,6 +692,7 @@ export function createEntitiesData(
       query,
       {
         belongsTo,
+        country,
         archived = false,
         page = 1,
         size = pageSize,
@@ -704,6 +709,9 @@ export function createEntitiesData(
         )
         .$if(belongsTo !== undefined && belongsTo !== "internal", (qb) =>
           qb.where("legalEntities.accountId", "=", belongsTo!),
+        )
+        .$if(country !== undefined, (qb) =>
+          qb.where("legalEntities.country", "=", country!),
         )
         .$if(pattern !== undefined, (qb) =>
           qb.where((eb) =>
@@ -726,7 +734,8 @@ export function createEntitiesData(
       const { count } = await matching
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), size);
+      const total = Number(count);
+      const pages = pagesOf(total, size);
       const shownAt = shownPage(page, pages);
       const rows = await selectShown(matching)
         .orderBy("legalEntities.legalName")
@@ -734,7 +743,12 @@ export function createEntitiesData(
         .limit(size)
         .offset(offsetOf(shownAt, size))
         .execute();
-      return { legalEntities: rows.map(legalEntityOf), page: shownAt, pages };
+      return {
+        legalEntities: rows.map(legalEntityOf),
+        total,
+        page: shownAt,
+        pages,
+      };
     },
 
     async viewableAccounts(asker) {

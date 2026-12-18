@@ -27,6 +27,10 @@ declare module "sst" {
       name: string;
       type: "sst.sst.Linkable";
     };
+    Credential: {
+      publicKeys: string;
+      type: "sst.sst.Linkable";
+    };
     Entities: {
       type: "sst.aws.React";
       url: string;

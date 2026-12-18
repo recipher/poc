@@ -10,7 +10,7 @@ Each App has its own SST app, `poc-<slug>`, in `sst.config.ts` and `infra/`: the
 
 - **The site**, `<App>`, which gets `SHELL_URL` and `APP_URL` from the platform's hostname convention, repeated in `infra/domain.ts` with the App's label and dev port, `POC_IMPERSONATE` from `impersonationEnvironment()`, and the Maintenance switch's name and read grant from `platformMaintenance()` ([Maintenance](#maintenance)).
 - **Its own Auth0 client**, linked as `<App>Auth` ([The deploy client](#the-deploy-client)), **where it asks FGA**, linked as `<App>Fga` ([FGA](#fga)), and **its database**, linked as `<App>Database` ([The database](#the-database)).
-- **The platform's links**, `Auth0`, `SignOutRecord`, and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM, and the platform's `Bus`, from `platformBus()`, granting only `events:PutEvents`, linked to whatever announces ([Announcing through an outbox](#announcing-through-an-outbox)).
+- **The platform's links**, `Auth0`, `SignOutRecord`, `Credential` (the public keys an App that offers the Assistant Tools checks the credential by, [The Assistant's Tools](#the-assistants-tools)), and off `qa` `ImpersonationRecord` and `ImpersonationLookup`, which `platformLinks()` rebuilds from what the platform publishes to SSM, and the platform's `Bus`, from `platformBus()`, granting only `events:PutEvents`, linked to whatever announces ([Announcing through an outbox](#announcing-through-an-outbox)).
 
 Its `infra/` copies the platform's declarations, which are the reference: `infra/auth.ts` a Platform App's Auth0 client, `infra/database.ts` `declareAppDatabase`, `withRdsCertificates` and `declareOutboxSweep`, and `infra/subscriber.ts` `declareBusSubscriber`. When the platform changes one, change each App's to match.
 
@@ -193,11 +193,21 @@ The App's row in the platform's `infra/writers.ts` names its subscriber, sweep a
 
 **Planned Maintenance** ([ADR 0054](adr/0054-planned-maintenance-is-announced-in-the-switch-under-its-own-key-and-never-starts-by-itself.md)) shuts nothing: the Shell shows its banner, so the App needs nothing for it in Shell mode, and in Isolation the root loader hands the vendored reader's `plannedFor("<slug>")` to `isolationData`, so the vendored chrome shows the suite's banner and the App's own above the page, rendered once and never polled.
 
+## The Assistant's Tools
+
+An App flagged `tools: true` in the platform's `apps` list offers the Assistant **Tools** from two endpoints, `/tools` and `/tools/<name>`, as a Platform App does: the vendored [`@poc/tools`](../packages/tools/README.md) is the reference for defining, serving and testing them, and for the two files (`tools.json`, `examples.json`) the App commits for the platform's live checks, where the App's row is one line in `packages/assistant/src/checks/apps.ts`. What differs for an External App:
+
+- **The credential's public keys** come from the platform's `Credential` link, which `platformLinks()` rebuilds from SSM ([ADR 0091](adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)): `app/lib/auth.server.ts` spreads `credentialOptions(Resource)`, and `sst-resource.d.ts` types the link. So the platform deploys to a stage first, and after it rotates the key the App deploys again to read the new one. Without the link, as in Isolation and e2e, the endpoints answer 503 to every credential, and the Shell says the App didn't answer.
+- **`npm run tool -- <tool> '<input as JSON>' --as <email>`** runs one Tool as a given User, against the App's local database and the local OpenFGA's `dev` store, read from the platform's `.fga-keys.json` at the repo root ([Running a Tool by hand](development.md#running-a-tool-by-hand)).
+- **Under `sst dev`** the Shell calls the endpoints at the address it frames the App at, so the order is Shell mode's: the platform, then the App. An App that isn't running is left out of the reply.
+- **The App's own e2e suite** gains nothing: it runs in Isolation, where the Assistant is disabled and the endpoints are never called.
+
 ## How stages fail
 
 Each side removes only its own resources, and both fail closed, on a personal stage and on `qa` alike. Each message below shows as an error line of its own in the output of `npm run dev` or the deploy, besides Pulumi's wrapped error and its stack trace:
 
 - **No platform stage**: until the platform's `sst dev` has run on the stage (or it's deployed, as on `qa`), the App's `npm run dev` or deploy fails with "no platform stage `<stage>`: run the platform's `sst dev` on `<stage>` first". The same happens once the platform's stage is removed. On `qa`, the App's site stays deployed until then, but nothing frames it, and its Bridge sends a visitor to a Shell that isn't there.
+- **No credential keys**: a snapshot that knows the `Credential` link fails the same way, "no platform stage", until the platform has deployed its public keys to the stage.
 - **A stale snapshot**: when the vendored Contract level is below the platform's Contract floor, it fails with "re-vendor `@poc/*`" ([Re-vendoring](#re-vendoring)).
 - **No platform FGA**: on a deployed stage, the deploy fails with "no FGA on stage `<stage>`" until the platform's deploy has published its FGA store. Under `sst dev`, it stops when the platform's `.fga-keys.json` is missing: run the platform's `npm run dev` (or `npm run fga:dev`) first.
 - **No platform network**: on a deployed stage, the deploy fails with "no platform network on stage `<stage>`: deploy the platform to `<stage>` first" until the platform's stage has published its network.

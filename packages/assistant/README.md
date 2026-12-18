@@ -105,6 +105,7 @@ One reply can't run away with a day's spend. Inside a reply (`repliesAction`'s `
 After a deploy that changes what the Assistant can answer, ask it each of these on `qa`, as an Administrator:
 
 - [ ] "How many Workers are in the Brightside Homes Account?" answers 6, with "From Account and Worker" beneath the reply.
+- [ ] "Which Legal Entities does Brightside Homes have?" answers Brightside Homes, Inc., with "Legal Entities" among the Apps beneath the reply, and a link that opens it.
 
 ## Running locally
 

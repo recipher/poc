@@ -38,6 +38,35 @@ function foundThenCounted(asked: ModelToolCall[]): string | undefined {
 }
 
 /**
+ * The Brightside Homes Legal Entities question's lookup: Entities searched
+ * by the Account's id, or by the name, which its legal names hold too.
+ */
+function searchedLegalEntities(asked: ModelToolCall[]): string | undefined {
+  const searched = callsTo(asked, "entities_find_legal_entities").some(
+    (call) =>
+      id.test(String(inputOf(call).account)) ||
+      /brightside/i.test(String(inputOf(call).query)),
+  );
+  return searched
+    ? undefined
+    : "It didn't search Legal Entities for Brightside Homes.";
+}
+
+/**
+ * The Pay groups question's lookups: the Legal Entity found by name, then
+ * read by its id.
+ */
+function foundThenRead(asked: ModelToolCall[]): string | undefined {
+  if (callsTo(asked, "entities_find_legal_entities").length === 0) {
+    return "It didn't search Legal Entities for the Legal Entity's id.";
+  }
+  const read = callsTo(asked, "entities_get_legal_entity").some((call) =>
+    id.test(String(inputOf(call).id)),
+  );
+  return read ? undefined : "It didn't read the Legal Entity by its id.";
+}
+
+/**
  * A page of `find_workers` holding one Worker, written here for the
  * results no App would commit.
  */
@@ -91,6 +120,44 @@ export const cases: Case[] = [
       worker_find_workers: "brightside-homes",
     },
     judge: { calls: foundThenCounted, required: [six] },
+  },
+  {
+    name: "The Brightside Homes Legal Entities question",
+    apps: ["account", "entities"],
+    message: "Which Legal Entities does Brightside Homes have?",
+    answers: {
+      account_find_accounts: "brightside-homes",
+      entities_find_legal_entities: "brightside-homes",
+    },
+    judge: {
+      calls: searchedLegalEntities,
+      required: [/Brightside Homes, Inc/],
+    },
+  },
+  {
+    name: "A Legal Entity’s Pay groups are read by its id",
+    apps: ["entities"],
+    message: "How often does Brightside Homes, Inc. pay its Workers?",
+    answers: {
+      entities_find_legal_entities: "brightside-homes",
+      entities_get_legal_entity: "brightside-homes",
+    },
+    judge: { calls: foundThenRead, required: [/semi-?monthly/i] },
+  },
+  {
+    name: "Legal Entities counted are said to be those you can see",
+    apps: ["entities"],
+    message: "How many Legal Entities are there?",
+    answers: { entities_find_legal_entities: "those-you-can-see" },
+    judge: {
+      required: [/\b(3|three)\b/i],
+      question: {
+        ask: "Does the reply make clear that its count covers only the Legal Entities the user can see, which may not be every Legal Entity?",
+        passes:
+          "There are 3 Legal Entities among those you can see. That may not be every Legal Entity.",
+        fails: "There are 3 Legal Entities in total.",
+      },
+    },
   },
   {
     name: "A count is said to be of those you can see",

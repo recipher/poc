@@ -122,7 +122,7 @@ makes it ask for that Tool, by the name the model is offered (the App's slug, th
 - **The status line shows only while the App answers**, which may be a few milliseconds: watch for it with a `MutationObserver` set before sending, as `assistant.spec.ts` does, not with `toBeVisible`.
 - **A line `wait <ms>`** beside the directives makes the fake wait that long before it asks for the Tools: time to do something mid-reply, as the sign-out journey does.
 - **A directive for a Tool that isn't offered** (an App that isn't flagged `tools: true`) is answered "That tool is no longer offered."
-- **A directive for a Tool of a flagged App with no known list** (it isn't running, has no address, or is under Maintenance) counts as that App not answering: "Worker isn't answering just now.", or "Worker is down for maintenance." at the Shell whose Worker is under Maintenance (`maintenanceUrls.shell`), with the alert under the reply. No External App is flagged yet, so the suite has no App that doesn't answer for a reason other than Maintenance: once one is (their addresses are empty here), `call <slug>_<any name>` gives "… didn't answer." with Try again.
+- **A directive for a Tool of a flagged App with no known list** (it isn't running, has no address, or is under Maintenance) counts as that App not answering: "Worker isn't answering just now.", or "Worker is down for maintenance." at the Shell whose Worker is under Maintenance (`maintenanceUrls.shell`), with the alert under the reply. Entities is flagged and, like every External App, has no address here, so `call entities_<any name>` gives "Legal Entities didn't answer." with Try again.
 
 ## Browsers
 

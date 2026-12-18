@@ -208,6 +208,30 @@ test.describe("the Assistant", () => {
     await expect(panel.getByText(/^From /)).toHaveCount(0);
   });
 
+  test("says so, with Try again, when the App it asks doesn't answer", async ({
+    page,
+  }) => {
+    // Entities is flagged as offering Tools, and the suite runs no External
+    // App, so it has no address here: its Tools are never listed.
+    const { panel, message } = await openAssistant(page);
+
+    await message.fill(
+      'Which Legal Entities does Brightside Homes have?\ncall entities_find_legal_entities {"query":"brightside"}',
+    );
+    await message.press("Enter");
+
+    // Nothing is guessed: the fake repeats what the Shell told it.
+    await expect(
+      panel.getByText(/entities_find_legal_entities answered/),
+    ).toBeVisible(within(20_000));
+    const alert = panel.getByRole("alert");
+    await expect(alert).toContainText(/^Legal Entities didn[’']t answer\./);
+    await expect(
+      alert.getByRole("button", { name: "Try again" }),
+    ).toBeVisible();
+    await expect(panel.getByText(/^From /)).toHaveCount(0);
+  });
+
   test("stops at the next tool call once the User has signed out in another tab", async ({
     page,
     context,

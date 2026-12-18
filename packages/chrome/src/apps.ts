@@ -69,6 +69,7 @@ export const apps = [
     label: "Legal Entities",
     icon: CalendarIcon,
     gated: true,
+    tools: true,
   },
   {
     slug: "access",
