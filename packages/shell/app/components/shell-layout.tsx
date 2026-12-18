@@ -22,7 +22,13 @@ import { type Theme, useTheme } from "@poc/chrome/theme";
 import { ownHref } from "@poc/frame/shell";
 import type { NotificationsSettings } from "@poc/notifications";
 import { Toaster } from "@poc/ui/components/sonner";
-import { Link, NavLink, useMatch, useRevalidator } from "react-router";
+import {
+  Link,
+  NavLink,
+  useMatch,
+  useNavigate,
+  useRevalidator,
+} from "react-router";
 
 import { useBell } from "../lib/bell";
 import { recordLeaving } from "../lib/page-views";
@@ -110,8 +116,13 @@ export function ShellLayout({
     toasts: current !== "inbox",
   });
   const { shown } = useTheme(theme);
+  const navigate = useNavigate();
   // Kept per User: the Impersonated User during an Impersonation.
-  const assistant = useAssistantPanel(current, { userSub: user.id, shellUrl });
+  const assistant = useAssistantPanel(current, {
+    userSub: user.id,
+    shellUrl,
+    onOpenPage: (address) => void navigate(address),
+  });
   const { revalidate } = useRevalidator();
   const planned = usePlannedMaintenance(loaded);
   const links: AppLinks = Object.fromEntries(
