@@ -2,11 +2,11 @@ import { appLabel } from "@poc/chrome/apps";
 import type { UnansweredApp } from "../index.ts";
 import {
   fitToLog,
-  logToolCall,
   resultBytes,
   resultLimitBytes,
   rowCount,
   type ToolCallLog,
+  type ToolCallLogLevel,
 } from "@poc/tools";
 import type { AppTools, NotAnswered, ToolOutcome } from "@poc/tools/client";
 
@@ -39,7 +39,7 @@ export interface ToolCalls {
    * Told of each call: what `ToolCallLog` holds, never its input or result,
    * and at which level.
    */
-  log: (entry: ToolCallLog, level: LogLevel) => void;
+  log: (entry: ToolCallLog, level: ToolCallLogLevel) => void;
   /** Ends the wait for an App when the reply ends. */
   signal: AbortSignal;
   /** How long each call waits for its App, in ms. */
@@ -55,8 +55,6 @@ export interface ToolCalls {
 
 /** How long a tool call waits for its App, in ms, unless it's given another. */
 export const toolCallWaitMs = 20_000;
-
-export type LogLevel = "info" | "warn" | "error";
 
 /**
  * What a reply's Apps have come to, for the reply to keep and for its
@@ -146,7 +144,10 @@ export interface RanToolCall {
  * What the model is told when an App gave neither a result nor a refusal:
  * a fixed sentence of the Shell's, never the App's own error.
  */
-export function sentenceFor(app: string, { kind }: NotAnswered): string {
+export function sentenceFor(
+  app: string,
+  { kind }: Pick<NotAnswered, "kind">,
+): string {
   const name = appLabel(app);
   switch (kind) {
     case "maintenance":
@@ -215,7 +216,7 @@ function loggedOutcome(outcome: ToolOutcome): string {
  * an error where the App refused the credential (a 401) or its answer
  * couldn't be read. A wait the reply's own end cut short is neither.
  */
-function levelOf(outcome: ToolOutcome): LogLevel {
+function levelOf(outcome: ToolOutcome): ToolCallLogLevel {
   if (outcome.kind === "result" || outcome.kind === "refusal") return "info";
   if (outcome.kind === "credential") return "error";
   if (outcome.kind !== "unavailable") return "warn";
@@ -423,7 +424,3 @@ export async function runToolCall(
   if (outcome.kind === "credential") calls.onRefused();
   return { result: told(toldOf(app, outcome)), app };
 }
-
-/** The log's default: a line of JSON for each call, at its level. */
-export const logCall = (entry: ToolCallLog, level: LogLevel) =>
-  logToolCall(entry, level);

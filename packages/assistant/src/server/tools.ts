@@ -1,6 +1,6 @@
 import type { IssuedCredential } from "@poc/auth/react-router.server";
+import { listedTool } from "@poc/tools";
 import type { AppTools } from "@poc/tools/client";
-import { z } from "zod";
 
 import type { ModelTool } from "./model.ts";
 
@@ -39,21 +39,6 @@ export interface GatheredTools {
 
 /** A credential for the App `app`, signed for one call (ADR 0091). */
 export type CredentialFor = (app: string) => Promise<IssuedCredential>;
-
-/**
- * A Tool as an App may list it: `kind` and `holidays` may be left out, and
- * a Tool that doesn't say whether it reads or acts counts as one that acts.
- * The name's characters are those Bedrock takes.
- */
-const listedTool = z.object({
-  name: z.string().regex(/^[a-zA-Z0-9_-]+$/),
-  description: z.string().min(1),
-  input: z
-    .record(z.string(), z.unknown())
-    .refine((schema) => schema.type === "object"),
-  kind: z.enum(["reads", "acts"]).default("acts"),
-  holidays: z.boolean().default(false),
-});
 
 /**
  * The name a Tool is offered to the model under: its App's slug, then its
@@ -115,7 +100,7 @@ export interface ToolGathererOptions {
 
 /**
  * Gathers the Apps' Tools for each reply, and keeps each App's list in this
- * server for about 5 minutes: one list for every User, since the Apps do
+ * server for `toolListCacheMs`: one list for every User, since the Apps do
  * the refusing.
  */
 export interface ToolGatherer {

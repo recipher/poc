@@ -15,6 +15,8 @@
  * Both take only the credential (ADR 0091), in the {@link credentialHeader}.
  */
 
+import { z } from "zod";
+
 /** The request header that carries the credential. Never `Cookie`. */
 export const credentialHeader = "X-Poc-Credential";
 
@@ -58,7 +60,8 @@ export function isToolPath(pathname: string): boolean {
  * Whether a Tool only looks things up or does something. A Tool that
  * doesn't say is listed as one that acts.
  */
-export type ToolKind = "reads" | "acts";
+const toolKinds = ["reads", "acts"] as const;
+export type ToolKind = (typeof toolKinds)[number];
 
 /** A Tool as the listing endpoint gives it. */
 export interface ListedTool {
@@ -70,6 +73,22 @@ export interface ListedTool {
   /** Whether its results carry Holidays' data. */
   holidays: boolean;
 }
+
+/**
+ * A Tool as the Shell reads it from an App's listing, which it doesn't
+ * trust to be well formed: `kind` and `holidays` may be left out, and a
+ * Tool that doesn't say whether it reads or acts counts as one that acts.
+ * The name's characters are those Bedrock takes.
+ */
+export const listedTool = z.object({
+  name: z.string().regex(/^[a-zA-Z0-9_-]+$/),
+  description: z.string().min(1),
+  input: z
+    .record(z.string(), z.unknown())
+    .refine((schema) => schema.type === "object"),
+  kind: z.enum(toolKinds).default("acts"),
+  holidays: z.boolean().default(false),
+}) satisfies z.ZodType<ListedTool>;
 
 /** What the listing endpoint answers. */
 export interface ToolListing {
@@ -189,10 +208,13 @@ export function askedOf(
   };
 }
 
+/** How loudly a tool call is logged. */
+export type ToolCallLogLevel = "info" | "warn" | "error";
+
 /** Logs one tool call, as a line of JSON at `level`. */
 export function logToolCall(
   entry: ToolCallLog,
-  level: "info" | "warn" | "error" = "info",
+  level: ToolCallLogLevel = "info",
 ): void {
   console[level](JSON.stringify({ log: "tool-call", ...entry }));
 }

@@ -5,7 +5,11 @@ import {
   getUser,
 } from "@poc/auth/react-router.server";
 import { findApp } from "@poc/chrome/apps";
-import type { ToolCallLog } from "@poc/tools";
+import {
+  logToolCall as logToolCallLine,
+  type ToolCallLog,
+  type ToolCallLogLevel,
+} from "@poc/tools";
 import type { RouterContextProvider } from "react-router";
 import { monotonicFactory } from "ulid";
 import { z } from "zod";
@@ -26,7 +30,7 @@ import {
   type ReplyEvent,
 } from "../sse.ts";
 import { type Replay, turnsOf, unreadTurnsOf } from "./history.ts";
-import { type Navigation, storedLinks } from "./links.ts";
+import { type Navigation, navigationOf, storedLinks } from "./links.ts";
 import type { CutOff, Model, ModelTool, ModelToolCall } from "./model.ts";
 import {
   costOf,
@@ -47,8 +51,6 @@ import type {
 import { withoutReplaced } from "./replaced.ts";
 import {
   leftOutLine,
-  logCall,
-  type LogLevel,
   logNotAsked,
   noAccessLine,
   notOffered,
@@ -150,7 +152,7 @@ export interface RepliesOptions {
    * answered, and a warning for one the Shell answered itself. A line of
    * JSON by default.
    */
-  logToolCall?: (entry: ToolCallLog, level: LogLevel) => void;
+  logToolCall?: (entry: ToolCallLog, level: ToolCallLogLevel) => void;
   /**
    * The Apps in the request's User's navigation now, for the links the
    * reply may show (`allowedLinks`). Without it, none are links.
@@ -187,7 +189,7 @@ export function repliesAction({
   stopCheckEveryMs: stopCheckEvery = stopCheckEveryMs,
   tools,
   toolCallWaitMs: toolCallWait = toolCallWaitMs,
-  logToolCall = logCall,
+  logToolCall = logToolCallLine,
   navigation = async () => [],
 }: RepliesOptions) {
   const { dailyLimit, conversationCap } = limits;
@@ -297,10 +299,7 @@ export function repliesAction({
       spent,
       // Read now: the request's context is the middleware's for this request.
       credential: (app) => credentialFor(context, app),
-      apps: navigation(context).catch((error: unknown) => {
-        console.error("The Assistant couldn't read the navigation:", error);
-        return [];
-      }),
+      apps: navigationOf(navigation, context),
       send: stream.send,
     }).finally(stream.close);
     return new Response(stream.body, {
