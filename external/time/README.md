@@ -191,12 +191,20 @@ Loaders read only through `createTimeData(db)` (`app/data/workers.server.ts`), w
 
 ## Tools
 
-Time offers the Assistant two Tools ([The Assistant's Tools](../../docs/external-apps.md#the-assistants-tools)), in `app/tools/`, both about the User's own Worker, the one [My time off](#my-time-off) shows them, and both read by the functions that page reads by:
+Time offers the Assistant five Tools ([The Assistant's Tools](../../docs/external-apps.md#the-assistants-tools)), in `app/tools/`. Two are about the User's own Worker, the one [My time off](#my-time-off) shows them, and are read by the functions that page reads by:
 
 - **`get_my_time_off`** returns a Leave year as My time off shows it: the Types they may take, their [Balances](#balances) and their Time off in every state, Absence included, latest first, each with a link that opens it in My time off. Their [leave for an Arrival](#leave-for-an-arrival) is in, with a Balance of its own that holds what's left and its Window, and nothing of the Arrival. Why Time off was Declined or Cancelled is left out: the result says it was, and its link is where the User reads the reason.
 - **`get_my_working_days`** returns each day between two dates, a year of them at most and 25 a page, as the page's calendar has it: a Working day, one their Standing Time off already holds, a Holiday, a Closure, or a day they don't work, with a count of each over all the days asked about. The Holidays' names are Holidays' data, which it declares.
 
 Both refuse a User who owns no Worker, by the rule that gives the My time off section. Neither returns anything of a Timesheet, a Policy or an Adjustment, or of a Working pattern beyond which days it works. A Type is named once in a result and referred to by its id everywhere else, which keeps one with every list full under the 16 KB a result may be.
+
+Three are about the User's Team, the Workers they are an Approver of: those whose time they may manage other than their own (`sections` in the data layer, which gives the [Team](#teams-list) section too), an Administrator's being every Worker but theirs:
+
+- **`find_team_leave`** returns who's on Leave between two dates, a year of them at most: each piece of Standing Leave touching them, of the Team's Workers in use, by first day, with its Worker and a link that opens it on [their page in Team](#a-workers-page-in-team).
+- **`find_leave_requests`** returns the requests waiting for the User to decide, each with the same link, which is where it's decided: no Tool decides one.
+- **`get_worker_leave`** takes a Worker's id and returns their Leave year as their Time off tab reads it: the Leave Types they have, those Types' Balances and their Leave in every state. It asks `can_decide_time` afresh, as the tab does, and answers not found for any Worker it's refused for, except the User's own, for whom it names `get_my_time_off`.
+
+All three give Leave only (`isTeamLeave`): a Worker's Absence and their [Leave for an Arrival](#leave-for-an-arrival) are left out of the rows, the totals, the Types and the Balances, so that a result is what it would be had that Time off never existed, and nothing can be worked out from what's missing. Each test file asserts that byte for byte. Every result carries the same `note` (`leaveOnly` in `app/tools/team.ts`) whether or not anything was left out. One thing does still pass through: a Balance's Entitlement includes its [Carry-over](#balances), and a Carry-over fixed at a Leave year's end keeps any Protected days that Absence or parental leave earned. All three refuse a User with nobody to approve for.
 
 `npm run tool -- get_my_time_off '{}' --as sannevisser@recipher.co.uk` runs one by hand, with `TIME_TODAY` as today when it's set.
 

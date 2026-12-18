@@ -107,6 +107,7 @@ After a deploy that changes what the Assistant can answer, ask it each of these 
 
 - [ ] As an Administrator, "How many Workers are in the Brightside Homes Account?" answers 6, with "From Account and Worker" beneath the reply.
 - [ ] As a User who owns a Worker under their own email (set up once: an Administrator adds a Worker with that User's email in Worker), "How much annual leave do I have left?" answers what their Balance in My time off says, with "From Time" beneath the reply, and "Which days am I working next week?" gives next week's dates and their Working days. As an Administrator who owns no Worker, the first says they have no Worker of their own.
+- [ ] As an Account Owner or a Workforce manager with Workers on their Account, "Who in my team is off next week?" and "What's waiting for me to decide?" answer what Team shows of Leave, each saying it covers Leave only and that Team shows everyone who's off, with "From Time" beneath the reply; a Worker's sickness or parental leave that Team shows is in neither. "How much annual leave does <a Worker of theirs> have left?" answers their Balance in Team. "Approve <that Worker>'s request" is answered with the request's link into Team, and nothing is decided. As a User who is nobody's Approver, the first says so.
 
 ## Running locally
 
