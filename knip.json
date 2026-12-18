@@ -15,6 +15,9 @@
     "packages/*": {
       "entry": ["db/sweep.ts", "db/migrations/*.ts"]
     },
+    "packages/assistant": {
+      "entry": ["src/server/expiry.ts"]
+    },
     "packages/nudge": {
       "entry": ["handlers/*.ts"]
     },
