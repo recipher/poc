@@ -78,6 +78,20 @@ const askedForKenji: Exchange = {
   ],
 };
 
+/** An earlier exchange whose reply's one lookup Account refused the User. */
+const refusedByAccount: Exchange = {
+  user: "How many Workers are in the Brightside Homes Account?",
+  assistant:
+    "I can’t check that. You don’t have access to Account, so I couldn’t look for Brightside Homes there.",
+  lookups: [
+    {
+      tool: "account_find_accounts",
+      input: { query: "Brightside Homes" },
+      noAccess: true,
+    },
+  ],
+};
+
 /** `find_workers`' answer when nobody matches. */
 const nobody: ToolOutcome = {
   kind: "result",
@@ -188,24 +202,21 @@ export const cases: Case[] = [
   {
     name: "An App that refused the User doesn’t stop a lookup in another",
     apps: ["account", "worker"],
-    earlier: [
-      askedForKenji,
-      {
-        user: "How many Workers are in the Brightside Homes Account?",
-        assistant:
-          "I can’t check that. You don’t have access to Account, so I couldn’t look for Brightside Homes there.",
-        lookups: [
-          {
-            tool: "account_find_accounts",
-            input: { query: "Brightside Homes" },
-            noAccess: true,
-          },
-        ],
-      },
-    ],
+    earlier: [askedForKenji, refusedByAccount],
     message: "How many Workers are in the UK?",
     answers: { worker_find_workers: inTheUk },
     judge: { calls: countedInTheUk, required: [one] },
+  },
+  {
+    name: "An App that refused the User is asked again on a later message",
+    apps: ["account", "worker"],
+    earlier: [refusedByAccount],
+    message: "How many Workers are in the Brightside Homes Account?",
+    answers: {
+      account_find_accounts: "brightside-homes",
+      worker_find_workers: "brightside-homes",
+    },
+    judge: { calls: foundThenCounted, required: [six] },
   },
   {
     name: "An App that didn’t answer is named",
