@@ -25,7 +25,7 @@ import {
   keepAlive,
   type ReplyEvent,
 } from "../sse.ts";
-import { turnsOf } from "./history.ts";
+import { type Replay, turnsOf, unreadTurnsOf } from "./history.ts";
 import type { CutOff, Model, ModelTool, ModelToolCall } from "./model.ts";
 import {
   costOf,
@@ -362,7 +362,11 @@ export function repliesAction({
     const usages: Usage[] = [];
     /** Whether a model call is in flight: begun, with no usage reported yet. */
     let inFlight = false;
-    /** The tool results the model call in flight was sent, as JSON. */
+    /**
+     * What the model call in flight was sent that no finished call's input
+     * counts, as JSON: the tool results since the last one, or for the
+     * reply's first, the replayed turns the last reply never read.
+     */
     let sent = "";
     /** How many tool calls the reply has made, of `toolCallCap`. */
     let made = 0;
@@ -411,7 +415,22 @@ export function repliesAction({
             apps: (came = replyApps(gathered)),
             onRefused: () => end("failed"),
           };
-        const turns = turnsOf(messages);
+        // Earlier replies' lookups are read only where there are any.
+        const lookedUp = messages.some(
+          (message) =>
+            message.role === "assistant" &&
+            (message.apps || message.unanswered),
+        );
+        const replay: Replay = {
+          toolCalls: lookedUp ? await store.toolCalls(conversation.id) : [],
+          offered: offered.map(({ name }) => name),
+          now: now(),
+        };
+        const turns = turnsOf(messages, replay);
+        // Replayed turns the last reply's input count leaves out, for the
+        // first model call's estimate.
+        const unread = unreadTurnsOf(messages, replay);
+        if (unread.length > 0) sent = JSON.stringify(unread);
         // Beside the Location: the Apps whose Tools aren't on offer.
         const asking = turns.at(-1);
         if (asking?.role === "user" && gathered.leftOut.length > 0) {
@@ -733,8 +752,11 @@ const lengthOf = (message: Message) =>
  * call read and wrote, plus the tool results `sent` since, as JSON, at
  * about 2 characters a token. For a reply's first call, it's the last
  * reply's input count plus the text since (that reply's own included), at
- * about 4 characters a token; with no reply before, it's the system prompt
- * and every message.
+ * about 4 characters a token, plus the replayed tool-call turns `sent` that
+ * the last reply's count leaves out, as JSON, at about 2; with no reply
+ * before, it's the system prompt and every message. Earlier lookups
+ * replayed are otherwise in the last reply's count already: its last model
+ * call was sent them.
  */
 function estimatedUsage(
   messages: Message[],
@@ -763,7 +785,7 @@ function estimatedUsage(
     lastReply ? 0 : systemPrompt.length,
   );
   return {
-    input: known + tokensIn(characters),
+    input: known + tokensIn(characters) + Math.ceil(sent.length / 2),
     output: tokensIn(text.length),
     cacheWrite: 0,
     cacheRead: 0,

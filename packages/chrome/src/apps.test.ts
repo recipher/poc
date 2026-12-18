@@ -96,7 +96,7 @@ describe("appSlugs", () => {
 
 describe("toolApps", () => {
   it("lists the Apps that offer the Assistant Tools", () => {
-    expect(toolApps).toEqual(["worker"]);
+    expect(toolApps).toEqual(["worker", "account"]);
   });
 });
 

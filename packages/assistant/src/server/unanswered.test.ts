@@ -17,6 +17,7 @@ import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
 import { fakeModel, localTable } from "../testing/index.ts";
 import { conversationLoader } from "./conversations.ts";
 import type { FakeStep } from "./fake-model.ts";
+import type { Turn } from "./model.ts";
 import { defaultLimits } from "./limits.ts";
 import { repliesAction } from "./replies.ts";
 import type { AssistantMessage } from "./store.ts";
@@ -171,6 +172,16 @@ function setUp({
 }
 
 const down: NotAnswered = { kind: "unavailable", why: "status", status: 500 };
+
+/** What was said in `turns`, without the turns that only look things up. */
+const said = (turns: Turn[]) =>
+  turns.filter(({ text }) => text !== "").map(({ role, text }) => [role, text]);
+
+/** What the model was told of each tool call in `turns`, oldest first. */
+const toldIn = (turns: Turn[]) =>
+  turns.flatMap(({ toolResults = [] }) =>
+    toolResults.map(({ content }) => content),
+  );
 
 describe("a tool call an App doesn't answer", () => {
   it("is given up on after the wait, and the model told the App isn't answering", async () => {
@@ -557,19 +568,19 @@ describe("Try again after an App didn't answer", () => {
 
     await ask("Thanks", first.id);
 
-    expect(
-      // The turns the last reply began from, before its own lookup's.
-      model.requests
-        .at(-1)!
-        .turns.slice(0, 3)
-        .map(({ role, text }) => [role, text]),
-    ).toEqual([
+    expect(said(model.requests.at(-1)!.turns)).toEqual([
       [
         "user",
         '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHow many Workers?',
       ],
       ["assistant", "Two Workers."],
       ["user", '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nThanks'],
+    ]);
+    // The old reply's lookup isn't replayed: only the new one's, then this
+    // reply's own.
+    expect(toldIn(model.requests.at(-1)!.turns)).toEqual([
+      { result: { total: 2 } },
+      { result: { total: 2 } },
     ]);
   });
 
@@ -579,13 +590,7 @@ describe("Try again after an App didn't answer", () => {
 
     await ask("Never mind", first.id);
 
-    expect(
-      // The turns the last reply began from, before its own lookup's.
-      model.requests
-        .at(-1)!
-        .turns.slice(0, 3)
-        .map(({ role, text }) => [role, text]),
-    ).toEqual([
+    expect(said(model.requests.at(-1)!.turns)).toEqual([
       [
         "user",
         '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHow many Workers?',
@@ -596,6 +601,10 @@ describe("Try again after an App didn't answer", () => {
         '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nNever mind',
       ],
     ]);
+    // With what the model was told of the App that didn't answer.
+    expect(toldIn(model.requests.at(-1)!.turns)[0]).toEqual({
+      error: "Worker isn't answering just now.",
+    });
     expect((await load(first.id)).messages).toHaveLength(4);
   });
 

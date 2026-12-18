@@ -9,7 +9,11 @@ import { within } from "./timeouts.ts";
 // The Shell's Assistant runs on DynamoDB Local and the fake model, whose
 // canned reply streams a word every 150 ms (`playwright.config.ts`). A line
 // `call <tool> <input>` in a message directs the fake to call that Tool,
-// which the Shell runs against the real Worker, with the real credential.
+// which the Shell runs against the real Worker and Account, with the real
+// credential.
+
+/** The seeded Account Brightside Homes (Account's seed), which has 6 Workers. */
+const brightside = { id: "01KHA4R700G65WGGBC6TEJW7C0" };
 
 /** The header's Assistant button and the panel, on `page`. */
 function assistantOn(page: Page) {
@@ -250,10 +254,78 @@ test.describe("the Assistant", () => {
     );
   });
 
+  test("answers how many Workers are in the Brightside Homes Account, from Account and Worker", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+
+    // The Account by its name, then its Workers by the id Account gives.
+    await message.fill(
+      [
+        "How many Workers are in the Brightside Homes Account?",
+        'call account_find_accounts {"query":"Brightside Homes"}',
+        `call worker_find_workers {"account":"${brightside.id}"}`,
+      ].join("\n"),
+    );
+    await message.press("Enter");
+
+    await expect(panel.getByText(/account_find_accounts found 1/)).toBeVisible(
+      within(20_000),
+    );
+    // Its 6 seeded Workers, and any that other specs have added to it since.
+    await expect(
+      panel.getByText(/worker_find_workers found ([6-9]|\d\d)\b/),
+    ).toBeVisible();
+    await expect(panel.getByText("From Account and Worker")).toBeVisible();
+    await expect(
+      panel.getByRole("link", { name: "Kenji Watanabe" }),
+    ).toBeVisible();
+
+    // The link Account returned opens the Account, in place.
+    await panel.getByRole("link", { name: "Brightside Homes" }).click();
+    await expect(page).toHaveURL(
+      new RegExp(`/account/accounts/${brightside.id}$`),
+    );
+    await expect(
+      appIn(page).getByRole("heading", { name: "Brightside Homes" }),
+    ).toBeVisible();
+  });
+
   test("is drawn but disabled in an Isolated App", async ({ page }) => {
     await page.goto(`${isolatedWorkerUrl}/`);
 
     await expect(page.getByRole("heading", { name: "Workers" })).toBeVisible();
     await expect(assistantOn(page).button).toBeDisabled();
+  });
+});
+
+// paula is a Payroll manager of Acme Construction alone: she may use
+// Account's Tools, and Brightside Homes isn't among the Accounts she sees.
+test.describe("the Assistant, for a User who can't see the record", () => {
+  test.use({ user: "paula" });
+
+  test("can't find the Brightside Homes Account among those they can see, and never says it doesn't exist", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${urls.shell}/account`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Acme Construction" }),
+    ).toBeVisible();
+    const { button, panel, message } = assistantOn(page);
+    await open(button, panel);
+
+    await message.fill(
+      'How many Workers are in the Brightside Homes Account?\ncall account_find_accounts {"query":"Brightside Homes"}',
+    );
+    await message.press("Enter");
+
+    await expect(
+      panel.getByText("I can't find Brightside Homes among those you can see."),
+    ).toBeVisible(within(20_000));
+    await expect(panel.getByText("From Account")).toBeVisible();
+    await expect(
+      panel.getByRole("link", { name: "Brightside Homes" }),
+    ).toHaveCount(0);
   });
 });

@@ -1,6 +1,6 @@
 # @poc/tools
 
-What an App offers the Assistant: its Tools, each one thing the Assistant can look up as the signed-in User, and the two endpoints the Shell's server reaches them by. Worker is the model (`packages/worker/app/tools/`). It depends on Zod, `@poc/auth` (the credential, [ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)) and `@poc/fga` (the asker), and never on Bedrock: an App knows nothing of the model.
+What an App offers the Assistant: its Tools, each one thing the Assistant can look up as the signed-in User, and the two endpoints the Shell's server reaches them by. Worker is the model (`packages/worker/app/tools/`), and Account serves its own the same way. It depends on Zod, `@poc/auth` (the credential, [ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)) and `@poc/fga` (the asker), and never on Bedrock: an App knows nothing of the model.
 
 ## A Tool
 

@@ -248,7 +248,35 @@ describe("searching the Accounts a User may see", () => {
       accounts: [],
       page: 1,
       pages: 1,
+      total: 0,
     });
+  });
+
+  it("counts every match, however few a page shows", async () => {
+    const page = await data.searchAccounts("", {
+      visible: [granite.id, acme.id],
+      size: 1,
+    });
+
+    expect(page.total).toBe(2);
+  });
+
+  it("lists only a Country's, and only those with a status", async () => {
+    const all = { visible: "all" as const, size: 100 };
+    const named = async (options: Parameters<typeof data.searchAccounts>[1]) =>
+      (await data.searchAccounts("", options)).accounts.map(({ name }) => name);
+
+    expect(await named({ ...all, country: "AU" })).toEqual(["Granite & Co"]);
+    expect(await named({ ...all, status: "Trial" })).toEqual([
+      "Cobalt Facilities",
+      "Granite & Co",
+    ]);
+    expect(await named({ ...all, status: "Trial", country: "DE" })).toEqual([
+      "Cobalt Facilities",
+    ]);
+    expect(await named({ ...all, status: "Churned", country: "DE" })).toEqual(
+      [],
+    );
   });
 
   it("lists every Account for all", async () => {
