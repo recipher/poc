@@ -5,8 +5,10 @@
 export {
   askedOf,
   credentialHeader,
+  fitToLog,
   isToolPath,
   type ListedTool,
+  listedTool,
   listSize,
   logToolCall,
   type Refusal,
@@ -16,6 +18,7 @@ export {
   type ToolAnswer,
   type ToolCall,
   type ToolCallLog,
+  type ToolCallLogLevel,
   type ToolError,
   type ToolKind,
   type ToolListing,

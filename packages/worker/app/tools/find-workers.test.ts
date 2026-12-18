@@ -241,10 +241,23 @@ describe("find_workers", () => {
 
     it("is every Worker for an Administrator, said in its note", async () => {
       expect((await find()).note).toBe("This covers every Worker.");
-      expect((await find({ account: "unallocated" })).note).toBe(
-        "This covers every Worker.",
-      );
     });
+
+    it.each([
+      { account: "unallocated" },
+      { country: "JP" },
+      { status: "Active" },
+      { eor: true },
+      { archived: true },
+      { query: "kenji" },
+    ])(
+      "is every Worker that matches, never every Worker, for an Administrator who narrows it by %o",
+      async (input) => {
+        expect((await find(input)).note).toBe(
+          "This covers every Worker that matches.",
+        );
+      },
+    );
 
     it("is only the Workers the User can see for anyone else, said in its note", async () => {
       const found = await find(

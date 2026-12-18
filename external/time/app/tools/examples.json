@@ -193,5 +193,139 @@
         }
       ]
     }
+  },
+  "find_team_leave": {
+    "next-week": {
+      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+      "total": 2,
+      "page": 1,
+      "pages": 1,
+      "workers": 2,
+      "leave": [
+        {
+          "worker": {
+            "id": "01KEN5MG00JT6C9RPDZ898H13J",
+            "name": "Lotte Peeters",
+            "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J"
+          },
+          "type": "Annual leave",
+          "state": "approved",
+          "firstDay": "2026-12-21",
+          "lastDay": "2026-12-23",
+          "days": 3,
+          "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off?timeoff=01MA5HZCENRY6FWZ6R8KR16X61"
+        },
+        {
+          "worker": {
+            "id": "01KEWWTN000RMEAVBM6D9MP0P7",
+            "name": "Tendai Moyo",
+            "link": "/time/team/01KEWWTN000RMEAVBM6D9MP0P7"
+          },
+          "type": "Annual leave",
+          "state": "requested",
+          "firstDay": "2026-12-22",
+          "lastDay": "2026-12-23",
+          "startsAfternoon": true,
+          "days": 1.5,
+          "link": "/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165"
+        }
+      ]
+    }
+  },
+  "find_leave_requests": {
+    "two-waiting": {
+      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+      "total": 2,
+      "page": 1,
+      "pages": 1,
+      "requests": [
+        {
+          "worker": {
+            "id": "01KEWWTN000RMEAVBM6D9MP0P7",
+            "name": "Tendai Moyo",
+            "link": "/time/team/01KEWWTN000RMEAVBM6D9MP0P7"
+          },
+          "type": "Annual leave",
+          "firstDay": "2026-12-22",
+          "lastDay": "2026-12-23",
+          "startsAfternoon": true,
+          "days": 1.5,
+          "link": "/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165"
+        },
+        {
+          "worker": {
+            "id": "01KEN5MG00JT6C9RPDZ898H13J",
+            "name": "Lotte Peeters",
+            "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J"
+          },
+          "type": "Annual leave",
+          "firstDay": "2027-01-04",
+          "lastDay": "2027-01-08",
+          "days": 5,
+          "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off?timeoff=01MA5HZCFJ87XBQAD6JBP6EJBN"
+        }
+      ]
+    }
+  },
+  "get_worker_leave": {
+    "annual-leave": {
+      "note": "This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+      "worker": {
+        "id": "01KEN5MG00JT6C9RPDZ898H13J",
+        "name": "Lotte Peeters",
+        "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J"
+      },
+      "leaveYear": {
+        "year": 2026,
+        "firstDay": "2026-01-01",
+        "lastDay": "2026-12-31"
+      },
+      "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026",
+      "types": {
+        "total": 1,
+        "items": [
+          {
+            "id": "01MA5HZCA6VT9HC0DCDGX3BS1B",
+            "name": "Annual leave",
+            "needsApproval": true
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5HZCA6VT9HC0DCDGX3BS1B",
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 10,
+            "booked": 3,
+            "awaiting": 0,
+            "left": 12
+          }
+        ]
+      },
+      "leave": {
+        "total": 2,
+        "items": [
+          {
+            "typeId": "01MA5HZCA6VT9HC0DCDGX3BS1B",
+            "state": "approved",
+            "firstDay": "2026-12-21",
+            "lastDay": "2026-12-23",
+            "days": 3,
+            "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026?timeoff=01MA5HZCENRY6FWZ6R8KR16X61"
+          },
+          {
+            "typeId": "01MA5HZCA6VT9HC0DCDGX3BS1B",
+            "state": "approved",
+            "firstDay": "2026-08-03",
+            "lastDay": "2026-08-14",
+            "days": 10,
+            "link": "/time/team/01KEN5MG00JT6C9RPDZ898H13J/time-off/2026?timeoff=01MA5HZCDG34KDKKRY0VRDX1D9"
+          }
+        ]
+      }
+    }
   }
 }

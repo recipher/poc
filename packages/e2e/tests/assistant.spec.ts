@@ -224,7 +224,7 @@ test.describe("the Assistant", () => {
       within(20_000),
     );
     const alert = panel.getByRole("alert");
-    await expect(alert).toContainText("Time didn't answer.");
+    await expect(alert).toContainText("Time didn’t answer.");
     await expect(
       alert.getByRole("button", { name: "Try again" }),
     ).toBeVisible();

@@ -1,6 +1,6 @@
 import { contains } from "@poc/db";
 import { offsetOf, pagesOf, pageSize, shownPage } from "@poc/db/paging";
-import type { Asker, Viewable } from "@poc/fga";
+import { type Asker, platform, type Viewable } from "@poc/fga";
 import { listCache } from "@poc/fga/server";
 import { type ExpressionBuilder, type Kysely, sql } from "kysely";
 import { jsonObjectFrom } from "kysely/helpers/postgres";
@@ -49,6 +49,27 @@ export type ListedWorker = Awaited<
 export type FoundWorker = NonNullable<
   Awaited<ReturnType<TimeData["findWorker"]>>
 >;
+
+/** Which of Time's sections a User has. */
+export interface Sections {
+  /** The id of the User's own Worker, whose time is My time off, if they own one. */
+  myTime: string | undefined;
+  /** Whether they may manage another Worker's time, or are an Administrator. */
+  team: boolean;
+  /** Whether they're an Administrator. */
+  policies: boolean;
+  /**
+   * The Workers whose time they may manage, their own included, from
+   * `can_manage_time`'s list: `"all"` for an Administrator, whose isn't
+   * asked.
+   */
+  managed: Viewable;
+  /**
+   * Every Worker they own, `myTime` first: whose time they manage but
+   * never decide, as nobody is their own Approver (ADR 0071).
+   */
+  owned: string[];
+}
 
 /** Each route's `TimeData`, which the root middleware sets for the request. */
 export const timeDataContext = createContext<TimeData>();
@@ -140,32 +161,68 @@ export function createTimeData(db: Kysely<DB>) {
     return workers.map(({ id }) => id);
   }
 
+  /**
+   * The Workers FGA says the User `asker` asks for may manage the time of
+   * (`can_manage_time`), cached per User in Time's database for 5 minutes
+   * (ADR 0035). An Administrator manages every Worker's, so ask only
+   * someone else. Throws `FgaUnavailable` when FGA doesn't answer and
+   * nothing is cached.
+   */
+  async function managedWorkers(asker: Asker) {
+    return asker.listViewable("worker", listCache(db), {
+      relation: "can_manage_time",
+    });
+  }
+
+  /**
+   * The ids of the Workers the User with `email` owns, whom `asker` asks
+   * for: those of `workerIdsByEmail` that FGA says they're `owner` of,
+   * in its order. The first is the one My time off is theirs for. Throws
+   * `FgaUnavailable` when FGA doesn't answer.
+   */
+  async function ownedWorkers(asker: Asker, email: string) {
+    const ids = await workerIdsByEmail(email);
+    const owns = await Promise.all(
+      ids.map((id) => asker.check(`worker:${id}`, "owner")),
+    );
+    return ids.filter((_, index) => owns[index]);
+  }
+
   return {
-    /**
-     * The Workers FGA says the User `asker` asks for may manage the time of
-     * (`can_manage_time`), cached per User in Time's database for 5 minutes
-     * (ADR 0035). An Administrator manages every Worker's, so ask only
-     * someone else. Throws `FgaUnavailable` when FGA doesn't answer and
-     * nothing is cached.
-     */
-    async managedWorkers(asker: Asker) {
-      return asker.listViewable("worker", listCache(db), {
-        relation: "can_manage_time",
-      });
-    },
+    ownedWorkers,
 
     /**
-     * The ids of the Workers the User with `email` owns, whom `asker` asks
-     * for: those of `workerIdsByEmail` that FGA says they're `owner` of,
-     * in its order. The first is the one My time off is theirs for. Throws
-     * `FgaUnavailable` when FGA doesn't answer.
+     * Which of Time's sections the User with `email` has, whom `asker` asks
+     * for (ADR 0071):
+     *
+     * - **My time off**: the first Worker they own (`ownedWorkers`). An
+     *   Administrator's Worker is found the same way, as their lists
+     *   aren't asked.
+     * - **Team**: an Administrator, or a User whose `managedWorkers` has a
+     *   Worker other than their own. An Account Owner who is their
+     *   Account's one Worker has none.
+     * - **Policies**: an Administrator.
+     *
+     * Throws `FgaUnavailable` when FGA doesn't answer.
      */
-    async ownedWorkers(asker: Asker, email: string) {
-      const ids = await workerIdsByEmail(email);
-      const owns = await Promise.all(
-        ids.map((id) => asker.check(`worker:${id}`, "owner")),
-      );
-      return ids.filter((_, index) => owns[index]);
+    async sections(asker: Asker, email: string): Promise<Sections> {
+      const [administrator, owned] = await Promise.all([
+        asker.check(platform, "administrator"),
+        ownedWorkers(asker, email),
+      ]);
+      if (administrator) {
+        return {
+          myTime: owned[0],
+          team: true,
+          policies: true,
+          managed: "all",
+          owned,
+        };
+      }
+      const managed = await managedWorkers(asker);
+      const team =
+        managed === "all" || managed.some((id) => !owned.includes(id));
+      return { myTime: owned[0], team, policies: false, managed, owned };
     },
 
     /**

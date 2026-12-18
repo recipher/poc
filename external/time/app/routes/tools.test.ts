@@ -40,6 +40,14 @@ const endpoints: [string, string, RequestInit][] = [
     "/tools/get_my_time_off",
     { method: "POST", body: JSON.stringify({ input: {} }) },
   ],
+  // As the router matches them: in any case, and percent-decoded.
+  ["the listing endpoint in another case", "/Tools", {}],
+  ["the listing endpoint, percent-encoded", "/%74ools", {}],
+  [
+    "the running endpoint in another case",
+    "/TOOLS/get_my_time_off",
+    { method: "POST", body: JSON.stringify({ input: {} }) },
+  ],
 ];
 
 describe.each(endpoints)("Time's Tools: %s", (_, path, init) => {

@@ -5,7 +5,7 @@
  * worded. Pure and client-safe; today is always an argument.
  */
 import { addDays, dayNumber, isoOf, shortDayText } from "./days.ts";
-import type { ArrivalUnit, Backdating, Unit } from "./policies.ts";
+import type { ArrivalUnit, Backdating, Family, Unit } from "./policies.ts";
 import { countedText, isOne } from "./units.ts";
 import { dayLengthOf, dayOf, type WorkingCalendar } from "./working-days.ts";
 
@@ -30,6 +30,19 @@ export const standingStates = [
 
 /** A state of Standing Time off. */
 export type StandingState = (typeof standingStates)[number];
+
+/**
+ * Whether Time off is Leave as the Team Tools give it to an Approver:
+ * of the Leave Family, and not for an Arrival. A Worker's Absence and
+ * their parental leave never reach the Assistant through their Approver.
+ */
+export const isTeamLeave = ({
+  family,
+  arrivalId,
+}: {
+  family: Family;
+  arrivalId: string | null;
+}) => family === "leave" && arrivalId === null;
 
 /** Each state's name, as the pages say it. */
 export const stateNames = {

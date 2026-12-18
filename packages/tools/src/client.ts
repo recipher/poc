@@ -73,7 +73,7 @@ export interface AppTools {
 /**
  * The Apps' Tools over HTTP, at each App's own origin: `urlOf` gives the
  * App `slug`'s, or none where it has no address on this stage. It never
- * follows a redirect, so an App that doesn't serve the endpoints yet (and
+ * follows a redirect, so an App that doesn't serve the endpoints (and
  * answers with its sign-in) reads as not answering. An App at a hostname
  * under `localhost`, as under `sst dev` and in e2e, is asked at `localhost`
  * itself: a browser resolves `worker.poc.localhost`, but Node may not.

@@ -47,6 +47,80 @@
       },
       "kind": "reads",
       "holidays": true
+    },
+    {
+      "name": "find_team_leave",
+      "description": "Who's on Leave between two dates, among the Workers the User is an Approver of: each piece of Leave touching the dates, Requested, Approved or Recorded, with its Worker, by first day. Use it for who's off or away over some dates, for an Approver planning cover. `state` says whether Leave is still only Requested. It covers Leave only: a Worker's Absence, such as sickness, and their parental leave are never returned or counted, so never say from it that a Worker is at work, or that nobody else is off. Always pass on the `note`. `total` is the exact number of pieces of Leave and `workers` of Workers they are of, however many rows are returned: at most 25 a page. It never includes the User's own Leave, and refuses a User who is nobody's Approver.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first day, as YYYY-MM-DD."
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day, as YYYY-MM-DD: at most 366 days in all."
+          },
+          "page": {
+            "description": "The page of Leave, from 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "kind": "reads",
+      "holidays": false
+    },
+    {
+      "name": "find_leave_requests",
+      "description": "The requests for Leave waiting for the User to decide, from the Workers they are an Approver of, by first day. Use it for what's waiting for them. The Assistant can't approve or decline a request: deciding is done in Time, so give the request's `link`, which opens it there. It covers Leave only: a Worker's Absence, such as sickness, and their parental leave are never returned or counted, so never say from it that a Worker is at work, or that nobody else is off. Always pass on the `note`. `total` is the exact number waiting, however many rows are returned: at most 25 a page. It never includes the User's own requests, which another decides, and refuses a User who is nobody's Approver.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "page": {
+            "description": "The page of requests, from 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "kind": "reads",
+      "holidays": false
+    },
+    {
+      "name": "get_worker_leave",
+      "description": "One Worker's Leave and Leave Balances in one Leave year, for a User who is their Approver: the Leave Types they have, what's left of each Entitlement, and their Leave in every state. Use it for how much leave a Worker has left, and what they've taken, booked or asked for. `worker` takes the Worker's id, never a name: find_team_leave and find_leave_requests give ids, and so does the Worker App's find_workers. It covers Leave only: a Worker's Absence, such as sickness, and their parental leave are never returned or counted, so never say from it that a Worker is at work, or that nobody else is off. Always pass on the `note`. `leave` holds at most 25, latest first, with `total` saying how many there are. Each names its Type by `typeId`: find the name in `types`. A Balance's figures are all in its `unit`. `left` below nothing means over. Why Leave was Declined or Cancelled isn't returned: say that it was, and give its link. A request is decided in Time, at its link, never by the Assistant. It refuses a User who is nobody's Approver, and finds no Worker they aren't an Approver of.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "worker": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,64}$",
+            "description": "The Worker's id."
+          },
+          "year": {
+            "description": "The Leave year, by the calendar year it starts in. Leave out for the Leave year today falls in.",
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 9999
+          }
+        },
+        "required": [
+          "worker"
+        ]
+      },
+      "kind": "reads",
+      "holidays": false
     }
   ]
 }
