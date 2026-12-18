@@ -6,14 +6,12 @@ import {
   fakeWriter,
   type Grants,
 } from "@poc/fga/testing";
-import { toolsAs } from "@poc/tools/testing";
+import { alice, toolsAs } from "@poc/tools/testing";
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { createWorkerData } from "../data/workers.server.ts";
 import { workerTools } from "../tools/index.ts";
-
-const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 
 /**
  * Worker's Tools as `user` with `grants` (an Administrator's, unless
