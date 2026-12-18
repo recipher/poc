@@ -1,7 +1,6 @@
 import { appLabel, apps } from "@poc/chrome/apps";
-import { shellPath } from "@poc/frame/shell";
-
 import type { Where } from "../index.ts";
+import { addressOf } from "./links.ts";
 
 /**
  * What records each App holds, in a line. An App without one (an External
@@ -132,12 +131,7 @@ export function contextLine({
   timeZone,
 }: Sent): string {
   const label = appLabel(app);
-  const path = /^[^?#]*/.exec(location)![0];
-  const at = shellPath(app, {
-    path,
-    search: location.slice(path.length),
-    hash: "",
-  });
+  const at = addressOf({ app, location });
   const date = dateIn(created, knownTimeZone(timeZone));
   return `[${date}. In ${label} at ${at}, ${JSON.stringify(pageTitle)}]`;
 }

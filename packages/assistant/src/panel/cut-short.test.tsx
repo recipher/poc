@@ -114,6 +114,7 @@ describe("a reply that ran out of length", () => {
       title: "Who are the Workers",
       replying: false,
       full: false,
+      links: [],
       messages: [
         {
           id: "m1",

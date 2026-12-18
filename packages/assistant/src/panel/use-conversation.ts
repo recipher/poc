@@ -46,6 +46,11 @@ export interface PanelConversation {
   id?: string;
   title?: string;
   messages: PanelMessage[];
+  /**
+   * The addresses its replies may show as links, as the server last listed
+   * them: none until it has.
+   */
+  links?: string[];
   /** While an earlier Conversation's messages load. */
   loading?: boolean;
 }
@@ -140,6 +145,9 @@ export function useConversation() {
               id: event.id,
               title: event.title,
             }));
+          } else if (event.type === "links") {
+            if (shown.current !== sentTo) continue;
+            setConversation((shown) => ({ ...shown, links: event.links }));
           } else if (event.type === "lookup") {
             update((reply) => ({ ...reply, lookup: event.apps }));
           } else if (event.type === "text") {
@@ -390,10 +398,11 @@ export function useConversation() {
 }
 
 /** A Conversation from the server, as the panel shows it. */
-function fromDetail({ id, title, messages }: ConversationDetail) {
+function fromDetail({ id, title, messages, links }: ConversationDetail) {
   return {
     id,
     title,
+    links,
     messages: messages.map((message): PanelMessage =>
       message.role === "user"
         ? {

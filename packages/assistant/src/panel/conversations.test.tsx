@@ -42,6 +42,7 @@ const holiday: ConversationDetail = {
       endReason: "complete",
     },
   ],
+  links: [],
   replying: false,
   full: false,
 };

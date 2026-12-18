@@ -1,8 +1,4 @@
-import {
-  ArrowTopRightOnSquareIcon,
-  CheckIcon,
-  ClipboardDocumentIcon,
-} from "@heroicons/react/16/solid";
+import { CheckIcon, ClipboardDocumentIcon } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import type { Element, Text } from "hast";
 import type { Paragraph, PhrasingContent, Root, RootContent } from "mdast";
@@ -11,6 +7,7 @@ import ReactMarkdown, { type Components } from "react-markdown";
 import { Link } from "react-router";
 import remarkGfm from "remark-gfm";
 
+import { AllowedLinks } from "./allowed-links.ts";
 import { BridgedShellUrl } from "./bridged-shell-url.ts";
 
 /**
@@ -22,15 +19,18 @@ import { BridgedShellUrl } from "./bridged-shell-url.ts";
  * - Raw HTML shows as text: there's no `rehype-raw`, and `react-markdown`
  *   turns raw nodes into text.
  * - An image becomes a link labelled with its alt text, so nothing loads.
- * - Only `http`, `https` and `mailto` URLs, and root-relative paths, link;
- *   any other shows as its text.
+ * - A link is a link only where the server allows its address
+ *   (`AllowedLinks`): a link a Tool returned in this Conversation, the root
+ *   of an App in the User's navigation, or a Location they wrote from. Any
+ *   other, and every link to another site or `mailto` address, shows its
+ *   label as ordinary text: no address, no styling, no notice. So text
+ *   inside a record can't send the User anywhere nobody offered them.
  * - Footnotes, which `remark-gfm` would render, show as the text they were
  *   written as. Math and diagrams were never supported.
  *
- * A link on the Shell (its origin, or a root-relative path) navigates in
- * place with React Router, so the panel stays open; in a Bridged Shell
- * (`BridgedShellUrl`) it leaves the Bridge for its Shell URL instead. Any
- * other link opens in a new tab. The components are styled by hand to follow the theme (ADR 0007).
+ * An allowed link navigates in place with React Router, so the panel stays
+ * open; in a Bridged Shell (`BridgedShellUrl`) it leaves the Bridge for its
+ * Shell URL instead. The components are styled by hand to follow the theme (ADR 0007).
  */
 export default function Markdown({ text }: { text: string }) {
   return (
@@ -44,17 +44,16 @@ export default function Markdown({ text }: { text: string }) {
   );
 }
 
-const linkable = /^(https?|mailto):/i;
-
+/** Only a URL that could be the Shell's gets as far as {@link ReplyLink}. */
 function safeUrl(url: string): string | undefined {
   if (url.startsWith("/") && !url.startsWith("//")) return url;
-  return linkable.test(url) ? url : undefined;
+  return /^https?:/i.test(url) ? url : undefined;
 }
 
 /** A Shell URL's path, search and hash, or nothing for another site's. */
 function shellPath(href: string): string | undefined {
   if (href.startsWith("/") && !href.startsWith("//")) return href;
-  if (!/^https?:/i.test(href)) return undefined;
+  if (!/^https?:/i.test(href) || !URL.canParse(href)) return undefined;
   const url = new URL(href);
   return url.origin === window.location.origin
     ? `${url.pathname}${url.search}${url.hash}`
@@ -69,10 +68,12 @@ function ReplyLink({
   children: React.ReactNode;
 }) {
   const bridgedShellUrl = useContext(BridgedShellUrl);
+  const allowed = useContext(AllowedLinks);
   const className = "font-medium text-primary underline underline-offset-2";
-  if (!href) return <span>{children}</span>;
-  const path = shellPath(href);
-  if (path !== undefined && bridgedShellUrl) {
+  const path = href ? shellPath(href) : undefined;
+  // Not one the server allows: its label, as the text around it.
+  if (path === undefined || !allowed.includes(path)) return children;
+  if (bridgedShellUrl) {
     // In a Bridge, leave its frame for the Shell URL, as ShellLayout's App
     // links do.
     return (
@@ -85,28 +86,11 @@ function ReplyLink({
       </a>
     );
   }
-  if (path !== undefined) {
-    // Link leaves modified clicks to the browser.
-    return (
-      <Link to={path} className={className}>
-        {children}
-      </Link>
-    );
-  }
+  // Link leaves modified clicks to the browser.
   return (
-    <a
-      href={href}
-      target="_blank"
-      rel="noopener noreferrer"
-      className={className}
-    >
-      {children}{" "}
-      <ArrowTopRightOnSquareIcon
-        aria-hidden
-        className="inline size-4 align-text-bottom"
-      />
-      <span className="sr-only">(opens in a new tab)</span>
-    </a>
+    <Link to={path} className={className}>
+      {children}
+    </Link>
   );
 }
 
@@ -132,7 +116,7 @@ const components: Components = {
   a: ({ href, children }) => <ReplyLink href={href}>{children}</ReplyLink>,
   img: ({ src, alt }) => (
     <ReplyLink href={typeof src === "string" ? src : undefined}>
-      {alt || src}
+      {alt}
     </ReplyLink>
   ),
   code: ({ children }) => (

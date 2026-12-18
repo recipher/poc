@@ -220,6 +220,7 @@ describe("an earlier Conversation whose last reply had an App that didn't answer
       title: "What Leave",
       replying: false,
       full: false,
+      links: [],
       messages: [
         {
           id: "m1",
