@@ -12,6 +12,7 @@ import {
   addAccountPayGroup,
   addOperationsTeamIn,
   addSchedulablePayGroup,
+  addSupplementaryCycle,
   fundingByOperationsTeam,
   holdCountryYears,
   receiveAccount,
@@ -149,7 +150,13 @@ describe("Out of date Drafts", () => {
     ).toEqual({
       ok: false,
       failure: "outOfDate",
-      outOfDate: [{ first: "2027-01-01", last: "2027-01-31" }],
+      outOfDate: [
+        {
+          cycle: regularCycleOf(payGroupId),
+          first: "2027-01-01",
+          last: "2027-01-31",
+        },
+      ],
     });
     expect(
       (await data.listSchedules(payGroupId)).every(
@@ -508,6 +515,33 @@ describe("the Schedules list's counts", () => {
 
     expect(legalEntities[0]!.payGroups).toEqual([
       expect.objectContaining({ id: payGroupId, drafts: 3, outOfDate: 1 }),
+    ]);
+  });
+
+  it("count every Cycle's Drafts and Out of date ones", async () => {
+    const added = await threeDrafts("EE");
+    const { cycle } = await addSupplementaryCycle(owner, data, added);
+    await data.generateSchedules(cycle, {
+      from: "2026-10-01",
+      to: "2027-01-01",
+    });
+    // January's Regular Draft and the quarter to March's.
+    await holdCountryYears(
+      owner,
+      "EE",
+      { 2027: { Talv: "2027-01-29", Kevad: "2027-03-31" } },
+      2,
+    );
+    const { legalName } = await owner
+      .selectFrom("legalEntities")
+      .select("legalName")
+      .where("id", "=", added.legalEntityId)
+      .executeTakeFirstOrThrow();
+
+    const { legalEntities } = await data.searchSchedules(legalName);
+
+    expect(legalEntities[0]!.payGroups).toEqual([
+      expect.objectContaining({ drafts: 5, outOfDate: 2 }),
     ]);
   });
 });

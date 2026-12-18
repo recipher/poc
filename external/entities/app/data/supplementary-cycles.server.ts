@@ -11,15 +11,19 @@ import {
   milestoneSetKindOf,
   type MilestoneSetRefusal,
 } from "../lib/pay-group-milestone-sets.ts";
-import type { PayDateStructure } from "../lib/pay-groups.ts";
-import type { SupplementaryCycle } from "../lib/supplementary-cycles.ts";
+import type { PayDateStructure, PayGroupStructure } from "../lib/pay-groups.ts";
 import { supplementaryCycleKeyOf } from "../lib/schedules/schedule-keys.ts";
+import type { SupplementaryCycle } from "../lib/supplementary-cycles.ts";
 import { ulid } from "../lib/ulid.ts";
 
 import {
   milestoneSetChangeValue,
   refuseNewMilestoneSet,
 } from "./pay-group-milestone-sets.server.ts";
+import {
+  applyStructureChange,
+  cycleStructureOf,
+} from "./pay-group-structure.server.ts";
 import {
   payDateRuleOf,
   payDateStructureColumnsOf,
@@ -74,6 +78,17 @@ export type ArchiveSupplementaryCycleResult = Result<
   SupplementaryCycle,
   PayGroupLockRefusal
 >;
+
+/**
+ * What editing a Supplementary cycle did: as adding one, or refused as
+ * the cycle is unknown or another Pay group's (`notFound`), Archived
+ * (`supplementaryCycleArchived`), or has a Live or Superseded Schedule of
+ * its own that fixes the Pay frequency and Period start it would change
+ * (`structureFixed`, ADR 0060 per Cycle).
+ */
+export type EditSupplementaryCycleResult =
+  | SaveSupplementaryCycleResult
+  | { ok: false; failure: "supplementaryCycleArchived" | "structureFixed" };
 
 /** What Entities reads and writes of Supplementary cycles. */
 export interface SupplementaryCyclesData {
@@ -132,6 +147,41 @@ export interface SupplementaryCyclesData {
     payGroupId: string,
     cycleId: string,
   ): Promise<ArchiveSupplementaryCycleResult>;
+  /**
+   * The Legal Entity `legalEntityId`'s Pay group `payGroupId`'s
+   * Supplementary cycle `cycleId`, Archived or not: none for an unknown or
+   * malformed id, or another's.
+   */
+  findSupplementaryCycle(
+    legalEntityId: string,
+    payGroupId: string,
+    cycleId: string,
+  ): Promise<SupplementaryCycle | undefined>;
+  /**
+   * What the Supplementary cycle `cycleId`'s own Schedules make of its
+   * Edit form (`PayGroupStructure`, ADR 0060 per Cycle): none for a
+   * malformed id.
+   */
+  findSupplementaryCycleStructure(cycleId: string): Promise<PayGroupStructure>;
+  /**
+   * Saves the Supplementary cycle `cycleId` as `input` gives it, by the
+   * User, with its Edited Change, together, once it holds the Pay group's
+   * row lock; a save that changes nothing writes nothing. Refused for an
+   * Archived cycle, Pay group or Legal Entity, a name another of the Pay
+   * group's cycles has, and a newly named Milestone set refused as
+   * `addSupplementaryCycle` refuses one: its own set is kept, Archived or
+   * not, unless the Pay frequency changes, which checks it again. A new
+   * Pay frequency or Period start is refused (`structureFixed`) if, under
+   * the lock, the cycle has a Live or Superseded Schedule of its own, and
+   * otherwise discards its Drafts with it (`applyStructureChange`). Its
+   * other Drafts go Out of date as the edit changes what they'd be.
+   */
+  editSupplementaryCycle(
+    legalEntityId: string,
+    payGroupId: string,
+    cycleId: string,
+    input: SupplementaryCycleInput,
+  ): Promise<EditSupplementaryCycleResult>;
 }
 
 /** A cycle's columns, as the pages show it. */
@@ -355,13 +405,153 @@ export function createSupplementaryCyclesData(
               return { ok: true, value: cycle };
             },
           ),
+        () => holderOf(payGroupId, name),
+      );
+    },
+
+    async findSupplementaryCycle(legalEntityId, payGroupId, cycleId) {
+      if (![legalEntityId, payGroupId, cycleId].every((id) => ulid.test(id))) {
+        return undefined;
+      }
+      const row = await db
+        .selectFrom("supplementaryCycles")
+        .innerJoin(
+          "payGroups",
+          "payGroups.id",
+          "supplementaryCycles.payGroupId",
+        )
+        .select(
+          cycleColumns.map(
+            (column) => `supplementaryCycles.${column}` as const,
+          ),
+        )
+        .where("supplementaryCycles.id", "=", cycleId)
+        .where("supplementaryCycles.payGroupId", "=", payGroupId)
+        .where("payGroups.legalEntityId", "=", legalEntityId)
+        .executeTakeFirst();
+      return row && supplementaryCycleOf(row);
+    },
+
+    async findSupplementaryCycleStructure(cycleId) {
+      if (!ulid.test(cycleId)) return { fixed: false, drafts: 0 };
+      const cycle = await db
+        .selectFrom("supplementaryCycles")
+        .select("payGroupId")
+        .where("id", "=", cycleId)
+        .executeTakeFirst();
+      if (!cycle) return { fixed: false, drafts: 0 };
+      return cycleStructureOf(
+        db,
+        supplementaryCycleKeyOf(cycle.payGroupId, cycleId),
+      );
+    },
+
+    async editSupplementaryCycle(legalEntityId, payGroupId, cycleId, input) {
+      if (![legalEntityId, payGroupId, cycleId].every((id) => ulid.test(id))) {
+        return { ok: false, failure: "notFound" };
+      }
+      const { name, milestoneSetId, ...structure } = input;
+      return refusingTakenName(
+        "supplementary_cycles_name_key",
         () =>
-          db
-            .selectFrom("supplementaryCycles")
-            .select(["name", "archived"])
-            .where("payGroupId", "=", payGroupId)
-            .where(sql`lower(name)`, "=", sql`lower(${name})`)
-            .executeTakeFirstOrThrow(),
+          inTransaction(
+            db,
+            async (trx): Promise<EditSupplementaryCycleResult> => {
+              const payGroup = await trx
+                .selectFrom("payGroups")
+                .innerJoin(
+                  "legalEntities",
+                  "legalEntities.id",
+                  "payGroups.legalEntityId",
+                )
+                .select("legalEntities.accountId")
+                .where("payGroups.id", "=", payGroupId)
+                .where("payGroups.legalEntityId", "=", legalEntityId)
+                .executeTakeFirst();
+              if (!payGroup) return { ok: false, failure: "notFound" };
+              const refused = await lockPayGroupSchedules(trx, payGroupId);
+              if (refused) return { ok: false, failure: refused };
+              const current = await trx
+                .selectFrom("supplementaryCycles")
+                .select([...cycleColumns, "version"])
+                .where("id", "=", cycleId)
+                .where("payGroupId", "=", payGroupId)
+                .executeTakeFirst();
+              if (!current) return { ok: false, failure: "notFound" };
+              if (current.archived) {
+                return { ok: false, failure: "supplementaryCycleArchived" };
+              }
+              // A set is of one Pay frequency, so a new one checks even the
+              // set the cycle names already.
+              const refusedSet = await refuseNewMilestoneSet(
+                trx,
+                milestoneSetId,
+                {
+                  frequency: structure.frequency,
+                  kind: milestoneSetKindOf(payGroup.accountId),
+                },
+                structure.frequency === current.frequency
+                  ? current.milestoneSetId
+                  : null,
+              );
+              if (refusedSet) return { ok: false, failure: refusedSet };
+              const before = supplementaryCycleOf(current);
+              // Built as a row reads, so it compares field for field.
+              const edited = supplementaryCycleOf({
+                ...current,
+                name,
+                ...payDateStructureColumnsOf(structure),
+                milestoneSetId,
+              });
+              if (JSON.stringify(edited) === JSON.stringify(before)) {
+                return { ok: true, value: before };
+              }
+              // Last, as a refused save still commits what it's written.
+              const fixed = await applyStructureChange(
+                trx,
+                author,
+                supplementaryCycleKeyOf(payGroupId, cycleId),
+                current,
+                structure,
+              );
+              if (fixed) return { ok: false, failure: fixed };
+              const row = await trx
+                .updateTable("supplementaryCycles")
+                .set({
+                  name,
+                  ...payDateStructureColumnsOf(structure),
+                  milestoneSetId,
+                  ...updatedBy(author),
+                })
+                .where("id", "=", cycleId)
+                .returning([...cycleColumns, "version"])
+                .executeTakeFirstOrThrow();
+              const cycle = supplementaryCycleOf(row);
+              await addChange(trx, {
+                record: "supplementary-cycle",
+                kind: "edited",
+                by: author,
+                before: supplementaryCycleChangeFields({
+                  ...before,
+                  version: current.version,
+                  milestoneSet: await milestoneSetChangeValue(
+                    trx,
+                    current.milestoneSetId,
+                  ),
+                }),
+                after: supplementaryCycleChangeFields({
+                  ...cycle,
+                  version: row.version,
+                  milestoneSet: await milestoneSetChangeValue(
+                    trx,
+                    milestoneSetId,
+                  ),
+                }),
+              });
+              return { ok: true, value: cycle };
+            },
+          ),
+        () => holderOf(payGroupId, name, cycleId),
       );
     },
 
@@ -433,5 +623,19 @@ export function createSupplementaryCyclesData(
       });
       return { ok: true, value: supplementaryCycleOf(row) };
     });
+  }
+
+  /**
+   * The Pay group `payGroupId`'s cycle, other than `except`, whose name is
+   * `name`, ignoring case: what a clash on its name index was with.
+   */
+  function holderOf(payGroupId: string, name: string, except?: string) {
+    let query = db
+      .selectFrom("supplementaryCycles")
+      .select(["name", "archived"])
+      .where("payGroupId", "=", payGroupId)
+      .where(sql`lower(name)`, "=", sql`lower(${name})`);
+    if (except) query = query.where("id", "<>", except);
+    return query.executeTakeFirstOrThrow();
   }
 }

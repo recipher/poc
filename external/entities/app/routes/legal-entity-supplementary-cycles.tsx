@@ -19,6 +19,7 @@ import {
   cyclesOfPayGroupAnchor,
   supplementaryCycleAnchor,
   supplementaryCyclesTabOf,
+  supplementaryCycleEditOf,
 } from "../lib/supplementary-cycles";
 import {
   leaveUnsaved,
@@ -56,7 +57,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     isAdministrator(context),
   ]);
   return {
-    // Cycles are added by an Administrator alone, and not while the Legal
+    // Cycles are added and edited by an Administrator alone, and not while the Legal
     // Entity is Archived.
     editable: administrator && !(legalEntity?.archived ?? false),
     // Milestone sets are an Administrator's alone, so only they get links.
@@ -158,7 +159,8 @@ export async function clientAction({
  * with its name, its Pay frequency (with its Period start) and Pay date
  * rule in words, and its Milestone set, linking to the set's page for an
  * Administrator; and, should they be editable, Add supplementary cycle on
- * each open Pay group and each of its cycles' actions. Each Pay group's
+ * each open Pay group, and Edit on each of its open cycles, and each of
+ * its cycles' actions. Each Pay group's
  * and cycle's id is what links to them go to.
  */
 export default function LegalEntitySupplementaryCycles({
@@ -234,6 +236,22 @@ export default function LegalEntitySupplementaryCycles({
                       </div>
                       <span className="flex shrink-0 items-center gap-1">
                         {cycle.archived && <ArchivedBadge />}
+                        {editable && !payGroup.archived && !cycle.archived && (
+                          <Button variant="ghost" size="sm" asChild>
+                            <Link
+                              to={{
+                                pathname: supplementaryCycleEditOf(params.id, {
+                                  payGroupId: payGroup.id,
+                                  id: cycle.id,
+                                }),
+                                search,
+                              }}
+                              aria-label={`Edit ${cycle.name}`}
+                            >
+                              Edit
+                            </Link>
+                          </Button>
+                        )}
                         {editable && !payGroup.archived && (
                           <SupplementaryCycleActions
                             cycle={cycle}

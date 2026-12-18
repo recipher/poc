@@ -23,6 +23,20 @@ export interface SupplementaryCycle extends PayDateStructure {
 export const supplementaryCyclesTabOf = (legalEntityId: string) =>
   `/entities/${legalEntityId}/supplementary-cycles`;
 
+/** Edit supplementary cycle's address, for the cycle `cycle`. */
+export const supplementaryCycleEditOf = (
+  legalEntityId: string,
+  { payGroupId, id }: Pick<SupplementaryCycle, "payGroupId" | "id">,
+) =>
+  `/entities/${legalEntityId}/pay-groups/${payGroupId}/supplementary-cycles/${id}/edit`;
+
+/**
+ * Beneath a cycle's Pay frequency and Period start that its own Live
+ * Schedules fix (ADR 0060, per Cycle).
+ */
+export const supplementaryCycleFixedHint =
+  "Fixed: this cycle has live schedules";
+
 /** The id of a Pay group's group on the Supplementary cycles tab. */
 export const cyclesOfPayGroupAnchor = (payGroupId: string) =>
   `cycles-of-${payGroupId}`;

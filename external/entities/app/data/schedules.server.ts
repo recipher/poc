@@ -55,6 +55,7 @@ import {
   type ReviewedPeriod,
 } from "./schedule-recalculation.server.ts";
 import {
+  cyclesOfPayGroup,
   listDraftsIn,
   listSchedulesIn,
   type DraftListing,
@@ -76,7 +77,8 @@ export interface ScheduleListing extends ScheduleLegalEntity {
    * Its Pay groups, open ones first, then Archived ones, each by name,
    * ignoring case, then id, each with whether it's Archived, the last day
    * of its last Live Schedule's period: how far its Live Schedules run,
-   * `null` for none, its Drafts and how many of them are Out of date.
+   * `null` for none (its Regular cycle's), and its Drafts, of every Cycle,
+   * and how many of them are Out of date.
    */
   payGroups: {
     id: string;
@@ -243,11 +245,20 @@ async function reviewedSchedulesOf(db: Kysely<DB>, payGroupId: string) {
   return recalculateDrafts(db, cycle, await listSchedulesIn(db, cycle));
 }
 
-/** How many Drafts the Pay group `payGroupId` has, and how many are Out of date. */
+/**
+ * How many Drafts the Pay group `payGroupId` has, of every Cycle, and how
+ * many are Out of date.
+ */
 async function draftCounts(db: Kysely<DB>, payGroupId: string) {
-  const drafts = (await reviewedSchedulesOf(db, payGroupId)).flatMap(
-    ({ draft }) => (draft ? [draft] : []),
-  );
+  const drafts = [];
+  for (const { key } of await cyclesOfPayGroup(db, payGroupId)) {
+    const periods = await recalculateDrafts(
+      db,
+      key,
+      await listSchedulesIn(db, key),
+    );
+    drafts.push(...periods.flatMap(({ draft }) => (draft ? [draft] : [])));
+  }
   return {
     drafts: drafts.length,
     outOfDate: drafts.filter(({ outOfDate }) => outOfDate).length,

@@ -8,8 +8,10 @@ import type { DB } from "../../db/types.ts";
 import type { ScheduleState } from "../lib/schedules/generations.ts";
 import type { PayPeriod } from "../lib/schedules/pay-periods.ts";
 import {
+  regularCycleOf,
   scheduleRecordIdOf,
   supplementaryCycleIdOf,
+  supplementaryCycleKeyOf,
   type CycleKey,
   type ScheduleKey,
 } from "../lib/schedules/schedule-keys.ts";
@@ -292,6 +294,36 @@ export async function insertDraft(
     )
     .execute();
   return id;
+}
+
+/** One of a Pay group's Cycles, and whether it's an Archived Supplementary cycle. */
+export interface PayGroupCycle {
+  key: CycleKey;
+  archived: boolean;
+}
+
+/**
+ * Every Cycle of the Pay group `payGroupId`, read in `db`: its Regular
+ * cycle, then its Supplementary cycles, Archived or not, as added.
+ */
+export async function cyclesOfPayGroup(
+  db: Kysely<DB>,
+  payGroupId: string,
+): Promise<PayGroupCycle[]> {
+  const rows = await db
+    .selectFrom("supplementaryCycles")
+    .select(["id", "archived"])
+    .where("payGroupId", "=", payGroupId)
+    .orderBy("createdAt")
+    .orderBy("id")
+    .execute();
+  return [
+    { key: regularCycleOf(payGroupId), archived: false },
+    ...rows.map(({ id, archived }) => ({
+      key: supplementaryCycleKeyOf(payGroupId, id),
+      archived,
+    })),
+  ];
 }
 
 /** Why a Pay group's Schedules can't be approved or discarded now. */

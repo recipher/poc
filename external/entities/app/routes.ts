@@ -27,13 +27,17 @@ export default [
         route("changes", "routes/legal-entity-changes.tsx"),
       ]),
       // Edit replaces the Legal Entity's page, its header and tab, as do
-      // Add pay group, a Pay group's Edit and Add supplementary cycle.
+      // Add pay group, a Pay group's Edit, and Add and Edit supplementary cycle.
       route(":id/edit", "routes/legal-entity-edit.tsx"),
       route(":id/pay-groups/new", "routes/pay-group-new.tsx"),
       route(":id/pay-groups/:payGroupId/edit", "routes/pay-group-edit.tsx"),
       route(
         ":id/pay-groups/:payGroupId/supplementary-cycles/new",
         "routes/supplementary-cycle-new.tsx",
+      ),
+      route(
+        ":id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edit",
+        "routes/supplementary-cycle-edit.tsx",
       ),
     ]),
     // The Payroll providers list, beside a Payroll provider or Add.
