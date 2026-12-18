@@ -64,7 +64,7 @@ export interface AccountHolidays {
 }
 
 /** The day a Holiday is taken: its Observed date, if it has one. */
-const takenOn = ({
+export const takenOn = ({
   date,
   observed,
 }: {

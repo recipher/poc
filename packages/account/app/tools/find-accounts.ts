@@ -1,13 +1,10 @@
-import { shellPath } from "@poc/frame/shell";
 import { defineTool, listSize, note } from "@poc/tools";
 import { countries, isCountry } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
 import { accountStatuses, plans } from "../../db/values.ts";
+import { accountLink } from "./account-link.ts";
 import type { AccountToolContext } from "./context.server.ts";
-
-/** This App's slug in the Shell, for an Account's link. */
-const slug = "account";
 
 /**
  * Searches and counts the Accounts the User may see, as Account's list
@@ -91,12 +88,7 @@ export const findAccounts = defineTool({
       pages: found.pages,
       accounts: found.accounts.map((account) => ({
         ...account,
-        // Every Account found is one the User may view, so may open.
-        link: shellPath(slug, {
-          path: `/accounts/${account.id}`,
-          search: "",
-          hash: "",
-        }),
+        link: accountLink(account.id),
       })),
     };
   },
