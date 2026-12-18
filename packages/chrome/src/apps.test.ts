@@ -54,7 +54,7 @@ describe("apps", () => {
     expect(notifyingApps).not.toContain(entities);
   });
 
-  it("shows Time after Worker, gated, with the clock icon and an Inbox folder", () => {
+  it("shows Time after Worker, gated, with the clock icon, an Inbox folder and Tools", () => {
     const time = findApp("time");
     expect(time).toEqual({
       slug: "time",
@@ -62,6 +62,7 @@ describe("apps", () => {
       icon: ClockIcon,
       gated: true,
       notifies: true,
+      tools: true,
     });
     expect(notifyingApps).toContain(time);
   });
