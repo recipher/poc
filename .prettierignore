@@ -15,3 +15,6 @@ coverage
 
 # External Apps run their own checks
 external
+
+# Each App's committed tool list, written by its own test (vitest -u)
+packages/*/app/tools/tools.json

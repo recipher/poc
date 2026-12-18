@@ -40,7 +40,7 @@ How the Shell's server proves the signed-in User to an App, for a call no browse
 - **Never log a credential**, store it or show it to a model. The check logs nothing: log the refusal's reason.
 - **Only the Shell's Session keeps its ID token** (`capabilities(role).keepsIdToken`), which adds about 1,600 characters to its cookie. A test holds the cookie to one chunk: anything else kept in the Session has to fit beside it.
 - **The audience is the stage's name**, so the Shell and the App must run on the same stage, as an External App's `platformLinks()` already needs.
-- **The ID token's own expiry is ignored.** Its age is held to the Session's hour plus the 120 seconds a reply may last (`@poc/assistant`'s `timeoutMs`).
+- **The ID token's own expiry is ignored.** Its age is held to the Session's hour plus how long a reply may last (`replySeconds`, which follows `@poc/assistant`'s `timeoutMs`).
 
 ## Signing in again
 

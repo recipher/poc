@@ -5,7 +5,11 @@ import {
   getUser,
 } from "@poc/auth/react-router.server";
 import { findApp } from "@poc/chrome/apps";
-import type { ToolCallLog } from "@poc/tools";
+import {
+  logToolCall as logToolCallLine,
+  type ToolCallLog,
+  type ToolCallLogLevel,
+} from "@poc/tools";
 import type { RouterContextProvider } from "react-router";
 import { monotonicFactory } from "ulid";
 import { z } from "zod";
@@ -25,7 +29,7 @@ import {
   type ReplyEvent,
 } from "../sse.ts";
 import { type Replay, turnsOf, unreadTurnsOf } from "./history.ts";
-import { type Navigation, storedLinks } from "./links.ts";
+import { type Navigation, navigationOf, storedLinks } from "./links.ts";
 import type { CutOff, Model, ModelTool, ModelToolCall } from "./model.ts";
 import {
   costOf,
@@ -47,8 +51,8 @@ import {
 import { withoutReplaced } from "./replaced.ts";
 import {
   leftOutLine,
-  logCall,
-  type LogLevel,
+  logNotAsked,
+  noAccessLine,
   notOffered,
   pastCap,
   replyApps,
@@ -88,11 +92,11 @@ export const signInAgainReply =
  * or a model call that asked for one reached the Conversation cap.
  */
 export const couldNotFinishReply =
-  "I couldn't finish looking that up. Try asking for less at once.";
+  "I couldn’t finish looking that up. Try asking for less at once.";
 
 /** How a reply ends when the day's spend reaches the Daily limit inside it. */
 export const dailyLimitReply =
-  "You've reached today's limit, so I couldn't finish this. It resets at midnight UTC.";
+  "You’ve reached today’s limit, so I couldn’t finish this. It resets at midnight UTC.";
 
 const replyRequest = z.object({
   conversationId: z.string().min(1).max(64).optional(),
@@ -143,11 +147,12 @@ export interface RepliesOptions {
    */
   toolCallWaitMs?: number;
   /**
-   * Told of each tool call an App was asked: what `ToolCallLog` holds,
-   * never its input or result, and its level, a warning or an error for
-   * one that wasn't answered. A line of JSON by default.
+   * Told of each tool call: what `ToolCallLog` holds, never its input or
+   * result, and its level, a warning or an error for one that wasn't
+   * answered, and a warning for one the Shell answered itself. A line of
+   * JSON by default.
    */
-  logToolCall?: (entry: ToolCallLog, level: LogLevel) => void;
+  logToolCall?: (entry: ToolCallLog, level: ToolCallLogLevel) => void;
   /**
    * The Apps in the request's User's navigation now, for the links the
    * reply may show (`allowedLinks`). Without it, none are links.
@@ -184,7 +189,7 @@ export function repliesAction({
   stopCheckEveryMs: stopCheckEvery = stopCheckEveryMs,
   tools,
   toolCallWaitMs: toolCallWait = toolCallWaitMs,
-  logToolCall = logCall,
+  logToolCall = logToolCallLine,
   navigation = async () => [],
 }: RepliesOptions) {
   const { dailyLimit, conversationCap } = limits;
@@ -294,10 +299,7 @@ export function repliesAction({
       spent,
       // Read now: the request's context is the middleware's for this request.
       credential: (app) => credentialFor(context, app),
-      apps: navigation(context).catch((error: unknown) => {
-        console.error("The Assistant couldn't read the navigation:", error);
-        return [];
-      }),
+      apps: navigationOf(navigation, context),
       send: stream.send,
     }).finally(stream.close);
     return new Response(stream.body, {
@@ -402,6 +404,12 @@ export function repliesAction({
     let came = replyApps({ leftOut: [] });
     let endReason: EndReason = "complete";
     /**
+     * Whether an App refused the credential (a 401): nothing more is asked
+     * of the model or of any App, though calls already running finish, and
+     * the reply ends `failed`.
+     */
+    let signedOut = false;
+    /**
      * Sends the links the Conversation's replies may show, worked out from
      * what's stored, unless they're the ones last sent: the panel starts
      * with none.
@@ -445,7 +453,9 @@ export function repliesAction({
             signal: ending.signal,
             waitMs: toolCallWait,
             apps: (came = replyApps(gathered)),
-            onRefused: () => end("failed"),
+            onRefused: () => {
+              signedOut = true;
+            },
           };
         // Earlier replies' lookups are read only where there are any.
         const lookedUp = messages.some(
@@ -463,13 +473,18 @@ export function repliesAction({
         // first model call's estimate.
         const unread = unreadTurnsOf(messages, replay);
         if (unread.length > 0) sent = JSON.stringify(unread);
-        // Beside the Location: the Apps whose Tools aren't on offer.
+        // Beside the Location: the Apps the User has no access to, and
+        // the others whose Tools aren't on offer.
         const asking = turns.at(-1);
-        if (asking?.role === "user" && gathered.leftOut.length > 0) {
-          asking.text = [
-            ...gathered.leftOut.map(leftOutLine),
-            asking.text,
-          ].join("\n");
+        const noAccess = gathered.noAccess ?? [];
+        const beside = [
+          ...noAccess.map(noAccessLine),
+          ...gathered.leftOut
+            .filter((app) => !noAccess.includes(app))
+            .map(leftOutLine),
+        ];
+        if (asking?.role === "user" && beside.length > 0) {
+          asking.text = [...beside, asking.text].join("\n");
         }
         // One model call a turn, until one asks for no Tool.
         for (let turn = 0; ; turn++) {
@@ -526,6 +541,9 @@ export function repliesAction({
           const refused = asked.slice(running.length);
           made += running.length;
           pastTheCap = refused.length > 0;
+          if (calls) {
+            for (const call of refused) logNotAsked(call, "past_cap", calls);
+          }
 
           const looking = [
             ...new Set(
@@ -548,7 +566,7 @@ export function repliesAction({
             ),
             ending.signal,
           );
-          if (!ran) break;
+          if (!ran || signedOut) break;
           const results = [...ran, ...refused.map(pastCap)];
           sent = JSON.stringify(results);
           // Before the text that may write them.
@@ -566,6 +584,7 @@ export function repliesAction({
         }
       }
       if (ending.signal.aborted) endReason = ending.signal.reason;
+      else if (signedOut) endReason = "failed";
       else if (cutOff === "mid-tool-call") {
         console.error(
           "The Assistant's model was cut off, or malformed, mid-tool-call",
