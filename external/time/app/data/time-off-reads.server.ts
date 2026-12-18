@@ -1,11 +1,12 @@
 /**
  * What Time's pages read of Time off: a Worker and their Effective Policy,
  * their Time off by state and day, opened Time off with its History, the
- * requests to decide and their clashes, and who's off.
+ * requests to decide and their clashes, who's off, and a Team's Leave.
  */
 import type { Author } from "@poc/db";
 import type { TimeEvent } from "@poc/events";
 import type { Publisher } from "@poc/events/server";
+import { offsetOf, pagesOf, shownPage } from "@poc/db/paging";
 import type { Viewable } from "@poc/fga";
 import { readHistory } from "@poc/history";
 import { sql, type Kysely } from "kysely";
@@ -91,6 +92,33 @@ export interface DayOff {
   half: "morning" | "afternoon" | null;
 }
 
+/**
+ * A User's Team: the Workers they are an Approver of, which is those among
+ * `managed`, whose time they may manage, other than their `own` (ADR 0071).
+ */
+export interface Team {
+  managed: Viewable;
+  own: readonly string[];
+}
+
+/** One Worker's Leave, as a Team's Leave lists it, always with a last day. */
+export interface TeamLeave extends TimeOff {
+  workerName: string;
+  lastDay: string;
+  days: number;
+}
+
+/** A page of a Team's Leave, and how much there is of it in all. */
+export interface TeamLeavePage {
+  leave: TeamLeave[];
+  /** How many there are, whatever the page. */
+  total: number;
+  /** How many Workers they are of. */
+  workers: number;
+  page: number;
+  pages: number;
+}
+
 /** What Time's pages read of Time off. */
 export interface TimeOffReads {
   /**
@@ -153,6 +181,19 @@ export interface TimeOffReads {
     to: string,
     today: string,
   ): Promise<DayOff[]>;
+  /**
+   * The page `page` (the last, if past it) of `size` of a `team`'s Leave
+   * (`isTeamLeave`: never Absence, never Leave for an Arrival), by first
+   * day, then the Worker's name: with `between`, what is Standing and
+   * touches `from` to `to`, of its Workers in use, as who's off is; with
+   * `toDecide`, what is Requested, of every Worker of it, as Team counts
+   * the requests to decide.
+   */
+  teamLeave(
+    team: Team,
+    which: { between: { from: string; to: string } } | { toDecide: true },
+    paging: { page: number; size: number },
+  ): Promise<TeamLeavePage>;
   /**
    * Every Adjustment to the Worker with `workerId`'s Entitlements, of every
    * Type and Leave year, oldest first: what their Balances add up.
@@ -613,6 +654,70 @@ export function createTimeOffReads(
           a.workerId.localeCompare(b.workerId) ||
           (a.half === "afternoon" ? 1 : 0) - (b.half === "afternoon" ? 1 : 0),
       );
+    },
+
+    async teamLeave({ managed, own }, which, { page, size }) {
+      const between = "between" in which ? which.between : undefined;
+      // `isTeamLeave`, as a query.
+      const matching = timeOffQuery(db)
+        .innerJoin("workerCopies", "workerCopies.id", "timeOff.workerId")
+        .where("types.family", "=", "leave")
+        .where("timeOff.arrivalId", "is", null)
+        .$if(managed !== "all", (query) =>
+          query.where(
+            "timeOff.workerId",
+            "=",
+            sql<string>`any(${managed}::text[])`,
+          ),
+        )
+        .$if(own.length > 0, (query) =>
+          query.where(
+            "timeOff.workerId",
+            "!=",
+            sql<string>`all(${[...own]}::text[])`,
+          ),
+        )
+        .$if(between !== undefined, (query) =>
+          query
+            .where("timeOff.state", "in", standingStates)
+            .where("workerCopies.archived", "=", false)
+            .where("timeOff.firstDay", "<=", between!.to)
+            .where("timeOff.lastDay", ">=", between!.from),
+        )
+        .$if(between === undefined, (query) =>
+          query.where("timeOff.state", "=", "requested"),
+        );
+      // Counted first, so a page past the end can show the last instead.
+      const { total, workers } = await matching
+        .clearSelect()
+        .select((eb) => [
+          eb.fn.countAll<string>().as("total"),
+          eb.fn.count<string>("timeOff.workerId").distinct().as("workers"),
+        ])
+        .executeTakeFirstOrThrow();
+      const pages = pagesOf(Number(total), size);
+      const shown = shownPage(page, pages);
+      const rows = await matching
+        .select("workerCopies.name as workerName")
+        .orderBy("timeOff.firstDay")
+        .orderBy("workerCopies.name")
+        .orderBy("timeOff.id")
+        .limit(size)
+        .offset(offsetOf(shown, size))
+        .execute();
+      return {
+        leave: rows.flatMap(({ workerName, ...row }) => {
+          const { lastDay, days, ...leave } = timeOffOf(row);
+          // Only Open Absence has no last day, and it isn't Leave.
+          return lastDay === null || days === null
+            ? []
+            : [{ ...leave, lastDay, days, workerName }];
+        }),
+        total: Number(total),
+        workers: Number(workers),
+        page: shown,
+        pages,
+      };
     },
 
     async arrivals(workerId, today) {
