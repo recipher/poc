@@ -1,6 +1,7 @@
 // What a Legal Entity's Workers tab reads from Entities' Copy of Workers
 // (ADR 0064). Only for showing Workers: Entities never refuses a change, or
 // decides who is Misassigned, by it (ADR 0061).
+import { offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
 import type { Viewable } from "@poc/fga";
 import { expressionBuilder, sql, type Kysely } from "kysely";
 
@@ -37,7 +38,43 @@ export interface LegalEntityWorkers {
   payGroups: WorkersPayGroup[];
 }
 
+/** Whose Workers paid are asked for: an Account's, a Legal Entity's or a Pay group's. */
+export type PaidBy =
+  { accountId: string } | { legalEntityId: string } | { payGroupId: string };
+
+/** A Worker paid: one in a Pay group, with the Legal Entity that pays them. */
+export interface PaidWorker extends WorkerListing {
+  legalEntity: { id: string; legalName: string };
+}
+
+/** A page of Workers paid. */
+export interface PaidWorkersPage {
+  /** At most a page's size of Workers, by name, then id. */
+  workers: PaidWorker[];
+  /** How many Workers match, on every page together. */
+  total: number;
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages they fill: at least 1, even when there are none. */
+  pages: number;
+}
+
 export interface WorkersData {
+  /**
+   * Page `page` (1 by default) of the Workers paid, `size` (`pageSize` by
+   * default) to a page: the Workers, not Archived, in a Pay group, an
+   * Archived one included, as Entities' Copy holds them now, who work for
+   * the Account `paidBy` names, or are in its Pay group, or in a Pay group
+   * of its Legal Entity. A Worker with no Pay group is never among them.
+   * Only the Workers of the Accounts `accounts` names, if it does, and, of
+   * an Account's, only those paid by a Legal Entity that belongs to one of
+   * them or is Internal, their Employer of record (ADR 0064). A page past
+   * the end is the last.
+   */
+  searchPaidWorkers(
+    paidBy: PaidBy,
+    options?: { accounts?: Viewable; page?: number; size?: number },
+  ): Promise<PaidWorkersPage>;
   /**
    * The Workers, not Archived, in the Legal Entity `legalEntityId`'s Pay
    * groups, Archived Pay groups included, as Entities' Copy holds them now,
@@ -125,6 +162,19 @@ export function paysWorkersOf(viewable: Viewable) {
   );
 }
 
+/**
+ * The Account a Worker's row says they work for, by its name in Entities'
+ * Copy of Accounts, or its id if the Copy hasn't heard of it: null when
+ * they're Unallocated.
+ */
+const accountOf = (row: {
+  accountId: string | null;
+  accountName: string | null;
+}) =>
+  row.accountId === null
+    ? null
+    : { id: row.accountId, name: row.accountName ?? row.accountId };
+
 export function createWorkersData(db: Kysely<DB>): WorkersData {
   return {
     async listLegalEntityWorkers(legalEntityId, { accounts = "all" } = {}) {
@@ -159,14 +209,81 @@ export function createWorkersData(db: Kysely<DB>): WorkersData {
           id: row.id,
           name: row.name,
           payGroup: { id: row.payGroupId, name: row.payGroupName },
-          account:
-            row.accountId === null
-              ? null
-              : { id: row.accountId, name: row.accountName ?? row.accountId },
+          account: accountOf(row),
         })),
         payGroups: [...payGroups.values()].sort(
           (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
         ),
+      };
+    },
+
+    async searchPaidWorkers(
+      paidBy,
+      { accounts = "all", page = 1, size = pageSize } = {},
+    ) {
+      const matching = db
+        .selectFrom("workerCopies")
+        .innerJoin("payGroups", "payGroups.id", "workerCopies.payGroupId")
+        .innerJoin(
+          "legalEntities",
+          "legalEntities.id",
+          "payGroups.legalEntityId",
+        )
+        .where(workingFor(accounts))
+        .where((eb) =>
+          "payGroupId" in paidBy
+            ? eb("payGroups.id", "=", paidBy.payGroupId)
+            : "legalEntityId" in paidBy
+              ? eb("legalEntities.id", "=", paidBy.legalEntityId)
+              : eb.and([
+                  eb("workerCopies.accountId", "=", paidBy.accountId),
+                  accounts === "all"
+                    ? eb.lit(true)
+                    : eb.or([
+                        eb("legalEntities.accountId", "is", null),
+                        eb(
+                          "legalEntities.accountId",
+                          "=",
+                          sql<string>`any(${accounts}::text[])`,
+                        ),
+                      ]),
+                ]),
+        );
+      // Counted first, so a page past the end can show the last instead.
+      const { count } = await matching
+        .select((eb) => eb.fn.countAll<string>().as("count"))
+        .executeTakeFirstOrThrow();
+      const total = Number(count);
+      const pages = pagesOf(total, size);
+      const shownAt = shownPage(page, pages);
+      const rows = await matching
+        .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
+        .select([
+          "workerCopies.id",
+          "workerCopies.name",
+          "workerCopies.accountId",
+          "accountCopies.name as accountName",
+          "payGroups.id as payGroupId",
+          "payGroups.name as payGroupName",
+          "legalEntities.id as legalEntityId",
+          "legalEntities.legalName",
+        ])
+        .orderBy("workerCopies.name")
+        .orderBy("workerCopies.id")
+        .limit(size)
+        .offset(offsetOf(shownAt, size))
+        .execute();
+      return {
+        workers: rows.map((row) => ({
+          id: row.id,
+          name: row.name,
+          payGroup: { id: row.payGroupId, name: row.payGroupName },
+          legalEntity: { id: row.legalEntityId, legalName: row.legalName },
+          account: accountOf(row),
+        })),
+        total,
+        page: shownAt,
+        pages,
       };
     },
 
