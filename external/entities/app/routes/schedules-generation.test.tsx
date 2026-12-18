@@ -12,6 +12,7 @@ import {
   fundingByOperationsTeam,
   holdCountryYears,
 } from "../test/schedules";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The tests add Legal Entities, generate their Schedules and approve
 // them, so they get their own database, each in a Country of its own with
@@ -38,7 +39,10 @@ const pane = () => screen.findByRole("region", { name: "Selected pay group" });
 
 /** Generates the Pay group's Schedules from `from` to `to`: the Generation's id. */
 async function generate(payGroupId: string, from: string, to: string) {
-  const generated = await data.generateSchedules(payGroupId, { from, to });
+  const generated = await data.generateSchedules(regularCycleOf(payGroupId), {
+    from,
+    to,
+  });
   if (!generated.ok) throw new Error(generated.failure);
   return generated.value.id;
 }

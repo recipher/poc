@@ -4,6 +4,7 @@
 import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import type { CycleKey } from "../lib/schedules/schedule-keys.ts";
 import { calculateSchedule, sameSchedule } from "../lib/schedules/schedule.ts";
 
 import { loadScheduleInputs } from "./schedule-inputs.server.ts";
@@ -23,7 +24,7 @@ export interface ReviewedPeriod extends Omit<PeriodSchedules, "draft"> {
 }
 
 /**
- * The Pay group `payGroupId`'s `periods`, each Draft recalculated against
+ * The Cycle `cycle`'s `periods`, each Draft recalculated against
  * today's data, read in `db` (a transaction, when approving): the latest
  * version of its Milestone set, its Pay date structure, its Parties'
  * places, the Working weeks and the Country-years held. A Draft is Out of
@@ -32,14 +33,14 @@ export interface ReviewedPeriod extends Omit<PeriodSchedules, "draft"> {
  */
 export async function recalculateDrafts(
   db: Kysely<DB>,
-  payGroupId: string,
+  cycle: CycleKey,
   periods: readonly PeriodSchedules[],
 ): Promise<ReviewedPeriod[]> {
   const drafted = periods.filter(({ draft }) => draft);
   const loaded =
     drafted.length === 0
       ? undefined
-      : await loadScheduleInputs(db, payGroupId, {
+      : await loadScheduleInputs(db, cycle, {
           from: drafted[0]!.first,
           to: drafted.at(-1)!.last,
         });

@@ -11,6 +11,7 @@ import type { DB } from "../../db/types.ts";
 import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The cases add Legal Entities, generate their Schedules, then Archive and
 // restore them, so they get their own database. Each uses a Country of its
@@ -67,10 +68,10 @@ async function archivable(country: Country) {
   });
   if (!second.ok) throw new Error(second.failure);
   await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
-  await data.generateSchedules(payGroupId, range);
+  await data.generateSchedules(regularCycleOf(payGroupId), range);
   const [december] = await data.listSchedules(payGroupId);
   await data.approveSchedules(payGroupId, [december!.draft!.id]);
-  await data.generateSchedules(second.value.id, range);
+  await data.generateSchedules(regularCycleOf(second.value.id), range);
   return { legalEntityId, payGroupId, secondId: second.value.id };
 }
 
@@ -204,7 +205,7 @@ describe("a write waiting on an archive", () => {
     const generated = await behindAnArchive(
       payGroupId,
       () => data.archivePayGroup(legalEntityId, payGroupId),
-      () => data.generateSchedules(payGroupId, range),
+      () => data.generateSchedules(regularCycleOf(payGroupId), range),
     );
     expect(generated.written).toEqual({
       ok: false,
@@ -243,7 +244,7 @@ describe("a write waiting on an archive", () => {
     const generated = await behindAnArchive(
       secondId,
       () => data.archiveLegalEntity(legalEntityId),
-      () => data.generateSchedules(secondId, range),
+      () => data.generateSchedules(regularCycleOf(secondId), range),
     );
     expect(generated.written).toEqual({
       ok: false,

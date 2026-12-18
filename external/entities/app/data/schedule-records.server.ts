@@ -1,12 +1,17 @@
 // Schedules as `schedules` and `schedule_dates` hold them (ADRs 0057 and
 // 0059), and their History, record kind `schedule`, one record for each
-// Pay group's Pay period.
+// Schedule key (ADR 0089): a Pay group's Pay period.
 import { newId, type Author } from "@poc/db";
 import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { ScheduleState } from "../lib/schedules/generations.ts";
 import type { PayPeriod } from "../lib/schedules/pay-periods.ts";
+import {
+  scheduleRecordIdOf,
+  type CycleKey,
+  type ScheduleKey,
+} from "../lib/schedules/schedule-keys.ts";
 import type {
   Schedule,
   ScheduleInput,
@@ -27,12 +32,12 @@ export interface StoredSchedule {
 }
 
 /**
- * The Pay group `payGroupId`'s Schedules in `state` for the periods whose
- * first days are from `from` to `to`, by first day.
+ * The Cycle `cycle`'s Schedules in `state` for the periods whose first
+ * days are from `from` to `to`, by first day.
  */
 export async function storedSchedules(
   db: Kysely<DB>,
-  payGroupId: string,
+  cycle: CycleKey,
   state: ScheduleState,
   { from, to }: { from: string; to: string },
 ): Promise<Map<string, StoredSchedule>> {
@@ -47,7 +52,7 @@ export async function storedSchedules(
       "parties",
       "workingWeeks",
     ])
-    .where("payGroupId", "=", payGroupId)
+    .where("payGroupId", "=", cycle.payGroupId)
     .where("state", "=", state)
     .where("periodFirstDay", ">=", from)
     .where("periodFirstDay", "<=", to)
@@ -113,12 +118,12 @@ export interface DraftListing extends PayPeriod {
   dates: StoredDate[];
 }
 
-/** The Pay group `payGroupId`'s Drafts, by period. */
+/** The Cycle `cycle`'s Drafts, by period. */
 export async function listDraftsIn(
   db: Kysely<DB>,
-  payGroupId: string,
+  cycle: CycleKey,
 ): Promise<DraftListing[]> {
-  const drafts = await storedSchedules(db, payGroupId, "draft", {
+  const drafts = await storedSchedules(db, cycle, "draft", {
     from: "0001-01-01",
     to: "9999-12-31",
   });
@@ -162,12 +167,12 @@ export interface PeriodSchedules extends PayPeriod {
 }
 
 /**
- * The Pay group `payGroupId`'s Schedules, Drafts, Live and Superseded,
- * gathered by period, by first day: only the periods that have any.
+ * The Cycle `cycle`'s Schedules, Drafts, Live and Superseded, gathered by
+ * period, by first day: only the periods that have any.
  */
 export async function listSchedulesIn(
   db: Kysely<DB>,
-  payGroupId: string,
+  cycle: CycleKey,
 ): Promise<PeriodSchedules[]> {
   const rows = await db
     .selectFrom("schedules")
@@ -190,7 +195,7 @@ export async function listSchedulesIn(
       "schedules.parties",
       "schedules.workingWeeks",
     ])
-    .where("schedules.payGroupId", "=", payGroupId)
+    .where("schedules.payGroupId", "=", cycle.payGroupId)
     .orderBy("schedules.periodFirstDay")
     .orderBy("schedules.number", (ob) => ob.desc().nullsFirst())
     .execute();
@@ -234,12 +239,12 @@ export async function listSchedulesIn(
 }
 
 /**
- * Adds `schedule`, made from `input`, as the Pay group `payGroupId`'s
- * Draft for its period, in the Generation `generationId`. Its id.
+ * Adds `schedule`, made from `input`, as the Cycle `cycle`'s Draft for its
+ * period, in the Generation `generationId`. Its id.
  */
 export async function insertDraft(
   trx: Transaction<DB>,
-  payGroupId: string,
+  cycle: CycleKey,
   generationId: string,
   input: ScheduleInput,
   schedule: Schedule,
@@ -251,7 +256,7 @@ export async function insertDraft(
     .insertInto("schedules")
     .values({
       id,
-      payGroupId,
+      payGroupId: cycle.payGroupId,
       periodFirstDay: schedule.period.first,
       periodLastDay: schedule.period.last,
       state: "draft",
@@ -283,7 +288,7 @@ export type PayGroupLockRefusal =
 
 /**
  * Takes the Pay group `payGroupId`'s row lock in `trx`, which every write
- * of its Schedules holds, so they run one after the other: a refusal for
+ * of its Schedules, whatever their Cycle, holds (ADR 0089), so they run one after the other: a refusal for
  * an unknown Pay group, or one that is, or whose Legal Entity is,
  * Archived.
  */
@@ -332,38 +337,37 @@ export type DiscardReason =
   (typeof discardReasons)[keyof typeof discardReasons];
 
 /**
- * Deletes every Draft of the Pay group `payGroupId`, by `author`, in
- * `trx`, which must hold its row lock, as `discardDrafts` does.
+ * Deletes every Draft of the Cycle `cycle`, by `author`, in `trx`, which
+ * must hold its Pay group's row lock, as `discardDrafts` does.
  */
 export async function discardEveryDraft(
   trx: Transaction<DB>,
   author: Author,
-  payGroupId: string,
+  cycle: CycleKey,
   reason: DiscardReason,
 ) {
-  const drafts = (await listSchedulesIn(trx, payGroupId)).flatMap(
-    ({ first, draft }) => (draft ? [{ first, ...draft }] : []),
+  const drafts = (await listSchedulesIn(trx, cycle)).flatMap(
+    ({ first, draft }) => (draft ? [{ key: { cycle, first }, ...draft }] : []),
   );
-  await discardDrafts(trx, author, payGroupId, drafts, reason);
+  await discardDrafts(trx, author, drafts, reason);
 }
 
 /**
- * Deletes the Pay group `payGroupId`'s Drafts `drafts`, by `author`, in
- * `trx`, which must hold its row lock (`lockPayGroupSchedules`), each
- * with a `discarded` Change from its dates to none, giving `reason`.
+ * Deletes the Drafts `drafts`, each by its Schedule key, by `author`, in
+ * `trx`, which must hold their Pay group's row lock
+ * (`lockPayGroupSchedules`), each with a `discarded` Change from its
+ * dates to none, giving `reason`.
  */
 export async function discardDrafts(
   trx: Transaction<DB>,
   author: Author,
-  payGroupId: string,
-  drafts: readonly { id: string; first: string; dates: StoredDate[] }[],
+  drafts: readonly { id: string; key: ScheduleKey; dates: StoredDate[] }[],
   reason: DiscardReason,
 ) {
-  for (const { id, first, dates } of drafts) {
+  for (const { id, key, dates } of drafts) {
     await trx.deleteFrom("schedules").where("id", "=", id).execute();
     await addScheduleChange(trx, {
-      payGroupId,
-      first,
+      key,
       kind: "discarded",
       by: author,
       reason,
@@ -385,9 +389,8 @@ export const changeDatesOf = ({ dates }: Schedule): StoredDate[] =>
   }));
 
 /**
- * Adds a Change to the History of the Pay group `payGroupId`'s Schedules
- * for the period starting `first`, record id `<payGroupId>/<first>`, a
- * version on from its last, in `trx`: `before` holds the dates it had,
+ * Adds a Change to the History of the Schedules `key` names, record id
+ * `scheduleRecordIdOf(key)`, a version on from its last, in `trx`: `before` holds the dates it had,
  * `after` the dates it has, none for a Draft that's gone, each with its
  * version `number` should it be Live or Superseded (none for a Draft's).
  * Its Pay group's lock keeps its versions in order. Announces nothing.
@@ -395,8 +398,7 @@ export const changeDatesOf = ({ dates }: Schedule): StoredDate[] =>
 export async function addScheduleChange(
   trx: Transaction<DB>,
   {
-    payGroupId,
-    first,
+    key,
     kind,
     by,
     reason,
@@ -404,8 +406,7 @@ export async function addScheduleChange(
     after,
     numbers = {},
   }: {
-    payGroupId: string;
-    first: string;
+    key: ScheduleKey;
     kind: ScheduleChangeKind;
     by: Author;
     reason?: string;
@@ -415,7 +416,7 @@ export async function addScheduleChange(
     numbers?: { before?: number; after?: number };
   },
 ) {
-  const recordId = `${payGroupId}/${first}`;
+  const recordId = scheduleRecordIdOf(key);
   const { last } = await trx
     .selectFrom("history")
     .select((eb) => eb.fn.max("version").as("last"))

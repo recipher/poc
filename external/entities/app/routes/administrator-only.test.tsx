@@ -36,6 +36,7 @@ import { renderAt } from "../test/render";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // Entities checks Administrator itself (ADR 0062): its App gate lets in
 // more than Administrators, so a User past it who isn't one may change
@@ -252,10 +253,13 @@ describe("the controls", () => {
       .where("id", "=", added.legalEntityId)
       .execute();
     await holdCountryYears(owner, "CY", { 2026: {}, 2027: {} });
-    const generated = await data.generateSchedules(added.payGroupId, {
-      from: "2026-12-01",
-      to: "2027-01-01",
-    });
+    const generated = await data.generateSchedules(
+      regularCycleOf(added.payGroupId),
+      {
+        from: "2026-12-01",
+        to: "2027-01-01",
+      },
+    );
     if (!generated.ok) throw new Error(generated.failure);
     return { ...added, generationId: generated.value.id };
   }

@@ -10,6 +10,7 @@ import { location, renderAt } from "../test/render";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The tests Archive and restore Legal Entities and Archive an Account, so
 // they get their own database.
@@ -200,11 +201,11 @@ describe("archiving a Legal Entity", () => {
         milestoneSetId,
       });
       await holdCountryYears(owner, "LV", { 2026: {}, 2027: {} });
-      await data.generateSchedules(payGroupId, {
+      await data.generateSchedules(regularCycleOf(payGroupId), {
         from: "2026-12-01",
         to: "2027-02-01",
       });
-      await data.generateSchedules(second.value.id, {
+      await data.generateSchedules(regularCycleOf(second.value.id), {
         from: "2026-12-01",
         to: "2026-12-01",
       });
