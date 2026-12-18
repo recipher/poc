@@ -5,7 +5,7 @@
  * worded. Pure and client-safe; today is always an argument.
  */
 import { addDays, dayNumber, isoOf, shortDayText } from "./days.ts";
-import type { ArrivalUnit, Backdating, Unit } from "./policies.ts";
+import type { ArrivalUnit, Backdating, Family, Unit } from "./policies.ts";
 import { countedText, isOne } from "./units.ts";
 import { dayLengthOf, dayOf, type WorkingCalendar } from "./working-days.ts";
 
@@ -30,6 +30,19 @@ export const standingStates = [
 
 /** A state of Standing Time off. */
 export type StandingState = (typeof standingStates)[number];
+
+/**
+ * Whether Time off is Leave as the Team Tools give it to an Approver:
+ * of the Leave Family, and not for an Arrival. A Worker's Absence and
+ * their parental leave never reach the Assistant through their Approver.
+ */
+export const isTeamLeave = ({
+  family,
+  arrivalId,
+}: {
+  family: Family;
+  arrivalId: string | null;
+}) => family === "leave" && arrivalId === null;
 
 /** Each state's name, as the pages say it. */
 export const stateNames = {
@@ -120,6 +133,31 @@ export function halvesOn(span: TimeOffSpan, date: string) {
     morning: !(date === span.firstDay && span.startsAfternoon),
     afternoon: !(date === span.lastDay && span.endsMorning),
   };
+}
+
+/**
+ * The Time off among `timeOff` holding each half of `date`, if any: Open
+ * Absence, which has no last day, holds its days to `today`.
+ */
+export function heldOn<
+  Piece extends Omit<TimeOffSpan, "lastDay"> & { lastDay: string | null },
+>(timeOff: readonly Piece[], date: string, today: string) {
+  let morning: Piece | undefined;
+  let afternoon: Piece | undefined;
+  // Time off with a last day first: Open Absence never takes a half that
+  // Leave it runs into holds (ADR 0067).
+  const ordered = [
+    ...timeOff.filter(({ lastDay }) => lastDay !== null),
+    ...timeOff.filter(({ lastDay }) => lastDay === null),
+  ];
+  for (const piece of ordered) {
+    const lastDay =
+      piece.lastDay ?? (today < piece.firstDay ? piece.firstDay : today);
+    const halves = halvesOn({ ...piece, lastDay }, date);
+    if (halves.morning) morning ??= piece;
+    if (halves.afternoon) afternoon ??= piece;
+  }
+  return { morning, afternoon };
 }
 
 /**

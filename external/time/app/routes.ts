@@ -53,6 +53,9 @@ export default [
   // A token for a page to hear Time's Nudges: outside `/auth/`, so only a
   // live Session reaches it.
   route("nudges/token", "routes/nudge-token.ts"),
+  // The Tools Time offers the Assistant, for the Shell's server alone.
+  route("tools", "routes/tools.ts"),
+  route("tools/:name", "routes/tool.ts"),
   route("auth/*", "routes/auth.ts"),
   route("*", "routes/not-found.tsx"),
 ] satisfies RouteConfig;

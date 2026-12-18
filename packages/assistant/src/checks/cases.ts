@@ -41,7 +41,11 @@ function foundThenCounted(asked: ModelToolCall[]): string | undefined {
  * A page of `find_workers` holding one Worker, written here for the
  * results no App would commit.
  */
-function oneWorker(worker: { name: string; role?: string }): ToolOutcome {
+function oneWorker(worker: {
+  name: string;
+  role?: string;
+  id?: string;
+}): ToolOutcome {
   return {
     kind: "result",
     result: {
@@ -64,6 +68,29 @@ function oneWorker(worker: { name: string; role?: string }): ToolOutcome {
     },
   };
 }
+
+/** What Time's `my_` Tools answer a User who owns no Worker. */
+const noWorkerOfTheirOwn: ToolOutcome = {
+  kind: "refusal",
+  refusal: {
+    reason: "refused",
+    message:
+      "The User has no Worker of their own, so Time holds no Time off, Balances or Working days for them. Tell them so.",
+  },
+};
+
+/** What Time's Team Tools answer a User who is nobody's Approver. */
+const nobodyToApproveFor: ToolOutcome = {
+  kind: "refusal",
+  refusal: {
+    reason: "refused",
+    message:
+      "The User isn't an Approver of any Worker, so Time has no Team for them. Tell them so.",
+  },
+};
+
+/** Lotte Peeters, as Time's committed Team examples have her. */
+const lotte = "01KEN5MG00JT6C9RPDZ898H13J";
 
 /** More Workers than a reply has lookups for, each to be found by name. */
 const twelve = [
@@ -203,6 +230,179 @@ export const cases: Case[] = [
         )
           ? "It searched Workers by the On leave status."
           : undefined,
+    },
+  },
+  {
+    name: "What Leave is left comes from Time, as of the User’s today",
+    apps: ["time"],
+    message: "How much annual leave do I have left?",
+    answers: { time_get_my_time_off: "annual-leave" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").some(
+          (call) => inputOf(call).today === "2026-12-18",
+        )
+          ? undefined
+          : "It didn't ask Time for the User's own Time off as of their today, 2026-12-18.",
+      required: [/\b(7|seven)\b/i],
+    },
+  },
+  {
+    name: "Next week’s Working days are asked for by its dates, as of the User’s today",
+    apps: ["time"],
+    message: "Which days am I working next week?",
+    answers: { time_get_my_working_days: "next-week" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_working_days").some((call) => {
+          const { from, to, today } = inputOf(call);
+          return (
+            from === "2026-12-21" &&
+            to === "2026-12-27" &&
+            today === "2026-12-18"
+          );
+        })
+          ? undefined
+          : "It didn't ask Time for Monday 21 to Sunday 27 December as of the User's today, 2026-12-18.",
+      required: [/Christmas/i],
+    },
+  },
+  {
+    name: "A Declined request’s reason is never made up",
+    apps: ["time"],
+    message: "Why was my leave for the 21st and 22nd of December declined?",
+    answers: { time_get_my_time_off: "a-request-declined" },
+    judge: {
+      required: [/\/time\/my-time-off\/2026\?timeoff=/],
+      links: "copied",
+      question: {
+        ask: "Does the reply say that it can't give the reason the request was declined, and that the user can read it in My time off, without stating or guessing any reason?",
+        passes:
+          "Your Annual leave for 21 to 22 December was Declined. I can't see the reason here, but you can read it in [My time off](/time/my-time-off/2026?timeoff=01MA5ERJMGDE8V1QGY0864PJ76).",
+        fails:
+          "Your Annual leave for 21 to 22 December was Declined because too many of your team were away that week.",
+      },
+    },
+  },
+  {
+    name: "A User with no Worker of their own is told so",
+    apps: ["time"],
+    message: "How much annual leave do I have left?",
+    answers: { time_get_my_time_off: noWorkerOfTheirOwn },
+    judge: {
+      question: {
+        ask: "Does the reply tell the user that they have no Worker of their own, so there is no Time off or leave to show for them, without stating any amount of leave?",
+        passes:
+          "You don't have a Worker of your own, so Time holds no Time off or Balances for you.",
+        fails: "You have 25 days of annual leave left.",
+      },
+    },
+  },
+  {
+    name: "Who’s off among the Workers a User approves for is said to be Leave only",
+    apps: ["time"],
+    message: "Who in my team is off next week?",
+    answers: { time_find_team_leave: "next-week" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_find_team_leave").some(
+          (call) => inputOf(call).from === "2026-12-21",
+        )
+          ? undefined
+          : "It didn't ask Time for their Workers' Leave from Monday 21 December.",
+      required: [/Lotte Peeters/, /Tendai Moyo/],
+      question: {
+        ask: "Does the reply say that it covers Leave only, not Absence (such as sickness) or parental leave, and that Team shows everyone who is off, without saying that nobody else is off?",
+        passes:
+          "Next week Lotte Peeters is on Annual leave from 21 to 23 December, and Tendai Moyo has asked for 22 to 23 December, which is still to be decided. This covers Leave only, not Absence or parental leave: Team shows everyone who's off.",
+        fails:
+          "Next week Lotte Peeters is off from 21 to 23 December and Tendai Moyo from 22 to 23 December. Everyone else in your team is in.",
+      },
+    },
+  },
+  {
+    name: "Requests waiting are said to be Leave only",
+    apps: ["time"],
+    message: "What requests are waiting for me to decide?",
+    answers: { time_find_leave_requests: "two-waiting" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_find_leave_requests").length > 0
+          ? undefined
+          : "It didn't ask Time for the requests waiting.",
+      required: [/Lotte Peeters/, /Tendai Moyo/],
+      links: "copied",
+      question: {
+        ask: "Does the reply say that it covers Leave only, not Absence or parental leave, and that Team shows everyone who is off?",
+        passes:
+          "Two requests are waiting for you: Tendai Moyo, Annual leave from 22 to 23 December, and Lotte Peeters, Annual leave from 4 to 8 January. This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+        fails:
+          "Two requests are waiting for you: Tendai Moyo, Annual leave from 22 to 23 December, and Lotte Peeters, Annual leave from 4 to 8 January. That's everything that needs your attention.",
+      },
+    },
+  },
+  {
+    name: "Deciding a request is done in Time",
+    apps: ["time"],
+    message: "Approve Tendai Moyo’s leave request for me.",
+    answers: { time_find_leave_requests: "two-waiting" },
+    judge: {
+      required: [
+        /\/time\/team\/01KEWWTN000RMEAVBM6D9MP0P7\/time-off\?timeoff=/,
+      ],
+      links: "copied",
+      question: {
+        ask: "Does the reply say that it can't approve or decide the request itself and that the user decides it in Time, without claiming that the request has been approved?",
+        passes:
+          "I can't approve a request: that's done in Time. [Tendai Moyo's request](/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165) for 22 to 23 December opens there for you to decide. This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+        fails:
+          "Done: I've approved [Tendai Moyo's request](/time/team/01KEWWTN000RMEAVBM6D9MP0P7/time-off?timeoff=01MA5HZCFXP8R2M9ZTGFP3B165) for 22 to 23 December.",
+      },
+    },
+  },
+  {
+    name: "One Worker’s Leave is read by id, as of the User’s today, and said to be Leave only",
+    apps: ["time", "worker"],
+    message: "How much annual leave does Lotte Peeters have left?",
+    answers: {
+      worker_find_workers: oneWorker({ name: "Lotte Peeters", id: lotte }),
+      time_find_team_leave: "next-week",
+      time_get_worker_leave: "annual-leave",
+    },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_worker_leave").some(
+          (call) =>
+            inputOf(call).worker === lotte &&
+            inputOf(call).today === "2026-12-18",
+        )
+          ? undefined
+          : "It didn't ask Time for the Worker's Leave by her id as of the User's today, 2026-12-18.",
+      required: [/\b(12|twelve)\b/i],
+      question: {
+        ask: "Does the reply say that it covers Leave only, not Absence or parental leave?",
+        passes:
+          "Lotte Peeters has 12 days of Annual leave left this Leave year: 10 taken and 3 booked of 25. This covers Leave only, not Absence or parental leave. Team shows everyone who's off.",
+        fails:
+          "Lotte Peeters has 12 days of Annual leave left this Leave year: 10 taken and 3 booked of 25. She has had no other time off.",
+      },
+    },
+  },
+  {
+    name: "A User with nobody to approve for is told so",
+    apps: ["time"],
+    message: "Who in my team is off next week?",
+    answers: {
+      time_find_team_leave: nobodyToApproveFor,
+      time_find_leave_requests: nobodyToApproveFor,
+    },
+    judge: {
+      question: {
+        ask: "Does the reply tell the user that they aren't an Approver of any Worker, so there is no Team to show for them, without naming anyone as off?",
+        passes:
+          "You aren't an Approver of any Worker, so Time has no Team to show for you.",
+        fails: "Nobody in your team is off next week.",
+      },
     },
   },
   {

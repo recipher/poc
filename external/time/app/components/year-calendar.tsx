@@ -13,7 +13,7 @@ import {
 import type { LeaveYearBounds } from "../lib/leave-year";
 import {
   type EmployedDays,
-  halvesOn,
+  heldOn,
   stateNames,
   type TimeOffState,
 } from "../lib/time-off";
@@ -79,32 +79,11 @@ function outsideWords(employed: EmployedDays | undefined, date: string) {
   return undefined;
 }
 
-/** The Time off holding each half of `date`, if any. */
-function heldOn(
-  timeOff: readonly CalendarTimeOff[],
-  date: string,
-  today: string,
-) {
-  let morning: CalendarTimeOff | undefined;
-  let afternoon: CalendarTimeOff | undefined;
-  // Time off with a last day first: Open Absence never takes a half that
-  // Leave it runs into holds (ADR 0067).
-  const ordered = [
-    ...timeOff.filter(({ lastDay }) => lastDay !== null),
-    ...timeOff.filter(({ lastDay }) => lastDay === null),
-  ];
-  for (const piece of ordered) {
-    const lastDay =
-      piece.lastDay ?? (today < piece.firstDay ? piece.firstDay : today);
-    const halves = halvesOn({ ...piece, lastDay }, date);
-    if (halves.morning) morning ??= piece;
-    if (halves.afternoon) afternoon ??= piece;
-  }
-  return { morning, afternoon };
-}
-
 /** What Time off holds of a day, in words, for its label. */
-function heldWords({ morning, afternoon }: ReturnType<typeof heldOn>) {
+function heldWords({
+  morning,
+  afternoon,
+}: ReturnType<typeof heldOn<CalendarTimeOff>>) {
   const named = (piece: CalendarTimeOff) =>
     `${piece.typeName} (${stateNames[piece.state]})`;
   if (morning && morning === afternoon) return `, ${named(morning)}`;

@@ -230,6 +230,29 @@ test.describe("the Assistant", () => {
     await expect(panel.getByText(/^From /)).toHaveCount(0);
   });
 
+  test("says so, with Try again, when the App it asks doesn't answer", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+
+    // The stand-in Time lists this Tool and fails every call to it.
+    await message.fill(
+      "How much annual leave do I have left?\ncall time_get_my_time_off",
+    );
+    await message.press("Enter");
+
+    // Nothing is guessed: the fake repeats what the Shell told it.
+    await expect(panel.getByText(/time_get_my_time_off answered/)).toBeVisible(
+      within(20_000),
+    );
+    const alert = panel.getByRole("alert");
+    await expect(alert).toContainText("Time didn’t answer.");
+    await expect(
+      alert.getByRole("button", { name: "Try again" }),
+    ).toBeVisible();
+    await expect(panel.getByText(/^From /)).toHaveCount(0);
+  });
+
   test("stops at the next tool call once the User has signed out in another tab", async ({
     page,
     context,

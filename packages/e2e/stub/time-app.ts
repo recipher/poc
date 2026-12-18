@@ -1,8 +1,8 @@
 // A stand-in for Time, an External App the suite doesn't run: nothing but
 // its two tool endpoints, with one Tool that acts, for the Assistant's
-// Proposals. The endpoints, the credential's check and the tool gate are
+// Proposals, and one that reads and never answers. The endpoints, the credential's check and the tool gate are
 // the real ones (`@poc/tools`, `@poc/auth`, the local OpenFGA's `e2e`
-// store), wired as an App's root wires them; only the Tool is made up.
+// store), wired as an App's root wires them; only the Tools are made up.
 // Loaded through Vite (`time.ts`).
 
 import { appAuth, withUser } from "@poc/auth/react-router.server";
@@ -119,9 +119,25 @@ const requestLeave = defineTool({
 /** What a request answers once it's made: there's no page to see it on. */
 const made = { requested: true, link: "/time" };
 
+/**
+ * A Tool that reads and never answers: the stand-in lists it and fails
+ * each call, as an App that has gone wrong does, so the Shell says Time
+ * didn't answer.
+ */
+const getMyTimeOff = defineTool({
+  name: "get_my_time_off",
+  description: "The User's own Time off, which the stand-in never gives.",
+  kind: "reads",
+  input: z.object({}),
+  output: z.object({}),
+  async run() {
+    throw new Error("The stand-in Time doesn't answer this, as asked.");
+  },
+});
+
 const tools = toolEndpoints({
   slug: "time",
-  tools: [requestLeave],
+  tools: [requestLeave, getMyTimeOff],
   checkCredential: auth.checkCredential,
   context: () => undefined,
 });
