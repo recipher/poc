@@ -186,8 +186,15 @@ test.describe("the Assistant", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     await page.goto(`${urls.shell}/home`);
     await expect(apps(page)).toBeVisible();
-    await page.goto(`${maintenanceUrls.shell}/home`);
-    await expect(apps(page)).toBeVisible();
+    // Over Worker, as the other journeys are, which also has its server
+    // answer once before the Assistant asks it: a dev server's first answer
+    // can take longer than the 3 seconds the Shell waits for an App's list
+    // of Tools, and an App that hasn't said it's in Maintenance by then
+    // reads as one that didn't answer.
+    await page.goto(`${maintenanceUrls.shell}/worker`);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Worker is under maintenance" }),
+    ).toBeVisible(within(20_000));
     const { button, panel, message } = assistantOn(page);
     await open(button, panel);
 
