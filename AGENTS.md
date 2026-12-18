@@ -14,6 +14,11 @@ Run from the root before calling work done: `npm run typecheck`, `npm run lint`,
 
 In a Claude Code cloud session, the default Node is 22 and the Docker daemon isn't running: put Node 24 first on the path (`export PATH=/opt/node24/bin:$PATH`) and start the daemon (`dockerd` in the background) before running the checks. If `node_modules` is missing, install with `SST_STAGE=cloud npm ci`: `sst install` can't name a stage for the `root` user, and the name deploys nothing.
 
+The e2e suite in a cloud session: run it as CI does, `CI=1 npm run e2e -- --workers=2`, since the container has CI's 4 vCPUs. It needs two things the `poc` environment's setup script provides, so check both first:
+
+- **The browsers** at the repo's Playwright builds: `npx playwright install --with-deps chromium firefox webkit`, which downloads from `cdn.playwright.dev` (on the environment's allowed hosts).
+- **The suite's hostnames in `/etc/hosts`**, each `127.0.0.1 <name>.poc.localhost`, for `platform`, `home`, `worker`, `account`, `service`, `settings`, `access` and `inbox`: Node can't resolve `*.localhost` there. `Timed out waiting … from config.webServer` means one is missing, as an App in Isolation redirects its ready check to its hostname.
+
 The root checks don't cover `external/`: run an External App's own checks from its directory (see its `AGENTS.md`).
 
 ## Conventions
