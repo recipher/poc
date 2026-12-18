@@ -5,11 +5,12 @@ import { expect, open, test } from "../test.ts";
 
 // sanne's My time off on the suite's fixed today (`TIME_TODAY`, Monday 15 June
 // 2026), from the seeded Copies and records: she's Acme's in the
-// Netherlands, on the Default Policy's Leave year, with 31 days of Annual
-// leave (Acme's 27, +4 carried over from 2025, to use by 30 June), 2 taken
-// in May and 5.5 booked (29 June's morning, 20 to 24 July): her Carry-over
-// is 2.5 used, 1.5 unused, and This year's 22 of its 27 left. Her journey
-// keeps clear of them.
+// Netherlands, on the Default Policy's Leave year, with 38 days of Annual
+// leave (Acme's 27, +11 carried over from 2025: 4 statutory, to use by 30
+// June, and 7 extra, to use by 31 December 2030), 2 taken in May and 5.5
+// booked (29 June's morning, 20 to 24 July): her statutory days are 2.5
+// used, 1.5 unused, This year's 22 of its 27 left, and her extra days, used
+// after This year's, all 7 left. Her journey keeps clear of them.
 
 test.use({ user: "sanne" });
 
@@ -51,10 +52,14 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
 }) => {
   await open(page, `${timeUrl}/my-time-off`);
   const annual = balance(page, "Annual leave");
-  await expect(annual.getByText("23.5 days left")).toBeVisible();
+  await expect(annual.getByText("30.5 days left")).toBeVisible();
   // Carried days first, in their own row, to use by 30 June.
   await expect(annual).toContainText("Carried over use by 30 Jun1.5 of 4 left");
   await expect(annual).toContainText("This year’s22 of 27 left");
+  // The extra days last, outlasting the year.
+  await expect(annual).toContainText(
+    "Carried over use by 31 December 20307 of 7 left",
+  );
 
   // Monday 7 to Friday 11 September, five Working days to come.
   await day(page, "Monday 7 September 2026").click();
@@ -75,7 +80,7 @@ test("requests Annual leave, Requested with her Balance reduced, then reports Si
       name: "Monday 7 September 2026: Working day, Annual leave (Requested)",
     }),
   ).toBeVisible();
-  await expect(annual.getByText("18.5 days left")).toBeVisible();
+  await expect(annual.getByText("25.5 days left")).toBeVisible();
   // After 30 June, so from This year's alone: the carried days untouched.
   await expect(annual).toContainText("Carried over use by 30 Jun1.5 of 4 left");
   await expect(annual).toContainText("This year’s17 of 27 left");
