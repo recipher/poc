@@ -10,6 +10,7 @@ import {
 import { AssistantPanel } from "./assistant-panel.tsx";
 import { BridgedShellUrl } from "./bridged-shell-url.ts";
 import { Pill } from "./pill.tsx";
+import { useToolsPrototype } from "./prototype-tools/prototype.tsx";
 import {
   forgetAssistant,
   readStoredPanel,
@@ -91,6 +92,8 @@ export function useAssistantPanel(
   }, [restoredFor, restoredConversation, openConversation]);
 
   const signedOut = useRef(false);
+  // PROTOTYPE: scripted scenes in place of the Conversation.
+  const prototype = useToolsPrototype();
 
   const conversationId = conversation.id;
   useEffect(() => {
@@ -112,39 +115,70 @@ export function useAssistantPanel(
         forgetAssistant();
       },
     },
-    panel:
-      shown === "closed" ? null : (
-        <BridgedShellUrl value={shellUrl}>
-          <AssistantPanel
-            conversation={conversation}
-            replying={replying}
-            list={list}
-            refusal={refusal}
-            hidden={!open}
-            draft={draft}
-            onDraftChange={setDraft}
-            onSend={(text) => send(text, read())}
-            onStop={() => void stop()}
-            onTryAgain={(replyKey) => void tryAgain(replyKey)}
-            onOpen={({ id, title }) => void openConversation(id, title)}
-            onNew={startNew}
-            onDelete={async (id) => {
-              const deleted = await remove(id);
-              if (deleted) drop(id);
-              return deleted;
-            }}
-            onMinimise={narrow ? undefined : () => setShown("minimised")}
-            onClose={() => setShown("closed")}
-          />
-          {shown === "minimised" && (
-            <Pill
-              title={conversation.title}
-              replying={replying}
-              onRestore={() => setShown("open")}
+    panel: prototype ? (
+      <>
+        {prototype.bar}
+        {shown !== "closed" && (
+          <>
+            <AssistantPanel
+              conversation={{ title: prototype.title, messages: [] }}
+              replying={false}
+              list={list}
+              hidden={!open}
+              draft={draft}
+              onDraftChange={setDraft}
+              onSend={prototype.onSend}
+              onStop={() => {}}
+              onTryAgain={() => {}}
+              onOpen={() => {}}
+              onNew={() => {}}
+              onDelete={() => Promise.resolve(false)}
+              onMinimise={narrow ? undefined : () => setShown("minimised")}
+              onClose={() => setShown("closed")}
+              prototype={prototype}
             />
-          )}
-        </BridgedShellUrl>
-      ),
+            {shown === "minimised" && (
+              <Pill
+                title={prototype.pill ?? prototype.title}
+                replying={false}
+                onRestore={() => setShown("open")}
+              />
+            )}
+          </>
+        )}
+      </>
+    ) : shown === "closed" ? null : (
+      <BridgedShellUrl value={shellUrl}>
+        <AssistantPanel
+          conversation={conversation}
+          replying={replying}
+          list={list}
+          refusal={refusal}
+          hidden={!open}
+          draft={draft}
+          onDraftChange={setDraft}
+          onSend={(text) => send(text, read())}
+          onStop={() => void stop()}
+          onTryAgain={(replyKey) => void tryAgain(replyKey)}
+          onOpen={({ id, title }) => void openConversation(id, title)}
+          onNew={startNew}
+          onDelete={async (id) => {
+            const deleted = await remove(id);
+            if (deleted) drop(id);
+            return deleted;
+          }}
+          onMinimise={narrow ? undefined : () => setShown("minimised")}
+          onClose={() => setShown("closed")}
+        />
+        {shown === "minimised" && (
+          <Pill
+            title={conversation.title}
+            replying={replying}
+            onRestore={() => setShown("open")}
+          />
+        )}
+      </BridgedShellUrl>
+    ),
   };
 }
 

@@ -52,7 +52,10 @@ export function AssistantPanel({
   onDelete,
   onMinimise,
   onClose,
+  prototype,
 }: {
+  /** PROTOTYPE: stands in for the transcript, with a dock above the composer. */
+  prototype?: { transcript: React.ReactNode; dock?: React.ReactNode };
   conversation: PanelConversation;
   replying: boolean;
   /** The User's Conversations and Daily limit (`useConversationList`). */
@@ -168,12 +171,17 @@ export function AssistantPanel({
         />
       )}
       <div hidden={listing} className="flex min-h-0 flex-1 flex-col">
-        <Transcript
-          messages={conversation.messages}
-          loading={conversation.loading}
-          onTryAgain={replying ? undefined : onTryAgain}
-        />
+        {prototype ? (
+          prototype.transcript
+        ) : (
+          <Transcript
+            messages={conversation.messages}
+            loading={conversation.loading}
+            onTryAgain={replying ? undefined : onTryAgain}
+          />
+        )}
         <div className="shrink-0 border-t">
+          {prototype?.dock}
           {refusal === "replying" && (
             <p className="px-3 pt-2 text-xs text-muted-foreground">
               The Assistant is replying in another tab.
