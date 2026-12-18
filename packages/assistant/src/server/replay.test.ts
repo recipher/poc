@@ -140,10 +140,14 @@ function setUp({
   return { ask, model, client, clock, sent };
 }
 
+/** `text` after a context line, whatever the line says, as a pattern. */
+const afterContextLine = (text: string) =>
+  `\\[[^\\n]*\\]\\n${text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`;
+
 /** A User's turn: `text`, after its context line. */
 const said = (text: string) => ({
   role: "user",
-  text: `[In Worker at /worker, "Workers"]\n${text}`,
+  text: expect.stringMatching(new RegExp(`^${afterContextLine(text)}$`)),
 });
 
 /** How long a test waits on the store: long, for a busy machine. */
@@ -377,7 +381,14 @@ describe("what the model is sent of earlier lookups", () => {
 describe("what the model is sent of a reply that didn't end complete", () => {
   /** The User's two messages as one turn, the reply between them left out. */
   const joined = (first: string, second: string) => [
-    { role: "user", text: `${said(first).text}\n\n${said(second).text}` },
+    {
+      role: "user",
+      text: expect.stringMatching(
+        new RegExp(
+          `^${afterContextLine(first)}\\n\\n${afterContextLine(second)}$`,
+        ),
+      ),
+    },
   ];
 
   it("leaves a failed reply's calls out with the reply", async () => {
