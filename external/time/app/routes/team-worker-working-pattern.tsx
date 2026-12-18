@@ -12,6 +12,7 @@ import {
   workingPatternsDataContext,
 } from "../data/working-patterns.server";
 import { isIsoDate } from "../lib/days";
+import { deciderOf, timeAccessOf } from "../lib/decider";
 import { sectionPaths } from "../lib/sections";
 import { notPermitted, sectionsOf } from "../lib/sections.server";
 import { todayContext } from "../lib/today.server";
@@ -31,11 +32,8 @@ import type { Route } from "./+types/team-worker-working-pattern";
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
   const { workerId } = params;
-  const [manages, decides] = await askFga(context, (asker) =>
-    Promise.all([
-      asker.check(`worker:${workerId}`, "can_manage_time"),
-      asker.check(`worker:${workerId}`, "can_decide_time"),
-    ]),
+  const { manages, decides } = await askFga(context, (asker) =>
+    timeAccessOf(asker, workerId),
   );
   if (!manages) throw data(null, { status: 404 });
   const time = context.get(timeDataContext);
@@ -50,7 +48,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     worker,
     own,
     ...tab,
-    writable: decides && !own && !worker.archived,
+    writable: deciderOf({ decides }, own) === "decide" && !worker.archived,
   };
 }
 

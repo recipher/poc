@@ -37,6 +37,23 @@ export interface TeamSearch {
   size?: number;
 }
 
+/**
+ * The requests another than their Worker's own User decides: Requested
+ * Time off, never of `owned`, the Workers the User owns (ADR 0071). What
+ * Team counts as to decide, and what the Assistant lists the Leave of.
+ */
+export const requestsOfOthers = (on: Kysely<DB>, owned: readonly string[]) =>
+  on
+    .selectFrom("timeOff")
+    .where("timeOff.state", "=", "requested")
+    .$if(owned.length > 0, (query) =>
+      query.where(
+        "timeOff.workerId",
+        "!=",
+        sql<string>`all(${[...owned]}::text[])`,
+      ),
+    );
+
 /** What Time's loaders read, from its Copies, as `time_app`. Nothing writes. */
 export type TimeData = ReturnType<typeof createTimeData>;
 
@@ -251,12 +268,7 @@ export function createTimeData(db: Kysely<DB>) {
       }: TeamSearch,
     ) {
       const pattern = contains(query);
-      const requested = db
-        .selectFrom("timeOff")
-        .where("timeOff.state", "=", "requested")
-        .$if(own !== undefined, (qb) =>
-          qb.where("timeOff.workerId", "!=", own!),
-        );
+      const requested = requestsOfOthers(db, own === undefined ? [] : [own]);
       const matching = db
         .selectFrom("workerCopies")
         .leftJoin("accountCopies", "accountCopies.id", "workerCopies.accountId")
