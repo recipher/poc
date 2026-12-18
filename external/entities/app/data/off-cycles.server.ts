@@ -3,7 +3,7 @@
 // in Schedules.
 import { newId, type Author, type Result } from "@poc/db";
 import { addChange } from "@poc/history";
-import { sql, type Kysely } from "kysely";
+import { sql, type Kysely, type Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { MilestoneSetKind } from "../lib/milestone-sets.ts";
@@ -42,12 +42,15 @@ import {
 } from "./schedule-generation.server.ts";
 import { loadPickedInputs } from "./schedule-inputs.server.ts";
 import {
+  discardEveryDraft,
+  discardReasons,
   lockPayGroupSchedules,
   type PayGroupLockRefusal,
 } from "./schedule-records.server.ts";
 import {
   inTransaction,
   refusingTakenName,
+  updatedBy,
   type NameHolder,
   type NameTaken,
 } from "./writes.server.ts";
@@ -97,6 +100,38 @@ export interface AddedOffCycle {
 export type AddOffCycleResult =
   Result<AddedOffCycle, AddOffCycleRefusal> | NameTaken<NameHolder>;
 
+/**
+ * Why an Off-cycle wasn't edited: as for adding one, and because it's
+ * Archived (`offCycleArchived`). `notFound` is for one not of the Pay
+ * group.
+ */
+export type EditOffCycleRefusal = AddOffCycleRefusal | "offCycleArchived";
+
+/** What editing an Off-cycle did: as for adding one, with no Generation. */
+export type EditOffCycleResult =
+  Result<OffCycle, EditOffCycleRefusal> | NameTaken<NameHolder>;
+
+/**
+ * Why an Off-cycle wasn't generated again: its Pay group or Legal Entity
+ * is Archived, or it is (`offCycleArchived`), its picked Pay date is
+ * before today, UTC (`payDatePast`), or it follows a default there's none
+ * of (`noMilestoneSet`).
+ */
+export type GenerateOffCycleRefusal =
+  PayGroupLockRefusal | "offCycleArchived" | "payDatePast" | "noMilestoneSet";
+
+/** What generating an Off-cycle again did. */
+export type GenerateOffCycleResult = Result<
+  OffCycleGeneration,
+  GenerateOffCycleRefusal
+>;
+
+/**
+ * What Archiving or Restoring an Off-cycle did: both are refused while its
+ * Pay group or Legal Entity is Archived.
+ */
+export type ArchiveOffCycleResult = Result<OffCycle, PayGroupLockRefusal>;
+
 /** An Off-cycle milestone set an Off-cycle may name. */
 export interface OffCycleMilestoneSetChoice {
   id: string;
@@ -139,6 +174,49 @@ export interface OffCyclesData {
     payGroupId: string,
     input: OffCycleInput,
   ): Promise<AddOffCycleResult>;
+  /**
+   * Edits the Pay group `payGroupId`'s open Off-cycle `offCycleId`: its
+   * name, picked Pay date (pickable today, as for adding) and Milestone
+   * set, Live or not, under the Pay group's row lock, with an `edited`
+   * Change. It generates nothing: its Draft, if any, is Out of date. A save
+   * that changes nothing writes nothing. Refused as `EditOffCycleRefusal`
+   * says, and for a name another of the Pay group's Supplementary cycles or
+   * Off-cycles has.
+   */
+  editOffCycle(
+    payGroupId: string,
+    offCycleId: string,
+    input: OffCycleInput,
+  ): Promise<EditOffCycleResult>;
+  /**
+   * Generates the Pay group `payGroupId`'s open Off-cycle `offCycleId`
+   * again, under the Pay group's row lock, as `generateOffCycleIn` does:
+   * an unchanged Draft is kept and moved to the new Generation, else it's
+   * replaced. Refused while its picked Pay date is past.
+   */
+  generateOffCycleAgain(
+    payGroupId: string,
+    offCycleId: string,
+  ): Promise<GenerateOffCycleResult>;
+  /**
+   * Archives the Pay group `payGroupId`'s Off-cycle `offCycleId`, calling
+   * it off: discards its Draft ("Off-cycle archived") and leaves its Live
+   * Schedule, if any, Live. Its name stays taken. Records an `archived`
+   * Change; does nothing for one already Archived.
+   */
+  archiveOffCycle(
+    payGroupId: string,
+    offCycleId: string,
+  ): Promise<ArchiveOffCycleResult>;
+  /**
+   * Restores the Pay group `payGroupId`'s Archived Off-cycle `offCycleId`,
+   * bringing no Draft back, with a `restored` Change; does nothing for an
+   * open one. Refused while its Pay group or Legal Entity is Archived.
+   */
+  restoreOffCycle(
+    payGroupId: string,
+    offCycleId: string,
+  ): Promise<ArchiveOffCycleResult>;
   /**
    * The Off-cycle milestone sets an Off-cycle may name, by name, ignoring
    * case, then id: the open ones, of `kind` if given.
@@ -267,6 +345,113 @@ export function createOffCyclesData(
       );
     },
 
+    async editOffCycle(payGroupId, offCycleId, input) {
+      if (![payGroupId, offCycleId].every((id) => ulid.test(id))) {
+        return { ok: false, failure: "notFound" };
+      }
+      const { name, payDate, milestoneSetId } = input;
+      if (!isPickablePayDate(payDate, todayInUtc())) {
+        return { ok: false, failure: "payDateOutOfRange" };
+      }
+      return refusingTakenName(
+        "off_cycles_name_key",
+        () =>
+          inTransaction(db, async (trx): Promise<EditOffCycleResult> => {
+            const locked = await lockOffCycle(trx, payGroupId, offCycleId);
+            if (!locked.ok) return locked;
+            const { accountId, current } = locked.value;
+            if (current.archived) {
+              return { ok: false, failure: "offCycleArchived" };
+            }
+            const kind = milestoneSetKindOf(accountId);
+            const refusedSet = await refuseNewMilestoneSet(
+              trx,
+              milestoneSetId,
+              { frequency: null, kind },
+              current.milestoneSetId,
+            );
+            if (refusedSet) return { ok: false, failure: refusedSet };
+            if (milestoneSetId === null && !(await defaultSetOf(trx, kind))) {
+              return { ok: false, failure: "noMilestoneSet" };
+            }
+            const before = offCycleOf(current);
+            const edited = offCycleOf({
+              ...current,
+              name,
+              payDate,
+              milestoneSetId,
+            });
+            if (JSON.stringify(edited) === JSON.stringify(before)) {
+              return { ok: true, value: before };
+            }
+            const holder = await cycleNameHolderOf(
+              trx,
+              payGroupId,
+              name,
+              offCycleId,
+            );
+            if (holder) return { ok: false, failure: "nameTaken", holder };
+            const row = await trx
+              .updateTable("offCycles")
+              .set({ name, payDate, milestoneSetId, ...updatedBy(author) })
+              .where("id", "=", offCycleId)
+              .returning([...offCycleColumns, "version"])
+              .executeTakeFirstOrThrow();
+            const offCycle = offCycleOf(row);
+            await addChange(trx, {
+              record: "off-cycle",
+              kind: "edited",
+              by: author,
+              before: offCycleChangeFields({
+                ...before,
+                version: current.version,
+                milestoneSet: await milestoneSetChangeValue(
+                  trx,
+                  current.milestoneSetId,
+                ),
+              }),
+              after: offCycleChangeFields({
+                ...offCycle,
+                version: row.version,
+                milestoneSet: await milestoneSetChangeValue(
+                  trx,
+                  milestoneSetId,
+                ),
+              }),
+            });
+            return { ok: true, value: offCycle };
+          }),
+        async () =>
+          (await cycleNameHolderOf(db, payGroupId, name, offCycleId))!,
+      );
+    },
+
+    async generateOffCycleAgain(payGroupId, offCycleId) {
+      if (![payGroupId, offCycleId].every((id) => ulid.test(id))) {
+        return { ok: false, failure: "notFound" };
+      }
+      return inTransaction(db, async (trx): Promise<GenerateOffCycleResult> => {
+        const locked = await lockOffCycle(trx, payGroupId, offCycleId);
+        if (!locked.ok) return locked;
+        const { current } = locked.value;
+        if (current.archived) return { ok: false, failure: "offCycleArchived" };
+        if (current.payDate < todayInUtc()) {
+          return { ok: false, failure: "payDatePast" };
+        }
+        return generateOffCycleIn(
+          trx,
+          author,
+          offCycleKeyOf(payGroupId, offCycleId),
+        );
+      });
+    },
+
+    archiveOffCycle: (payGroupId, offCycleId) =>
+      setArchived(payGroupId, offCycleId, true),
+
+    restoreOffCycle: (payGroupId, offCycleId) =>
+      setArchived(payGroupId, offCycleId, false),
+
     async listOffCycleMilestoneSetChoices({ kind } = {}) {
       return db
         .selectFrom("milestoneSets")
@@ -323,6 +508,88 @@ export function createOffCyclesData(
       }
       return runs;
     },
+  };
+
+  /**
+   * Archives or Restores the Off-cycle `offCycleId`, writing it and its
+   * Change only if that changes it, discarding its Draft should it Archive
+   * it.
+   */
+  async function setArchived(
+    payGroupId: string,
+    offCycleId: string,
+    archived: boolean,
+  ): Promise<ArchiveOffCycleResult> {
+    if (![payGroupId, offCycleId].every((id) => ulid.test(id))) {
+      return { ok: false, failure: "notFound" };
+    }
+    return inTransaction(db, async (trx): Promise<ArchiveOffCycleResult> => {
+      const locked = await lockOffCycle(trx, payGroupId, offCycleId);
+      if (!locked.ok) return locked;
+      const { current } = locked.value;
+      if (current.archived === archived) {
+        return { ok: true, value: offCycleOf(current) };
+      }
+      if (archived) {
+        await discardEveryDraft(
+          trx,
+          author,
+          offCycleKeyOf(payGroupId, offCycleId),
+          discardReasons.offCycleArchived,
+        );
+      }
+      const row = await trx
+        .updateTable("offCycles")
+        .set({ archived, ...updatedBy(author) })
+        .where("id", "=", offCycleId)
+        .returning([...offCycleColumns, "version"])
+        .executeTakeFirstOrThrow();
+      await addChange(trx, {
+        record: "off-cycle",
+        kind: archived ? "archived" : "restored",
+        by: author,
+        before: {
+          id: offCycleId,
+          version: current.version,
+          archived: current.archived,
+        },
+        after: { id: offCycleId, version: row.version, archived },
+      });
+      return { ok: true, value: offCycleOf(row) };
+    });
+  }
+}
+
+/**
+ * Takes the Pay group `payGroupId`'s row lock in `trx`, refused while it
+ * or its Legal Entity is Archived, then reads its Off-cycle `offCycleId`,
+ * with its version, and the Pay group's Account: `notFound` for an unknown
+ * Pay group or an Off-cycle not of it.
+ */
+async function lockOffCycle(
+  trx: Transaction<DB>,
+  payGroupId: string,
+  offCycleId: string,
+) {
+  const payGroup = await trx
+    .selectFrom("payGroups")
+    .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
+    .select("legalEntities.accountId")
+    .where("payGroups.id", "=", payGroupId)
+    .executeTakeFirst();
+  if (!payGroup) return { ok: false as const, failure: "notFound" as const };
+  const refused = await lockPayGroupSchedules(trx, payGroupId);
+  if (refused) return { ok: false as const, failure: refused };
+  const current = await trx
+    .selectFrom("offCycles")
+    .select([...offCycleColumns, "version"])
+    .where("id", "=", offCycleId)
+    .where("payGroupId", "=", payGroupId)
+    .executeTakeFirst();
+  if (!current) return { ok: false as const, failure: "notFound" as const };
+  return {
+    ok: true as const,
+    value: { accountId: payGroup.accountId, current },
   };
 }
 

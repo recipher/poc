@@ -45,3 +45,7 @@ export function offCycleNameTaken(
 ) {
   return `${payGroupName} already has a cycle or off-cycle called ${holder.name}${holder.archived ? " (archived)" : ""}`;
 }
+
+/** Why an Off-cycle whose picked Pay date is past can't be generated. */
+export const payDatePastRefusal =
+  "Its Pay date has passed: pick a new one to generate";

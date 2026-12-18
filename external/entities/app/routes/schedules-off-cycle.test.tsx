@@ -1,6 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
+import type { Country } from "@poc/ui/lib/countries";
 import { pickDate } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -13,7 +14,7 @@ import {
   addSupplementaryCycle,
   holdCountryYears,
 } from "../test/schedules";
-import { regularCycleOf } from "../lib/schedules/schedule-keys";
+import { offCycleKeyOf, regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The tests add Legal Entities with Off-cycles and generate their
 // Schedules, so they get their own database, each in a Country of its own
@@ -215,5 +216,224 @@ describe("an Off-cycle on the Schedules tab", () => {
       ),
     );
     expect(await row("Jan 2027")).toHaveAttribute("data-status", "live");
+  });
+});
+
+describe("an Off-cycle's panel", () => {
+  /**
+   * A Pay group in `country` with the Off-cycle "Retention payment",
+   * picked for Saturday 16 January 2027, its Draft generated, and the
+   * Schedules tab open on it.
+   */
+  async function withOffCycle(country: Country) {
+    const added = await addSchedulablePayGroup(owner, data, country);
+    await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
+    const offCycle = await data.addOffCycle(added.payGroupId, {
+      name: "Retention payment",
+      payDate: "2027-01-16",
+      milestoneSetId: null,
+    });
+    if (!offCycle.ok) throw new Error(offCycle.failure);
+    const { id } = offCycle.value.offCycle;
+    return {
+      ...added,
+      offCycleId: id,
+      key: offCycleKeyOf(added.payGroupId, id),
+    };
+  }
+
+  /** Opens the Off-cycle `name`'s panel from its chip. */
+  async function openPanel(name = "Retention payment") {
+    fireEvent.click(
+      await within(await pane()).findByRole("button", {
+        name: `${name} settings`,
+      }),
+    );
+    return within(await screen.findByRole("dialog", { name }));
+  }
+
+  it("shows its name, picked and moved Pay date and Milestone set, with Edit, Generate again and Archive", async () => {
+    const { payGroupId } = await withOffCycle("MC");
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    const panel = await openPanel();
+
+    expect(panel.getByText("Retention payment")).toBeVisible();
+    expect(
+      panel.getByText("Pay date: Sat 16 Jan 2027, moved to Fri 15 Jan 2027"),
+    ).toBeVisible();
+    expect(
+      panel.getByText("Milestone set: Default (Off-cycle (internal))"),
+    ).toBeVisible();
+    expect(
+      panel.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Edit", "Generate again", "Archive"]);
+  });
+
+  it("edits it in the Add dialog, saved with Save, leaving its Draft Out of date", async () => {
+    const { payGroupId, key } = await withOffCycle("SM");
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    fireEvent.click((await openPanel()).getByRole("button", { name: "Edit" }));
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Edit Retention payment" }),
+    );
+    await waitFor(() =>
+      expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled(),
+    );
+    expect(dialog.getByLabelText("Name")).toHaveValue("Retention payment");
+    await fillIn(dialog, "Retention bonus", "2027-02-10");
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Saved Retention bonus")).toBeVisible();
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("dialog", { name: "Edit Retention payment" }),
+      ).toBeNull(),
+    );
+    await waitFor(async () =>
+      expect(await row("Retention bonus")).toHaveAttribute(
+        "data-out-of-date",
+        "true",
+      ),
+    );
+    expect((await data.listOffCycleSchedules(key)).draft?.outOfDate).toBe(true);
+  });
+
+  it("generates it again, showing the Generation", async () => {
+    const { payGroupId } = await withOffCycle("AD");
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    fireEvent.click(
+      (await openPanel()).getByRole("button", { name: "Generate again" }),
+    );
+
+    await waitFor(() =>
+      expect(location()).toMatch(
+        new RegExp(`^/schedules/${payGroupId}/generations/[0-9A-Z]{26}`),
+      ),
+    );
+    expect(
+      await within(await pane()).findByText("Nothing changed"),
+    ).toBeVisible();
+  });
+
+  it("refuses Generate again while its picked Pay date is past", async () => {
+    const { payGroupId } = await withOffCycle("BA");
+    vi.setSystemTime(new Date("2027-01-17T12:00:00Z"));
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    const panel = await openPanel();
+
+    expect(
+      panel.getByRole("button", { name: "Generate again" }),
+    ).toBeDisabled();
+    expect(
+      panel.getByText("Its Pay date has passed: pick a new one to generate"),
+    ).toBeVisible();
+  });
+
+  it("Archives it, leaving its Live Schedule Live, read-only and marked Archived under Show archived, then Restores it", async () => {
+    const { payGroupId, key } = await withOffCycle("GE");
+    const { draft } = await data.listOffCycleSchedules(key);
+    await data.approveSchedules(payGroupId, [draft!.id]);
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    fireEvent.click(
+      (await openPanel()).getByRole("button", { name: "Archive" }),
+    );
+    const confirm = within(
+      await screen.findByRole("dialog", {
+        name: "Archive Retention payment?",
+      }),
+    );
+    fireEvent.click(confirm.getByRole("button", { name: "Archive" }));
+
+    expect(await screen.findByText("Archived Retention payment")).toBeVisible();
+    await waitFor(async () =>
+      expect(
+        within(await pane()).queryByRole("button", {
+          name: "Retention payment settings",
+        }),
+      ).toBeNull(),
+    );
+    fireEvent.click(
+      within(await pane()).getByRole("switch", { name: "Show archived" }),
+    );
+    const archived = await row("Retention payment");
+    expect(archived).toHaveAttribute("data-status", "live");
+    expect(
+      within(archived.querySelector<HTMLElement>("[data-cycle]")!).getByText(
+        "Archived",
+      ),
+    ).toBeInTheDocument();
+    expect(within(archived).queryByRole("checkbox")).toBeNull();
+
+    const panel = await openPanel();
+    expect(
+      panel.getAllByRole("button").map((button) => button.textContent),
+    ).toEqual(["Restore"]);
+    fireEvent.click(panel.getByRole("button", { name: "Restore" }));
+
+    expect(await screen.findByText("Restored Retention payment")).toBeVisible();
+    expect((await data.listPayGroupOffCycles(payGroupId))[0]?.archived).toBe(
+      false,
+    );
+  });
+
+  it("is offered to generate again when approving refuses its Out of date Draft", async () => {
+    const { payGroupId, offCycleId } = await withOffCycle("KZ");
+    await data.editOffCycle(payGroupId, offCycleId, {
+      name: "Retention payment",
+      payDate: "2027-02-10",
+      milestoneSetId: null,
+    });
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    fireEvent.click(
+      await within(await pane()).findByRole("button", {
+        name: "Approve 1: 1 new, 0 replace Live",
+      }),
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole("dialog", {
+          name: "Approve 1: 1 new, 0 replace Live",
+        }),
+      ).getByRole("button", { name: "Approve" }),
+    );
+    const refusal = await within(await pane()).findByRole("alert");
+    expect(refusal).toHaveTextContent(
+      "Off-cycle Retention payment is out of date: generate it again to approve it.",
+    );
+    fireEvent.click(
+      within(refusal).getByRole("button", { name: "Generate again" }),
+    );
+
+    await waitFor(() =>
+      expect(location()).toMatch(
+        new RegExp(`^/schedules/${payGroupId}/generations/[0-9A-Z]{26}`),
+      ),
+    );
+    expect(
+      (await within(await pane()).findAllByText("Generated its draft"))[0],
+    ).toBeVisible();
+  });
+
+  it("offers no actions on an Archived Pay group's", async () => {
+    const { legalEntityId, payGroupId } = await withOffCycle("MD");
+    const second = await data.addPayGroup(legalEntityId, {
+      name: "Second",
+      frequency: "monthly",
+      periodStart: null,
+      rule: { kind: "last-day" },
+      payrollProviderId: null,
+      milestoneSetId: null,
+    });
+    if (!second.ok) throw new Error(second.failure);
+    await data.archivePayGroup(legalEntityId, payGroupId);
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    expect((await openPanel()).queryByRole("button")).toBeNull();
   });
 });

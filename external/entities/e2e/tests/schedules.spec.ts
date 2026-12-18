@@ -542,3 +542,202 @@ test("an Administrator adds a Quarterly Supplementary cycle, generates it, sees 
   );
   await expect(clashes).toBeVisible();
 });
+
+/**
+ * The first Wednesday of next year's `month` (1–12) on or after its
+ * `from`th, a working day in the United Kingdom, so its Pay date doesn't
+ * move: its ISO date and as the timeline labels it, "12 Mar".
+ */
+function wednesdayOf(month: number, from: number) {
+  const day = new Date(Date.UTC(nextYear, month - 1, from));
+  while (day.getUTCDay() !== 3) day.setUTCDate(day.getUTCDate() + 1);
+  return {
+    iso: day.toISOString().slice(0, 10),
+    label: `${day.getUTCDate()} ${months[month - 1]!.slice(0, 3)}`,
+  };
+}
+
+/** Picks `iso` in the dialog `dialog`'s Pay date calendar. */
+async function pickPayDate(
+  page: Page,
+  dialog: ReturnType<Page["getByRole"]>,
+  iso: string,
+) {
+  await dialog.getByLabel("Pay date").click();
+  const calendar = page.locator("[data-slot=calendar]");
+  await calendar
+    .getByRole("combobox", { name: "Choose the Year" })
+    .selectOption(iso.slice(0, 4));
+  await calendar
+    .getByRole("combobox", { name: "Choose the Month" })
+    .selectOption(String(Number(iso.slice(5, 7)) - 1));
+  await calendar.locator(`[data-day="${iso}"] button`).click();
+}
+
+/**
+ * Adds, from the Schedules tab, the Off-cycle `name`, picked for `payDate`
+ * and following the default Milestone set, generating its Draft, then
+ * approves it from the Generation's result.
+ */
+async function addAndApproveOffCycle(
+  page: Page,
+  name: string,
+  payDate: string,
+) {
+  await page.getByRole("button", { name: "Add off-cycle" }).click();
+  const dialog = page.getByRole("dialog", {
+    name: "Add an off-cycle to Monthly",
+  });
+  await expect(dialog.getByRole("button", { name: "Add" })).toBeEnabled();
+  await dialog.getByLabel("Name").fill(name);
+  await pickPayDate(page, dialog, payDate);
+  await dialog.getByRole("button", { name: "Add" }).click();
+  await expect(page.getByText(`Added ${name}`)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Result" })).toContainText(
+    `${name} · New · Draft`,
+  );
+  await page.getByRole("link", { name: "View", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Approve 1: 1 new, 0 replace Live" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Approve 1: 1 new, 0 replace Live" })
+    .getByRole("button", { name: "Approve" })
+    .click();
+  await expect(page.getByText("Approved 1 schedule for Monthly")).toBeVisible();
+  await expect(rowOf(page, name)).toHaveAttribute("data-status", "live");
+}
+
+test("an Administrator adds and approves an Off-cycle, changes its Pay date, generates it again and approves version 2 over version 1", async ({
+  page,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await addMonthlyPayGroup(
+    page,
+    "Schedules Journey Seven Ltd",
+    "United Kingdom",
+  );
+  await openSchedules(page, "Schedules Journey Seven Ltd");
+  const march = wednesdayOf(3, 8);
+  const [first, second] = [wednesdayOf(4, 1), wednesdayOf(4, 15)];
+  await addAndApproveOffCycle(page, "Retention payment", march.iso);
+  const offCycle = rowOf(page, "Retention payment");
+
+  /** Re-dates it to `payDate` from its panel's Edit. */
+  async function redate(payDate: string) {
+    await page
+      .getByRole("button", { name: "Retention payment settings" })
+      .click();
+    await page
+      .getByRole("dialog", { name: "Retention payment" })
+      .getByRole("button", { name: "Edit" })
+      .click();
+    const edit = page.getByRole("dialog", { name: "Edit Retention payment" });
+    await expect(edit.getByRole("button", { name: "Save" })).toBeEnabled();
+    await pickPayDate(page, edit, payDate);
+    await edit.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Saved Retention payment")).toBeVisible();
+    await expect(edit).toBeHidden();
+  }
+
+  // Re-dated, it generates nothing: still Live on version 1's Pay date.
+  await redate(first.iso);
+  await expect(offCycle).toHaveAttribute("data-status", "live");
+  // Generated again from its panel, it has a Draft replacing version 1.
+  await page
+    .getByRole("button", { name: "Retention payment settings" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Retention payment" })
+    .getByRole("button", { name: "Generate again" })
+    .click();
+  await expect(page.getByRole("region", { name: "Result" })).toContainText(
+    "Retention payment · Replaces version 1 · Draft",
+  );
+  await page.getByRole("link", { name: "View", exact: true }).click();
+  await expect(offCycle).toHaveAttribute("data-status", "draft");
+
+  // Re-dated again, that Draft is Out of date: approving it is refused,
+  // offering to generate it again.
+  await redate(second.iso);
+  await expect(offCycle).toHaveAttribute("data-out-of-date", "true");
+  await page
+    .getByRole("button", { name: "Approve 1: 0 new, 1 replace Live" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Approve 1: 0 new, 1 replace Live" })
+    .getByRole("button", { name: "Approve" })
+    .click();
+  const refusal = page.getByRole("alert").filter({ hasText: "out of date" });
+  await expect(refusal).toContainText(
+    "Off-cycle Retention payment is out of date: generate it again to approve it.",
+  );
+  await refusal.getByRole("button", { name: "Generate again" }).click();
+  await expect(page.getByRole("region", { name: "Result" })).toContainText(
+    "Retention payment · Replaces version 1 · Draft",
+  );
+  await page.getByRole("link", { name: "View", exact: true }).click();
+  await expect(offCycle).toHaveAttribute("data-status", "draft");
+  await expect(offCycle).not.toHaveAttribute("data-out-of-date", "true");
+  await page
+    .getByRole("button", { name: "Approve 1: 0 new, 1 replace Live" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Approve 1: 0 new, 1 replace Live" })
+    .getByRole("button", { name: "Approve" })
+    .click();
+  await expect(page.getByText("Approved 1 schedule for Monthly")).toBeVisible();
+
+  // Version 2 Live, on its new Pay date; version 1 Superseded.
+  await expect(offCycle).toHaveAttribute("data-status", "live");
+  await offCycle.getByRole("button", { name: "Retention payment" }).click();
+  const table = page.getByRole("table", { name: "Schedules" });
+  await expect(table.locator("[data-version='2']")).toContainText(
+    "Version 2 Live",
+  );
+  await expect(table.locator("[data-version='2']")).toContainText(second.label);
+  await expect(table.locator("[data-version='1']")).toContainText(
+    "Version 1 Superseded",
+  );
+  await expect(table.locator("[data-version='1']")).toContainText(march.label);
+});
+
+test("an Administrator calls off a Live Off-cycle by Archiving it, and finds its Schedule still Live, read-only and marked Archived under Show archived", async ({
+  page,
+}) => {
+  test.slow();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await addMonthlyPayGroup(
+    page,
+    "Schedules Journey Eight Ltd",
+    "United Kingdom",
+  );
+  await openSchedules(page, "Schedules Journey Eight Ltd");
+  await addAndApproveOffCycle(page, "Spot bonus", wednesdayOf(3, 8).iso);
+
+  await page.getByRole("button", { name: "Spot bonus settings" }).click();
+  await page
+    .getByRole("dialog", { name: "Spot bonus" })
+    .getByRole("button", { name: "Archive" })
+    .click();
+  await page
+    .getByRole("dialog", { name: "Archive Spot bonus?" })
+    .getByRole("button", { name: "Archive" })
+    .click();
+  await expect(page.getByText("Archived Spot bonus")).toBeVisible();
+
+  // It leaves the default view, and Show archived shows it.
+  const strip = page.getByRole("list", { name: "Cycles" });
+  await expect(strip.getByRole("listitem")).toHaveText(["Regular"]);
+  await expect(rowOf(page, "Spot bonus")).toHaveCount(0);
+  await page.getByRole("switch", { name: "Show archived" }).click();
+  await expect(strip.getByRole("listitem")).toHaveText([
+    "Regular",
+    /Spot bonus\s*Archived/,
+  ]);
+  const offCycle = rowOf(page, "Spot bonus");
+  await expect(offCycle).toHaveAttribute("data-status", "live");
+  await expect(offCycle.locator("[data-cycle]")).toContainText("Archived");
+  await expect(offCycle.getByRole("checkbox")).toHaveCount(0);
+});
