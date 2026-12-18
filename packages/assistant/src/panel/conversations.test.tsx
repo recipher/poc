@@ -230,6 +230,25 @@ describe("the Assistant's Conversations", () => {
     ).toBeInTheDocument();
   });
 
+  it("says how long Conversations are kept while there are none, too", async () => {
+    stubRoutes({
+      conversations: { conversations: [], dailyLimit, deletable: true },
+    });
+    const { user, panel } = await openPanel();
+
+    await user.click(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    );
+
+    const none = await within(panel).findByText("No Conversations yet.");
+    const line = within(panel).getByText(
+      "Conversations are deleted 90 days after their last message.",
+    );
+    expect(
+      none.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("mutes the Conversations button while there are none", async () => {
     stubRoutes({
       conversations: { conversations: [], dailyLimit, deletable: true },
