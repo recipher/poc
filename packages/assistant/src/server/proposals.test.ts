@@ -382,7 +382,7 @@ describe("one Proposal at a time", () => {
     id: expect.any(String),
     content: {
       error:
-        "Not proposed: one at a time. A card is already waiting for the User in this reply.",
+        "Not proposed: one at a time. A reply can propose only one action.",
     },
   };
 

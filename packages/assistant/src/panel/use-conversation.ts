@@ -71,8 +71,8 @@ const empty: PanelConversation = { messages: [] };
  * before a failed or timed-out reply, or one whose App didn't answer. `open` shows an earlier Conversation
  * to carry on, and `startNew` clears the panel for a new one. `remove`
  * deletes a Conversation. A reply's Proposal shows on its card, to confirm
- * until `cancelProposal` cancels it, another message is sent, or its reply
- * ends other than `complete`.
+ * until `cancelProposal` cancels it, the server takes another message, or
+ * its reply ends other than `complete`.
  *
  * A Conversation opened while its reply is in flight (after a full page
  * load, say) shows "Replying…", and is fetched again every 2 s until the
@@ -151,6 +151,15 @@ export function useConversation() {
               ...shown,
               id: event.id,
               title: event.title,
+              // The message is saved, which replaces any card that waited.
+              messages: shown.messages.map((message) =>
+                message.role === "assistant" && message.key !== replyKey
+                  ? {
+                      ...message,
+                      proposal: outOfDate(message.proposal, "replaced"),
+                    }
+                  : message,
+              ),
             }));
           } else if (event.type === "links") {
             if (shown.current !== sentTo) continue;
@@ -222,20 +231,10 @@ export function useConversation() {
       // loaded with an opened Conversation.
       const userKey = `sent-${++keys.current}`;
       const replyKey = `sent-${++keys.current}`;
-      // Until the server says otherwise: a refused send is taken back.
-      const before = conversation.messages;
       setConversation((shown) => ({
         ...shown,
         messages: [
-          // A card that waited is replaced by this message.
-          ...shown.messages.map((message) =>
-            message.role === "assistant" && message.proposal
-              ? {
-                  ...message,
-                  proposal: outOfDate(message.proposal, "replaced"),
-                }
-              : message,
-          ),
+          ...shown.messages,
           { key: userKey, role: "user", text, where },
           { key: replyKey, role: "assistant", text: "", status: "waiting" },
         ],
@@ -253,13 +252,17 @@ export function useConversation() {
         return false;
       }
       if (refused) {
-        // Nothing was saved: take back the message and its reply, and any
-        // card it replaced waits again.
-        setConversation((shown) => ({ ...shown, messages: before }));
+        // Nothing was saved: take back the message and its reply.
+        setConversation((shown) => ({
+          ...shown,
+          messages: shown.messages.filter(
+            (message) => message.key !== userKey && message.key !== replyKey,
+          ),
+        }));
       }
       return refused === undefined;
     },
-    [conversation, reply, startNew],
+    [reply, startNew],
   );
 
   /**

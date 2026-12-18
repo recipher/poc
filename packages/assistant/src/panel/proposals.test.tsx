@@ -253,6 +253,7 @@ describe("a Proposal's card", () => {
     expect(message).toBeEnabled();
 
     await user.type(message, "Make it three days{Enter}");
+    await send({ type: "conversation", id: "c1", title: "Two days" });
 
     const group = card(panel);
     expect(within(group).getByText("Out of date")).toBeInTheDocument();
@@ -266,10 +267,21 @@ describe("a Proposal's card", () => {
         .tagName,
     ).toBe("S");
     expect(within(group).queryByRole("button")).not.toBeInTheDocument();
-    await send(
-      { type: "conversation", id: "c1", title: "Two days" },
-      { type: "end", reason: "complete" },
+    await send({ type: "end", reason: "complete" });
+  });
+
+  it("waits on when another message is refused", async () => {
+    const { user, panel, message } = await proposed();
+    vi.mocked(fetch).mockResolvedValueOnce(
+      Response.json({ error: "daily-limit" }, { status: 429 }),
     );
+
+    await user.type(message, "Make it three days{Enter}");
+
+    await waitFor(() => expect(message).toHaveValue("Make it three days"));
+    expect(
+      within(card(panel)).getByRole("button", { name: "Confirm" }),
+    ).toBeEnabled();
   });
 
   it("stays in the Conversation: an old one never answered reads never confirmed", async () => {

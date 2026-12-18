@@ -31,7 +31,7 @@ export const proposedSentence =
  * reply, which no App is asked: one Proposal waits at a time.
  */
 export const oneAtATime =
-  "Not proposed: one at a time. A card is already waiting for the User in this reply.";
+  "Not proposed: one at a time. A reply can propose only one action.";
 
 /**
  * What the model is told, in a later reply, of a Proposal an earlier one

@@ -26,7 +26,6 @@ export {
 } from "./envelope.ts";
 export { mayUseTools } from "./gate.ts";
 export {
-  type ActingTool,
   type AnyTool,
   callTool,
   type Called,
@@ -34,7 +33,6 @@ export {
   listTools,
   notFound,
   note,
-  type ReadingTool,
   refuse,
   type Tool,
   ToolRefusal,
