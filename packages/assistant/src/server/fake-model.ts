@@ -23,9 +23,14 @@ export interface FakeToolResult {
   content: Record<string, unknown>;
 }
 
-/** What one model call of the fake's does: text, tool calls, or text then calls. */
+/**
+ * What one model call of the fake's does: text, tool calls, or text then
+ * calls, after `waitMs` of thinking where it's given.
+ */
 export type FakeTurn =
-  string | FakeToolCall[] | { text: string; calls: FakeToolCall[] };
+  | string
+  | FakeToolCall[]
+  | { text: string; calls: FakeToolCall[]; waitMs?: number };
 
 /**
  * One step of the fake's reply, a model call each: the text it streams, or
@@ -55,6 +60,8 @@ export interface FakeModelOptions {
  * line `call <tool> <input as JSON>`, such as
  * `call worker_find_workers {"query":"kenji"}`, several to a message. The
  * input may be left out, and one that isn't JSON is sent as an empty one.
+ * A line `wait <ms>` has it wait that long before it makes them
+ * ({@link waitIn}).
  */
 export function directivesIn(message: string): FakeToolCall[] {
   return [...message.matchAll(/^call (\S+)[ \t]*(.*)$/gm)].map(
@@ -68,6 +75,14 @@ export function directivesIn(message: string): FakeToolCall[] {
       return { name, input };
     },
   );
+}
+
+/**
+ * How long a User's message directs the fake to wait before its calls, in
+ * ms, from a line `wait <ms>`: time for e2e to do something mid-reply.
+ */
+function waitIn(message: string): number {
+  return Number(/^wait (\d+)[ \t]*$/m.exec(message)?.[1] ?? 0);
 }
 
 /**
@@ -145,12 +160,16 @@ export function fakeModel({
             : reply;
     const next = steps[step] ?? cannedReply;
     const now = typeof next === "function" ? next(results, request) : next;
-    const { text, calls } =
-      typeof now === "string"
-        ? { text: now, calls: [] }
-        : Array.isArray(now)
-          ? { text: "", calls: now }
-          : now;
+    const {
+      text,
+      calls,
+      waitMs = 0,
+    } = typeof now === "string"
+      ? { text: now, calls: [] }
+      : Array.isArray(now)
+        ? { text: "", calls: now }
+        : now;
+    if (waitMs > 0) await sleep(waitMs, request.signal);
     const deltas = text.match(/\S+\s*|\s+/g) ?? [];
     for (const [index, delta] of deltas.entries()) {
       if (failing === index) throw new Error("The fake model failed");
@@ -216,7 +235,9 @@ const jsonOf = (items: unknown[]) =>
 /** A directed message's steps: its calls, then the report of them. */
 function directed(said: string): FakeStep[] {
   const calls = directivesIn(said);
-  return calls.length > 0 ? [calls, reportOf] : [cannedReply];
+  return calls.length > 0
+    ? [{ text: "", calls, waitMs: waitIn(said) }, reportOf]
+    : [cannedReply];
 }
 
 /**

@@ -670,3 +670,16 @@ describe("the log of a call that wasn't answered", () => {
     expect(logged[1].ms).toBeGreaterThanOrEqual(25);
   });
 });
+
+describe("the fake model's wait directive", () => {
+  it("waits that long before it makes the calls a User's message directs", async () => {
+    const { ask, client } = setUp();
+    const began = performance.now();
+
+    const { text } = await ask("How many?\nwait 60\ncall worker_find_workers");
+
+    expect(performance.now() - began).toBeGreaterThanOrEqual(55);
+    expect(client.calls).toHaveLength(1);
+    expect(text).toBe("worker_find_workers found 2");
+  });
+});

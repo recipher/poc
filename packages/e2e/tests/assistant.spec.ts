@@ -1,8 +1,9 @@
 import type { Page } from "@playwright/test";
 
 import { isolatedWorkerUrl, urls } from "../playwright.config";
+import { maintenanceUrls } from "../stub/config.ts";
 import { apps, appIn, open } from "./frames";
-import { expect, test } from "./test";
+import { expect, test, user } from "./test";
 import { within } from "./timeouts.ts";
 
 // The Shell's Assistant runs on DynamoDB Local and the fake model, whose
@@ -171,6 +172,83 @@ test.describe("the Assistant", () => {
       appIn(page).getByRole("heading", { name: "Kenji Watanabe" }),
     ).toBeVisible();
     await expect(panel).toBeVisible();
+  });
+
+  test("says so, with no Try again, when the App it asks is down for maintenance", async ({
+    page,
+  }) => {
+    // The Shell whose Worker is under Maintenance shares the suite's
+    // Session: sign in to the suite's first.
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto(`${urls.shell}/home`);
+    await expect(apps(page)).toBeVisible();
+    await page.goto(`${maintenanceUrls.shell}/home`);
+    await expect(apps(page)).toBeVisible();
+    const { button, panel, message } = assistantOn(page);
+    await open(button, panel);
+
+    await message.fill(
+      'How many Workers are called Kenji?\ncall worker_find_workers {"query":"kenji"}',
+    );
+    await message.press("Enter");
+
+    // Nothing is guessed: the fake repeats what the Shell told it.
+    await expect(panel.getByText(/worker_find_workers answered/)).toBeVisible(
+      within(20_000),
+    );
+    const alert = panel.getByRole("alert");
+    await expect(alert).toHaveText("Worker is down for maintenance.");
+    await expect(alert.getByRole("button", { name: "Try again" })).toHaveCount(
+      0,
+    );
+    await expect(panel.getByText(/^From /)).toHaveCount(0);
+  });
+
+  test("stops at the next tool call once the User has signed out in another tab", async ({
+    page,
+    context,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+    const other = await context.newPage();
+    await other.setViewportSize({ width: 1280, height: 800 });
+    await other.goto(`${urls.shell}/home`);
+    await expect(apps(other)).toBeVisible();
+
+    // Mid-Conversation: one lookup answered, then one the fake waits
+    // before making, while the User signs out in the other tab.
+    await message.fill(
+      'How many Workers are called Kenji?\ncall worker_find_workers {"query":"kenji"}',
+    );
+    await message.press("Enter");
+    await expect(panel.getByText(/worker_find_workers found 1/)).toBeVisible(
+      within(20_000),
+    );
+    await message.fill(
+      'And Aiko?\nwait 6000\ncall worker_find_workers {"query":"aiko"}',
+    );
+    await message.press("Enter");
+    await expect(panel.getByRole("button", { name: "Stop" })).toBeVisible();
+
+    const menu = other.getByRole("menu");
+    await open(
+      other.locator("header").getByRole("button", { name: user("alice").name }),
+      menu,
+    );
+    await menu.getByRole("menuitem", { name: "Sign out" }).click();
+    await expect(
+      other.getByRole("heading", { name: "Sign in as…" }),
+    ).toBeVisible();
+
+    // Worker refuses the signed-out Session's credential: the reply fails,
+    // with nothing looked up.
+    await expect(panel.getByRole("alert")).toHaveText(
+      /The Assistant couldn’t reply\./,
+      within(20_000),
+    );
+    await expect(panel.getByText(/worker_find_workers found/)).toHaveCount(1);
+    await expect(panel.getByText(/worker_find_workers answered/)).toHaveCount(
+      0,
+    );
   });
 
   test("is drawn but disabled in an Isolated App", async ({ page }) => {
