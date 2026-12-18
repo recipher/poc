@@ -292,12 +292,12 @@ describe("/schedules/:payGroupId", () => {
         .where("id", "=", payGroupId)
         .execute();
       await holdCountryYears(owner, "EE", { 2026: {}, 2027: {} });
-      await data.generateSchedules(payGroupId, {
+      await data.generateSchedules(regularCycleOf(payGroupId), {
         from: "2026-12-01",
         to: "2026-12-01",
       });
       await approveAll(payGroupId);
-      await data.generateSchedules(payGroupId, {
+      await data.generateSchedules(regularCycleOf(payGroupId), {
         from: "2027-01-01",
         to: "2027-01-01",
       });
@@ -318,7 +318,7 @@ describe("/schedules/:payGroupId", () => {
     it("leaves out the periods without a schedule until Periods without a schedule is on, then lists them by their last day, blank", async () => {
       const { payGroupId } = await addSchedulablePayGroup(owner, data, "LV");
       await holdCountryYears(owner, "LV", { 2026: {}, 2027: {} });
-      await data.generateSchedules(payGroupId, {
+      await data.generateSchedules(regularCycleOf(payGroupId), {
         from: "2026-12-01",
         to: "2026-12-01",
       });
