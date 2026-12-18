@@ -310,5 +310,203 @@
         ]
       }
     }
+  },
+  "find_paid_workers": {
+    "brightside-homes": {
+      "note": "These are Workers paid: the Workers in a Pay group. A Worker with no Pay group is missing, so call them Workers paid, never an Account's Workers. This covers every Worker paid.",
+      "total": 4,
+      "page": 1,
+      "pages": 1,
+      "workers": [
+        {
+          "id": "01KW360H0040WBB0H0W32RDJE3",
+          "name": "Callum Reid",
+          "link": "/worker/workers/01KW360H0040WBB0H0W32RDJE3",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          },
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          }
+        },
+        {
+          "id": "01KK073A004WPDE1EXJYQ35EFR",
+          "name": "Esther Maetala",
+          "link": "/worker/workers/01KK073A004WPDE1EXJYQ35EFR",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          },
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          }
+        },
+        {
+          "id": "01KH2DJ200ANPDR339BN0RCDS5",
+          "name": "Kenji Watanabe",
+          "link": "/worker/workers/01KH2DJ200ANPDR339BN0RCDS5",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          },
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          }
+        },
+        {
+          "id": "01KQJZR90030N7D00RKG5ZQPFK",
+          "name": "Rosa Tzul",
+          "link": "/worker/workers/01KQJZR90030N7D00RKG5ZQPFK",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          },
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          }
+        }
+      ]
+    },
+    "none-paid": {
+      "note": "These are Workers paid: the Workers in a Pay group. A Worker with no Pay group is missing, so call them Workers paid, never an Account's Workers. This covers only the Workers paid the User can see, which may not be every one.",
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "workers": []
+    }
+  },
+  "find_pay_dates": {
+    "brightside-homes": {
+      "note": "These are the Pay dates of Live Schedules only, from today on: a Pay period whose Schedule isn't approved has no Pay date here.",
+      "total": 6,
+      "page": 1,
+      "pages": 1,
+      "payDates": [
+        {
+          "payDate": "2026-12-30",
+          "period": "16–31 Dec 2026",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          }
+        },
+        {
+          "payDate": "2027-01-14",
+          "period": "1–15 Jan 2027",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          }
+        },
+        {
+          "payDate": "2027-01-29",
+          "period": "16–31 Jan 2027",
+          "moved": "Moved from Sat 30 Jan (Saturday: Legal entity, US)",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          }
+        },
+        {
+          "payDate": "2027-02-12",
+          "period": "1–15 Feb 2027",
+          "moved": "Moved from Sun 14 Feb (Sunday: Legal entity, US)",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          }
+        },
+        {
+          "payDate": "2027-02-26",
+          "period": "16–28 Feb 2027",
+          "moved": "Moved from Sat 27 Feb (Saturday: Legal entity, US)",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          }
+        },
+        {
+          "payDate": "2027-03-12",
+          "period": "1–15 Mar 2027",
+          "moved": "Moved from Sun 14 Mar (Sunday: Legal entity, US)",
+          "payGroup": {
+            "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
+            "name": "Semi-monthly",
+            "link": "/entities/schedules/01KJ4M8Z2B3W5Q6R7T8V9PG008"
+          },
+          "legalEntity": {
+            "id": "01KJK1WYRTYSDK9DYGNKH26GH0",
+            "legalName": "Brightside Homes, Inc.",
+            "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0"
+          }
+        }
+      ]
+    },
+    "none-live": {
+      "note": "These are the Pay dates of Live Schedules only, from today on: a Pay period whose Schedule isn't approved has no Pay date here.",
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "payDates": []
+    }
   }
 }
