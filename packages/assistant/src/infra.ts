@@ -19,6 +19,15 @@ export const assistantDefaults = {
 } as const;
 
 /**
+ * The application inference profiles, by name, one for each model the
+ * Assistant runs on: made by hand, once per account.
+ */
+export const assistantProfiles = {
+  haiku: "poc-assistant-haiku",
+  sonnet: "poc-assistant-sonnet",
+} as const;
+
+/**
  * What a stage runs the Assistant on: its application inference profile,
  * by name, and its Daily limit, in US dollars. Sonnet at $1 on production
  * and `qa`; Haiku at the default on every other stage, the personal ones.
@@ -28,9 +37,9 @@ export function assistantStage(stage: string): {
   dailyLimitUsd: number;
 } {
   return stage === "production" || stage === "qa"
-    ? { profileName: "poc-assistant-sonnet", dailyLimitUsd: 1 }
+    ? { profileName: assistantProfiles.sonnet, dailyLimitUsd: 1 }
     : {
-        profileName: "poc-assistant-haiku",
+        profileName: assistantProfiles.haiku,
         dailyLimitUsd: assistantDefaults.dailyLimitUsd,
       };
 }

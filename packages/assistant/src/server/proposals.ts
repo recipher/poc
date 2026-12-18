@@ -5,7 +5,13 @@ import {
   getSid,
   getUser,
 } from "@poc/auth/react-router.server";
-import { resultBytes, resultLimitBytes, type ToolCallLog } from "@poc/tools";
+import {
+  logToolCall as logToolCallLine,
+  resultBytes,
+  resultLimitBytes,
+  type ToolCallLog,
+  type ToolCallLogLevel,
+} from "@poc/tools";
 import type { AppTools, ToolOutcome } from "@poc/tools/client";
 import type { RouterContextProvider } from "react-router";
 import { z } from "zod";
@@ -27,9 +33,7 @@ import type {
 } from "./store.ts";
 import {
   levelOf,
-  logCall,
   loggedOutcome,
-  type LogLevel,
   toolCallWaitMs,
   within,
 } from "./tool-calls.ts";
@@ -268,7 +272,7 @@ export interface ConfirmProposalOptions extends ProposalsOptions {
    * Told of each call to an App: what `ToolCallLog` holds, never its input
    * or result, and at which level.
    */
-  logToolCall?: (entry: ToolCallLog, level: LogLevel) => void;
+  logToolCall?: (entry: ToolCallLog, level: ToolCallLogLevel) => void;
 }
 
 type ActionArgs = {
@@ -435,7 +439,7 @@ export function confirmProposalAction({
   now = () => new Date(),
   shellUrl = process.env.SHELL_URL,
   waitMs = toolCallWaitMs,
-  logToolCall = logCall,
+  logToolCall = logToolCallLine,
 }: ConfirmProposalOptions) {
   return async (args: ActionArgs): Promise<Response> => {
     const found = await requested(args, { store, shellUrl });

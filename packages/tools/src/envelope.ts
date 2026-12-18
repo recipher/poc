@@ -17,6 +17,8 @@
  * Both take only the credential (ADR 0091), in the {@link credentialHeader}.
  */
 
+import { z } from "zod";
+
 /** The request header that carries the credential. Never `Cookie`. */
 export const credentialHeader = "X-Poc-Credential";
 
@@ -28,16 +30,40 @@ export function toolPath(name: string): string {
   return `${toolsPath}/${encodeURIComponent(name)}`;
 }
 
-/** Whether `pathname`, at an App's own origin, is a tool endpoint's. */
+/**
+ * `pathname` as React Router reads it to match a route: each segment
+ * percent-decoded, an encoded `/` staying encoded, and in one case, since
+ * its matching ignores case.
+ */
+function asMatched(pathname: string): string {
+  try {
+    return pathname
+      .split("/")
+      .map((segment) => decodeURIComponent(segment).replace(/\//g, "%2F"))
+      .join("/")
+      .toLowerCase();
+  } catch {
+    // Not valid percent-encoding: the router matches it as written.
+    return pathname.toLowerCase();
+  }
+}
+
+/**
+ * Whether `pathname`, at an App's own origin, is a tool endpoint's: one the
+ * router would match to a tool endpoint's route, however it's cased or
+ * encoded (`/Tools`, `/%74ools`).
+ */
 export function isToolPath(pathname: string): boolean {
-  return pathname === toolsPath || pathname.startsWith(`${toolsPath}/`);
+  const matched = asMatched(pathname);
+  return matched === toolsPath || matched.startsWith(`${toolsPath}/`);
 }
 
 /**
  * Whether a Tool only looks things up or does something. One listed
  * without a kind counts as one that acts.
  */
-export type ToolKind = "reads" | "acts";
+const toolKinds = ["reads", "acts"] as const;
+export type ToolKind = (typeof toolKinds)[number];
 
 /**
  * Which half of a Tool that acts a call runs: `propose` checks the input
@@ -98,6 +124,22 @@ export interface ListedTool {
   /** Whether its results carry Holidays' data. */
   holidays: boolean;
 }
+
+/**
+ * A Tool as the Shell reads it from an App's listing, which it doesn't
+ * trust to be well formed: `kind` and `holidays` may be left out, and a
+ * Tool that doesn't say whether it reads or acts counts as one that acts.
+ * The name's characters are those Bedrock takes.
+ */
+export const listedTool = z.object({
+  name: z.string().regex(/^[a-zA-Z0-9_-]+$/),
+  description: z.string().min(1),
+  input: z
+    .record(z.string(), z.unknown())
+    .refine((schema) => schema.type === "object"),
+  kind: z.enum(toolKinds).default("acts"),
+  holidays: z.boolean().default(false),
+}) satisfies z.ZodType<ListedTool>;
 
 /** What the listing endpoint answers. */
 export interface ToolListing {
@@ -186,7 +228,8 @@ export function resultBytes(result: unknown): number {
  */
 export interface ToolCallLog {
   tool: string;
-  app: string;
+  /** None only where the Shell answers a call to a Tool no App offers. */
+  app?: string;
   sub: string;
   conversation?: string;
   reply?: string;
@@ -215,22 +258,29 @@ export function rowCount(result: unknown): number {
 /** An id as a log may hold it: short, and nothing a log line could be forged with. */
 const loggable = /^[\w-]{1,64}$/;
 
+/** Whether `id` is fit to log: an id or a name, never free text. */
+export function fitToLog(id: unknown): id is string {
+  return typeof id === "string" && loggable.test(id);
+}
+
 /** What `call` says it's for, for the log: only ids fit to log. */
 export function askedOf(
   call: ToolCall | null | undefined,
 ): Pick<ToolCallLog, "conversation" | "reply"> {
   const { conversation, reply } = call?.asked ?? {};
-  const fit = (id: unknown) => typeof id === "string" && loggable.test(id);
   return {
-    ...(fit(conversation) && { conversation }),
-    ...(fit(reply) && { reply }),
+    ...(fitToLog(conversation) && { conversation }),
+    ...(fitToLog(reply) && { reply }),
   };
 }
+
+/** How loudly a tool call is logged. */
+export type ToolCallLogLevel = "info" | "warn" | "error";
 
 /** Logs one tool call, as a line of JSON at `level`. */
 export function logToolCall(
   entry: ToolCallLog,
-  level: "info" | "warn" | "error" = "info",
+  level: ToolCallLogLevel = "info",
 ): void {
   console[level](JSON.stringify({ log: "tool-call", ...entry }));
 }

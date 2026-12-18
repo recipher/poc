@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import { defineTool } from "./index.ts";
-import { fakeAppTools, toolsAs } from "./testing.ts";
+import { exampleProblems, fakeAppTools, toolsAs } from "./testing.ts";
 
 const greet = defineTool({
   name: "greet",
@@ -212,5 +212,40 @@ describe("fakeAppTools", () => {
       kind: "listed",
       tools: [{ name: 7 }],
     });
+  });
+});
+
+describe("exampleProblems", () => {
+  const big = "x".repeat(16 * 1024);
+
+  it("finds nothing wrong with committed examples that each pass their Tool's declared output", () => {
+    expect(
+      exampleProblems([greet], { greet: { al: { greeting: "Hello Al" } } }),
+    ).toEqual([]);
+  });
+
+  it("names a Tool with no example, an example of no Tool, one that isn't the Tool's declared output, one with a field the Tool would strip, and one over 16 KB", () => {
+    expect(exampleProblems([greet], {})).toEqual(["greet has no example."]);
+    expect(
+      exampleProblems([greet], {
+        greet: {
+          wrong: { greeting: 1 },
+          more: { greeting: "Hello", aside: "undeclared" },
+          big: { greeting: big },
+        },
+        wave: { one: {} },
+      }),
+    ).toEqual([
+      "greet's example wrong isn't its declared output.",
+      "greet's example more has a field its declared output leaves out.",
+      "greet's example big is over 16384 bytes.",
+      "wave isn't one of the Tools.",
+    ]);
+  });
+
+  it("refuses examples that aren't a list of named results by Tool", () => {
+    expect(exampleProblems([greet], { greet: [] })).toEqual([
+      "The examples aren't results by name, by Tool.",
+    ]);
   });
 });

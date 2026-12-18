@@ -13,6 +13,7 @@ import {
 } from "@aws-sdk/client-dynamodb";
 
 import type { Refusal } from "@poc/tools";
+import type { NotAnswered } from "@poc/tools/client";
 
 import { conversationDays, titleLength, type UnansweredApp } from "../index.ts";
 import { updatedIndex } from "../infra.ts";
@@ -117,7 +118,7 @@ export interface StoredToolCall {
   answer:
     | { result: unknown }
     | { refusal: Refusal }
-    | { unanswered: string }
+    | { unanswered: NotAnswered["kind"] }
     | { proposal: string };
   /** When it was fetched, ISO 8601. */
   fetched: string;

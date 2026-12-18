@@ -376,15 +376,28 @@ describe("the running endpoint", () => {
     });
     await fga.check("app:library", "can_use_tools");
     const context = new RouterContextProvider();
-    context.set(userContext, alice);
-    const response = await endpoints.run.action({
-      request: new Request("https://library.test/tools/get_book", {
-        method: "POST",
-        body: JSON.stringify({ input: { id: "1" } }),
-      }),
-      params: { name: "get_book" },
-      context,
+    const request = new Request("https://library.test/tools/get_book", {
+      method: "POST",
+      headers: asAlice,
+      body: JSON.stringify({ input: { id: "1" } }),
     });
+    const response = (await endpoints.signIn(() => {
+      throw new Error("the pages' sign-in is never asked");
+    })(
+      {
+        request,
+        url: new URL(request.url),
+        context,
+        params: {},
+        pattern: "/tools/:name",
+      },
+      () =>
+        endpoints.run.action({
+          request,
+          params: { name: "get_book" },
+          context,
+        }),
+    )) as Response;
     expect(logCall).toHaveBeenCalledWith(
       expect.objectContaining({ outcome: "unavailable" }),
     );
@@ -557,6 +570,93 @@ describe("the running endpoint, for a Tool that acts", () => {
       }),
     ).toMatchObject({ status: 403 });
     expect(borrowed).toEqual([]);
+  });
+});
+
+describe.each([
+  ["the listing endpoint in another case", "/Tools", "GET"],
+  ["the listing endpoint, percent-encoded", "/%74ools", "GET"],
+  ["the listing endpoint with a trailing slash", "/TOOLS/", "GET"],
+  ["the running endpoint in another case", "/TOOLS/who_am_i", "POST"],
+  ["the running endpoint, percent-encoded", "/%74ools/who_am_i", "POST"],
+  [
+    "the running endpoint, encoded and in another case",
+    "/%54OOLS/who_am_i",
+    "POST",
+  ],
+])(
+  "%s, which the router matches as it does the plain path",
+  (_, path, method) => {
+    const call = (options: Parameters<typeof ask>[1] = {}) =>
+      ask(path, {
+        method,
+        ...(method === "POST" && { body: { input: {} } }),
+        ...options,
+      });
+
+    it("answers 401 to a Session cookie without the credential, and never asks the pages' sign-in", async () => {
+      const { status, body, pages, logCall } = await call({
+        headers: { Cookie: "poc_library=a-live-session" },
+      });
+      expect(status).toBe(401);
+      expect(body).toEqual({ error: "credential" });
+      expect(pages.signIn).not.toHaveBeenCalled();
+      expect(pages.gate).not.toHaveBeenCalled();
+      expect(logCall).not.toHaveBeenCalled();
+    });
+
+    it("answers the credential as the plain path does", async () => {
+      expect((await call({ headers: asAlice })).status).toBe(200);
+      expect(
+        (
+          await call({
+            headers: asAlice,
+            grants: { "app:library": ["can_view"] },
+          })
+        ).status,
+      ).toBe(403);
+    });
+  },
+);
+
+describe("a tool endpoint's route, reached without the credential check", () => {
+  // As if a path the wrappers took for a page's had matched the route: the
+  // pages' sign-in has put a Session's User in context.
+  const endpoints = toolEndpoints<Library>({
+    slug: "library",
+    tools: [whoAmI],
+    checkCredential: async () => credentials["alice's"],
+    context: () => {
+      throw new Error("no Tool runs");
+    },
+    logCall: () => {
+      throw new Error("no call is logged");
+    },
+  });
+  const signedInByASession = () => {
+    const context = new RouterContextProvider();
+    context.set(userContext, ada);
+    return context;
+  };
+
+  it("refuses to list the Tools, with 401", async () => {
+    const response = endpoints.list.loader({ context: signedInByASession() });
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "credential" });
+  });
+
+  it("refuses to run a Tool, with 401, the credential's header or not", async () => {
+    const response = await endpoints.run.action({
+      request: new Request("https://library.test/tools/who_am_i", {
+        method: "POST",
+        headers: asAlice,
+        body: JSON.stringify({ input: {} }),
+      }),
+      params: { name: "who_am_i" },
+      context: signedInByASession(),
+    });
+    expect(response.status).toBe(401);
+    expect(await response.json()).toEqual({ error: "credential" });
   });
 });
 

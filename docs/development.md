@@ -343,7 +343,7 @@ npm run tool -w @poc/worker -- find_workers '{"query":"kenji"}' --as alice@examp
 
 Account has the same script: `npm run tool -w @poc/account -- find_accounts '{"query":"brightside"}' --as alice@example.com`.
 
-- **It prints what the Shell would get**, the result or the refusal, then the endpoint's status and the result's size in bytes against the 16 KB a result may be.
+- **It prints what the Shell would get**, the result or the refusal, then the endpoint's status and the result's size in bytes against the most a result may be (`@poc/tools`' `resultLimitBytes`).
 - **It reads the local database** as the App's read-only role, and **asks the local OpenFGA's `dev` store** as the User with that email, through the tool gate as the endpoint does: a User without `can_use_tools` on the App gets its 403. So it needs `npm run db:dev` and `npm run fga:dev` to have run, and no personal stage or AWS credentials. After a change to the model, run `npm run fga:dev` again: until then the store doesn't know the new relation and the script says FGA didn't answer.
 - **The input is optional**, and without arguments it lists the App's Tools.
 - **A Tool that acts takes `--step propose` or `--step do`**, and `do` really does it ([`@poc/tools`](../packages/tools/README.md#running-a-tool-by-hand)).

@@ -15,6 +15,12 @@ describe("the system prompt", () => {
     }
   });
 
+  it("says how many lookups a reply has, as the server holds it", () => {
+    expect(systemPrompt.split("\n")).toContain(
+      "- You have 10 lookups a reply. Ask for every lookup you need together, in one turn, rather than one at a time.",
+    );
+  });
+
   it("says nothing of who may see an App", () => {
     expect(systemPrompt).not.toMatch(/administrator/i);
   });

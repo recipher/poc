@@ -30,7 +30,7 @@ import type { PanelMessage } from "./use-conversation.ts";
  * reply is labelled so; a failed or timed-out one has an alert, and the
  * last one Try again (`onTryAgain`, unless a reply is running). A finished
  * reply whose App didn't answer has an alert too, while it's the last:
- * "Time didn't answer.", with Try again, or "Time is down for
+ * “Time didn’t answer.”, with Try again, or "Time is down for
  * maintenance.", with none when that's the only cause. A reply that made
  * a Proposal has its card under it (`ProposalCard`), whose Cancel is
  * `onCancelProposal`, and whose Confirm and Try again are

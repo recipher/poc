@@ -1,11 +1,12 @@
 import { appLabel } from "@poc/chrome/apps";
 import type { UnansweredApp } from "../index.ts";
 import {
-  logToolCall,
+  fitToLog,
   resultBytes,
   resultLimitBytes,
   rowCount,
   type ToolCallLog,
+  type ToolCallLogLevel,
 } from "@poc/tools";
 import type { AppTools, NotAnswered, ToolOutcome } from "@poc/tools/client";
 
@@ -20,7 +21,12 @@ import type {
   StoredProposal,
   StoredToolCall,
 } from "./store.ts";
-import type { CredentialFor, OfferedTool, ToolGatherer } from "./tools.ts";
+import {
+  type CredentialFor,
+  offeredName,
+  type OfferedTool,
+  type ToolGatherer,
+} from "./tools.ts";
 
 /** What a reply's tool calls are run with. */
 export interface ToolCalls {
@@ -39,17 +45,20 @@ export interface ToolCalls {
   /** A new id that sorts after every one before it. */
   newId: () => string;
   /**
-   * Told of each call an App was asked: what `ToolCallLog` holds, never its
-   * input or result, and at which level.
+   * Told of each call: what `ToolCallLog` holds, never its input or result,
+   * and at which level.
    */
-  log: (entry: ToolCallLog, level: LogLevel) => void;
+  log: (entry: ToolCallLog, level: ToolCallLogLevel) => void;
   /** Ends the wait for an App when the reply ends. */
   signal: AbortSignal;
   /** How long each call waits for its App, in ms. */
   waitMs: number;
   /** What the reply's Apps have come to so far: each call adds to it. */
   apps: ReplyApps;
-  /** Told when an App refuses the credential (a 401), which ends the reply. */
+  /**
+   * Told when an App refuses the credential (a 401), which ends the reply
+   * once the turn's calls already running have finished.
+   */
   onRefused: () => void;
   /** The request's Session, which a Proposal is held to. */
   session: ProposalSession;
@@ -65,8 +74,6 @@ export interface ToolCalls {
 /** How long a tool call waits for its App, in ms, unless it's given another. */
 export const toolCallWaitMs = 20_000;
 
-export type LogLevel = "info" | "warn" | "error";
-
 /**
  * What a reply's Apps have come to, for the reply to keep and for its
  * later calls: nobody retries inside a reply.
@@ -81,7 +88,8 @@ export interface ReplyApps {
   silent: Map<string, NotAnswered>;
   /**
    * The Apps left out of the reply, with no known list of Tools, and why:
-   * a call to one counts as the App not answering.
+   * a call to one counts as the App not answering, or, for one that
+   * refused the User its list, as the User having no access to it.
    */
   leftOut: ReadonlyMap<string, NotAnswered>;
 }
@@ -90,9 +98,11 @@ export interface ReplyApps {
 export function replyApps({
   leftOut,
   inMaintenance = [],
+  noAccess = [],
 }: {
   leftOut: string[];
   inMaintenance?: string[];
+  noAccess?: string[];
 }): ReplyApps {
   return {
     answered: new Set(),
@@ -100,9 +110,11 @@ export function replyApps({
     leftOut: new Map(
       leftOut.map((app): [string, NotAnswered] => [
         app,
-        inMaintenance.includes(app)
-          ? { kind: "maintenance" }
-          : { kind: "unavailable", why: "network" },
+        noAccess.includes(app)
+          ? { kind: "not-permitted" }
+          : inMaintenance.includes(app)
+            ? { kind: "maintenance" }
+            : { kind: "unavailable", why: "network" },
       ]),
     ),
   };
@@ -129,6 +141,15 @@ export function leftOutLine(app: string): string {
   return `[${name}${name.endsWith("s") ? "'" : "'s"} tools aren't available just now]`;
 }
 
+/**
+ * The line that tells the model, beside the Location, that the User has no
+ * access to an App, in the sentence a call to it is answered with: "[The
+ * User doesn't have access to Time.]".
+ */
+export function noAccessLine(app: string): string {
+  return `[${sentenceFor(app, { kind: "not-permitted" })}]`;
+}
+
 /** What became of one tool call of a reply. */
 export interface RanToolCall {
   /** What the model is told, in the call's tool-result block. */
@@ -141,7 +162,10 @@ export interface RanToolCall {
  * What the model is told when an App gave neither a result nor a refusal:
  * a fixed sentence of the Shell's, never the App's own error.
  */
-export function sentenceFor(app: string, { kind }: NotAnswered): string {
+export function sentenceFor(
+  app: string,
+  { kind }: Pick<NotAnswered, "kind">,
+): string {
   const name = appLabel(app);
   switch (kind) {
     case "maintenance":
@@ -211,7 +235,7 @@ export function loggedOutcome(outcome: ToolOutcome): string {
  * an error where the App refused the credential (a 401) or its answer
  * couldn't be read. A wait the reply's own end cut short is neither.
  */
-export function levelOf(outcome: ToolOutcome): LogLevel {
+export function levelOf(outcome: ToolOutcome): ToolCallLogLevel {
   if (answered(outcome)) return "info";
   if (outcome.kind === "credential") return "error";
   if (outcome.kind !== "unavailable") return "warn";
@@ -291,6 +315,44 @@ export async function within(
 }
 
 /**
+ * Why the Shell answered a call itself, asking no App, as the log names
+ * it: the call was past the reply's cap, for a Tool that isn't on offer,
+ * a second one to act in a reply, or to an App that hadn't answered, by
+ * how.
+ */
+type NotAsked = "past_cap" | "not_offered" | "one_at_a_time" | NotAnswered;
+
+/**
+ * Logs a call the Shell answers itself, as a warning: the Tool, its App
+ * where the Shell knows it, and why nobody was asked. Such a call isn't
+ * stored, since no App gave it an answer to keep.
+ */
+export function logNotAsked(
+  call: ModelToolCall,
+  why: NotAsked,
+  calls: Pick<
+    ToolCalls,
+    "offered" | "log" | "userSub" | "conversationId" | "replyId"
+  >,
+  app = calls.offered.find((each) => each.name === call.name)?.app,
+): void {
+  // The model's own word for a Tool nobody offers: logged only if it's a name.
+  const named = fitToLog(call.name) ? call.name : "unnamed";
+  calls.log(
+    {
+      tool: app ? named.slice(offeredName(app, "").length) : named,
+      ...(app && { app }),
+      sub: calls.userSub,
+      conversation: calls.conversationId,
+      reply: calls.replyId,
+      ms: 0,
+      outcome: `not_asked: ${typeof why === "string" ? why : loggedOutcome(why)}`,
+    },
+    "warn",
+  );
+}
+
+/**
  * A call's outcome as it's stored: in full, but for a Proposal, kept
  * beside it under the call's own id, `id`.
  */
@@ -313,7 +375,8 @@ function storedAnswer(
  * trouble: the model is told a sentence instead.
  *
  * An App is asked nothing once it's silent for the reply, or when it was
- * left out of it: the Shell answers for it, with nothing logged or stored.
+ * left out of it: the Shell answers for it, logging that it did
+ * (`logNotAsked`) and storing nothing.
  *
  * A Tool that acts is only ever asked to propose: nothing here asks an App
  * to do anything. What it proposes is kept as the reply's Proposal, `to
@@ -334,19 +397,29 @@ export async function runToolCall(
   const tool = offered.find((each) => each.name === call.name);
   if (!tool) {
     const leftOut = [...apps.leftOut].find(([app]) =>
-      call.name.startsWith(`${app}_`),
+      call.name.startsWith(offeredName(app, "")),
     );
-    if (!leftOut) return { result: notOffered(call) };
+    if (!leftOut) {
+      logNotAsked(call, "not_offered", calls);
+      return { result: notOffered(call) };
+    }
     const [app, why] = leftOut;
+    logNotAsked(call, why, calls, app);
     if (!apps.silent.has(app)) apps.silent.set(app, why);
     return { result: told({ error: sentenceFor(app, why) }) };
   }
   const { app } = tool;
   const silent = apps.silent.get(app);
-  if (silent) return { result: told(toldOf(app, silent)), app };
+  if (silent) {
+    logNotAsked(call, silent, calls);
+    return { result: told(toldOf(app, silent)), app };
+  }
   const { proposal } = calls;
   if (tool.acts) {
-    if (proposal.claimed) return { result: told({ error: oneAtATime }), app };
+    if (proposal.claimed) {
+      logNotAsked(call, "one_at_a_time", calls);
+      return { result: told({ error: oneAtATime }), app };
+    }
     // Before anything is waited for, so of a turn's calls only one proposes.
     proposal.claimed = true;
   }
@@ -445,7 +518,3 @@ export async function runToolCall(
   if (outcome.kind === "credential") calls.onRefused();
   return { result: told(toldOf(app, outcome)), app };
 }
-
-/** The log's default: a line of JSON for each call, at its level. */
-export const logCall = (entry: ToolCallLog, level: LogLevel) =>
-  logToolCall(entry, level);

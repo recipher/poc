@@ -9,7 +9,11 @@ import {
 } from "@poc/auth/react-router.server";
 import { FgaUnavailable } from "@poc/fga";
 import { fgaContext } from "@poc/fga/react-router.server";
-import type { MiddlewareFunction, RouterContextProvider } from "react-router";
+import {
+  createContext,
+  type MiddlewareFunction,
+  type RouterContextProvider,
+} from "react-router";
 
 import {
   askedOf,
@@ -43,6 +47,16 @@ function refusedWith(
 
 const unavailable = () => refusedWith(503, { error: "unavailable" });
 
+const noCredential = () => refusedWith(401, { error: "credential" });
+
+/**
+ * Whether this request's User came from the credential. Only the wrapped
+ * sign-in sets it, having checked one, so a request that reached a tool
+ * endpoint's route any other way (by a Session, down the pages' branch) is
+ * refused by the route itself.
+ */
+const credentialCheckedContext = createContext(false);
+
 /** The running endpoint's body: a call with no `input` for one that isn't JSON. */
 async function callOf(request: Request): Promise<ToolCall> {
   try {
@@ -75,7 +89,8 @@ async function callOf(request: Request): Promise<ToolCall> {
  * Two resource routes serve them: `route("tools", …)` exporting
  * `export const loader = tools.list.loader;` and `route("tools/:name", …)`
  * exporting `export const action = tools.run.action;` (React Router can't
- * strip a destructured export).
+ * strip a destructured export). Each answers 401 itself unless the wrapped
+ * sign-in checked a credential for the request, whatever path reached it.
  *
  * `context` gives the Tools what the App hands them, from the request's
  * context: its data, read as the User, and their asker. `log` is told why a
@@ -130,7 +145,7 @@ export function toolEndpoints<Context>({
     /** Wraps the sign-in middleware (see {@link toolEndpoints}). */
     signIn: atToolEndpoints(async ({ request, context }, next) => {
       const credential = request.headers.get(credentialHeader);
-      if (!credential) return refusedWith(401, { error: "credential" });
+      if (!credential) return noCredential();
       const checked = await checkCredential(credential);
       if (checked.kind === "refused") {
         log(`${slug}'s Tools refused a credential: ${checked.reason}.`);
@@ -139,8 +154,9 @@ export function toolEndpoints<Context>({
         return checked.reason === "unavailable" ||
           checked.reason === "not-configured"
           ? unavailable()
-          : refusedWith(401, { error: "credential" });
+          : noCredential();
       }
+      context.set(credentialCheckedContext, true);
       context.set(userContext, checked.user);
       context.set(sidContext, checked.sid);
       context.set(impersonationContext, {
@@ -163,7 +179,14 @@ export function toolEndpoints<Context>({
     }),
 
     /** The listing endpoint's route module. */
-    list: { loader: (): Response => json(listing) },
+    list: {
+      loader: ({
+        context,
+      }: {
+        context: Readonly<RouterContextProvider>;
+      }): Response =>
+        context.get(credentialCheckedContext) ? json(listing) : noCredential(),
+    },
 
     /** The running endpoint's route module. */
     run: {
@@ -176,6 +199,7 @@ export function toolEndpoints<Context>({
         params: { name?: string };
         context: Readonly<RouterContextProvider>;
       }): Promise<Response> => {
+        if (!context.get(credentialCheckedContext)) return noCredential();
         const name = params.name ?? "";
         const call = await callOf(request);
         const at = callStepOf(call);
