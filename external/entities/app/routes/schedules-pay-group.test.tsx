@@ -463,14 +463,20 @@ describe("/schedules/:payGroupId", () => {
       expect(within(panel).queryByRole("button")).not.toBeInTheDocument();
     });
 
-    it("leaves out an Archived Supplementary cycle and its Schedules", async () => {
-      const { payGroupId, cycleId } = await addWithQuarterlyBonus("MT");
+    it("leaves out an Archived Supplementary cycle and its Schedules until Show archived, then shows them read-only, marked Archived", async () => {
+      const { legalEntityId, payGroupId, cycleId } =
+        await addWithQuarterlyBonus("MT");
       await owner
-        .updateTable("supplementaryCycles")
-        .set({ archived: true })
-        .where("id", "=", cycleId)
+        .updateTable("schedules")
+        .set({
+          state: "live",
+          number: 1,
+          approvedAt: new Date(),
+          approvedBy: { id: "auth0|alice", name: "Alice", email: "a@b.c" },
+        })
+        .where("supplementaryCycleId", "=", cycleId)
         .execute();
-
+      await data.archiveSupplementaryCycle(legalEntityId, payGroupId, cycleId);
       renderAt(`/schedules/${payGroupId}`, data);
 
       expect(await periods()).toEqual(["Dec 2026"]);
@@ -482,6 +488,34 @@ describe("/schedules/:payGroupId", () => {
           .getAllByRole("listitem")
           .map((item) => item.textContent),
       ).toEqual(["Regular"]);
+
+      fireEvent.click(
+        within(await pane()).getByRole("switch", { name: "Show archived" }),
+      );
+
+      expect(await periods()).toEqual(["Dec 2026", "Oct – Dec 2026"]);
+      const [, bonus] = await rows();
+      expect(bonus).toHaveAttribute("data-status", "live");
+      expect(
+        within(bonus!.querySelector<HTMLElement>("[data-cycle]")!).getByText(
+          "Archived",
+        ),
+      ).toBeInTheDocument();
+      expect(within(bonus!).queryByRole("checkbox")).toBeNull();
+      expect(
+        within(strip)
+          .getAllByRole("listitem")
+          .map((item) => item.textContent),
+      ).toEqual(["Regular", "Quarterly bonusArchived"]);
+      // Its periods without a schedule stay out: nothing more is made for it.
+      await showPeriodsWithoutASchedule();
+      expect(
+        (await rows()).filter((row) =>
+          row
+            .querySelector("[data-cycle]")!
+            .textContent!.startsWith("Quarterly"),
+        ),
+      ).toHaveLength(1);
     });
 
     it("lists a Weekly Pay group's periods, counted from its Period start, from this week's to the last starting next year", async () => {

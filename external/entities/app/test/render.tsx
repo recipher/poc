@@ -44,6 +44,8 @@ import LegalEntityPayGroups, {
   loader as payGroupsLoader,
 } from "../routes/legal-entity-pay-groups";
 import LegalEntitySupplementaryCycles, {
+  action as supplementaryCyclesAction,
+  clientAction as supplementaryCyclesClientAction,
   loader as supplementaryCyclesLoader,
 } from "../routes/legal-entity-supplementary-cycles";
 import SupplementaryCycleNew, {
@@ -280,6 +282,10 @@ export function renderAt(
                         path: "supplementary-cycles",
                         Component: LegalEntitySupplementaryCycles,
                         loader: supplementaryCyclesLoader,
+                        action: withServer(
+                          supplementaryCyclesClientAction,
+                          server ?? supplementaryCyclesAction,
+                        ),
                       },
                       {
                         path: "workers",

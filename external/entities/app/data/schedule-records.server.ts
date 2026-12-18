@@ -335,14 +335,15 @@ export async function lockPayGroupSchedules(
 /**
  * Why a Draft was discarded, as its `discarded` Change says: chosen and
  * discarded, or found matching its Live Schedule by a Generation; its
- * Pay group or Legal Entity archived; or its Pay frequency or Period
- * start changed (ADR 0060).
+ * Pay group or Legal Entity archived; its Supplementary cycle archived;
+ * or its Pay frequency or Period start changed (ADR 0060).
  */
 export const discardReasons = {
   discarded: "Discarded",
   matchedLive: "Matched Live",
   payGroupArchived: "Pay group archived",
   legalEntityArchived: "Legal entity archived",
+  supplementaryCycleArchived: "Supplementary cycle archived",
   structureChanged: "Pay frequency or period start changed",
 } as const;
 export type DiscardReason =

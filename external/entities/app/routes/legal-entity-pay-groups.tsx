@@ -107,8 +107,8 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
                 ? `${own.name} (archived)`
                 : own.name
               : payGroup.payrollProviderId,
-        // What Archiving it would discard.
-        drafts: drafts[payGroup.id] ?? 0,
+        // What Archiving it would discard, across how many Cycles.
+        drafts: drafts[payGroup.id] ?? { drafts: 0, cycles: 0 },
         // Its open Supplementary cycles, which its own tab lists.
         supplementaryCycles: cycles.filter(
           (cycle) => cycle.payGroupId === payGroup.id && !cycle.archived,
@@ -308,7 +308,8 @@ export default function LegalEntityPayGroups({
                   payGroup={payGroup}
                   editTo={{ pathname: `${base}/${payGroup.id}/edit`, search }}
                   last={open === 1}
-                  drafts={payGroup.drafts}
+                  drafts={payGroup.drafts.drafts}
+                  cycles={payGroup.drafts.cycles}
                 />
               )}
             </span>

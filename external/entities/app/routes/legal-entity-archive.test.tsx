@@ -7,7 +7,11 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { monthlyPayGroup } from "../test/pay-groups";
 import { location, renderAt } from "../test/render";
-import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+import {
+  addSchedulablePayGroup,
+  addSupplementaryCycle,
+  holdCountryYears,
+} from "../test/schedules";
 import { networkFailure, serverError } from "../test/server-action";
 import { expectNoToast } from "../test/toasts";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
@@ -217,6 +221,46 @@ describe("archiving a Legal Entity", () => {
       );
       expect(await screen.findByRole("dialog")).toHaveTextContent(
         "It discards 4 draft schedules across 2 pay groups, which restoring won’t bring back.",
+      );
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("counts its Drafts across the Cycles of its Pay groups", async () => {
+    // Friday 11 December 2026, so Dec 2026 is the first Pay period.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+    try {
+      const added = await addSchedulablePayGroup(owner, data, "MT");
+      const second = await data.addPayGroup(added.legalEntityId, {
+        ...monthlyPayGroup,
+        name: "Second",
+        milestoneSetId: added.milestoneSetId,
+      });
+      if (!second.ok) throw new Error(second.failure);
+      await holdCountryYears(owner, "MT", { 2026: {}, 2027: {} });
+      const { cycle } = await addSupplementaryCycle(owner, data, added);
+      await data.generateSchedules(cycle, {
+        from: "2026-10-01",
+        to: "2027-01-01",
+      });
+      await data.generateSchedules(regularCycleOf(added.payGroupId), {
+        from: "2026-12-01",
+        to: "2026-12-01",
+      });
+      await data.generateSchedules(regularCycleOf(second.value.id), {
+        from: "2026-12-01",
+        to: "2026-12-01",
+      });
+      renderAt(`/entities/${added.legalEntityId}`, data);
+      await screen.findByRole("heading", { level: 2 });
+
+      fireEvent.click(
+        within(header()).getByRole("button", { name: "Archive" }),
+      );
+      expect(await screen.findByRole("dialog")).toHaveTextContent(
+        "It discards 4 draft schedules across 3 cycles in 2 pay groups, which restoring won’t bring back.",
       );
     } finally {
       vi.useRealTimers();
