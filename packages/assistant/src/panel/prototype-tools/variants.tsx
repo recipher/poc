@@ -57,6 +57,11 @@ export const variants: {
     name: "Record cards, editable form",
     Transcript: CardsTranscript,
   },
+  {
+    key: "D",
+    name: "The pick: A with B's card",
+    Transcript: PickTranscript,
+  },
 ];
 
 function Turns({
@@ -129,7 +134,13 @@ const list = new Intl.ListFormat("en-GB", { type: "conjunction" });
 
 /* ------------------------------------------------------------------ A */
 
-function QuietTranscript({ turns, onTryAgain }: VariantProps) {
+function QuietTranscript({
+  turns,
+  onTryAgain,
+  onConfirm,
+  onCancel,
+  card = false,
+}: VariantProps & { card?: boolean }) {
   return (
     <Turns
       turns={turns}
@@ -153,11 +164,25 @@ function QuietTranscript({ turns, onTryAgain }: VariantProps) {
               The Assistant couldn’t finish.
             </TryAgain>
           )}
-          {turn.proposal && <Receipt proposal={turn.proposal} />}
+          {turn.proposal &&
+            (card ? (
+              <ConfirmCard
+                proposal={turn.proposal}
+                onConfirm={onConfirm}
+                onCancel={onCancel}
+              />
+            ) : (
+              <Receipt proposal={turn.proposal} />
+            ))}
         </>
       )}
     />
   );
+}
+
+/** The pick: A's quiet lookups with B's confirmation card. */
+function PickTranscript(props: VariantProps) {
+  return <QuietTranscript {...props} card />;
 }
 
 /** One line in the transcript for an answered confirmation. */
