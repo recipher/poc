@@ -26,9 +26,32 @@ export function toolPath(name: string): string {
   return `${toolsPath}/${encodeURIComponent(name)}`;
 }
 
-/** Whether `pathname`, at an App's own origin, is a tool endpoint's. */
+/**
+ * `pathname` as React Router reads it to match a route: each segment
+ * percent-decoded, an encoded `/` staying encoded, and in one case, since
+ * its matching ignores case.
+ */
+function asMatched(pathname: string): string {
+  try {
+    return pathname
+      .split("/")
+      .map((segment) => decodeURIComponent(segment).replace(/\//g, "%2F"))
+      .join("/")
+      .toLowerCase();
+  } catch {
+    // Not valid percent-encoding: the router matches it as written.
+    return pathname.toLowerCase();
+  }
+}
+
+/**
+ * Whether `pathname`, at an App's own origin, is a tool endpoint's: one the
+ * router would match to a tool endpoint's route, however it's cased or
+ * encoded (`/Tools`, `/%74ools`).
+ */
 export function isToolPath(pathname: string): boolean {
-  return pathname === toolsPath || pathname.startsWith(`${toolsPath}/`);
+  const matched = asMatched(pathname);
+  return matched === toolsPath || matched.startsWith(`${toolsPath}/`);
 }
 
 /**
