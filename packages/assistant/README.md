@@ -15,7 +15,7 @@ One table, keyed as ADR 0040 sets out:
 - A **Conversation** is `pk = USER#<sub>`, `sk = CONV#<id>`, with its `title`, `created` and `updated`. Only Conversations have `updated`, so the `byUpdated` GSI on (`pk`, `updated`) lists a User's Conversations and nothing else.
 - A **message** is `pk = CONV#<id>`, `sk = MSG#<ulid>`. Ids are monotonic ULIDs from the route's clock, so a Conversation's messages read back in order even when the clock is fixed. A reply's `endReason` is `complete`, `stopped`, `failed` or `timed out`, and its `apps` are the Apps its tool calls belonged to. A reply's message id is its reply id, made as the reply starts, so it's the id the in-flight marker, the logs and its tool calls all carry.
 - A **tool call** is `pk = CONV#<id>`, `sk = TOOL#<ulid>`, in its Conversation's partition, so it's deleted with it: the reply (`replyId`) and which of its model calls asked for it (`turn`), the model's own id for the call, the App and the Tool, the input, the answer (the result, the refusal, or the kind of non-answer) and when it was fetched. Kept in full, in the order the model made them, and never sent to the panel.
-- A **Conversation is kept for 90 days after its last message**, its `updated` (`conversationDays`). The store treats an older one as gone (`keptSince`): it isn't found or listed, and no message is added to it, so the routes answer 404 `not-found` and the panel quietly clears to a new Conversation, as for one deleted in another tab. The daily `AssistantExpiry` job (`src/server/expiry.ts`, declared in `infra/assistant.ts`) then deletes it with everything in its partition, an hour past its 90 days at the earliest, so no reply can still be saving into it. It finds them by scanning `byUpdated`, and deletes a Conversation's items before the Conversation, so a run that fails part-way is finished by the next. Its role may only scan that index, and query and delete in the table. It skips its run while the suite is under Maintenance, and there's none under `sst dev`.
+- A **Conversation is kept for 90 days after its last message**, its `updated` ([ADR 0040](../../docs/adr/0040-the-shell-keeps-conversations-in-dynamodb-keyed-by-the-auth0-user-id.md)). The store treats an older one as gone, so the routes answer 404 `not-found` and the panel quietly clears to a new Conversation, as for one deleted in another tab. The daily `AssistantExpiry` job (`src/server/expiry.ts`, declared in `infra/assistant.ts`) then deletes it with everything in its partition, an hour past its 90 days at the earliest, so no reply can still be saving into it. It reads each Conversation again before deleting anything of it, and leaves one used since. It skips its run while the suite is under Maintenance, and there's none under `sst dev`.
 - A **Daily limit counter** is `pk = USER#<sub>`, `sk = DAY#<YYYY-MM-DD>` (the UTC day), with its `spend` in dollars, expiring by TTL a day after the day ends.
 - The **in-flight marker** is `pk = USER#<sub>`, `sk = REPLYING`: the Conversation replying, the reply's id and a `stop` flag, with `expiresAt` at the Shell's timeout. DynamoDB's TTL deletes an expired marker late, so the store treats one past `expiresAt` as gone.
 - The owner is always the Session's `sub`, the Impersonated User's during an Impersonation; the Impersonator's `sub` goes on each User message they send, as `impersonatorSub`.
@@ -106,19 +106,15 @@ Once per AWS account, before a stage's first deploy with the Assistant (its depl
 
 ## Erasing a User
 
-When a User asks to be erased, `npm run erase` deletes everything the Assistant holds of theirs, for good (`eraseUser` in `src/server/erase.ts`, run by `scripts/erase.ts`):
-
-- **What they own**: every Conversation, with its messages and tool calls, their Daily limit counters and their in-flight marker.
-- **What they sent as an Impersonator**, in other Users' Conversations: each message with their `sub` as its `impersonatorSub`, every reply to it (the failed one too, where it was tried again) and those replies' tool calls. The rest of the Conversation stays, with no placeholder.
-- **A Conversation they began as an Impersonator** was titled from their message, so it's titled again from the first message left. One left with no message is deleted whole.
+When a User asks to be erased, `npm run erase` deletes everything the Assistant holds of theirs, for good (`eraseUser` in `src/server/erase.ts`, run by `scripts/erase.ts`). `eraseUser`'s comment says exactly what goes. In short: everything they own, and each message they sent as an Impersonator in another User's Conversation, with the replies to it and their tool calls. The rest of that Conversation stays.
 
 Their messages as an Impersonator are found by scanning the whole table, as no index runs from an Impersonator to their messages. The Shell may not scan, so the script runs with your own AWS credentials, which must allow `dynamodb:Scan`, `Query`, `GetItem`, `UpdateItem` and `BatchWriteItem` on the table. It reads every item once: fine by hand, on request.
 
-A stored item carrying a deleted reply's id as its `replyId` goes with that reply, so whatever a reply keeps beside it must carry it, as a tool call does.
+Whatever a reply keeps beside itself must carry the reply's id as its `replyId`, as a tool call does: that's how it's found and erased with the reply.
 
 Run it from the repository's root, once for each stage the User has used:
 
-1. **Find the User's `sub`** in Auth0, as `user_id` (`auth0|64f0c1…`): the table is keyed by it, never by an email ([ADR 0040](../../docs/adr/0040-the-shell-keeps-conversations-in-dynamodb-keyed-by-the-auth0-user-id.md)), and the script refuses anything that isn't one. Take it before the User is deleted from Auth0. A User who signs in more than one way has a `sub` for each: erase each.
+1. **Find the User's `sub`** in Auth0, as `user_id` (`auth0|64f0c1…`): the table is keyed by it, never by an email ([ADR 0040](../../docs/adr/0040-the-shell-keeps-conversations-in-dynamodb-keyed-by-the-auth0-user-id.md)), and the script refuses an email address. Take it before the User is deleted from Auth0. A User who signs in more than one way has a `sub` for each: erase each.
 2. **Check they can no longer sign in**, blocked or deleted in Auth0, so no message of theirs arrives after it runs.
 3. **Find the stage's table**, the Shell's `ASSISTANT_TABLE`. Its name holds the stage and `AssistantTable`:
    ```sh
@@ -129,7 +125,7 @@ Run it from the repository's root, once for each stage the User has used:
    ```sh
    AWS_REGION=eu-west-2 npm run erase -w @poc/assistant -- '<sub>' --table <table>
    ```
-   It names the User and the table and asks you to type `erase` first (`--yes` doesn't), then says how many Conversations, Daily limit counters, Impersonator messages, replies and tool calls it deleted.
+   It names the User and the table and asks you to type `erase` first, then says how many Conversations, Daily limit counters, Impersonator messages, replies and tool calls it deleted.
 5. **Run it again** and see every count at 0. It's safe to: it deletes whatever a stopped run, or a reply that was still running, left.
 6. **Tell whoever asked when the backups run out.** On `qa` and production, point-in-time recovery keeps deleted items for up to 35 days more, restorable only as a new table: nothing can take them out sooner, and nobody restores them. The erasure is complete 35 days after the run. A personal stage has no point-in-time recovery, so there it's complete at once.
 
