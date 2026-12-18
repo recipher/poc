@@ -1,5 +1,5 @@
 // The Schedule inputs loader: everything the calculation needs for one
-// Pay group over one span, read once. Generating, the Generate form's
+// Cycle over one span, read once. Generating, the Generate form's
 // pre-check and recalculating Drafts all use it.
 import type { Country } from "@poc/ui/lib/countries";
 import type { Kysely } from "kysely";
@@ -11,6 +11,7 @@ import {
   type PayGroup,
 } from "../lib/pay-groups.ts";
 import { partsOf } from "../lib/schedules/days.ts";
+import type { CycleKey } from "../lib/schedules/schedule-keys.ts";
 import type {
   Closure,
   CountryYear,
@@ -24,7 +25,8 @@ import { createPayGroupMilestoneSetData } from "./pay-group-milestone-sets.serve
 import { payGroupColumns, payGroupOf } from "./pay-groups.server.ts";
 
 /**
- * A Pay group and what its Schedules are calculated from now: `input` is
+ * A Cycle's Pay group and what the Cycle's Schedules are calculated from
+ * now: `input` is
  * `undefined` only should it follow a default Milestone set there's none
  * of.
  */
@@ -93,8 +95,9 @@ export async function partyDaysOf(
 }
 
 /**
- * The Pay group with `payGroupId` and its Schedules' input for the days
- * `from` to `to` (ISO dates), read in `db`: its Pay date structure; its
+ * The Cycle `cycle`'s Pay group and the Cycle's Schedules' input for the
+ * days `from` to `to` (ISO dates), read in `db`. For the Regular cycle:
+ * its Pay group's Pay date structure; its
  * effective Milestone set's latest version; its Legal Entity, its Account,
  * if it has one, its effective Payroll provider (ADR 0050) and its Legal
  * Entity's Operations team, if it has them, each with its Country and
@@ -106,9 +109,10 @@ export async function partyDaysOf(
  */
 export async function loadScheduleInputs(
   db: Kysely<DB>,
-  payGroupId: string,
+  cycle: CycleKey,
   { from, to }: { from: string; to: string },
 ): Promise<LoadedScheduleInputs | undefined> {
+  const { payGroupId } = cycle;
   if (!ulid.test(payGroupId)) return undefined;
   const row = await db
     .selectFrom("payGroups")

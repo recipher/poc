@@ -16,6 +16,7 @@ import { recipherPayroll } from "../test/payroll-providers";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { location, renderAt } from "../test/render";
 import { networkFailure } from "../test/server-action";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The tests add and edit Pay groups, so they get their own database. Each
 // case adds its own Legal Entity.
@@ -629,7 +630,7 @@ describe("the Pay group form, once the Pay group has Schedules (ADR 0060)", () =
   async function withSchedules(country: Country, live: boolean) {
     const ids = await addSchedulablePayGroup(owner, data, country);
     await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
-    await data.generateSchedules(ids.payGroupId, {
+    await data.generateSchedules(regularCycleOf(ids.payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });

@@ -31,6 +31,7 @@ import {
   todayInUtc,
   type PayPeriod,
 } from "../lib/schedules/pay-periods";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 import {
   toastSaveUnlessArchived,
   useLeaveUnsaved,
@@ -61,7 +62,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
   const periods = schedulablePayPeriods(payGroup, todayInUtc());
   return {
     // The pre-check: the periods generating would skip now, and why.
-    unmade: await entities.unmadePeriods(payGroup.id),
+    unmade: await entities.unmadePeriods(regularCycleOf(payGroup.id)),
     payGroup: { id: payGroup.id, name: payGroup.name },
     legalName: legalEntity.legalName,
     periods: periods.map((period) => ({
@@ -115,10 +116,13 @@ export async function action({
   await requireAdministratorToWrite(context);
   const form = await request.formData();
   const entities = context.get(entitiesDataContext);
-  const generated = await entities.generateSchedules(params.payGroupId, {
-    from: String(form.get("from")),
-    to: String(form.get("to")),
-  });
+  const generated = await entities.generateSchedules(
+    regularCycleOf(params.payGroupId),
+    {
+      from: String(form.get("from")),
+      to: String(form.get("to")),
+    },
+  );
   const page = schedulePayGroupPageOf(url, params.payGroupId);
   if (!generated.ok) {
     switch (generated.failure) {
