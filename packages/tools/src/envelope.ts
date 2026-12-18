@@ -101,6 +101,12 @@ export interface ToolError {
 export const listSize = 25;
 
 /**
+ * The most bytes of one result the Shell hands the model: a larger one is
+ * refused as too much, and isn't kept.
+ */
+export const resultLimitBytes = 16 * 1024;
+
+/**
  * A result's size as the Shell measures it against its limit: the bytes of
  * its JSON.
  */
