@@ -102,6 +102,10 @@ import {
   createPartyHolidaysData,
   type PartyHolidaysData,
 } from "./party-holidays.server.ts";
+import {
+  createOffCyclesData,
+  type OffCyclesData,
+} from "./off-cycles.server.ts";
 import { createSchedulesData, type SchedulesData } from "./schedules.server.ts";
 import {
   createSupplementaryCyclesData,
@@ -289,7 +293,7 @@ export type SavePayGroupResult =
  * Working weeks from `WorkingWeeksData`, its Operations teams from
  * `OperationsTeamsData`, what its Schedules section
  * lists from `SchedulesData`, Pay groups' Supplementary cycles from
- * `SupplementaryCyclesData`, Parties' Holidays and Closures from
+ * `SupplementaryCyclesData` and Off-cycles from `OffCyclesData`, Parties' Holidays and Closures from
  * `PartyHolidaysData`, and its Copy of Workers from `WorkersData`.
  */
 export interface EntitiesData
@@ -302,6 +306,7 @@ export interface EntitiesData
     OperationsTeamsData,
     SchedulesData,
     SupplementaryCyclesData,
+    OffCyclesData,
     PartyHolidaysData,
     WorkersData {
   /**
@@ -688,6 +693,7 @@ export function createEntitiesData(
     }),
     ...createWorkersData(db),
     ...createSupplementaryCyclesData(db, author),
+    ...createOffCyclesData(db, author),
     ...createSchedulesData(db, author, {
       ...milestoneSets,
       ...payGroupMilestoneSets,

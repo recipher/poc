@@ -1,6 +1,19 @@
 import { describe, expect, it } from "vitest";
 
 import { replacementOf, type ComparedSchedule } from "./replacement";
+import type { ScheduleInputs } from "./schedule";
+
+const cycleInputs: ScheduleInputs = {
+  milestoneSetVersionId: "v1",
+  frequency: "monthly",
+  periodStart: null,
+  rule: { kind: "last-day" },
+  parties: {
+    legalEntity: { id: "le", country: "GB", region: null },
+    payrollProvider: { id: "pp", country: "GB", region: null },
+  },
+  workingWeeks: [{ country: "GB", days: [1, 2, 3, 4, 5] }],
+};
 
 const live: ComparedSchedule = {
   dates: [
@@ -22,6 +35,22 @@ const live: ComparedSchedule = {
 };
 
 describe("replacementOf", () => {
+  it("names an Off-cycle's picked Pay date that changed", () => {
+    const { milestoneSetVersionId, parties, workingWeeks } = cycleInputs;
+    const inputs = { milestoneSetVersionId, parties, workingWeeks };
+    const offCycle = (payDate: string): ComparedSchedule => ({
+      ...live,
+      inputs: { ...inputs, payDate },
+    });
+
+    expect(
+      replacementOf(offCycle("2027-01-16"), offCycle("2027-02-10")).inputs,
+    ).toEqual(["Picked pay date Sat 16 Jan → Wed 10 Feb"]);
+    expect(
+      replacementOf(offCycle("2027-01-16"), offCycle("2027-01-16")).inputs,
+    ).toEqual([]);
+  });
+
   it("finds nothing when the Draft matches", () => {
     expect(replacementOf(live, live)).toEqual({ dates: [], inputs: [] });
   });

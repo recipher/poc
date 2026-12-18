@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  offCycleKeyOf,
   regularCycleOf,
   sameCycle,
   scheduleKeyOf,
@@ -27,7 +28,18 @@ describe("a Schedule's History record id", () => {
     ).toBe("PG/CYCLE/2027-01-01");
   });
 
+  it("is the Pay group and the Off-cycle for an Off-cycle", () => {
+    expect(
+      scheduleRecordIdOf({
+        offCycle: offCycleKeyOf("PG", "01JOFFCYCLE0000000000000000"),
+      }),
+    ).toBe("PG/01JOFFCYCLE0000000000000000");
+  });
+
   it("names its key again", () => {
+    expect(scheduleKeyOf("PG", "PG/01JOFFCYCLE0000000000000000")).toEqual({
+      offCycle: offCycleKeyOf("PG", "01JOFFCYCLE0000000000000000"),
+    });
     expect(scheduleKeyOf("PG", "PG/2027-01-01")).toEqual({
       cycle: regularCycleOf("PG"),
       first: "2027-01-01",

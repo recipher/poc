@@ -4,14 +4,14 @@ import { partyKinds, partyNames } from "../milestone-sets";
 import { payDateRuleInWords } from "../pay-groups";
 import { isoWeekdayShortNames } from "../working-weeks";
 import { dayLabel } from "./pay-periods";
-import type { ScheduleInputs } from "./schedule";
+import type { OffCycleScheduleInputs, ScheduleInputs } from "./schedule";
 
 /** A Schedule as a replacement compares it: its dates and its inputs. */
 export interface ComparedSchedule {
   dates: readonly { milestone: string; landed: string }[];
   /** The number of the Milestone set version it was built against. */
   milestoneSetVersion: number;
-  inputs: ScheduleInputs;
+  inputs: ScheduleInputs | OffCycleScheduleInputs;
 }
 
 /** A Milestone whose landed date a Draft changes, from Live's to the Draft's. */
@@ -44,7 +44,8 @@ const daysInWords = (days: readonly number[]) =>
 
 /**
  * How `draft` differs from `live`, the Live Schedule of its period. The
- * inputs named: the Milestone set version, the Pay date rule, a Party (a
+ * inputs named: the Milestone set version, the Pay date rule, or an
+ * Off-cycle's picked Pay date, a Party (a
  * different one, or one kept or no longer kept), a Party's Country or
  * Region, and a Country's Working week.
  */
@@ -68,9 +69,22 @@ export function replacementOf(
       `Milestone set version ${arrow(String(live.milestoneSetVersion), String(draft.milestoneSetVersion))}`,
     );
   }
-  if (JSON.stringify(live.inputs.rule) !== JSON.stringify(draft.inputs.rule)) {
+  if (
+    "rule" in live.inputs &&
+    "rule" in draft.inputs &&
+    JSON.stringify(live.inputs.rule) !== JSON.stringify(draft.inputs.rule)
+  ) {
     inputs.push(
       `Pay date rule ${arrow(payDateRuleInWords(live.inputs.rule), payDateRuleInWords(draft.inputs.rule))}`,
+    );
+  }
+  if (
+    "payDate" in live.inputs &&
+    "payDate" in draft.inputs &&
+    live.inputs.payDate !== draft.inputs.payDate
+  ) {
+    inputs.push(
+      `Picked pay date ${arrow(dayLabel(live.inputs.payDate), dayLabel(draft.inputs.payDate))}`,
     );
   }
   for (const party of partyKinds) {

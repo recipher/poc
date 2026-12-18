@@ -21,8 +21,22 @@ export type PeriodOutcome =
   | { first: string; kind: "drafted" | "unchanged" | "kept" }
   | { first: string; kind: "skipped"; reasons: UnmadeReason[] };
 
-/** A Schedule's copy of its Pay group's Pay date structure (ADR 0059). */
-export type StoredStructure = PayDateStructure;
+/**
+ * What an Off-cycle Generation did to its one Schedule: as to a Pay
+ * period, but with no first day.
+ */
+export type OffCycleOutcome =
+  | { kind: "drafted" | "unchanged" | "kept" }
+  | { kind: "skipped"; reasons: UnmadeReason[] };
+
+/** What a Generation did: to each Pay period of a Cycle, or to an Off-cycle. */
+export type GenerationOutcome = PeriodOutcome | OffCycleOutcome;
+
+/**
+ * A Schedule's copy of its Cycle's Pay date structure (ADR 0059), or an
+ * Off-cycle's of its picked Pay date, before any move.
+ */
+export type StoredStructure = PayDateStructure | { payDate: string };
 
 /** A Schedule's copy of the Parties its Milestones keep, with their places. */
 export type StoredParties = Partial<Record<Party, PartyPlace>>;

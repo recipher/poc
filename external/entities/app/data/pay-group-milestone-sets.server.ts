@@ -10,6 +10,7 @@ import {
 import type { PayFrequency } from "../lib/pay-groups.ts";
 import { ulid } from "../lib/ulid.ts";
 
+import { offCyclesWithMilestoneSets } from "./off-cycle-records.server.ts";
 import { refuseNewChoice } from "./writes.server.ts";
 
 /**
@@ -56,12 +57,14 @@ export interface MilestoneSetSupplementaryCycle {
  * Legal Entity's legal name, then the Legal Entity's id, open Pay groups
  * before Archived ones, then by name, ignoring case, then id. And the
  * Supplementary cycles that name it, ordered likewise, by their Pay
- * group's name, then their own.
+ * group's name, then their own. Then the Off-cycles that use it, naming
+ * it or following it as their Off-cycle pool's default, ordered likewise.
  */
 export interface MilestoneSetUsedBy {
   following: MilestoneSetPayGroup[];
   naming: MilestoneSetPayGroup[];
   cycles: MilestoneSetSupplementaryCycle[];
+  offCycles: MilestoneSetSupplementaryCycle[];
 }
 
 /**
@@ -95,9 +98,11 @@ export interface PayGroupMilestoneSetData {
   /**
    * The Pay groups whose effective Milestone set is the one with `id`,
    * split into those that follow it as the default and those that name it,
-   * and the Supplementary cycles that name it. The open ones, or, with
+   * the Supplementary cycles that name it, and the Off-cycles that use it.
+   * The open ones, or, with
    * `archived`, the Archived ones too, a Pay group of an Archived Legal
-   * Entity, and a cycle of an Archived Pay group, counting as Archived.
+   * Entity, and a cycle or Off-cycle of an Archived Pay group, counting as
+   * Archived.
    * None for an unknown or malformed id.
    */
   listMilestoneSetUsedBy(
@@ -208,8 +213,31 @@ export function createPayGroupMilestoneSetData(
 
     async listMilestoneSetUsedBy(id, { archived = false } = {}) {
       if (id === undefined || !ulid.test(id)) {
-        return { following: [], naming: [], cycles: [] };
+        return { following: [], naming: [], cycles: [], offCycles: [] };
       }
+      const offCycles = await offCyclesWithMilestoneSets(db)
+        .select([
+          "payGroups.name as payGroupName",
+          "payGroups.archived as payGroupArchived",
+          "legalEntities.id as legalEntityId",
+          "legalEntities.legalName",
+          "legalEntities.archived as legalEntityArchived",
+        ])
+        .where("effective.id", "=", id)
+        .$if(!archived, (qb) =>
+          qb
+            .where("offCycles.archived", "=", false)
+            .where("payGroups.archived", "=", false)
+            .where("legalEntities.archived", "=", false),
+        )
+        .orderBy("legalEntities.legalName")
+        .orderBy("legalEntities.id")
+        .orderBy(sql`lower(pay_groups.name)`)
+        .orderBy("payGroups.id")
+        .orderBy("offCycles.archived")
+        .orderBy(sql`lower(off_cycles.name)`)
+        .orderBy("offCycles.id")
+        .execute();
       const cycles = await db
         .selectFrom("supplementaryCycles")
         .innerJoin(
@@ -300,6 +328,14 @@ export function createPayGroupMilestoneSetData(
           payGroup: { id: row.payGroupId, name: row.payGroupName },
           legalEntity: { id: row.legalEntityId, legalName: row.legalName },
         })),
+        offCycles: offCycles.map((row) => ({
+          id: row.id,
+          name: row.name,
+          archived:
+            row.archived || row.payGroupArchived || row.legalEntityArchived,
+          payGroup: { id: row.payGroupId, name: row.payGroupName },
+          legalEntity: { id: row.legalEntityId, legalName: row.legalName },
+        })),
       };
     },
   };
@@ -316,7 +352,14 @@ export function createPayGroupMilestoneSetData(
 export function refuseNewMilestoneSet(
   trx: Kysely<DB>,
   chosen: string | null,
-  { frequency, kind }: { frequency: PayFrequency; kind: MilestoneSetKind },
+  {
+    frequency,
+    kind,
+  }: {
+    /** `null` for an Off-cycle, which names an Off-cycle milestone set. */
+    frequency: PayFrequency | null;
+    kind: MilestoneSetKind;
+  },
   current: string | null = null,
 ): Promise<MilestoneSetRefusal | undefined> {
   return refuseNewChoice(chosen, current, {

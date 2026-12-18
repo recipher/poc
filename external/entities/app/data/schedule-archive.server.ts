@@ -5,6 +5,7 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
+  offCycleKeyOf,
   regularCycleOf,
   supplementaryCycleKeyOf,
 } from "../lib/schedules/schedule-keys.ts";
@@ -17,9 +18,10 @@ import {
 /**
  * Takes the row locks of the Pay groups `payGroupIds`, in id order, so an
  * archive never deadlocks with a Generation, then discards every one of
- * their Drafts, of every Cycle, by `author`, in `trx`, each with a
- * `discarded` Change saying its Pay group, or with `legalEntity` its Legal
- * Entity, was Archived. Their Supplementary cycles stay as they were, so
+ * their Drafts, of every Cycle and Off-cycle, by `author`, in `trx`, each
+ * with a `discarded` Change saying its Pay group, or with `legalEntity`
+ * its Legal Entity, was Archived. Their Supplementary cycles and
+ * Off-cycles stay as they were, so
  * Restoring the Pay group brings each back so. A Generation or approval
  * waiting on a lock then finds it Archived.
  */
@@ -44,6 +46,13 @@ export async function discardDraftsOnArchive(
     .orderBy("createdAt")
     .orderBy("id")
     .execute();
+  const offCycles = await trx
+    .selectFrom("offCycles")
+    .select(["id", "payGroupId"])
+    .where("payGroupId", "in", payGroupIds)
+    .orderBy("createdAt")
+    .orderBy("id")
+    .execute();
   const reason = legalEntity
     ? discardReasons.legalEntityArchived
     : discardReasons.payGroupArchived;
@@ -53,13 +62,19 @@ export async function discardDraftsOnArchive(
       ...supplementary
         .filter(({ payGroupId }) => payGroupId === id)
         .map((cycle) => supplementaryCycleKeyOf(id, cycle.id)),
+      ...offCycles
+        .filter(({ payGroupId }) => payGroupId === id)
+        .map((offCycle) => offCycleKeyOf(id, offCycle.id)),
     ]) {
       await discardEveryDraft(trx, author, cycle, reason);
     }
   }
 }
 
-/** How many Drafts a Pay group has, and across how many of its Cycles. */
+/**
+ * How many Drafts a Pay group has, and across how many of its Cycles, an
+ * Off-cycle counting as one.
+ */
 export interface DraftCount {
   drafts: number;
   cycles: number;
@@ -77,11 +92,19 @@ export async function draftCountsOf(
   const rows = await db
     .selectFrom("schedules")
     .innerJoin("payGroups", "payGroups.id", "schedules.payGroupId")
-    .select(["schedules.payGroupId", "schedules.supplementaryCycleId"])
+    .select([
+      "schedules.payGroupId",
+      "schedules.supplementaryCycleId",
+      "schedules.offCycleId",
+    ])
     .select((eb) => eb.fn.countAll<string>().as("drafts"))
     .where("payGroups.legalEntityId", "=", legalEntityId)
     .where("schedules.state", "=", "draft")
-    .groupBy(["schedules.payGroupId", "schedules.supplementaryCycleId"])
+    .groupBy([
+      "schedules.payGroupId",
+      "schedules.supplementaryCycleId",
+      "schedules.offCycleId",
+    ])
     .execute();
   const counts: Record<string, DraftCount> = {};
   for (const { payGroupId, drafts } of rows) {

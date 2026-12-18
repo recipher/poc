@@ -32,6 +32,8 @@ export const entities: LocalApp = {
       "supplementary_cycles.rule_month": "MonthPlacement | null",
       "supplementary_cycles.created_by": "Author",
       "supplementary_cycles.updated_by": "Author",
+      "off_cycles.created_by": "Author",
+      "off_cycles.updated_by": "Author",
       "pay_groups.updated_by": "Author",
       "payroll_providers.kind": "PayrollProviderKind",
       "payroll_providers.country": "Country",
@@ -54,7 +56,7 @@ export const entities: LocalApp = {
       "holiday_country_years.holidays":
         "ColumnType<SnapshotHoliday[], string, string>",
       "generations.made_by": "Author",
-      "generations.outcomes": "ColumnType<PeriodOutcome[], string, never>",
+      "generations.outcomes": "ColumnType<GenerationOutcome[], string, never>",
       "schedules.state": "ScheduleState",
       "schedules.approved_by": "Author | null",
       "schedules.structure": "StoredStructure",
@@ -85,7 +87,8 @@ export const entities: LocalApp = {
       IsoWeekday: "../app/lib/working-weeks.ts#IsoWeekday",
       SnapshotHoliday: "@poc/events#SnapshotHoliday",
       Closure: "../app/lib/schedules/schedule.ts#Closure",
-      PeriodOutcome: "../app/lib/schedules/generations.ts#PeriodOutcome",
+      GenerationOutcome:
+        "../app/lib/schedules/generations.ts#GenerationOutcome",
       ScheduleState: "../app/lib/schedules/generations.ts#ScheduleState",
       StoredStructure: "../app/lib/schedules/generations.ts#StoredStructure",
       StoredParties: "../app/lib/schedules/generations.ts#StoredParties",

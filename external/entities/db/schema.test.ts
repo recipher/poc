@@ -936,6 +936,48 @@ async function insertSupplementaryCycle(
   return id;
 }
 
+/**
+ * Inserts an Off-cycle of `payGroupId`'s, by default paid on 15 June
+ * 2031, with `columns` over it. Its id.
+ */
+async function insertOffCycle(
+  columns: Record<string, unknown> = {},
+  payGroupId = monthlySalaried,
+) {
+  const id = newId();
+  await owner
+    .insertInto("offCycles")
+    .values({
+      id,
+      payGroupId,
+      name: `Off-cycle ${id}`,
+      payDate: "2031-06-15",
+      createdBy: SYSTEM,
+      updatedBy: SYSTEM,
+      ...columns,
+    } as never)
+    .execute();
+  return id;
+}
+
+/** Adds a Generation of the Monthly salaried Pay group's Off-cycle `offCycleId`. Its id. */
+async function insertOffCycleGeneration(offCycleId: string) {
+  const id = newId();
+  await owner
+    .insertInto("generations")
+    .values({
+      id,
+      payGroupId: monthlySalaried,
+      offCycleId,
+      fromFirstDay: null,
+      toFirstDay: null,
+      madeBy: SYSTEM,
+      outcomes: JSON.stringify([]),
+    } as never)
+    .execute();
+  return id;
+}
+
 describe("supplementary_cycles", () => {
   it("have names unique within their Pay group, ignoring case, Archived ones included", async () => {
     await insertSupplementaryCycle({ name: "Quarterly bonus", archived: true });
@@ -1018,6 +1060,227 @@ describe("supplementary_cycles", () => {
     await expect(
       app.deleteFrom("supplementaryCycles").where("id", "=", id).execute(),
     ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("off_cycles", () => {
+  it("have names unique within their Pay group, ignoring case, Archived ones included", async () => {
+    await insertOffCycle({ name: "Retention payment", archived: true });
+
+    await expect(insertOffCycle({ name: "RETENTION PAYMENT" })).rejects.toThrow(
+      /off_cycles_name_key/,
+    );
+    await expect(
+      insertOffCycle({ name: "Retention payment" }, weeklyHourly),
+    ).resolves.toBeDefined();
+  });
+
+  it("may share a Pay date", async () => {
+    await insertOffCycle({ payDate: "2031-07-01" });
+
+    await expect(
+      insertOffCycle({ payDate: "2031-07-01" }),
+    ).resolves.toBeDefined();
+  });
+
+  it("belong to a Pay group that exists, and need a Pay date", async () => {
+    await expect(
+      insertOffCycle({}, "01KJ4M8Z2B3W5Q6R7T8V9XYZZZ"),
+    ).rejects.toThrow(/off_cycles_pay_group_id_fkey/);
+    await expect(insertOffCycle({ payDate: null })).rejects.toThrow(/pay_date/);
+  });
+
+  it("name a Milestone set that exists, or none", async () => {
+    await expect(
+      insertOffCycle({ milestoneSetId: "01KJ4M8Z2B3W5Q6R7T8V9XYZZZ" }),
+    ).rejects.toThrow(/off_cycles_milestone_set_id_fkey/);
+  });
+
+  it("are never deleted by the App", async () => {
+    const id = await insertOffCycle();
+
+    await expect(
+      app.deleteFrom("offCycles").where("id", "=", id).execute(),
+    ).rejects.toThrow(/permission denied/);
+  });
+});
+
+describe("schedules and generations of an Off-cycle", () => {
+  const approval = { number: 1, approvedAt: new Date(), approvedBy: SYSTEM };
+
+  /**
+   * Adds a Generation of `payGroupId`'s Off-cycle `offCycleId`, with no
+   * range, or of its Regular cycle for `null`, with one, and `columns`
+   * over it. Its id.
+   */
+  async function insertGeneration(
+    offCycleId: string | null,
+    payGroupId = monthlySalaried,
+    columns: Record<string, unknown> = {},
+  ) {
+    const id = newId();
+    await owner
+      .insertInto("generations")
+      .values({
+        id,
+        payGroupId,
+        offCycleId,
+        fromFirstDay: offCycleId ? null : "2031-06-01",
+        toFirstDay: offCycleId ? null : "2031-06-01",
+        madeBy: SYSTEM,
+        outcomes: JSON.stringify([]),
+        ...columns,
+      } as never)
+      .execute();
+    return id;
+  }
+
+  /**
+   * Inserts a Schedule of the Monthly salaried Pay group's Off-cycle
+   * `offCycleId`, with no period, a Draft unless `columns` say otherwise,
+   * as `db`. Its id.
+   */
+  async function insertSchedule(
+    offCycleId: string | null,
+    columns: Record<string, unknown> = {},
+    db = owner,
+  ) {
+    const id = newId();
+    const version = await owner
+      .selectFrom("milestoneSetVersions")
+      .select("id")
+      .limit(1)
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto("schedules")
+      .values({
+        id,
+        payGroupId: monthlySalaried,
+        offCycleId,
+        periodFirstDay: null,
+        periodLastDay: null,
+        state: "draft",
+        generationId:
+          columns.generationId ?? (await insertGeneration(offCycleId)),
+        milestoneSetVersionId: version.id,
+        structure: { payDate: "2031-06-15" },
+        parties: {},
+        workingWeeks: JSON.stringify([]),
+        ...columns,
+      } as never)
+      .execute();
+    return id;
+  }
+
+  it("belong to an Off-cycle of their own Pay group", async () => {
+    const another = await insertOffCycle({}, weeklyHourly);
+
+    await expect(
+      insertSchedule(another, { generationId: await insertGeneration(null) }),
+    ).rejects.toThrow(/schedules_off_cycle_fkey/);
+    await expect(insertGeneration(another)).rejects.toThrow(
+      /generations_off_cycle_fkey/,
+    );
+    await expect(
+      insertGeneration(another, weeklyHourly),
+    ).resolves.toBeDefined();
+  });
+
+  it("belong to an Off-cycle or a Supplementary cycle, never both", async () => {
+    const offCycle = await insertOffCycle();
+    const cycle = await insertSupplementaryCycle();
+
+    await expect(
+      insertSchedule(offCycle, { supplementaryCycleId: cycle }),
+    ).rejects.toThrow(/schedules_cycle_check/);
+    await expect(
+      insertGeneration(offCycle, monthlySalaried, {
+        supplementaryCycleId: cycle,
+      }),
+    ).rejects.toThrow(/generations_cycle_check/);
+  });
+
+  it("have no Pay period or range, which every other row has", async () => {
+    const offCycle = await insertOffCycle();
+
+    await expect(
+      insertSchedule(offCycle, {
+        periodFirstDay: "2031-06-01",
+        periodLastDay: "2031-06-30",
+      }),
+    ).rejects.toThrow(/schedules_off_cycle_period_check/);
+    await expect(
+      insertSchedule(null, {
+        periodFirstDay: null,
+        periodLastDay: null,
+      }),
+    ).rejects.toThrow(/schedules_off_cycle_period_check/);
+    await expect(
+      insertSchedule(null, {
+        periodFirstDay: "2031-06-01",
+        periodLastDay: null,
+      }),
+    ).rejects.toThrow(/schedules_off_cycle_period_check/);
+    await expect(
+      insertGeneration(offCycle, monthlySalaried, {
+        fromFirstDay: "2031-06-01",
+        toFirstDay: "2031-06-01",
+      }),
+    ).rejects.toThrow(/generations_off_cycle_range_check/);
+    await expect(
+      insertGeneration(null, monthlySalaried, {
+        fromFirstDay: null,
+        toFirstDay: null,
+      }),
+    ).rejects.toThrow(/generations_off_cycle_range_check/);
+  });
+
+  it("allow one Draft and one Live for each Off-cycle, numbered uniquely", async () => {
+    const offCycle = await insertOffCycle();
+    const other = await insertOffCycle();
+    await insertSchedule(offCycle);
+    await insertSchedule(offCycle, { state: "live", ...approval });
+    await insertSchedule(other);
+    await insertSchedule(other, { state: "live", ...approval });
+
+    await expect(insertSchedule(offCycle)).rejects.toThrow(
+      /schedules_off_cycle_draft_key/,
+    );
+    await expect(
+      insertSchedule(offCycle, { state: "live", ...approval, number: 2 }),
+    ).rejects.toThrow(/schedules_off_cycle_live_key/);
+    await expect(
+      insertSchedule(offCycle, { state: "superseded", ...approval }),
+    ).rejects.toThrow(/schedules_off_cycle_number_key/);
+  });
+
+  it("are deleted by the App only while Drafts, and never move to a Cycle", async () => {
+    const offCycle = await insertOffCycle();
+    const draft = await insertSchedule(offCycle, {}, app);
+    const live = await insertSchedule(
+      offCycle,
+      { state: "live", ...approval },
+      app,
+    );
+
+    await expect(
+      app
+        .updateTable("schedules")
+        .set({ offCycleId: null })
+        .where("id", "=", draft)
+        .execute(),
+    ).rejects.toThrow(/permission denied/);
+    await expect(
+      app.deleteFrom("schedules").where("id", "=", live).execute(),
+    ).rejects.toThrow(/permission denied/);
+    await app.deleteFrom("schedules").where("id", "=", draft).execute();
+    expect(
+      await app
+        .selectFrom("schedules")
+        .select("id")
+        .where("id", "in", [draft, live])
+        .execute(),
+    ).toEqual([{ id: live }]);
   });
 });
 
@@ -1166,11 +1429,23 @@ describe("schedules and generations of a Supplementary cycle", () => {
 
   // ADR 0012: the server a deploy behind, v1, runs on this schema. Its
   // statements, as on main: no ON CONFLICT and no constraint names, each
-  // write naming no cycle, so each row it writes is the Regular cycle's.
-  it("still take v1's Regular generate and approve, beside a Supplementary cycle's", async () => {
+  // write naming no cycle and giving its period, so each row it writes is
+  // the Regular cycle's.
+  it("still take v1's Regular generate and approve, beside a Supplementary cycle's and an Off-cycle's", async () => {
     const cycle = await insertSupplementaryCycle();
     await insertSchedule(cycle, "2032-01-01");
     await insertSchedule(cycle, "2032-01-01", { state: "live", ...approval });
+    const offCycle = await insertOffCycle({ payDate: "2032-01-30" });
+    for (const columns of [{}, { state: "live", ...approval }]) {
+      await insertSchedule(null, "2032-01-01", {
+        offCycleId: offCycle,
+        periodFirstDay: null,
+        periodLastDay: null,
+        generationId: await insertOffCycleGeneration(offCycle),
+        structure: { payDate: "2032-01-30" },
+        ...columns,
+      });
+    }
     const version = await owner
       .selectFrom("milestoneSetVersions")
       .select("id")
@@ -1257,15 +1532,27 @@ describe("schedules and generations of a Supplementary cycle", () => {
     expect(
       await app
         .selectFrom("schedules")
-        .select(["id", "state", "number", "supplementaryCycleId"])
+        .select(["id", "state", "number", "supplementaryCycleId", "offCycleId"])
         .where("payGroupId", "=", monthlySalaried)
         .where("periodFirstDay", "=", "2032-01-01")
         .where("supplementaryCycleId", "is", null)
         .orderBy("number")
         .execute(),
     ).toEqual([
-      { id: draft, state: "superseded", number: 1, supplementaryCycleId: null },
-      { id: next, state: "live", number: 2, supplementaryCycleId: null },
+      {
+        id: draft,
+        state: "superseded",
+        number: 1,
+        supplementaryCycleId: null,
+        offCycleId: null,
+      },
+      {
+        id: next,
+        state: "live",
+        number: 2,
+        supplementaryCycleId: null,
+        offCycleId: null,
+      },
     ]);
   });
 });
