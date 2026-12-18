@@ -47,6 +47,12 @@ export interface UserMessage {
   app: string;
   location: string;
   pageTitle: string;
+  /**
+   * The browser's time zone when it was sent, by its IANA name, which its
+   * context line's date is worked out in: UTC for one the server didn't
+   * know, and absent from a message saved before zones were kept.
+   */
+  timeZone?: string;
   /** The Impersonator's `sub`, when sent during an Impersonation. */
   impersonatorSub?: string;
 }
@@ -64,7 +70,15 @@ export interface AssistantMessage {
    * at a reply's end, so a reply cut short has none of its own.
    */
   usageEstimated?: true;
+  /**
+   * The input tokens of its last model call, cached or not: what the
+   * Conversation cap reads, where `usage` is the sum of every call's.
+   * Absent on a reply kept before replies made several model calls.
+   */
+  lastCallInput?: number;
   endReason: EndReason;
+  /** Set when its last model call ran out of output tokens mid-text. */
+  cutOff?: true;
   /**
    * The Apps that answered its tool calls, with a result or a refusal, by
    * slug, in the order first called: none where no App did.
@@ -542,6 +556,7 @@ function messageItem(message: Message): Item {
       app: s(message.app),
       location: s(message.location),
       pageTitle: s(message.pageTitle),
+      ...(message.timeZone && { timeZone: s(message.timeZone) }),
       ...(message.impersonatorSub && {
         impersonatorSub: s(message.impersonatorSub),
       }),
@@ -556,7 +571,11 @@ function messageItem(message: Message): Item {
     cacheWriteTokens: n(usage.cacheWrite),
     cacheReadTokens: n(usage.cacheRead),
     ...(message.usageEstimated && { usageEstimated: { BOOL: true } }),
+    ...(message.lastCallInput !== undefined && {
+      lastCallInput: n(message.lastCallInput),
+    }),
     endReason: s(message.endReason),
+    ...(message.cutOff && { cutOff: { BOOL: true } }),
     ...(message.apps?.length && { apps: { L: message.apps.map(s) } }),
     ...(message.unanswered?.length && {
       unanswered: {
@@ -581,6 +600,7 @@ function messageFrom(item: Item): Message {
       app: str(item, "app"),
       location: str(item, "location"),
       pageTitle: str(item, "pageTitle"),
+      ...(item.timeZone && { timeZone: str(item, "timeZone") }),
       ...(item.impersonatorSub && {
         impersonatorSub: str(item, "impersonatorSub"),
       }),
@@ -597,7 +617,9 @@ function messageFrom(item: Item): Message {
       cacheRead: num(item, "cacheReadTokens"),
     },
     ...(item.usageEstimated?.BOOL && { usageEstimated: true as const }),
+    ...(item.lastCallInput && { lastCallInput: num(item, "lastCallInput") }),
     endReason: str(item, "endReason") as EndReason,
+    ...(item.cutOff?.BOOL && { cutOff: true as const }),
     ...(item.apps?.L && { apps: item.apps.L.map((app) => app.S ?? "") }),
     ...(item.unanswered?.L && {
       unanswered: item.unanswered.L.map(({ M }): UnansweredApp => ({

@@ -8,7 +8,8 @@
  *   each time a turn's tool calls start. Nothing of what it asks or finds.
  * - `text`: a delta of the reply's text.
  * - `end`: last, with the end reason, the Apps that answered the reply's
- *   tool calls, if any did, and those that didn't answer, if any.
+ *   tool calls, if any did, those that didn't answer, if any, and `cutOff`
+ *   if it ran out of length.
  *
  * A keep-alive is an SSE comment, which the parser skips.
  */
@@ -27,6 +28,7 @@ export type ReplyEvent =
       reason: EndReason;
       apps?: string[];
       unanswered?: UnansweredApp[];
+      cutOff?: true;
     };
 
 /** One event as SSE: its type as the event name, the rest as JSON data. */

@@ -24,7 +24,8 @@ import type { PanelMessage } from "./use-conversation.ts";
  * flight on the server, in a Conversation opened mid-reply, shows the dots
  * and "Replying…" until it lands. A finished reply that looked things up
  * names the Apps that answered beneath it, muted: "From Account and
- * Worker". A stopped
+ * Worker". One that ran out of length says "This reply was cut short"
+ * there. A stopped
  * reply is labelled so; a failed or timed-out one has an alert, and the
  * last one Try again (`onTryAgain`, unless a reply is running). A finished
  * reply whose App didn't answer has an alert too, while it's the last:
@@ -116,7 +117,7 @@ function toBottom(scroller: HTMLElement | null) {
 }
 
 function Reply({
-  message: { text, status, lookup, apps, unanswered },
+  message: { text, status, lookup, apps, unanswered, cutOff },
   last,
   onTryAgain,
 }: {
@@ -168,6 +169,11 @@ function Reply({
       {status !== "streaming" && apps && apps.length > 0 && (
         <span className="text-xs text-muted-foreground">
           From {appNames(apps)}
+        </span>
+      )}
+      {status === "complete" && cutOff && (
+        <span className="text-xs text-muted-foreground">
+          This reply was cut short
         </span>
       )}
       {status === "stopped" && (

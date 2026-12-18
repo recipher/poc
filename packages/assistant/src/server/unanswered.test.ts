@@ -19,6 +19,7 @@ import { conversationLoader } from "./conversations.ts";
 import type { FakeStep } from "./fake-model.ts";
 import { defaultLimits } from "./limits.ts";
 import { repliesAction } from "./replies.ts";
+import type { AssistantMessage } from "./store.ts";
 
 // What a reply comes to when an App is slow, down, in Maintenance or
 // refuses: the scripted fake model asks for Tools, and `@poc/tools`'
@@ -143,7 +144,7 @@ function setUp({
       text: events
         .flatMap((event) => (event.type === "text" ? [event.text] : []))
         .join(""),
-      reply: messages.at(-1)!,
+      reply: messages.at(-1) as AssistantMessage,
       messages,
       toolCalls: await store.toolCalls(id),
     };
@@ -426,7 +427,7 @@ describe("an App with no known list of Tools", () => {
     expect(model.requests[0].turns).toEqual([
       {
         role: "user",
-        text: "[Account's tools aren't available just now]\n[In Worker at /worker, \"Workers\"]\nHello",
+        text: "[Account's tools aren't available just now]\n[Sun 20 Dec 2026. In Worker at /worker, \"Workers\"]\nHello",
       },
     ]);
     expect(reply.endReason).toBe("complete");
@@ -439,7 +440,7 @@ describe("an App with no known list of Tools", () => {
     await ask("Hello");
 
     expect(model.requests[0].turns[0].text).toBe(
-      '[In Worker at /worker, "Workers"]\nHello',
+      '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHello',
     );
   });
 
@@ -527,7 +528,7 @@ describe("Try again after an App didn't answer", () => {
     expect(model.requests[2].turns).toEqual([
       {
         role: "user",
-        text: '[In Worker at /worker, "Workers"]\nHow many Workers?',
+        text: '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHow many Workers?',
       },
     ]);
   });
@@ -563,9 +564,12 @@ describe("Try again after an App didn't answer", () => {
         .turns.slice(0, 3)
         .map(({ role, text }) => [role, text]),
     ).toEqual([
-      ["user", '[In Worker at /worker, "Workers"]\nHow many Workers?'],
+      [
+        "user",
+        '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHow many Workers?',
+      ],
       ["assistant", "Two Workers."],
-      ["user", '[In Worker at /worker, "Workers"]\nThanks'],
+      ["user", '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nThanks'],
     ]);
   });
 
@@ -582,9 +586,15 @@ describe("Try again after an App didn't answer", () => {
         .turns.slice(0, 3)
         .map(({ role, text }) => [role, text]),
     ).toEqual([
-      ["user", '[In Worker at /worker, "Workers"]\nHow many Workers?'],
+      [
+        "user",
+        '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHow many Workers?',
+      ],
       ["assistant", "I couldn't check Worker."],
-      ["user", '[In Worker at /worker, "Workers"]\nNever mind'],
+      [
+        "user",
+        '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nNever mind',
+      ],
     ]);
     expect((await load(first.id)).messages).toHaveLength(4);
   });

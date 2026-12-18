@@ -37,6 +37,8 @@ export type PanelMessage =
       apps?: string[];
       /** The Apps that didn't answer them. */
       unanswered?: UnansweredApp[];
+      /** Set on a finished reply that ran out of length. */
+      cutOff?: true;
     };
 
 export interface PanelConversation {
@@ -84,7 +86,8 @@ export function useConversation() {
   const shown = useRef(0);
 
   /**
-   * Posts `body` and streams the reply into message `replyKey`: the
+   * Posts `body`, with the browser's time zone, and streams the reply into
+   * message `replyKey`: the
    * refusal, if the send was refused, when nothing was saved.
    */
   const reply = useCallback(
@@ -113,7 +116,10 @@ export function useConversation() {
         const response = await fetch(assistantPaths.replies, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          body: JSON.stringify({
+            ...body,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          } satisfies ReplyRequest),
         });
         refused = await refusalOf(response);
         if (refused) {
@@ -151,6 +157,7 @@ export function useConversation() {
               lookup: undefined,
               ...(event.apps && { apps: event.apps }),
               ...(event.unanswered && { unanswered: event.unanswered }),
+              ...(event.cutOff && { cutOff: true as const }),
             }));
           }
         }
@@ -406,6 +413,7 @@ function fromDetail({ id, title, messages }: ConversationDetail) {
             status: message.endReason,
             ...(message.apps && { apps: message.apps }),
             ...(message.unanswered && { unanswered: message.unanswered }),
+            ...(message.cutOff && { cutOff: true as const }),
           },
     ),
   } satisfies PanelConversation;

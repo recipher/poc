@@ -1,6 +1,12 @@
 import { appLabel } from "@poc/chrome/apps";
 import type { UnansweredApp } from "../index.ts";
-import { logToolCall, rowCount, type ToolCallLog } from "@poc/tools";
+import {
+  logToolCall,
+  resultBytes,
+  resultLimitBytes,
+  rowCount,
+  type ToolCallLog,
+} from "@poc/tools";
 import type { AppTools, NotAnswered, ToolOutcome } from "@poc/tools/client";
 
 import type { ModelToolCall, ModelToolResult } from "./model.ts";
@@ -153,6 +159,26 @@ export function notOffered(call: ModelToolCall): ModelToolResult {
   return { id: call.id, content: { error: noLongerOffered } };
 }
 
+/** The most tool calls a reply makes, refused tries included. */
+export const toolCallCap = 10;
+
+/**
+ * What the model is told of a call past the reply's cap, which no App is
+ * asked: worded so the model doesn't take the refusal for the App's.
+ */
+export function pastCap(call: ModelToolCall): ModelToolResult {
+  return {
+    id: call.id,
+    content: {
+      error: `Not run: this reply has made its ${toolCallCap} tool calls. That is the reply's limit, not the App's. Answer with what you have, and say what you couldn't check.`,
+    },
+  };
+}
+
+/** What the model is told of a result over the limit, in place of it. */
+const tooMuch =
+  "That result is too much to read. Narrow it down: ask for less at once.";
+
 /** A call's outcome as the log names it. */
 function loggedOutcome(outcome: ToolOutcome): string {
   if (outcome.kind === "refusal") return outcome.refusal.reason;
@@ -233,8 +259,9 @@ function storedAnswer(outcome: ToolOutcome): StoredToolCall["answer"] {
  * Runs one tool call of a reply's model call number `turn`: asks the
  * Tool's App as the User, with a credential signed for this call alone,
  * waiting `waitMs` at most, then logs the call and stores it in full with
- * the Conversation. It never throws for an App's trouble: the model is
- * told a sentence instead.
+ * the Conversation. A result over `resultLimitBytes` is refused to the
+ * model as too much, and isn't stored. It never throws for an App's
+ * trouble: the model is told a sentence instead.
  *
  * An App is asked nothing once it's silent for the reply, or when it was
  * left out of it: the Shell answers for it, with nothing logged or stored.
@@ -291,6 +318,8 @@ export async function runToolCall(
   } else if (silences(outcome) && !apps.silent.has(app)) {
     apps.silent.set(app, outcome);
   }
+  const tooLarge =
+    outcome.kind === "result" && resultBytes(outcome.result) > resultLimitBytes;
 
   calls.log(
     {
@@ -301,12 +330,14 @@ export async function runToolCall(
       reply: calls.replyId,
       // For a call that wasn't answered, how long the Shell waited.
       ms: Math.round(performance.now() - started),
-      outcome: loggedOutcome(outcome),
-      ...(outcome.kind === "result" && { rows: rowCount(outcome.result) }),
+      outcome: tooLarge ? "too_large" : loggedOutcome(outcome),
+      ...(outcome.kind === "result" &&
+        !tooLarge && { rows: rowCount(outcome.result) }),
     },
     levelOf(outcome),
   );
   if (outcome.kind === "no-such-tool") calls.gatherer.askAgain(app);
+  if (tooLarge) return { result: told({ error: tooMuch }), app };
 
   await store.addToolCall(calls.conversationId, {
     id,

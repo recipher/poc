@@ -21,3 +21,7 @@ _Avoid_: Function, plugin, skill, capability
 **Daily limit**:
 How much a **User** may use the **Assistant** in a day, reset at midnight UTC. Once it's reached, they can read their **Conversations** but not send.
 _Avoid_: Quota, credits, budget
+
+**Conversation cap**:
+How long a **Conversation** may grow before the **User** must start a new one. Once it's reached, they can read the **Conversation** but not send to it.
+_Avoid_: Context limit, token limit

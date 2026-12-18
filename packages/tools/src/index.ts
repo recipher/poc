@@ -11,6 +11,7 @@ export {
   logToolCall,
   type Refusal,
   resultBytes,
+  resultLimitBytes,
   rowCount,
   type ToolAnswer,
   type ToolCall,
