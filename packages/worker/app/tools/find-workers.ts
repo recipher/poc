@@ -1,11 +1,11 @@
-import { defineTool, listSize, note, refuse } from "@poc/tools";
+import { defineTool, listSize, note, recordId, refuse } from "@poc/tools";
 import { countries, isCountry } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
 import { workerStatuses } from "../../db/values.ts";
 import { workerCountBys } from "../data/workers.server.ts";
 import type { WorkerToolContext } from "./context.server.ts";
-import { accountOf, recordId, workerLink } from "./worker-fields.ts";
+import { accountOf, workerLink } from "./worker-fields.ts";
 
 /** The `account` that asks for the Workers with no Account. */
 const unallocated = "unallocated";

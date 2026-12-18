@@ -270,6 +270,18 @@ describe("get_account", () => {
     }
   });
 
+  it("refuses a name in place of an id, for the model to correct, before FGA is asked about it", async () => {
+    expect(
+      await accountToolsAs(db).run("get_account", { id: "Brightside Homes" }),
+    ).toMatchObject({
+      status: 200,
+      refusal: {
+        reason: "invalid_input",
+        message: expect.stringContaining("Not an id"),
+      },
+    });
+  });
+
   it("answers 403 to a User who may not use Account's Tools", async () => {
     expect(
       await accountToolsAs(db, { grants: ownerOfOnly(brightside.id) }).run(

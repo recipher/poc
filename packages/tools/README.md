@@ -13,6 +13,7 @@ What an App offers the Assistant: its Tools, each one thing the Assistant can lo
 - **Anything `run` returns beyond `output` is removed** before it leaves the App, so a column added later can't reach the model by accident. A result that doesn't fit `output` throws, and nothing is sent.
 - **`note`** is the one optional field at the top of a result, for a sentence that depends on what the call found: declare it first, `z.object({ note, … })`. The Shell never reads it.
 - **Refusals** are returned, not thrown: `notFound("Worker")` for a record that doesn't exist or that the User may not see, in one wording for both, so the answer never says which; `refuse("…")` for anything else, in words the model can pass on.
+- **An id is taken as `recordId`**, which refuses a name as `invalid_input` for the model to correct: only a `find_` Tool matches a name, and FGA can't be asked about one.
 - **A list holds at most `listSize` (25) rows a page, with its exact total.**
 - **`carriesHolidays`** says its results carry Holidays' data, which a lapsed HolidayAPI licence has to purge.
 

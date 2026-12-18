@@ -1,15 +1,10 @@
-import { defineTool, notFound } from "@poc/tools";
+import { defineTool, notFound, recordId } from "@poc/tools";
 import { countries } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
 import { workerStatuses } from "../../db/values.ts";
 import type { WorkerToolContext } from "./context.server.ts";
-import {
-  accountLink,
-  accountOf,
-  recordId,
-  workerLink,
-} from "./worker-fields.ts";
+import { accountLink, accountOf, workerLink } from "./worker-fields.ts";
 
 const named = z.object({ id: z.string(), name: z.string() });
 

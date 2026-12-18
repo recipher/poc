@@ -1,4 +1,4 @@
-import { defineTool, listSize, notFound } from "@poc/tools";
+import { defineTool, listSize, notFound, recordId } from "@poc/tools";
 import { countries } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
@@ -36,7 +36,7 @@ export const getAccount = defineTool({
   kind: "reads",
   carriesHolidays: true,
   input: z.object({
-    id: z.string().trim().min(1).max(64).describe("The Account's id."),
+    id: recordId.describe("The Account's id."),
     year: z
       .number()
       .int()
