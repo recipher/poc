@@ -2,7 +2,12 @@ import { defineTool, listSize, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
 import { addDays, partsOf, weekdayShortText } from "../lib/days.ts";
-import { heldOn, outsideEmployment, standingStates } from "../lib/time-off.ts";
+import {
+  heldOn,
+  outsideEmployment,
+  type StandingState,
+  standingStates,
+} from "../lib/time-off.ts";
 import { dayOf, workingCalendarOf } from "../lib/working-days.ts";
 import type { TimeToolContext } from "./context.server.ts";
 import {
@@ -164,7 +169,8 @@ export const getMyWorkingDays = defineTool({
         ...(parts.length > 0 && {
           timeOff: parts.map(({ piece, part }) => ({
             type: piece.typeName,
-            state: piece.state,
+            // `standingTimeOff` reads only what's Standing.
+            state: piece.state as StandingState,
             part,
           })),
         }),
