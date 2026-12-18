@@ -716,4 +716,14 @@ describe("the fake model's directive", () => {
     expect(reply).toMatchObject({ apps: ["worker"] });
     expect(warn).not.toHaveBeenCalled();
   });
+
+  it("says it can't find what a search found none of, among those the User can see, never that there's none", async () => {
+    const { ask } = setUp();
+
+    const { text } = await ask(
+      'How many Workers are called Mallory?\ncall worker_find_workers {"query":"Mallory"}',
+    );
+
+    expect(text).toBe("I can't find Mallory among those you can see.");
+  });
 });
