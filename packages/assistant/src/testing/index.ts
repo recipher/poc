@@ -12,8 +12,8 @@ export { fakeModel, type FakeModel } from "../server/fake-model.ts";
  * A fresh Assistant table in DynamoDB Local for this test file, and the
  * store on it, deleted after the file's tests. Call it at the top level of
  * the file; DynamoDB Local must be up (the package's global setup does it).
- * `now` is the store's clock, which it tells a Conversation past its 90
- * days by: left out, nothing is, whatever dates a test's own clock gives.
+ * `now` is the store's clock, which it tells a Conversation past its days
+ * by: left out, nothing is, whatever dates a test's own clock gives.
  */
 export function localTable({
   now = () => new Date(0),

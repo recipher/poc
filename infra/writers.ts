@@ -59,7 +59,7 @@ export const writers = {
     jobs: ["ServiceRetention"],
   },
   // Nudges are dropped while the whole suite is under Maintenance, and the
-  // Assistant's Conversations past their 90 days wait to be deleted.
+  // Assistant's Conversations past their days wait to be deleted.
   shell: {
     subscribers: [{ name: "NudgeForwarder", buffered: false }],
     jobs: ["AssistantExpiry"],

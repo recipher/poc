@@ -1,7 +1,18 @@
+import { type DynamoDBClient, ScanCommand } from "@aws-sdk/client-dynamodb";
+import {
+  impersonationContext,
+  sidContext,
+  userContext,
+} from "@poc/auth/react-router.server";
+import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it } from "vitest";
 
-import { localTable } from "../testing/index.ts";
+import type { ConversationList } from "../index.ts";
+import { fakeModel, localTable } from "../testing/index.ts";
+import { conversationLoader, conversationsLoader } from "./conversations.ts";
 import { deleteExpiredConversations } from "./expiry.ts";
+import { defaultLimits } from "./limits.ts";
+import { repliesAction } from "./replies.ts";
 import {
   type Conversation,
   dynamoConversationStore,
@@ -118,6 +129,70 @@ describe("a Conversation 90 days after its last message", () => {
   });
 });
 
+describe("the routes, for a Conversation past its 90 days", () => {
+  const shellUrl = "https://poc.example";
+  const routes = { store, now: () => clock, limits: defaultLimits };
+  const model = fakeModel({ reply: "Sure." });
+
+  /** The context the auth middleware leaves for the User `userSub`. */
+  function signedIn(userSub: string) {
+    const context = new RouterContextProvider();
+    context.set(sidContext, "sid-1");
+    context.set(userContext, {
+      id: userSub,
+      name: "Heidi",
+      email: "heidi@example.com",
+    });
+    context.set(impersonationContext, { offered: false });
+    return context;
+  }
+
+  it("answer that it isn't found, and don't list it", async () => {
+    const heidi = "auth0|heidi";
+    const sent = "2026-09-01T12:00:00.000Z";
+    const { id } = await conversationAt(sent, heidi);
+    clock = new Date(sent);
+    await store.addMessage(heidi, id, message("m-1", sent));
+    clock = new Date("2026-11-30T12:00:00.001Z");
+
+    const opened = await conversationLoader(routes)({
+      request: new Request(`${shellUrl}/assistant/conversations/${id}`),
+      context: signedIn(heidi),
+      params: { id },
+    });
+    expect(opened.status).toBe(404);
+    expect(await opened.json()).toEqual({ error: "not-found" });
+
+    const replied = await repliesAction({ ...routes, model, shellUrl })({
+      request: new Request(`${shellUrl}/assistant/replies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: shellUrl },
+        body: JSON.stringify({
+          conversationId: id,
+          text: "Still there?",
+          app: "worker",
+          location: "/jobs/42",
+          pageTitle: "Job 42",
+        }),
+      }),
+      context: signedIn(heidi),
+    });
+    expect(replied.status).toBe(404);
+    expect(await replied.json()).toEqual({ error: "not-found" });
+    expect(model.requests).toEqual([]);
+    expect((await kept.messages(id)).map(({ id }) => id)).toEqual(["m-1"]);
+
+    const listed = await conversationsLoader(routes)({
+      request: new Request(`${shellUrl}/assistant/conversations`),
+      context: signedIn(heidi),
+      params: {},
+    });
+    expect(((await listed.json()) as ConversationList).conversations).toEqual(
+      [],
+    );
+  });
+});
+
 describe("the daily job", () => {
   it("deletes each Conversation over 90 days from its last message, with its messages and tool calls, and leaves the rest", async () => {
     const dave = "auth0|dave";
@@ -191,6 +266,44 @@ describe("the daily job", () => {
     ).toBe(1);
     expect(await kept.findConversation(frank, id)).toBeUndefined();
     expect(await kept.toolCalls(id)).toEqual([]);
+  });
+
+  it("deletes nothing of a Conversation used since it was found past its 90 days", async () => {
+    const gina = "auth0|gina";
+    const at = "2026-06-01T12:00:00.000Z";
+    const { id } = await conversationAt(at, gina);
+    clock = new Date(at);
+    await store.addMessage(gina, id, message("m-1", at));
+    await store.addToolCall(id, toolCall("t-1", at));
+    // A server whose clock is far behind the job's sends a message once
+    // the job has read which Conversations are past their days.
+    const usedAt = "2026-09-10T11:59:00.000Z";
+    const racing = {
+      async send(command: unknown) {
+        const output: unknown = await client.send(command as ScanCommand);
+        if (command instanceof ScanCommand) {
+          await kept.addMessage(gina, id, message("m-2", usedAt));
+        }
+        return output;
+      },
+    } as unknown as DynamoDBClient;
+
+    expect(
+      await deleteExpiredConversations(
+        racing,
+        tableName,
+        new Date("2026-09-10T12:00:00.000Z"),
+      ),
+    ).toBe(0);
+
+    expect(await kept.findConversation(gina, id)).toMatchObject({
+      updated: usedAt,
+    });
+    expect((await kept.messages(id)).map(({ id }) => id)).toEqual([
+      "m-1",
+      "m-2",
+    ]);
+    expect(await kept.toolCalls(id)).toHaveLength(1);
   });
 
   it("deletes nothing when there's nothing past its 90 days", async () => {

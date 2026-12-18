@@ -3,7 +3,6 @@
 // treats such a Conversation as gone (`keptSince`), so the job only clears
 // away what no one can see.
 import {
-  type AttributeValue,
   ConditionalCheckFailedException,
   DeleteItemCommand,
   type DynamoDBClient,
@@ -13,8 +12,9 @@ import {
 import { writerPaused } from "@poc/auth/maintenance";
 
 import { conversationDays } from "../index.ts";
+import { updatedIndex } from "../infra.ts";
 import { dynamoClient } from "./client.ts";
-import { keptSince } from "./store.ts";
+import { deletePartition, type Item, keptSince, keyPrefixes } from "./store.ts";
 
 /**
  * How long past its days the job leaves a Conversation, in ms: far longer
@@ -22,22 +22,22 @@ import { keptSince } from "./store.ts";
  * still be saving its tool calls once they're over, and would leave them
  * behind in a partition the job had already emptied.
  */
-export const expiryGraceMs = 60 * 60 * 1000;
-
-/** How many of a Conversation's items are deleted at a time. */
-const deletesAtOnce = 25;
-
-type Key = Record<string, AttributeValue>;
+const expiryGraceMs = 60 * 60 * 1000;
 
 /**
  * Deletes every Conversation whose last message is over `conversationDays`
  * (and `expiryGraceMs`) before `now`, with everything in it, its messages
  * and tool calls, and returns how many Conversations went.
  *
- * It needs only `dynamodb:Scan` on the `byUpdated` index, which holds
- * nothing but Conversations, and `dynamodb:Query` and `dynamodb:DeleteItem`
- * on the table. A Conversation's items go before the Conversation itself,
- * so a run that fails part-way leaves it for the next to finish.
+ * It needs only `dynamodb:Scan` on the index of Conversations, and
+ * `dynamodb:Query` and `dynamodb:DeleteItem` on the table: so it deletes
+ * one item at a time, with no BatchWriteItem.
+ *
+ * The index is read late (it's eventually consistent) and the store's
+ * clock is another machine's, so each Conversation is read again, from the
+ * table, before anything of it is deleted: one used since is left whole.
+ * Its items then go before the Conversation itself, so a run that fails
+ * part-way leaves it for the next to finish.
  */
 export async function deleteExpiredConversations(
   client: DynamoDBClient,
@@ -45,17 +45,24 @@ export async function deleteExpiredConversations(
   now: Date = new Date(),
 ): Promise<number> {
   const before = keptSince(new Date(now.getTime() - expiryGraceMs));
+  const expired = {
+    ConditionExpression: "updated < :before",
+    ExpressionAttributeValues: { ":before": { S: before } },
+  };
+  const deleteItem = (key: Item) =>
+    client.send(new DeleteItemCommand({ TableName: tableName, Key: key }));
+
   let deleted = 0;
-  let start: Key | undefined;
+  let start: Item | undefined;
   do {
     const { Items = [], LastEvaluatedKey } = await client.send(
       new ScanCommand({
         TableName: tableName,
-        IndexName: "byUpdated",
+        IndexName: updatedIndex,
         FilterExpression: "updated < :before AND begins_with(sk, :conv)",
         ExpressionAttributeValues: {
           ":before": { S: before },
-          ":conv": { S: "CONV#" },
+          ":conv": { S: keyPrefixes.conversation },
         },
         ProjectionExpression: "pk, sk",
         ExclusiveStartKey: start,
@@ -63,15 +70,31 @@ export async function deleteExpiredConversations(
     );
     for (const { pk, sk } of Items) {
       if (!pk?.S || !sk?.S) continue;
-      await deleteItemsOf(client, tableName, sk.S);
+      // A Query, as the job may not GetItem.
+      const { Count = 0 } = await client.send(
+        new QueryCommand({
+          TableName: tableName,
+          KeyConditionExpression: "pk = :pk AND sk = :sk",
+          FilterExpression: expired.ConditionExpression,
+          ExpressionAttributeValues: {
+            ...expired.ExpressionAttributeValues,
+            ":pk": pk,
+            ":sk": sk,
+          },
+          Select: "COUNT",
+          ConsistentRead: true,
+        }),
+      );
+      if (Count === 0) continue;
+      await deletePartition(client, tableName, sk.S, (keys) =>
+        Promise.all(keys.map(deleteItem)),
+      );
       try {
         await client.send(
           new DeleteItemCommand({
             TableName: tableName,
             Key: { pk, sk },
-            // Not one that's been used since, whatever the clocks say.
-            ConditionExpression: "updated < :before",
-            ExpressionAttributeValues: { ":before": { S: before } },
+            ...expired,
           }),
         );
         deleted++;
@@ -82,32 +105,6 @@ export async function deleteExpiredConversations(
     start = LastEvaluatedKey;
   } while (start);
   return deleted;
-}
-
-/** Deletes everything in the partition `pk`: a Conversation's items. */
-async function deleteItemsOf(
-  client: DynamoDBClient,
-  tableName: string,
-  pk: string,
-): Promise<void> {
-  for (;;) {
-    const { Items = [] } = await client.send(
-      new QueryCommand({
-        TableName: tableName,
-        KeyConditionExpression: "pk = :pk",
-        ExpressionAttributeValues: { ":pk": { S: pk } },
-        ProjectionExpression: "pk, sk",
-        ConsistentRead: true,
-        Limit: deletesAtOnce,
-      }),
-    );
-    if (Items.length === 0) return;
-    await Promise.all(
-      Items.map((key) =>
-        client.send(new DeleteItemCommand({ TableName: tableName, Key: key })),
-      ),
-    );
-  }
 }
 
 // Read once per container, so it keeps the switch's 30 s cache.
