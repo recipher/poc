@@ -144,7 +144,7 @@ test.describe("the Assistant", () => {
       const seen = new Set<string>();
       (window as { lookups?: Set<string> }).lookups = seen;
       new MutationObserver(() => {
-        const line = element.querySelector("[data-testid='lookup']");
+        const line = element.querySelector("[data-testid='status-line']");
         if (line?.textContent) seen.add(line.textContent);
       }).observe(element, {
         childList: true,
@@ -167,7 +167,7 @@ test.describe("the Assistant", () => {
         ...((window as { lookups?: Set<string> }).lookups ?? []),
       ]),
     ).toEqual(["Looking in Worker…"]);
-    await expect(panel.getByTestId("lookup")).toHaveCount(0);
+    await expect(panel.getByTestId("status-line")).toHaveCount(0);
 
     // The link Worker returned opens the record, in place.
     await panel.getByRole("link", { name: "Kenji Watanabe" }).click();
@@ -310,7 +310,7 @@ test.describe("the Assistant", () => {
       const seen = new Set<string>();
       (window as { statuses?: Set<string> }).statuses = seen;
       new MutationObserver(() => {
-        const line = element.querySelector("[data-testid='lookup']");
+        const line = element.querySelector("[data-testid='status-line']");
         if (line?.textContent) seen.add(line.textContent);
       }).observe(element, {
         childList: true,

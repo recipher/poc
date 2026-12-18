@@ -10,7 +10,7 @@ import {
   type Where,
 } from "../index.ts";
 import { type EndReason, parseReplyEvents } from "../sse.ts";
-import { statusOf } from "./app-names.ts";
+import { statusLine } from "./status-line.ts";
 
 /**
  * A reply's state: waiting for its first text, streaming, or ended; or `in
@@ -65,6 +65,9 @@ export interface PanelConversation {
 
 const empty: PanelConversation = { messages: [] };
 
+/** Clears a reply's status line: it's doing nothing the line would say. */
+const noStatusLine = { lookup: undefined, opening: undefined };
+
 /**
  * The Conversation on screen, and sending to it: `send` posts the User's
  * message to the reply route and streams the reply in, read with `fetch`
@@ -101,9 +104,10 @@ export function useConversation(openPage?: (address: string) => void) {
   const keys = useRef(0);
   /** Counts the Conversations shown, so a stale reply or load is ignored. */
   const shown = useRef(0);
-  const opens = useRef(openPage);
+  /** `openPage` as last given, for a reply whose stream began before it. */
+  const latestOpenPage = useRef(openPage);
   useEffect(() => {
-    opens.current = openPage;
+    latestOpenPage.current = openPage;
   }, [openPage]);
 
   /**
@@ -173,8 +177,8 @@ export function useConversation(openPage?: (address: string) => void) {
           } else if (event.type === "navigate") {
             // Another Conversation is on screen now: the User has left
             // this one, and nothing there would say why the page changed.
-            if (shown.current !== sentTo || !opens.current) continue;
-            opens.current(event.address);
+            if (shown.current !== sentTo || !latestOpenPage.current) continue;
+            latestOpenPage.current(event.address);
             update((reply) => ({
               ...reply,
               opening: event.name,
@@ -185,16 +189,14 @@ export function useConversation(openPage?: (address: string) => void) {
               ...reply,
               text: reply.text + event.text,
               status: "streaming",
-              lookup: undefined,
-              opening: undefined,
+              ...noStatusLine,
             }));
           } else {
             ended = true;
             update((reply) => ({
               ...reply,
               status: event.reason,
-              lookup: undefined,
-              opening: undefined,
+              ...noStatusLine,
               ...(event.apps && { apps: event.apps }),
               ...(event.unanswered && { unanswered: event.unanswered }),
               ...(event.cutOff && { cutOff: true as const }),
@@ -208,8 +210,7 @@ export function useConversation(openPage?: (address: string) => void) {
           update((reply) => ({
             ...reply,
             status: "failed",
-            lookup: undefined,
-            opening: undefined,
+            ...noStatusLine,
           }));
         }
         setStreaming(false);
@@ -419,7 +420,7 @@ export function useConversation(openPage?: (address: string) => void) {
     conversation,
     replying,
     /** The status line of the reply in flight right now, if it has one. */
-    status: last?.role === "assistant" ? statusOf(last) : undefined,
+    statusLine: last?.role === "assistant" ? statusLine(last) : undefined,
     refusal,
     send,
     stop,

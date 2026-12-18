@@ -7,8 +7,9 @@ import { Button } from "@poc/ui/components/button";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { worthTryingAgain } from "../index.ts";
-import { appNames, didntAnswer, statusOf } from "./app-names.ts";
+import { appNames, didntAnswer } from "./app-names.ts";
 import { loadMarkdown, ReplyText } from "./reply-text.tsx";
+import { statusLine } from "./status-line.ts";
 import type { PanelMessage } from "./use-conversation.ts";
 
 /**
@@ -127,7 +128,7 @@ function Reply({
   last: boolean;
   onTryAgain: (() => void) | undefined;
 }) {
-  const doing = statusOf({ opening, lookup });
+  const line = statusLine({ opening, lookup });
   const failed = status === "failed" || status === "timed out";
   // The Apps that didn't answer a reply that otherwise finished.
   const silent =
@@ -135,10 +136,10 @@ function Reply({
       ? unanswered
       : undefined;
   if (status === "waiting") {
-    return doing ? (
+    return line ? (
       <div className="flex items-center gap-2 text-xs text-muted-foreground">
         <Thinking />
-        <span data-testid="lookup">{doing}</span>
+        <span data-testid="status-line">{line}</span>
       </div>
     ) : (
       <Thinking />
@@ -163,9 +164,12 @@ function Reply({
           className="inline-block h-4 w-1.5 animate-pulse bg-foreground"
         />
       )}
-      {status === "streaming" && doing && (
-        <span data-testid="lookup" className="text-xs text-muted-foreground">
-          {doing}
+      {status === "streaming" && line && (
+        <span
+          data-testid="status-line"
+          className="text-xs text-muted-foreground"
+        >
+          {line}
         </span>
       )}
       {opened && <span className="text-xs text-muted-foreground">Opened</span>}

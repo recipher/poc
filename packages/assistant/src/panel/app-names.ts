@@ -14,22 +14,6 @@ export function appNames(slugs: readonly string[]): string {
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
 
-/**
- * A reply's one status line, while it's on its way: the page it has just
- * asked to open (`opening`, its name), or else the Apps it's looking in
- * (`lookup`, by slug). Nothing where it's doing neither.
- */
-export function statusOf({
-  opening,
-  lookup,
-}: {
-  opening?: string;
-  lookup?: readonly string[];
-}): string | undefined {
-  if (opening) return `Opening ${opening}…`;
-  return lookup && `Looking in ${appNames(lookup)}…`;
-}
-
 /** `names` as a phrase, in the order given: "Time and Entities". */
 function phrase(names: readonly string[]): string {
   if (names.length <= 1) return names.join("");

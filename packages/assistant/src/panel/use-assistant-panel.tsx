@@ -69,7 +69,7 @@ export function useAssistantPanel(
   const {
     conversation,
     replying,
-    status,
+    statusLine,
     refusal,
     send,
     stop,
@@ -153,13 +153,13 @@ export function useAssistantPanel(
           {/* The one polite live region: outside the panel, which is hidden
               while minimised, so the status line is announced then too. */}
           <p aria-live="polite" className="sr-only">
-            {(replying && status) || ""}
+            {(replying && statusLine) || ""}
           </p>
           {shown === "minimised" && (
             <Pill
               title={conversation.title}
               replying={replying}
-              status={status}
+              statusLine={statusLine}
               onRestore={() => setShown("open")}
             />
           )}

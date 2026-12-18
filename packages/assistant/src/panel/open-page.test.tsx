@@ -105,13 +105,13 @@ describe("when the reply asks to open a page", () => {
 
     await send(brightside);
     expect(onOpenPage).toHaveBeenCalledExactlyOnceWith("/account/accounts/a1");
-    expect(within(panel).getByTestId("lookup")).toHaveTextContent(
+    expect(within(panel).getByTestId("status-line")).toHaveTextContent(
       "Opening Brightside Homes…",
     );
     expect(within(panel).queryByText("Opened")).not.toBeInTheDocument();
 
     await send({ type: "text", text: "I asked for the page to open." });
-    expect(within(panel).queryByTestId("lookup")).not.toBeInTheDocument();
+    expect(within(panel).queryByTestId("status-line")).not.toBeInTheDocument();
     expect(within(panel).getByText("Opened")).toBeInTheDocument();
 
     await send({ type: "end", reason: "complete" });
@@ -125,8 +125,8 @@ describe("when the reply asks to open a page", () => {
 
     await send(brightside, { type: "lookup", apps: ["worker"] });
 
-    expect(within(panel).getAllByTestId("lookup")).toHaveLength(1);
-    expect(within(panel).getByTestId("lookup")).toHaveTextContent(
+    expect(within(panel).getAllByTestId("status-line")).toHaveLength(1);
+    expect(within(panel).getByTestId("status-line")).toHaveTextContent(
       "Looking in Worker…",
     );
   });
@@ -156,6 +156,21 @@ describe("when the reply asks to open a page", () => {
     ).toBeInTheDocument();
   });
 
+  it("opens it while closed, and says “Opened” once the panel is shown again", async () => {
+    const { user, panel, onOpenPage, send } = await ask();
+    await user.click(within(panel).getByRole("button", { name: "Close" }));
+
+    await send(brightside, { type: "text", text: "Asked." });
+
+    expect(onOpenPage).toHaveBeenCalledExactlyOnceWith("/account/accounts/a1");
+    await user.click(screen.getByRole("button", { name: "Assistant" }));
+    expect(
+      within(screen.getByRole("region", { name: "Assistant" })).getByText(
+        "Opened",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("stays put in a Bridged Shell, with no “Opened”", async () => {
     const { panel, onOpenPage, send } = await ask({
       shellUrl: "https://poc.example",
@@ -178,7 +193,7 @@ describe("when the reply asks to open a page", () => {
     await send(brightside, { type: "text", text: "Here is the link." });
 
     expect(within(panel).queryByText("Opened")).not.toBeInTheDocument();
-    expect(within(panel).queryByTestId("lookup")).not.toBeInTheDocument();
+    expect(within(panel).queryByTestId("status-line")).not.toBeInTheDocument();
   });
 
   it("stays put once the User has started another Conversation", async () => {

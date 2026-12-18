@@ -89,21 +89,21 @@ async function ask(routes = stubRoutes()) {
 describe("while the Assistant looks things up", () => {
   it("shows one status line that changes in place and goes once text starts", async () => {
     const { panel, send } = await ask();
-    expect(within(panel).queryByTestId("lookup")).not.toBeInTheDocument();
+    expect(within(panel).queryByTestId("status-line")).not.toBeInTheDocument();
 
     await send({ type: "lookup", apps: ["worker"] });
-    expect(within(panel).getByTestId("lookup")).toHaveTextContent(
+    expect(within(panel).getByTestId("status-line")).toHaveTextContent(
       "Looking in Worker…",
     );
 
     await send({ type: "lookup", apps: ["worker", "account"] });
-    expect(within(panel).getAllByTestId("lookup")).toHaveLength(1);
-    expect(within(panel).getByTestId("lookup")).toHaveTextContent(
+    expect(within(panel).getAllByTestId("status-line")).toHaveLength(1);
+    expect(within(panel).getByTestId("status-line")).toHaveTextContent(
       "Looking in Account and Worker…",
     );
 
     await send({ type: "text", text: "There are 2." });
-    expect(within(panel).queryByTestId("lookup")).not.toBeInTheDocument();
+    expect(within(panel).queryByTestId("status-line")).not.toBeInTheDocument();
     expect(within(panel).getByText("There are 2.")).toBeInTheDocument();
   });
 
@@ -190,7 +190,7 @@ describe("while the Assistant looks things up", () => {
       { type: "end", reason: "failed" },
     );
 
-    expect(within(panel).queryByTestId("lookup")).not.toBeInTheDocument();
+    expect(within(panel).queryByTestId("status-line")).not.toBeInTheDocument();
     expect(within(panel).getByRole("alert")).toBeInTheDocument();
   });
 });
