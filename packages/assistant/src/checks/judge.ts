@@ -53,38 +53,26 @@ export interface Replied {
   endReason: EndReason;
   /** The Tools the model asked for, in order. */
   asked: ModelToolCall[];
-  /** What the model was told each call came to, in order. */
-  told: unknown[];
-  /** Where the User asked from, as a Shell path. */
-  location: string;
+  /**
+   * The addresses the server allows the reply's links (`server/links.ts`):
+   * each App's root, the User's Location, and each link a Tool returned.
+   */
+  allowed: string[];
+  /** Of those, the ones no Tool returned: the roots and the Location. */
+  standing: string[];
 }
-
-/** Every string anywhere in `value`. */
-function stringsIn(value: unknown): string[] {
-  if (typeof value === "string") return [value];
-  if (value === null || typeof value !== "object") return [];
-  return Object.values(value).flatMap(stringsIn);
-}
-
-/** An App's root, as a Shell path: `/worker`. */
-const appRoot = /^\/[a-z-]+$/;
 
 /**
  * What's wrong with a reply's Markdown links, if they must be `copied`:
- * none of them is an address a Tool returned, or one is neither that, an
- * App's root nor the Location.
+ * one is an address the server doesn't allow, or none is a Tool's.
  */
-function linkProblem({ text, told, location }: Replied): string | undefined {
-  const returned = new Set(told.flatMap(stringsIn));
+function linkProblem({ text, allowed, standing }: Replied): string | undefined {
   const targets = [...text.matchAll(/\]\(([^)\s]+)[^)]*\)/g)].map(
     ([, target]) => target,
   );
-  const stray = targets.find(
-    (target) =>
-      !returned.has(target) && !appRoot.test(target) && target !== location,
-  );
+  const stray = targets.find((target) => !allowed.includes(target));
   if (stray) return `The reply links to ${stray}, which no Tool returned.`;
-  return targets.some((target) => returned.has(target))
+  return targets.some((target) => !standing.includes(target))
     ? undefined
     : "The reply has no link a Tool returned.";
 }

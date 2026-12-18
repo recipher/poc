@@ -4,12 +4,12 @@ import {
   sidContext,
   userContext,
 } from "@poc/auth/react-router.server";
-import { shellPath } from "@poc/frame/shell";
 import { RouterContextProvider } from "react-router";
 import { monotonicFactory } from "ulid";
 
 import { assistantDefaults } from "../infra.ts";
 import { costOf } from "../server/limits.ts";
+import { addressOf } from "../server/links.ts";
 import type { Model, ModelToolCall, Turn } from "../server/model.ts";
 import { repliesAction } from "../server/replies.ts";
 import type { ConversationStore } from "../server/store.ts";
@@ -211,6 +211,7 @@ async function reply(
       }
     },
   };
+  const apps = Object.keys(committed);
   const action = repliesAction({
     store,
     model: recorded,
@@ -221,10 +222,13 @@ async function reply(
       conversationCap: assistantDefaults.conversationCapTokens,
     },
     tools: {
-      apps: Object.keys(committed),
+      apps,
       client: standInApps(committed, check.answers),
     },
     logToolCall: () => {},
+    // What the reply's links are held to: each App's root, the Location,
+    // and each link a Tool returned.
+    navigation: async () => apps,
   });
 
   const conversationId =
@@ -258,22 +262,18 @@ async function reply(
   }
   let text = "";
   let endReason: EndReason = "failed";
+  let allowed: string[] = [];
   for await (const event of parseReplyEvents(response.body)) {
     if (event.type === "text") text += event.text;
+    else if (event.type === "links") allowed = event.links;
     else if (event.type === "end") endReason = event.reason;
   }
   return {
     text,
     endReason,
     asked,
-    told: turns.flatMap(({ toolResults = [] }) =>
-      toolResults.map(({ content }) => content),
-    ),
-    location: shellPath(where.app, {
-      path: where.location,
-      search: "",
-      hash: "",
-    }),
+    allowed,
+    standing: [...apps.map((app) => `/${app}`), addressOf(where)],
     turns: turns.map((turn) => {
       const kept = { ...turn };
       delete kept.thinking;
