@@ -2,8 +2,9 @@ import { defineTool, listSize, notFound, recordId } from "@poc/tools";
 import { countries } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
-import { accountRoles, accountStatuses, plans } from "../../db/values.ts";
-import { takenOn } from "../data/account-days.server.ts";
+import { accountStatuses, plans } from "../../db/values.ts";
+import { ownDays } from "../data/account-days.server.ts";
+import { accountRoleLabels } from "../lib/account-checks.ts";
 import { accountLink } from "./account-link.ts";
 import type { AccountToolContext } from "./context.server.ts";
 
@@ -32,6 +33,7 @@ export const getAccount = defineTool({
     "A Closure is a date the Account doesn't work. A Worked Holiday is a date it works though it's a Holiday.",
     `Each list holds at most ${listSize} items: its \`total\` is the exact number there are.`,
     "Takes an id, never a name: find the id with find_accounts first.",
+    "`year` chooses the year of the Closures and Worked Holidays, the current one unless given: ask again with another year for another's.",
   ].join(" "),
   kind: "reads",
   carriesHolidays: true,
@@ -60,7 +62,12 @@ export const getAccount = defineTool({
     archived: z.boolean(),
     link: z.string(),
     members: listOf(
-      z.object({ email: z.string(), roles: z.array(z.enum(accountRoles)) }),
+      z.object({
+        email: z.string(),
+        roles: z
+          .array(z.string())
+          .describe("Their Account roles, as the page names them."),
+      }),
     ),
     year: z
       .number()
@@ -84,37 +91,26 @@ export const getAccount = defineTool({
     { id, year = new Date().getUTCFullYear() },
     { accounts, asker }: AccountToolContext,
   ) {
-    if (!(await asker.check(`account:${id}`, "can_view"))) {
-      return notFound("Account");
-    }
-    const [account, members, holidays] = await Promise.all([
-      accounts.findAccount(id),
+    const account = await accounts.findAccountAs(asker, id);
+    if (!account) return notFound("Account");
+    const [members, holidays] = await Promise.all([
       accounts.listMembers(id),
       accounts.findAccountHolidays(id, year),
     ]);
-    if (!account || !holidays) return notFound("Account");
+    if (!holidays) return notFound("Account");
+    const { closures, workedHolidays } = ownDays(holidays);
     return {
       ...account,
       link: accountLink(id),
-      members: listed(members),
+      members: listed(
+        members.map(({ email, roles }) => ({
+          email,
+          roles: roles.map((role) => accountRoleLabels[role]),
+        })),
+      ),
       year,
-      closures: listed(
-        holidays.days.flatMap((day) =>
-          day.kind === "closure" ? [{ date: day.date, name: day.name }] : [],
-        ),
-      ),
-      workedHolidays: listed(
-        holidays.days
-          .flatMap((day): { date: string; holiday: string | null }[] =>
-            day.kind === "workedHoliday"
-              ? [{ date: day.date, holiday: null }]
-              : day.kind === "holiday" && day.worked
-                ? [{ date: takenOn(day), holiday: day.name }]
-                : [],
-          )
-          // The tab's rows are by each Holiday's date, not the day it's taken.
-          .sort((a, b) => a.date.localeCompare(b.date)),
-      ),
+      closures: listed(closures),
+      workedHolidays: listed(workedHolidays),
     };
   },
 });

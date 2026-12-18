@@ -109,7 +109,7 @@ describe("get_account", () => {
     });
   });
 
-  it("lists its Account members by email, each with their Account roles, and how many there are", async () => {
+  it("lists its Account members by email, each with their Account roles as its page names them, and how many there are", async () => {
     const id = await added({ ownerEmail: "mia@members.test" });
     await data.addMember(id, {
       email: "zoe@members.test",
@@ -125,9 +125,9 @@ describe("get_account", () => {
       items: [
         {
           email: "adam@members.test",
-          roles: ["payroll_manager", "workforce_manager"],
+          roles: ["Payroll manager", "Workforce manager"],
         },
-        { email: "zoe@members.test", roles: ["workforce_manager"] },
+        { email: "zoe@members.test", roles: ["Workforce manager"] },
       ],
     });
     expect((await get({ id: brightside.id })).members).toEqual({
