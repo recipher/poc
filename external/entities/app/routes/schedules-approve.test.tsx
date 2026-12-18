@@ -49,11 +49,12 @@ async function row(label: string) {
   return cell.closest("tr")!;
 }
 
-/** Each row's text, cell by cell, below the headings. */
+/** Each row's text, cell by cell, below the headings, but months'. */
 async function rowsText() {
   return (await grid())
     .getAllByRole("row")
     .slice(1)
+    .filter((tr) => !tr.hasAttribute("data-month"))
     .map((tr) =>
       [...tr.querySelectorAll("td")].map((td) => td.textContent ?? ""),
     );
@@ -110,9 +111,12 @@ describe("approving Drafts from the Schedules tab", () => {
     expect(
       within(december).getByText("Payroll provider’s country FR → BE"),
     ).toBeVisible();
-    const [, , , funding, payDate] = december.querySelectorAll("td");
-    expect(funding).toHaveTextContent("Tue 29 Dec → Mon 28 Dec");
-    expect(payDate).toHaveTextContent("Thu 31 Dec");
+    const chip = (name: string) =>
+      december.querySelector(`[data-milestone="${name}"]`);
+    expect(chip("Funding")).toHaveTextContent(
+      "Funding Tue 29 Dec → Mon 28 Dec",
+    );
+    expect(chip("Pay date")).toHaveTextContent("Pay date Thu 31 Dec");
     const january = await row("Jan 2027");
     expect(within(january).getByText("New")).toBeVisible();
   });
@@ -207,21 +211,24 @@ describe("approving Drafts from the Schedules tab", () => {
         [
           "",
           "",
-          "Version 2 LiveApproved by Alice, 11 Dec 2026",
-          "Mon 28 Dec",
           "Thu 31 Dec",
+          "",
+          "Version 2 LiveApproved by Alice, 11 Dec 2026",
+          "Funding Mon 28 Dec→Pay date Thu 31 Dec",
         ],
         [
           "",
           "",
-          "Version 1 SupersededApproved by Alice, 11 Dec 2026",
-          "Tue 29 Dec",
           "Thu 31 Dec",
+          "",
+          "Version 1 SupersededApproved by Alice, 11 Dec 2026",
+          "Funding Tue 29 Dec→Pay date Thu 31 Dec",
         ],
       ]),
     );
     fireEvent.click(within(december).getByRole("button", { name: /Dec 2026/ }));
-    expect(await rowsText()).toHaveLength(13);
+    // Dec 2026 and Jan 2027, their versions shut.
+    expect(await rowsText()).toHaveLength(2);
   });
 
   describe("approves nothing", () => {
@@ -405,6 +412,9 @@ describe("Out of date Drafts, and discarding Drafts", () => {
       name: "Discard 3 drafts?",
     });
     fireEvent.click(within(dialog).getByRole("button", { name: "Discard" }));
+    fireEvent.click(
+      await screen.findByRole("switch", { name: "Periods without a schedule" }),
+    );
 
     await expect
       .poll(async () => (await row("Dec 2026")).dataset.status)

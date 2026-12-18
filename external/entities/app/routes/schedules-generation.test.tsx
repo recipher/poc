@@ -210,7 +210,9 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
     await vi.waitFor(() =>
       expect(location()).toBe(`/schedules/${payGroupId}?q=payroll`),
     );
-    const [december, january] = within(grid).getAllByRole("row").slice(1);
+    const [december, january] = within(grid)
+      .getAllByRole("row")
+      .filter((row) => row.querySelector("[data-pay-period]"));
     await vi.waitFor(() => {
       expect(december).toHaveAttribute("data-status", "live");
       expect(january).toHaveAttribute("data-status", "live");

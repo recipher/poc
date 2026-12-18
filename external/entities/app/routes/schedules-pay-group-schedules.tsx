@@ -1,22 +1,8 @@
 import { Button } from "@poc/ui/components/button";
-import { Checkbox } from "@poc/ui/components/checkbox";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@poc/ui/components/table";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@poc/ui/components/tooltip";
+import { Switch } from "@poc/ui/components/switch";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { data, Link, redirect, useLocation } from "react-router";
 
 import {
@@ -26,6 +12,12 @@ import {
 import { requirePayGroupView } from "../lib/legal-entity-access.server";
 import { SchedulesApprovalBar } from "../components/schedules-approval-bar";
 import { SchedulesMonth } from "../components/schedules-month";
+import {
+  SchedulesTimeline,
+  type TimelineCell,
+  type TimelineCycle,
+  type TimelineEntry,
+} from "../components/schedules-timeline";
 import { SchedulesYear } from "../components/schedules-year";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import type { ApproveRefusal } from "../data/schedule-approval.server";
@@ -34,12 +26,8 @@ import {
   keepScheduleSearch,
   schedulePayGroupPageOf,
 } from "../lib/schedule-search";
-import {
-  calendarSpan,
-  toneOf,
-  tones,
-  type CalendarPeriod,
-} from "../lib/schedules/calendar";
+import { calendarSpan, type CalendarPeriod } from "../lib/schedules/calendar";
+import { cycleSwatchesOf } from "../lib/schedules/cycle-colours";
 import { partsOf } from "../lib/schedules/days";
 import {
   dayLabel,
@@ -51,28 +39,10 @@ import {
 import { movedInWords } from "../lib/schedules/moves";
 import { draftReviewOf, replacementOf } from "../lib/schedules/replacement";
 import type { MoveReason } from "../lib/schedules/schedule";
-import {
-  statusColour,
-  statusInWords,
-  type PeriodStatus,
-} from "../lib/schedules/status";
+import type { PeriodStatus } from "../lib/schedules/status";
 import { toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/schedules-pay-group-schedules";
-
-/**
- * A date cell: its landed date, the Live one it replaces, if it does, and
- * where and why it moved, if it did.
- */
-interface Cell {
-  date: string;
-  /** Its landed date, ISO, for the calendars. */
-  on: string;
-  live?: string;
-  /** The Live date it replaces, ISO, for the calendars. */
-  liveOn?: string;
-  moved?: string;
-}
 
 /**
  * Each Milestone's cell, by name, from a Schedule's dates and why each
@@ -83,16 +53,18 @@ const cellsOf = (
   moves: readonly MoveReason[][] = [],
 ) =>
   Object.fromEntries(
-    dates.map(({ milestone, gapAlone, landed }, index): [string, Cell] => [
-      milestone,
-      {
-        date: dayLabel(landed),
-        on: landed,
-        ...(gapAlone !== landed && {
-          moved: movedInWords(gapAlone, moves[index] ?? []),
-        }),
-      },
-    ]),
+    dates.map(
+      ({ milestone, gapAlone, landed }, index): [string, TimelineCell] => [
+        milestone,
+        {
+          date: dayLabel(landed),
+          on: landed,
+          ...(gapAlone !== landed && {
+            moved: movedInWords(gapAlone, moves[index] ?? []),
+          }),
+        },
+      ],
+    ),
   );
 
 /**
@@ -145,8 +117,17 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     payGroup.id,
     { from: partsOf(span.from).year, to: partsOf(span.to).year },
   )) ?? { parties: [], calendar: { workingWeeks: [], countryYears: [] } };
+  // The Pay group's Regular cycle.
+  const regular: TimelineCycle = {
+    id: "regular",
+    name: "Regular",
+    swatch: cycleSwatchesOf([
+      { id: "regular", kind: "regular", createdAt: "" },
+    ]).get("regular")!,
+  };
   return {
     payGroupName: payGroup.name,
+    cycle: regular,
     today,
     span,
     parties,
@@ -184,10 +165,15 @@ export async function loader({ params, context }: Route.LoaderArgs) {
           : { kind: "none" };
       return {
         first: period.first,
+        last: period.last,
         label,
         // Wholly past: its Drafts can no longer be approved.
         past: period.first < schedulable[0]!.first,
-        status: draft ? "draft" : live ? "live" : "none",
+        status: (draft
+          ? "draft"
+          : live
+            ? "live"
+            : "none") as TimelineEntry["status"],
         periodStatus,
         cells,
         draft: draft && {
@@ -276,20 +262,14 @@ export async function clientAction({
 
 type Period = Route.ComponentProps["loaderData"]["periods"][number];
 
-/**
- * A period's status stripe, as the calendars colour its Schedule: green
- * Live, amber a Draft, red an Out of date one; none with no Schedule.
- */
-const stripeOf = ({ periodStatus }: Period) =>
-  periodStatus.kind === "none" ? undefined : tones[toneOf(periodStatus)].stripe;
-
 /** A period with a Draft to choose. */
 type Drafted = Period & { draft: NonNullable<Period["draft"]> };
 
 /**
- * The Schedules tab: the approval bar, while there are Drafts to approve,
- * over a List | Month | Year switch, the List first. Choosing a period in
- * either calendar opens the List on it.
+ * The Schedules tab: the Cycles strip, then the approval bar, while there
+ * are Drafts to approve, over a List | Month | Year switch, the List (the
+ * one timeline) first, with its Periods without a schedule toggle, off at
+ * first. Choosing a period in either calendar opens the List on it.
  */
 export default function SchedulesPayGroupSchedules({
   loaderData,
@@ -302,6 +282,8 @@ export default function SchedulesPayGroupSchedules({
   );
   const refusal =
     actionData && "refusal" in actionData ? actionData : undefined;
+  // Kept as the Drafts change.
+  const [withoutSchedules, setWithoutSchedules] = useState(false);
   // Every Draft chosen afresh whenever the Drafts change.
   return (
     <SchedulesTab
@@ -309,6 +291,8 @@ export default function SchedulesPayGroupSchedules({
       {...loaderData}
       drafts={approves ? drafts : []}
       refusal={refusal}
+      withoutSchedules={withoutSchedules}
+      onWithoutSchedules={setWithoutSchedules}
     />
   );
 }
@@ -317,6 +301,7 @@ export default function SchedulesPayGroupSchedules({
 const views = ["List", "Month", "Year"] as const;
 
 function SchedulesTab({
+  cycle,
   columns,
   periods,
   drafts,
@@ -326,9 +311,14 @@ function SchedulesTab({
   calendar,
   span,
   today,
+  withoutSchedules,
+  onWithoutSchedules,
 }: Route.ComponentProps["loaderData"] & {
   drafts: Drafted[];
   refusal: Refused | undefined;
+  /** Whether the List shows the periods without a schedule. */
+  withoutSchedules: boolean;
+  onWithoutSchedules: (on: boolean) => void;
 }) {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
     () => new Set(drafts.map(({ draft }) => draft.id)),
@@ -341,6 +331,23 @@ function SchedulesTab({
 
   return (
     <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center gap-2 text-sm">
+        <span className="text-xs font-medium text-muted-foreground uppercase">
+          Cycles
+        </span>
+        <ul aria-label="Cycles" className="flex flex-wrap gap-2">
+          <li className="flex items-center gap-1.5 rounded-full border px-2.5 py-0.5">
+            <span
+              aria-hidden
+              className={cn(
+                "inline-block size-2.5 shrink-0 rounded-full",
+                cycle.swatch,
+              )}
+            />
+            {cycle.name}
+          </li>
+        </ul>
+      </div>
       <div className="flex flex-wrap items-center gap-3">
         {drafts.length > 0 && (
           <SchedulesApprovalBar
@@ -348,10 +355,22 @@ function SchedulesTab({
             payGroupName={payGroupName}
           />
         )}
+        {view === "List" && (
+          <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">
+            <Switch
+              checked={withoutSchedules}
+              onCheckedChange={onWithoutSchedules}
+            />
+            Periods without a schedule
+          </label>
+        )}
         <div
           role="group"
           aria-label="View"
-          className="ml-auto flex rounded-md border p-0.5 text-sm"
+          className={cn(
+            "flex rounded-md border p-0.5 text-sm",
+            view !== "List" && "ml-auto",
+          )}
         >
           {views.map((each) => (
             <button
@@ -373,10 +392,21 @@ function SchedulesTab({
       </div>
       {refusal && <Refusal {...refusal} />}
       {view === "List" ? (
-        <Grid
+        <SchedulesTimeline
           key={focus}
-          columns={columns}
-          periods={periods}
+          entries={periods.map((period) => ({
+            ...period,
+            key: period.first,
+            cycle,
+            milestones: columns,
+          }))}
+          // A period focused from a calendar shows, Schedule or not.
+          withoutSchedules={
+            withoutSchedules ||
+            periods.some(
+              (period) => period.first === focus && period.status === "none",
+            )
+          }
           choosable={choosable}
           chosen={chosen}
           onChosen={setChosen}
@@ -433,267 +463,6 @@ function calendarPeriodsOf(
         : [];
     }),
   }));
-}
-
-/**
- * The List: one row per Pay period, by its label, and a column per
- * Milestone of the version, the Pay date's shaded. A period with a Draft
- * shows its dates, with an amber status stripe, a checkbox (should it be
- * `choosable`, the header's choosing or unchoosing them all), and its review: New, or Replaces version n, with each
- * changed date as `Live → Draft` and each changed input named. One with
- * only a Live Schedule shows its dates, with a green stripe; one with no
- * Schedule is greyed, its dates blank. Choosing a period that has a Live
- * Schedule opens its versions beneath it. The period `focus`, should
- * there be one, is scrolled to and ringed, its versions open.
- */
-function Grid({
-  columns,
-  periods,
-  choosable,
-  chosen,
-  onChosen,
-  focus,
-}: {
-  columns: { name: string; payDate: boolean }[];
-  periods: Period[];
-  choosable: ReadonlySet<string>;
-  chosen: ReadonlySet<string>;
-  onChosen: (chosen: ReadonlySet<string>) => void;
-  focus: string | undefined;
-}) {
-  const [open, setOpen] = useState(focus);
-  const focused = useRef<HTMLTableRowElement>(null);
-  useEffect(() => {
-    focused.current?.scrollIntoView({ block: "center" });
-  }, []);
-
-  const allChosen = [...choosable].every((id) => chosen.has(id));
-  const noneChosen = ![...choosable].some((id) => chosen.has(id));
-
-  function choose(id: string, on: boolean) {
-    const next = new Set(chosen);
-    if (on) next.add(id);
-    else next.delete(id);
-    onChosen(next);
-  }
-
-  return (
-    <div className="flex flex-col gap-3">
-      <TooltipProvider>
-        <Table aria-label="Schedules" className="rounded-md border">
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-1 p-0">
-                <span className="sr-only">Status</span>
-              </TableHead>
-              <TableHead className="w-8 px-2">
-                {choosable.size > 0 ? (
-                  <Checkbox
-                    aria-label="Choose all"
-                    checked={
-                      allChosen ? true : noneChosen ? false : "indeterminate"
-                    }
-                    // Mixed or none chooses every Draft; all, none.
-                    onCheckedChange={() =>
-                      onChosen(allChosen ? new Set() : new Set(choosable))
-                    }
-                  />
-                ) : (
-                  <span className="sr-only">Chosen</span>
-                )}
-              </TableHead>
-              <TableHead>Pay period</TableHead>
-              {columns.map((column) => (
-                <TableHead
-                  key={column.name}
-                  data-pay-date={column.payDate || undefined}
-                  className={cn(column.payDate && "bg-muted/50")}
-                >
-                  {column.name}
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {periods.map((period) => {
-              const status = statusInWords(period.periodStatus);
-              const opens = period.versions.length > 0;
-              const opened = opens && open === period.first;
-              return (
-                <Fragment key={period.first}>
-                  <TableRow
-                    ref={focus === period.first ? focused : undefined}
-                    data-status={period.status}
-                    data-out-of-date={period.draft?.outOfDate || undefined}
-                    data-focused={focus === period.first || undefined}
-                    className={cn(
-                      period.status === "none" &&
-                        "bg-muted/40 text-muted-foreground",
-                      opened && "bg-muted",
-                      focus === period.first &&
-                        "ring-2 ring-sky-400 ring-inset",
-                    )}
-                  >
-                    <TableCell className={cn("w-1 p-0", stripeOf(period))}>
-                      {/* A table cell's width is only a hint: something
-                          4px wide keeps a wide grid from squeezing the
-                          stripe away. */}
-                      <div aria-hidden className="w-1" />
-                      <span className="sr-only">{status}</span>
-                    </TableCell>
-                    <TableCell className="w-8 px-2">
-                      {period.draft && choosable.has(period.draft.id) && (
-                        <Checkbox
-                          aria-label={`Choose ${period.label}`}
-                          checked={chosen.has(period.draft.id)}
-                          onCheckedChange={(on) =>
-                            choose(period.draft!.id, on === true)
-                          }
-                        />
-                      )}
-                    </TableCell>
-                    <TableCell
-                      data-pay-period
-                      className="align-top font-medium whitespace-nowrap"
-                    >
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          {opens ? (
-                            <button
-                              type="button"
-                              aria-expanded={opened}
-                              onClick={() =>
-                                setOpen(opened ? undefined : period.first)
-                              }
-                              className="cursor-pointer text-left hover:underline"
-                            >
-                              {period.label}
-                            </button>
-                          ) : (
-                            <span tabIndex={0} className="cursor-default">
-                              {period.label}
-                            </span>
-                          )}
-                        </TooltipTrigger>
-                        <TooltipContent
-                          side="right"
-                          colour={statusColour(period.periodStatus)}
-                        >
-                          {status}
-                        </TooltipContent>
-                      </Tooltip>
-                      {period.draft && (
-                        <span className="block text-xs font-normal text-muted-foreground">
-                          <span>{period.draft.review}</span>
-                          {period.draft.inputs.map((input) => (
-                            <span key={input} className="block">
-                              {input}
-                            </span>
-                          ))}
-                        </span>
-                      )}
-                    </TableCell>
-                    {columns.map((column) => (
-                      <DateCell
-                        key={column.name}
-                        cell={period.cells?.[column.name]}
-                        payDate={column.payDate}
-                      />
-                    ))}
-                  </TableRow>
-                  {opened &&
-                    period.versions.map((version) => (
-                      <TableRow
-                        key={version.number}
-                        data-version={version.number}
-                        className="bg-muted/30 text-sm hover:bg-muted/30"
-                      >
-                        <TableCell className="w-1 p-0" />
-                        <TableCell className="w-8 px-2" />
-                        <TableCell className="pl-6 whitespace-nowrap">
-                          Version {version.number}{" "}
-                          <span className="text-muted-foreground">
-                            {version.state}
-                          </span>
-                          <span className="block text-xs text-muted-foreground">
-                            {version.approved}
-                          </span>
-                        </TableCell>
-                        {columns.map((column) => (
-                          <DateCell
-                            key={column.name}
-                            cell={version.cells[column.name]}
-                            payDate={column.payDate}
-                          />
-                        ))}
-                      </TableRow>
-                    ))}
-                </Fragment>
-              );
-            })}
-          </TableBody>
-        </Table>
-      </TooltipProvider>
-    </div>
-  );
-}
-
-/**
- * A Milestone's date, as `Live → Draft` where a Draft changes it, the
- * Draft's in bold, and with a blue dot where it moved. A tooltip on a
- * changed or moved date gives the Live date it replaces and where its gap
- * alone put it, and why.
- */
-function DateCell({
-  cell,
-  payDate,
-}: {
-  cell: Cell | undefined;
-  payDate: boolean;
-}) {
-  const explained = cell?.live !== undefined || cell?.moved !== undefined;
-  const date = (
-    <span tabIndex={explained ? 0 : undefined} className="cursor-default">
-      {cell?.live ? (
-        <strong className="font-semibold">{cell.date}</strong>
-      ) : (
-        cell?.date
-      )}
-      {cell?.moved && (
-        <span
-          data-moved
-          aria-hidden
-          className="ml-1 inline-block size-1.5 rounded-full bg-sky-500 align-middle"
-        />
-      )}
-    </span>
-  );
-  return (
-    <TableCell
-      data-pay-date={payDate || undefined}
-      className={cn("align-top whitespace-nowrap", payDate && "bg-muted/50")}
-    >
-      {cell?.live && (
-        <>
-          <s className="text-muted-foreground">{cell.live}</s>
-          {" → "}
-        </>
-      )}
-      {explained ? (
-        <Tooltip>
-          <TooltipTrigger asChild>{date}</TooltipTrigger>
-          <TooltipContent>
-            <span className="flex flex-col gap-0.5">
-              {cell.live && <span>Live: {cell.live}</span>}
-              {cell.moved && <span>{cell.moved}</span>}
-            </span>
-          </TooltipContent>
-        </Tooltip>
-      ) : (
-        date
-      )}
-    </TableCell>
-  );
 }
 
 /**

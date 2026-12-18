@@ -52,13 +52,16 @@ async function row(label: string) {
   return cell.closest("tr")!;
 }
 
-/** The cell of `row` under the column `milestone`. */
+/** The chip of `milestone` in `row`'s chain. */
 async function cellOf(tr: HTMLElement, milestone: string) {
-  const headings = (await grid()).getAllByRole("columnheader");
-  const column = headings.findIndex(
-    (heading) => heading.textContent === milestone,
+  return tr.querySelector<HTMLElement>(`[data-milestone="${milestone}"]`)!;
+}
+
+/** Turns on the timeline's Periods without a schedule. */
+async function showPeriodsWithoutASchedule() {
+  fireEvent.click(
+    await screen.findByRole("switch", { name: "Periods without a schedule" }),
   );
-  return tr.querySelectorAll("td")[column]!;
 }
 
 /**
@@ -137,6 +140,7 @@ describe("a Pay period's status tooltip", () => {
     await generate(added.payGroupId, "2027-02-01", "2027-02-01");
 
     renderAt(`/schedules/${added.payGroupId}`, data);
+    await showPeriodsWithoutASchedule();
 
     expect(await statusOf("Dec 2026")).toEqual({
       text: "Draft · Replaces v1",
@@ -164,6 +168,7 @@ describe("a Pay period's status tooltip", () => {
     await generate(added.payGroupId, "2027-01-01", "2027-01-01");
 
     renderAt(`/schedules/${added.payGroupId}`, data);
+    await showPeriodsWithoutASchedule();
 
     const stripe = async (label: string) =>
       (await row(label)).querySelector("td")!;

@@ -109,28 +109,57 @@ async function details(title: string) {
   );
 }
 
-/** The Schedules grid, once it shows. */
-const grid = async () =>
+/** The Schedules timeline, once it shows. */
+const timeline = async () =>
   within(await pane()).findByRole("table", { name: "Schedules" });
 
-/** The grid's column headings. */
+/** The timeline's column headings. */
 async function columns() {
-  return within(await grid())
+  return within(await timeline())
     .getAllByRole("columnheader")
     .map((heading) => heading.textContent);
 }
 
-/** The grid's rows, below its headings. */
+/** The timeline's Schedule rows, below its headings and month headings. */
 async function rows() {
-  return within(await grid())
+  return within(await timeline())
     .getAllByRole("row")
-    .slice(1);
+    .filter((row) => row.querySelector("[data-pay-period]"));
 }
 
 /** The Pay period each row is for. */
 async function periods() {
   return (await rows()).map(
-    (row) => row.querySelector("[data-pay-period]")!.textContent,
+    (row) => row.querySelector("[data-pay-period] [data-label]")!.textContent,
+  );
+}
+
+/**
+ * The timeline as it reads: each month's heading, then each of its rows'
+ * Pay date, Cycle, Pay period and Milestones.
+ */
+async function timelineText() {
+  return within(await timeline())
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) =>
+      row.hasAttribute("data-month")
+        ? row.textContent
+        : [
+            row.querySelector("[data-pay-on]")!.textContent,
+            row.querySelector("[data-cycle]")!.textContent,
+            row.querySelector("[data-pay-period] [data-label]")!.textContent,
+            row.querySelector("[data-milestones]")!.textContent,
+          ].join(" | "),
+    );
+}
+
+/** Turns on Periods without a schedule. */
+async function showPeriodsWithoutASchedule() {
+  fireEvent.click(
+    await within(await pane()).findByRole("switch", {
+      name: "Periods without a schedule",
+    }),
   );
 }
 
@@ -209,89 +238,158 @@ describe("/schedules/:payGroupId", () => {
     ).toBeVisible();
   });
 
-  it("grids a Monthly Pay group's periods, from this month's to next year's last, by the version's Milestones, the Pay date shaded", async () => {
-    const busy = await addBusyMonthly();
-    renderAt(`/schedules/${busy}`, data);
+  describe("its timeline", () => {
+    afterEach(async () => {
+      // A Schedule holds its Milestone set's version, which goes next.
+      await owner.deleteFrom("schedules").execute();
+    });
 
-    expect(await columns()).toEqual([
-      "Status",
-      "Chosen",
-      "Pay period",
-      "Cutoff",
-      "Pay date",
-      "Journal",
-    ]);
-    expect(
-      within(await grid()).getByRole("columnheader", { name: "Pay date" }),
-    ).toHaveAttribute("data-pay-date");
-    expect(await periods()).toEqual([
-      "Dec 2026",
-      "Jan 2027",
-      "Feb 2027",
-      "Mar 2027",
-      "Apr 2027",
-      "May 2027",
-      "Jun 2027",
-      "Jul 2027",
-      "Aug 2027",
-      "Sep 2027",
-      "Oct 2027",
-      "Nov 2027",
-      "Dec 2027",
-    ]);
-  });
-
-  it("greys every period, with no Schedule and blank dates", async () => {
-    const busy = await addBusyMonthly();
-    renderAt(`/schedules/${busy}`, data);
-
-    for (const row of await rows()) {
-      const cells = within(row).getAllByRole("cell");
-      expect(cells[0]).toHaveTextContent("No schedule");
-      expect(row).toHaveAttribute("data-status", "none");
-      expect(cells.slice(3).map((cell) => cell.textContent)).toEqual([
-        "",
-        "",
-        "",
-      ]);
+    /** Approves every Draft of the Pay group, through the data. */
+    async function approveAll(payGroupId: string) {
+      const ids = (await data.listSchedules(payGroupId)).flatMap(({ draft }) =>
+        draft ? [draft.id] : [],
+      );
+      const approved = await data.approveSchedules(payGroupId, ids);
+      if (!approved.ok) throw new Error(approved.failure);
     }
-  });
 
-  it("grids a Weekly Pay group's periods, counted from its Period start, from this week's to the last starting next year", async () => {
-    renderAt(`/schedules/${recipherWeekly}`, data);
+    it("has a column each for the status, choosing, Pay date, Cycle, Schedule and Milestones", async () => {
+      const busy = await addBusyMonthly();
+      renderAt(`/schedules/${busy}`, data);
 
-    expect(await columns()).toEqual([
-      "Status",
-      "Chosen",
-      "Pay period",
-      "Timesheet cutoff",
-      "Payroll run",
-      "Approval",
-      "Funding",
-      "Pay date",
-      "Payslips issued",
-    ]);
-    const shown = await periods();
-    expect(shown).toHaveLength(56);
-    expect(shown.slice(0, 3)).toEqual([
-      "7–13 Dec 2026",
-      "14–20 Dec 2026",
-      "21–27 Dec 2026",
-    ]);
-    expect(shown.slice(-2)).toEqual([
-      "20–26 Dec 2027",
-      "27 Dec 2027 – 2 Jan 2028",
-    ]);
-  });
+      expect(await columns()).toEqual([
+        "Status",
+        "Chosen",
+        "Pay date",
+        "Cycle",
+        "Schedule",
+        "Milestones",
+      ]);
+    });
 
-  it("starts at the period containing today in UTC", async () => {
-    // Still 31 December in New York.
-    vi.setSystemTime(new Date("2027-01-01T04:30:00Z"));
-    renderAt(`/schedules/${acmeMonthly}`, data);
+    it("has a Cycles strip with the Regular cycle's chip, in its swatch", async () => {
+      const busy = await addBusyMonthly();
+      renderAt(`/schedules/${busy}`, data);
 
-    const shown = await periods();
-    expect(shown[0]).toBe("Jan 2027");
-    expect(shown.at(-1)).toBe("Dec 2028");
+      const strip = await within(await pane()).findByRole("list", {
+        name: "Cycles",
+      });
+      const chips = within(strip).getAllByRole("listitem");
+      expect(chips.map((chip) => chip.textContent)).toEqual(["Regular"]);
+      expect(chips[0]!.querySelector("[aria-hidden]")).toHaveClass(
+        "bg-indigo-600",
+      );
+    });
+
+    it("lists each Schedule by its Pay date, grouped by the Pay date's month, its Milestones a chain", async () => {
+      // Paid 5 days after the period ends, so each period's Pay date is
+      // in the month after it. Dec 2026 goes Live; Jan 2027 is a Draft.
+      const { payGroupId } = await addSchedulablePayGroup(owner, data, "EE");
+      await owner
+        .updateTable("payGroups")
+        .set({ ruleKind: "days-after-end", ruleDays: 5 })
+        .where("id", "=", payGroupId)
+        .execute();
+      await holdCountryYears(owner, "EE", { 2026: {}, 2027: {} });
+      await data.generateSchedules(payGroupId, {
+        from: "2026-12-01",
+        to: "2026-12-01",
+      });
+      await approveAll(payGroupId);
+      await data.generateSchedules(payGroupId, {
+        from: "2027-01-01",
+        to: "2027-01-01",
+      });
+
+      renderAt(`/schedules/${payGroupId}`, data);
+
+      expect(await timelineText()).toEqual([
+        "January 2027",
+        "Tue 5 Jan | Regular | Dec 2026 | Funding Fri 1 Jan→Pay date Tue 5 Jan",
+        "February 2027",
+        "Fri 5 Feb | Regular | Jan 2027 | Funding Wed 3 Feb→Pay date Fri 5 Feb",
+      ]);
+      const [december, january] = await rows();
+      expect(december).toHaveAttribute("data-status", "live");
+      expect(january).toHaveAttribute("data-status", "draft");
+    });
+
+    it("leaves out the periods without a schedule until Periods without a schedule is on, then lists them by their last day, blank", async () => {
+      const { payGroupId } = await addSchedulablePayGroup(owner, data, "LV");
+      await holdCountryYears(owner, "LV", { 2026: {}, 2027: {} });
+      await data.generateSchedules(payGroupId, {
+        from: "2026-12-01",
+        to: "2026-12-01",
+      });
+
+      renderAt(`/schedules/${payGroupId}`, data);
+
+      expect(await periods()).toEqual(["Dec 2026"]);
+      expect(
+        within(await pane()).getByRole("switch", {
+          name: "Periods without a schedule",
+        }),
+      ).not.toBeChecked();
+
+      await showPeriodsWithoutASchedule();
+
+      expect(await periods()).toEqual([
+        "Dec 2026",
+        "Jan 2027",
+        "Feb 2027",
+        "Mar 2027",
+        "Apr 2027",
+        "May 2027",
+        "Jun 2027",
+        "Jul 2027",
+        "Aug 2027",
+        "Sep 2027",
+        "Oct 2027",
+        "Nov 2027",
+        "Dec 2027",
+      ]);
+      expect((await timelineText()).slice(0, 6)).toEqual([
+        "December 2026",
+        "Thu 31 Dec | Regular | Dec 2026 | Funding Tue 29 Dec→Pay date Thu 31 Dec",
+        "January 2027",
+        " | Regular | Jan 2027 | ",
+        "February 2027",
+        " | Regular | Feb 2027 | ",
+      ]);
+      const [, january] = await rows();
+      expect(january).toHaveAttribute("data-status", "none");
+      expect(within(january!).getAllByRole("cell")[0]).toHaveTextContent(
+        "No schedule",
+      );
+    });
+
+    it("lists a Weekly Pay group's periods, counted from its Period start, from this week's to the last starting next year", async () => {
+      renderAt(`/schedules/${recipherWeekly}`, data);
+      await showPeriodsWithoutASchedule();
+
+      const shown = await periods();
+      expect(shown).toHaveLength(56);
+      expect(shown.slice(0, 3)).toEqual([
+        "7–13 Dec 2026",
+        "14–20 Dec 2026",
+        "21–27 Dec 2026",
+      ]);
+      expect(shown.slice(-2)).toEqual([
+        "20–26 Dec 2027",
+        "27 Dec 2027 – 2 Jan 2028",
+      ]);
+    });
+
+    it("starts at the period containing today in UTC", async () => {
+      // Still 31 December in New York.
+      vi.setSystemTime(new Date("2027-01-01T04:30:00Z"));
+      renderAt(`/schedules/${acmeMonthly}`, data);
+      await showPeriodsWithoutASchedule();
+
+      const shown = await periods();
+      expect(shown[0]).toBe("Jan 2027");
+      expect(shown.at(-1)).toBe("Dec 2028");
+    });
   });
 
   it.each(["01KJ4M8Z2B3W5Q6R7T8V9PG999", "not-an-id"])(
@@ -478,10 +576,11 @@ describe("an Archived Pay group's page", () => {
   /** Expects the page read-only: Live still shown, nothing to act on. */
   async function expectReadOnly(why: string) {
     expect(await within(await pane()).findByText(why)).toBeVisible();
+    await showPeriodsWithoutASchedule();
     const [december, january] = await rows();
     expect(december).toHaveAttribute("data-status", "live");
     expect(january).toHaveAttribute("data-status", "none");
-    expect(within(await grid()).queryAllByRole("checkbox")).toEqual([]);
+    expect(within(await timeline()).queryAllByRole("checkbox")).toEqual([]);
     for (const action of [/Generate/, /Approve/, /Discard/]) {
       expect(within(await pane()).queryByRole("link", { name: action })).toBe(
         null,

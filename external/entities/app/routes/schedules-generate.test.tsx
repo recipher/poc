@@ -72,12 +72,15 @@ async function options(label: string) {
   return offered;
 }
 
-/** The Schedules grid's rows, below its headings. */
+/** The Schedules timeline's rows, below its headings and months'. */
 async function rows() {
   const grid = await within(await pane()).findByRole("table", {
     name: "Schedules",
   });
-  return within(grid).getAllByRole("row").slice(1);
+  return within(grid)
+    .getAllByRole("row")
+    .slice(1)
+    .filter((row) => !row.hasAttribute("data-month"));
 }
 
 describe("/schedules/:payGroupId/generate", () => {
@@ -196,6 +199,9 @@ describe("/schedules/:payGroupId/generate", () => {
     ).toEqual(["Dec 2026 · New · Draft", "Jan 2027 · New · Draft"]);
 
     fireEvent.click(within(result).getByRole("link", { name: "View" }));
+    fireEvent.click(
+      await screen.findByRole("switch", { name: "Periods without a schedule" }),
+    );
 
     const [december, january, february] = await rows();
     expect(location()).toBe(`/schedules/${payGroupId}?q=payroll`);
@@ -208,13 +214,23 @@ describe("/schedules/:payGroupId/generate", () => {
         .getAllByRole("cell")
         .slice(2)
         .map((cell) => cell.textContent),
-    ).toEqual(["Dec 2026New", "Mon 28 Dec", "Wed 30 Dec"]);
+    ).toEqual([
+      "Wed 30 Dec",
+      "Regular",
+      "Dec 2026New",
+      "Funding Mon 28 Dec→Pay date Wed 30 Dec",
+    ]);
     expect(
       within(january!)
         .getAllByRole("cell")
         .slice(2)
         .map((cell) => cell.textContent),
-    ).toEqual(["Jan 2027New", "Wed 27 Jan", "Fri 29 Jan"]);
+    ).toEqual([
+      "Fri 29 Jan",
+      "Regular",
+      "Jan 2027New",
+      "Funding Wed 27 Jan→Pay date Fri 29 Jan",
+    ]);
     expect(february).toHaveAttribute("data-status", "none");
   });
 
