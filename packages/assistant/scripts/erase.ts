@@ -49,7 +49,7 @@ try {
         `Erased ${userSub} from ${table}:`,
         `- ${erased.conversations} of their Conversations, with everything in them`,
         `- ${erased.dailyLimitCounters} of their Daily limit counters`,
-        `- ${erased.impersonatorMessages} messages they sent as an Impersonator, in ${erased.impersonatedConversations} other Users’ Conversations, with ${erased.impersonatorReplies} replies and ${erased.impersonatorToolCalls} tool calls`,
+        `- ${erased.impersonatorMessages} messages they sent as an Impersonator, in ${erased.impersonatedConversations} other Users’ Conversations, with ${erased.impersonatorReplies} replies, ${erased.impersonatorToolCalls} tool calls and ${erased.impersonatorProposals} Proposals`,
         `- ${erased.emptiedConversations} of those Conversations whole, as nothing else was in them`,
       ].join("\n"),
     );

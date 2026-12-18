@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef } from "react";
 
 import { worthTryingAgain } from "../index.ts";
 import { appNames, didntAnswer, lookingIn } from "./app-names.ts";
+import { ProposalCard } from "./proposal-card.tsx";
 import { loadMarkdown, ReplyText } from "./reply-text.tsx";
 import type { PanelMessage } from "./use-conversation.ts";
 
@@ -30,17 +31,21 @@ import type { PanelMessage } from "./use-conversation.ts";
  * last one Try again (`onTryAgain`, unless a reply is running). A finished
  * reply whose App didn't answer has an alert too, while it's the last:
  * "Time didn't answer.", with Try again, or "Time is down for
- * maintenance.", with none when that's the only cause. With no
+ * maintenance.", with none when that's the only cause. A reply that made
+ * a Proposal has its card under it (`ProposalCard`), whose Cancel is
+ * `onCancelProposal`. With no
  * messages it says what the Assistant is, unless they're `loading`.
  */
 export function Transcript({
   messages,
   loading = false,
   onTryAgain,
+  onCancelProposal,
 }: {
   messages: PanelMessage[];
   loading?: boolean;
   onTryAgain?: (replyKey: string) => void;
+  onCancelProposal: (proposalId: string) => void;
 }) {
   const scroller = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLOListElement>(null);
@@ -103,6 +108,7 @@ export function Transcript({
                     ? () => onTryAgain(message.key)
                     : undefined
                 }
+                onCancelProposal={onCancelProposal}
               />
             </li>
           ),
@@ -117,14 +123,16 @@ function toBottom(scroller: HTMLElement | null) {
 }
 
 function Reply({
-  message: { text, status, lookup, apps, unanswered, cutOff },
+  message: { text, status, lookup, apps, unanswered, cutOff, proposal },
   last,
   onTryAgain,
+  onCancelProposal,
 }: {
   message: PanelMessage & { role: "assistant" };
   /** Whether it's the Conversation's last message. */
   last: boolean;
   onTryAgain: (() => void) | undefined;
+  onCancelProposal: (proposalId: string) => void;
 }) {
   const failed = status === "failed" || status === "timed out";
   // The Apps that didn't answer a reply that otherwise finished.
@@ -132,14 +140,26 @@ function Reply({
     status === "complete" && last && unanswered && unanswered.length > 0
       ? unanswered
       : undefined;
+  const card = proposal && (
+    <ProposalCard
+      proposal={proposal}
+      ended={status !== "waiting" && status !== "streaming"}
+      onCancel={() => onCancelProposal(proposal.id)}
+    />
+  );
   if (status === "waiting") {
-    return lookup ? (
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <Thinking />
-        <span data-testid="lookup">{lookingIn(lookup)}</span>
-      </div>
-    ) : (
-      <Thinking />
+    return (
+      <>
+        {lookup ? (
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Thinking />
+            <span data-testid="lookup">{lookingIn(lookup)}</span>
+          </div>
+        ) : (
+          <Thinking />
+        )}
+        {card}
+      </>
     );
   }
   if (status === "in flight") {
@@ -179,6 +199,7 @@ function Reply({
       {status === "stopped" && (
         <span className="text-xs text-muted-foreground">Stopped</span>
       )}
+      {card}
       {(failed || silent) && (
         <div
           role="alert"

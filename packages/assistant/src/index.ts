@@ -20,6 +20,7 @@ export const assistantPaths = {
   stop: "/assistant/replies/stop",
   conversation: (id: string) =>
     `/assistant/conversations/${encodeURIComponent(id)}`,
+  cancelProposal: "/assistant/proposals/cancel",
 } as const;
 
 /** The most characters a User's message may have. */
@@ -62,6 +63,45 @@ export interface UnansweredApp {
  */
 export const worthTryingAgain = (unanswered: readonly UnansweredApp[]) =>
   unanswered.some(({ maintenance }) => !maintenance);
+
+/**
+ * How many minutes a Proposal waits to be confirmed, from when it was
+ * made: the server holds it to them.
+ */
+export const proposalMinutes = 30;
+
+/**
+ * A Proposal as the panel shows it, on a card under the reply that made
+ * it: never its input or fingerprint.
+ *
+ * `to confirm` while it waits: in the Session that made it, for
+ * `proposalMinutes`, while its reply, which ended `complete`, is the
+ * Conversation's last message. `cancelled` once the User cancelled it.
+ * `out of date` otherwise, and `why`: `replaced` by a later message, or
+ * `never confirmed` before it stopped waiting.
+ */
+export interface Proposal {
+  id: string;
+  /** The Tool's App, by slug. */
+  app: string;
+  /** What the Tool does, as the App's heading: "Request Leave". */
+  action: string;
+  /** Everything it would do, in the App's words. */
+  summary: string;
+  state: "to confirm" | "cancelled" | "out of date";
+  why?: "replaced" | "never confirmed";
+}
+
+/** What the panel posts to `POST /assistant/proposals/cancel`. */
+export interface CancelProposalRequest {
+  conversationId: string;
+  proposalId: string;
+}
+
+/** What `POST /assistant/proposals/cancel` answers: the Proposal as it is now. */
+export interface ProposalAnswer {
+  proposal: Proposal;
+}
 
 /** What the panel posts to `POST /assistant/replies`. */
 export interface ReplyRequest extends Where {
@@ -140,7 +180,7 @@ export interface ConversationList {
 /**
  * A message as `GET /assistant/conversations/:id` returns it: what the
  * panel shows, and never the Impersonator, the model, the usage or
- * anything of a reply's tool calls but their Apps.
+ * anything of a reply's tool calls but their Apps and its Proposal.
  */
 export type ConversationMessage =
   | ({ id: string; role: "user"; text: string; created: string } & Where)
@@ -156,6 +196,8 @@ export type ConversationMessage =
       unanswered?: UnansweredApp[];
       /** Set when it ran out of length, so isn't finished. */
       cutOff?: true;
+      /** The Proposal it made, if it made one, as it stands now. */
+      proposal?: Proposal;
     };
 
 /**

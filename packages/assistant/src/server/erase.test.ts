@@ -3,7 +3,12 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { localTable } from "../testing/index.ts";
 import { eraseUser, isAuth0Sub } from "./erase.ts";
 import { withoutReplaced } from "./replaced.ts";
-import type { AssistantMessage, StoredToolCall, UserMessage } from "./store.ts";
+import type {
+  AssistantMessage,
+  StoredProposal,
+  StoredToolCall,
+  UserMessage,
+} from "./store.ts";
 
 const { store, client, tableName, ready } = localTable();
 beforeAll(() => ready);
@@ -73,6 +78,29 @@ async function toolCalls(
     };
     await store.addToolCall(conversationId, call);
   }
+}
+
+/** Keeps a Proposal of the reply `replyId` in the Conversation, made by `impersonatorSub` if given. */
+async function proposed(
+  conversationId: string,
+  replyId: string,
+  impersonatorSub?: string,
+) {
+  const proposal: StoredProposal = {
+    id: nextId(),
+    replyId,
+    app: "time",
+    tool: "request_leave",
+    action: "Request Leave",
+    input: { days: 2 },
+    summary: "Annual leave, 2 days",
+    fingerprint: "annual:2",
+    state: "to confirm",
+    sid: "sid-1",
+    ...(impersonatorSub && { impersonatorSub }),
+    created,
+  };
+  await store.addProposal(conversationId, proposal);
 }
 
 /** A reply `text` in `owner`'s Conversation, with `calls` tool calls; its id. */
@@ -180,6 +208,46 @@ describe("erasing a User", () => {
     expect(await store.findConversation(bob, id)).toMatchObject({
       title: "Who is on leave?",
     });
+  });
+
+  it("deletes the Proposal on a reply to their message, and leaves the User's own", async () => {
+    const ivy = "auth0|ivy-proposal";
+    const bob = "auth0|bob-proposal";
+    const id = await conversation(bob);
+    await said(bob, id, "Two days off, please");
+    const bobsReply = await replied(bob, id, "A card is waiting.");
+    await proposed(id, bobsReply);
+    await said(bob, id, "Make it three", ivy);
+    const ivysReply = await replied(bob, id, "A card is waiting.", {
+      calls: 1,
+    });
+    await proposed(id, ivysReply, ivy);
+
+    expect(await erase(ivy)).toMatchObject({
+      impersonatorMessages: 1,
+      impersonatorReplies: 1,
+      impersonatorToolCalls: 1,
+      impersonatorProposals: 1,
+    });
+
+    expect(await store.proposals(id)).toEqual([
+      expect.objectContaining({ replyId: bobsReply }),
+    ]);
+    expect(await erase(ivy)).toMatchObject({
+      impersonatedConversations: 0,
+      impersonatorProposals: 0,
+    });
+  });
+
+  it("deletes the Proposals in the Conversations they own", async () => {
+    const erin = "auth0|erin-proposal";
+    const id = await conversation(erin);
+    await said(erin, id, "Two days off, please");
+    await proposed(id, await replied(erin, id, "A card is waiting."));
+
+    await erase(erin);
+
+    expect(await store.proposals(id)).toEqual([]);
   });
 
   it("deletes every reply to their message, when it was tried again", async () => {
@@ -343,6 +411,7 @@ describe("erasing a User", () => {
       impersonatorMessages: 0,
       impersonatorReplies: 0,
       impersonatorToolCalls: 0,
+      impersonatorProposals: 0,
       impersonatedConversations: 0,
       emptiedConversations: 0,
     });

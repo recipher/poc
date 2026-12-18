@@ -1,10 +1,12 @@
 import { getImpersonation, getUser } from "@poc/auth/react-router.server";
+import { proposalSession, shownProposal } from "./proposals.ts";
 import type { RouterContextProvider } from "react-router";
 
 import type {
   ConversationDetail,
   ConversationList,
   ConversationMessage,
+  Proposal,
   Refusal,
 } from "../index.ts";
 import { type Navigation, storedLinks } from "./links.ts";
@@ -76,7 +78,8 @@ export function conversationsLoader({
  * Conversation `id`, its messages oldest first (but for a reply Try again
  * has taken the place of), whether a reply is in
  * flight for it, and whether it's reached the Conversation cap, as a
- * `ConversationDetail`, with the links its replies may show
+ * `ConversationDetail`, each reply with the Proposal it made as it stands
+ * for this Session now (`shownProposal`), with the links its replies may show
  * (`allowedLinks`), worked out from what's stored and the User's navigation
  * now. Another User's Conversation, or a missing one, is a
  * 404.
@@ -98,8 +101,9 @@ export function conversationLoader({
         status: 404,
       });
     }
-    const [messages, replying, apps] = await Promise.all([
+    const [messages, proposals, replying, apps] = await Promise.all([
       store.messages(conversation.id),
+      store.proposals(conversation.id),
       store.replying(userSub, now()),
       // Without the navigation, the Conversation still loads, with no links.
       navigation(context).catch((error: unknown): readonly string[] => {
@@ -110,7 +114,20 @@ export function conversationLoader({
     return Response.json({
       id: conversation.id,
       title: conversation.title,
-      messages: withoutReplaced(messages).map(shown),
+      messages: withoutReplaced(messages).map((message) => {
+        const proposal = proposals.find(
+          ({ replyId }) => replyId === message.id,
+        );
+        return shown(
+          message,
+          proposal &&
+            shownProposal(proposal, {
+              now: now(),
+              session: proposalSession(context),
+              messages,
+            }),
+        );
+      }),
       links: await storedLinks(store, conversation.id, apps, messages),
       replying: replying?.conversationId === conversation.id,
       full: isFull(messages, conversationCap),
@@ -168,7 +185,7 @@ export function conversationAction({
   };
 }
 
-function shown(message: Message): ConversationMessage {
+function shown(message: Message, proposal?: Proposal): ConversationMessage {
   const { id, text, created } = message;
   if (message.role === "user") {
     const { app, location, pageTitle } = message;
@@ -184,5 +201,6 @@ function shown(message: Message): ConversationMessage {
     ...(apps && { apps }),
     ...(unanswered && { unanswered }),
     ...(cutOff && { cutOff }),
+    ...(proposal && { proposal }),
   };
 }

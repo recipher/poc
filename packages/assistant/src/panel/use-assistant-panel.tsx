@@ -11,6 +11,7 @@ import { lookingIn } from "./app-names.ts";
 import { AssistantPanel } from "./assistant-panel.tsx";
 import { BridgedShellUrl } from "./bridged-shell-url.ts";
 import { Pill } from "./pill.tsx";
+import { proposalHeading } from "./proposal-card.tsx";
 import {
   forgetAssistant,
   readStoredPanel,
@@ -58,9 +59,11 @@ export function useAssistantPanel(
     conversation,
     replying,
     looking,
+    waiting,
     refusal,
     send,
     stop,
+    cancelProposal,
     tryAgain,
     open: openConversation,
     startNew,
@@ -128,6 +131,7 @@ export function useAssistantPanel(
             onSend={(text) => send(text, read())}
             onStop={() => void stop()}
             onTryAgain={(replyKey) => void tryAgain(replyKey)}
+            onCancelProposal={(proposalId) => void cancelProposal(proposalId)}
             onOpen={({ id, title }) => void openConversation(id, title)}
             onNew={startNew}
             onDelete={async (id) => {
@@ -139,15 +143,21 @@ export function useAssistantPanel(
             onClose={() => setShown("closed")}
           />
           {/* The one polite live region: outside the panel, which is hidden
-              while minimised, so a lookup is announced then too. */}
+              while minimised, so a lookup or a Proposal is announced then
+              too. */}
           <p aria-live="polite" className="sr-only">
-            {replying && looking ? lookingIn(looking) : ""}
+            {replying && looking
+              ? lookingIn(looking)
+              : waiting
+                ? `The Assistant asks you to confirm: ${proposalHeading(waiting)}. ${waiting.summary}. Nothing happens until you confirm.`
+                : ""}
           </p>
           {shown === "minimised" && (
             <Pill
               title={conversation.title}
               replying={replying}
               looking={looking}
+              waiting={waiting}
               onRestore={() => setShown("open")}
             />
           )}

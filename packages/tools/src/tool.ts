@@ -81,7 +81,7 @@ export interface ReadingTool<
   Output = unknown,
 > extends ToolBase<Input, Output> {
   kind: "reads";
-  run(input: Input, context: Context): Promise<Output | ToolRefusal>;
+  run(input: Input, context: Context): Promise<NoInfer<Output> | ToolRefusal>;
 }
 
 /**
@@ -107,7 +107,7 @@ export interface ActingTool<
     context: Context,
   ): Promise<Pick<Proposed, "summary" | "fingerprint"> | ToolRefusal>;
   /** Does it, and returns its result. */
-  do(input: Input, context: Context): Promise<Output | ToolRefusal>;
+  do(input: Input, context: Context): Promise<NoInfer<Output> | ToolRefusal>;
 }
 
 /** A Tool: one that reads, or one that acts. */

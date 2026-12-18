@@ -2,7 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import {
   assistantPaths,
+  type CancelProposalRequest,
   type ConversationDetail,
+  type Proposal,
+  type ProposalAnswer,
   type Refusal,
   type RefusalError,
   type ReplyRequest,
@@ -39,6 +42,8 @@ export type PanelMessage =
       unanswered?: UnansweredApp[];
       /** Set on a finished reply that ran out of length. */
       cutOff?: true;
+      /** The Proposal the reply made, for its card. */
+      proposal?: Proposal;
     };
 
 export interface PanelConversation {
@@ -65,7 +70,9 @@ const empty: PanelConversation = { messages: [] };
  * ends as `stopped`; `tryAgain` replies afresh, in place, to the message
  * before a failed or timed-out reply, or one whose App didn't answer. `open` shows an earlier Conversation
  * to carry on, and `startNew` clears the panel for a new one. `remove`
- * deletes a Conversation.
+ * deletes a Conversation. A reply's Proposal shows on its card, to confirm
+ * until `cancelProposal` cancels it, another message is sent, or its reply
+ * ends other than `complete`.
  *
  * A Conversation opened while its reply is in flight (after a full page
  * load, say) shows "Replying…", and is fetched again every 2 s until the
@@ -150,6 +157,8 @@ export function useConversation() {
             setConversation((shown) => ({ ...shown, links: event.links }));
           } else if (event.type === "lookup") {
             update((reply) => ({ ...reply, lookup: event.apps }));
+          } else if (event.type === "proposal") {
+            update((reply) => ({ ...reply, proposal: event.proposal }));
           } else if (event.type === "text") {
             update((reply) => ({
               ...reply,
@@ -163,6 +172,10 @@ export function useConversation() {
               ...reply,
               status: event.reason,
               lookup: undefined,
+              // One counts only if its reply ended `complete`.
+              ...(event.reason !== "complete" && {
+                proposal: outOfDate(reply.proposal, "never confirmed"),
+              }),
               ...(event.apps && { apps: event.apps }),
               ...(event.unanswered && { unanswered: event.unanswered }),
               ...(event.cutOff && { cutOff: true as const }),
@@ -177,6 +190,7 @@ export function useConversation() {
             ...reply,
             status: "failed",
             lookup: undefined,
+            proposal: outOfDate(reply.proposal, "never confirmed"),
           }));
         }
         setStreaming(false);
@@ -208,10 +222,20 @@ export function useConversation() {
       // loaded with an opened Conversation.
       const userKey = `sent-${++keys.current}`;
       const replyKey = `sent-${++keys.current}`;
+      // Until the server says otherwise: a refused send is taken back.
+      const before = conversation.messages;
       setConversation((shown) => ({
         ...shown,
         messages: [
-          ...shown.messages,
+          // A card that waited is replaced by this message.
+          ...shown.messages.map((message) =>
+            message.role === "assistant" && message.proposal
+              ? {
+                  ...message,
+                  proposal: outOfDate(message.proposal, "replaced"),
+                }
+              : message,
+          ),
           { key: userKey, role: "user", text, where },
           { key: replyKey, role: "assistant", text: "", status: "waiting" },
         ],
@@ -229,17 +253,13 @@ export function useConversation() {
         return false;
       }
       if (refused) {
-        // Nothing was saved: take back the message and its reply.
-        setConversation((shown) => ({
-          ...shown,
-          messages: shown.messages.filter(
-            (message) => message.key !== userKey && message.key !== replyKey,
-          ),
-        }));
+        // Nothing was saved: take back the message and its reply, and any
+        // card it replaced waits again.
+        setConversation((shown) => ({ ...shown, messages: before }));
       }
       return refused === undefined;
     },
-    [reply, startNew],
+    [conversation, reply, startNew],
   );
 
   /**
@@ -283,6 +303,37 @@ export function useConversation() {
     },
     [conversation, reply, startNew],
   );
+
+  /**
+   * Cancels the Conversation's Proposal `proposalId`, and shows it as the
+   * server then has it. Nothing changes if the server can't be reached.
+   */
+  const cancelProposal = useCallback(async (proposalId: string) => {
+    const conversationId = id.current;
+    if (!conversationId) return;
+    try {
+      const response = await fetch(assistantPaths.cancelProposal, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          conversationId,
+          proposalId,
+        } satisfies CancelProposalRequest),
+      });
+      if (!response.ok) throw new Error(`${response.status}`);
+      const { proposal } = (await response.json()) as ProposalAnswer;
+      setConversation((shown) => ({
+        ...shown,
+        messages: shown.messages.map((message) =>
+          message.role === "assistant" && message.proposal?.id === proposal.id
+            ? { ...message, proposal }
+            : message,
+        ),
+      }));
+    } catch (error) {
+      console.warn("The Assistant's Proposal wasn't cancelled:", error);
+    }
+  }, []);
 
   const stop = useCallback(async () => {
     try {
@@ -387,9 +438,15 @@ export function useConversation() {
     replying,
     /** The Apps the reply in flight is looking in right now, if any. */
     looking: last?.role === "assistant" ? last.lookup : undefined,
+    /** The Proposal waiting to be confirmed, if one is. */
+    waiting:
+      last?.role === "assistant" && last.proposal?.state === "to confirm"
+        ? last.proposal
+        : undefined,
     refusal,
     send,
     stop,
+    cancelProposal,
     tryAgain,
     open,
     startNew,
@@ -423,9 +480,20 @@ function fromDetail({ id, title, messages, links }: ConversationDetail) {
             ...(message.apps && { apps: message.apps }),
             ...(message.unanswered && { unanswered: message.unanswered }),
             ...(message.cutOff && { cutOff: true as const }),
+            ...(message.proposal && { proposal: message.proposal }),
           },
     ),
   } satisfies PanelConversation;
+}
+
+/** `proposal`, out of date for `why` if it was still to confirm. */
+function outOfDate(
+  proposal: Proposal | undefined,
+  why: NonNullable<Proposal["why"]>,
+): Proposal | undefined {
+  return proposal?.state === "to confirm"
+    ? { ...proposal, state: "out of date", why }
+    : proposal;
 }
 
 /** `conversation`, with a reply in flight after its last message. */

@@ -112,11 +112,49 @@ export interface StoredToolCall {
   /**
    * What it came to: the Tool's result, its refusal, or, where the App
    * gave neither, the kind of non-answer (`@poc/tools/client`'s
-   * `NotAnswered`).
+   * `NotAnswered`). For a Tool that acts, the id of the Proposal it made.
    */
-  answer: { result: unknown } | { refusal: Refusal } | { unanswered: string };
+  answer:
+    | { result: unknown }
+    | { refusal: Refusal }
+    | { unanswered: string }
+    | { proposal: string };
   /** When it was fetched, ISO 8601. */
   fetched: string;
+}
+
+/**
+ * A Proposal as it's kept, in its Conversation's partition and deleted
+ * with it: what a Tool that acts said it would do, which nothing does
+ * until the User confirms. Never sent to the panel whole.
+ */
+export interface StoredProposal {
+  /** A ULID: also the id of the tool call that made it. */
+  id: string;
+  /** The reply that made it: that reply's message id. */
+  replyId: string;
+  /** The Tool's App, by slug, and its name within that App. */
+  app: string;
+  tool: string;
+  /** The App's heading for what the Tool does. */
+  action: string;
+  /** The exact input the model gave, which is what would be done. */
+  input: unknown;
+  /** The App's summary of what it would do, and its fingerprint of it. */
+  summary: string;
+  fingerprint: string;
+  /**
+   * `to confirm` until the User cancels it or sends another message. A
+   * Proposal still `to confirm` may have stopped waiting all the same
+   * (`proposals.ts`' `shownProposal`).
+   */
+  state: "to confirm" | "cancelled" | "out of date";
+  /** The Session it was made in, the only one it waits in: none, none. */
+  sid?: string;
+  /** The Impersonator's `sub`, when made during an Impersonation. */
+  impersonatorSub?: string;
+  /** When it was made, ISO 8601. */
+  created: string;
 }
 
 export type Message = UserMessage | AssistantMessage;
@@ -184,6 +222,19 @@ export interface ConversationStore {
   addToolCall(conversationId: string, call: StoredToolCall): Promise<void>;
   /** A Conversation's tool calls, of every reply, oldest first. */
   toolCalls(conversationId: string): Promise<StoredToolCall[]>;
+  /** Keeps `proposal` in the Conversation `conversationId`'s partition. */
+  addProposal(conversationId: string, proposal: StoredProposal): Promise<void>;
+  /** A Conversation's Proposals, of every reply, oldest first. */
+  proposals(conversationId: string): Promise<StoredProposal[]>;
+  /**
+   * Moves the Conversation's Proposal `id` from `to confirm` to `state`:
+   * false if it wasn't `to confirm`, when nothing changes.
+   */
+  endProposal(
+    conversationId: string,
+    id: string,
+    state: Exclude<StoredProposal["state"], "to confirm">,
+  ): Promise<boolean>;
   /** What `userSub` has spent on UTC `day` (`YYYY-MM-DD`), in dollars. */
   dailySpend(userSub: string, day: string): Promise<number>;
   /**
@@ -215,14 +266,16 @@ export interface ConversationStore {
 
 /**
  * What each kind of key begins with, before the id it's made from: a
- * User's partition, and the `sk` of a Conversation, a message, a tool call
- * and a Daily limit counter. A Conversation's partition is its `sk`.
+ * User's partition, and the `sk` of a Conversation, a message, a tool
+ * call, a Proposal and a Daily limit counter. A Conversation's partition is
+ * its `sk`.
  */
 export const keyPrefixes = {
   user: "USER#",
   conversation: "CONV#",
   message: "MSG#",
   toolCall: "TOOL#",
+  proposal: "PROPOSAL#",
   day: "DAY#",
 } as const;
 
@@ -230,6 +283,7 @@ export const userKey = (userSub: string) => `${keyPrefixes.user}${userSub}`;
 const conversationKey = (id: string) => `${keyPrefixes.conversation}${id}`;
 const messageKey = (id: string) => `${keyPrefixes.message}${id}`;
 const toolCallKey = (id: string) => `${keyPrefixes.toolCall}${id}`;
+const proposalKey = (id: string) => `${keyPrefixes.proposal}${id}`;
 const dayKey = (day: string) => `${keyPrefixes.day}${day}`;
 const replyingKey = "REPLYING";
 
@@ -296,8 +350,8 @@ export async function deleteKeys(
 }
 
 /**
- * Deletes everything in the partition `pk`, as a Conversation's messages
- * and tool calls are in its own, a page at a time. `remove` deletes a
+ * Deletes everything in the partition `pk`, as a Conversation's messages,
+ * tool calls and Proposals are in its own, a page at a time. `remove` deletes a
  * page's keys: in batches, unless the caller may only delete one by one.
  */
 export async function deletePartition(
@@ -431,7 +485,8 @@ export function dynamoConversationStore(
           Key: { pk: s(userKey(userSub)), sk: s(conversationKey(id)) },
         }),
       );
-      // Then everything in its partition: its messages and tool calls.
+      // Then everything in its partition: its messages, tool calls and
+      // Proposals.
       await deletePartition(client, tableName, conversationKey(id));
     },
 
@@ -519,6 +574,62 @@ export function dynamoConversationStore(
         start = LastEvaluatedKey;
       } while (start);
       return calls;
+    },
+
+    async addProposal(conversationId, proposal) {
+      await client.send(
+        new PutItemCommand({
+          TableName: tableName,
+          Item: {
+            pk: s(conversationKey(conversationId)),
+            sk: s(proposalKey(proposal.id)),
+            ...proposalItem(proposal),
+          },
+        }),
+      );
+    },
+
+    async proposals(conversationId) {
+      const proposals: StoredProposal[] = [];
+      let start: Item | undefined;
+      do {
+        const { Items = [], LastEvaluatedKey } = await client.send(
+          new QueryCommand({
+            TableName: tableName,
+            KeyConditionExpression: "pk = :pk AND begins_with(sk, :proposal)",
+            ExpressionAttributeValues: {
+              ":pk": s(conversationKey(conversationId)),
+              ":proposal": s(keyPrefixes.proposal),
+            },
+            ConsistentRead: true,
+            ExclusiveStartKey: start,
+          }),
+        );
+        proposals.push(...Items.map(proposalFrom));
+        start = LastEvaluatedKey;
+      } while (start);
+      return proposals;
+    },
+
+    async endProposal(conversationId, id, state) {
+      return unlessConditionFails(
+        client.send(
+          new UpdateItemCommand({
+            TableName: tableName,
+            Key: {
+              pk: s(conversationKey(conversationId)),
+              sk: s(proposalKey(id)),
+            },
+            UpdateExpression: "SET #state = :state",
+            ConditionExpression: "#state = :waiting",
+            ExpressionAttributeNames: { "#state": "state" },
+            ExpressionAttributeValues: {
+              ":state": s(state),
+              ":waiting": s("to confirm" satisfies StoredProposal["state"]),
+            },
+          }),
+        ),
+      );
     },
 
     async dailySpend(userSub, day) {
@@ -741,5 +852,47 @@ function toolCallFrom(item: Item): StoredToolCall {
     input: JSON.parse(str(item, "input")) as unknown,
     answer: JSON.parse(str(item, "answer")) as StoredToolCall["answer"],
     fetched: str(item, "fetched"),
+  };
+}
+
+/**
+ * A Proposal's item: its input as JSON, whatever its shape. It carries its
+ * reply's id as `replyId`, as a tool call does, which is how erasing a User
+ * finds it (`erase.ts`).
+ */
+function proposalItem(proposal: StoredProposal): Item {
+  return {
+    replyId: s(proposal.replyId),
+    app: s(proposal.app),
+    tool: s(proposal.tool),
+    action: s(proposal.action),
+    input: s(JSON.stringify(proposal.input ?? null)),
+    summary: s(proposal.summary),
+    fingerprint: s(proposal.fingerprint),
+    state: s(proposal.state),
+    ...(proposal.sid && { sid: s(proposal.sid) }),
+    ...(proposal.impersonatorSub && {
+      impersonatorSub: s(proposal.impersonatorSub),
+    }),
+    created: s(proposal.created),
+  };
+}
+
+function proposalFrom(item: Item): StoredProposal {
+  return {
+    id: str(item, "sk").slice(keyPrefixes.proposal.length),
+    replyId: str(item, "replyId"),
+    app: str(item, "app"),
+    tool: str(item, "tool"),
+    action: str(item, "action"),
+    input: JSON.parse(str(item, "input")) as unknown,
+    summary: str(item, "summary"),
+    fingerprint: str(item, "fingerprint"),
+    state: str(item, "state") as StoredProposal["state"],
+    ...(item.sid && { sid: str(item, "sid") }),
+    ...(item.impersonatorSub && {
+      impersonatorSub: str(item, "impersonatorSub"),
+    }),
+    created: str(item, "created"),
   };
 }

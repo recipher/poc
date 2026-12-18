@@ -51,6 +51,7 @@ export function AssistantPanel({
   onSend,
   onStop,
   onTryAgain,
+  onCancelProposal,
   onOpen,
   onNew,
   onDelete,
@@ -70,6 +71,7 @@ export function AssistantPanel({
   onSend: (text: string) => Promise<boolean> | void;
   onStop: () => void;
   onTryAgain: (replyKey: string) => void;
+  onCancelProposal: (proposalId: string) => void;
   onOpen: (conversation: ConversationSummary) => void;
   onNew: () => void;
   /** Deletes Conversation `id`: whether it was. */
@@ -177,6 +179,7 @@ export function AssistantPanel({
             messages={conversation.messages}
             loading={conversation.loading}
             onTryAgain={replying ? undefined : onTryAgain}
+            onCancelProposal={onCancelProposal}
           />
         </AllowedLinks>
         <div className="shrink-0 border-t">

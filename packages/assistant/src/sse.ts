@@ -9,6 +9,8 @@
  * - `links`: the addresses the Conversation's replies may show as links
  *   (`server/links.ts`): after `conversation`, and again whenever a turn's
  *   tool calls add to them. Each list replaces the last.
+ * - `proposal`: the reply has made a Proposal, for its card: nothing has
+ *   been done.
  * - `text`: a delta of the reply's text.
  * - `end`: last, with the end reason, the Apps that answered the reply's
  *   tool calls, if any did, those that didn't answer, if any, and `cutOff`
@@ -17,7 +19,7 @@
  * A keep-alive is an SSE comment, which the parser skips.
  */
 
-import type { UnansweredApp } from "./index.ts";
+import type { Proposal, UnansweredApp } from "./index.ts";
 
 /** How a reply ended, as saved with it and sent in the stream's `end`. */
 export type EndReason = "complete" | "stopped" | "failed" | "timed out";
@@ -26,6 +28,7 @@ export type ReplyEvent =
   | { type: "conversation"; id: string; title: string }
   | { type: "lookup"; apps: string[] }
   | { type: "links"; links: string[] }
+  | { type: "proposal"; proposal: Proposal }
   | { type: "text"; text: string }
   | {
       type: "end";
@@ -76,6 +79,7 @@ const types = new Set<string>([
   "conversation",
   "lookup",
   "links",
+  "proposal",
   "text",
   "end",
 ]);
