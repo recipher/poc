@@ -6,7 +6,7 @@ The **Assistant** answers from the Apps' records through **Tools**, each one thi
 
 **A Tool is a plain object in MCP's shape**: a name, a description, input and output schemas, whether it reads or acts, and a function. It knows nothing of how it's reached, so MCP can be added later as one more route per App.
 
-**The Shell asks for the Tools at run time and has none built in.** At the start of each reply it asks every App flagged `tools: true` in `@poc/chrome`'s `apps` list, all at once, waits 3 seconds at most, and keeps each list in its server for about 5 minutes. An App that doesn't answer keeps its last known list, and one with no known list is left out of that reply. A flagged App that serves no Tools yet counts as offering none, so the flag and the App's endpoints can ship in either order.
+**The Shell asks for the Tools at run time and has none built in.** At the start of each reply it asks every App flagged `tools: true` in `@poc/chrome`'s `apps` list, all at once, waits 3 seconds at most, and keeps each list in its server for about 5 minutes. An App that doesn't answer keeps its last known list, and one with no known list is left out of that reply. A flagged App that serves no Tools counts as offering none, so the flag and the App's endpoints can ship in either order.
 
 **Every User is offered the same list**, in a fixed order, fixed for the length of a reply, each name prefixed with its App's slug (`worker_find_workers`) so no App can take another's. The Apps do the refusing: each tool endpoint asks FGA as the User. The Shell drops and logs a malformed Tool, or one whose name passes Bedrock's 64 characters with its prefix, and keeps the rest.
 

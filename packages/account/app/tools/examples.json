@@ -1,0 +1,129 @@
+{
+  "find_accounts": {
+    "brightside-homes": {
+      "total": 1,
+      "page": 1,
+      "pages": 1,
+      "accounts": [
+        {
+          "id": "01KHA4R700G65WGGBC6TEJW7C0",
+          "name": "Brightside Homes",
+          "country": "US",
+          "plan": "Team",
+          "status": "Active",
+          "ownerEmail": "tomhughes@recipher.co.uk",
+          "archived": false,
+          "link": "/account/accounts/01KHA4R700G65WGGBC6TEJW7C0"
+        }
+      ]
+    },
+    "none-found": {
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "accounts": []
+    },
+    "acme-construction": {
+      "total": 1,
+      "page": 1,
+      "pages": 1,
+      "accounts": [
+        {
+          "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+          "name": "Acme Construction",
+          "country": "GB",
+          "plan": "Enterprise",
+          "status": "Active",
+          "ownerEmail": "priyashah@recipher.co.uk",
+          "archived": false,
+          "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD"
+        }
+      ]
+    }
+  },
+  "get_account": {
+    "brightside-homes": {
+      "id": "01KHA4R700G65WGGBC6TEJW7C0",
+      "name": "Brightside Homes",
+      "country": "US",
+      "region": "US-TX",
+      "plan": "Team",
+      "status": "Active",
+      "ownerEmail": "tomhughes@recipher.co.uk",
+      "customerSince": "2021-06-30",
+      "seats": 24,
+      "archived": false,
+      "link": "/account/accounts/01KHA4R700G65WGGBC6TEJW7C0",
+      "members": {
+        "total": 0,
+        "items": []
+      },
+      "year": 2026,
+      "closures": {
+        "total": 0,
+        "items": []
+      },
+      "workedHolidays": {
+        "total": 0,
+        "items": []
+      }
+    },
+    "acme-construction": {
+      "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+      "name": "Acme Construction",
+      "country": "GB",
+      "region": "GB-ENG",
+      "plan": "Enterprise",
+      "status": "Active",
+      "ownerEmail": "priyashah@recipher.co.uk",
+      "customerSince": "2020-02-11",
+      "seats": 120,
+      "archived": false,
+      "link": "/account/accounts/01KH2DJ200SHCYE5YWRWCEN6CD",
+      "members": {
+        "total": 2,
+        "items": [
+          {
+            "email": "paulagrant@recipher.co.uk",
+            "roles": ["Payroll manager"]
+          },
+          {
+            "email": "wendycole@recipher.co.uk",
+            "roles": ["Workforce manager"]
+          }
+        ]
+      },
+      "year": 2026,
+      "closures": {
+        "total": 3,
+        "items": [
+          {
+            "date": "2026-04-02",
+            "name": "Stocktake"
+          },
+          {
+            "date": "2026-12-24",
+            "name": "Christmas Eve"
+          },
+          {
+            "date": "2026-12-31",
+            "name": null
+          }
+        ]
+      },
+      "workedHolidays": {
+        "total": 2,
+        "items": [
+          {
+            "date": "2026-08-31",
+            "holiday": "Summer bank holiday"
+          },
+          {
+            "date": "2026-12-28",
+            "holiday": "Boxing Day"
+          }
+        ]
+      }
+    }
+  }
+}

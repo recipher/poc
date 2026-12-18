@@ -187,8 +187,8 @@ describe("Syncing a year for the first time", () => {
       }),
     ]);
 
-    // GB's 6, the US's 4 and France's 1: never the UN's.
-    const counts = { added: 11, updated: 0, dropped: 0, kept: 0 };
+    // GB's 6, the US's 4, France's 1 and Colombia's 18: never the UN's.
+    const counts = { added: 29, updated: 0, dropped: 0, kept: 0 };
     expect(result).toMatchObject({ outcome: "finished", counts });
     expect(await announced()).toEqual([
       {
@@ -563,7 +563,7 @@ describe("Regions", () => {
     expect(await holidaysOf("US")).toHaveLength(4);
     expect(result).toMatchObject({
       outcome: "finished-with-failures",
-      counts: { added: 5 },
+      counts: { added: 23 },
       countries: { done: 249, failed: 1, total: 249 },
     });
     expect(await runOf(result.id)).toMatchObject({
@@ -588,7 +588,7 @@ describe("one transaction per Country", () => {
     );
 
     expect(await holidaysOf("GB")).toEqual([]);
-    expect(await allChanges()).toHaveLength(5);
+    expect(await allChanges()).toHaveLength(23);
     expect(await runOf(result.id)).toMatchObject({
       outcome: "finished-with-failures",
       countriesFailed: 1,
@@ -635,7 +635,7 @@ describe("when the source errs", () => {
 
     await syncYear(2026, source);
 
-    expect(source.calls.flat().sort()).toEqual(["FR", "GB", "US"]);
+    expect(source.calls.flat().sort()).toEqual(["CO", "FR", "GB", "US"]);
     expect(source.calls.every((call) => call.length <= 10)).toBe(true);
   });
 
@@ -764,7 +764,7 @@ describe("one Sync at a time", () => {
       outcome: "finished",
       finishedAt: expect.any(Date),
       countriesDone: 249,
-      added: 11,
+      added: 29,
     });
     expect(await startSync(db, { year: 2026, by: alice })).toBeDefined();
   });

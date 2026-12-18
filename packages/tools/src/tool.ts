@@ -46,6 +46,16 @@ export const note = z
   .describe("A sentence about this result, to pass on in its own words.");
 
 /**
+ * A record's id as a Tool takes one: never a name, which has spaces and
+ * which FGA would refuse to be asked about, so a name is refused as
+ * `invalid_input`, for the model to correct, before anything is asked.
+ */
+export const recordId = z
+  .string()
+  .trim()
+  .regex(/^[\w-]{1,64}$/, "Not an id: ids have no spaces.");
+
+/**
  * A Tool. Its function is given the validated input and whatever `Context`
  * its App hands its Tools (its data, read as the User, and their asker),
  * and returns its result or a {@link ToolRefusal}. It has no permission or
@@ -143,7 +153,7 @@ export async function callTool<Context>(
       kind: "refusal",
       refusal: {
         reason: "refused",
-        message: "This tool acts, so it can't be run without a step.",
+        message: "This tool acts, so it can't be run.",
       },
     };
   }

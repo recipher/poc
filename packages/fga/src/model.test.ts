@@ -18,7 +18,7 @@ describe("gated", () => {
 });
 
 describe("fixedTuples", () => {
-  it("links each gated App and Unmigrated Application to the platform, the Account App to the Worker App, Payroll and Entities, and the Worker App's viewers to Time", () => {
+  it("links each gated App and Unmigrated Application to the platform, the Account App to the Worker App, Payroll and Entities, and the Worker App's viewers to Time, and makes every User a tool_user of Holidays", () => {
     expect(fixedTuples).toEqual(
       expect.arrayContaining([
         { user: "platform:poc", relation: "platform", object: "app:worker" },
@@ -37,9 +37,18 @@ describe("fixedTuples", () => {
           object: "app:entities",
         },
         { user: "app:worker", relation: "viewers_of", object: "app:time" },
+        { user: "user:*", relation: "tool_user", object: "app:holidays" },
       ]),
     );
-    expect(fixedTuples).toHaveLength(12);
+    expect(fixedTuples).toHaveLength(13);
+  });
+
+  it("makes every User a tool_user of no App but Holidays", () => {
+    expect(
+      fixedTuples.filter(({ relation }) => relation === "tool_user"),
+    ).toEqual([
+      { user: "user:*", relation: "tool_user", object: "app:holidays" },
+    ]);
   });
 });
 

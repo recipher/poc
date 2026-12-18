@@ -13,7 +13,9 @@ import {
 } from "@aws-sdk/client-dynamodb";
 
 import type { Refusal } from "@poc/tools";
+import type { NotAnswered } from "@poc/tools/client";
 
+import type { UnansweredApp } from "../index.ts";
 import type { EndReason } from "../sse.ts";
 
 /** A model call's tokens, as Bedrock reports them. */
@@ -79,10 +81,15 @@ export interface AssistantMessage {
   /** Set when its last model call ran out of output tokens mid-text. */
   cutOff?: true;
   /**
-   * The Apps its tool calls belonged to, by slug, in the order first
-   * called: none for a reply that called no Tool.
+   * The Apps that answered its tool calls, with a result or a refusal, by
+   * slug, in the order first called: none where no App did.
    */
   apps?: string[];
+  /**
+   * The Apps that didn't answer one, and which of them were in
+   * Maintenance: none where every App asked answered.
+   */
+  unanswered?: UnansweredApp[];
 }
 
 /**
@@ -113,7 +120,10 @@ export interface StoredToolCall {
    * gave neither, the kind of non-answer (`@poc/tools/client`'s
    * `NotAnswered`).
    */
-  answer: { result: unknown } | { refusal: Refusal } | { unanswered: string };
+  answer:
+    | { result: unknown }
+    | { refusal: Refusal }
+    | { unanswered: NotAnswered["kind"] };
   /** When it was fetched, ISO 8601. */
   fetched: string;
 }
@@ -577,6 +587,16 @@ function messageItem(message: Message): Item {
     endReason: s(message.endReason),
     ...(message.cutOff && { cutOff: { BOOL: true } }),
     ...(message.apps?.length && { apps: { L: message.apps.map(s) } }),
+    ...(message.unanswered?.length && {
+      unanswered: {
+        L: message.unanswered.map(({ app, maintenance }) => ({
+          M: {
+            app: s(app),
+            ...(maintenance && { maintenance: { BOOL: true } }),
+          },
+        })),
+      },
+    }),
   };
 }
 
@@ -611,6 +631,12 @@ function messageFrom(item: Item): Message {
     endReason: str(item, "endReason") as EndReason,
     ...(item.cutOff?.BOOL && { cutOff: true as const }),
     ...(item.apps?.L && { apps: item.apps.L.map((app) => app.S ?? "") }),
+    ...(item.unanswered?.L && {
+      unanswered: item.unanswered.L.map(({ M }): UnansweredApp => ({
+        app: M?.app?.S ?? "",
+        ...(M?.maintenance?.BOOL && { maintenance: true }),
+      })),
+    }),
   };
 }
 

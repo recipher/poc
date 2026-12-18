@@ -64,13 +64,47 @@ export interface AccountHolidays {
 }
 
 /** The day a Holiday is taken: its Observed date, if it has one. */
-export const takenOn = ({
+const takenOn = ({
   date,
   observed,
 }: {
   date: string;
   observed?: string | null;
 }) => observed ?? date;
+
+/**
+ * A Worked Holiday as a Holidays tab's row names it: with the Holiday it
+ * works, or `null` where no Holiday is taken on its date.
+ */
+export interface NamedWorkedHoliday extends WorkedHoliday {
+  holiday: string | null;
+}
+
+/**
+ * The Closures and Worked Holidays among a Holidays tab's rows, each by
+ * date: a Holiday the Account works is a Worked Holiday on the day it's
+ * taken, named for it.
+ */
+export function ownDays({ days }: Pick<AccountHolidays, "days">): {
+  closures: Closure[];
+  workedHolidays: NamedWorkedHoliday[];
+} {
+  return {
+    closures: days.flatMap((day) =>
+      day.kind === "closure" ? [{ date: day.date, name: day.name }] : [],
+    ),
+    workedHolidays: days
+      .flatMap((day): NamedWorkedHoliday[] =>
+        day.kind === "workedHoliday"
+          ? [{ date: day.date, holiday: null }]
+          : day.kind === "holiday" && day.worked
+            ? [{ date: takenOn(day), holiday: day.name }]
+            : [],
+      )
+      // The tab's rows are by each Holiday's date, not the day it's taken.
+      .sort((a, b) => a.date.localeCompare(b.date)),
+  };
+}
 
 /** The Account with `id`'s Closures and Worked Holidays, each by date. */
 export async function daysOf(db: Kysely<DB>, id: string): Promise<AccountDays> {

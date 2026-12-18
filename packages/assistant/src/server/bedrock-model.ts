@@ -66,7 +66,8 @@ export interface BedrockModelOptions {
  *   apart from `input`.
  *
  * `npm test` runs it only against canned streams, and e2e not at all: it's
- * checked against Bedrock by hand, on a personal stage.
+ * checked against Bedrock by the live checks (`../checks`), and by hand on
+ * a personal stage.
  */
 export function bedrockModel({
   profileArn,

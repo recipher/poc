@@ -45,11 +45,9 @@ import { fga } from "./lib/fga.server";
 import { workerDb } from "./lib/db.server";
 import { workerWriter } from "./lib/fga-writer.server";
 import { notPermittedReason } from "./lib/not-permitted";
+import { slug } from "./lib/pages";
 import { workerPublisher } from "./lib/publisher.server";
 import { tools } from "./tools/endpoints.server";
-
-/** This App's slug in the Shell, and its own entry in the navigation. */
-const slug = "worker";
 
 /** How this app is framed: at `/worker/*` in the shell. */
 const frame = {

@@ -22,6 +22,7 @@ export {
   type FakeToolResult,
   reportOf,
 } from "./fake-model.ts";
+export { type Navigation } from "./links.ts";
 export {
   costOf,
   dailyLimitOf,

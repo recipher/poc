@@ -21,6 +21,7 @@ import {
  * - `unavailable`: the App didn't answer, and `why`: any other `status`, a
  *   `network` failure (or an App with no address on this stage), a 200 whose
  *   body is `unreadable`, or the caller's signal ending the wait (`aborted`).
+ *   The Shell's reply names its own giving up on a call as `timeout`.
  */
 export type NotAnswered =
   | { kind: "credential" }
@@ -29,7 +30,7 @@ export type NotAnswered =
   | { kind: "maintenance" }
   | {
       kind: "unavailable";
-      why: "status" | "network" | "unreadable" | "aborted";
+      why: "status" | "network" | "unreadable" | "aborted" | "timeout";
       status?: number;
     };
 
@@ -72,7 +73,7 @@ export interface AppTools {
 /**
  * The Apps' Tools over HTTP, at each App's own origin: `urlOf` gives the
  * App `slug`'s, or none where it has no address on this stage. It never
- * follows a redirect, so an App that doesn't serve the endpoints yet (and
+ * follows a redirect, so an App that doesn't serve the endpoints (and
  * answers with its sign-in) reads as not answering. An App at a hostname
  * under `localhost`, as under `sst dev` and in e2e, is asked at `localhost`
  * itself: a browser resolves `worker.poc.localhost`, but Node may not.
