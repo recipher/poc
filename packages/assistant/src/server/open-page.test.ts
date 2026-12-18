@@ -105,7 +105,7 @@ function setUp(
     },
     logToolCall,
     ...(navigation && {
-      navigation: async () => ["home", "worker", "account"],
+      navigation: async () => ["home", "worker", "account", "entities"],
     }),
   });
 
@@ -221,6 +221,46 @@ describe("open_page", () => {
     const types = events.map((event) => event.type);
     expect(types.indexOf("navigate")).toBeLessThan(types.indexOf("text"));
   });
+
+  it.each([
+    ["link", "/entities/pay-groups/p1", "Monthly UK"],
+    ["a key ending in Link", "/entities/legal-entities/e1", "Brightside Ltd"],
+    ["a key ending in _link", "/account/accounts/a1", "Brightside Homes"],
+  ])(
+    "names the page as the record beside a nested link under %s",
+    async (_, address, name) => {
+      const getWorker = defineTool({
+        name: "get_worker",
+        description: "One Worker.",
+        kind: "reads",
+        input: z.object({}),
+        output: z.object({ worker: z.record(z.string(), z.unknown()) }),
+        run: async () => ({
+          worker: {
+            name: "Kenji Watanabe",
+            link: "/worker/workers/w1",
+            payGroup: { name: "Monthly UK", link: "/entities/pay-groups/p1" },
+            employer: {
+              name: "Brightside Ltd",
+              pageLink: "/entities/legal-entities/e1",
+            },
+            account: {
+              name: "Brightside Homes",
+              page_link: "/account/accounts/a1",
+            },
+          },
+        }),
+      });
+      const { ask } = setUp(
+        [[{ name: "worker_get_worker", input: {} }], [open(address)], told],
+        { apps: { worker: { tools: [getWorker] } } },
+      );
+
+      const { navigated } = await ask("Take me there");
+
+      expect(navigated).toEqual([{ type: "navigate", address, name }]);
+    },
+  );
 
   it("opens a link from an earlier reply of the Conversation", async () => {
     const { ask } = setUp([[find], "Found."]);

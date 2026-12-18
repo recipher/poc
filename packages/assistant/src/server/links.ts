@@ -56,7 +56,9 @@ export function allowedLinks({
       message.role === "user" ? [addressOf(message)] : [],
     ),
     ...toolCalls.flatMap(({ answer }) =>
-      "result" in answer ? linksIn(answer.result) : [],
+      "result" in answer
+        ? linksIn(answer.result).map(({ address }) => address)
+        : [],
     ),
   ].filter((address) => isShellPath(address) && apps.includes(appOf(address)));
   return [...new Set([...apps.map((app) => `/${app}`), ...offered])];
@@ -78,11 +80,11 @@ export async function storedLinks(
 
 /**
  * What the page at `address` is called, if `open_page` may open it: the
- * `name` of the record whose `link` a Tool returned it as, as last
- * returned, or else its App's. Nothing for an address that isn't a link a
- * Tool returned in the Conversation (`toolCalls`) or the root of an App in
- * the User's navigation (`apps`): unlike a link in a reply, a Location the
- * User wrote from isn't enough.
+ * `name` beside the link a Tool returned it as, as last returned, or else
+ * its App's. Nothing for an address that isn't a link a Tool returned in
+ * the Conversation (`toolCalls`) or the root of an App in the User's
+ * navigation (`apps`): unlike a link in a reply, a Location the User wrote
+ * from isn't enough.
  */
 export function pageName(
   {
@@ -95,8 +97,11 @@ export function pageName(
     return undefined;
   }
   for (const { answer } of [...toolCalls].reverse()) {
-    const name = "result" in answer && nameAt(answer.result, address);
-    if (name) return name;
+    if (!("result" in answer)) continue;
+    const named = linksIn(answer.result).find(
+      (link) => link.address === address && link.name,
+    );
+    if (named?.name) return named.name;
   }
   return appLabel(appOf(address));
 }
@@ -113,33 +118,25 @@ const appOf = (address: string) => /^\/([^/?#]*)/.exec(address)![1];
 /** A key a Tool's result holds a link under: `link`, `listLink`, `list_link`. */
 const linkKey = /^link$|Link$|_link$/;
 
+/** A link in a Tool's result, with the `name` of the record it sits in. */
+interface ResultLink {
+  address: string;
+  name?: string;
+}
+
 /**
  * The links in a Tool's result: every string under a key named `link`, or
  * ending in `Link` or `_link`, at any depth, in the order written. A link
  * is the App's own field, so text a User typed into a record is never one,
  * whatever it reads like.
  */
-function linksIn(result: unknown): string[] {
+function linksIn(result: unknown): ResultLink[] {
   if (Array.isArray(result)) return result.flatMap(linksIn);
   if (typeof result !== "object" || result === null) return [];
+  const { name } = result as { name?: unknown };
   return Object.entries(result).flatMap(([key, value]) =>
-    linkKey.test(key) && typeof value === "string" ? [value] : linksIn(value),
+    linkKey.test(key) && typeof value === "string"
+      ? [{ address: value, ...(typeof name === "string" && { name }) }]
+      : linksIn(value),
   );
-}
-
-/**
- * The `name` beside the `link` that is `address` in a Tool's result, at any
- * depth: the record the link opens, as its App names it.
- */
-function nameAt(result: unknown, address: string): string | undefined {
-  if (typeof result !== "object" || result === null) return undefined;
-  if (!Array.isArray(result)) {
-    const { link, name } = result as { link?: unknown; name?: unknown };
-    if (link === address && typeof name === "string") return name;
-  }
-  for (const value of Object.values(result)) {
-    const name = nameAt(value, address);
-    if (name) return name;
-  }
-  return undefined;
 }
