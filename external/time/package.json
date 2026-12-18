@@ -21,6 +21,7 @@
     "format:check": "prettier --check .",
     "vendor": "node scripts/vendor.ts",
     "announce": "tsx db/announce-script.ts",
+    "tool": "tsx db/tool-script.ts",
     "carry-over": "sst shell --target Time -- tsx db/carry-over-script.ts",
     "timesheet-reminders": "sst shell --target Time -- tsx db/timesheet-reminder-script.ts",
     "e2e": "node e2e/run.ts",

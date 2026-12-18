@@ -1,0 +1,52 @@
+{
+  "tools": [
+    {
+      "name": "get_my_time_off",
+      "description": "The User's own Time off in one Leave year, as their My time off page shows it: the Types they may take, their Balances (what's left of each Entitlement), and their Time off, Leave and Absence alike, in every state. Use it for what leave they have left, and for what they've taken, booked or asked for. It is only ever about the User themself. `timeOff` holds at most 25, latest first, with `total` saying how many there are. Each names its Type by `typeId`: find the name in `types`. A Balance's figures are all in its `unit`. One with a `window` is of parental leave: it is counted for one Arrival, not for the Leave year, and may be taken only from the window's `firstDay` to its `lastDay`. `left` below nothing means over; null means no limit but the window. Why Time off was Declined or Cancelled isn't returned: say that it was, and give its link, where the User can read the reason. It refuses a User who has no Worker of their own.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "year": {
+            "description": "The Leave year, by the calendar year it starts in. Leave out for the Leave year today falls in.",
+            "type": "integer",
+            "minimum": 1000,
+            "maximum": 9999
+          }
+        }
+      },
+      "kind": "reads",
+      "holidays": false
+    },
+    {
+      "name": "get_my_working_days",
+      "description": "Each day from one date to another, for the User themself: a Working day, a day they're already off, a Holiday, a Closure of their Legal Entity, or a day they don't work. Use it for which days they work, and for which days a request for Leave would use: only a `working_day` is free to ask for. `counts` covers every day asked about. `days` holds at most 25 a page, in order: ask for the next `page` for the rest. A day's `kind` is `off` when it's a Working day their own Time off holds all of. A day's `timeOff` is that Time off, whatever its `kind`, each with the `part` it holds: a `working_day` may have half of it held. It refuses a User who has no Worker of their own.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "The first day, as YYYY-MM-DD."
+          },
+          "to": {
+            "type": "string",
+            "description": "The last day, as YYYY-MM-DD: at most 366 days in all."
+          },
+          "page": {
+            "description": "The page of days, from 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "from",
+          "to"
+        ]
+      },
+      "kind": "reads",
+      "holidays": true
+    }
+  ]
+}
