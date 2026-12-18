@@ -220,6 +220,12 @@ export interface AccountData {
   /** The Account with `id`, or `undefined` if there's none. */
   findAccount(id: string | undefined): Promise<Account | undefined>;
   /**
+   * `findAccount` for `asker`'s User: `undefined` unless they hold
+   * `can_view` on the Account, the check its page makes, whether the
+   * Account exists or not. Throws `FgaUnavailable` when FGA doesn't answer.
+   */
+  findAccountAs(asker: Asker, id: string): Promise<Account | undefined>;
+  /**
    * Page `page` (1 by default) of the Workers who work for the Account with
    * `accountId`, by name and then id, `pageSize` to a page, from Account's
    * Copy of Workers. Leaves Archived Workers out. A page past the end is the
@@ -504,6 +510,11 @@ export function createAccountData(
         .select(columns)
         .where("id", "=", id)
         .executeTakeFirst();
+    },
+
+    async findAccountAs(asker, id) {
+      if (!(await asker.check(`account:${id}`, "can_view"))) return undefined;
+      return this.findAccount(id);
     },
 
     async listAccountWorkers(accountId, { page = 1 } = {}) {

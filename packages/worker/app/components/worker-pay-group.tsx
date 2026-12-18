@@ -3,6 +3,8 @@ import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Badge } from "@poc/ui/components/badge";
 
+import { unknownCopy } from "../lib/copies";
+import { legalEntityPage, payGroupPage } from "../lib/pages";
 import type { MisassignedReason } from "../lib/pay-groups";
 
 /** A Pay group as a Worker's page or History names it. */
@@ -36,18 +38,14 @@ export function WorkerPayGroup({
   eor?: boolean;
 }) {
   if (!payGroupId) return <>None</>;
-  if (!payGroup) return <>Unknown pay group</>;
-  const legalName = payGroup.legalName ?? "Unknown legal entity";
+  if (!payGroup) return <>{unknownCopy.payGroup}</>;
+  const legalName = payGroup.legalName ?? unknownCopy.legalEntity;
 
   return (
     <span className="inline-flex flex-wrap items-center gap-x-1 gap-y-2">
       <span>
         {linked ? (
-          <ShellLink
-            app="entities"
-            to={`/schedules/${payGroup.id}`}
-            className="underline"
-          >
+          <ShellLink {...payGroupPage(payGroup.id)} className="underline">
             {payGroup.name}
           </ShellLink>
         ) : (
@@ -56,8 +54,7 @@ export function WorkerPayGroup({
         ,{" "}
         {linked ? (
           <ShellLink
-            app="entities"
-            to={`/entities/${payGroup.legalEntityId}`}
+            {...legalEntityPage(payGroup.legalEntityId)}
             className="underline"
           >
             {legalName}

@@ -24,7 +24,13 @@ const toolUser = { "app:worker": ["can_use_tools"] };
 
 interface Got {
   account: { id: string; name: string; link?: string } | null;
-  payGroup: { id: string; name: string } | null;
+  payGroup: {
+    id: string;
+    name: string;
+    link?: string;
+    legalEntity: { id: string; name: string; link?: string } | null;
+  } | null;
+  employerOfRecord: { id: string; name: string; link?: string } | null;
   [field: string]: unknown;
 }
 
@@ -150,6 +156,46 @@ describe("get_worker", () => {
           name: "Recipher Employment Ltd",
         },
       });
+    });
+
+    it("links the Pay group and its Legal Entity to their pages in Entities for an Administrator, an Internal one included", async () => {
+      expect(await get(sofia.id)).toMatchObject({
+        payGroup: {
+          link: `/entities/schedules/${theirs.payGroupId}`,
+          legalEntity: { link: `/entities/entities/${theirs.legalEntityId}` },
+        },
+      });
+      expect(await get(callum.id)).toMatchObject({
+        payGroup: { link: `/entities/schedules/${internal.payGroupId}` },
+        employerOfRecord: {
+          link: `/entities/entities/${internal.legalEntityId}`,
+        },
+      });
+    });
+
+    it("links them for a User who may open the Legal Entity's Account's Legal Entities, as its Owner may, but never an Internal one", async () => {
+      // Sofía works for another Account, and is paid by Brightside's.
+      const tom = {
+        grants: both(ownerOf([brightside.id]), workerSelf(sofia.id), toolUser),
+      };
+      expect(await get(sofia.id, tom)).toMatchObject({
+        payGroup: {
+          link: `/entities/schedules/${theirs.payGroupId}`,
+          legalEntity: { link: `/entities/entities/${theirs.legalEntityId}` },
+        },
+      });
+      const eor = await get(callum.id, tom);
+      expect(eor.payGroup).not.toHaveProperty("link");
+      expect(eor.payGroup?.legalEntity).not.toHaveProperty("link");
+      expect(eor.employerOfRecord).not.toHaveProperty("link");
+    });
+
+    it("gives no link into Entities to anyone else, as the page shows them plain text", async () => {
+      const themself = { grants: both(workerSelf(sofia.id), toolUser) };
+      const worker = await get(sofia.id, themself);
+      expect(worker.payGroup).toMatchObject({ name: "Monthly" });
+      expect(worker.payGroup).not.toHaveProperty("link");
+      expect(worker.payGroup?.legalEntity).not.toHaveProperty("link");
     });
 
     it("never says a Worker is Misassigned, nor why", async () => {

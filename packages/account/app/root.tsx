@@ -45,10 +45,8 @@ import { fga } from "./lib/fga.server";
 import { accountDb } from "./lib/db.server";
 import { accountWriter } from "./lib/fga-writer.server";
 import { accountPublisher } from "./lib/publisher.server";
+import { slug } from "./lib/slug";
 import { tools } from "./tools/endpoints.server";
-
-/** This App's slug in the Shell, and its own entry in the navigation. */
-const slug = "account";
 
 /** How this app is framed: at `/account/*` in the shell. */
 const frame = {

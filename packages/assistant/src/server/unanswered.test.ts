@@ -1,0 +1,704 @@
+import {
+  credentialContext,
+  impersonationContext,
+  type IssuedCredential,
+  sidContext,
+  userContext,
+} from "@poc/auth/react-router.server";
+import { defineTool, notFound, type ToolCallLog } from "@poc/tools";
+import type { NotAnswered } from "@poc/tools/client";
+import { fakeAppTools } from "@poc/tools/testing";
+import { RouterContextProvider } from "react-router";
+import { beforeAll, describe, expect, it } from "vitest";
+import { z } from "zod";
+
+import type { ConversationDetail } from "../index.ts";
+import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
+import { fakeModel, localTable } from "../testing/index.ts";
+import { conversationLoader } from "./conversations.ts";
+import type { FakeStep } from "./fake-model.ts";
+import type { Turn } from "./model.ts";
+import { defaultLimits } from "./limits.ts";
+import { repliesAction } from "./replies.ts";
+import type { AssistantMessage } from "./store.ts";
+
+// What a reply comes to when an App is slow, down, in Maintenance or
+// refuses: the scripted fake model asks for Tools, and `@poc/tools`'
+// in-memory stand-in is made to stop answering.
+
+const { store, ready } = localTable();
+beforeAll(() => ready);
+
+const bob = { id: "auth0|bob", name: "Bob", email: "bob@example.com" };
+const shellUrl = "https://poc.example";
+const start = new Date("2026-12-20T10:00:00.000Z");
+
+/** Worker's stand-in: a count of Workers, and one Worker by id. */
+const workerApp = {
+  tools: [
+    defineTool({
+      name: "find_workers",
+      description: "Searches and counts Workers by name.",
+      kind: "reads",
+      input: z.object({ query: z.string().optional() }),
+      output: z.object({ total: z.number() }),
+      run: async () => ({ total: 2 }),
+    }),
+    defineTool({
+      name: "get_worker",
+      description: "One Worker, by id.",
+      kind: "reads",
+      input: z.object({ id: z.string() }),
+      output: z.object({ id: z.string() }),
+      run: async () => notFound("Worker"),
+    }),
+  ],
+};
+
+/** Account's stand-in. */
+const accountApp = {
+  tools: [
+    defineTool({
+      name: "find_accounts",
+      description: "Searches and counts Accounts by name.",
+      kind: "reads",
+      input: z.object({ query: z.string().optional() }),
+      output: z.object({ total: z.number() }),
+      run: async () => ({ total: 1 }),
+    }),
+  ],
+};
+
+const findWorkers = { name: "worker_find_workers", input: {} };
+const findAccounts = { name: "account_find_accounts", input: {} };
+
+function signedIn() {
+  const context = new RouterContextProvider();
+  context.set(sidContext, "sid-1");
+  context.set(userContext, bob);
+  context.set(impersonationContext, { offered: false });
+  context.set(credentialContext, async (app): Promise<IssuedCredential> => ({
+    kind: "credential",
+    credential: `${app}-credential`,
+  }));
+  return context;
+}
+
+function post(body: { text: string; conversationId?: string; retry?: true }) {
+  return new Request(`${shellUrl}/assistant/replies`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: shellUrl },
+    body: JSON.stringify({
+      app: "worker",
+      location: "/",
+      pageTitle: "Workers",
+      ...body,
+    }),
+  });
+}
+
+type Logged = ToolCallLog & { level: string };
+
+function setUp({
+  steps,
+  toolCallWaitMs,
+  listWaitMs,
+}: {
+  steps?: FakeStep[];
+  toolCallWaitMs?: number;
+  listWaitMs?: number;
+} = {}) {
+  const model = fakeModel(steps && { reply: steps });
+  const client = fakeAppTools({ worker: workerApp, account: accountApp });
+  const logged: Logged[] = [];
+  const options = { store, limits: defaultLimits, now: () => start, shellUrl };
+  const action = repliesAction({
+    ...options,
+    model,
+    tools: {
+      apps: ["worker", "account"],
+      client,
+      waitMs: listWaitMs,
+      log: () => {},
+    },
+    toolCallWaitMs,
+    logToolCall: (entry, level) => logged.push({ ...entry, level }),
+  });
+  const loader = conversationLoader(options);
+
+  /** Bob's message, or his Try again, to the reply's end. */
+  async function send(body: Parameters<typeof post>[0]) {
+    const response = await action({ request: post(body), context: signedIn() });
+    if (response.status !== 200) {
+      return { status: response.status } as never;
+    }
+    const events: ReplyEvent[] = [];
+    for await (const event of parseReplyEvents(response.body!)) {
+      events.push(event);
+    }
+    const { id } = events[0] as { id: string };
+    const messages = await store.messages(id);
+    return {
+      status: 200,
+      id,
+      end: events.at(-1),
+      text: events
+        .flatMap((event) => (event.type === "text" ? [event.text] : []))
+        .join(""),
+      reply: messages.at(-1) as AssistantMessage,
+      messages,
+      toolCalls: await store.toolCalls(id),
+    };
+  }
+  const ask = (text: string, conversationId?: string) =>
+    send({ text, ...(conversationId && { conversationId }) });
+  const tryAgain = (text: string, conversationId: string) =>
+    send({ text, conversationId, retry: true });
+  /** The Conversation as the panel loads it. */
+  async function load(id: string) {
+    const response = await loader({
+      request: new Request(`${shellUrl}/assistant/conversations/${id}`),
+      context: signedIn(),
+      params: { id },
+    });
+    return (await response.json()) as ConversationDetail;
+  }
+  /** What the model was told of the tool calls before its call `index`. */
+  const toldBefore = (index: number) =>
+    model.requests[index].turns
+      .at(-1)!
+      .toolResults!.map(({ content }) => content);
+  return { ask, tryAgain, load, model, client, logged, toldBefore };
+}
+
+const down: NotAnswered = { kind: "unavailable", why: "status", status: 500 };
+
+/** What was said in `turns`, without the turns that only look things up. */
+const said = (turns: Turn[]) =>
+  turns.filter(({ text }) => text !== "").map(({ role, text }) => [role, text]);
+
+/** What the model was told of each tool call in `turns`, oldest first. */
+const toldIn = (turns: Turn[]) =>
+  turns.flatMap(({ toolResults = [] }) =>
+    toolResults.map(({ content }) => content),
+  );
+
+describe("a tool call an App doesn't answer", () => {
+  it("is given up on after the wait, and the model told the App isn't answering", async () => {
+    const { ask, client, toldBefore } = setUp({
+      steps: [
+        () => {
+          client.answer("worker", "never");
+          return [findWorkers];
+        },
+        "I couldn't check Worker.",
+      ],
+      toolCallWaitMs: 30,
+    });
+
+    const { text, end, reply } = await ask("How many Workers?");
+
+    expect(toldBefore(1)).toEqual([
+      { error: "Worker isn't answering just now." },
+    ]);
+    expect(text).toBe("I couldn't check Worker.");
+    expect(end).toEqual({
+      type: "end",
+      reason: "complete",
+      unanswered: [{ app: "worker" }],
+    });
+    expect(reply).toMatchObject({
+      endReason: "complete",
+      unanswered: [{ app: "worker" }],
+    });
+  });
+
+  it.each<[string, NotAnswered, string]>([
+    [
+      "in Maintenance",
+      { kind: "maintenance" },
+      "Worker is down for maintenance.",
+    ],
+    ["answering 500", down, "Worker isn't answering just now."],
+    [
+      "unreachable",
+      { kind: "unavailable", why: "network" },
+      "Worker isn't answering just now.",
+    ],
+    [
+      "answering what can't be read",
+      { kind: "unavailable", why: "unreadable" },
+      "Worker isn't answering just now.",
+    ],
+    [
+      "answering 403",
+      { kind: "not-permitted" },
+      "The User doesn't have access to Worker.",
+    ],
+    [
+      "answering 404",
+      { kind: "no-such-tool" },
+      "That tool is no longer offered.",
+    ],
+  ])(
+    "tells the model the Shell's own sentence for an App %s",
+    async (_, as, sentence) => {
+      const { ask, client, toldBefore } = setUp({
+        steps: [
+          () => {
+            client.answer("worker", as);
+            return [findWorkers];
+          },
+          "Done.",
+        ],
+      });
+
+      const { reply } = await ask("How many Workers?");
+
+      expect(toldBefore(1)).toEqual([{ error: sentence }]);
+      expect(reply.endReason).toBe("complete");
+    },
+  );
+
+  it.each<[string, NotAnswered]>([
+    ["didn't answer", down],
+    ["is in Maintenance", { kind: "maintenance" }],
+    ["answered 403", { kind: "not-permitted" }],
+  ])(
+    "answers every later call to an App that %s itself, without asking it again in that reply",
+    async (_, as) => {
+      const { ask, client, toldBefore } = setUp({
+        steps: [
+          () => {
+            client.answer("worker", as);
+            return [findWorkers];
+          },
+          () => {
+            client.answer("worker");
+            return [findWorkers, findAccounts];
+          },
+          "Done.",
+        ],
+      });
+
+      await ask("How many Workers and Accounts?");
+
+      expect(client.calls.map(({ app }) => app)).toEqual(["worker", "account"]);
+      const [first] = toldBefore(1);
+      expect(toldBefore(2)).toEqual([first, { result: { total: 1 } }]);
+    },
+  );
+
+  it("asks an App again in the same reply after a 404 or a refusal", async () => {
+    const { ask, client } = setUp({
+      steps: [
+        [
+          { name: "worker_get_worker", input: { id: "w9" } },
+          { name: "worker_gone", input: {} },
+        ],
+        [findWorkers],
+        "Done.",
+      ],
+    });
+    client.listing("worker", [
+      {
+        name: "find_workers",
+        description: "Counts.",
+        input: { type: "object" },
+        kind: "reads",
+      },
+      {
+        name: "get_worker",
+        description: "One.",
+        input: { type: "object" },
+        kind: "reads",
+      },
+      {
+        name: "gone",
+        description: "Gone.",
+        input: { type: "object" },
+        kind: "reads",
+      },
+    ]);
+
+    const { reply } = await ask("Who is w9?");
+
+    expect(client.calls.map(({ name }) => name)).toEqual([
+      "get_worker",
+      "gone",
+      "find_workers",
+    ]);
+    expect(reply).not.toHaveProperty("unanswered");
+  });
+});
+
+describe("what a reply keeps of the Apps that didn't answer", () => {
+  it("stores which didn't answer and which were in Maintenance, and names only those that answered as its Apps", async () => {
+    const { ask, client, load } = setUp({
+      steps: [
+        () => {
+          client.answer("worker", { kind: "maintenance" });
+          return [findWorkers, findAccounts];
+        },
+        "One Account. Worker is down.",
+      ],
+    });
+
+    const { id, end, reply } = await ask("How many Workers and Accounts?");
+
+    expect(reply).toMatchObject({
+      endReason: "complete",
+      apps: ["account"],
+      unanswered: [{ app: "worker", maintenance: true }],
+    });
+    expect(end).toEqual({
+      type: "end",
+      reason: "complete",
+      apps: ["account"],
+      unanswered: [{ app: "worker", maintenance: true }],
+    });
+    expect((await load(id)).messages.at(-1)).toMatchObject({
+      apps: ["account"],
+      unanswered: [{ app: "worker", maintenance: true }],
+    });
+  });
+
+  it("names no Apps when none answered", async () => {
+    const { ask, client } = setUp({
+      steps: [
+        () => {
+          client.answer("worker", down);
+          return [findWorkers];
+        },
+        "I couldn't check.",
+      ],
+    });
+
+    const { reply, end } = await ask("How many Workers?");
+
+    expect(reply).not.toHaveProperty("apps");
+    expect(end).not.toHaveProperty("apps");
+  });
+
+  it("names an App that answered one call and not the next as both", async () => {
+    const { ask, client } = setUp({
+      steps: [
+        [findWorkers],
+        () => {
+          client.answer("worker", down);
+          return [findWorkers];
+        },
+        "Two, then nothing.",
+      ],
+    });
+
+    const { reply } = await ask("How many Workers?");
+
+    expect(reply).toMatchObject({
+      apps: ["worker"],
+      unanswered: [{ app: "worker" }],
+    });
+  });
+
+  it.each<[string, FakeStep, NotAnswered | undefined]>([
+    ["a refusal", [{ name: "worker_get_worker", input: {} }], undefined],
+    [
+      "a record not found",
+      [{ name: "worker_get_worker", input: { id: "w9" } }],
+      undefined,
+    ],
+    ["a 403", [findWorkers], { kind: "not-permitted" }],
+    ["a 404", [findWorkers], { kind: "no-such-tool" }],
+  ])("ends plainly complete after %s", async (_, calls, as) => {
+    const { ask, client } = setUp({
+      steps: [
+        () => {
+          if (as) client.answer("worker", as);
+          return calls as never;
+        },
+        "Done.",
+      ],
+    });
+
+    const { reply, end } = await ask("Hello");
+
+    expect(reply.endReason).toBe("complete");
+    expect(reply).not.toHaveProperty("unanswered");
+    expect(end).not.toHaveProperty("unanswered");
+  });
+});
+
+describe("an App with no known list of Tools", () => {
+  it("is left out, the model told so beside the Location, and the reply ends plainly complete", async () => {
+    const { ask, client, model } = setUp({ steps: ["Hello."], listWaitMs: 30 });
+    client.answer("account", "never");
+
+    const { reply } = await ask("Hello");
+
+    expect(model.requests[0].turns).toEqual([
+      {
+        role: "user",
+        text: "[Account's tools aren't available just now]\n[Sun 20 Dec 2026. In Worker at /worker, \"Workers\"]\nHello",
+      },
+    ]);
+    expect(reply.endReason).toBe("complete");
+    expect(reply).not.toHaveProperty("unanswered");
+  });
+
+  it("says nothing beside the Location when every App has a list", async () => {
+    const { ask, model } = setUp({ steps: ["Hello."] });
+
+    await ask("Hello");
+
+    expect(model.requests[0].turns[0].text).toBe(
+      '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHello',
+    );
+  });
+
+  it.each<[NotAnswered, string, object]>([
+    [down, "Account isn't answering just now.", { app: "account" }],
+    [
+      { kind: "maintenance" },
+      "Account is down for maintenance.",
+      { app: "account", maintenance: true },
+    ],
+  ])(
+    "counts as not answering when the model asks for one of its Tools anyway",
+    async (as, sentence, unanswered) => {
+      const { ask, client, toldBefore } = setUp({
+        steps: [[findAccounts], "I couldn't check Account."],
+      });
+      client.answer("account", as);
+
+      const { reply, toolCalls } = await ask("How many Accounts?");
+
+      expect(toldBefore(1)).toEqual([{ error: sentence }]);
+      expect(client.calls).toEqual([]);
+      expect(toolCalls).toEqual([]);
+      expect(reply).toMatchObject({
+        endReason: "complete",
+        unanswered: [unanswered],
+      });
+    },
+  );
+});
+
+describe("an App that refuses the credential", () => {
+  it("stops the reply at once, with no further model or tool calls, and ends it failed with what streamed", async () => {
+    const { ask, client, model } = setUp({
+      steps: [
+        () => {
+          client.answer("worker", { kind: "credential" });
+          return { text: "Let me look. ", calls: [findWorkers] };
+        },
+        [findAccounts],
+        "Never said.",
+      ],
+    });
+
+    const { text, end, reply } = await ask("How many Workers?");
+
+    expect(text).toBe("Let me look. ");
+    expect(end).toEqual({ type: "end", reason: "failed" });
+    expect(reply).toMatchObject({ text: "Let me look. ", endReason: "failed" });
+    expect(model.requests).toHaveLength(1);
+    expect(client.calls.map(({ app }) => app)).toEqual(["worker"]);
+  });
+});
+
+describe("Try again after an App didn't answer", () => {
+  /** A reply Worker doesn't answer, then whatever `then` holds. */
+  function unansweredThen(...then: FakeStep[]) {
+    const set = setUp({
+      steps: [
+        () => {
+          // Only the first reply finds Worker down.
+          if (set.model.requests.length === 1)
+            set.client.answer("worker", down);
+          return [findWorkers];
+        },
+        ([found]) =>
+          "error" in found.content
+            ? "I couldn't check Worker."
+            : "Two Workers.",
+        ...then,
+      ],
+    });
+    return set;
+  }
+
+  it("replies afresh to the same message, leaving the old reply and its tool calls out of the model's history", async () => {
+    const { ask, tryAgain, client, model } = unansweredThen();
+    const first = await ask("How many Workers?");
+    client.answer("worker");
+
+    const again = await tryAgain("How many Workers?", first.id);
+
+    expect(again.text).toBe("Two Workers.");
+    expect(again.reply).not.toHaveProperty("unanswered");
+    expect(model.requests[2].turns).toEqual([
+      {
+        role: "user",
+        text: '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHow many Workers?',
+      },
+    ]);
+  });
+
+  it("keeps the old reply and its tool calls stored, but out of the transcript on reload and of later history", async () => {
+    const { ask, tryAgain, load, client, model } = unansweredThen();
+    const first = await ask("How many Workers?");
+    client.answer("worker");
+    const again = await tryAgain("How many Workers?", first.id);
+
+    expect(again.messages.map(({ role, text }) => [role, text])).toEqual([
+      ["user", "How many Workers?"],
+      ["assistant", "I couldn't check Worker."],
+      ["assistant", "Two Workers."],
+    ]);
+    expect(again.toolCalls.map(({ replyId }) => replyId)).toEqual([
+      first.reply.id,
+      again.reply.id,
+    ]);
+    expect(
+      (await load(first.id)).messages.map(({ role, text }) => [role, text]),
+    ).toEqual([
+      ["user", "How many Workers?"],
+      ["assistant", "Two Workers."],
+    ]);
+
+    await ask("Thanks", first.id);
+
+    expect(said(model.requests.at(-1)!.turns)).toEqual([
+      [
+        "user",
+        '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHow many Workers?',
+      ],
+      ["assistant", "Two Workers."],
+      ["user", '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nThanks'],
+    ]);
+    // The old reply's lookup isn't replayed: only the new one's, then this
+    // reply's own.
+    expect(toldIn(model.requests.at(-1)!.turns)).toEqual([
+      { result: { total: 2 } },
+      { result: { total: 2 } },
+    ]);
+  });
+
+  it("keeps the partial answer in the history when the User carries on instead", async () => {
+    const { ask, load, model } = unansweredThen();
+    const first = await ask("How many Workers?");
+
+    await ask("Never mind", first.id);
+
+    expect(said(model.requests.at(-1)!.turns)).toEqual([
+      [
+        "user",
+        '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHow many Workers?',
+      ],
+      ["assistant", "I couldn't check Worker."],
+      [
+        "user",
+        '[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nNever mind',
+      ],
+    ]);
+    // With what the model was told of the App that didn't answer.
+    expect(toldIn(model.requests.at(-1)!.turns)[0]).toEqual({
+      error: "Worker isn't answering just now.",
+    });
+    expect((await load(first.id)).messages).toHaveLength(4);
+  });
+
+  it("is refused when Maintenance was the only cause", async () => {
+    const { ask, tryAgain, client } = setUp({
+      steps: [
+        () => {
+          client.answer("worker", { kind: "maintenance" });
+          return [findWorkers];
+        },
+        "Worker is down.",
+      ],
+    });
+    const first = await ask("How many Workers?");
+
+    const again = await tryAgain("How many Workers?", first.id);
+
+    expect(again.status).toBe(400);
+  });
+});
+
+describe("the log of a call that wasn't answered", () => {
+  it.each<[NotAnswered, string, string]>([
+    [down, "unavailable: status", "warn"],
+    [{ kind: "unavailable", why: "network" }, "unavailable: network", "warn"],
+    [{ kind: "maintenance" }, "maintenance", "warn"],
+    [{ kind: "not-permitted" }, "not-permitted", "warn"],
+    [{ kind: "no-such-tool" }, "no-such-tool", "warn"],
+    [
+      { kind: "unavailable", why: "unreadable" },
+      "unavailable: unreadable",
+      "error",
+    ],
+    [{ kind: "credential" }, "credential", "error"],
+  ])(
+    "holds the App, the Tool, the kind and how long the Shell waited",
+    async (as, outcome, level) => {
+      const { ask, client, logged } = setUp({
+        steps: [
+          () => {
+            client.answer("worker", as);
+            return [findWorkers];
+          },
+          "Done.",
+        ],
+      });
+
+      await ask("How many Workers?");
+
+      expect(logged).toEqual([
+        expect.objectContaining({
+          app: "worker",
+          tool: "find_workers",
+          outcome,
+          ms: expect.any(Number),
+          level,
+        }),
+      ]);
+    },
+  );
+
+  it("names a call given up on as timed out, a warning, and one answered as information", async () => {
+    const { ask, client, logged } = setUp({
+      steps: [
+        () => {
+          client.answer("worker", "never");
+          return [findWorkers, findAccounts];
+        },
+        "Done.",
+      ],
+      toolCallWaitMs: 30,
+    });
+
+    await ask("How many Workers and Accounts?");
+
+    expect(
+      logged.map(({ app, outcome, level }) => [app, outcome, level]),
+    ).toEqual([
+      ["account", "result", "info"],
+      ["worker", "unavailable: timeout", "warn"],
+    ]);
+    expect(logged[1].ms).toBeGreaterThanOrEqual(25);
+  });
+});
+
+describe("the fake model's wait directive", () => {
+  it("waits that long before it makes the calls a User's message directs", async () => {
+    const { ask, client } = setUp();
+    const began = performance.now();
+
+    const { text } = await ask("How many?\nwait 60\ncall worker_find_workers");
+
+    expect(performance.now() - began).toBeGreaterThanOrEqual(55);
+    expect(client.calls).toHaveLength(1);
+    expect(text).toBe("worker_find_workers found 2");
+  });
+});

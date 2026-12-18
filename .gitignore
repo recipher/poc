@@ -43,3 +43,6 @@ coverage/
 
 # Claude Code agent worktrees
 .claude/worktrees/
+
+# the Assistant's live checks' transcripts
+packages/assistant/.live-checks/

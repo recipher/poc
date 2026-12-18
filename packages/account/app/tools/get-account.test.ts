@@ -109,7 +109,7 @@ describe("get_account", () => {
     });
   });
 
-  it("lists its Account members by email, each with their Account roles, and how many there are", async () => {
+  it("lists its Account members by email, each with their Account roles as its page names them, and how many there are", async () => {
     const id = await added({ ownerEmail: "mia@members.test" });
     await data.addMember(id, {
       email: "zoe@members.test",
@@ -125,9 +125,9 @@ describe("get_account", () => {
       items: [
         {
           email: "adam@members.test",
-          roles: ["payroll_manager", "workforce_manager"],
+          roles: ["Payroll manager", "Workforce manager"],
         },
-        { email: "zoe@members.test", roles: ["workforce_manager"] },
+        { email: "zoe@members.test", roles: ["Workforce manager"] },
       ],
     });
     expect((await get({ id: brightside.id })).members).toEqual({
@@ -268,6 +268,18 @@ describe("get_account", () => {
         refusal: { reason: "invalid_input" },
       });
     }
+  });
+
+  it("refuses a name in place of an id, for the model to correct, before FGA is asked about it", async () => {
+    expect(
+      await accountToolsAs(db).run("get_account", { id: "Brightside Homes" }),
+    ).toMatchObject({
+      status: 200,
+      refusal: {
+        reason: "invalid_input",
+        message: expect.stringContaining("Not an id"),
+      },
+    });
   });
 
   it("answers 403 to a User who may not use Account's Tools", async () => {

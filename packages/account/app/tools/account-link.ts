@@ -1,7 +1,6 @@
 import { shellPath } from "@poc/frame/shell";
 
-/** This App's slug in the Shell. */
-const slug = "account";
+import { slug } from "../lib/slug.ts";
 
 /**
  * The link a Tool gives for the Account with `id`: its page's Shell path.

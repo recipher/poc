@@ -259,6 +259,8 @@ const maintenanceServers = [
     "shell",
     {
       ...shellEnv,
+      // Its own origin, so the Assistant's routes take its panel's posts.
+      SHELL_URL: maintenanceUrls.shell,
       SST_RESOURCE_Worker: resource(maintenanceUrls.worker),
       SST_RESOURCE_Account: resource(maintenanceUrls.account),
       POC_MAINTENANCE: JSON.stringify(maintenance.worker),

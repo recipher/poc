@@ -1,6 +1,7 @@
 import { toolEndpoints } from "@poc/tools/react-router.server";
 
 import { auth } from "../lib/auth.server";
+import { slug } from "../lib/slug.ts";
 import { accountToolContext } from "./context.server.ts";
 import { accountTools } from "./index.ts";
 
@@ -11,7 +12,7 @@ import { accountTools } from "./index.ts";
  * these.
  */
 export const tools = toolEndpoints({
-  slug: "account",
+  slug,
   tools: accountTools,
   checkCredential: auth.checkCredential,
   context: accountToolContext,

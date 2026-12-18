@@ -7,6 +7,7 @@ import {
   listTools,
   notFound,
   note,
+  recordId,
   refuse,
   resultBytes,
 } from "./index.ts";
@@ -199,5 +200,20 @@ describe("running a Tool", () => {
 describe("a result's size", () => {
   it("is its JSON's bytes, not its characters", () => {
     expect(resultBytes({ name: "Zoë" })).toBe(15);
+  });
+});
+
+describe("a record's id", () => {
+  it("is a 26-character id, or any other without spaces", () => {
+    expect(recordId.parse("01KE5Q8600QHD3G5NVDNREMKPT")).toBe(
+      "01KE5Q8600QHD3G5NVDNREMKPT",
+    );
+    expect(recordId.parse(" a-b_1 ")).toBe("a-b_1");
+  });
+
+  it("is never a name, nothing, or longer than 64 characters", () => {
+    for (const not of ["Brightside Homes", "", "account:1", "a".repeat(65)]) {
+      expect(recordId.safeParse(not).success).toBe(false);
+    }
   });
 });
