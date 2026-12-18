@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { testDb } from "@poc/db/testing";
+import { resultLimitBytes } from "@poc/tools";
 import { sql } from "kysely";
 import { beforeAll, describe, expect, it } from "vitest";
 
@@ -92,6 +93,14 @@ beforeAll(async () => {
 }, 120_000);
 
 describe("find_holidays", () => {
+  it("declares that its results carry Holidays' data, which a lapsed licence has to purge", async () => {
+    const listed = await holidaysToolsAs(db).list();
+    expect(listed).toMatchObject({
+      status: 200,
+      tools: [{ name: "find_holidays", holidays: true }],
+    });
+  });
+
   it("answers when the next Holiday in Colombia is, for a User who can't view Holidays, with no link", async () => {
     const found = await find({ country: "CO", from: "2026-12-18" }, everyUser);
     expect(found.holidays[0]).toEqual({
@@ -235,10 +244,10 @@ describe("find_holidays", () => {
 
     // With no end, a search that runs off the years held says so too.
     expect((await find({ country: "CO", from: "2027-12-26" })).note).toBe(
-      "Holidays holds only 2026 and 2027 for Colombia, so Holidays in any other year aren't listed here. That isn't the same as there being none: say they aren't held. The User is an Administrator, who can Sync a year in Holidays.",
+      "Holidays holds only 2026 and 2027 for Colombia, so Holidays in any other year aren't listed here. That isn't the same as there being none: say they aren't held. The User can open Holidays, and Sync a year there.",
     );
     expect((await find({ country: "FR", from: "2027-01-01" })).note).toBe(
-      "Holidays holds only 2026 for France, so Holidays in any other year aren't listed here. That isn't the same as there being none: say they aren't held. The User is an Administrator, who can Sync a year in Holidays.",
+      "Holidays holds only 2026 for France, so Holidays in any other year aren't listed here. That isn't the same as there being none: say they aren't held. The User can open Holidays, and Sync a year there.",
     );
     expect(
       (await find({ country: "DE", from: "2026-01-01" }, everyUser)).note,
@@ -267,6 +276,18 @@ describe("find_holidays", () => {
       regions: [],
     });
     await data.removeHoliday(await idOf("FR", 2026, "Gone Day"));
+    await data.addHoliday("FR", 2026, {
+      name: "Listed No More",
+      date: "2026-11-02",
+      observed: null,
+      regions: [],
+    });
+    // As Sync leaves a Holiday HolidayAPI no longer lists.
+    await owner
+      .updateTable("holidays")
+      .set({ dropped: true })
+      .where("id", "=", await idOf("FR", 2026, "Listed No More"))
+      .execute();
 
     const found = await find(
       { country: "FR", from: "2026-01-01", to: "2026-12-31" },
@@ -290,6 +311,38 @@ describe("find_holidays", () => {
         regionCount: 0,
       },
     ]);
+  });
+
+  it("doesn't count a year as held when its Holidays are all Removed or Dropped", async () => {
+    await data.addHoliday("JP", 2029, {
+      name: "Lone Day",
+      date: "2029-05-01",
+      observed: null,
+      regions: [],
+    });
+    await data.removeHoliday(await idOf("JP", 2029, "Lone Day"));
+    await data.addHoliday("JP", 2030, {
+      name: "Listed No More",
+      date: "2030-05-01",
+      observed: null,
+      regions: [],
+    });
+    // As Sync leaves a Holiday HolidayAPI no longer lists.
+    await owner
+      .updateTable("holidays")
+      .set({ dropped: true })
+      .where("id", "=", await idOf("JP", 2030, "Listed No More"))
+      .execute();
+
+    const found = await find(
+      { country: "JP", from: "2029-01-01", to: "2030-12-31" },
+      everyUser,
+    );
+    expect(found.total).toBe(0);
+    expect(found.yearsHeld).toEqual([]);
+    expect(found.note).toBe(
+      "Holidays holds no year for Japan, so none of its Holidays are listed here. That isn't the same as there being none: say they aren't held. The User can ask an Administrator to Sync a year.",
+    );
   });
 
   it("refuses a Country that isn't a two-letter code, a date that isn't one, and an end before the start", async () => {
@@ -358,6 +411,46 @@ describe("find_holidays", () => {
       });
       expect(second.page).toBe(2);
       expect(second.holidays).toHaveLength(5);
+    });
+
+    it("can pass 16 KB when its names are in a script of several bytes a character, which the Shell refuses whole, and fits again once narrowed", async () => {
+      await db
+        .insertInto("regions")
+        .values(
+          Array.from({ length: 16 }, (_, i) => ({
+            country: "KR" as const,
+            code: `KR-${String(i).padStart(2, "0")}`,
+            name: `${i}`.padEnd(40, "도"),
+          })),
+        )
+        .execute();
+      for (let i = 0; i < 25; i++) {
+        await data.addHoliday("KR", 2030, {
+          name: String(i).padStart(2, "0").padEnd(100, "휴"),
+          date: `2030-03-${String(i + 1).padStart(2, "0")}`,
+          observed: null,
+          regions: Array.from(
+            { length: 16 },
+            (_, r) => `KR-${String(r).padStart(2, "0")}`,
+          ),
+        });
+      }
+
+      // Each name is 100 characters, as the form allows, and about 300
+      // bytes. The Tool cuts nothing short: the Shell refuses a result over
+      // the limit to the model as too much, to narrow down, and keeps none
+      // of it (`@poc/assistant`'s bounds).
+      const page = await find({ country: "KR", from: "2030-01-01" });
+      expect(page.holidays).toHaveLength(25);
+      expect(page.bytes).toBeGreaterThan(resultLimitBytes);
+
+      const narrowed = await find({
+        country: "KR",
+        from: "2030-03-01",
+        to: "2030-03-10",
+      });
+      expect(narrowed.total).toBe(10);
+      expect(narrowed.bytes).toBeLessThan(resultLimitBytes);
     });
   });
 });

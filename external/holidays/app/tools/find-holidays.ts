@@ -11,7 +11,7 @@ import type { HolidaysToolContext } from "./context.server.ts";
 const regionsNamed = 5;
 
 /** `years` as a sentence lists them: "2026", "2026 and 2027", "2025, 2026 and 2027". */
-const listed = (years: readonly number[]) =>
+const inWords = (years: readonly number[]) =>
   new Intl.ListFormat("en-GB", { type: "conjunction" }).format(
     years.map(String),
   );
@@ -21,14 +21,14 @@ const listed = (years: readonly number[]) =>
  * Country, so that a year never Synced isn't read as a year without
  * Holidays, and what the User can do about it.
  */
-function notHeld(country: string, held: readonly number[], mayView: boolean) {
+function notHeld(country: string, held: readonly number[], viewable: boolean) {
   return [
     held.length === 0
       ? `Holidays holds no year for ${country}, so none of its Holidays are listed here.`
-      : `Holidays holds only ${listed(held)} for ${country}, so Holidays in any other year aren't listed here.`,
+      : `Holidays holds only ${inWords(held)} for ${country}, so Holidays in any other year aren't listed here.`,
     "That isn't the same as there being none: say they aren't held.",
-    mayView
-      ? "The User is an Administrator, who can Sync a year in Holidays."
+    viewable
+      ? "The User can open Holidays, and Sync a year there."
       : "The User can ask an Administrator to Sync a year.",
   ].join(" ");
 }
@@ -36,14 +36,14 @@ function notHeld(country: string, held: readonly number[], mayView: boolean) {
 /**
  * A Country's Holidays taken from one date to another, as its year's list
  * shows them to an Administrator, for every User (ADR 0093): by the data
- * layer's own search, and with less of each than its page shows. A Holiday
- * links to its page only for a User who may view Holidays, since nobody
- * else could open it.
+ * layer's own search and rules, and with less of each than its page shows.
+ * A Holiday links to its page only for a User who may view Holidays, since
+ * nobody else could open it.
  */
 export const findHolidays = defineTool({
   name: "find_holidays",
   description: [
-    "Returns a Country's public Holidays taken from one date on, optionally up to another and for one Region, in the order they're taken.",
+    "Returns a Country's Holidays taken from one date on, optionally up to another and for one Region, in the order they're taken.",
     "For the next Holiday, give today's date as `from` and take the first: it may be kept only in some Regions, so say where it applies, and give the next nationwide one too if the first isn't.",
     "A Holiday is taken on its `observed` date where it has one, and otherwise on its `date`.",
     "`nationwide` is whether the whole Country keeps it. If not, `regions` names the Regions that do, at most " +
@@ -124,7 +124,7 @@ export const findHolidays = defineTool({
     { holidays, asker }: HolidaysToolContext,
   ) {
     const name = countryName(country);
-    const found = await holidays.findHolidaysTaken(country, {
+    const found = await holidays.findHolidaysTakenAs(asker, country, {
       from,
       to,
       region,
@@ -140,26 +140,13 @@ export const findHolidays = defineTool({
               .join(", ")}.`,
       );
     }
-    const [held, regions, mayView] = await Promise.all([
-      holidays.listYears(country),
-      holidays.listRegions(country),
-      asker.check(`app:${slug}`, "can_view"),
-    ]);
-    const names = new Map(regions.map(({ code, name }) => [code, name]));
-    // The years the search reaches: to `to`'s, or with no end, to the last
-    // one held, and past it once nothing is left to find.
-    const first = Number(from.slice(0, 4));
-    const last = to
-      ? Number(to.slice(0, 4))
-      : Math.max(first, held.at(-1) ?? first) + (found.total === 0 ? 1 : 0);
-    const reachesUnheld = Array.from(
-      { length: last - first + 1 },
-      (_, i) => first + i,
-    ).some((year) => !held.includes(year));
+    const names = new Map(found.regions.map(({ code, name }) => [code, name]));
     return {
-      note: reachesUnheld ? notHeld(name, held, mayView) : undefined,
+      note: found.reachesUnheld
+        ? notHeld(name, found.yearsHeld, found.viewable)
+        : undefined,
       country,
-      yearsHeld: held,
+      yearsHeld: found.yearsHeld,
       total: found.total,
       page: found.page,
       pages: found.pages,
@@ -173,7 +160,7 @@ export const findHolidays = defineTool({
           .sort((a, b) => a.localeCompare(b, "en-GB"))
           .slice(0, regionsNamed),
         regionCount: holiday.regions.length,
-        link: mayView
+        link: found.viewable
           ? shellPath(slug, {
               path: holidayPath(holiday),
               search: "",

@@ -14,6 +14,7 @@ import {
   type ChangesPage,
 } from "@poc/history";
 import { drainAfterWrite, type Publisher } from "@poc/events/server";
+import type { Asker } from "@poc/fga";
 import { countries, countryName, type Country } from "@poc/ui/lib/countries";
 import {
   sql,
@@ -27,6 +28,7 @@ import { createContext } from "react-router";
 
 import type { DB, Holidays } from "../../db/types.ts";
 import { sameRegions } from "../lib/regions.ts";
+import { slug } from "../lib/slug.ts";
 import { changeFields, record, regionNames } from "./changes.server.ts";
 import {
   announceCountryYear,
@@ -87,6 +89,22 @@ interface HolidaysTaken {
   /** The page shown: the one asked for, or the last if it's past the end. */
   page: number;
   pages: number;
+  /** The Country's Regions, to name a Holiday's by. */
+  regions: Region[];
+  /**
+   * The years the Country has a Holiday in that is neither Removed nor
+   * Dropped, oldest first: fewer than the year picker's, which lists a
+   * year for those too.
+   */
+  yearsHeld: number[];
+  /**
+   * Whether the search reaches a year that isn't held: one from `from`'s
+   * to `to`'s or, with no `to`, to the last year held, and the year after
+   * it once nothing is found.
+   */
+  reachesUnheld: boolean;
+  /** Whether the asker's User may view Holidays, and so open a Holiday's page. */
+  viewable: boolean;
 }
 
 /** A Region asked for that isn't one of its Country's, which are `regions`. */
@@ -180,8 +198,13 @@ export interface HolidaysData extends SyncsData {
    * `region` (its uppercase code), only the nationwide ones and that
    * Region's own; a `region` that isn't one of the Country's finds nothing
    * and gives the Country's Regions instead.
+   *
+   * For `asker`'s User, whoever they are: it reads no more than the list
+   * shows, and says whether they hold `can_view` on Holidays, the App
+   * gate's check. Throws `FgaUnavailable` when FGA doesn't answer.
    */
-  findHolidaysTaken(
+  findHolidaysTakenAs(
+    asker: Asker,
     country: Country,
     options: {
       from: string;
@@ -419,28 +442,35 @@ export function createHolidaysData(
         .execute();
     },
 
-    async findHolidaysTaken(
+    async findHolidaysTakenAs(
+      asker,
       country,
       { from, to, region, page = 1, size = pageSize },
     ) {
-      if (region !== undefined) {
-        const regions = await this.listRegions(country);
-        if (!regions.some(({ code }) => code === region)) {
-          return { ok: false, regions };
-        }
+      const regions = await this.listRegions(country);
+      if (
+        region !== undefined &&
+        !regions.some(({ code }) => code === region)
+      ) {
+        return { ok: false, regions };
       }
       const taken = sql<string>`coalesce(observed, date)`;
-      const matching = db
+      const inUse = db
         .selectFrom("holidays")
         .where("country", "=", country)
         .where("removed", "=", false)
-        .where("dropped", "=", false)
+        .where("dropped", "=", false);
+      const matching = inUse
         .where(taken, ">=", from)
         .$if(to !== undefined, (query) => query.where(taken, "<=", to!))
         .$if(region !== undefined, (query) => query.where(keptIn(region!)));
-      const { total } = await matching
-        .select((eb) => eb.fn.countAll<number>().as("total"))
-        .executeTakeFirstOrThrow();
+      const [{ total }, held, viewable] = await Promise.all([
+        matching
+          .select((eb) => eb.fn.countAll<number>().as("total"))
+          .executeTakeFirstOrThrow(),
+        inUse.select("year").distinct().orderBy("year").execute(),
+        asker.check(`app:${slug}`, "can_view"),
+      ]);
       const pages = pagesOf(Number(total), size);
       const shown = shownPage(page, pages);
       const holidays = await matching
@@ -452,7 +482,27 @@ export function createHolidaysData(
         .limit(size)
         .offset(offsetOf(shown, size))
         .execute();
-      return { ok: true, holidays, total: Number(total), page: shown, pages };
+      const yearsHeld = held.map(({ year }) => year);
+      const first = Number(from.slice(0, 4));
+      const last = to
+        ? Number(to.slice(0, 4))
+        : Math.max(first, yearsHeld.at(-1) ?? first) +
+          (Number(total) === 0 ? 1 : 0);
+      const reachesUnheld = Array.from(
+        { length: last - first + 1 },
+        (_, i) => first + i,
+      ).some((year) => !yearsHeld.includes(year));
+      return {
+        ok: true,
+        holidays,
+        total: Number(total),
+        page: shown,
+        pages,
+        regions,
+        yearsHeld,
+        reachesUnheld,
+        viewable,
+      };
     },
 
     async findHoliday(id) {
