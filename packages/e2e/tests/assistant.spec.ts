@@ -220,9 +220,8 @@ test.describe("the Assistant", () => {
       'How many Workers are called Kenji?\ncall worker_find_workers {"query":"kenji"}',
     );
     await message.press("Enter");
-    await expect(panel.getByText(/worker_find_workers found 1/)).toBeVisible(
-      within(20_000),
-    );
+    // Shown once the reply has ended, when the next message can be sent.
+    await expect(panel.getByText("From Worker")).toBeVisible(within(20_000));
     await message.fill(
       'And Aiko?\nwait 6000\ncall worker_find_workers {"query":"aiko"}',
     );

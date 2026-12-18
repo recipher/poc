@@ -152,7 +152,7 @@ export function toolGatherer({
     if (issued.kind !== "credential") return;
     const listed = await client.list(app, issued.credential, signal);
     if (listed.kind === "maintenance") inMaintenance.add(app);
-    else if (signal.aborted === false) inMaintenance.delete(app);
+    else if (!signal.aborted) inMaintenance.delete(app);
     if (listed.kind === "listed") {
       known.set(app, {
         tools: offered(app, listed.tools, log),
