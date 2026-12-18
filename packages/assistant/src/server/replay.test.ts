@@ -411,6 +411,41 @@ describe("what the model is sent of earlier lookups", () => {
     ).toEqual([twoKenjis, noAccess, twoKenjis]);
   });
 
+  it("replays a reply's only call though its App refused the User, so the reply's own account of it stands on a call", async () => {
+    const { ask, client, sent } = setUp({
+      steps: scripted({
+        "How many Kenjis?": [[findKenjis], "Worker refused my search."],
+      }),
+    });
+    client.answer("worker", { kind: "not-permitted" });
+    const id = await ask("How many Kenjis?");
+    const [stored] = await store.toolCalls(id);
+    client.answer("worker");
+
+    await ask("Thanks", id);
+
+    expect(sent()).toEqual([
+      said("How many Kenjis?"),
+      {
+        role: "assistant",
+        text: "",
+        toolCalls: [{ id: stored.id, ...findKenjis }],
+      },
+      {
+        role: "user",
+        text: "",
+        toolResults: [
+          {
+            id: stored.id,
+            content: { error: "The User doesn't have access to Worker." },
+          },
+        ],
+      },
+      { role: "assistant", text: "Worker refused my search." },
+      said("Thanks"),
+    ]);
+  });
+
   it("replays tool calls and results only, never thinking", async () => {
     const { ask, sent } = setUp({ steps: kenjisThenColombia });
     const id = await ask("How many Kenjis?");
