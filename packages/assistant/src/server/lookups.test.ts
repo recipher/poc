@@ -78,6 +78,15 @@ const accountApp = {
       output: z.object({ total: z.number() }),
       run: async () => ({ total: 1 }),
     }),
+    defineTool({
+      name: "get_account",
+      description: "One Account, by id, with its Worked Holidays.",
+      kind: "reads",
+      carriesHolidays: true,
+      input: z.object({ id: z.string() }),
+      output: z.object({ workedHolidays: z.array(z.string()) }),
+      run: async () => ({ workedHolidays: ["Día de la Independencia"] }),
+    }),
   ],
 };
 
@@ -414,6 +423,29 @@ describe("what a Conversation keeps of a lookup", () => {
     ]);
   });
 
+  it("marks each stored call of a Tool that says it carries Holidays' data, and no other", async () => {
+    const { ask } = setUp({
+      apps: { worker: workerApp(), account: accountApp },
+      flagged: ["worker", "account"],
+      steps: [
+        [
+          { name: "worker_find_workers", input: { query: "kenji" } },
+          { name: "account_get_account", input: { id: "a1" } },
+        ],
+        "Two, and one Worked Holiday.",
+      ],
+    });
+
+    const { toolCalls } = await ask("How many Kenjis, and when is a1 closed?");
+
+    expect(
+      toolCalls.map(({ tool, carriesHolidays }) => [tool, carriesHolidays]),
+    ).toEqual([
+      ["find_workers", undefined],
+      ["get_account", true],
+    ]);
+  });
+
   it("sends the panel the reply's Apps and nothing of its tool calls", async () => {
     const { ask } = setUp({ steps: countKenjis });
     const { id } = await ask("How many Workers are called Kenji?");
@@ -525,6 +557,7 @@ describe("gathering the Apps' Tools", () => {
     expect(client.lists.map(({ app }) => app)).toEqual(["account", "worker"]);
     expect(model.requests[0].tools!.map(({ name }) => name)).toEqual([
       "account_find_accounts",
+      "account_get_account",
       "worker_find_workers",
       "worker_get_worker",
     ]);
