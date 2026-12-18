@@ -17,6 +17,7 @@ import {
   monthsOn,
   partiesInWords,
   partyColours,
+  periodNameOf,
   toneOf,
   tones,
   type CalendarParty,
@@ -31,11 +32,18 @@ import {
   monthEnd,
   partsOf,
 } from "../lib/schedules/days";
+import { clashInWords } from "../lib/schedules/clashes";
 import { dayLabel } from "../lib/schedules/pay-periods";
 import type { Calendar } from "../lib/schedules/schedule";
 import { statusColour, statusInWords } from "../lib/schedules/status";
 
-import { CalendarKey, PartyDots, PartyToggles } from "./schedules-calendar";
+import {
+  CalendarKey,
+  ClashMark,
+  CycleSwatch,
+  PartyDots,
+  PartyToggles,
+} from "./schedules-calendar";
 
 const weekdays = ["M", "T", "W", "T", "F", "S", "S"];
 
@@ -53,18 +61,20 @@ const fullDayFormat = new Intl.DateTimeFormat("en-GB", {
 });
 
 /**
- * A year at a time as twelve small months, with a button per year of
- * `span` (the 1sts of its first and last months), opening on `today`'s.
- * A day with a Milestone is drawn as the Month calendar's chips are,
+ * A year at a time, `year`, as twelve small months, with a button per
+ * year of `span` (the 1sts of its first and last months), calling
+ * `onYear`. A day with a Milestone is drawn as the Month calendar's chips are,
  * coloured by its Schedule's status (an unchosen Draft's faded), bold for a
  * Pay date, and its tooltip coloured to match; one with only the Live date
  * a replacing Draft moves is ringed dashed. A Holiday
  * underlines its day in the colours of the Parties keeping it, and the
  * "Holidays of" toggles leave a Party's out. Each day with something on
- * it says what in a tooltip. Under each month are the Pay periods
- * starting in it, with their status. Choosing a day lists its Holidays,
- * with whose, and its Milestones beside the year. Choosing a period or a
- * Milestone calls `onPeriod` with the period's first day.
+ * it says what in a tooltip, each Milestone named by its Cycle, whose
+ * swatches mark the day; a day of `clashes` (ISO), with dates from more
+ * than one Cycle, has a warning marker. Under each month are the Pay
+ * periods starting in it, by Cycle, with their status. Choosing a day
+ * lists its Holidays, with whose, and its Milestones beside the year.
+ * Choosing a period or a Milestone calls `onPeriod` with the period's key.
  */
 export function SchedulesYear({
   parties,
@@ -72,6 +82,9 @@ export function SchedulesYear({
   periods,
   span,
   today,
+  year,
+  onYear,
+  clashes = new Set(),
   onPeriod,
 }: {
   parties: readonly CalendarParty[];
@@ -79,9 +92,11 @@ export function SchedulesYear({
   periods: readonly CalendarPeriod[];
   span: { from: string; to: string };
   today: string;
-  onPeriod: (first: string) => void;
+  year: number;
+  onYear: (year: number) => void;
+  clashes?: ReadonlySet<string>;
+  onPeriod: (key: string) => void;
 }) {
-  const [year, setYear] = useState(partsOf(today).year);
   const [chosen, setChosen] = useState(today);
   const [hidden, setHidden] = useState<ReadonlySet<Party>>(new Set());
   const shown = parties.filter(({ party }) => !hidden.has(party));
@@ -108,7 +123,7 @@ export function SchedulesYear({
               size="sm"
               variant={each === year ? "default" : "outline"}
               aria-pressed={each === year}
-              onClick={() => setYear(each)}
+              onClick={() => onYear(each)}
             >
               {each}
             </Button>
@@ -132,6 +147,7 @@ export function SchedulesYear({
                     holidays,
                     parties,
                     milestones: milestones.get(day) ?? [],
+                    clash: clashes.has(day),
                     // Greyed only when nobody shown works.
                     nonWorking: shown.length > 0 && off.length === shown.length,
                   };
@@ -144,6 +160,7 @@ export function SchedulesYear({
             {...calendarDayOf(calendar, shown, chosen)}
             parties={parties}
             milestones={milestones.get(chosen) ?? []}
+            clash={clashes.has(chosen)}
             onPeriod={onPeriod}
           />
         </div>
@@ -177,6 +194,8 @@ interface YearDay {
   holidays: DayHoliday[];
   parties: readonly CalendarParty[];
   milestones: DayMilestone[];
+  /** Whether it has dates from more than one Cycle. */
+  clash: boolean;
   nonWorking: boolean;
 }
 
@@ -195,7 +214,7 @@ function Month({
   today: string;
   chosen: string;
   onChosen: (day: string) => void;
-  onPeriod: (first: string) => void;
+  onPeriod: (key: string) => void;
   dayOf: (day: string) => YearDay;
 }) {
   const name = monthFormat.format(dateOf(month));
@@ -235,10 +254,10 @@ function Month({
       </div>
       <ul className="mt-1 flex flex-col gap-0.5 text-[11px]">
         {starting.map((period) => (
-          <li key={period.first}>
+          <li key={period.key}>
             <button
               type="button"
-              onClick={() => onPeriod(period.first)}
+              onClick={() => onPeriod(period.key)}
               className="flex w-full cursor-pointer items-center gap-1.5 rounded px-1 text-left hover:bg-muted"
             >
               <span
@@ -250,7 +269,8 @@ function Month({
                     : tones[toneOf(period.status)].stripe,
                 )}
               />
-              <span className="truncate">{period.label}</span>
+              <CycleSwatch cycle={period.cycle} />
+              <span className="truncate">{periodNameOf(period)}</span>
               <span className="ml-auto shrink-0 text-muted-foreground">
                 {statusInWords(period.status)}
               </span>
@@ -264,14 +284,16 @@ function Month({
 
 /**
  * A day of a small month: a chip in its Schedule's colours for a Milestone,
- * bold for a Pay date (dashed for only a Live date a Draft moves), underlined for
- * its Holidays, with a tooltip saying what's on it should anything be.
+ * bold for a Pay date (dashed for only a Live date a Draft moves), its
+ * Cycles' swatches, a warning marker should it `clash`, underlined for its
+ * Holidays, with a tooltip saying what's on it should anything be.
  */
 function Day({
   day,
   holidays,
   parties,
   milestones,
+  clash,
   nonWorking,
   today,
   chosen,
@@ -293,6 +315,15 @@ function Day({
       : milestones.length > 0
         ? "ghost"
         : undefined;
+  // Each Cycle on it once, in the order its Milestones are.
+  const cycles = [
+    ...new Map(
+      on.map(({ period }) => [
+        period.cycle.swatch + period.cycle.name,
+        period.cycle,
+      ]),
+    ).values(),
+  ];
   const underline = [
     ...new Set(holidays.flatMap(({ parties: keeping }) => keeping)),
   ] as Party[];
@@ -306,6 +337,7 @@ function Day({
       data-tone={tone}
       data-faded={lead?.period.unchosen || undefined}
       data-non-working={nonWorking || undefined}
+      data-clash={clash || undefined}
       className={cn(
         "relative flex h-6 cursor-pointer items-center justify-center rounded-sm",
         nonWorking && "bg-muted/60 text-muted-foreground",
@@ -333,6 +365,18 @@ function Day({
           ))}
         </span>
       )}
+      {cycles.length > 0 && (
+        <span aria-hidden className="absolute top-0.5 left-0.5 flex gap-px">
+          {cycles.map((cycle) => (
+            <CycleSwatch
+              key={cycle.swatch + cycle.name}
+              cycle={cycle}
+              className="size-1"
+            />
+          ))}
+        </span>
+      )}
+      {clash && <ClashMark className="absolute -top-1 -right-1 size-2.5" />}
       {on.some(({ date }) => date.moved) && (
         <span
           aria-hidden
@@ -352,6 +396,7 @@ function Day({
           holidays={holidays}
           parties={parties}
           milestones={milestones}
+          clash={clash}
         />
       </TooltipContent>
     </Tooltip>
@@ -364,11 +409,13 @@ function DayInWords({
   holidays,
   parties,
   milestones,
+  clash,
 }: {
   day: string;
   holidays: readonly DayHoliday[];
   parties: readonly CalendarParty[];
   milestones: readonly DayMilestone[];
+  clash: boolean;
 }): ReactElement {
   return (
     <span className="flex flex-col gap-0.5">
@@ -379,11 +426,12 @@ function DayInWords({
         </span>
       ))}
       {milestones.map(({ period, date, ghost }) => (
-        <span key={`${period.first} ${date.milestone} ${ghost}`}>
-          {date.milestone} · {period.label}
+        <span key={`${period.key} ${date.milestone} ${ghost}`}>
+          {date.milestone} · {periodNameOf(period)}
           {ghost ? " (Live, moving)" : ""}
         </span>
       ))}
+      {clash && <span>{clashInWords}</span>}
     </span>
   );
 }
@@ -399,6 +447,7 @@ function ChosenDay({
   off,
   parties,
   milestones,
+  clash,
   onPeriod,
 }: {
   day: string;
@@ -406,7 +455,8 @@ function ChosenDay({
   off: readonly Party[];
   parties: readonly CalendarParty[];
   milestones: readonly DayMilestone[];
-  onPeriod: (first: string) => void;
+  clash: boolean;
+  onPeriod: (key: string) => void;
 }) {
   const nameOf = (party: Party) =>
     parties.find((each) => each.party === party)?.name;
@@ -439,13 +489,19 @@ function ChosenDay({
       {holidays.length === 0 && milestones.length === 0 && (
         <p className="text-muted-foreground">Nothing on this day.</p>
       )}
+      {clash && (
+        <p className="flex items-center gap-1.5 text-amber-900">
+          <ClashMark className="size-4" />
+          {clashInWords}
+        </p>
+      )}
       {milestones.length > 0 && (
         <ul className="flex flex-col gap-2">
           {milestones.map(({ period, date, ghost }) => (
-            <li key={`${period.first} ${date.milestone} ${ghost}`}>
+            <li key={`${period.key} ${date.milestone} ${ghost}`}>
               <button
                 type="button"
-                onClick={() => onPeriod(period.first)}
+                onClick={() => onPeriod(period.key)}
                 className={cn(
                   "flex w-full cursor-pointer flex-col rounded border px-2 py-1 text-left text-xs",
                   ghost
@@ -455,13 +511,14 @@ function ChosenDay({
                   period.unchosen && "opacity-50",
                 )}
               >
-                <span>
+                <span className="flex items-center gap-1.5">
+                  <CycleSwatch cycle={period.cycle} />
                   {ghost ? (
                     <s>
-                      {date.milestone} · {period.label}
+                      {date.milestone} · {periodNameOf(period)}
                     </s>
                   ) : (
-                    `${date.milestone} · ${period.label}`
+                    `${date.milestone} · ${periodNameOf(period)}`
                   )}
                 </span>
                 <span className="font-normal">

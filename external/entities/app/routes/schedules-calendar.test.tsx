@@ -246,14 +246,20 @@ describe("the Schedules tab's views", () => {
       "true",
     );
 
-    // And from a Milestone of the chosen day.
+    // And from a Milestone of the chosen day, Year back on the year it
+    // showed.
     await view("Year");
     shown = await pane();
+    expect(shown.getByRole("button", { name: "2027" })).toHaveAttribute(
+      "aria-pressed",
+      "true",
+    );
+    fireEvent.click(shown.getByRole("button", { name: "2026" }));
     fireEvent.click(shown.getByRole("button", { name: "Thu 31 Dec 2026" }));
     fireEvent.click(
       within(shown.getByRole("region", { name: "Chosen day" })).getByRole(
         "button",
-        { name: /Pay date · Dec 2026/ },
+        { name: /Pay date · Regular Dec 2026/ },
       ),
     );
     expect(await row("Dec 2026")).toHaveAttribute("data-focused");
