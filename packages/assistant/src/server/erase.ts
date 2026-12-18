@@ -90,7 +90,7 @@ export async function eraseUser(
   async function remove(items: Item[]): Promise<void> {
     for (let from = 0; from < items.length; from += 25) {
       let deletes = items.slice(from, from + 25).map(({ pk, sk }) => ({
-        DeleteRequest: { Key: { pk: pk!, sk: sk! } },
+        DeleteRequest: { Key: { pk: pk!, sk: sk! } as Item },
       }));
       while (deletes.length > 0) {
         const { UnprocessedItems } = await client.send(
