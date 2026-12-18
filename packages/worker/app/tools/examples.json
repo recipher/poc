@@ -1,0 +1,524 @@
+{
+  "find_workers": {
+    "brightside-homes": {
+      "total": 6,
+      "page": 1,
+      "pages": 1,
+      "workers": [
+        {
+          "id": "01KW360H0040WBB0H0W32RDJE3",
+          "name": "Callum Reid",
+          "role": "Plumber",
+          "status": "Active",
+          "country": "GB",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KW360H0040WBB0H0W32RDJE3"
+        },
+        {
+          "id": "01KK073A004WPDE1EXJYQ35EFR",
+          "name": "Esther Maetala",
+          "role": "Plumber",
+          "status": "Active",
+          "country": "SB",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KK073A004WPDE1EXJYQ35EFR"
+        },
+        {
+          "id": "01KH2DJ200ANPDR339BN0RCDS5",
+          "name": "Kenji Watanabe",
+          "role": "Electrician",
+          "status": "Active",
+          "country": "JP",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KH2DJ200ANPDR339BN0RCDS5"
+        },
+        {
+          "id": "01KEDEEB00QN9NMTWKHRHS5RQ9",
+          "name": "Luka Kovačević",
+          "role": "Electrician",
+          "status": "Active",
+          "country": "HR",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KEDEEB00QN9NMTWKHRHS5RQ9"
+        },
+        {
+          "id": "01KNDF0W00S0T55M7BWP6PB2YB",
+          "name": "Nimal Perera",
+          "role": "Electrician",
+          "status": "Active",
+          "country": "LK",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KNDF0W00S0T55M7BWP6PB2YB"
+        },
+        {
+          "id": "01KQJZR90030N7D00RKG5ZQPFK",
+          "name": "Rosa Tzul",
+          "role": "Electrician",
+          "status": "Active",
+          "country": "GT",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KQJZR90030N7D00RKG5ZQPFK"
+        }
+      ]
+    },
+    "kenji": {
+      "note": "This covers every Worker.",
+      "total": 1,
+      "page": 1,
+      "pages": 1,
+      "workers": [
+        {
+          "id": "01KH2DJ200ANPDR339BN0RCDS5",
+          "name": "Kenji Watanabe",
+          "role": "Electrician",
+          "status": "Active",
+          "country": "JP",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KH2DJ200ANPDR339BN0RCDS5"
+        }
+      ]
+    },
+    "those-you-can-see": {
+      "note": "This covers only the Workers the User can see, which may not be every Worker.",
+      "total": 6,
+      "page": 1,
+      "pages": 1,
+      "workers": [
+        {
+          "id": "01KW360H0040WBB0H0W32RDJE3",
+          "name": "Callum Reid",
+          "role": "Plumber",
+          "status": "Active",
+          "country": "GB",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KW360H0040WBB0H0W32RDJE3"
+        },
+        {
+          "id": "01KK073A004WPDE1EXJYQ35EFR",
+          "name": "Esther Maetala",
+          "role": "Plumber",
+          "status": "Active",
+          "country": "SB",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KK073A004WPDE1EXJYQ35EFR"
+        },
+        {
+          "id": "01KH2DJ200ANPDR339BN0RCDS5",
+          "name": "Kenji Watanabe",
+          "role": "Electrician",
+          "status": "Active",
+          "country": "JP",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KH2DJ200ANPDR339BN0RCDS5"
+        },
+        {
+          "id": "01KEDEEB00QN9NMTWKHRHS5RQ9",
+          "name": "Luka Kovačević",
+          "role": "Electrician",
+          "status": "Active",
+          "country": "HR",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KEDEEB00QN9NMTWKHRHS5RQ9"
+        },
+        {
+          "id": "01KNDF0W00S0T55M7BWP6PB2YB",
+          "name": "Nimal Perera",
+          "role": "Electrician",
+          "status": "Active",
+          "country": "LK",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KNDF0W00S0T55M7BWP6PB2YB"
+        },
+        {
+          "id": "01KQJZR90030N7D00RKG5ZQPFK",
+          "name": "Rosa Tzul",
+          "role": "Electrician",
+          "status": "Active",
+          "country": "GT",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KQJZR90030N7D00RKG5ZQPFK"
+        }
+      ]
+    },
+    "nobody-found": {
+      "note": "This covers only the Workers the User can see, which may not be every Worker.",
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "workers": []
+    },
+    "first-page": {
+      "note": "This covers every Worker.",
+      "total": 63,
+      "page": 1,
+      "pages": 3,
+      "workers": [
+        {
+          "id": "01KKZ3VY00E2TXXXHSRZ4Z4JW5",
+          "name": "Aigerim Seitkali",
+          "role": "Electrician",
+          "status": "Inactive",
+          "country": "KZ",
+          "account": null,
+          "archived": false,
+          "link": "/worker/workers/01KKZ3VY00E2TXXXHSRZ4Z4JW5"
+        },
+        {
+          "id": "01KFM2D400AGV8W5RHVXCPFA91",
+          "name": "Aminata Diop",
+          "role": "Surveyor",
+          "status": "Inactive",
+          "country": "SN",
+          "account": null,
+          "archived": false,
+          "link": "/worker/workers/01KFM2D400AGV8W5RHVXCPFA91"
+        },
+        {
+          "id": "01KGB7ZK00RNAE14MTFYBH4GX5",
+          "name": "Andrés Paredes",
+          "role": "Carpenter",
+          "status": "On leave",
+          "country": "EC",
+          "account": {
+            "id": "01KJRFX500SHZX7MWT5JRFK92V",
+            "name": "Harbour Property Group"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KGB7ZK00RNAE14MTFYBH4GX5"
+        },
+        {
+          "id": "01KNN67100MTQSW1C5ZPDENHY1",
+          "name": "Anna Molisa",
+          "role": "Plumber",
+          "status": "Active",
+          "country": "VU",
+          "account": {
+            "id": "01KHHVYC00NXFW6B26SM9D5VRJ",
+            "name": "Cobalt Facilities"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KNN67100MTQSW1C5ZPDENHY1"
+        },
+        {
+          "id": "01KTSZN100ABX9WEK4SJMDDJFA",
+          "name": "Aoife Byrne",
+          "role": "Electrician",
+          "status": "Active",
+          "country": "IE",
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KTSZN100ABX9WEK4SJMDDJFA"
+        },
+        {
+          "id": "01M4CCYJ00XC6TC5GDVZEJGCHW",
+          "name": "Ashley Nguyen",
+          "role": "Apprentice",
+          "status": "Active",
+          "country": "US",
+          "account": {
+            "id": "01KHHVYC00NXFW6B26SM9D5VRJ",
+            "name": "Cobalt Facilities"
+          },
+          "archived": false,
+          "link": "/worker/workers/01M4CCYJ00XC6TC5GDVZEJGCHW"
+        },
+        {
+          "id": "01KR2E4K0044HNFQ178444K040",
+          "name": "Bikash Shrestha",
+          "role": "Surveyor",
+          "status": "Active",
+          "country": "NP",
+          "account": {
+            "id": "01KHSK4H004SR7C4EFY1NCMP2G",
+            "name": "Dunmore Estates"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KR2E4K0044HNFQ178444K040"
+        },
+        {
+          "id": "01KMEJ88006W8PAFMVQ64ZZSKY",
+          "name": "Brice Ngono",
+          "role": "Plumber",
+          "status": "Active",
+          "country": "CM",
+          "account": {
+            "id": "01KJGRQ000DBGVB49K713GZJ9S",
+            "name": "Granite & Co"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KMEJ88006W8PAFMVQ64ZZSKY"
+        },
+        {
+          "id": "01KW360H0040WBB0H0W32RDJE3",
+          "name": "Callum Reid",
+          "role": "Plumber",
+          "status": "Active",
+          "country": "GB",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KW360H0040WBB0H0W32RDJE3"
+        },
+        {
+          "id": "01KJ91GV003VMD37H1RYDNJF8X",
+          "name": "Camille Lefèvre",
+          "role": "Apprentice",
+          "status": "Active",
+          "country": "FR",
+          "account": {
+            "id": "01KJGRQ000DBGVB49K713GZJ9S",
+            "name": "Granite & Co"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KJ91GV003VMD37H1RYDNJF8X"
+        },
+        {
+          "id": "01KKQCNS009WWWWPAKG4TGYM6Y",
+          "name": "Carolina Peña",
+          "role": "Surveyor",
+          "status": "Active",
+          "country": "DO",
+          "account": {
+            "id": "01KJ1AAP00PSEQBBXCNDT44NS0",
+            "name": "Evergreen Maintenance"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KKQCNS009WWWWPAKG4TGYM6Y"
+        },
+        {
+          "id": "01KGJZ5R002GTBMH8JMEDVCW5B",
+          "name": "Catalina Muñoz",
+          "role": "Surveyor",
+          "status": "Active",
+          "country": "CL",
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KGJZ5R002GTBMH8JMEDVCW5B"
+        },
+        {
+          "id": "01KYR5480008MQMG7S7VEB2FQ5",
+          "name": "Daniel Okafor",
+          "role": "Electrician",
+          "status": "Active",
+          "country": "GB",
+          "account": {
+            "id": "01KHHVYC00NXFW6B26SM9D5VRJ",
+            "name": "Cobalt Facilities"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KYR5480008MQMG7S7VEB2FQ5"
+        },
+        {
+          "id": "01KXYD5200T9CS0AK6QT20N7G4",
+          "name": "Emily Carter",
+          "role": "Site supervisor",
+          "status": "Active",
+          "country": "GB",
+          "account": {
+            "id": "01KHHVYC00NXFW6B26SM9D5VRJ",
+            "name": "Cobalt Facilities"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KXYD5200T9CS0AK6QT20N7G4"
+        },
+        {
+          "id": "01M1Z51000F41G34AYVTFAXKBN",
+          "name": "Erik Lindqvist",
+          "role": "Carpenter",
+          "status": "Active",
+          "country": "SE",
+          "account": {
+            "id": "01KHHVYC00NXFW6B26SM9D5VRJ",
+            "name": "Cobalt Facilities"
+          },
+          "archived": false,
+          "link": "/worker/workers/01M1Z51000F41G34AYVTFAXKBN"
+        },
+        {
+          "id": "01KK073A004WPDE1EXJYQ35EFR",
+          "name": "Esther Maetala",
+          "role": "Plumber",
+          "status": "Active",
+          "country": "SB",
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KK073A004WPDE1EXJYQ35EFR"
+        },
+        {
+          "id": "01KPM2ZN00NW91CGNDTH3Z81VP",
+          "name": "Farah Ismail",
+          "role": "Apprentice",
+          "status": "Active",
+          "country": "MY",
+          "account": {
+            "id": "01KJ91GV009EH32Y3ZDAE4GTMA",
+            "name": "Fairway Lettings"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KPM2ZN00NW91CGNDTH3Z81VP"
+        },
+        {
+          "id": "01KRHWGX0028WY03WXP5S8H7DD",
+          "name": "Gabriela Andrade",
+          "role": "Plumber",
+          "status": "On leave",
+          "country": "EC",
+          "account": {
+            "id": "01KJ91GV009EH32Y3ZDAE4GTMA",
+            "name": "Fairway Lettings"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KRHWGX0028WY03WXP5S8H7DD"
+        },
+        {
+          "id": "01KHSK4H00EXBPT3C5M8ZTG74Z",
+          "name": "Grace Nakato",
+          "role": "Surveyor",
+          "status": "Active",
+          "country": "UG",
+          "account": {
+            "id": "01KJ1AAP00PSEQBBXCNDT44NS0",
+            "name": "Evergreen Maintenance"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KHSK4H00EXBPT3C5M8ZTG74Z"
+        },
+        {
+          "id": "01KGTPBX000HKZ0MSA7EGMGBZ3",
+          "name": "Guðrún Sigurðardóttir",
+          "role": "Apprentice",
+          "status": "Active",
+          "country": "IS",
+          "account": null,
+          "archived": false,
+          "link": "/worker/workers/01KGTPBX000HKZ0MSA7EGMGBZ3"
+        },
+        {
+          "id": "01KVEJTS00VGMJK1D4MQF9ZJJ2",
+          "name": "Hannah Price",
+          "role": "Surveyor",
+          "status": "Active",
+          "country": "GB",
+          "account": null,
+          "archived": false,
+          "link": "/worker/workers/01KVEJTS00VGMJK1D4MQF9ZJJ2"
+        },
+        {
+          "id": "01KMP9ED00M8Y46TM51W1QFHTW",
+          "name": "Héctor Cifuentes",
+          "role": "Site supervisor",
+          "status": "Active",
+          "country": "GT",
+          "account": {
+            "id": "01KJRFX500SHZX7MWT5JRFK92V",
+            "name": "Harbour Property Group"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KMP9ED00M8Y46TM51W1QFHTW"
+        },
+        {
+          "id": "01KWQS69002KKS3SCTC3R99FT3",
+          "name": "Inês Carvalho",
+          "role": "Carpenter",
+          "status": "Active",
+          "country": "PT",
+          "account": {
+            "id": "01KJRFX500SHZX7MWT5JRFK92V",
+            "name": "Harbour Property Group"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KWQS69002KKS3SCTC3R99FT3"
+        },
+        {
+          "id": "01KFVSK900D2X72RNEB6CCWT4Q",
+          "name": "Íñigo Fernández",
+          "role": "Plumber",
+          "status": "Active",
+          "country": "ES",
+          "account": {
+            "id": "01KJ91GV009EH32Y3ZDAE4GTMA",
+            "name": "Fairway Lettings"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KFVSK900D2X72RNEB6CCWT4Q"
+        },
+        {
+          "id": "01KKFNFM00378EZZ63BVG4F60M",
+          "name": "Jimmy Kalsakau",
+          "role": "Apprentice",
+          "status": "Active",
+          "country": "VU",
+          "account": {
+            "id": "01KHSK4H004SR7C4EFY1NCMP2G",
+            "name": "Dunmore Estates"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KKFNFM00378EZZ63BVG4F60M"
+        }
+      ]
+    }
+  }
+}
