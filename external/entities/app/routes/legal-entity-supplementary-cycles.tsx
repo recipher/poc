@@ -12,6 +12,7 @@ import { useListSearch } from "../lib/search";
 import {
   cyclesOfPayGroupAnchor,
   supplementaryCycleAnchor,
+  supplementaryCycleEditOf,
 } from "../lib/supplementary-cycles";
 
 import type { Route } from "./+types/legal-entity-supplementary-cycles";
@@ -42,7 +43,7 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     isAdministrator(context),
   ]);
   return {
-    // Cycles are added by an Administrator alone, and not while the Legal
+    // Cycles are added and edited by an Administrator alone, and not while the Legal
     // Entity is Archived.
     editable: administrator && !(legalEntity?.archived ?? false),
     // Milestone sets are an Administrator's alone, so only they get links.
@@ -68,8 +69,9 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
  * group, open ones first, then Archived ones with their badge, its open
  * Supplementary cycles under it, each with its name, its Pay frequency
  * (with its Period start) and Pay date rule in words, and its Milestone
- * set, linking to the set's page for an Administrator; and Add
- * supplementary cycle on each open Pay group, should they be editable.
+ * set, linking to the set's page for an Administrator; with Edit on each
+ * cycle, and Add supplementary cycle, on each open Pay group, should they
+ * be editable.
  * Each Pay group's and cycle's id is what links to them go to.
  */
 export default function LegalEntitySupplementaryCycles({
@@ -101,30 +103,48 @@ export default function LegalEntitySupplementaryCycles({
                   key={cycle.id}
                   id={supplementaryCycleAnchor(cycle.id)}
                   data-cycle
-                  className="flex flex-col px-3 py-2"
+                  className="flex items-center justify-between gap-3 px-3 py-2"
                 >
-                  <span data-line className="font-medium">
-                    {cycle.name}
+                  <span className="flex min-w-0 flex-col">
+                    <span data-line className="font-medium">
+                      {cycle.name}
+                    </span>
+                    <span data-line className="text-sm text-muted-foreground">
+                      {cycle.pattern}
+                    </span>
+                    <span data-line className="text-sm text-muted-foreground">
+                      Milestone set:{" "}
+                      {cycle.milestoneSet ? (
+                        <>
+                          <OptionalLink
+                            to={`/milestones/${cycle.milestoneSet.id}`}
+                            linked={administrator}
+                          >
+                            {cycle.milestoneSet.name}
+                          </OptionalLink>
+                          {cycle.milestoneSet.archived && " (archived)"}
+                        </>
+                      ) : (
+                        "None"
+                      )}
+                    </span>
                   </span>
-                  <span data-line className="text-sm text-muted-foreground">
-                    {cycle.pattern}
-                  </span>
-                  <span data-line className="text-sm text-muted-foreground">
-                    Milestone set:{" "}
-                    {cycle.milestoneSet ? (
-                      <>
-                        <OptionalLink
-                          to={`/milestones/${cycle.milestoneSet.id}`}
-                          linked={administrator}
-                        >
-                          {cycle.milestoneSet.name}
-                        </OptionalLink>
-                        {cycle.milestoneSet.archived && " (archived)"}
-                      </>
-                    ) : (
-                      "None"
-                    )}
-                  </span>
+                  {editable && !payGroup.archived && (
+                    <Button variant="ghost" size="sm" asChild>
+                      <Link
+                        to={{
+                          pathname: supplementaryCycleEditOf(params.id, {
+                            payGroupId: payGroup.id,
+                            id: cycle.id,
+                          }),
+                          search,
+                        }}
+                        aria-label={`Edit ${cycle.name}`}
+                      >
+                        Edit
+                      </Link>
+                    </Button>
+                  )}
                 </li>
               ))}
             </ul>

@@ -34,7 +34,7 @@ import {
   type PayGroup,
   type PayGroupStructure,
   type Weekday,
-  fixedHint,
+  fixedHint as payGroupFixedHint,
   type WeekdayPlacement,
 } from "../lib/pay-groups";
 import type { MilestoneSetKind } from "../lib/milestone-sets";
@@ -50,8 +50,11 @@ type FieldOf = (name: Field) => { name: string; id: string; error?: string };
 type PayGroupFieldsProps = {
   /** The form's `useInlineChecks(...).field`, whose fields include the Pay group's. */
   field: FieldOf;
-  /** The Pay group to edit, its fields filled in; none to add one. */
-  payGroup?: PayGroup;
+  /**
+   * The Pay group, or Supplementary cycle, to edit, its fields filled in;
+   * none to add one.
+   */
+  payGroup?: Editable;
   /** What the last submission sent, if it didn't validate, by field. */
   values?: Record<string, string>;
   /**
@@ -93,7 +96,19 @@ type PayGroupFieldsProps = {
    * a warning of the Drafts changing them discards (ADR 0060).
    */
   structure?: PayGroupStructure;
+  /** Beneath fields `structure` fixes: by default, a Pay group's. */
+  fixedHint?: string;
 };
+
+/**
+ * What the fields fill in from: a Pay group, or a Supplementary cycle,
+ * which has no Payroll provider of its own.
+ */
+type Editable = Pick<
+  PayGroup,
+  "name" | "frequency" | "periodStart" | "rule" | "milestoneSetId"
+> &
+  Partial<Pick<PayGroup, "payrollProviderId">>;
 
 /** Each kind of Pay date rule, as the form offers it. */
 const ruleKindLabels = {
@@ -172,7 +187,7 @@ function Fixed({
 }
 
 /** A Pay group's fields as its form holds them. */
-function valuesOf(payGroup: PayGroup): Partial<Record<Field, string>> {
+function valuesOf(payGroup: Editable): Partial<Record<Field, string>> {
   const { name, frequency, periodStart, rule, payrollProviderId } = payGroup;
   return {
     payGroupPayrollProviderId: payrollProviderId ?? "",
@@ -277,6 +292,7 @@ export function PayGroupFields({
   milestoneSets,
   milestoneSetKind,
   structure,
+  fixedHint = payGroupFixedHint,
 }: PayGroupFieldsProps) {
   const fixed = structure?.fixed ?? false;
   const structureHint = fixed

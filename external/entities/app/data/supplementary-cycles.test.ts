@@ -2,13 +2,26 @@
 import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
-import { describe, expect, it } from "vitest";
+import { readHistory } from "@poc/history";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
+import type { Country } from "@poc/ui/lib/countries";
+import { payDateMilestone } from "../lib/milestone-sets.ts";
+import {
+  regularCycleOf,
+  type SupplementaryCycleKey,
+} from "../lib/schedules/schedule-keys.ts";
 import { addMilestoneSet } from "../test/milestone-sets.ts";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
 import { monthlyPayGroup } from "../test/pay-groups.ts";
 import { recipherPayroll } from "../test/payroll-providers.ts";
+import {
+  addSchedulablePayGroup,
+  addSupplementaryCycle,
+  funding,
+  holdCountryYears,
+} from "../test/schedules.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import type { SupplementaryCycleInput } from "./supplementary-cycles.server.ts";
 
@@ -265,5 +278,296 @@ describe("listSupplementaryCycles", () => {
       ),
     ).toEqual(["b bonus", "c bonus", "A bonus"]);
     expect(await data.listSupplementaryCycles("nonsense")).toEqual([]);
+  });
+});
+
+describe("editSupplementaryCycle, once the cycle has Schedules (ADR 0060, per Cycle)", () => {
+  /** Today: Friday 11 December 2026, so Oct – Dec 2026 is the first quarter. */
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** Makes the cycle `cycle`'s Draft of `first` Live, as the owner. */
+  async function makeLive(cycle: SupplementaryCycleKey, first: string) {
+    await owner
+      .updateTable("schedules")
+      .set({
+        state: "live",
+        number: 1,
+        approvedAt: new Date(),
+        approvedBy: alice,
+      })
+      .where("supplementaryCycleId", "=", cycle.supplementaryCycleId)
+      .where("periodFirstDay", "=", first)
+      .execute();
+  }
+
+  /**
+   * A Quarterly cycle of a Monthly Pay group in `country`, with Drafts for
+   * Oct – Dec 2026 and Jan – Mar 2027, Oct – Dec made Live if `live`.
+   */
+  async function cycleWithSchedules(country: Country, live: boolean) {
+    const added = await addSchedulablePayGroup(owner, data, country);
+    await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
+    const cycle = await addSupplementaryCycle(owner, data, added, {
+      name: "Bonus",
+    });
+    await data.generateSchedules(cycle.cycle, {
+      from: "2026-10-01",
+      to: "2027-01-01",
+    });
+    if (live) await makeLive(cycle.cycle, "2026-10-01");
+    const input: SupplementaryCycleInput = {
+      name: "Bonus",
+      frequency: "quarterly",
+      periodStart: "2026-01-01",
+      rule: { kind: "last-day" },
+      milestoneSetId: cycle.milestoneSetId,
+    };
+    return { ...added, ...cycle, input };
+  }
+
+  it("refuses a new Pay frequency or Period start once the cycle has its own Live Schedule", async () => {
+    const { legalEntityId, payGroupId, cycleId, input } =
+      await cycleWithSchedules("GR", true);
+
+    for (const change of [
+      { frequency: "half-yearly", milestoneSetId: null },
+      { periodStart: "2026-02-01" },
+    ] as const) {
+      expect(
+        await data.editSupplementaryCycle(legalEntityId, payGroupId, cycleId, {
+          ...input,
+          ...change,
+        }),
+      ).toEqual({ ok: false, failure: "structureFixed" });
+    }
+    expect(
+      await data.findSupplementaryCycle(legalEntityId, payGroupId, cycleId),
+    ).toMatchObject({ frequency: "quarterly", periodStart: "2026-01-01" });
+    expect(await data.findSupplementaryCycleStructure(cycleId)).toEqual({
+      fixed: true,
+      drafts: 1,
+    });
+  });
+
+  it("leaves them editable when only the Regular cycle's or another cycle's Schedules are Live", async () => {
+    const ids = await cycleWithSchedules("HU", false);
+    const other = await addSupplementaryCycle(owner, data, ids, {
+      name: "Other",
+    });
+    await data.generateSchedules(other.cycle, {
+      from: "2026-10-01",
+      to: "2026-10-01",
+    });
+    await makeLive(other.cycle, "2026-10-01");
+    await data.generateSchedules(regularCycleOf(ids.payGroupId), {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+    const [december] = await data.listSchedules(ids.payGroupId);
+    await data.approveSchedules(ids.payGroupId, [december!.draft!.id]);
+
+    expect(await data.findSupplementaryCycleStructure(ids.cycleId)).toEqual({
+      fixed: false,
+      drafts: 2,
+    });
+    expect(
+      await data.editSupplementaryCycle(
+        ids.legalEntityId,
+        ids.payGroupId,
+        ids.cycleId,
+        { ...ids.input, periodStart: "2026-02-01" },
+      ),
+    ).toMatchObject({ ok: true, value: { periodStart: "2026-02-01" } });
+  });
+
+  it("discards the cycle's Drafts with a new Pay frequency, each with a `discarded` Change, leaving other Cycles' be", async () => {
+    const ids = await cycleWithSchedules("RO", false);
+    await data.generateSchedules(regularCycleOf(ids.payGroupId), {
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+
+    const edited = await data.editSupplementaryCycle(
+      ids.legalEntityId,
+      ids.payGroupId,
+      ids.cycleId,
+      { ...ids.input, frequency: "half-yearly", milestoneSetId: null },
+    );
+
+    expect(edited).toMatchObject({ ok: true });
+    expect(
+      (await data.listCycleSchedules(ids.cycle)).filter(({ draft }) => draft),
+    ).toEqual([]);
+    for (const first of ["2026-10-01", "2027-01-01"]) {
+      const { changes } = await readHistory(db, {
+        record: "schedule",
+        id: `${ids.payGroupId}/${ids.cycleId}/${first}`,
+      });
+      expect(changes[0]).toMatchObject({
+        kind: "discarded",
+        by: alice,
+        reason: "Pay frequency or period start changed",
+        after: {},
+      });
+    }
+    const [december] = await data.listSchedules(ids.payGroupId);
+    expect(december!.draft).toBeDefined();
+  });
+
+  it("keeps the name, Pay date rule and Milestone set editable once Live, making the Drafts Out of date, with an Edited Change", async () => {
+    const ids = await cycleWithSchedules("SI", true);
+    const set = await addMilestoneSet(owner, {
+      name: `Bonus ${newId()}`,
+      frequency: "quarterly",
+      milestones: [funding, payDateMilestone],
+    });
+
+    const edited = await data.editSupplementaryCycle(
+      ids.legalEntityId,
+      ids.payGroupId,
+      ids.cycleId,
+      {
+        ...ids.input,
+        name: "Quarterly bonus",
+        rule: { kind: "days-before-end", days: 2 },
+        milestoneSetId: set,
+      },
+    );
+
+    expect(edited).toMatchObject({
+      ok: true,
+      value: {
+        name: "Quarterly bonus",
+        rule: { kind: "days-before-end", days: 2 },
+        milestoneSetId: set,
+      },
+    });
+    const [october, january] = await data.listCycleSchedules(ids.cycle);
+    expect(october!.versions.map(({ state }) => state)).toEqual(["live"]);
+    expect(january!.draft).toMatchObject({ outOfDate: true });
+    const { changes } = await data.listChanges(ids.legalEntityId);
+    expect(changes[0]).toMatchObject({
+      record: "supplementary-cycle",
+      recordId: ids.cycleId,
+      kind: "edited",
+      by: alice,
+      before: { name: "Bonus" },
+      after: { name: "Quarterly bonus" },
+    });
+  });
+
+  it("writes nothing for a save that changes nothing", async () => {
+    const ids = await cycleWithSchedules("LT", true);
+    const before = await data.listChanges(ids.legalEntityId);
+
+    expect(
+      await data.editSupplementaryCycle(
+        ids.legalEntityId,
+        ids.payGroupId,
+        ids.cycleId,
+        ids.input,
+      ),
+    ).toMatchObject({ ok: true });
+    expect((await data.listChanges(ids.legalEntityId)).changes).toEqual(
+      before.changes,
+    );
+  });
+
+  it("checks the Milestone set again with a new Pay frequency, its own included", async () => {
+    const ids = await cycleWithSchedules("LV", false);
+
+    expect(
+      await data.editSupplementaryCycle(
+        ids.legalEntityId,
+        ids.payGroupId,
+        ids.cycleId,
+        { ...ids.input, frequency: "half-yearly" },
+      ),
+    ).toEqual({ ok: false, failure: "milestoneSetOtherFrequency" });
+  });
+
+  it("refuses a name another of the Pay group's cycles has, but not its own in another case", async () => {
+    const ids = await cycleWithSchedules("EE", false);
+    await addSupplementaryCycle(owner, data, ids, { name: "Other" });
+
+    expect(
+      await data.editSupplementaryCycle(
+        ids.legalEntityId,
+        ids.payGroupId,
+        ids.cycleId,
+        { ...ids.input, name: "OTHER" },
+      ),
+    ).toEqual({
+      ok: false,
+      failure: "nameTaken",
+      holder: { name: "Other", archived: false },
+    });
+    expect(
+      await data.editSupplementaryCycle(
+        ids.legalEntityId,
+        ids.payGroupId,
+        ids.cycleId,
+        { ...ids.input, name: "BONUS" },
+      ),
+    ).toMatchObject({ ok: true, value: { name: "BONUS" } });
+  });
+
+  it("refuses an Archived cycle, Pay group or Legal Entity, and another Pay group's cycle", async () => {
+    const one = await cycleWithSchedules("HR", false);
+    await owner
+      .updateTable("supplementaryCycles")
+      .set({ archived: true })
+      .where("id", "=", one.cycleId)
+      .execute();
+    const two = await cycleWithSchedules("CZ", false);
+    await data.addPayGroup(two.legalEntityId, {
+      ...monthlyPayGroup,
+      name: "Another",
+    });
+    await data.archivePayGroup(two.legalEntityId, two.payGroupId);
+    const three = await cycleWithSchedules("SK", false);
+    await data.archiveLegalEntity(three.legalEntityId);
+
+    const edit = (
+      ids: {
+        legalEntityId: string;
+        payGroupId: string;
+        input: SupplementaryCycleInput;
+      },
+      cycleId: string,
+    ) =>
+      data.editSupplementaryCycle(ids.legalEntityId, ids.payGroupId, cycleId, {
+        ...ids.input,
+        name: "Renamed",
+      });
+    expect(await edit(one, one.cycleId)).toEqual({
+      ok: false,
+      failure: "supplementaryCycleArchived",
+    });
+    expect(await edit(two, two.cycleId)).toEqual({
+      ok: false,
+      failure: "payGroupArchived",
+    });
+    expect(await edit(three, three.cycleId)).toEqual({
+      ok: false,
+      failure: "legalEntityArchived",
+    });
+    expect(await edit(one, two.cycleId)).toEqual({
+      ok: false,
+      failure: "notFound",
+    });
+    expect(
+      await data.findSupplementaryCycle(
+        one.legalEntityId,
+        one.payGroupId,
+        two.cycleId,
+      ),
+    ).toBeUndefined();
   });
 });
