@@ -122,6 +122,18 @@ describe("get_legal_entity", () => {
     });
   });
 
+  it("tells the model where an id comes from when it's sent a name for one", async () => {
+    // The hint is the vendored `@poc/tools`', for a field that refuses in
+    // its words for a value that's no id, which `recordId` says here.
+    expect(await run({ id: "Acme Construction Ltd" })).toMatchObject({
+      refusal: {
+        message: expect.stringMatching(
+          /\nAn id comes from the result of a find tool, never from a name: look the record up first, then send its id\.$/,
+        ),
+      },
+    });
+  });
+
   describe("as a Payroll manager of one Account", () => {
     it("returns their Account's Legal Entity as an Administrator's, with every Pay group", async () => {
       const got = await get(acmeLtd, { grants: payrollManager });
