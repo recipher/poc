@@ -10,6 +10,7 @@ import {
   assistantDefaults,
   type AssistantEnvironment,
   type AssistantModelKind,
+  assistantStage,
   assistantTable,
 } from "@poc/assistant/infra";
 
@@ -24,12 +25,10 @@ export const shellTimeoutSeconds = assistantDefaults.timeoutMs / 1000;
 
 /**
  * The stage's application inference profile, copied from the `eu.` system
- * profile: Sonnet on production, Haiku on every other stage.
+ * profile, and its Daily limit, in US dollars: Sonnet at $1 on production
+ * and `qa`, Haiku at the default on every other stage.
  */
-const profileName = production ? "poc-assistant-sonnet" : "poc-assistant-haiku";
-
-/** The Daily limit, in US dollars: $1 on production, the default elsewhere. */
-const dailyLimitUsd = production ? 1 : assistantDefaults.dailyLimitUsd;
+const { profileName, dailyLimitUsd } = assistantStage($app.stage);
 
 /**
  * `AssistantTable`: on-demand, encrypted with an AWS-owned key, and with
