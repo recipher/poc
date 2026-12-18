@@ -387,7 +387,15 @@ export function repliesAction({
             log: logToolCall,
             signal: ending.signal,
           };
-        const turns = turnsOf(messages);
+        // Earlier replies' lookups are read only where there are any.
+        const lookedUp = messages.some(
+          (message) => message.role === "assistant" && message.apps,
+        );
+        const turns = turnsOf(messages, {
+          toolCalls: lookedUp ? await store.toolCalls(conversation.id) : [],
+          offered: offered.map(({ name }) => name),
+          now: now(),
+        });
         // One model call a turn, until one asks for no Tool.
         for (let turn = 0; ; turn++) {
           const asked: ModelToolCall[] = [];
