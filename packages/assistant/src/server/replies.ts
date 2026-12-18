@@ -34,7 +34,7 @@ import {
   type Limits,
   resetOf,
 } from "./limits.ts";
-import { contextLine, systemPrompt } from "./prompt.ts";
+import { contextLine, knownTimeZone, systemPrompt } from "./prompt.ts";
 import type {
   Conversation,
   ConversationStore,
@@ -82,6 +82,8 @@ const replyRequest = z.object({
    * User's message, `text`, isn't saved again.
    */
   retry: z.literal(true).optional(),
+  /** The browser's time zone: one the server doesn't know is taken as UTC. */
+  timeZone: z.unknown().optional().transform(knownTimeZone),
 });
 
 type ReplyRequest = z.infer<typeof replyRequest>;
@@ -223,6 +225,7 @@ export function repliesAction({
       app: parsed.app,
       location: parsed.location,
       pageTitle: parsed.pageTitle,
+      timeZone: parsed.timeZone,
       ...(impersonatorSub && { impersonatorSub }),
     };
     // A Conversation deleted since it was found takes nothing more.

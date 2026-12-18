@@ -49,6 +49,12 @@ export interface ReplyRequest extends Where {
    * User's message `text`, which isn't saved again.
    */
   retry?: true;
+  /**
+   * The browser's time zone, by its IANA name such as `Europe/London`,
+   * which the message's date is worked out in. One the server doesn't know
+   * is taken as UTC. Try again keeps the original message's.
+   */
+  timeZone?: string;
 }
 
 /** A refusal's body: a machine-readable `error`, for the panel's notice. */

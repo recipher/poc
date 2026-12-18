@@ -86,7 +86,8 @@ export function useConversation() {
   const shown = useRef(0);
 
   /**
-   * Posts `body` and streams the reply into message `replyKey`: the
+   * Posts `body`, with the browser's time zone, and streams the reply into
+   * message `replyKey`: the
    * refusal, if the send was refused, when nothing was saved.
    */
   const reply = useCallback(
@@ -115,7 +116,10 @@ export function useConversation() {
         const response = await fetch(assistantPaths.replies, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify(body),
+          body: JSON.stringify({
+            ...body,
+            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          } satisfies ReplyRequest),
         });
         refused = await refusalOf(response);
         if (refused) {
