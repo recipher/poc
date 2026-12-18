@@ -8,7 +8,8 @@
     "./server": "./src/server/index.ts",
     "./testing": "./src/testing/index.ts",
     "./panel": "./src/panel/index.ts",
-    "./infra": "./src/infra.ts"
+    "./infra": "./src/infra.ts",
+    "./expiry": "./src/server/expiry.ts"
   },
   "scripts": {
     "typecheck": "tsc",

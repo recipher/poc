@@ -4,15 +4,17 @@ import { relativeTime } from "@poc/ui/lib/relative-time";
 import { cn } from "@poc/ui/lib/utils";
 import { useId, useState } from "react";
 
-import type {
-  ConversationList as List,
-  ConversationSummary,
+import {
+  conversationDays,
+  type ConversationList as List,
+  type ConversationSummary,
 } from "../index.ts";
 
 /**
  * The Conversations view: the User's Conversations, newest first, each
  * with how long ago it was used. The one on screen is highlighted;
- * choosing one calls `onChoose`.
+ * choosing one calls `onChoose`. A muted line at its foot says how long
+ * they're kept.
  *
  * Each row has a trash icon that asks to confirm, then calls `onDelete`,
  * which takes the row out of `list` once it's deleted. It's disabled on the Conversation
@@ -110,6 +112,10 @@ export function ConversationList({
           </li>
         ))}
       </ul>
+      <p className="px-4 py-2 text-xs text-muted-foreground">
+        Conversations are deleted {conversationDays} days after their last
+        message.
+      </p>
     </div>
   );
 }

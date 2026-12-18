@@ -181,6 +181,24 @@ describe("the Assistant's Conversations", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("says at the foot of the list how long Conversations are kept", async () => {
+    stubRoutes();
+    const { user, panel } = await openPanel();
+
+    await user.click(
+      within(panel).getByRole("button", { name: "Conversations" }),
+    );
+
+    const rows = await within(panel).findAllByRole("listitem");
+    const line = within(panel).getByText(
+      "Conversations are deleted 90 days after their last message.",
+    );
+    expect(
+      rows.at(-1)!.compareDocumentPosition(line) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("fetches the list once for the Daily limit and the Conversations view", async () => {
     const routes = stubRoutes();
     const { user, panel } = await openPanel();
