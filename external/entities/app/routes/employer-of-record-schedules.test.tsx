@@ -1,7 +1,7 @@
 import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import type { Grants } from "@poc/fga/testing";
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { Country } from "@poc/ui/lib/countries";
@@ -171,12 +171,24 @@ async function liveAndDraft(country: Country) {
 /** The chosen Pay group's pane. */
 const pane = () => screen.findByRole("region", { name: "Selected pay group" });
 
-/** The Schedules grid's rows, below its headings, once it shows. */
-async function gridRows() {
+/**
+ * The Schedules timeline's rows, below its headings and months', once it
+ * shows, those without a schedule too should `withoutSchedules` be set.
+ */
+async function gridRows({ withoutSchedules = false } = {}) {
   const grid = await within(await pane()).findByRole("table", {
     name: "Schedules",
   });
-  return within(grid).getAllByRole("row").slice(1);
+  if (withoutSchedules) {
+    fireEvent.click(
+      within(await pane()).getByRole("switch", {
+        name: "Periods without a schedule",
+      }),
+    );
+  }
+  return within(grid)
+    .getAllByRole("row")
+    .filter((row) => row.querySelector("[data-pay-period]"));
 }
 
 /** Expects the page Not permitted. */
@@ -204,7 +216,7 @@ describe("an Employer of record's Pay group, for a Payroll manager", () => {
     const { payGroupId } = await liveAndDraft("ES");
     renderAt(`/schedules/${payGroupId}`, data, { grants: payrollManager });
 
-    const [december, january] = await gridRows();
+    const [december, january] = await gridRows({ withoutSchedules: true });
     expect(december).toHaveAttribute("data-status", "live");
     expect(january).toHaveAttribute("data-status", "none");
     expect(within(await pane()).queryAllByRole("checkbox")).toEqual([]);
@@ -281,7 +293,7 @@ describe("an Employer of record's Pay group, for an Account's Owner", () => {
       },
     });
 
-    const [december, january] = await gridRows();
+    const [december, january] = await gridRows({ withoutSchedules: true });
     expect(december).toHaveAttribute("data-status", "live");
     expect(january).toHaveAttribute("data-status", "none");
   });
