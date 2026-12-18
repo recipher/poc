@@ -311,15 +311,16 @@ describe("Entities' seed", () => {
       (row) => row.legalEntityId === recipherLtd,
     );
     const ids = recipherLtds.map(({ id }) => id);
-    // Their seeded Schedules, and Generations, first.
-    await owner
-      .deleteFrom("schedules")
-      .where("payGroupId", "in", ids)
-      .execute();
-    await owner
-      .deleteFrom("generations")
-      .where("payGroupId", "in", ids)
-      .execute();
+    // Their seeded Schedules, Generations, Supplementary cycles and
+    // Off-cycles, first.
+    for (const table of [
+      "schedules",
+      "generations",
+      "supplementaryCycles",
+      "offCycles",
+    ] as const) {
+      await owner.deleteFrom(table).where("payGroupId", "in", ids).execute();
+    }
     await owner.deleteFrom("payGroups").where("id", "in", ids).execute();
     await owner.deleteFrom("history").where("recordId", "in", ids).execute();
     const [clashing, missing] = recipherLtds;
@@ -1147,6 +1148,24 @@ describe("Entities' seeded Milestones", () => {
       ["Payslips issued", 0],
       ["Journal posted", 2],
     ]);
+  });
+
+  it("gives the Off-cycle defaults Milestones on both sides of the Pay date, every gap within 31 days", async () => {
+    const offCycle = (await defaults()).filter(
+      ({ frequency }) => frequency === null,
+    );
+
+    expect(offCycle.map(({ name }) => name).sort()).toEqual([
+      "Off-cycle (external)",
+      "Off-cycle (internal)",
+    ]);
+    for (const set of offCycle) {
+      const { version } = (await data.findMilestoneSet(set.id))!;
+      expect(version.milestones.length).toBeGreaterThan(3);
+      for (const { days } of version.milestones) {
+        expect(days).toBeLessThanOrEqual(31);
+      }
+    }
   });
 
   it("gives Monthly (internal) a month's work around the Pay date", async () => {
