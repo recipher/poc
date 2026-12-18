@@ -106,9 +106,7 @@ export const teamLeave = z.object({
   type: z.string().describe("The Type's name."),
   state: z.enum(standingStates),
   ...leaveDays,
-  link: z
-    .string()
-    .describe("Opens it on the Worker's page in Team, where it is decided."),
+  link: z.string().describe("Opens it on the Worker's page in Team."),
 });
 
 /** `leave` as a {@link teamLeave}, linked to where the page opens it. */
