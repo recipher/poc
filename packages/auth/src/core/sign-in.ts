@@ -3,6 +3,7 @@ import { signInUrl } from "@poc/frame/message";
 
 import { type Client, RecordError, type SignedIn } from "./client";
 import { newJar, withCookies } from "./cookies";
+import type { IssuedCredential } from "./credential";
 import {
   notConfigured,
   recordUnavailable,
@@ -55,6 +56,12 @@ export type SignInRequirement =
        * `auth_time`), if Auth0 said: it does when asked to sign in again.
        */
       signedInAt?: Date;
+      /**
+       * A credential proving the Session's own User to the App `app` (ADR
+       * 0091), good for a minute, or why there's none: only the Shell signs
+       * them, and not for a Session without an ID token.
+       */
+      credentialFor: (app: string) => Promise<IssuedCredential>;
     }
   | { kind: "auth-route" }
   | { kind: "respond"; response: Response };
@@ -133,6 +140,7 @@ export async function requireSignIn(
         ...(impersonated && { impersonator: user }),
       },
       end: () => client.record.end(sid),
+      credentialFor: (app) => client.credentialFor(session, app),
       ...(signedInAt && { signedInAt }),
     };
   }

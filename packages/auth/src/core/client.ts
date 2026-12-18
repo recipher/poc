@@ -12,6 +12,14 @@ import {
   readCookies,
   withFramedCopies,
 } from "./cookies";
+import {
+  type CheckedCredential,
+  credentialCheck,
+  type IssuedCredential,
+  notConfigured,
+  parsePublicKeys,
+  signCredential,
+} from "./credential";
 import { sessionCookieSeconds } from "./lifetimes";
 import { createLoopGuard } from "./loop-guard";
 import { errorName } from "./pages";
@@ -34,8 +42,23 @@ const scope = "openid profile email";
  * access token, each encrypted and base64-encoded again. Real Auth0 tokens
  * took that to four 3 KB cookies, past the 10 KB of request headers the
  * CloudFront function in front of each package lets through (a 431).
+ *
+ * The Shell's also keeps the ID token itself (`keepsIdToken`), to carry in
+ * the credential that proves the User to an App (ADR 0091): once, never its
+ * claims a second time, nor the access token.
  */
 class SessionStore extends StatelessStateStore<CookieJar> {
+  readonly #keepsIdToken: boolean;
+
+  constructor(
+    options: ConstructorParameters<typeof StatelessStateStore<CookieJar>>[0],
+    cookies: ConstructorParameters<typeof StatelessStateStore<CookieJar>>[1],
+    keepsIdToken: boolean,
+  ) {
+    super(options, cookies);
+    this.#keepsIdToken = keepsIdToken;
+  }
+
   override set(
     identifier: string,
     state: StateData,
@@ -43,6 +66,7 @@ class SessionStore extends StatelessStateStore<CookieJar> {
     jar?: CookieJar,
   ) {
     const { user, internal, sessionExpiresAt } = state;
+    const idToken = this.#keepsIdToken ? state.idToken : undefined;
     const kept = user && {
       sub: user.sub,
       ...pick(user, ["name", "email", "sid", "auth_time"]),
@@ -51,7 +75,7 @@ class SessionStore extends StatelessStateStore<CookieJar> {
       identifier,
       {
         user: kept,
-        idToken: undefined,
+        idToken,
         refreshToken: undefined,
         tokenSets: [],
         internal,
@@ -90,6 +114,12 @@ export type ClientOptions = {
   record: SignOutRecord;
   /** Impersonation, when it's on (ADR 0015). */
   impersonation?: ImpersonationSetup;
+  /** The stage a credential is addressed to and checked for (ADR 0091). */
+  stage?: string;
+  /** The Shell's signing key for credentials, PKCS8 in PEM. */
+  credentialSigner?: { privateKey: string };
+  /** The signing key's public halves, a JSON list of SPKI PEMs. */
+  credential?: { publicKeys: string };
   customFetch?: typeof fetch;
 };
 
@@ -113,14 +143,17 @@ export type StartingSetup = ImpersonationSetup & {
 
 /**
  * A signed-in Session: its `sid`, its own User (from its cookie), the
- * Impersonated User, if an Impersonation is running in it, and when its own
- * User last signed in at Auth0, if its ID token said (`auth_time`).
+ * Impersonated User, if an Impersonation is running in it, when its own
+ * User last signed in at Auth0, if its ID token said (`auth_time`), and, in
+ * the Shell, its ID token, which a Session from before the Shell kept them
+ * lacks.
  */
 export type SignedIn = {
   sid: string;
   user: User;
   impersonated?: User;
   signedInAt?: Date;
+  idToken?: string;
 };
 
 export type Client = ReturnType<typeof createClient>;
@@ -216,6 +249,7 @@ export function createClient(options: ClientOptions) {
       cookie: { secure: own.protocol === "https:" },
     },
     cookieHandler,
+    can.keepsIdToken,
   );
 
   const auth0 = new ServerClient<CookieJar>({
@@ -258,7 +292,57 @@ export function createClient(options: ClientOptions) {
       ? { ...setup, isAdministrator: setup.isAdministrator }
       : undefined;
 
+  const { stage, credentialSigner } = options;
+  const checkCredential = stage
+    ? credentialCheck({
+        app: options.name,
+        stage,
+        publicKeys: options.credential
+          ? parsePublicKeys(options.credential.publicKeys)
+          : undefined,
+        auth0: options.auth0,
+        record,
+        impersonations: setup?.record,
+        customFetch: options.customFetch,
+      })
+    : notConfigured;
+
   return {
+    /**
+     * Checks a credential the Shell signed for this App on this stage (ADR
+     * 0091), giving the User and `sid` a page's request would, or why it's
+     * refused. Without the stage or the signing key's public half, it
+     * refuses every one.
+     */
+    checkCredential: (credential: string): Promise<CheckedCredential> =>
+      checkCredential(credential),
+
+    /**
+     * A credential that proves a signed-in Session's own User to `app` on
+     * this stage (ADR 0091), good for a minute: one for each call. None
+     * without the signing key and the stage, which only the Shell has, or
+     * for a Session with no ID token, which began before the Shell kept
+     * them and gets one by signing in again.
+     */
+    async credentialFor(
+      { idToken }: SignedIn,
+      app: string,
+    ): Promise<IssuedCredential> {
+      if (!stage || !credentialSigner) {
+        return { kind: "unavailable", reason: "not-configured" };
+      }
+      if (!idToken) return { kind: "unavailable", reason: "no-id-token" };
+      return {
+        kind: "credential",
+        credential: await signCredential({
+          privateKey: credentialSigner.privateKey,
+          stage,
+          app,
+          idToken,
+        }),
+      };
+    },
+
     /** What this package's sign-in does, given its role. */
     can,
     signOutUrl,
@@ -345,9 +429,11 @@ export function createClient(options: ClientOptions) {
           throw new RecordError(error);
         });
       const authTime = claims.auth_time;
+      const { idToken } = state;
       return {
         sid,
         user,
+        ...(idToken && { idToken }),
         ...(impersonated && { impersonated }),
         ...(typeof authTime === "number" && {
           signedInAt: new Date(authTime * 1000),

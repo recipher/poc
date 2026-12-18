@@ -10,6 +10,8 @@ export type FakeUser = {
    * token's `auth_time`, which it leaves out without one.
    */
   authTime?: number;
+  /** Further claims for the ID token, as Auth0's profile claims. */
+  claims?: Record<string, unknown>;
 };
 
 /**
@@ -29,9 +31,15 @@ export async function fakeAuth0(domain: string, { padding = 0 } = {}) {
   >();
   let nextCode = 0;
 
-  async function idToken(clientId: string, user: FakeUser, sid: string | null) {
+  async function idToken(
+    clientId: string,
+    user: FakeUser,
+    sid: string | null,
+    { issuedAt }: { issuedAt?: Date } = {},
+  ) {
     // Auth0 always sends `sid`; `null` leaves it out, to test failing closed.
     const claims = {
+      ...user.claims,
       name: user.name,
       email: user.email,
       ...(sid !== null && { sid }),
@@ -43,8 +51,10 @@ export async function fakeAuth0(domain: string, { padding = 0 } = {}) {
       .setIssuer(issuer)
       .setAudience(clientId)
       .setSubject(user.sub)
-      .setIssuedAt()
-      .setExpirationTime("10h")
+      .setIssuedAt(issuedAt)
+      .setExpirationTime(
+        Math.floor((issuedAt?.getTime() ?? Date.now()) / 1000) + 10 * 60 * 60,
+      )
       .sign(privateKey);
   }
 
@@ -90,6 +100,12 @@ export async function fakeAuth0(domain: string, { padding = 0 } = {}) {
 
   return {
     customFetch,
+    /**
+     * The ID token Auth0 gives the client `clientId` for `user`, in the
+     * Session `sid`, issued at `issuedAt` (now, without one) and good for
+     * ten hours by its own expiry, as Auth0's are.
+     */
+    idToken,
     /**
      * The User signs in on Auth0's page for an authorize URL: returns the
      * callback URL Auth0 sends them back to, with a code.

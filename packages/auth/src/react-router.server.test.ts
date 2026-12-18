@@ -1,3 +1,4 @@
+import { exportPKCS8, exportSPKI, generateKeyPair } from "jose";
 import { RouterContextProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -8,6 +9,7 @@ import {
   appAuth,
   type AuthOptions,
   createAuth,
+  credentialFor,
   endSession,
   getImpersonation,
   getSid,
@@ -497,6 +499,63 @@ describe("the maintenance middleware, under Maintenance", () => {
 
     expect(response.status).toBe(200);
     expect(await response.text()).toContain("/auth/login?returnTo=");
+  });
+});
+
+describe("the credential", () => {
+  it("is signed in the Shell's loader, and an App's check turns it into the User and sid", async () => {
+    const { privateKey, publicKey } = await generateKeyPair("ES256", {
+      extractable: true,
+    });
+    const { auth, auth0 } = await setUp({
+      stage: "qa",
+      credentialSigner: { privateKey: await exportPKCS8(privateKey) },
+    });
+    const worker = createAuth({
+      name: "worker",
+      role: { kind: "app", shellUrl },
+      url: workerUrl,
+      auth0: tenant,
+      client: { ...shellClient, clientId: "worker-client" },
+      signOutRecord: { name: "sign-out-record" },
+      record,
+      customFetch: auth0.customFetch,
+      stage: "qa",
+      credential: { publicKeys: JSON.stringify([await exportSPKI(publicKey)]) },
+    });
+    const login = await auth.route.loader({
+      request: new Request(`${shellUrl}/auth/login?returnTo=%2F`),
+    });
+    const callback = await auth.route.loader({
+      request: new Request(
+        auth0.authorize(login.headers.get("Location")!, alice, "sid-1"),
+        { headers: { Cookie: cookiesFrom(login) } },
+      ),
+    });
+    const { context } = await runMiddleware(
+      auth,
+      new Request(`${shellUrl}/worker`, {
+        headers: { Cookie: cookiesFrom(callback) },
+      }),
+    );
+
+    const issued = await credentialFor(context, "worker");
+
+    if (issued.kind !== "credential") throw new Error(issued.reason);
+    expect(await worker.checkCredential(issued.credential)).toEqual({
+      kind: "user",
+      sid: "sid-1",
+      user: getUser(context),
+    });
+  });
+
+  it("is refused by a package whose sign-in isn't configured", async () => {
+    const { auth } = await setUp({ auth0: undefined });
+
+    expect(await auth.checkCredential("a-credential")).toEqual({
+      kind: "refused",
+      reason: "not-configured",
+    });
   });
 });
 

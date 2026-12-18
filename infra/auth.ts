@@ -1,7 +1,8 @@
 // Sign-in with Auth0 (ADRs 0004 and 0005): each package's Auth0 client, the
 // tenant's settings, the `qa` custom domain and Change Password email, the
 // sign-out record, Impersonation's record and lookup client (ADR 0015, off
-// `qa`), Access's and Settings' Management API clients, and the links that
+// `qa`), Access's and Settings' Management API clients, the credential's
+// signing key pair (ADR 0091), and the links that
 // hand them to the packages. Only stages
 // with a Shell URL (`qa` and `sst dev`) get any of it; deployed stages without
 // a domain get nothing, and their packages refuse every page.
@@ -149,7 +150,10 @@ function declare() {
     ? declareImpersonation(tenantDomain, opts)
     : undefined;
 
+  const credential = declareCredential();
+
   return {
+    credential,
     auth0Link,
     clients,
     signOutRecord,
@@ -187,6 +191,34 @@ function recordLinks(name: RecordName, tableName: string) {
     writer: new sst.Linkable(`${name}Writer`, {
       properties: {},
       include: grant(writeActions("shell", name)),
+    }),
+  };
+}
+
+/**
+ * The credential's signing key pair (ADR 0091), ECDSA on P-256, made by the
+ * deploy and kept in its state. `signer`, `CredentialSigner`, has the
+ * private half and is the Shell's alone: with it the Shell signs the
+ * assertion that addresses a call to one App. `link`, `Credential`, has
+ * the public halves, a JSON list of SPKI PEMs, for every App to check one
+ * by: Platform Apps link it, and External Apps rebuild it from the one
+ * parameter `infra/platform.ts` publishes.
+ *
+ * To rotate the key: declare the next `tls.PrivateKey` and add its public
+ * half to the list, deploy the platform and then each External App, and
+ * only then sign with it and drop the old one from the list.
+ */
+function declareCredential() {
+  const key = new tls.PrivateKey("CredentialKey", {
+    algorithm: "ECDSA",
+    ecdsaCurve: "P256",
+  });
+  return {
+    signer: new sst.Linkable("CredentialSigner", {
+      properties: { privateKey: key.privateKeyPemPkcs8 },
+    }),
+    link: new sst.Linkable("Credential", {
+      properties: { publicKeys: $jsonStringify([key.publicKeyPem]) },
     }),
   };
 }
@@ -471,11 +503,13 @@ const declared = shellUrl() ? declare() : undefined;
  * The records grant only what `recordActions` allows: the Shell gets their
  * writers too, `SignOutRecordWriter` and `ImpersonationRecordWriter`, and
  * Settings `SignOutRecordWriter`, to end the Session of a User who confirms
- * an Email change (ADR 0031). Nothing on deployed stages without a domain.
+ * an Email change (ADR 0031). For the credential (ADR 0091), the Shell
+ * alone gets `CredentialSigner`, its private key, and every App
+ * `Credential`, the public keys. Nothing on deployed stages without a domain.
  */
 export function authLinks(name: Package) {
   if (!declared) return [];
-  const { signOutRecord, impersonation } = declared;
+  const { signOutRecord, impersonation, credential } = declared;
   const records = impersonation
     ? [signOutRecord, impersonation.record]
     : [signOutRecord];
@@ -488,21 +522,24 @@ export function authLinks(name: Package) {
         : [record.reader],
     ),
     ...(impersonation ? [impersonation.lookup] : []),
+    name === "shell" ? credential.signer : credential.link,
   ];
 }
 
 /**
  * The links' properties that every External App rebuilds its own from (ADR
  * 0025), which `infra/platform.ts` publishes: `Auth0`'s, `SignOutRecord`'s,
- * and off `qa` `ImpersonationRecord`'s and `ImpersonationLookup`'s.
+ * `Credential`'s (the public keys alone, ADR 0091), and off `qa`
+ * `ImpersonationRecord`'s and `ImpersonationLookup`'s.
  * Undefined on deployed stages without a domain.
  */
 export function sharedLinkProperties() {
   if (!declared) return undefined;
-  const { auth0Link, signOutRecord, impersonation } = declared;
+  const { auth0Link, signOutRecord, impersonation, credential } = declared;
   return {
     Auth0: auth0Link.properties,
     SignOutRecord: signOutRecord.reader.properties,
+    Credential: credential.link.properties,
     ...(impersonation && {
       ImpersonationRecord: impersonation.record.reader.properties,
       ImpersonationLookup: impersonation.lookup.properties,

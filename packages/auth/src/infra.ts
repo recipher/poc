@@ -91,7 +91,9 @@ function dotEnv(root: string): Record<string, string | undefined> {
  * all follow it. A property named `secret`, or whose name ends in `Secret`,
  * is published as a `SecureString`. `Realtime`, `Nudges` and `NudgesSecret`
  * are the server-side Nudge links, which an App whose pages hear Nudges
- * rebuilds to hand them tokens (ADR 0068).
+ * rebuilds to hand them tokens (ADR 0068). `Credential` is the public
+ * halves of the key the Shell signs credentials with (ADR 0091), a JSON
+ * list of SPKI PEMs in one parameter: the private half is never published.
  */
 const platformLinkShapes = {
   Auth0: ["domain", "shellClientId"],
@@ -101,6 +103,7 @@ const platformLinkShapes = {
   Realtime: ["endpoint", "authorizer"],
   Nudges: ["topicPrefix"],
   NudgesSecret: ["secret"],
+  Credential: ["publicKeys"],
 } as const satisfies Record<PlatformLinkName, readonly string[]>;
 
 type PlatformLinkShapes = typeof platformLinkShapes;
@@ -157,8 +160,9 @@ export function maintenanceParameterArn({
  * `platformParameterPath(stage)`, for every External App to rebuild its links
  * from (ADR 0025). Shaped as the links they rebuild: `Auth0`,
  * `SignOutRecord`, and off `qa` only `ImpersonationRecord` and
- * `ImpersonationLookup`, and the server-side Nudge links (ADR 0068), each
- * property's name kebab-cased under its link's.
+ * `ImpersonationLookup`, the server-side Nudge links (ADR 0068), and
+ * `Credential`, the credential's public keys (ADR 0091), each property's
+ * name kebab-cased under its link's.
  * `contract` is the Contract floor (ADR 0024). The names are part of the
  * Shell–App contract: rename one by expand and contract.
  */
@@ -487,7 +491,7 @@ export function platformFgaProperties({
 
 /** The platform's links an External App rebuilds (ADR 0025). */
 export type PlatformLinkName =
-  "Auth0" | RecordName | "ImpersonationLookup" | NudgeLinkName;
+  "Auth0" | RecordName | "ImpersonationLookup" | NudgeLinkName | "Credential";
 
 /** The server-side Nudge links (ADR 0068): no `iot:Publish` among them. */
 type NudgeLinkName = "Realtime" | "Nudges" | "NudgesSecret";
@@ -500,6 +504,7 @@ const platformLinkNames: PlatformLinkName[] = [
   "ImpersonationRecord",
   "ImpersonationLookup",
   ...nudgeLinkNames,
+  "Credential",
 ];
 
 /**
@@ -543,8 +548,8 @@ export function platformLinkProperties({
 /**
  * The platform's links an External App rebuilds on `stage`, by name, each
  * with the DynamoDB actions it grants on its record's table: only reads
- * (`readActions`), since only the Shell changes the records. `Auth0` and
- * `ImpersonationLookup` grant nothing. `ImpersonationRecord` and
+ * (`readActions`), since only the Shell changes the records. `Auth0`,
+ * `Credential` and `ImpersonationLookup` grant nothing. `ImpersonationRecord` and
  * `ImpersonationLookup` are off `qa` only, as the platform's are. With
  * `nudges`, the server-side Nudge links too, granting nothing: the App only
  * hands its pages tokens to subscribe, and never publishes (ADR 0068).
@@ -553,7 +558,7 @@ export function platformLinkGrants(
   stage: string,
   { nudges = false }: { nudges?: boolean } = {},
 ): Partial<Record<PlatformLinkName, string[]>> {
-  const shared = { Auth0: [], SignOutRecord: readActions };
+  const shared = { Auth0: [], SignOutRecord: readActions, Credential: [] };
   return {
     ...shared,
     ...(impersonates(stage) && {

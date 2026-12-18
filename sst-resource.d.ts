@@ -93,6 +93,14 @@ declare module "sst" {
       name: string;
       type: "sst.aws.Bus";
     };
+    Credential: {
+      publicKeys: string;
+      type: "sst.sst.Linkable";
+    };
+    CredentialSigner: {
+      privateKey: string;
+      type: "sst.sst.Linkable";
+    };
     Entities: {
       type: "sst.sst.Linkable";
       url: string;

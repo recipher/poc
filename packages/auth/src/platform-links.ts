@@ -26,7 +26,8 @@ import {
 /**
  * The platform's links on `stage`, rebuilt for the External App `slug` from
  * what the platform publishes under `/poc/<stage>/platform/…`: `Auth0`,
- * `SignOutRecord`, and off `qa` `ImpersonationRecord` and
+ * `SignOutRecord`, `Credential` (the public keys an App checks a credential
+ * by, ADR 0091), and off `qa` `ImpersonationRecord` and
  * `ImpersonationLookup`, named and shaped as the platform's, so `@poc/auth`
  * reads them unchanged. The records grant only `dynamodb:GetItem`. With
  * `nudges`, for an App whose pages hear Nudges, also `Realtime`, `Nudges`

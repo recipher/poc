@@ -27,6 +27,11 @@ export type {
   ImpersonationCandidate,
   ImpersonationState,
 } from "@poc/frame/impersonation";
+export type {
+  CheckedCredential,
+  CredentialRefusal,
+  IssuedCredential,
+} from "./credential";
 export { handleAuth } from "./handler";
 export {
   type AdministratorCheck,
@@ -62,6 +67,22 @@ export type AuthOptions = {
     | undefined;
   /** `Resource.SignOutRecord`, when linked. */
   signOutRecord: { name: string } | undefined;
+  /**
+   * The stage, `Resource.App.stage`: which stage a credential is addressed
+   * to and checked for (ADR 0091). Without it the Shell signs none and an
+   * App refuses every one.
+   */
+  stage?: string;
+  /**
+   * `Resource.CredentialSigner`, when linked: the key the Shell signs
+   * credentials with, linked to the Shell alone.
+   */
+  credentialSigner?: { privateKey: string };
+  /**
+   * `Resource.Credential`, when linked: the signing key's public halves, by
+   * which an App checks a credential. Without it the App refuses every one.
+   */
+  credential?: { publicKeys: string };
   /** Stands in for Auth0 in unit tests. */
   customFetch?: typeof fetch;
   /** Stands in for the sign-out record's table in unit tests. */
@@ -135,6 +156,32 @@ export function impersonationOptions(
       "ImpersonationLookup" in resource
         ? resource.ImpersonationLookup
         : undefined,
+  };
+}
+
+/** The credential's links, as a package's `Resource` has them when linked. */
+type CredentialResources = {
+  App?: { stage: string };
+  CredentialSigner?: { privateKey: string };
+  Credential?: { publicKeys: string };
+};
+
+/**
+ * The credential's three options (ADR 0091), for a package to spread into
+ * its sign-in's: the stage, from SST's own `App` link, and whichever half of
+ * the signing key the package links, the Shell `CredentialSigner` and an
+ * App `Credential`. Read from the package's own `Resource` as
+ * `"X" in Resource`, so that an absent one is `undefined`.
+ */
+export function credentialOptions(
+  links: object,
+): Pick<AuthOptions, "stage" | "credentialSigner" | "credential"> {
+  const resource = links as CredentialResources;
+  return {
+    stage: "App" in resource ? resource.App?.stage : undefined,
+    credentialSigner:
+      "CredentialSigner" in resource ? resource.CredentialSigner : undefined,
+    credential: "Credential" in resource ? resource.Credential : undefined,
   };
 }
 
@@ -231,6 +278,9 @@ export type AuthLinks = Pick<
   | "auth0"
   | "client"
   | "signOutRecord"
+  | "stage"
+  | "credentialSigner"
+  | "credential"
   | "customFetch"
   | "record"
   | "onSessionEnded"
