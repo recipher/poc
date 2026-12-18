@@ -108,7 +108,7 @@ const noSuch = (what: string) => ({
 });
 
 const live =
-  "These are the Pay dates of Live Schedules only, from today on: a Pay period whose Schedule isn't approved has no Pay date here.";
+  "These are the Pay dates of Live Schedules only, from today on: a Pay period with no Live Schedule, such as one whose Schedule is still a Draft, has no Pay date here.";
 
 describe("find_pay_dates", () => {
   it("returns a Pay group's coming Pay dates from its Live Schedules, soonest first, with an exact total, each with its Pay period, Pay group, Legal Entity and ready-made links", async () => {
@@ -160,6 +160,72 @@ describe("find_pay_dates", () => {
       ["2027-01-29", payGroupId],
       ["2027-02-26", payGroupId],
     ]);
+  });
+
+  it("counts coming from the User's own today when given it: a Pay date of their today west of UTC is still coming, and one of their yesterday east of UTC has passed", async () => {
+    const { payGroupId } = await addPayGroupIn("SE");
+    await schedule(payGroupId);
+
+    // 20:00 on Wed 30 Dec in Bogotá, where 31 Dec's Pay date is tomorrow's.
+    vi.setSystemTime(new Date("2026-12-31T01:00:00Z"));
+    expect(
+      dates(await find({ payGroup: payGroupId, from: "2026-12-30" })),
+    ).toEqual([
+      ["2026-12-31", payGroupId],
+      ["2027-01-29", payGroupId],
+      ["2027-02-26", payGroupId],
+    ]);
+
+    // 20:00 on Fri 29 Jan in Bogotá: the Pay date is their today's, though
+    // it's already Sat 30 Jan in UTC.
+    vi.setSystemTime(new Date("2027-01-30T01:00:00Z"));
+    expect(dates(await find({ payGroup: payGroupId }))).toEqual([
+      ["2027-02-26", payGroupId],
+    ]);
+    expect(
+      dates(await find({ payGroup: payGroupId, from: "2027-01-29" })),
+    ).toEqual([
+      ["2027-01-29", payGroupId],
+      ["2027-02-26", payGroupId],
+    ]);
+
+    // 09:00 on Sat 30 Jan in Auckland, where it's still Fri 29 Jan in UTC:
+    // the Pay date was their yesterday.
+    vi.setSystemTime(new Date("2027-01-29T20:00:00Z"));
+    expect(dates(await find({ payGroup: payGroupId }))).toEqual([
+      ["2027-01-29", payGroupId],
+      ["2027-02-26", payGroupId],
+    ]);
+    expect(
+      dates(await find({ payGroup: payGroupId, from: "2027-01-30" })),
+    ).toEqual([["2027-02-26", payGroupId]]);
+  });
+
+  it("refuses a `from` that could be no User's today, more than a day from today in UTC, saying what today is, and one that's no date for the model to correct", async () => {
+    const { payGroupId } = await addPayGroupIn("DK");
+    await schedule(payGroupId);
+
+    for (const from of ["2026-12-09", "2026-12-13", "2027-12-11"]) {
+      expect(await run({ payGroup: payGroupId, from })).toEqual({
+        status: 200,
+        refusal: {
+          reason: "refused",
+          message:
+            "`from` is the User's today, the date on their latest message, which is never more than a day from 2026-12-11, today in UTC. Give that date, or leave `from` out.",
+        },
+      });
+    }
+    for (const from of ["2026-12-10", "2026-12-12"]) {
+      expect(await run({ payGroup: payGroupId, from })).toMatchObject({
+        result: { total: 3 },
+      });
+    }
+    for (const from of ["11 Dec 2026", "2026-02-30", "today"]) {
+      expect(await run({ payGroup: payGroupId, from })).toMatchObject({
+        status: 200,
+        refusal: { reason: "invalid_input" },
+      });
+    }
   });
 
   it("says why a Pay date moved, as its Schedule's page does", async () => {

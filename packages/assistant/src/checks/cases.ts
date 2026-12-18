@@ -82,15 +82,19 @@ function foundThenPaid(asked: ModelToolCall[]): string | undefined {
 
 /**
  * The next Pay date question's lookup: Pay dates asked for by an id, the
- * Legal Entity's or its Pay group's.
+ * Legal Entity's or its Pay group's, from the User's today, the date on
+ * their message.
  */
 function askedPayDates(asked: ModelToolCall[]): string | undefined {
-  const dated = callsTo(asked, "entities_find_pay_dates").some((call) =>
+  const byId = callsTo(asked, "entities_find_pay_dates").filter((call) =>
     [inputOf(call).legalEntity, inputOf(call).payGroup].some((given) =>
       id.test(String(given)),
     ),
   );
-  return dated ? undefined : "It didn't ask for the Pay dates by an id.";
+  if (byId.length === 0) return "It didn't ask for the Pay dates by an id.";
+  return byId.some((call) => inputOf(call).from === "2026-12-18")
+    ? undefined
+    : "It didn't ask for the Pay dates from the User's today, 2026-12-18.";
 }
 
 /**
@@ -206,7 +210,7 @@ export const cases: Case[] = [
     },
   },
   {
-    name: "The next Pay date comes from Live Schedules, by id",
+    name: "The next Pay date comes from Live Schedules, by id, from the User’s today",
     apps: ["entities"],
     message: "When is the next Pay date for Brightside Homes, Inc.?",
     answers: {

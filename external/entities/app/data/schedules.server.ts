@@ -172,11 +172,12 @@ export interface SchedulesData {
   /**
    * Page `page` (1 by default) of the coming Pay dates of the Pay groups
    * `paidThrough` names, `size` (`pageSize` by default) to a page, as
-   * `comingPayDatesIn` says, from today (UTC).
+   * `comingPayDatesIn` says, from `from`, an ISO date (today in UTC by
+   * default).
    */
   searchPayDates(
     paidThrough: PaidThrough,
-    options?: { page?: number; size?: number },
+    options?: { from?: string; page?: number; size?: number },
   ): Promise<PayDatesPage>;
   /**
    * Why each of `schedules`' dates moved, by Schedule id, worked out
@@ -279,8 +280,8 @@ export function createSchedulesData(
       );
     },
 
-    searchPayDates: (paidThrough, options) =>
-      comingPayDatesIn(db, paidThrough, { ...options, from: todayInUtc() }),
+    searchPayDates: (paidThrough, { from = todayInUtc(), ...options } = {}) =>
+      comingPayDatesIn(db, paidThrough, { ...options, from }),
 
     explainMoves: (schedules) => movesIn(db, schedules),
 
