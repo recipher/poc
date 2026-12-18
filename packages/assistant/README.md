@@ -147,7 +147,9 @@ Once per AWS account, before a stage's first deploy with the Assistant (its depl
 
 ## Licence lapsed
 
-If the HolidayAPI licence lapses, its terms demand that everything taken from it is deleted ([ADR 0030](../../docs/adr/0030-a-lapsed-holidayapi-licence-is-purged-by-a-script-that-deletes-history.md)), and Conversations hold it too: in a reply's text and in its stored tool calls, from Holidays or from another App's Copy. `npm run licence-lapsed` deletes the whole of every Conversation with a tool call marked `carriesHolidays`, for good (`deleteHolidaysConversations` in `src/server/holidays-licence.ts`, run by `scripts/licence-lapsed.ts`). Its User sees it gone, as if deleted in another tab. A Conversation that never used such a Tool stays.
+If the HolidayAPI licence lapses, its terms demand that everything taken from it is deleted, and Conversations hold it too: in a reply's text and in its stored tool calls, from Holidays or from another App's Copy ([ADR 0093](../../docs/adr/0093-an-administrators-only-app-answers-every-user-through-a-relation-in-fga-and-a-lapsed-licence-deletes-the-conversations-that-carried-holidays.md#the-licence)). `npm run licence-lapsed` deletes the whole of every Conversation with a tool call marked `carriesHolidays`, for good (`lapseLicence` in `src/server/holidays-licence.ts`, run by `scripts/licence-lapsed.ts`). Its User sees it gone, as if deleted in another tab. A Conversation that never used such a Tool stays.
+
+**A tool call stored before the mark existed isn't found.** The mark is written with the call, from the release that brought this script on. A stage that ran `get_account` or any other Tool that carries Holidays' data on an earlier build holds unmarked calls, which no run deletes. The Tools and the mark ship in one release, so no stage has run the one without the other: only a stage deployed from a build in between could, and there the Conversations made before it are deleted some other way (the whole table, on a personal stage).
 
 The marked calls are found by scanning the whole table, as no index runs to them. The Shell may not scan, so the script runs with your own AWS credentials, which must allow `dynamodb:Scan`, `Query` and `BatchWriteItem` on the table. It reads every item once: fine by hand.
 
@@ -158,13 +160,15 @@ It's a step of [Holidays' "Licence lapsed" runbook](../../external/holidays/READ
    aws dynamodb list-tables --region eu-west-2 \
      --query "TableNames[?contains(@, '-<stage>-AssistantTable')]"
    ```
-2. **Delete**, with credentials for that stage's account:
+2. **Dry run**, with credentials for that stage's account. It says how many Conversations it found, of how many Users, with how many marked tool calls, and deletes nothing:
    ```sh
-   AWS_REGION=eu-west-2 npm run licence-lapsed -w @poc/assistant -- --table <table>
+   AWS_REGION=eu-west-2 npm run licence-lapsed -w @poc/assistant -- --table <table> --dry-run
    ```
-   It names the table and asks you to type `delete` first, then says how many Conversations it deleted.
-3. **Run it again** and see 0. It's safe to: it deletes whatever a stopped run left, and a Conversation a reply that was still running marked after the first run.
-4. **Note when the backups run out.** On `qa` and production, point-in-time recovery keeps deleted items for up to 35 days more, restorable only as a new table: nothing can take them out sooner, and nobody restores them. The deletion is complete 35 days after the run. A personal stage has no point-in-time recovery, so there it's complete at once.
+3. **Delete**, with the same command without `--dry-run`. It says what it found again, then asks you to type `delete`, then says how many Conversations it deleted: more than it found, if a reply that was still running marked another in between. If it finds none it stops without asking.
+4. **Run it again** and see it find 0. It's safe to: it deletes whatever a stopped run left, and a Conversation a reply that was still running marked after the first run.
+5. **Note when the backups run out.** On `qa` and production, point-in-time recovery keeps deleted items for up to 35 days more, restorable only as a new table: nothing can take them out sooner, and nobody restores them. The deletion is complete 35 days after the run. A personal stage has no point-in-time recovery, so there it's complete at once.
+
+It says only counts and the table's name, never anything of a Conversation or its User.
 
 Locally, against DynamoDB Local, add `--endpoint http://localhost:8100`.
 
