@@ -88,11 +88,13 @@ export const askingSeconds = 30;
  * - `asking` from the User's Confirm until the App has answered, for
  *   `askingSeconds` at most.
  * - `done` once the App did it, with a `link` to see it at.
- * - `not done` where the App answered and did nothing, and `why`:
- *   `refused`, with the App's `reason`; `cannot`, where the Tool has gone
- *   or the User has lost the App; `unavailable`, in Maintenance or with FGA
- *   not answering; `signed out`.
- * - `unknown` where the App gave no answer in time, so nobody can tell
+ * - `not done` where the App answered that it did nothing, and `why`:
+ *   `refused`, with the Tool's own `reason`; `cannot`, where the Tool has
+ *   gone, the User has lost the App, or it refused in words that aren't
+ *   the User's to read; `unavailable`, in Maintenance or with FGA not
+ *   answering the App; `signed out`.
+ * - `unknown` where the App gave no answer that says what it did, in time
+ *   or at all, so nobody can tell
  *   whether it was done, with a `link` to where the User can look.
  * - `cancelled` once the User cancelled it.
  * - `out of date` otherwise, and `why`: `replaced` by a later message,
@@ -124,7 +126,7 @@ export interface Proposal {
     | "cannot"
     | "unavailable"
     | "signed out";
-  /** Why the App refused, in its own words. */
+  /** Why the Tool refused, in its own words. */
   reason?: string;
   /** What the App would do now, in its own words. */
   changedTo?: string;

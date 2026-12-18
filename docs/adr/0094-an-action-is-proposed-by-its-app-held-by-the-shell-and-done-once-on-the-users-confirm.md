@@ -12,15 +12,15 @@ The **Assistant** can ask for things to be done as the **User**, starting with a
 
 **What runs is what was shown.** On `do` the App asks FGA afresh, runs `propose` again and compares fingerprints. If they differ it does nothing and answers what it would do now, and the card reads Out of date.
 
-**It's done once, by two guards.** The Shell moves the Proposal from "to confirm" to "asking" by a conditional write, so a double click or a second tab loses. And the Proposal's id travels as the call's key, which the App stores in a small table of its own in the same transaction as what it writes: a call whose key is already there does nothing and answers what the first did. The table (the key, the User, the Tool, the record made, when) is a migration `@poc/tools` gives each App, and its rows are kept for good. Try again sends the same key.
+**It's done once, by two guards.** The Shell moves the Proposal from "to confirm" to "asking" by a conditional write, so a double click or a second tab loses. And the Proposal's id travels as the call's key, which the App stores in a small table of its own in the same transaction as what it writes: a call whose key is already there does nothing and answers what the first did. The table (the key, the User, the Tool, the record made, when) is a migration `@poc/tools` gives each App, and its rows are kept for good: the App's database role can't change or delete one. Try again sends the same key.
 
-**When nobody can tell, the card says so.** An App that refuses, or answers that it's unavailable, did nothing. An App that gives no answer the Shell can read may have done it: the card reads "Couldn't tell whether it was requested", with a link to look and Try again, which the key makes safe. So does a Proposal left at "asking" for over 30 seconds, as when the Shell's server died while asking.
+**When nobody can tell, the card says so.** An App that refuses, or answers in the envelope's own words that it's unavailable, did nothing: `@poc/tools` never answers that once `do` has begun. Any other answer, a 503 from whatever sits in front of the App included, may come after the App has done it: the card reads "Couldn’t tell whether it was requested", with a link to look and Try again, which the key makes safe. So does a Proposal left at "asking" for over 30 seconds, as when the Shell's server died while asking.
 
 ## Considered Options
 
 - **The model calls the acting Tool, after asking "shall I?" in text**: nothing to build. But the confirmation is then the model's own reading of the User's reply, and text inside a record could talk it into acting.
 - **The Shell words the summary from the input**: no `propose` step. But the Shell would have to know what each Tool does, and it can't know what the App's rules will make of the input: which days count, what's left after.
-- **The App holds the pending action** and Confirm names it by id: the App needs no fingerprint. But every App with an acting Tool then keeps a table of things not yet done, with its own expiry, Session and Impersonation rules, in place of one in the Shell.
+- **The App holds what waits to be confirmed** and Confirm names it by id: the App needs no fingerprint. But every App with an acting Tool then keeps a table of things not yet done, with its own expiry, Session and Impersonation rules, in place of one in the Shell.
 - **The browser sends the input back on Confirm**: nothing stored in the Shell. But a script in the page could then confirm something the card never showed.
 - **A key of the Shell's alone, with no table in the App**: one guard fewer. But a Confirm whose answer is lost can't be retried safely, since only the App knows whether it wrote.
 - **A signed token from `propose` that `do` checks**, in place of running `propose` again: no second run of the checks. But it proves only what was true when it was signed, and the records may have changed in the 30 minutes since.
@@ -30,6 +30,7 @@ The **Assistant** can ask for things to be done as the **User**, starting with a
 - An App with an acting Tool keeps one more table, and writes its `do` as one transaction that includes the key.
 - `propose` runs twice for every action done, once to show and once on Confirm, so its checks must be cheap and have no side effects.
 - The fingerprint decides how much may change under a waiting Proposal: too little in it and a changed outcome goes unnoticed, too much and a card goes out of date for nothing. Each Tool chooses.
-- Of two calls racing with one key the loser fails at the insert, and the card reads "Couldn't tell" until it's tried again.
+- A repeat that arrives while the first call is still running asks what its key did once more before it answers that nothing was done, so a first call that finished meanwhile is answered as done, not as a refusal of what now overlaps itself.
+- Of two calls racing with one key the loser fails at the insert, and the card reads "Couldn’t tell" until it's tried again.
 - The model can still say something was done when it wasn't. It's told the outcome at the next message, and the card, not the reply, is what the User is asked to trust.
 - A later acting Tool whose summary doesn't state everything Confirm will do, or which takes free text, breaks what this rests on: each is a new decision.

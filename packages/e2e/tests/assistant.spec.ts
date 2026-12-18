@@ -31,7 +31,7 @@ function assistantOn(page: Page) {
  */
 async function propose(
   { panel, message }: Pick<ReturnType<typeof assistantOn>, "panel" | "message">,
-  input: { days: number; ref: string; flaky?: true },
+  input: { days: number; ref: string; flaky?: true; lost?: true },
   count = 1,
 ) {
   await message.fill(
@@ -491,6 +491,38 @@ test.describe("the Assistant", () => {
     await expect(first.getByText("Requested", { exact: true })).toBeVisible(
       within(20_000),
     );
+    const second = await propose({ panel, message }, { days: 1, ref }, 2);
+    await expect(
+      second.getByText("Annual leave, 1 day, with 2 days already requested"),
+    ).toBeVisible();
+  });
+
+  test("says it couldn't tell when Time fails once it has begun, and finds it requested, once, on Try again", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+    const ref = crypto.randomUUID();
+
+    const first = await propose(
+      { panel, message },
+      { days: 2, ref, lost: true },
+    );
+    await first.getByRole("button", { name: "Confirm" }).click();
+
+    await expect(
+      first.getByText(
+        "Couldn’t tell whether it was requested: Time didn’t give a clear answer. Check in Time before you try again.",
+      ),
+    ).toBeVisible(within(20_000));
+    await expect(
+      first.getByRole("link", { name: "Check in Time" }),
+    ).toHaveAttribute("href", "/time");
+    await first.getByRole("button", { name: "Try again" }).click();
+
+    await expect(first.getByText("Requested", { exact: true })).toBeVisible(
+      within(20_000),
+    );
+    // Requested the first time, and not again: its 2 days count once.
     const second = await propose({ panel, message }, { days: 1, ref }, 2);
     await expect(
       second.getByText("Annual leave, 1 day, with 2 days already requested"),

@@ -75,7 +75,7 @@ export function laterToldOf(
   if (state === "asking" || outcome?.state === "unknown") {
     return {
       proposed:
-        "The User confirmed this, but the App gave no answer in time, so nobody knows whether it was done. Don't say it was or it wasn't: look it up, or tell the User to check.",
+        "The User confirmed this, but the App gave no clear answer, so nobody knows whether it was done. Don't say it was or it wasn't: look it up, or tell the User to check.",
     };
   }
   if (outcome?.state === "done") {

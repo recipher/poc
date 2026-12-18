@@ -53,8 +53,10 @@ const fga = routerFga(reader && fgaReader(reader));
 const requested = {
   byKey: new Map<string, { days: number }>(),
   daysByRef: new Map<string, number>(),
-  /** The keys a `flaky` request has failed for, once each. */
-  failed: new Set<string>(),
+  /** How often a `flaky` request has been asked what it would do, by ref. */
+  flakyAsked: new Map<string, number>(),
+  /** The keys a `lost` request has failed for, once each. */
+  lost: new Set<string>(),
 };
 
 const days = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
@@ -63,9 +65,16 @@ const days = (count: number) => `${count} ${count === 1 ? "day" : "days"}`;
  * Asks for Leave: it proposes what it would ask for and writes nothing.
  * A request with a `ref` counts towards that ref's days, which its summary
  * and fingerprint then carry, so a journey can put a waiting Proposal out
- * of date by having another request made under the same ref. One that's
- * `flaky` fails as an App whose FGA didn't answer the first time it's
- * done, and works when tried again.
+ * of date by having another request made under the same ref.
+ *
+ * Two inputs make the first Confirm go wrong, and Try again work:
+ *
+ * - `flaky`, before anything is done, as an App whose FGA didn't answer:
+ *   it fails the second time it's asked what it would do, which is the
+ *   first Confirm's fresh look (the first is the card's).
+ * - `lost`, once the request is made, as an App whose answer never came
+ *   back: the Shell can't tell whether it was done, and Try again finds
+ *   that it was.
  */
 const requestLeave = defineTool({
   name: "request_leave",
@@ -76,9 +85,15 @@ const requestLeave = defineTool({
     days: z.number().int().min(1),
     ref: z.string().optional(),
     flaky: z.boolean().optional(),
+    lost: z.boolean().optional(),
   }),
   output: z.object({ requested: z.boolean(), link: z.string() }),
-  async propose({ days: count, ref }) {
+  async propose({ days: count, ref, flaky }) {
+    if (flaky) {
+      const asked = (requested.flakyAsked.get(ref ?? "") ?? 0) + 1;
+      requested.flakyAsked.set(ref ?? "", asked);
+      if (asked === 2) throw new FgaUnavailable();
+    }
     const already = ref === undefined ? 0 : (requested.daysByRef.get(ref) ?? 0);
     return {
       summary: `Annual leave, ${days(count)}${already > 0 ? `, with ${days(already)} already requested` : ""}`,
@@ -88,14 +103,14 @@ const requestLeave = defineTool({
   async done(key) {
     return requested.byKey.has(key) ? made : undefined;
   },
-  async do({ days: count, ref, flaky }, _context, key) {
-    if (flaky && !requested.failed.has(key)) {
-      requested.failed.add(key);
-      throw new FgaUnavailable();
-    }
+  async do({ days: count, ref, lost }, _context, key) {
     requested.byKey.set(key, { days: count });
     if (ref !== undefined) {
       requested.daysByRef.set(ref, (requested.daysByRef.get(ref) ?? 0) + count);
+    }
+    if (lost && !requested.lost.has(key)) {
+      requested.lost.add(key);
+      throw new Error("The stand-in Time lost its answer, as asked.");
     }
     return made;
   },
