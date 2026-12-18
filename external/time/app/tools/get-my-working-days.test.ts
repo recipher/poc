@@ -10,7 +10,7 @@ import type { DB } from "../../db/types.ts";
 import { createPoliciesData } from "../data/policies.server.ts";
 import { createTimeOffData } from "../data/time-off.server.ts";
 import { createTimeData } from "../data/workers.server.ts";
-import { noCarryOver } from "../lib/policies.ts";
+import { doesNotCount, noCarryOver } from "../lib/policies.ts";
 import { timeToolsAs } from "../test/tools.ts";
 
 const db = await testDb<DB>();
@@ -19,6 +19,8 @@ const owner = await testDb<DB>({ owner: true });
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const time = createTimeData(db);
 const policies = createPoliciesData(db, alice, memoryPublisher());
+/** Time off as an Approver writes it. */
+const approver = createTimeOffData(db, alice, memoryPublisher());
 
 type Worker = (typeof seededWorkers)[number];
 const worker = (name: string) =>
@@ -75,6 +77,7 @@ async function resultOf(ran: ReturnType<typeof asked>) {
 const longName = "n".repeat(80);
 let annual: { id: string };
 let long: { id: string };
+let sickness: { id: string };
 
 beforeAll(async () => {
   const { id: defaultId } = await policies.defaultPolicy();
@@ -90,6 +93,17 @@ beforeAll(async () => {
     if (name === longName) long = added.value;
     else annual = added.value;
   }
+  const absence = await policies.addType({
+    name: "Sickness",
+    family: "absence",
+  });
+  if (!absence.ok) throw new Error("Sickness was refused");
+  await policies.setPolicyType(defaultId, absence.value.id, {
+    approval: false,
+    backdating: "unlimited",
+    counting: doesNotCount,
+  });
+  sickness = absence.value;
   // Oliver is paid by Acme Construction Ltd, which closes for Christmas Eve
   // and works the day Boxing Day is observed on, Monday 28 December.
   await owner
@@ -222,6 +236,44 @@ describe("get_my_working_days", () => {
       expect.objectContaining({ outsideEmployment: "beforeStartDate" }),
       { date: "2026-04-13", label: "Mon 13 Apr", kind: "working_day" },
     ]);
+  });
+
+  it("takes the User's own today for how far their Open Absence reaches, over Time's, which is UTC's", async () => {
+    // Moussa has been off sick since Monday 14 December, with no end date.
+    const open = await approver.addOpenAbsence(
+      {
+        workerId: moussa.id,
+        typeId: sickness.id,
+        firstDay: "2026-12-14",
+        startsAfternoon: false,
+      },
+      "2026-12-14",
+    );
+    expect(open.ok).toBe(true);
+    const week = { from: "2026-12-14", to: "2026-12-18" };
+    const offOn = async (input: object) =>
+      (await resultOf(asked(moussa, { ...week, ...input }))).days
+        .filter(({ kind }) => kind === "off")
+        .map(({ date }) => date);
+
+    // Time's today is Friday 18 December: in Bogotá it's still Thursday.
+    expect(await offOn({ today: "2026-12-17" })).toEqual([
+      "2026-12-14",
+      "2026-12-15",
+      "2026-12-16",
+      "2026-12-17",
+    ]);
+    expect(await offOn({})).toHaveLength(5);
+
+    expect(await asked(moussa, { ...week, today: "2026-12-20" })).toMatchObject(
+      {
+        status: 200,
+        refusal: {
+          reason: "refused",
+          message: expect.stringContaining("never more than a day from"),
+        },
+      },
+    );
   });
 
   it("declares that it carries Holidays' data", async () => {

@@ -2,20 +2,21 @@ import { defineTool, listSize, note, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
 import type { TimeToolContext } from "./context.server.ts";
+import { pageAsked } from "./lists.ts";
 import {
+  approvedForOf,
   leaveOnly,
   leaveOnlyRule,
   teamLeave,
   teamLeaveOf,
-  teamOf,
 } from "./team.ts";
 
 /**
  * The requests waiting for the User to decide: the Requested Leave of
- * their Team (`teamOf`), from the data layer's `teamLeave`, of every Worker
- * of it, as Team counts them, but never a request for an Arrival's Leave,
- * which Team counts too. It decides nothing: each request's link opens it
- * in Team, where an Approver decides.
+ * every Worker they are an Approver of (`approvedForOf`), from the data
+ * layer's `teamLeave`, as Team counts them, but never a request for an
+ * Arrival's Leave, which Team counts too. It decides nothing: each
+ * request's link opens it in Team, where an Approver decides.
  */
 export const findLeaveRequests = defineTool({
   name: "find_leave_requests",
@@ -28,12 +29,7 @@ export const findLeaveRequests = defineTool({
   ].join(" "),
   kind: "reads",
   input: z.object({
-    page: z
-      .number()
-      .int()
-      .min(1)
-      .optional()
-      .describe("The page of requests, from 1."),
+    page: pageAsked("requests"),
   }),
   output: z.object({
     note,
@@ -43,10 +39,10 @@ export const findLeaveRequests = defineTool({
     requests: z.array(teamLeave.omit({ state: true })),
   }),
   async run({ page = 1 }, context: TimeToolContext) {
-    const team = await teamOf(context);
-    if (team instanceof ToolRefusal) return team;
+    const approvedFor = await approvedForOf(context);
+    if (approvedFor instanceof ToolRefusal) return approvedFor;
     const found = await context.timeOff.teamLeave(
-      team,
+      approvedFor,
       { toDecide: true },
       { page, size: listSize },
     );

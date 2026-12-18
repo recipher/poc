@@ -3,19 +3,20 @@ import { z } from "zod";
 
 import type { TimeToolContext } from "./context.server.ts";
 import { daysAsked, inOrderAndFew } from "./dates.ts";
+import { pageAsked } from "./lists.ts";
 import {
+  approvedForOf,
   leaveOnly,
   leaveOnlyRule,
   teamLeave,
   teamLeaveOf,
-  teamOf,
 } from "./team.ts";
 
 /**
- * Who's on Leave between two dates among the User's Team (`teamOf`), from
- * the data layer's `teamLeave`: its Workers in use, as Team's who's off
- * covers them, but never their Absence or their Leave for an Arrival,
- * which who's off shows.
+ * Who's on Leave between two dates among the Workers the User is an
+ * Approver of (`approvedForOf`), from the data layer's `teamLeave`: those
+ * in use, as Team's who's off covers them, but never their Absence or
+ * their Leave for an Arrival, which who's off shows.
  */
 export const findTeamLeave = defineTool({
   name: "find_team_leave",
@@ -30,12 +31,7 @@ export const findTeamLeave = defineTool({
   input: inOrderAndFew(
     z.object({
       ...daysAsked,
-      page: z
-        .number()
-        .int()
-        .min(1)
-        .optional()
-        .describe("The page of Leave, from 1."),
+      page: pageAsked("Leave"),
     }),
   ),
   output: z.object({
@@ -47,10 +43,10 @@ export const findTeamLeave = defineTool({
     leave: z.array(teamLeave),
   }),
   async run({ from, to, page = 1 }, context: TimeToolContext) {
-    const team = await teamOf(context);
-    if (team instanceof ToolRefusal) return team;
+    const approvedFor = await approvedForOf(context);
+    if (approvedFor instanceof ToolRefusal) return approvedFor;
     const found = await context.timeOff.teamLeave(
-      team,
+      approvedFor,
       { between: { from, to } },
       { page, size: listSize },
     );

@@ -1,6 +1,8 @@
 // @vitest-environment node
+import { resultLimitBytes } from "@poc/tools";
 import { beforeAll, describe, expect, it } from "vitest";
 
+import { noCarryOver } from "../lib/policies.ts";
 import {
   leaveOnly,
   nobodyToApproveFor,
@@ -165,6 +167,40 @@ describe("find_leave_requests", () => {
     expect(
       await team.toolsFor([], today).run("find_leave_requests", {}),
     ).toEqual(nobodyToApproveFor);
+  });
+
+  it("returns 25 a page with the exact total, under 16 KB with the longest Type name and a long Worker's name", async () => {
+    const worker = team.aWorker();
+    const long = await team.offered("n".repeat(80), "leave", {
+      approval: true,
+      backdating: "none",
+      counting: { per: "leaveYear", allowance: 40, carryOver: noCarryOver },
+    });
+    await team.daysAdded(worker, long.id, {
+      from: "2026-09-01",
+      count: 26,
+      on: today,
+    });
+    await team.longNamed(worker, 100);
+    const tools = team.toolsFor([worker], today);
+
+    const first = await tools.run("find_leave_requests", {});
+    expect(first).toMatchObject({
+      status: 200,
+      result: { total: 26, page: 1, pages: 2 },
+    });
+    if (!("bytes" in first)) throw new Error("No result");
+    expect(first.bytes).toBeLessThan(resultLimitBytes);
+    expect(
+      (await resultOf<{ requests: unknown[] }>(Promise.resolve(first)))
+        .requests,
+    ).toHaveLength(25);
+
+    const second = await resultOf<{ requests: unknown[] }>(
+      tools.run("find_leave_requests", { page: 2 }),
+    );
+    expect(second).toMatchObject({ total: 26, page: 2, pages: 2 });
+    expect(second.requests).toHaveLength(1);
   });
 
   it("only reads: Time offers the Assistant nothing that decides a request", async () => {

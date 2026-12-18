@@ -191,22 +191,24 @@ Loaders read only through `createTimeData(db)` (`app/data/workers.server.ts`), w
 
 ## Tools
 
-Time offers the Assistant five Tools ([The Assistant's Tools](../../docs/external-apps.md#the-assistants-tools)), in `app/tools/`. Two are about the User's own Worker, the one [My time off](#my-time-off) shows them, and are read by the functions that page reads by:
+Time offers the Assistant five Tools ([The Assistant's Tools](../../docs/external-apps.md#the-assistants-tools)), in `app/tools/`, where each one's description says what it takes and returns. Two are about the User's own Worker, the one [My time off](#my-time-off) shows them, and are read by the functions that page reads by:
 
-- **`get_my_time_off`** returns a Leave year as My time off shows it: the Types they may take, their [Balances](#balances) and their Time off in every state, Absence included, latest first, each with a link that opens it in My time off. Their [leave for an Arrival](#leave-for-an-arrival) is in, with a Balance of its own that holds what's left and its Window, and nothing of the Arrival. Why Time off was Declined or Cancelled is left out: the result says it was, and its link is where the User reads the reason.
-- **`get_my_working_days`** returns each day between two dates, a year of them at most and 25 a page, as the page's calendar has it: a Working day, one their Standing Time off already holds, a Holiday, a Closure, or a day they don't work, with a count of each over all the days asked about. The Holidays' names are Holidays' data, which it declares.
+- **`get_my_time_off`** is a Leave year as My time off shows it, Absence included. Their [leave for an Arrival](#leave-for-an-arrival) is in, with a Balance of its own that holds what's left and its Window, and nothing of the Arrival. Why Time off was Declined or Cancelled is left out: the result says it was, and its link is where the User reads the reason.
+- **`get_my_working_days`** is the page's calendar, day by day. The Holidays' names are Holidays' data, which it declares.
 
-Both refuse a User who owns no Worker, by the rule that gives the My time off section. Neither returns anything of a Timesheet, a Policy or an Adjustment, or of a Working pattern beyond which days it works. A Type is named once in a result and referred to by its id everywhere else, which keeps one with every list full under the 16 KB a result may be.
+Both refuse a User who owns no Worker, by the rule that gives the My time off section. Neither returns anything of a Timesheet, a Policy or an Adjustment, or of a Working pattern beyond which days it works. A Type is named once in a result and referred to by its id everywhere else, which keeps a result with every list full under the size a result may be.
 
-Three are about the User's Team, the Workers they are an Approver of: those whose time they may manage other than their own (`sections` in the data layer, which gives the [Team](#teams-list) section too), an Administrator's being every Worker but theirs:
+Three are for an Approver, about the Workers they are an Approver of: those whose time they may manage other than their own (`sections` in the data layer, which gives the [Team](#teams-list) section too), an Administrator's being every Worker but theirs:
 
-- **`find_team_leave`** returns who's on Leave between two dates, a year of them at most: each piece of Standing Leave touching them, of the Team's Workers in use, by first day, with its Worker and a link that opens it on [their page in Team](#a-workers-page-in-team).
-- **`find_leave_requests`** returns the requests waiting for the User to decide, each with the same link, which is where it's decided: no Tool decides one.
-- **`get_worker_leave`** takes a Worker's id and returns their Leave year as their Time off tab reads it: the Leave Types they have, those Types' Balances and their Leave in every state. It asks `can_decide_time` afresh, as the tab does, and answers not found for any Worker it's refused for, except the User's own, for whom it names `get_my_time_off`.
+- **`find_team_leave`** is who's on Leave over some dates, among those of them in use, as Team's who's off covers them.
+- **`find_leave_requests`** is the requests waiting for the User to decide, each linked to where it's decided, on [the Worker's page in Team](#a-workers-page-in-team): no Tool decides one.
+- **`get_worker_leave`** is one Worker's Leave year as their Time off tab reads it. It asks `can_decide_time` afresh, by the rule the tab asks it by (`app/lib/decider.ts`), and answers not found for any Worker it's refused for, except the User's own, for whom it names `get_my_time_off`.
 
 All three give Leave only (`isTeamLeave`): a Worker's Absence and their [Leave for an Arrival](#leave-for-an-arrival) are left out of the rows, the totals, the Types and the Balances, so that a result is what it would be had that Time off never existed, and nothing can be worked out from what's missing. Each test file asserts that byte for byte. Every result carries the same `note` (`leaveOnly` in `app/tools/team.ts`) whether or not anything was left out. One thing does still pass through: a Balance's Entitlement includes its [Carry-over](#balances), and a Carry-over fixed at a Leave year's end keeps any Protected days that Absence or parental leave earned. All three refuse a User with nobody to approve for.
 
-`npm run tool -- get_my_time_off '{}' --as sannevisser@recipher.co.uk` runs one by hand, with `TIME_TODAY` as today when it's set.
+**Today is the User's, not UTC's.** Where a Tool works from today (which Leave year it gives unasked, what's taken and what's still booked, how far Open Absence reaches, whether a Window has ended), it takes the User's own date, which the model passes from the date on their message, where Time's pages take UTC's ([ADR 0066](../../docs/adr/0066-time-stores-each-counted-working-day-and-never-recounts-a-day-gone.md)): a question asked in Bogotá in the evening is about that day, not UTC's next. A Tool is told nothing of the User's time zone, so it refuses a date more than a day from UTC's, which no time zone has, and takes UTC's when given none (`todayOf` in `app/tools/dates.ts`). For the hours the two dates differ, a Tool's answer can differ from the page's; the Tools only read, so what is counted stays fixed by UTC's.
+
+Run one by hand with `npm run tool` ([Running a Tool by hand](../../docs/development.md#running-a-tool-by-hand)), with `TIME_TODAY` as today when it's set.
 
 ## Running it
 
@@ -337,7 +339,7 @@ Personal stages need none of these: they use the dev tenant's fallback secrets a
 
 **While a Time from before parental leave still runs**, during a deploy or after a rollback, it reads every row the newer one writes safely, but two of its writes don't know the newer data. Its [Recounts](#recounts) count leave in weeks again as Working days, so a Recount that reaches one deletes its rows after today on days that aren't Working days, and the leave then counts too little until it's edited again: nothing in the database can tell its Recount from the newer server's own rewrites, so nothing stops it. And its fixing a Carry-over again ignores Protected days, which can then hold more than what's left: the Balance counts them both until the newer server next fixes that Carry-over. Keep the overlap short, and don't roll Time back past it while Workers are on leave in weeks.
 
-**For the Assistant's Tools**, the platform deploys before Time on every stage, from a commit with the credential ([ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)): Time's deploy reads the credential's public keys the platform publishes ([The Assistant's Tools](../../docs/external-apps.md#the-assistants-tools)). The platform may flag Time's Tools in the same deploy: until Time's own, the Assistant counts Time as offering none.
+**For the Assistant's Tools**, the platform deploys before Time on every stage, as for every External App that offers them ([The Assistant's Tools](../../docs/external-apps.md#the-assistants-tools)).
 
 Time's own `npm run announce`, of its Types ([Refilling Copies of Types](#refilling-copies-of-types)), is needed only by an App that keeps a Copy of them.
 

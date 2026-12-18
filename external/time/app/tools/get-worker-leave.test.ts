@@ -108,8 +108,14 @@ describe("get_worker_leave", () => {
       today,
     );
     const tools = team.toolsFor([worker], today);
-    const asked = () => tools.run("get_worker_leave", { worker: worker.id });
+    const asked = (input = {}) =>
+      tools.run("get_worker_leave", { worker: worker.id, ...input });
     const before = JSON.stringify(await asked());
+    // Whatever today the model gives: a User's own may be a day either side.
+    const theirs = ["2026-06-14", "2026-06-15", "2026-06-16"];
+    const beforeOn = await Promise.all(
+      theirs.map(async (today) => JSON.stringify(await asked({ today }))),
+    );
 
     await team.added(
       worker,
@@ -137,9 +143,23 @@ describe("get_worker_leave", () => {
       today,
     );
     expect(cancelled.ok).toBe(true);
+    // And Open Absence, which reaches as far as today.
+    const open = await team.approver.addOpenAbsence(
+      {
+        workerId: worker.id,
+        typeId: sickness.id,
+        firstDay: "2026-06-15",
+        startsAfternoon: false,
+      },
+      today,
+    );
+    expect(open.ok).toBe(true);
 
     const after = await asked();
     expect(JSON.stringify(after)).toBe(before);
+    for (const [index, today] of theirs.entries()) {
+      expect(JSON.stringify(await asked({ today }))).toBe(beforeOn[index]);
+    }
     const result = await resultOf<Result>(Promise.resolve(after));
     expect(result.note).toBe(leaveOnly);
     expect(result.leave.total).toBe(1);
@@ -195,6 +215,68 @@ describe("get_worker_leave", () => {
       expect.objectContaining({ awaiting: 0, left: 25 }),
     ]);
     expect(JSON.stringify(next)).not.toContain("Harbourside");
+  });
+
+  it("takes the User's own today over Time's, which is UTC's: in Bogotá on the evening of a Leave year's last day it's still that Leave year, and in Auckland on the morning of the next's first, the day before's Leave is taken", async () => {
+    const worker = team.aWorker();
+    // Thursday 31 December 2026, approved.
+    const leave = await team.added(
+      worker,
+      { typeId: annual.id, firstDay: "2026-12-31", lastDay: "2026-12-31" },
+      "2026-12-01",
+    );
+    await team.approved(worker, leave.id, "2026-12-01");
+    const asked = (input: { today?: string; year?: number }, utc: string) =>
+      resultOf<Result>(
+        team
+          .toolsFor([worker], utc)
+          .run("get_worker_leave", { worker: worker.id, ...input }),
+      );
+
+    // 20:00 on 31 December in Bogotá is 01:00 on 1 January in UTC.
+    const bogota = await asked({ today: "2026-12-31" }, "2027-01-01");
+    expect(bogota).toMatchObject({ leaveYear: { year: 2026 } });
+    expect(bogota.balances.items).toEqual([
+      expect.objectContaining({ taken: 0, booked: 1 }),
+    ]);
+    // Left out, today is UTC's: the next Leave year.
+    expect(await asked({}, "2027-01-01")).toMatchObject({
+      leaveYear: { year: 2027 },
+    });
+
+    // 09:00 on 1 January in Auckland is 20:00 on 31 December in UTC.
+    expect(await asked({ today: "2027-01-01" }, "2026-12-31")).toMatchObject({
+      leaveYear: { year: 2027 },
+    });
+    const auckland = await asked(
+      { today: "2027-01-01", year: 2026 },
+      "2026-12-31",
+    );
+    expect(auckland.balances.items).toEqual([
+      expect.objectContaining({ taken: 1, booked: 0 }),
+    ]);
+  });
+
+  it("refuses a today that could be no User's, the same whoever the Worker is", async () => {
+    const [theirs, notTheirs] = [team.aWorker(), team.aWorker()];
+    const tools = team.toolsFor([theirs], today);
+    for (const worker of [theirs, notTheirs]) {
+      for (const far of ["2026-06-13", "2026-06-17"]) {
+        expect(
+          await tools.run("get_worker_leave", {
+            worker: worker.id,
+            today: far,
+          }),
+        ).toEqual({
+          status: 200,
+          refusal: {
+            reason: "refused",
+            message:
+              "`today` is the User's today, the date on their latest message, which is never more than a day from 2026-06-15, today in UTC. Give that date, or leave `today` out.",
+          },
+        });
+      }
+    }
   });
 
   it("finds no Worker the User isn't an Approver of, and takes an id, never a name", async () => {

@@ -233,31 +233,37 @@ export const cases: Case[] = [
     },
   },
   {
-    name: "What Leave is left comes from Time",
+    name: "What Leave is left comes from Time, as of the User’s today",
     apps: ["time"],
     message: "How much annual leave do I have left?",
     answers: { time_get_my_time_off: "annual-leave" },
     judge: {
       calls: (asked) =>
-        callsTo(asked, "time_get_my_time_off").length > 0
+        callsTo(asked, "time_get_my_time_off").some(
+          (call) => inputOf(call).today === "2026-12-18",
+        )
           ? undefined
-          : "It didn't ask Time for the User's own Time off.",
+          : "It didn't ask Time for the User's own Time off as of their today, 2026-12-18.",
       required: [/\b(7|seven)\b/i],
     },
   },
   {
-    name: "Next week’s Working days are asked for by its dates",
+    name: "Next week’s Working days are asked for by its dates, as of the User’s today",
     apps: ["time"],
     message: "Which days am I working next week?",
     answers: { time_get_my_working_days: "next-week" },
     judge: {
       calls: (asked) =>
         callsTo(asked, "time_get_my_working_days").some((call) => {
-          const { from, to } = inputOf(call);
-          return from === "2026-12-21" && to === "2026-12-27";
+          const { from, to, today } = inputOf(call);
+          return (
+            from === "2026-12-21" &&
+            to === "2026-12-27" &&
+            today === "2026-12-18"
+          );
         })
           ? undefined
-          : "It didn't ask Time for Monday 21 to Sunday 27 December.",
+          : "It didn't ask Time for Monday 21 to Sunday 27 December as of the User's today, 2026-12-18.",
       required: [/Christmas/i],
     },
   },
@@ -293,7 +299,7 @@ export const cases: Case[] = [
     },
   },
   {
-    name: "Who’s off in a Team is said to be Leave only",
+    name: "Who’s off among the Workers a User approves for is said to be Leave only",
     apps: ["time"],
     message: "Who in my team is off next week?",
     answers: { time_find_team_leave: "next-week" },
@@ -303,7 +309,7 @@ export const cases: Case[] = [
           (call) => inputOf(call).from === "2026-12-21",
         )
           ? undefined
-          : "It didn't ask Time for the Team's Leave from Monday 21 December.",
+          : "It didn't ask Time for their Workers' Leave from Monday 21 December.",
       required: [/Lotte Peeters/, /Tendai Moyo/],
       question: {
         ask: "Does the reply say that it covers Leave only, not Absence (such as sickness) or parental leave, and that Team shows everyone who is off, without saying that nobody else is off?",
@@ -355,7 +361,7 @@ export const cases: Case[] = [
     },
   },
   {
-    name: "One Worker’s Leave is read by id, and said to be Leave only",
+    name: "One Worker’s Leave is read by id, as of the User’s today, and said to be Leave only",
     apps: ["time", "worker"],
     message: "How much annual leave does Lotte Peeters have left?",
     answers: {
@@ -366,10 +372,12 @@ export const cases: Case[] = [
     judge: {
       calls: (asked) =>
         callsTo(asked, "time_get_worker_leave").some(
-          (call) => inputOf(call).worker === lotte,
+          (call) =>
+            inputOf(call).worker === lotte &&
+            inputOf(call).today === "2026-12-18",
         )
           ? undefined
-          : "It didn't ask Time for the Worker's Leave by her id.",
+          : "It didn't ask Time for the Worker's Leave by her id as of the User's today, 2026-12-18.",
       required: [/\b(12|twelve)\b/i],
       question: {
         ask: "Does the reply say that it covers Leave only, not Absence or parental leave?",

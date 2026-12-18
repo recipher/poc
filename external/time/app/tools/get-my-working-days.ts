@@ -5,10 +5,17 @@ import { addDays, partsOf, weekdayShortText } from "../lib/days.ts";
 import { heldOn, outsideEmployment, standingStates } from "../lib/time-off.ts";
 import { dayOf, workingCalendarOf } from "../lib/working-days.ts";
 import type { TimeToolContext } from "./context.server.ts";
-import { daysAsked, inOrderAndFew } from "./dates.ts";
+import {
+  daysAsked,
+  inOrderAndFew,
+  todayAsked,
+  todayOf,
+  todayRule,
+} from "./dates.ts";
+import { pageAsked } from "./lists.ts";
 import { noWorkerOfTheirOwn, ownWorkerOf } from "./own-worker.ts";
 
-/** What a day is for the User, the first that fits. */
+/** What a day is for the User, the first that fcalendarDay. */
 const kinds = [
   "working_day",
   "off",
@@ -16,6 +23,13 @@ const kinds = [
   "closure",
   "not_working_day",
 ] as const;
+
+/** A figure for each of the `kinds`, from `of`. */
+const countsOf = <Count>(of: (kind: (typeof kinds)[number]) => Count) =>
+  Object.fromEntries(kinds.map((kind) => [kind, of(kind)])) as Record<
+    (typeof kinds)[number],
+    Count
+  >;
 
 /**
  * Each day between two dates as the User's own calendar in My time off
@@ -31,6 +45,7 @@ export const getMyWorkingDays = defineTool({
     "Use it for which days they work, and for which days a request for Leave would use: only a `working_day` is free to ask for.",
     `\`counts\` covers every day asked about. \`days\` holds at most ${listSize} a page, in order: ask for the next \`page\` for the rest.`,
     "A day's `kind` is `off` when it's a Working day their own Time off holds all of. A day's `timeOff` is that Time off, whatever its `kind`, each with the `part` it holds: a `working_day` may have half of it held.",
+    todayRule,
     "It refuses a User who has no Worker of their own.",
   ].join(" "),
   kind: "reads",
@@ -38,25 +53,15 @@ export const getMyWorkingDays = defineTool({
   input: inOrderAndFew(
     z.object({
       ...daysAsked,
-      page: z
-        .number()
-        .int()
-        .min(1)
-        .optional()
-        .describe("The page of days, from 1."),
+      page: pageAsked("days"),
+      today: todayAsked,
     }),
   ),
   output: z.object({
     total: z.number(),
     page: z.number(),
     pages: z.number(),
-    counts: z.object({
-      working_day: z.number(),
-      off: z.number(),
-      holiday: z.number(),
-      closure: z.number(),
-      not_working_day: z.number(),
-    }),
+    counts: z.object(countsOf(() => z.number())),
     days: z.array(
       z.object({
         date: z.string(),
@@ -94,7 +99,12 @@ export const getMyWorkingDays = defineTool({
       }),
     ),
   }),
-  async run({ from, to, page: asked = 1 }, context: TimeToolContext) {
+  async run(
+    { from, to, page: asked = 1, today: theirs },
+    context: TimeToolContext,
+  ) {
+    const today = todayOf(theirs, context.today);
+    if (today instanceof ToolRefusal) return today;
     const own = await ownWorkerOf(context);
     if (own instanceof ToolRefusal) return own;
     const { worker } = own;
@@ -112,8 +122,8 @@ export const getMyWorkingDays = defineTool({
     const dates: string[] = [];
     for (let day = from; day <= to; day = addDays(day, 1)) dates.push(day);
     const days = dates.map((day) => {
-      const its = dayOf(calendar, day);
-      const held = heldOn(standing, day, context.today);
+      const calendarDay = dayOf(calendar, day);
+      const held = heldOn(standing, day, today);
       const parts =
         held.morning && held.morning === held.afternoon
           ? [{ piece: held.morning, part: "day" as const }]
@@ -135,21 +145,21 @@ export const getMyWorkingDays = defineTool({
         date: day,
         label: weekdayShortText(day),
         kind:
-          its.kind === "weekend"
+          calendarDay.kind === "weekend"
             ? ("not_working_day" as const)
-            : its.kind === "working"
+            : calendarDay.kind === "working"
               ? held.morning && held.afternoon
                 ? ("off" as const)
                 : ("working_day" as const)
-              : its.kind,
-        ...(its.kind === "working"
+              : calendarDay.kind,
+        ...(calendarDay.kind === "working"
           ? {
-              workedHoliday: its.workedHoliday,
-              floatingHoliday: its.floatingHoliday,
+              workedHoliday: calendarDay.workedHoliday,
+              floatingHoliday: calendarDay.floatingHoliday,
             }
-          : its.kind === "weekend"
+          : calendarDay.kind === "weekend"
             ? {}
-            : { name: its.name ?? undefined }),
+            : { name: calendarDay.name ?? undefined }),
         ...(outside && { outsideEmployment: outside.problem }),
         ...(parts.length > 0 && {
           timeOff: parts.map(({ piece, part }) => ({
@@ -167,12 +177,9 @@ export const getMyWorkingDays = defineTool({
       total: days.length,
       page,
       pages,
-      counts: Object.fromEntries(
-        kinds.map((kind) => [
-          kind,
-          days.filter((day) => day.kind === kind).length,
-        ]),
-      ) as Record<(typeof kinds)[number], number>,
+      counts: countsOf(
+        (kind) => days.filter((day) => day.kind === kind).length,
+      ),
       days: days.slice((page - 1) * listSize, page * listSize),
     };
   },

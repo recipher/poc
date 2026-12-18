@@ -2,10 +2,10 @@ import { shellPath } from "@poc/frame/shell";
 import { refuse } from "@poc/tools";
 import { z } from "zod";
 
-import type { Team, TeamLeave } from "../data/time-off-reads.server.ts";
+import type { ApprovedFor, TeamLeave } from "../data/time-off-reads.server.ts";
 import { sectionPaths } from "../lib/sections.ts";
 import { slug } from "../lib/slug.ts";
-import { type StandingState, standingStates } from "../lib/time-off.ts";
+import { standingStates } from "../lib/time-off.ts";
 import type { TimeToolContext } from "./context.server.ts";
 
 /**
@@ -20,23 +20,26 @@ export const leaveOnly =
 export const leaveOnlyRule =
   "It covers Leave only: a Worker's Absence, such as sickness, and their parental leave are never returned or counted, so never say from it that a Worker is at work, or that nobody else is off. Always pass on the `note`.";
 
-/** What a Team Tool answers a User who has no Team. */
+/** What a Team Tool answers a User who is nobody's Approver. */
 const nobodyToApproveFor = () =>
   refuse(
     "The User isn't an Approver of any Worker, so Time has no Team for them. Tell them so.",
   );
 
 /**
- * The User's Team, by the rule that gives them the Team section
- * (`sections`), or the refusal, for a User with nobody to approve for.
+ * The Workers the User is an Approver of, by the rule that gives them the
+ * Team section (`sections`), or the refusal, for a User with nobody to
+ * approve for.
  */
-export async function teamOf({
+export async function approvedForOf({
   time,
   asker,
   user,
-}: TimeToolContext): Promise<Team | ReturnType<typeof nobodyToApproveFor>> {
+}: TimeToolContext): Promise<
+  ApprovedFor | ReturnType<typeof nobodyToApproveFor>
+> {
   const { team, managed, owned } = await time.sections(asker, user.email);
-  return team ? { managed, own: owned } : nobodyToApproveFor();
+  return team ? { managed, owned } : nobodyToApproveFor();
 }
 
 /** The Shell path of `path` under a Worker's page in Team. */
@@ -113,7 +116,7 @@ export const teamLeave = z.object({
 export const teamLeaveOf = (leave: TeamLeave) => ({
   worker: teamWorkerOf({ id: leave.workerId, name: leave.workerName }),
   type: leave.typeName,
-  state: leave.state as StandingState,
+  state: leave.state,
   ...leaveDaysOf(leave),
   link: teamTimeOffLink(leave.workerId, { timeOffId: leave.id }),
 });

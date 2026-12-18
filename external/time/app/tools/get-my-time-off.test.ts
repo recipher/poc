@@ -389,6 +389,106 @@ describe("get_my_time_off", () => {
     expect(JSON.stringify(result)).not.toContain("Long service");
   });
 
+  it("takes the User's own today over Time's, which is UTC's: in Bogotá on the evening of a Leave year's last day it's still that Leave year, and that day's Leave is still to come", async () => {
+    const worker = aWorker();
+    // Thursday 31 December 2026, approved.
+    const leave = await added(
+      worker,
+      { typeId: annual.id, firstDay: "2026-12-31", lastDay: "2026-12-31" },
+      "2026-12-01",
+    );
+    const decided = await approver.decideTimeOff(
+      { id: leave.id, workerId: worker.id, decision: "approved" },
+      "2026-12-01",
+    );
+    expect(decided.ok).toBe(true);
+
+    // 20:00 on 31 December in Bogotá is 01:00 on 1 January in UTC.
+    const theirs = await resultOf(
+      asked(worker, { today: "2026-12-31" }, "2027-01-01"),
+    );
+    expect(theirs).toMatchObject({ leaveYear: { year: 2026 } });
+    expect(theirs.balances.items).toEqual([
+      expect.objectContaining({ taken: 0, booked: 1 }),
+    ]);
+
+    // Left out, today is UTC's: the next Leave year.
+    expect(await resultOf(asked(worker, {}, "2027-01-01"))).toMatchObject({
+      leaveYear: { year: 2027 },
+    });
+  });
+
+  it("takes the User's own today in Auckland on the morning of a Leave year's first day: it's the new Leave year, and the day before's Leave is taken", async () => {
+    const worker = aWorker();
+    const leave = await added(
+      worker,
+      { typeId: annual.id, firstDay: "2026-12-31", lastDay: "2026-12-31" },
+      "2026-12-01",
+    );
+    const decided = await approver.decideTimeOff(
+      { id: leave.id, workerId: worker.id, decision: "approved" },
+      "2026-12-01",
+    );
+    expect(decided.ok).toBe(true);
+
+    // 09:00 on 1 January in Auckland is 20:00 on 31 December in UTC.
+    expect(
+      await resultOf(asked(worker, { today: "2027-01-01" }, "2026-12-31")),
+    ).toMatchObject({ leaveYear: { year: 2027 } });
+    const lastYear = await resultOf(
+      asked(worker, { today: "2027-01-01", year: 2026 }, "2026-12-31"),
+    );
+    expect(lastYear.balances.items).toEqual([
+      expect.objectContaining({ taken: 1, booked: 0 }),
+    ]);
+  });
+
+  it("says a Window has ended by the User's own today", async () => {
+    const worker = aWorker();
+    // A birth due on 10 March 2027: its Window closes on 9 March 2028.
+    await added(
+      worker,
+      {
+        typeId: maternity.id,
+        firstDay: "2027-02-08",
+        lastDay: "2027-02-19",
+        newArrival: { kind: "birth", children: 1, expectedDate: "2027-03-10" },
+      },
+      "2026-12-15",
+    );
+    const windowOn = async (input: object) =>
+      (
+        await resultOf(asked(worker, { year: 2027, ...input }, "2028-03-10"))
+      ).balances.items.find(({ typeId }) => typeId === maternity.id)?.window;
+
+    // In UTC it's the day after the Window's last; in Bogotá, still its last.
+    expect(await windowOn({ today: "2028-03-09" })).toMatchObject({
+      lastDay: "2028-03-09",
+      ended: false,
+    });
+    expect(await windowOn({})).toMatchObject({ ended: true });
+  });
+
+  it("refuses a today that could be no User's: more than a day either side of today in UTC", async () => {
+    const worker = aWorker();
+    for (const far of ["2026-06-13", "2026-06-17"]) {
+      expect(await asked(worker, { today: far })).toEqual({
+        status: 200,
+        refusal: {
+          reason: "refused",
+          message:
+            "`today` is the User's today, the date on their latest message, which is never more than a day from 2026-06-15, today in UTC. Give that date, or leave `today` out.",
+        },
+      });
+    }
+    for (const near of ["2026-06-14", "2026-06-15", "2026-06-16"]) {
+      expect(await asked(worker, { today: near })).toMatchObject({
+        status: 200,
+        result: { leaveYear: { year: 2026 } },
+      });
+    }
+  });
+
   it("refuses a User with no Worker of their own, whether no Worker has their email or FGA says it isn't theirs", async () => {
     const refusal = {
       status: 200,

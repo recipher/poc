@@ -189,12 +189,12 @@ export async function teamFixtures() {
 
     /**
      * Time's Tools on `today` as a User who is an Approver of each of
-     * `team`, and owns the Worker `own`, if given, whose time they manage
-     * but never decide (ADR 0071).
+     * `workers`, and owns the Worker `own`, if given, whose time they
+     * manage but never decide (ADR 0071).
      */
-    toolsFor(team: readonly Worker[], today: string, own?: Worker) {
+    toolsFor(workers: readonly Worker[], today: string, own?: Worker) {
       const grants: Grants = { "app:time": ["can_use_tools"] };
-      for (const { id } of team) {
+      for (const { id } of workers) {
         grants[`worker:${id}`] = [
           "can_view",
           "can_manage_time",

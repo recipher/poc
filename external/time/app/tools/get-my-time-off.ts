@@ -6,12 +6,15 @@ import { families } from "../lib/policies.ts";
 import { timeOffStates } from "../lib/time-off.ts";
 import { readWorkerYear } from "../lib/worker-year.server.ts";
 import type { TimeToolContext } from "./context.server.ts";
+import { todayAsked, todayOf, todayRule } from "./dates.ts";
 import {
   balanceFields,
   balanceFieldsOf,
-  counted,
   leaveYear,
+  latestFirst,
   leaveYearOf,
+  unitWords,
+  yearAsked,
 } from "./leave-year-fields.ts";
 import { listed, listOf } from "./lists.ts";
 import { myTimeOffLink } from "./my-time-off-link.ts";
@@ -45,19 +48,13 @@ export const getMyTimeOff = defineTool({
     `\`timeOff\` holds at most ${listSize}, latest first, with \`total\` saying how many there are. Each names its Type by \`typeId\`: find the name in \`types\`.`,
     "A Balance's figures are all in its `unit`. One with a `window` is of parental leave: it is counted for one Arrival, not for the Leave year, and may be taken only from the window's `firstDay` to its `lastDay`. `left` below nothing means over; null means no limit but the window.",
     "Why Time off was Declined or Cancelled isn't returned: say that it was, and give its link, where the User can read the reason.",
+    todayRule,
     "It refuses a User who has no Worker of their own.",
   ].join(" "),
   kind: "reads",
   input: z.object({
-    year: z
-      .number()
-      .int()
-      .min(1000)
-      .max(9999)
-      .optional()
-      .describe(
-        "The Leave year, by the calendar year it starts in. Leave out for the Leave year today falls in.",
-      ),
+    year: yearAsked,
+    today: todayAsked,
   }),
   output: z.object({
     note,
@@ -103,17 +100,18 @@ export const getMyTimeOff = defineTool({
       }),
     ),
   }),
-  async run({ year: asked }, context: TimeToolContext) {
+  async run({ year: asked, today: theirs }, context: TimeToolContext) {
+    const today = todayOf(theirs, context.today);
+    if (today instanceof ToolRefusal) return today;
     const own = await ownWorkerOf(context);
     if (own instanceof ToolRefusal) return own;
-    const year = asked ?? leaveYearOn(own.policy.leaveYear, context.today);
-    const read = await readWorkerYear(context, own, year, context.today);
+    const year = asked ?? leaveYearOn(own.policy.leaveYear, today);
+    const read = await readWorkerYear(context, own, year, today);
     if (!read) return noWorkerOfTheirOwn();
     const { view } = read;
 
     const timeOff = [...view.timeOff, ...view.declinedAndCancelled].sort(
-      (a, b) =>
-        a.firstDay < b.firstDay ? 1 : a.firstDay > b.firstDay ? -1 : 0,
+      latestFirst,
     );
     const offered = new Map(view.offered.map((type) => [type.id, type]));
     const shown = new Set([
@@ -121,11 +119,11 @@ export const getMyTimeOff = defineTool({
       ...timeOff.map(({ typeId }) => typeId),
       ...view.arrivalCards.map(({ typeId }) => typeId),
     ]);
-    const settled = timeOff.some(
+    const anySettled = timeOff.some(
       ({ state }) => state === "declined" || state === "cancelled",
     );
     const notes = [
-      settled &&
+      anySettled &&
         "Why Time off was Declined or Cancelled isn't given here: its link opens it in My time off, where the User can read the reason.",
       timeOff.length > listSize &&
         `Only the latest ${listSize} of the ${timeOff.length} are listed: the rest are in My time off.`,
@@ -152,7 +150,7 @@ export const getMyTimeOff = defineTool({
           .map(balanceFieldsOf),
         ...view.arrivalCards.map((card) => ({
           typeId: card.typeId,
-          unit: counted[card.unit],
+          unit: unitWords[card.unit],
           entitlement: card.allowance,
           taken: card.taken,
           booked: card.booked,

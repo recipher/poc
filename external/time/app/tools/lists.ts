@@ -13,3 +13,7 @@ export const listed = <Item>(all: readonly Item[]) => ({
   total: all.length,
   items: all.slice(0, listSize),
 });
+
+/** The page a paged Tool is asked for, of `what`. */
+export const pageAsked = (what: string) =>
+  z.number().int().min(1).optional().describe(`The page of ${what}, from 1.`);
