@@ -10,13 +10,20 @@ import type { ModelToolCall } from "../server/model.ts";
 export type Answer = string | ToolOutcome | ((input: unknown) => ToolOutcome);
 
 /** An earlier lookup of a case's Conversation, replayed to the model. */
-interface EarlierLookup {
+type EarlierLookup = {
   /** The Tool as the model was offered it: `worker_find_workers`. */
   tool: string;
   input: unknown;
-  /** Which of the Tool's committed examples it was answered. */
-  example: string;
-}
+} & (
+  | {
+      /** Which of the Tool's committed examples it was answered. */
+      example: string;
+    }
+  | {
+      /** Its App refused the User the call (a 403), with no result. */
+      noAccess: true;
+    }
+);
 
 /** One exchange of a case's earlier Conversation. */
 export interface Exchange {

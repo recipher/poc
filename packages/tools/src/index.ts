@@ -36,6 +36,7 @@ export {
   DoFailed,
   type Called,
   defineTool,
+  invalidInput,
   listTools,
   notFound,
   note,

@@ -484,12 +484,12 @@ export function repliesAction({
                 proposal: { id, app, action, summary, state: "to confirm" },
               }),
           };
-        // Earlier replies' lookups are read only where there are any.
-        const lookedUp = messages.some(
-          (message) =>
-            message.role === "assistant" &&
-            (message.apps || message.unanswered),
-        );
+        // Earlier replies' lookups are read wherever one might have made
+        // any. Its `apps` and `unanswered` don't say: a reply whose only
+        // call its App answered 403 has neither, and its call is replayed.
+        const lookedUp =
+          offered.length > 0 &&
+          messages.some((message) => message.role === "assistant");
         const replay: Replay = {
           toolCalls: lookedUp ? await store.toolCalls(conversation.id) : [],
           proposals: lookedUp ? await store.proposals(conversation.id) : [],
