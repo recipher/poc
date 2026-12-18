@@ -435,6 +435,126 @@ describe("/schedules/:payGroupId", () => {
       expect(await periods()).toEqual(["Oct – Dec 2026"]);
     });
 
+    /** The list of days with dates from more than one cycle, if shown. */
+    const clashList = async () =>
+      within(await pane()).queryByRole("region", {
+        name: /from more than one cycle/,
+      });
+
+    it("lists the days with dates from more than one cycle above the views, each naming its Schedules and Milestones, and marks their chips", async () => {
+      const { payGroupId } = await addWithQuarterlyBonus("MT");
+      renderAt(`/schedules/${payGroupId}`, data);
+      await timeline();
+
+      const list = (await clashList())!;
+      expect(list).toHaveAccessibleName(
+        "2 days have dates from more than one cycle",
+      );
+      expect(
+        within(list)
+          .getAllByRole("listitem")
+          .map((item) => item.textContent),
+      ).toEqual([
+        "Tue 29 Dec 2026: Regular Dec 2026 Funding, Quarterly bonus Oct – Dec 2026 Funding",
+        "Thu 31 Dec 2026: Regular Dec 2026 Pay date, Quarterly bonus Oct – Dec 2026 Pay date",
+      ]);
+      for (const row of await rows()) {
+        expect(
+          [...row.querySelectorAll("[data-milestone]")].map((chip) =>
+            chip.hasAttribute("data-clash"),
+          ),
+        ).toEqual([true, true]);
+      }
+    });
+
+    it("counts only the cycles shown as clashing", async () => {
+      const { payGroupId } = await addWithQuarterlyBonus("MT");
+      renderAt(`/schedules/${payGroupId}`, data);
+      await timeline();
+      expect(await clashList()).not.toBeNull();
+
+      fireEvent.click(await chip("Quarterly bonus"));
+
+      expect(await clashList()).toBeNull();
+      const [regular] = await rows();
+      expect(regular!.querySelector("[data-clash]")).toBeNull();
+    });
+
+    it("shows every cycle shown on Month and Year, each Schedule by its cycle, clashes marked", async () => {
+      const { payGroupId } = await addWithQuarterlyBonus("MT");
+      renderAt(`/schedules/${payGroupId}`, data);
+      await timeline();
+      const views = within(
+        within(await pane()).getByRole("group", { name: "View" }),
+      );
+
+      fireEvent.click(views.getByRole("button", { name: "Month" }));
+      const payDay = within(
+        within(await pane()).getByRole("group", { name: "Thu 31 Dec 2026" }),
+      );
+      const chips = payDay
+        .getAllByRole("button")
+        .filter((button) => button.hasAttribute("data-tone"));
+      expect(
+        chips.map((each) => [
+          each
+            .querySelector("[data-swatch]")!
+            .className.match(/bg-\w+-\d+/)![0],
+          each.hasAttribute("data-clash"),
+        ]),
+      ).toEqual([
+        ["bg-indigo-600", true],
+        ["bg-orange-500", true],
+      ]);
+      expect(await clashList()).not.toBeNull();
+
+      // Month follows the chips.
+      fireEvent.click(await chip("Quarterly bonus"));
+      expect(
+        within(
+          within(await pane()).getByRole("group", { name: "Thu 31 Dec 2026" }),
+        )
+          .getAllByRole("button")
+          .filter((button) => button.hasAttribute("data-tone"))
+          .map((each) => each.hasAttribute("data-clash")),
+      ).toEqual([false]);
+      fireEvent.click(await chip("Quarterly bonus"));
+
+      fireEvent.click(views.getByRole("button", { name: "Year" }));
+      const october = within(
+        within(await pane()).getByRole("group", { name: "October 2026" }),
+      );
+      expect(october.getByRole("listitem")).toHaveTextContent(
+        "Quarterly bonus Oct – Dec 2026",
+      );
+      expect(
+        within(await pane()).getByRole("button", { name: "Thu 31 Dec 2026" }),
+      ).toHaveAttribute("data-clash");
+    });
+
+    it("opens the List on a Supplementary cycle's period chosen in a calendar", async () => {
+      const { payGroupId } = await addWithQuarterlyBonus("MT");
+      renderAt(`/schedules/${payGroupId}`, data);
+      await timeline();
+
+      fireEvent.click(
+        within(
+          within(await pane()).getByRole("group", { name: "View" }),
+        ).getByRole("button", { name: "Month" }),
+      );
+      fireEvent.click(
+        within(
+          within(await pane()).getByRole("group", { name: "Thu 31 Dec 2026" }),
+        )
+          .getAllByRole("button")
+          .filter((button) => button.hasAttribute("data-tone"))[1]!,
+      );
+
+      const [, bonus] = await rows();
+      expect(bonus).toHaveAttribute("data-focused");
+      expect(bonus).toHaveTextContent("Quarterly bonus");
+    });
+
     it("opens a Supplementary cycle's panel from its chip, read-only, linking to it on its Legal Entity's Supplementary cycles tab", async () => {
       const { payGroupId, legalEntityId, cycleId, milestoneSetId } =
         await addWithQuarterlyBonus("MT");

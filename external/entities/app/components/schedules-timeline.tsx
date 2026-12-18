@@ -17,7 +17,9 @@ import { cn } from "@poc/ui/lib/utils";
 import { Fragment, useEffect, useRef, useState, type Ref } from "react";
 
 import { dateOf, toneOf, tones } from "../lib/schedules/calendar";
+import { clashInWords } from "../lib/schedules/clashes";
 import { dayLabel } from "../lib/schedules/pay-periods";
+import { ClashMark } from "./schedules-calendar";
 import {
   statusColour,
   statusInWords,
@@ -129,7 +131,8 @@ function timelineMonths(
  * `choosable` has a checkbox, the header's choosing or unchoosing them
  * all. Choosing a period that has a Live Schedule opens its versions
  * beneath it. The entry `focus`, should there be one, is scrolled to and
- * ringed, its versions open.
+ * ringed, its versions open. A chip on a day of `clashes` (ISO) has a
+ * warning marker.
  */
 export function SchedulesTimeline({
   entries,
@@ -138,6 +141,7 @@ export function SchedulesTimeline({
   chosen,
   onChosen,
   focus,
+  clashes = new Set(),
 }: {
   entries: readonly TimelineEntry[];
   withoutSchedules: boolean;
@@ -145,6 +149,7 @@ export function SchedulesTimeline({
   chosen: ReadonlySet<string>;
   onChosen: (chosen: ReadonlySet<string>) => void;
   focus: string | undefined;
+  clashes?: ReadonlySet<string>;
 }) {
   const [open, setOpen] = useState(focus);
   const focused = useRef<HTMLTableRowElement>(null);
@@ -226,6 +231,7 @@ export function SchedulesTimeline({
                     opened={entry.versions.length > 0 && open === entry.key}
                     onOpen={(opened) => setOpen(opened ? entry.key : undefined)}
                     focused={focus === entry.key}
+                    clashes={clashes}
                     rowRef={focus === entry.key ? focused : undefined}
                   />
                 );
@@ -245,7 +251,8 @@ export function SchedulesTimeline({
  * Replaces version n, and each changed input named), or its status; and
  * its Milestones as a chain of `Name date` chips, the Pay date's bold.
  * Should it have versions, its label opens them beneath it, `opened`.
- * Needs a `TooltipProvider` about it.
+ * Its chips on a day of `clashes` (ISO) have a warning marker. Needs a
+ * `TooltipProvider` about it.
  */
 export function TimelineRow({
   entry,
@@ -253,6 +260,7 @@ export function TimelineRow({
   opened,
   onOpen,
   focused,
+  clashes = new Set(),
   rowRef,
 }: {
   entry: TimelineEntry;
@@ -260,6 +268,7 @@ export function TimelineRow({
   opened: boolean;
   onOpen: (opened: boolean) => void;
   focused: boolean;
+  clashes?: ReadonlySet<string>;
   rowRef?: Ref<HTMLTableRowElement> | undefined;
 }) {
   const status = statusInWords(entry.periodStatus);
@@ -347,7 +356,11 @@ export function TimelineRow({
           </span>
         </TableCell>
         <TableCell className="align-top">
-          <Chain milestones={entry.milestones} cells={entry.cells} />
+          <Chain
+            milestones={entry.milestones}
+            cells={entry.cells}
+            clashes={clashes}
+          />
         </TableCell>
       </TableRow>
       {opened &&
@@ -399,13 +412,18 @@ function CycleTag({ cycle }: { cycle: TimelineCycle }) {
   );
 }
 
-/** The Milestones with a date, in order, as `Name date` chips. */
+/**
+ * The Milestones with a date, in order, as `Name date` chips, those on a
+ * day of `clashes` marked.
+ */
 function Chain({
   milestones,
   cells,
+  clashes = new Set(),
 }: {
   milestones: readonly TimelineMilestone[];
   cells: Record<string, TimelineCell> | undefined;
+  clashes?: ReadonlySet<string>;
 }) {
   const dated = milestones.flatMap((milestone) => {
     const cell = cells?.[milestone.name];
@@ -420,7 +438,11 @@ function Chain({
               →
             </span>
           )}
-          <Chip milestone={milestone} cell={cell} />
+          <Chip
+            milestone={milestone}
+            cell={cell}
+            clash={clashes.has(cell.on)}
+          />
         </Fragment>
       ))}
     </span>
@@ -431,16 +453,20 @@ function Chain({
  * A Milestone's chip, `Name date`, the Pay date's bold: where a Draft
  * changes it, `Live → Draft`, the Draft's in bold, and with a blue dot
  * where it moved. A tooltip on a changed or moved date gives the Live date
- * it replaces and where its gap alone put it, and why.
+ * it replaces and where its gap alone put it, and why. Should it `clash`,
+ * its day having dates from more than one Cycle, a warning marker says so.
  */
 function Chip({
   milestone,
   cell,
+  clash,
 }: {
   milestone: TimelineMilestone;
   cell: TimelineCell;
+  clash: boolean;
 }) {
-  const explained = cell.live !== undefined || cell.moved !== undefined;
+  const explained =
+    cell.live !== undefined || cell.moved !== undefined || clash;
   const date = (
     <span tabIndex={explained ? 0 : undefined} className="cursor-default">
       {cell.live ? (
@@ -455,15 +481,18 @@ function Chip({
           className="ml-1 inline-block size-1.5 rounded-full bg-sky-500 align-middle"
         />
       )}
+      {clash && <ClashMark className="ml-1 inline-block align-[-2px]" />}
     </span>
   );
   return (
     <span
       data-milestone={milestone.name}
       data-pay-date={milestone.payDate || undefined}
+      data-clash={clash || undefined}
       className={cn(
         "rounded border px-1.5 py-0.5 whitespace-nowrap",
         milestone.payDate && "bg-muted/50 font-semibold",
+        clash && "border-amber-500",
       )}
     >
       {milestone.name}{" "}
@@ -480,6 +509,7 @@ function Chip({
             <span className="flex flex-col gap-0.5">
               {cell.live && <span>Live: {cell.live}</span>}
               {cell.moved && <span>{cell.moved}</span>}
+              {clash && <span>{clashInWords}</span>}
             </span>
           </TooltipContent>
         </Tooltip>

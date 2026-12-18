@@ -1,4 +1,7 @@
-import { Cog6ToothIcon } from "@heroicons/react/16/solid";
+import {
+  Cog6ToothIcon,
+  ExclamationTriangleIcon,
+} from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import {
   Popover,
@@ -8,7 +11,7 @@ import {
 import { Switch } from "@poc/ui/components/switch";
 import { formatDate } from "@poc/ui/lib/date";
 import { cn } from "@poc/ui/lib/utils";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { data, Link, redirect, useLocation } from "react-router";
 
 import {
@@ -32,7 +35,16 @@ import {
   keepScheduleSearch,
   schedulePayGroupPageOf,
 } from "../lib/schedule-search";
-import { calendarSpan, type CalendarPeriod } from "../lib/schedules/calendar";
+import {
+  calendarSpan,
+  monthOf,
+  type CalendarPeriod,
+} from "../lib/schedules/calendar";
+import {
+  clashesOf,
+  type Clash,
+  type ClashingSchedule,
+} from "../lib/schedules/clashes";
 import { cycleSwatchesOf } from "../lib/schedules/cycle-colours";
 import {
   regularCycleOf,
@@ -266,7 +278,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       }),
     };
   });
-  const [regular] = shownCycles;
   return {
     payGroupName: payGroup.name,
     cycles: shownCycles.map(({ cycle }) => cycle),
@@ -280,9 +291,6 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       !payGroup.archived &&
       !legalEntity.archived &&
       (await isAdministrator(context)),
-    // The Regular cycle's, which the calendars show.
-    columns: regular!.columns,
-    periods: regular!.periods,
     // Every Cycle's periods, as the timeline shows them, each by its key.
     entries: shownCycles.flatMap(({ cycle, columns, periods }) =>
       periods.map((period) => ({
@@ -391,8 +399,6 @@ export async function clientAction({
   return toastSubmission(serverAction, request, "payGroupName");
 }
 
-type Period = Route.ComponentProps["loaderData"]["periods"][number];
-
 type Entry = Route.ComponentProps["loaderData"]["entries"][number];
 
 /** A period with a Draft to choose, of any Cycle, its label naming its Cycle. */
@@ -402,7 +408,10 @@ type Drafted = Entry & { draft: NonNullable<Entry["draft"]> };
  * The Schedules tab: the Cycles strip, then the approval bar, while there
  * are Drafts to approve, over a List | Month | Year switch, the List (the
  * one timeline) first, with its Periods without a schedule toggle, off at
- * first. Choosing a period in either calendar opens the List on it.
+ * first, and the days with dates from more than one Cycle shown, should
+ * there be any. Choosing a period in either calendar opens the List on
+ * it. Approving or discarding keeps the view, and the month or year,
+ * shown.
  */
 export default function SchedulesPayGroupSchedules({
   loaderData,
@@ -427,8 +436,14 @@ export default function SchedulesPayGroupSchedules({
   );
   const refusal =
     actionData && "refusal" in actionData ? actionData : undefined;
-  // Kept as the Drafts change.
+  // Kept as the Drafts change, so approving or discarding keeps them.
   const [withoutSchedules, setWithoutSchedules] = useState(false);
+  const [place, setPlace] = useState<Place>(() => ({
+    view: "List",
+    month: monthOf(loaderData.today),
+    year: partsOf(loaderData.today).year,
+    hidden: new Set(),
+  }));
   // Every Draft chosen afresh whenever the Drafts change.
   return (
     <SchedulesTab
@@ -438,6 +453,8 @@ export default function SchedulesPayGroupSchedules({
       refusal={refusal}
       withoutSchedules={withoutSchedules}
       onWithoutSchedules={setWithoutSchedules}
+      place={place}
+      onPlace={(changes) => setPlace((was) => ({ ...was, ...changes }))}
     />
   );
 }
@@ -445,11 +462,20 @@ export default function SchedulesPayGroupSchedules({
 /** The Schedules tab's views. */
 const views = ["List", "Month", "Year"] as const;
 
+/**
+ * Where the tab is: its view, the month Month shows (its 1st), the year
+ * Year shows, and the Cycles whose Schedules it leaves out, by chip id.
+ */
+interface Place {
+  view: (typeof views)[number];
+  month: string;
+  year: number;
+  hidden: ReadonlySet<string>;
+}
+
 function SchedulesTab({
   cycles,
   entries,
-  columns,
-  periods,
   drafts,
   payGroupName,
   refusal,
@@ -459,28 +485,57 @@ function SchedulesTab({
   today,
   withoutSchedules,
   onWithoutSchedules,
+  place,
+  onPlace,
 }: Route.ComponentProps["loaderData"] & {
   drafts: Drafted[];
   refusal: Refused | undefined;
   /** Whether the List shows the periods without a schedule. */
   withoutSchedules: boolean;
   onWithoutSchedules: (on: boolean) => void;
+  place: Place;
+  onPlace: (changes: Partial<Place>) => void;
 }) {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
     () => new Set(drafts.map(({ draft }) => draft.id)),
   );
-  const [view, setView] = useState<(typeof views)[number]>("List");
+  const { view, hidden } = place;
   // The period chosen in a calendar, opened in the List, by its key.
   const [focus, setFocus] = useState<string>();
-  // The Cycles whose Schedules the List leaves out, by chip id.
-  const [hidden, setHidden] = useState<ReadonlySet<string>>(new Set());
   const shown = entries.filter(({ cycle }) => !hidden.has(cycle.id));
   const choosable = new Set(drafts.map(({ draft }) => draft.id));
-  const CalendarView = view === "Year" ? SchedulesYear : SchedulesMonth;
+  // Only the Cycles shown clash.
+  const clashes = clashesOf(
+    shown.map((entry) => ({
+      cycle: entry.cycle.id,
+      entry,
+      dates: datesOf(entry),
+    })),
+  );
+  const clashDays = new Set(clashes.map(({ day }) => day));
+  const calendarProps = {
+    parties,
+    calendar,
+    periods: calendarPeriodsOf(
+      shown,
+      (id) => choosable.has(id) && !chosen.has(id),
+    ),
+    span,
+    today,
+    clashes: clashDays,
+    onPeriod: (key: string) => {
+      setFocus(key);
+      onPlace({ view: "List", hidden: new Set() });
+    },
+  };
 
   return (
     <div className="flex flex-col gap-3">
-      <CyclesStrip cycles={cycles} hidden={hidden} onHidden={setHidden} />
+      <CyclesStrip
+        cycles={cycles}
+        hidden={hidden}
+        onHidden={(next) => onPlace({ hidden: next })}
+      />
       <div className="flex flex-wrap items-center gap-3">
         {drafts.length > 0 && (
           <SchedulesApprovalBar
@@ -510,7 +565,7 @@ function SchedulesTab({
               key={each}
               type="button"
               aria-pressed={view === each}
-              onClick={() => setView(each)}
+              onClick={() => onPlace({ view: each })}
               className={cn(
                 "cursor-pointer rounded px-3 py-1",
                 view === each
@@ -524,6 +579,7 @@ function SchedulesTab({
         </div>
       </div>
       {refusal && <Refusal {...refusal} />}
+      {clashes.length > 0 && <Clashes clashes={clashes} />}
       {view === "List" ? (
         <SchedulesTimeline
           key={focus}
@@ -539,24 +595,19 @@ function SchedulesTab({
           chosen={chosen}
           onChosen={setChosen}
           focus={focus}
+          clashes={clashDays}
+        />
+      ) : view === "Month" ? (
+        <SchedulesMonth
+          {...calendarProps}
+          month={place.month}
+          onMonth={(month) => onPlace({ month })}
         />
       ) : (
-        <CalendarView
-          parties={parties}
-          calendar={calendar}
-          periods={calendarPeriodsOf(
-            periods,
-            columns,
-            (id) => choosable.has(id) && !chosen.has(id),
-          )}
-          span={span}
-          today={today}
-          onPeriod={(first) => {
-            // The calendars show the Regular cycle's periods.
-            setFocus(entryKeyOf(regularChip, first));
-            setHidden(new Set());
-            setView("List");
-          }}
+        <SchedulesYear
+          {...calendarProps}
+          year={place.year}
+          onYear={(year) => onPlace({ year })}
         />
       )}
     </div>
@@ -662,36 +713,82 @@ function CyclePanel({
   );
 }
 
+/** An entry as clashes are found among them. */
+type ClashingEntry = ClashingSchedule & { entry: Entry };
+
+/** An entry's shown Schedule's dates, each Milestone's, in its set's order. */
+const datesOf = (entry: Entry) =>
+  entry.milestones.flatMap(({ name, payDate }) => {
+    const cell = entry.cells?.[name];
+    return cell
+      ? [
+          {
+            milestone: name,
+            on: cell.on,
+            payDate,
+            live: cell.liveOn,
+            moved: cell.moved,
+          },
+        ]
+      : [];
+  });
+
 /**
- * The periods as the calendars show them, each Milestone of a Schedule
- * in the columns' order (none without one), a Draft `unchosen` should it
- * be.
+ * The entries as the calendars show them, each by its key and Cycle, its
+ * Schedule's Milestones in its set's order (none without one), a Draft
+ * `unchosen` should it be.
  */
 function calendarPeriodsOf(
-  periods: readonly Period[],
-  columns: readonly { name: string; payDate: boolean }[],
+  entries: readonly Entry[],
   unchosen: (draftId: string) => boolean,
 ): CalendarPeriod[] {
-  return periods.map((period) => ({
-    first: period.first,
-    label: period.label,
-    status: period.periodStatus,
-    unchosen: period.draft !== undefined && unchosen(period.draft.id),
-    dates: columns.flatMap(({ name, payDate }) => {
-      const cell = period.cells?.[name];
-      return cell
-        ? [
-            {
-              milestone: name,
-              on: cell.on,
-              payDate,
-              live: cell.liveOn,
-              moved: cell.moved,
-            },
-          ]
-        : [];
-    }),
+  return entries.map((entry) => ({
+    key: entry.key,
+    cycle: entry.cycle,
+    first: entry.first,
+    label: entry.label,
+    status: entry.periodStatus,
+    unchosen: entry.draft !== undefined && unchosen(entry.draft.id),
+    dates: datesOf(entry),
   }));
+}
+
+/**
+ * The days with dates from more than one Cycle shown, "n days have dates
+ * from more than one cycle", each naming its Schedules, by Cycle and
+ * period, and Milestones. Nothing is refused for them.
+ */
+function Clashes({ clashes }: { clashes: readonly Clash<ClashingEntry>[] }) {
+  const heading = useId();
+  return (
+    <section
+      aria-labelledby={heading}
+      className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-950"
+    >
+      <h3 id={heading} className="flex items-center gap-2 font-medium">
+        <ExclamationTriangleIcon
+          aria-hidden
+          className="size-4 text-amber-600"
+        />
+        {clashes.length === 1
+          ? "1 day has dates from more than one cycle"
+          : `${clashes.length} days have dates from more than one cycle`}
+      </h3>
+      <ul className="mt-1 ml-6 list-disc text-xs">
+        {clashes.map(({ day, dates }) => (
+          <li key={day}>
+            {dayLabel(day)} {day.slice(0, 4)}:{" "}
+            {dates
+              .map(
+                ({ schedule: { entry }, milestone }) =>
+                  `${entry.cycle.name} ${entry.label} ${milestone}`,
+              )
+              .join(", ")}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 /**

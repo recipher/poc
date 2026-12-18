@@ -28,13 +28,23 @@ export interface CalendarDate {
   moved?: string | undefined;
 }
 
+/** A Cycle as the calendars label its Schedules: its name and swatch. */
+export interface CalendarCycle {
+  name: string;
+  /** Its swatch's classes (`cycleSwatchesOf`). */
+  swatch: string;
+}
+
 /**
- * A Pay period as the calendars show it: its first day, label and status,
- * the dates of the Schedule shown (its Draft's, or else its Live one's),
- * none should it have no Schedule, and whether that's a Draft left out of
- * those to approve.
+ * A Pay period as the calendars show it: its key, which choosing it
+ * names, its Cycle, its first day, label and status, the dates of the
+ * Schedule shown (its Draft's, or else its Live one's), none should it
+ * have no Schedule, and whether that's a Draft left out of those to
+ * approve.
  */
 export interface CalendarPeriod {
+  key: string;
+  cycle: CalendarCycle;
   first: string;
   label: string;
   status: PeriodStatus;
@@ -228,3 +238,7 @@ export function calendarSpan(
 /** A period's label with its last year short: `Mar 2027` as `Mar ’27`. */
 export const shortPeriodLabel = (label: string) =>
   label.replace(/ 20(\d\d)$/, " ’$1");
+
+/** A period named by its Cycle, `Quarterly bonus Oct – Dec 2026`. */
+export const periodNameOf = ({ cycle, label }: CalendarPeriod) =>
+  `${cycle.name} ${label}`;
