@@ -46,7 +46,7 @@ Every tool endpoint asks `can_use_tools` on `app:<slug>` through `mayUseTools`, 
 
 `toolsAs({ slug, tools, asker, context })`, from `@poc/tools/testing`, runs a Tool as a given User, through the gate, the input's check and the output's stripping, with no HTTP: `run(name, input)` answers the endpoint's status and, with 200, the result and its `bytes`, or the refusal. An App wraps it once for its own context (Worker's `app/test/tools.ts`), over its real test database and `fakeAsker` grants.
 
-Each Tool's test asserts a full page, with 26-character ids and long names, is under 16 KB, the most the Shell hands the model.
+Each Tool's test asserts a full page, with 26-character ids and long names, is under 16 KB (`resultLimitBytes`), the most the Shell hands the model: a larger result is refused to the model as too much and isn't kept.
 
 ## The Shell's side
 

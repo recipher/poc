@@ -34,6 +34,8 @@ export type PanelMessage =
       lookup?: string[];
       /** The Apps a finished reply's tool calls belonged to, by slug. */
       apps?: string[];
+      /** Set on a finished reply that ran out of length. */
+      cutOff?: true;
     };
 
 export interface PanelConversation {
@@ -151,6 +153,7 @@ export function useConversation() {
               status: event.reason,
               lookup: undefined,
               ...(event.apps && { apps: event.apps }),
+              ...(event.cutOff && { cutOff: true as const }),
             }));
           }
         }
@@ -402,6 +405,7 @@ function fromDetail({ id, title, messages }: ConversationDetail) {
             text: message.text,
             status: message.endReason,
             ...(message.apps && { apps: message.apps }),
+            ...(message.cutOff && { cutOff: true as const }),
           },
     ),
   } satisfies PanelConversation;

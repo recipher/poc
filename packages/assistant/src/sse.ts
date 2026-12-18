@@ -7,8 +7,8 @@
  * - `lookup`: the Assistant is looking things up in these Apps, by slug:
  *   each time a turn's tool calls start. Nothing of what it asks or finds.
  * - `text`: a delta of the reply's text.
- * - `end`: last, with the end reason, and the Apps the reply's tool calls
- *   belonged to, if it made any.
+ * - `end`: last, with the end reason, the Apps the reply's tool calls
+ *   belonged to, if it made any, and `cutOff` if it ran out of length.
  *
  * A keep-alive is an SSE comment, which the parser skips.
  */
@@ -20,7 +20,7 @@ export type ReplyEvent =
   | { type: "conversation"; id: string; title: string }
   | { type: "lookup"; apps: string[] }
   | { type: "text"; text: string }
-  | { type: "end"; reason: EndReason; apps?: string[] };
+  | { type: "end"; reason: EndReason; apps?: string[]; cutOff?: true };
 
 /** One event as SSE: its type as the event name, the rest as JSON data. */
 export function encodeReplyEvent(event: ReplyEvent): string {

@@ -6,14 +6,9 @@
 import type { User } from "@poc/auth/react-router.server";
 import type { Asker } from "@poc/fga";
 
+import { resultLimitBytes } from "./envelope.ts";
 import type { AnyTool } from "./tool.ts";
 import { toolsAs } from "./testing.ts";
-
-/**
- * The most bytes of one result the Shell hands the model: a larger one is
- * refused as too much.
- */
-export const resultLimitBytes = 16 * 1024;
 
 const number = new Intl.NumberFormat("en-GB");
 
