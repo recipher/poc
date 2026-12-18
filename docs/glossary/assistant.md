@@ -14,6 +14,10 @@ _Avoid_: Bot, agent, AI, Claude, copilot
 One exchange of messages between a **User** and the **Assistant**, kept so the **User** can return to it. During an **Impersonation** it is the **Impersonated User**'s, with the **Impersonator** alongside each message they send.
 _Avoid_: Chat, thread, Session (a **User** signed in)
 
+**Tool**:
+One thing an **App** offers the **Assistant** to look up or do as the **User**, such as searching Workers. The **Shell** may offer one of its own.
+_Avoid_: Function, plugin, skill, capability
+
 **Daily limit**:
 How much a **User** may use the **Assistant** in a day, reset at midnight UTC. Once it's reached, they can read their **Conversations** but not send.
 _Avoid_: Quota, credits, budget
