@@ -102,9 +102,10 @@ One reply can't run away with a day's spend. Inside a reply (`repliesAction`'s `
 
 ## By hand on `qa`
 
-After a deploy that changes what the Assistant can answer, ask it each of these on `qa`, as an Administrator:
+After a deploy that changes what the Assistant can answer, ask it each of these on `qa`:
 
-- [ ] "How many Workers are in the Brightside Homes Account?" answers 6, with "From Account and Worker" beneath the reply.
+- [ ] As an Administrator, "How many Workers are in the Brightside Homes Account?" answers 6, with "From Account and Worker" beneath the reply.
+- [ ] As a User who owns a Worker under their own email (set up once: an Administrator adds a Worker with that User's email in Worker), "How much annual leave do I have left?" answers what their Balance in My time off says, with "From Time" beneath the reply, and "Which days am I working next week?" gives next week's dates and their Working days. As an Administrator who owns no Worker, the first says they have no Worker of their own.
 
 ## Running locally
 

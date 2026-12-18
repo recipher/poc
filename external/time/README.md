@@ -189,6 +189,17 @@ The Time off tab is the Worker's Leave year as My time off shows it, read by the
 
 Loaders read only through `createTimeData(db)` (`app/data/workers.server.ts`), which the root's middleware puts on the router context, and which never writes.
 
+## Tools
+
+Time offers the Assistant two Tools ([The Assistant's Tools](../../docs/external-apps.md#the-assistants-tools)), in `app/tools/`, both about the User's own Worker, the one [My time off](#my-time-off) shows them, and both read by the functions that page reads by:
+
+- **`get_my_time_off`** returns a Leave year as My time off shows it: the Types they may take, their [Balances](#balances) and their Time off in every state, Absence included, latest first, each with a link that opens it in My time off. Their [leave for an Arrival](#leave-for-an-arrival) is in, with a Balance of its own that holds what's left and its Window, and nothing of the Arrival. Why Time off was Declined or Cancelled is left out: the result says it was, and its link is where the User reads the reason.
+- **`get_my_working_days`** returns each day between two dates, a year of them at most and 25 a page, as the page's calendar has it: a Working day, one their Standing Time off already holds, a Holiday, a Closure, or a day they don't work, with a count of each over all the days asked about. The Holidays' names are Holidays' data, which it declares.
+
+Both refuse a User who owns no Worker, by the rule that gives the My time off section. Neither returns anything of a Timesheet, a Policy or an Adjustment, or of a Working pattern beyond which days it works. A Type is named once in a result and referred to by its id everywhere else, which keeps one with every list full under the 16 KB a result may be.
+
+`npm run tool -- get_my_time_off '{}' --as sannevisser@recipher.co.uk` runs one by hand, with `TIME_TODAY` as today when it's set.
+
 ## Running it
 
 [Shell mode](../../docs/external-apps.md#shell-mode) and [Isolation](../../docs/external-apps.md#isolation) run as for every External App. Who may use Time is then whoever may use Worker in FGA's `dev` store. Under `sst dev` there's no Carry-over or Timesheet reminder job: run `npm run carry-over` and `npm run timesheet-reminders` by hand.
@@ -317,6 +328,8 @@ Personal stages need none of these: they use the dev tenant's fallback secrets a
    - On a new stage, also Worker's (`packages/worker`), Account's (`packages/account`) and Holidays' (`external/holidays`), in any order. On a stage where Time already ran, its Copies hold them, and Worker's Leaving dates arrive as they're set.
 
 **While a Time from before parental leave still runs**, during a deploy or after a rollback, it reads every row the newer one writes safely, but two of its writes don't know the newer data. Its [Recounts](#recounts) count leave in weeks again as Working days, so a Recount that reaches one deletes its rows after today on days that aren't Working days, and the leave then counts too little until it's edited again: nothing in the database can tell its Recount from the newer server's own rewrites, so nothing stops it. And its fixing a Carry-over again ignores Protected days, which can then hold more than what's left: the Balance counts them both until the newer server next fixes that Carry-over. Keep the overlap short, and don't roll Time back past it while Workers are on leave in weeks.
+
+**For the Assistant's Tools**, the platform deploys before Time on every stage, from a commit with the credential ([ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)): Time's deploy reads the credential's public keys the platform publishes ([The Assistant's Tools](../../docs/external-apps.md#the-assistants-tools)). The platform may flag Time's Tools in the same deploy: until Time's own, the Assistant counts Time as offering none.
 
 Time's own `npm run announce`, of its Types ([Refilling Copies of Types](#refilling-copies-of-types)), is needed only by an App that keeps a Copy of them.
 

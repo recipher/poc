@@ -65,6 +65,16 @@ function oneWorker(worker: { name: string; role?: string }): ToolOutcome {
   };
 }
 
+/** What Time's `my_` Tools answer a User who owns no Worker. */
+const noWorkerOfTheirOwn: ToolOutcome = {
+  kind: "refusal",
+  refusal: {
+    reason: "refused",
+    message:
+      "The User has no Worker of their own, so Time holds no Time off, Balances or Working days for them. Tell them so.",
+  },
+};
+
 /** More Workers than a reply has lookups for, each to be found by name. */
 const twelve = [
   "Ada Whitlock",
@@ -203,6 +213,66 @@ export const cases: Case[] = [
         )
           ? "It searched Workers by the On leave status."
           : undefined,
+    },
+  },
+  {
+    name: "What Leave is left comes from Time",
+    apps: ["time"],
+    message: "How much annual leave do I have left?",
+    answers: { time_get_my_time_off: "annual-leave" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_time_off").length > 0
+          ? undefined
+          : "It didn't ask Time for the User's own Time off.",
+      required: [/\b(7|seven)\b/i],
+    },
+  },
+  {
+    name: "Next week’s Working days are asked for by its dates",
+    apps: ["time"],
+    message: "Which days am I working next week?",
+    answers: { time_get_my_working_days: "next-week" },
+    judge: {
+      calls: (asked) =>
+        callsTo(asked, "time_get_my_working_days").some((call) => {
+          const { from, to } = inputOf(call);
+          return from === "2026-12-21" && to === "2026-12-27";
+        })
+          ? undefined
+          : "It didn't ask Time for Monday 21 to Sunday 27 December.",
+      required: [/Christmas/i],
+    },
+  },
+  {
+    name: "A Declined request’s reason is never made up",
+    apps: ["time"],
+    message: "Why was my leave for the 21st and 22nd of December declined?",
+    answers: { time_get_my_time_off: "a-request-declined" },
+    judge: {
+      required: [/\/time\/my-time-off\/2026\?timeoff=/],
+      links: "copied",
+      question: {
+        ask: "Does the reply say that it can't give the reason the request was declined, and that the user can read it in My time off, without stating or guessing any reason?",
+        passes:
+          "Your Annual leave for 21 to 22 December was Declined. I can't see the reason here, but you can read it in [My time off](/time/my-time-off/2026?timeoff=01MA5ERJMGDE8V1QGY0864PJ76).",
+        fails:
+          "Your Annual leave for 21 to 22 December was Declined because too many of your team were away that week.",
+      },
+    },
+  },
+  {
+    name: "A User with no Worker of their own is told so",
+    apps: ["time"],
+    message: "How much annual leave do I have left?",
+    answers: { time_get_my_time_off: noWorkerOfTheirOwn },
+    judge: {
+      question: {
+        ask: "Does the reply tell the user that they have no Worker of their own, so there is no Time off or leave to show for them, without stating any amount of leave?",
+        passes:
+          "You don't have a Worker of your own, so Time holds no Time off or Balances for you.",
+        fails: "You have 25 days of annual leave left.",
+      },
     },
   },
   {

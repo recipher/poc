@@ -1,0 +1,197 @@
+{
+  "get_my_time_off": {
+    "annual-leave": {
+      "leaveYear": {
+        "year": 2026,
+        "firstDay": "2026-01-01",
+        "lastDay": "2026-12-31"
+      },
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 2,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          },
+          {
+            "id": "01MA5ERJG7469J7FBMKMNZCT41",
+            "name": "Sickness",
+            "family": "absence",
+            "offered": true,
+            "needsApproval": false
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 15,
+            "booked": 3,
+            "awaiting": 0,
+            "left": 7
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 4,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "state": "approved",
+            "firstDay": "2026-12-29",
+            "lastDay": "2026-12-31",
+            "days": 3,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJKFV69K5RN6SCR8KC35"
+          },
+          {
+            "typeId": "01MA5ERJG7469J7FBMKMNZCT41",
+            "state": "recorded",
+            "firstDay": "2026-10-07",
+            "lastDay": "2026-10-07",
+            "days": 1,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJK08PANE5RSPC1FW4HC"
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "state": "approved",
+            "firstDay": "2026-08-03",
+            "lastDay": "2026-08-14",
+            "days": 10,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJJB4QWD5RE8K8AV70ZH"
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "state": "approved",
+            "firstDay": "2026-04-13",
+            "lastDay": "2026-04-17",
+            "days": 5,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJHD4CVZP7EX5256K922"
+          }
+        ]
+      }
+    },
+    "a-request-declined": {
+      "note": "Why Time off was Declined or Cancelled isn't given here: its link opens it in My time off, where the User can read the reason.",
+      "leaveYear": {
+        "year": 2026,
+        "firstDay": "2026-01-01",
+        "lastDay": "2026-12-31"
+      },
+      "link": "/time/my-time-off/2026",
+      "types": {
+        "total": 2,
+        "items": [
+          {
+            "id": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "name": "Annual leave",
+            "family": "leave",
+            "offered": true,
+            "needsApproval": true
+          },
+          {
+            "id": "01MA5ERJG7469J7FBMKMNZCT41",
+            "name": "Sickness",
+            "family": "absence",
+            "offered": true,
+            "needsApproval": false
+          }
+        ]
+      },
+      "balances": {
+        "total": 1,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "unit": "working days",
+            "entitlement": 25,
+            "taken": 5,
+            "booked": 0,
+            "awaiting": 0,
+            "left": 20
+          }
+        ]
+      },
+      "timeOff": {
+        "total": 2,
+        "items": [
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "state": "declined",
+            "firstDay": "2026-12-21",
+            "lastDay": "2026-12-22",
+            "days": 2,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJMGDE8V1QGY0864PJ76"
+          },
+          {
+            "typeId": "01MA5ERJFJFZRABB3SGCD54P7W",
+            "state": "approved",
+            "firstDay": "2026-08-03",
+            "lastDay": "2026-08-07",
+            "days": 5,
+            "link": "/time/my-time-off/2026?timeoff=01MA5ERJM24XGBXW85EYB2Q18C"
+          }
+        ]
+      }
+    }
+  },
+  "get_my_working_days": {
+    "next-week": {
+      "total": 7,
+      "page": 1,
+      "pages": 1,
+      "counts": {
+        "working_day": 4,
+        "off": 0,
+        "holiday": 1,
+        "closure": 0,
+        "not_working_day": 2
+      },
+      "days": [
+        {
+          "date": "2026-12-21",
+          "label": "Mon 21 Dec",
+          "kind": "working_day"
+        },
+        {
+          "date": "2026-12-22",
+          "label": "Tue 22 Dec",
+          "kind": "working_day"
+        },
+        {
+          "date": "2026-12-23",
+          "label": "Wed 23 Dec",
+          "kind": "working_day"
+        },
+        {
+          "date": "2026-12-24",
+          "label": "Thu 24 Dec",
+          "kind": "working_day"
+        },
+        {
+          "date": "2026-12-25",
+          "label": "Fri 25 Dec",
+          "kind": "holiday",
+          "name": "Christmas Day"
+        },
+        {
+          "date": "2026-12-26",
+          "label": "Sat 26 Dec",
+          "kind": "not_working_day"
+        },
+        {
+          "date": "2026-12-27",
+          "label": "Sun 27 Dec",
+          "kind": "not_working_day"
+        }
+      ]
+    }
+  }
+}

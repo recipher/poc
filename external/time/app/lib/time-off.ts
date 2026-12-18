@@ -123,6 +123,31 @@ export function halvesOn(span: TimeOffSpan, date: string) {
 }
 
 /**
+ * The Time off among `timeOff` holding each half of `date`, if any: Open
+ * Absence, which has no last day, holds its days to `today`.
+ */
+export function heldOn<
+  Piece extends Omit<TimeOffSpan, "lastDay"> & { lastDay: string | null },
+>(timeOff: readonly Piece[], date: string, today: string) {
+  let morning: Piece | undefined;
+  let afternoon: Piece | undefined;
+  // Time off with a last day first: Open Absence never takes a half that
+  // Leave it runs into holds (ADR 0067).
+  const ordered = [
+    ...timeOff.filter(({ lastDay }) => lastDay !== null),
+    ...timeOff.filter(({ lastDay }) => lastDay === null),
+  ];
+  for (const piece of ordered) {
+    const lastDay =
+      piece.lastDay ?? (today < piece.firstDay ? piece.firstDay : today);
+    const halves = halvesOn({ ...piece, lastDay }, date);
+    if (halves.morning) morning ??= piece;
+    if (halves.afternoon) afternoon ??= piece;
+  }
+  return { morning, afternoon };
+}
+
+/**
  * What `span` counts by `calendar`: a row per Working day inside it, 1 for
  * a whole day and 0.5 for a Half day, each with its minutes, their total,
  * and the days it passes over without counting.
