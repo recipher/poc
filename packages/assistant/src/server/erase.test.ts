@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { localTable } from "../testing/index.ts";
 import { eraseUser, isAuth0Sub } from "./erase.ts";
+import { withoutReplaced } from "./replaced.ts";
 import type { AssistantMessage, StoredToolCall, UserMessage } from "./store.ts";
 
 const { store, client, tableName, ready } = localTable();
@@ -45,6 +46,7 @@ async function said(
     app: "worker",
     location: "/workers",
     pageTitle: "Workers",
+    timeZone: "Europe/London",
     ...(impersonatorSub && { impersonatorSub }),
   };
   expect(await store.addMessage(owner, conversationId, message)).toBe(true);
@@ -198,6 +200,48 @@ describe("erasing a User", () => {
 
     expect(await texts(id)).toEqual(["Hello", "Hello Bob."]);
     expect(await callsFor(id)).toEqual([]);
+  });
+
+  it("leaves the replies to the User's own message, the one Try again replaced too, with their tool calls", async () => {
+    const ivy = "auth0|ivy-9";
+    const bob = "auth0|bob-9";
+    const id = await conversation(bob);
+    await said(bob, id, "Find Sam");
+    const replaced = await replied(bob, id, "Looking", {
+      calls: 1,
+      endReason: "failed",
+    });
+    const bobsReply = await replied(bob, id, "Sam is in York.", { calls: 2 });
+    await said(bob, id, "Find Dana", ivy);
+    await replied(bob, id, "Looking", { calls: 2, endReason: "failed" });
+    await replied(bob, id, "Still looking", { calls: 1, endReason: "failed" });
+    await replied(bob, id, "Dana is in Leeds.", { calls: 1 });
+    await said(bob, id, "Thanks");
+    const lastReply = await replied(bob, id, "Any time.");
+
+    expect(await erase(ivy)).toMatchObject({
+      impersonatorMessages: 1,
+      impersonatorReplies: 3,
+      impersonatorToolCalls: 4,
+    });
+
+    // What's kept, the replaced reply with it, and what the transcript shows.
+    const left = await store.messages(id);
+    expect(left.map(({ text }) => text)).toEqual([
+      "Find Sam",
+      "Looking",
+      "Sam is in York.",
+      "Thanks",
+      "Any time.",
+    ]);
+    expect(left.map((message) => message.id)).toContain(lastReply);
+    expect(withoutReplaced(left).map(({ text }) => text)).toEqual([
+      "Find Sam",
+      "Sam is in York.",
+      "Thanks",
+      "Any time.",
+    ]);
+    expect(await callsFor(id)).toEqual([replaced, bobsReply, bobsReply]);
   });
 
   it("deletes the tool calls of a reply to their message that was never saved", async () => {

@@ -59,6 +59,7 @@ const message = (id: string, created: string): UserMessage => ({
   app: "worker",
   location: "/jobs/42",
   pageTitle: "Job 42",
+  timeZone: "Europe/London",
 });
 
 const toolCall = (id: string, fetched: string): StoredToolCall => ({
