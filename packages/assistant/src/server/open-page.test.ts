@@ -1,0 +1,307 @@
+import {
+  credentialContext,
+  impersonationContext,
+  type IssuedCredential,
+  sidContext,
+  userContext,
+} from "@poc/auth/react-router.server";
+import { defineTool } from "@poc/tools";
+import { fakeAppTools } from "@poc/tools/testing";
+import { RouterContextProvider } from "react-router";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+import { type ReplyEvent, parseReplyEvents } from "../sse.ts";
+import { fakeModel, localTable } from "../testing/index.ts";
+import type { FakeStep, FakeToolResult } from "./fake-model.ts";
+import { defaultLimits } from "./limits.ts";
+import { repliesAction } from "./replies.ts";
+import { toolCallCap } from "./tool-calls.ts";
+
+// `open_page`, the Shell's own Tool: which addresses it opens, how often,
+// and what the panel and the model are told.
+
+const { store, ready } = localTable();
+beforeAll(() => ready);
+
+const bob = { id: "auth0|bob", name: "Bob", email: "bob@example.com" };
+const shellUrl = "https://poc.example";
+
+/** Worker's stand-in: one Worker, with its link and its Account's. */
+const workerApp = {
+  tools: [
+    defineTool({
+      name: "find_workers",
+      description: "Searches and counts Workers by name.",
+      kind: "reads",
+      input: z.object({}),
+      output: z.object({
+        listLink: z.string(),
+        workers: z.array(
+          z.object({
+            name: z.string(),
+            link: z.string(),
+            account: z.object({ name: z.string(), link: z.string() }),
+          }),
+        ),
+      }),
+      run: async () => ({
+        listLink: "/worker?q=kenji",
+        workers: [
+          {
+            name: "Kenji Watanabe",
+            link: "/worker/workers/w1",
+            account: { name: "Brightside Homes", link: "/account/accounts/a1" },
+          },
+        ],
+      }),
+    }),
+  ],
+};
+
+function signedIn() {
+  const context = new RouterContextProvider();
+  context.set(sidContext, "sid-1");
+  context.set(userContext, bob);
+  context.set(impersonationContext, { offered: false });
+  context.set(credentialContext, async (app): Promise<IssuedCredential> => ({
+    kind: "credential",
+    credential: `${app}-credential`,
+  }));
+  return context;
+}
+
+const find = { name: "worker_find_workers", input: {} };
+const open = (address: string) => ({ name: "open_page", input: { address } });
+
+/** What the fake was told of each `open_page` call, as its reply's text. */
+const told = (results: FakeToolResult[]) =>
+  JSON.stringify(
+    results
+      .filter(({ name }) => name === "open_page")
+      .map(({ content }) => content),
+  );
+
+/** With no `steps`, the fake follows the directives in Bob's message. */
+function setUp(steps?: FakeStep[], { navigation = true } = {}) {
+  const model = fakeModel(steps && { reply: steps });
+  const logToolCall = vi.fn();
+  const action = repliesAction({
+    store,
+    limits: defaultLimits,
+    shellUrl,
+    model,
+    tools: { apps: ["worker"], client: fakeAppTools({ worker: workerApp }) },
+    logToolCall,
+    ...(navigation && {
+      navigation: async () => ["home", "worker", "account"],
+    }),
+  });
+
+  /** Bob's message, replied to its end. */
+  async function ask(text: string, conversationId?: string) {
+    const response = await action({
+      request: new Request(`${shellUrl}/assistant/replies`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Origin: shellUrl },
+        body: JSON.stringify({
+          text,
+          app: "worker",
+          location: "/workers/w9",
+          pageTitle: "Workers",
+          ...(conversationId && { conversationId }),
+        }),
+      }),
+      context: signedIn(),
+    });
+    expect(response.status).toBe(200);
+    const events: ReplyEvent[] = [];
+    for await (const event of parseReplyEvents(response.body!)) {
+      events.push(event);
+    }
+    return {
+      id: (events[0] as { id: string }).id,
+      events,
+      navigated: events.filter((event) => event.type === "navigate"),
+      text: events
+        .flatMap((event) => (event.type === "text" ? [event.text] : []))
+        .join(""),
+      end: events.at(-1),
+    };
+  }
+  return { ask, model, logToolCall };
+}
+
+describe("open_page", () => {
+  it("is offered to the model after the Apps' Tools, taking one address", async () => {
+    const { ask, model } = setUp(["Hello."]);
+
+    await ask("Hello");
+
+    const offered = model.requests[0].tools ?? [];
+    expect(offered.map(({ name }) => name)).toEqual([
+      "worker_find_workers",
+      "open_page",
+    ]);
+    expect(offered[1].input).toMatchObject({
+      type: "object",
+      properties: { address: { type: "string" } },
+      required: ["address"],
+    });
+  });
+
+  it("isn't offered where the Shell gives no navigation", async () => {
+    const { ask, model } = setUp(["Hello."], { navigation: false });
+
+    await ask("Hello");
+
+    expect(model.requests[0].tools?.map(({ name }) => name)).toEqual([
+      "worker_find_workers",
+    ]);
+  });
+
+  it("opens a link a Tool returned in the Conversation, named as its record", async () => {
+    const { ask } = setUp([[find], [open("/worker/workers/w1")], told]);
+
+    const { navigated, text, events } = await ask("Take me to Kenji");
+
+    expect(navigated).toEqual([
+      {
+        type: "navigate",
+        address: "/worker/workers/w1",
+        name: "Kenji Watanabe",
+      },
+    ]);
+    // The model is told the page was asked to open, never that it did.
+    expect(text).toMatch(/asked to open/);
+    expect(text).not.toMatch(/refusal/);
+    const types = events.map((event) => event.type);
+    expect(types.indexOf("navigate")).toBeLessThan(types.indexOf("text"));
+  });
+
+  it("opens a link from an earlier reply of the Conversation", async () => {
+    const { ask } = setUp([[find], "Found."]);
+    const { id } = await ask("Who is Kenji?");
+    const later = setUp([[open("/account/accounts/a1")], told]);
+
+    const { navigated } = await later.ask("Open their Account", id);
+
+    expect(navigated).toEqual([
+      {
+        type: "navigate",
+        address: "/account/accounts/a1",
+        name: "Brightside Homes",
+      },
+    ]);
+  });
+
+  it("opens the root of an App in the User's navigation, named as the App, and is left out of the reply's Apps", async () => {
+    const { ask, logToolCall } = setUp([[open("/account")], told]);
+
+    const { navigated, end, events } = await ask("Go to Account");
+
+    expect(navigated).toEqual([
+      { type: "navigate", address: "/account", name: "Account" },
+    ]);
+    expect(end).toEqual({ type: "end", reason: "complete" });
+    expect(events.some((event) => event.type === "lookup")).toBe(false);
+    expect(logToolCall).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["a record no Tool returned", "/worker/workers/w2"],
+    ["a link that differs from the one returned", "/worker/workers/w1/"],
+    ["the Location the User wrote from", "/worker/workers/w9"],
+    ["an App that isn't in the User's navigation", "/access"],
+    ["another site", "https://evil.example/"],
+    ["another site, without its scheme", "//evil.example/"],
+  ])("refuses %s, and sends the panel nothing", async (_, address) => {
+    const { ask } = setUp([[find], [open(address)], told]);
+
+    const { navigated, text } = await ask("Take me there");
+
+    expect(navigated).toEqual([]);
+    expect(JSON.parse(text)).toEqual([
+      { refusal: { reason: "refused", message: expect.any(String) } },
+    ]);
+  });
+
+  it("refuses a call with no address", async () => {
+    const { ask } = setUp([[{ name: "open_page", input: {} }], told]);
+
+    const { navigated, text } = await ask("Take me there");
+
+    expect(navigated).toEqual([]);
+    expect(JSON.parse(text)).toEqual([
+      { refusal: { reason: "invalid_input", message: expect.any(String) } },
+    ]);
+  });
+
+  it("refuses a second page in one reply, in the same turn or a later one", async () => {
+    const { ask } = setUp([
+      [open("/account"), open("/worker")],
+      [open("/home")],
+      told,
+    ]);
+
+    const { navigated, text } = await ask("Open everything");
+
+    expect(navigated).toEqual([
+      { type: "navigate", address: "/account", name: "Account" },
+    ]);
+    const [first, second, third] = JSON.parse(text) as Record<
+      string,
+      unknown
+    >[];
+    expect(first).toHaveProperty("result");
+    expect(second).toEqual({
+      refusal: { reason: "refused", message: expect.stringMatching(/one/i) },
+    });
+    expect(third).toEqual(second);
+  });
+
+  it("opens a page after a refused call: a refusal doesn't use the reply's one up", async () => {
+    const { ask } = setUp([[open("/nowhere")], [open("/worker")], told]);
+
+    const { navigated } = await ask("Go to Worker");
+
+    expect(navigated).toEqual([
+      { type: "navigate", address: "/worker", name: "Worker" },
+    ]);
+  });
+
+  it("opens a page again in the Conversation's next reply", async () => {
+    const { ask } = setUp([[open("/account")], "Asked."]);
+    const first = await ask("Go to Account");
+
+    const second = await ask("And again", first.id);
+
+    expect(second.navigated).toHaveLength(1);
+  });
+
+  it("counts each call toward the reply's tool calls, refused or not", async () => {
+    const { ask } = setUp([
+      Array.from({ length: toolCallCap }, () => open("/nowhere")),
+      [open("/worker")],
+      told,
+    ]);
+
+    const { navigated, text } = await ask("Go to Worker");
+
+    expect(navigated).toEqual([]);
+    expect(JSON.parse(text).at(-1)).toEqual({
+      error: expect.stringMatching(/reply's limit/),
+    });
+  });
+
+  it("is called by the fake model's directive, which reports what it was told", async () => {
+    const { ask } = setUp();
+
+    const { navigated, text } = await ask(
+      'Go to Account\ncall open_page {"address":"/account"}',
+    );
+
+    expect(navigated).toHaveLength(1);
+    expect(text).toMatch(/^The page was asked to open/);
+  });
+});

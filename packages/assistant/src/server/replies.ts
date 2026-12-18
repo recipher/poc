@@ -24,7 +24,7 @@ import {
   type ReplyEvent,
 } from "../sse.ts";
 import { type Replay, turnsOf, unreadTurnsOf } from "./history.ts";
-import { type Navigation, storedLinks } from "./links.ts";
+import { type Navigation, pageName, storedLinks } from "./links.ts";
 import type { CutOff, Model, ModelTool, ModelToolCall } from "./model.ts";
 import {
   costOf,
@@ -35,6 +35,7 @@ import {
   type Limits,
   resetOf,
 } from "./limits.ts";
+import { openPageTool, pageOpener } from "./open-page.ts";
 import { contextLine, knownTimeZone, systemPrompt } from "./prompt.ts";
 import type {
   Conversation,
@@ -135,7 +136,8 @@ export interface RepliesOptions {
   logToolCall?: (entry: ToolCallLog) => void;
   /**
    * The Apps in the request's User's navigation now, for the links the
-   * reply may show (`allowedLinks`). Without it, none are links.
+   * reply may show (`allowedLinks`) and the pages it may open. Without it,
+   * none are links, and `open_page` isn't offered.
    */
   navigation?: Navigation;
 }
@@ -169,7 +171,7 @@ export function repliesAction({
   stopCheckEveryMs: stopCheckEvery = stopCheckEveryMs,
   tools,
   logToolCall = logCall,
-  navigation = async () => [],
+  navigation,
 }: RepliesOptions) {
   const { dailyLimit, conversationCap } = limits;
   const cutOffMs = timeoutMs * 0.9;
@@ -275,10 +277,12 @@ export function repliesAction({
       spent,
       // Read now: the request's context is the middleware's for this request.
       credential: (app) => credentialFor(context, app),
-      apps: navigation(context).catch((error: unknown) => {
-        console.error("The Assistant couldn't read the navigation:", error);
-        return [];
-      }),
+      apps: (navigation?.(context) ?? Promise.resolve([])).catch(
+        (error: unknown) => {
+          console.error("The Assistant couldn't read the navigation:", error);
+          return [];
+        },
+      ),
       send: stream.send,
     }).finally(stream.close);
     return new Response(stream.body, {
@@ -385,6 +389,24 @@ export function repliesAction({
      * what's stored, unless they're the ones last sent: the panel starts
      * with none.
      */
+    /** Whether the reply has asked the panel to open a page: its one. */
+    let opened = false;
+    const openPage = pageOpener({
+      nameOf: async (address) =>
+        pageName(
+          {
+            apps: await navigable,
+            toolCalls: await store.toolCalls(conversation.id),
+          },
+          address,
+        ),
+      open(page) {
+        if (opened) return false;
+        opened = true;
+        emit({ type: "navigate", ...page });
+        return true;
+      },
+    });
     let linked = "[]";
     const sendLinks = async () => {
       const links = await storedLinks(
@@ -405,9 +427,15 @@ export function repliesAction({
         text = signInAgainReply;
         emit({ type: "text", text });
       } else {
-        const offered: ModelTool[] = gathered.tools.map(
-          ({ name, description, input }) => ({ name, description, input }),
-        );
+        const offered: ModelTool[] = [
+          ...gathered.tools.map(({ name, description, input }) => ({
+            name,
+            description,
+            input,
+          })),
+          // The Shell's own, where it knows the User's navigation.
+          ...(navigation ? [openPageTool] : []),
+        ];
         const calls: ToolCalls | undefined = tools &&
           gatherer && {
             offered: gathered.tools,
@@ -507,9 +535,11 @@ export function repliesAction({
           const ran = await orAborted(
             Promise.all(
               running.map(async (call) =>
-                calls
-                  ? (await runToolCall(call, turn, calls)).result
-                  : notOffered(call),
+                navigation && call.name === openPageTool.name
+                  ? openPage(call)
+                  : calls
+                    ? (await runToolCall(call, turn, calls)).result
+                    : notOffered(call),
               ),
             ),
             ending.signal,
