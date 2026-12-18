@@ -27,23 +27,29 @@ const namesOf = (page: { milestoneSets: { name: string }[] }) =>
 afterEach(() => removeAddedMilestoneSets(owner));
 
 describe("searchMilestoneSets", () => {
-  it("lists the open ones by name, the ten seeded defaults at version 2 and the seeded set beyond them", async () => {
+  it("lists the open ones by name, the sixteen seeded defaults at version 2 and the seeded set beyond them", async () => {
     const page = await data.searchMilestoneSets("", { size: 20 });
 
     expect(namesOf(page)).toEqual([
+      "Annually (external)",
+      "Annually (internal)",
       "Fortnightly (external)",
       "Fortnightly (internal)",
       "Fortnightly, operations team sign-off",
       "Four-weekly (external)",
       "Four-weekly (internal)",
+      "Half-yearly (external)",
+      "Half-yearly (internal)",
       "Monthly (external)",
       "Monthly (internal)",
+      "Quarterly (external)",
+      "Quarterly (internal)",
       "Semi-monthly (external)",
       "Semi-monthly (internal)",
       "Weekly (external)",
       "Weekly (internal)",
     ]);
-    expect(page.milestoneSets[6]).toEqual({
+    expect(page.milestoneSets[10]).toEqual({
       id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
       name: "Monthly (internal)",
       frequency: "monthly",
@@ -102,7 +108,7 @@ describe("searchMilestoneSets", () => {
   });
 
   it("pages, a page past the end showing the last", async () => {
-    expect(await data.searchMilestoneSets("", { size: 4, page: 3 })).toEqual(
+    expect(await data.searchMilestoneSets("", { size: 7, page: 3 })).toEqual(
       expect.objectContaining({
         milestoneSets: [
           expect.objectContaining({ name: "Semi-monthly (internal)" }),
@@ -113,7 +119,7 @@ describe("searchMilestoneSets", () => {
         pages: 3,
       }),
     );
-    expect(await data.searchMilestoneSets("", { size: 4, page: 9 })).toEqual(
+    expect(await data.searchMilestoneSets("", { size: 7, page: 9 })).toEqual(
       expect.objectContaining({ page: 3, pages: 3 }),
     );
   });

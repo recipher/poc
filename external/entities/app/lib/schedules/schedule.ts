@@ -161,7 +161,7 @@ export type ScheduleOutcome =
 const furthestMove = 31;
 
 /** Where the Pay date rule puts the Pay date for `period`, before any move. */
-function payDateByRule(rule: PayDateRule, { first, last }: PayPeriod) {
+function payDateByRule(rule: PayDateRule, { last }: PayPeriod) {
   switch (rule.kind) {
     case "last-day":
       return last;
@@ -179,12 +179,15 @@ function payDateByRule(rule: PayDateRule, { first, last }: PayPeriod) {
       return addDays(last, on);
     }
     case "day-of-month": {
-      const { year, month } = partsOf(first);
-      const end = monthEnd(
-        isoFrom(year, rule.month === "period-month" ? month : month + 1, 1),
+      // In the period's last month, or the one after (ADR 0090): a Monthly
+      // period's only month.
+      const { year, month } = partsOf(last);
+      const end = partsOf(
+        monthEnd(
+          isoFrom(year, rule.month === "period-month" ? month : month + 1, 1),
+        ),
       );
-      const last = partsOf(end);
-      return isoFrom(last.year, last.month, Math.min(rule.day, last.day));
+      return isoFrom(end.year, end.month, Math.min(rule.day, end.day));
     }
   }
 }

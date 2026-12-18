@@ -143,7 +143,7 @@ describe("payGroupInput", () => {
     ],
     [
       "an unknown Pay frequency",
-      { ...monthly, frequency: "quarterly" },
+      { ...monthly, frequency: "daily" },
       { frequency: "Choose a pay frequency" },
     ],
     [
@@ -154,6 +154,19 @@ describe("payGroupInput", () => {
     [
       "a period start that's no date",
       { ...weekly, periodStart: "2026-02-30" },
+      { periodStart: "Choose the date a pay period starts" },
+    ],
+    [
+      "a Quarterly period start that isn't the 1st of a month",
+      { ...monthly, frequency: "quarterly", periodStart: "2027-02-02" },
+      {
+        periodStart:
+          "Choose the 1st of a month: a quarterly pay period starts on one",
+      },
+    ],
+    [
+      "no period start for an Annual Pay group",
+      { ...monthly, frequency: "annually" },
       { periodStart: "Choose the date a pay period starts" },
     ],
     [
@@ -169,7 +182,10 @@ describe("payGroupInput", () => {
         ruleDay: "1",
         ruleMonth: "period-month",
       },
-      { ruleKind: "A day of the month is for monthly pay groups only" },
+      {
+        ruleKind:
+          "A day of the month is for monthly, quarterly, half-yearly or annual pay groups only",
+      },
     ],
     [
       "no weekday",
@@ -230,23 +246,26 @@ describe("payGroupInput", () => {
   });
 
   it.each([
-    ["weekly", "Weekly", 7],
-    ["fortnightly", "Fortnightly", 14],
-    ["four-weekly", "Four-weekly", 28],
-    ["semi-monthly", "Semi-monthly", 15],
-    ["monthly", "Monthly", 31],
+    ["weekly", "Weekly", 7, "weekly"],
+    ["fortnightly", "Fortnightly", 14, "fortnightly"],
+    ["four-weekly", "Four-weekly", 28, "four-weekly"],
+    ["semi-monthly", "Semi-monthly", 15, "semi-monthly"],
+    ["monthly", "Monthly", 31, "monthly"],
+    ["quarterly", "Quarterly", 92, "quarterly"],
+    ["half-yearly", "Half-yearly", 184, "half-yearly"],
+    ["annually", "Annually", 366, "annual"],
   ])(
     "lets N run from 1 to %s's period length, and says why past it",
-    (frequency, name, most) => {
+    (frequency, name, most, period) => {
       const values = (kind: string, days: number) => ({
         payGroupName: name,
         frequency,
-        periodStart: "2026-01-05",
+        periodStart: "2026-02-01",
         ruleKind: kind,
         ruleDays: String(days),
       });
       const why = {
-        ruleDays: `Enter 1 to ${most} days: no more than one ${name.toLowerCase()} pay period`,
+        ruleDays: `Enter 1 to ${most} days: no more than one ${period} pay period`,
       };
       for (const kind of ["days-before-end", "days-after-end"]) {
         expectAllowed(values(kind, 1));
@@ -275,8 +294,31 @@ describe("payGroupInput", () => {
           ruleDay: "1",
           ruleMonth: "period-month",
         },
-        { ruleKind: "A day of the month is for monthly pay groups only" },
+        {
+          ruleKind:
+            "A day of the month is for monthly, quarterly, half-yearly or annual pay groups only",
+        },
       );
+    },
+  );
+
+  it.each(["quarterly", "half-yearly", "annually"])(
+    "reads %s from a Period start on the 1st of a month, paid on a day of the month",
+    (frequency) => {
+      const values = {
+        payGroupName: "Bonus",
+        frequency,
+        periodStart: "2027-04-01",
+        ruleKind: "day-of-month",
+        ruleDay: "25",
+        ruleMonth: "following-month",
+      };
+      expectAllowed(values);
+      expect(payGroupInput.parse(values)).toMatchObject({
+        frequency,
+        periodStart: "2027-04-01",
+        rule: { kind: "day-of-month", day: 25, month: "following-month" },
+      });
     },
   );
 

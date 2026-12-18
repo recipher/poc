@@ -152,7 +152,6 @@ async function rolledBack(body: (trx: Kysely<DB>) => Promise<void>) {
 }
 
 describe("the default Milestone sets", () => {
-  const seedDefaults = migrations["2026121012_seed_default_milestone_sets"]!;
   const payDate = {
     name: "Pay date",
     side: "pay-date",
@@ -171,18 +170,24 @@ describe("the default Milestone sets", () => {
       .orderBy("name")
       .execute();
 
-  it("are ten, one per Pay frequency and kind, each named for them, by System", async () => {
+  it("are sixteen, one per Pay frequency and kind, each named for them, by System", async () => {
     const sets = await defaults(owner);
 
     expect(
       sets.map(({ name, frequency, kind }) => [name, frequency, kind]),
     ).toEqual([
+      ["Annually (external)", "annually", "external"],
+      ["Annually (internal)", "annually", "internal"],
       ["Fortnightly (external)", "fortnightly", "external"],
       ["Fortnightly (internal)", "fortnightly", "internal"],
       ["Four-weekly (external)", "four-weekly", "external"],
       ["Four-weekly (internal)", "four-weekly", "internal"],
+      ["Half-yearly (external)", "half-yearly", "external"],
+      ["Half-yearly (internal)", "half-yearly", "internal"],
       ["Monthly (external)", "monthly", "external"],
       ["Monthly (internal)", "monthly", "internal"],
+      ["Quarterly (external)", "quarterly", "external"],
+      ["Quarterly (internal)", "quarterly", "internal"],
       ["Semi-monthly (external)", "semi-monthly", "external"],
       ["Semi-monthly (internal)", "semi-monthly", "internal"],
       ["Weekly (external)", "weekly", "external"],
@@ -235,7 +240,9 @@ describe("the default Milestone sets", () => {
   });
 
   it("each have an Added Change by System, record kind milestone-set, naming version 1", async () => {
-    const [set] = await defaults(owner);
+    const set = (await defaults(owner)).find(
+      ({ name }) => name === "Fortnightly (external)",
+    );
 
     const { changes } = await readHistory(owner, {
       record: "milestone-set",
@@ -261,13 +268,65 @@ describe("the default Milestone sets", () => {
     ]);
   });
 
-  it("are added for a Pay frequency and kind only when they have no default", async () => {
+  it("for Quarterly, Half-yearly and Annually each have an Added Change by System, holding the Pay date with no Operations team", async () => {
+    const set = (await defaults(owner)).find(
+      ({ name }) => name === "Quarterly (internal)",
+    );
+
+    const { changes } = await readHistory(owner, {
+      record: "milestone-set",
+      id: set!.id,
+    });
+    expect(changes.filter(({ kind }) => kind === "added")).toEqual([
+      expect.objectContaining({
+        kind: "added",
+        version: 1,
+        by: SYSTEM,
+        before: null,
+        after: {
+          name: "Quarterly (internal)",
+          frequency: "quarterly",
+          kind: "internal",
+          default: true,
+          archived: false,
+          milestones: [{ ...payDate, operationsTeam: false }],
+          milestoneSetVersion: 1,
+        },
+      }),
+    ]);
+  });
+
+  it.each([
+    ["2026121012_seed_default_milestone_sets"],
+    ["2026121222_seed_more_default_milestone_sets"],
+  ])(
+    "are added by %s for a Pay frequency and kind only when they have no default",
+    async (name) => {
+      await rolledBack(async (trx) => {
+        const before = await defaults(trx);
+
+        await migrations[name]!.up(trx);
+
+        expect(await defaults(trx)).toEqual(before);
+      });
+    },
+  );
+
+  it("for Quarterly are added in place of a missing default only", async () => {
     await rolledBack(async (trx) => {
-      const before = await defaults(trx);
+      await trx
+        .updateTable("milestoneSets")
+        .set({ isDefault: false, name: "Old quarterly" })
+        .where("name", "=", "Quarterly (external)")
+        .execute();
 
-      await seedDefaults.up(trx);
+      await migrations["2026121222_seed_more_default_milestone_sets"]!.up(trx);
 
-      expect(await defaults(trx)).toEqual(before);
+      expect(
+        (await defaults(trx))
+          .filter(({ frequency }) => frequency === "quarterly")
+          .map(({ name }) => name),
+      ).toEqual(["Quarterly (external)", "Quarterly (internal)"]);
     });
   });
 });

@@ -27,6 +27,8 @@ import * as createClosures from "./2026121205_create_closures.ts";
 import * as createWorkedHolidays from "./2026121206_create_worked_holidays.ts";
 import * as addAccountCopyDays from "./2026121210_add_account_copy_days.ts";
 import * as createWorkerCopies from "./2026121211_create_worker_copies.ts";
+import * as widenPayFrequencies from "./2026121220_widen_pay_frequencies.ts";
+import * as seedMoreDefaultMilestoneSets from "./2026121222_seed_more_default_milestone_sets.ts";
 
 /**
  * Entities' migrations, by their timestamp-prefixed names, run in order on
@@ -65,4 +67,6 @@ export const migrations: Migrations = {
   "2026121206_create_worked_holidays": createWorkedHolidays,
   "2026121210_add_account_copy_days": addAccountCopyDays,
   "2026121211_create_worker_copies": createWorkerCopies,
+  "2026121220_widen_pay_frequencies": widenPayFrequencies,
+  "2026121222_seed_more_default_milestone_sets": seedMoreDefaultMilestoneSets,
 };

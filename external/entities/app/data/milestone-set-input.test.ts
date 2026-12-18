@@ -203,6 +203,24 @@ describe("milestoneSetInput", () => {
       "32",
       "Enter 0 to 31 days: no more than one monthly pay period",
     ],
+    [
+      "quarterly",
+      "92",
+      "93",
+      "Enter 0 to 92 days: no more than one quarterly pay period",
+    ],
+    [
+      "half-yearly",
+      "184",
+      "185",
+      "Enter 0 to 184 days: no more than one half-yearly pay period",
+    ],
+    [
+      "annually",
+      "366",
+      "367",
+      "Enter 0 to 366 days: no more than one annual pay period",
+    ],
   ])(
     "allows a %s gap from 0 to %s days, saying why for more",
     (frequency, most, tooMany, message) => {
