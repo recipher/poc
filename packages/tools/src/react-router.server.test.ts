@@ -17,6 +17,7 @@ import { z } from "zod";
 
 import { credentialHeader, defineTool, notFound } from "./index.ts";
 import { toolEndpoints } from "./react-router.server.ts";
+import { appServer } from "./react-router.testing.ts";
 
 const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const ada = { id: "auth0|ada", name: "Ada", email: "ada@example.com" };
@@ -562,5 +563,111 @@ describe("the App's pages", () => {
       async () => new Response("next"),
     )) as Response;
     expect(await response.text()).toBe("the page");
+  });
+});
+
+describe("a path under /tools that is neither endpoint's", () => {
+  const secret = "what only the pages' Users may see";
+
+  /**
+   * A request to the stand-in App served as the built server serves it,
+   * where a path no tool endpoint's route matches is a page's, with the
+   * root's loader run for it. Its pages take a Session, which no request
+   * here has, and its Tools every User.
+   */
+  async function serve(path: string, init: RequestInit = {}) {
+    const rootLoader = vi.fn(() => ({ secret }));
+    const pages = { signIn: vi.fn() };
+    const endpoints = toolEndpoints<Library>({
+      slug: "library",
+      tools: [whoAmI],
+      checkCredential: async (credential) =>
+        credentials[credential] ?? { kind: "refused", reason: "assertion" },
+      context: (context) => ({
+        reader: getUser(context).email,
+        sid: undefined,
+        impersonator: undefined,
+        fga: fakeAsker(mayUse),
+      }),
+      logCall: () => {},
+    });
+    const server = appServer({
+      middleware: [
+        endpoints.maintenance((_, next) => next()),
+        endpoints.signIn(() => {
+          pages.signIn();
+          return new Response(null, {
+            status: 302,
+            headers: { Location: "/auth/login" },
+          });
+        }),
+        (({ context }, next) => {
+          context.set(fgaContext, fakeAsker(mayUse));
+          return next();
+        }) satisfies MiddlewareFunction<Response>,
+        endpoints.gate(() => {
+          throw new Error("the pages' gate is behind their sign-in");
+        }),
+      ],
+      loader: rootLoader,
+      list: endpoints.list.loader,
+      run: endpoints.run.action,
+    });
+    const response = await server(
+      new Request(`https://library.test${path}`, {
+        ...init,
+        headers: { ...asAlice, ...init.headers },
+      }),
+    );
+    return {
+      status: response.status,
+      text: await response.text(),
+      rootLoader,
+      pages,
+    };
+  }
+
+  it.each([
+    ["a deeper path", "/tools/a/b", {}],
+    ["a deeper path in another case", "/TOOLS/who_am_i/extra", {}],
+    ["a deeper path with a trailing slash", "/tools/who_am_i/extra/", {}],
+    ["the running endpoint's data request", "/tools/who_am_i.data", {}],
+    ["the listing endpoint's data request", "/tools.data", {}],
+    ["the listing endpoint's data request, as an index", "/tools/_.data", {}],
+    ["a deeper path's data request", "/tools/a/b.data", {}],
+    [
+      "the running endpoint's data request, posted",
+      "/tools/who_am_i.data",
+      {
+        method: "POST",
+        headers: { Origin: "https://library.test" },
+        body: JSON.stringify({ input: {} }),
+      },
+    ],
+  ] satisfies [string, string, RequestInit][])(
+    "takes %s for a page's, so the credential opens nothing there",
+    async (_, path, init) => {
+      const { status, text, rootLoader, pages } = await serve(path, init);
+      expect(rootLoader).not.toHaveBeenCalled();
+      expect(text).not.toContain(secret);
+      expect(pages.signIn).toHaveBeenCalledOnce();
+      // The pages' sign-in, sending a request with no Session to sign in.
+      expect([302, 202]).toContain(status);
+    },
+  );
+
+  it.each([
+    ["/tools", "GET"],
+    ["/tools/", "GET"],
+    ["/tools/who_am_i", "POST"],
+    ["/tools/who_am_i/", "POST"],
+  ])("still answers the credential at %s", async (path, method) => {
+    const { status, rootLoader, pages } = await serve(path, {
+      method,
+      ...(method === "POST" && { body: JSON.stringify({ input: {} }) }),
+    });
+    expect(status).toBe(200);
+    expect(rootLoader).not.toHaveBeenCalled();
+    expect(pages.signIn).not.toHaveBeenCalled();
   });
 });

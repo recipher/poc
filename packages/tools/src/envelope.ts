@@ -47,13 +47,22 @@ function asMatched(pathname: string): string {
 }
 
 /**
- * Whether `pathname`, at an App's own origin, is a tool endpoint's: one the
- * router would match to a tool endpoint's route, however it's cased or
- * encoded (`/Tools`, `/%74ools`).
+ * Whether `pathname`, at an App's own origin and as the request has it, is
+ * a tool endpoint's: exactly `/tools` or `/tools/<name>`, with or without a
+ * trailing slash, however it's cased or encoded (`/Tools`, `/%74ools`).
+ * Nothing else under `/tools/` is: a deeper path is a page's, and so is one
+ * ending `.data`, which React Router reads as a request for the data of the
+ * page at the path before it, the root's loader included.
  */
 export function isToolPath(pathname: string): boolean {
-  const matched = asMatched(pathname);
-  return matched === toolsPath || matched.startsWith(`${toolsPath}/`);
+  const [empty, tools, name, slash, ...deeper] = asMatched(pathname).split("/");
+  return (
+    empty === "" &&
+    `/${tools}` === toolsPath &&
+    !name?.endsWith(".data") &&
+    !slash &&
+    deeper.length === 0
+  );
 }
 
 /**
