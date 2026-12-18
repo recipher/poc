@@ -275,8 +275,10 @@ describe("the Shell has no credential", () => {
 
 describe("the Shell's Session cookie, with its ID token", () => {
   /**
-   * A User whose ID token has the claims and size of Auth0's for `openid
-   * profile email` on a database connection, with a long name and email.
+   * A User whose ID token is the size of a real one: the claims of Auth0's
+   * for `openid profile email` on a database connection, with a long name
+   * and email, and the claims a tenant's Actions add (the real token's own
+   * aren't kept here), which bring the cookie to what the real one measured.
    */
   const realistic: FakeUser = {
     sub: "auth0|6659c1f04be2d3a7c9e0b1a2",
@@ -289,19 +291,39 @@ describe("the Shell's Session cookie, with its ID token", () => {
         "https://s.gravatar.com/avatar/5658ffccee7f0ebfda2b226238b1eb6e?s=480&r=pg&d=https%3A%2F%2Fcdn.auth0.com%2Favatars%2Fbf.png",
       updated_at: "2026-12-18T12:00:00.000Z",
       email_verified: true,
+      given_name: "Bartholomew",
+      family_name: "Featherstonehaugh-Cholmondeley",
+      locale: "en-GB",
+      // Stands in for what more the real token holds, which isn't kept
+      // here: sized so the cookie comes to what the real one measured.
+      "https://poc.example/more": "x".repeat(840),
     },
   };
 
-  it("stays well inside the 10 KB of request headers the CDN lets through", async () => {
+  /**
+   * The most bytes the Session cookie may take of a request's headers, all
+   * its chunks with their names: 6 KB of the 10 KB the CDN lets through,
+   * which leaves 4 KB for the request's other cookies and headers. The
+   * real one measured 3,841, so it has some 2 KB to grow before this
+   * fails, which is well before a request would.
+   */
+  const sessionCookieBudget = 6 * 1024;
+
+  /** What the real Shell Session cookie measured on a personal stage, in bytes. */
+  const measured = 3_841;
+
+  it("stays inside its budget of the 10 KB of request headers the CDN lets through, for an ID token the size of a real one", async () => {
     const { signIn } = await setUp();
 
     const session = await signIn(realistic, "k9Xw2pLr7QmZt4VbN8sYc1HdJ6fGa3Ue");
 
-    // 2,138 characters as measured here, about 1,600 of them the ID token's:
-    // one of the library's 3,072-character chunks, where the Session the
-    // limit was found by took four.
-    expect(session).toHaveLength(1);
-    expect(session.join("; ").length).toBeLessThan(3072);
+    // As a browser sends it back: each chunk as `name=value`, "; " between.
+    const bytes = Buffer.byteLength(session.join("; "));
+    // The token here is no smaller than the real one, which took two of
+    // the library's 3,072-character chunks (3,091 + 750 with their names).
+    expect(session.length).toBeGreaterThanOrEqual(2);
+    expect(bytes).toBeGreaterThanOrEqual(measured);
+    expect(bytes).toBeLessThan(sessionCookieBudget);
   });
 
   it("holds the ID token once, and no access token", async () => {

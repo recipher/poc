@@ -33,7 +33,7 @@ It yields the User and `sid` that a page's request gives the App's code, so FGA 
 
 - A stolen credential opens one App's tool endpoints, as one User, for about a minute. It may be reused within that minute: Apps keep no list of those they've seen.
 - A compromised Shell can act as the Users signed in to it, for as long as their ID tokens are young enough, and as nobody else. It can't name a User who hasn't signed in.
-- The Shell's Session cookie grows by the ID token, encrypted and encoded: about 1,600 characters for a token shaped as Auth0's for `openid profile email`, to about 2,100 in all, still one cookie and well inside the 10 KB of request headers the CDN lets through. A unit test in `@poc/auth` holds it to one cookie.
+- The Shell's Session cookie grows by the ID token, encrypted and encoded: to 3,841 bytes in all as measured with a real Auth0 token on a personal stage, in two of the library's chunks (3,091 + 750, names included), inside the 10 KB of request headers the CDN lets through. A unit test in `@poc/auth` holds the whole cookie to a budget of 6 KB, with an ID token the size of the real one, so a token that grows fails the test before it fails a request.
 - A Session open when this shipped has no ID token. The Shell can sign no credential for it, and says so, until the User signs in again, within the hour.
 - The credential is accepted only where an App asks for it, and a Session cookie isn't accepted there. It's never logged, stored or shown to a model: the check reports only why it refused.
 - A User signed out mid-reply is refused at the next call. One blocked in Auth0 mid-Session isn't noticed until the Session's hour is up, as for a page.
