@@ -166,6 +166,47 @@ describe("addMilestoneSet", () => {
     expect(internal.ok && monthly.ok).toBe(true);
   });
 
+  it("adds an Off-cycle milestone set, with no Pay frequency, gaps up to 31 days", async () => {
+    const added = await data.addMilestoneSet({
+      ...weekly,
+      name: "Bonus run",
+      frequency: null,
+      milestones: [milestone("Funding", { days: 31 }), payDateMilestone],
+    });
+
+    expect(added).toEqual({
+      ok: true,
+      value: expect.objectContaining({
+        name: "Bonus run",
+        frequency: null,
+        kind: "external",
+        latestVersion: 1,
+      }),
+    });
+  });
+
+  it("refuses a name the Off-cycle pool and kind already have, naming the holder", async () => {
+    expect(
+      await data.addMilestoneSet({
+        ...weekly,
+        name: "OFF-CYCLE (external)",
+        frequency: null,
+      }),
+    ).toEqual({
+      ok: false,
+      failure: "nameTaken",
+      holder: { name: "Off-cycle (External)", archived: false },
+    });
+  });
+
+  it("allows a name a Pay frequency has in the Off-cycle pool", async () => {
+    await add();
+
+    const added = await data.addMilestoneSet({ ...weekly, frequency: null });
+
+    expect(added.ok).toBe(true);
+  });
+
   it("refuses the second of two added at once with the same name", async () => {
     const results = await Promise.all([
       data.addMilestoneSet(weekly),
@@ -410,6 +451,21 @@ describe("saveMilestoneSet", () => {
       holder: { name: "Weekly (external)", archived: false },
     });
     expect(await versionCount(id)).toBe(1);
+  });
+
+  it("refuses a name another Off-cycle milestone set of its kind has", async () => {
+    const id = await add({ ...weekly, name: "Retention", frequency: null });
+
+    expect(
+      await data.saveMilestoneSet(id, {
+        name: "off-cycle (external)",
+        milestones: weekly.milestones,
+      }),
+    ).toEqual({
+      ok: false,
+      failure: "nameTaken",
+      holder: { name: "Off-cycle (External)", archived: false },
+    });
   });
 
   it("lets a set change its own name's case", async () => {

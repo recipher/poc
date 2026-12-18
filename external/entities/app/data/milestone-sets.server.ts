@@ -9,7 +9,12 @@ import {
   type Result,
 } from "@poc/db";
 import { addChange, readHistory, type RecordChangesPage } from "@poc/history";
-import { sql, type Kysely, type Transaction } from "kysely";
+import {
+  sql,
+  type ExpressionBuilder,
+  type Kysely,
+  type Transaction,
+} from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
@@ -18,11 +23,14 @@ import {
 } from "../lib/milestone-set-checks.ts";
 import {
   compareMilestones,
+  frequencyOfPool,
   partyKinds,
+  poolOf,
   sameMilestones,
   type Milestone,
   type MilestoneSet,
   type MilestoneSetKind,
+  type MilestoneSetPool,
   type MilestoneSetVersionMade,
   type MilestoneSetWithOneVersion,
   type MilestoneSetWithVersion,
@@ -94,14 +102,15 @@ export interface MilestoneSetsData {
   /**
    * Page `page` (1 by default) of the Milestone sets whose name contains
    * `query`, ignoring case, by name and then id, `size` (`pageSize` by
-   * default) to a page. Every one for a blank query. Only those of
-   * `frequency`, and of `kind`, if given. Leaves Archived ones out, or, with
+   * default) to a page. Every one for a blank query. Only those of the
+   * pool `frequency` (a Pay frequency, or `off-cycle` for the Off-cycle
+   * milestone sets), and of `kind`, if given. Leaves Archived ones out, or, with
    * `archived`, lists only them. A page past the end is the last.
    */
   searchMilestoneSets(
     query: string,
     options?: {
-      frequency?: PayFrequency;
+      frequency?: MilestoneSetPool;
       kind?: MilestoneSetKind;
       archived?: boolean;
       page?: number;
@@ -211,6 +220,17 @@ export interface MilestoneSetsData {
   ): Promise<RevertMilestoneSetResult>;
 }
 
+/**
+ * Whether a `milestone_sets` row has the Pay frequency `frequency`: `null`
+ * matches the Off-cycle pool, whose sets have none.
+ */
+const ofFrequency =
+  (frequency: PayFrequency | null) =>
+  (eb: ExpressionBuilder<DB, "milestoneSets">) =>
+    frequency === null
+      ? eb("milestoneSets.frequency", "is", null)
+      : eb("milestoneSets.frequency", "=", frequency);
+
 /** A Milestone's columns, as a version holds it, in order. */
 const milestoneColumns = [
   "name",
@@ -291,14 +311,14 @@ function versionNumberOf(version: string | undefined) {
 
 /**
  * What's wrong with a stored version's `milestones` by today's rules for a
- * set of `frequency` and `kind`, as an edit's input check says it
+ * set of `frequency` (`null` for the Off-cycle pool) and `kind`, as an edit's input check says it
  * (`milestoneErrors`), each as the Milestone's name and the message:
  * "Funding: Enter 0 to 7 days: no more than one weekly pay period". None
  * if they pass.
  */
 function brokenRules(
   milestones: readonly Milestone[],
-  frequency: PayFrequency,
+  frequency: PayFrequency | null,
   kind: MilestoneSetKind,
 ) {
   const errors = milestoneErrors(
@@ -308,7 +328,7 @@ function brokenRules(
       days: String(milestone.days),
       role: milestone.role ?? "none",
     })),
-    frequency,
+    poolOf(frequency),
     kind,
   );
   return Object.entries(errors).map(([field, message]) => {
@@ -365,7 +385,7 @@ export function createMilestoneSetsData(
       return db
         .selectFrom("milestoneSets")
         .select(["name", "archived"])
-        .where("frequency", "=", frequency)
+        .where(ofFrequency(frequency))
         .where("kind", "=", kind)
         .where(sql`lower(name)`, "=", sql`lower(${name})`)
         .executeTakeFirstOrThrow();
@@ -489,7 +509,7 @@ export function createMilestoneSetsData(
       const matching = milestoneSets(db)
         .where("milestoneSets.archived", "=", archived)
         .$if(frequency !== undefined, (qb) =>
-          qb.where("milestoneSets.frequency", "=", frequency!),
+          qb.where(ofFrequency(frequencyOfPool(frequency!))),
         )
         .$if(kind !== undefined, (qb) =>
           qb.where("milestoneSets.kind", "=", kind!),
@@ -658,7 +678,7 @@ export function createMilestoneSetsData(
         const sets = await trx
           .selectFrom("milestoneSets")
           .select(["id", "version", "isDefault", "archived"])
-          .where("frequency", "=", set.frequency)
+          .where(ofFrequency(set.frequency))
           .where("kind", "=", set.kind)
           .orderBy("id")
           .forUpdate()

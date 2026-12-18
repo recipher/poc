@@ -288,6 +288,34 @@ describe("a Pay group's Milestone set field", () => {
   });
 });
 
+describe("a Pay group's Off-cycle milestone set", () => {
+  it("is never offered, and refused when sent, as the pools never cross", async () => {
+    await addMilestoneSet(owner, { name: "Monthly bonus", frequency: null });
+    const { id, monthly } = await addLegalEntity("Pools Ltd");
+    await openAt(`/entities/${id}/pay-groups/${monthly}/edit`, "Edit Monthly");
+    expect(await optionsOf("Milestone set")).not.toContain("Monthly bonus");
+    form()
+      .getByRole("button", { name: /^Save/ })
+      .closest("form")!
+      .querySelector<HTMLInputElement>('input[name="milestoneSetId"]')!.value =
+      (
+        await owner
+          .selectFrom("milestoneSets")
+          .select("id")
+          .where("name", "=", "Off-cycle (Internal)")
+          .executeTakeFirstOrThrow()
+      ).id;
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Milestone set")).toBe(
+        "That milestone set is for another pay frequency",
+      ),
+    );
+  });
+});
+
 describe("Add a legal entity's First pay group's Milestone set", () => {
   it("offers the sets of the kind its Belongs to makes it", async () => {
     await addMonthlySet("Theirs monthly", { kind: "external" });

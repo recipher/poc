@@ -33,7 +33,7 @@ export const entities: LocalApp = {
       "operations_teams.country": "Country",
       "operations_teams.created_by": "Author",
       "operations_teams.updated_by": "Author",
-      "milestone_sets.frequency": "PayFrequency",
+      "milestone_sets.frequency": "PayFrequency | null",
       "milestone_sets.kind": "MilestoneSetKind",
       "milestone_sets.created_by": "Author",
       "milestone_sets.updated_by": "Author",

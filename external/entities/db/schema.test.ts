@@ -485,6 +485,26 @@ describe("milestone_sets' names", () => {
     ).resolves.toBeDefined();
   });
 
+  it("clash within the Off-cycle pool and kind, ignoring case, Archived ones included", async () => {
+    await insertMilestoneSet({
+      name: "Bonus run",
+      frequency: null,
+      archived: true,
+    });
+
+    await expect(
+      insertMilestoneSet({ name: "BONUS run", frequency: null }),
+    ).rejects.toThrow(/milestone_sets_name_key/);
+  });
+
+  it("don't clash between the Off-cycle pool and a Pay frequency", async () => {
+    await insertMilestoneSet({ name: "Retention", frequency: null });
+
+    await expect(
+      insertMilestoneSet({ name: "Retention", frequency: "weekly" }),
+    ).resolves.toBeDefined();
+  });
+
   it("refuse any other Pay frequency or kind", async () => {
     await expect(insertMilestoneSet({ frequency: "daily" })).rejects.toThrow(
       /milestone_sets_frequency_check/,
@@ -500,6 +520,19 @@ describe("milestone_sets' defaults", () => {
     await expect(insertMilestoneSet({ isDefault: true })).rejects.toThrow(
       /milestone_sets_default_key/,
     );
+  });
+
+  it("are one per kind in the Off-cycle pool, as seeded", async () => {
+    await expect(
+      insertMilestoneSet({ frequency: null, isDefault: true }),
+    ).rejects.toThrow(/milestone_sets_default_key/);
+    await expect(
+      insertMilestoneSet({
+        frequency: null,
+        kind: "external",
+        isDefault: true,
+      }),
+    ).rejects.toThrow(/milestone_sets_default_key/);
   });
 
   it("aren't Archived", async () => {

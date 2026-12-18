@@ -155,12 +155,14 @@ describe("/milestones", () => {
       "Four-weekly (internal)",
       "Monthly (external)",
       "Monthly (internal)",
+      "Off-cycle (External)",
+      "Off-cycle (Internal)",
       "Semi-monthly (external)",
       "Semi-monthly (internal)",
       "Weekly (external)",
       "Weekly (internal)",
     ]);
-    const [alternative, , , , , , , monthly] = await rows();
+    const [alternative, , , , , , , monthly, , offCycle] = await rows();
     expect(alternative).toHaveTextContent(
       /^Alternative weeklyWeekly · Internal · Version 2$/,
     );
@@ -170,6 +172,23 @@ describe("/milestones", () => {
     expect(monthly).toHaveAttribute(
       "href",
       `/milestones/${await idOf("Monthly (internal)")}?size=20`,
+    );
+    expect(offCycle).toHaveTextContent(
+      /^Off-cycle \(Internal\)DefaultOff-cycle · Internal · Version 2$/,
+    );
+  });
+
+  it("filters to the Off-cycle milestone set pool, a group of its own", async () => {
+    await addMilestoneSet(owner, { name: "Bonus run", frequency: null });
+    renderAt("/milestones?kind=internal", data);
+
+    await pick("Pay frequency", "Off-cycle");
+
+    await waitFor(() =>
+      expect(location()).toBe("/milestones?frequency=off-cycle&kind=internal"),
+    );
+    await waitFor(async () =>
+      expect(await shownNames()).toEqual(["Bonus run", "Off-cycle (Internal)"]),
     );
   });
 
@@ -241,6 +260,7 @@ describe("/milestones", () => {
       "Four-weekly",
       "Semi-monthly",
       "Monthly",
+      "Off-cycle",
     ]);
   });
 
@@ -277,7 +297,7 @@ describe("/milestones", () => {
   });
 
   it("shows the last page for one past the end", async () => {
-    renderAt("/milestones?page=9&size=4", data);
+    renderAt("/milestones?page=9&size=5", data);
 
     expect(await within(await list()).findByText("Page 3 of 3")).toBeVisible();
     expect(await shownNames()).toEqual([
@@ -293,7 +313,7 @@ describe("/milestones", () => {
     const pager = within(await list()).getByRole("navigation", {
       name: "Pages",
     });
-    expect(within(pager).getByText("Page 2 of 6")).toBeVisible();
+    expect(within(pager).getByText("Page 2 of 7")).toBeVisible();
     expect(
       within(pager).getByRole("link", { name: "Previous page" }),
     ).toHaveAttribute("href", "/milestones?q=e&kind=external&size=1");
@@ -361,6 +381,22 @@ describe("/milestones/:id", () => {
     expect(
       highlighted.map((row) => row.querySelector("[data-name]")!.textContent),
     ).toEqual(["Monthly (internal)"]);
+  });
+
+  it("says an Off-cycle milestone set is for Off-cycles", async () => {
+    const id = await idOf("Off-cycle (External)");
+    renderAt(`/milestones/${id}`, data);
+
+    const page = await screen.findByRole("article");
+    const heading = within(page).getByRole("heading", {
+      level: 2,
+      name: "Off-cycle (External)",
+    });
+    expect(detailsOf(heading)).toEqual({
+      "Pay frequency": "Off-cycle",
+      Kind: "External",
+      "Latest version": "Version 2",
+    });
   });
 
   it("lists the latest version's Milestones in order, each with its role, Parties and gap in words", async () => {
@@ -494,6 +530,26 @@ describe("/milestones/:id/changes", () => {
       Milestones: "Pay date · Legal entity",
       Version: "Version 1",
     });
+  });
+
+  it("shows an Off-cycle default's Added Change with Off-cycle as its Pay frequency", async () => {
+    const id = await idOf("Off-cycle (Internal)");
+    renderAt(`/milestones/${id}/changes`, data);
+
+    const page = await screen.findByRole("article");
+    const changes = within(
+      await within(page).findByRole("list", { name: "Changes" }),
+    ).getAllByRole("listitem");
+    const added = changes.find((change) =>
+      /^Added\s*System/.test(change.textContent ?? ""),
+    )!;
+    expect(fieldsOf(added)).toEqual(
+      expect.objectContaining({
+        Name: "Off-cycle (Internal)",
+        "Pay frequency": "Off-cycle",
+        Kind: "Internal",
+      }),
+    );
   });
 
   it("lists its Changes newest first", async () => {

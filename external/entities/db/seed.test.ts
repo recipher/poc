@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 
 import { createEntitiesData } from "../app/data/legal-entities.server.ts";
 import { milestoneErrors } from "../app/lib/milestone-set-checks.ts";
-import { payDateMilestone } from "../app/lib/milestone-sets.ts";
+import { payDateMilestone, poolOf } from "../app/lib/milestone-sets.ts";
 import { removeAddedMilestoneSets } from "../app/test/milestone-sets.ts";
 import { seed } from "./seed.ts";
 import { seededAccounts } from "./seeded-accounts.ts";
@@ -1096,7 +1096,7 @@ describe("Entities' seeded Milestones", () => {
 
   afterEach(() => removeAddedMilestoneSets(owner));
 
-  /** The ten defaults, as the list gives them. */
+  /** The twelve defaults, the Off-cycle pool's two included, as the list gives them. */
   const defaults = async () =>
     (await data.searchMilestoneSets("", { size: 20 })).milestoneSets.filter(
       ({ isDefault }) => isDefault,
@@ -1113,10 +1113,10 @@ describe("Entities' seeded Milestones", () => {
       ).n,
     );
 
-  it("gives each of the ten defaults a version 2 by System, over the migration's version 1 of the Pay date alone", async () => {
+  it("gives each of the twelve defaults a version 2 by System, over the migration's version 1 of the Pay date alone", async () => {
     const sets = await defaults();
 
-    expect(sets).toHaveLength(10);
+    expect(sets).toHaveLength(12);
     for (const set of sets) {
       expect(set.latestVersion).toBe(2);
       const versions = await data.listMilestoneSetVersions(set.id);
@@ -1171,7 +1171,7 @@ describe("Entities' seeded Milestones", () => {
             days: String(milestone.days),
             role: milestone.role ?? "none",
           })),
-          frequency,
+          poolOf(frequency),
           kind,
         ),
       ).toEqual({});

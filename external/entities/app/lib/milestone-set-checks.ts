@@ -5,18 +5,17 @@ import {
   isMilestoneSetKind,
   isParty,
   milestoneSetKindNames,
+  milestoneSetPoolNames,
+  milestoneSetPoolOf,
+  mostGapDays,
   noParties,
+  offCycle,
   partyKinds,
   type MilestoneSetKind,
+  type MilestoneSetPool,
   type Parties,
 } from "./milestone-sets";
-import { oneOf, wholeNumberUpTo } from "./pay-group-checks";
-import {
-  payFrequencies,
-  payFrequencyNames,
-  payPeriodDays,
-  type PayFrequency,
-} from "./pay-groups";
+import { wholeNumberUpTo } from "./pay-group-checks";
 
 /** The most characters a Milestone set's name holds, once trimmed. */
 export const mostMilestoneSetNameCharacters = 100;
@@ -44,11 +43,14 @@ export const milestoneSetMessages = {
 } as const;
 
 /**
- * Why a Milestone's gap doesn't fit `frequency`: from 0, the same day as
- * its neighbour, to one Pay period's length.
+ * Why a Milestone's gap doesn't fit `pool`'s sets: from 0, the same day as
+ * its neighbour, to one Pay period's length, or to 31 days in an Off-cycle
+ * milestone set.
  */
-export function milestoneDaysMessage(frequency: PayFrequency) {
-  return `Enter 0 to ${payPeriodDays[frequency]} days: no more than one ${payFrequencyNames[frequency].toLowerCase()} pay period`;
+export function milestoneDaysMessage(pool: MilestoneSetPool) {
+  return pool === offCycle
+    ? `Enter 0 to ${mostGapDays[pool]} days: no more than ${mostGapDays[pool]} days for an off-cycle`
+    : `Enter 0 to ${mostGapDays[pool]} days: no more than one ${milestoneSetPoolNames[pool].toLowerCase()} pay period`;
 }
 
 /** Why a Milestone's name is refused: `holder`, before it, has it. */
@@ -61,14 +63,16 @@ export const milestoneSideMisplaced = (side: "before" | "after") =>
 
 /**
  * Why a Milestone set's name is refused: `holder` already has it among the
- * sets of its Pay frequency and kind, ignoring case.
+ * sets of its pool, a Pay frequency's or the Off-cycle one, and kind,
+ * ignoring case.
  */
 export function milestoneSetNameTaken(
   holder: { name: string; archived: boolean },
-  frequency: PayFrequency,
+  pool: MilestoneSetPool,
   kind: MilestoneSetKind,
 ) {
-  return `There’s already a ${payFrequencyNames[frequency].toLowerCase()} ${milestoneSetKindNames[kind].toLowerCase()} milestone set called ${holder.name}${holder.archived ? " (archived)" : ""}`;
+  const article = pool === offCycle ? "an" : "a";
+  return `There’s already ${article} ${milestoneSetPoolNames[pool].toLowerCase()} ${milestoneSetKindNames[kind].toLowerCase()} milestone set called ${holder.name}${holder.archived ? " (archived)" : ""}`;
 }
 
 /** A Milestone's fields on the form, each named for its row's key. */
@@ -149,19 +153,19 @@ export function milestoneSetFieldsOf(values: Record<string, string>) {
   ];
 }
 
-/** The most days any Pay frequency's gap may be. */
-const mostDays = Math.max(...Object.values(payPeriodDays));
+/** The most days any pool's gap may be. */
+const mostDays = Math.max(...Object.values(mostGapDays));
 
 /**
- * What's wrong with a set's Milestones, by field, for its Pay frequency
- * and kind, where they're known: each one's side, name, gap, role and
+ * What's wrong with a set's Milestones, by field, for its pool (its Pay
+ * frequency, or the Off-cycle pool) and kind, where they're known: each one's side, name, gap, role and
  * Parties, the names unique ignoring case, the Pay date's included, and
  * each role used once. The Pay date has no fields to be wrong. The
  * server's schema and the browser's check both ask this, so they agree.
  */
 export function milestoneErrors(
   milestones: readonly SubmittedMilestone[],
-  frequency: PayFrequency | undefined,
+  pool: MilestoneSetPool | undefined,
   kind: MilestoneSetKind | undefined,
 ): Record<string, string> {
   const errors: Record<string, string> = {};
@@ -192,12 +196,9 @@ export function milestoneErrors(
       errors[field("name")] = milestoneNameTaken(holder);
     } else names.set(name.toLowerCase(), name);
 
-    if (frequency) {
-      if (
-        wholeNumberUpTo(milestone.days, payPeriodDays[frequency], 0) ===
-        undefined
-      ) {
-        errors[field("days")] = milestoneDaysMessage(frequency);
+    if (pool) {
+      if (wholeNumberUpTo(milestone.days, mostGapDays[pool], 0) === undefined) {
+        errors[field("days")] = milestoneDaysMessage(pool);
       }
     } else if (wholeNumberUpTo(milestone.days, mostDays, 0) === undefined) {
       errors[field("days")] = messages.days;
@@ -234,12 +235,12 @@ export function checkMilestoneSet(
   else if (name.length > mostMilestoneSetNameCharacters) {
     errors.milestoneSetName = messages.shorterName;
   }
-  const frequency = oneOf(payFrequencies, values.frequency);
-  if (!frequency) errors.frequency = messages.frequency;
+  const pool = milestoneSetPoolOf(values.frequency);
+  if (!pool) errors.frequency = messages.frequency;
   const kind = isMilestoneSetKind(values.kind) ? values.kind : undefined;
   if (!kind) errors.kind = messages.kind;
   return {
     ...errors,
-    ...milestoneErrors(submittedMilestones(values), frequency, kind),
+    ...milestoneErrors(submittedMilestones(values), pool, kind),
   };
 }

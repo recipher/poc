@@ -190,6 +190,24 @@ describe("a Pay group's newly named Milestone set", () => {
     ]);
   });
 
+  it("is refused on Add and Edit when it's an Off-cycle milestone set, as the pools never cross", async () => {
+    const { id, monthly } = await addLegalEntity("Pools Ltd");
+    const offCycle = await addMilestoneSet(owner, {
+      name: "A bonus run",
+      frequency: null,
+    });
+
+    expect(
+      await data.addPayGroup(id, { ...weekly, milestoneSetId: offCycle }),
+    ).toEqual({ ok: false, failure: "milestoneSetOtherFrequency" });
+    expect(
+      await data.editPayGroup(id, monthly, {
+        ...monthlyPayGroup,
+        milestoneSetId: offCycle,
+      }),
+    ).toEqual({ ok: false, failure: "milestoneSetOtherFrequency" });
+  });
+
   it("is refused for a Legal Entity's first Pay group, adding nothing", async () => {
     const internal = await addMilestoneSet(owner, {
       name: "An internal monthly",
@@ -330,7 +348,7 @@ describe("a Pay group's Changes", () => {
 });
 
 describe("listMilestoneSetChoices", () => {
-  it("gives the open sets, of a kind if given, and any kept, by name", async () => {
+  it("gives the open sets with a Pay frequency, of a kind if given, and any kept, by name", async () => {
     const archived = await addMilestoneSet(owner, {
       name: "Aardvark weekly",
       archived: true,

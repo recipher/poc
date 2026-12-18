@@ -141,7 +141,7 @@ export interface MilestoneSets {
   archived: Generated<boolean>;
   createdAt: Generated<Timestamp>;
   createdBy: Author;
-  frequency: PayFrequency;
+  frequency: PayFrequency | null;
   id: string;
   isDefault: Generated<boolean>;
   kind: MilestoneSetKind;
