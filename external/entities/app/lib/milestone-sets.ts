@@ -1,6 +1,11 @@
 import type { Author } from "@poc/db";
 
-import type { PayFrequency } from "./pay-groups";
+import {
+  payFrequencies,
+  payFrequencyNames,
+  payPeriodDays,
+  type PayFrequency,
+} from "./pay-groups";
 
 /**
  * A Milestone set's kinds: an Internal milestone set, for the Pay groups of
@@ -19,6 +24,54 @@ export const milestoneSetKindNames: Record<MilestoneSetKind, string> = {
 /** Whether `value` is a Milestone set's kind. */
 export const isMilestoneSetKind = (value: unknown): value is MilestoneSetKind =>
   milestoneSetKinds.includes(value as MilestoneSetKind);
+
+/**
+ * The Off-cycle milestone set pool as a link or a form names it: the
+ * Milestone sets with no Pay frequency, for Off-cycles only, which a
+ * Milestone set's `frequency` holds as `null`.
+ */
+export const offCycle = "off-cycle";
+
+/**
+ * A pool of Milestone sets: a Pay frequency's, for Cycles, or the
+ * Off-cycle milestone set pool. Each has its own names and its own
+ * default of each kind, and the pools never cross.
+ */
+export type MilestoneSetPool = PayFrequency | typeof offCycle;
+
+/** The pools, in the order the screens offer them: the Off-cycle pool last. */
+export const milestoneSetPools = [
+  ...payFrequencies,
+  offCycle,
+] as const satisfies readonly MilestoneSetPool[];
+
+/** Each pool as the screens say it. */
+export const milestoneSetPoolNames: Record<MilestoneSetPool, string> = {
+  ...payFrequencyNames,
+  [offCycle]: "Off-cycle",
+};
+
+/** `value` as a pool, or `undefined` for anything else. */
+export const milestoneSetPoolOf = (value: unknown) =>
+  milestoneSetPools.find((pool) => pool === value);
+
+/** The pool of a set whose Pay frequency is `frequency`, or none. */
+export const poolOf = (frequency: PayFrequency | null): MilestoneSetPool =>
+  frequency ?? offCycle;
+
+/** The Pay frequency a set of `pool` has: none for the Off-cycle pool. */
+export const frequencyOfPool = (pool: MilestoneSetPool): PayFrequency | null =>
+  pool === offCycle ? null : pool;
+
+/**
+ * The most calendar days a Milestone of `pool`'s sets may be from its
+ * neighbour: one Pay period of its frequency, or 31 for an Off-cycle
+ * milestone set.
+ */
+export const mostGapDays: Record<MilestoneSetPool, number> = {
+  ...payPeriodDays,
+  [offCycle]: 31,
+};
 
 /**
  * Where a Milestone sits: before the Pay date, the Pay date itself, or
@@ -124,14 +177,15 @@ export const payDateMilestone: Milestone = {
 };
 
 /**
- * A Milestone set as the list shows it: its name, Pay frequency, kind,
+ * A Milestone set as the list shows it: its name, Pay frequency, `null`
+ * for an Off-cycle milestone set, kind,
  * whether it's its frequency and kind's default, whether it's Archived, and
  * its latest Milestone set version's number.
  */
 export interface MilestoneSet {
   id: string;
   name: string;
-  frequency: PayFrequency;
+  frequency: PayFrequency | null;
   kind: MilestoneSetKind;
   isDefault: boolean;
   archived: boolean;

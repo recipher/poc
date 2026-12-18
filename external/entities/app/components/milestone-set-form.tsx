@@ -61,19 +61,18 @@ import {
   milestoneRoles,
   milestoneSetKindNames,
   milestoneSetKinds,
+  milestoneSetPoolNames,
+  milestoneSetPoolOf,
+  milestoneSetPools,
+  mostGapDays,
   partyKinds,
   partyNames,
   payDateMilestone,
+  poolOf,
   type MilestoneSetKind,
+  type MilestoneSetPool,
   type MilestoneSetWithVersion,
 } from "../lib/milestone-sets";
-import { oneOf } from "../lib/pay-group-checks";
-import {
-  payFrequencies,
-  payFrequencyNames,
-  payPeriodDays,
-  type PayFrequency,
-} from "../lib/pay-groups";
 import { noSuggestions } from "./no-suggestions";
 
 /** What the action returns for a form that didn't validate. */
@@ -86,8 +85,11 @@ type MilestoneSetFormProps = {
   title: string;
   /** The set to edit, filled in, its frequency and kind fixed; none to add one. */
   milestoneSet?: MilestoneSetWithVersion;
-  /** The Pay frequency and kind to start with, for a new one, if any. */
-  initial?: { frequency?: PayFrequency; kind?: MilestoneSetKind };
+  /**
+   * The pool, a Pay frequency or the Off-cycle pool, and kind to start
+   * with, for a new one, if any.
+   */
+  initial?: { frequency?: MilestoneSetPool; kind?: MilestoneSetKind };
   /** The last submission's errors and input, if it didn't validate. */
   invalid?: MilestoneSetFormErrors;
   cancelTo: To;
@@ -134,9 +136,13 @@ export function MilestoneSetForm({
           milestoneSet?.version.milestones ?? [payDateMilestone],
         ),
   );
+  // The set's pool, as the form names it: a Pay frequency, or Off-cycle.
   const [frequency, setFrequency] = useState(
-    milestoneSet?.frequency ??
-      (values ? oneOf(payFrequencies, values.frequency) : initial?.frequency),
+    milestoneSet
+      ? poolOf(milestoneSet.frequency)
+      : values
+        ? milestoneSetPoolOf(values.frequency)
+        : initial?.frequency,
   );
   const [kind, setKind] = useState(
     milestoneSet?.kind ??
@@ -232,7 +238,7 @@ export function MilestoneSetForm({
         </FormField>
         {milestoneSet ? (
           <FixedFrequencyAndKind
-            frequency={milestoneSet.frequency}
+            frequency={poolOf(milestoneSet.frequency)}
             kind={milestoneSet.kind}
           />
         ) : (
@@ -243,16 +249,17 @@ export function MilestoneSetForm({
                   name="frequency"
                   value={frequency ?? ""}
                   onValueChange={(chosen) =>
-                    setFrequency(oneOf(payFrequencies, chosen))
+                    setFrequency(milestoneSetPoolOf(chosen))
                   }
                 >
                   <SelectTrigger {...control} className="w-full sm:w-56">
                     <SelectValue placeholder="Choose a pay frequency" />
                   </SelectTrigger>
                   <SelectContent>
-                    {payFrequencies.map((each) => (
+                    {/* Each Pay frequency, then the Off-cycle pool. */}
+                    {milestoneSetPools.map((each) => (
                       <SelectItem key={each} value={each}>
-                        {payFrequencyNames[each]}
+                        {milestoneSetPoolNames[each]}
                       </SelectItem>
                     ))}
                   </SelectContent>
@@ -398,21 +405,21 @@ function useSortableRow(row: MilestoneRow) {
 const milestoneButtonId = (key: string) => `milestone-${key}`;
 
 /**
- * An added set's Pay frequency and kind, read-only, as they never change,
- * submitted for the browser's check, which needs them.
+ * An added set's Pay frequency, or Off-cycle, and kind, read-only, as they
+ * never change, submitted for the browser's check, which needs them.
  */
 function FixedFrequencyAndKind({
   frequency,
   kind,
 }: {
-  frequency: PayFrequency;
+  frequency: MilestoneSetPool;
   kind: MilestoneSetKind;
 }) {
   return (
     <div className="flex flex-col gap-1.5">
       <dl className="grid grid-cols-[max-content_1fr] gap-x-6 gap-y-2 text-sm">
         <dt className="font-medium">Pay frequency</dt>
-        <dd>{payFrequencyNames[frequency]}</dd>
+        <dd>{milestoneSetPoolNames[frequency]}</dd>
         <dt className="font-medium">Kind</dt>
         <dd>{milestoneSetKindNames[kind]}</dd>
       </dl>
@@ -550,7 +557,7 @@ function MilestoneRowFields({
 }: {
   row: MilestoneRow;
   field: FieldOf;
-  frequency: PayFrequency | undefined;
+  frequency: MilestoneSetPool | undefined;
   external: boolean;
   first: boolean;
   last: boolean;
@@ -617,7 +624,7 @@ function MilestoneRowFields({
       <FormField
         {...fieldOf("days")}
         label="Days"
-        hint={frequency && `0 to ${payPeriodDays[frequency]}`}
+        hint={frequency && `0 to ${mostGapDays[frequency]}`}
       >
         {(control) => (
           <Input

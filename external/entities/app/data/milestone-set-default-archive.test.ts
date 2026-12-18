@@ -33,15 +33,18 @@ async function idOf(name: string) {
   return id;
 }
 
-/** The names of the defaults of `frequency` and `kind`. */
+/**
+ * The names of the defaults of `frequency` (`null` for the Off-cycle
+ * pool) and `kind`.
+ */
 async function defaultsOf(
-  frequency: "monthly" | "weekly",
+  frequency: "monthly" | "weekly" | null,
   kind: "internal" | "external",
 ) {
   const rows = await owner
     .selectFrom("milestoneSets")
     .select("name")
-    .where("frequency", "=", frequency)
+    .where("frequency", frequency === null ? "is" : "=", frequency)
     .where("kind", "=", kind)
     .where("isDefault", "=", true)
     .execute();
@@ -110,6 +113,27 @@ describe("makeMilestoneSetDefault", () => {
     const defaults = await defaultsOf("weekly", "internal");
     expect(defaults).toHaveLength(1);
     expect(["First", "Second"]).toContain(defaults[0]);
+  });
+
+  it("makes an Off-cycle milestone set its kind's default in the Off-cycle pool, and no Pay frequency's", async () => {
+    const id = await addMilestoneSet(owner, {
+      name: "Bonus run",
+      frequency: null,
+      kind: "internal",
+    });
+
+    expect(await data.makeMilestoneSetDefault(id)).toEqual({
+      ok: true,
+      value: expect.objectContaining({ id, isDefault: true }),
+    });
+
+    expect(await defaultsOf(null, "internal")).toEqual(["Bonus run"]);
+    expect(await defaultsOf(null, "external")).toEqual([
+      "Off-cycle (external)",
+    ]);
+    expect(await defaultsOf("weekly", "internal")).toEqual([
+      "Weekly (internal)",
+    ]);
   });
 
   it("writes nothing for the default already", async () => {

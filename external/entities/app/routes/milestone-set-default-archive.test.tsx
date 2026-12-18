@@ -210,6 +210,32 @@ describe("making a Milestone set the default", () => {
     expect(fields).toEqual({ Default: "No → Yes" });
   });
 
+  it("makes an Off-cycle milestone set its kind's default within the Off-cycle pool", async () => {
+    const id = await addMilestoneSet(owner, {
+      name: "Bonus run",
+      frequency: null,
+      kind: "internal",
+    });
+    renderAt(`/milestones/${id}?frequency=off-cycle&kind=internal`, data);
+    expect(await listed()).toEqual([
+      "Bonus run",
+      "Off-cycle (internal) (default)",
+    ]);
+
+    fireEvent.click(
+      within(await header("Bonus run")).getByRole("button", {
+        name: "Make default",
+      }),
+    );
+
+    await waitFor(async () =>
+      expect(await listed()).toEqual([
+        "Bonus run (default)",
+        "Off-cycle (internal)",
+      ]),
+    );
+  });
+
   it("refuses a set Archived meanwhile, saying why, and shows it as it is", async () => {
     const id = await addSpare();
     renderAt(`/milestones/${id}`, data);

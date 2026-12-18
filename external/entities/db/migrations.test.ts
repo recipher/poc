@@ -167,6 +167,7 @@ describe("the default Milestone sets", () => {
       .selectFrom("milestoneSets")
       .selectAll()
       .where("isDefault", "=", true)
+      .where("frequency", "is not", null)
       .orderBy("name")
       .execute();
 
@@ -327,6 +328,115 @@ describe("the default Milestone sets", () => {
           .filter(({ frequency }) => frequency === "quarterly")
           .map(({ name }) => name),
       ).toEqual(["Quarterly (external)", "Quarterly (internal)"]);
+    });
+  });
+});
+
+describe("the default Off-cycle milestone sets", () => {
+  const seedOffCycle = migrations["2026121223_seed_off_cycle_milestone_sets"]!;
+  const payDate = {
+    name: "Pay date",
+    side: "pay-date",
+    days: 0,
+    role: null,
+    legalEntity: true,
+    account: false,
+    payrollProvider: false,
+    operationsTeam: false,
+  };
+
+  const defaults = (db: Kysely<DB>) =>
+    db
+      .selectFrom("milestoneSets")
+      .selectAll()
+      .where("isDefault", "=", true)
+      .where("frequency", "is", null)
+      .orderBy("name")
+      .execute();
+
+  it("are two, Internal and External, each named for its kind, by System", async () => {
+    const sets = await defaults(owner);
+
+    expect(
+      sets.map(({ name, frequency, kind }) => [name, frequency, kind]),
+    ).toEqual([
+      ["Off-cycle (external)", null, "external"],
+      ["Off-cycle (internal)", null, "internal"],
+    ]);
+    for (const set of sets) {
+      expect(set).toEqual(
+        expect.objectContaining({
+          id: expect.stringMatching(/^[0-9A-HJKMNP-TV-Z]{26}$/),
+          archived: false,
+          createdBy: SYSTEM,
+          updatedBy: SYSTEM,
+        }),
+      );
+    }
+  });
+
+  it("each have version 1, made by System, holding the Pay date alone", async () => {
+    for (const set of await defaults(owner)) {
+      const versions = await owner
+        .selectFrom("milestoneSetVersions")
+        .selectAll()
+        .where("milestoneSetId", "=", set.id)
+        .where("number", "=", 1)
+        .execute();
+      expect(versions).toEqual([
+        expect.objectContaining({ madeBy: SYSTEM, revertedFrom: null }),
+      ]);
+      expect(
+        await owner
+          .selectFrom("milestones")
+          .select([
+            "name",
+            "side",
+            "days",
+            "role",
+            "legalEntity",
+            "account",
+            "payrollProvider",
+            "operationsTeam",
+          ])
+          .where("versionId", "=", versions[0]!.id)
+          .execute(),
+      ).toEqual([payDate]);
+    }
+  });
+
+  it("each have an Added Change by System, record kind milestone-set, naming version 1", async () => {
+    const [set] = await defaults(owner);
+
+    const { changes } = await readHistory(owner, {
+      record: "milestone-set",
+      id: set!.id,
+    });
+    expect(changes.filter(({ kind }) => kind === "added")).toEqual([
+      expect.objectContaining({
+        version: 1,
+        by: SYSTEM,
+        before: null,
+        after: {
+          name: "Off-cycle (external)",
+          frequency: null,
+          kind: "external",
+          default: true,
+          archived: false,
+          milestones: [payDate],
+          milestoneSetVersion: 1,
+        },
+      }),
+    ]);
+  });
+
+  it("are added for a kind only when the pool has no default of it", async () => {
+    await rolledBack(async (trx) => {
+      const before = await defaults(trx);
+
+      await seedOffCycle.up(trx);
+
+      expect(await defaults(trx)).toEqual(before);
     });
   });
 });

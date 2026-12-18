@@ -401,6 +401,31 @@ describe("reverting a Milestone set", () => {
     expect(location()).toBe(`/milestones/${id}/versions/1`);
   });
 
+  it("refuses an Off-cycle version with a gap over 31 days, saying why", async () => {
+    // A gap of 40 days, more than the Off-cycle pool allows, as no edit
+    // could make it now.
+    const id = await addMilestoneSet(owner, {
+      name: "Stale bonus",
+      frequency: null,
+      milestones: [milestone("Funding", { days: 40 }), payDateMilestone],
+    });
+    await data.saveMilestoneSet(id, {
+      name: "Stale bonus",
+      milestones: [payDateMilestone],
+    });
+    renderAt(`/milestones/${id}/versions/1`, data);
+    await header("Stale bonus");
+
+    await revert();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Couldn’t revert Stale bonus to version 1: Funding: Enter 0 to 31 days: no more than 31 days for an off-cycle",
+    );
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(await data.listMilestoneSetVersions(id)).toHaveLength(2);
+    expect(location()).toBe(`/milestones/${id}/versions/1`);
+  });
+
   it("refuses a set Archived meanwhile, saying why, and shows its page", async () => {
     const id = await addBusy();
     renderAt(`/milestones/${id}/versions/1`, data);

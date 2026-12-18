@@ -11,6 +11,7 @@ import {
   milestoneSetInput,
 } from "../data/milestone-set-input.server";
 import { milestoneSetNameTaken } from "../lib/milestone-set-checks";
+import { poolOf } from "../lib/milestone-sets";
 import {
   milestoneSetListSearchOf,
   milestoneSetPageOf,
@@ -20,7 +21,10 @@ import { invalidIn, toastSubmission } from "../lib/submission-toast";
 
 import type { Route } from "./+types/milestone-set-new";
 
-/** The Pay frequency and kind to start with: the list's filters', if set. */
+/**
+ * The pool (a Pay frequency, or Off-cycle) and kind to start with: the
+ * list's filters', if set.
+ */
 export async function loader({ url, context }: Route.LoaderArgs) {
   await requireAdministrator(context);
   const { frequency, kind } = milestoneSetListSearchOf(url.search);
@@ -53,7 +57,7 @@ export async function action({ request, url, context }: Route.ActionArgs) {
     return invalid({
       milestoneSetName: milestoneSetNameTaken(
         added.holder,
-        parsed.data.frequency,
+        poolOf(parsed.data.frequency),
         parsed.data.kind,
       ),
     });

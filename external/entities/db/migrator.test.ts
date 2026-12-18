@@ -35,7 +35,7 @@ beforeAll(async () => {
 describe("Entities' migrator", () => {
   it("migrates Entities' database, returning the latest migration's name", async () => {
     expect(await handler()).toEqual({
-      migration: "2026121222_seed_more_default_milestone_sets",
+      migration: "2026121223_seed_off_cycle_milestone_sets",
     });
   });
 

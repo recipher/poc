@@ -14,9 +14,13 @@ import { refuseNewChoice } from "./writes.server.ts";
 
 /**
  * A Milestone set as the Pay group form offers it and the Pay groups tab
- * names it: no version.
+ * names it: no version, and a Pay frequency, as a Pay group never names an
+ * Off-cycle milestone set.
  */
-export type MilestoneSetChoice = Omit<MilestoneSet, "latestVersion">;
+export type MilestoneSetChoice = Omit<
+  MilestoneSet,
+  "latestVersion" | "frequency"
+> & { frequency: PayFrequency };
 
 /** A Pay group, with its Legal Entity, as a Milestone set's Used by lists it. */
 export interface MilestoneSetPayGroup {
@@ -65,7 +69,8 @@ export interface PayGroupMilestoneSetData {
   /**
    * The Milestone sets a Pay group may choose from, by name, ignoring case,
    * then id: the open ones, of `kind` if given, and any of `keep`,
-   * Archived or not, such as a Pay group's own.
+   * Archived or not, such as a Pay group's own. Only sets with a Pay
+   * frequency: the Off-cycle pool's are never a Pay group's.
    */
   listMilestoneSetChoices(options?: {
     kind?: MilestoneSetKind;
@@ -168,6 +173,8 @@ export function createPayGroupMilestoneSetData(
       return db
         .selectFrom("milestoneSets")
         .select(["id", "name", "frequency", "kind", "isDefault", "archived"])
+        .where("frequency", "is not", null)
+        .$narrowType<{ frequency: PayFrequency }>()
         .where((eb) =>
           eb.or([
             eb.and([

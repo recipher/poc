@@ -31,7 +31,8 @@ export async function addMilestoneSet(
     milestones = [payDateMilestone],
   }: {
     name: string;
-    frequency?: PayFrequency;
+    /** `null` for an Off-cycle milestone set. */
+    frequency?: PayFrequency | null;
     kind?: MilestoneSetKind;
     archived?: boolean;
     versions?: number;
@@ -71,10 +72,18 @@ export async function addMilestoneSet(
   return id;
 }
 
-/** The seeded defaults' names, such as "Monthly (internal)". */
-const defaultNames = payFrequencies.flatMap((frequency) =>
-  milestoneSetKinds.map((kind) => `${payFrequencyNames[frequency]} (${kind})`),
-);
+/**
+ * The seeded defaults' names, such as "Monthly (internal)", and the
+ * Off-cycle pool's, "Off-cycle (internal)".
+ */
+const defaultNames = [
+  ...payFrequencies.flatMap((frequency) =>
+    milestoneSetKinds.map(
+      (kind) => `${payFrequencyNames[frequency]} (${kind})`,
+    ),
+  ),
+  ...milestoneSetKinds.map((kind) => `Off-cycle (${kind})`),
+];
 /** The seeded sets' names: the defaults' and the one beyond them. */
 const seededNames = [...defaultNames, seededMilestoneSet.name];
 

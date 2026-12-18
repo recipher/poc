@@ -7,14 +7,16 @@ import {
 
 import {
   milestoneSetKindNames,
+  milestoneSetPoolNames,
+  poolOf,
   type MilestoneSet,
 } from "../lib/milestone-sets";
-import { payFrequencyNames } from "../lib/pay-groups";
 
 /**
  * A Milestone set's header, on its page and on a version's: its name, its
  * Default and Archived badges and any `badges` after them, its `actions`,
- * and its Pay frequency and kind before any other `details`.
+ * and its Pay frequency, Off-cycle for an Off-cycle milestone set, and
+ * kind before any other `details`.
  */
 export function MilestoneSetHeader({
   milestoneSet,
@@ -44,7 +46,7 @@ export function MilestoneSetHeader({
       details={[
         {
           label: "Pay frequency",
-          value: payFrequencyNames[milestoneSet.frequency],
+          value: milestoneSetPoolNames[poolOf(milestoneSet.frequency)],
         },
         { label: "Kind", value: milestoneSetKindNames[milestoneSet.kind] },
         ...details,
