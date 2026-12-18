@@ -1,8 +1,8 @@
 import { defineTool, listSize, note, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
-import { dayNumber, isIsoDate } from "../lib/days.ts";
 import type { TimeToolContext } from "./context.server.ts";
+import { daysAsked, inOrderAndFew } from "./dates.ts";
 import {
   leaveOnly,
   leaveOnlyRule,
@@ -10,12 +10,6 @@ import {
   teamLeaveOf,
   teamOf,
 } from "./team.ts";
-
-/** The most days one call may ask about: a year of them. */
-const mostDays = 366;
-
-const date = (what: string) =>
-  z.string().refine(isIsoDate, "Not a YYYY-MM-DD date.").describe(what);
 
 /**
  * Who's on Leave between two dates among the User's Team (`teamOf`), from
@@ -33,22 +27,17 @@ export const findTeamLeave = defineTool({
     "It never includes the User's own Leave, and refuses a User who is nobody's Approver.",
   ].join(" "),
   kind: "reads",
-  input: z
-    .object({
-      from: date("The first day, as YYYY-MM-DD."),
-      to: date(`The last day, as YYYY-MM-DD: at most ${mostDays} days in all.`),
+  input: inOrderAndFew(
+    z.object({
+      ...daysAsked,
       page: z
         .number()
         .int()
         .min(1)
         .optional()
         .describe("The page of Leave, from 1."),
-    })
-    .refine(({ from, to }) => from <= to, "`to` is before `from`.")
-    .refine(
-      ({ from, to }) => dayNumber(to) - dayNumber(from) < mostDays,
-      `That's more than ${mostDays} days: ask for fewer.`,
-    ),
+    }),
+  ),
   output: z.object({
     note,
     total: z.number(),

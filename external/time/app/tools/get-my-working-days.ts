@@ -1,20 +1,12 @@
 import { defineTool, listSize, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
-import {
-  addDays,
-  dayNumber,
-  isIsoDate,
-  partsOf,
-  weekdayShortText,
-} from "../lib/days.ts";
+import { addDays, partsOf, weekdayShortText } from "../lib/days.ts";
 import { heldOn, outsideEmployment, standingStates } from "../lib/time-off.ts";
 import { dayOf, workingCalendarOf } from "../lib/working-days.ts";
 import type { TimeToolContext } from "./context.server.ts";
+import { daysAsked, inOrderAndFew } from "./dates.ts";
 import { noWorkerOfTheirOwn, ownWorkerOf } from "./own-worker.ts";
-
-/** The most days one call may ask about: a year of them. */
-const mostDays = 366;
 
 /** What a day is for the User, the first that fits. */
 const kinds = [
@@ -24,9 +16,6 @@ const kinds = [
   "closure",
   "not_working_day",
 ] as const;
-
-const date = (what: string) =>
-  z.string().refine(isIsoDate, "Not a YYYY-MM-DD date.").describe(what);
 
 /**
  * Each day between two dates as the User's own calendar in My time off
@@ -46,22 +35,17 @@ export const getMyWorkingDays = defineTool({
   ].join(" "),
   kind: "reads",
   carriesHolidays: true,
-  input: z
-    .object({
-      from: date("The first day, as YYYY-MM-DD."),
-      to: date(`The last day, as YYYY-MM-DD: at most ${mostDays} days in all.`),
+  input: inOrderAndFew(
+    z.object({
+      ...daysAsked,
       page: z
         .number()
         .int()
         .min(1)
         .optional()
         .describe("The page of days, from 1."),
-    })
-    .refine(({ from, to }) => from <= to, "`to` is before `from`.")
-    .refine(
-      ({ from, to }) => dayNumber(to) - dayNumber(from) < mostDays,
-      `That's more than ${mostDays} days: ask for fewer.`,
-    ),
+    }),
+  ),
   output: z.object({
     total: z.number(),
     page: z.number(),
