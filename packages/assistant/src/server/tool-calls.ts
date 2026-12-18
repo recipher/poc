@@ -66,7 +66,8 @@ export interface ReplyApps {
   silent: Map<string, NotAnswered>;
   /**
    * The Apps left out of the reply, with no known list of Tools, and why:
-   * a call to one counts as the App not answering.
+   * a call to one counts as the App not answering, or, for one that
+   * refused the User its list, as the User having no access to it.
    */
   leftOut: ReadonlyMap<string, NotAnswered>;
 }
@@ -75,9 +76,11 @@ export interface ReplyApps {
 export function replyApps({
   leftOut,
   inMaintenance = [],
+  noAccess = [],
 }: {
   leftOut: string[];
   inMaintenance?: string[];
+  noAccess?: string[];
 }): ReplyApps {
   return {
     answered: new Set(),
@@ -85,9 +88,11 @@ export function replyApps({
     leftOut: new Map(
       leftOut.map((app): [string, NotAnswered] => [
         app,
-        inMaintenance.includes(app)
-          ? { kind: "maintenance" }
-          : { kind: "unavailable", why: "network" },
+        noAccess.includes(app)
+          ? { kind: "not-permitted" }
+          : inMaintenance.includes(app)
+            ? { kind: "maintenance" }
+            : { kind: "unavailable", why: "network" },
       ]),
     ),
   };
@@ -112,6 +117,15 @@ export function unansweredOf({ silent }: ReplyApps): UnansweredApp[] {
 export function leftOutLine(app: string): string {
   const name = appLabel(app);
   return `[${name}${name.endsWith("s") ? "'" : "'s"} tools aren't available just now]`;
+}
+
+/**
+ * The line that tells the model, beside the Location, that the User has no
+ * access to an App, in the sentence a call to it is answered with: "[The
+ * User doesn't have access to Time.]".
+ */
+export function noAccessLine(app: string): string {
+  return `[${sentenceFor(app, { kind: "not-permitted" })}]`;
 }
 
 /** What became of one tool call of a reply. */

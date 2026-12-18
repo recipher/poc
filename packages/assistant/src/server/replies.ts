@@ -49,6 +49,7 @@ import {
   leftOutLine,
   logCall,
   type LogLevel,
+  noAccessLine,
   notOffered,
   pastCap,
   replyApps,
@@ -471,13 +472,18 @@ export function repliesAction({
         // first model call's estimate.
         const unread = unreadTurnsOf(messages, replay);
         if (unread.length > 0) sent = JSON.stringify(unread);
-        // Beside the Location: the Apps whose Tools aren't on offer.
+        // Beside the Location: the Apps the User has no access to, and
+        // the others whose Tools aren't on offer.
         const asking = turns.at(-1);
-        if (asking?.role === "user" && gathered.leftOut.length > 0) {
-          asking.text = [
-            ...gathered.leftOut.map(leftOutLine),
-            asking.text,
-          ].join("\n");
+        const noAccess = gathered.noAccess ?? [];
+        const beside = [
+          ...noAccess.map(noAccessLine),
+          ...gathered.leftOut
+            .filter((app) => !noAccess.includes(app))
+            .map(leftOutLine),
+        ];
+        if (asking?.role === "user" && beside.length > 0) {
+          asking.text = [...beside, asking.text].join("\n");
         }
         // One model call a turn, until one asks for no Tool.
         for (let turn = 0; ; turn++) {

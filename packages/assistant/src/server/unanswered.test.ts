@@ -114,15 +114,17 @@ function setUp({
   steps,
   toolCallWaitMs,
   listWaitMs,
+  now = () => start,
 }: {
   steps?: FakeStep[];
   toolCallWaitMs?: number;
   listWaitMs?: number;
+  now?: () => Date;
 } = {}) {
   const model = fakeModel(steps && { reply: steps });
   const client = fakeAppTools({ worker: workerApp, account: accountApp });
   const logged: Logged[] = [];
-  const options = { store, limits: defaultLimits, now: () => start, shellUrl };
+  const options = { store, limits: defaultLimits, now, shellUrl };
   const action = repliesAction({
     ...options,
     model,
@@ -492,6 +494,88 @@ describe("an App with no known list of Tools", () => {
       });
     },
   );
+});
+
+describe("an App the User has no access to, refusing them its list of Tools", () => {
+  const noAccess: NotAnswered = { kind: "not-permitted" };
+  const told = "The User doesn't have access to Account.";
+
+  it("is said so to the model beside the Location, never as not available, when no list of its Tools is known", async () => {
+    const { ask, client, model, toldBefore } = setUp({
+      steps: [[findAccounts], "You don't have access to Account."],
+    });
+    client.answer("account", noAccess);
+
+    const { reply, toolCalls } = await ask("How many Accounts?");
+
+    expect(model.requests[0].turns).toEqual([
+      {
+        role: "user",
+        text: `[${told}]\n[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHow many Accounts?`,
+      },
+    ]);
+    // Asked for one of its Tools anyway, the model is told the same.
+    expect(toldBefore(1)).toEqual([{ error: told }]);
+    expect(client.calls).toEqual([]);
+    expect(toolCalls).toEqual([]);
+    // Plainly complete: the App answered, the User just has no access.
+    expect(reply.endReason).toBe("complete");
+    expect(reply).not.toHaveProperty("unanswered");
+  });
+
+  it("leaves the list every User shares as it was: the next User with access is offered the App's Tools", async () => {
+    const { ask, client, model } = setUp({ steps: ["Hello."] });
+    client.answer("account", noAccess);
+    await ask("Hello");
+    expect(model.requests[0].tools?.map(({ name }) => name)).toEqual([
+      "worker_find_workers",
+      "worker_get_worker",
+    ]);
+
+    client.answer("account");
+    await ask("Hello");
+
+    expect(model.requests[1].tools?.map(({ name }) => name)).toEqual([
+      "worker_find_workers",
+      "worker_get_worker",
+      "account_find_accounts",
+    ]);
+    expect(model.requests[1].turns[0].text).not.toContain("Account");
+  });
+
+  it("is said so beside the Location when another User's list is known too, its Tools still offered and each call refused by the App", async () => {
+    let at = start;
+    const { ask, client, model, toldBefore } = setUp({
+      steps: [[findAccounts], "You don't have access to Account."],
+      now: () => at,
+    });
+    // Someone with access is listed Account's Tools, which are then kept.
+    await ask("How many Accounts?");
+    at = new Date(start.getTime() + 6 * 60 * 1000);
+    client.answer("account", noAccess);
+
+    const { reply } = await ask("How many Accounts?");
+
+    const request = model.requests[2];
+    expect(request.turns[0].text).toBe(
+      `[${told}]\n[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHow many Accounts?`,
+    );
+    expect(request.tools?.map(({ name }) => name)).toContain(
+      "account_find_accounts",
+    );
+    expect(toldBefore(3)).toEqual([{ error: told }]);
+    expect(client.calls.map(({ app }) => app)).toEqual(["account", "account"]);
+    expect(reply.endReason).toBe("complete");
+    expect(reply).not.toHaveProperty("unanswered");
+
+    // The list is still the one known: a User with access is offered it.
+    client.answer("account");
+    await ask("How many Accounts?");
+    expect(model.requests[4].tools?.map(({ name }) => name)).toContain(
+      "account_find_accounts",
+    );
+    expect(model.requests[4].turns[0].text).not.toContain("access");
+  });
 });
 
 describe("an App that refuses the credential", () => {

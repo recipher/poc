@@ -30,6 +30,11 @@ export interface GatheredTools {
   leftOut: string[];
   /** Those of `leftOut` that were in Maintenance when last asked. */
   inMaintenance?: string[];
+  /**
+   * The Apps that refused this reply's User their list (a 403): the User
+   * has no access to them, whether or not a list of theirs is known.
+   */
+  noAccess?: string[];
 }
 
 /** A credential for the App `app`, signed for one call (ADR 0091). */
@@ -119,7 +124,9 @@ export interface ToolGatherer {
    * allows is asked at once, with a credential of the reply's User, and
    * waited for {@link toolListWaitMs} at most. An App that doesn't answer
    * keeps its last known list; with none, it's left out. An App that
-   * answers 404 serves no Tools yet, which counts as offering none.
+   * answers 404 serves no Tools, which counts as offering none. One that
+   * answers 403 refuses this User, not the list every User shares: what's
+   * known of it stays as it was, and the reply is told (`noAccess`).
    */
   gather(credentialFor: CredentialFor): Promise<GatheredTools>;
   /**
@@ -142,11 +149,15 @@ export function toolGatherer({
   /** The Apps in Maintenance when last asked for their list. */
   const inMaintenance = new Set<string>();
 
-  /** Asks `app` for its list, and keeps it if it answers one. */
+  /**
+   * Asks `app` for its list, and keeps it if it answers one. An App that
+   * refuses the User is added to `noAccess`.
+   */
   async function ask(
     app: string,
     credentialFor: CredentialFor,
     signal: AbortSignal,
+    noAccess: Set<string>,
   ): Promise<void> {
     const issued = await credentialFor(app);
     if (issued.kind !== "credential") return;
@@ -160,6 +171,8 @@ export function toolGatherer({
       });
     } else if (listed.kind === "no-such-tool") {
       known.set(app, { tools: [], listed: now().getTime() });
+    } else if (listed.kind === "not-permitted") {
+      noAccess.add(app);
     }
   }
 
@@ -169,15 +182,17 @@ export function toolGatherer({
         const list = known.get(app);
         return !list || now().getTime() - list.listed >= cacheMs;
       });
+      const noAccess = new Set<string>();
       if (stale.length > 0) {
         const waiting = new AbortController();
         const timer = setTimeout(() => waiting.abort(), waitMs);
         const asked = Promise.all(
           stale.map((app) =>
-            ask(app, credentialFor, waiting.signal).catch((error: unknown) =>
-              log(
-                `The Assistant couldn't ask ${app} for its Tools: ${String(error)}`,
-              ),
+            ask(app, credentialFor, waiting.signal, noAccess).catch(
+              (error: unknown) =>
+                log(
+                  `The Assistant couldn't ask ${app} for its Tools: ${String(error)}`,
+                ),
             ),
           ),
         );
@@ -198,6 +213,7 @@ export function toolGatherer({
         tools: apps.flatMap((app) => known.get(app)?.tools ?? []),
         leftOut,
         inMaintenance: leftOut.filter((app) => inMaintenance.has(app)),
+        noAccess: apps.filter((app) => noAccess.has(app)),
       };
     },
 
