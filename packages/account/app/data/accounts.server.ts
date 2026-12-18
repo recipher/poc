@@ -42,7 +42,11 @@ import {
 import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
 import { createContext } from "react-router";
 
-import { accountRoles, type AccountRole } from "../../db/values.ts";
+import {
+  accountRoles,
+  type AccountRole,
+  type AccountStatus,
+} from "../../db/values.ts";
 import type {
   Accounts,
   DB,
@@ -87,6 +91,8 @@ export interface AccountsPage {
   page: number;
   /** How many pages the list fills: at least 1, even when it's empty. */
   pages: number;
+  /** How many Accounts the list holds, on every page together. */
+  total: number;
 }
 
 /**
@@ -196,12 +202,16 @@ export interface AccountData {
    * the ids) whose name or Owner email contains `query`, ignoring case, by
    * name and then id, `size` (`pageSize` by default) to a page. Everyone
    * visible for a blank query. Leaves Archived Accounts out, or, with
-   * `archived`, lists only them. A page past the end is the last.
+   * `archived`, lists only them. With `country`, lists only those in that
+   * Country, and with `status`, only those with it. A page past the end is
+   * the last.
    */
   searchAccounts(
     query: string,
     options: {
       visible: Viewable;
+      country?: Account["country"];
+      status?: AccountStatus;
       archived?: boolean;
       page?: number;
       size?: number;
@@ -451,7 +461,7 @@ export function createAccountData(
 
     async searchAccounts(
       query,
-      { visible, archived = false, page = 1, size = pageSize },
+      { visible, country, status, archived = false, page = 1, size = pageSize },
     ) {
       const pattern = contains(query);
       const matching = db
@@ -460,6 +470,8 @@ export function createAccountData(
           qb.where("id", "=", sql<string>`any(${visible}::text[])`),
         )
         .where("archived", "=", archived)
+        .$if(country !== undefined, (qb) => qb.where("country", "=", country!))
+        .$if(status !== undefined, (qb) => qb.where("status", "=", status!))
         .$if(pattern !== undefined, (qb) =>
           qb.where((eb) =>
             eb.or([
@@ -472,7 +484,8 @@ export function createAccountData(
       const { count } = await matching
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const pages = pagesOf(Number(count), size);
+      const total = Number(count);
+      const pages = pagesOf(total, size);
       const shown = shownPage(page, pages);
       const accounts = await matching
         .select(columns)
@@ -481,7 +494,7 @@ export function createAccountData(
         .limit(size)
         .offset(offsetOf(shown, size))
         .execute();
-      return { accounts, page: shown, pages };
+      return { accounts, page: shown, pages, total };
     },
 
     async findAccount(id) {

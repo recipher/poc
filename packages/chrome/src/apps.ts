@@ -54,6 +54,7 @@ export const apps = [
     icon: IdentificationIcon,
     gated: true,
     notifies: true,
+    tools: true,
   },
   {
     slug: "holidays",
