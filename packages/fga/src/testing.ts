@@ -250,7 +250,8 @@ export const recordRelations = {
 /**
  * An Administrator's grants, as the model gives them: `administrator` on
  * the platform (so lists are unfiltered), every relation on every Worker
- * and Account, added ones included, and viewing and creating in every App.
+ * and Account, added ones included, and viewing, creating and using the Tools in every
+ * App.
  */
 export function administratorGrants(): Grants {
   const types = Object.keys(
@@ -261,7 +262,9 @@ export function administratorGrants(): Grants {
     {
       get: (grants, object) => {
         if (typeof object !== "string") return undefined;
-        if (object.startsWith("app:")) return ["can_view", "can_create"];
+        if (object.startsWith("app:")) {
+          return ["can_view", "can_create", "can_use_tools"];
+        }
         const type = types.find((each) => object.startsWith(`${each}:`));
         return type ? recordRelations[type] : grants[object];
       },
