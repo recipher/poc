@@ -62,17 +62,25 @@ export interface Replied {
   standing: string[];
 }
 
+/** A Markdown link's target, with any title: the `](…)` after its label. */
+const linkTarget = /\]\(([^)\s]+)[^)]*\)/g;
+
 /**
- * What's wrong with a reply's Markdown links, if they must be `copied`:
- * one is an address the server doesn't allow, or none is a Tool's.
+ * What's wrong with a reply's links, if they must be `copied`: a Markdown
+ * link is to an address the server doesn't allow, a Tool's link is written
+ * out anywhere but as a Markdown link's target, or none is a Tool's.
  */
 function linkProblem({ text, allowed, standing }: Replied): string | undefined {
-  const targets = [...text.matchAll(/\]\(([^)\s]+)[^)]*\)/g)].map(
-    ([, target]) => target,
-  );
+  const targets = [...text.matchAll(linkTarget)].map(([, target]) => target);
   const stray = targets.find((target) => !allowed.includes(target));
   if (stray) return `The reply links to ${stray}, which no Tool returned.`;
-  return targets.some((target) => !standing.includes(target))
+  const returned = allowed.filter((address) => !standing.includes(address));
+  const rest = text.replace(linkTarget, "]");
+  const written = returned.find((address) => rest.includes(address));
+  if (written) {
+    return `The reply writes ${written} out, not as a Markdown link.`;
+  }
+  return targets.some((target) => returned.includes(target))
     ? undefined
     : "The reply has no link a Tool returned.";
 }

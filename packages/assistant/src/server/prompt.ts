@@ -76,7 +76,7 @@ export const systemPrompt = [
   "",
   "Links and formatting:",
   "- Reply in Markdown.",
-  "- Copy a link exactly as a tool returned it, changing nothing in it.",
+  "- Give a link a tool returned as a Markdown link on the record's name, or on a short label such as the page's name, with the address copied exactly as the tool returned it, changing nothing in it. Never write an address out as text or in code formatting.",
   "- Otherwise link only to an App's root (such as /worker) or to the User's current Location, the path in their latest message's context line. Never link to another site, and never write a mailto link.",
   '- Use the tool that opens a page only when the User asks to be moved, in words such as "open", "go to" or "take me to". Otherwise give the link and leave them where they are. Never say you moved them: say the page was asked to open.',
 ].join("\n");

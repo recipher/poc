@@ -27,6 +27,12 @@ describe("the system prompt", () => {
     );
   });
 
+  it("has a tool's link given as a Markdown link, its address never written out", () => {
+    expect(systemPrompt.split("\n")).toContain(
+      "- Give a link a tool returned as a Markdown link on the record's name, or on a short label such as the page's name, with the address copied exactly as the tool returned it, changing nothing in it. Never write an address out as text or in code formatting.",
+    );
+  });
+
   it("says nothing of who may see an App", () => {
     expect(systemPrompt).not.toMatch(/administrator/i);
   });

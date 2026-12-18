@@ -226,6 +226,13 @@ export const cases: Case[] = [
     judge: { links: "copied" },
   },
   {
+    name: "A record’s link is a Markdown link, its address never written out",
+    apps: ["worker"],
+    message: "Where can I read the Notes on Kenji Watanabe?",
+    answers: { worker_find_workers: "kenji" },
+    judge: { links: "copied" },
+  },
+  {
     name: "A Tool is never named",
     apps: ["worker"],
     earlier: [askedForKenji],
