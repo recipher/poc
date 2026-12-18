@@ -9,6 +9,7 @@ import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
 import {
   addSchedulablePayGroup,
+  addSupplementaryCycle,
   fundingByOperationsTeam,
   holdCountryYears,
 } from "../test/schedules";
@@ -237,6 +238,42 @@ describe("/schedules/:payGroupId/generations/:generationId", () => {
       "Dec 2026 · New · Approved as version 1",
       "Jan 2027 · New · Approved as version 1",
     ]);
+  });
+
+  it("approves a Supplementary cycle's Generation's Drafts from its result", async () => {
+    const added = await addSchedulablePayGroup(owner, data, "MT");
+    await holdCountryYears(owner, "MT", { 2026: {}, 2027: {} });
+    const { cycle } = await addSupplementaryCycle(owner, data, added, {
+      name: "Quarterly bonus",
+    });
+    const generated = await data.generateSchedules(cycle, {
+      from: "2026-10-01",
+      to: "2027-01-01",
+    });
+    if (!generated.ok) throw new Error(generated.failure);
+    renderAt(
+      `/schedules/${added.payGroupId}/generations/${generated.value.id}`,
+      data,
+    );
+
+    fireEvent.click(
+      (await result()).getByRole("button", { name: "Approve its 2 drafts…" }),
+    );
+    fireEvent.click(
+      within(
+        await screen.findByRole("dialog", {
+          name: "Approve 2: 2 new, 0 replace Live",
+        }),
+      ).getByRole("button", { name: "Approve" }),
+    );
+
+    await vi.waitFor(async () =>
+      expect(
+        (await data.listCycleSchedules(cycle)).map(
+          ({ versions }) => versions.length,
+        ),
+      ).toEqual([1, 1]),
+    );
   });
 
   it("goes to the grid from View", async () => {

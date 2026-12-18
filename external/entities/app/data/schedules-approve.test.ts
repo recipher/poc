@@ -2,13 +2,19 @@
 import { testDb } from "@poc/db/testing";
 import type { LegalEntityEvent } from "@poc/events";
 import { memoryPublisher } from "@poc/events/server";
+import { newId, SYSTEM } from "@poc/db";
 import { readHistory } from "@poc/history";
+import type { Country } from "@poc/ui/lib/countries";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
-import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules.ts";
+import {
+  addSchedulablePayGroup,
+  addSupplementaryCycle,
+  holdCountryYears,
+} from "../test/schedules.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
-import { regularCycleOf } from "../lib/schedules/schedule-keys";
+import { regularCycleOf, type CycleKey } from "../lib/schedules/schedule-keys";
 
 // The cases add Legal Entities, generate their Schedules and approve
 // them, so they get their own database. Each uses a Country of its own,
@@ -296,5 +302,204 @@ describe("approveSchedules", () => {
         ({ versions }) => versions.length === 0,
       ),
     ).toBe(true);
+  });
+});
+
+/** The ids of the Cycle `cycle`'s Drafts, by their periods' first days. */
+async function cycleDraftIds(cycle: CycleKey) {
+  return Object.fromEntries(
+    (await data.listCycleSchedules(cycle)).flatMap(({ first, draft }) =>
+      draft ? [[first, draft.id]] : [],
+    ),
+  );
+}
+
+/**
+ * A Pay group in `country` with Drafts of its Regular cycle for Dec 2026
+ * and of a Quarterly Supplementary cycle for Oct–Dec 2026.
+ */
+async function draftsInTwoCycles(country: Country) {
+  const added = await addSchedulablePayGroup(owner, data, country);
+  await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
+  const supplementary = await addSupplementaryCycle(owner, data, added);
+  const regular = regularCycleOf(added.payGroupId);
+  await data.generateSchedules(regular, {
+    from: "2026-12-01",
+    to: "2026-12-01",
+  });
+  await data.generateSchedules(supplementary.cycle, {
+    from: "2026-10-01",
+    to: "2026-10-01",
+  });
+  const ids = {
+    regular: (await cycleDraftIds(regular))["2026-12-01"]!,
+    supplementary: (await cycleDraftIds(supplementary.cycle))["2026-10-01"]!,
+  };
+  return {
+    ...added,
+    ...supplementary,
+    milestoneSetId: added.milestoneSetId,
+    regular,
+    ids,
+  };
+}
+
+describe("approveSchedules across Cycles", () => {
+  it("approves a Regular and a Supplementary cycle's Drafts together, each the next version of its own key", async () => {
+    const { payGroupId, cycle, cycleId, regular, ids } =
+      await draftsInTwoCycles("MT");
+
+    const approved = await data.approveSchedules(payGroupId, [
+      ids.regular,
+      ids.supplementary,
+    ]);
+
+    expect(approved).toEqual({
+      ok: true,
+      value: expect.arrayContaining([
+        { first: "2026-12-01", number: 1 },
+        { first: "2026-10-01", number: 1 },
+      ]),
+    });
+    for (const each of [regular, cycle]) {
+      expect(
+        (await data.listCycleSchedules(each)).map(({ draft, versions }) => ({
+          draft,
+          versions: versions.map(({ number, state }) => ({ number, state })),
+        })),
+      ).toEqual([
+        { draft: undefined, versions: [{ number: 1, state: "live" }] },
+      ]);
+    }
+    const { changes } = await readHistory(db, {
+      record: "schedule",
+      id: `${payGroupId}/${cycleId}/2026-10-01`,
+    });
+    expect(changes[0]).toEqual(
+      expect.objectContaining({
+        kind: "approved",
+        after: expect.objectContaining({ number: 1 }),
+      }),
+    );
+  });
+
+  it("approves nothing, of any Cycle, if a chosen Draft's Supplementary cycle is Archived", async () => {
+    const { payGroupId, cycleId, regular, ids } = await draftsInTwoCycles("CY");
+    await owner
+      .updateTable("supplementaryCycles")
+      .set({ archived: true })
+      .where("id", "=", cycleId)
+      .execute();
+
+    expect(
+      await data.approveSchedules(payGroupId, [ids.regular, ids.supplementary]),
+    ).toEqual({ ok: false, failure: "supplementaryCycleArchived" });
+    expect(
+      (await data.listCycleSchedules(regular)).map(
+        ({ versions }) => versions.length,
+      ),
+    ).toEqual([0]);
+  });
+
+  it("approves nothing, of any Cycle, if a chosen Supplementary cycle's period is wholly past", async () => {
+    const { payGroupId, regular, ids } = await draftsInTwoCycles("EE");
+    // December's Regular period is past too: January's isn't.
+    await data.generateSchedules(regular, {
+      from: "2027-01-01",
+      to: "2027-01-01",
+    });
+    vi.setSystemTime(new Date("2027-01-01T00:00:00Z"));
+
+    expect(
+      await data.approveSchedules(payGroupId, [
+        (await cycleDraftIds(regular))["2027-01-01"]!,
+        ids.supplementary,
+      ]),
+    ).toEqual({ ok: false, failure: "periodPast" });
+  });
+
+  it("approves nothing, of any Cycle, if a chosen Supplementary cycle's Draft was replaced since", async () => {
+    const { payGroupId, cycle, ids } = await draftsInTwoCycles("LV");
+    await holdCountryYears(owner, "LV", { 2026: { Jāņi: "2026-12-31" } }, 2);
+    await data.generateSchedules(cycle, {
+      from: "2026-10-01",
+      to: "2026-10-01",
+    });
+
+    expect(
+      await data.approveSchedules(payGroupId, [ids.regular, ids.supplementary]),
+    ).toEqual({ ok: false, failure: "changed" });
+  });
+
+  it("approves nothing once the Pay group's Payroll provider changes, naming every Cycle's Drafts it makes Out of date", async () => {
+    const { legalEntityId, payGroupId, milestoneSetId, cycle, regular, ids } =
+      await draftsInTwoCycles("SI");
+    const payrollProviderId = newId();
+    await owner
+      .insertInto("payrollProviders")
+      .values({
+        id: payrollProviderId,
+        name: `Payroll ${payrollProviderId}`,
+        country: "SI",
+        kind: "external",
+        createdBy: SYSTEM,
+        updatedBy: SYSTEM,
+      })
+      .execute();
+    const [payGroup] = await data.listPayGroups(legalEntityId);
+    const edited = await data.editPayGroup(legalEntityId, payGroupId, {
+      name: payGroup!.name,
+      frequency: "monthly",
+      periodStart: null,
+      rule: { kind: "last-day" },
+      payrollProviderId,
+      milestoneSetId,
+    });
+    if (!edited.ok) throw new Error(edited.failure);
+
+    expect(
+      await data.approveSchedules(payGroupId, [ids.regular, ids.supplementary]),
+    ).toEqual({
+      ok: false,
+      failure: "outOfDate",
+      outOfDate: [
+        { cycle: regular, first: "2026-12-01", last: "2026-12-31" },
+        { cycle, first: "2026-10-01", last: "2026-12-31" },
+      ],
+    });
+    for (const each of [regular, cycle]) {
+      expect(
+        (await data.listCycleSchedules(each)).map(({ draft, versions }) => [
+          draft?.outOfDate,
+          versions.length,
+        ]),
+      ).toEqual([[true, 0]]);
+    }
+  });
+});
+
+describe("discardSchedules across Cycles", () => {
+  it("discards a Regular and a Supplementary cycle's Drafts together, each with a `discarded` Change of its own key", async () => {
+    const { payGroupId, cycle, cycleId, regular, ids } =
+      await draftsInTwoCycles("HR");
+
+    expect(
+      await data.discardSchedules(payGroupId, [ids.regular, ids.supplementary]),
+    ).toEqual({
+      ok: true,
+      value: expect.arrayContaining([
+        { first: "2026-12-01" },
+        { first: "2026-10-01" },
+      ]),
+    });
+    expect(await data.listCycleSchedules(regular)).toEqual([]);
+    expect(await data.listCycleSchedules(cycle)).toEqual([]);
+    const { changes } = await readHistory(db, {
+      record: "schedule",
+      id: `${payGroupId}/${cycleId}/2026-10-01`,
+    });
+    expect(changes[0]).toEqual(
+      expect.objectContaining({ kind: "discarded", reason: "Discarded" }),
+    );
   });
 });

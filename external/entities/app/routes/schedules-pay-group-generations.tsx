@@ -16,6 +16,7 @@ import {
   payPeriodLabel,
 } from "../lib/schedules/pay-periods";
 import { draftReviewOf } from "../lib/schedules/replacement";
+import { cycleKeyFrom } from "../lib/schedules/schedule-keys";
 
 import type { Route } from "./+types/schedules-pay-group-generations";
 
@@ -62,15 +63,32 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
   const { payGroup, legalEntity } = found;
-  const [generations, schedules, cycles] = await Promise.all([
+  const [generations, cycles] = await Promise.all([
     entities.listGenerations(payGroup.id),
-    entities.listSchedules(payGroup.id),
     entities.listPayGroupCycles(payGroup.id),
   ]);
   const cyclesById = new Map(cycles.map((cycle) => [cycle.id, cycle]));
-  const reviewOf = (first: string) => {
+  // The Schedules of each Cycle with a Generation, by its Supplementary
+  // cycle's id, `null` for the Regular cycle.
+  const cycleIds = [
+    ...new Set(
+      generations.map(({ supplementaryCycleId }) => supplementaryCycleId),
+    ),
+  ];
+  const schedulesOf = new Map(
+    await Promise.all(
+      cycleIds.map(
+        async (id) =>
+          [
+            id,
+            await entities.listCycleSchedules(cycleKeyFrom(payGroup.id, id)),
+          ] as const,
+      ),
+    ),
+  );
+  const reviewOf = (cycleId: string | null, first: string) => {
     const { draft, versions = [] } =
-      schedules.find((period) => period.first === first) ?? {};
+      schedulesOf.get(cycleId)?.find((period) => period.first === first) ?? {};
     const live = versions[0]?.state === "live" ? versions[0] : undefined;
     return draft && draftReviewOf(draft, live);
   };
@@ -141,13 +159,11 @@ export async function loader({ params, context }: Route.LoaderArgs) {
               ]
             : [],
         ),
-        // Its Drafts that are Drafts still, to approve from its result:
-        // the Regular cycle's, which approving chooses among.
+        // Its Drafts that are Drafts still, to approve from its result.
         drafts: periods.flatMap((period) => {
-          if (generation.supplementaryCycleId !== null) return [];
           if (period.kind !== "drafted" && period.kind !== "kept") return [];
           if (period.now.state !== "draft") return [];
-          const draft = reviewOf(period.first);
+          const draft = reviewOf(generation.supplementaryCycleId, period.first);
           return draft
             ? [{ first: period.first, label: period.label, draft }]
             : [];

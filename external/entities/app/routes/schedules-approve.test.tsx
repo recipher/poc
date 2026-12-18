@@ -9,7 +9,11 @@ import type { Country } from "@poc/ui/lib/countries";
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
-import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+import {
+  addSchedulablePayGroup,
+  addSupplementaryCycle,
+  holdCountryYears,
+} from "../test/schedules";
 import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The tests add Legal Entities, generate their Schedules and approve
@@ -441,6 +445,112 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     const listed = await screen.findByRole("listitem", { name: legalName });
     expect(listed).toHaveTextContent(
       "No live schedules · 4 drafts · 2 out of date",
+    );
+  });
+});
+
+describe("approving Drafts across Cycles", () => {
+  /**
+   * A Pay group in `country` with Drafts for Dec 2026 and Jan 2027 and a
+   * Quarterly Supplementary cycle, "Quarterly bonus", with Drafts for
+   * Oct – Dec 2026 and Jan – Mar 2027.
+   */
+  async function draftsWithQuarterlyBonus(country: Country) {
+    const added = await addSchedulablePayGroup(owner, data, country);
+    await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
+    const bonus = await addSupplementaryCycle(owner, data, added, {
+      name: "Quarterly bonus",
+    });
+    await data.generateSchedules(regularCycleOf(added.payGroupId), {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    });
+    await data.generateSchedules(bonus.cycle, {
+      from: "2026-10-01",
+      to: "2027-01-01",
+    });
+    return { ...added, ...bonus };
+  }
+
+  it("ticks every Cycle's Drafts on the one approval bar, and approves the chosen ones together", async () => {
+    const { payGroupId, cycle } = await draftsWithQuarterlyBonus("EE");
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    fireEvent.click(
+      within(await row("Jan – Mar 2027")).getByRole("checkbox", {
+        name: "Choose Jan – Mar 2027",
+      }),
+    );
+    fireEvent.click(
+      await within(await pane()).findByRole("button", {
+        name: "Approve 3: 3 new, 0 replace Live",
+      }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Approve",
+      }),
+    );
+
+    await expect
+      .poll(async () => (await row("Oct – Dec 2026")).dataset.status)
+      .toBe("live");
+    expect((await row("Dec 2026")).dataset.status).toBe("live");
+    expect((await row("Jan 2027")).dataset.status).toBe("live");
+    expect((await row("Jan – Mar 2027")).dataset.status).toBe("draft");
+    expect(
+      (await data.listCycleSchedules(cycle)).map(({ first, versions }) => [
+        first,
+        versions.length,
+      ]),
+    ).toEqual([
+      ["2026-10-01", 1],
+      ["2027-01-01", 0],
+    ]);
+  });
+
+  it("approves nothing with Out of date Drafts of several Cycles chosen, naming them, with Generate again for each Cycle on its range", async () => {
+    const { payGroupId, cycleId } = await draftsWithQuarterlyBonus("LV");
+    renderAt(`/schedules/${payGroupId}?q=payroll`, data);
+    await row("Oct – Dec 2026");
+    // Moves both Cycles' Pay dates of 31 Dec.
+    await holdCountryYears(owner, "LV", { 2026: { Jāņi: "2026-12-31" } }, 2);
+
+    fireEvent.click(
+      await within(await pane()).findByRole("button", {
+        name: "Approve 4: 4 new, 0 replace Live",
+      }),
+    );
+    fireEvent.click(
+      within(await screen.findByRole("dialog")).getByRole("button", {
+        name: "Approve",
+      }),
+    );
+
+    const refusal = await within(await pane()).findByRole("alert");
+    expect(refusal).toHaveTextContent(
+      "Dec 2026 and Quarterly bonus Oct – Dec 2026 are out of date: generate them again to approve them.",
+    );
+    expect(
+      within(refusal).getByRole("link", { name: "Generate again: Regular" }),
+    ).toHaveAttribute(
+      "href",
+      `/schedules/${payGroupId}/generate?q=payroll&from=2026-12-01&to=2026-12-01`,
+    );
+    fireEvent.click(
+      within(refusal).getByRole("link", {
+        name: "Generate again: Quarterly bonus",
+      }),
+    );
+    const heading = await within(await pane()).findByRole("heading", {
+      name: "Generate schedules",
+    });
+    const form = within(heading.closest("form")!);
+    expect(form.getByLabelText("Cycle")).toHaveTextContent("Quarterly bonus");
+    expect(form.getByLabelText("From")).toHaveTextContent("Oct – Dec 2026");
+    expect(form.getByLabelText("To")).toHaveTextContent("Oct – Dec 2026");
+    expect(location()).toBe(
+      `/schedules/${payGroupId}/generate?q=payroll&cycle=${cycleId}&from=2026-10-01&to=2026-10-01`,
     );
   });
 });
