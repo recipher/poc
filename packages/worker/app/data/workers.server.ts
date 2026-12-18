@@ -69,6 +69,7 @@ import {
   type WorkerPlace,
 } from "../lib/pay-groups.ts";
 import { datesOutOfOrder } from "../lib/worker-checks.ts";
+import { payGroupViewableBy } from "./legal-entities-viewable.server.ts";
 import { workerTuples } from "./worker-tuples.server.ts";
 
 /** A Worker as the pages show one: no audit columns. */
@@ -142,9 +143,13 @@ export type FoundWorker = WorkerWithAccount & {
 
 /**
  * One Worker as a User may see it: with whether they may view its Account,
- * so the Account is linked only for them.
+ * and whether they may open its Pay group's Legal Entity in Entities
+ * (`payGroupViewableBy`), so each is linked only for them.
  */
-export type ViewedWorker = FoundWorker & { accountViewable: boolean };
+export type ViewedWorker = FoundWorker & {
+  accountViewable: boolean;
+  payGroupViewable: boolean;
+};
 
 /**
  * A page of a Worker's History, with the Accounts its Changes mention, by
@@ -779,12 +784,12 @@ export function createWorkerData(
       if (!(await asker.check(`worker:${id}`, "can_view"))) return undefined;
       const worker = await this.findWorker(id);
       if (!worker) return undefined;
-      return {
-        ...worker,
-        accountViewable:
-          worker.accountId !== null &&
-          (await asker.check(`account:${worker.accountId}`, "can_view")),
-      };
+      const [accountViewable, payGroupViewable] = await Promise.all([
+        worker.accountId !== null &&
+          asker.check(`account:${worker.accountId}`, "can_view"),
+        payGroupViewableBy(asker, worker),
+      ]);
+      return { ...worker, accountViewable, payGroupViewable };
     },
 
     async listAccounts(asker) {

@@ -5,7 +5,8 @@ import { z } from "zod";
 import { workerStatuses } from "../../db/values.ts";
 import { workerCountBys } from "../data/workers.server.ts";
 import type { WorkerToolContext } from "./context.server.ts";
-import { accountOf, workerLink } from "./worker-fields.ts";
+import { toolLink, workerPage } from "../lib/pages.ts";
+import { accountOf, idAndName } from "./worker-fields.ts";
 
 /** The `account` that asks for the Workers with no Account. */
 const unallocated = "unallocated";
@@ -109,10 +110,7 @@ export const findWorkers = defineTool({
         z.object({
           country: z.enum(countries).optional(),
           status: z.enum(workerStatuses).optional(),
-          account: z
-            .object({ id: z.string(), name: z.string() })
-            .nullable()
-            .optional(),
+          account: idAndName.nullable().optional(),
           count: z.number(),
         }),
       )
@@ -125,7 +123,7 @@ export const findWorkers = defineTool({
           role: z.string(),
           status: z.enum(workerStatuses),
           country: z.enum(countries),
-          account: z.object({ id: z.string(), name: z.string() }).nullable(),
+          account: idAndName.nullable(),
           archived: z.boolean(),
           link: z.string().optional(),
         }),
@@ -176,7 +174,7 @@ export const findWorkers = defineTool({
         ...worker,
         account: accountOf(worker),
         // Every Worker found is one the User may view, so may open.
-        link: workerLink(worker.id),
+        link: toolLink(workerPage(worker.id)),
       })),
     };
   },

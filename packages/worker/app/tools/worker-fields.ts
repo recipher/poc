@@ -1,22 +1,9 @@
-import { shellPath } from "@poc/frame/shell";
+import { z } from "zod";
 
-/** A Worker's page in the Shell, for a User who may view the Worker. */
-export function workerLink(id: string): string {
-  return shellPath("worker", {
-    path: `/workers/${id}`,
-    search: "",
-    hash: "",
-  });
-}
+import { unknownCopy } from "../lib/copies.ts";
 
-/** An Account's page in the Shell, for a User who may view the Account. */
-export function accountLink(id: string): string {
-  return shellPath("account", {
-    path: `/accounts/${id}`,
-    search: "",
-    hash: "",
-  });
-}
+/** A record a result names: its id and its name. */
+export const idAndName = z.object({ id: z.string(), name: z.string() });
 
 /**
  * The Account a Worker works for, as a Tool names it: `null` for an
@@ -31,6 +18,6 @@ export function accountOf({
   account: { name: string } | null;
 }) {
   return accountId
-    ? { id: accountId, name: account?.name ?? "Unknown account" }
+    ? { id: accountId, name: account?.name ?? unknownCopy.account }
     : null;
 }
