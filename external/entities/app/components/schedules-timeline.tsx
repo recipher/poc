@@ -72,6 +72,12 @@ export interface TimelineEntry {
   /** The period's last day, ISO, placing it while it has no Pay date. */
   last: string;
   status: "draft" | "live" | "none";
+  /**
+   * Shown with no Schedule too, as an Off-cycle's one row is: Periods
+   * without a schedule is for a Cycle's periods, and an Off-cycle saved
+   * with no Draft is still to be generated again.
+   */
+  alwaysShown?: boolean;
   periodStatus: PeriodStatus;
   /** The Cycle's Milestones, in order. */
   milestones: readonly TimelineMilestone[];
@@ -132,7 +138,8 @@ function timelineMonths(
 
 /**
  * The one timeline: every entry, by Pay date and grouped by month, those
- * without a Schedule only should `withoutSchedules` be set. Each Draft
+ * without a Schedule only should `withoutSchedules` be set, or should they
+ * be `alwaysShown`. Each Draft
  * `choosable` has a checkbox, the header's choosing or unchoosing them
  * all. Choosing a period that has a Live Schedule opens its versions
  * beneath it. The entry `focus`, should there be one, is scrolled to and
@@ -175,7 +182,7 @@ export function SchedulesTimeline({
   const months = timelineMonths(
     withoutSchedules
       ? entries
-      : entries.filter((entry) => entry.status !== "none"),
+      : entries.filter((entry) => entry.status !== "none" || entry.alwaysShown),
   );
 
   return (

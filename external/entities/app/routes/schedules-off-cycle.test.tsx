@@ -225,6 +225,23 @@ describe("an Off-cycle on the Schedules tab", () => {
     );
     expect(await row("Jan 2027")).toHaveAttribute("data-status", "live");
   });
+
+  it("shows one saved with no Draft, Periods without a schedule off, so it can be generated again", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "AL");
+    await holdCountryYears(owner, "AL", { 2026: {} });
+    const added = await data.addOffCycle(payGroupId, {
+      name: "Summer bonus",
+      payDate: "2027-01-16",
+      milestoneSetId: null,
+    });
+    if (!added.ok) throw new Error(added.failure);
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    expect(
+      await screen.findByRole("switch", { name: "Periods without a schedule" }),
+    ).not.toBeChecked();
+    expect(await row("Summer bonus")).toHaveAttribute("data-status", "none");
+  });
 });
 
 describe("an Off-cycle's panel", () => {

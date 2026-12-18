@@ -377,6 +377,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         first: payOn,
         last: offCycle.payDate,
         label: offCycle.name,
+        alwaysShown: true,
         // Its Pay date, as moved, past: its Draft can't be approved.
         past: payOn < today,
         status: (draft
