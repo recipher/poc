@@ -36,7 +36,11 @@ import {
   type ApproveSchedulesResult,
   type DiscardSchedulesResult,
 } from "./schedule-approval.server.ts";
-import { draftCountsOf } from "./schedule-archive.server.ts";
+import {
+  cycleDraftCountsOf,
+  draftCountsOf,
+  type DraftCount,
+} from "./schedule-archive.server.ts";
 import {
   scheduleCalendarOf,
   type ScheduleCalendar,
@@ -208,10 +212,17 @@ export interface SchedulesData {
   ): Promise<DiscardSchedulesResult>;
   /**
    * How many Drafts each of the Legal Entity `legalEntityId`'s Pay groups
-   * has, by the Pay group's id, only those with any: what Archiving it, or
-   * them, would discard. None for an unknown id.
+   * has, and across how many of its Cycles, by the Pay group's id, only
+   * those with any: what Archiving it, or them, would discard. None for an
+   * unknown id.
    */
-  countDrafts(legalEntityId: string): Promise<Record<string, number>>;
+  countDrafts(legalEntityId: string): Promise<Record<string, DraftCount>>;
+  /**
+   * How many Drafts each of the Legal Entity `legalEntityId`'s
+   * Supplementary cycles has, by the cycle's id, only those with any: what
+   * Archiving it would discard. None for an unknown id.
+   */
+  countCycleDrafts(legalEntityId: string): Promise<Record<string, number>>;
   /**
    * Page `page` (1 by default) of the History of the Pay group
    * `payGroupId`'s Schedules, every period's as one, newest first, `size`
@@ -312,6 +323,11 @@ export function createSchedulesData(
     async countDrafts(legalEntityId) {
       if (!ulid.test(legalEntityId)) return {};
       return draftCountsOf(db, legalEntityId);
+    },
+
+    async countCycleDrafts(legalEntityId) {
+      if (!ulid.test(legalEntityId)) return {};
+      return cycleDraftCountsOf(db, legalEntityId);
     },
 
     async listScheduleChanges(payGroupId, { page, size } = {}) {

@@ -29,6 +29,8 @@ import {
   payDateStructureColumnsOf,
 } from "./pay-groups.server.ts";
 import {
+  discardEveryDraft,
+  discardReasons,
   lockPayGroupSchedules,
   type PayGroupLockRefusal,
 } from "./schedule-records.server.ts";
@@ -65,6 +67,17 @@ export interface SupplementaryCycleListing extends SupplementaryCycle {
 export type SaveSupplementaryCycleResult =
   | Result<SupplementaryCycle, PayGroupLockRefusal | MilestoneSetRefusal>
   | NameTaken<NameHolder>;
+
+/**
+ * What Archiving or Restoring a Supplementary cycle did: the cycle as it
+ * is now, or a refusal because it, or its Pay group, is unknown or another
+ * Legal Entity's (`notFound`), or its Pay group or Legal Entity is
+ * Archived.
+ */
+export type ArchiveSupplementaryCycleResult = Result<
+  SupplementaryCycle,
+  PayGroupLockRefusal
+>;
 
 /**
  * What editing a Supplementary cycle did: as adding one, or refused as
@@ -110,6 +123,30 @@ export interface SupplementaryCyclesData {
     payGroupId: string,
     input: SupplementaryCycleInput,
   ): Promise<SaveSupplementaryCycleResult>;
+  /**
+   * Archives the Legal Entity `legalEntityId`'s Pay group `payGroupId`'s
+   * Supplementary cycle `cycleId`, by the User, discarding its Drafts, each
+   * with a `discarded` Change, "Supplementary cycle archived", and leaving
+   * its Live and Superseded Schedules, with its Archived Change, together,
+   * once it holds the Pay group's row lock. Writes nothing for one Archived
+   * already. Refused while the Pay group or Legal Entity is Archived.
+   */
+  archiveSupplementaryCycle(
+    legalEntityId: string,
+    payGroupId: string,
+    cycleId: string,
+  ): Promise<ArchiveSupplementaryCycleResult>;
+  /**
+   * Restores the Supplementary cycle `cycleId`, as
+   * `archiveSupplementaryCycle` Archives it, with its Restored Change,
+   * bringing none of its Drafts back. Refused while the Pay group or Legal
+   * Entity is Archived.
+   */
+  restoreSupplementaryCycle(
+    legalEntityId: string,
+    payGroupId: string,
+    cycleId: string,
+  ): Promise<ArchiveSupplementaryCycleResult>;
   /**
    * The Legal Entity `legalEntityId`'s Pay group `payGroupId`'s
    * Supplementary cycle `cycleId`, Archived or not: none for an unknown or
@@ -517,7 +554,76 @@ export function createSupplementaryCyclesData(
         () => holderOf(payGroupId, name, cycleId),
       );
     },
+
+    archiveSupplementaryCycle: (legalEntityId, payGroupId, cycleId) =>
+      setArchived(legalEntityId, payGroupId, cycleId, true),
+
+    restoreSupplementaryCycle: (legalEntityId, payGroupId, cycleId) =>
+      setArchived(legalEntityId, payGroupId, cycleId, false),
   };
+
+  /**
+   * Archives or Restores the Supplementary cycle `cycleId`, writing it and
+   * its Change only if that changes it, discarding its Drafts should it
+   * Archive it.
+   */
+  async function setArchived(
+    legalEntityId: string,
+    payGroupId: string,
+    cycleId: string,
+    archived: boolean,
+  ): Promise<ArchiveSupplementaryCycleResult> {
+    if (![legalEntityId, payGroupId, cycleId].every((id) => ulid.test(id))) {
+      return { ok: false, failure: "notFound" };
+    }
+    return inTransaction(db, async (trx) => {
+      const payGroup = await trx
+        .selectFrom("payGroups")
+        .select("id")
+        .where("id", "=", payGroupId)
+        .where("legalEntityId", "=", legalEntityId)
+        .executeTakeFirst();
+      if (!payGroup) return { ok: false, failure: "notFound" };
+      const refused = await lockPayGroupSchedules(trx, payGroupId);
+      if (refused) return { ok: false, failure: refused };
+      const current = await trx
+        .selectFrom("supplementaryCycles")
+        .select([...cycleColumns, "version"])
+        .where("id", "=", cycleId)
+        .where("payGroupId", "=", payGroupId)
+        .executeTakeFirst();
+      if (!current) return { ok: false, failure: "notFound" };
+      if (current.archived === archived) {
+        return { ok: true, value: supplementaryCycleOf(current) };
+      }
+      if (archived) {
+        await discardEveryDraft(
+          trx,
+          author,
+          supplementaryCycleKeyOf(payGroupId, cycleId),
+          discardReasons.supplementaryCycleArchived,
+        );
+      }
+      const row = await trx
+        .updateTable("supplementaryCycles")
+        .set({ archived, ...updatedBy(author) })
+        .where("id", "=", cycleId)
+        .returning([...cycleColumns, "version"])
+        .executeTakeFirstOrThrow();
+      await addChange(trx, {
+        record: "supplementary-cycle",
+        kind: archived ? "archived" : "restored",
+        by: author,
+        before: {
+          id: cycleId,
+          version: current.version,
+          archived: current.archived,
+        },
+        after: { id: cycleId, version: row.version, archived },
+      });
+      return { ok: true, value: supplementaryCycleOf(row) };
+    });
+  }
 
   /**
    * The Pay group `payGroupId`'s cycle, other than `except`, whose name is

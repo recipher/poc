@@ -1,4 +1,5 @@
 import { Cog6ToothIcon } from "@heroicons/react/16/solid";
+import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
 import {
   Popover,
@@ -102,8 +103,9 @@ interface ShownCycle extends TimelineCycle {
 }
 
 /**
- * The Pay group's Cycles, its Regular cycle first, then its open
- * Supplementary cycles, as added, each with its Pay periods, from the one
+ * The Pay group's Cycles, its Regular cycle first, then its Supplementary
+ * cycles, as added, Archived ones marked so, each with its Pay periods
+ * (only those with a Schedule, for an Archived one), from the one
  * containing today (UTC), or its earliest Schedule's, should that be
  * past, to the last starting by the end of next calendar year, by its own
  * Pay frequency; each period with its label, its Draft, if it has one,
@@ -125,9 +127,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     accountId: legalEntity.accountId,
   });
   const today = todayInUtc();
-  const supplementary = (await entities.listPayGroupCycles(payGroup.id)).filter(
-    ({ archived }) => !archived,
-  );
+  const supplementary = await entities.listPayGroupCycles(payGroup.id);
   const swatches = cycleSwatchesOf([
     { id: regularChip, kind: "regular", createdAt: "" },
     ...supplementary.map(({ id, createdAt }) => ({
@@ -143,6 +143,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         id: regularChip,
         name: "Regular",
         swatch: swatches.get(regularChip)!,
+        archived: false,
       } satisfies ShownCycle,
       structure: payGroup as PayDateStructure,
       milestones: milestoneSet?.version.milestones,
@@ -157,6 +158,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
           id: cycle.id,
           name: cycle.name,
           swatch: swatches.get(cycle.id)!,
+          archived: cycle.archived,
           panel: {
             pattern: payDateStructureInWords(cycle),
             milestoneSet: cycle.milestoneSet?.name ?? "None",
@@ -212,58 +214,57 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         name,
         payDate: side === "pay-date",
       })),
-      periods: payPeriodsFromTo(
-        structure,
-        shownFrom,
-        schedulable.at(-1)!.first,
-      ).map((period) => {
-        const label = payPeriodLabel(period, structure.frequency);
-        const { draft, versions = [] } = schedules.get(period.first) ?? {};
-        const live = versions[0]?.state === "live" ? versions[0] : undefined;
-        const replacement = draft && live && replacementOf(live, draft);
-        const shownSchedule = draft ?? live;
-        const cells =
-          shownSchedule &&
-          cellsOf(shownSchedule.dates, moves.get(shownSchedule.id));
-        for (const changed of replacement?.dates ?? []) {
-          cells![changed.milestone]!.live = dayLabel(changed.live);
-          cells![changed.milestone]!.liveOn = changed.live;
-        }
-        // What its status tooltip says.
-        const periodStatus: PeriodStatus = draft
-          ? {
-              kind: "draft",
-              replaces: live?.number,
-              outOfDate: draft.outOfDate,
-            }
-          : live
-            ? { kind: "live", number: live.number }
-            : { kind: "none" };
-        return {
-          first: period.first,
-          last: period.last,
-          label,
-          // Wholly past: its Drafts can no longer be approved.
-          past: period.first < schedulable[0]!.first,
-          status: (draft
-            ? "draft"
+      periods: payPeriodsFromTo(structure, shownFrom, schedulable.at(-1)!.first)
+        // Nothing more is made for an Archived cycle: only its Schedules show.
+        .filter((period) => !shown.archived || schedules.has(period.first))
+        .map((period) => {
+          const label = payPeriodLabel(period, structure.frequency);
+          const { draft, versions = [] } = schedules.get(period.first) ?? {};
+          const live = versions[0]?.state === "live" ? versions[0] : undefined;
+          const replacement = draft && live && replacementOf(live, draft);
+          const shownSchedule = draft ?? live;
+          const cells =
+            shownSchedule &&
+            cellsOf(shownSchedule.dates, moves.get(shownSchedule.id));
+          for (const changed of replacement?.dates ?? []) {
+            cells![changed.milestone]!.live = dayLabel(changed.live);
+            cells![changed.milestone]!.liveOn = changed.live;
+          }
+          // What its status tooltip says.
+          const periodStatus: PeriodStatus = draft
+            ? {
+                kind: "draft",
+                replaces: live?.number,
+                outOfDate: draft.outOfDate,
+              }
             : live
-              ? "live"
-              : "none") as TimelineEntry["status"],
-          periodStatus,
-          cells,
-          draft: draft && {
-            ...draftReviewOf(draft, live),
-            outOfDate: draft.outOfDate,
-          },
-          versions: versions.map((version) => ({
-            number: version.number,
-            state: version.state === "live" ? "Live" : "Superseded",
-            approved: `Approved by ${version.approvedBy.name}, ${formatDate(version.approvedAt.toISOString().slice(0, 10))}`,
-            cells: cellsOf(version.dates, moves.get(version.id)),
-          })),
-        };
-      }),
+              ? { kind: "live", number: live.number }
+              : { kind: "none" };
+          return {
+            first: period.first,
+            last: period.last,
+            label,
+            // Wholly past: its Drafts can no longer be approved.
+            past: period.first < schedulable[0]!.first,
+            status: (draft
+              ? "draft"
+              : live
+                ? "live"
+                : "none") as TimelineEntry["status"],
+            periodStatus,
+            cells,
+            draft: draft && {
+              ...draftReviewOf(draft, live),
+              outOfDate: draft.outOfDate,
+            },
+            versions: versions.map((version) => ({
+              number: version.number,
+              state: version.state === "live" ? "Live" : "Superseded",
+              approved: `Approved by ${version.approvedBy.name}, ${formatDate(version.approvedAt.toISOString().slice(0, 10))}`,
+              cells: cellsOf(version.dates, moves.get(version.id)),
+            })),
+          };
+        }),
     };
   });
   const [regular] = shownCycles;
@@ -409,6 +410,8 @@ export default function SchedulesPayGroupSchedules({
   actionData,
 }: Route.ComponentProps) {
   const { entries, approves } = loaderData;
+  // Kept as the Drafts change, as is Periods without a schedule.
+  const [archived, setArchived] = useState(false);
   // Only a period not wholly past has a Draft to approve, of any Cycle,
   // each named by its Cycle but the Regular cycle's.
   const drafts = entries.flatMap((entry) =>
@@ -434,6 +437,12 @@ export default function SchedulesPayGroupSchedules({
     <SchedulesTab
       key={drafts.map(({ draft }) => draft.id).join()}
       {...loaderData}
+      cycles={loaderData.cycles.filter((cycle) => archived || !cycle.archived)}
+      entries={loaderData.entries.filter(
+        ({ cycle }) => archived || !cycle.archived,
+      )}
+      archived={archived}
+      onArchived={setArchived}
       drafts={approves ? drafts : []}
       refusal={refusal}
       withoutSchedules={withoutSchedules}
@@ -459,12 +468,17 @@ function SchedulesTab({
   today,
   withoutSchedules,
   onWithoutSchedules,
+  archived,
+  onArchived,
 }: Route.ComponentProps["loaderData"] & {
   drafts: Drafted[];
   refusal: Refused | undefined;
   /** Whether the List shows the periods without a schedule. */
   withoutSchedules: boolean;
   onWithoutSchedules: (on: boolean) => void;
+  /** Whether Archived Supplementary cycles and their Schedules show. */
+  archived: boolean;
+  onArchived: (on: boolean) => void;
 }) {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(
     () => new Set(drafts.map(({ draft }) => draft.id)),
@@ -480,7 +494,13 @@ function SchedulesTab({
 
   return (
     <div className="flex flex-col gap-3">
-      <CyclesStrip cycles={cycles} hidden={hidden} onHidden={setHidden} />
+      <CyclesStrip
+        cycles={cycles}
+        hidden={hidden}
+        onHidden={setHidden}
+        archived={archived}
+        onArchived={onArchived}
+      />
       <div className="flex flex-wrap items-center gap-3">
         {drafts.length > 0 && (
           <SchedulesApprovalBar
@@ -568,16 +588,21 @@ function SchedulesTab({
  * hides its Schedules on the List, and, for a Supplementary cycle, a
  * settings button opening its panel: its pattern and Milestone set,
  * read-only, and a link to it on its Legal Entity's Supplementary cycles
- * tab, where it's managed.
+ * tab, where it's managed; an Archived one's marked so. Then Show
+ * archived, which shows the Archived ones.
  */
 function CyclesStrip({
   cycles,
   hidden,
   onHidden,
+  archived,
+  onArchived,
 }: {
   cycles: readonly ShownCycle[];
   hidden: ReadonlySet<string>;
   onHidden: (hidden: ReadonlySet<string>) => void;
+  archived: boolean;
+  onArchived: (on: boolean) => void;
 }) {
   function toggle(id: string) {
     const next = new Set(hidden);
@@ -614,6 +639,7 @@ function CyclesStrip({
                   )}
                 />
                 {cycle.name}
+                {cycle.archived && <ArchivedBadge />}
               </button>
               {cycle.panel && (
                 <CyclePanel name={cycle.name} panel={cycle.panel} />
@@ -622,6 +648,10 @@ function CyclesStrip({
           );
         })}
       </ul>
+      <label className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Switch checked={archived} onCheckedChange={onArchived} />
+        Show archived
+      </label>
     </div>
   );
 }

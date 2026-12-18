@@ -105,7 +105,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       administrator: false,
       employerOfRecord,
       openPayGroups: [],
-      drafts: { count: 0, payGroups: 0 },
+      drafts: { count: 0, cycles: 0, payGroups: 0 },
     };
   }
   const [payGroups, drafts, administrator] = await Promise.all([
@@ -120,7 +120,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     employerOfRecord,
     openPayGroups: payGroups.filter((payGroup) => !payGroup.archived),
     drafts: {
-      count: counts.reduce((sum, count) => sum + count, 0),
+      count: counts.reduce((sum, { drafts }) => sum + drafts, 0),
+      cycles: counts.reduce((sum, { cycles }) => sum + cycles, 0),
       payGroups: counts.length,
     },
   };
@@ -289,7 +290,7 @@ function Actions({
 }: {
   legalEntity: LegalEntityRecord;
   search: string;
-  drafts: { count: number; payGroups: number };
+  drafts: { count: number; cycles: number; payGroups: number };
 }) {
   if (legalEntity.archived) {
     // Restoring is quick to undo, so it doesn't ask.

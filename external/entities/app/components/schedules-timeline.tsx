@@ -1,3 +1,4 @@
+import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Checkbox } from "@poc/ui/components/checkbox";
 import {
   Table,
@@ -38,12 +39,16 @@ export interface TimelineCell {
   moved?: string;
 }
 
-/** A Cycle as the timeline tags its Schedules: its name and swatch. */
+/**
+ * A Cycle as the timeline tags its Schedules: its name and swatch, and
+ * whether it's Archived, its Schedules read-only.
+ */
 export interface TimelineCycle {
   id: string;
   name: string;
   /** Its swatch's classes (`cycleSwatchesOf`). */
   swatch: string;
+  archived?: boolean;
 }
 
 /** A Milestone of a Cycle's set, in its order: the chain's links. */
@@ -382,7 +387,7 @@ export function TimelineRow({
   );
 }
 
-/** A Cycle's swatch and name. */
+/** A Cycle's swatch and name, and its badge should it be Archived. */
 function CycleTag({ cycle }: { cycle: TimelineCycle }) {
   return (
     <span className="flex items-center gap-2">
@@ -395,6 +400,7 @@ function CycleTag({ cycle }: { cycle: TimelineCycle }) {
         )}
       />
       {cycle.name}
+      {cycle.archived && <ArchivedBadge />}
     </span>
   );
 }

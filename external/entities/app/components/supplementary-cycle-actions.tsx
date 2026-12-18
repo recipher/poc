@@ -1,0 +1,114 @@
+import {
+  ArchiveBoxIcon,
+  ArrowUturnLeftIcon,
+  EllipsisHorizontalIcon,
+} from "@heroicons/react/16/solid";
+import { Button } from "@poc/ui/components/button";
+import {
+  Dialog,
+  DialogClose,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@poc/ui/components/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@poc/ui/components/dropdown-menu";
+import { useState } from "react";
+import { Form, useSubmit } from "react-router";
+
+/**
+ * A Supplementary cycle row's actions, in one "Actions for <name>" menu:
+ * Archive on an open one, or Restore once Archived. Archive asks to
+ * confirm in a dialog, which says it discards the cycle's `drafts`, if
+ * any; Restore, bringing none of them back, doesn't. Each posts `intent`,
+ * the `payGroupId`, the `cycleId` and the `cycleName` to the Supplementary
+ * cycles tab's action, so a failure's toast shows on the tab.
+ */
+export function SupplementaryCycleActions({
+  cycle,
+  drafts,
+}: {
+  cycle: { id: string; payGroupId: string; name: string; archived: boolean };
+  drafts: number;
+}) {
+  const [archiving, setArchiving] = useState(false);
+  const submit = useSubmit();
+  const fields = {
+    payGroupId: cycle.payGroupId,
+    cycleId: cycle.id,
+    cycleName: cycle.name,
+  };
+  return (
+    <>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-label={`Actions for ${cycle.name}`}
+            className="text-muted-foreground"
+          >
+            <EllipsisHorizontalIcon aria-hidden className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align="end" className="min-w-48">
+          {cycle.archived ? (
+            <DropdownMenuItem
+              onSelect={() =>
+                void submit(
+                  { intent: "restore", ...fields },
+                  { method: "post" },
+                )
+              }
+            >
+              <ArrowUturnLeftIcon aria-hidden className="size-4" />
+              Restore
+            </DropdownMenuItem>
+          ) : (
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => setArchiving(true)}
+            >
+              <ArchiveBoxIcon aria-hidden className="size-4" />
+              Archive
+            </DropdownMenuItem>
+          )}
+        </DropdownMenuContent>
+      </DropdownMenu>
+      <Dialog open={archiving} onOpenChange={setArchiving}>
+        <DialogContent showCloseButton={false}>
+          <DialogHeader>
+            <DialogTitle>Archive {cycle.name}?</DialogTitle>
+            <DialogDescription>
+              It leaves this tab and its pay group’s schedules, which show it,
+              read-only, under Show archived. You can restore it there.
+              {drafts > 0 &&
+                ` It discards its ${drafts} draft ${drafts === 1 ? "schedule" : "schedules"}, which restoring won’t bring back.`}
+            </DialogDescription>
+          </DialogHeader>
+          <Form method="post" onSubmit={() => setArchiving(false)}>
+            {Object.entries(fields).map(([name, value]) => (
+              <input key={name} type="hidden" name={name} value={value} />
+            ))}
+            <DialogFooter>
+              <DialogClose asChild>
+                <Button type="button" variant="outline">
+                  Cancel
+                </Button>
+              </DialogClose>
+              <Button type="submit" name="intent" value="archive">
+                Archive
+              </Button>
+            </DialogFooter>
+          </Form>
+        </DialogContent>
+      </Dialog>
+    </>
+  );
+}
