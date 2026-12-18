@@ -9,7 +9,7 @@ import { defineTool, notFound, type ToolCallLog } from "@poc/tools";
 import type { NotAnswered } from "@poc/tools/client";
 import { fakeAppTools } from "@poc/tools/testing";
 import { RouterContextProvider } from "react-router";
-import { beforeAll, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import type { ConversationDetail } from "../index.ts";
@@ -55,6 +55,12 @@ const workerApp = {
   ],
 };
 
+/** How long Account's stand-in takes to answer, in ms. */
+let accountTakesMs = 0;
+afterEach(() => {
+  accountTakesMs = 0;
+});
+
 /** Account's stand-in. */
 const accountApp = {
   tools: [
@@ -64,7 +70,12 @@ const accountApp = {
       kind: "reads",
       input: z.object({ query: z.string().optional() }),
       output: z.object({ total: z.number() }),
-      run: async () => ({ total: 1 }),
+      run: async () => {
+        if (accountTakesMs > 0) {
+          await new Promise((resolve) => setTimeout(resolve, accountTakesMs));
+        }
+        return { total: 1 };
+      },
     }),
   ],
 };
@@ -503,6 +514,30 @@ describe("an App that refuses the credential", () => {
     expect(reply).toMatchObject({ text: "Let me look. ", endReason: "failed" });
     expect(model.requests).toHaveLength(1);
     expect(client.calls.map(({ app }) => app)).toEqual(["worker"]);
+  });
+
+  it("lets a call already running finish, and keeps it as it answered", async () => {
+    accountTakesMs = 150;
+    const { ask, client, model } = setUp({
+      steps: [
+        () => {
+          client.answer("worker", { kind: "credential" });
+          return [findWorkers, findAccounts];
+        },
+        "Never said.",
+      ],
+    });
+
+    const { end, reply, toolCalls } = await ask("How many of each?");
+
+    expect(toolCalls.map(({ app, answer }) => [app, answer]).sort()).toEqual([
+      ["account", { result: { total: 1 } }],
+      ["worker", { unanswered: "credential" }],
+    ]);
+    // Account answered, so the reply is from it.
+    expect(end).toEqual({ type: "end", reason: "failed", apps: ["account"] });
+    expect(reply.endReason).toBe("failed");
+    expect(model.requests).toHaveLength(1);
   });
 });
 

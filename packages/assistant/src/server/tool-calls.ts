@@ -40,7 +40,10 @@ export interface ToolCalls {
   waitMs: number;
   /** What the reply's Apps have come to so far: each call adds to it. */
   apps: ReplyApps;
-  /** Told when an App refuses the credential (a 401), which ends the reply. */
+  /**
+   * Told when an App refuses the credential (a 401), which ends the reply
+   * once the turn's calls already running have finished.
+   */
   onRefused: () => void;
 }
 

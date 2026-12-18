@@ -402,6 +402,12 @@ export function repliesAction({
     let came = replyApps({ leftOut: [] });
     let endReason: EndReason = "complete";
     /**
+     * Whether an App refused the credential (a 401): nothing more is asked
+     * of the model or of any App, though calls already running finish, and
+     * the reply ends `failed`.
+     */
+    let signedOut = false;
+    /**
      * Sends the links the Conversation's replies may show, worked out from
      * what's stored, unless they're the ones last sent: the panel starts
      * with none.
@@ -445,7 +451,9 @@ export function repliesAction({
             signal: ending.signal,
             waitMs: toolCallWait,
             apps: (came = replyApps(gathered)),
-            onRefused: () => end("failed"),
+            onRefused: () => {
+              signedOut = true;
+            },
           };
         // Earlier replies' lookups are read only where there are any.
         const lookedUp = messages.some(
@@ -548,7 +556,7 @@ export function repliesAction({
             ),
             ending.signal,
           );
-          if (!ran) break;
+          if (!ran || signedOut) break;
           const results = [...ran, ...refused.map(pastCap)];
           sent = JSON.stringify(results);
           // Before the text that may write them.
@@ -566,6 +574,7 @@ export function repliesAction({
         }
       }
       if (ending.signal.aborted) endReason = ending.signal.reason;
+      else if (signedOut) endReason = "failed";
       else if (cutOff === "mid-tool-call") {
         console.error(
           "The Assistant's model was cut off, or malformed, mid-tool-call",
