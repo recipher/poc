@@ -46,6 +46,12 @@ export interface UserMessage {
   app: string;
   location: string;
   pageTitle: string;
+  /**
+   * The browser's time zone when it was sent, by its IANA name, which its
+   * context line's date is worked out in: UTC for one the server didn't
+   * know, and absent from a message saved before zones were kept.
+   */
+  timeZone?: string;
   /** The Impersonator's `sub`, when sent during an Impersonation. */
   impersonatorSub?: string;
 }
@@ -536,6 +542,7 @@ function messageItem(message: Message): Item {
       app: s(message.app),
       location: s(message.location),
       pageTitle: s(message.pageTitle),
+      ...(message.timeZone && { timeZone: s(message.timeZone) }),
       ...(message.impersonatorSub && {
         impersonatorSub: s(message.impersonatorSub),
       }),
@@ -565,6 +572,7 @@ function messageFrom(item: Item): Message {
       app: str(item, "app"),
       location: str(item, "location"),
       pageTitle: str(item, "pageTitle"),
+      ...(item.timeZone && { timeZone: str(item, "timeZone") }),
       ...(item.impersonatorSub && {
         impersonatorSub: str(item, "impersonatorSub"),
       }),
