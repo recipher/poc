@@ -27,7 +27,7 @@ const coverage = {
 export const findLegalEntities = defineTool({
   name: "find_legal_entities",
   description: [
-    "Searches and counts Legal Entities, the companies that employ and pay Workers, by legal name or registration number, the Account they belong to, Country and whether they're Archived, among those the User can see.",
+    "Searches and counts Legal Entities, which pay Workers through their Pay groups, by legal name or registration number, the Account they belong to, Country and whether they're Archived, among those the User can see.",
     "`total` is the exact number that match, however many rows are returned: use it to answer how many.",
     `Returns at most ${listSize} Legal Entities a page, by legal name, each with its id and a link to its page.`,
     "`account` is null for an Internal Legal Entity, one of our own, which belongs to no Account.",

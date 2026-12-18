@@ -263,6 +263,7 @@
       "link": "/entities/entities/01KJK1WYRTYSDK9DYGNKH26GH0",
       "payGroups": {
         "total": 1,
+        "archivedTotal": 0,
         "items": [
           {
             "id": "01KJ4M8Z2B3W5Q6R7T8V9PG008",
@@ -290,6 +291,7 @@
       "link": "/entities/entities/01KJNQKN5K5CZ3Z8HHS8STQ9GN",
       "payGroups": {
         "total": 2,
+        "archivedTotal": 0,
         "items": [
           {
             "id": "01KJ4M8Z2B3W5Q6R7T8V9PG005",
@@ -406,7 +408,7 @@
   },
   "find_pay_dates": {
     "brightside-homes": {
-      "note": "These are the Pay dates of Live Schedules only, from today on: a Pay period whose Schedule isn't approved has no Pay date here.",
+      "note": "These are the Pay dates of Live Schedules only, from today on: a Pay period with no Live Schedule, such as one whose Schedule is still a Draft, has no Pay date here.",
       "total": 6,
       "page": 1,
       "pages": 1,
@@ -502,7 +504,7 @@
       ]
     },
     "none-live": {
-      "note": "These are the Pay dates of Live Schedules only, from today on: a Pay period whose Schedule isn't approved has no Pay date here.",
+      "note": "These are the Pay dates of Live Schedules only, from today on: a Pay period with no Live Schedule, such as one whose Schedule is still a Draft, has no Pay date here.",
       "total": 0,
       "page": 1,
       "pages": 1,
