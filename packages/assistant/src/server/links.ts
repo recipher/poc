@@ -1,3 +1,4 @@
+import { appLabel } from "@poc/chrome/apps";
 import { shellPath } from "@poc/frame/shell";
 import type { RouterContextProvider } from "react-router";
 
@@ -75,6 +76,31 @@ export async function storedLinks(
   return allowedLinks({ apps, messages, toolCalls });
 }
 
+/**
+ * What the page at `address` is called, if `open_page` may open it: the
+ * `name` of the record whose `link` a Tool returned it as, as last
+ * returned, or else its App's. Nothing for an address that isn't a link a
+ * Tool returned in the Conversation (`toolCalls`) or the root of an App in
+ * the User's navigation (`apps`): unlike a link in a reply, a Location the
+ * User wrote from isn't enough.
+ */
+export function pageName(
+  {
+    apps,
+    toolCalls,
+  }: { apps: readonly string[]; toolCalls: readonly StoredToolCall[] },
+  address: string,
+): string | undefined {
+  if (!allowedLinks({ apps, messages: [], toolCalls }).includes(address)) {
+    return undefined;
+  }
+  for (const { answer } of [...toolCalls].reverse()) {
+    const name = "result" in answer && nameAt(answer.result, address);
+    if (name) return name;
+  }
+  return appLabel(appOf(address));
+}
+
 /** A path on the Shell, and not another site's protocol-relative URL. */
 const isShellPath = (address: string) =>
   address.startsWith("/") &&
@@ -99,4 +125,21 @@ function linksIn(result: unknown): string[] {
   return Object.entries(result).flatMap(([key, value]) =>
     linkKey.test(key) && typeof value === "string" ? [value] : linksIn(value),
   );
+}
+
+/**
+ * The `name` beside the `link` that is `address` in a Tool's result, at any
+ * depth: the record the link opens, as its App names it.
+ */
+function nameAt(result: unknown, address: string): string | undefined {
+  if (typeof result !== "object" || result === null) return undefined;
+  if (!Array.isArray(result)) {
+    const { link, name } = result as { link?: unknown; name?: unknown };
+    if (link === address && typeof name === "string") return name;
+  }
+  for (const value of Object.values(result)) {
+    const name = nameAt(value, address);
+    if (name) return name;
+  }
+  return undefined;
 }

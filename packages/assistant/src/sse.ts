@@ -9,6 +9,10 @@
  * - `links`: the addresses the Conversation's replies may show as links
  *   (`server/links.ts`): after `conversation`, and again whenever a turn's
  *   tool calls add to them. Each list replaces the last.
+ * - `navigate`: the page at `address`, a Shell path, was asked to open
+ *   (`open_page`, in `server/open-page.ts`), with the `name` the status line
+ *   gives it: once a reply at most. The panel whose stream this is follows
+ *   it as it would a clicked link. It's never saved, so no other tab moves.
  * - `text`: a delta of the reply's text.
  * - `end`: last, with the end reason, the Apps the reply's tool calls
  *   belonged to, if it made any, and `cutOff` if it ran out of length.
@@ -23,6 +27,7 @@ export type ReplyEvent =
   | { type: "conversation"; id: string; title: string }
   | { type: "lookup"; apps: string[] }
   | { type: "links"; links: string[] }
+  | { type: "navigate"; address: string; name: string }
   | { type: "text"; text: string }
   | { type: "end"; reason: EndReason; apps?: string[]; cutOff?: true };
 
@@ -67,6 +72,7 @@ const types = new Set<string>([
   "conversation",
   "lookup",
   "links",
+  "navigate",
   "text",
   "end",
 ]);

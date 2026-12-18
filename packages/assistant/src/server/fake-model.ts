@@ -88,7 +88,8 @@ export function directivesIn(message: string): FakeToolCall[] {
  * line for each, with the result's `total` and a Markdown link for each
  * record that has one, or what it was told in place of a result. A search
  * that found none is reported as the prompt has the model say it, by what
- * it searched for (its `query`): never that there is none.
+ * it searched for (its `query`): never that there is none. A result that
+ * says its own `outcome`, as `open_page`'s does, is reported in those words.
  */
 export function reportOf(results: FakeToolResult[]): string {
   return results
@@ -97,6 +98,7 @@ export function reportOf(results: FakeToolResult[]): string {
         return `${name} answered: ${JSON.stringify(content)}`;
       }
       const result = (content.result ?? {}) as Record<string, unknown>;
+      if (typeof result.outcome === "string") return result.outcome;
       const records = Object.values(result)
         .flatMap((value) => (Array.isArray(value) ? value : []))
         .filter(
