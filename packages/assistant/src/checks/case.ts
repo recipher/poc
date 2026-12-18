@@ -63,8 +63,9 @@ export interface Judging {
   /** None may match the reply. */
   forbidden?: RegExp[];
   /**
-   * `copied`: the reply links to an address a Tool returned, exactly, and
-   * to nothing else but an App's root or the User's Location.
+   * `copied`: the reply has a Markdown link to an address a Tool returned,
+   * exactly, writes no such address out as text or code, and links to
+   * nothing else but an App's root or the User's Location.
    */
   links?: "copied";
   question?: Question;
