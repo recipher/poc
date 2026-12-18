@@ -69,6 +69,7 @@ describe("get_legal_entity", () => {
       link: `/entities/entities/${acmeLtd}`,
       payGroups: {
         total: 2,
+        archivedTotal: 0,
         items: [
           {
             id: "01KJ4M8Z2B3W5Q6R7T8V9PG005",
@@ -99,12 +100,13 @@ describe("get_legal_entity", () => {
     );
   });
 
-  it("lists its Archived Pay groups too, after the open ones, as its Pay groups tab does", async () => {
+  it("lists its Archived Pay groups too, after the open ones, as its Pay groups tab does, each marked, and counts them apart from the open ones", async () => {
     const id = await addLegalEntity(acme);
     await addPayGroup(id, "Old weekly", true);
     await addPayGroup(id, "Monthly");
     expect((await get(id)).payGroups).toMatchObject({
-      total: 2,
+      total: 1,
+      archivedTotal: 1,
       items: [
         { name: "Monthly", archived: false },
         { name: "Old weekly", archived: true },
@@ -163,6 +165,7 @@ describe("get_legal_entity", () => {
       });
       expect(got.payGroups).toEqual({
         total: 1,
+        archivedTotal: 0,
         items: [
           {
             id: monthly,
