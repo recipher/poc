@@ -39,6 +39,32 @@
       },
       "kind": "reads",
       "holidays": false
+    },
+    {
+      "name": "get_account",
+      "description": "Returns one Account by its id: its Owner's email, Country, Region, plan, status, seats, when it became a customer, its Account members with their Account roles, and its Closures and Worked Holidays in one year, with a link to its page. A Closure is a date the Account doesn't work. A Worked Holiday is a date it works though it's a Holiday. Each list holds at most 25 items: its `total` is the exact number there are. Takes an id, never a name: find the id with find_accounts first. `year` chooses the year of the Closures and Worked Holidays, the current one unless given: ask again with another year for another's.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,64}$",
+            "description": "The Account's id."
+          },
+          "year": {
+            "description": "The year whose Closures and Worked Holidays to return. Left out, the current year.",
+            "type": "integer",
+            "minimum": 1900,
+            "maximum": 2200
+          }
+        },
+        "required": [
+          "id"
+        ]
+      },
+      "kind": "reads",
+      "holidays": true
     }
   ]
 }
