@@ -414,10 +414,16 @@ describe("what the model is sent of earlier lookups", () => {
   it("replays a reply's only call though its App refused the User, so the reply's own account of it stands on a call", async () => {
     const { ask, client, sent } = setUp({
       steps: scripted({
-        "How many Kenjis?": [[findKenjis], "Worker refused my search."],
+        "How many Kenjis?": [
+          // Once Worker's Tools are gathered: the call itself is refused.
+          () => {
+            client.answer("worker", { kind: "not-permitted" });
+            return [findKenjis];
+          },
+          "Worker refused my search.",
+        ],
       }),
     });
-    client.answer("worker", { kind: "not-permitted" });
     const id = await ask("How many Kenjis?");
     const [stored] = await store.toolCalls(id);
     client.answer("worker");
