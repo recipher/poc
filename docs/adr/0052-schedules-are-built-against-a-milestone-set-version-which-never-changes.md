@@ -13,4 +13,4 @@ Only the Milestones make a version: their names, order, sides, gaps, **Milestone
 ## Consequences
 
 - An Archived set keeps its versions, since Schedules may still use them. It can't be edited or reverted, but it can be Restored.
-- A **Pay group** names a set, never a version. Its own Pay frequency and Pay date rule, and the **Countries** of its Parties, aren't versioned: Schedules will have to decide how it handles those changing.
+- A **Pay group** names a set, never a version (_amended by [0089](./0089-a-pay-group-keeps-its-regular-cycle-with-supplementary-cycles-and-off-cycles-beside-it.md): so do its Supplementary cycles and Off-cycles_). Its own Pay frequency and Pay date rule, and the **Countries** of its Parties, aren't versioned: Schedules will have to decide how it handles those changing.
