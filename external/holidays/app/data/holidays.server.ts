@@ -80,7 +80,7 @@ export type Holiday = Pick<
 > & { added: boolean };
 
 /** A page of the Holidays taken between two dates, and how many there are. */
-export interface HolidaysTaken {
+interface HolidaysTaken {
   ok: true;
   holidays: Holiday[];
   total: number;
@@ -90,7 +90,7 @@ export interface HolidaysTaken {
 }
 
 /** A Region asked for that isn't one of its Country's, which are `regions`. */
-export interface UnknownRegion {
+interface UnknownRegion {
   ok: false;
   regions: Region[];
 }
