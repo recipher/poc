@@ -1,5 +1,5 @@
-// What a Legal Entity's Workers tab reads from Entities' Copy of Workers
-// (ADR 0064). Only for showing Workers: Entities never refuses a change, or
+// What a Legal Entity's Workers tab and the Assistant's `find_paid_workers`
+// read from Entities' Copy of Workers (ADR 0064). Only for showing Workers: Entities never refuses a change, or
 // decides who is Misassigned, by it (ADR 0061).
 import { offsetOf, pageSize, pagesOf, shownPage } from "@poc/db";
 import type { Viewable } from "@poc/fga";

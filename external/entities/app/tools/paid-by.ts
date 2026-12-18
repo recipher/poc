@@ -33,7 +33,7 @@ type PaidByInput = z.infer<z.ZodObject<typeof paidByFields>>;
  * Accounts whose Legal Entities they may view (`all` for an
  * Administrator), and, of a Legal Entity or a Pay group, how they see it.
  */
-export type PaidBy = { viewable: Viewable } & (
+export type PaidByView = { viewable: Viewable } & (
   | { by: "account"; accountId: string }
   | { by: "legalEntity"; legalEntityId: string; view: LegalEntityView }
   | { by: "payGroup"; payGroupId: string; view: LegalEntityView }
@@ -49,7 +49,7 @@ export type PaidBy = { viewable: Viewable } & (
 export async function paidByAs(
   { account, legalEntity, payGroup }: PaidByInput,
   { entities, asker }: EntitiesToolContext,
-): Promise<PaidBy | ToolRefusal> {
+): Promise<PaidByView | ToolRefusal> {
   if ([account, legalEntity, payGroup].filter(Boolean).length !== 1) {
     return refuse(
       "Give exactly one of `account`, `legalEntity` or `payGroup`, as an id.",
@@ -89,7 +89,7 @@ export async function paidByAs(
  * Employer of record's Accounts, only theirs, else those whose Legal
  * Entities they may view, as a Legal Entity's Workers tab lists them.
  */
-export const workersSeenIn = (paidBy: PaidBy): Viewable =>
+export const workersSeenIn = (paidBy: PaidByView): Viewable =>
   paidBy.by !== "account" && paidBy.view.employerOfRecord
     ? paidBy.view.accounts
     : paidBy.viewable;

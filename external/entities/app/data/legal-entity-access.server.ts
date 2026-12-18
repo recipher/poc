@@ -129,7 +129,7 @@ export async function listPayGroupsSeenAs(
  * Owner but not its Payroll manager. One Check per distinct Account. Never
  * Unallocated (`null`), whose Workers only an Administrator opens.
  */
-export async function workersOpenableOf(
+export async function workersViewableOf(
   asker: Asker,
   accountIds: readonly (string | null)[],
 ): Promise<(accountId: string | null) => boolean> {

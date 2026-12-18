@@ -1,7 +1,7 @@
 import { defineTool, listSize, note, ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
-import { workersOpenableOf } from "../data/legal-entity-access.server.ts";
+import { workersViewableOf } from "../data/legal-entity-access.server.ts";
 import { legalEntityLink, payGroupLink, workerLink } from "../lib/pages.ts";
 import type { EntitiesToolContext } from "./context.server.ts";
 import { paidByAs, paidByFields, workersSeenIn } from "./paid-by.ts";
@@ -73,7 +73,7 @@ export const findPaidWorkers = defineTool({
       page,
       size: listSize,
     });
-    const openable = await workersOpenableOf(
+    const openable = await workersViewableOf(
       context.asker,
       found.workers.map(({ account }) => account?.id ?? null),
     );

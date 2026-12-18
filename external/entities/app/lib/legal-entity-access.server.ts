@@ -14,7 +14,7 @@ import {
   legalEntitiesViewableOf,
   legalEntityViewAs,
   type Within,
-  workersOpenableOf,
+  workersViewableOf,
 } from "../data/legal-entity-access.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { notPermitted } from "./fga.server";
@@ -109,11 +109,11 @@ async function requireView(
 /**
  * Of the Accounts `accountIds`, those whose Workers the request's User may
  * open in the Worker App, so whose names link there: the data layer's
- * `workersOpenableOf`.
+ * `workersViewableOf`.
  */
 export function workersViewable(
   context: Readonly<RouterContextProvider>,
   accountIds: readonly (string | null)[],
 ): Promise<(accountId: string | null) => boolean> {
-  return askFga(context, (asker) => workersOpenableOf(asker, accountIds));
+  return askFga(context, (asker) => workersViewableOf(asker, accountIds));
 }
