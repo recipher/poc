@@ -256,7 +256,7 @@ describe("a record's id", () => {
       kind: "reads",
       input: z.object({ id: recordId }),
       output: z.object({ id: z.string() }),
-      run: ({ id }) => ({ id }),
+      run: ({ id }) => Promise.resolve({ id }),
     });
     expect(
       await callTool(
