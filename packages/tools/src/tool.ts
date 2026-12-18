@@ -46,6 +46,13 @@ export const note = z
   .describe("A sentence about this result, to pass on in its own words.");
 
 /**
+ * What a schema says of a value sent for a record's id that isn't one: a
+ * name, most often. A field that takes an id says it in these words, so
+ * {@link invalidInput} can tell the model where an id comes from.
+ */
+const notAnId = "Not an id: ids have no spaces.";
+
+/**
  * A record's id as a Tool takes one: never a name, which has spaces and
  * which FGA would refuse to be asked about, so a name is refused as
  * `invalid_input`, for the model to correct, before anything is asked.
@@ -53,7 +60,7 @@ export const note = z
 export const recordId = z
   .string()
   .trim()
-  .regex(/^[\w-]{1,64}$/, "Not an id: ids have no spaces.");
+  .regex(/^[\w-]{1,64}$/, notAnId);
 
 /**
  * A Tool. Its function is given the validated input and whatever `Context`
@@ -132,13 +139,6 @@ export type Called =
   | { kind: "result"; result: unknown }
   | { kind: "refusal"; refusal: Refusal }
   | { kind: "no-such-tool" };
-
-/**
- * What a schema says of a value sent for a record's id that isn't one: a
- * name, most often. A field that takes an id says it in these words, so
- * {@link invalidInput} can tell the model where an id comes from.
- */
-const notAnId = "Not an id: ids have no spaces.";
 
 /** What the model is told to do about input that doesn't fit, by what's wrong. */
 const hints = {

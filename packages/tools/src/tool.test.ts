@@ -164,14 +164,8 @@ describe("running a Tool", () => {
   });
 
   it.each([
-    ["alone", z.string().regex(/^[\w-]+$/, "Not an id: ids have no spaces.")],
-    [
-      "or a fixed word",
-      z.union([
-        z.literal("none"),
-        z.string().regex(/^[\w-]+$/, "Not an id: ids have no spaces."),
-      ]),
-    ],
+    ["alone", recordId],
+    ["or a fixed word", z.union([z.literal("none"), recordId])],
   ])(
     "tells the model where an id comes from when a name is sent for one (%s)",
     (_, account) => {
@@ -253,5 +247,32 @@ describe("a record's id", () => {
     for (const not of ["Brightside Homes", "", "account:1", "a".repeat(65)]) {
       expect(recordId.safeParse(not).success).toBe(false);
     }
+  });
+
+  it("has a Tool that takes one tell the model where an id comes from when sent a name", async () => {
+    const getShelf = defineTool({
+      name: "get_shelf",
+      description: "One shelf.",
+      kind: "reads",
+      input: z.object({ id: recordId }),
+      output: z.object({ id: z.string() }),
+      run: ({ id }) => ({ id }),
+    });
+    expect(
+      await callTool(
+        [getShelf],
+        "get_shelf",
+        { id: "Brightside Homes" },
+        shelf,
+      ),
+    ).toMatchObject({
+      kind: "refusal",
+      refusal: {
+        reason: "invalid_input",
+        message: expect.stringMatching(
+          /\nAn id comes from the result of a find tool, never from a name: look the record up first, then send its id\.$/,
+        ),
+      },
+    });
   });
 });
