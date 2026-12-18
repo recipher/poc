@@ -809,6 +809,95 @@ describe("the log of a call that wasn't answered", () => {
   });
 });
 
+describe("the log of a call the Shell answers itself", () => {
+  /** What a call nobody was asked logs, beside what says which it was. */
+  const notAsked = (bob: object) => ({
+    sub: "auth0|bob",
+    conversation: expect.any(String),
+    reply: expect.any(String),
+    ms: 0,
+    level: "warn",
+    ...bob,
+  });
+
+  it("holds the Tool, the App and why for a later call to an App that didn't answer, and keeps no such call", async () => {
+    const { ask, client, logged } = setUp({
+      steps: [
+        () => {
+          client.answer("worker", down);
+          return [findWorkers];
+        },
+        [{ name: "worker_get_worker", input: { id: "w9" } }],
+        "I couldn't check Worker.",
+      ],
+    });
+
+    const { toolCalls } = await ask("Who is w9?");
+
+    expect(logged).toEqual([
+      expect.objectContaining({ outcome: "unavailable: status" }),
+      notAsked({
+        tool: "get_worker",
+        app: "worker",
+        outcome: "not_asked: unavailable: status",
+      }),
+    ]);
+    expect(toolCalls).toHaveLength(1);
+    expect(JSON.stringify(logged)).not.toContain("w9");
+  });
+
+  it("holds the same for a call to an App left out of the reply", async () => {
+    const { ask, client, logged } = setUp({
+      steps: [[findAccounts], "I couldn't check Account."],
+    });
+    client.answer("account", { kind: "maintenance" });
+
+    const { toolCalls } = await ask("How many Accounts?");
+
+    expect(logged).toEqual([
+      notAsked({
+        tool: "find_accounts",
+        app: "account",
+        outcome: "not_asked: maintenance",
+      }),
+    ]);
+    expect(toolCalls).toEqual([]);
+  });
+
+  it("holds the name the model gave, and no App, for a Tool that isn't on offer", async () => {
+    const { ask, logged } = setUp({
+      steps: [
+        [{ name: "time_find_leave" }, { name: "a name\nno Tool could have" }],
+        "I can't look that up.",
+      ],
+    });
+
+    await ask("Who's off?");
+
+    expect(logged).toEqual([
+      notAsked({ tool: "time_find_leave", outcome: "not_asked: not_offered" }),
+      notAsked({ tool: "unnamed", outcome: "not_asked: not_offered" }),
+    ]);
+  });
+
+  it("holds each call past the reply's cap", async () => {
+    const { ask, logged } = setUp({
+      steps: [Array(11).fill(findWorkers), "That's 10 of them."],
+    });
+
+    const { toolCalls } = await ask("How many Workers?");
+
+    expect(logged.filter(({ level }) => level === "warn")).toEqual([
+      notAsked({
+        tool: "find_workers",
+        app: "worker",
+        outcome: "not_asked: past_cap",
+      }),
+    ]);
+    expect(toolCalls).toHaveLength(10);
+  });
+});
+
 describe("the fake model's wait directive", () => {
   it("waits that long before it makes the calls a User's message directs", async () => {
     const { ask, client } = setUp();

@@ -5,6 +5,7 @@
 export {
   askedOf,
   credentialHeader,
+  fitToLog,
   isToolPath,
   type ListedTool,
   listSize,

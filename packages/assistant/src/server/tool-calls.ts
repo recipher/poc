@@ -1,6 +1,7 @@
 import { appLabel } from "@poc/chrome/apps";
 import type { UnansweredApp } from "../index.ts";
 import {
+  fitToLog,
   logToolCall,
   resultBytes,
   resultLimitBytes,
@@ -11,7 +12,12 @@ import type { AppTools, NotAnswered, ToolOutcome } from "@poc/tools/client";
 
 import type { ModelToolCall, ModelToolResult } from "./model.ts";
 import type { ConversationStore, StoredToolCall } from "./store.ts";
-import type { CredentialFor, OfferedTool, ToolGatherer } from "./tools.ts";
+import {
+  type CredentialFor,
+  offeredName,
+  type OfferedTool,
+  type ToolGatherer,
+} from "./tools.ts";
 
 /** What a reply's tool calls are run with. */
 export interface ToolCalls {
@@ -30,8 +36,8 @@ export interface ToolCalls {
   /** A new id that sorts after every one before it. */
   newId: () => string;
   /**
-   * Told of each call an App was asked: what `ToolCallLog` holds, never its
-   * input or result, and at which level.
+   * Told of each call: what `ToolCallLog` holds, never its input or result,
+   * and at which level.
    */
   log: (entry: ToolCallLog, level: LogLevel) => void;
   /** Ends the wait for an App when the reply ends. */
@@ -265,6 +271,43 @@ async function within(
   }
 }
 
+/**
+ * Why the Shell answered a call itself, asking no App, as the log names
+ * it: the call was past the reply's cap, for a Tool that isn't on offer,
+ * or to an App that hadn't answered, by how.
+ */
+type NotAsked = "past_cap" | "not_offered" | NotAnswered;
+
+/**
+ * Logs a call the Shell answers itself, as a warning: the Tool, its App
+ * where the Shell knows it, and why nobody was asked. Such a call isn't
+ * stored, since no App gave it an answer to keep.
+ */
+export function logNotAsked(
+  call: ModelToolCall,
+  why: NotAsked,
+  calls: Pick<
+    ToolCalls,
+    "offered" | "log" | "userSub" | "conversationId" | "replyId"
+  >,
+  app = calls.offered.find((each) => each.name === call.name)?.app,
+): void {
+  // The model's own word for a Tool nobody offers: logged only if it's a name.
+  const named = fitToLog(call.name) ? call.name : "unnamed";
+  calls.log(
+    {
+      tool: app ? named.slice(offeredName(app, "").length) : named,
+      ...(app && { app }),
+      sub: calls.userSub,
+      conversation: calls.conversationId,
+      reply: calls.replyId,
+      ms: 0,
+      outcome: `not_asked: ${typeof why === "string" ? why : loggedOutcome(why)}`,
+    },
+    "warn",
+  );
+}
+
 /** A call's outcome as it's stored: in full. */
 function storedAnswer(outcome: ToolOutcome): StoredToolCall["answer"] {
   if (outcome.kind === "result") return { result: outcome.result };
@@ -281,7 +324,8 @@ function storedAnswer(outcome: ToolOutcome): StoredToolCall["answer"] {
  * trouble: the model is told a sentence instead.
  *
  * An App is asked nothing once it's silent for the reply, or when it was
- * left out of it: the Shell answers for it, with nothing logged or stored.
+ * left out of it: the Shell answers for it, logging that it did
+ * (`logNotAsked`) and storing nothing.
  */
 export async function runToolCall(
   call: ModelToolCall,
@@ -296,16 +340,23 @@ export async function runToolCall(
   const tool = offered.find((each) => each.name === call.name);
   if (!tool) {
     const leftOut = [...apps.leftOut].find(([app]) =>
-      call.name.startsWith(`${app}_`),
+      call.name.startsWith(offeredName(app, "")),
     );
-    if (!leftOut) return { result: notOffered(call) };
+    if (!leftOut) {
+      logNotAsked(call, "not_offered", calls);
+      return { result: notOffered(call) };
+    }
     const [app, why] = leftOut;
+    logNotAsked(call, why, calls, app);
     if (!apps.silent.has(app)) apps.silent.set(app, why);
     return { result: told({ error: sentenceFor(app, why) }) };
   }
   const { app } = tool;
   const silent = apps.silent.get(app);
-  if (silent) return { result: told(toldOf(app, silent)), app };
+  if (silent) {
+    logNotAsked(call, silent, calls);
+    return { result: told(toldOf(app, silent)), app };
+  }
   // Taken before anything is waited for, so a turn's calls are kept in the
   // order the model made them, whichever is answered first.
   const id = calls.newId();

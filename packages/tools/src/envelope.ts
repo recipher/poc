@@ -145,7 +145,8 @@ export function resultBytes(result: unknown): number {
  */
 export interface ToolCallLog {
   tool: string;
-  app: string;
+  /** None only where the Shell answers a call to a Tool no App offers. */
+  app?: string;
   sub: string;
   conversation?: string;
   reply?: string;
@@ -172,15 +173,19 @@ export function rowCount(result: unknown): number {
 /** An id as a log may hold it: short, and nothing a log line could be forged with. */
 const loggable = /^[\w-]{1,64}$/;
 
+/** Whether `id` is fit to log: an id or a name, never free text. */
+export function fitToLog(id: unknown): id is string {
+  return typeof id === "string" && loggable.test(id);
+}
+
 /** What `call` says it's for, for the log: only ids fit to log. */
 export function askedOf(
   call: ToolCall | null | undefined,
 ): Pick<ToolCallLog, "conversation" | "reply"> {
   const { conversation, reply } = call?.asked ?? {};
-  const fit = (id: unknown) => typeof id === "string" && loggable.test(id);
   return {
-    ...(fit(conversation) && { conversation }),
-    ...(fit(reply) && { reply }),
+    ...(fitToLog(conversation) && { conversation }),
+    ...(fitToLog(reply) && { reply }),
   };
 }
 

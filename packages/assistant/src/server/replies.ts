@@ -49,6 +49,7 @@ import {
   leftOutLine,
   logCall,
   type LogLevel,
+  logNotAsked,
   noAccessLine,
   notOffered,
   pastCap,
@@ -144,9 +145,10 @@ export interface RepliesOptions {
    */
   toolCallWaitMs?: number;
   /**
-   * Told of each tool call an App was asked: what `ToolCallLog` holds,
-   * never its input or result, and its level, a warning or an error for
-   * one that wasn't answered. A line of JSON by default.
+   * Told of each tool call: what `ToolCallLog` holds, never its input or
+   * result, and its level, a warning or an error for one that wasn't
+   * answered, and a warning for one the Shell answered itself. A line of
+   * JSON by default.
    */
   logToolCall?: (entry: ToolCallLog, level: LogLevel) => void;
   /**
@@ -540,6 +542,9 @@ export function repliesAction({
           const refused = asked.slice(running.length);
           made += running.length;
           pastTheCap = refused.length > 0;
+          if (calls) {
+            for (const call of refused) logNotAsked(call, "past_cap", calls);
+          }
 
           const looking = [
             ...new Set(
