@@ -29,7 +29,8 @@
     "db:seed": "tsx db/scripts.ts seed",
     "db:reset": "tsx db/scripts.ts reset",
     "db:types": "tsx db/scripts.ts types",
-    "announce": "tsx db/announce-script.ts"
+    "announce": "tsx db/announce-script.ts",
+    "tool": "tsx db/tool-script.ts"
   },
   "dependencies": {
     "@dnd-kit/core": "^6.3.1",
