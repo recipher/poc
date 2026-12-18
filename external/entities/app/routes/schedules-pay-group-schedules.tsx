@@ -517,7 +517,8 @@ export async function action({
   ]);
   // Each affected Cycle, in the refusal's order, with its periods.
   const affected: {
-    cycle: { id: string; name: string; frequency: PayFrequency };
+    // Its Supplementary cycle's id, `null` for the Regular cycle.
+    cycle: { id: string | null; name: string; frequency: PayFrequency };
     periods: PayPeriod[];
   }[] = [];
   // Then each affected Off-cycle.
@@ -533,7 +534,7 @@ export async function action({
     const id = supplementaryCycleIdOf(cycle);
     const shown =
       id === null
-        ? { id: "", name: "Regular", frequency: found.payGroup.frequency }
+        ? { id, name: "Regular", frequency: found.payGroup.frequency }
         : supplementary.find((each) => each.id === id)!;
     const last = affected.at(-1);
     if (last?.cycle.id === shown.id) last.periods.push(period);
@@ -543,7 +544,7 @@ export async function action({
     ...affected.flatMap(({ cycle, periods }) =>
       periods.map((period) => {
         const label = payPeriodLabel(period, cycle.frequency);
-        return cycle.id ? `${cycle.name} ${label}` : label;
+        return cycle.id === null ? label : `${cycle.name} ${label}`;
       }),
     ),
     ...offCyclesAffected.map(({ name }) => `${offCycleTag} ${name}`),
@@ -1034,7 +1035,13 @@ function Clashes({ clashes }: { clashes: readonly Clash<ClashingEntry>[] }) {
  */
 interface Refused {
   refusal: string;
-  generateAgain?: { cycle: string; name: string; from: string; to: string }[];
+  /** Each affected Cycle, by its Supplementary cycle's id, `null` for the Regular cycle. */
+  generateAgain?: {
+    cycle: string | null;
+    name: string;
+    from: string;
+    to: string;
+  }[];
   /** Each affected Off-cycle, generated again from here. */
   generateOffCyclesAgain?: { id: string; name: string }[];
 }
@@ -1062,11 +1069,16 @@ function Refusal({
       {refusal}
       {generateAgain?.map(({ cycle, name, from, to }) => {
         const again = new URLSearchParams(keepScheduleSearch(search));
-        if (cycle) again.set("cycle", cycle);
+        if (cycle !== null) again.set("cycle", cycle);
         again.set("from", from);
         again.set("to", to);
         return (
-          <Button key={cycle} size="xs" variant="outline" asChild>
+          <Button
+            key={cycle ?? regularChip}
+            size="xs"
+            variant="outline"
+            asChild
+          >
             <Link
               to={{ pathname: `${pathname}/generate`, search: `?${again}` }}
             >
