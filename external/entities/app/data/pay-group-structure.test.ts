@@ -17,6 +17,7 @@ import {
 } from "../test/schedules.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
 import type { PayGroupInput } from "./pay-group-input.server.ts";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The cases add Legal Entities, generate their Schedules, approve some and
 // edit their Pay groups, so they get their own database. Each uses a
@@ -46,7 +47,7 @@ async function payGroupWithSchedules(
 ) {
   const added = await addSchedulablePayGroup(owner, data, country);
   await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
-  await data.generateSchedules(added.payGroupId, {
+  await data.generateSchedules(regularCycleOf(added.payGroupId), {
     from: "2026-12-01",
     to: "2027-01-01",
   });
@@ -142,7 +143,7 @@ describe("editPayGroup, once the Pay group has Schedules", () => {
       }),
     });
     await data.editPayGroup(legalEntityId, payGroupId, weeklyInput);
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-07",
       to: "2026-12-14",
     });

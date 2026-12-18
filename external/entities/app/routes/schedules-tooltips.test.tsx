@@ -16,6 +16,7 @@ import {
   fundingByOperationsTeam,
   holdCountryYears,
 } from "../test/schedules";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The tests generate and approve Schedules, so they get their own
 // database, each in a Country of its own with a small invented calendar.
@@ -109,7 +110,10 @@ async function approveAll(payGroupId: string) {
 
 /** Generates the Pay group's Schedules for `from` to `to`. */
 async function generate(payGroupId: string, from: string, to: string) {
-  const generated = await data.generateSchedules(payGroupId, { from, to });
+  const generated = await data.generateSchedules(regularCycleOf(payGroupId), {
+    from,
+    to,
+  });
   if (!generated.ok) throw new Error(generated.failure);
 }
 

@@ -18,6 +18,7 @@ import { recipherPayroll } from "../test/payroll-providers";
 import { renderAt } from "../test/render";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The tests add Legal Entities and Milestone sets, so they get their own
 // database.
@@ -461,12 +462,12 @@ describe("/schedules/:payGroupId/changes", () => {
       2026: { Midwinter: "2026-12-29" },
       2027: {},
     });
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });
     await movePayrollProvider(payrollProviderId, "RO");
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2026-12-01",
     });
@@ -493,10 +494,10 @@ describe("/schedules/:payGroupId/changes", () => {
     await holdCountryYears(owner, "GR", { 2026: {} });
     await holdCountryYears(owner, "LU", { 2026: { Midwinter: "2026-12-29" } });
     const december = { from: "2026-12-01", to: "2026-12-01" };
-    await data.generateSchedules(payGroupId, december);
+    await data.generateSchedules(regularCycleOf(payGroupId), december);
     await approveAll(payGroupId);
     await movePayrollProvider(payrollProviderId, "LU");
-    await data.generateSchedules(payGroupId, december);
+    await data.generateSchedules(regularCycleOf(payGroupId), december);
     await approveAll(payGroupId);
 
     renderAt(`/schedules/${payGroupId}/changes`, data);
@@ -528,12 +529,12 @@ describe("/schedules/:payGroupId/changes", () => {
     await holdCountryYears(owner, "CY", { 2026: {} });
     await holdCountryYears(owner, "LT", { 2026: { Midwinter: "2026-12-29" } });
     const december = { from: "2026-12-01", to: "2026-12-01" };
-    await data.generateSchedules(payGroupId, december);
+    await data.generateSchedules(regularCycleOf(payGroupId), december);
     await approveAll(payGroupId);
     await movePayrollProvider(payrollProviderId, "LT");
-    await data.generateSchedules(payGroupId, december);
+    await data.generateSchedules(regularCycleOf(payGroupId), december);
     await movePayrollProvider(payrollProviderId, "CY");
-    await data.generateSchedules(payGroupId, december);
+    await data.generateSchedules(regularCycleOf(payGroupId), december);
 
     renderAt(`/schedules/${payGroupId}/changes`, data);
 
@@ -564,7 +565,7 @@ describe("an Archived Pay group's page", () => {
       milestoneSetId,
     });
     await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-02-01",
     });

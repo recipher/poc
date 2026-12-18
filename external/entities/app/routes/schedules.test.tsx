@@ -11,6 +11,7 @@ import { recipherPayroll } from "../test/payroll-providers";
 import { location, renderAt } from "../test/render";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
 import { ukPayrollTeam } from "../test/operations-teams.ts";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The tests add and Archive Legal Entities and Pay groups, so they get
 // their own database.
@@ -90,7 +91,7 @@ describe("/schedules", () => {
       const live = await addSchedulablePayGroup(owner, data, "FR");
       const none = await addSchedulablePayGroup(owner, data, "FR");
       await holdCountryYears(owner, "FR", { 2026: {}, 2027: {} });
-      await data.generateSchedules(live.payGroupId, {
+      await data.generateSchedules(regularCycleOf(live.payGroupId), {
         from: "2026-12-01",
         to: "2027-02-01",
       });

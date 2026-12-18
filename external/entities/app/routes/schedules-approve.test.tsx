@@ -10,6 +10,7 @@ import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
 import { location, renderAt } from "../test/render";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The tests add Legal Entities, generate their Schedules and approve
 // them, so they get their own database, each in a Country of its own with
@@ -82,7 +83,7 @@ async function liveAndReplaced(from: Country, to: Country) {
     2026: { Midwinter: "2026-12-29" },
     2027: {},
   });
-  await data.generateSchedules(added.payGroupId, {
+  await data.generateSchedules(regularCycleOf(added.payGroupId), {
     from: "2026-12-01",
     to: "2026-12-01",
   });
@@ -92,7 +93,7 @@ async function liveAndReplaced(from: Country, to: Country) {
     .set({ country: to })
     .where("id", "=", added.payrollProviderId)
     .execute();
-  await data.generateSchedules(added.payGroupId, {
+  await data.generateSchedules(regularCycleOf(added.payGroupId), {
     from: "2026-12-01",
     to: "2027-01-01",
   });
@@ -155,7 +156,7 @@ describe("approving Drafts from the Schedules tab", () => {
 
   it("ticks every Draft, and approves the chosen ones once confirmed", async () => {
     const { payGroupId } = await liveAndReplaced("SE", "NO");
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2027-02-01",
       to: "2027-02-01",
     });
@@ -261,7 +262,7 @@ describe("approving Drafts from the Schedules tab", () => {
         { 2027: { Midwinter: "2027-01-27" } },
         2,
       );
-      await data.generateSchedules(payGroupId, {
+      await data.generateSchedules(regularCycleOf(payGroupId), {
         from: "2027-01-01",
         to: "2027-01-01",
       });
@@ -323,7 +324,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
   async function fourDrafts(country: Country) {
     const added = await addSchedulablePayGroup(owner, data, country);
     await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
-    await data.generateSchedules(added.payGroupId, {
+    await data.generateSchedules(regularCycleOf(added.payGroupId), {
       from: "2026-12-01",
       to: "2027-03-01",
     });

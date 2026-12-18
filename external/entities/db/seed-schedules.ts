@@ -19,6 +19,7 @@ import {
   todayInUtc,
   type PayPeriod,
 } from "../app/lib/schedules/pay-periods.ts";
+import { regularCycleOf } from "../app/lib/schedules/schedule-keys.ts";
 import { seededMilestoneSet } from "./seeded-milestone-sets.ts";
 import type { DB } from "./types.ts";
 
@@ -153,10 +154,15 @@ async function generate(
   periods: PayPeriod[],
 ) {
   if (periods.length === 0) return;
-  const generated = await generateSchedules(db, SYSTEM, payGroupId, {
-    from: periods[0]!.first,
-    to: periods.at(-1)!.first,
-  });
+  const generated = await generateSchedules(
+    db,
+    SYSTEM,
+    regularCycleOf(payGroupId),
+    {
+      from: periods[0]!.first,
+      to: periods.at(-1)!.first,
+    },
+  );
   if (!generated.ok) {
     throw new Error(`Couldn't seed ${payGroupId}'s: ${generated.failure}`);
   }
@@ -171,9 +177,10 @@ async function approveDrafts(
   payGroupId: string,
   firsts?: string[],
 ) {
-  const drafts = (await listSchedulesIn(db, payGroupId)).flatMap(
-    ({ first, draft }) =>
-      draft && (!firsts || firsts.includes(first)) ? [draft.id] : [],
+  const drafts = (
+    await listSchedulesIn(db, regularCycleOf(payGroupId))
+  ).flatMap(({ first, draft }) =>
+    draft && (!firsts || firsts.includes(first)) ? [draft.id] : [],
   );
   if (drafts.length === 0) return;
   const approved = await approveSchedules(db, SYSTEM, payGroupId, drafts);

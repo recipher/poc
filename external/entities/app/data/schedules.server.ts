@@ -14,6 +14,10 @@ import { sql, type Kysely } from "kysely";
 import type { DB } from "../../db/types.ts";
 import type { MilestoneSetWithVersion } from "../lib/milestone-sets.ts";
 import type { PayGroup } from "../lib/pay-groups.ts";
+import {
+  regularCycleOf,
+  type CycleKey,
+} from "../lib/schedules/schedule-keys.ts";
 import type { MoveReason } from "../lib/schedules/schedule.ts";
 import { ulid } from "../lib/ulid.ts";
 
@@ -136,19 +140,19 @@ export interface SchedulesData {
     id: string | undefined,
   ): Promise<SchedulePayGroup | undefined>;
   /**
-   * Generates the Pay group `payGroupId`'s Schedules for the Pay periods
-   * whose first days are `from` to `to`, by the User, as
-   * `generateSchedules` says.
+   * Generates the Cycle `cycle`'s Schedules for the Pay periods whose
+   * first days are `from` to `to`, by the User, as `generateSchedules`
+   * says.
    */
   generateSchedules(
-    payGroupId: string,
+    cycle: CycleKey,
     range: { from: string; to: string },
   ): Promise<GenerateSchedulesResult>;
   /**
-   * The Pay periods a Generation of the Pay group `payGroupId` would skip
-   * now, with why, as `unmadePeriods` says: the Generate form's pre-check.
+   * The Pay periods a Generation of the Cycle `cycle` would skip now,
+   * with why, as `unmadePeriods` says: the Generate form's pre-check.
    */
-  unmadePeriods(payGroupId: string): Promise<UnmadePeriod[]>;
+  unmadePeriods(cycle: CycleKey): Promise<UnmadePeriod[]>;
   /**
    * The Pay group `payGroupId`'s Generations, newest first, as
    * `listGenerationsIn` says: none for an unknown id.
@@ -214,15 +218,20 @@ export interface SchedulesData {
   ): Promise<RecordChangesPage>;
 }
 
+/**
+ * The Pay group `payGroupId`'s Schedules, by period, each Draft
+ * recalculated: its Regular cycle's.
+ */
+async function reviewedSchedulesOf(db: Kysely<DB>, payGroupId: string) {
+  const cycle = regularCycleOf(payGroupId);
+  return recalculateDrafts(db, cycle, await listSchedulesIn(db, cycle));
+}
+
 /** How many Drafts the Pay group `payGroupId` has, and how many are Out of date. */
 async function draftCounts(db: Kysely<DB>, payGroupId: string) {
-  const drafts = (
-    await recalculateDrafts(
-      db,
-      payGroupId,
-      await listSchedulesIn(db, payGroupId),
-    )
-  ).flatMap(({ draft }) => (draft ? [draft] : []));
+  const drafts = (await reviewedSchedulesOf(db, payGroupId)).flatMap(
+    ({ draft }) => (draft ? [draft] : []),
+  );
   return {
     drafts: drafts.length,
     outOfDate: drafts.filter(({ outOfDate }) => outOfDate).length,
@@ -240,10 +249,10 @@ export function createSchedulesData(
     Pick<PayGroupMilestoneSetData, "findEffectiveMilestoneSet">,
 ): SchedulesData {
   return {
-    generateSchedules: (payGroupId, range) =>
-      generateSchedules(db, author, payGroupId, range),
+    generateSchedules: (cycle, range) =>
+      generateSchedules(db, author, cycle, range),
 
-    unmadePeriods: (payGroupId) => unmadePeriods(db, payGroupId),
+    unmadePeriods: (cycle) => unmadePeriods(db, cycle),
 
     async listGenerations(payGroupId) {
       if (!ulid.test(payGroupId)) return [];
@@ -252,16 +261,12 @@ export function createSchedulesData(
 
     async listDrafts(payGroupId) {
       if (!ulid.test(payGroupId)) return [];
-      return listDraftsIn(db, payGroupId);
+      return listDraftsIn(db, regularCycleOf(payGroupId));
     },
 
     async listSchedules(payGroupId) {
       if (!ulid.test(payGroupId)) return [];
-      return recalculateDrafts(
-        db,
-        payGroupId,
-        await listSchedulesIn(db, payGroupId),
-      );
+      return reviewedSchedulesOf(db, payGroupId);
     },
 
     explainMoves: (schedules) => movesIn(db, schedules),

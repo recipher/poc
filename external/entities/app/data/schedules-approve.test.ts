@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { DB } from "../../db/types.ts";
 import { addSchedulablePayGroup, holdCountryYears } from "../test/schedules.ts";
 import { createEntitiesData } from "./legal-entities.server.ts";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The cases add Legal Entities, generate their Schedules and approve
 // them, so they get their own database. Each uses a Country of its own,
@@ -63,7 +64,7 @@ describe("approveSchedules", () => {
   it("makes each chosen Draft Live, version 1, approved by the User, with an `approved` Change", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "FR");
     await holdCountryYears(owner, "FR", { 2026: {}, 2027: {} });
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });
@@ -112,7 +113,7 @@ describe("approveSchedules", () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "ES");
     await holdCountryYears(owner, "ES", { 2026: {}, 2027: {} });
     const range = { from: "2026-12-01", to: "2026-12-01" };
-    await data.generateSchedules(payGroupId, range);
+    await data.generateSchedules(regularCycleOf(payGroupId), range);
     await data.approveSchedules(
       payGroupId,
       Object.values(await draftIds(payGroupId)),
@@ -123,7 +124,7 @@ describe("approveSchedules", () => {
       { 2026: { Nochevieja: "2026-12-31" } },
       2,
     );
-    await asBob.generateSchedules(payGroupId, range);
+    await asBob.generateSchedules(regularCycleOf(payGroupId), range);
 
     const approved = await asBob.approveSchedules(
       payGroupId,
@@ -163,7 +164,7 @@ describe("approveSchedules", () => {
   it("approves Drafts in any order, leaving the others Drafts", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "IT");
     await holdCountryYears(owner, "IT", { 2026: {}, 2027: {} });
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-02-01",
     });
@@ -184,13 +185,16 @@ describe("approveSchedules", () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "BE");
     await holdCountryYears(owner, "BE", { 2026: {}, 2027: {} });
     const range = { from: "2026-12-01", to: "2026-12-01" };
-    await data.generateSchedules(payGroupId, range);
+    await data.generateSchedules(regularCycleOf(payGroupId), range);
     await data.approveSchedules(
       payGroupId,
       Object.values(await draftIds(payGroupId)),
     );
 
-    const again = await data.generateSchedules(payGroupId, range);
+    const again = await data.generateSchedules(
+      regularCycleOf(payGroupId),
+      range,
+    );
 
     expect(again.ok && again.value.outcomes).toEqual([
       { first: "2026-12-01", kind: "unchanged" },
@@ -203,14 +207,14 @@ describe("approveSchedules", () => {
   it("approves nothing if a chosen Draft was replaced, discarded or approved since", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "AT");
     await holdCountryYears(owner, "AT", { 2026: {}, 2027: {} });
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });
     const ids = await draftIds(payGroupId);
     // January's Draft replaced by a new one.
     await holdCountryYears(owner, "AT", { 2027: { Neujahr: "2027-01-29" } }, 2);
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2027-01-01",
       to: "2027-01-01",
     });
@@ -234,8 +238,14 @@ describe("approveSchedules", () => {
     const archivedPayGroup = await addSchedulablePayGroup(owner, data, "DK");
     const archivedLegalEntity = await addSchedulablePayGroup(owner, data, "DK");
     await holdCountryYears(owner, "DK", { 2026: {}, 2027: {} });
-    await data.generateSchedules(archivedPayGroup.payGroupId, range);
-    await data.generateSchedules(archivedLegalEntity.payGroupId, range);
+    await data.generateSchedules(
+      regularCycleOf(archivedPayGroup.payGroupId),
+      range,
+    );
+    await data.generateSchedules(
+      regularCycleOf(archivedLegalEntity.payGroupId),
+      range,
+    );
     const chosen = {
       payGroup: Object.values(await draftIds(archivedPayGroup.payGroupId)),
       legalEntity: Object.values(
@@ -270,7 +280,7 @@ describe("approveSchedules", () => {
   it("approves nothing if a chosen period is wholly past", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "FI");
     await holdCountryYears(owner, "FI", { 2026: {}, 2027: {} });
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });

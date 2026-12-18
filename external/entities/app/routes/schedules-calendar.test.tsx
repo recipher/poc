@@ -16,6 +16,7 @@ import {
   holdCountryYears,
   receiveAccount,
 } from "../test/schedules";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The tests generate and approve Schedules, so they get their own
 // database, each in a Country of its own with a small invented calendar.
@@ -67,10 +68,13 @@ async function scheduled(country: "EE" | "LV" | "MT" | "CY" | "FI" | "DK") {
     2026: { Midwinter: "2026-12-29" },
     2027: {},
   });
-  const generated = await data.generateSchedules(added.payGroupId, {
-    from: "2026-12-01",
-    to: "2027-01-01",
-  });
+  const generated = await data.generateSchedules(
+    regularCycleOf(added.payGroupId),
+    {
+      from: "2026-12-01",
+      to: "2027-01-01",
+    },
+  );
   if (!generated.ok) throw new Error(generated.failure);
   return added;
 }
@@ -273,10 +277,13 @@ describe("the calendars' Operations team", () => {
       2027: {},
     });
     await fundingByOperationsTeam(data, added.milestoneSetId);
-    const generated = await data.generateSchedules(added.payGroupId, {
-      from: "2026-12-01",
-      to: "2026-12-01",
-    });
+    const generated = await data.generateSchedules(
+      regularCycleOf(added.payGroupId),
+      {
+        from: "2026-12-01",
+        to: "2026-12-01",
+      },
+    );
     if (!generated.ok) throw new Error(generated.failure);
     return { ...added, name: (await data.findOperationsTeam(team))!.name };
   }
@@ -392,7 +399,7 @@ describe("the calendars' Closures and Worked Holidays", () => {
       closures: [{ date: "2026-12-23", name: "Stocktake" }],
       workedHolidays: [{ date: "2026-12-29" }],
     });
-    const generated = await data.generateSchedules(payGroupId, {
+    const generated = await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });

@@ -21,6 +21,7 @@ import {
   createEntitiesData,
   type EntitiesData,
 } from "./legal-entities.server.ts";
+import { regularCycleOf } from "../lib/schedules/schedule-keys";
 
 // The cases add Legal Entities and generate their Schedules, so they get
 // their own database. Each uses a Country of its own, with a small
@@ -114,7 +115,7 @@ describe("generateSchedules", () => {
       2027: {},
     });
 
-    const generated = await data.generateSchedules(payGroupId, {
+    const generated = await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-02-01",
     });
@@ -189,7 +190,7 @@ describe("generateSchedules", () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "ES");
     await holdCountryYears(owner, "ES", { 2026: {}, 2027: {} });
 
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2026-12-01",
     });
@@ -209,9 +210,12 @@ describe("generateSchedules", () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "IT");
     await holdCountryYears(owner, "IT", { 2026: {}, 2027: {} });
     const range = { from: "2026-12-01", to: "2027-01-01" };
-    await data.generateSchedules(payGroupId, range);
+    await data.generateSchedules(regularCycleOf(payGroupId), range);
 
-    const again = await data.generateSchedules(payGroupId, range);
+    const again = await data.generateSchedules(
+      regularCycleOf(payGroupId),
+      range,
+    );
 
     expect(outcomesOf(again)).toEqual([
       { first: "2026-12-01", kind: "kept" },
@@ -231,7 +235,7 @@ describe("generateSchedules", () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "BE");
     await holdCountryYears(owner, "BE", { 2026: {}, 2027: {} });
     const range = { from: "2026-12-01", to: "2027-01-01" };
-    await data.generateSchedules(payGroupId, range);
+    await data.generateSchedules(regularCycleOf(payGroupId), range);
     await holdCountryYears(
       owner,
       "BE",
@@ -239,7 +243,10 @@ describe("generateSchedules", () => {
       2,
     );
 
-    const again = await data.generateSchedules(payGroupId, range);
+    const again = await data.generateSchedules(
+      regularCycleOf(payGroupId),
+      range,
+    );
 
     expect(outcomesOf(again)).toEqual([
       { first: "2026-12-01", kind: "drafted" },
@@ -276,7 +283,7 @@ describe("generateSchedules", () => {
   it("skips a period it can't calculate, with its reasons, leaving its Draft as it was", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "AT");
     await holdCountryYears(owner, "AT", { 2026: {}, 2027: {} });
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2026-12-01",
     });
@@ -287,7 +294,7 @@ describe("generateSchedules", () => {
       .where("year", "=", 2026)
       .execute();
 
-    const again = await data.generateSchedules(payGroupId, {
+    const again = await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });
@@ -332,7 +339,7 @@ describe("generateSchedules", () => {
     ]);
     await fundingByOperationsTeam(data, milestoneSetId);
 
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2026-12-01",
     });
@@ -360,7 +367,7 @@ describe("generateSchedules", () => {
     await holdCountryYears(owner, "IS", { 2026: {}, 2027: {} });
     await fundingByOperationsTeam(data, milestoneSetId);
 
-    const generated = await data.generateSchedules(payGroupId, {
+    const generated = await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });
@@ -386,7 +393,7 @@ describe("generateSchedules", () => {
       withLegalEntity: true,
     });
 
-    const generated = await data.generateSchedules(payGroupId, {
+    const generated = await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2026-12-01",
     });
@@ -405,13 +412,16 @@ describe("generateSchedules", () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "DK");
     await holdCountryYears(owner, "DK", { 2026: {}, 2027: {} });
     const range = { from: "2026-12-01", to: "2026-12-01" };
-    await data.generateSchedules(payGroupId, range);
+    await data.generateSchedules(regularCycleOf(payGroupId), range);
     await makeLive(payGroupId, "2026-12-01");
     await holdCountryYears(owner, "DK", { 2026: { Nytår: "2026-12-31" } }, 2);
-    await data.generateSchedules(payGroupId, range);
+    await data.generateSchedules(regularCycleOf(payGroupId), range);
     await holdCountryYears(owner, "DK", { 2026: {} }, 3);
 
-    const again = await data.generateSchedules(payGroupId, range);
+    const again = await data.generateSchedules(
+      regularCycleOf(payGroupId),
+      range,
+    );
 
     expect(outcomesOf(again)).toEqual([
       { first: "2026-12-01", kind: "unchanged" },
@@ -451,7 +461,9 @@ describe("generateSchedules", () => {
       { from: "2027-02-01", to: "2027-01-01" },
       { from: "2027-01-02", to: "2027-02-01" },
     ]) {
-      expect(await data.generateSchedules(payGroupId, range)).toEqual({
+      expect(
+        await data.generateSchedules(regularCycleOf(payGroupId), range),
+      ).toEqual({
         ok: false,
         failure: "outOfRange",
       });
@@ -476,13 +488,22 @@ describe("generateSchedules", () => {
       .execute();
 
     expect(
-      await data.generateSchedules(archivedPayGroup.payGroupId, range),
+      await data.generateSchedules(
+        regularCycleOf(archivedPayGroup.payGroupId),
+        range,
+      ),
     ).toEqual({ ok: false, failure: "payGroupArchived" });
     expect(
-      await data.generateSchedules(archivedLegalEntity.payGroupId, range),
+      await data.generateSchedules(
+        regularCycleOf(archivedLegalEntity.payGroupId),
+        range,
+      ),
     ).toEqual({ ok: false, failure: "legalEntityArchived" });
     expect(
-      await data.generateSchedules(archivedLegalEntity.legalEntityId, range),
+      await data.generateSchedules(
+        regularCycleOf(archivedLegalEntity.legalEntityId),
+        range,
+      ),
     ).toEqual({ ok: false, failure: "notFound" });
     expect(await data.listDrafts(archivedPayGroup.payGroupId)).toEqual([]);
     expect(await data.listDrafts(archivedLegalEntity.payGroupId)).toEqual([]);
@@ -504,8 +525,8 @@ describe("generateSchedules", () => {
         .forUpdate()
         .execute();
       generating = Promise.all([
-        data.generateSchedules(payGroupId, range),
-        data.generateSchedules(payGroupId, range),
+        data.generateSchedules(regularCycleOf(payGroupId), range),
+        data.generateSchedules(regularCycleOf(payGroupId), range),
       ]);
       await waitingOnLocks(2);
     });
@@ -548,7 +569,7 @@ describe("generateSchedules, with Closures", () => {
       })
       .execute();
 
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });
@@ -600,7 +621,7 @@ describe("generateSchedules, with Worked Holidays", () => {
       await data.addWorkedHoliday(legalEntity, date);
     }
 
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });
@@ -660,7 +681,7 @@ describe("generateSchedules, with a Payroll provider's Closures and Worked Holid
     await data.addWorkedHoliday(payrollProvider, "2027-01-27");
     await data.addWorkedHoliday(payrollProvider, "2027-03-05");
 
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });
@@ -724,7 +745,7 @@ describe("generateSchedules, with an Account's Closures and Worked Holidays", ()
       workedHolidays: [{ date: "2027-01-27" }, { date: "2027-05-03" }],
     });
 
-    await data.generateSchedules(payGroupId, {
+    await data.generateSchedules(regularCycleOf(payGroupId), {
       from: "2026-12-01",
       to: "2027-01-01",
     });
