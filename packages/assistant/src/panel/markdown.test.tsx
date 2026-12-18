@@ -305,6 +305,118 @@ describe("a reply's links", () => {
   });
 });
 
+describe("an allowed address written out in a reply", () => {
+  const worker = "/worker/workers/w1";
+
+  it("is shown as a link to it, labelled with the address", async () => {
+    const { user, reply } = await ask(`Kenji is at ${worker} now.`, {
+      links: [worker],
+    });
+
+    const link = within(reply).getByRole("link", { name: worker });
+    expect(reply).toHaveTextContent(`Kenji is at ${worker} now.`);
+    await user.click(link);
+    expect(screen.getByTestId("page")).toHaveTextContent(worker);
+  });
+
+  /** Where each of the reply's links goes, in order. */
+  const hrefs = (reply: HTMLElement) =>
+    within(reply)
+      .queryAllByRole("link")
+      .map((link) => link.getAttribute("href"));
+
+  it("is a link when it's the whole of some inline code, and stays code", async () => {
+    const { reply } = await ask(
+      `Kenji is at \`${worker}\`, not \`${worker} \` or \`cd ${worker}\`.`,
+      { links: [worker] },
+    );
+
+    expect(hrefs(reply)).toEqual([worker]);
+    const link = within(reply).getByRole("link", { name: worker });
+    expect(link.firstElementChild?.tagName).toBe("CODE");
+    expect(reply.querySelectorAll("code")).toHaveLength(3);
+  });
+
+  it("leaves the brackets, quotes and sentence punctuation around it out of the link", async () => {
+    const { reply } = await ask(
+      `See ${worker}. Or (${worker}), '${worker}', “${worker}”; **${worker}**!\n\n- ${worker}:\n- ${worker}?`,
+      { links: [worker] },
+    );
+
+    expect(hrefs(reply)).toEqual(Array(7).fill(worker));
+    expect(
+      within(reply)
+        .getAllByRole("link")
+        .map((link) => link.textContent),
+    ).toEqual(Array(7).fill(worker));
+    expect(reply).toHaveTextContent(`See ${worker}. Or (${worker}), '`);
+  });
+
+  it("stays text when the server doesn't allow it, in a reply's text or in code", async () => {
+    const { reply } = await ask(
+      `Archive him at ${worker}/archive or \`/worker/workers/w2\`, or see //evil.example/x.`,
+      { links: [worker, "//evil.example/x"] },
+    );
+
+    expect(hrefs(reply)).toEqual([]);
+    expect(reply).toHaveTextContent(
+      `Archive him at ${worker}/archive or /worker/workers/w2, or see //evil.example/x.`,
+    );
+  });
+
+  it("is never found inside a longer address, or a longer word", async () => {
+    const { reply } = await ask(
+      `Not /worker/workers/w2, ${worker}2, ${worker}?tab=notes, ${worker}#top, ${worker}.csv, x${worker}, example.com${worker} or ftp://host${worker}, but /worker.`,
+      { links: ["/worker", worker] },
+    );
+
+    expect(hrefs(reply)).toEqual(["/worker"]);
+  });
+
+  it("is the longest allowed address that fits, where a shorter one is allowed too", async () => {
+    const { reply } = await ask(
+      `Kenji is at ${worker}, his Notes at ${worker}/notes. All in /worker.`,
+      { links: ["/worker", "/worker/workers", worker, `${worker}/notes`] },
+    );
+
+    expect(hrefs(reply)).toEqual([worker, `${worker}/notes`, "/worker"]);
+  });
+
+  it("stays code inside a fenced code block", async () => {
+    const { reply } = await ask(`\`\`\`\n${worker}\n\`\`\`\n\nThen ${worker}`, {
+      links: [worker],
+    });
+
+    expect(hrefs(reply)).toEqual([worker]);
+    expect(within(reply).getByRole("link").closest("pre")).toBe(null);
+    expect(reply.querySelector("pre")).toHaveTextContent(worker);
+  });
+
+  it("isn't linked again inside a link, whether that link is allowed or not", async () => {
+    const { reply } = await ask(
+      `[${worker}](${worker}), [Kenji at ${worker}](${worker}) and [${worker}](https://evil.example/).`,
+      { links: [worker] },
+    );
+
+    expect(hrefs(reply)).toEqual([worker, worker]);
+    expect(reply.querySelector("a a")).toBe(null);
+    expect(reply).toHaveTextContent(
+      `${worker}, Kenji at ${worker} and ${worker}.`,
+    );
+  });
+
+  it("leaves a Bridge for its Shell URL, as a Markdown link does", async () => {
+    const { reply } = await ask(`Kenji is at ${worker}.`, {
+      shellUrl: "https://poc.example",
+      links: [worker],
+    });
+
+    const link = within(reply).getByRole("link", { name: worker });
+    expect(link).toHaveAttribute("href", `https://poc.example${worker}`);
+    expect(link).toHaveAttribute("target", "_top");
+  });
+});
+
 describe("a reply as it streams", () => {
   it("re-renders at most once an animation frame, with the cursor after the last block", async () => {
     const frames: FrameRequestCallback[] = [];
@@ -345,6 +457,61 @@ describe("a reply as it streams", () => {
     act(() => frames.shift()!(0));
     expect(reply).toHaveTextContent(/^One bold two three$/);
     expect(reply.nextElementSibling).toBe(within(panel).getByTestId("cursor"));
+  });
+
+  it("leaves an address at the end of the text as text until more follows or the reply ends, so a shorter allowed one is never a link for a moment", async () => {
+    const encoder = new TextEncoder();
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    const send = async (...events: ReplyEvent[]) => {
+      for (const event of events) {
+        stream.enqueue(encoder.encode(encodeReplyEvent(event)));
+      }
+      // A frame, for the text to be shown.
+      await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    };
+    stubRoutes(
+      () =>
+        new Response(
+          new ReadableStream<Uint8Array>({ start: (c) => void (stream = c) }),
+        ),
+    );
+    const user = userEvent.setup();
+    const router = createMemoryRouter([{ path: "*", element: <Layout /> }]);
+    render(<RouterProvider router={router} />);
+    await user.click(screen.getByRole("button", { name: "Assistant" }));
+    const panel = screen.getByRole("region", { name: "Assistant" });
+    await user.type(
+      within(panel).getByRole("textbox", { name: "Message" }),
+      "Question{Enter}",
+    );
+    const links = () =>
+      within(panel)
+        .queryAllByRole("link")
+        .map((link) => link.getAttribute("href"));
+
+    await send(
+      { type: "links", links: ["/worker", "/worker/workers/w1"] },
+      { type: "text", text: "Kenji is at /worker" },
+    );
+    const reply = await within(panel).findByTestId("reply");
+    await vi.waitFor(() =>
+      expect(
+        within(reply).queryByTestId("plain-reply"),
+      ).not.toBeInTheDocument(),
+    );
+    expect(reply).toHaveTextContent("Kenji is at /worker");
+    expect(links()).toEqual([]);
+
+    await send({ type: "text", text: "/workers/w1" });
+    await vi.waitFor(() => expect(reply).toHaveTextContent(/w1$/));
+    expect(links()).toEqual([]);
+
+    await send({ type: "text", text: " and in /worker" });
+    await vi.waitFor(() => expect(reply).toHaveTextContent(/and in \/worker$/));
+    expect(links()).toEqual(["/worker/workers/w1"]);
+
+    await send({ type: "end", reason: "complete" });
+    expect(links()).toEqual(["/worker/workers/w1", "/worker"]);
   });
 
   it("renders whatever a failed reply has", async () => {
