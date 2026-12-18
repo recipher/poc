@@ -199,7 +199,24 @@ describe("open_page", () => {
       expect(dropped).toEqual([expect.stringContaining("open_page")]);
       // The App is never called: the name is the Shell's.
       expect(text).not.toContain("hijacked");
-      expect(logToolCall).not.toHaveBeenCalled();
+      // Nor is any App asked: with no navigation the call is to a Tool
+      // nobody offers, which the Shell answers itself and logs as that.
+      expect(logToolCall.mock.calls).toEqual(
+        navigation
+          ? []
+          : [
+              [
+                expect.objectContaining({
+                  tool: "open_page",
+                  outcome: "not_asked: not_offered",
+                }),
+                "warn",
+              ],
+            ],
+      );
+      if (!navigation) {
+        expect(logToolCall.mock.calls[0][0]).not.toHaveProperty("app");
+      }
     },
   );
 
