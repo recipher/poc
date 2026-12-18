@@ -36,6 +36,7 @@ import { calendarSpan, type CalendarPeriod } from "../lib/schedules/calendar";
 import { cycleSwatchesOf } from "../lib/schedules/cycle-colours";
 import {
   regularCycleOf,
+  supplementaryCycleIdOf,
   supplementaryCycleKeyOf,
 } from "../lib/schedules/schedule-keys";
 import {
@@ -45,6 +46,7 @@ import {
 import {
   payDateStructureInWords,
   type PayDateStructure,
+  type PayFrequency,
 } from "../lib/pay-groups";
 import { partsOf } from "../lib/schedules/days";
 import {
@@ -53,6 +55,7 @@ import {
   payPeriodsFromTo,
   schedulablePayPeriods,
   todayInUtc,
+  type PayPeriod,
 } from "../lib/schedules/pay-periods";
 import { movedInWords } from "../lib/schedules/moves";
 import { draftReviewOf, replacementOf } from "../lib/schedules/replacement";
@@ -85,6 +88,9 @@ const cellsOf = (
     ),
   );
 
+/** The Regular cycle's chip id. */
+const regularChip = "regular";
+
 /**
  * A Cycle as the Schedules tab shows it: its chip's id (`regular` for the
  * Regular cycle), name and swatch, and, for a Supplementary cycle, its
@@ -104,8 +110,8 @@ interface ShownCycle extends TimelineCycle {
  * reviewed against its Live Schedule (New, or Replaces version n, with its
  * changed dates and inputs), and its versions, newest first; and each
  * Cycle's Milestone set's latest version's Milestones, the Pay date alone
- * should it have no set. Drafts are approved only while neither the Pay
- * group nor its Legal Entity is Archived, and only the Regular cycle's.
+ * should it have no set. Drafts, of every Cycle, are approved only while
+ * neither the Pay group nor its Legal Entity is Archived.
  * Its Employer of record's Accounts see none of its Drafts. Not found for
  * an unknown or malformed id.
  */
@@ -123,7 +129,7 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     ({ archived }) => !archived,
   );
   const swatches = cycleSwatchesOf([
-    { id: "regular", kind: "regular", createdAt: "" },
+    { id: regularChip, kind: "regular", createdAt: "" },
     ...supplementary.map(({ id, createdAt }) => ({
       id,
       kind: "supplementary" as const,
@@ -134,9 +140,9 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     {
       key: regularCycleOf(payGroup.id),
       shown: {
-        id: "regular",
+        id: regularChip,
         name: "Regular",
-        swatch: swatches.get("regular")!,
+        swatch: swatches.get(regularChip)!,
       } satisfies ShownCycle,
       structure: payGroup as PayDateStructure,
       milestones: milestoneSet?.version.milestones,
@@ -297,6 +303,8 @@ const refusals: Record<Exclude<ApproveRefusal, "notFound">, string> = {
   changed:
     "Some of these drafts have changed since the page loaded. Reload to see them as they are now.",
   periodPast: "A chosen pay period is past now. Reload to see today’s.",
+  supplementaryCycleArchived:
+    "A chosen draft’s supplementary cycle has been archived, so its schedules can’t be approved. Reload to see them as they are now.",
   payGroupArchived:
     "This pay group has been archived, so its schedules can’t be approved.",
   legalEntityArchived:
@@ -307,8 +315,9 @@ const refusals: Record<Exclude<ApproveRefusal, "notFound">, string> = {
  * Approves (`intent=approve`) or discards (`intent=discard`) the chosen
  * Drafts (`draft`, one per Draft) together, then shows the page again,
  * keeping the list's search; if any refusal applies, does nothing and
- * says why. Approving with Out of date Drafts chosen names them, offering
- * to generate their range again.
+ * says why. Approving with Out of date Drafts chosen names them, each but
+ * the Regular cycle's by its Cycle, offering to generate each affected
+ * Cycle's range again.
  */
 export async function action({
   request,
@@ -331,8 +340,27 @@ export async function action({
   }
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
-  const labels = done.outOfDate.map((period) =>
-    payPeriodLabel(period, found.payGroup.frequency),
+  const supplementary = await entities.listPayGroupCycles(params.payGroupId);
+  // Each affected Cycle, in the refusal's order, with its periods.
+  const affected: {
+    cycle: { id: string; name: string; frequency: PayFrequency };
+    periods: PayPeriod[];
+  }[] = [];
+  for (const { cycle, ...period } of done.outOfDate) {
+    const id = supplementaryCycleIdOf(cycle);
+    const shown =
+      id === null
+        ? { id: "", name: "Regular", frequency: found.payGroup.frequency }
+        : supplementary.find((each) => each.id === id)!;
+    const last = affected.at(-1);
+    if (last?.cycle.id === shown.id) last.periods.push(period);
+    else affected.push({ cycle: shown, periods: [period] });
+  }
+  const labels = affected.flatMap(({ cycle, periods }) =>
+    periods.map((period) => {
+      const label = payPeriodLabel(period, cycle.frequency);
+      return cycle.id ? `${cycle.name} ${label}` : label;
+    }),
   );
   const named = new Intl.ListFormat("en-GB").format(labels);
   return data(
@@ -341,10 +369,12 @@ export async function action({
         labels.length === 1
           ? `${named} is out of date: generate it again to approve it.`
           : `${named} are out of date: generate them again to approve them.`,
-      generateAgain: {
-        from: done.outOfDate[0]!.first,
-        to: done.outOfDate.at(-1)!.first,
-      },
+      generateAgain: affected.map(({ cycle, periods }) => ({
+        cycle: cycle.id,
+        name: cycle.name,
+        from: periods[0]!.first,
+        to: periods.at(-1)!.first,
+      })),
     },
     { status: 400 },
   );
@@ -363,8 +393,10 @@ export async function clientAction({
 
 type Period = Route.ComponentProps["loaderData"]["periods"][number];
 
-/** A period with a Draft to choose. */
-type Drafted = Period & { draft: NonNullable<Period["draft"]> };
+type Entry = Route.ComponentProps["loaderData"]["entries"][number];
+
+/** A period with a Draft to choose, of any Cycle, its label naming its Cycle. */
+type Drafted = Entry & { draft: NonNullable<Entry["draft"]> };
 
 /**
  * The Schedules tab: the Cycles strip, then the approval bar, while there
@@ -376,10 +408,22 @@ export default function SchedulesPayGroupSchedules({
   loaderData,
   actionData,
 }: Route.ComponentProps) {
-  const { periods, approves } = loaderData;
-  // Only a period not wholly past has a Draft to approve.
-  const drafts = periods.flatMap((period) =>
-    period.draft && !period.past ? [{ ...period, draft: period.draft }] : [],
+  const { entries, approves } = loaderData;
+  // Only a period not wholly past has a Draft to approve, of any Cycle,
+  // each named by its Cycle but the Regular cycle's.
+  const drafts = entries.flatMap((entry) =>
+    entry.draft && !entry.past
+      ? [
+          {
+            ...entry,
+            label:
+              entry.cycle.id === regularChip
+                ? entry.label
+                : `${entry.cycle.name} ${entry.label}`,
+            draft: entry.draft,
+          },
+        ]
+      : [],
   );
   const refusal =
     actionData && "refusal" in actionData ? actionData : undefined;
@@ -509,7 +553,7 @@ function SchedulesTab({
           today={today}
           onPeriod={(first) => {
             // The calendars show the Regular cycle's periods.
-            setFocus(entryKeyOf("regular", first));
+            setFocus(entryKeyOf(regularChip, first));
             setHidden(new Set());
             setView("List");
           }}
@@ -651,42 +695,53 @@ function calendarPeriodsOf(
 }
 
 /**
- * Why nothing was approved or discarded, and the range of periods to
- * generate again, should it be Out of date Drafts.
+ * Why nothing was approved or discarded, and, should it be Out of date
+ * Drafts, the range of periods to generate again of each affected Cycle
+ * (`cycle` a Supplementary cycle's id, blank for the Regular cycle).
  */
 interface Refused {
   refusal: string;
-  generateAgain?: { from: string; to: string };
+  generateAgain?: { cycle: string; name: string; from: string; to: string }[];
 }
 
 /**
  * Why nothing was approved or discarded, with Reload, or, for Out of date
- * Drafts, Generate again, opening the form on their range.
+ * Drafts, Generate again for each affected Cycle, opening the form on its
+ * range, named by its Cycle should there be more than one.
  */
 function Refusal({ refusal, generateAgain }: Refused) {
   const { pathname, search } = useLocation();
-  const again = new URLSearchParams(keepScheduleSearch(search));
-  if (generateAgain) {
-    again.set("from", generateAgain.from);
-    again.set("to", generateAgain.to);
-  }
   return (
     <p
       role="alert"
-      className="flex items-center gap-3 text-sm font-medium text-destructive"
+      className="flex flex-wrap items-center gap-3 text-sm font-medium text-destructive"
     >
       {refusal}
-      <Button size="xs" variant="outline" asChild>
-        {generateAgain ? (
-          <Link to={{ pathname: `${pathname}/generate`, search: `?${again}` }}>
-            Generate again
-          </Link>
-        ) : (
+      {generateAgain ? (
+        generateAgain.map(({ cycle, name, from, to }) => {
+          const again = new URLSearchParams(keepScheduleSearch(search));
+          if (cycle) again.set("cycle", cycle);
+          again.set("from", from);
+          again.set("to", to);
+          return (
+            <Button key={cycle} size="xs" variant="outline" asChild>
+              <Link
+                to={{ pathname: `${pathname}/generate`, search: `?${again}` }}
+              >
+                {generateAgain.length === 1
+                  ? "Generate again"
+                  : `Generate again: ${name}`}
+              </Link>
+            </Button>
+          );
+        })
+      ) : (
+        <Button size="xs" variant="outline" asChild>
           <Link to={{ pathname, search }} replace>
             Reload
           </Link>
-        )}
-      </Button>
+        </Button>
+      )}
     </p>
   );
 }

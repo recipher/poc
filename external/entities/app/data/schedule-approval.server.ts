@@ -7,7 +7,6 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { todayInUtc, type PayPeriod } from "../lib/schedules/pay-periods.ts";
 import {
-  regularCycleOf,
   sameCycle,
   type CycleKey,
   type ScheduleKey,
@@ -17,6 +16,7 @@ import { ulid } from "../lib/ulid.ts";
 import { recalculateDrafts } from "./schedule-recalculation.server.ts";
 import {
   addScheduleChange,
+  cyclesOfPayGroup,
   discardDrafts,
   discardReasons,
   listSchedulesIn,
@@ -34,34 +34,41 @@ export interface Approved {
 
 /**
  * Why nothing was approved: the Pay group is unknown, it or its Legal
- * Entity is Archived, a chosen period is wholly past (UTC), or a chosen
- * Draft isn't one of its Drafts any more (replaced, discarded or approved
- * since the page loaded). Out of date Drafts are refused apart, named
+ * Entity is Archived, a chosen Draft's Supplementary cycle is Archived, a
+ * chosen period is wholly past (UTC), or a chosen Draft isn't one of its
+ * Drafts any more (replaced, discarded or approved since the page
+ * loaded). Out of date Drafts are refused apart, named
  * (`OutOfDateRefusal`).
  */
-export type ApproveRefusal = PayGroupLockRefusal | "periodPast" | "changed";
+export type ApproveRefusal =
+  PayGroupLockRefusal | "supplementaryCycleArchived" | "periodPast" | "changed";
 
-/** Nothing approved, as these chosen Drafts' periods are Out of date. */
+/** A chosen Draft's Pay period, Out of date, with its Cycle. */
+export interface OutOfDatePeriod extends PayPeriod {
+  cycle: CycleKey;
+}
+
+/**
+ * Nothing approved, as these chosen Drafts' periods are Out of date: by
+ * Cycle, the Regular cycle first, then the Supplementary cycles as added,
+ * each by period.
+ */
 export interface OutOfDateRefusal {
   ok: false;
   failure: "outOfDate";
-  outOfDate: PayPeriod[];
+  outOfDate: OutOfDatePeriod[];
 }
 
 export type ApproveSchedulesResult =
   Result<Approved[], ApproveRefusal> | OutOfDateRefusal;
 
 /**
- * The Cycles of the Pay group `payGroupId` whose Drafts approving and
- * discarding choose among: its Regular cycle.
+ * A Pay period whose Draft was chosen, with its Schedule key and whether
+ * its Cycle is an Archived Supplementary cycle.
  */
-const cyclesOf = (payGroupId: string): CycleKey[] => [
-  regularCycleOf(payGroupId),
-];
-
-/** A Pay period whose Draft was chosen, with its Schedule key. */
 interface ChosenPeriod extends PeriodSchedules {
   key: ScheduleKey;
+  archived: boolean;
 }
 
 /**
@@ -79,10 +86,17 @@ async function chosenPeriods(
   if (refused) return { ok: false, failure: refused };
   const chosen = new Set(draftIds);
   const periods: ChosenPeriod[] = [];
-  for (const cycle of cyclesOf(payGroupId)) {
+  for (const { key: cycle, archived } of await cyclesOfPayGroup(
+    trx,
+    payGroupId,
+  )) {
     for (const period of await listSchedulesIn(trx, cycle)) {
       if (period.draft && chosen.has(period.draft.id)) {
-        periods.push({ ...period, key: { cycle, first: period.first } });
+        periods.push({
+          ...period,
+          key: { cycle, first: period.first },
+          archived,
+        });
       }
     }
   }
@@ -111,17 +125,21 @@ export async function approveSchedules(
     const chosen = await chosenPeriods(trx, payGroupId, draftIds);
     if (!chosen.ok) return chosen;
     const periods = chosen.value;
+    if (periods.some(({ archived }) => archived)) {
+      return { ok: false, failure: "supplementaryCycleArchived" };
+    }
     const today = todayInUtc();
     if (periods.some(({ last }) => last < today)) {
       return { ok: false, failure: "periodPast" };
     }
-    const outOfDate = [];
-    for (const cycle of cyclesOf(payGroupId)) {
+    const outOfDate: OutOfDatePeriod[] = [];
+    for (const { key: cycle } of await cyclesOfPayGroup(trx, payGroupId)) {
       const ofCycle = periods.filter(({ key }) => sameCycle(key.cycle, cycle));
+      if (ofCycle.length === 0) continue;
       outOfDate.push(
         ...(await recalculateDrafts(trx, cycle, ofCycle))
           .filter(({ draft }) => draft!.outOfDate)
-          .map(({ first, last }) => ({ first, last })),
+          .map(({ first, last }) => ({ cycle, first, last })),
       );
     }
     if (outOfDate.length > 0) {
