@@ -46,6 +46,39 @@ export function isAuth0Sub(value: string): boolean {
 }
 
 /**
+ * What erasing a User would delete, as `findUser` found it: `counts`, and
+ * whether there's `nothing` of theirs at all. An in-flight marker is
+ * something, though no count names it. `eraseFound` deletes it.
+ */
+export interface Found {
+  counts: Erased;
+  nothing: boolean;
+  /** Everything in the User's own partition. */
+  owned: Item[];
+  /** What they sent as an Impersonator, by Conversation. */
+  impersonated: FoundAsImpersonator[];
+}
+
+/** What an Impersonator's erasing takes from one Conversation, another User's. */
+interface FoundAsImpersonator {
+  /** Their messages in it. */
+  messages: Item[];
+  /** The replies to those messages. */
+  replies: Item[];
+  /** What those replies kept beside themselves. */
+  toolCalls: Item[];
+  /**
+   * The Conversation's own row, in its owner's partition, where they began
+   * it: its title was cut from their words.
+   */
+  conversation?: Item;
+  /** The first message left, which a Conversation they began is titled from. */
+  firstRemaining?: Item;
+  /** Everything in it, for one left with no message, which goes whole. */
+  items: Item[];
+}
+
+/**
  * Erases everything the Assistant holds of the User `userSub` (their Auth0
  * `sub`), for good:
  *
@@ -59,14 +92,89 @@ export function isAuth0Sub(value: string): boolean {
  *   placeholder, but one they began is titled again from the first message
  *   left, and one left with no message is deleted whole.
  *
- * The Impersonator's messages are found by scanning the whole table, which
- * the Shell's own grants don't allow: it's run by hand, by `scripts/erase.ts`.
- * Safe to run again: a second run finds nothing.
+ * It's `findUser`, then `eraseFound`: `scripts/erase.ts` runs the two
+ * apart, to say what was found before anything goes. Safe to run again: a
+ * second run finds nothing.
  */
 export async function eraseUser(
   client: DynamoDBClient,
   tableName: string,
   userSub: string,
+): Promise<Erased> {
+  return eraseFound(
+    client,
+    tableName,
+    await findUser(client, tableName, userSub),
+  );
+}
+
+/**
+ * Finds everything `eraseUser` would delete of the User `userSub`, and
+ * deletes nothing: it only reads.
+ *
+ * The Impersonator's messages are found by scanning the whole table, which
+ * the Shell's own grants don't allow: it's run by hand, by `scripts/erase.ts`.
+ */
+export async function findUser(
+  client: DynamoDBClient,
+  tableName: string,
+  userSub: string,
+): Promise<Found> {
+  const owned = await partition(client, tableName, userKey(userSub));
+  const conversations = owned.filter(isA("conversation"));
+  // A Conversation of their own goes whole, whoever sent what in it.
+  const own = new Set(conversations.map(({ sk }) => sk!.S!));
+
+  const sentAsImpersonator = await scan(client, tableName, {
+    FilterExpression: "impersonatorSub = :sub",
+    ExpressionAttributeValues: { ":sub": { S: userSub } },
+    ProjectionExpression: "pk",
+  });
+  const impersonated: FoundAsImpersonator[] = [];
+  for (const conversationPk of new Set(
+    sentAsImpersonator.map(({ pk }) => pk!.S!),
+  )) {
+    if (own.has(conversationPk)) continue;
+    const found = await findImpersonatorIn(
+      client,
+      tableName,
+      conversationPk,
+      userSub,
+    );
+    if (found) impersonated.push(found);
+  }
+
+  const total = (count: (found: FoundAsImpersonator) => number) =>
+    impersonated.reduce((sum, found) => sum + count(found), 0);
+  return {
+    counts: {
+      conversations: conversations.length,
+      dailyLimitCounters: owned.filter(isA("day")).length,
+      impersonatorMessages: total(({ messages }) => messages.length),
+      impersonatorReplies: total(({ replies }) => replies.length),
+      impersonatorToolCalls: total(({ toolCalls }) => toolCalls.length),
+      impersonatedConversations: impersonated.length,
+      emptiedConversations: total((found) => (emptied(found) ? 1 : 0)),
+    },
+    nothing: owned.length === 0 && impersonated.length === 0,
+    owned,
+    impersonated,
+  };
+}
+
+/** Whether erasing leaves the Conversation with no message, so deletes it whole. */
+const emptied = ({ conversation, firstRemaining }: FoundAsImpersonator) =>
+  Boolean(conversation) && !firstRemaining;
+
+/**
+ * Deletes what `findUser` found, and says how much: the counts it found.
+ * A reply still running as it runs may leave something more, which the
+ * next run finds.
+ */
+export async function eraseFound(
+  client: DynamoDBClient,
+  tableName: string,
+  { counts, owned, impersonated }: Found,
 ): Promise<Erased> {
   const remove = (items: Item[]) => deleteKeys(client, tableName, items);
 
@@ -75,7 +183,6 @@ export async function eraseUser(
   // whose its messages are. A reply still running can save into it until
   // then (`addMessage` needs the Conversation), so what's in it is deleted
   // once more after.
-  const owned = await partition(client, tableName, userKey(userSub));
   const conversations = owned.filter(isA("conversation"));
   for (const conversation of conversations) {
     const pk = conversation.sk!.S!;
@@ -85,61 +192,30 @@ export async function eraseUser(
   }
   await remove(owned.filter((item) => !conversations.includes(item)));
 
-  // What they sent as an Impersonator, by Conversation.
-  const sentAsImpersonator = await scan(client, tableName, {
-    FilterExpression: "impersonatorSub = :sub",
-    ExpressionAttributeValues: { ":sub": { S: userSub } },
-    ProjectionExpression: "pk",
-  });
-  const impersonated = [...new Set(sentAsImpersonator.map(({ pk }) => pk!.S!))];
-
-  const erased: Erased = {
-    conversations: conversations.length,
-    dailyLimitCounters: owned.filter(isA("day")).length,
-    impersonatorMessages: 0,
-    impersonatorReplies: 0,
-    impersonatorToolCalls: 0,
-    impersonatedConversations: impersonated.length,
-    emptiedConversations: 0,
-  };
-  for (const conversationPk of impersonated) {
-    const { messages, replies, toolCalls, emptied } =
-      await eraseImpersonatorFrom(client, tableName, conversationPk, userSub);
-    erased.impersonatorMessages += messages;
-    erased.impersonatorReplies += replies;
-    erased.impersonatorToolCalls += toolCalls;
-    if (emptied) erased.emptiedConversations += 1;
+  for (const found of impersonated) {
+    await eraseImpersonatorFrom(client, tableName, found);
   }
-  return erased;
+  return counts;
 }
 
 /**
- * Erases what `impersonatorSub` sent as an Impersonator in the Conversation
- * whose partition is `conversationPk`, another User's: how many of their
- * messages, of the replies to them and of those replies' tool calls went,
- * and whether the Conversation was `emptied`, so deleted whole.
+ * Finds what `impersonatorSub` sent as an Impersonator in the Conversation
+ * whose partition is `conversationPk`, another User's, with the replies to
+ * it and what they kept. Nothing where no message of theirs is in it.
  */
-async function eraseImpersonatorFrom(
+async function findImpersonatorIn(
   client: DynamoDBClient,
   tableName: string,
   conversationPk: string,
   impersonatorSub: string,
-): Promise<{
-  messages: number;
-  replies: number;
-  toolCalls: number;
-  emptied: boolean;
-}> {
-  const remove = (items: Item[]) => deleteKeys(client, tableName, items);
+): Promise<FoundAsImpersonator | undefined> {
   const items = await partition(client, tableName, conversationPk);
   const messages = items.filter(isA("message"));
   const userMessages = messages.filter(({ role }) => role?.S === "user");
   const theirMessages = userMessages.filter(
     (message) => message.impersonatorSub?.S === impersonatorSub,
   );
-  if (theirMessages.length === 0) {
-    return { messages: 0, replies: 0, toolCalls: 0, emptied: false };
-  }
+  if (theirMessages.length === 0) return undefined;
 
   /**
    * Whether the reply `replyId` was to one of their messages: to the last
@@ -159,11 +235,6 @@ async function eraseImpersonatorFrom(
       !isA("message")(item) && item.replyId?.S && toTheirs(item.replyId.S),
   );
 
-  // Their messages go last, so a run that stops halfway leaves them to
-  // lead the next to whatever is left: nothing else says whose a reply,
-  // a tool call or a title is.
-  await remove([...toolCalls, ...replies]);
-
   const erasedMessages = new Set([...theirMessages, ...replies]);
   const remaining = messages.filter((message) => !erasedMessages.has(message));
   // A Conversation they began has a title cut from their words. It's in
@@ -180,11 +251,34 @@ async function eraseImpersonatorFrom(
         ProjectionExpression: "pk, sk",
       })
     : [];
-
   const [firstRemaining] = remaining;
+  return {
+    messages: theirMessages,
+    replies,
+    toolCalls,
+    ...(conversation && { conversation }),
+    ...(firstRemaining && { firstRemaining }),
+    items,
+  };
+}
+
+/** Deletes what `findImpersonatorIn` found in one Conversation. */
+async function eraseImpersonatorFrom(
+  client: DynamoDBClient,
+  tableName: string,
+  found: FoundAsImpersonator,
+): Promise<void> {
+  const remove = (items: Item[]) => deleteKeys(client, tableName, items);
+  const { messages, replies, toolCalls, conversation, firstRemaining } = found;
+
+  // Their messages go last, so a run that stops halfway leaves them to
+  // lead the next to whatever is left: nothing else says whose a reply,
+  // a tool call or a title is.
+  await remove([...toolCalls, ...replies]);
+
   if (conversation && !firstRemaining) {
     // Nothing of the owner's is in it, so it goes whole.
-    await remove(items.filter((item) => !theirMessages.includes(item)));
+    await remove(found.items.filter((item) => !messages.includes(item)));
     await remove([conversation]);
   } else if (conversation && firstRemaining) {
     // Titled from the first message left, as a new Conversation is.
@@ -208,13 +302,7 @@ async function eraseImpersonatorFrom(
     );
   }
 
-  await remove(theirMessages);
-  return {
-    messages: theirMessages.length,
-    replies: replies.length,
-    toolCalls: toolCalls.length,
-    emptied: Boolean(conversation) && !firstRemaining,
-  };
+  await remove(messages);
 }
 
 /** Whether an item is of the kind `kind`, by what its `sk` begins with. */

@@ -146,7 +146,7 @@ Once per AWS account, before a stage's first deploy with the Assistant (its depl
 
 ## Erasing a User
 
-When a User asks to be erased, `npm run erase` deletes everything the Assistant holds of theirs, for good (`eraseUser` in `src/server/erase.ts`, run by `scripts/erase.ts`). `eraseUser`'s comment says exactly what goes. In short: everything they own, and each message they sent as an Impersonator in another User's Conversation, with the replies to it and their tool calls. The rest of that Conversation stays.
+When a User asks to be erased, `npm run erase` deletes everything the Assistant holds of theirs, for good (`eraseUser` in `src/server/erase.ts`, which `scripts/erase.ts` runs in its two halves: `findUser`, which only reads, then `eraseFound`). `eraseUser`'s comment says exactly what goes. In short: everything they own, and each message they sent as an Impersonator in another User's Conversation, with the replies to it and their tool calls. The rest of that Conversation stays.
 
 Their messages as an Impersonator are found by scanning the whole table, as no index runs from an Impersonator to their messages. The Shell may not scan, so the script runs with your own AWS credentials, which must allow `dynamodb:Scan`, `Query`, `GetItem`, `UpdateItem` and `BatchWriteItem` on the table. It reads every item once: fine by hand, on request.
 
@@ -161,13 +161,14 @@ Run it from the repository's root, once for each stage the User has used:
    aws dynamodb list-tables --region eu-west-2 \
      --query "TableNames[?contains(@, '-<stage>-AssistantTable')]"
    ```
-4. **Erase**, with credentials for that stage's account, quoting the `sub` for its `|`:
+4. **Run it dry first**, with credentials for that stage's account, quoting the `sub` for its `|`:
    ```sh
-   AWS_REGION=eu-west-2 npm run erase -w @poc/assistant -- '<sub>' --table <table>
+   AWS_REGION=eu-west-2 npm run erase -w @poc/assistant -- '<sub>' --table <table> --dry-run
    ```
-   It names the User and the table and asks you to type `erase` first, then says how many Conversations, Daily limit counters, Impersonator messages, replies and tool calls it deleted.
-5. **Run it again** and see every count at 0. It's safe to: it deletes whatever a stopped run, or a reply that was still running, left.
-6. **Tell whoever asked when the backups run out.** On `qa` and production, point-in-time recovery keeps deleted items for up to 35 days more, restorable only as a new table: nothing can take them out sooner, and nobody restores them. The erasure is complete 35 days after the run. A personal stage has no point-in-time recovery, so there it's complete at once.
+   It says how many Conversations, Daily limit counters, Impersonator messages, replies and tool calls it found, never what any of them says, and deletes nothing. Check the counts are what you'd expect of that User on that stage: every count at 0 may mean the wrong `sub` or the wrong table.
+5. **Erase**, with the same command without `--dry-run`. It gives the same counts, then names the User and the table and asks you to type `erase`, and says how many of each it deleted, as it found them. Where it finds nothing it says so and asks nothing.
+6. **Run it again** and see every count at 0. It's safe to: it deletes whatever a stopped run, or a reply that was still running, left.
+7. **Tell whoever asked when the backups run out.** On `qa` and production, point-in-time recovery keeps deleted items for up to 35 days more, restorable only as a new table: nothing can take them out sooner, and nobody restores them. The erasure is complete 35 days after the run. A personal stage has no point-in-time recovery, so there it's complete at once.
 
 Locally, against DynamoDB Local, add `--endpoint http://localhost:8100`.
 

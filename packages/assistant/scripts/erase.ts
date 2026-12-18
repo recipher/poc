@@ -1,17 +1,31 @@
 // `npm run erase -w @poc/assistant -- <sub> --table <table>`:
 // erases everything the Assistant holds of one User, by their Auth0 `sub`
-// (`eraseUser`, in `src/server/erase.ts`). Run by hand, on request, with
-// the operator's own AWS credentials: it scans the table, which the Shell
-// may not. `--endpoint` points it at DynamoDB Local instead. See the
-// README's "Erasing a User".
+// (`findUser` then `eraseFound`, in `src/server/erase.ts`). It says how
+// much it found before it asks, and with `--dry-run` stops there, having
+// deleted nothing. Run by hand, on request, with the operator's own AWS
+// credentials: it scans the table, which the Shell may not. `--endpoint`
+// points it at DynamoDB Local instead. See the README's "Erasing a User".
 import { createInterface } from "node:readline/promises";
 import { parseArgs } from "node:util";
 
 import { dynamoClient } from "../src/server/client.ts";
-import { eraseUser, isAuth0Sub } from "../src/server/erase.ts";
+import {
+  type Erased,
+  eraseFound,
+  findUser,
+  isAuth0Sub,
+} from "../src/server/erase.ts";
 
 const usage =
-  "Usage: npm run erase -w @poc/assistant -- <sub> --table <table> [--endpoint <url>]";
+  "Usage: npm run erase -w @poc/assistant -- <sub> --table <table> [--dry-run] [--endpoint <url>]";
+
+/** The counts, a line each: never what a Conversation says. */
+const lines = (counts: Erased) => [
+  `- ${counts.conversations} of their Conversations, with everything in them`,
+  `- ${counts.dailyLimitCounters} of their Daily limit counters`,
+  `- ${counts.impersonatorMessages} messages they sent as an Impersonator, in ${counts.impersonatedConversations} other Users’ Conversations, with ${counts.impersonatorReplies} replies and ${counts.impersonatorToolCalls} tool calls`,
+  `- ${counts.emptiedConversations} of those Conversations whole, as nothing else was in them`,
+];
 
 try {
   const { values, positionals } = parseArgs({
@@ -20,10 +34,11 @@ try {
     options: {
       table: { type: "string" },
       endpoint: { type: "string" },
+      "dry-run": { type: "boolean" },
     },
   });
   const [userSub, ...rest] = positionals;
-  const { table, endpoint } = values;
+  const { table, endpoint, "dry-run": dryRun } = values;
   if (!userSub || rest.length > 0 || !table) throw new Error(usage);
   if (!isAuth0Sub(userSub)) {
     throw new Error(
@@ -31,31 +46,40 @@ try {
     );
   }
 
-  const prompt = createInterface({
-    input: process.stdin,
-    output: process.stdout,
-  });
-  const typed = await prompt.question(
-    `Erase everything the Assistant holds of ${userSub} in ${table}${endpoint ? ` at ${endpoint}` : ""}? It can’t be undone. Type “erase” to go on: `,
-  );
-  prompt.close();
-  if (typed.trim() !== "erase") throw new Error("Nothing erased.");
-
   const client = dynamoClient(endpoint);
   try {
-    const erased = await eraseUser(client, table, userSub);
+    const found = await findUser(client, table, userSub);
     console.log(
       [
-        `Erased ${userSub} from ${table}:`,
-        `- ${erased.conversations} of their Conversations, with everything in them`,
-        `- ${erased.dailyLimitCounters} of their Daily limit counters`,
-        `- ${erased.impersonatorMessages} messages they sent as an Impersonator, in ${erased.impersonatedConversations} other Users’ Conversations, with ${erased.impersonatorReplies} replies and ${erased.impersonatorToolCalls} tool calls`,
-        `- ${erased.emptiedConversations} of those Conversations whole, as nothing else was in them`,
+        `Found of ${userSub} in ${table}${dryRun ? ", which erasing would delete" : ""}:`,
+        ...lines(found.counts),
       ].join("\n"),
     );
-  } catch (error) {
-    console.error("Run it again: it deletes whatever a stopped run left.");
-    throw error;
+    if (dryRun) {
+      console.log("A dry run: nothing was deleted.");
+    } else if (found.nothing) {
+      console.log("Nothing to erase: nothing was deleted.");
+    } else {
+      const prompt = createInterface({
+        input: process.stdin,
+        output: process.stdout,
+      });
+      const typed = await prompt.question(
+        `Erase everything the Assistant holds of ${userSub} in ${table}${endpoint ? ` at ${endpoint}` : ""}? It can’t be undone. Type “erase” to go on: `,
+      );
+      prompt.close();
+      if (typed.trim() !== "erase") throw new Error("Nothing erased.");
+
+      try {
+        const erased = await eraseFound(client, table, found);
+        console.log(
+          [`Erased ${userSub} from ${table}:`, ...lines(erased)].join("\n"),
+        );
+      } catch (error) {
+        console.error("Run it again: it deletes whatever a stopped run left.");
+        throw error;
+      }
+    }
   } finally {
     client.destroy();
   }

@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { localTable } from "../testing/index.ts";
-import { eraseUser, isAuth0Sub } from "./erase.ts";
+import { eraseFound, eraseUser, findUser, isAuth0Sub } from "./erase.ts";
 import { withoutReplaced } from "./replaced.ts";
 import type { AssistantMessage, StoredToolCall, UserMessage } from "./store.ts";
 
@@ -347,6 +347,112 @@ describe("erasing a User", () => {
       emptiedConversations: 0,
     });
     expect(await texts(id)).toEqual(["Bob's"]);
+  });
+});
+
+describe("finding what erasing a User would delete", () => {
+  const find = (userSub: string) => findUser(client, tableName, userSub);
+
+  /** Everything the Assistant holds of `ivy`, and something of `bob`'s. */
+  async function seeded(ivy: string, bob: string) {
+    const own = await conversation(ivy);
+    await said(ivy, own, "Mine");
+    await replied(ivy, own, "Yours.", { calls: 2 });
+    await store.addDailySpend(ivy, day, 0.2, later);
+    const shared = await conversation(bob, "Bob's");
+    await said(bob, shared, "Bob's");
+    const bobsReply = await replied(bob, shared, "Hello Bob.", { calls: 1 });
+    await said(bob, shared, "Ivy's", ivy);
+    await replied(bob, shared, "Looking", { calls: 1, endReason: "failed" });
+    await replied(bob, shared, "Found.", { calls: 2 });
+    const emptied = await conversation(bob, "Only Ivy's");
+    await said(bob, emptied, "Only Ivy's", ivy);
+    return { own, shared, emptied, bobsReply };
+  }
+
+  const counts = {
+    conversations: 1,
+    dailyLimitCounters: 1,
+    impersonatorMessages: 2,
+    impersonatorReplies: 2,
+    impersonatorToolCalls: 3,
+    impersonatedConversations: 2,
+    emptiedConversations: 1,
+  };
+
+  it("counts what would go, and deletes nothing", async () => {
+    const ivy = "auth0|ivy-8";
+    const bob = "auth0|bob-8";
+    const { own, shared, emptied, bobsReply } = await seeded(ivy, bob);
+
+    const found = await find(ivy);
+
+    expect(found.counts).toEqual(counts);
+    expect(found.nothing).toBe(false);
+    expect(await texts(own)).toEqual(["Mine", "Yours."]);
+    expect(await callsFor(own)).toHaveLength(2);
+    expect(await store.dailySpend(ivy, day)).toBe(0.2);
+    expect(await texts(shared)).toEqual([
+      "Bob's",
+      "Hello Bob.",
+      "Ivy's",
+      "Looking",
+      "Found.",
+    ]);
+    expect(await callsFor(shared)).toHaveLength(4);
+    expect(await callsFor(shared)).toContain(bobsReply);
+    expect(await store.findConversation(bob, emptied)).toMatchObject({
+      title: "Only Ivy's",
+    });
+    expect(await texts(emptied)).toEqual(["Only Ivy's"]);
+    // Found again, the same: finding changed nothing.
+    expect((await find(ivy)).counts).toEqual(counts);
+  });
+
+  it("is what erasing it then deletes and reports, leaving nothing to find", async () => {
+    const ivy = "auth0|ivy-9";
+    const bob = "auth0|bob-9";
+    const { own, shared, emptied, bobsReply } = await seeded(ivy, bob);
+
+    const erased = await eraseFound(client, tableName, await find(ivy));
+
+    expect(erased).toEqual(counts);
+    expect(await store.findConversation(ivy, own)).toBeUndefined();
+    expect(await texts(own)).toEqual([]);
+    expect(await texts(shared)).toEqual(["Bob's", "Hello Bob."]);
+    expect(await callsFor(shared)).toEqual([bobsReply]);
+    expect(await store.findConversation(bob, emptied)).toBeUndefined();
+    expect(await find(ivy)).toMatchObject({
+      nothing: true,
+      counts: {
+        conversations: 0,
+        dailyLimitCounters: 0,
+        impersonatorMessages: 0,
+        impersonatorReplies: 0,
+        impersonatorToolCalls: 0,
+        impersonatedConversations: 0,
+        emptiedConversations: 0,
+      },
+    });
+  });
+
+  it("finds nothing of a User the Assistant holds nothing of", async () => {
+    expect((await find("auth0|nobody-10")).nothing).toBe(true);
+  });
+
+  it("finds an in-flight marker alone, though no count names it", async () => {
+    const ivy = "auth0|ivy-11";
+    await store.startReply(
+      ivy,
+      { conversationId: "gone", replyId: "reply-1", expires: later },
+      new Date(created),
+    );
+
+    const found = await find(ivy);
+
+    expect(found.nothing).toBe(false);
+    await eraseFound(client, tableName, found);
+    expect(await store.replying(ivy, new Date(created))).toBeUndefined();
   });
 });
 
