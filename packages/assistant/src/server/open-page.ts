@@ -1,7 +1,11 @@
 import { callTool, defineTool, listTools, refuse } from "@poc/tools";
 import { z } from "zod";
 
-import type { ModelTool, ModelToolCall, ModelToolResult } from "./model.ts";
+import {
+  modelTool,
+  type ModelToolCall,
+  type ModelToolResult,
+} from "./model.ts";
 
 /** A page `open_page` may open: its address, a Shell path, and its name. */
 interface Page {
@@ -66,11 +70,7 @@ const tool = defineTool({
 });
 
 /** `open_page` as the model is offered it. */
-export const openPageTool: ModelTool = (({ name, description, input }) => ({
-  name,
-  description,
-  input,
-}))(listTools([tool]).tools[0]);
+export const openPageTool = modelTool(listTools([tool]).tools[0]);
 
 /**
  * Runs a reply's calls to `open_page`, one at a time in the order they're

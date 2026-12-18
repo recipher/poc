@@ -27,7 +27,12 @@ import {
 } from "../sse.ts";
 import { type Replay, turnsOf, unreadTurnsOf } from "./history.ts";
 import { type Navigation, pageName, storedLinks } from "./links.ts";
-import type { CutOff, Model, ModelTool, ModelToolCall } from "./model.ts";
+import {
+  type CutOff,
+  type Model,
+  modelTool,
+  type ModelToolCall,
+} from "./model.ts";
 import {
   costOf,
   dayOf,
@@ -194,6 +199,11 @@ export function repliesAction({
   const nextId = monotonicFactory();
   const newId = () => nextId(now().getTime());
   const gatherer = tools && toolGatherer({ ...tools, now });
+  /**
+   * The Shell's own Tools, offered after the Apps' and run by the Shell
+   * itself: `open_page`, where it knows the User's navigation.
+   */
+  const ownTools = navigation ? [openPageTool] : [];
 
   return async ({ request, context }: ActionArgs): Promise<Response> => {
     if (!fromOrigin(request, shellUrl)) {
@@ -405,11 +415,6 @@ export function repliesAction({
     /** Which of them answered, and which didn't. */
     let came = replyApps({ leftOut: [] });
     let endReason: EndReason = "complete";
-    /**
-     * Sends the links the Conversation's replies may show, worked out from
-     * what's stored, unless they're the ones last sent: the panel starts
-     * with none.
-     */
     /** Whether the reply has asked the panel to open a page: its one. */
     let opened = false;
     const openPage = pageOpener({
@@ -428,6 +433,11 @@ export function repliesAction({
         return true;
       },
     });
+    /**
+     * Sends the links the Conversation's replies may show, worked out from
+     * what's stored, unless they're the ones last sent: the panel starts
+     * with none.
+     */
     let linked = "[]";
     const sendLinks = async () => {
       const links = await storedLinks(
@@ -448,15 +458,7 @@ export function repliesAction({
         text = signInAgainReply;
         emit({ type: "text", text });
       } else {
-        const offered: ModelTool[] = [
-          ...gathered.tools.map(({ name, description, input }) => ({
-            name,
-            description,
-            input,
-          })),
-          // The Shell's own, where it knows the User's navigation.
-          ...(navigation ? [openPageTool] : []),
-        ];
+        const offered = [...gathered.tools.map(modelTool), ...ownTools];
         const calls: ToolCalls | undefined = tools &&
           gatherer && {
             offered: gathered.tools,
@@ -569,7 +571,7 @@ export function repliesAction({
           const ran = await orAborted(
             Promise.all(
               running.map(async (call) =>
-                navigation && call.name === openPageTool.name
+                ownTools.some(({ name }) => name === call.name)
                   ? openPage(call)
                   : calls
                     ? (await runToolCall(call, turn, calls)).result
