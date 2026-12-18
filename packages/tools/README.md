@@ -48,6 +48,13 @@ Every tool endpoint asks `can_use_tools` on `app:<slug>` through `mayUseTools`, 
 
 Each Tool's test asserts a full page, with 26-character ids and long names, is under 16 KB (`resultLimitBytes`), the most the Shell hands the model: a larger result is refused to the model as too much and isn't kept.
 
+## What an App commits for the live checks
+
+The Assistant's live checks hand the real models each App's Tools without running the App ([`@poc/assistant`'s README](../assistant/README.md#live-checks)), so an App commits two files beside its Tools, and one test file holds them true (Worker's `app/tools/committed.test.ts` is the one to copy):
+
+- **`tools.json`**, what its listing endpoint gives, as a file snapshot: after adding a Tool or changing a description, run the test with `-u` (`npx vitest run app/tools/committed.test.ts -u`) and commit what it writes. Prettier leaves it alone.
+- **`examples.json`**, a few example results for each Tool, each under a name a case can ask for: `{ "find_workers": { "nobody-found": { … } } }`. `exampleProblems(tools, examples)`, from `@poc/tools/testing`, lists what's wrong with them: a Tool with no example, an example that isn't its Tool's declared output or has a field the Tool would strip, or one over 16 KB. Take them from the Tool itself, run over the seed data (`npm run tool`).
+
 ## The Shell's side
 
 `@poc/tools/client` is how the Shell's server reaches the Apps' Tools ([ADR 0092](../../docs/adr/0092-apps-offer-the-assistant-tools-over-plain-http-asked-for-at-run-time.md)): the `AppTools` interface, `list(app, credential)` and `run(app, { name, input, asked }, credential)`, and `httpAppTools({ urlOf })`, which speaks the envelope at each App's own address. Neither method throws. What an App answered is a `ToolOutcome`: its `result`, its `refusal`, or why it gave neither (`NotAnswered`: `credential` for a 401, `not-permitted` for a 403, `no-such-tool` for a 404, `maintenance` for a marked 503, and `unavailable` for anything else, with why).

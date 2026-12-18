@@ -1,8 +1,12 @@
 // `@poc/tools/testing`: an App's Tools as a given User, without HTTP or the
 // credential, for the tests beside each Tool; and the Apps' Tools in memory,
-// standing in for the Shell's client in the Shell's tests.
+// standing in for the Shell's client in the Shell's tests; and the check of
+// the examples an App commits for the Assistant's live checks.
+
+import { isDeepStrictEqual } from "node:util";
 
 import { type Asker, FgaUnavailable } from "@poc/fga";
+import { z } from "zod";
 
 import type {
   AppToolCall,
@@ -11,7 +15,12 @@ import type {
   ToolOutcome,
   ToolsListed,
 } from "./client.ts";
-import { type ListedTool, type Refusal, resultBytes } from "./envelope.ts";
+import {
+  type ListedTool,
+  type Refusal,
+  resultBytes,
+  resultLimitBytes,
+} from "./envelope.ts";
 import { mayUseTools } from "./gate.ts";
 import { type AnyTool, callTool, listTools } from "./tool.ts";
 
@@ -160,3 +169,50 @@ export function fakeAppTools(apps: Record<string, FakeApp>): FakeAppTools {
 }
 
 const noAddress: NotAnswered = { kind: "unavailable", why: "network" };
+
+/** An App's committed examples: each Tool's results, by a name of their own. */
+const committedExamples = z.record(
+  z.string(),
+  z.record(z.string(), z.unknown()),
+);
+
+/**
+ * What's wrong with the example results an App commits beside its tool
+ * list (`examples.json`), a sentence each: none when every one of `tools`
+ * has an example, and every example is a result its Tool could return,
+ * whole (it passes the declared output, with no field that would be
+ * stripped) and within the limit the Shell holds a result to. The
+ * Assistant's live checks hand these to the real models as the Tools'
+ * results, so one that drifts from its Tool tests nothing.
+ */
+export function exampleProblems(
+  tools: readonly AnyTool<never>[],
+  examples: unknown,
+): string[] {
+  const committed = committedExamples.safeParse(examples);
+  if (!committed.success) {
+    return ["The examples aren't results by name, by Tool."];
+  }
+  const problems: string[] = [];
+  for (const tool of tools) {
+    const results = Object.entries(committed.data[tool.name] ?? {});
+    if (results.length === 0) problems.push(`${tool.name} has no example.`);
+    for (const [name, result] of results) {
+      const example = `${tool.name}'s example ${name}`;
+      const declared = tool.output.safeParse(result);
+      if (!declared.success) {
+        problems.push(`${example} isn't its declared output.`);
+      } else if (!isDeepStrictEqual(declared.data, result)) {
+        problems.push(`${example} has a field its declared output leaves out.`);
+      } else if (resultBytes(result) > resultLimitBytes) {
+        problems.push(`${example} is over ${resultLimitBytes} bytes.`);
+      }
+    }
+  }
+  for (const name of Object.keys(committed.data)) {
+    if (!tools.some((tool) => tool.name === name)) {
+      problems.push(`${name} isn't one of the Tools.`);
+    }
+  }
+  return problems;
+}
