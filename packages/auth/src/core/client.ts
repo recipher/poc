@@ -13,7 +13,6 @@ import {
   withFramedCopies,
 } from "./cookies";
 import {
-  type CheckedCredential,
   credentialCheck,
   type IssuedCredential,
   notConfigured,
@@ -314,8 +313,7 @@ export function createClient(options: ClientOptions) {
      * refused. Without the stage or the signing key's public half, it
      * refuses every one.
      */
-    checkCredential: (credential: string): Promise<CheckedCredential> =>
-      checkCredential(credential),
+    checkCredential,
 
     /**
      * A credential that proves a signed-in Session's own User to `app` on

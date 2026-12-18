@@ -22,3 +22,6 @@ export const payGroupLink = (id: string) => linkTo(slug, `/schedules/${id}`);
  */
 export const accountLegalEntitiesLink = (id: string) =>
   linkTo("account", `/accounts/${id}/legal-entities`);
+
+/** A Worker's page in the Worker App, as a Tool's link. */
+export const workerLink = (id: string) => linkTo("worker", `/workers/${id}`);

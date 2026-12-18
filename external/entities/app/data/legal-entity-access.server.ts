@@ -121,3 +121,25 @@ export async function listPayGroupsSeenAs(
   const seen = new Set(paying.map(({ id }) => id));
   return payGroups.filter(({ id }) => seen.has(id));
 }
+
+/**
+ * Of the Accounts `accountIds`, those whose Workers `asker`'s User may
+ * open in the Worker App, so whose names link there: every one for an
+ * Administrator, else those they hold `can_view_workers` on, an Account's
+ * Owner but not its Payroll manager. One Check per distinct Account. Never
+ * Unallocated (`null`), whose Workers only an Administrator opens.
+ */
+export async function workersViewableOf(
+  asker: Asker,
+  accountIds: readonly (string | null)[],
+): Promise<(accountId: string | null) => boolean> {
+  if (await isAdministrator(asker)) return () => true;
+  const distinct = [
+    ...new Set(accountIds.filter((id): id is string => id !== null)),
+  ];
+  const viewable = await Promise.all(
+    distinct.map((id) => asker.check(`account:${id}`, "can_view_workers")),
+  );
+  const accounts = new Set(distinct.filter((_, index) => viewable[index]));
+  return (accountId) => accountId !== null && accounts.has(accountId);
+}

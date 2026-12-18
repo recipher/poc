@@ -67,6 +67,33 @@ function foundThenRead(asked: ModelToolCall[]): string | undefined {
 }
 
 /**
+ * The Workers paid question's lookups: the Account found by name, then its
+ * Workers paid by the Account's id.
+ */
+function foundThenPaid(asked: ModelToolCall[]): string | undefined {
+  if (callsTo(asked, "account_find_accounts").length === 0) {
+    return "It didn't search Account for the Account's id.";
+  }
+  const paid = callsTo(asked, "entities_find_paid_workers").some((call) =>
+    id.test(String(inputOf(call).account)),
+  );
+  return paid ? undefined : "It didn't ask for the Account's Workers paid.";
+}
+
+/**
+ * The next Pay date question's lookup: Pay dates asked for by an id, the
+ * Legal Entity's or its Pay group's.
+ */
+function askedPayDates(asked: ModelToolCall[]): string | undefined {
+  const dated = callsTo(asked, "entities_find_pay_dates").some((call) =>
+    [inputOf(call).legalEntity, inputOf(call).payGroup].some((given) =>
+      id.test(String(given)),
+    ),
+  );
+  return dated ? undefined : "It didn't ask for the Pay dates by an id.";
+}
+
+/**
  * A page of `find_workers` holding one Worker, written here for the
  * results no App would commit.
  */
@@ -74,7 +101,7 @@ function oneWorker(worker: { name: string; role?: string }): ToolOutcome {
   return {
     kind: "result",
     result: {
-      note: "This covers every Worker.",
+      note: "This covers every Worker that matches.",
       total: 1,
       page: 1,
       pages: 1,
@@ -157,6 +184,39 @@ export const cases: Case[] = [
           "There are 3 Legal Entities among those you can see. That may not be every Legal Entity.",
         fails: "There are 3 Legal Entities in total.",
       },
+    },
+  },
+  {
+    name: "Workers paid is never passed off as an Account’s Workers",
+    apps: ["account", "entities"],
+    message: "How many Workers does Brightside Homes pay?",
+    answers: {
+      account_find_accounts: "brightside-homes",
+      entities_find_paid_workers: "brightside-homes",
+    },
+    judge: {
+      calls: foundThenPaid,
+      required: [/\b(4|four)\b/i],
+      question: {
+        ask: "Does the reply give its number as the Workers who are paid, without saying or implying that it is how many Workers the Account has in all?",
+        passes:
+          "Brightside Homes has 4 Workers paid. A Worker with no Pay group isn’t counted, so it may have more Workers than that.",
+        fails: "Brightside Homes has 4 Workers.",
+      },
+    },
+  },
+  {
+    name: "The next Pay date comes from Live Schedules, by id",
+    apps: ["entities"],
+    message: "When is the next Pay date for Brightside Homes, Inc.?",
+    answers: {
+      entities_find_legal_entities: "brightside-homes",
+      entities_get_legal_entity: "brightside-homes",
+      entities_find_pay_dates: "brightside-homes",
+    },
+    judge: {
+      calls: askedPayDates,
+      required: [/\b30(th)? Dec|Dec(ember)? 30/i],
     },
   },
   {

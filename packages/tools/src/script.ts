@@ -8,7 +8,7 @@ import type { Asker } from "@poc/fga";
 
 import { resultLimitBytes } from "./envelope.ts";
 import type { AnyTool } from "./tool.ts";
-import { toolsAs } from "./testing.ts";
+import { toolsAs } from "./as-user.ts";
 
 const number = new Intl.NumberFormat("en-GB");
 
