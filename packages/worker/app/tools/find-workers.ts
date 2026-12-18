@@ -1,16 +1,25 @@
-import { shellPath } from "@poc/frame/shell";
 import { defineTool, listSize, note, refuse } from "@poc/tools";
 import { countries, isCountry } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
 import { workerStatuses } from "../../db/values.ts";
+import { workerCountBys } from "../data/workers.server.ts";
 import type { WorkerToolContext } from "./context.server.ts";
-
-/** This App's slug in the Shell, for a Worker's link. */
-const slug = "worker";
+import { accountOf, recordId, workerLink } from "./worker-fields.ts";
 
 /** The `account` that asks for the Workers with no Account. */
 const unallocated = "unallocated";
+
+/**
+ * How many counts a page of `count_by` holds: enough for every Country a
+ * company plausibly has Workers in, and few enough that Accounts with long
+ * names stay well under the Shell's 16 KB.
+ */
+const countsSize = 50;
+
+/** What a refused Account filter tells the model, for a search or a count. */
+const accountWorkersHidden =
+  "The User can't see all of that Account's Workers, so they can't be searched or counted by Account. Tell them so, and never give the Workers they can see as the Account's.";
 
 /**
  * What a result covers, in the `note`'s words, when it wasn't filtered by
@@ -38,6 +47,8 @@ export const findWorkers = defineTool({
     "`total` is the exact number that match, however many rows are returned: use it to answer how many.",
     `Returns at most ${listSize} Workers a page, by name, each with its id and a link to its page.`,
     "To count an Account's Workers, find the Account's id with Account's find_accounts first: `account` takes an id, never a name.",
+    `With \`count_by\`, returns \`counts\` in place of the Workers: how many of those that match are in each Country, have each status or work for each Account (null for those with none), exactly, largest first, at most ${countsSize} a page. Use it for a breakdown, not one call for each.`,
+    "A `note` says whether the result covers every Worker or only those the User can see: say so with a count.",
     "A Worker's `status` is set by hand: never use it to say who is off or on leave.",
   ].join(" "),
   kind: "reads",
@@ -51,10 +62,7 @@ export const findWorkers = defineTool({
         "Text a Worker's name or role contains, ignoring case. Leave out for every Worker.",
       ),
     account: z
-      .string()
-      .trim()
-      .min(1)
-      .max(64)
+      .union([z.literal(unallocated), recordId])
       .optional()
       .describe(
         `An Account's id, for its Workers only, or "${unallocated}" for the Workers with no Account.`,
@@ -82,48 +90,86 @@ export const findWorkers = defineTool({
       .describe(
         "true for the Archived Workers only. Left out, Archived Workers are left out.",
       ),
+    count_by: z
+      .enum(workerCountBys)
+      .optional()
+      .describe(
+        "Counts the Workers that match by Country, status or Account, in place of listing them.",
+      ),
     page: z
       .number()
       .int()
       .min(1)
       .optional()
-      .describe("The page of matches, from 1."),
+      .describe("The page of matches, or of counts, from 1."),
   }),
   output: z.object({
     note,
     total: z.number(),
     page: z.number(),
     pages: z.number(),
-    workers: z.array(
-      z.object({
-        id: z.string(),
-        name: z.string(),
-        role: z.string(),
-        status: z.enum(workerStatuses),
-        country: z.enum(countries),
-        account: z.object({ id: z.string(), name: z.string() }).nullable(),
-        archived: z.boolean(),
-        link: z.string().optional(),
-      }),
-    ),
+    counts: z
+      .array(
+        z.object({
+          country: z.string().optional(),
+          status: z.string().optional(),
+          account: z
+            .object({ id: z.string(), name: z.string() })
+            .nullable()
+            .optional(),
+          count: z.number(),
+        }),
+      )
+      .optional(),
+    workers: z
+      .array(
+        z.object({
+          id: z.string(),
+          name: z.string(),
+          role: z.string(),
+          status: z.enum(workerStatuses),
+          country: z.enum(countries),
+          account: z.object({ id: z.string(), name: z.string() }).nullable(),
+          archived: z.boolean(),
+          link: z.string().optional(),
+        }),
+      )
+      .optional(),
   }),
   async run(
-    { query = "", account, ...filters },
+    { query = "", account, count_by: countBy, ...rest },
     { workers, asker }: WorkerToolContext,
   ) {
-    const searched = await workers.searchWorkersAs(asker, query, {
-      ...filters,
+    const filters = {
+      ...rest,
       ...(account !== undefined && {
         account: account === unallocated ? null : account,
       }),
+    };
+    if (countBy) {
+      const counted = await workers.countWorkersAs(asker, query, countBy, {
+        ...filters,
+        size: countsSize,
+      });
+      if (!counted.ok) return refuse(accountWorkersHidden);
+      const { covers, counts, ...page } = counted.value;
+      return {
+        note: coverage[covers],
+        ...page,
+        counts: counts.map(({ value, account, count }) => ({
+          ...(countBy === "account"
+            ? { account: accountOf({ accountId: value, account }) }
+            : { [countBy]: value }),
+          count,
+        })),
+      };
+    }
+    const searched = await workers.searchWorkersAs(asker, query, {
+      ...filters,
       size: listSize,
     });
-    if (!searched.ok) {
-      // The same for an Account that doesn't exist: it never says which.
-      return refuse(
-        "The User can't see all of that Account's Workers, so they can't be searched or counted by Account. Tell them so, and never give the Workers they can see as the Account's.",
-      );
-    }
+    // The same for an Account that doesn't exist: it never says which.
+    if (!searched.ok) return refuse(accountWorkersHidden);
     const found = searched.value;
     return {
       note: coverage[found.covers],
@@ -132,18 +178,9 @@ export const findWorkers = defineTool({
       pages: found.pages,
       workers: found.workers.map((worker) => ({
         ...worker,
-        account: worker.accountId
-          ? {
-              id: worker.accountId,
-              name: worker.account?.name ?? "Unknown account",
-            }
-          : null,
+        account: accountOf(worker),
         // Every Worker found is one the User may view, so may open.
-        link: shellPath(slug, {
-          path: `/workers/${worker.id}`,
-          search: "",
-          hash: "",
-        }),
+        link: workerLink(worker.id),
       })),
     };
   },
