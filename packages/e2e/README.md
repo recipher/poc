@@ -110,6 +110,8 @@ The real local Novu, in an organisation of its own, `e2e` ([ADR 0022](../../docs
 
 The Shell's Assistant runs on DynamoDB Local and the fake model (`infra/local-assistant.ts`), and reaches Worker's and Account's Tools with the real credential: `stub/credential.ts` makes the suite's signing key on first use, beside the certificate, and links the private half to the Shell and the public half to Worker and Account ([ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)).
 
+**A stand-in Time** (`stub/time-app.ts`, served by `stub/time.ts` at Time's hostname, port 5293) gives the Assistant a Tool that acts, `time_request_leave`, which takes `{"days": 2}` and proposes "Annual leave, 2 days". It's nothing but Time's two tool endpoints, which are the real ones: `@poc/tools`' handlers, `@poc/auth`'s check of the credential and the tool gate against the `e2e` FGA store. It has no pages, so the Shell's `/time` frames a 404, and it keeps nothing. Node can't load `@poc/auth`'s modules itself, so `stub/time.ts` loads the stand-in through Vite.
+
 **The fake model reads a directive from the User's message.** Each line of the form
 
 ```
@@ -122,7 +124,8 @@ makes it ask for that Tool, by the name the model is offered (the App's slug, th
 - **The status line shows only while the App answers**, which may be a few milliseconds: watch for it with a `MutationObserver` set before sending, as `assistant.spec.ts` does, not with `toBeVisible`.
 - **A line `wait <ms>`** beside the directives makes the fake wait that long before it asks for the Tools: time to do something mid-reply, as the sign-out journey does.
 - **A directive for a Tool that isn't offered** (an App that isn't flagged `tools: true`) is answered "That tool is no longer offered."
-- **A directive for a Tool of a flagged App with no known list** (it isn't running, has no address, or is under Maintenance) counts as that App not answering: "Worker isn't answering just now.", or "Worker is down for maintenance." at the Shell whose Worker is under Maintenance (`maintenanceUrls.shell`), with the alert under the reply. No External App is flagged yet, so the suite has no App that doesn't answer for a reason other than Maintenance: once one is (their addresses are empty here), `call <slug>_<any name>` gives "… didn't answer." with Try again.
+- **A directive for a Tool that acts** makes a Proposal: the reply reads `time_request_leave answered: {"proposed":"…"}`, what the Shell told the fake in place of a result, with the card under it.
+- **A directive for a Tool of a flagged App with no known list** (it isn't running, has no address, or is under Maintenance) counts as that App not answering: "Worker isn't answering just now.", or "Worker is down for maintenance." at the Shell whose Worker is under Maintenance (`maintenanceUrls.shell`), with the alert under the reply. Holidays and Entities aren't flagged and have no address here, so the suite has no App that doesn't answer for a reason other than Maintenance.
 
 ## Browsers
 
