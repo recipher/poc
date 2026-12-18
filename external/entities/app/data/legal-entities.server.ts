@@ -102,7 +102,10 @@ import {
   createPartyHolidaysData,
   type PartyHolidaysData,
 } from "./party-holidays.server.ts";
-import { createOffCyclesData, type OffCyclesData } from "./off-cycles.server.ts";
+import {
+  createOffCyclesData,
+  type OffCyclesData,
+} from "./off-cycles.server.ts";
 import { createSchedulesData, type SchedulesData } from "./schedules.server.ts";
 import {
   createSupplementaryCyclesData,

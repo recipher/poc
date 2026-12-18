@@ -271,11 +271,16 @@ export async function generateSchedules(
       }
     }
 
-    // A Cycle's Generation has its range.
-    const { fromFirstDay, toFirstDay, ...rest } = generation;
+    // A Cycle's Generation has its range, and an outcome for each period.
+    const { fromFirstDay, toFirstDay, outcomes, ...rest } = generation;
     return {
       ok: true,
-      value: { ...rest, from: fromFirstDay!, to: toFirstDay! },
+      value: {
+        ...rest,
+        from: fromFirstDay!,
+        to: toFirstDay!,
+        outcomes: outcomes as PeriodOutcome[],
+      },
     };
   });
 }

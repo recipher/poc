@@ -20,6 +20,7 @@ import {
   requireAdministratorToWrite,
 } from "../lib/fga.server";
 import { requirePayGroupView } from "../lib/legal-entity-access.server";
+import { AddOffCycle } from "../components/add-off-cycle";
 import { SchedulesApprovalBar } from "../components/schedules-approval-bar";
 import { SchedulesMonth } from "../components/schedules-month";
 import {
@@ -48,6 +49,7 @@ import {
 } from "../lib/schedules/clashes";
 import { cycleSwatchesOf } from "../lib/schedules/cycle-colours";
 import {
+  offCycleKeyOf,
   regularCycleOf,
   supplementaryCycleIdOf,
   supplementaryCycleKeyOf,
@@ -105,14 +107,19 @@ const cellsOf = (
 const regularChip = "regular";
 
 /**
- * A Cycle as the Schedules tab shows it: its chip's id (`regular` for the
- * Regular cycle), name and swatch, and, for a Supplementary cycle, its
- * read-only panel: its pattern in words, its Milestone set, and where it's
- * managed, on its Legal Entity's Supplementary cycles tab.
+ * A Cycle or Off-cycle as the Schedules tab's Cycles strip shows it: its
+ * chip's id (`regular` for the Regular cycle), name and swatch, whether
+ * it's an Off-cycle, and, for a Supplementary cycle, its read-only panel:
+ * its pattern in words, its Milestone set, and where it's managed, on its
+ * Legal Entity's Supplementary cycles tab.
  */
 interface ShownCycle extends TimelineCycle {
+  offCycle?: boolean;
   panel?: { pattern: string; milestoneSet: string; manage: string };
 }
+
+/** An Off-cycle's rows' Cycle, as the timeline tags them. */
+const offCycleTag = "Off-cycle";
 
 /**
  * The Pay group's Cycles, its Regular cycle first, then its Supplementary
@@ -139,12 +146,20 @@ export async function loader({ params, context }: Route.LoaderArgs) {
     accountId: legalEntity.accountId,
   });
   const today = todayInUtc();
-  const supplementary = await entities.listPayGroupCycles(payGroup.id);
+  const [supplementary, offCycles] = await Promise.all([
+    entities.listPayGroupCycles(payGroup.id),
+    entities.listPayGroupOffCycles(payGroup.id),
+  ]);
   const swatches = cycleSwatchesOf([
     { id: regularChip, kind: "regular", createdAt: "" },
     ...supplementary.map(({ id, createdAt }) => ({
       id,
       kind: "supplementary" as const,
+      createdAt,
+    })),
+    ...offCycles.map(({ id, createdAt }) => ({
+      id,
+      kind: "off-cycle" as const,
       createdAt,
     })),
   ]);
@@ -195,17 +210,46 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       ),
     ),
   );
-  const moves = await entities.explainMoves(
-    listedOf
+  const offCyclesListed = await Promise.all(
+    offCycles.map(async (offCycle) => {
+      const { draft, versions } = await entities.listOffCycleSchedules(
+        offCycleKeyOf(payGroup.id, offCycle.id),
+      );
+      const set =
+        offCycle.milestoneSet &&
+        (await entities.findMilestoneSet(offCycle.milestoneSet.id));
+      return {
+        offCycle,
+        // As for a Cycle's period (ADR 0064).
+        draft: employerOfRecord ? undefined : draft,
+        versions,
+        milestones: set?.version.milestones,
+      };
+    }),
+  );
+  const moves = await entities.explainMoves([
+    ...listedOf
       .flat()
       .flatMap(({ draft, versions }) => [
         ...(draft ? [draft] : []),
         ...versions,
       ]),
-  );
-  // From the earliest period with a Schedule, should it be past.
+    ...offCyclesListed.flatMap(({ draft, versions }) => [
+      ...(draft ? [draft] : []),
+      ...versions,
+    ]),
+  ]);
+  // From the earliest period with a Schedule, or Off-cycle's Pay date,
+  // should it be past.
   const span = calendarSpan(
-    listedOf.flat().map(({ first }) => first),
+    [
+      ...listedOf.flat().map(({ first }) => first),
+      ...offCyclesListed.flatMap(({ draft, versions }) =>
+        [draft, ...versions].flatMap((each) =>
+          each ? [each.dates[0]!.landed] : [],
+        ),
+      ),
+    ],
     today,
   );
   const { parties, calendar } = (await entities.findScheduleCalendar(
@@ -279,32 +323,110 @@ export async function loader({ params, context }: Route.LoaderArgs) {
         }),
     };
   });
+  // Each Off-cycle, a row of its own: its Draft, else its Live Schedule,
+  // or, with neither, its picked Pay date alone, as a period without one.
+  const offCycleEntries = offCyclesListed.map(
+    ({ offCycle, draft, versions, milestones }) => {
+      const live = versions[0]?.state === "live" ? versions[0] : undefined;
+      const replacement = draft && live && replacementOf(live, draft);
+      const shownSchedule = draft ?? live;
+      const cells =
+        shownSchedule &&
+        cellsOf(shownSchedule.dates, moves.get(shownSchedule.id));
+      for (const changed of replacement?.dates ?? []) {
+        cells![changed.milestone]!.live = dayLabel(changed.live);
+        cells![changed.milestone]!.liveOn = changed.live;
+      }
+      const columns = (milestones ?? [payDateMilestone]).map(
+        ({ name, side }) => ({ name, payDate: side === "pay-date" }),
+      );
+      const payOn =
+        (shownSchedule &&
+          cells?.[columns.find(({ payDate }) => payDate)!.name]?.on) ??
+        offCycle.payDate;
+      const periodStatus: PeriodStatus = draft
+        ? { kind: "draft", replaces: live?.number, outOfDate: draft.outOfDate }
+        : live
+          ? { kind: "live", number: live.number }
+          : { kind: "none" };
+      return {
+        key: entryKeyOf(offCycle.id, ""),
+        // Tagged as an Off-cycle, its Schedule named by the Off-cycle.
+        cycle: {
+          id: offCycle.id,
+          name: offCycleTag,
+          swatch: swatches.get(offCycle.id)!,
+          archived: offCycle.archived,
+        } satisfies TimelineCycle,
+        milestones: columns,
+        first: payOn,
+        last: offCycle.payDate,
+        label: offCycle.name,
+        // Its Pay date, as moved, past: its Draft can't be approved.
+        past: payOn < today,
+        status: (draft
+          ? "draft"
+          : live
+            ? "live"
+            : "none") as TimelineEntry["status"],
+        periodStatus,
+        cells,
+        draft: draft && {
+          ...draftReviewOf(draft, live),
+          outOfDate: draft.outOfDate,
+        },
+        versions: versions.map((version) => ({
+          number: version.number,
+          state: version.state === "live" ? "Live" : "Superseded",
+          approved: `Approved by ${version.approvedBy.name}, ${formatDate(version.approvedAt.toISOString().slice(0, 10))}`,
+          cells: cellsOf(version.dates, moves.get(version.id)),
+        })),
+      };
+    },
+  );
   return {
     payGroupName: payGroup.name,
-    cycles: shownCycles.map(({ cycle }) => cycle),
+    cycles: [
+      ...shownCycles.map(({ cycle }): ShownCycle => cycle),
+      ...offCycles.map((offCycle): ShownCycle => ({
+        id: offCycle.id,
+        name: offCycle.name,
+        swatch: swatches.get(offCycle.id)!,
+        archived: offCycle.archived,
+        offCycle: true,
+      })),
+    ],
     today,
     span,
     parties,
     calendar,
-    // Only an Administrator approves, and not while it or its Legal
-    // Entity is Archived.
+    // Only an Administrator approves, or adds an Off-cycle, and not while
+    // it or its Legal Entity is Archived.
+    payGroupId: payGroup.id,
     approves:
       !payGroup.archived &&
       !legalEntity.archived &&
       (await isAdministrator(context)),
-    // Every Cycle's periods, as the timeline shows them, each by its key.
-    entries: shownCycles.flatMap(({ cycle, columns, periods }) =>
-      periods.map((period) => ({
-        ...period,
-        key: entryKeyOf(cycle.id, period.first),
-        cycle,
-        milestones: columns,
-      })),
-    ),
+    // Every Cycle's periods, then every Off-cycle, as the timeline shows
+    // them, each by its key.
+    entries: [
+      ...shownCycles.flatMap(({ cycle, columns, periods }) =>
+        periods.map((period) => ({
+          ...period,
+          key: entryKeyOf(cycle.id, period.first),
+          cycle: cycle as TimelineCycle,
+          milestones: columns,
+        })),
+      ),
+      ...offCycleEntries,
+    ],
   };
 }
 
-/** A period's key on the timeline: its Cycle's chip id and its first day. */
+/**
+ * A period's key on the timeline: its Cycle's chip id and its first day,
+ * or an Off-cycle's id and nothing.
+ */
 const entryKeyOf = (cycleId: string, first: string) => `${cycleId}/${first}`;
 
 /** Why nothing was approved or discarded, as the page says it. */
@@ -314,6 +436,10 @@ const refusals: Record<Exclude<ApproveRefusal, "notFound">, string> = {
   periodPast: "A chosen pay period is past now. Reload to see today’s.",
   supplementaryCycleArchived:
     "A chosen draft’s supplementary cycle has been archived, so its schedules can’t be approved. Reload to see them as they are now.",
+  offCycleArchived:
+    "A chosen draft’s off-cycle has been archived, so its schedule can’t be approved. Reload to see them as they are now.",
+  payDatePast:
+    "A chosen off-cycle’s pay date is past now: pick a new one to generate it again.",
   payGroupArchived:
     "This pay group has been archived, so its schedules can’t be approved.",
   legalEntityArchived:
@@ -325,8 +451,8 @@ const refusals: Record<Exclude<ApproveRefusal, "notFound">, string> = {
  * Drafts (`draft`, one per Draft) together, then shows the page again,
  * keeping the list's search; if any refusal applies, does nothing and
  * says why. Approving with Out of date Drafts chosen names them, each but
- * the Regular cycle's by its Cycle, offering to generate each affected
- * Cycle's range again.
+ * the Regular cycle's by its Cycle, an Off-cycle's as "Off-cycle" and its
+ * name, offering to generate each affected Cycle's range again.
  */
 export async function action({
   request,
@@ -349,13 +475,25 @@ export async function action({
   }
   const found = await entities.findSchedulePayGroup(params.payGroupId);
   if (!found) throw data(null, { status: 404 });
-  const supplementary = await entities.listPayGroupCycles(params.payGroupId);
+  const [supplementary, offCycles] = await Promise.all([
+    entities.listPayGroupCycles(params.payGroupId),
+    entities.listPayGroupOffCycles(params.payGroupId),
+  ]);
   // Each affected Cycle, in the refusal's order, with its periods.
   const affected: {
     cycle: { id: string; name: string; frequency: PayFrequency };
     periods: PayPeriod[];
   }[] = [];
-  for (const { cycle, ...period } of done.outOfDate) {
+  // Then each affected Off-cycle, by name.
+  const offCycleNames: string[] = [];
+  for (const each of done.outOfDate) {
+    if ("offCycle" in each) {
+      const { offCycleId } = each.offCycle;
+      const offCycle = offCycles.find(({ id }) => id === offCycleId)!;
+      offCycleNames.push(`${offCycleTag} ${offCycle.name}`);
+      continue;
+    }
+    const { cycle, ...period } = each;
     const id = supplementaryCycleIdOf(cycle);
     const shown =
       id === null
@@ -365,12 +503,15 @@ export async function action({
     if (last?.cycle.id === shown.id) last.periods.push(period);
     else affected.push({ cycle: shown, periods: [period] });
   }
-  const labels = affected.flatMap(({ cycle, periods }) =>
-    periods.map((period) => {
-      const label = payPeriodLabel(period, cycle.frequency);
-      return cycle.id ? `${cycle.name} ${label}` : label;
-    }),
-  );
+  const labels = [
+    ...affected.flatMap(({ cycle, periods }) =>
+      periods.map((period) => {
+        const label = payPeriodLabel(period, cycle.frequency);
+        return cycle.id ? `${cycle.name} ${label}` : label;
+      }),
+    ),
+    ...offCycleNames,
+  ];
   const named = new Intl.ListFormat("en-GB").format(labels);
   return data(
     {
@@ -452,6 +593,7 @@ export default function SchedulesPayGroupSchedules({
     <SchedulesTab
       key={drafts.map(({ draft }) => draft.id).join()}
       {...loaderData}
+      addsOffCycles={approves}
       cycles={loaderData.cycles.filter((cycle) => archived || !cycle.archived)}
       entries={loaderData.entries.filter(
         ({ cycle }) => archived || !cycle.archived,
@@ -498,7 +640,11 @@ function SchedulesTab({
   onPlace,
   archived,
   onArchived,
+  addsOffCycles,
+  payGroupId,
 }: Route.ComponentProps["loaderData"] & {
+  /** Whether it offers Add off-cycle. */
+  addsOffCycles: boolean;
   drafts: Drafted[];
   refusal: Refused | undefined;
   /** Whether the List shows the periods without a schedule. */
@@ -558,6 +704,9 @@ function SchedulesTab({
             chosen={drafts.filter(({ draft }) => chosen.has(draft.id))}
             payGroupName={payGroupName}
           />
+        )}
+        {addsOffCycles && (
+          <AddOffCycle payGroupId={payGroupId} payGroupName={payGroupName} />
         )}
         {view === "List" && (
           <label className="ml-auto flex items-center gap-2 text-xs text-muted-foreground">

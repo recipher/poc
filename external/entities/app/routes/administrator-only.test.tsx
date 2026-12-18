@@ -32,6 +32,7 @@ import { action as editPayrollProvider } from "./payroll-provider-edit";
 import { action as changePayrollProviderDays } from "./payroll-provider-holidays";
 import { action as addPayrollProvider } from "./payroll-provider-new";
 import { action as generate } from "./schedules-generate";
+import { action as addOffCycle } from "./schedules-off-cycle";
 import { action as approve } from "./schedules-pay-group-schedules";
 import { action as changeWorkingWeek } from "./settings-working-weeks";
 import { renderAt } from "../test/render";
@@ -189,6 +190,7 @@ describe("a User who isn't an Administrator", () => {
       { id: payGroup.legalEntityId, payGroupId: payGroup.id },
     ],
     ["generating Schedules", generate, { payGroupId: payGroup.id }],
+    ["adding an Off-cycle", addOffCycle, { payGroupId: payGroup.id }],
     ["approving Schedules", approve, { payGroupId: payGroup.id }],
     ["adding a Payroll provider", addPayrollProvider, {}],
     [

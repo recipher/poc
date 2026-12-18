@@ -1078,16 +1078,16 @@ describe("off_cycles", () => {
   it("may share a Pay date", async () => {
     await insertOffCycle({ payDate: "2031-07-01" });
 
-    await expect(insertOffCycle({ payDate: "2031-07-01" })).resolves.toBeDefined();
+    await expect(
+      insertOffCycle({ payDate: "2031-07-01" }),
+    ).resolves.toBeDefined();
   });
 
   it("belong to a Pay group that exists, and need a Pay date", async () => {
     await expect(
       insertOffCycle({}, "01KJ4M8Z2B3W5Q6R7T8V9XYZZZ"),
     ).rejects.toThrow(/off_cycles_pay_group_id_fkey/);
-    await expect(insertOffCycle({ payDate: null })).rejects.toThrow(
-      /pay_date/,
-    );
+    await expect(insertOffCycle({ payDate: null })).rejects.toThrow(/pay_date/);
   });
 
   it("name a Milestone set that exists, or none", async () => {

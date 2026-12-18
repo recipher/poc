@@ -157,6 +157,11 @@ import SchedulesGenerate, {
   loader as schedulesGenerateLoader,
 } from "../routes/schedules-generate";
 import SchedulesIndex from "../routes/schedules-index";
+import {
+  action as schedulesOffCycleAction,
+  clientAction as schedulesOffCycleClientAction,
+  loader as schedulesOffCycleLoader,
+} from "../routes/schedules-off-cycle";
 import SchedulesPayGroup, {
   ErrorBoundary as SchedulesPayGroupError,
   loader as schedulesPayGroupLoader,
@@ -528,6 +533,14 @@ export function renderAt(
                     action: withServer(
                       schedulesGenerateClientAction,
                       server ?? schedulesGenerateAction,
+                    ),
+                  },
+                  {
+                    path: ":payGroupId/off-cycle",
+                    loader: schedulesOffCycleLoader,
+                    action: withServer(
+                      schedulesOffCycleClientAction,
+                      server ?? schedulesOffCycleAction,
                     ),
                   },
                 ],

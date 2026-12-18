@@ -8,6 +8,7 @@ import { describe, expect, it } from "vitest";
 import { createEntitiesData } from "../app/data/legal-entities.server.ts";
 import { seed } from "./seed.ts";
 import { seededPayGroups } from "./seeded-pay-groups.ts";
+import type { GenerationListing } from "../app/data/schedule-generations.server.ts";
 import type { DB } from "./types.ts";
 
 // Reads the Schedules the test database's seed made today, through the
@@ -85,6 +86,12 @@ async function counts() {
   };
 }
 
+/** The Cycles' Generations of `generations`: the seed makes no Off-cycle's. */
+const cycleGenerations = (generations: readonly GenerationListing[]) =>
+  generations.flatMap((generation) =>
+    generation.kind === "cycle" ? [generation] : [],
+  );
+
 describe("Entities' seeded Schedules", () => {
   it("make Recipher Ltd's Monthly Live from today's period to next December, its first three at version 2 over a Superseded version 1", async () => {
     const periods = await statesOf(recipherMonthly);
@@ -109,7 +116,9 @@ describe("Entities' seeded Schedules", () => {
   });
 
   it("show Recipher Ltd's Monthly's two Generations, each's Drafts approved since", async () => {
-    const [second, first] = await data.listGenerations(recipherMonthly);
+    const [second, first] = cycleGenerations(
+      await data.listGenerations(recipherMonthly),
+    );
 
     expect(first!.periods.length).toBe(
       (await data.listSchedules(recipherMonthly)).length,
@@ -192,8 +201,9 @@ describe("Entities' seeded Schedules", () => {
   it("make one Four-weekly Live for every period it could make", async () => {
     // In Portugal too, so it can make none touching next year: in
     // December, that's every one.
-    const [generation, ...others] =
-      await data.listGenerations(portugalFourWeekly);
+    const [generation, ...others] = cycleGenerations(
+      await data.listGenerations(portugalFourWeekly),
+    );
 
     expect(others).toEqual([]);
     for (const period of generation!.periods) {
@@ -209,7 +219,9 @@ describe("Entities' seeded Schedules", () => {
   });
 
   it("give Harbour Property Group Portugal's Monthly one Generation, over this year and next, skipping the periods next year's missing PT Country-year touches", async () => {
-    const generations = await data.listGenerations(portugalMonthly);
+    const generations = cycleGenerations(
+      await data.listGenerations(portugalMonthly),
+    );
 
     expect(generations).toHaveLength(1);
     const [{ periods }] = generations as [(typeof generations)[0]];

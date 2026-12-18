@@ -89,6 +89,8 @@ export default [
       // Generate replaces the Pay group's page, its header and tabs, as
       // Edit does elsewhere.
       route(":payGroupId/generate", "routes/schedules-generate.tsx"),
+      // What the Schedules tab's Add off-cycle dialog offers, and adds.
+      route(":payGroupId/off-cycle", "routes/schedules-off-cycle.tsx"),
     ]),
     // Settings and its tabs: Operations teams at its own address, then
     // Working weeks and Changes.

@@ -1593,7 +1593,9 @@ describe("calculateOffCycleSchedule", () => {
     expect(
       datesOf(
         scheduleOn(
-          offCycle("2027-03-14", { milestones: [funding, payDateMilestone, report] }),
+          offCycle("2027-03-14", {
+            milestones: [funding, payDateMilestone, report],
+          }),
         ),
       ),
     ).toEqual({

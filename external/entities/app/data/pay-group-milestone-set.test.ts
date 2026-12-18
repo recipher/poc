@@ -457,6 +457,7 @@ describe("listMilestoneSetUsedBy", () => {
       following: [],
       naming: [],
       cycles: [],
+      offCycles: [],
     });
   });
 
@@ -511,6 +512,7 @@ describe("listMilestoneSetUsedBy", () => {
         following: [],
         naming: [],
         cycles: [],
+        offCycles: [],
       });
     }
   });

@@ -118,17 +118,59 @@ function SupplementaryCycles({
 }
 
 /**
+ * The Off-cycles that use the set, naming it or following it as their
+ * pool's default: each Off-cycle, linking to its Pay group's Schedules
+ * tab, where it shows, then its Pay group and Legal Entity, not keeping
+ * this section's query, and Archived ones badged.
+ */
+function OffCycles({
+  offCycles,
+}: {
+  offCycles: readonly MilestoneSetSupplementaryCycle[];
+}) {
+  if (offCycles.length === 0) return null;
+  const label = "Off-cycles using it";
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="text-sm font-medium text-muted-foreground">{label}</h3>
+      <ul aria-label={label} className="flex flex-col divide-y">
+        {offCycles.map((offCycle) => (
+          <li key={offCycle.id} className="flex items-center gap-1.5 py-2">
+            <Link
+              to={`/schedules/${offCycle.payGroup.id}`}
+              className="underline"
+            >
+              {offCycle.name}
+            </Link>
+            <span className="truncate whitespace-pre text-muted-foreground">
+              {` · ${offCycle.payGroup.name} · ${offCycle.legalEntity.legalName}`}
+            </span>
+            {offCycle.archived && <ArchivedBadge />}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
  * A Milestone set's Used by tab, at its page's own address: the Pay groups
  * whose effective set it is (ADR 0051, following ADR 0050's pattern),
  * under "Follow it as the default" and "Name it", each by its Legal
- * Entity's legal name, then the Supplementary cycles naming it (ADR 0089).
+ * Entity's legal name, then the Supplementary cycles naming it and the
+ * Off-cycles using it (ADR 0089).
  * A note says so when nothing uses it.
  */
 export default function MilestoneSetUsedBy({
   loaderData,
 }: Route.ComponentProps) {
-  const { following, naming, cycles } = loaderData;
-  if (following.length === 0 && naming.length === 0 && cycles.length === 0) {
+  const { following, naming, cycles, offCycles } = loaderData;
+  if (
+    following.length === 0 &&
+    naming.length === 0 &&
+    cycles.length === 0 &&
+    offCycles.length === 0
+  ) {
     return (
       <Alert role="note" className="border-0 bg-transparent px-0">
         <InformationCircleIcon aria-hidden className="size-4" />
@@ -141,6 +183,7 @@ export default function MilestoneSetUsedBy({
       <PayGroups label="Follow it as the default" payGroups={following} />
       <PayGroups label="Name it" payGroups={naming} />
       <SupplementaryCycles cycles={cycles} />
+      <OffCycles offCycles={offCycles} />
     </div>
   );
 }

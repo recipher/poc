@@ -9,7 +9,10 @@ export async function up(db: Kysely<any>): Promise<void> {
   // group. ADR 0057's guard lets nothing but `kept` change, so a Schedule
   // never moves between an Off-cycle and a Cycle.
   for (const table of ["schedules", "generations"]) {
-    await db.schema.alterTable(table).addColumn("off_cycle_id", "text").execute();
+    await db.schema
+      .alterTable(table)
+      .addColumn("off_cycle_id", "text")
+      .execute();
     await sql`
       alter table ${sql.id(table)}
       add constraint ${sql.id(`${table}_off_cycle_fkey`)}
@@ -83,9 +86,7 @@ export async function up(db: Kysely<any>): Promise<void> {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function down(db: Kysely<any>): Promise<void> {
   await sql`delete from schedules where off_cycle_id is not null`.execute(db);
-  await sql`delete from generations where off_cycle_id is not null`.execute(
-    db,
-  );
+  await sql`delete from generations where off_cycle_id is not null`.execute(db);
   for (const key of ["draft", "live", "number"]) {
     await sql`drop index ${sql.id(`schedules_off_cycle_${key}_key`)}`.execute(
       db,

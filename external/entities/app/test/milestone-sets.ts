@@ -125,6 +125,13 @@ export async function removeAddedMilestoneSets(owner: Kysely<DB>) {
     .selectFrom("milestoneSetVersions")
     .select("id")
     .where("milestoneSetId", "in", added);
+  // And any Draft built against one goes, as an Off-cycle's added with it,
+  // its dates with it.
+  await owner
+    .deleteFrom("schedules")
+    .where("milestoneSetVersionId", "in", versions)
+    .where("state", "=", "draft")
+    .execute();
   await owner
     .deleteFrom("milestones")
     .where("versionId", "in", versions)

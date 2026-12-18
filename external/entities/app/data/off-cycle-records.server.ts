@@ -22,7 +22,10 @@ export const offCycleColumns = [
 ] as const;
 
 /** An `off_cycles` row, as `offCycleColumns` reads it. */
-type OffCycleRow = Pick<Selectable<OffCycles>, (typeof offCycleColumns)[number]>;
+type OffCycleRow = Pick<
+  Selectable<OffCycles>,
+  (typeof offCycleColumns)[number]
+>;
 
 /** The Off-cycle a row holds. */
 export function offCycleOf(row: OffCycleRow): OffCycle {

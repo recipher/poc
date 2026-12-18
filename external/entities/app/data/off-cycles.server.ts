@@ -7,7 +7,11 @@ import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { MilestoneSetKind } from "../lib/milestone-sets.ts";
-import { isPickablePayDate, pickablePayDates, type OffCycle } from "../lib/off-cycles.ts";
+import {
+  isPickablePayDate,
+  pickablePayDates,
+  type OffCycle,
+} from "../lib/off-cycles.ts";
 import {
   milestoneSetKindOf,
   type MilestoneSetRefusal,
@@ -91,8 +95,7 @@ export interface AddedOffCycle {
  * Off-cycles, Archived or not, has its name, ignoring case.
  */
 export type AddOffCycleResult =
-  | Result<AddedOffCycle, AddOffCycleRefusal>
-  | NameTaken<NameHolder>;
+  Result<AddedOffCycle, AddOffCycleRefusal> | NameTaken<NameHolder>;
 
 /** An Off-cycle milestone set an Off-cycle may name. */
 export interface OffCycleMilestoneSetChoice {
@@ -144,12 +147,12 @@ export interface OffCyclesData {
     kind?: MilestoneSetKind;
   }): Promise<OffCycleMilestoneSetChoice[]>;
   /**
-   * The Pay dates an Off-cycle of the Pay group `payGroupId` naming the
+   * Of the Pay dates pickable today (from today, UTC, to the end of next
+   * year), those an Off-cycle of the Pay group `payGroupId` naming the
    * Milestone set `milestoneSetId` (its Off-cycle pool's default of the
-   * Pay group's kind for `null`) may be picked for today, from today (UTC)
-   * to the end of next year, that it couldn't be generated for, in runs,
-   * each with why, by the same calculation as generating: the Add
-   * dialog's pre-check. None for an unknown Pay group or set.
+   * Pay group's kind for `null`) couldn't be generated for, in runs, each
+   * with why, by the same calculation as generating: the Add dialog's
+   * pre-check. None for an unknown Pay group or set.
    */
   unmadeOffCyclePayDates(
     payGroupId: string,
@@ -213,10 +216,7 @@ export function createOffCyclesData(
               { frequency: null, kind },
             );
             if (refusedSet) return { ok: false, failure: refusedSet };
-            if (
-              milestoneSetId === null &&
-              !(await defaultSetOf(trx, kind))
-            ) {
+            if (milestoneSetId === null && !(await defaultSetOf(trx, kind))) {
               return { ok: false, failure: "noMilestoneSet" };
             }
             // The other table's names, under the lock every save of

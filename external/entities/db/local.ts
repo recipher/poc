@@ -87,7 +87,8 @@ export const entities: LocalApp = {
       IsoWeekday: "../app/lib/working-weeks.ts#IsoWeekday",
       SnapshotHoliday: "@poc/events#SnapshotHoliday",
       Closure: "../app/lib/schedules/schedule.ts#Closure",
-      GenerationOutcome: "../app/lib/schedules/generations.ts#GenerationOutcome",
+      GenerationOutcome:
+        "../app/lib/schedules/generations.ts#GenerationOutcome",
       ScheduleState: "../app/lib/schedules/generations.ts#ScheduleState",
       StoredStructure: "../app/lib/schedules/generations.ts#StoredStructure",
       StoredParties: "../app/lib/schedules/generations.ts#StoredParties",

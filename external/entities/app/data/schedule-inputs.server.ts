@@ -12,10 +12,7 @@ import {
   type PayGroup,
 } from "../lib/pay-groups.ts";
 import { partsOf } from "../lib/schedules/days.ts";
-import type {
-  CycleKey,
-  OffCycleKey,
-} from "../lib/schedules/schedule-keys.ts";
+import type { CycleKey, OffCycleKey } from "../lib/schedules/schedule-keys.ts";
 import type {
   Closure,
   CommonInput,
