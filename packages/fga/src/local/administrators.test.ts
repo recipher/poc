@@ -43,7 +43,26 @@ describe("localAdministrators", () => {
     ).toEqual(["cat@example.com"]);
   });
 
-  it("is none without a .env or the setting", () => {
+  it("is an empty list where the setting is there with no emails", () => {
+    fs.writeFileSync(path.join(root, ".env"), "POC_ADMINISTRATORS=\n");
+
     expect(localAdministrators({ root, env: {} })).toEqual([]);
+    expect(
+      localAdministrators({ root, env: { POC_ADMINISTRATORS: "" } }),
+    ).toEqual([]);
+  });
+
+  // A checkout with no .env (a second worktree, an agent's) shares the
+  // `dev` store with the developer's own, and has no say in who its
+  // Administrators are.
+  it("is undefined without a .env or the setting, or with a .env that lacks it", () => {
+    expect(localAdministrators({ root, env: {} })).toBeUndefined();
+
+    fs.writeFileSync(
+      path.join(root, ".env"),
+      "POC_IMPERSONATE=x@example.com\n",
+    );
+
+    expect(localAdministrators({ root, env: {} })).toBeUndefined();
   });
 });

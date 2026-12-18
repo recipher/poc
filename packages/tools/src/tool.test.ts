@@ -4,6 +4,7 @@ import { z } from "zod";
 import {
   callTool,
   defineTool,
+  invalidInput,
   listTools,
   notFound,
   note,
@@ -144,6 +145,43 @@ describe("running a Tool", () => {
       },
     });
   });
+
+  it("ends a refusal of input that doesn't fit by telling the model what to do next", async () => {
+    const answer = await callTool(
+      tools,
+      "find_books",
+      { query: "x".repeat(21) },
+      shelf,
+    );
+    expect(answer).toMatchObject({
+      refusal: {
+        message: expect.stringMatching(
+          /^The input doesn't fit: [^]*query[^]*\nCheck the tool's description and send the input again, corrected\.$/,
+        ),
+      },
+    });
+  });
+
+  it.each([
+    ["alone", z.string().regex(/^[\w-]+$/, "Not an id: ids have no spaces.")],
+    [
+      "or a fixed word",
+      z.union([
+        z.literal("none"),
+        z.string().regex(/^[\w-]+$/, "Not an id: ids have no spaces."),
+      ]),
+    ],
+  ])(
+    "tells the model where an id comes from when a name is sent for one (%s)",
+    (_, account) => {
+      const parsed = z
+        .object({ account, query: z.string().max(20).optional() })
+        .safeParse({ account: "Brightside Homes", query: "x".repeat(21) });
+      expect(invalidInput(parsed.error!).message).toMatch(
+        /^The input doesn't fit: [^]*account[^]*\nAn id comes from the result of a find tool, never from a name: look the record up first, then send its id\.$/,
+      );
+    },
+  );
 
   it("refuses input that isn't an object at all", async () => {
     expect(await callTool(tools, "get_book", undefined, shelf)).toMatchObject({

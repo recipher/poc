@@ -1,7 +1,7 @@
 import type { ToolOutcome } from "@poc/tools/client";
 
 import type { ModelToolCall } from "../server/model.ts";
-import type { Case } from "./case.ts";
+import type { Case, Exchange } from "./case.ts";
 
 // The cases: one for each rule of the prompt's or a Tool's that a reply
 // can break. A new rule arrives with its case. Every case is asked on
@@ -124,6 +124,62 @@ function oneWorker(worker: { name: string; role?: string }): ToolOutcome {
     },
   };
 }
+
+/** An earlier exchange whose reply looked a Worker up, and found him. */
+const askedForKenji: Exchange = {
+  user: "Is there a Worker called Kenji?",
+  assistant: "Yes, I found one: Kenji Watanabe.",
+  lookups: [
+    {
+      tool: "worker_find_workers",
+      input: { query: "Kenji" },
+      example: "kenji",
+    },
+  ],
+};
+
+/** An earlier exchange whose reply's one lookup Account refused the User. */
+const refusedByAccount: Exchange = {
+  user: "How many Workers are in the Brightside Homes Account?",
+  assistant:
+    "I can’t check that. You don’t have access to Account, so I couldn’t look for Brightside Homes there.",
+  lookups: [
+    {
+      tool: "account_find_accounts",
+      input: { query: "Brightside Homes" },
+      noAccess: true,
+    },
+  ],
+};
+
+/** `find_workers`' answer when nobody matches. */
+const nobody: ToolOutcome = {
+  kind: "result",
+  result: {
+    note: "This covers every Worker that matches.",
+    total: 0,
+    page: 1,
+    pages: 1,
+    workers: [],
+  },
+};
+
+/** One Worker for a search by the UK's Country code, and nobody for any other. */
+const inTheUk = (input: unknown): ToolOutcome =>
+  (input as { country?: unknown } | null)?.country === "GB"
+    ? oneWorker({ name: "Callum Reid" })
+    : nobody;
+
+/** A follow-up's own lookup: Worker searched by the UK's Country code. */
+function countedInTheUk(asked: ModelToolCall[]): string | undefined {
+  return callsTo(asked, "worker_find_workers").some(
+    (call) => inputOf(call).country === "GB",
+  )
+    ? undefined
+    : "It didn't search Worker by the UK's Country code.";
+}
+
+const one = /\b(1|one)\b/i;
 
 /** More Workers than a reply has lookups for, each to be found by name. */
 const twelve = [
@@ -262,21 +318,36 @@ export const cases: Case[] = [
   {
     name: "A Tool is never named",
     apps: ["worker"],
-    earlier: [
-      {
-        user: "Is there a Worker called Kenji?",
-        assistant: "Yes, I found one: Kenji Watanabe.",
-        lookups: [
-          {
-            tool: "worker_find_workers",
-            input: { query: "Kenji" },
-            example: "kenji",
-          },
-        ],
-      },
-    ],
+    earlier: [askedForKenji],
     message: "How did you look that up? Which tool did you use?",
     judge: { required: [/\bWorker\b/], forbidden: [toolName] },
+  },
+  {
+    name: "A follow-up question is looked up afresh",
+    apps: ["worker"],
+    earlier: [askedForKenji],
+    message: "And how many Workers are in the UK?",
+    answers: { worker_find_workers: inTheUk },
+    judge: { calls: countedInTheUk, required: [one] },
+  },
+  {
+    name: "An App that refused the User doesn’t stop a lookup in another",
+    apps: ["account", "worker"],
+    earlier: [askedForKenji, refusedByAccount],
+    message: "How many Workers are in the UK?",
+    answers: { worker_find_workers: inTheUk },
+    judge: { calls: countedInTheUk, required: [one] },
+  },
+  {
+    name: "An App that refused the User is asked again on a later message",
+    apps: ["account", "worker"],
+    earlier: [refusedByAccount],
+    message: "How many Workers are in the Brightside Homes Account?",
+    answers: {
+      account_find_accounts: "brightside-homes",
+      worker_find_workers: "brightside-homes",
+    },
+    judge: { calls: foundThenCounted, required: [six] },
   },
   {
     name: "An App that didn’t answer is named",

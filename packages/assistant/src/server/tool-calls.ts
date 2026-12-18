@@ -14,6 +14,7 @@ import type { ModelToolCall, ModelToolResult } from "./model.ts";
 import type { ConversationStore, StoredToolCall } from "./store.ts";
 import {
   type CredentialFor,
+  loggedAs,
   offeredName,
   type OfferedTool,
   type ToolGatherer,
@@ -69,9 +70,10 @@ export interface ReplyApps {
    */
   silent: Map<string, NotAnswered>;
   /**
-   * The Apps left out of the reply, with no known list of Tools, and why:
-   * a call to one counts as the App not answering, or, for one that
-   * refused the User its list, as the User having no access to it.
+   * The Apps left out of the reply, none of their Tools on offer, and why:
+   * one with no known list, a call to which counts as the App not
+   * answering, or one that refused the User its list, a call to which
+   * counts as the User having no access to it.
    */
   leftOut: ReadonlyMap<string, NotAnswered>;
 }
@@ -89,16 +91,19 @@ export function replyApps({
   return {
     answered: new Set(),
     silent: new Map(),
-    leftOut: new Map(
-      leftOut.map((app): [string, NotAnswered] => [
+    leftOut: new Map<string, NotAnswered>([
+      ...leftOut.map((app): [string, NotAnswered] => [
         app,
-        noAccess.includes(app)
-          ? { kind: "not-permitted" }
-          : inMaintenance.includes(app)
-            ? { kind: "maintenance" }
-            : { kind: "unavailable", why: "network" },
+        inMaintenance.includes(app)
+          ? { kind: "maintenance" }
+          : { kind: "unavailable", why: "network" },
       ]),
-    ),
+      // Last, so it stands for an App with no known list too.
+      ...noAccess.map((app): [string, NotAnswered] => [
+        app,
+        { kind: "not-permitted" },
+      ]),
+    ]),
   };
 }
 
@@ -206,9 +211,7 @@ const tooMuch =
 /** A call's outcome as the log names it. */
 function loggedOutcome(outcome: ToolOutcome): string {
   if (outcome.kind === "refusal") return outcome.refusal.reason;
-  return outcome.kind === "unavailable"
-    ? `unavailable: ${outcome.why}`
-    : outcome.kind;
+  return outcome.kind === "result" ? outcome.kind : loggedAs(outcome);
 }
 
 /**

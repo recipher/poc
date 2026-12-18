@@ -19,6 +19,13 @@ import { type AnyTool, callTool, listTools } from "./tool.ts";
 
 export { type Ran, toolsAs } from "./as-user.ts";
 
+/** The User an App's tests run its Tools as, where a test names no other. */
+export const alice = {
+  id: "auth0|alice",
+  name: "Alice",
+  email: "alice@example.com",
+};
+
 /** An App in {@link fakeAppTools}: its Tools, and what it hands them. */
 export interface FakeApp {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each App's own context

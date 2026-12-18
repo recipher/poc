@@ -284,7 +284,7 @@ FGA decides what a User may see and do ([ADR 0033](adr/0033-fga-knows-a-user-by-
 
 `npm run dev`, Isolation and e2e use OpenFGA in Docker, set up by `npm run fga:dev` (which `npm run dev` and `npm run e2e` run first) and kept in the local Postgres.
 
-- **Your Administrators come from `.env`**: list the emails, comma-separated, in `POC_ADMINISTRATORS` (see `.env.example`), and rerun `npm run fga:dev`.
+- **Your Administrators come from `.env`**: list the emails, comma-separated, in `POC_ADMINISTRATORS` (see `.env.example`), and rerun `npm run fga:dev`. To remove them all, leave it empty: a checkout without the setting at all (a second worktree with no `.env`, running `npm run e2e`) shares the `dev` store and leaves its Administrators alone.
 - **`sst dev` stops without `.fga-keys.json`**, and says to run `npm run fga:dev`. So do `db:migrate` and `db:seed`, which drain Worker's and Account's tuples to the `dev` store.
 - **After `npm run db:down -- -v`** the stores come back with new ids: rerun `npm run fga:dev`, then restart `sst dev`.
 - **`npm test` needs no OpenFGA.**

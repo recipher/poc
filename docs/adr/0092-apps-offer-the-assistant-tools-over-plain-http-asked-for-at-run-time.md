@@ -6,7 +6,7 @@ The **Assistant** answers from the Apps' records through **Tools**, each one thi
 
 **A Tool is a plain object in MCP's shape**: a name, a description, input and output schemas, whether it reads or acts, and a function. It knows nothing of how it's reached, so MCP can be added later as one more route per App.
 
-**The Shell asks for the Tools at run time and has none built in.** At the start of each reply it asks every App flagged `tools: true` in `@poc/chrome`'s `apps` list, all at once, waits 3 seconds at most, and keeps each list in its server for about 5 minutes. An App that doesn't answer keeps its last known list, and one with no known list is left out of that reply. A flagged App that serves no Tools counts as offering none, so the flag and the App's endpoints can ship in either order.
+**The Shell asks for the Tools at run time and has none built in.** At the start of each reply it asks every App flagged `tools: true` in `@poc/chrome`'s `apps` list, all at once, waits 3 seconds at most, and keeps each list in its server for about 5 minutes. An App that doesn't answer keeps its last known list, and one with no known list is left out of that reply. Its answer is still waited for behind the reply, for a bounded time, and kept for the next. A flagged App that serves no Tools counts as offering none, so the flag and the App's endpoints can ship in either order.
 
 **Every User is offered the same list**, in a fixed order, fixed for the length of a reply, each name prefixed with its App's slug (`worker_find_workers`) so no App can take another's. The Apps do the refusing: each tool endpoint asks FGA as the User. The Shell drops and logs a malformed Tool, or one whose name passes Bedrock's 64 characters with its prefix, and keeps the rest.
 
@@ -29,4 +29,5 @@ The **Assistant** answers from the Apps' records through **Tools**, each one thi
 - A list up to 5 minutes old may name a Tool that has gone. That call gets a 404, the reply carries on without it, and the Shell asks that App again for the next reply.
 - Changing any App's list empties the whole prompt cache, for every User, since the Tools come first in what Bedrock caches.
 - The first reply after a Shell server starts waits on the Apps' lists, up to 3 seconds.
+- An App slower than that to list its Tools, as a cold one is, is left out of one reply and not of the next.
 - A Tool's input reaches the App unchecked by Bedrock, so each App's own check is the only one.

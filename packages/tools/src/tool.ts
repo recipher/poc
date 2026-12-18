@@ -124,6 +124,42 @@ export type Called =
   | { kind: "no-such-tool" };
 
 /**
+ * What a schema says of a value sent for a record's id that isn't one: a
+ * name, most often. A field that takes an id says it in these words, so
+ * {@link invalidInput} can tell the model where an id comes from.
+ */
+const notAnId = "Not an id: ids have no spaces.";
+
+/** What the model is told to do about input that doesn't fit, by what's wrong. */
+const hints = {
+  id: "An id comes from the result of a find tool, never from a name: look the record up first, then send its id.",
+  other: "Check the tool's description and send the input again, corrected.",
+};
+
+/** Whether any of `issues`, or of a union's own inside them, says `message`. */
+const says = (issues: readonly z.core.$ZodIssue[], message: string): boolean =>
+  issues.some(
+    (issue) =>
+      issue.message === message ||
+      (issue.code === "invalid_union" &&
+        issue.errors.some((each) => says(each, message))),
+  );
+
+/**
+ * The refusal for input that doesn't fit a Tool's schema, saying which
+ * fields and why, then in a sentence what to send instead, for the model
+ * to correct: where an id comes from if a field refused one, and
+ * otherwise to read the Tool's description.
+ */
+export function invalidInput(error: z.ZodError): Refusal {
+  const hint = says(error.issues, notAnId) ? hints.id : hints.other;
+  return {
+    reason: "invalid_input",
+    message: `The input doesn't fit: ${z.prettifyError(error)}\n${hint}`,
+  };
+}
+
+/**
  * Runs the Tool `name` of `tools` with `input`, in `context`: checks the
  * input against the Tool's schema, runs it, and strips its result to its
  * declared output. A result that doesn't fit its output throws, so nothing
@@ -149,13 +185,7 @@ export async function callTool<Context>(
   }
   const parsed = tool.input.safeParse(input ?? {});
   if (!parsed.success) {
-    return {
-      kind: "refusal",
-      refusal: {
-        reason: "invalid_input",
-        message: `The input doesn't fit: ${z.prettifyError(parsed.error)}`,
-      },
-    };
+    return { kind: "refusal", refusal: invalidInput(parsed.error) };
   }
   const returned = await tool.run(parsed.data, context);
   if (returned instanceof ToolRefusal) {

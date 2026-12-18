@@ -428,7 +428,7 @@ export function repliesAction({
     };
     try {
       await sendLinks();
-      const gathered = await gather(credential);
+      const gathered = await gather(credential, userSub);
       if (gathered === "sign in again") {
         fixed = true;
         text = signInAgainReply;
@@ -457,12 +457,13 @@ export function repliesAction({
               signedOut = true;
             },
           };
-        // Earlier replies' lookups are read only where there are any.
-        const lookedUp = messages.some(
-          (message) =>
-            message.role === "assistant" &&
-            (message.apps || message.unanswered),
-        );
+        // Earlier replies' lookups are read wherever one might have made
+        // any. Its `apps` and `unanswered` don't say: a reply whose only
+        // call its App answered 403 has neither, and its call is replayed,
+        // in words where the model is offered no Tool now.
+        const lookedUp =
+          calls !== undefined &&
+          messages.some((message) => message.role === "assistant");
         const replay: Replay = {
           toolCalls: lookedUp ? await store.toolCalls(conversation.id) : [],
           offered: offered.map(({ name }) => name),
@@ -671,11 +672,14 @@ export function repliesAction({
    */
   async function gather(
     credential: CredentialFor,
+    userSub: string,
   ): Promise<GatheredTools | "sign in again"> {
     const none: GatheredTools = { tools: [], leftOut: [] };
     if (!tools || !gatherer || tools.apps.length === 0) return none;
     const issued = await credential(tools.apps[0]);
-    if (issued.kind === "credential") return gatherer.gather(credential);
+    if (issued.kind === "credential") {
+      return gatherer.gather(credential, userSub);
+    }
     return issued.reason === "no-id-token" ? "sign in again" : none;
   }
 
