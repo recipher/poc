@@ -28,7 +28,7 @@ import { workingDaysOf } from "./units";
 import { workingCalendarOf } from "./working-days";
 
 /** What a Worker's Leave year is read from: Time's data, as a User reads it. */
-export interface WorkerYearReads {
+interface WorkerYearReads {
   time: TimeData;
   timeOff: TimeOffData;
   policies: PoliciesData;

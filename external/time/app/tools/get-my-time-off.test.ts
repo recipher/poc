@@ -7,6 +7,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 
 import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { createEntitlementsData } from "../data/entitlements.server.ts";
 import type { NewTimeOff } from "../data/own-time-off.server.ts";
 import { createPoliciesData } from "../data/policies.server.ts";
 import { createTimeOffData } from "../data/time-off.server.ts";
@@ -360,6 +361,32 @@ describe("get_my_time_off", () => {
       expect(sent).not.toContain(detail);
     }
     expect(sent).not.toContain(leave.arrivalId);
+  });
+
+  it("counts an Adjustment in the Balance without returning it", async () => {
+    const worker = aWorker();
+    const adjusted = await createEntitlementsData(
+      db,
+      alice,
+      memoryPublisher(),
+    ).addAdjustment(
+      {
+        workerId: worker.id,
+        typeId: annual.id,
+        days: 2,
+        reason: "Long service award",
+        leaveYear: "this",
+      },
+      today,
+    );
+    expect(adjusted.ok).toBe(true);
+
+    const result = await resultOf(asked(worker));
+
+    expect(result.balances.items).toEqual([
+      expect.objectContaining({ entitlement: 27, left: 27 }),
+    ]);
+    expect(JSON.stringify(result)).not.toContain("Long service");
   });
 
   it("refuses a User with no Worker of their own, whether no Worker has their email or FGA says it isn't theirs", async () => {

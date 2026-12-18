@@ -7,6 +7,7 @@ import { currentRuntime, isolated } from "@poc/frame/isolation.server";
 import { Resource } from "sst";
 
 import { timeAdministratorCheck } from "./fga.server";
+import { slug } from "./slug";
 
 /**
  * Time's sign-in, as its own Auth0 client, `TimeAuth`, declared in its
@@ -18,7 +19,7 @@ import { timeAdministratorCheck } from "./fga.server";
  * Isolation it starts and ends them itself. With the platform's `Credential`
  * link it checks the credential the Shell proves the User with (ADR 0091).
  */
-export const auth = appAuth("time", {
+export const auth = appAuth(slug, {
   // In Isolation, it signs in and out as an Isolated App (ADR 0006).
   isolated: isolated(),
   auth0: "Auth0" in Resource ? Resource.Auth0 : undefined,
