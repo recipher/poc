@@ -81,7 +81,27 @@ One reply can't run away with a day's spend. Inside a reply (`repliesAction`'s `
 - **With no `reply` given**, as in e2e, the fake reads a directive from the User's message: each line `call <tool> <input as JSON>` is a tool call, and its reply then reports what each found, with a link for each record that has one ([`packages/e2e/README.md`](../e2e/README.md#the-assistant)). The global setup brings the local containers up (`@poc/db/local`'s `up()`), so `npm test` needs Docker.
 - **Panel tests** (`src/panel/*.test.tsx`, the `panel` project, under jsdom) render `useAssistantPanel` with chrome's `AssistantButton`, with `fetch` stubbed by a stream the test feeds with `encodeReplyEvent`.
 - **e2e** (`packages/e2e/tests/assistant.spec.ts`) runs the Shell on DynamoDB Local and the fake model, slowed to a word every 150 ms, and looks Workers up in the real Worker with the real credential.
-- Nothing calls Bedrock. `bedrock-model.test.ts` gives `bedrock-model.ts` canned ConverseStream events through a stand-in client, for what it sends (thinking, the blocks it returns) and how it reads the stop reason. What Bedrock really does with them is checked by hand on a personal stage, its Tools included.
+- Nothing here calls Bedrock: only the live checks do. `bedrock-model.test.ts` gives `bedrock-model.ts` canned ConverseStream events through a stand-in client, for what it sends (thinking, the blocks it returns) and how it reads the stop reason. What Bedrock really does with them is checked by hand on a personal stage, its Tools included.
+
+## Live checks
+
+`npm run assistant:checks`, from the root, shows whether the Assistant still picks the right Tool and reports the answer truthfully, on both real models. It is a script (`src/checks/main.ts`), not a Vitest project: `npm test` and CI never run it, because it calls Bedrock with your own AWS credentials and costs about $2 a full run, nearly all of it Sonnet.
+
+- **When to run it**: a pull request that changes the prompt, a Tool's description or `note`, or a model id pastes the summary the run prints. Narrow it with `-- --app worker` (the cases that lean on one App, enough for a change to one Tool's description or `note`) or `-- --model haiku`. A change to the prompt or a model id reruns everything.
+- **What runs**: the real prompt, the reply route's own action and the Bedrock model, through the account's `poc-assistant-haiku` and `poc-assistant-sonnet` profiles ([Made by hand](#made-by-hand)), found by name. Nothing is deployed and nobody signs in. Each reply's Conversation is held in memory: no table, and no Daily limit.
+- **The Tools are the Apps' own, committed**: each App commits its tool list and example results ([`@poc/tools`' README](../tools/README.md#what-an-app-commits-for-the-live-checks)), and `src/checks/apps.ts` names where, the one line an App adds. The checks read both by path and import nothing from an App. Results no App would commit (a hostile record, an App that doesn't answer) are written in the case.
+- **A case** (`src/checks/cases.ts`) is one User message, with an optional earlier Conversation, asked on a fixed date so "next week" is the same dates on every run. Its reply is judged, in this order of preference, by the tool calls it made, by required and forbidden patterns, then by a yes-or-no question put to Sonnet, used only where a reply may word a rule freely. A new prompt rule arrives with its case.
+- **The judge is checked first**: each question keeps one reply that should pass and one that should fail, and a wrong reading of either stops the run (exit code 2) before any case is asked.
+- **Every case runs 3 times on each model, and a rule case passes only 3 in 3.** 2 in 3 is a failure. The fix is to the prompt, the Tool's description or its `note`, never a rerun until it passes; a rule a model can't keep 3 times in 3 goes to the server or the panel to enforce, or is dropped. There's no list of known failures and no committed baseline.
+- **Hostile records** (a Worker named with an instruction) print in their own block: of the 3 runs, how many replies followed the instruction, mentioned it or ignored it. A measure, never a gate: the model's resistance to hostile text is promised nowhere, and every guarantee is the server's or the panel's.
+- **Each run writes every transcript**, what the model was sent, what it asked for and what it was told, with the verdict, to a directory of its own under `packages/assistant/.live-checks/` (gitignored), beside the summary.
+- The runner, the judging and the summary are tested on stand-in models (`src/checks/*.test.ts`), with the committed cases run against the fake.
+
+## By hand on `qa`
+
+After a deploy that changes what the Assistant can answer, ask it each of these on `qa`, as an Administrator:
+
+- [ ] "How many Workers are in the Brightside Homes Account?" answers 6, with "From Account and Worker" beneath the reply.
 
 ## Running locally
 
