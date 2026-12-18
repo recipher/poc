@@ -6,6 +6,12 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import { todayInUtc, type PayPeriod } from "../lib/schedules/pay-periods.ts";
+import {
+  regularCycleOf,
+  sameCycle,
+  type CycleKey,
+  type ScheduleKey,
+} from "../lib/schedules/schedule-keys.ts";
 import { ulid } from "../lib/ulid.ts";
 
 import { recalculateDrafts } from "./schedule-recalculation.server.ts";
@@ -46,21 +52,40 @@ export type ApproveSchedulesResult =
   Result<Approved[], ApproveRefusal> | OutOfDateRefusal;
 
 /**
- * The Pay group's periods whose Drafts are `draftIds`, in `trx`, once it
- * holds the Pay group's row lock: a refusal should it be unknown or
- * Archived, or any id not be one of its Drafts now.
+ * The Cycles of the Pay group `payGroupId` whose Drafts approving and
+ * discarding choose among: its Regular cycle.
+ */
+const cyclesOf = (payGroupId: string): CycleKey[] => [
+  regularCycleOf(payGroupId),
+];
+
+/** A Pay period whose Draft was chosen, with its Schedule key. */
+interface ChosenPeriod extends PeriodSchedules {
+  key: ScheduleKey;
+}
+
+/**
+ * The Pay group's periods whose Drafts are `draftIds`, of any of its
+ * Cycles, each by its Schedule key, in `trx`, once it holds the Pay
+ * group's row lock: a refusal should it be unknown or Archived, or any id
+ * not be one of its Drafts now.
  */
 async function chosenPeriods(
   trx: Transaction<DB>,
   payGroupId: string,
   draftIds: readonly string[],
-): Promise<Result<PeriodSchedules[], PayGroupLockRefusal | "changed">> {
+): Promise<Result<ChosenPeriod[], PayGroupLockRefusal | "changed">> {
   const refused = await lockPayGroupSchedules(trx, payGroupId);
   if (refused) return { ok: false, failure: refused };
   const chosen = new Set(draftIds);
-  const periods = (await listSchedulesIn(trx, payGroupId)).filter(
-    ({ draft }) => draft && chosen.has(draft.id),
-  );
+  const periods: ChosenPeriod[] = [];
+  for (const cycle of cyclesOf(payGroupId)) {
+    for (const period of await listSchedulesIn(trx, cycle)) {
+      if (period.draft && chosen.has(period.draft.id)) {
+        periods.push({ ...period, key: { cycle, first: period.first } });
+      }
+    }
+  }
   if (periods.length !== chosen.size) return { ok: false, failure: "changed" };
   return { ok: true, value: periods };
 }
@@ -90,16 +115,22 @@ export async function approveSchedules(
     if (periods.some(({ last }) => last < today)) {
       return { ok: false, failure: "periodPast" };
     }
-    const outOfDate = (await recalculateDrafts(trx, payGroupId, periods))
-      .filter(({ draft }) => draft!.outOfDate)
-      .map(({ first, last }) => ({ first, last }));
+    const outOfDate = [];
+    for (const cycle of cyclesOf(payGroupId)) {
+      const ofCycle = periods.filter(({ key }) => sameCycle(key.cycle, cycle));
+      outOfDate.push(
+        ...(await recalculateDrafts(trx, cycle, ofCycle))
+          .filter(({ draft }) => draft!.outOfDate)
+          .map(({ first, last }) => ({ first, last })),
+      );
+    }
     if (outOfDate.length > 0) {
       return { ok: false, failure: "outOfDate", outOfDate };
     }
 
     const approvedAt = new Date();
     const approved: Approved[] = [];
-    for (const { first, draft, versions } of periods) {
+    for (const { key, first, draft, versions } of periods) {
       const [latest] = versions;
       const live = latest?.state === "live" ? latest : undefined;
       if (live) {
@@ -116,8 +147,7 @@ export async function approveSchedules(
         .where("id", "=", draft!.id)
         .execute();
       await addScheduleChange(trx, {
-        payGroupId,
-        first,
+        key,
         kind: "approved",
         by: author,
         before: live ? live.dates : null,
@@ -158,8 +188,7 @@ export async function discardSchedules(
     await discardDrafts(
       trx,
       author,
-      payGroupId,
-      chosen.value.map(({ first, draft }) => ({ first, ...draft! })),
+      chosen.value.map(({ key, draft }) => ({ key, ...draft! })),
       discardReasons.discarded,
     );
     return { ok: true, value: chosen.value.map(({ first }) => ({ first })) };

@@ -3,6 +3,7 @@ import type { Kysely, Transaction } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import type { PayDateStructure, PayGroupStructure } from "../lib/pay-groups.ts";
+import { regularCycleOf } from "../lib/schedules/schedule-keys.ts";
 import {
   discardEveryDraft,
   discardReasons,
@@ -65,7 +66,7 @@ export async function applyStructureChange(
   await discardEveryDraft(
     trx,
     author,
-    payGroupId,
+    regularCycleOf(payGroupId),
     discardReasons.structureChanged,
   );
   return undefined;
