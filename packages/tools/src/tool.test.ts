@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { z } from "zod";
 
 import {
@@ -52,13 +52,31 @@ const getBook = defineTool({
   },
 });
 
+/** The ids of the books `lend_book` has lent. */
+const lent: string[] = [];
+
 const lendBook = defineTool({
   name: "lend_book",
   description: "Lends a book.",
+  kind: "acts",
+  action: "Lend a book",
   input: z.object({ id: z.string() }),
   output: z.object({ lent: z.boolean() }),
-  async run() {
-    return { lent: true };
+  async propose({ id }, { books }: Shelf) {
+    const book = books.find((each) => each.id === id);
+    if (!book) return notFound("book");
+    return {
+      summary: `${book.title}, for two weeks`,
+      fingerprint: `${book.id}:${book.title}`,
+      // Not part of a proposal, so it never leaves the App.
+      isbn: book.isbn,
+    };
+  },
+  async do({ id }, { books }: Shelf) {
+    const book = books.find((each) => each.id === id);
+    if (!book) return notFound("book");
+    lent.push(id);
+    return { lent: true, isbn: book.isbn };
   },
 });
 
@@ -69,6 +87,10 @@ const shelf: Shelf = {
     { id: "2", title: "Persuasion", isbn: "978-1" },
   ],
 };
+
+beforeEach(() => {
+  lent.length = 0;
+});
 
 describe("listing an App's Tools", () => {
   it("gives each Tool's name, description, input as JSON Schema, whether it reads or acts, and whether it carries Holidays' data", () => {
@@ -92,13 +114,9 @@ describe("listing an App's Tools", () => {
           holidays: true,
           input: expect.objectContaining({ required: ["id"] }),
         }),
-        expect.objectContaining({ name: "lend_book" }),
+        expect.objectContaining({ name: "lend_book", kind: "acts" }),
       ],
     });
-  });
-
-  it("lists a Tool that doesn't say whether it reads or acts as one that acts", () => {
-    expect(listTools([lendBook]).tools[0].kind).toBe("acts");
   });
 
   it("refuses two Tools with one name", () => {
@@ -175,10 +193,10 @@ describe("running a Tool", () => {
     });
   });
 
-  it("refuses a Tool that acts, which it can't run without a step", async () => {
-    expect(
-      await callTool(tools, "lend_book", { id: "1" }, shelf),
-    ).toMatchObject({ kind: "refusal", refusal: { reason: "refused" } });
+  it("ignores a step for a Tool that reads", async () => {
+    expect(await callTool(tools, "get_book", { id: "1" }, shelf, "do")).toEqual(
+      { kind: "result", result: { title: "Emma" } },
+    );
   });
 
   it("throws when a Tool's result doesn't fit its declared output, sending nothing", async () => {
@@ -193,6 +211,80 @@ describe("running a Tool", () => {
     await expect(callTool([broken], "broken", {}, shelf)).rejects.toThrow(
       /broken/,
     );
+  });
+});
+
+describe("defining a Tool that acts", () => {
+  it("needs both a propose and a do function", () => {
+    const acting = {
+      name: "return_book",
+      description: "Takes a book back.",
+      kind: "acts" as const,
+      action: "Return a book",
+      input: z.object({ id: z.string() }),
+      output: z.object({ returned: z.boolean() }),
+    };
+    const propose = async () => ({ summary: "Emma", fingerprint: "1" });
+    const act = async () => ({ returned: true });
+    defineTool({ ...acting, propose, do: act });
+    // @ts-expect-error -- with no do function
+    defineTool({ ...acting, propose });
+    // @ts-expect-error -- with no propose function
+    defineTool({ ...acting, do: act });
+    // @ts-expect-error -- a function that just runs isn't either
+    defineTool({ ...acting, run: act });
+  });
+});
+
+describe("running a Tool that acts", () => {
+  it("is refused without a step, and does nothing", async () => {
+    expect(await callTool(tools, "lend_book", { id: "1" }, shelf)).toEqual({
+      kind: "refusal",
+      refusal: {
+        reason: "refused",
+        message: "This tool acts, so it can't be run without a step.",
+      },
+    });
+    expect(lent).toEqual([]);
+  });
+
+  it("proposes, with its action, the App's summary and a fingerprint of it, and does nothing", async () => {
+    expect(
+      await callTool(tools, "lend_book", { id: "1" }, shelf, "propose"),
+    ).toEqual({
+      kind: "proposal",
+      proposal: {
+        action: "Lend a book",
+        summary: "Emma, for two weeks",
+        fingerprint: "1:Emma",
+      },
+    });
+    expect(lent).toEqual([]);
+  });
+
+  it("passes on a refusal to propose", async () => {
+    expect(
+      await callTool(tools, "lend_book", { id: "9" }, shelf, "propose"),
+    ).toMatchObject({ kind: "refusal", refusal: { reason: "not_found" } });
+  });
+
+  it("refuses input that doesn't fit before either step", async () => {
+    for (const step of ["propose", "do"] as const) {
+      expect(
+        await callTool(tools, "lend_book", { id: 1 }, shelf, step),
+      ).toMatchObject({
+        kind: "refusal",
+        refusal: { reason: "invalid_input" },
+      });
+    }
+    expect(lent).toEqual([]);
+  });
+
+  it("does it at the do step, answering its result stripped to its declared output", async () => {
+    expect(
+      await callTool(tools, "lend_book", { id: "2" }, shelf, "do"),
+    ).toEqual({ kind: "result", result: { lent: true } });
+    expect(lent).toEqual(["2"]);
   });
 });
 

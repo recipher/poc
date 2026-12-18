@@ -3,6 +3,7 @@
 
 import {
   credentialHeader,
+  type Proposed,
   type Refusal,
   type ToolAnswer,
   type ToolCall,
@@ -41,6 +42,7 @@ export type ToolsListed = { kind: "listed"; tools: unknown[] } | NotAnswered;
 export type ToolOutcome =
   | { kind: "result"; result: unknown }
   | { kind: "refusal"; refusal: Refusal }
+  | { kind: "proposal"; proposal: Proposed }
   | NotAnswered;
 
 /** One call to an App's Tool, by the Tool's name within its App. */
@@ -153,12 +155,21 @@ export function httpAppTools({
       if (answered.kind !== "answered") return answered;
       const answer = (answered.body ?? {}) as Partial<
         Record<
-          keyof (ToolAnswer & { result: unknown; refusal: Refusal }),
+          keyof (ToolAnswer & {
+            result: unknown;
+            refusal: Refusal;
+            proposal: Proposed;
+          }),
           unknown
         >
       >;
       if (isRefusal(answer.refusal)) {
         return { kind: "refusal", refusal: answer.refusal };
+      }
+      if ("proposal" in answer) {
+        return isProposed(answer.proposal)
+          ? { kind: "proposal", proposal: answer.proposal }
+          : { kind: "unavailable", why: "unreadable" };
       }
       return "result" in answer
         ? { kind: "result", result: answer.result }
@@ -181,4 +192,12 @@ function isRefusal(value: unknown): value is Refusal {
   if (value === null || typeof value !== "object") return false;
   const { reason, message } = value as Partial<Refusal>;
   return typeof reason === "string" && typeof message === "string";
+}
+
+function isProposed(value: unknown): value is Proposed {
+  if (value === null || typeof value !== "object") return false;
+  const { action, summary, fingerprint } = value as Partial<Proposed>;
+  return [action, summary, fingerprint].every(
+    (each) => typeof each === "string",
+  );
 }

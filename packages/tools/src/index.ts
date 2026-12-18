@@ -9,6 +9,7 @@ export {
   type ListedTool,
   listSize,
   logToolCall,
+  type Proposed,
   type Refusal,
   resultBytes,
   resultLimitBytes,
@@ -19,11 +20,13 @@ export {
   type ToolError,
   type ToolKind,
   type ToolListing,
+  type ToolStep,
   toolPath,
   toolsPath,
 } from "./envelope.ts";
 export { mayUseTools } from "./gate.ts";
 export {
+  type ActingTool,
   type AnyTool,
   callTool,
   type Called,
@@ -31,6 +34,7 @@ export {
   listTools,
   notFound,
   note,
+  type ReadingTool,
   refuse,
   type Tool,
   ToolRefusal,

@@ -17,6 +17,7 @@ import {
   isToolPath,
   logToolCall,
   rowCount,
+  stepOf,
   type ToolAnswer,
   type ToolCall,
   type ToolCallLog,
@@ -55,7 +56,7 @@ async function callOf(request: Request): Promise<ToolCall> {
 /**
  * An App's two tool endpoints: its Tools listed at `GET /tools` and run at
  * `POST /tools/<name>`, as the envelope says, accepting only the credential
- * (ADR 0091).
+ * (ADR 0091). A Tool that acts runs the half the call's `step` names.
  *
  * The App's root middleware stays as it is, with three of its entries
  * wrapped, so that at a tool endpoint, and nowhere else:
@@ -193,6 +194,7 @@ export function toolEndpoints<Context>({
             name,
             call.input,
             toolContext(context),
+            stepOf(call.step),
           );
           if (called.kind === "no-such-tool") {
             logged("no_such_tool");
@@ -201,6 +203,10 @@ export function toolEndpoints<Context>({
           if (called.kind === "refusal") {
             logged(called.refusal.reason);
             return json({ refusal: called.refusal } satisfies ToolAnswer);
+          }
+          if (called.kind === "proposal") {
+            logged("proposal");
+            return json({ proposal: called.proposal } satisfies ToolAnswer);
           }
           logged("result", rowCount(called.result));
           return json({ result: called.result } satisfies ToolAnswer);
