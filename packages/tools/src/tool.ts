@@ -153,7 +153,7 @@ export async function callTool<Context>(
       kind: "refusal",
       refusal: {
         reason: "refused",
-        message: "This tool acts, so it can't be run without a step.",
+        message: "This tool acts, so it can't be run.",
       },
     };
   }

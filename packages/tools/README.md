@@ -7,14 +7,14 @@ What an App offers the Assistant: its Tools, each one thing the Assistant can lo
 `defineTool` takes a plain object in MCP's shape, which knows nothing of how it's reached: a `name`, a `description` for the model, `input` and `output` as Zod schemas, `kind`, `carriesHolidays`, and `run(input, context)`.
 
 - **One file each**, together in the App's `app/tools/`, beside its routes, with its test beside it. `app/tools/index.ts` lists them.
-- **`kind` is `reads` or `acts`.** A Tool that doesn't say is listed as one that acts, and the running endpoint refuses to run one that acts: that needs a `step`, which isn't built yet.
+- **`kind` is `reads` or `acts`.** A Tool that doesn't say is listed as one that acts, and the running endpoint refuses to run one that acts.
 - **`context` is whatever the App hands its Tools**, typed by the second parameter of `run`: its data, read as the request's User, and their asker, the same two a loader takes from the request's context.
 - **A Tool has no permission or validation rule of its own.** It calls the same data functions and FGA lists as the App's loaders, so it can't see more than the pages. A rule that sits in a loader moves into the App's data layer, and both use it.
 - **Anything `run` returns beyond `output` is removed** before it leaves the App, so a column added later can't reach the model by accident. A result that doesn't fit `output` throws, and nothing is sent.
 - **`note`** is the one optional field at the top of a result, for a sentence that depends on what the call found: declare it first, `z.object({ note, … })`. The Shell never reads it.
 - **Refusals** are returned, not thrown: `notFound("Worker")` for a record that doesn't exist or that the User may not see, in one wording for both, so the answer never says which; `refuse("…")` for anything else, in words the model can pass on.
 - **An id is taken as `recordId`**, which refuses a name as `invalid_input` for the model to correct: only a `find_` Tool matches a name, and FGA can't be asked about one.
-- **A list holds at most `listSize` (25) rows a page, with its exact total.**
+- **A list holds at most `listSize` rows a page, with its exact total.**
 - **A link is a Shell path under a key named `link`**, or one ending in `Link` or `_link` (`listLink`), for each record the User may open and none where they may not: `shellPath` from `@poc/frame/shell`. The Assistant's panel makes a link in a reply clickable only if a Tool returned its address under such a key ([`@poc/assistant`](../assistant/README.md#tools)), so an address put anywhere else in a result shows as text.
 - **`carriesHolidays`** says its results carry Holidays' data, which a lapsed HolidayAPI licence has to purge.
 
@@ -34,7 +34,7 @@ What an App offers the Assistant: its Tools, each one thing the Assistant can lo
 
 - **The credential travels in `X-Poc-Credential`** (`credentialHeader`), never `Authorization`, which a CDN may replace on its way to the App's server. The body of a run is `{ "input": … }`, with an optional `asked: { conversation, reply }`, the ids of the Conversation and reply the call is for, which the App only logs.
 - **Each call that reaches a Tool is logged**, as one line of JSON (`ToolCallLog`, `logToolCall`): the Tool, the App, the User's `sub`, the Conversation and reply ids (only if they're fit to log), how long it took, the outcome and, for a result, its row count (`rowCount`: the length of the first list at its top, or 1). Never the input or the result. `toolEndpoints`' `logCall` replaces it.
-- **Only the credential is accepted.** A Session cookie is never read there, and nothing redirects to sign in. There's no dev-only bypass: use [the script](#running-a-tool-by-hand).
+- **Only the credential is accepted.** A Session cookie is never read there, and nothing redirects to sign in. There's no dev-only bypass: use [the script](#running-a-tool-by-hand). It holds twice over: the wrapped middleware reads the path as the router matches it, in any case and percent-decoded (`/Tools`, `/%74ools`), and each route answers 401 itself unless the credential was checked for the request, so a path the middleware took for a page's can't reach a Tool by a Session.
 - **The root's middleware stays**, with three entries wrapped (`tools.maintenance(…)`, `tools.signIn(…)`, `tools.gate(…)`: Worker's `app/root.tsx`), so a tool endpoint gets Maintenance as the marked 503, the credential's check in place of sign-in, and the tool gate in place of the App gate. Everything between runs as it does for a page, since the credential's User, `sid` and Impersonation are put in context as sign-in puts a Session's.
 - **Two resource routes**: `route("tools", …)` exporting `tools.list.loader`, and `route("tools/:name", …)` exporting `tools.run.action`.
 - **An App that can't check a credential** (no public key or stage, or a record it couldn't read) answers 503, not 401: the User needn't sign in again. The refusal's reason is logged, never the credential.
@@ -42,13 +42,13 @@ What an App offers the Assistant: its Tools, each one thing the Assistant can lo
 
 ## The tool gate
 
-Every tool endpoint asks `can_use_tools` on `app:<slug>` through `mayUseTools`, the one gate, which `toolEndpoints`, the test helper and the script all go through. The model gives it to whoever holds `can_view` on the App, and to a `tool_user`, a relation that accepts every User and that one fixed tuple grants, on Holidays ([`@poc/fga`'s README](../fga/README.md#the-model)). A "no" is a 403 and FGA's silence a 503.
+Every tool endpoint asks `can_use_tools` on `app:<slug>` through `mayUseTools`, the one gate, which `toolEndpoints`, the test helper and the script all go through. The model gives it to whoever holds `can_view` on the App, and to a `tool_user`, a relation that accepts every User ([`@poc/fga`'s README](../fga/README.md#the-model)). A "no" is a 403 and FGA's silence a 503.
 
 ## Testing a Tool
 
 `toolsAs({ slug, tools, asker, context })`, from `@poc/tools/testing`, runs a Tool as a given User, through the gate, the input's check and the output's stripping, with no HTTP: `run(name, input)` answers the endpoint's status and, with 200, the result and its `bytes`, or the refusal. An App wraps it once for its own context (Worker's `app/test/tools.ts`), over its real test database and `fakeAsker` grants.
 
-Each Tool's test asserts a full page, with 26-character ids and long names, is under 16 KB (`resultLimitBytes`), the most the Shell hands the model: a larger result is refused to the model as too much and isn't kept.
+Each Tool's test asserts a full page, with 26-character ids and long names, is under `resultLimitBytes`, the most the Shell hands the model: a larger result is refused to the model as too much and isn't kept.
 
 ## What an App commits for the live checks
 
@@ -61,7 +61,7 @@ The Assistant's live checks hand the real models each App's Tools without runnin
 
 `@poc/tools/client` is how the Shell's server reaches the Apps' Tools ([ADR 0092](../../docs/adr/0092-apps-offer-the-assistant-tools-over-plain-http-asked-for-at-run-time.md)): the `AppTools` interface, `list(app, credential)` and `run(app, { name, input, asked }, credential)`, and `httpAppTools({ urlOf })`, which speaks the envelope at each App's own address. Neither method throws. What an App answered is a `ToolOutcome`: its `result`, its `refusal`, or why it gave neither (`NotAnswered`: `credential` for a 401, `not-permitted` for a 403, `no-such-tool` for a 404, `maintenance` for a marked 503, and `unavailable` for anything else, with why).
 
-- **It never follows a redirect**, so an App that doesn't serve the endpoints yet, and answers with its sign-in, reads as not answering.
+- **It never follows a redirect**, so an App that doesn't serve the endpoints, and answers with its sign-in, reads as not answering.
 - **An App at a hostname under `localhost`** (`sst dev`, e2e) is asked at `localhost` itself, on its port: a browser resolves `worker.poc.localhost`, but Node may not.
 - **`fakeAppTools({ worker: { tools, context } })`**, from `@poc/tools/testing`, is the same interface in memory, for the Shell's tests: no HTTP, credential check or tool gate, but the input's check and the output's stripping. It records its `lists` and `calls`, `answer(app, …)` makes an App stop answering in a given way (or `"never"`, until the caller gives up), and `listing(app, tools)` has it list anything, malformed Tools included.
 

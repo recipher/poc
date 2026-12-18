@@ -97,9 +97,9 @@ function assistantFromEnvironment(env: Environment = process.env) {
         env.ASSISTANT_TIMEOUT_MS,
         assistantDefaults.timeoutMs,
       ),
+      navigation,
       // The Apps flagged `tools` in `@poc/chrome`, each asked for its Tools
       // at its own address, where it has one on this stage.
-      navigation,
       tools: {
         apps: toolApps,
         client: httpAppTools({ urlOf: (app) => appUrl(app as AppSlug) }),

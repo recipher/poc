@@ -1,4 +1,4 @@
-import { defineTool, listSize, note } from "@poc/tools";
+import { defineTool, listSize } from "@poc/tools";
 import { countries, isCountry } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
@@ -55,7 +55,6 @@ export const findAccounts = defineTool({
       .describe("The page of matches, from 1."),
   }),
   output: z.object({
-    note,
     total: z.number(),
     page: z.number(),
     pages: z.number(),

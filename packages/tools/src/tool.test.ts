@@ -176,7 +176,7 @@ describe("running a Tool", () => {
     });
   });
 
-  it("refuses a Tool that acts, which it can't run without a step", async () => {
+  it("refuses to run a Tool that acts", async () => {
     expect(
       await callTool(tools, "lend_book", { id: "1" }, shelf),
     ).toMatchObject({ kind: "refusal", refusal: { reason: "refused" } });

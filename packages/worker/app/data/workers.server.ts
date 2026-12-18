@@ -1025,8 +1025,7 @@ export function createWorkerData(
       const { count } = await about
         .select((eb) => eb.fn.countAll<string>().as("count"))
         .executeTakeFirstOrThrow();
-      const total = Number(count);
-      const pages = pagesOf(total, size);
+      const pages = pagesOf(Number(count), size);
       const shown = shownPage(page, pages);
       const notes = await about
         .select(noteColumns)

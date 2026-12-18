@@ -30,6 +30,12 @@ const coverage = {
 };
 
 /**
+ * The `note` for a search narrowed some other way by a User who sees every
+ * Worker: it covers all that match, which isn't every Worker.
+ */
+const everyMatch = "This covers every Worker that matches.";
+
+/**
  * Searches and counts the Workers the User may see, as Worker's list does:
  * by the same data functions and the same FGA list (ADR 0035), so it finds
  * no Worker the list wouldn't, and returns no more of one than its row
@@ -140,6 +146,16 @@ export const findWorkers = defineTool({
         account: account === unallocated ? null : account,
       }),
     };
+    const narrowed =
+      query !== "" ||
+      account !== undefined ||
+      filters.country !== undefined ||
+      filters.status !== undefined ||
+      filters.eor !== undefined ||
+      filters.archived === true;
+    /** What the result covers, said of all that match when it's narrowed. */
+    const noteOf = (covers: keyof typeof coverage) =>
+      narrowed && covers === "all" ? everyMatch : coverage[covers];
     if (countBy) {
       const counted = await workers.countWorkersAs(asker, query, countBy, {
         ...filters,
@@ -148,7 +164,7 @@ export const findWorkers = defineTool({
       if (!counted.ok) return refuse(accountWorkersHidden);
       const { covers, counts, ...page } = counted.value;
       return {
-        note: coverage[covers],
+        note: noteOf(covers),
         ...page,
         counts: counts.map(({ value, account, count }) => ({
           ...(countBy === "account"
@@ -166,7 +182,7 @@ export const findWorkers = defineTool({
     if (!searched.ok) return refuse(accountWorkersHidden);
     const found = searched.value;
     return {
-      note: coverage[found.covers],
+      note: noteOf(found.covers),
       total: found.total,
       page: found.page,
       pages: found.pages,

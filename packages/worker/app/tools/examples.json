@@ -86,7 +86,7 @@
       ]
     },
     "kenji": {
-      "note": "This covers every Worker.",
+      "note": "This covers every Worker that matches.",
       "total": 1,
       "page": 1,
       "pages": 1,
@@ -521,7 +521,7 @@
       ]
     },
     "andres": {
-      "note": "This covers every Worker.",
+      "note": "This covers every Worker that matches.",
       "total": 1,
       "page": 1,
       "pages": 1,

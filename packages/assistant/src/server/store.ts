@@ -13,6 +13,7 @@ import {
 } from "@aws-sdk/client-dynamodb";
 
 import type { Refusal } from "@poc/tools";
+import type { NotAnswered } from "@poc/tools/client";
 
 import type { UnansweredApp } from "../index.ts";
 import type { EndReason } from "../sse.ts";
@@ -119,7 +120,10 @@ export interface StoredToolCall {
    * gave neither, the kind of non-answer (`@poc/tools/client`'s
    * `NotAnswered`).
    */
-  answer: { result: unknown } | { refusal: Refusal } | { unanswered: string };
+  answer:
+    | { result: unknown }
+    | { refusal: Refusal }
+    | { unanswered: NotAnswered["kind"] };
   /** When it was fetched, ISO 8601. */
   fetched: string;
 }
