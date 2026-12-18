@@ -10,13 +10,6 @@ import { accountOf, workerLink } from "./worker-fields.ts";
 /** The `account` that asks for the Workers with no Account. */
 const unallocated = "unallocated";
 
-/**
- * How many counts a page of `count_by` holds: enough for every Country a
- * company plausibly has Workers in, and few enough that Accounts with long
- * names stay well under the Shell's 16 KB.
- */
-const countsSize = 50;
-
 /** What a refused Account filter tells the model, for a search or a count. */
 const accountWorkersHidden =
   "The User can't see all of that Account's Workers, so they can't be searched or counted by Account. Tell them so, and never give the Workers they can see as the Account's.";
@@ -24,13 +17,15 @@ const accountWorkersHidden =
 /**
  * What a result covers, in the `note`'s words, when it wasn't filtered by
  * an Account: a count of the Workers a User can see must never pass for a
- * count of them all.
+ * count of them all, nor for an Account's.
  */
 const coverage = {
   all: "This covers every Worker.",
   visible:
     "This covers only the Workers the User can see, which may not be every Worker.",
   account: undefined,
+  accounts:
+    "This counts only the Accounts whose Workers the User can all see. The Workers of any other Account, and those with no Account, are left out and not counted.",
 };
 
 /**
@@ -47,8 +42,8 @@ export const findWorkers = defineTool({
     "`total` is the exact number that match, however many rows are returned: use it to answer how many.",
     `Returns at most ${listSize} Workers a page, by name, each with its id and a link to its page.`,
     "To count an Account's Workers, find the Account's id with Account's find_accounts first: `account` takes an id, never a name.",
-    `With \`count_by\`, returns \`counts\` in place of the Workers: how many of those that match are in each Country, have each status or work for each Account (null for those with none), exactly, largest first, at most ${countsSize} a page. Use it for a breakdown, not one call for each.`,
-    "A `note` says whether the result covers every Worker or only those the User can see: say so with a count.",
+    `With \`count_by\`, returns \`counts\` in place of the Workers: how many of those that match are in each Country, have each status or work for each Account (null for those with none), exactly, largest first, at most ${listSize} a page, \`countsTotal\` being how many counts there are. Use it for a breakdown, not one call for each.`,
+    "A `note` says whether the result covers every Worker or only those the User can see, and whether counts by Account leave any Account out: say so with a count.",
     "A Worker's `status` is set by hand: never use it to say who is off or on leave.",
   ].join(" "),
   kind: "reads",
@@ -106,13 +101,14 @@ export const findWorkers = defineTool({
   output: z.object({
     note,
     total: z.number(),
+    countsTotal: z.number().optional(),
     page: z.number(),
     pages: z.number(),
     counts: z
       .array(
         z.object({
-          country: z.string().optional(),
-          status: z.string().optional(),
+          country: z.enum(countries).optional(),
+          status: z.enum(workerStatuses).optional(),
           account: z
             .object({ id: z.string(), name: z.string() })
             .nullable()
@@ -149,7 +145,7 @@ export const findWorkers = defineTool({
     if (countBy) {
       const counted = await workers.countWorkersAs(asker, query, countBy, {
         ...filters,
-        size: countsSize,
+        size: listSize,
       });
       if (!counted.ok) return refuse(accountWorkersHidden);
       const { covers, counts, ...page } = counted.value;

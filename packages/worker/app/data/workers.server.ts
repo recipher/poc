@@ -230,31 +230,38 @@ export interface WorkerSearch extends WorkerFilters {
   visible: Viewable;
   /** Only the Misassigned Workers. */
   misassigned?: boolean;
+  /**
+   * Only the Workers of the Accounts with these ids, so never the
+   * Unallocated: left out, or `"all"`, the Workers of any Account or none.
+   */
+  accounts?: Viewable;
 }
 
 /**
  * What a search of Workers covers: `"all"` Workers, only those `"visible"`
- * to the User, or every Worker of the `"account"` it was filtered by.
+ * to the User, every Worker of the `"account"` it was filtered by, or,
+ * counted by Account, every Worker of only the `"accounts"` whose Workers
+ * the User may all view.
  */
 export interface Covered {
-  covers: "all" | "visible" | "account";
+  covers: "all" | "visible" | "account" | "accounts";
 }
 
 /** A page of the Workers a User searched, and what it covers. */
 export type CoveredWorkersPage = WorkersPage & Covered;
 
-/** What Workers are counted by: each names the column it groups. */
-const countedBy = {
+/** The column each thing Workers are counted by groups. */
+const countColumns = {
   country: "country",
   status: "status",
   account: "accountId",
 } as const;
 
 /** What Workers may be counted by. */
-export type WorkerCountBy = keyof typeof countedBy;
+export type WorkerCountBy = keyof typeof countColumns;
 
 /** What Workers may be counted by, as a Tool's input lists them. */
-export const workerCountBys = Object.keys(countedBy) as [
+export const workerCountBys = Object.keys(countColumns) as [
   WorkerCountBy,
   ...WorkerCountBy[],
 ];
@@ -284,6 +291,8 @@ export interface WorkerCountsPage {
   pages: number;
   /** How many Workers were counted, on every page together. */
   total: number;
+  /** How many counts there are, on every page together. */
+  countsTotal: number;
 }
 
 /** What Worker's loaders read and its actions write, for one request's User. */
@@ -340,6 +349,13 @@ export interface WorkerData {
    * `countWorkers` among the Workers `asker`'s User may see, by
    * `searchWorkersAs`' rule for an Account and saying what the counts
    * cover as it does.
+   *
+   * By Account, a count never passes for an Account's when it isn't: for
+   * anyone who doesn't see every Worker, only the Accounts they hold
+   * `can_view_workers` on are counted, through Worker's list cache. The
+   * Workers they see of any other Account, and the Unallocated, are left
+   * out of the counts and of `total`, and the counts cover the
+   * `"accounts"`.
    */
   countWorkersAs(
     asker: Asker,
@@ -596,6 +612,7 @@ export function createWorkerData(
       archived = false,
       misassigned = false,
       eor = false,
+      accounts = "all",
     }: WorkerSearch,
   ) => {
     const pattern = contains(query);
@@ -607,6 +624,9 @@ export function createWorkerData(
       .where("archived", "=", archived)
       .$if(ofAccount !== undefined, (qb) =>
         qb.where("accountId", ofAccount === null ? "is" : "=", ofAccount!),
+      )
+      .$if(accounts !== "all", (qb) =>
+        qb.where("accountId", "=", sql<string>`any(${accounts}::text[])`),
       )
       .$if(country !== undefined, (qb) => qb.where("country", "=", country!))
       .$if(status !== undefined, (qb) => qb.where("status", "=", status!))
@@ -680,7 +700,7 @@ export function createWorkerData(
 
     async countWorkers(query, by, options) {
       const { page = 1, size = pageSize } = options;
-      const column = countedBy[by];
+      const column = countColumns[by];
       // Every count is read, as there are only as many as Countries,
       // statuses or Accounts, and the page cut from them.
       const rows = await matchingWorkers(query, options)
@@ -700,7 +720,7 @@ export function createWorkerData(
       const ids = onPage.flatMap(({ value }) =>
         value === null ? [] : [value],
       );
-      const named =
+      const copies =
         by === "account" && ids.length > 0
           ? await db
               .selectFrom("accountCopies")
@@ -711,12 +731,13 @@ export function createWorkerData(
       return {
         counts: onPage.map(({ value, count }) => ({
           value,
-          account: named.find(({ id }) => id === value) ?? null,
+          account: copies.find(({ id }) => id === value) ?? null,
           count: Number(count),
         })),
         page: shown,
         pages,
         total,
+        countsTotal: rows.length,
       };
     },
 
@@ -724,6 +745,17 @@ export function createWorkerData(
       const seen = await seenBy(asker, filters);
       if (!seen.ok) return seen;
       const { visible, covers } = seen.value;
+      if (by === "account" && covers === "visible") {
+        const accounts = await asker.listViewable("account", listCache(db), {
+          relation: "can_view_workers",
+        });
+        const page = await this.countWorkers(query, by, {
+          ...filters,
+          visible,
+          accounts,
+        });
+        return { ok: true, value: { ...page, covers: "accounts" } };
+      }
       const page = await this.countWorkers(query, by, { ...filters, visible });
       return { ok: true, value: { ...page, covers } };
     },
