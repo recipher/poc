@@ -24,6 +24,7 @@ import {
   type ReplyEvent,
 } from "../sse.ts";
 import { type Replay, turnsOf, unreadTurnsOf } from "./history.ts";
+import { type Navigation, storedLinks } from "./links.ts";
 import type { CutOff, Model, ModelTool, ModelToolCall } from "./model.ts";
 import {
   costOf,
@@ -132,6 +133,11 @@ export interface RepliesOptions {
    * result. A line of JSON by default.
    */
   logToolCall?: (entry: ToolCallLog) => void;
+  /**
+   * The Apps in the request's User's navigation now, for the links the
+   * reply may show (`allowedLinks`). Without it, none are links.
+   */
+  navigation?: Navigation;
 }
 
 type ActionArgs = {
@@ -163,6 +169,7 @@ export function repliesAction({
   stopCheckEveryMs: stopCheckEvery = stopCheckEveryMs,
   tools,
   logToolCall = logCall,
+  navigation = async () => [],
 }: RepliesOptions) {
   const { dailyLimit, conversationCap } = limits;
   const cutOffMs = timeoutMs * 0.9;
@@ -268,6 +275,10 @@ export function repliesAction({
       spent,
       // Read now: the request's context is the middleware's for this request.
       credential: (app) => credentialFor(context, app),
+      apps: navigation(context).catch((error: unknown) => {
+        console.error("The Assistant couldn't read the navigation:", error);
+        return [];
+      }),
       send: stream.send,
     }).finally(stream.close);
     return new Response(stream.body, {
@@ -299,6 +310,7 @@ export function repliesAction({
     messages,
     spent,
     credential,
+    apps: navigable,
     send,
   }: {
     conversation: Conversation;
@@ -309,6 +321,8 @@ export function repliesAction({
     spent: number;
     /** Signs a credential for an App, as the request's User. */
     credential: CredentialFor;
+    /** The Apps in the User's navigation, by slug, as the reply began. */
+    apps: Promise<readonly string[]>;
     send: (chunk: string) => void;
   }): Promise<void> {
     const { userSub } = conversation;
@@ -366,7 +380,25 @@ export function repliesAction({
     /** The Apps the reply's tool calls belonged to, in the order first called. */
     const apps: string[] = [];
     let endReason: EndReason = "complete";
+    /**
+     * Sends the links the Conversation's replies may show, worked out from
+     * what's stored, unless they're the ones last sent: the panel starts
+     * with none.
+     */
+    let linked = "[]";
+    const sendLinks = async () => {
+      const links = await storedLinks(
+        store,
+        conversation.id,
+        await navigable,
+        messages,
+      );
+      if (JSON.stringify(links) === linked) return;
+      linked = JSON.stringify(links);
+      emit({ type: "links", links });
+    };
     try {
+      await sendLinks();
       const gathered = await gather(credential);
       if (gathered === "sign in again") {
         fixed = true;
@@ -485,6 +517,8 @@ export function repliesAction({
           if (!ran) break;
           const results = [...ran, ...refused.map(pastCap)];
           sent = JSON.stringify(results);
+          // Before the text that may write them.
+          await sendLinks();
           turns.push(
             {
               role: "assistant",

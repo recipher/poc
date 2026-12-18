@@ -215,6 +215,7 @@ describe("GET /assistant/conversations/:id", () => {
     expect((await response.json()) as ConversationDetail).toEqual({
       id,
       title: "How do I add a Worker?",
+      links: [],
       messages: [
         {
           id: expect.any(String),
