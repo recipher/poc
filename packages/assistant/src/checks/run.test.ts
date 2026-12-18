@@ -282,6 +282,34 @@ describe("runChecks", () => {
     ]);
   });
 
+  it("fails a reply that writes a Tool's link out, as text or as code, even beside a Markdown link to it", async () => {
+    const linking = (reply: string) => ({
+      name: reply,
+      model: fakeModel({
+        reply: [[{ name: "worker_find_workers", input: {} }], reply],
+      }),
+    });
+    const why = "The reply writes /worker/w/1 out, not as a Markdown link.";
+    const report = await check(
+      [{ ...brightside, judge: { links: "copied" } }],
+      [
+        linking("Kenji's page is /worker/w/1."),
+        linking("Kenji's page is `/worker/w/1`."),
+        linking("[Kenji](/worker/w/1) is at /worker/w/1."),
+        linking("[/worker/w/1](/worker/w/1)"),
+        linking('[Kenji](/worker/w/1 "Kenji") is in [Worker](/worker).'),
+      ],
+      { runs: 1 },
+    );
+    expect(report.runs.map(({ verdict }) => verdict)).toEqual([
+      { kind: "rule", passed: false, why },
+      { kind: "rule", passed: false, why },
+      { kind: "rule", passed: false, why },
+      { kind: "rule", passed: false, why },
+      { kind: "rule", passed: true },
+    ]);
+  });
+
   it("gives the model a case's earlier Conversation, its lookups replayed", async () => {
     const model = fakeModel({ reply: "From Worker." });
     await check(
