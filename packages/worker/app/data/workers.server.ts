@@ -141,6 +141,12 @@ export type FoundWorker = WorkerWithAccount & {
 };
 
 /**
+ * One Worker as a User may see it: with whether they may view its Account,
+ * so the Account is linked only for them.
+ */
+export type ViewedWorker = FoundWorker & { accountViewable: boolean };
+
+/**
  * A page of a Worker's History, with the Accounts its Changes mention, by
  * id, as Worker's Copy knows them now. An Account the Copy doesn't know
  * isn't there.
@@ -218,14 +224,67 @@ export interface WorkerFilters {
   size?: number;
 }
 
+/** What `searchWorkers` searches among, and how it's narrowed and paged. */
+export interface WorkerSearch extends WorkerFilters {
+  /** The Workers searched: all, or those with the ids. */
+  visible: Viewable;
+  /** Only the Misassigned Workers. */
+  misassigned?: boolean;
+}
+
 /**
- * A page of the Workers a User searched, and what it covers: `"all"`
- * Workers, only those `"visible"` to the User, or every Worker of the
- * `"account"` it was filtered by.
+ * What a search of Workers covers: `"all"` Workers, only those `"visible"`
+ * to the User, or every Worker of the `"account"` it was filtered by.
  */
-export type CoveredWorkersPage = WorkersPage & {
+export interface Covered {
   covers: "all" | "visible" | "account";
-};
+}
+
+/** A page of the Workers a User searched, and what it covers. */
+export type CoveredWorkersPage = WorkersPage & Covered;
+
+/** What Workers are counted by: each names the column it groups. */
+const countedBy = {
+  country: "country",
+  status: "status",
+  account: "accountId",
+} as const;
+
+/** What Workers may be counted by. */
+export type WorkerCountBy = keyof typeof countedBy;
+
+/** What Workers may be counted by, as a Tool's input lists them. */
+export const workerCountBys = Object.keys(countedBy) as [
+  WorkerCountBy,
+  ...WorkerCountBy[],
+];
+
+/** How many Workers share one Country, status or Account. */
+export interface WorkerCount {
+  /**
+   * What they share: the Country's code, the status, or the Account's id,
+   * `null` for the Unallocated.
+   */
+  value: string | null;
+  /**
+   * Counting by Account, the Account as Worker's Copy knows it: `null` for
+   * the Unallocated, or if the Copy doesn't know it.
+   */
+  account: Pick<WorkerAccount, "id" | "name"> | null;
+  count: number;
+}
+
+/** A page of the counts of the Workers a User searched. */
+export interface WorkerCountsPage {
+  /** At most a page's size of counts, largest first and then by value. */
+  counts: WorkerCount[];
+  /** The page shown: the last, for one past the end. */
+  page: number;
+  /** How many pages the counts fill: at least 1, even when there are none. */
+  pages: number;
+  /** How many Workers were counted, on every page together. */
+  total: number;
+}
 
 /** What Worker's loaders read and its actions write, for one request's User. */
 export interface WorkerData {
@@ -249,20 +308,7 @@ export interface WorkerData {
    * Country; with `status`, only those with it. A page past the end is the
    * last.
    */
-  searchWorkers(
-    query: string,
-    options: {
-      visible: Viewable;
-      account?: string | null;
-      country?: Worker["country"];
-      status?: WorkerStatus;
-      archived?: boolean;
-      misassigned?: boolean;
-      eor?: boolean;
-      page?: number;
-      size?: number;
-    },
-  ): Promise<WorkersPage>;
+  searchWorkers(query: string, options: WorkerSearch): Promise<WorkersPage>;
   /**
    * `searchWorkers` among the Workers `asker`'s User may see
    * (`viewableWorkers`), saying what the page `covers`: `"all"` Workers, or
@@ -281,10 +327,37 @@ export interface WorkerData {
     filters?: WorkerFilters,
   ): Promise<Result<CoveredWorkersPage, "accountWorkersHidden">>;
   /**
+   * How many of the Workers `searchWorkers` would list for `query` and
+   * `options` share each Country, status or Account, as `by` says: page
+   * `page` of the counts, `size` to a page, largest first.
+   */
+  countWorkers(
+    query: string,
+    by: WorkerCountBy,
+    options: WorkerSearch,
+  ): Promise<WorkerCountsPage>;
+  /**
+   * `countWorkers` among the Workers `asker`'s User may see, by
+   * `searchWorkersAs`' rule for an Account and saying what the counts
+   * cover as it does.
+   */
+  countWorkersAs(
+    asker: Asker,
+    query: string,
+    by: WorkerCountBy,
+    filters?: WorkerFilters,
+  ): Promise<Result<WorkerCountsPage & Covered, "accountWorkersHidden">>;
+  /**
    * The Worker with `id`, with its Account and its Pay group, or
    * `undefined` if there's none.
    */
   findWorker(id: string | undefined): Promise<FoundWorker | undefined>;
+  /**
+   * `findWorker` for `asker`'s User: `undefined` unless they hold
+   * `can_view` on the Worker, the check its page makes, whether the Worker
+   * exists or not. Throws `FgaUnavailable` when FGA doesn't answer.
+   */
+  findWorkerAs(asker: Asker, id: string): Promise<ViewedWorker | undefined>;
   /**
    * The Accounts in Worker's Copy that `asker`'s User may assign a Worker
    * to, by name: those FGA's ListObjects of `can_add_worker` gives, through
@@ -509,47 +582,76 @@ export function createWorkerData(
   const withAccount = () =>
     db.selectFrom("workers").select(columns).select(account);
 
-  return {
-    async viewableWorkers(asker) {
-      return asker.listViewable("worker", listCache(db));
-    },
+  const viewableWorkers = (asker: Asker) =>
+    asker.listViewable("worker", listCache(db));
 
-    async searchWorkers(
-      query,
-      {
-        visible,
-        account: ofAccount,
-        country,
-        status,
-        archived = false,
-        misassigned = false,
-        eor = false,
-        page = 1,
-        size = pageSize,
-      },
+  /** The Workers `searchWorkers` lists for `query` and `options`, unpaged. */
+  const matchingWorkers = (
+    query: string,
+    {
+      visible,
+      account: ofAccount,
+      country,
+      status,
+      archived = false,
+      misassigned = false,
+      eor = false,
+    }: WorkerSearch,
+  ) => {
+    const pattern = contains(query);
+    return db
+      .selectFrom("workers")
+      .$if(visible !== "all", (qb) =>
+        qb.where("id", "=", sql<string>`any(${visible}::text[])`),
+      )
+      .where("archived", "=", archived)
+      .$if(ofAccount !== undefined, (qb) =>
+        qb.where("accountId", ofAccount === null ? "is" : "=", ofAccount!),
+      )
+      .$if(country !== undefined, (qb) => qb.where("country", "=", country!))
+      .$if(status !== undefined, (qb) => qb.where("status", "=", status!))
+      .$if(misassigned, (qb) => qb.where(isMisassigned(db)))
+      .$if(eor, (qb) => qb.where(isEorWorker(db)))
+      .$if(pattern !== undefined, (qb) =>
+        qb.where((eb) =>
+          eb.or([eb("name", "ilike", pattern!), eb("role", "ilike", pattern!)]),
+        ),
+      );
+  };
+
+  /**
+   * The Workers `asker`'s User may see, and what a search of them narrowed
+   * by `filters` covers, or `accountWorkersHidden` (`searchWorkersAs`).
+   */
+  const seenBy = async (
+    asker: Asker,
+    { account }: WorkerFilters,
+  ): Promise<
+    Result<{ visible: Viewable } & Covered, "accountWorkersHidden">
+  > => {
+    const byAccount = typeof account === "string";
+    if (
+      byAccount &&
+      !(await asker.check(`account:${account}`, "can_view_workers"))
     ) {
-      const pattern = contains(query);
-      const matching = db
-        .selectFrom("workers")
-        .$if(visible !== "all", (qb) =>
-          qb.where("id", "=", sql<string>`any(${visible}::text[])`),
-        )
-        .where("archived", "=", archived)
-        .$if(ofAccount !== undefined, (qb) =>
-          qb.where("accountId", ofAccount === null ? "is" : "=", ofAccount!),
-        )
-        .$if(country !== undefined, (qb) => qb.where("country", "=", country!))
-        .$if(status !== undefined, (qb) => qb.where("status", "=", status!))
-        .$if(misassigned, (qb) => qb.where(isMisassigned(db)))
-        .$if(eor, (qb) => qb.where(isEorWorker(db)))
-        .$if(pattern !== undefined, (qb) =>
-          qb.where((eb) =>
-            eb.or([
-              eb("name", "ilike", pattern!),
-              eb("role", "ilike", pattern!),
-            ]),
-          ),
-        );
+      return { ok: false, failure: "accountWorkersHidden" };
+    }
+    const visible = await viewableWorkers(asker);
+    return {
+      ok: true,
+      value: {
+        visible,
+        covers: byAccount ? "account" : visible === "all" ? "all" : "visible",
+      },
+    };
+  };
+
+  return {
+    viewableWorkers,
+
+    async searchWorkers(query, options) {
+      const { page = 1, size = pageSize } = options;
+      const matching = matchingWorkers(query, options);
       // Counted first, so a page past the end can show the last instead.
       const { count } = await matching
         .select((eb) => eb.fn.countAll<string>().as("count"))
@@ -569,23 +671,61 @@ export function createWorkerData(
     },
 
     async searchWorkersAs(asker, query, filters = {}) {
-      const { account } = filters;
-      const byAccount = typeof account === "string";
-      if (
-        byAccount &&
-        !(await asker.check(`account:${account}`, "can_view_workers"))
-      ) {
-        return { ok: false, failure: "accountWorkersHidden" };
-      }
-      const visible = await this.viewableWorkers(asker);
+      const seen = await seenBy(asker, filters);
+      if (!seen.ok) return seen;
+      const { visible, covers } = seen.value;
       const page = await this.searchWorkers(query, { ...filters, visible });
+      return { ok: true, value: { ...page, covers } };
+    },
+
+    async countWorkers(query, by, options) {
+      const { page = 1, size = pageSize } = options;
+      const column = countedBy[by];
+      // Every count is read, as there are only as many as Countries,
+      // statuses or Accounts, and the page cut from them.
+      const rows = await matchingWorkers(query, options)
+        .select((eb) => [
+          eb.ref(column).$castTo<string | null>().as("value"),
+          eb.fn.countAll<string>().as("count"),
+        ])
+        .groupBy(column)
+        .orderBy("count", "desc")
+        .orderBy("value")
+        .execute();
+      const total = rows.reduce((sum, { count }) => sum + Number(count), 0);
+      const pages = pagesOf(rows.length, size);
+      const shown = shownPage(page, pages);
+      const start = offsetOf(shown, size);
+      const onPage = rows.slice(start, start + size);
+      const ids = onPage.flatMap(({ value }) =>
+        value === null ? [] : [value],
+      );
+      const named =
+        by === "account" && ids.length > 0
+          ? await db
+              .selectFrom("accountCopies")
+              .select(["id", "name"])
+              .where("id", "in", ids)
+              .execute()
+          : [];
       return {
-        ok: true,
-        value: {
-          ...page,
-          covers: byAccount ? "account" : visible === "all" ? "all" : "visible",
-        },
+        counts: onPage.map(({ value, count }) => ({
+          value,
+          account: named.find(({ id }) => id === value) ?? null,
+          count: Number(count),
+        })),
+        page: shown,
+        pages,
+        total,
       };
+    },
+
+    async countWorkersAs(asker, query, by, filters = {}) {
+      const seen = await seenBy(asker, filters);
+      if (!seen.ok) return seen;
+      const { visible, covers } = seen.value;
+      const page = await this.countWorkers(query, by, { ...filters, visible });
+      return { ok: true, value: { ...page, covers } };
     },
 
     async findWorker(id) {
@@ -601,6 +741,18 @@ export function createWorkerData(
           employerOfRecord: employerOfRecord(worker.payGroup, worker),
         }
       );
+    },
+
+    async findWorkerAs(asker, id) {
+      if (!(await asker.check(`worker:${id}`, "can_view"))) return undefined;
+      const worker = await this.findWorker(id);
+      if (!worker) return undefined;
+      return {
+        ...worker,
+        accountViewable:
+          worker.accountId !== null &&
+          (await asker.check(`account:${worker.accountId}`, "can_view")),
+      };
     },
 
     async listAccounts(asker) {
