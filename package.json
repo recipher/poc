@@ -32,6 +32,7 @@
     "fga:administrator": "node packages/fga/src/deploy/scripts.ts",
     "fga:reconcile": "node scripts/fga-reconcile.ts",
     "maintenance": "node scripts/maintenance.ts",
+    "assistant:checks": "node packages/assistant/src/checks/main.ts",
     "typecheck": "tsc -p tsconfig.json && npm run typecheck --workspaces",
     "lint": "eslint sst.config.ts infra eslint.config.js eslint-rules.js vitest.config.ts vitest.coverage.ts vitest.timeouts.ts vitest.console.ts scripts && npm run lint --workspaces",
     "test": "npm run test:model -w @poc/fga && npm test -w @poc/db && vitest run",
