@@ -11,8 +11,8 @@
  *   tool calls add to them. Each list replaces the last.
  * - `navigate`: the page at `address`, a Shell path, was asked to open
  *   (`open_page`, in `server/open-page.ts`), with the `name` the status line
- *   gives it: once a reply at most. The panel whose stream this is follows
- *   it as it would a clicked link. It's never saved, so no other tab moves.
+ *   gives it. The panel whose stream this is follows it as it would a
+ *   clicked link. It's never saved, so no other tab moves.
  * - `text`: a delta of the reply's text.
  * - `end`: last, with the end reason, the Apps that answered the reply's
  *   tool calls, if any did, those that didn't answer, if any, and `cutOff`

@@ -30,9 +30,8 @@ interface PageOpening {
 /**
  * `open_page`, the Shell's own Tool, in the shape of an App's: it asks the
  * panel whose stream the reply is to open one page. It reads, so nothing is
- * confirmed. The server holds what it may open, whatever the model asks:
- * an address `PageOpening.nameOf` knows, and one page a reply. A refused
- * call sends the panel nothing and doesn't use the reply's one up.
+ * confirmed. Its `PageOpening` holds what it may open, whatever the model
+ * asks. A refused call sends the panel nothing.
  *
  * It's no App's: it isn't logged or stored as an App's tool calls are, and
  * a reply's Apps leave it out.
