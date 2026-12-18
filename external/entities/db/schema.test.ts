@@ -980,13 +980,16 @@ async function insertOffCycleGeneration(offCycleId: string) {
 
 describe("supplementary_cycles", () => {
   it("have names unique within their Pay group, ignoring case, Archived ones included", async () => {
-    await insertSupplementaryCycle({ name: "Quarterly bonus", archived: true });
+    await insertSupplementaryCycle({
+      name: "Quarterly incentive",
+      archived: true,
+    });
 
     await expect(
-      insertSupplementaryCycle({ name: "QUARTERLY BONUS" }),
+      insertSupplementaryCycle({ name: "QUARTERLY INCENTIVE" }),
     ).rejects.toThrow(/supplementary_cycles_name_key/);
     await expect(
-      insertSupplementaryCycle({ name: "Quarterly bonus" }, weeklyHourly),
+      insertSupplementaryCycle({ name: "Quarterly incentive" }, weeklyHourly),
     ).resolves.toBeDefined();
   });
 
@@ -1065,13 +1068,13 @@ describe("supplementary_cycles", () => {
 
 describe("off_cycles", () => {
   it("have names unique within their Pay group, ignoring case, Archived ones included", async () => {
-    await insertOffCycle({ name: "Retention payment", archived: true });
+    await insertOffCycle({ name: "Retention award", archived: true });
 
-    await expect(insertOffCycle({ name: "RETENTION PAYMENT" })).rejects.toThrow(
+    await expect(insertOffCycle({ name: "RETENTION AWARD" })).rejects.toThrow(
       /off_cycles_name_key/,
     );
     await expect(
-      insertOffCycle({ name: "Retention payment" }, weeklyHourly),
+      insertOffCycle({ name: "Retention award" }, weeklyHourly),
     ).resolves.toBeDefined();
   });
 
