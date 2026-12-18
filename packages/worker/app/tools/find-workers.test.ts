@@ -244,10 +244,23 @@ describe("find_workers", () => {
 
     it("is every Worker for an Administrator, said in its note", async () => {
       expect((await find()).note).toBe("This covers every Worker.");
-      expect((await find({ account: "unallocated" })).note).toBe(
-        "This covers every Worker.",
-      );
     });
+
+    it.each([
+      { account: "unallocated" },
+      { country: "JP" },
+      { status: "Active" },
+      { eor: true },
+      { archived: true },
+      { query: "kenji" },
+    ])(
+      "is every Worker that matches, never every Worker, for an Administrator who narrows it by %o",
+      async (input) => {
+        expect((await find(input)).note).toBe(
+          "This covers every Worker that matches.",
+        );
+      },
+    );
 
     it("is only the Workers the User can see for anyone else, said in its note", async () => {
       const found = await find(
@@ -360,9 +373,17 @@ describe("find_workers", () => {
       });
       expect(
         await find({ status: "On leave", country: "IS", count_by: "account" }),
-      ).toMatchObject({ total: 1, counts: [{ account: null, count: 1 }] });
+      ).toMatchObject({
+        note: "This covers every Worker that matches.",
+        total: 1,
+        counts: [{ account: null, count: 1 }],
+      });
       expect(await find({ query: "kenji", count_by: "country" })).toMatchObject(
-        { total: 1, counts: [{ country: "JP", count: 1 }] },
+        {
+          note: "This covers every Worker that matches.",
+          total: 1,
+          counts: [{ country: "JP", count: 1 }],
+        },
       );
       expect(
         await find({ query: "no such worker", count_by: "country" }),
