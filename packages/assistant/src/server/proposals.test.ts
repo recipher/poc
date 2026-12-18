@@ -137,7 +137,7 @@ function setUp(steps?: FakeStep[] | ((said: string) => FakeStep[])) {
   const replies = repliesAction({
     ...options,
     model,
-    tools: { apps: ["time"], client },
+    tools: { apps: ["time"], client, logUnlisted: () => {} },
     logToolCall: () => {},
   });
   const load = conversationLoader(options);
@@ -575,6 +575,35 @@ describe("what the model is told later of a Proposal", () => {
   it("is that the User cancelled it", async () => {
     expect(await laterToldOf(true)).toEqual([
       { proposed: "The User cancelled this. Nothing was done." },
+    ]);
+  });
+});
+
+describe("what the model is told of a Proposal once its App's Tools aren't offered the User", () => {
+  it("is in words before the reply's text, since the call can't be replayed", async () => {
+    const { ask, cancel, client, clock, model } = setUp((said) =>
+      said === "And now?" ? ["Nothing was requested."] : propose(),
+    );
+    const { id, proposed } = await ask("Two days off, please");
+    await cancel(id, proposed[0].id);
+
+    // Time's list is asked for again, and it refuses the User.
+    clock.now = minutes(10);
+    client.answer("time", { kind: "not-permitted" });
+    await ask("And now?", { conversationId: id });
+
+    const { tools, turns } = model.requests.at(-1)!;
+    expect(tools).toBeUndefined();
+    expect(turns.flatMap((turn) => turn.toolCalls ?? [])).toEqual([]);
+    expect(turns.map(({ role, text }) => ({ role, text }))).toEqual([
+      {
+        role: "user",
+        text: expect.stringMatching(
+          /Two days off, please\n\n\[You proposed an action in Time then: The User cancelled this\. Nothing was done\.\]$/,
+        ),
+      },
+      { role: "assistant", text: "A card is waiting for you to confirm." },
+      { role: "user", text: expect.stringMatching(/And now\?$/) },
     ]);
   });
 });

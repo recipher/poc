@@ -137,7 +137,7 @@ function setUp({
   const replies = repliesAction({
     ...options,
     model,
-    tools: { apps, client },
+    tools: { apps, client, logUnlisted: () => {} },
     logToolCall: () => {},
   });
   const load = conversationLoader(options);

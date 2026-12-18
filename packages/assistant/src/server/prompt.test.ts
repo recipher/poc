@@ -21,6 +21,18 @@ describe("the system prompt", () => {
     );
   });
 
+  it("keeps a refusal, or an App not answering, to that App and that moment", () => {
+    expect(systemPrompt.split("\n")).toContain(
+      "- When an App refuses the User or doesn't answer, that is about that one App at that moment. Other Apps are unaffected: look things up in them as usual. On a later message, try the lookup again rather than assuming it will fail.",
+    );
+  });
+
+  it("has a tool's link given as a Markdown link, its address never written out", () => {
+    expect(systemPrompt.split("\n")).toContain(
+      "- Give a link a tool returned as a Markdown link on the record's name, or on a short label such as the page's name, with the address copied exactly as the tool returned it, changing nothing in it. Never write an address out as text or in code formatting.",
+    );
+  });
+
   it("says nothing of who may see an App", () => {
     expect(systemPrompt).not.toMatch(/administrator/i);
   });

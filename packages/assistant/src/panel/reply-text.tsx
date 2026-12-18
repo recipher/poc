@@ -13,7 +13,14 @@ const Markdown = lazy(loadMarkdown);
  * frame as it streams, with no repair pass. Until the renderer has loaded
  * it shows as plain text.
  */
-export function ReplyText({ text }: { text: string }) {
+export function ReplyText({
+  text,
+  streaming,
+}: {
+  text: string;
+  /** Whether more of `text` may follow. */
+  streaming: boolean;
+}) {
   const shown = useFrameThrottled(text);
   return (
     <div
@@ -27,7 +34,7 @@ export function ReplyText({ text }: { text: string }) {
           </div>
         }
       >
-        <Markdown text={shown} />
+        <Markdown text={shown} streaming={streaming || shown !== text} />
       </Suspense>
     </div>
   );

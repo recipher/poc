@@ -75,7 +75,7 @@ async function callOf(request: Request): Promise<ToolCall> {
  * its `do` only with the call's `key` and `fingerprint` (`callTool`).
  *
  * The App's root middleware stays as it is, with three of its entries
- * wrapped, so that at a tool endpoint, and nowhere else:
+ * wrapped, so that at a tool endpoint (`isToolPath`), and nowhere else:
  *
  * - `maintenance(auth.maintenanceMiddleware)` answers Maintenance as the
  *   envelope's marked 503, not the page;
@@ -118,12 +118,18 @@ export function toolEndpoints<Context>({
   // Fails as the server starts, not at the first listing.
   const listing = listTools(tools);
 
-  /** `tools` at a tool endpoint, `pages` anywhere else. */
+  /**
+   * `tools` at a tool endpoint, `pages` anywhere else. By the request's own
+   * path: `url` has lost the `.data` that makes a request one for a page's
+   * data.
+   */
   const atToolEndpoints =
     (tools: Middleware) =>
     (pages: Middleware): Middleware =>
     (args, next) =>
-      isToolPath(args.url.pathname) ? tools(args, next) : pages(args, next);
+      isToolPath(new URL(args.request.url).pathname)
+        ? tools(args, next)
+        : pages(args, next);
 
   return {
     /** Wraps the Maintenance middleware (see {@link toolEndpoints}). */

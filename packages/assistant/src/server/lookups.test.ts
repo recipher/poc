@@ -140,6 +140,7 @@ function setUp({
       client,
       waitMs,
       log: (message) => dropped.push(message),
+      logUnlisted: () => {},
     },
     logToolCall: (entry) => logged.push(entry),
   });

@@ -181,7 +181,7 @@ function Reply({
   }
   return (
     <>
-      {text && <ReplyText text={text} />}
+      {text && <ReplyText text={text} streaming={status === "streaming"} />}
       {status === "streaming" && (
         <span
           data-testid="cursor"
