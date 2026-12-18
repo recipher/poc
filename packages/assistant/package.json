@@ -14,7 +14,8 @@
     "typecheck": "tsc",
     "lint": "eslint .",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "licence-lapsed": "node scripts/licence-lapsed.ts"
   },
   "dependencies": {
     "@aws-sdk/client-bedrock-runtime": "^3.1187.0",
