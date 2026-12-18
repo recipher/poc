@@ -73,11 +73,13 @@ export function directivesIn(message: string): FakeToolCall[] {
 /**
  * The fake's reply to a directed message, once its calls are answered: a
  * line for each, with the result's `total` and a Markdown link for each
- * record that has one, or what it was told in place of a result.
+ * record that has one, or what it was told in place of a result. A search
+ * that found none is reported as the prompt has the model say it, by what
+ * it searched for (its `query`): never that there is none.
  */
 export function reportOf(results: FakeToolResult[]): string {
   return results
-    .map(({ name, content }) => {
+    .map(({ name, input, content }) => {
       if (!("result" in content)) {
         return `${name} answered: ${JSON.stringify(content)}`;
       }
@@ -93,6 +95,11 @@ export function reportOf(results: FakeToolResult[]): string {
         .map(({ name, link }) => (link ? `[${name}](${link})` : name));
       const total =
         typeof result.total === "number" ? result.total : records.length;
+      if (total === 0) {
+        const { query } = (input ?? {}) as { query?: unknown };
+        const what = typeof query === "string" && query ? query : "any";
+        return `I can't find ${what} among those you can see.`;
+      }
       return [`${name} found ${total}`, records.join(", ")]
         .filter(Boolean)
         .join(": ");

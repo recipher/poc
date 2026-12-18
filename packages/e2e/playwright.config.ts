@@ -206,8 +206,9 @@ function appEnv(
     // Novu's e2e organisation.
     ...(app === "settings" ? { ...novuLink(), ...emailChangeLinks } : {}),
     ...(app === "account" || app === "worker" ? emailChangeFlag() : {}),
-    // Worker checks the credential the Shell signs for its Tools (ADR 0091).
-    ...(app === "worker" ? credentialLink() : {}),
+    // Worker and Account check the credential the Shell signs for their
+    // Tools (ADR 0091).
+    ...(app === "worker" || app === "account" ? credentialLink() : {}),
   };
 }
 

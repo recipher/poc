@@ -108,7 +108,7 @@ The real local Novu, in an organisation of its own, `e2e` ([ADR 0022](../../docs
 
 ## The Assistant
 
-The Shell's Assistant runs on DynamoDB Local and the fake model (`infra/local-assistant.ts`), and reaches Worker's Tools with the real credential: `stub/credential.ts` makes the suite's signing key on first use, beside the certificate, and links the private half to the Shell and the public half to Worker ([ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)).
+The Shell's Assistant runs on DynamoDB Local and the fake model (`infra/local-assistant.ts`), and reaches Worker's and Account's Tools with the real credential: `stub/credential.ts` makes the suite's signing key on first use, beside the certificate, and links the private half to the Shell and the public half to Worker and Account ([ADR 0091](../../docs/adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)).
 
 **The fake model reads a directive from the User's message.** Each line of the form
 
@@ -116,7 +116,7 @@ The Shell's Assistant runs on DynamoDB Local and the fake model (`infra/local-as
 call worker_find_workers {"query":"kenji"}
 ```
 
-makes it ask for that Tool, by the name the model is offered (the App's slug, then the Tool's), with that input as JSON, which may be left out. A message may hold several, which it asks for in one turn. Its reply is then a line for each: `worker_find_workers found 1: [Kenji Watanabe](/worker/workers/…)`, with the result's `total` and a link for each record that has one, or `… answered: {…}` with what the Shell told it in place of a result. A message with no directive gets the canned reply.
+makes it ask for that Tool, by the name the model is offered (the App's slug, then the Tool's), with that input as JSON, which may be left out. A message may hold several, which it asks for in one turn. Its reply is then a line for each: `worker_find_workers found 1: [Kenji Watanabe](/worker/workers/…)`, with the result's `total` and a link for each record that has one, or `… answered: {…}` with what the Shell told it in place of a result. A search that found none reads as the prompt has the model say it, `I can't find Brightside Homes among those you can see.`, naming the call's `query`. A message with no directive gets the canned reply.
 
 - **Type the message with `fill`**, which keeps its line breaks, then press Enter.
 - **The status line shows only while the App answers**, which may be a few milliseconds: watch for it with a `MutationObserver` set before sending, as `assistant.spec.ts` does, not with `toBeVisible`.
