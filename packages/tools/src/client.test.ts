@@ -112,6 +112,21 @@ describe("httpAppTools", () => {
     });
   });
 
+  it("asks an App at a hostname under localhost at localhost itself, on its port", async () => {
+    const requests: string[] = [];
+    const tools = httpAppTools({
+      urlOf: () => "http://worker.poc.localhost:5174",
+      fetch: (async (url: URL) => {
+        requests.push(String(url));
+        return json({ tools: [] });
+      }) as typeof fetch,
+    });
+
+    await tools.list("worker", "c");
+
+    expect(requests).toEqual(["http://localhost:5174/tools"]);
+  });
+
   it("asks nothing of an App with no address on this stage", async () => {
     const { tools, requests } = setUp(() => json({ tools: [] }));
 

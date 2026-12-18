@@ -6,6 +6,7 @@ import { ChatBubbleOvalLeftIcon } from "@heroicons/react/20/solid";
 import { Button } from "@poc/ui/components/button";
 import { useEffect, useLayoutEffect, useRef } from "react";
 
+import { appNames, lookingIn } from "./app-names.ts";
 import { loadMarkdown, ReplyText } from "./reply-text.tsx";
 import type { PanelMessage } from "./use-conversation.ts";
 
@@ -15,10 +16,13 @@ import type { PanelMessage } from "./use-conversation.ts";
  * each render as well as each delta, since a reply's text renders a frame
  * late and its Markdown loads lazily; scrolled up, they're left there. Each User message is
  * shown as the plain text typed.
- * A reply shows bouncing dots until its first text, then its text as
+ * A reply shows bouncing dots until its first text, with one status line
+ * beside them while it looks things up, changed in place by each lookup
+ * and gone once text arrives, then its text as
  * Markdown, with a cursor after its last block while it streams; one in
  * flight on the server, in a Conversation opened mid-reply, shows the dots
- * and "Replying…" until it lands. A stopped
+ * and "Replying…" until it lands. A finished reply that looked things up
+ * names the Apps beneath it, muted: "From Account and Worker". A stopped
  * reply is labelled so; a failed or timed-out one has an alert, and the
  * last one Try again (`onTryAgain`, unless a reply is running). With no
  * messages it says what the Assistant is, unless they're `loading`.
@@ -106,13 +110,22 @@ function toBottom(scroller: HTMLElement | null) {
 }
 
 function Reply({
-  message: { text, status },
+  message: { text, status, lookup, apps },
   onTryAgain,
 }: {
   message: PanelMessage & { role: "assistant" };
   onTryAgain: (() => void) | undefined;
 }) {
-  if (status === "waiting") return <Thinking />;
+  if (status === "waiting") {
+    return lookup ? (
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <Thinking />
+        <span data-testid="lookup">{lookingIn(lookup)}</span>
+      </div>
+    ) : (
+      <Thinking />
+    );
+  }
   if (status === "in flight") {
     // Its text is on the server only once it lands.
     return (
@@ -131,6 +144,16 @@ function Reply({
           aria-hidden
           className="inline-block h-4 w-1.5 animate-pulse bg-foreground"
         />
+      )}
+      {status === "streaming" && lookup && (
+        <span data-testid="lookup" className="text-xs text-muted-foreground">
+          {lookingIn(lookup)}
+        </span>
+      )}
+      {status !== "streaming" && apps && apps.length > 0 && (
+        <span className="text-xs text-muted-foreground">
+          From {appNames(apps)}
+        </span>
       )}
       {status === "stopped" && (
         <span className="text-xs text-muted-foreground">Stopped</span>

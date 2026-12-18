@@ -7,6 +7,7 @@ import {
   useSyncExternalStore,
 } from "react";
 
+import { lookingIn } from "./app-names.ts";
 import { AssistantPanel } from "./assistant-panel.tsx";
 import { BridgedShellUrl } from "./bridged-shell-url.ts";
 import { Pill } from "./pill.tsx";
@@ -56,6 +57,7 @@ export function useAssistantPanel(
   const {
     conversation,
     replying,
+    looking,
     refusal,
     send,
     stop,
@@ -136,10 +138,16 @@ export function useAssistantPanel(
             onMinimise={narrow ? undefined : () => setShown("minimised")}
             onClose={() => setShown("closed")}
           />
+          {/* The one polite live region: outside the panel, which is hidden
+              while minimised, so a lookup is announced then too. */}
+          <p aria-live="polite" className="sr-only">
+            {replying && looking ? lookingIn(looking) : ""}
+          </p>
           {shown === "minimised" && (
             <Pill
               title={conversation.title}
               replying={replying}
+              looking={looking}
               onRestore={() => setShown("open")}
             />
           )}

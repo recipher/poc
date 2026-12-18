@@ -6,7 +6,9 @@ import { expect, test } from "./test";
 import { within } from "./timeouts.ts";
 
 // The Shell's Assistant runs on DynamoDB Local and the fake model, whose
-// canned reply streams a word every 150 ms (`playwright.config.ts`).
+// canned reply streams a word every 150 ms (`playwright.config.ts`). A line
+// `call <tool> <input>` in a message directs the fake to call that Tool,
+// which the Shell runs against the real Worker, with the real credential.
 
 /** The header's Assistant button and the panel, on `page`. */
 function assistantOn(page: Page) {
@@ -126,6 +128,49 @@ test.describe("the Assistant", () => {
       within(20_000),
     );
     await expect(panel.getByText("Replying…")).toBeHidden();
+  });
+
+  test("looks Workers up in Worker, saying so while it does and after, with a link that opens the record", async ({
+    page,
+  }) => {
+    const { panel, message } = await openAssistant(page);
+    // The status line shows only while Worker answers: note what it says.
+    await panel.evaluate((element) => {
+      const seen = new Set<string>();
+      (window as { lookups?: Set<string> }).lookups = seen;
+      new MutationObserver(() => {
+        const line = element.querySelector("[data-testid='lookup']");
+        if (line?.textContent) seen.add(line.textContent);
+      }).observe(element, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    });
+
+    await message.fill(
+      'How many Workers are called Kenji?\ncall worker_find_workers {"query":"kenji"}',
+    );
+    await message.press("Enter");
+
+    await expect(panel.getByText(/worker_find_workers found 1/)).toBeVisible(
+      within(20_000),
+    );
+    await expect(panel.getByText("From Worker")).toBeVisible();
+    expect(
+      await page.evaluate(() => [
+        ...((window as { lookups?: Set<string> }).lookups ?? []),
+      ]),
+    ).toEqual(["Looking in Worker…"]);
+    await expect(panel.getByTestId("lookup")).toHaveCount(0);
+
+    // The link Worker returned opens the record, in place.
+    await panel.getByRole("link", { name: "Kenji Watanabe" }).click();
+    await expect(page).toHaveURL(/\/worker\/workers\/[0-9A-Z]{26}$/);
+    await expect(
+      appIn(page).getByRole("heading", { name: "Kenji Watanabe" }),
+    ).toBeVisible();
+    await expect(panel).toBeVisible();
   });
 
   test("is drawn but disabled in an Isolated App", async ({ page }) => {

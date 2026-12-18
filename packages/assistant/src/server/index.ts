@@ -12,10 +12,15 @@ export {
 export { dynamoClient } from "./client.ts";
 export {
   cannedReply,
+  directivesIn,
   fakeModel,
   type FakeModel,
   fakeModelId,
   type FakeModelOptions,
+  type FakeStep,
+  type FakeToolCall,
+  type FakeToolResult,
+  reportOf,
 } from "./fake-model.ts";
 export {
   costOf,
@@ -27,7 +32,15 @@ export {
   priceOf,
   prices,
 } from "./limits.ts";
-export type { Model, ModelEvent, ModelRequest, Turn } from "./model.ts";
+export type {
+  Model,
+  ModelEvent,
+  ModelRequest,
+  ModelTool,
+  ModelToolCall,
+  ModelToolResult,
+  Turn,
+} from "./model.ts";
 export {
   conversationAction,
   conversationLoader,
@@ -40,6 +53,7 @@ export {
   repliesAction,
   type RepliesOptions,
   shellTimeoutMs,
+  signInAgainReply,
   stopCheckEveryMs,
 } from "./replies.ts";
 export { stopAction, type StopOptions } from "./stop.ts";
@@ -50,7 +64,18 @@ export {
   dynamoConversationStore,
   type Message,
   type Replying,
+  type StoredToolCall,
   type Usage,
   type UserMessage,
 } from "./store.ts";
 export { assistantTable, createLocalTable } from "./table.ts";
+export { sentenceFor, toldOf } from "./tool-calls.ts";
+export {
+  type GatheredTools,
+  type OfferedTool,
+  offeredName,
+  type ToolGathererOptions,
+  toolListCacheMs,
+  toolListWaitMs,
+  toolNameLimit,
+} from "./tools.ts";

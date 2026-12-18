@@ -4,8 +4,11 @@
  * rather than `EventSource` (it must POST).
  *
  * - `conversation`: first, the Conversation replying, with its title.
+ * - `lookup`: the Assistant is looking things up in these Apps, by slug:
+ *   each time a turn's tool calls start. Nothing of what it asks or finds.
  * - `text`: a delta of the reply's text.
- * - `end`: last, with the end reason.
+ * - `end`: last, with the end reason, and the Apps the reply's tool calls
+ *   belonged to, if it made any.
  *
  * A keep-alive is an SSE comment, which the parser skips.
  */
@@ -15,8 +18,9 @@ export type EndReason = "complete" | "stopped" | "failed" | "timed out";
 
 export type ReplyEvent =
   | { type: "conversation"; id: string; title: string }
+  | { type: "lookup"; apps: string[] }
   | { type: "text"; text: string }
-  | { type: "end"; reason: EndReason };
+  | { type: "end"; reason: EndReason; apps?: string[] };
 
 /** One event as SSE: its type as the event name, the rest as JSON data. */
 export function encodeReplyEvent(event: ReplyEvent): string {
@@ -55,7 +59,7 @@ export async function* parseReplyEvents(
   }
 }
 
-const types = new Set<string>(["conversation", "text", "end"]);
+const types = new Set<string>(["conversation", "lookup", "text", "end"]);
 
 function parseEvent(block: string): ReplyEvent | undefined {
   let type: string | undefined;

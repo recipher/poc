@@ -23,6 +23,7 @@
     "@poc/auth": "*",
     "@poc/chrome": "*",
     "@poc/frame": "*",
+    "@poc/tools": "*",
     "@poc/ui": "*",
     "react-markdown": "^10.1.0",
     "remark-gfm": "^4.0.1",

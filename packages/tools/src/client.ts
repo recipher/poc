@@ -73,7 +73,9 @@ export interface AppTools {
  * The Apps' Tools over HTTP, at each App's own origin: `urlOf` gives the
  * App `slug`'s, or none where it has no address on this stage. It never
  * follows a redirect, so an App that doesn't serve the endpoints yet (and
- * answers with its sign-in) reads as not answering.
+ * answers with its sign-in) reads as not answering. An App at a hostname
+ * under `localhost`, as under `sst dev` and in e2e, is asked at `localhost`
+ * itself: a browser resolves `worker.poc.localhost`, but Node may not.
  */
 export function httpAppTools({
   urlOf,
@@ -93,7 +95,9 @@ export function httpAppTools({
     if (!origin) return { kind: "unavailable", why: "network" };
     let response: Response;
     try {
-      response = await send(new URL(path, origin), {
+      const url = new URL(path, origin);
+      if (url.hostname.endsWith(".localhost")) url.hostname = "localhost";
+      response = await send(url, {
         method: body ? "POST" : "GET",
         headers: {
           [credentialHeader]: credential,

@@ -108,7 +108,8 @@ export interface ConversationList {
 
 /**
  * A message as `GET /assistant/conversations/:id` returns it: what the
- * panel shows, and never the Impersonator, the model or the usage.
+ * panel shows, and never the Impersonator, the model, the usage or
+ * anything of a reply's tool calls but their Apps.
  */
 export type ConversationMessage =
   | ({ id: string; role: "user"; text: string; created: string } & Where)
@@ -118,6 +119,8 @@ export type ConversationMessage =
       text: string;
       created: string;
       endReason: EndReason;
+      /** The Apps its tool calls belonged to, by slug, if it made any. */
+      apps?: string[];
     };
 
 /**
