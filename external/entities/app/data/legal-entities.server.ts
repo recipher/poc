@@ -49,6 +49,7 @@ import {
 } from "../lib/pay-group-milestone-sets.ts";
 import type { OperationsTeamRefusal } from "../lib/operations-teams.ts";
 import type { PayrollProviderRefusal } from "../lib/payroll-provider-refusals.ts";
+import { regularCycleOf } from "../lib/schedules/schedule-keys.ts";
 import { ulid } from "../lib/ulid.ts";
 import type {
   LegalEntityEdit,
@@ -1052,7 +1053,7 @@ export function createEntitiesData(
           const fixed = await applyStructureChange(
             trx,
             author,
-            payGroupId,
+            regularCycleOf(payGroupId),
             current,
             structure,
           );

@@ -3,10 +3,12 @@ import { testDb } from "@poc/db/testing";
 import { memoryPublisher } from "@poc/events/server";
 import { pickDate } from "@poc/ui/testing";
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import type { Country } from "@poc/ui/lib/countries";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import { createEntitiesData } from "../data/legal-entities.server";
+import type { SupplementaryCycleKey } from "../lib/schedules/schedule-keys";
 import {
   addMilestoneSet,
   removeAddedMilestoneSets,
@@ -16,6 +18,7 @@ import { location, renderAt } from "../test/render";
 import {
   addSchedulablePayGroup,
   addSupplementaryCycle,
+  holdCountryYears,
 } from "../test/schedules";
 import { networkFailure } from "../test/server-action";
 
@@ -350,5 +353,229 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/new", () => 
       ),
     ).toBeVisible();
     expect(field("Name")).toHaveValue("Quarterly bonus");
+  });
+});
+
+describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edit", () => {
+  /** Today: Friday 11 December 2026, so Oct – Dec 2026 is the first quarter. */
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-11T12:00:00Z"));
+  });
+  // Before the file's, as its Milestone sets go only once no Schedule
+  // stands on them.
+  afterEach(async () => {
+    vi.useRealTimers();
+    await owner.deleteFrom("schedules").execute();
+    await owner.deleteFrom("generations").execute();
+  });
+
+  /** Makes the cycle `cycle`'s Draft of Oct – Dec 2026 Live, as the owner. */
+  async function makeOctoberLive(cycle: SupplementaryCycleKey) {
+    await owner
+      .updateTable("schedules")
+      .set({
+        state: "live",
+        number: 1,
+        approvedAt: new Date(),
+        approvedBy: { id: "auth0|alice", name: "Alice", email: "" },
+      })
+      .where("supplementaryCycleId", "=", cycle.supplementaryCycleId)
+      .where("periodFirstDay", "=", "2026-10-01")
+      .execute();
+  }
+
+  /**
+   * A Quarterly cycle, Bonus, of a Monthly Pay group in `country`, with
+   * Drafts for Oct – Dec 2026 and Jan – Mar 2027, the first Live if
+   * `live`: its ids.
+   */
+  async function withSchedules(country: Country, live: boolean) {
+    const added = await addSchedulablePayGroup(owner, data, country);
+    await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
+    const cycle = await addSupplementaryCycle(owner, data, added, {
+      name: "Bonus",
+    });
+    await data.generateSchedules(cycle.cycle, {
+      from: "2026-10-01",
+      to: "2027-01-01",
+    });
+    if (live) await makeOctoberLive(cycle.cycle);
+    return { ...added, ...cycle };
+  }
+
+  /** Edit's address, for the cycle `ids` names. */
+  const editAt = (
+    ids: { legalEntityId: string; payGroupId: string; cycleId: string },
+    search = "",
+  ) =>
+    `/entities/${ids.legalEntityId}/pay-groups/${ids.payGroupId}/supplementary-cycles/${ids.cycleId}/edit${search}`;
+
+  /** Opens Edit for the cycle `ids` names, once its heading shows. */
+  async function openEdit(
+    ids: { legalEntityId: string; payGroupId: string; cycleId: string },
+    search = "",
+  ) {
+    renderAt(editAt(ids, search), data);
+    await screen.findByRole("heading", { name: "Edit Bonus" });
+  }
+
+  /** The line under the field labelled `label`. */
+  const helpFor = (label: string) =>
+    document.getElementById(field(label).getAttribute("aria-describedby")!)
+      ?.textContent;
+
+  it("opens from the cycle's Edit, in place of the Legal Entity's page, filled in, keeping the list's search", async () => {
+    const ids = await withSchedules("GB", false);
+    renderAt(
+      `/entities/${ids.legalEntityId}/supplementary-cycles?q=payroll`,
+      data,
+    );
+
+    fireEvent.click(await screen.findByRole("link", { name: "Edit Bonus" }));
+
+    expect(
+      await screen.findByRole("heading", { name: "Edit Bonus" }),
+    ).toBeVisible();
+    expect(location()).toBe(editAt(ids, "?q=payroll"));
+    expect(screen.queryByRole("article")).toBeNull();
+    expect(field("Name")).toHaveValue("Bonus");
+    expect(field("Pay frequency")).toHaveTextContent("Quarterly");
+    expect(field("Period start")).toHaveTextContent("1 Jan 2026");
+  });
+
+  it("shows the Pay frequency and Period start read-only once the cycle has a Live Schedule, saying why", async () => {
+    await openEdit(await withSchedules("LT", true));
+
+    expect(field("Pay frequency")).toHaveValue("Quarterly");
+    expect(field("Pay frequency")).toHaveAttribute("readonly");
+    expect(field("Period start")).toHaveAttribute("readonly");
+    expect(helpFor("Pay frequency")).toBe(
+      "Fixed: this cycle has live schedules",
+    );
+    expect(helpFor("Pay date rule")).toBe(
+      "Live schedules keep their dates: generate again to apply a change",
+    );
+  });
+
+  it("refuses a new Period start on the server once Live", async () => {
+    const ids = await withSchedules("LV", true);
+    await openEdit(ids);
+    // As a form not shown read-only would send it.
+    form()
+      .getByRole("button", { name: /^Save/ })
+      .closest("form")!
+      .querySelector<HTMLInputElement>('input[name="periodStart"]')!.value =
+      "2026-02-01";
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Period start")).toBe(
+        "Fixed: this cycle has live schedules",
+      ),
+    );
+    expect(
+      await data.findSupplementaryCycle(
+        ids.legalEntityId,
+        ids.payGroupId,
+        ids.cycleId,
+      ),
+    ).toMatchObject({ periodStart: "2026-01-01" });
+  });
+
+  it("warns that a new Pay frequency or Period start discards the cycle's Drafts, when none is Live", async () => {
+    await openEdit(await withSchedules("EE", false));
+
+    expect(field("Pay frequency")).not.toHaveAttribute("readonly");
+    expect(helpFor("Pay frequency")).toBe(
+      "Changing this discards 2 draft schedules",
+    );
+    expect(helpFor("Period start")).toBe(
+      "Changing this discards 2 draft schedules",
+    );
+  });
+
+  it("saves it, discarding the Drafts, going to the Supplementary cycles tab with a toast, keeping the search", async () => {
+    const ids = await withSchedules("HU", false);
+    await openEdit(ids, "?q=payroll");
+
+    await pickDate(field("Period start"), "2026-02-01");
+    save();
+
+    expect(await screen.findByText("Saved Bonus")).toBeVisible();
+    await waitFor(() =>
+      expect(location()).toBe(
+        `/entities/${ids.legalEntityId}/supplementary-cycles?q=payroll`,
+      ),
+    );
+    expect(
+      await screen.findByRole("list", { name: "Supplementary cycles" }),
+    ).toHaveTextContent("Quarterly from Sun 1 Feb 2026");
+    expect(
+      (await data.listCycleSchedules(ids.cycle)).filter(({ draft }) => draft),
+    ).toEqual([]);
+  });
+
+  it("says at the field when an approval overtook the save", async () => {
+    const ids = await withSchedules("HR", false);
+    await openEdit(ids);
+    await pickDate(field("Period start"), "2026-02-01");
+    await makeOctoberLive(ids.cycle);
+
+    save();
+
+    await waitFor(() =>
+      expect(errorFor("Period start")).toBe(
+        "Fixed: this cycle has live schedules now",
+      ),
+    );
+    expect(
+      (await data.listCycleSchedules(ids.cycle)).filter(({ draft }) => draft),
+    ).toHaveLength(1);
+  });
+
+  it("goes to the Supplementary cycles tab of an Archived cycle, keeping the search", async () => {
+    const ids = await withSchedules("SI", false);
+    await owner
+      .updateTable("supplementaryCycles")
+      .set({ archived: true })
+      .where("id", "=", ids.cycleId)
+      .execute();
+    renderAt(editAt(ids, "?q=payroll"), data);
+
+    await screen.findByRole("list", { name: "Supplementary cycles" });
+    expect(location()).toBe(
+      `/entities/${ids.legalEntityId}/supplementary-cycles?q=payroll`,
+    );
+  });
+
+  it("goes to the Supplementary cycles tab with an error toast if the cycle was Archived meanwhile", async () => {
+    const ids = await withSchedules("SK", false);
+    await openEdit(ids);
+    type("Name", "Quarterly bonus");
+    await owner
+      .updateTable("supplementaryCycles")
+      .set({ archived: true })
+      .where("id", "=", ids.cycleId)
+      .execute();
+
+    save();
+
+    expect(
+      await screen.findByText(
+        "Couldn’t save Bonus: it was archived by someone else",
+      ),
+    ).toBeVisible();
+  });
+
+  it("isn't found for an unknown cycle, or another Pay group's", async () => {
+    const ids = await withSchedules("CZ", false);
+    const other = await addSchedulablePayGroup(owner, data, "CZ");
+    renderAt(editAt({ ...other, cycleId: ids.cycleId }), data);
+
+    expect(
+      await screen.findByRole("heading", { name: "Legal entity not found" }),
+    ).toBeVisible();
   });
 });
