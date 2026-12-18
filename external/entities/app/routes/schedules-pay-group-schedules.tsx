@@ -460,8 +460,8 @@ export async function loader({ params, context }: Route.LoaderArgs) {
 }
 
 /**
- * A period's key on the timeline: its Cycle's chip id and its first day,
- * or an Off-cycle's id and nothing.
+ * A row's key on the timeline: its Cycle's chip id and its period's first
+ * day, or, for an Off-cycle's one row, its id and `""`.
  */
 const entryKeyOf = (cycleId: string, first: string) => `${cycleId}/${first}`;
 
