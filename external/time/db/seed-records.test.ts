@@ -221,7 +221,10 @@ describe("Time's seeded records", () => {
       leaveYear: null,
       entries: {
         "Annual leave": annual(27, {
-          tiers: [{ cap: 5, expiryMonths: 6 }],
+          tiers: [
+            { cap: 20, expiryMonths: 6 },
+            { cap: 7, expiryMonths: 60 },
+          ],
           deficitCarries: false,
           protectedBy: [],
         }),
@@ -564,18 +567,30 @@ describe("Time's seeded records", () => {
       ]);
     });
 
-    it("leaves Sanne Visser's in the reminder window, to use by 30 June, with days still unused", async () => {
+    it("carries Sanne Visser's extra days for 5 years and leaves her statutory ones in the reminder window, to use by 30 June, with days still unused", async () => {
       expect(await annualCarriedOf("Sanne Visser", "2026-12-31")).toEqual({
         carryOver: expect.objectContaining({
           anchor: "2026-01-01",
           rule: {
-            tiers: [{ cap: 5, expiryMonths: 6 }],
+            tiers: [
+              { cap: 20, expiryMonths: 6 },
+              { cap: 7, expiryMonths: 60 },
+            ],
             deficitCarries: false,
             protectedBy: [],
           },
           allowance: 27,
-          leftOver: 4,
+          leftOver: 11,
           days: 4,
+          parts: [
+            expect.objectContaining({
+              tier: 2,
+              passing: false,
+              expiryMonths: 60,
+              useBy: "2030-12-31",
+              days: 7,
+            }),
+          ],
         }),
         use: {
           expiryDate: "2026-06-30",
