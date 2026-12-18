@@ -1,0 +1,42 @@
+{
+  "name": "@poc/tools",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "files": [
+    "src",
+    "!src/**/*.test.ts"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./react-router.server": "./src/react-router.server.ts",
+    "./script": "./src/script.ts",
+    "./testing": "./src/testing.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage"
+  },
+  "dependencies": {
+    "@poc/auth": "*",
+    "@poc/fga": "*",
+    "zod": "^4.6.7"
+  },
+  "peerDependencies": {
+    "react-router": "^8.5.3"
+  },
+  "peerDependenciesMeta": {
+    "react-router": {
+      "optional": true
+    }
+  },
+  "devDependencies": {
+    "@types/node": "^24",
+    "react-router": "^8.5.3",
+    "typescript": "~6.0.3",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  }
+}

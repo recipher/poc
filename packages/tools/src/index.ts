@@ -1,0 +1,32 @@
+// `@poc/tools`: what an App offers the Assistant, and the envelope the Shell
+// reaches it by. Framework-neutral; the route handlers are in
+// `@poc/tools/react-router.server`.
+
+export {
+  credentialHeader,
+  isToolPath,
+  type ListedTool,
+  listSize,
+  type Refusal,
+  resultBytes,
+  type ToolAnswer,
+  type ToolCall,
+  type ToolError,
+  type ToolKind,
+  type ToolListing,
+  toolPath,
+  toolsPath,
+} from "./envelope.ts";
+export { mayUseTools } from "./gate.ts";
+export {
+  type AnyTool,
+  callTool,
+  type Called,
+  defineTool,
+  listTools,
+  notFound,
+  note,
+  refuse,
+  type Tool,
+  ToolRefusal,
+} from "./tool.ts";

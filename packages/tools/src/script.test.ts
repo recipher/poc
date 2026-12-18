@@ -1,0 +1,109 @@
+import { fakeAsker } from "@poc/fga/testing";
+import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+
+import { defineTool, notFound } from "./index.ts";
+import { runToolScript } from "./script.ts";
+
+interface Desk {
+  email: string;
+}
+
+const tools = [
+  defineTool({
+    name: "greet",
+    description: "Greets the User.",
+    kind: "reads",
+    input: z.object({ name: z.string().default("you") }),
+    output: z.object({ greeting: z.string() }),
+    run: async ({ name }, { email }: Desk) =>
+      name === "nobody"
+        ? notFound("guest")
+        : { greeting: `Hello ${name}, from ${email}`, aside: "undeclared" },
+  }),
+];
+
+/** Runs the script with `argv`, as one who may use the Tools unless `grants` say otherwise. */
+async function script(
+  argv: string[],
+  grants: Parameters<typeof fakeAsker>[0] = {
+    "app:library": ["can_use_tools"],
+  },
+) {
+  const print = vi.fn<(line: string) => void>();
+  const askedAs: string[] = [];
+  const code = await runToolScript<Desk>({
+    slug: "library",
+    tools,
+    argv,
+    asker: (email) => (askedAs.push(email), fakeAsker(grants)),
+    context: (user) => ({ email: user.email }),
+    print,
+  });
+  return {
+    code,
+    askedAs,
+    printed: print.mock.calls.map(([line]) => line).join("\n"),
+  };
+}
+
+describe("the tool script", () => {
+  it("runs one Tool as the User given, and prints its result as the Shell would get it, with its size in bytes", async () => {
+    const { code, printed, askedAs } = await script([
+      "greet",
+      '{"name":"Al"}',
+      "--as",
+      "ada@example.com",
+    ]);
+    expect(code).toBe(0);
+    expect(askedAs).toEqual(["ada@example.com"]);
+    expect(JSON.parse(printed.slice(0, printed.lastIndexOf("}") + 1))).toEqual({
+      result: { greeting: "Hello Al, from ada@example.com" },
+    });
+    expect(printed).toMatch(/greet answered 200: 45 bytes of the 16,384/);
+  });
+
+  it("takes no input as an empty one", async () => {
+    const { printed } = await script(["greet", "--as", "ada@example.com"]);
+    expect(printed).toContain("Hello you");
+  });
+
+  it("prints a refusal as the model would get it", async () => {
+    const { code, printed } = await script([
+      "greet",
+      '{"name":"nobody"}',
+      "--as",
+      "ada@example.com",
+    ]);
+    expect(code).toBe(0);
+    expect(printed).toContain("No such guest among those the User can see.");
+    expect(printed).toMatch(/greet answered 200, a refusal/);
+  });
+
+  it("says a User may not use the App's Tools, as the endpoint's 403", async () => {
+    const { code, printed } = await script(
+      ["greet", "--as", "nora@example.com"],
+      {},
+    );
+    expect(code).toBe(1);
+    expect(printed).toMatch(/403.*can_use_tools on app:library/);
+  });
+
+  it("names the Tools there are for one there isn't, as the endpoint's 404", async () => {
+    const { code, printed } = await script(["wave", "--as", "ada@example.com"]);
+    expect(code).toBe(1);
+    expect(printed).toMatch(/404.*greet/);
+  });
+
+  it.each([
+    [[]],
+    [["greet"]],
+    [["greet", "{}", "--as"]],
+    [["greet", "{not json", "--as", "ada@example.com"]],
+  ])("says how to use it, given %j", async (argv) => {
+    const { code, printed } = await script(argv);
+    expect(code).toBe(1);
+    expect(printed).toMatch(/<tool> \['<input as JSON>'\] --as <email>/);
+    expect(printed).toContain("greet");
+  });
+});
