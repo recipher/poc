@@ -43,6 +43,14 @@ const endpoints: [string, string, RequestInit][] = [
       body: JSON.stringify({ input: { country: "CO", from: "2026-12-18" } }),
     },
   ],
+  // As the router matches them: in any case, and percent-decoded.
+  ["the listing endpoint in another case", "/Tools", {}],
+  ["the listing endpoint, percent-encoded", "/%74ools", {}],
+  [
+    "the running endpoint in another case",
+    "/TOOLS/find_holidays",
+    { method: "POST", body: JSON.stringify({ input: {} }) },
+  ],
 ];
 
 describe.each(endpoints)("Holidays' Tools: %s", (_, path, init) => {

@@ -224,7 +224,7 @@ test.describe("the Assistant", () => {
       panel.getByText(/holidays_find_holidays answered/),
     ).toBeVisible(within(20_000));
     const alert = panel.getByRole("alert");
-    await expect(alert).toContainText("Holidays didn't answer.");
+    await expect(alert).toContainText("Holidays didn’t answer.");
     await expect(panel.getByText(/^From /)).toHaveCount(0);
 
     // Try again asks Holidays once more, which still doesn't answer.
@@ -234,7 +234,7 @@ test.describe("the Assistant", () => {
       within(20_000),
     );
     await expect(panel.getByRole("alert")).toContainText(
-      "Holidays didn't answer.",
+      "Holidays didn’t answer.",
     );
     await expect(
       panel.getByRole("alert").getByRole("button", { name: "Try again" }),

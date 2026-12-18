@@ -36,12 +36,13 @@ It was admitted into the platform's `apps` list by one platform change ([ADR 002
 
 Every User may ask the Assistant about Holidays, while the App stays Administrators only ([ADR 0093](../../docs/adr/0093-an-administrators-only-app-answers-every-user-through-a-relation-in-fga.md)). Holidays serves the two tool endpoints as every App does ([`@poc/tools`' README](../../packages/tools/README.md)), `/tools` and `/tools/<name>` (`app/tools/`, `app/routes/tools.ts` and `tool.ts`), for the Shell's credential alone. The root's middleware runs for them as for a page, with the tool gate in the App gate's place: it asks `can_use_tools` on `app:holidays`, which the platform's deploy gives every User by one fixed tuple. Nothing in Holidays' code lets anyone by.
 
-**`find_holidays`** (`app/tools/find-holidays.ts`) takes a Country's two-letter code and a from date, and optionally a to date, a Region's code and a page. It reads through the data factory's `findHolidaysTaken`.
+**`find_holidays`** (`app/tools/find-holidays.ts`) gives a Country's Holidays from a date on, through the data factory's `findHolidaysTaken`. Its description and schemas say what it takes and returns; what they don't:
 
-- **It returns** each Holiday's name, date and Observed date, whether it's nationwide and, if not, the Regions that keep it, by name: at most 5 of them, with how many there are, so a page stays under the 16 KB a result may be. They're ordered by the day each is taken, its Observed date where it has one, which is also what the dates bound, 25 to a page with the exact total. With no to date, every Holiday from the from date on, in any year.
-- **It returns the years Holidays holds for the Country** (`yearsHeld`, the year picker's), and a `note` when the search reaches a year that isn't held, so the Assistant says "not held" and never "there are none": for an Administrator that they can Sync a year, for anyone else that they can ask one to.
-- **It never returns** whether a Holiday was Added or Corrected, anything Removed or Dropped, what Sync last said, HolidayAPI's uuid or our own id.
-- **A Region that isn't one of the Country's is refused**, with the Country's Regions listed by code and name. A page's Region picker lists every Holiday instead.
+- **It gives less than the pages show**: nothing of whether a Holiday was Added or Corrected, nothing Removed or Dropped, nothing of what Sync last said, and no id, HolidayAPI's or ours.
+- **Its dates bound, and order by, the day a Holiday is taken**: its Observed date where it has one. With no to date it runs on through every year.
+- **A Holiday names only its first few Regions** (`regionsNamed`) and counts them all, so that a full page stays within what a result may weigh.
+- **The years held are the year picker's**. When a search reaches a year that isn't one of them, the result's `note` says so, so the Assistant says "not held" and never "there are none": for an Administrator that they can Sync a year, for anyone else that they can ask one to.
+- **A Region that isn't one of the Country's is refused**, with the Country's Regions listed, where a page's Region picker lists every Holiday. The rule is the data factory's.
 - **A Holiday carries a link** to its page only for a User who holds `can_view` on Holidays, an Administrator: nobody else could open it.
 - **It declares that it carries Holidays' data** (`carriesHolidays`), so a lapsed licence deletes the Conversations it answered in ([Licence lapsed](#licence-lapsed)).
 
