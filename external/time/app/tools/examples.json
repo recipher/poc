@@ -327,5 +327,11 @@
         ]
       }
     }
+  },
+  "request_leave": {
+    "asked-for": {
+      "note": "The Leave is in My time off now, at this link, where the User can change or withdraw it.",
+      "link": "/time/my-time-off/2026?timeoff=01MA5ERJMGDE8V1QGY0864PJ80"
+    }
   }
 }

@@ -46,7 +46,9 @@ import {
   arrivalDraftOf,
   arrivalFactsOf,
   emptyArrival,
+  enteredText,
   newArrivalChoice,
+  notCountedText,
   offeredTypeText,
   type OfferedType,
   type TimeOffField,
@@ -506,7 +508,9 @@ export function TimeOffForm({
               />
             )}
             {passedOver && (
-              <p className="text-muted-foreground">Not counted: {passedOver}</p>
+              <p className="text-muted-foreground">
+                {notCountedText(passedOver)}
+              </p>
             )}
             {refusal && (
               <p role="alert" className="font-medium text-destructive">
@@ -547,9 +551,7 @@ export function TimeOffForm({
               ? type.approval
                 ? "Approved as recorded."
                 : "Recorded straight away."
-              : type.approval
-                ? "Goes to an Approver to approve or decline."
-                : "Recorded straight away: nobody needs to approve it."}
+              : enteredText(type.approval)}
           </p>
         )}
       </section>

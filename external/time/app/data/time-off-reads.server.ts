@@ -9,6 +9,7 @@ import type { Publisher } from "@poc/events/server";
 import { offsetOf, pagesOf, shownPage } from "@poc/db/paging";
 import type { Viewable } from "@poc/fga";
 import { readHistory } from "@poc/history";
+import { recordIdOfKey } from "@poc/tools/keys";
 import { sql, type Kysely, type SelectQueryBuilder } from "kysely";
 
 import type { DB } from "../../db/types.ts";
@@ -242,6 +243,16 @@ export interface TimeOffReads {
    */
   heldHolidays(workerId: string): Promise<HeldHolidays | undefined>;
   /**
+   * The Time off the call with `key` of Time's Tool `tool` added, as it is
+   * now, or none when the User has added nothing with it through that Tool
+   * (`addTimeOff`'s `toolKey`): a key another User used isn't theirs to
+   * read.
+   */
+  timeOffOfToolKey(used: {
+    key: string;
+    tool: string;
+  }): Promise<TimeOff | undefined>;
+  /**
    * The Worker with `workerId`'s Time off with `id`, in any state, with
    * its History newest first, or none when they have no such Time off.
    */
@@ -359,6 +370,15 @@ export function createTimeOffReads(
 
     declinedAndCancelled(workerId, from, to) {
       return timeOffTouching(workerId, from, to, ["declined", "cancelled"]);
+    },
+
+    async timeOffOfToolKey(used) {
+      const id = await recordIdOfKey(db, { ...used, userSub: author.id });
+      if (id === undefined) return undefined;
+      const row = await timeOffQuery(db)
+        .where("timeOff.id", "=", id)
+        .executeTakeFirst();
+      return row && timeOffOf(row);
     },
 
     async ownTimeOff(workerId, id, today) {
