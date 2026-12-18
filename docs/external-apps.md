@@ -193,6 +193,16 @@ The App's row in the platform's `infra/writers.ts` names its subscriber, sweep a
 
 **Planned Maintenance** ([ADR 0054](adr/0054-planned-maintenance-is-announced-in-the-switch-under-its-own-key-and-never-starts-by-itself.md)) shuts nothing: the Shell shows its banner, so the App needs nothing for it in Shell mode, and in Isolation the root loader hands the vendored reader's `plannedFor("<slug>")` to `isolationData`, so the vendored chrome shows the suite's banner and the App's own above the page, rendered once and never polled.
 
+## The Assistant's Tools
+
+An External App offers the Assistant Tools as a Platform App does ([`@poc/tools`' README](../packages/tools/README.md)): its Tools in `app/tools/`, the two resource routes, and three entries of its root's middleware wrapped. What differs is what it takes from the platform:
+
+- **Re-vendor first** ([Re-vendoring](#re-vendoring)). `@poc/tools` comes with the snapshot, and so does the credential's check in `@poc/auth` ([ADR 0091](adr/0091-the-shell-proves-the-user-to-an-app-with-a-signed-assertion-carrying-its-auth0-id-token.md)): the App spreads `credentialOptions(Resource)` into its `appAuth` options and types the `Credential` link in its `sst-resource.d.ts`. `platformLinks()` returns that link once vendored, so `sst.config.ts` doesn't change.
+- **The platform goes first on every stage**, under `sst dev` as on `qa`: the App's deploy reads the credential's public keys from the platform's `/poc/<stage>/platform/credential/public-keys`, and fails with "no platform stage" until the platform has published them there. An App the Shell can't reach is left out of a reply.
+- **The switch is the platform's**: the App's `tools: true` in `packages/chrome/src/apps.ts`. An App flagged before it serves its endpoints counts as offering no Tools, so the flag may deploy before the App does.
+- **Its tool script** is `npm run tool`, run from its own directory ([Running a Tool by hand](development.md#running-a-tool-by-hand)): it reads the App's local database and asks the local OpenFGA's `dev` store, from the platform's `.fga-keys.json`.
+- **For the live checks** it commits `app/tools/tools.json` and `app/tools/examples.json`, held true by its own test, and has one line in the platform's `packages/assistant/src/checks/apps.ts` ([What an App commits for the live checks](../packages/tools/README.md#what-an-app-commits-for-the-live-checks)).
+
 ## How stages fail
 
 Each side removes only its own resources, and both fail closed, on a personal stage and on `qa` alike. Each message below shows as an error line of its own in the output of `npm run dev` or the deploy, besides Pulumi's wrapped error and its stack trace:
