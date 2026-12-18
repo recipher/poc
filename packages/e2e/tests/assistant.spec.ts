@@ -237,12 +237,13 @@ test.describe("the Assistant", () => {
     await expect(panel.getByText(/^From /)).toHaveCount(0);
   });
 
-  test("says so, with Try again, when the App it asks doesn't answer", async ({
+  test("says so, with Try again, when a Tool its App lists fails the call", async ({
     page,
   }) => {
     const { panel, message } = await openAssistant(page);
 
-    // The stand-in Time lists this Tool and fails every call to it.
+    // The stand-in Time lists this Tool and fails every call to it, over
+    // HTTP: a 500. No App here is flagged and out of reach altogether.
     await message.fill(
       "How much annual leave do I have left?\ncall time_get_my_time_off",
     );

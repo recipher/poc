@@ -128,7 +128,7 @@ makes it ask for that Tool, by the name the model is offered (the App's slug, th
 - **A directive for a Tool that isn't offered** (an App that isn't flagged `tools: true`) is answered "That tool is no longer offered."
 - **A directive for a Tool that acts** makes a Proposal: the reply reads `time_request_leave answered: {"proposed":"…"}`, what the Shell told the fake in place of a result, with the card under it. Nothing is requested until a journey presses the card's Confirm.
 - **A directive for a Tool of a flagged App with no known list** (it isn't running, has no address, or is under Maintenance) counts as that App not answering: "Worker isn't answering just now.", or "Worker is down for maintenance." at the Shell whose Worker is under Maintenance (`maintenanceUrls.shell`), with the alert under the reply. Holidays and Entities aren't flagged and have no address here.
-- **An App that lists a Tool and then doesn't answer for it** is the stand-in Time's `time_get_my_time_off`, which always fails: "Time didn’t answer." with Try again.
+- **An App that lists a Tool and then fails the call** is the stand-in Time's `time_get_my_time_off`, which answers every call 500: "Time didn’t answer." with Try again. That journey doesn't reach an App that can't be reached at all, since every App flagged here runs: a network failure and an App with no address are `@poc/tools`' `src/client.test.ts`'s ("reads a failed request as the network's…", "asks nothing of an App with no address on this stage"), what a reply and its Try again make of an App that gave nothing `@poc/assistant`'s `src/server/unanswered.test.ts`'s, and the alert's words its `src/panel/unanswered.test.tsx`'s.
 
 ## Browsers
 
