@@ -2,11 +2,9 @@ import type { Country } from "@poc/ui/lib/countries";
 import { sql, type Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
+import { legalEntityMilestoneSetKind } from "../lib/milestone-set-kinds.server.ts";
 import type { MilestoneSet, MilestoneSetKind } from "../lib/milestone-sets.ts";
-import {
-  milestoneSetKindOf,
-  type MilestoneSetRefusal,
-} from "../lib/pay-group-milestone-sets.ts";
+import type { MilestoneSetRefusal } from "../lib/pay-group-milestone-sets.ts";
 import type { PayFrequency } from "../lib/pay-groups.ts";
 import { ulid } from "../lib/ulid.ts";
 
@@ -110,12 +108,6 @@ export interface PayGroupMilestoneSetData {
     options?: { archived?: boolean },
   ): Promise<MilestoneSetUsedBy>;
 }
-
-/**
- * `milestoneSetKindOf` in SQL, for the `legal_entities` row a query joins:
- * its kinds come from it, so the rule has one home.
- */
-const legalEntityMilestoneSetKind = sql<MilestoneSetKind>`case when legal_entities.account_id is null then ${sql.lit(milestoneSetKindOf(null))} else ${sql.lit(milestoneSetKindOf(""))} end`;
 
 /**
  * The Pay groups, with their Legal Entities and their Pay frequency and

@@ -99,7 +99,7 @@ describe("adding an Off-cycle from the Schedules tab", () => {
     ).rejects.toThrow("doesn't offer");
   });
 
-  it("adds it and generates its Draft, then shows the Generation, headed by the Off-cycle", async () => {
+  it("adds it and generates its Draft, then shows the Generation, headed by the Off-cycle's name", async () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "SM");
     await holdCountryYears(owner, "SM", { 2026: {}, 2027: {} });
     renderAt(`/schedules/${payGroupId}`, data);
@@ -118,7 +118,15 @@ describe("adding an Off-cycle from the Schedules tab", () => {
     expect(
       await within(await pane()).findByText("Generated its draft"),
     ).toBeVisible();
-    expect(within(await pane()).getAllByText("Off-cycle")[0]).toBeVisible();
+    const generation = within(
+      (await within(await pane()).findByText("Generated its draft")).closest(
+        "a",
+      )!,
+    );
+    expect(generation.getByText("Retention payment")).toHaveAttribute(
+      "data-cycle",
+    );
+    expect(generation.getByText("Off-cycle")).toBeVisible();
   });
 
   it("warns first when Entities doesn't hold a Country-year, then adds it with no Draft, saying why", async () => {
@@ -217,6 +225,23 @@ describe("an Off-cycle on the Schedules tab", () => {
     );
     expect(await row("Jan 2027")).toHaveAttribute("data-status", "live");
   });
+
+  it("shows one saved with no Draft, Periods without a schedule off, so it can be generated again", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "AL");
+    await holdCountryYears(owner, "AL", { 2026: {} });
+    const added = await data.addOffCycle(payGroupId, {
+      name: "Summer bonus",
+      payDate: "2027-01-16",
+      milestoneSetId: null,
+    });
+    if (!added.ok) throw new Error(added.failure);
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    expect(
+      await screen.findByRole("switch", { name: "Periods without a schedule" }),
+    ).not.toBeChecked();
+    expect(await row("Summer bonus")).toHaveAttribute("data-status", "none");
+  });
 });
 
 describe("an Off-cycle's panel", () => {
@@ -270,6 +295,36 @@ describe("an Off-cycle's panel", () => {
     ).toEqual(["Edit", "Generate again", "Archive"]);
   });
 
+  it("works the moved Pay date out from the picked one, not from its Out of date Draft", async () => {
+    const { payGroupId, offCycleId } = await withOffCycle("SI");
+    await data.editOffCycle(payGroupId, offCycleId, {
+      name: "Retention payment",
+      payDate: "2027-01-24",
+      milestoneSetId: null,
+    });
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    expect(
+      (await openPanel()).getByText(
+        "Pay date: Sun 24 Jan 2027, moved to Fri 22 Jan 2027",
+      ),
+    ).toBeVisible();
+  });
+
+  it("shows no move for a picked Pay date that's a working day", async () => {
+    const { payGroupId, offCycleId } = await withOffCycle("LI");
+    await data.editOffCycle(payGroupId, offCycleId, {
+      name: "Retention payment",
+      payDate: "2027-01-20",
+      milestoneSetId: null,
+    });
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    expect(
+      (await openPanel()).getByText("Pay date: Wed 20 Jan 2027"),
+    ).toBeVisible();
+  });
+
   it("edits it in the Add dialog, saved with Save, leaving its Draft Out of date", async () => {
     const { payGroupId, key } = await withOffCycle("SM");
     renderAt(`/schedules/${payGroupId}`, data);
@@ -298,6 +353,26 @@ describe("an Off-cycle's panel", () => {
       ),
     );
     expect((await data.listOffCycleSchedules(key)).draft?.outOfDate).toBe(true);
+  });
+
+  it("renames one whose picked Pay date has passed, keeping that date", async () => {
+    const { payGroupId } = await withOffCycle("SK");
+    vi.setSystemTime(new Date("2027-01-17T12:00:00Z"));
+    renderAt(`/schedules/${payGroupId}`, data);
+
+    fireEvent.click((await openPanel()).getByRole("button", { name: "Edit" }));
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "Edit Retention payment" }),
+    );
+    await waitFor(() =>
+      expect(dialog.getByRole("button", { name: "Save" })).toBeEnabled(),
+    );
+    fireEvent.change(dialog.getByLabelText("Name"), {
+      target: { value: "Retention bonus" },
+    });
+    fireEvent.click(dialog.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText("Saved Retention bonus")).toBeVisible();
   });
 
   it("generates it again, showing the Generation", async () => {

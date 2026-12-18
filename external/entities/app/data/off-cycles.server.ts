@@ -40,7 +40,10 @@ import {
   generateOffCycleIn,
   type OffCycleGeneration,
 } from "./schedule-generation.server.ts";
-import { loadPickedInputs } from "./schedule-inputs.server.ts";
+import {
+  loadOffCycleScheduleInputs,
+  loadPickedInputs,
+} from "./schedule-inputs.server.ts";
 import {
   discardEveryDraft,
   discardReasons,
@@ -236,6 +239,18 @@ export interface OffCyclesData {
     payGroupId: string,
     milestoneSetId: string | null,
   ): Promise<UnmadePayDates[]>;
+  /**
+   * The day the Pay group `payGroupId`'s Off-cycle `offCycleId`'s picked
+   * Pay date lands on, by the same calculation as generating, today: moved
+   * to the working day before should it not be one. Worked out from the
+   * picked date, so a Draft or Live Schedule made before a re-date doesn't
+   * say it. `undefined` for an unknown or malformed id, or one it can't be
+   * worked out for, such as for a Country-year Entities doesn't hold.
+   */
+  offCyclePayDateLanding(
+    payGroupId: string,
+    offCycleId: string,
+  ): Promise<string | undefined>;
 }
 
 /** Entities' Off-cycles, in `db`, written by `author`. */
@@ -350,9 +365,6 @@ export function createOffCyclesData(
         return { ok: false, failure: "notFound" };
       }
       const { name, payDate, milestoneSetId } = input;
-      if (!isPickablePayDate(payDate, todayInUtc())) {
-        return { ok: false, failure: "payDateOutOfRange" };
-      }
       return refusingTakenName(
         "off_cycles_name_key",
         () =>
@@ -362,6 +374,14 @@ export function createOffCyclesData(
             const { accountId, current } = locked.value;
             if (current.archived) {
               return { ok: false, failure: "offCycleArchived" };
+            }
+            // Only a new date is bounded: one whose picked date has passed
+            // can still be renamed or given another set.
+            if (
+              payDate !== current.payDate &&
+              !isPickablePayDate(payDate, todayInUtc())
+            ) {
+              return { ok: false, failure: "payDateOutOfRange" };
             }
             const kind = milestoneSetKindOf(accountId);
             const refusedSet = await refuseNewMilestoneSet(
@@ -507,6 +527,22 @@ export function createOffCyclesData(
         }
       }
       return runs;
+    },
+
+    async offCyclePayDateLanding(payGroupId, offCycleId) {
+      const input = (
+        await loadOffCycleScheduleInputs(
+          db,
+          offCycleKeyOf(payGroupId, offCycleId),
+        )
+      )?.input;
+      if (!input) return undefined;
+      const outcome = calculateOffCycleSchedule(input);
+      if (outcome.kind === "unmade") return undefined;
+      const payDateAt = input.milestoneSetVersion.milestones.findIndex(
+        ({ side }) => side === "pay-date",
+      );
+      return outcome.schedule.dates[payDateAt]?.landed;
     },
   };
 

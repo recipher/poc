@@ -50,17 +50,6 @@ export const supplementaryCyclesInWords = (count: number) =>
   `${count} supplementary cycle${count === 1 ? "" : "s"}`;
 
 /**
- * Why a cycle's name is refused: `holder`, another of the Pay group
- * `payGroupName`'s cycles, has it, ignoring case.
- */
-export function supplementaryCycleNameTaken(
-  payGroupName: string,
-  holder: { name: string; archived: boolean },
-) {
-  return `${payGroupName} already has a cycle called ${holder.name}${holder.archived ? " (archived)" : ""}`;
-}
-
-/**
  * The fields the Supplementary cycle form submits, in its order: a Pay
  * group's, but its Payroll provider, as its Pay group's Parties pay it.
  */

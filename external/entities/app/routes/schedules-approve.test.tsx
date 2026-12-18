@@ -508,6 +508,9 @@ describe("Out of date Drafts, and discarding Drafts", () => {
       ).getByRole("button", { name: "Discard" }),
     );
 
+    // The discard, then the page's revalidation, each with a wait of its
+    // own: on a loaded run, the two together can outlast one.
+    expect(await screen.findByText(/^Discarded 4 drafts of /)).toBeVisible();
     await waitFor(async () =>
       expect(await payDay()).not.toHaveAttribute("data-mark"),
     );

@@ -84,10 +84,10 @@ export async function loader({ url, params, context }: Route.LoaderArgs) {
     // The pre-check: the periods generating would skip now, and why.
     unmade: await entities.unmadePeriods(cycleKeyFrom(payGroup.id, chosen?.id)),
     cycles: [
-      { id: "", name: "Regular" },
+      { id: null, name: "Regular" },
       ...cycles.map(({ id, name }) => ({ id, name })),
     ],
-    cycle: chosen?.id ?? "",
+    cycle: chosen?.id ?? null,
     payGroup: { id: payGroup.id, name: payGroup.name },
     legalName: legalEntity.legalName,
     periods: periods.map((period) => ({
@@ -216,7 +216,7 @@ export function meta({ loaderData }: Route.MetaArgs) {
  */
 export default function SchedulesGenerate(props: Route.ComponentProps) {
   // Each Cycle's form starts afresh, on its own periods.
-  return <GenerateForm key={props.loaderData.cycle} {...props} />;
+  return <GenerateForm key={props.loaderData.cycle ?? regular} {...props} />;
 }
 
 function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
@@ -275,7 +275,7 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
           <Label htmlFor="generate-cycle">Cycle</Label>
           <Select
             name="cycle"
-            value={cycle || regular}
+            value={cycle ?? regular}
             onValueChange={(next) => {
               const params = new URLSearchParams(location.search);
               params.delete("from");
@@ -294,7 +294,7 @@ function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
             </SelectTrigger>
             <SelectContent>
               {cycles.map(({ id, name }) => (
-                <SelectItem key={id || regular} value={id || regular}>
+                <SelectItem key={id ?? regular} value={id ?? regular}>
                   {name}
                 </SelectItem>
               ))}

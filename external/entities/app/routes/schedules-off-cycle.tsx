@@ -11,7 +11,7 @@ import { milestoneSetKindOf } from "../lib/pay-group-milestone-sets";
 import { mostPayGroupNameCharacters } from "../lib/pay-group-checks";
 import { milestoneSetRefused } from "../lib/pay-group-milestone-sets";
 import {
-  offCycleNameTaken,
+  cycleNameTaken,
   payDatePastRefusal,
   pickablePayDates,
 } from "../lib/off-cycles";
@@ -186,7 +186,7 @@ export async function action({
       case "nameTaken": {
         const found = await entities.findSchedulePayGroup(payGroupId);
         return invalid({
-          name: offCycleNameTaken(
+          name: cycleNameTaken(
             found?.payGroup.name ?? "Its pay group",
             saved.holder,
           ),

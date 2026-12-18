@@ -35,11 +35,11 @@ export function isPickablePayDate(payDate: string, today: string) {
 }
 
 /**
- * Why an Off-cycle's name is refused: `holder`, one of the Pay group
- * `payGroupName`'s Supplementary cycles or Off-cycles, has it, ignoring
- * case.
+ * Why a Supplementary cycle's or Off-cycle's name is refused: `holder`,
+ * one of the Pay group `payGroupName`'s Supplementary cycles or
+ * Off-cycles, has it, ignoring case.
  */
-export function offCycleNameTaken(
+export function cycleNameTaken(
   payGroupName: string,
   holder: { name: string; archived: boolean },
 ) {

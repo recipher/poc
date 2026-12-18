@@ -4,7 +4,7 @@
 // Off-cycle, which isn't a Cycle, has at most one of each.
 
 /** A Pay group's Regular cycle: its own Pay frequency, Period start and rule. */
-export interface RegularCycle {
+export interface RegularCycleKey {
   kind: "regular";
   payGroupId: string;
 }
@@ -17,10 +17,10 @@ export interface SupplementaryCycleKey {
 }
 
 /** A Cycle whose Schedules a Generation makes, one per Pay period. */
-export type CycleKey = RegularCycle | SupplementaryCycleKey;
+export type CycleKey = RegularCycleKey | SupplementaryCycleKey;
 
 /** The Regular cycle of the Pay group `payGroupId`. */
-export const regularCycleOf = (payGroupId: string): RegularCycle => ({
+export const regularCycleOf = (payGroupId: string): RegularCycleKey => ({
   kind: "regular",
   payGroupId,
 });
