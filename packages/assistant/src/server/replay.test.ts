@@ -14,8 +14,9 @@ import { z } from "zod";
 import { parseReplyEvents } from "../sse.ts";
 import { fakeModel, localTable } from "../testing/index.ts";
 import type { FakeStep } from "./fake-model.ts";
-import { defaultLimits } from "./limits.ts";
+import { defaultLimits, lastInputOf } from "./limits.ts";
 import { repliesAction } from "./replies.ts";
+import type { Message } from "./store.ts";
 
 // What the model is sent of earlier replies' lookups: their tool calls and
 // results for 24 hours after they were fetched, then the replies' text alone.
@@ -57,6 +58,14 @@ const workerApp = {
       async run({ id }) {
         return kenjis.find((worker) => worker.id === id) ?? notFound("Worker");
       },
+    }),
+    defineTool({
+      name: "get_notes",
+      description: "Notes of a given length.",
+      kind: "reads",
+      input: z.object({ count: z.number() }),
+      output: z.object({ notes: z.string() }),
+      run: async ({ count }) => ({ notes: "a".repeat(count) }),
     }),
   ],
 };
@@ -376,6 +385,29 @@ describe("what the model is sent of earlier lookups", () => {
       said("Thanks"),
     ]);
   });
+
+  it("leaves out a call whose result was too much to read, which was never stored", async () => {
+    const { ask, sent } = setUp({
+      steps: scripted({
+        "How many Kenjis, and what do the notes say?": [
+          [findKenjis, { name: "worker_get_notes", input: { count: 20_000 } }],
+          "Two Kenjis, and the notes are too long.",
+        ],
+      }),
+    });
+    const id = await ask("How many Kenjis, and what do the notes say?");
+    const stored = await store.toolCalls(id);
+    expect(stored).toMatchObject([{ tool: "find_workers" }]);
+
+    await ask("Thanks", id);
+
+    expect(sent().flatMap((turn) => turn.toolCalls ?? [])).toEqual([
+      { id: stored[0].id, ...findKenjis },
+    ]);
+    expect(sent().flatMap((turn) => turn.toolResults ?? [])).toEqual([
+      { id: stored[0].id, content: twoKenjis },
+    ]);
+  });
 });
 
 describe("what the model is sent of a reply that didn't end complete", () => {
@@ -558,5 +590,101 @@ describe("what the model is sent of a reply that didn't end complete", () => {
         content: { error: "Account isn't answering just now." },
       },
     ]);
+  });
+});
+
+describe("the estimate of a reply cut short after earlier lookups", () => {
+  const failing = () => {
+    throw new Error("The model failed");
+  };
+  const inputOf = (message: Message | undefined) =>
+    message?.role === "assistant" ? lastInputOf(message) : Number.NaN;
+
+  it("adds nothing for lookups the last reply's model calls read: its input counted them", async () => {
+    const failure = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { ask } = setUp({
+      steps: scripted({
+        "How many Kenjis?": [[findKenjis], "There are 2 Workers called Kenji."],
+        Thanks: [failing],
+      }),
+    });
+    const id = await ask("How many Kenjis?");
+    const known = inputOf((await store.messages(id)).at(-1));
+
+    await ask("Thanks", id);
+    failure.mockRestore();
+
+    const reply = (await store.messages(id)).at(-1);
+    expect(reply).toMatchObject({ endReason: "failed", usageEstimated: true });
+    // The last reply's count, and the text since: about 25 tokens.
+    expect(inputOf(reply)).toBeGreaterThan(known);
+    expect(inputOf(reply)).toBeLessThan(known + 40);
+  });
+
+  it("adds the replayed turn a reply Stopped while its Tools ran never sent the model", async () => {
+    const failure = vi.spyOn(console, "error").mockImplementation(() => {});
+    const { ask, client, clock } = setUp({
+      steps: scripted({
+        "How many Kenjis, and who is w1?": [
+          { text: "Let me look.", calls: [findKenjis] },
+          [
+            { name: "worker_get_worker", input: { id: "w1" } },
+            { name: "account_find_accounts" },
+          ],
+        ],
+        Bye: [failing],
+      }),
+    });
+    const id = await ask("Hello");
+    client.answer("account", "never");
+    const asking = ask("How many Kenjis, and who is w1?", id);
+    await vi.waitFor(
+      async () => expect(await store.toolCalls(id)).toHaveLength(2),
+      waiting,
+    );
+    await store.stopReply(bob.id, clock.now);
+    await asking;
+    await vi.waitFor(
+      async () => expect(await store.toolCalls(id)).toHaveLength(3),
+      waiting,
+    );
+    const stopped = (await store.messages(id)).at(-1);
+    expect(stopped).toMatchObject({ endReason: "stopped" });
+    expect(stopped).not.toHaveProperty("usageEstimated");
+    client.answer("account");
+    const [, w1] = await store.toolCalls(id);
+    // The turn no model call read, as it's replayed.
+    const unread = [
+      {
+        role: "assistant",
+        text: "",
+        toolCalls: [
+          { id: w1.id, name: "worker_get_worker", input: { id: "w1" } },
+        ],
+      },
+      {
+        role: "user",
+        text: "",
+        toolResults: [
+          {
+            id: w1.id,
+            content: { result: { id: "w1", name: "Kenji Watanabe" } },
+          },
+        ],
+      },
+    ];
+    const unreadTokens = Math.ceil(JSON.stringify(unread).length / 2);
+    expect(unreadTokens).toBeGreaterThan(80);
+
+    await ask("Bye", id);
+    failure.mockRestore();
+
+    const reply = (await store.messages(id)).at(-1);
+    expect(reply).toMatchObject({ endReason: "failed", usageEstimated: true });
+    // The stopped reply's count, that turn at 2 characters a token, and the
+    // text since: never the turn the stopped reply's second call read.
+    const added = inputOf(reply) - inputOf(stopped);
+    expect(added).toBeGreaterThanOrEqual(unreadTokens);
+    expect(added).toBeLessThan(unreadTokens + 40);
   });
 });

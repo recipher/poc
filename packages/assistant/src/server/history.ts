@@ -57,12 +57,37 @@ export function turnsOf(messages: Message[], replay?: Replay): Turn[] {
       continue;
     }
     for (const calls of replay ? replayed(message, replay) : []) {
-      add({ role: "assistant", text: "", toolCalls: calls.map(asked) });
-      turns.push({ role: "user", text: "", toolResults: calls.map(told) });
+      const [call, results] = turnsOfCalls(calls);
+      add(call);
+      turns.push(results);
     }
     add({ role: "assistant", text: message.text });
   }
   return turns;
+}
+
+/** One model call's stored tool calls as the two turns they're replayed as. */
+const turnsOfCalls = (calls: StoredToolCall[]): [Turn, Turn] => [
+  { role: "assistant", text: "", toolCalls: calls.map(asked) },
+  { role: "user", text: "", toolResults: calls.map(told) },
+];
+
+/**
+ * The replayed turns of the Conversation's last reply that no model call
+ * has read yet, so that reply's input count leaves them out: the last of a
+ * reply Stopped while its Tools ran. Every other replayed turn was sent to
+ * a later model call of its own reply, whose input counted it. None for a
+ * reply `turnsOf` leaves out.
+ */
+export function unreadTurnsOf(messages: Message[], replay: Replay): Turn[] {
+  const reply = messages
+    .filter((message) => message.role === "assistant")
+    .at(-1);
+  // Stopped with a model call in flight, the reply's estimate counted them.
+  if (reply?.endReason !== "stopped" || reply.usageEstimated) return [];
+  if (reply.text === "") return [];
+  const last = replayed(reply, replay).at(-1);
+  return last ? turnsOfCalls(last) : [];
 }
 
 /**
