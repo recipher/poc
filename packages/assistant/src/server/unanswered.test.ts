@@ -543,7 +543,7 @@ describe("an App the User has no access to, refusing them its list of Tools", ()
     expect(model.requests[1].turns[0].text).not.toContain("Account");
   });
 
-  it("is said so beside the Location when another User's list is known too, its Tools still offered and each call refused by the App", async () => {
+  it("is said so beside the Location when another User's list is known too, and none of its Tools offered: a call to one is answered by the Shell", async () => {
     let at = start;
     const { ask, client, model, toldBefore } = setUp({
       steps: [[findAccounts], "You don't have access to Account."],
@@ -554,17 +554,21 @@ describe("an App the User has no access to, refusing them its list of Tools", ()
     at = new Date(start.getTime() + 6 * 60 * 1000);
     client.answer("account", noAccess);
 
-    const { reply } = await ask("How many Accounts?");
+    const { reply, toolCalls } = await ask("How many Accounts?");
 
     const request = model.requests[2];
     expect(request.turns[0].text).toBe(
       `[${told}]\n[Sun 20 Dec 2026. In Worker at /worker, "Workers"]\nHow many Accounts?`,
     );
-    expect(request.tools?.map(({ name }) => name)).toContain(
-      "account_find_accounts",
-    );
+    expect(request.tools?.map(({ name }) => name)).toEqual([
+      "worker_find_workers",
+      "worker_get_worker",
+    ]);
+    // Asked for one of its Tools anyway, the model is told the same, and
+    // Account is asked nothing: its one call is the first User's.
     expect(toldBefore(3)).toEqual([{ error: told }]);
-    expect(client.calls.map(({ app }) => app)).toEqual(["account", "account"]);
+    expect(client.calls.map(({ app }) => app)).toEqual(["account"]);
+    expect(toolCalls).toEqual([]);
     expect(reply.endReason).toBe("complete");
     expect(reply).not.toHaveProperty("unanswered");
 

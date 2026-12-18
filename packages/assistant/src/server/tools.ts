@@ -30,7 +30,10 @@ export interface OfferedTool extends ModelTool {
 
 /** The Tools gathered for one reply, the same for its every model call. */
 export interface GatheredTools {
-  /** In a fixed order: the Apps', then each App's own. */
+  /**
+   * In a fixed order: the Apps', then each App's own. None of an App in
+   * `noAccess`, whatever list of its Tools is known.
+   */
   tools: OfferedTool[];
   /** The Apps with no known list, by slug: none of their Tools are offered. */
   leftOut: string[];
@@ -38,7 +41,8 @@ export interface GatheredTools {
   inMaintenance?: string[];
   /**
    * The Apps that refused this reply's User their list (a 403): the User
-   * has no access to them, whether or not a list of theirs is known.
+   * has no access to them, so none of their Tools are offered in this
+   * reply, whether or not a list of theirs is known.
    */
   noAccess?: string[];
 }
@@ -123,7 +127,7 @@ export interface ToolGatherer {
    * serves no Tools, which counts as offering none. One that answers 403
    * refuses the User whose credential asked, not the list every User
    * shares: what's known of it stays as it was, and that User's reply is
-   * told (`noAccess`) if it's still waiting.
+   * told (`noAccess`) if it's still waiting, and offered none of its Tools.
    */
   gather(credentialFor: CredentialFor): Promise<GatheredTools>;
   /**
@@ -253,7 +257,9 @@ export function toolGatherer({
       }
       const leftOut = apps.filter((app) => !known.has(app));
       return {
-        tools: apps.flatMap((app) => known.get(app)?.tools ?? []),
+        tools: apps.flatMap((app) =>
+          noAccess.has(app) ? [] : (known.get(app)?.tools ?? []),
+        ),
         leftOut,
         inMaintenance: leftOut.filter((app) => inMaintenance.has(app)),
         noAccess: apps.filter((app) => noAccess.has(app)),

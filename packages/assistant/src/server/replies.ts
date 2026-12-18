@@ -459,9 +459,10 @@ export function repliesAction({
           };
         // Earlier replies' lookups are read wherever one might have made
         // any. Its `apps` and `unanswered` don't say: a reply whose only
-        // call its App answered 403 has neither, and its call is replayed.
+        // call its App answered 403 has neither, and its call is replayed,
+        // in words where the model is offered no Tool now.
         const lookedUp =
-          offered.length > 0 &&
+          calls !== undefined &&
           messages.some((message) => message.role === "assistant");
         const replay: Replay = {
           toolCalls: lookedUp ? await store.toolCalls(conversation.id) : [],

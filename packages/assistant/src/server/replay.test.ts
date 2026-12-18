@@ -452,6 +452,48 @@ describe("what the model is sent of earlier lookups", () => {
     ]);
   });
 
+  it("tells the model in words of a call an App refused the User, once the App's Tools aren't offered them, so the reply's own account of it still stands", async () => {
+    const { ask, client, clock, model, sent } = setUp({
+      steps: scripted({
+        "How many Kenjis?": [
+          // Once Worker's Tools are gathered: the call itself is refused.
+          () => {
+            client.answer("worker", { kind: "not-permitted" });
+            return [findKenjis];
+          },
+          "Worker refused my search.",
+        ],
+      }),
+    });
+    const id = await ask("How many Kenjis?");
+
+    // Every App's list is asked for again, and each refuses the User.
+    clock.now = hours(1);
+    client.answer("account", { kind: "not-permitted" });
+    await ask("Thanks", id);
+
+    expect(model.requests.at(-1)!.tools).toBeUndefined();
+    expect(sent()).toEqual([
+      {
+        role: "user",
+        text: expect.stringMatching(
+          new RegExp(
+            `^${afterContextLine("How many Kenjis?")}\\n\\n\\[You asked Worker then and were told: The User doesn't have access to Worker\\.\\]$`,
+          ),
+        ),
+      },
+      { role: "assistant", text: "Worker refused my search." },
+      {
+        role: "user",
+        text: expect.stringMatching(
+          new RegExp(
+            `^\\[The User doesn't have access to Worker\\.\\]\\n\\[The User doesn't have access to Account\\.\\]\\n${afterContextLine("Thanks")}$`,
+          ),
+        ),
+      },
+    ]);
+  });
+
   it("replays tool calls and results only, never thinking", async () => {
     const { ask, sent } = setUp({ steps: kenjisThenColombia });
     const id = await ask("How many Kenjis?");
