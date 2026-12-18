@@ -21,6 +21,7 @@ import {
  * - `unavailable`: the App didn't answer, and `why`: any other `status`, a
  *   `network` failure (or an App with no address on this stage), a 200 whose
  *   body is `unreadable`, or the caller's signal ending the wait (`aborted`).
+ *   The Shell's reply names its own giving up on a call as `timeout`.
  */
 export type NotAnswered =
   | { kind: "credential" }
@@ -29,7 +30,7 @@ export type NotAnswered =
   | { kind: "maintenance" }
   | {
       kind: "unavailable";
-      why: "status" | "network" | "unreadable" | "aborted";
+      why: "status" | "network" | "unreadable" | "aborted" | "timeout";
       status?: number;
     };
 
