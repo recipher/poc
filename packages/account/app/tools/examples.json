@@ -1,0 +1,27 @@
+{
+  "find_accounts": {
+    "brightside-homes": {
+      "total": 1,
+      "page": 1,
+      "pages": 1,
+      "accounts": [
+        {
+          "id": "01KHA4R700G65WGGBC6TEJW7C0",
+          "name": "Brightside Homes",
+          "country": "US",
+          "plan": "Team",
+          "status": "Active",
+          "ownerEmail": "tomhughes@recipher.co.uk",
+          "archived": false,
+          "link": "/account/accounts/01KHA4R700G65WGGBC6TEJW7C0"
+        }
+      ]
+    },
+    "none-found": {
+      "total": 0,
+      "page": 1,
+      "pages": 1,
+      "accounts": []
+    }
+  }
+}

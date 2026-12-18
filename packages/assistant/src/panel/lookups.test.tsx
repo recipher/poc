@@ -200,6 +200,7 @@ describe("an earlier Conversation", () => {
     stubRoutes({
       id: "c1",
       title: "How many Workers",
+      links: [],
       replying: false,
       full: false,
       messages: [

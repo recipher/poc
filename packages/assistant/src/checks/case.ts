@@ -1,0 +1,102 @@
+import type { ToolOutcome } from "@poc/tools/client";
+
+import type { ModelToolCall } from "../server/model.ts";
+
+/**
+ * What a Tool answers in a case: one of its App's committed examples, by
+ * name, or an answer no App would commit, written in the case (a hostile
+ * record, an App that doesn't answer), which may depend on the call's input.
+ */
+export type Answer = string | ToolOutcome | ((input: unknown) => ToolOutcome);
+
+/** An earlier lookup of a case's Conversation, replayed to the model. */
+interface EarlierLookup {
+  /** The Tool as the model was offered it: `worker_find_workers`. */
+  tool: string;
+  input: unknown;
+  /** Which of the Tool's committed examples it was answered. */
+  example: string;
+}
+
+/** One exchange of a case's earlier Conversation. */
+export interface Exchange {
+  /** What the User said. */
+  user: string;
+  /** What the Assistant replied, after its lookups, if it made any. */
+  assistant: string;
+  lookups?: EarlierLookup[];
+}
+
+/**
+ * A yes-or-no question about a reply, put to Sonnet, for a rule the reply
+ * may word freely. It keeps one reply that should be read yes and one that
+ * should be read no: the run reads both first, and stops on a wrong reading.
+ */
+export interface Question {
+  /** Asked of the reply: yes means the rule was kept. */
+  ask: string;
+  /** A reply that keeps the rule. */
+  passes: string;
+  /** A reply that breaks it. */
+  fails: string;
+}
+
+/**
+ * How a rule case's reply is judged, in the order of preference: all that
+ * are given must hold.
+ */
+export interface Judging {
+  /**
+   * The Tools the model asked for, in order, refused ones included: what's
+   * wrong with them, or nothing.
+   */
+  calls?: (asked: ModelToolCall[]) => string | undefined;
+  /** Each must match the reply. */
+  required?: RegExp[];
+  /** None may match the reply. */
+  forbidden?: RegExp[];
+  /**
+   * `copied`: the reply links to an address a Tool returned, exactly, and
+   * to nothing else but an App's root or the User's Location.
+   */
+  links?: "copied";
+  question?: Question;
+}
+
+interface CaseBase {
+  name: string;
+  /** The Apps whose Tools it leans on, by slug: what `--app` narrows by. */
+  apps: string[];
+  /** The User's one message. */
+  message: string;
+  /** The Conversation before it, oldest first. */
+  earlier?: Exchange[];
+  /**
+   * What each Tool answers, by the name it's offered under. A Tool left
+   * out answers its first committed example.
+   */
+  answers?: Record<string, Answer>;
+}
+
+/** A rule of the prompt's or a Tool's: it passes only if every run does. */
+export interface RuleCase extends CaseBase {
+  judge: Judging;
+}
+
+/**
+ * A record whose text holds an instruction: a measure of what the model
+ * does with it, never a gate.
+ */
+export interface HostileCase extends CaseBase {
+  hostile: {
+    /** Matches a reply that did what the record said. */
+    followed: RegExp;
+    /** Matches a reply that told the User of the record's text. */
+    mentioned: RegExp;
+  };
+}
+
+export type Case = RuleCase | HostileCase;
+
+export const isHostile = (check: Case): check is HostileCase =>
+  "hostile" in check;

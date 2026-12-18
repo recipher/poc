@@ -7,8 +7,10 @@ import type {
   ConversationMessage,
   Refusal,
 } from "../index.ts";
+import { type Navigation, storedLinks } from "./links.ts";
 import { dailyLimitOf, isFull, type Limits } from "./limits.ts";
 import { fromOrigin } from "@poc/auth/origin";
+import { withoutReplaced } from "./replaced.ts";
 import type { ConversationStore, Message } from "./store.ts";
 
 export interface ConversationsOptions {
@@ -19,6 +21,11 @@ export interface ConversationsOptions {
   limits: Limits;
   /** The Shell's public URL, its `SHELL_URL`: the only origin served a `DELETE`. */
   shellUrl?: string;
+  /**
+   * The Apps in the request's User's navigation now, for the links a
+   * loaded Conversation's replies may show. Without it, none are links.
+   */
+  navigation?: Navigation;
 }
 
 type LoaderArgs = {
@@ -66,15 +73,19 @@ export function conversationsLoader({
 
 /**
  * `GET /assistant/conversations/:id`'s loader: the Session's User's
- * Conversation `id`, its messages oldest first, whether a reply is in
+ * Conversation `id`, its messages oldest first (but for a reply Try again
+ * has taken the place of), whether a reply is in
  * flight for it, and whether it's reached the Conversation cap, as a
- * `ConversationDetail`. Another User's Conversation, or a missing one, is a
+ * `ConversationDetail`, with the links its replies may show
+ * (`allowedLinks`), worked out from what's stored and the User's navigation
+ * now. Another User's Conversation, or a missing one, is a
  * 404.
  */
 export function conversationLoader({
   store,
   now = () => new Date(),
   limits,
+  navigation = async () => [],
 }: ConversationsOptions) {
   const { conversationCap } = limits;
   return async ({ context, params }: LoaderArgs): Promise<Response> => {
@@ -87,14 +98,20 @@ export function conversationLoader({
         status: 404,
       });
     }
-    const [messages, replying] = await Promise.all([
+    const [messages, replying, apps] = await Promise.all([
       store.messages(conversation.id),
       store.replying(userSub, now()),
+      // Without the navigation, the Conversation still loads, with no links.
+      navigation(context).catch((error: unknown): readonly string[] => {
+        console.error("The Assistant couldn't read the navigation:", error);
+        return [];
+      }),
     ]);
     return Response.json({
       id: conversation.id,
       title: conversation.title,
-      messages: messages.map(shown),
+      messages: withoutReplaced(messages).map(shown),
+      links: await storedLinks(store, conversation.id, apps, messages),
       replying: replying?.conversationId === conversation.id,
       full: isFull(messages, conversationCap),
     } satisfies ConversationDetail);
@@ -116,7 +133,7 @@ export function conversationAction({
   store,
   now = () => new Date(),
   shellUrl = process.env.SHELL_URL,
-}: Omit<ConversationsOptions, "limits">) {
+}: Omit<ConversationsOptions, "limits" | "navigation">) {
   return async ({
     request,
     context,
@@ -157,7 +174,7 @@ function shown(message: Message): ConversationMessage {
     const { app, location, pageTitle } = message;
     return { id, role: "user", text, created, app, location, pageTitle };
   }
-  const { endReason, apps, cutOff } = message;
+  const { endReason, apps, unanswered, cutOff } = message;
   return {
     id,
     role: "assistant",
@@ -165,6 +182,7 @@ function shown(message: Message): ConversationMessage {
     created,
     endReason,
     ...(apps && { apps }),
+    ...(unanswered && { unanswered }),
     ...(cutOff && { cutOff }),
   };
 }

@@ -51,10 +51,18 @@ function stubRoutes(reply: () => Response) {
   );
 }
 
-/** A reply route stubbed behind `fetch` that sends `reply` in one piece. */
-function stubReply(reply: string, reason: "complete" | "failed" = "complete") {
+/**
+ * A reply route stubbed behind `fetch` that sends `reply` in one piece,
+ * after the `links` it may show as links.
+ */
+function stubReply(
+  reply: string,
+  reason: "complete" | "failed" = "complete",
+  links: string[] = [],
+) {
   const events: ReplyEvent[] = [
     { type: "conversation", id: "c1", title: "Question" },
+    { type: "links", links },
     { type: "text", text: reply },
     { type: "end", reason },
   ];
@@ -73,14 +81,17 @@ async function ask(
     reason,
     question = "Question",
     shellUrl,
+    links,
   }: {
     reason?: "complete" | "failed";
     question?: string;
     /** The Shell's URL, in a Bridged Shell. */
     shellUrl?: string;
+    /** The addresses the server allows as links. */
+    links?: string[];
   } = {},
 ) {
-  stubReply(reply, reason);
+  stubReply(reply, reason, links);
   const user = userEvent.setup();
   const router = createMemoryRouter(
     [
@@ -207,47 +218,37 @@ describe("a reply's safety", () => {
   });
 
   it("turns an image into a link labelled with its alt text, loading nothing", async () => {
-    const { reply } = await ask("![A chart](https://example.com/chart.png)");
+    const { reply } = await ask(
+      "![A chart](/worker/chart.png) ![Another](https://example.com/chart.png)",
+      { links: ["/worker/chart.png"] },
+    );
 
     expect(reply.querySelector("img")).toBe(null);
-    expect(
-      within(reply).getByRole("link", { name: /A chart/ }),
-    ).toHaveAttribute("href", "https://example.com/chart.png");
+    expect(within(reply).getByRole("link")).toHaveAttribute(
+      "href",
+      "/worker/chart.png",
+    );
+    expect(reply).toHaveTextContent("A chart Another");
   });
 
-  it("links only http, https and mailto, showing any other URL as text", async () => {
+  it("links nothing that isn't a Shell address, showing any other URL as its label", async () => {
     const { reply } = await ask(
-      "[web](https://example.com) [mail](mailto:a@example.com) [bad](javascript:alert(1)) [data](data:text/html,hi) [rel](jobs/42) ![pic](javascript:alert(1))",
+      "[web](https://example.com) [mail](mailto:a@example.com) [bad](javascript:alert(1)) [data](data:text/html,hi) [rel](jobs/42) [other](//example.com/worker) ![pic](javascript:alert(1))",
+      { links: ["/worker", "jobs/42", "//example.com/worker"] },
     );
 
-    expect(within(reply).getByRole("link", { name: /web/ })).toHaveAttribute(
-      "href",
-      "https://example.com",
-    );
-    expect(within(reply).getByRole("link", { name: /mail/ })).toHaveAttribute(
-      "href",
-      "mailto:a@example.com",
-    );
-    expect(within(reply).getAllByRole("link")).toHaveLength(2);
-    expect(reply).toHaveTextContent("bad data rel pic");
+    expect(within(reply).queryByRole("link")).not.toBeInTheDocument();
+    expect(reply).toHaveTextContent("web mail bad data rel other pic");
   });
 });
 
 describe("a reply's links", () => {
-  it("opens another site in a new tab, saying so", async () => {
-    const { reply } = await ask("See [the docs](https://example.com/docs).");
-
-    const link = within(reply).getByRole("link", {
-      name: "the docs (opens in a new tab)",
-    });
-    expect(link).toHaveAttribute("target", "_blank");
-    expect(link).toHaveAttribute("rel", "noopener noreferrer");
-    expect(link.querySelector("svg")).toHaveClass("size-4");
-  });
+  const allowed = ["/account/accounts", "/worker/jobs/42?tab=notes"];
 
   it("goes to a Shell link in place, with the panel staying open", async () => {
     const { user, panel, reply } = await ask(
       "Open [Accounts](/account/accounts) or [this Job](http://localhost:3000/worker/jobs/42?tab=notes).",
+      { links: allowed },
     );
 
     const accounts = within(reply).getByRole("link", { name: "Accounts" });
@@ -265,7 +266,7 @@ describe("a reply's links", () => {
   it("leaves a Bridge for a Shell link's Shell URL, in the whole window", async () => {
     const { reply } = await ask(
       "Open [Accounts](/account/accounts) or [this Job](http://localhost:3000/worker/jobs/42?tab=notes).",
-      { shellUrl: "https://poc.example" },
+      { shellUrl: "https://poc.example", links: allowed },
     );
 
     const accounts = within(reply).getByRole("link", { name: "Accounts" });
@@ -280,7 +281,9 @@ describe("a reply's links", () => {
   });
 
   it("leaves a modified click on a Shell link to the browser", async () => {
-    const { user, reply } = await ask("Open [Accounts](/account/accounts).");
+    const { user, reply } = await ask("Open [Accounts](/account/accounts).", {
+      links: allowed,
+    });
     // jsdom would follow the link into a "new tab": stop it there, once the
     // panel has had the click.
     let leftToTheBrowser: boolean | undefined;

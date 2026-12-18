@@ -1,0 +1,44 @@
+{
+  "tools": [
+    {
+      "name": "find_accounts",
+      "description": "Searches and counts Accounts by name or Owner's email, Country and status, among those the User can see. `total` is the exact number that match, however many rows are returned: use it to answer how many. Returns at most 25 Accounts a page, by name, each with its id and a link to its page. Use it to find an Account's id from its name, which other tools take.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "query": {
+            "description": "Text an Account's name or its Owner's email contains, ignoring case. Leave out for every Account.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "country": {
+            "description": "A Country's two-letter code, such as GB, for its Accounts only.",
+            "type": "string"
+          },
+          "status": {
+            "description": "For the Accounts with this status only.",
+            "type": "string",
+            "enum": [
+              "Active",
+              "Trial",
+              "Churned"
+            ]
+          },
+          "archived": {
+            "description": "true for the Archived Accounts only. Left out, Archived Accounts are left out.",
+            "type": "boolean"
+          },
+          "page": {
+            "description": "The page of matches, from 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "kind": "reads",
+      "holidays": false
+    }
+  ]
+}

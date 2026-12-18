@@ -48,6 +48,7 @@ const holiday: ConversationDetail = {
   id: "c2",
   title: "Booking a holiday",
   messages: [asked, answered],
+  links: [],
   replying: false,
   full: false,
 };

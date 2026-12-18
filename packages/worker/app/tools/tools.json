@@ -1,0 +1,54 @@
+{
+  "tools": [
+    {
+      "name": "find_workers",
+      "description": "Searches and counts Workers by name or role, Account, Country, status and Employer of record, among those the User can see. `total` is the exact number that match, however many rows are returned: use it to answer how many. Returns at most 25 Workers a page, by name, each with its id and a link to its page. To count an Account's Workers, find the Account's id with Account's find_accounts first: `account` takes an id, never a name. A Worker's `status` is set by hand: never use it to say who is off or on leave.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "query": {
+            "description": "Text a Worker's name or role contains, ignoring case. Leave out for every Worker.",
+            "type": "string",
+            "maxLength": 200
+          },
+          "account": {
+            "description": "An Account's id, for its Workers only, or \"unallocated\" for the Workers with no Account.",
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64
+          },
+          "country": {
+            "description": "A Country's two-letter code, such as GB, for its Workers only.",
+            "type": "string"
+          },
+          "status": {
+            "description": "For the Workers with this status only.",
+            "type": "string",
+            "enum": [
+              "Active",
+              "On leave",
+              "Inactive"
+            ]
+          },
+          "eor": {
+            "description": "true for the EOR workers only: those an Employer of record employs in place of their Account.",
+            "type": "boolean"
+          },
+          "archived": {
+            "description": "true for the Archived Workers only. Left out, Archived Workers are left out.",
+            "type": "boolean"
+          },
+          "page": {
+            "description": "The page of matches, from 1.",
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991
+          }
+        }
+      },
+      "kind": "reads",
+      "holidays": false
+    }
+  ]
+}
