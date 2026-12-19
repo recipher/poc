@@ -3,11 +3,7 @@ import * as React from "react";
 import type { TabLinkProps } from "@poc/ui/components/tab-bar";
 import { cn } from "@poc/ui/lib/utils";
 
-import {
-  statusHeadingEnd,
-  statusHeadingInset,
-  statusHeadingType,
-} from "../status-page";
+import { statusHeadingPadding, statusHeadingType } from "../status-page";
 
 /** One of an App's Sections: its label, its address, and whether it's current. */
 export interface AppSection {
@@ -69,7 +65,7 @@ export function sectionsAt<Entry extends SectionEntry>(
  * the Sections' text line up with the heading's bottom, not its middle: the
  * Sections still run down to the line, padded by the heading row's end.
  *
- * The heading takes the status page heading's type and inset
+ * The heading takes the status page heading's type and its row's padding
  * (`status-page.ts`), so it sits where the App's loading and error pages put
  * theirs. `renderLink` draws each Section with the App's router's link, as
  * `TabBar`'s does. Below `md`, the heading and action share a row and the
@@ -96,16 +92,16 @@ export function AppHeader({
       className="flex flex-wrap items-end gap-x-6 border-b md:flex-nowrap"
       style={
         {
-          paddingInline: statusHeadingInset,
-          "--heading-end": statusHeadingEnd,
+          paddingInline: statusHeadingPadding.inline,
+          "--heading-end": statusHeadingPadding.bottom,
         } as React.CSSProperties
       }
     >
       <div
         className="flex min-w-0 flex-1 items-end justify-between gap-4 md:w-80 md:flex-none md:pr-6"
         style={{
-          paddingTop: statusHeadingInset,
-          paddingBottom: statusHeadingEnd,
+          paddingTop: statusHeadingPadding.top,
+          paddingBottom: statusHeadingPadding.bottom,
         }}
       >
         <h1 className="min-w-0 break-words" style={statusHeadingType}>

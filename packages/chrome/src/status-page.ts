@@ -69,15 +69,21 @@ export const statusHeadingType = {
 
 /**
  * How far the framed status page's heading sits in from the top and left of
- * its frame, as an App header's heading does.
+ * its frame, as an App header's heading does; also the status page column's
+ * padding.
  */
 export const statusHeadingInset = "1.5rem";
 
 /**
- * How far the framed status page's heading row runs below its heading, to the
- * line, as an App header's does.
+ * The status page heading row's padding, which an App header's heading row
+ * takes too (`AppHeader`): the inset above and to each side, and below, to
+ * the line, its end.
  */
-export const statusHeadingEnd = "1rem";
+export const statusHeadingPadding = {
+  top: statusHeadingInset,
+  inline: statusHeadingInset,
+  bottom: "1rem",
+} as const;
 
 function variables(values: Record<string, string>) {
   return Object.entries(values)
@@ -98,7 +104,7 @@ export const statusPageStyles = `
 .status-page .top span{color:var(--muted-foreground);font-weight:400}
 .status-page .top svg{width:1.25rem;height:1.25rem;flex:none}
 .status-page .column{max-width:44rem;margin:0 auto;padding:2.5rem ${statusHeadingInset}}
-.status-page .head{padding:${statusHeadingInset} ${statusHeadingInset} ${statusHeadingEnd};border-bottom:1px solid var(--border)}
+.status-page .head{padding:${statusHeadingPadding.top} ${statusHeadingPadding.inline} ${statusHeadingPadding.bottom};border-bottom:1px solid var(--border)}
 .status-page .head h1{max-width:41rem;margin:0}
 .status-page h1{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:0 0 2rem;font-size:${statusHeadingType.fontSize};line-height:${statusHeadingType.lineHeight};font-weight:${statusHeadingType.fontWeight};letter-spacing:${statusHeadingType.letterSpacing}}
 .status-page .pill{display:inline-flex;align-items:center;gap:.5rem;padding:.25rem .75rem;border-radius:999px;background:var(--amber-background);color:var(--amber-foreground);font-size:.8125rem;font-weight:500;letter-spacing:0}
