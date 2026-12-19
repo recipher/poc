@@ -102,11 +102,40 @@ export async function storedLinks(
   apps: readonly string[],
   messages: readonly Message[],
 ): Promise<string[]> {
+  return allowedLinks({
+    apps,
+    messages,
+    ...(await returnedIn(store, conversationId)),
+  });
+}
+
+/**
+ * Where the Tools' links of the Conversation `conversationId` are kept,
+ * read afresh: its tool calls, and its Proposals for what a confirmed one
+ * did.
+ */
+async function returnedIn(store: ConversationStore, conversationId: string) {
   const [toolCalls, proposals] = await Promise.all([
     store.toolCalls(conversationId),
     store.proposals(conversationId),
   ]);
-  return allowedLinks({ apps, messages, toolCalls, proposals });
+  return { toolCalls, proposals };
+}
+
+/**
+ * {@link pageName} for the Conversation `conversationId` as it's stored
+ * now, its tool calls and Proposals read afresh.
+ */
+export async function storedPageName(
+  store: ConversationStore,
+  conversationId: string,
+  apps: readonly string[],
+  address: string,
+): Promise<string | undefined> {
+  return pageName(
+    { apps, ...(await returnedIn(store, conversationId)) },
+    address,
+  );
 }
 
 /**
@@ -116,8 +145,11 @@ export async function storedLinks(
  * the Conversation (`toolCalls`, or what a confirmed one of `proposals`
  * did) or the root of an App in the User's navigation (`apps`): unlike a
  * link in a reply, a Location the User wrote from isn't enough.
+ *
+ * Only a lookup's result is read for the `name`: a link that only a
+ * confirmed Proposal returned is called by its App.
  */
-export function pageName(
+function pageName(
   {
     apps,
     toolCalls,

@@ -9,7 +9,7 @@ import type {
   Proposal,
   Refusal,
 } from "../index.ts";
-import { type Navigation, navigationOf, storedLinks } from "./links.ts";
+import { allowedLinks, type Navigation, navigationOf } from "./links.ts";
 import { dailyLimitOf, isFull, type Limits } from "./limits.ts";
 import { fromOrigin } from "@poc/auth/origin";
 import { withoutReplaced } from "./replaced.ts";
@@ -101,8 +101,9 @@ export function conversationLoader({
         status: 404,
       });
     }
-    const [messages, proposals, replying, apps] = await Promise.all([
+    const [messages, toolCalls, proposals, replying, apps] = await Promise.all([
       store.messages(conversation.id),
+      store.toolCalls(conversation.id),
       store.proposals(conversation.id),
       store.replying(userSub, now()),
       navigationOf(navigation, context),
@@ -120,7 +121,7 @@ export function conversationLoader({
             shownProposal(proposal, viewerOf(context, now(), messages)),
         );
       }),
-      links: await storedLinks(store, conversation.id, apps, messages),
+      links: allowedLinks({ apps, messages, toolCalls, proposals }),
       replying: replying?.conversationId === conversation.id,
       full: isFull(messages, conversationCap),
     } satisfies ConversationDetail);

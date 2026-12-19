@@ -31,8 +31,8 @@ import { type Replay, turnsOf, unreadTurnsOf } from "./history.ts";
 import {
   type Navigation,
   navigationOf,
-  pageName,
   storedLinks,
+  storedPageName,
 } from "./links.ts";
 import {
   type CutOff,
@@ -51,7 +51,7 @@ import {
 } from "./limits.ts";
 import { openPageTool, pageOpener } from "./open-page.ts";
 import { contextLine, knownTimeZone, systemPrompt } from "./prompt.ts";
-import { type ActionArgs, refuse } from "./action.ts";
+import { type ActionArgs, refusal } from "./action.ts";
 import {
   type ProposalSession,
   proposalSession,
@@ -222,14 +222,14 @@ export function repliesAction({
       return new Response(null, { status: 403 });
     }
     const parsed = await parse(request);
-    if (typeof parsed === "string") return refuse(parsed, 400);
+    if (typeof parsed === "string") return refusal(parsed, 400);
 
     const userSub = getUser(context).id;
     const impersonatorSub = getImpersonation(context).impersonator?.id;
     const created = now().toISOString();
 
     const spent = await store.dailySpend(userSub, dayOf(now()));
-    if (spent >= dailyLimit) return refuse("daily-limit", 429);
+    if (spent >= dailyLimit) return refusal("daily-limit", 429);
 
     let conversation: Conversation;
     let history: Message[] = [];
@@ -238,15 +238,15 @@ export function repliesAction({
         userSub,
         parsed.conversationId,
       );
-      if (!found) return refuse("not-found", 404);
+      if (!found) return refusal("not-found", 404);
       conversation = found;
       history = await store.messages(found.id);
       if (isFull(history, conversationCap)) {
-        return refuse("conversation-full", 409);
+        return refusal("conversation-full", 409);
       }
-      if (parsed.retry && !canTryAgain(history)) return refuse("invalid", 400);
+      if (parsed.retry && !canTryAgain(history)) return refusal("invalid", 400);
     } else if (parsed.retry) {
-      return refuse("invalid", 400);
+      return refusal("invalid", 400);
     } else {
       conversation = {
         id: newId(),
@@ -270,7 +270,7 @@ export function repliesAction({
       },
       now(),
     );
-    if (!started) return refuse("replying", 409);
+    if (!started) return refusal("replying", 409);
 
     const message: Message = {
       id: messageId,
@@ -317,7 +317,7 @@ export function repliesAction({
     }
     if (!saved || held) {
       await store.endReply(userSub, replyId);
-      return held ? refuse("invalid", 400) : refuse("not-found", 404);
+      return held ? refusal("invalid", 400) : refusal("not-found", 404);
     }
 
     const stream = replyStream();
@@ -444,16 +444,8 @@ export function repliesAction({
     /** Whether the reply has asked the panel to open a page: its one. */
     let opened = false;
     const openPage = pageOpener({
-      nameOf: async (address) => {
-        const [toolCalls, proposals] = await Promise.all([
-          store.toolCalls(conversation.id),
-          store.proposals(conversation.id),
-        ]);
-        return pageName(
-          { apps: await navigable, toolCalls, proposals },
-          address,
-        );
-      },
+      nameOf: async (address) =>
+        storedPageName(store, conversation.id, await navigable, address),
       open(page) {
         if (opened) return false;
         opened = true;

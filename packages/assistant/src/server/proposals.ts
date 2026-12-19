@@ -24,7 +24,7 @@ import {
   proposalMinutes,
   type ProposalRequest,
 } from "../index.ts";
-import { type ActionArgs, refuse } from "./action.ts";
+import { type ActionArgs, refusal } from "./action.ts";
 import { withoutReplaced } from "./replaced.ts";
 import type {
   ConversationStore,
@@ -320,7 +320,7 @@ async function proposalOf(
   const parsed = proposalRequest.safeParse(
     await request.json().catch(() => undefined),
   );
-  if (!parsed.success) return refuse("invalid", 400);
+  if (!parsed.success) return refusal("invalid", 400);
   const { conversationId, proposalId } = parsed.data;
   const conversation = await store.findConversation(
     getUser(context).id,
@@ -328,7 +328,7 @@ async function proposalOf(
   );
   const proposal =
     conversation && (await storedProposal(store, conversation.id, proposalId));
-  if (!conversation || !proposal) return refuse("not-found", 404);
+  if (!conversation || !proposal) return refusal("not-found", 404);
   return { conversationId: conversation.id, proposal };
 }
 

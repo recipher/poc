@@ -9,6 +9,6 @@ export type ActionArgs = {
 };
 
 /** An action's refusal: `error` as its body, for the panel's notice. */
-export function refuse(error: RefusalError, status: number): Response {
+export function refusal(error: RefusalError, status: number): Response {
   return Response.json({ error } satisfies Refusal, { status });
 }
