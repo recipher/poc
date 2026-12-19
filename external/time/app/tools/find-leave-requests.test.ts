@@ -171,7 +171,7 @@ describe("find_leave_requests", () => {
 
   it("returns 25 a page with the exact total, under 16 KB with the longest Type name and a long Worker's name", async () => {
     const worker = team.aWorker();
-    const long = await team.offered("n".repeat(80), "leave", {
+    const long = await team.offered("字".repeat(80), "leave", {
       approval: true,
       backdating: "none",
       counting: { per: "leaveYear", allowance: 40, carryOver: noCarryOver },
@@ -181,7 +181,7 @@ describe("find_leave_requests", () => {
       count: 26,
       on: today,
     });
-    await team.longNamed(worker, 100);
+    await team.longNamed(worker, 400);
     const tools = team.toolsFor([worker], today);
 
     const first = await tools.run("find_leave_requests", {});

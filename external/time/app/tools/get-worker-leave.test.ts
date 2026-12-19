@@ -338,7 +338,7 @@ describe("get_worker_leave", () => {
     let last = annual;
     for (let index = 0; index < 24; index++) {
       last = await team.offered(
-        `${String(index).padStart(2, "0")} ${"n".repeat(77)}`,
+        `${String(index).padStart(2, "0")} ${"字".repeat(77)}`,
         "leave",
         {
           approval: true,
@@ -353,7 +353,7 @@ describe("get_worker_leave", () => {
       count: 26,
       on: today,
     });
-    await team.longNamed(worker, 100);
+    await team.longNamed(worker, 400);
 
     const ran = await team
       .toolsFor([worker], today)

@@ -173,7 +173,7 @@ export async function teamFixtures() {
     async longNamed(worker: Worker, characters: number) {
       await db
         .updateTable("workerCopies")
-        .set({ name: "w".repeat(characters) })
+        .set({ name: "字".repeat(characters) })
         .where("id", "=", worker.id)
         .execute();
     },

@@ -74,7 +74,7 @@ async function resultOf(ran: ReturnType<typeof asked>) {
   };
 }
 
-const longName = "n".repeat(80);
+const longName = "字".repeat(80);
 let annual: { id: string };
 let long: { id: string };
 let sickness: { id: string };

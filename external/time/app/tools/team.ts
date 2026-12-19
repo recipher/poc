@@ -7,6 +7,7 @@ import { sectionPaths } from "../lib/sections.ts";
 import { slug } from "../lib/slug.ts";
 import { standingStates } from "../lib/time-off.ts";
 import type { TimeToolContext } from "./context.server.ts";
+import { shortName } from "./lists.ts";
 
 /**
  * The `note` of every Team Tool's result, the same whether or not anything
@@ -53,14 +54,14 @@ const teamLink = (workerId: string, path = "", search = "") =>
 /** A Worker a Team Tool names, with the link to their page in Team. */
 export const teamWorker = z.object({
   id: z.string(),
-  name: z.string(),
+  name: z.string().describe("Cut short, ending …, when very long."),
   link: z.string().describe("Their page in Team."),
 });
 
 /** `worker` as a {@link teamWorker}. */
 export const teamWorkerOf = (worker: { id: string; name: string }) => ({
   id: worker.id,
-  name: worker.name,
+  name: shortName(worker.name),
   link: teamLink(worker.id),
 });
 
@@ -106,7 +107,9 @@ export const leaveDaysOf = (leave: {
 /** One Worker's Standing Leave, as a Team Tool lists it. */
 export const teamLeave = z.object({
   worker: teamWorker,
-  type: z.string().describe("The Type's name."),
+  type: z
+    .string()
+    .describe("The Type's name, cut short, ending …, when very long."),
   state: z.enum(standingStates),
   ...leaveDays,
   link: z.string().describe("Opens it on the Worker's page in Team."),
@@ -115,7 +118,7 @@ export const teamLeave = z.object({
 /** `leave` as a {@link teamLeave}, linked to where the page opens it. */
 export const teamLeaveOf = (leave: TeamLeave) => ({
   worker: teamWorkerOf({ id: leave.workerId, name: leave.workerName }),
-  type: leave.typeName,
+  type: shortName(leave.typeName),
   state: leave.state,
   ...leaveDaysOf(leave),
   link: teamTimeOffLink(leave.workerId, { timeOffId: leave.id }),
