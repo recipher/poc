@@ -225,7 +225,7 @@ export default function Team({ loaderData }: Route.ComponentProps) {
         <section
           aria-label="Team"
           className={cn(
-            "flex flex-col gap-4 md:flex md:w-80 md:shrink-0 md:border-r md:py-6 md:pr-6",
+            "flex flex-col gap-4 md:flex md:w-list-column md:shrink-0 md:border-r md:py-6 md:pr-6",
             selected && "hidden",
           )}
         >
