@@ -15,6 +15,7 @@ One table, keyed as ADR 0040 sets out:
 - A **Conversation** is `pk = USER#<sub>`, `sk = CONV#<id>`, with its `title`, `created` and `updated`. Only Conversations have `updated`, so the `byUpdated` GSI on (`pk`, `updated`) lists a User's Conversations and nothing else.
 - A **message** is `pk = CONV#<id>`, `sk = MSG#<ulid>`. Ids are monotonic ULIDs from the route's clock, so a Conversation's messages read back in order even when the clock is fixed. A User message carries its `timeZone`, the zone its date is worked out in. A reply's `endReason` is `complete`, `stopped`, `failed` or `timed out`, its `apps` are the Apps that answered its tool calls, and its `unanswered` the Apps that didn't, each marked where it was in Maintenance. Its `usage` is the sum of its model calls', and `lastCallInput` the input tokens of the last one alone, which is what the Conversation cap reads (a reply stored without it has only `usage`, of its one call). `cutOff` marks one that ran out of length. A reply's message id is its reply id, made as the reply starts, so it's the id the in-flight marker, the logs and its tool calls all carry.
 - A **tool call** is `pk = CONV#<id>`, `sk = TOOL#<ulid>`, in its Conversation's partition, so it's deleted with it: the reply (`replyId`) and which of its model calls asked for it (`turn`), the model's own id for the call, the App and the Tool, the input, the answer (the result, the refusal, or the kind of non-answer) and when it was fetched. One whose Tool said its results carry Holidays' data is marked `carriesHolidays`, whatever it came to: that is how a reply records it, even one whose server died before it was saved. Kept in full, in the order the model made them, and never sent to the panel.
+- A **Conversation is kept for 90 days after its last message**, its `updated` ([ADR 0040](../../docs/adr/0040-the-shell-keeps-conversations-in-dynamodb-keyed-by-the-auth0-user-id.md)). The store treats an older one as gone, so the routes answer 404 `not-found` and the panel quietly clears to a new Conversation, as for one deleted in another tab. The daily `AssistantExpiry` job (`src/server/expiry.ts`, declared in `infra/assistant.ts`) then deletes it with everything in its partition, an hour past its 90 days at the earliest, so no reply can still be saving into it. It reads each Conversation again before deleting anything of it, and leaves one used since. It skips its run while the suite is under Maintenance, and there's none under `sst dev`.
 - A **Daily limit counter** is `pk = USER#<sub>`, `sk = DAY#<YYYY-MM-DD>` (the UTC day), with its `spend` in dollars, expiring by TTL a day after the day ends.
 - The **in-flight marker** is `pk = USER#<sub>`, `sk = REPLYING`: the Conversation replying, the reply's id and a `stop` flag, with `expiresAt` at the Shell's timeout. DynamoDB's TTL deletes an expired marker late, so the store treats one past `expiresAt` as gone.
 - The owner is always the Session's `sub`, the Impersonated User's during an Impersonation; the Impersonator's `sub` goes on each User message they send, as `impersonatorSub`.
@@ -81,7 +82,7 @@ One reply can't run away with a day's spend. Inside a reply (`repliesAction`'s `
 
 ## Testing
 
-- **Route tests** (`src/server/*.test.ts`, the `server` Vitest project, under Node) call the factories with a `Request` and a `RouterContextProvider` holding the Session, as the Shell's Page views tests do. Each file calls `localTable()` at the top level for a fresh table in DynamoDB Local (deleted after the file), with `fakeModel()` and a fixed clock.
+- **Route tests** (`src/server/*.test.ts`, the `server` Vitest project, under Node) call the factories with a `Request` and a `RouterContextProvider` holding the Session, as the Shell's Page views tests do. Each file calls `localTable()` at the top level for a fresh table in DynamoDB Local (deleted after the file), with `fakeModel()` and a fixed clock. Its store keeps every Conversation, whatever its age, unless the file gives `localTable({ now })` a clock, as `expiry.test.ts` does.
 - **The fake model's reply is text or a list of steps**, one for each model call of a reply: text, tool calls, text then calls, or a function of the results so far that returns one of those. It keeps nothing between calls, reading which step it's at from the request's turns. Past its last step it streams the canned reply.
 - **What bounds a reply** (`src/server/bounds.test.ts`): the cap on tool calls, the result limit, the Daily limit and the Conversation cap inside a reply, a model call cut off, and thinking. A step of the fake's may be `{ text, calls, thinking, usage, cutOff }`, to think first, report its own usage or end as a model out of tokens does.
 - **`open_page`** (`src/server/open-page.test.ts`, `src/panel/open-page.test.tsx`): which addresses open, the one page a reply, and what the panel does with `navigate`.
@@ -148,6 +149,34 @@ Once per AWS account, before a stage's first deploy with the Assistant (its depl
 - [ ] **Two email-only Budgets alerts**, monthly cost budgets on actual spend:
   - $50 on all Assistant spend: filter on tag `poc:assistant`, values `haiku` and `sonnet`;
   - $10 on the Haiku profile: filter on tag `poc:assistant`, value `haiku`.
+
+## Erasing a User
+
+When a User asks to be erased, `npm run erase` deletes everything the Assistant holds of theirs, for good (`eraseUser` in `src/server/erase.ts`, which `scripts/erase.ts` runs in its two halves: `findUser`, which only reads, then `eraseFound`). `eraseUser`'s comment says exactly what goes. In short: everything they own, and each message they sent as an Impersonator in another User's Conversation, with the replies to it and their tool calls. The rest of that Conversation stays.
+
+Their messages as an Impersonator are found by scanning the whole table, as no index runs from an Impersonator to their messages. The Shell may not scan, so the script runs with your own AWS credentials, which must allow `dynamodb:Scan`, `Query`, `GetItem`, `UpdateItem` and `BatchWriteItem` on the table. It reads every item once: fine by hand, on request.
+
+Whatever a reply keeps beside itself must carry the reply's id as its `replyId`, as a tool call does: that's how it's found and erased with the reply.
+
+Run it from the repository's root, once for each stage the User has used:
+
+1. **Find the User's `sub`** in Auth0, as `user_id` (`auth0|64f0c1…`): the table is keyed by it, never by an email ([ADR 0040](../../docs/adr/0040-the-shell-keeps-conversations-in-dynamodb-keyed-by-the-auth0-user-id.md)), and the script refuses an email address. Take it before the User is deleted from Auth0. A User who signs in more than one way has a `sub` for each: erase each.
+2. **Check they can no longer sign in**, blocked or deleted in Auth0, so no message of theirs arrives after it runs.
+3. **Find the stage's table**, the Shell's `ASSISTANT_TABLE`. Its name holds the stage and `AssistantTable`:
+   ```sh
+   aws dynamodb list-tables --region eu-west-2 \
+     --query "TableNames[?contains(@, '-<stage>-AssistantTable')]"
+   ```
+4. **Run it dry first**, with credentials for that stage's account, quoting the `sub` for its `|`:
+   ```sh
+   AWS_REGION=eu-west-2 npm run erase -w @poc/assistant -- '<sub>' --table <table> --dry-run
+   ```
+   It says how many Conversations, Daily limit counters, Impersonator messages, replies and tool calls it found, never what any of them says, and deletes nothing. Check the counts are what you'd expect of that User on that stage: every count at 0 may mean the wrong `sub` or the wrong table.
+5. **Erase**, with the same command without `--dry-run`. It gives the same counts, then names the User and the table and asks you to type `erase`, and says how many of each it deleted, as it found them. Where it finds nothing it says so and asks nothing.
+6. **Run it again** and see every count at 0. It's safe to: it deletes whatever a stopped run, or a reply that was still running, left.
+7. **Tell whoever asked when the backups run out.** On `qa` and production, point-in-time recovery keeps deleted items for up to 35 days more, restorable only as a new table: nothing can take them out sooner, and nobody restores them. The erasure is complete 35 days after the run. A personal stage has no point-in-time recovery, so there it's complete at once.
+
+Locally, against DynamoDB Local, add `--endpoint http://localhost:8100`.
 
 ## Licence lapsed
 

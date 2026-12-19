@@ -15,6 +15,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "test:coverage": "vitest run --coverage",
+    "erase": "node scripts/erase.ts",
     "licence-lapsed": "node scripts/licence-lapsed.ts"
   },
   "dependencies": {

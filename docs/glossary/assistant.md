@@ -11,7 +11,7 @@ The language model a **User** talks to from the **Shell**, whichever **App** the
 _Avoid_: Bot, agent, AI, Claude, copilot
 
 **Conversation**:
-One exchange of messages between a **User** and the **Assistant**, kept so the **User** can return to it. During an **Impersonation** it is the **Impersonated User**'s, with the **Impersonator** alongside each message they send.
+One exchange of messages between a **User** and the **Assistant**, kept for 90 days after its last message so the **User** can return to it. During an **Impersonation** it is the **Impersonated User**'s, with the **Impersonator** alongside each message they send.
 _Avoid_: Chat, thread, Session (a **User** signed in)
 
 **Tool**:

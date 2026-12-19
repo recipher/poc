@@ -18,7 +18,6 @@ import {
   messageLimit,
   type Refusal,
   type RefusalError,
-  titleLength,
   type UnansweredApp,
   worthTryingAgain,
 } from "../index.ts";
@@ -53,11 +52,12 @@ import {
 } from "./limits.ts";
 import { openPageTool, pageOpener } from "./open-page.ts";
 import { contextLine, knownTimeZone, systemPrompt } from "./prompt.ts";
-import type {
-  Conversation,
-  ConversationStore,
-  Message,
-  Usage,
+import {
+  type Conversation,
+  type ConversationStore,
+  type Message,
+  titleOf,
+  type Usage,
 } from "./store.ts";
 import { withoutReplaced } from "./replaced.ts";
 import {
@@ -249,7 +249,7 @@ export function repliesAction({
       conversation = {
         id: newId(),
         userSub,
-        title: [...parsed.text.trim()].slice(0, titleLength).join(""),
+        title: titleOf(parsed.text),
         created,
         updated: created,
       };

@@ -104,6 +104,7 @@ describe("every scheduled job and unbuffered subscriber", () => {
 
   it("is found", () => {
     expect([...declared.keys()].sort()).toEqual([
+      '"AssistantExpiry"',
       '"NudgeForwarder"',
       '"ServiceRetention"',
       "`${name}OutboxSweep`",

@@ -29,6 +29,12 @@ export const messageLimit = 8000;
 export const titleLength = 48;
 
 /**
+ * How many days a Conversation is kept after its last message: the store
+ * treats an older one as gone, and the daily job deletes it.
+ */
+export const conversationDays = 90;
+
+/**
  * Where the User sent a message from: the App's slug, its Location (the
  * path, search and hash inside the App, such as `/jobs/42`) and the page's
  * title.

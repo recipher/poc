@@ -194,6 +194,8 @@ const platformFiles = Object.entries(sources(import.meta.dirname))
 const rowOf: Record<string, keyof typeof writers> = {
   // The Nudge forwarder is the Shell's (ADR 0048).
   "realtime.ts": "shell",
+  // The Assistant is the Shell's (ADR 0040).
+  "assistant.ts": "shell",
 };
 
 const mapped = Object.values(writers);

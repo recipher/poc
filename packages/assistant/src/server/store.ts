@@ -15,7 +15,8 @@ import {
 import type { Refusal } from "@poc/tools";
 import type { NotAnswered } from "@poc/tools/client";
 
-import type { UnansweredApp } from "../index.ts";
+import { conversationDays, titleLength, type UnansweredApp } from "../index.ts";
+import { updatedIndex } from "../infra.ts";
 import type { EndReason } from "../sse.ts";
 
 /** A model call's tokens, as Bedrock reports them. */
@@ -147,6 +148,10 @@ export interface Replying {
 /**
  * Where Conversations and their messages are kept. A message's `id` is a
  * ULID, so a Conversation's messages read back in the order they were made.
+ *
+ * A Conversation whose last message (its `updated`) is over
+ * `conversationDays` old is gone, whether or not the daily job has deleted
+ * it yet: it isn't found or listed, and nothing can be added to it.
  */
 export interface ConversationStore {
   createConversation(conversation: Conversation): Promise<void>;
@@ -218,11 +223,24 @@ export interface ConversationStore {
   endReply(userSub: string, replyId: string): Promise<void>;
 }
 
-const userKey = (userSub: string) => `USER#${userSub}`;
-const conversationKey = (id: string) => `CONV#${id}`;
-const messageKey = (id: string) => `MSG#${id}`;
-const toolCallKey = (id: string) => `TOOL#${id}`;
-const dayKey = (day: string) => `DAY#${day}`;
+/**
+ * What each kind of key begins with, before the id it's made from: a
+ * User's partition, and the `sk` of a Conversation, a message, a tool call
+ * and a Daily limit counter. A Conversation's partition is its `sk`.
+ */
+export const keyPrefixes = {
+  user: "USER#",
+  conversation: "CONV#",
+  message: "MSG#",
+  toolCall: "TOOL#",
+  day: "DAY#",
+} as const;
+
+export const userKey = (userSub: string) => `${keyPrefixes.user}${userSub}`;
+const conversationKey = (id: string) => `${keyPrefixes.conversation}${id}`;
+const messageKey = (id: string) => `${keyPrefixes.message}${id}`;
+const toolCallKey = (id: string) => `${keyPrefixes.toolCall}${id}`;
+const dayKey = (day: string) => `${keyPrefixes.day}${day}`;
 const replyingKey = "REPLYING";
 
 /** A time as DynamoDB's TTL keeps it: whole seconds since the epoch. */
@@ -231,23 +249,115 @@ const epochSeconds = (time: Date) => Math.floor(time.getTime() / 1000);
 const s = (value: string): AttributeValue => ({ S: value });
 const n = (value: number): AttributeValue => ({ N: String(value) });
 
-type Item = Record<string, AttributeValue>;
+export type Item = Record<string, AttributeValue>;
 
 const str = (item: Item, name: string) => item[name]?.S ?? "";
 const num = (item: Item, name: string) => Number(item[name]?.N ?? 0);
 
-/** The store on the Assistant's DynamoDB table (`assistantTable`). */
+/**
+ * The `updated` a Conversation must have reached to be kept at `now`: one
+ * last used before it is past its `conversationDays`.
+ */
+export function keptSince(now: Date): string {
+  return new Date(now.getTime() - conversationDays * dayMs).toISOString();
+}
+
+const dayMs = 24 * 60 * 60 * 1000;
+
+/** A Conversation's title, cut from the message that begins it. */
+export const titleOf = (text: string) =>
+  [...text.trim()].slice(0, titleLength).join("");
+
+/** The most deletes one BatchWriteItem takes. */
+export const deletesAtOnce = 25;
+
+/** The longest wait before asking again for deletes DynamoDB put off, in ms. */
+const longestWaitMs = 2000;
+
+/**
+ * Deletes the items with the keys `keys` (each item's `pk` and `sk`),
+ * however many, in batches. It needs `dynamodb:BatchWriteItem`. What
+ * DynamoDB puts off, throttled, is asked for again after a wait that
+ * doubles each time.
+ */
+export async function deleteKeys(
+  client: DynamoDBClient,
+  tableName: string,
+  keys: Item[],
+): Promise<void> {
+  for (let from = 0; from < keys.length; from += deletesAtOnce) {
+    let deletes = keys
+      .slice(from, from + deletesAtOnce)
+      .map(({ pk, sk }) => ({ DeleteRequest: { Key: { pk, sk } as Item } }));
+    for (let waitMs = 50; ; waitMs = Math.min(waitMs * 2, longestWaitMs)) {
+      const { UnprocessedItems } = await client.send(
+        new BatchWriteItemCommand({ RequestItems: { [tableName]: deletes } }),
+      );
+      deletes = (UnprocessedItems?.[tableName] ?? []).flatMap(
+        ({ DeleteRequest }) =>
+          DeleteRequest?.Key
+            ? [{ DeleteRequest: { Key: DeleteRequest.Key } }]
+            : [],
+      );
+      if (deletes.length === 0) break;
+      await new Promise((resolve) => setTimeout(resolve, waitMs));
+    }
+  }
+}
+
+/**
+ * Deletes everything in the partition `pk`, as a Conversation's messages
+ * and tool calls are in its own, a page at a time. `remove` deletes a
+ * page's keys: in batches, unless the caller may only delete one by one.
+ */
+export async function deletePartition(
+  client: DynamoDBClient,
+  tableName: string,
+  pk: string,
+  remove: (keys: Item[]) => Promise<unknown> = (keys) =>
+    deleteKeys(client, tableName, keys),
+): Promise<void> {
+  for (;;) {
+    const { Items = [] } = await client.send(
+      new QueryCommand({
+        TableName: tableName,
+        KeyConditionExpression: "pk = :pk",
+        ExpressionAttributeValues: { ":pk": s(pk) },
+        ProjectionExpression: "pk, sk",
+        ConsistentRead: true,
+        Limit: deletesAtOnce,
+      }),
+    );
+    if (Items.length === 0) return;
+    await remove(Items);
+  }
+}
+
+/**
+ * The store on the Assistant's DynamoDB table (`assistantTable`). `now` is
+ * its clock, which it tells a Conversation past its days by.
+ */
 export function dynamoConversationStore(
   client: DynamoDBClient,
   tableName: string,
+  { now = () => new Date() }: { now?: () => Date } = {},
 ): ConversationStore {
-  /** Marks `userSub`'s Conversation `id` used at `updated`, if it exists. */
+  /** The `updated` a Conversation must have reached to be kept now. */
+  const kept = () => keptSince(now());
+
+  /**
+   * Marks `userSub`'s Conversation `id` used at `updated`, if it exists
+   * and isn't past its days.
+   */
   const touch = (userSub: string, id: string, updated: string) => ({
     TableName: tableName,
     Key: { pk: s(userKey(userSub)), sk: s(conversationKey(id)) },
     UpdateExpression: "SET updated = :updated",
-    ConditionExpression: "attribute_exists(pk)",
-    ExpressionAttributeValues: { ":updated": s(updated) },
+    ConditionExpression: "attribute_exists(pk) AND updated >= :kept",
+    ExpressionAttributeValues: {
+      ":updated": s(updated),
+      ":kept": s(kept()),
+    },
   });
 
   return {
@@ -275,7 +385,7 @@ export function dynamoConversationStore(
           ConsistentRead: true,
         }),
       );
-      if (!Item) return undefined;
+      if (!Item || str(Item, "updated") < kept()) return undefined;
       return {
         id,
         userSub,
@@ -292,16 +402,19 @@ export function dynamoConversationStore(
         const { Items = [], LastEvaluatedKey } = await client.send(
           new QueryCommand({
             TableName: tableName,
-            IndexName: "byUpdated",
-            KeyConditionExpression: "pk = :pk",
-            ExpressionAttributeValues: { ":pk": s(userKey(userSub)) },
+            IndexName: updatedIndex,
+            KeyConditionExpression: "pk = :pk AND updated >= :kept",
+            ExpressionAttributeValues: {
+              ":pk": s(userKey(userSub)),
+              ":kept": s(kept()),
+            },
             ScanIndexForward: false,
             ExclusiveStartKey: start,
           }),
         );
         conversations.push(
           ...Items.map((item) => ({
-            id: str(item, "sk").slice("CONV#".length),
+            id: str(item, "sk").slice(keyPrefixes.conversation.length),
             userSub,
             title: str(item, "title"),
             created: str(item, "created"),
@@ -328,35 +441,8 @@ export function dynamoConversationStore(
           Key: { pk: s(userKey(userSub)), sk: s(conversationKey(id)) },
         }),
       );
-      // A page at a time, since BatchWriteItem takes at most 25 deletes.
-      for (;;) {
-        const { Items = [] } = await client.send(
-          new QueryCommand({
-            TableName: tableName,
-            // Everything in its partition: its messages and tool calls.
-            KeyConditionExpression: "pk = :pk",
-            ExpressionAttributeValues: { ":pk": s(conversationKey(id)) },
-            ProjectionExpression: "pk, sk",
-            ConsistentRead: true,
-            Limit: 25,
-          }),
-        );
-        if (Items.length === 0) break;
-        let deletes = Items.map((key) => ({ DeleteRequest: { Key: key } }));
-        while (deletes.length > 0) {
-          const { UnprocessedItems } = await client.send(
-            new BatchWriteItemCommand({
-              RequestItems: { [tableName]: deletes },
-            }),
-          );
-          deletes = (UnprocessedItems?.[tableName] ?? []).flatMap(
-            ({ DeleteRequest }) =>
-              DeleteRequest?.Key
-                ? [{ DeleteRequest: { Key: DeleteRequest.Key } }]
-                : [],
-          );
-        }
-      }
+      // Then everything in its partition: its messages and tool calls.
+      await deletePartition(client, tableName, conversationKey(id));
     },
 
     async addMessage(userSub, conversationId, message) {
@@ -398,7 +484,7 @@ export function dynamoConversationStore(
             KeyConditionExpression: "pk = :pk AND begins_with(sk, :msg)",
             ExpressionAttributeValues: {
               ":pk": s(conversationKey(conversationId)),
-              ":msg": s("MSG#"),
+              ":msg": s(keyPrefixes.message),
             },
             ConsistentRead: true,
             ExclusiveStartKey: start,
@@ -433,7 +519,7 @@ export function dynamoConversationStore(
             KeyConditionExpression: "pk = :pk AND begins_with(sk, :tool)",
             ExpressionAttributeValues: {
               ":pk": s(conversationKey(conversationId)),
-              ":tool": s("TOOL#"),
+              ":tool": s(keyPrefixes.toolCall),
             },
             ConsistentRead: true,
             ExclusiveStartKey: start,
@@ -601,7 +687,7 @@ function messageItem(message: Message): Item {
 }
 
 function messageFrom(item: Item): Message {
-  const id = str(item, "sk").slice("MSG#".length);
+  const id = str(item, "sk").slice(keyPrefixes.message.length);
   const common = { id, text: str(item, "text"), created: str(item, "created") };
   if (str(item, "role") === "user") {
     return {
@@ -663,7 +749,7 @@ function toolCallItem(call: StoredToolCall): Item {
 
 function toolCallFrom(item: Item): StoredToolCall {
   return {
-    id: str(item, "sk").slice("TOOL#".length),
+    id: str(item, "sk").slice(keyPrefixes.toolCall.length),
     replyId: str(item, "replyId"),
     turn: num(item, "turn"),
     callId: str(item, "callId"),
