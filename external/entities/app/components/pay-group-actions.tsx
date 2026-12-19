@@ -27,12 +27,13 @@ import { useId, useState } from "react";
 import { Form, Link, useSubmit, type To } from "react-router";
 
 import type { PayGroup } from "../lib/pay-groups";
+import { generateFormAt } from "../lib/schedule-search";
 
 /**
  * A Pay group row's actions, in one "Actions for <name>" menu: Edit, going
  * to `editTo`; View schedules, its page in the Schedules section, and on
- * an open one Generate schedules, that page's Generate; then Archive on an
- * open one, or Restore once Archived.
+ * an open one Generate schedules, the Generate form on it; then Archive on
+ * an open one, or Restore once Archived.
  * Archive asks to confirm in a dialog; Restore, quick to undo, doesn't.
  * Each posts `intent`, the `payGroupId` and the `payGroupName` to the Pay
  * groups tab's action, so a failure's toast shows on the tab. On the Legal
@@ -94,7 +95,7 @@ export function PayGroupActions({
           </DropdownMenuItem>
           {!payGroup.archived && (
             <DropdownMenuItem asChild>
-              <Link to={`/schedules/${payGroup.id}/generate`}>
+              <Link to={generateFormAt("", { payGroupId: payGroup.id })}>
                 <DocumentPlusIcon aria-hidden className="size-4" />
                 Generate schedules
               </Link>

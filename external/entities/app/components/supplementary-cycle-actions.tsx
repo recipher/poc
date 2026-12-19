@@ -26,16 +26,19 @@ import {
 import { useState } from "react";
 import { Form, Link, useSubmit, type To } from "react-router";
 
+import { generateFormAt } from "../lib/schedule-search";
+
 /**
  * A Supplementary cycle row's actions, in one "Actions for <name>" menu, as
  * a Pay group's are: on an open one Edit, going to `editTo`; View
  * schedules, its Pay group's page in the Schedules section, and on an open
- * one Generate schedules, that page's Generate with the cycle chosen; then
- * Archive on an open one, or Restore once Archived. Archive asks to
- * confirm in a dialog, which says it discards the cycle's `drafts`, if
- * any; Restore, bringing none of them back, doesn't. Each posts `intent`,
- * the `payGroupId`, the `cycleId` and the `cycleName` to the Supplementary
- * cycles tab's action, so a failure's toast shows on the tab.
+ * one Generate schedules, the Generate form on its Pay group with the
+ * cycle chosen; then Archive on an open one, or Restore once Archived.
+ * Archive asks to confirm in a dialog, which says it discards the cycle's
+ * `drafts`, if any; Restore, bringing none of them back, doesn't. Each
+ * posts `intent`, the `payGroupId`, the `cycleId` and the `cycleName` to
+ * the Supplementary cycles tab's action, so a failure's toast shows on the
+ * tab.
  */
 export function SupplementaryCycleActions({
   cycle,
@@ -84,7 +87,10 @@ export function SupplementaryCycleActions({
           {!cycle.archived && (
             <DropdownMenuItem asChild>
               <Link
-                to={`/schedules/${cycle.payGroupId}/generate?cycle=${cycle.id}`}
+                to={generateFormAt("", {
+                  payGroupId: cycle.payGroupId,
+                  cycle: cycle.id,
+                })}
               >
                 <DocumentPlusIcon aria-hidden className="size-4" />
                 Generate schedules

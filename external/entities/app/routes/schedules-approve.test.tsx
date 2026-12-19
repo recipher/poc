@@ -407,7 +407,7 @@ describe("Out of date Drafts, and discarding Drafts", () => {
     expect(form.getByLabelText("From")).toHaveTextContent("Jan 2027");
     expect(form.getByLabelText("To")).toHaveTextContent("Feb 2027");
     expect(location()).toBe(
-      `/schedules/${payGroupId}/generate?q=payroll&from=2027-01-01&to=2027-02-01`,
+      `/schedules/generate?payGroup=${payGroupId}&q=payroll&from=2027-01-01&to=2027-02-01`,
     );
   });
 
@@ -622,7 +622,7 @@ describe("approving Drafts across Cycles", () => {
       within(refusal).getByRole("link", { name: "Generate again: Regular" }),
     ).toHaveAttribute(
       "href",
-      `/schedules/${payGroupId}/generate?q=payroll&from=2026-12-01&to=2026-12-01`,
+      `/schedules/generate?payGroup=${payGroupId}&q=payroll&from=2026-12-01&to=2026-12-01`,
     );
     fireEvent.click(
       within(refusal).getByRole("link", {
@@ -637,7 +637,7 @@ describe("approving Drafts across Cycles", () => {
     expect(form.getByLabelText("From")).toHaveTextContent("Oct – Dec 2026");
     expect(form.getByLabelText("To")).toHaveTextContent("Oct – Dec 2026");
     expect(location()).toBe(
-      `/schedules/${payGroupId}/generate?q=payroll&cycle=${cycleId}&from=2026-10-01&to=2026-10-01`,
+      `/schedules/generate?payGroup=${payGroupId}&q=payroll&cycle=${cycleId}&from=2026-10-01&to=2026-10-01`,
     );
   });
 });

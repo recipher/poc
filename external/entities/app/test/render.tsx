@@ -12,6 +12,7 @@ import {
   entitiesDataContext,
   type EntitiesData,
 } from "../data/legal-entities.server";
+import { payGroupPageRoute } from "../lib/schedule-search";
 import { loader as homeLoader } from "../routes/home";
 import LegalEntities, {
   loader as legalEntitiesLoader,
@@ -156,6 +157,7 @@ import SchedulesGenerate, {
   ErrorBoundary as SchedulesGenerateError,
   loader as schedulesGenerateLoader,
 } from "../routes/schedules-generate";
+import { loader as schedulesGenerateRedirectLoader } from "../routes/schedules-generate-redirect";
 import SchedulesIndex from "../routes/schedules-index";
 import {
   action as schedulesOffCycleAction,
@@ -499,9 +501,21 @@ export function renderAt(
                 children: [
                   { index: true, Component: SchedulesIndex },
                   {
+                    path: "generate",
+                    Component: SchedulesGenerate,
+                    ErrorBoundary: SchedulesGenerateError,
+                    loader: schedulesGenerateLoader,
+                    action: withServer(
+                      schedulesGenerateClientAction,
+                      server ?? schedulesGenerateAction,
+                    ),
+                  },
+                  {
                     path: ":payGroupId",
                     Component: SchedulesPayGroup,
                     ErrorBoundary: SchedulesPayGroupError,
+                    // Its id in the app, where the App header finds it.
+                    id: payGroupPageRoute,
                     loader: schedulesPayGroupLoader,
                     children: [
                       {
@@ -527,13 +541,8 @@ export function renderAt(
                   },
                   {
                     path: ":payGroupId/generate",
-                    Component: SchedulesGenerate,
-                    ErrorBoundary: SchedulesGenerateError,
-                    loader: schedulesGenerateLoader,
-                    action: withServer(
-                      schedulesGenerateClientAction,
-                      server ?? schedulesGenerateAction,
-                    ),
+                    loader: schedulesGenerateRedirectLoader,
+                    Component: redirects,
                   },
                   {
                     path: ":payGroupId/off-cycle",

@@ -1,4 +1,6 @@
 import { pageOf, pageSize, sizeOf } from "@poc/db/paging";
+import { searchOf } from "@poc/ui/lib/search-string";
+import type { Path } from "react-router";
 
 import { listSearchIn } from "./list-search";
 
@@ -48,3 +50,39 @@ export const {
     };
   },
 });
+
+/**
+ * The Generate form's address: on the Pay group `payGroupId`, or none,
+ * with the Cycle (none for the Regular cycle) and range to open on, where
+ * given, and `kept`, the list's search as `keepScheduleSearch` gives it.
+ */
+export function generateFormAt(
+  kept = "",
+  {
+    payGroupId,
+    cycle,
+    from,
+    to,
+  }: {
+    payGroupId?: string;
+    cycle?: string | null;
+    from?: string;
+    to?: string;
+  } = {},
+): Partial<Path> {
+  const params = new URLSearchParams();
+  if (payGroupId) params.set("payGroup", payGroupId);
+  for (const [name, value] of new URLSearchParams(kept)) {
+    params.append(name, value);
+  }
+  if (cycle) params.set("cycle", cycle);
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  return { pathname: "/schedules/generate", search: searchOf(params) };
+}
+
+/**
+ * The Pay group's page's route id, whose loader data says which Pay group
+ * the App header's Generate schedules opens the form on.
+ */
+export const payGroupPageRoute = "routes/schedules-pay-group";

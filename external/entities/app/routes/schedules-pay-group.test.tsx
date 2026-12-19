@@ -197,6 +197,18 @@ describe("/schedules/:payGroupId", () => {
     );
   });
 
+  it("has no Generate of its own, the App header's being the way in", async () => {
+    renderAt(`/schedules/${acmeMonthly}`, data);
+
+    const header = (
+      await within(await pane()).findByRole("heading", { name: "Monthly" })
+    ).closest("header")!;
+    expect(within(header).queryByRole("link", { name: /Generate/ })).toBeNull();
+    expect(
+      screen.getByRole("link", { name: "Generate schedules" }),
+    ).toBeVisible();
+  });
+
   it("names the set a Pay group names, at its latest version", async () => {
     const busy = await addBusyMonthly();
     renderAt(`/schedules/${busy}`, data);

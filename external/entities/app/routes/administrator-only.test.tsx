@@ -156,7 +156,9 @@ describe("a User who isn't an Administrator", () => {
       "Add supplementary cycle",
       `/entities/${payGroup.legalEntityId}/pay-groups/${payGroup.id}/supplementary-cycles/new`,
     ],
-    ["a Pay group's Generate", `/schedules/${payGroup.id}/generate`],
+    ["Generate", "/schedules/generate"],
+    ["Generate on a Pay group", `/schedules/generate?payGroup=${payGroup.id}`],
+    ["a Pay group's old Generate", `/schedules/${payGroup.id}/generate`],
     ["a Pay group's Generations", `/schedules/${payGroup.id}/generations`],
     ["a Pay group's Changes", `/schedules/${payGroup.id}/changes`],
   ])("is Not permitted %s, by its address", async (_, url) => {
@@ -189,7 +191,7 @@ describe("a User who isn't an Administrator", () => {
       addSupplementaryCycle,
       { id: payGroup.legalEntityId, payGroupId: payGroup.id },
     ],
-    ["generating Schedules", generate, { payGroupId: payGroup.id }],
+    ["generating Schedules", generate, {}],
     ["adding an Off-cycle", addOffCycle, { payGroupId: payGroup.id }],
     ["approving Schedules", approve, { payGroupId: payGroup.id }],
     ["adding a Payroll provider", addPayrollProvider, {}],
@@ -361,7 +363,7 @@ describe("the controls", () => {
 
     await screen.findByRole("table", { name: "Schedules" });
     expect(
-      screen.queryByRole("link", { name: "Generate" }),
+      screen.queryByRole("link", { name: "Generate schedules" }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole("button", { name: /^Approve/ }),
@@ -395,10 +397,10 @@ describe("the controls", () => {
     await expect(
       submit(
         generate,
-        { payGroupId },
+        {},
         payrollManager,
         {},
-        { from: "2027-01-01", to: "2027-02-01" },
+        { payGroup: payGroupId, from: "2027-01-01", to: "2027-02-01" },
       ),
     ).rejects.toMatchObject({ init: { status: 403 } });
     for (const intent of ["approve", "discard"]) {
@@ -414,7 +416,9 @@ describe("the controls", () => {
     renderAt(`/schedules/${payGroupId}`, data);
 
     await screen.findByRole("table", { name: "Schedules" });
-    expect(screen.getByRole("link", { name: "Generate" })).toBeVisible();
+    expect(
+      screen.getByRole("link", { name: "Generate schedules" }),
+    ).toBeVisible();
     expect(screen.getByRole("button", { name: /^Approve 2/ })).toBeVisible();
     expect(screen.getByRole("button", { name: /^Discard 2/ })).toBeVisible();
   });

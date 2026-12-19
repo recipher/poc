@@ -1,52 +1,92 @@
-import { PlusIcon } from "@heroicons/react/16/solid";
+import { DocumentPlusIcon, PlusIcon } from "@heroicons/react/16/solid";
 import {
   AppHeader,
   type SectionEntry,
   sectionsAt,
 } from "@poc/chrome/components/app-header";
 import { Button } from "@poc/ui/components/button";
-import { Link, Outlet, useLocation } from "react-router";
+import {
+  Link,
+  Outlet,
+  type To,
+  useLocation,
+  useRouteLoaderData,
+} from "react-router";
 
 import { isAdministrator } from "../lib/fga.server";
 import { keepMilestoneSetSearch } from "../lib/milestone-set-search";
 import { keepPayrollProviderSearch } from "../lib/payroll-provider-search";
-import { keepScheduleSearch } from "../lib/schedule-search";
+import {
+  generateFormAt,
+  keepScheduleSearch,
+  payGroupPageRoute,
+} from "../lib/schedule-search";
 import { keepListSearch } from "../lib/search";
 
 import type { Route } from "./+types/sections";
+import type { loader as payGroupPageLoader } from "./schedules-pay-group";
+
+/**
+ * The App header's action: `label`, with `Icon`, linking to `to` of the
+ * list's kept search, `kept`.
+ */
+interface SectionAction {
+  label: string;
+  Icon: typeof PlusIcon;
+  to(kept: string): To;
+}
+
+/** An Add action, to the form at `path`, keeping the list's search. */
+const add = (label: string, path: string): SectionAction => ({
+  label,
+  Icon: PlusIcon,
+  to: (kept) => `${path}${kept}`,
+});
 
 /**
  * The Sections, in the App header's order: each at its path, its link
  * keeping its own list's query, `keep`, from a page in that Section, and
- * its `add`, the App header's action while it's current, which only an
- * Administrator may take.
+ * its `action`, the App header's while it's current, which only an
+ * Administrator may take. Generate schedules opens the form on
+ * `generateOn`, the Pay group whose page (or tab) it's on, if any.
  */
-const sections: (SectionEntry & {
+const sectionsFor = (
+  generateOn: string | undefined,
+): (SectionEntry & {
   /** Only an Administrator sees it: our internal records. */
   administrator?: true;
-  add?: { label: string; path: string };
-})[] = [
+  action?: SectionAction;
+})[] => [
   {
     label: "Legal Entities",
     path: "/entities",
     keep: keepListSearch,
-    add: { label: "Add legal entity", path: "/entities/new" },
+    action: add("Add legal entity", "/entities/new"),
   },
   {
     label: "Payroll Providers",
     path: "/providers",
     keep: keepPayrollProviderSearch,
     administrator: true,
-    add: { label: "Add payroll provider", path: "/providers/new" },
+    action: add("Add payroll provider", "/providers/new"),
   },
   {
     label: "Milestones",
     path: "/milestones",
     keep: keepMilestoneSetSearch,
     administrator: true,
-    add: { label: "Add milestone set", path: "/milestones/new" },
+    action: add("Add milestone set", "/milestones/new"),
   },
-  { label: "Schedules", path: "/schedules", keep: keepScheduleSearch },
+  {
+    label: "Schedules",
+    path: "/schedules",
+    keep: keepScheduleSearch,
+    action: {
+      label: "Generate schedules",
+      Icon: DocumentPlusIcon,
+      to: (kept) => generateFormAt(kept, { payGroupId: generateOn }),
+    },
+  },
   { label: "Settings", path: "/settings", administrator: true },
 ];
 
@@ -60,17 +100,21 @@ export async function loader({ context }: Route.LoaderArgs) {
  * (ADR 0096). Its Sections' current link keeps its list's query, and the
  * others' have none, as each Section keeps only its own. Settings has no
  * list, so keeps none. Payroll Providers, Milestones and Settings are an
- * Administrator's alone (ADR 0062). Its action is the current Section's
- * Add, an Administrator's alone, keeping the list's query as the Section's
- * link does; Schedules and Settings have none.
+ * Administrator's alone (ADR 0062). Its action is the current Section's,
+ * an Administrator's alone, shown while its form is open too, keeping the
+ * list's query as the Section's link does: Add, or for Schedules Generate
+ * schedules, opening the form on the Pay group whose page it's on, unless
+ * it or its Legal Entity is Archived, or on none. Settings has none.
  */
 export default function Sections({ loaderData }: Route.ComponentProps) {
   const { pathname, search } = useLocation();
-  const shown = sections.filter(
-    (section) => loaderData.administrator || !section.administrator,
-  );
+  const payGroupPage =
+    useRouteLoaderData<typeof payGroupPageLoader>(payGroupPageRoute);
+  const shown = sectionsFor(
+    payGroupPage?.generatable ? payGroupPage.payGroup.id : undefined,
+  ).filter((section) => loaderData.administrator || !section.administrator);
   const { sections: header, current } = sectionsAt(shown, { pathname, search });
-  const add = loaderData.administrator && current?.add;
+  const action = loaderData.administrator && current?.action;
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader
@@ -78,11 +122,11 @@ export default function Sections({ loaderData }: Route.ComponentProps) {
         sections={header}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
         action={
-          add && (
+          action && (
             <Button size="sm" asChild>
-              <Link to={{ pathname: add.path, search: current.keep?.(search) }}>
-                <PlusIcon aria-hidden className="size-4" />
-                {add.label}
+              <Link to={action.to(current.keep?.(search) ?? "")}>
+                <action.Icon aria-hidden className="size-4" />
+                {action.label}
               </Link>
             </Button>
           )

@@ -130,6 +130,17 @@ export interface SchedulePayGroup {
   milestoneSet: MilestoneSetWithVersion | undefined;
 }
 
+/**
+ * An open Legal Entity, Internal or an Account's, with its open Pay
+ * groups, as the Generate form offers them.
+ */
+export interface GeneratableLegalEntity {
+  id: string;
+  legalName: string;
+  /** By name, ignoring case, then id: at least one. */
+  payGroups: { id: string; name: string }[];
+}
+
 /** What the Schedules section reads. */
 export interface SchedulesData {
   /**
@@ -160,6 +171,12 @@ export interface SchedulesData {
   findSchedulePayGroup(
     id: string | undefined,
   ): Promise<SchedulePayGroup | undefined>;
+  /**
+   * Every open Legal Entity, Internal and Accounts', that has at least one
+   * open Pay group, by legal name, then id, each with its open Pay groups:
+   * what the Generate form offers, an Administrator's read alone.
+   */
+  listGeneratableLegalEntities(): Promise<GeneratableLegalEntity[]>;
   /**
    * Generates the Cycle `cycle`'s Schedules for the Pay periods whose
    * first days are `from` to `to`, by the User, as `generateSchedules`
@@ -518,6 +535,41 @@ export function createSchedulesData(
         page: shownAt,
         pages,
       };
+    },
+
+    async listGeneratableLegalEntities() {
+      const rows = await db
+        .selectFrom("payGroups")
+        .innerJoin(
+          "legalEntities",
+          "legalEntities.id",
+          "payGroups.legalEntityId",
+        )
+        .select([
+          "legalEntities.id as legalEntityId",
+          "legalEntities.legalName",
+          "payGroups.id",
+          "payGroups.name",
+        ])
+        .where("legalEntities.archived", "=", false)
+        .where("payGroups.archived", "=", false)
+        .orderBy("legalEntities.legalName")
+        .orderBy("legalEntities.id")
+        .orderBy(sql`lower(pay_groups.name)`)
+        .orderBy("payGroups.id")
+        .execute();
+      const legalEntities: GeneratableLegalEntity[] = [];
+      for (const { legalEntityId, legalName, id, name } of rows) {
+        const last = legalEntities.at(-1);
+        if (last?.id === legalEntityId) last.payGroups.push({ id, name });
+        else
+          legalEntities.push({
+            id: legalEntityId,
+            legalName,
+            payGroups: [{ id, name }],
+          });
+      }
+      return legalEntities;
     },
 
     async findSchedulePayGroup(id) {
