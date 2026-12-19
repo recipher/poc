@@ -168,7 +168,7 @@ export interface TimeOffReads {
     workerId: string,
     from: string,
     to: string,
-  ): Promise<TimeOff[]>;
+  ): Promise<(TimeOff & { state: StandingState })[]>;
   /**
    * The Worker with `workerId`'s Arrivals, oldest first, with the setting
    * each fixed for a Type and what it counts by `today`, those no longer
@@ -308,11 +308,11 @@ export function createTimeOffReads(
   const policies = createPoliciesData(db, author, publisher);
 
   /** The Worker's Time off in `states` touching `from` to `to`. */
-  const timeOffTouching = async (
+  const timeOffTouching = async <State extends TimeOffState>(
     workerId: string,
     from: string,
     to: string,
-    states: readonly TimeOffState[],
+    states: readonly State[],
   ) => {
     const rows = await timeOffQuery(db)
       .where("timeOff.workerId", "=", workerId)
@@ -327,7 +327,8 @@ export function createTimeOffReads(
       .orderBy("timeOff.firstDay")
       .orderBy("timeOff.id")
       .execute();
-    return rows.map(timeOffOf);
+    // The query keeps only rows in `states`.
+    return rows.map(timeOffOf) as (TimeOff & { state: State })[];
   };
 
   const reads: TimeOffReads = {
