@@ -12,7 +12,7 @@ test("an Administrator, as FGA says, signs in and sees the Legal Entities", asyn
     page.getByRole("heading", { level: 1, name: "Legal Entities" }),
   ).toBeVisible();
   const strip = page.getByRole("navigation", { name: "Sections" });
-  await expect(strip.getByRole("listitem")).toHaveText([
+  await expect(strip.getByRole("link")).toHaveText([
     "Legal Entities",
     "Payroll Providers",
     "Milestones",

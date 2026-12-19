@@ -49,17 +49,15 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
   const selected = pathname.replace(/\/$/, "") !== "/schedules";
 
   return (
-    <main className="flex flex-1 flex-col gap-6 p-6 md:flex-row">
+    // The column starts at the line, its divider running from it down.
+    <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
       <section
-        aria-labelledby="schedules-heading"
+        aria-label="Schedules"
         className={cn(
-          "flex flex-col gap-4 md:flex md:w-80 md:shrink-0 md:border-r md:pr-6",
+          "flex flex-col gap-4 py-6 md:flex md:w-80 md:shrink-0 md:border-r md:pr-6",
           selected && "hidden",
         )}
       >
-        <h1 id="schedules-heading" className="text-2xl font-semibold">
-          Schedules
-        </h1>
         <SearchInput
           label="Search legal entities"
           placeholder="Legal name"
@@ -163,7 +161,7 @@ export default function Schedules({ loaderData }: Route.ComponentProps) {
       </section>
       <section
         aria-label="Selected pay group"
-        className={cn("min-w-0 flex-1 md:block", !selected && "hidden")}
+        className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
       >
         <Outlet />
       </section>
