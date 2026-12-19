@@ -20,6 +20,15 @@ export async function timeAccessOf(asker: Asker, workerId: string) {
 }
 
 /**
+ * Whether the User `asker` asks for owns the Worker with `workerId`, asked
+ * afresh, with `HIGHER_CONSISTENCY` (ADR 0036), as everything that writes
+ * a Worker's own Time off asks first: nobody acts on My time off for
+ * someone else.
+ */
+export const ownsWorker = (asker: Asker, workerId: string) =>
+  asker.check(`worker:${workerId}`, "owner", { mutation: true });
+
+/**
  * Who decides a Worker's time, for a User FGA says `decides` it or not:
  * never the User for a Worker of their `own`, whatever FGA answers
  * (ADR 0071).
