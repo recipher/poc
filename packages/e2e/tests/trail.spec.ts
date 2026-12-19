@@ -103,7 +103,7 @@ test("a Session's Page views show on its Trail in order, each Page view with its
     appIn(bobsPage).getByRole("heading", { name: "My Information" }),
   ).toBeVisible();
   await appIn(bobsPage)
-    .getByRole("navigation", { name: "Settings" })
+    .getByRole("navigation", { name: "Sections" })
     .getByRole("link", { name: "Password" })
     .click();
   await expect(
