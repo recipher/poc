@@ -8,7 +8,7 @@ import {
   type ToolCallLog,
   type ToolCallLogLevel,
 } from "@poc/tools";
-import type { AppTools, NotAnswered, ToolOutcome } from "@poc/tools/client";
+import type { AppTools, Unanswered, ToolOutcome } from "@poc/tools/client";
 
 import { deadline, orAborted } from "./abort.ts";
 import type { ModelToolCall, ModelToolResult } from "./model.ts";
@@ -92,14 +92,14 @@ export interface ReplyApps {
    * The Apps the Shell answers for from now on, and why: one that didn't
    * answer a call, was in Maintenance, or answered 403.
    */
-  silent: Map<string, NotAnswered>;
+  unanswered: Map<string, Unanswered>;
   /**
    * The Apps left out of the reply, none of their Tools on offer, and why:
    * one with no known list, a call to which counts as the App not
    * answering, or one that refused the User its list, a call to which
    * counts as the User having no access to it.
    */
-  leftOut: ReadonlyMap<string, NotAnswered>;
+  leftOut: ReadonlyMap<string, Unanswered>;
 }
 
 /** A reply's Apps before its first call, given those left out of it. */
@@ -114,18 +114,18 @@ export function replyApps({
 }): ReplyApps {
   return {
     answered: new Set(),
-    silent: new Map(),
-    leftOut: new Map<string, NotAnswered>([
-      ...leftOut.map((app): [string, NotAnswered] => [
+    unanswered: new Map(),
+    leftOut: new Map<string, Unanswered>([
+      ...leftOut.map((app): [string, Unanswered] => [
         app,
         inMaintenance.includes(app)
           ? { kind: "maintenance" }
           : { kind: "unavailable", why: "network" },
       ]),
       // Last, so it stands for an App with no known list too.
-      ...noAccess.map((app): [string, NotAnswered] => [
+      ...noAccess.map((app): [string, Unanswered] => [
         app,
-        { kind: "not-permitted" },
+        { kind: "not_permitted" },
       ]),
     ]),
   };
@@ -135,9 +135,9 @@ export function replyApps({
  * The Apps that didn't answer, as the reply keeps them. One that answered
  * 403 did answer: the User just has no access to it.
  */
-export function unansweredOf({ silent }: ReplyApps): UnansweredApp[] {
-  return [...silent].flatMap(([app, { kind }]): UnansweredApp[] =>
-    kind === "not-permitted"
+export function unansweredOf({ unanswered }: ReplyApps): UnansweredApp[] {
+  return [...unanswered].flatMap(([app, { kind }]): UnansweredApp[] =>
+    kind === "not_permitted"
       ? []
       : [{ app, ...(kind === "maintenance" && { maintenance: true }) }],
   );
@@ -158,7 +158,7 @@ export function leftOutLine(app: string): string {
  * User doesn't have access to Time.]".
  */
 export function noAccessLine(app: string): string {
-  return `[${sentenceFor(app, { kind: "not-permitted" })}]`;
+  return `[${sentenceFor(app, { kind: "not_permitted" })}]`;
 }
 
 /** What became of one tool call of a reply. */
@@ -175,15 +175,15 @@ export interface RanToolCall {
  */
 export function sentenceFor(
   app: string,
-  { kind }: Pick<NotAnswered, "kind">,
+  { kind }: Pick<Unanswered, "kind">,
 ): string {
   const name = appLabel(app);
   switch (kind) {
     case "maintenance":
       return `${name} is down for maintenance.`;
-    case "not-permitted":
+    case "not_permitted":
       return `The User doesn't have access to ${name}.`;
-    case "no-such-tool":
+    case "no_such_tool":
       return noLongerOffered;
     case "credential":
     case "unavailable":
@@ -255,7 +255,7 @@ export function levelOf(outcome: ToolOutcome): ToolCallLogLevel {
 /** Whether the App answered: with a result, a refusal or a proposal. */
 function answered(
   outcome: ToolOutcome,
-): outcome is Exclude<ToolOutcome, NotAnswered> {
+): outcome is Exclude<ToolOutcome, Unanswered> {
   return (
     outcome.kind === "result" ||
     outcome.kind === "refusal" ||
@@ -276,10 +276,10 @@ function fitting(tool: OfferedTool, outcome: ToolOutcome): ToolOutcome {
 }
 
 /** Whether the Shell answers the App's later calls in the reply itself. */
-function silences(outcome: ToolOutcome): outcome is NotAnswered {
+function marksUnanswered(outcome: ToolOutcome): outcome is Unanswered {
   return (
     outcome.kind === "maintenance" ||
-    outcome.kind === "not-permitted" ||
+    outcome.kind === "not_permitted" ||
     (outcome.kind === "unavailable" && outcome.why !== "aborted")
   );
 }
@@ -317,7 +317,7 @@ export async function within(
  * a second one to act in a reply, or to an App that hadn't answered, by
  * how.
  */
-type NotAsked = "past_cap" | "not_offered" | "one_at_a_time" | NotAnswered;
+type NotAsked = "past_cap" | "not_offered" | "one_at_a_time" | Unanswered;
 
 /**
  * Logs a call the Shell answers itself, as a warning: the Tool, its App
@@ -371,7 +371,7 @@ function storedAnswer(
  * model as too much, and isn't stored. It never throws for an App's
  * trouble: the model is told a sentence instead.
  *
- * An App is asked nothing once it's silent for the reply, or when it was
+ * An App is asked nothing once it hasn't answered in the reply, or when it was
  * left out of it: the Shell answers for it, logging that it did
  * (`logNotAsked`) and storing nothing.
  *
@@ -402,14 +402,14 @@ export async function runToolCall(
     }
     const [app, why] = leftOut;
     logNotAsked(call, why, calls, app);
-    if (!apps.silent.has(app)) apps.silent.set(app, why);
+    if (!apps.unanswered.has(app)) apps.unanswered.set(app, why);
     return { result: told({ error: sentenceFor(app, why) }) };
   }
   const { app } = tool;
-  const silent = apps.silent.get(app);
-  if (silent) {
-    logNotAsked(call, silent, calls);
-    return { result: told(toldOf(app, silent)), app };
+  const unanswered = apps.unanswered.get(app);
+  if (unanswered) {
+    logNotAsked(call, unanswered, calls);
+    return { result: told(toldOf(app, unanswered)), app };
   }
   /** The Conversation was deleted while the reply ran: the reply is over. */
   const gone = (): RanToolCall => {
@@ -455,8 +455,8 @@ export async function runToolCall(
       : { kind: "credential" };
   if (answered(outcome)) {
     apps.answered.add(app);
-  } else if (silences(outcome) && !apps.silent.has(app)) {
-    apps.silent.set(app, outcome);
+  } else if (marksUnanswered(outcome) && !apps.unanswered.has(app)) {
+    apps.unanswered.set(app, outcome);
   }
   const tooLarge =
     (outcome.kind === "result" &&
@@ -483,7 +483,7 @@ export async function runToolCall(
     },
     levelOf(outcome),
   );
-  if (outcome.kind === "no-such-tool") calls.gatherer.askAgain(app);
+  if (outcome.kind === "no_such_tool") calls.gatherer.askAgain(app);
   if (tooLarge) return { result: told({ error: tooMuch }), app };
 
   const kept = await store.addToolCall(calls.userSub, calls.conversationId, {

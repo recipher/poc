@@ -13,7 +13,7 @@ import {
 } from "@aws-sdk/client-dynamodb";
 
 import type { Refusal } from "@poc/tools";
-import type { NotAnswered } from "@poc/tools/client";
+import type { Unanswered } from "@poc/tools/client";
 
 import { conversationDays, titleLength, type UnansweredApp } from "../index.ts";
 import { updatedIndex } from "../infra.ts";
@@ -119,12 +119,12 @@ export interface StoredToolCall {
   /**
    * What it came to: the Tool's result, its refusal, or, where the App
    * gave neither, the kind of non-answer (`@poc/tools/client`'s
-   * `NotAnswered`). For a Tool that acts, the id of the Proposal it made.
+   * `Unanswered`). For a Tool that acts, the id of the Proposal it made.
    */
   answer:
     | { result: unknown }
     | { refusal: Refusal }
-    | { unanswered: NotAnswered["kind"] }
+    | { unanswered: Unanswered["kind"] }
     | { proposalId: string };
   /** When it was fetched, ISO 8601. */
   fetched: string;
@@ -1014,9 +1014,25 @@ function toolCallFrom(item: Item): StoredToolCall {
     tool: str(item, "tool"),
     ...(item[carriesHolidays]?.BOOL && { carriesHolidays: true as const }),
     input: JSON.parse(str(item, "input")) as unknown,
-    answer: JSON.parse(str(item, "answer")) as StoredToolCall["answer"],
+    answer: answerFrom(JSON.parse(str(item, "answer"))),
     fetched: str(item, "fetched"),
   };
+}
+
+/**
+ * The kinds of non-answer a tool call kept before they were spelt as the
+ * envelope spells them, and how they're spelt now.
+ */
+const respelt: Readonly<Record<string, Unanswered["kind"]>> = {
+  "no-such-tool": "no_such_tool",
+  "not-permitted": "not_permitted",
+};
+
+/** A tool call's answer, its kind of non-answer read in either spelling. */
+function answerFrom(answer: unknown): StoredToolCall["answer"] {
+  const stored = answer as StoredToolCall["answer"];
+  if (!("unanswered" in stored)) return stored;
+  return { unanswered: respelt[stored.unanswered] ?? stored.unanswered };
 }
 
 /**

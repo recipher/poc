@@ -49,7 +49,7 @@ export function standInApps(
     },
     async run(app, { name, input, step }): Promise<ToolOutcome> {
       const examples = committed[app]?.examples[name];
-      if (!examples) return { kind: "no-such-tool" };
+      if (!examples) return { kind: "no_such_tool" };
       const refusal = misfit(committed[app].tools, name, input);
       if (refusal) return { kind: "refusal", refusal };
       const answer = answers[offeredName(app, name)];

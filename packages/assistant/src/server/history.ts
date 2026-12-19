@@ -170,7 +170,7 @@ function refusedApps(reply: AssistantMessage, replay: Replay): string[] {
       (call) =>
         !isOffered(call, replay) &&
         "unanswered" in call.answer &&
-        call.answer.unanswered === "not-permitted",
+        call.answer.unanswered === "not_permitted",
     )
     .map(({ app }) => app);
   return [...new Set(apps)];
@@ -183,7 +183,7 @@ function refusedApps(reply: AssistantMessage, replay: Replay): string[] {
  * access to Time.]". It says "then": the refusal was that call's.
  */
 function refusedLine(app: string): string {
-  return `[You asked ${appLabel(app)} then and were told: ${sentenceFor(app, { kind: "not-permitted" })}]`;
+  return `[You asked ${appLabel(app)} then and were told: ${sentenceFor(app, { kind: "not_permitted" })}]`;
 }
 
 /**

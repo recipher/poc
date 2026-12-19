@@ -228,7 +228,7 @@ export type Called =
   | { kind: "result"; result: unknown }
   | { kind: "refusal"; refusal: Refusal }
   | { kind: "proposal"; proposal: Proposed }
-  | { kind: "no-such-tool" };
+  | { kind: "no_such_tool" };
 
 /** What the model is told to do about input that doesn't fit, by what's wrong. */
 const hints = {
@@ -293,7 +293,7 @@ export async function callTool<Context>(
   { step, key, fingerprint }: ToolCallStep = {},
 ): Promise<Called> {
   const tool = tools.find((each) => each.name === name);
-  if (!tool) return { kind: "no-such-tool" };
+  if (!tool) return { kind: "no_such_tool" };
   if (tool.kind === "acts" && !step) {
     return miscalled("This tool acts, so it can't be run without a step.");
   }

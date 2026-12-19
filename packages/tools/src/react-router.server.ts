@@ -229,7 +229,7 @@ export function toolEndpoints<Context>({
             toolContext(context),
             step,
           );
-          if (called.kind === "no-such-tool") {
+          if (called.kind === "no_such_tool") {
             logged("no_such_tool");
             return refusedWith(404, { error: "no_such_tool" });
           }

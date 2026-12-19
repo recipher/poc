@@ -7,7 +7,7 @@ import {
 } from "@poc/auth/react-router.server";
 import { FgaUnavailable } from "@poc/fga";
 import { defineTool, refuse, type Refusal } from "@poc/tools";
-import type { NotAnswered } from "@poc/tools/client";
+import type { Unanswered } from "@poc/tools/client";
 import { fakeAppTools } from "@poc/tools/testing";
 import { RouterContextProvider } from "react-router";
 import { beforeAll, describe, expect, it, vi } from "vitest";
@@ -515,9 +515,9 @@ describe("when Confirm goes wrong", () => {
     expect(time.requested.size).toBe(0);
   });
 
-  it.each<[string, NotAnswered]>([
-    ["a Tool that has gone", { kind: "no-such-tool" }],
-    ["access lost", { kind: "not-permitted" }],
+  it.each<[string, Unanswered]>([
+    ["a Tool that has gone", { kind: "no_such_tool" }],
+    ["access lost", { kind: "not_permitted" }],
   ])(
     "reads not done, as the App can't do it now, with no Try again, for %s",
     async (_, as) => {
@@ -535,7 +535,7 @@ describe("when Confirm goes wrong", () => {
     },
   );
 
-  it.each<[string, NotAnswered]>([
+  it.each<[string, Unanswered]>([
     ["Maintenance", { kind: "maintenance" }],
     [
       "FGA not answering the App, in the App's own word that it ran nothing",
@@ -588,7 +588,7 @@ describe("when Confirm goes wrong", () => {
     expect(asksToDo()).toHaveLength(1);
   });
 
-  it.each<[string, NotAnswered | "never"]>([
+  it.each<[string, Unanswered | "never"]>([
     ["doesn't answer in time", "never"],
     ["fails part-way", { kind: "unavailable", why: "status", status: 500 }],
     [
@@ -658,13 +658,13 @@ describe("when Confirm goes wrong", () => {
     expect(time.requested.size).toBe(1);
   });
 
-  it.each<[string, NotAnswered]>([
+  it.each<[string, Unanswered]>([
     ["Maintenance", { kind: "maintenance" }],
     [
       "FGA not answering the App",
       { kind: "unavailable", why: "status", status: 503, ranNothing: true },
     ],
-    ["access lost", { kind: "not-permitted" }],
+    ["access lost", { kind: "not_permitted" }],
     ["the credential refused", { kind: "credential" }],
   ])(
     "still can't tell when a Try again after that meets %s: the App said only that it did nothing this time",
@@ -1038,7 +1038,7 @@ describe("what the model is told of a confirmed Proposal once its App's Tools ar
     await confirm(ids);
     // Time's list is asked for again, and it refuses the User.
     clock.now = minutes(10);
-    client.answer("time", { kind: "not-permitted" });
+    client.answer("time", { kind: "not_permitted" });
 
     await ask("And now?", ["Let me see."], ids.conversationId);
 

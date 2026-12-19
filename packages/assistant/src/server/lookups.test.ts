@@ -612,7 +612,7 @@ describe("gathering the Apps' Tools", () => {
 
   it("counts a flagged App that serves no Tools yet as offering none", async () => {
     const { ask, client, model } = setUp();
-    client.answer("worker", { kind: "no-such-tool" });
+    client.answer("worker", { kind: "no_such_tool" });
 
     await ask("Hello");
     await ask("Hello again");
@@ -683,7 +683,7 @@ describe("gathering the Apps' Tools", () => {
       steps: [[{ name: "worker_get_worker", input: { id: "w1" } }], "Gone."],
     });
     await ask("Hello");
-    client.answer("worker", { kind: "no-such-tool" });
+    client.answer("worker", { kind: "no_such_tool" });
 
     const { reply } = await ask("Who is w1?");
 

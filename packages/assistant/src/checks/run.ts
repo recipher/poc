@@ -351,7 +351,7 @@ async function began(
         answer:
           "example" in lookup
             ? { result: committed[app].examples[name][lookup.example] }
-            : { unanswered: "not-permitted" },
+            : { unanswered: "not_permitted" },
         fetched: created,
       };
     });

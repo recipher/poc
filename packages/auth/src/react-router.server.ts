@@ -20,6 +20,7 @@ import {
   type ImpersonationState,
   type IssuedCredential,
   maintenanceStep,
+  notConfiguredCheck,
   requireSignIn,
   shellAuthOptions,
   type User,
@@ -245,9 +246,7 @@ export function createAuth(options: AuthOptions) {
      * the App has no stage or public key. Never log the credential.
      */
     checkCredential: (credential: string): Promise<CheckedCredential> =>
-      client
-        ? client.checkCredential(credential)
-        : Promise.resolve({ kind: "refused", reason: "not-configured" }),
+      (client?.checkCredential ?? notConfiguredCheck)(credential),
     /**
      * The Maintenance switch `maintenanceMiddleware` checks (ADR 0048), for a
      * loader: the Shell's root marks each App under Maintenance in its
