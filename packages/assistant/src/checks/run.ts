@@ -370,11 +370,11 @@ async function began(
         apps: [...new Set(answered.map(({ app }) => app))],
       }),
     });
-    for (const call of calls) await store.addToolCall(id, call);
+    for (const call of calls) await store.addToolCall(user.id, id, call);
     if (proposed) {
       const { app, tool: name } = toolOf(committed, proposed.tool)!;
       const proposalId = newId();
-      await store.addToolCall(id, {
+      await store.addToolCall(user.id, id, {
         id: proposalId,
         replyId,
         turn: calls.length > 0 ? 1 : 0,
@@ -392,7 +392,7 @@ async function began(
               state: "done",
               result: committed[app].examples[name][proposed.confirmed],
             };
-      await store.addProposal(id, {
+      await store.addProposal(user.id, id, {
         ...standInProposal,
         id: proposalId,
         replyId,

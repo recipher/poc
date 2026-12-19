@@ -204,8 +204,8 @@ describe("the daily job", () => {
     const long = await conversationAt(at, erin);
     const recent = await conversationAt("2026-09-10T12:00:00.000Z", dave);
     await store.addMessage(dave, old.id, message("m-1", at));
-    await store.addToolCall(old.id, toolCall("t-1", at));
-    await store.addProposal(old.id, {
+    await store.addToolCall(dave, old.id, toolCall("t-1", at));
+    await store.addProposal(dave, old.id, {
       id: "p-1",
       replyId: "reply-1",
       app: "time",
@@ -222,7 +222,7 @@ describe("the daily job", () => {
       const n = String(i).padStart(2, "0");
       await Promise.all([
         store.addMessage(erin, long.id, message(`m-${n}`, at)),
-        store.addToolCall(long.id, toolCall(`t-${n}`, at)),
+        store.addToolCall(erin, long.id, toolCall(`t-${n}`, at)),
       ]);
     }
     clock = new Date("2026-09-10T12:00:00.000Z");
@@ -232,6 +232,7 @@ describe("the daily job", () => {
       message("m-1", "2026-09-10T12:00:00.000Z"),
     );
     await store.addToolCall(
+      dave,
       recent.id,
       toolCall("t-1", "2026-09-10T12:00:00.000Z"),
     );
@@ -259,7 +260,11 @@ describe("the daily job", () => {
   it("leaves a Conversation for an hour past its 90 days, while a reply to its last message may still be on its way", async () => {
     const frank = "auth0|frank";
     const { id } = await conversationAt("2026-06-01T12:00:00.000Z", frank);
-    await store.addToolCall(id, toolCall("t-1", "2026-06-01T12:01:00.000Z"));
+    await store.addToolCall(
+      frank,
+      id,
+      toolCall("t-1", "2026-06-01T12:01:00.000Z"),
+    );
 
     expect(
       await deleteExpiredConversations(
@@ -288,7 +293,7 @@ describe("the daily job", () => {
     const { id } = await conversationAt(at, gina);
     clock = new Date(at);
     await store.addMessage(gina, id, message("m-1", at));
-    await store.addToolCall(id, toolCall("t-1", at));
+    await store.addToolCall(gina, id, toolCall("t-1", at));
     // A server whose clock is far behind the job's sends a message once
     // the job has read which Conversations are past their days.
     const usedAt = "2026-09-10T11:59:00.000Z";

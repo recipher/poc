@@ -79,20 +79,24 @@ export function memoryStore(): ConversationStore {
     async messages(conversationId) {
       return [...(messages.get(conversationId) ?? [])];
     },
-    async addToolCall(conversationId, call) {
+    async addToolCall(userSub, conversationId, call) {
+      if (!owned(userSub, conversationId)) return false;
       toolCalls.set(conversationId, [
         ...(toolCalls.get(conversationId) ?? []),
         call,
       ]);
+      return true;
     },
     async toolCalls(conversationId) {
       return [...(toolCalls.get(conversationId) ?? [])];
     },
-    async addProposal(conversationId, proposal) {
+    async addProposal(userSub, conversationId, proposal) {
+      if (!owned(userSub, conversationId)) return false;
       proposals.set(conversationId, [
         ...(proposals.get(conversationId) ?? []),
         proposal,
       ]);
+      return true;
     },
     async proposals(conversationId) {
       return [...(proposals.get(conversationId) ?? [])];

@@ -61,6 +61,11 @@ export interface ToolCalls {
    * once the turn's calls already running have finished.
    */
   onRefused: () => void;
+  /**
+   * Told when the Conversation is found gone (deleted while the reply
+   * ran), which ends the reply as a refused credential does.
+   */
+  onGone: () => void;
   /** The request's Session, which a Proposal is held to. */
   session: ProposalSession;
   /**
@@ -417,6 +422,11 @@ export async function runToolCall(
     logNotAsked(call, silent, calls);
     return { result: told(toldOf(app, silent)), app };
   }
+  /** The Conversation was deleted while the reply ran: the reply is over. */
+  const gone = (): RanToolCall => {
+    calls.onGone();
+    return { result: told({ error: "This Conversation is gone." }), app };
+  };
   const { proposal } = calls;
   if (tool.acts) {
     if (proposal.claimed) {
@@ -487,7 +497,7 @@ export async function runToolCall(
   if (outcome.kind === "no-such-tool") calls.gatherer.askAgain(app);
   if (tooLarge) return { result: told({ error: tooMuch }), app };
 
-  await store.addToolCall(calls.conversationId, {
+  const kept = await store.addToolCall(calls.userSub, calls.conversationId, {
     id,
     replyId: calls.replyId,
     turn,
@@ -499,6 +509,9 @@ export async function runToolCall(
     answer: storedAnswer(outcome, id),
     fetched: calls.now().toISOString(),
   });
+  // The Conversation was deleted while the App answered: nothing of the
+  // call is kept, and nothing of it is told.
+  if (!kept) return gone();
   if (outcome.kind === "proposal") {
     const { action, summary, fingerprint, link } = outcome.proposal;
     const made: StoredProposal = {
@@ -515,7 +528,12 @@ export async function runToolCall(
       ...calls.session,
       created: calls.now().toISOString(),
     };
-    await store.addProposal(calls.conversationId, made);
+    const waiting = await store.addProposal(
+      calls.userSub,
+      calls.conversationId,
+      made,
+    );
+    if (!waiting) return gone();
     calls.onProposed(made);
   }
   // The User has signed out, or the credential is refused: nothing more

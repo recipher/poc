@@ -460,6 +460,12 @@ export function repliesAction({
      */
     let signedOut = false;
     /**
+     * Whether a tool call found the Conversation gone (deleted while the
+     * reply ran): nothing of the call was kept, and the reply ends `failed`
+     * the same way.
+     */
+    let gone = false;
+    /**
      * Sends the links the Conversation's replies may show, worked out from
      * what's stored, unless they're the ones last sent: the panel starts
      * with none.
@@ -503,6 +509,9 @@ export function repliesAction({
             apps: (came = replyApps(gathered)),
             onRefused: () => {
               signedOut = true;
+            },
+            onGone: () => {
+              gone = true;
             },
             session,
             proposal: { claimed: false },
@@ -626,7 +635,7 @@ export function repliesAction({
             ),
             ending.signal,
           );
-          if (!ran || signedOut) break;
+          if (!ran || signedOut || gone) break;
           const results = [...ran, ...refused.map(pastCap)];
           sent = JSON.stringify(results);
           // Before the text that may write them.
@@ -644,7 +653,7 @@ export function repliesAction({
         }
       }
       if (ending.signal.aborted) endReason = ending.signal.reason;
-      else if (signedOut) endReason = "failed";
+      else if (signedOut || gone) endReason = "failed";
       else if (cutOff === "mid-tool-call") {
         console.error(
           "The Assistant's model was cut off, or malformed, mid-tool-call",
