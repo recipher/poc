@@ -14,6 +14,7 @@ import type {
   BelongsTo,
   EntitiesData,
 } from "./legal-entities.server.ts";
+import type { PaidBy } from "./workers.server.ts";
 
 /**
  * Whether `asker`'s User is an Administrator: `administrator` on
@@ -47,8 +48,11 @@ export async function legalEntitiesViewableOf(
 export type LegalEntityView =
   { employerOfRecord: false } | { employerOfRecord: true; accounts: string[] };
 
-/** Where an Employer of record's Accounts have the Workers they're let in by. */
-export type Within = { legalEntityId: string } | { payGroupId: string };
+/**
+ * Where an Employer of record's Accounts have the Workers they're let in
+ * by: a Legal Entity, or a Pay group, as a Tool is asked by them.
+ */
+export type Within = Exclude<PaidBy, { by: "account" }>;
 
 /**
  * How `asker`'s User sees a Legal Entity belonging to the Account
@@ -60,6 +64,20 @@ export type Within = { legalEntityId: string } | { payGroupId: string };
  * the cached ListObjects filter (ADR 0035), each confirmed by a live Check,
  * so that access ends at the next request once the Copy, or FGA, says so.
  */
+/**
+ * {@link legalEntityViewAs} for `legalEntity`, as its page asks: by whom it
+ * belongs to, and the Workers its Pay groups pay.
+ */
+export const legalEntityViewOf = (
+  entities: Pick<EntitiesData, "viewableAccounts" | "employingAccounts">,
+  asker: Asker,
+  legalEntity: { id: string; belongsTo: { id: string } | null },
+) =>
+  legalEntityViewAs(entities, asker, legalEntity.belongsTo?.id ?? null, {
+    by: "legalEntity",
+    legalEntityId: legalEntity.id,
+  });
+
 export async function legalEntityViewAs(
   entities: Pick<EntitiesData, "viewableAccounts" | "employingAccounts">,
   asker: Asker,

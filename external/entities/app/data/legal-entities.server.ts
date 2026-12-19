@@ -2,10 +2,7 @@ import {
   authorOf,
   contains,
   newId,
-  offsetOf,
   pageSize,
-  pagesOf,
-  shownPage,
   type Author,
   type Result,
 } from "@poc/db";
@@ -118,6 +115,7 @@ import {
   type WorkersData,
 } from "./workers.server.ts";
 import { isUniqueClash, updatedBy } from "./writes.server.ts";
+import { pageOfMatches, type Paged } from "./paging.server.ts";
 
 /**
  * A Legal Entity to add, with its first Pay group, as Add a legal entity
@@ -165,15 +163,9 @@ export interface LegalEntity {
 }
 
 /** A page of the Legal Entities list. */
-export interface LegalEntitiesPage {
+export interface LegalEntitiesPage extends Paged {
   /** At most a page's size of Legal Entities, by legal name and then id. */
   legalEntities: LegalEntity[];
-  /** How many Legal Entities match, on every page together. */
-  total: number;
-  /** The page shown: the last, for one past the end. */
-  page: number;
-  /** How many pages the list fills: at least 1, even when it's empty. */
-  pages: number;
 }
 
 /**
@@ -745,24 +737,19 @@ export function createEntitiesData(
             ]),
           ),
         );
-      // Counted first, so a page past the end can show the last instead.
-      const { count } = await matching
-        .select((eb) => eb.fn.countAll<string>().as("count"))
-        .executeTakeFirstOrThrow();
-      const total = Number(count);
-      const pages = pagesOf(total, size);
-      const shownAt = shownPage(page, pages);
+      const { paged, limit, offset } = await pageOfMatches(matching, {
+        page,
+        size,
+      });
       const rows = await selectShown(matching)
         .orderBy("legalEntities.legalName")
         .orderBy("legalEntities.id")
-        .limit(size)
-        .offset(offsetOf(shownAt, size))
+        .limit(limit)
+        .offset(offset)
         .execute();
       return {
         legalEntities: rows.map(legalEntityOf),
-        total,
-        page: shownAt,
-        pages,
+        ...paged,
       };
     },
 
