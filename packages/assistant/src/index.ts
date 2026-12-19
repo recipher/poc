@@ -94,15 +94,44 @@ export const askingSeconds = 30;
  *   the User's to read; `unavailable`, in Maintenance or with FGA not
  *   answering the App; `signed out`.
  * - `unknown` where the App gave no answer that says what it did, in time
- *   or at all, so nobody can tell
- *   whether it was done, with a `link` to where the User can look.
+ *   or at all, so nobody can tell whether it was done, with a `link` to
+ *   where the User can look.
  * - `cancelled` once the User cancelled it.
  * - `out of date` otherwise, and `why`: `replaced` by a later message,
  *   `never confirmed` before it stopped waiting, or `changed`, where on
  *   Confirm the App would no longer do what the card showed, with what it
  *   would do now as `changedTo`.
+ *
+ * Each state carries what its card needs and nothing more. One Confirm
+ * can be pressed on ({@link Confirmable}) carries the `link` it would be
+ * looked for at should nobody be able to tell whether it was done.
  */
-export interface Proposal {
+export type Proposal =
+  | (ProposalFields & { state: "to confirm"; link: string })
+  | (ProposalFields & { state: "asking"; link: string })
+  | (ProposalFields & { state: "done"; link: string })
+  | (ProposalFields & { state: "not done"; why: "refused"; reason: string })
+  | (ProposalFields & { state: "not done"; why: "cannot" | "signed out" })
+  | (ProposalFields & {
+      state: "not done";
+      why: "unavailable";
+      link: string;
+      retriable?: true;
+    })
+  | (ProposalFields & { state: "unknown"; link: string; retriable?: true })
+  | (ProposalFields & { state: "cancelled" })
+  | (ProposalFields & {
+      state: "out of date";
+      why: "replaced" | "never confirmed";
+    })
+  | (ProposalFields & {
+      state: "out of date";
+      why: "changed";
+      changedTo: string;
+    });
+
+/** What every Proposal carries, whatever its state. */
+export interface ProposalFields {
   id: string;
   /** The Tool's App, by slug. */
   app: string;
@@ -110,34 +139,47 @@ export interface Proposal {
   action: string;
   /** Everything it would do, in the App's words. */
   summary: string;
-  state:
-    | "to confirm"
-    | "asking"
-    | "done"
-    | "not done"
-    | "unknown"
-    | "cancelled"
-    | "out of date";
-  why?:
-    | "replaced"
-    | "never confirmed"
-    | "changed"
-    | "refused"
-    | "cannot"
-    | "unavailable"
-    | "signed out";
-  /** Why the Tool refused, in its own words. */
-  reason?: string;
-  /** What the App would do now, in its own words. */
-  changedTo?: string;
-  /** A Shell path: where it can be seen, or looked for. */
-  link?: string;
-  /**
-   * Set while Confirm may be asked again, with the same Proposal: only
-   * where trying again could help, while it would still wait.
-   */
-  retriable?: true;
 }
+
+/**
+ * A Proposal Confirm, or Try again, can be pressed on: one `to confirm`,
+ * or one whose Confirm might yet work, the App having been `unavailable`
+ * or the answer `unknown`. Try again shows while it's `retriable`: only
+ * where trying again could help, while it would still wait.
+ */
+export type Confirmable = Extract<
+  Proposal,
+  { state: "to confirm" } | { state: "unknown" } | { why: "unavailable" }
+>;
+
+/** Whether Confirm, or Try again, can be pressed on `proposal`. */
+export const confirmable = (proposal: Proposal): proposal is Confirmable =>
+  proposal.state === "to confirm" ||
+  ("retriable" in proposal && proposal.retriable === true);
+
+/** What every Proposal carries: its card's heading and summary. */
+export const proposalFields = ({
+  id,
+  app,
+  action,
+  summary,
+}: ProposalFields): ProposalFields => ({ id, app, action, summary });
+
+/**
+ * `confirmed` once nobody can tell whether its Confirm did anything: for
+ * the server, once the App gave no clear answer, and for the panel, once
+ * the server gave none. It's looked for where `confirmed` would be, and
+ * may be tried again where `retriable`.
+ */
+export const unknownProposal = (
+  confirmed: ProposalFields & { link: string },
+  retriable: boolean,
+): Proposal => ({
+  ...proposalFields(confirmed),
+  state: "unknown",
+  link: confirmed.link,
+  ...(retriable && { retriable: true as const }),
+});
 
 /**
  * What the panel posts to `POST /assistant/proposals/cancel` and to

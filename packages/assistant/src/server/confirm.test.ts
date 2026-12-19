@@ -313,7 +313,7 @@ describe("Confirm", () => {
     });
     expect(asksToDo()).toEqual([]);
     expect(await cards(ids.conversationId)).toEqual([
-      { ...card, state: "to confirm" },
+      { ...card, state: "to confirm", link: "/time/my-time-off" },
     ]);
   });
 
@@ -402,7 +402,7 @@ describe("a double click, or Confirm in a second tab", () => {
     const first = confirm(ids);
     await vi.waitFor(() => expect(asksToDo()).toHaveLength(1));
 
-    const asking = { ...card, state: "asking" };
+    const asking = { ...card, state: "asking", link: "/time/my-time-off" };
     expect(await cards(ids.conversationId)).toEqual([asking]);
     expect(await confirm(ids)).toEqual({ status: 200, card: asking });
 
@@ -529,6 +529,7 @@ describe("when Confirm goes wrong", () => {
         ...card,
         state: "not done",
         why: "unavailable",
+        link: "/time/my-time-off",
         retriable: true,
       };
       expect(await confirm(ids)).toEqual({ status: 200, card: unavailable });
@@ -603,7 +604,7 @@ describe("when Confirm goes wrong", () => {
 
     clock.now = seconds(30);
     expect(await cards(ids.conversationId)).toEqual([
-      { ...card, state: "asking" },
+      { ...card, state: "asking", link: "/time/my-time-off" },
     ]);
     clock.now = seconds(31);
     expect(await cards(ids.conversationId)).toEqual([
@@ -843,7 +844,12 @@ describe("Try again", () => {
     client.answer("time", { kind: "maintenance" });
     await confirm(ids);
     client.answer("time");
-    const unavailable = { ...card, state: "not done", why: "unavailable" };
+    const unavailable = {
+      ...card,
+      state: "not done",
+      why: "unavailable",
+      link: "/time/my-time-off",
+    };
 
     expect(
       await cards(ids.conversationId, signedIn(bob, { sid: "sid-2" })),

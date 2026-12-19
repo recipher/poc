@@ -13,7 +13,7 @@ import { dayOf, inputTokensOf, type Limits, resetOf } from "./limits.ts";
 import { linksSender, storedPageName } from "./links.ts";
 import { type Model, modelTool, type ModelTool } from "./model.ts";
 import { pageOpener } from "./open-page.ts";
-import type { ProposalSession } from "./proposals.ts";
+import { proposed, type ProposalSession } from "./proposals.ts";
 import { replyLoop, replyProgress } from "./reply-loop.ts";
 import {
   appsLookedIn,
@@ -218,11 +218,8 @@ export function replier({
             session,
             proposal: { claimed: false },
             // On its card at once, with nothing to confirm until the end.
-            onProposed: ({ id, app, action, summary }) =>
-              emit({
-                type: "proposal",
-                proposal: { id, app, action, summary, state: "to confirm" },
-              }),
+            onProposed: (made) =>
+              emit({ type: "proposal", proposal: proposed(made) }),
           };
         // Earlier replies' lookups are read wherever one might have made
         // any. Its `apps` and `unanswered` don't say: a reply whose only

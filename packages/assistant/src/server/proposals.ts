@@ -19,10 +19,13 @@ import { z } from "zod";
 
 import {
   askingSeconds,
+  confirmable,
   type Proposal,
   type ProposalAnswer,
+  proposalFields,
   proposalMinutes,
   type ProposalRequest,
+  unknownProposal,
 } from "../index.ts";
 import { type ActionArgs, refusal } from "./action.ts";
 import { withoutReplaced } from "./replaced.ts";
@@ -32,12 +35,7 @@ import type {
   ProposalOutcome,
   StoredProposal,
 } from "./store.ts";
-import {
-  levelOf,
-  loggedOutcome,
-  toolCallWaitMs,
-  within,
-} from "./tool-calls.ts";
+import { askApp, loggedOutcome, toolCallWaitMs } from "./tool-calls.ts";
 
 /** How long a Proposal waits to be confirmed, in ms. */
 const proposalWaitsMs = proposalMinutes * 60 * 1000;
@@ -185,6 +183,17 @@ function linkIn(app: string, from: unknown): string {
 }
 
 /**
+ * A Proposal just made, as its card first shows it: `to confirm`, with
+ * where it would be looked for should nobody be able to tell whether its
+ * Confirm did it.
+ */
+export const proposed = (proposal: StoredProposal): Proposal => ({
+  ...proposalFields(proposal),
+  state: "to confirm",
+  link: linkIn(proposal.app, proposal),
+});
+
+/**
  * `proposal` as the panel shows it to `session` at `now`, given its
  * Conversation's `messages`: the one place that decides whether it can be
  * confirmed, or tried again.
@@ -200,60 +209,65 @@ export function shownProposal(
   proposal: StoredProposal,
   viewer: Viewer,
 ): Proposal {
-  const { id, app, action, summary, state, outcome } = proposal;
-  const shown = { id, app, action, summary };
-  const retriable = stillWaiting(proposal, viewer) === "waits" && {
-    retriable: true as const,
-  };
-  const unknown = {
-    ...shown,
-    state: "unknown" as const,
-    link: linkIn(app, proposal),
-    ...retriable,
-  };
-  switch (state) {
+  const fields = proposalFields(proposal);
+  const waits = () => stillWaiting(proposal, viewer);
+  const lookedFor = linkIn(proposal.app, proposal);
+  const unknown = () =>
+    unknownProposal({ ...fields, link: lookedFor }, waits() === "waits");
+  switch (proposal.state) {
     case "cancelled":
-      return { ...shown, state };
+      return { ...fields, state: "cancelled" };
     case "to confirm":
     case "out of date": {
-      if (outcome?.state === "out of date") {
-        const { changedTo } = outcome;
-        return { ...shown, state: "out of date", why: "changed", changedTo };
+      if (proposal.outcome) {
+        const { changedTo } = proposal.outcome;
+        return { ...fields, state: "out of date", why: "changed", changedTo };
       }
-      const waiting = state === "to confirm" && stillWaiting(proposal, viewer);
-      if (waiting === "waits") return { ...shown, state: "to confirm" };
+      const waiting = proposal.state === "to confirm" && waits();
+      if (waiting === "waits") {
+        return { ...fields, state: "to confirm", link: lookedFor };
+      }
       return {
-        ...shown,
+        ...fields,
         state: "out of date",
         why: waiting === "lapsed" ? "never confirmed" : "replaced",
       };
     }
     case "asking": {
       const since = new Date(proposal.asked ?? proposal.created).getTime();
-      if (viewer.now.getTime() - since <= askingMs) return { ...shown, state };
-      return unknown;
+      return viewer.now.getTime() - since <= askingMs
+        ? { ...fields, state: "asking", link: lookedFor }
+        : unknown();
     }
     case "unknown":
-      return unknown;
+      return unknown();
     case "done":
       return {
-        ...shown,
-        state,
-        link: linkIn(
-          app,
-          outcome?.state === "done" ? outcome.result : undefined,
-        ),
+        ...fields,
+        state: "done",
+        link: linkIn(proposal.app, proposal.outcome.result),
       };
     case "not done": {
-      const notDone = outcome?.state === "not done" ? outcome : undefined;
-      const why = notDone?.why ?? "cannot";
-      return {
-        ...shown,
-        state,
-        why,
-        ...(notDone?.why === "refused" && { reason: notDone.reason }),
-        ...(why === "unavailable" && retriable),
-      };
+      const { outcome } = proposal;
+      switch (outcome.why) {
+        case "refused":
+          return {
+            ...fields,
+            state: "not done",
+            why: "refused",
+            reason: outcome.reason,
+          };
+        case "unavailable":
+          return {
+            ...fields,
+            state: "not done",
+            why: "unavailable",
+            link: lookedFor,
+            ...(waits() === "waits" && { retriable: true as const }),
+          };
+        default:
+          return { ...fields, state: "not done", why: outcome.why };
+      }
     }
   }
 }
@@ -503,55 +517,47 @@ export function confirmProposalAction({
       proposal,
       viewerOf(args.context, now(), await store.messages(conversationId)),
     );
-    if (shown.state !== "to confirm" && !shown.retriable) return asItIsNow();
-    const asked = now().toISOString();
-    if (!(await store.askProposal(conversationId, proposal, asked))) {
+    if (!confirmable(shown)) return asItIsNow();
+    const askedAt = now().toISOString();
+    if (!(await store.askProposal(conversationId, proposal, askedAt))) {
       return asItIsNow();
     }
 
-    const started = performance.now();
-    const issued = await credentialFor(args.context, app);
-    const answered: ToolOutcome =
-      issued.kind === "credential"
-        ? await within(waitMs, new AbortController().signal, (waiting) =>
-            client.run(
-              app,
-              {
-                name: tool,
-                input: proposal.input,
-                step: "do",
-                key: id,
-                fingerprint: proposal.fingerprint,
-                asked: {
-                  conversation: conversationId,
-                  reply: proposal.replyId,
-                },
-              },
-              issued.credential,
-              waiting,
-            ),
-          )
-        : { kind: "credential" };
-    logToolCall(
+    const answered = await askApp(
       {
-        tool,
-        app,
+        client,
+        credentialFor: (to) => credentialFor(args.context, to),
+        waitMs,
+        log: logToolCall,
+      },
+      app,
+      {
+        name: tool,
+        input: proposal.input,
+        step: "do",
+        key: id,
+        fingerprint: proposal.fingerprint,
+        asked: { conversation: conversationId, reply: proposal.replyId },
+      },
+      {
         sub: getUser(args.context).id,
         conversation: conversationId,
         reply: proposal.replyId,
-        ms: Math.round(performance.now() - started),
-        outcome:
-          answered.kind === "proposal"
-            ? loggedOutOfDate
-            : loggedOutcome(answered),
       },
-      levelOf(answered),
+      {
+        logged: (outcome) => ({
+          outcome:
+            outcome.kind === "proposal"
+              ? loggedOutOfDate
+              : loggedOutcome(outcome),
+        }),
+      },
     );
     // Lost only to a later Confirm, once this one was given up on.
     await store.settleProposal(
       conversationId,
       id,
-      asked,
+      askedAt,
       afterUnknown(proposal, outcomeOf(answered)),
     );
     return asItIsNow();

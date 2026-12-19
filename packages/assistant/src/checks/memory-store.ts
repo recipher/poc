@@ -1,10 +1,11 @@
-import type {
-  Conversation,
-  ConversationStore,
-  Message,
-  Replying,
-  StoredProposal,
-  StoredToolCall,
+import {
+  type Conversation,
+  type ConversationStore,
+  type Message,
+  type Replying,
+  settledBy,
+  type StoredProposal,
+  type StoredToolCall,
 } from "../server/store.ts";
 
 /**
@@ -106,7 +107,7 @@ export function memoryStore(): ConversationStore {
         conversationId,
         id,
         (proposal) => proposal.state === "to confirm",
-        (proposal) => ({ ...proposal, state }),
+        (proposal) => ({ ...proposal, state, outcome: undefined }),
       );
     },
     async askProposal(conversationId, from, asked) {
@@ -115,15 +116,12 @@ export function memoryStore(): ConversationStore {
         from.id,
         (proposal) =>
           proposal.state === from.state && proposal.asked === from.asked,
-        (proposal) => {
-          const asking: StoredProposal = {
-            ...proposal,
-            state: "asking",
-            asked,
-          };
-          delete asking.outcome;
-          return asking;
-        },
+        (proposal) => ({
+          ...proposal,
+          state: "asking",
+          asked,
+          outcome: undefined,
+        }),
       );
     },
     async settleProposal(conversationId, id, asked, outcome) {
@@ -131,7 +129,7 @@ export function memoryStore(): ConversationStore {
         conversationId,
         id,
         (proposal) => proposal.state === "asking" && proposal.asked === asked,
-        (proposal) => ({ ...proposal, state: outcome.state, outcome }),
+        (proposal) => ({ ...proposal, ...settledBy(outcome) }),
       );
     },
     async dailySpend() {
