@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import type { TabLinkProps } from "@poc/ui/components/tab-bar";
 
-import { AppHeader, type AppSection } from "./app-header";
+import { AppHeader, type AppSection, sectionsAt } from "./app-header";
 import { StatusPage } from "./status-page";
 
 /** A plain `<a>`, standing in for the router's link. */
@@ -158,5 +158,62 @@ describe("AppHeader", () => {
     expect(inset(theirs.parentElement!, theirs.parentElement!)).toEqual(
       inset(ours.parentElement!, ours.closest("header")!),
     );
+  });
+});
+
+describe("sectionsAt", () => {
+  const entries = [
+    { label: "Legal Entities", path: "/entities", keep: (s: string) => s },
+    { label: "Schedules", path: "/schedules", keep: () => "?q=kept" },
+    { label: "Settings", path: "/settings" },
+  ];
+
+  it("marks the Section the page is in, a page below it included", () => {
+    const { sections, current } = sectionsAt(entries, {
+      pathname: "/entities/42/changes",
+      search: "?q=acme",
+    });
+
+    expect(sections.map(({ current }) => current)).toEqual([
+      true,
+      false,
+      false,
+    ]);
+    expect(current).toBe(entries[0]);
+  });
+
+  it("keeps the current Section's query, and gives the others none", () => {
+    const { sections } = sectionsAt(entries, {
+      pathname: "/schedules",
+      search: "?q=acme",
+    });
+
+    expect(sections.map(({ href }) => href)).toEqual([
+      "/entities",
+      "/schedules?q=kept",
+      "/settings",
+    ]);
+  });
+
+  it("keeps no query for a Section that keeps none", () => {
+    const { sections } = sectionsAt(entries, {
+      pathname: "/settings",
+      search: "?tab=x",
+    });
+
+    expect(sections[2]).toEqual({
+      label: "Settings",
+      href: "/settings",
+      current: true,
+    });
+  });
+
+  it("doesn't take a path that only starts the same for a page in it", () => {
+    const { current } = sectionsAt(entries, {
+      pathname: "/settingsx",
+      search: "",
+    });
+
+    expect(current).toBeUndefined();
   });
 });

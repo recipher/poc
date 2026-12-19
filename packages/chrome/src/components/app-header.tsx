@@ -17,6 +17,44 @@ export interface AppSection {
 }
 
 /**
+ * One of an App's Sections as the App lists them: its label, its path, and
+ * the query its link keeps from a page in it, `keep` (none by default).
+ */
+export interface SectionEntry {
+  label: string;
+  path: string;
+  keep?: (search: string) => string;
+}
+
+/** Whether `pathname` is the page at `path` or a page below it. */
+const isIn = (pathname: string, path: string) =>
+  pathname === path || pathname.startsWith(`${path}/`);
+
+/**
+ * `entries` as `AppHeader`'s Sections at the page `pathname` and `search`:
+ * each current while the page is in it, its link keeping its own query
+ * only while it's current. `current` is the entry the page is in, from
+ * which an App chooses its action.
+ */
+export function sectionsAt<Entry extends SectionEntry>(
+  entries: readonly Entry[],
+  { pathname, search }: { pathname: string; search: string },
+): { sections: AppSection[]; current: Entry | undefined } {
+  const current = entries.find(({ path }) => isIn(pathname, path));
+  return {
+    sections: entries.map((entry) => ({
+      label: entry.label,
+      href:
+        entry === current
+          ? `${entry.path}${entry.keep?.(search) ?? ""}`
+          : entry.path,
+      current: entry === current,
+    })),
+    current,
+  };
+}
+
+/**
  * An App's App header, inside the frame below the Shell header: the App's
  * `label` as the page's only `h1`, beside it at most one `action` (a primary
  * button), then its Sections, in a `nav` labelled "Sections" shown only for

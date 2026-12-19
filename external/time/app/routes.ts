@@ -6,9 +6,9 @@ import {
 } from "@react-router/dev/routes";
 
 export default [
-  // Opens the first section the User has.
+  // Opens the first Section the User has.
   index("routes/home.tsx"),
-  // The Sections every section's page's App header shows.
+  // The Sections every Section's page's App header shows.
   layout("routes/sections.tsx", [
     // The Worker's own Working pattern, read-only: a static segment, so it
     // wins over `:year?`.

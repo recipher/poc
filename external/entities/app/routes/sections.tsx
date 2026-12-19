@@ -1,5 +1,9 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
-import { AppHeader } from "@poc/chrome/components/app-header";
+import {
+  AppHeader,
+  type SectionEntry,
+  sectionsAt,
+} from "@poc/chrome/components/app-header";
 import { Button } from "@poc/ui/components/button";
 import { Link, Outlet, useLocation } from "react-router";
 
@@ -11,23 +15,17 @@ import { keepListSearch } from "../lib/search";
 
 import type { Route } from "./+types/sections";
 
-/** No query: a section with no list keeps none. */
-const noSearch = () => "";
-
 /**
  * The Sections, in the App header's order: each at its path, its link
- * keeping its own list's query, `keep`, from a page in that section, and
+ * keeping its own list's query, `keep`, from a page in that Section, and
  * its `add`, the App header's action while it's current, which only an
  * Administrator may take.
  */
-const sections: {
-  label: string;
-  path: string;
-  keep: (search: string) => string;
+const sections: (SectionEntry & {
   /** Only an Administrator sees it: our internal records. */
   administrator?: true;
   add?: { label: string; path: string };
-}[] = [
+})[] = [
   {
     label: "Legal Entities",
     path: "/entities",
@@ -49,25 +47,21 @@ const sections: {
     add: { label: "Add milestone set", path: "/milestones/new" },
   },
   { label: "Schedules", path: "/schedules", keep: keepScheduleSearch },
-  { label: "Settings", path: "/settings", keep: noSearch, administrator: true },
+  { label: "Settings", path: "/settings", administrator: true },
 ];
 
-/** Whether the User is an Administrator, who sees every section. */
+/** Whether the User is an Administrator, who sees every Section. */
 export async function loader({ context }: Route.LoaderArgs) {
   return { administrator: await isAdministrator(context) };
 }
 
-/** Whether `pathname` is in the section at `path`. */
-const isIn = (pathname: string, path: string) =>
-  pathname === path || pathname.startsWith(`${path}/`);
-
 /**
- * Entities' App header, "Legal Entities", above the section's own pages
+ * Entities' App header, "Legal Entities", above the Section's own pages
  * (ADR 0096). Its Sections' current link keeps its list's query, and the
- * others' have none, as each section keeps only its own. Settings has no
+ * others' have none, as each Section keeps only its own. Settings has no
  * list, so keeps none. Payroll Providers, Milestones and Settings are an
- * Administrator's alone (ADR 0062). Its action is the current section's
- * Add, an Administrator's alone, keeping the list's query as the section's
+ * Administrator's alone (ADR 0062). Its action is the current Section's
+ * Add, an Administrator's alone, keeping the list's query as the Section's
  * link does; Schedules and Settings have none.
  */
 export default function Sections({ loaderData }: Route.ComponentProps) {
@@ -75,22 +69,18 @@ export default function Sections({ loaderData }: Route.ComponentProps) {
   const shown = sections.filter(
     (section) => loaderData.administrator || !section.administrator,
   );
-  const current = shown.find(({ path }) => isIn(pathname, path));
+  const { sections: header, current } = sectionsAt(shown, { pathname, search });
   const add = loaderData.administrator && current?.add;
   return (
     <div className="flex min-h-svh flex-col">
       <AppHeader
         label="Legal Entities"
-        sections={shown.map(({ label, path, keep }) => ({
-          label,
-          href: path + (isIn(pathname, path) ? keep(search) : ""),
-          current: isIn(pathname, path),
-        }))}
+        sections={header}
         renderLink={({ href, ...props }) => <Link to={href} {...props} />}
         action={
           add && (
             <Button size="sm" asChild>
-              <Link to={{ pathname: add.path, search: current.keep(search) }}>
+              <Link to={{ pathname: add.path, search: current.keep?.(search) }}>
                 <PlusIcon aria-hidden className="size-4" />
                 {add.label}
               </Link>
