@@ -287,9 +287,12 @@ describe("get_my_working_days", () => {
         expect.objectContaining({
           name: "get_my_working_days",
           kind: "reads",
-          holidays: true,
+          carriesHolidays: true,
         }),
-        expect.objectContaining({ name: "get_my_time_off", holidays: false }),
+        expect.objectContaining({
+          name: "get_my_time_off",
+          carriesHolidays: false,
+        }),
       ]),
     });
   });

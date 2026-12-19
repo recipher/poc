@@ -42,6 +42,7 @@
         ]
       },
       "kind": "reads",
+      "carriesHolidays": true,
       "holidays": true
     }
   ]

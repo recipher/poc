@@ -255,7 +255,7 @@ describe("request_leave, proposing", () => {
         expect.objectContaining({
           name: "request_leave",
           kind: "acts",
-          holidays: true,
+          carriesHolidays: true,
         }),
       ]),
     });
