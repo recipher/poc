@@ -34,11 +34,12 @@ export interface Replay {
  * With `replay`, a reply that's kept has its tool calls replayed before its
  * text, as the turns they were made in, each call with what the model was
  * told then, while they were fetched under {@link replayForMs} ago: after
- * that the reply's text stands alone. A call that made a Proposal is
+ * that the reply's text stands alone, but for a Proposal it made. A call that made a Proposal is
  * replayed with what has become of the Proposal since. A stopped reply replays only the
  * calls an App answered, and no reply a call to a Tool the model isn't
- * offered now: of those, one its App refused the User (a 403) and one that
- * made a Proposal are told in words instead ({@link refusedLine},
+ * offered now: of those, one its App refused the User (a 403) is told in
+ * words instead, as is one that made a Proposal, whether its Tool isn't
+ * offered or the call is too old to replay ({@link refusedLine},
  * {@link proposedLine}), before the reply's text, so what the reply says
  * of it still stands on something, and the model still learns what became
  * of the Proposal. Nothing else of a model call is replayed: never its
@@ -80,7 +81,7 @@ export function turnsOf(messages: Message[], replay?: Replay): Turn[] {
     }
     const inWords = [
       ...refusedApps(message, replay).map(refusedLine),
-      ...proposedUnoffered(message, replay).map((call) =>
+      ...proposedUnreplayed(message, replay).map((call) =>
         proposedLine(call, replay.proposals),
       ),
     ];
@@ -186,17 +187,25 @@ function refusedLine(app: string): string {
 }
 
 /**
- * The calls of `reply`'s that made a Proposal and whose Tool the model
- * isn't offered now (its App refuses the User, or no longer lists it), so
- * they can't be replayed: in the order made.
+ * The calls of `reply`'s that made a Proposal and aren't replayed, in the
+ * order made: its Tool isn't offered the model now (its App refuses the
+ * User, or no longer lists it), or the call is older than
+ * {@link replayForMs}. However old, what became of a Proposal is still
+ * told: without it the model has only the reply's own "nothing has been
+ * requested yet" to go on.
  */
-const proposedUnoffered = (
+function proposedUnreplayed(
   reply: AssistantMessage,
   replay: Replay,
-): StoredToolCall[] =>
-  recalled(reply, replay).filter(
-    (call) => !isOffered(call, replay) && "proposalId" in call.answer,
+): StoredToolCall[] {
+  const shown = new Set(replayed(reply, replay).flat());
+  return replay.toolCalls.filter(
+    (call) =>
+      call.replyId === reply.id &&
+      "proposalId" in call.answer &&
+      !shown.has(call),
   );
+}
 
 /**
  * The line that tells the model, before a reply's text, of a Proposal the

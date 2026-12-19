@@ -1068,3 +1068,23 @@ describe("what the model is told of a confirmed Proposal once its App's Tools ar
     expect(text).not.toContain("more than you have left");
   });
 });
+
+describe("what the model is told of a confirmed Proposal once its call is too old to replay", () => {
+  it("is that it was done, in the Shell's words, with the call itself not replayed", async () => {
+    const { ask, proposed, confirm, model, clock } = setUp({ waitMs: 20 });
+    const ids = await proposed();
+    await confirm(ids);
+    // A day and more later: the proposing call is past the replay window.
+    clock.now = minutes(25 * 60);
+
+    await ask("Did that go through?", ["Let me see."], ids.conversationId);
+
+    const { turns } = model.requests.at(-1)!;
+    expect(turns.flatMap((turn) => turn.toolResults ?? [])).toEqual([]);
+    const text = turns.map(({ text }) => text).join("\n");
+    expect(text).toContain(
+      "[You proposed an action in Time then: The User confirmed this after you replied, and it was done.]",
+    );
+    expect(text).not.toContain("/time/my-time-off");
+  });
+});
