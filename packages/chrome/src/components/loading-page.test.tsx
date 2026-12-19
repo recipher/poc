@@ -27,9 +27,9 @@ describe("LoadingPage", () => {
       <StatusPage error={{ status: 404 }} app="Worker" />,
     );
 
-    const column = ".status-page.framed > .column > h1:first-child > .pill";
-    expect(loading.querySelector(column)).toHaveTextContent("Loading");
-    expect(error.querySelector(column)).toHaveTextContent("Not found");
+    const row = ".status-page.framed > .head > h1:first-child > .pill";
+    expect(loading.querySelector(row)).toHaveTextContent("Loading");
+    expect(error.querySelector(row)).toHaveTextContent("Not found");
   });
 
   it("shows the App's name as text, never as markup", () => {

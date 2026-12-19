@@ -56,6 +56,23 @@ const accents = {
   },
 };
 
+/**
+ * The status page heading's type, which an App header's heading takes too
+ * (`AppHeader`), so the loaded App's heading is the loading and error pages'.
+ */
+export const statusHeadingType = {
+  fontSize: "1.75rem",
+  lineHeight: "1.2",
+  fontWeight: "600",
+  letterSpacing: "-0.02em",
+} as const;
+
+/**
+ * How far the framed status page's heading sits in from the top and left of
+ * its frame, as an App header's heading does: and below it, to the line.
+ */
+export const statusHeadingInset = "1.5rem";
+
 function variables(values: Record<string, string>) {
   return Object.entries(values)
     .map(([name, value]) => `--${name}:${value}`)
@@ -74,8 +91,10 @@ export const statusPageStyles = `
 .status-page .top{display:flex;align-items:center;gap:.5rem;padding:1rem 1.5rem;border-bottom:1px solid var(--border);font-weight:600;font-size:.9375rem}
 .status-page .top span{color:var(--muted-foreground);font-weight:400}
 .status-page .top svg{width:1.25rem;height:1.25rem;flex:none}
-.status-page .column{max-width:44rem;margin:0 auto;padding:2.5rem 1.5rem}
-.status-page h1{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:0 0 2rem;font-size:1.75rem;line-height:1.2;font-weight:600;letter-spacing:-.02em}
+.status-page .column{max-width:44rem;margin:0 auto;padding:2.5rem ${statusHeadingInset}}
+.status-page .head{padding:${statusHeadingInset};border-bottom:1px solid var(--border)}
+.status-page .head h1{max-width:41rem;margin:0}
+.status-page h1{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:0 0 2rem;font-size:${statusHeadingType.fontSize};line-height:${statusHeadingType.lineHeight};font-weight:${statusHeadingType.fontWeight};letter-spacing:${statusHeadingType.letterSpacing}}
 .status-page .pill{display:inline-flex;align-items:center;gap:.5rem;padding:.25rem .75rem;border-radius:999px;background:var(--amber-background);color:var(--amber-foreground);font-size:.8125rem;font-weight:500;letter-spacing:0}
 .status-page .dot{width:.5rem;height:.5rem;border-radius:999px;background:var(--amber);animation:status-page-pulse 2s infinite}
 @keyframes status-page-pulse{50%{opacity:.35}}
@@ -109,7 +128,7 @@ export const statusPageStyles = `
 .status-page footer{margin-top:2.5rem;font-size:.8125rem;color:var(--muted-foreground)}
 .status-page footer[hidden]{display:none}
 .framed .status-page .top{display:none}
-.framed .status-page .column,.status-page.framed .column{margin:0;padding-top:1.5rem}
+.framed .status-page .column,.status-page.framed .column{margin:0;padding-top:${statusHeadingInset}}
 .framed .status-page .elsewhere{display:block}
 @media (prefers-reduced-motion:reduce){.status-page .dot{animation:none}.status-page .fill{transition:none}}
 `;
@@ -124,16 +143,23 @@ export interface StatusTopBar {
 
 /**
  * The status page's frame, to go inside its `.status-page` root: the top bar
- * when given, then `content` (markup) in the column.
+ * when given, then `content` (markup) in the column. `heading`, given, goes
+ * above the column in a row of its own the frame's full width, closed by a
+ * 1px line where an App header's line is: for a framed status page (an App's
+ * loading and error pages), never one with the top bar.
  */
 export function statusPageFrame({
   top,
+  heading,
   content,
 }: {
   top?: StatusTopBar;
+  heading?: string;
   content: string;
 }): string {
-  return `${top ? topBar(top) : ""}<div class="column">
+  const head =
+    heading === undefined ? "" : `<div class="head">${heading}</div>\n`;
+  return `${top ? topBar(top) : ""}${head}<div class="column">
 ${content}
 </div>`;
 }
