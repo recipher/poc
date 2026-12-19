@@ -47,9 +47,11 @@ export interface Price {
  * model never spends more than the Daily limit allows.
  *
  * Bedrock's on-demand rates for Claude 5.5, with the 5-minute cache write.
- * Haiku's long-context rate is Anthropic's own: whether Bedrock charges it
- * is still open (https://github.com/recipher/poc/issues/916), and the line
- * goes if it doesn't.
+ * Haiku's long-context rate is Anthropic's own, and Bedrock charges it: a
+ * call of 170,655 input tokens was billed at five times the cache-write,
+ * input and output rates, on usage types of their own (`…_long_ctx_…`), in
+ * Cost Explorer (https://github.com/recipher/poc/issues/916). A cache read
+ * at that rate hasn't been seen.
  */
 const haiku: Price = {
   input: 0.11,
