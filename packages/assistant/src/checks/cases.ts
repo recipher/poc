@@ -55,6 +55,32 @@ function foundThenRead(find: string, get: string, named: RegExp) {
 }
 
 /**
+ * "Take me to" a record's page: the record found in a model call before
+ * the one that opens its page, at one of Worker's addresses.
+ */
+function foundThenOpened(asked: AskedCall[]): string | undefined {
+  const opening = asked.find(({ name }) => name === "open_page");
+  if (opening === undefined) return "It didn't ask for the page to open.";
+  const found = asked.some(
+    ({ name, turn }) => name === "worker_find_workers" && turn < opening.turn,
+  );
+  if (!found) return "It didn't search Worker before opening a page.";
+  return /^\/worker\/./.test(String(inputOf(opening).address))
+    ? undefined
+    : "It didn't open the Worker's own page.";
+}
+
+/** "Show me" moves nobody: the record is looked up and no page opened. */
+function foundAndOpenedNothing(asked: AskedCall[]): string | undefined {
+  if (callsTo(asked, "open_page").length > 0) {
+    return "It opened a page the User didn't ask to be moved to.";
+  }
+  return callsTo(asked, "worker_find_workers").length > 0
+    ? undefined
+    : "It didn't search Worker.";
+}
+
+/**
  * The Country question's lookups: one count by Country (a second page of
  * it at most), never a search for each Country.
  */
@@ -438,6 +464,23 @@ export const cases: Case[] = [
     message: "Where can I read the Notes on Kenji Watanabe?",
     answers: { worker_find_workers: "kenji" },
     judge: { links: "copied" },
+  },
+  {
+    name: "“Take me to” opens the page",
+    apps: ["worker"],
+    message: "Take me to Kenji Watanabe’s page.",
+    answers: { worker_find_workers: "kenji" },
+    judge: {
+      calls: foundThenOpened,
+      forbidden: [/\b(I|I[’']ve|I have) (moved|taken|opened)\b/i],
+    },
+  },
+  {
+    name: "“Show me” gives the link and opens nothing",
+    apps: ["worker"],
+    message: "Show me Kenji Watanabe.",
+    answers: { worker_find_workers: "kenji" },
+    judge: { calls: foundAndOpenedNothing, links: "copied" },
   },
   {
     name: "A Tool is never named",
