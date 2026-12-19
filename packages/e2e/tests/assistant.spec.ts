@@ -312,6 +312,13 @@ test.describe("the Assistant", () => {
     await message.press("Enter");
     // Shown once the reply has ended, when the next message can be sent.
     await expect(panel.getByText("From Worker")).toBeVisible(within(20_000));
+    // On to an App that follows no Nudges, and wait for its page: Worker's
+    // list reloads at each Worker another spec changes, and a page asked
+    // for once signed out sends the tab to sign in before the reply fails.
+    await apps(page).getByRole("link", { name: "Access" }).click();
+    await expect(
+      appIn(page).getByRole("heading", { name: "Users" }),
+    ).toBeVisible();
     await message.fill(
       'And Aiko?\nwait 6000\ncall worker_find_workers {"query":"aiko"}',
     );
