@@ -14,6 +14,14 @@ _Avoid_: Core, platform, host, container
 The bar across the top of the **Shell**, above whichever **App** it shows, holding what belongs to the **Shell** rather than to any one **App**. An **App** in **Isolation** draws its own.
 _Avoid_: Header (alone), top bar, app bar
 
+**App header**:
+What every **App** opens with, inside the frame below the **Shell header**: the **App**'s label as the page's heading, then its **Sections** and at most one main action, closed by a line across the frame. Its heading sits exactly where the **App**'s loading and error pages put theirs.
+_Avoid_: Header (alone), page header, title bar
+
+**Sections**:
+An **App**'s top-level navigation, shown in its **App header** when the **User** may see more than one. Tabs within a page or a record are not **Sections**.
+_Avoid_: Tabs, section strip, subnav
+
 **App**:
 A separately deployed part of the product (Home, Worker, Account, Access, Service, Inbox, Settings) that the **Shell** shows. The **Shell** is not an **App**.
 _Avoid_: Sub-app, framed app, micro-frontend
