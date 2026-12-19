@@ -14,6 +14,8 @@ import {
   todayInUtc,
 } from "../lib/schedules/pay-periods.ts";
 import {
+  cycleScheduleKeyOf,
+  offCycleScheduleKeyOf,
   supplementaryCycleIdOf,
   type CycleKey,
   type OffCycleKey,
@@ -227,7 +229,7 @@ export async function generateSchedules(
       .executeTakeFirstOrThrow();
 
     for (const { outcome, schedule, draft } of plans) {
-      const key = { cycle, first: outcome.first };
+      const key = cycleScheduleKeyOf(cycle, outcome.first);
       switch (outcome.kind) {
         case "kept":
           await trx
@@ -334,7 +336,7 @@ export async function generateOffCycleIn(
     })
     .returning(["id", "madeAt", "madeBy"])
     .executeTakeFirstOrThrow();
-  const key = { offCycle };
+  const key = offCycleScheduleKeyOf(offCycle);
   switch (outcome.kind) {
     case "kept":
       await trx

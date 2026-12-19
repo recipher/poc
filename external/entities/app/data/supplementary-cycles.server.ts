@@ -3,10 +3,9 @@
 // Legal Entity's.
 import { newId, type Author, type Result } from "@poc/db";
 import { addChange } from "@poc/history";
-import { sql, type Kysely, type Selectable, type SqlBool } from "kysely";
+import { sql, type Kysely, type Selectable } from "kysely";
 
 import type { DB, SupplementaryCycles } from "../../db/types.ts";
-import { legalEntityMilestoneSetKind } from "../lib/milestone-set-kinds.server.ts";
 import {
   milestoneSetKindOf,
   type MilestoneSetRefusal,
@@ -16,6 +15,7 @@ import { supplementaryCycleKeyOf } from "../lib/schedules/schedule-keys.ts";
 import type { SupplementaryCycle } from "../lib/supplementary-cycles.ts";
 import { ulid } from "../lib/ulid.ts";
 
+import { withEffectiveMilestoneSets } from "./effective-milestone-sets.server.ts";
 import { cycleNameHolderOf } from "./off-cycle-records.server.ts";
 import {
   milestoneSetChangeValue,
@@ -225,34 +225,13 @@ export function supplementaryCycleOf(row: CycleRow): SupplementaryCycle {
 }
 
 /**
- * The Supplementary cycles, each with the Milestone set it uses: its own,
- * else its Pay frequency and its Pay group's kind's default. The one place
- * a cycle's effective set is worked out.
+ * The Supplementary cycles, each with the Milestone set it uses
+ * (`withEffectiveMilestoneSets`).
  */
 export function cyclesWithMilestoneSets(db: Kysely<DB>) {
-  return db
-    .selectFrom("supplementaryCycles")
-    .innerJoin("payGroups", "payGroups.id", "supplementaryCycles.payGroupId")
-    .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
-    .leftJoin("milestoneSets as defaults", (join) =>
-      join
-        .onRef("defaults.frequency", "=", "supplementaryCycles.frequency")
-        .on("defaults.isDefault", "=", true)
-        .on("defaults.kind", "=", legalEntityMilestoneSetKind),
-    )
-    .leftJoin("milestoneSets as effective", (join) =>
-      join.on(
-        sql<SqlBool>`effective.id = coalesce(supplementary_cycles.milestone_set_id, defaults.id)`,
-      ),
-    )
-    .select(
-      cycleColumns.map((column) => `supplementaryCycles.${column}` as const),
-    )
-    .select([
-      "effective.id as effectiveId",
-      "effective.name as effectiveName",
-      "effective.archived as effectiveArchived",
-    ]);
+  return withEffectiveMilestoneSets(db, "supplementaryCycles").select(
+    cycleColumns.map((column) => `supplementaryCycles.${column}` as const),
+  );
 }
 
 /** A cycle as `cyclesWithMilestoneSets` reads it, as the tab lists it. */

@@ -525,13 +525,14 @@ export async function action({
   // Then each affected Off-cycle.
   const offCyclesAffected: { id: string; name: string }[] = [];
   for (const each of done.outOfDate) {
-    if ("offCycle" in each) {
+    if (each.kind === "off-cycle") {
       const { offCycleId } = each.offCycle;
       const offCycle = offCycles.find(({ id }) => id === offCycleId)!;
       offCyclesAffected.push({ id: offCycleId, name: offCycle.name });
       continue;
     }
-    const { cycle, ...period } = each;
+    const { cycle } = each;
+    const period = { first: each.first, last: each.last };
     const id = supplementaryCycleIdOf(cycle);
     const shown =
       id === null

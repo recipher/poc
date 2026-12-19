@@ -14,11 +14,12 @@ import type {
 import type { PayPeriod } from "../lib/schedules/pay-periods.ts";
 import type { PayDateStructure } from "../lib/pay-groups.ts";
 import {
+  cycleScheduleKeyOf,
   offCycleKeyOf,
+  offCycleScheduleKeyOf,
+  ownerColumnsOf,
   regularCycleOf,
-  scheduleKeyIn,
   scheduleRecordIdOf,
-  supplementaryCycleIdOf,
   supplementaryCycleKeyOf,
   type CycleKey,
   type CycleOrOffCycle,
@@ -55,13 +56,10 @@ export function ofCycle(
   table: "schedules" | "generations",
   of: CycleOrOffCycle,
 ) {
-  const payGroup = sql<SqlBool>`${sql.ref(`${table}.payGroupId`)} = ${of.payGroupId}`;
-  const offCycleId = sql.ref(`${table}.offCycleId`);
-  if (of.kind === "off-cycle") {
-    return sql<SqlBool>`${payGroup} and ${offCycleId} = ${of.offCycleId}`;
-  }
-  const cycleId = supplementaryCycleIdOf(of);
-  return sql<SqlBool>`${payGroup} and ${offCycleId} is null and ${sql.ref(`${table}.supplementaryCycleId`)} ${cycleId === null ? sql`is null` : sql`= ${cycleId}`}`;
+  const is = (column: string, value: string | null) =>
+    sql<SqlBool>`${sql.ref(`${table}.${column}`)} ${value === null ? sql`is null` : sql`= ${value}`}`;
+  const { supplementaryCycleId, offCycleId } = ownerColumnsOf(of);
+  return sql<SqlBool>`${is("payGroupId", of.payGroupId)} and ${is("offCycleId", offCycleId)} and ${is("supplementaryCycleId", supplementaryCycleId)}`;
 }
 
 /**
@@ -428,9 +426,7 @@ export async function insertDraft(
     .values({
       id,
       payGroupId: of.payGroupId,
-      supplementaryCycleId:
-        of.kind === "off-cycle" ? null : supplementaryCycleIdOf(of),
-      offCycleId: of.kind === "off-cycle" ? of.offCycleId : null,
+      ...ownerColumnsOf(of),
       periodFirstDay: "period" in schedule ? schedule.period.first : null,
       periodLastDay: "period" in schedule ? schedule.period.last : null,
       state: "draft",
@@ -463,6 +459,25 @@ export async function insertDraft(
   return id;
 }
 
+/**
+ * The ids of the Pay group `payGroupId`'s rows of `table`, its
+ * Supplementary cycles or its Off-cycles, read in `db`, each with whether
+ * it's Archived, as added.
+ */
+function rowsOfPayGroup(
+  db: Kysely<DB>,
+  table: "supplementaryCycles" | "offCycles",
+  payGroupId: string,
+) {
+  return db
+    .selectFrom(table)
+    .select(["id", "archived"])
+    .where("payGroupId", "=", payGroupId)
+    .orderBy("createdAt")
+    .orderBy("id")
+    .execute();
+}
+
 /** One of a Pay group's Off-cycles, and whether it's Archived. */
 export interface PayGroupOffCycle {
   key: OffCycleKey;
@@ -477,13 +492,7 @@ export async function offCyclesOfPayGroup(
   db: Kysely<DB>,
   payGroupId: string,
 ): Promise<PayGroupOffCycle[]> {
-  const rows = await db
-    .selectFrom("offCycles")
-    .select(["id", "archived"])
-    .where("payGroupId", "=", payGroupId)
-    .orderBy("createdAt")
-    .orderBy("id")
-    .execute();
+  const rows = await rowsOfPayGroup(db, "offCycles", payGroupId);
   return rows.map(({ id, archived }) => ({
     key: offCycleKeyOf(payGroupId, id),
     archived,
@@ -504,13 +513,7 @@ export async function cyclesOfPayGroup(
   db: Kysely<DB>,
   payGroupId: string,
 ): Promise<PayGroupCycle[]> {
-  const rows = await db
-    .selectFrom("supplementaryCycles")
-    .select(["id", "archived"])
-    .where("payGroupId", "=", payGroupId)
-    .orderBy("createdAt")
-    .orderBy("id")
-    .execute();
+  const rows = await rowsOfPayGroup(db, "supplementaryCycles", payGroupId);
   return [
     { key: regularCycleOf(payGroupId), archived: false },
     ...rows.map(({ id, archived }) => ({
@@ -591,10 +594,10 @@ export async function discardEveryDraft(
   const drafts =
     of.kind === "off-cycle"
       ? [(await listOffCycleSchedulesIn(trx, of)).draft].flatMap((draft) =>
-          draft ? [{ key: scheduleKeyIn(of, undefined), ...draft }] : [],
+          draft ? [{ key: offCycleScheduleKeyOf(of), ...draft }] : [],
         )
       : (await listSchedulesIn(trx, of)).flatMap(({ first, draft }) =>
-          draft ? [{ key: scheduleKeyIn(of, first), ...draft }] : [],
+          draft ? [{ key: cycleScheduleKeyOf(of, first), ...draft }] : [],
         );
   await discardDrafts(trx, author, drafts, reason);
 }

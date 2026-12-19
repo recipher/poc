@@ -11,6 +11,7 @@ import type { DB } from "../../db/types.ts";
 import { payDateMilestone } from "../lib/milestone-sets.ts";
 import {
   offCycleKeyOf,
+  offCycleScheduleKeyOf,
   regularCycleOf,
   scheduleRecordIdOf,
 } from "../lib/schedules/schedule-keys.ts";
@@ -121,15 +122,17 @@ describe("addOffCycle", () => {
     ]);
     const schedule = await readHistory(db, {
       record: "schedule",
-      id: scheduleRecordIdOf({
-        offCycle: offCycleKeyOf(payGroupId, offCycle.id),
-      }),
+      id: scheduleRecordIdOf(
+        offCycleScheduleKeyOf(offCycleKeyOf(payGroupId, offCycle.id)),
+      ),
     });
     expect(schedule.changes).toEqual([
       expect.objectContaining({ kind: "generated", by: alice }),
     ]);
     expect(`${payGroupId}/${offCycle.id}`).toBe(
-      scheduleRecordIdOf({ offCycle: offCycleKeyOf(payGroupId, offCycle.id) }),
+      scheduleRecordIdOf(
+        offCycleScheduleKeyOf(offCycleKeyOf(payGroupId, offCycle.id)),
+      ),
     );
     // Both on the Pay group's Changes tab.
     const tab = await data.listScheduleChanges(payGroupId);
@@ -433,7 +436,7 @@ describe("approving an Off-cycle's Draft", () => {
     expect(versions).toMatchObject([{ number: 1, state: "live" }]);
     const { changes } = await readHistory(db, {
       record: "schedule",
-      id: scheduleRecordIdOf({ offCycle: key }),
+      id: scheduleRecordIdOf(offCycleScheduleKeyOf(key)),
     });
     expect(changes[0]).toMatchObject({ kind: "approved", by: alice });
   });
@@ -502,7 +505,7 @@ describe("approving an Off-cycle's Draft", () => {
     ).toEqual({
       ok: false,
       failure: "outOfDate",
-      outOfDate: [{ offCycle: key }],
+      outOfDate: [{ kind: "off-cycle", offCycle: key }],
     });
   });
 
@@ -554,7 +557,7 @@ describe("Archiving an Off-cycle's Pay group", () => {
     expect((await data.listOffCycleSchedules(key)).draft).toBeUndefined();
     const { changes } = await readHistory(db, {
       record: "schedule",
-      id: scheduleRecordIdOf({ offCycle: key }),
+      id: scheduleRecordIdOf(offCycleScheduleKeyOf(key)),
     });
     expect(changes[0]).toMatchObject({
       kind: "discarded",
@@ -817,7 +820,7 @@ describe("archiveOffCycle and restoreOffCycle", () => {
     expect(versions).toMatchObject([{ number: 1, state: "live" }]);
     const schedule = await readHistory(db, {
       record: "schedule",
-      id: scheduleRecordIdOf({ offCycle: key }),
+      id: scheduleRecordIdOf(offCycleScheduleKeyOf(key)),
     });
     expect(schedule.changes[0]).toMatchObject({
       kind: "discarded",

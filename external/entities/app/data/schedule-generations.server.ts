@@ -5,7 +5,9 @@ import type { Kysely } from "kysely";
 
 import type { DB } from "../../db/types.ts";
 import {
+  cycleScheduleKeyOf,
   offCycleKeyOf,
+  offCycleScheduleKeyOf,
   regularCycleOf,
   scheduleRecordIdOf,
   supplementaryCycleKeyOf,
@@ -129,14 +131,13 @@ export async function listGenerationsIn(
   ) =>
     scheduleRecordIdOf(
       offCycleId !== null
-        ? { offCycle: offCycleKeyOf(payGroupId, offCycleId) }
-        : {
-            cycle:
-              supplementaryCycleId === null
-                ? regularCycleOf(payGroupId)
-                : supplementaryCycleKeyOf(payGroupId, supplementaryCycleId),
+        ? offCycleScheduleKeyOf(offCycleKeyOf(payGroupId, offCycleId))
+        : cycleScheduleKeyOf(
+            supplementaryCycleId === null
+              ? regularCycleOf(payGroupId)
+              : supplementaryCycleKeyOf(payGroupId, supplementaryCycleId),
             first,
-          },
+          ),
     );
   const draftOf = new Map(
     drafts.map((row) => [recordIdOf(row, row.periodFirstDay ?? ""), row.id]),
