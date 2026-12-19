@@ -85,6 +85,32 @@ describe("AppHeader", () => {
     ).toHaveAttribute("href", "/workers/new");
   });
 
+  it("reads its action beside its heading, before its Sections", () => {
+    render(
+      <AppHeader
+        label="Legal Entities"
+        sections={sections}
+        renderLink={renderLink}
+        action={<a href="/entities/new">Add legal entity</a>}
+      />,
+    );
+
+    const header = screen.getByRole("banner");
+    const action = within(header).getByRole("link", {
+      name: "Add legal entity",
+    });
+    expect(
+      screen
+        .getByRole("heading", { level: 1 })
+        .compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      action.compareDocumentPosition(
+        within(header).getByRole("navigation", { name: "Sections" }),
+      ) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
   it("draws nothing beside the heading without Sections or action", () => {
     render(<AppHeader label="Home" />);
 

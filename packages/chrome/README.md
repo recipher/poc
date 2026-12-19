@@ -37,7 +37,7 @@ A gated App shows `NotPermitted`, in place of any page, to a User FGA says may n
 
 - **Its heading takes `status-page.ts`'s `statusHeadingType`, `statusHeadingInset` and `statusHeadingEnd`**, as the status page's stylesheet does, so the loaded App's heading sits where its loading and error pages put theirs. A test compares the two in jsdom, and `packages/e2e`'s `app-header.spec.ts` in a browser.
 - **The framed status page draws the same line** under its heading row (`statusPageFrame`'s `heading`), so the line doesn't pop in as the App loads. The Maintenance page and the whole-document error page, with the top bar, keep their heading in the column.
-- **Sections are top-level only**, drawn with the App's router's link through `renderLink`, as `TabBar`'s tabs are; one Section, or none, draws no nav. From `md` the heading takes a list column's width (`md:w-80`), so the Sections start directly above the App's second column, and the action sits at the right. Second-level tabs stay in the page, below the line.
+- **Sections are top-level only**, drawn with the App's router's link through `renderLink`, as `TabBar`'s tabs are; one Section, or none, draws no nav. The action sits beside the heading, lined up above a list column's right edge, and the Sections start above the App's second column. Second-level tabs stay in the page, below the line.
 - **The App's list columns start at the line**: an App drops its column's heading and button, keeps the column's region labelled, and lets its divider run from the line down.
 
 ## The loading page

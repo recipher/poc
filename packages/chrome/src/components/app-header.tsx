@@ -18,13 +18,16 @@ export interface AppSection {
 
 /**
  * An App's App header, inside the frame below the Shell header: the App's
- * `label` as the page's only `h1`, then its Sections, in a `nav` labelled
- * "Sections" shown only for more than one, and on the right at most one
- * `action` (a primary button). A full-width 1px line closes it, which the
- * current Section's underline sits on. It doesn't stick.
+ * `label` as the page's only `h1`, beside it at most one `action` (a primary
+ * button), then its Sections, in a `nav` labelled "Sections" shown only for
+ * more than one. A full-width 1px line closes it, which the current
+ * Section's underline sits on. It doesn't stick.
  *
- * From `md`, the heading takes a list column's width (`md:w-80`), so the
- * Sections start directly above an App's second column.
+ * From `md`, the heading and action take a list column's width and padding
+ * (`md:w-80`, `md:pr-6`), the action pushed to its right, so the action's
+ * right edge sits above a list column's search box's and the Sections start
+ * directly above an App's second column. Nothing sits at the far right. A
+ * long label wraps rather than pushing into the action.
  *
  * The heading takes the status page heading's type and inset
  * (`status-page.ts`), so it sits where the App's loading and error pages put
@@ -54,18 +57,21 @@ export function AppHeader({
       style={{ paddingInline: statusHeadingInset }}
     >
       <div
-        className={cn("min-w-0 flex-1 md:flex-none", nav && "md:w-80")}
+        className="flex min-w-0 flex-1 items-center justify-between gap-4 md:w-80 md:flex-none md:pr-6"
         style={{
           paddingTop: statusHeadingInset,
           paddingBottom: statusHeadingEnd,
         }}
       >
-        <h1 style={statusHeadingType}>{label}</h1>
+        <h1 className="min-w-0 break-words" style={statusHeadingType}>
+          {label}
+        </h1>
+        {action && <div className="flex shrink-0">{action}</div>}
       </div>
       {nav && (
         <nav
           aria-label="Sections"
-          className="order-last -mb-px flex basis-full gap-6 self-stretch overflow-x-auto md:order-none md:basis-auto"
+          className="-mb-px flex basis-full gap-6 self-stretch overflow-x-auto md:basis-auto"
         >
           {sections.map((section) => (
             <React.Fragment key={section.label}>
@@ -84,7 +90,6 @@ export function AppHeader({
           ))}
         </nav>
       )}
-      {action && <div className="flex shrink-0 md:ml-auto">{action}</div>}
     </header>
   );
 }
