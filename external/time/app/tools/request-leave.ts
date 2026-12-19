@@ -1,6 +1,13 @@
 import { createHash } from "node:crypto";
 
-import { defineTool, note, outOfDate, refuse, ToolRefusal } from "@poc/tools";
+import {
+  defineTool,
+  note,
+  outOfDate,
+  recordId,
+  refuse,
+  ToolRefusal,
+} from "@poc/tools";
 import { z } from "zod";
 
 import type { Adding, NewTimeOff } from "../data/own-time-off.server.ts";
@@ -26,7 +33,6 @@ import { readWorkerYear } from "../lib/worker-year.server.ts";
 import type { TimeToolContext } from "./context.server.ts";
 import { myTimeOffLink } from "./my-time-off-link.ts";
 import { noWorkerOfTheirOwn, ownWorkerOf } from "./own-worker.ts";
-import { recordId } from "./record-id.ts";
 
 /** The Tool's name within Time, which its keys are stored under. */
 const name = "request_leave";

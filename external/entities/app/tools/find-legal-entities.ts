@@ -1,4 +1,11 @@
-import { defineTool, listSize, note, notFound, refuse } from "@poc/tools";
+import {
+  defineTool,
+  listSize,
+  note,
+  notFound,
+  recordId,
+  refuse,
+} from "@poc/tools";
 import { isCountry } from "@poc/ui/lib/countries";
 import { z } from "zod";
 
@@ -8,7 +15,6 @@ import {
   legalEntityFields,
   legalEntityFieldsOf,
 } from "./legal-entity-fields.ts";
-import { recordId } from "./record-id.ts";
 
 /** What a result with no Account filter says it covers, by whose it is. */
 const coverage = {

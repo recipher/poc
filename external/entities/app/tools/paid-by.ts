@@ -1,5 +1,5 @@
 import type { Viewable } from "@poc/fga";
-import { notFound, refuse, type ToolRefusal } from "@poc/tools";
+import { notFound, recordId, refuse, type ToolRefusal } from "@poc/tools";
 import { z } from "zod";
 
 import {
@@ -8,7 +8,6 @@ import {
 } from "../data/legal-entity-access.server.ts";
 import type { PaidBy } from "../data/workers.server.ts";
 import type { EntitiesToolContext } from "./context.server.ts";
-import { recordId } from "./record-id.ts";
 
 /**
  * What `find_paid_workers` and `find_pay_dates` are asked by: exactly one

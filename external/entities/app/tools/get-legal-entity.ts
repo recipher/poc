@@ -1,4 +1,4 @@
-import { defineTool, listSize, notFound } from "@poc/tools";
+import { defineTool, listSize, notFound, recordId } from "@poc/tools";
 import { z } from "zod";
 
 import {
@@ -12,7 +12,6 @@ import {
   legalEntityFields,
   legalEntityFieldsOf,
 } from "./legal-entity-fields.ts";
-import { recordId } from "./record-id.ts";
 
 /**
  * One Legal Entity, as its page shows it to the User, with the Pay groups
