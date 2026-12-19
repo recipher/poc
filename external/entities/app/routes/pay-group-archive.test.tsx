@@ -186,7 +186,7 @@ describe("the Pay groups tab's actions", () => {
     ).toHaveAttribute("href", `/schedules/${monthly}`);
     expect(
       within(menu).getByRole("menuitem", { name: "Generate schedules" }),
-    ).toHaveAttribute("href", `/schedules/${monthly}/generate`);
+    ).toHaveAttribute("href", `/schedules/generate?payGroup=${monthly}`);
   });
 
   it("disables Archive on the last open Pay group, saying why", async () => {

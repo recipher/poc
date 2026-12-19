@@ -134,9 +134,14 @@ describe("/schedules/generate", () => {
     const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
     renderAt(`/schedules/${payGroupId}?q=payroll`, data);
 
-    fireEvent.click(
-      await within(await pane()).findByRole("link", { name: "Generate" }),
+    const generate = await within(await pane()).findByRole("link", {
+      name: "Generate",
+    });
+    expect(generate).toHaveAttribute(
+      "href",
+      `/schedules/generate?payGroup=${payGroupId}&q=payroll`,
     );
+    fireEvent.click(generate);
 
     await form();
     expect(location()).toBe(

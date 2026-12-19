@@ -48,3 +48,27 @@ export const {
     };
   },
 });
+
+/**
+ * The Generate form's search, on the Pay group `payGroupId`: then `kept`,
+ * the list's search as `keepScheduleSearch` gives it, then the Cycle
+ * (none for the Regular cycle) and range to open on, where given.
+ */
+export function generateSearchFor(
+  payGroupId: string,
+  kept = "",
+  {
+    cycle,
+    from,
+    to,
+  }: { cycle?: string | null; from?: string; to?: string } = {},
+) {
+  const params = new URLSearchParams({ payGroup: payGroupId });
+  for (const [name, value] of new URLSearchParams(kept)) {
+    params.append(name, value);
+  }
+  if (cycle) params.set("cycle", cycle);
+  if (from) params.set("from", from);
+  if (to) params.set("to", to);
+  return `?${params}`;
+}

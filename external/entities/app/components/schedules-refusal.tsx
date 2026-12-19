@@ -1,7 +1,7 @@
 import { Button } from "@poc/ui/components/button";
 import { Link, useFetcher, useLocation, useParams } from "react-router";
 
-import { keepScheduleSearch } from "../lib/schedule-search";
+import { generateSearchFor, keepScheduleSearch } from "../lib/schedule-search";
 import type { Refused } from "../lib/schedules/refusals";
 import { offCycleTag, regularChip } from "../lib/schedules/timeline-entries";
 
@@ -27,10 +27,6 @@ export function Refusal({
     >
       {refusal}
       {generateAgain?.map(({ cycle, name, from, to }) => {
-        const again = new URLSearchParams(keepScheduleSearch(search));
-        if (cycle !== null) again.set("cycle", cycle);
-        again.set("from", from);
-        again.set("to", to);
         return (
           <Button
             key={cycle ?? regularChip}
@@ -39,7 +35,14 @@ export function Refusal({
             asChild
           >
             <Link
-              to={{ pathname: `${pathname}/generate`, search: `?${again}` }}
+              to={{
+                pathname: "/schedules/generate",
+                search: generateSearchFor(
+                  payGroupId!,
+                  keepScheduleSearch(search),
+                  { cycle, from, to },
+                ),
+              }}
             >
               {many ? `Generate again: ${name}` : "Generate again"}
             </Link>

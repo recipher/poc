@@ -318,7 +318,7 @@ describe("a cycle's actions menu", () => {
     expect(items[1]).toHaveAttribute("href", `/schedules/${payGroupId}`);
     expect(items[2]).toHaveAttribute(
       "href",
-      `/schedules/${payGroupId}/generate?cycle=${quarterly.cycleId}`,
+      `/schedules/generate?payGroup=${payGroupId}&cycle=${quarterly.cycleId}`,
     );
   });
 

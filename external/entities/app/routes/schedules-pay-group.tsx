@@ -14,7 +14,7 @@ import { entitiesDataContext } from "../data/legal-entities.server";
 import { isAdministrator } from "../lib/fga.server";
 import { requirePayGroupView } from "../lib/legal-entity-access.server";
 import { payDateStructureInWords, payGroupAnchor } from "../lib/pay-groups";
-import { useScheduleSearch } from "../lib/schedule-search";
+import { generateSearchFor, useScheduleSearch } from "../lib/schedule-search";
 
 import type { Route } from "./+types/schedules-pay-group";
 
@@ -107,7 +107,12 @@ export default function SchedulesPayGroup({
         actions={
           generates && (
             <Button size="sm" asChild>
-              <Link to={{ pathname: `${base}/generate`, search }}>
+              <Link
+                to={{
+                  pathname: "/schedules/generate",
+                  search: generateSearchFor(payGroup.id, search),
+                }}
+              >
                 <DocumentPlusIcon aria-hidden className="size-4" />
                 Generate
               </Link>
