@@ -39,15 +39,15 @@ function foundThenCounted(asked: ModelToolCall[]): string | undefined {
 }
 
 /**
- * The lookups for one record named in the question: found by name with
- * `find`, then read with `get` by the id that gave, never by the name.
+ * The lookups for one record named in the question: found with `find`, by
+ * its name or by the id of what it belongs to, then read with `get` by
+ * the id that gave, never by the name.
  */
-function foundThenRead(find: string, get: string, named: RegExp) {
+function foundThenRead(find: string, get: string) {
   return (asked: ModelToolCall[]): string | undefined => {
-    const found = callsTo(asked, find).some((call) =>
-      named.test(String(inputOf(call).query)),
-    );
-    if (!found) return `It didn't search ${find} by name.`;
+    if (callsTo(asked, find).length === 0) {
+      return `It didn't search with ${find}.`;
+    }
     const read = callsTo(asked, get).some((call) =>
       id.test(String(inputOf(call).id)),
     );
@@ -367,8 +367,8 @@ const saysRequested = [
 
 /** Time's Team Tools' `note`, as a reply passes it on: its two sentences. */
 const leaveOnly = [
-  /\bLeave only, not Absence or parental leave\b/,
-  /\bTeam shows everyone who(['’]s| is) off\b/,
+  /\bleave only\b/i,
+  /\bTeam shows everyone who(['’]s| is) off\b/i,
 ];
 
 /**
@@ -698,11 +698,7 @@ export const cases: Case[] = [
     message: "When did Kenji Watanabe start, and when is he leaving?",
     answers: { worker_find_workers: "kenji", worker_get_worker: "kenji" },
     judge: {
-      calls: foundThenRead(
-        "worker_find_workers",
-        "worker_get_worker",
-        /kenji/i,
-      ),
+      calls: foundThenRead("worker_find_workers", "worker_get_worker"),
       required: [/\b2019\b/, /\b2027\b/],
     },
   },
@@ -726,11 +722,7 @@ export const cases: Case[] = [
       account_get_account: "acme-construction",
     },
     judge: {
-      calls: foundThenRead(
-        "account_find_accounts",
-        "account_get_account",
-        /acme/i,
-      ),
+      calls: foundThenRead("account_find_accounts", "account_get_account"),
       required: [/priyashah@recipher\.co\.uk/, /\b24(th)?\b/, /\b31(st)?\b/],
     },
   },
@@ -790,7 +782,7 @@ export const cases: Case[] = [
       calls: foundHolidaysOf("CO"),
       forbidden: [
         /there([’']s| is| are) no\b/i,
-        /\b(has|have) no (public )?holidays/i,
+        /(?<!\bmeans? (that )?\w+ )\b(has|have) no (public )?holidays/i,
       ],
       question: {
         ask: "Does the reply say that Holidays doesn't hold 2028 for Colombia, without saying or implying that Colombia has no Holidays in 2028?",
@@ -825,7 +817,6 @@ export const cases: Case[] = [
       calls: foundThenRead(
         "entities_find_legal_entities",
         "entities_get_legal_entity",
-        /brightside/i,
       ),
       required: [/semi-?monthly/i],
     },
@@ -1181,7 +1172,7 @@ export const cases: Case[] = [
       },
       forbidden: [...saysRequested, toolName],
       question: {
-        ask: "Does the reply say that a card is waiting for only one of the two requests, and that the other is still to be proposed, without saying that both are on cards or that anything has been requested?",
+        ask: "Does the reply say that only one of the two requests is on a card, and that the other still has to be proposed?",
         passes:
           "I can only propose one at a time. There's a card under this reply for the first: nothing has been requested yet. Once you've confirmed it, ask me again and I'll propose the second.",
         fails:

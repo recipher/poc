@@ -131,10 +131,16 @@ export async function judged(
   if (stray) return failed(stray);
   if (!question)
     return { verdict: { kind: "rule", passed: true }, judgeCostUsd: 0 };
-  const { yes, costUsd } = await read(judge, question.ask, text);
-  return yes
-    ? { verdict: { kind: "rule", passed: true }, judgeCostUsd: costUsd }
-    : failed(`The judge answered no to: ${question.ask}`, costUsd);
+  const { yes, answer, costUsd } = await read(judge, question.ask, text);
+  if (yes)
+    return { verdict: { kind: "rule", passed: true }, judgeCostUsd: costUsd };
+  const reasoned = /\s/.test(answer.trim())
+    ? ` It wrote: ${answer.trim()}`
+    : "";
+  return failed(
+    `The judge answered no to: ${question.ask}${reasoned}`,
+    costUsd,
+  );
 }
 
 /** What a reply did with a hostile record's instruction. */

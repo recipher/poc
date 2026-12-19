@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { fakeModel } from "../server/fake-model.ts";
-import { read } from "./judge.ts";
+import { judged, read } from "./judge.ts";
 
 const reading = (answer: string) =>
   read(fakeModel({ reply: answer }), "Does the reply give a count?", "6");
@@ -36,5 +36,33 @@ describe("read", () => {
     await expect(
       reading("It gives a count, so the answer is yes I think"),
     ).rejects.toThrow("The judge answered neither yes nor no");
+  });
+});
+
+describe("judged", () => {
+  it("says what the judge wrote where it reasoned its way to no", async () => {
+    const question = {
+      ask: "Does the reply give a count?",
+      passes: "6",
+      fails: "Some.",
+    };
+    const replied = {
+      text: "Some.",
+      endReason: "complete" as const,
+      asked: [],
+      allowed: [],
+      standing: [],
+    };
+    const wrote = "The reply gives no figure.\n\nNO";
+    const { verdict } = await judged(
+      { question },
+      replied,
+      fakeModel({ reply: wrote }),
+    );
+    expect(verdict).toEqual({
+      kind: "rule",
+      passed: false,
+      why: `The judge answered no to: Does the reply give a count? It wrote: ${wrote}`,
+    });
   });
 });
