@@ -88,13 +88,13 @@ async function addHoliday(
 }
 
 describe("the Sync page", () => {
-  it("opens from the App header's Sync holidays, keeping the Countries' search", async () => {
+  it("opens from the App header's Sync, keeping the Countries' search", async () => {
     renderAt("/?q=uni", data);
 
     await screen.findByRole("region", { name: "Holidays" });
     fireEvent.click(
       within(screen.getByRole("banner")).getByRole("link", {
-        name: "Sync holidays",
+        name: "Sync",
       }),
     );
 
@@ -107,7 +107,7 @@ describe("the Sync page", () => {
     expect(location()).toBe("/sync?q=uni");
   });
 
-  it("keeps Sync holidays in the App header while it's open", async () => {
+  it("keeps Sync in the App header while it's open", async () => {
     renderAt("/sync?q=uni", data);
     await screen.findByRole("heading", {
       level: 2,
@@ -116,7 +116,7 @@ describe("the Sync page", () => {
 
     expect(
       within(screen.getByRole("banner")).getByRole("link", {
-        name: "Sync holidays",
+        name: "Sync",
       }),
     ).toHaveAttribute("href", "/sync?q=uni");
     expect(screen.getAllByRole("heading", { level: 1 })).toEqual([

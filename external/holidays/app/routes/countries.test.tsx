@@ -98,12 +98,12 @@ describe("the App header", () => {
     ]);
   });
 
-  it("offers Sync holidays as its primary action, keeping the lists' search", async () => {
+  it("offers Sync as its primary action, keeping the lists' search", async () => {
     renderAt("/?q=uni");
     await screen.findByText("Page 1 of 1");
 
     const sync = within(screen.getByRole("banner")).getByRole("link", {
-      name: "Sync holidays",
+      name: "Sync",
     });
     expect(sync).toHaveAttribute("href", "/sync?q=uni");
     expect(sync).toHaveAttribute("data-variant", "default");
