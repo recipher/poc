@@ -1,5 +1,5 @@
 /**
- * The Entitlements tab's Carry-overs view (ADR 0073): a row per Worker and
+ * The Entitlements Section's Carry-overs view (ADR 0073): a row per Worker and
  * Type with a Carry-over into the Leave year they're in, the filters that
  * narrow them, and the Leave years ending in the next three months, as
  * the Policy stands. Pure and client-safe.

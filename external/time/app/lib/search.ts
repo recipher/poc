@@ -109,14 +109,14 @@ export function keepTeamSearch(search: string) {
   return searchOf(kept);
 }
 
-/** How many Adjustments the Entitlements tab lists at first, and more each time. */
+/** How many Adjustments the Entitlements Section lists at first, and more each time. */
 export const adjustmentsShown = 20;
 
-/** The Entitlements tab's two views, under one Worker search. */
+/** The Entitlements Section's two views, under one Worker search. */
 export type EntitlementsView = "entitlements" | "carry-overs";
 
 /**
- * What the Entitlements tab shows: page `page` of the Workers matching
+ * What the Entitlements Section shows: page `page` of the Workers matching
  * `query`, the Worker chosen, if any, and how many Adjustments it lists;
  * or, in the Carry-overs `view`, the Carry-overs of every Worker matching
  * `query`, narrowed by `filter`, if any.
@@ -130,7 +130,7 @@ export interface EntitlementsSearch {
   filter?: CarryOverFilter;
 }
 
-/** The Entitlements tab's search in a URL's search string. */
+/** The Entitlements Section's search in a URL's search string. */
 export function entitlementsSearchOf(search: string): EntitlementsSearch {
   const params = new URLSearchParams(search);
   const shown = Number(params.get("adjustments"));
@@ -149,7 +149,7 @@ export function entitlementsSearchOf(search: string): EntitlementsSearch {
 }
 
 /**
- * The Entitlements tab's search: `?q=…`, `page=N` after the first,
+ * The Entitlements Section's search: `?q=…`, `page=N` after the first,
  * `worker=<id>` for the Worker chosen and `adjustments=N` for more than
  * the first Adjustments; `view=carry-overs` for the Carry-overs view, and
  * `filter=<key>` for a filter of it.

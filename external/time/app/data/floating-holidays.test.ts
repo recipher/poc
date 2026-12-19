@@ -76,7 +76,7 @@ beforeAll(async () => {
   if (!set.ok) throw new Error("Floating was refused");
 });
 
-/** The Entitlements tab's row for `name`. */
+/** The Entitlements Section's row for `name`. */
 async function entitlementsRow(name: string) {
   const page = await entitlementsPageData(
     entitlements,
@@ -100,7 +100,7 @@ async function balances2026(workerId: string) {
 }
 
 describe("Floating Holidays", () => {
-  it("join the named Type's Entitlement on the Entitlements tab, by the Worker's Country and Region", async () => {
+  it("join the named Type's Entitlement in the Entitlements Section, by the Worker's Country and Region", async () => {
     // England's 8 Holidays on a weekday in 2026, Scotland's 10.
     const england = await entitlementsRow("Oliver Bennett");
     expect(

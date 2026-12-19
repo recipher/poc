@@ -33,7 +33,7 @@ import type {
 } from "./entitlements.server.ts";
 import type { PoliciesData } from "./policies-data.ts";
 
-/** A Worker's row in the Entitlements tab. */
+/** A Worker's row in the Entitlements Section. */
 export interface EntitlementsRow extends WorkerEntitlements {
   id: string;
   name: string;
@@ -52,7 +52,7 @@ export type CalendarInputOf = (
   years: readonly number[],
 ) => Promise<WorkingCalendarInput | undefined>;
 
-/** What the Entitlements tab shows. */
+/** What the Entitlements Section shows. */
 export interface EntitlementsPageData {
   /** The Types that count for any Worker shown, in the Types' order. */
   types: Pick<Type, "id" | "name">[];
@@ -232,7 +232,7 @@ export async function carryOversViewData(
 }
 
 /**
- * What the Entitlements tab shows for `search` on `today`: page `page` of
+ * What the Entitlements Section shows for `search` on `today`: page `page` of
  * the Workers in use matching it, each with their Entitlements in the
  * Leave year they're in and the next, Carry-overs and their Lapses
  * included, with the Histories of the Carry-overs into it, and the newest
