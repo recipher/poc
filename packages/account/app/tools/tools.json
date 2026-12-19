@@ -38,6 +38,7 @@
         }
       },
       "kind": "reads",
+      "carriesHolidays": false,
       "holidays": false
     },
     {
@@ -64,6 +65,7 @@
         ]
       },
       "kind": "reads",
+      "carriesHolidays": true,
       "holidays": true
     }
   ]

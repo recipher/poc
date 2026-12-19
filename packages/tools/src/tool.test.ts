@@ -6,6 +6,7 @@ import {
   defineTool,
   DoFailed,
   invalidInput,
+  listedTool,
   listTools,
   notFound,
   note,
@@ -103,6 +104,25 @@ beforeEach(() => {
 });
 
 describe("listing an App's Tools", () => {
+  it.each([
+    [{ holidays: true }, true],
+    [{ carriesHolidays: true }, true],
+    [{ holidays: true, carriesHolidays: false }, true],
+    [{ holidays: false, carriesHolidays: true }, true],
+    [{}, false],
+  ] as const)("reads the Holidays mark from %j", (flags, carriesHolidays) => {
+    const listing = {
+      name: "get_book",
+      description: "A book",
+      input: { type: "object" },
+    };
+    expect(listedTool.parse({ ...listing, ...flags })).toEqual({
+      ...listing,
+      kind: "acts",
+      carriesHolidays,
+    });
+  });
+
   it("gives each Tool's name, description, input as JSON Schema, whether it reads or acts, and whether it carries Holidays' data", () => {
     expect(listTools(tools)).toEqual({
       tools: [
@@ -110,6 +130,7 @@ describe("listing an App's Tools", () => {
           name: "find_books",
           description: "Searches books by title.",
           kind: "reads",
+          carriesHolidays: false,
           holidays: false,
           input: expect.objectContaining({
             type: "object",
@@ -121,6 +142,7 @@ describe("listing an App's Tools", () => {
         expect.objectContaining({
           name: "get_book",
           kind: "reads",
+          carriesHolidays: true,
           holidays: true,
           input: expect.objectContaining({ required: ["id"] }),
         }),

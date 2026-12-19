@@ -97,7 +97,7 @@ describe("find_holidays", () => {
     const listed = await holidaysToolsAs(db).list();
     expect(listed).toMatchObject({
       status: 200,
-      tools: [{ name: "find_holidays", holidays: true }],
+      tools: [{ name: "find_holidays", carriesHolidays: true }],
     });
   });
 

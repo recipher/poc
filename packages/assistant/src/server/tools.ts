@@ -27,7 +27,7 @@ export interface OfferedTool extends ModelTool {
   app: string;
   tool: string;
   /** Whether its results carry Holidays' data. */
-  holidays: boolean;
+  carriesHolidays: boolean;
   /**
    * Whether it acts: a reply only ever asks its App to propose. A Tool
    * that doesn't say it reads acts.
@@ -87,7 +87,13 @@ function offered(
       log(`The Assistant dropped a malformed Tool of ${app}'s.`);
       continue;
     }
-    const { name: tool, description, input, kind, holidays } = parsed.data;
+    const {
+      name: tool,
+      description,
+      input,
+      kind,
+      carriesHolidays,
+    } = parsed.data;
     const name = offeredName(app, tool);
     if (name.length > toolNameLimit) {
       log(
@@ -111,7 +117,7 @@ function offered(
       name,
       description,
       input,
-      holidays,
+      carriesHolidays,
       acts: kind === "acts",
     });
   }

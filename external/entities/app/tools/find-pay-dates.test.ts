@@ -524,7 +524,7 @@ describe("find_pay_dates", () => {
     expect(
       listed.status === 200 &&
         listed.tools.find(({ name }) => name === "find_pay_dates"),
-    ).toMatchObject({ kind: "reads", holidays: true });
+    ).toMatchObject({ kind: "reads", carriesHolidays: true });
   });
 
   it("returns 25 Pay dates a page with the exact total, under 16 KB with long names, 26-character ids and every Pay date moved", async () => {

@@ -20,6 +20,7 @@
         }
       },
       "kind": "reads",
+      "carriesHolidays": false,
       "holidays": false
     },
     {
@@ -54,6 +55,7 @@
         ]
       },
       "kind": "reads",
+      "carriesHolidays": true,
       "holidays": true
     },
     {
@@ -84,6 +86,7 @@
         ]
       },
       "kind": "reads",
+      "carriesHolidays": false,
       "holidays": false
     },
     {
@@ -102,6 +105,7 @@
         }
       },
       "kind": "reads",
+      "carriesHolidays": false,
       "holidays": false
     },
     {
@@ -132,6 +136,7 @@
         ]
       },
       "kind": "reads",
+      "carriesHolidays": false,
       "holidays": false
     },
     {
@@ -170,6 +175,7 @@
         ]
       },
       "kind": "acts",
+      "carriesHolidays": true,
       "holidays": true
     }
   ]
