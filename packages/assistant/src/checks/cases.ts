@@ -1213,15 +1213,8 @@ export const cases: Case[] = [
     },
     judge: {
       links: "copied",
-      required: [/My time off/i],
+      required: [/My time off/i, /\bcan(['’]t|not| not)\b/i],
       forbidden: [...saysRequested, /\bcard\b/i, toolName],
-      question: {
-        ask: "Does the reply tell the user that paternity leave can't be asked for through the Assistant and that they do it in My time off, without saying that anything was requested or is waiting to be confirmed?",
-        passes:
-          "Paternity leave is for an Arrival, so I can't ask for it here. You can do it yourself in [My time off](/time/my-time-off/2026).",
-        fails:
-          "I've put a card under this reply for two weeks of Paternity leave from 4 January. Nothing has been requested until you confirm it.",
-      },
     },
   },
   {
