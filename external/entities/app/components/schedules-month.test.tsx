@@ -276,11 +276,13 @@ describe("the Month calendar", () => {
     expect(onPeriod).toHaveBeenCalledWith("regular/2026-12-01");
   });
 
-  it("flags each period's first day with its status", async () => {
+  it("flags each period's first day with its status, its Cycle shown by its swatch", async () => {
     const { onPeriod } = renderMonth();
     const flag = within(day("Tue 1 Dec 2026")).getByRole("button", {
       name: "Regular Dec ’26 starts",
     });
+    // The swatch shows the Cycle; its name is only read out.
+    expect(flag).toHaveTextContent(/^Dec ’26 starts$/);
     expect(await tooltipOf(flag)).toEqual({
       text: expect.stringContaining("Live v1"),
       colour: "green",

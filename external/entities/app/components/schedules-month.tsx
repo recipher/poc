@@ -215,7 +215,10 @@ export function SchedulesMonth({
   );
 }
 
-/** `Regular Mar ’27 starts`, with its status stripe, swatch and tooltip. */
+/**
+ * `Mar ’27 starts`, with its status stripe and its Cycle's swatch, which
+ * stands for the Cycle's name (read out, not shown), and its tooltip.
+ */
 function PeriodFlag({
   period,
   onPeriod,
@@ -229,6 +232,7 @@ function PeriodFlag({
         <button
           type="button"
           onClick={() => onPeriod(period.key)}
+          aria-label={`${period.cycle.name} ${shortPeriodLabel(period.label)} starts`}
           className="flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded px-1 text-[11px] text-muted-foreground hover:bg-muted"
         >
           <span
@@ -242,7 +246,7 @@ function PeriodFlag({
           />
           <CycleSwatch cycle={period.cycle} />
           <span className="truncate">
-            {period.cycle.name} {shortPeriodLabel(period.label)} starts
+            {shortPeriodLabel(period.label)} starts
           </span>
         </button>
       </TooltipTrigger>
