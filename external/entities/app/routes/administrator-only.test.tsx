@@ -282,7 +282,7 @@ describe("the controls", () => {
     return { ...added, generationId: generated.value.id };
   }
 
-  /** The sections strip's links, by name. */
+  /** The Sections's links, by name. */
   async function sections() {
     const strip = await screen.findByRole("navigation", { name: "Sections" });
     return within(strip)
@@ -308,11 +308,13 @@ describe("the controls", () => {
     expect(await sections()).toEqual(["Legal Entities", "Schedules"]);
   });
 
-  it("hide Add from the Legal Entities list from a User who isn't an Administrator", async () => {
+  it("hide Add legal entity from a User who isn't an Administrator", async () => {
     renderAt("/entities", data, { grants: payrollManager });
 
     await screen.findByRole("list", { name: "Legal Entities" });
-    expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Add legal entity" }),
+    ).not.toBeInTheDocument();
   });
 
   it("hide Edit, Archive, the Pay groups' actions, Add pay group and History on a Legal Entity from a User who isn't an Administrator", async () => {

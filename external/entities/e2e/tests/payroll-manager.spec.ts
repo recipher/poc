@@ -21,14 +21,16 @@ test("a Payroll manager sees only their Account's Legal Entities, read-only", as
   await open(page, `${entitiesUrl}/entities`);
 
   const strip = page.getByRole("navigation", { name: "Sections" });
-  await expect(strip.getByRole("listitem")).toHaveText([
+  await expect(strip.getByRole("link")).toHaveText([
     "Legal Entities",
     "Schedules",
   ]);
   const list = page.getByRole("region", { name: "Legal Entities" });
   const rows = list.getByRole("list", { name: "Legal Entities" });
   await expect(rows.locator("[data-legal-name]")).toHaveText(acmes);
-  await expect(list.getByRole("link", { name: "Add" })).toHaveCount(0);
+  await expect(
+    page.getByRole("link", { name: "Add legal entity" }),
+  ).toHaveCount(0);
 
   // Its page, with nothing to change and no link to our internal records.
   await rows

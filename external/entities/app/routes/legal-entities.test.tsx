@@ -140,11 +140,12 @@ describe("/entities", () => {
     expect(await screen.findByText("Select a legal entity")).toBeVisible();
   });
 
-  it("has Add beside the heading", async () => {
+  it("has Add legal entity in the App header", async () => {
     renderAt("/entities", data);
 
+    await list();
     expect(
-      within(await list()).getByRole("link", { name: "Add" }),
+      screen.getByRole("link", { name: "Add legal entity" }),
     ).toHaveAttribute("href", "/entities/new");
   });
 
@@ -531,15 +532,15 @@ describe("/entities/:id", () => {
   });
 });
 
-describe("the sections strip", () => {
+describe("the Sections", () => {
   it("reads Legal Entities · Payroll Providers · Milestones · Schedules · Settings", async () => {
     renderAt("/entities", data);
 
     const strip = await screen.findByRole("navigation", { name: "Sections" });
     expect(
       within(strip)
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
+        .getAllByRole("link")
+        .map((link) => link.textContent),
     ).toEqual([
       "Legal Entities",
       "Payroll Providers",

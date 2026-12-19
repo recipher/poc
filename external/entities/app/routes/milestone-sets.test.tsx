@@ -655,7 +655,7 @@ describe("/milestones/:id/changes", () => {
   });
 });
 
-describe("the sections strip", () => {
+describe("the Sections", () => {
   /** The strip, once it shows. */
   const strip = () => screen.findByRole("navigation", { name: "Sections" });
 
