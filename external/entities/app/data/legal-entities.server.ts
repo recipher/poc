@@ -457,7 +457,7 @@ export interface EntitiesData
   findPayGroupStructure(payGroupId: string): Promise<PayGroupStructure>;
   /**
    * Archives the Legal Entity `legalEntityId`'s Pay group `payGroupId`, by
-   * the User: it stays on the Pay groups tab, last. It, its Archived
+   * the User: the Pay groups tab shows it, last, under Show archived. It, its Archived
    * Change and its `Pay group archived` Event commit together. Archiving an
    * Archived one writes and announces nothing. Refused if none of the Legal
    * Entity's other Pay groups would be left open: the Legal Entity's row is

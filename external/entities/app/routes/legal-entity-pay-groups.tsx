@@ -2,7 +2,8 @@ import { InformationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
-import { data, Link, redirect } from "react-router";
+import { useState } from "react";
+import { data, Link, redirect, useLocation } from "react-router";
 
 import {
   isAdministrator,
@@ -11,6 +12,7 @@ import {
 import { requireLegalEntityView } from "../lib/legal-entity-access.server";
 import { OptionalLink } from "../components/optional-link";
 import { PayGroupActions } from "../components/pay-group-actions";
+import { ShowArchived } from "../components/show-archived";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { payGroupAnchor, payDateStructureInWords } from "../lib/pay-groups";
 import { legalEntityPageOf, useListSearch } from "../lib/search";
@@ -197,10 +199,12 @@ export async function clientAction({
  * follows its Legal Entity's (ADR 0050), its Milestone set, "Default" or
  * the name of the one it names, linking to the page of the set it uses,
  * and "n supplementary cycles", should it have any, linking to it on the
- * Supplementary cycles tab, open ones first, then Archived ones with their badge, each with an
- * actions menu, Edit, then Archive, or Restore once Archived, with one Add
- * pay group below them, unless they can't be changed. Archive is
- * disabled on the last open one. Each row's id is what the header's links
+ * Supplementary cycles tab, open ones first, then, with Show archived,
+ * Archived ones with their badge, each with an actions menu, Edit, then
+ * Archive, or Restore once Archived, with one Add pay group below them,
+ * unless they can't be changed, and the Show archived switch, off at
+ * first, unless the link that opened the tab goes to an Archived one.
+ * Archive is disabled on the last open one. Each row's id is what links
  * to it go to. A Legal Entity with none, which a server a deploy behind
  * can still add, says so, linking to Add pay group if they can be.
  */
@@ -212,6 +216,13 @@ export default function LegalEntityPayGroups({
   const search = useListSearch();
   const base = `/entities/${params.id}/pay-groups`;
   const addTo = { pathname: `${base}/new`, search };
+  const { hash } = useLocation();
+  const [archived, setArchived] = useState(() =>
+    payGroups.some(
+      (payGroup) =>
+        payGroup.archived && hash === `#${payGroupAnchor(payGroup.id)}`,
+    ),
+  );
   useLeaveUnsaved();
 
   if (payGroups.length === 0) {
@@ -237,93 +248,98 @@ export default function LegalEntityPayGroups({
   return (
     <div className="flex flex-col gap-3">
       <ul aria-label="Pay groups" className="flex flex-col divide-y">
-        {payGroups.map((payGroup) => (
-          <li
-            key={payGroup.id}
-            id={payGroupAnchor(payGroup.id)}
-            className="flex items-center justify-between gap-3 py-3"
-          >
-            <span className="flex min-w-0 flex-col">
-              <span data-pay-group-name className="font-medium">
-                {payGroup.name}
-              </span>
-              <span
-                data-pay-date-structure
-                className="text-sm text-muted-foreground"
-              >
-                {payDateStructureInWords(payGroup)}
-              </span>
-              {payGroup.ownPayrollProvider !== null && (
+        {payGroups
+          .filter((payGroup) => archived || !payGroup.archived)
+          .map((payGroup) => (
+            <li
+              key={payGroup.id}
+              id={payGroupAnchor(payGroup.id)}
+              className="flex items-center justify-between gap-3 py-3"
+            >
+              <span className="flex min-w-0 flex-col">
+                <span data-pay-group-name className="font-medium">
+                  {payGroup.name}
+                </span>
                 <span
-                  data-pay-group-payroll-provider
+                  data-pay-date-structure
                   className="text-sm text-muted-foreground"
                 >
-                  Provider: {payGroup.ownPayrollProvider}
+                  {payDateStructureInWords(payGroup)}
                 </span>
-              )}
-              <span
-                data-pay-group-milestone-set
-                className="text-sm text-muted-foreground"
-              >
-                Milestone set:{" "}
-                {payGroup.ownMilestoneSet === null ? (
-                  <OptionalLink
-                    to={`/milestones/${payGroup.defaultMilestoneSetId}`}
-                    linked={
-                      payGroup.defaultMilestoneSetId !== null && administrator
-                    }
+                {payGroup.ownPayrollProvider !== null && (
+                  <span
+                    data-pay-group-payroll-provider
+                    className="text-sm text-muted-foreground"
                   >
-                    Default
-                  </OptionalLink>
-                ) : (
-                  <>
+                    Provider: {payGroup.ownPayrollProvider}
+                  </span>
+                )}
+                <span
+                  data-pay-group-milestone-set
+                  className="text-sm text-muted-foreground"
+                >
+                  Milestone set:{" "}
+                  {payGroup.ownMilestoneSet === null ? (
                     <OptionalLink
-                      to={`/milestones/${payGroup.ownMilestoneSet.id}`}
-                      linked={administrator}
+                      to={`/milestones/${payGroup.defaultMilestoneSetId}`}
+                      linked={
+                        payGroup.defaultMilestoneSetId !== null && administrator
+                      }
                     >
-                      {payGroup.ownMilestoneSet.name}
+                      Default
                     </OptionalLink>
-                    {payGroup.ownMilestoneSet.archived && " (archived)"}
-                  </>
+                  ) : (
+                    <>
+                      <OptionalLink
+                        to={`/milestones/${payGroup.ownMilestoneSet.id}`}
+                        linked={administrator}
+                      >
+                        {payGroup.ownMilestoneSet.name}
+                      </OptionalLink>
+                      {payGroup.ownMilestoneSet.archived && " (archived)"}
+                    </>
+                  )}
+                </span>
+                {payGroup.supplementaryCycles > 0 && (
+                  <Link
+                    data-pay-group-supplementary-cycles
+                    to={{
+                      pathname: supplementaryCyclesTabOf(params.id),
+                      search,
+                      hash: cyclesOfPayGroupAnchor(payGroup.id),
+                    }}
+                    className="self-start text-sm text-muted-foreground underline"
+                  >
+                    {supplementaryCyclesInWords(payGroup.supplementaryCycles)}
+                  </Link>
                 )}
               </span>
-              {payGroup.supplementaryCycles > 0 && (
-                <Link
-                  data-pay-group-supplementary-cycles
-                  to={{
-                    pathname: supplementaryCyclesTabOf(params.id),
-                    search,
-                    hash: cyclesOfPayGroupAnchor(payGroup.id),
-                  }}
-                  className="self-start text-sm text-muted-foreground underline"
-                >
-                  {supplementaryCyclesInWords(payGroup.supplementaryCycles)}
-                </Link>
-              )}
-            </span>
-            <span className="flex shrink-0 items-center gap-1">
-              {payGroup.archived && <ArchivedBadge />}
-              {editable && (
-                <PayGroupActions
-                  payGroup={payGroup}
-                  editTo={{ pathname: `${base}/${payGroup.id}/edit`, search }}
-                  last={open === 1}
-                  drafts={payGroup.drafts.drafts}
-                  cycles={payGroup.drafts.cycles}
-                />
-              )}
-            </span>
-          </li>
-        ))}
+              <span className="flex shrink-0 items-center gap-1">
+                {payGroup.archived && <ArchivedBadge />}
+                {editable && (
+                  <PayGroupActions
+                    payGroup={payGroup}
+                    editTo={{ pathname: `${base}/${payGroup.id}/edit`, search }}
+                    last={open === 1}
+                    drafts={payGroup.drafts.drafts}
+                    cycles={payGroup.drafts.cycles}
+                  />
+                )}
+              </span>
+            </li>
+          ))}
       </ul>
-      {editable && (
-        <Button variant="outline" size="sm" className="self-start" asChild>
-          <Link to={addTo}>
-            <PlusIcon aria-hidden className="size-4" />
-            Add pay group
-          </Link>
-        </Button>
-      )}
+      <div className="flex items-center justify-between gap-3">
+        {editable && (
+          <Button variant="outline" size="sm" asChild>
+            <Link to={addTo}>
+              <PlusIcon aria-hidden className="size-4" />
+              Add pay group
+            </Link>
+          </Button>
+        )}
+        <ShowArchived checked={archived} onCheckedChange={setArchived} />
+      </div>
     </div>
   );
 }

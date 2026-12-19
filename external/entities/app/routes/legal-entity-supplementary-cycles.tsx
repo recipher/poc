@@ -1,9 +1,8 @@
 import { PlusIcon } from "@heroicons/react/16/solid";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Button } from "@poc/ui/components/button";
-import { Switch } from "@poc/ui/components/switch";
 import { useState } from "react";
-import { data, Link, redirect } from "react-router";
+import { data, Link, redirect, useLocation } from "react-router";
 
 import {
   isAdministrator,
@@ -11,6 +10,7 @@ import {
 } from "../lib/fga.server";
 import { requireLegalEntityView } from "../lib/legal-entity-access.server";
 import { OptionalLink } from "../components/optional-link";
+import { ShowArchived } from "../components/show-archived";
 import { SupplementaryCycleActions } from "../components/supplementary-cycle-actions";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { payDateStructureInWords } from "../lib/pay-groups";
@@ -152,16 +152,16 @@ export async function clientAction({
 }
 
 /**
- * The Legal Entity's Supplementary cycles tab, after Pay groups: a Show
- * archived switch, off at first, then each Pay group, open ones first,
- * then Archived ones with their badge, its open Supplementary cycles under
- * it, and with Show archived its Archived ones too, with their badge, each
- * with its name, its Pay frequency (with its Period start) and Pay date
- * rule in words, and its Milestone set, linking to the set's page for an
- * Administrator; and, should they be editable, Add supplementary cycle on
- * each open Pay group, and Edit on each of its open cycles, and each of
- * its cycles' actions. Each Pay group's
- * and cycle's id is what links to them go to.
+ * The Legal Entity's Supplementary cycles tab, after Pay groups: each Pay
+ * group, open ones first, then Archived ones with their badge, its open
+ * Supplementary cycles under it, and with Show archived its Archived ones
+ * too, with their badge, each with its name, its Pay frequency (with its
+ * Period start) and Pay date rule in words, and its Milestone set, linking
+ * to the set's page for an Administrator; and, should they be editable,
+ * Add supplementary cycle on each open Pay group, and each of its cycles'
+ * actions menu. A Show archived switch below them is off at first, unless
+ * the link that opened the tab goes to an Archived cycle. Each Pay
+ * group's and cycle's id is what links to them go to.
  */
 export default function LegalEntitySupplementaryCycles({
   loaderData,
@@ -169,14 +169,18 @@ export default function LegalEntitySupplementaryCycles({
 }: Route.ComponentProps) {
   const { editable, administrator, payGroups } = loaderData;
   const search = useListSearch();
-  const [archived, setArchived] = useState(false);
+  const { hash } = useLocation();
+  const [archived, setArchived] = useState(() =>
+    payGroups.some(({ cycles }) =>
+      cycles.some(
+        (cycle) =>
+          cycle.archived && hash === `#${supplementaryCycleAnchor(cycle.id)}`,
+      ),
+    ),
+  );
   useLeaveUnsaved();
   return (
     <div className="flex flex-col gap-4">
-      <label className="flex items-center gap-2 self-end text-xs text-muted-foreground">
-        <Switch checked={archived} onCheckedChange={setArchived} />
-        Show archived
-      </label>
       <ul aria-label="Supplementary cycles" className="flex flex-col gap-6">
         {payGroups.map((payGroup) => (
           <li
@@ -184,7 +188,7 @@ export default function LegalEntitySupplementaryCycles({
             id={cyclesOfPayGroupAnchor(payGroup.id)}
             className="flex flex-col gap-2"
           >
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 border-b pb-2">
               <h3 className="font-medium">{payGroup.name}</h3>
               {payGroup.archived && <ArchivedBadge />}
             </div>
@@ -194,7 +198,7 @@ export default function LegalEntitySupplementaryCycles({
                 No supplementary cycle yet.
               </p>
             ) : (
-              <ul className="flex flex-col divide-y rounded-md border">
+              <ul className="flex flex-col divide-y">
                 {payGroup.cycles
                   .filter((cycle) => archived || !cycle.archived)
                   .map((cycle) => (
@@ -202,7 +206,7 @@ export default function LegalEntitySupplementaryCycles({
                       key={cycle.id}
                       id={supplementaryCycleAnchor(cycle.id)}
                       data-cycle
-                      className="flex items-start gap-2 px-3 py-2"
+                      className="flex items-start gap-2 py-2"
                     >
                       <div className="flex min-w-0 flex-1 flex-col">
                         <span data-line className="font-medium">
@@ -236,25 +240,16 @@ export default function LegalEntitySupplementaryCycles({
                       </div>
                       <span className="flex shrink-0 items-center gap-1">
                         {cycle.archived && <ArchivedBadge />}
-                        {editable && !payGroup.archived && !cycle.archived && (
-                          <Button variant="ghost" size="sm" asChild>
-                            <Link
-                              to={{
-                                pathname: supplementaryCycleEditOf(params.id, {
-                                  payGroupId: payGroup.id,
-                                  id: cycle.id,
-                                }),
-                                search,
-                              }}
-                              aria-label={`Edit ${cycle.name}`}
-                            >
-                              Edit
-                            </Link>
-                          </Button>
-                        )}
                         {editable && !payGroup.archived && (
                           <SupplementaryCycleActions
                             cycle={cycle}
+                            editTo={{
+                              pathname: supplementaryCycleEditOf(params.id, {
+                                payGroupId: payGroup.id,
+                                id: cycle.id,
+                              }),
+                              search,
+                            }}
                             drafts={cycle.drafts}
                           />
                         )}
@@ -284,6 +279,7 @@ export default function LegalEntitySupplementaryCycles({
           </li>
         ))}
       </ul>
+      <ShowArchived checked={archived} onCheckedChange={setArchived} />
     </div>
   );
 }

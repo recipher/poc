@@ -425,14 +425,22 @@ describe("/entities/:id/pay-groups/:payGroupId/supplementary-cycles/:cycleId/edi
     document.getElementById(field(label).getAttribute("aria-describedby")!)
       ?.textContent;
 
-  it("opens from the cycle's Edit, in place of the Legal Entity's page, filled in, keeping the list's search", async () => {
+  it("opens from the cycle's menu's Edit, in place of the Legal Entity's page, filled in, keeping the list's search", async () => {
     const ids = await withSchedules("GB", false);
     renderAt(
       `/entities/${ids.legalEntityId}/supplementary-cycles?q=payroll`,
       data,
     );
 
-    fireEvent.click(await screen.findByRole("link", { name: "Edit Bonus" }));
+    fireEvent.keyDown(
+      await screen.findByRole("button", { name: "Actions for Bonus" }),
+      { key: "Enter" },
+    );
+    fireEvent.click(
+      within(await screen.findByRole("menu")).getByRole("menuitem", {
+        name: "Edit",
+      }),
+    );
 
     expect(
       await screen.findByRole("heading", { name: "Edit Bonus" }),

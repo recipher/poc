@@ -104,6 +104,11 @@ async function listed() {
   );
 }
 
+/** Turns the Pay groups tab's Show archived on, once it shows. */
+async function showArchived() {
+  fireEvent.click(await screen.findByRole("switch", { name: "Show archived" }));
+}
+
 /** The header's Pay groups detail, by its label and value. */
 function headerPayGroups() {
   const header = within(screen.getByRole("article"))
@@ -153,6 +158,7 @@ describe("the Pay groups tab's actions", () => {
     await addPayGroup(id, "Weekly");
     await addPayGroup(id, "Old", true);
     renderAt(`/entities/${id}`, data);
+    await showArchived();
 
     for (const name of ["Monthly", "Weekly"]) {
       expect(await actions(name)).toEqual([
@@ -227,6 +233,7 @@ describe("archiving a Pay group", () => {
       rule: { kind: "days-after-end", days: 3 },
     });
     renderAt(`/entities/${id}?q=payroll`, data);
+    await showArchived();
     await row("Monthly");
     expect(headerPayGroups()).toBe("Pay groups: 2: Monthly, Weekly");
 
@@ -261,6 +268,7 @@ describe("archiving a Pay group", () => {
     await addPayGroup(id, "Monthly");
     const weekly = await addPayGroup(id, "Weekly");
     renderAt(`/entities/${id}`, data);
+    await showArchived();
     await row("Monthly");
     // Archived by someone else since the page loaded.
     await data.archivePayGroup(id, weekly);
@@ -309,6 +317,7 @@ describe("restoring a Pay group", () => {
     await addPayGroup(id, "Monthly");
     await addPayGroup(id, "Weekly", true);
     renderAt(`/entities/${id}?q=payroll`, data);
+    await showArchived();
     await row("Weekly");
     expect(headerPayGroups()).toBe(
       "Pay group: Monthly · paid on the last day of the period",
@@ -332,6 +341,7 @@ describe("restoring a Pay group", () => {
     await addPayGroup(id, "Monthly");
     await addPayGroup(id, "Weekly", true);
     renderAt(`/entities/${id}`, data);
+    await showArchived();
     await row("Weekly");
     // Archived by someone else since the page loaded.
     await data.archiveLegalEntity(id);
@@ -356,6 +366,7 @@ describe("restoring a Pay group", () => {
     await addPayGroup(id, "Monthly");
     await addPayGroup(id, "Weekly", true);
     renderAt(`/entities/${id}`, data, { server: serverError });
+    await showArchived();
 
     fireEvent.click(await action("Weekly", "Restore"));
 
@@ -373,6 +384,7 @@ describe("restoring a Legal Entity", () => {
     await addPayGroup(id, "Weekly");
     await addPayGroup(id, "Old", true);
     renderAt(`/entities/${id}`, data);
+    await showArchived();
     await row("Monthly");
 
     fireEvent.click(

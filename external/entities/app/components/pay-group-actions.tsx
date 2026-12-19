@@ -134,8 +134,8 @@ export function PayGroupActions({
           <DialogHeader>
             <DialogTitle>Archive {payGroup.name}?</DialogTitle>
             <DialogDescription>
-              It stays on the Pay groups tab, marked Archived. You can restore
-              it there.
+              It leaves the Pay groups tab, which shows it, marked Archived,
+              under Show archived. You can restore it there.
               {drafts > 0 &&
                 (cycles > 1
                   ? ` It discards ${drafts} draft schedules across ${cycles} cycles, which restoring won’t bring back.`

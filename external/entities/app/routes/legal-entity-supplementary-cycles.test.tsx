@@ -240,6 +240,87 @@ describe("Show archived", () => {
   });
 });
 
+describe("Show archived, below the list", () => {
+  it("comes after the Pay groups and their cycles", async () => {
+    const { legalEntityId } = await addWithCycles();
+    renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
+
+    await groups();
+    const list = screen.getByRole("list", { name: "Supplementary cycles" });
+    const toggle = screen.getByRole("switch", { name: "Show archived" });
+    expect(
+      list.compareDocumentPosition(toggle) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it("is on at first when the link that opened the tab goes to an Archived cycle", async () => {
+    const { legalEntityId, payGroupId } = await addWithCycles();
+    const old = await owner
+      .selectFrom("supplementaryCycles")
+      .select("id")
+      .where("payGroupId", "=", payGroupId)
+      .where("name", "=", "Old bonus")
+      .executeTakeFirstOrThrow();
+    renderAt(
+      `/entities/${legalEntityId}/supplementary-cycles#supplementary-cycle-${old.id}`,
+      data,
+    );
+
+    expect(await cycleRow("Old bonus")).toBeInTheDocument();
+    expect(screen.getByRole("switch", { name: "Show archived" })).toBeChecked();
+  });
+});
+
+/** The menu items of the cycle `name`'s actions, once it opens. */
+async function menuOf(name: string) {
+  fireEvent.keyDown(
+    within(await cycleRow(name)).getByRole("button", {
+      name: `Actions for ${name}`,
+    }),
+    { key: "Enter" },
+  );
+  return within(await screen.findByRole("menu")).getAllByRole("menuitem");
+}
+
+describe("a cycle's actions menu", () => {
+  it("holds Edit, View schedules and Generate schedules on an open cycle, then Archive, with no other button on the row", async () => {
+    const { legalEntityId, payGroupId, quarterly } = await addWithCycles();
+    renderAt(`/entities/${legalEntityId}/supplementary-cycles?q=acme`, data);
+
+    const row = await cycleRow("Quarterly bonus");
+    expect(within(row).getAllByRole("button")).toHaveLength(1);
+    expect(within(row).queryByRole("link", { name: /^Edit/ })).toBeNull();
+    const items = await menuOf("Quarterly bonus");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "Edit",
+      "View schedules",
+      "Generate schedules",
+      "Archive",
+    ]);
+    expect(items[0]).toHaveAttribute(
+      "href",
+      `/entities/${legalEntityId}/pay-groups/${payGroupId}/supplementary-cycles/${quarterly.cycleId}/edit?q=acme`,
+    );
+    expect(items[1]).toHaveAttribute("href", `/schedules/${payGroupId}`);
+    expect(items[2]).toHaveAttribute(
+      "href",
+      `/schedules/${payGroupId}/generate?cycle=${quarterly.cycleId}`,
+    );
+  });
+
+  it("holds View schedules, then Restore, on an Archived cycle", async () => {
+    const { legalEntityId } = await addWithCycles();
+    renderAt(`/entities/${legalEntityId}/supplementary-cycles`, data);
+    await showArchived();
+
+    const items = await menuOf("Old bonus");
+    expect(items.map((item) => item.textContent)).toEqual([
+      "View schedules",
+      "Restore",
+    ]);
+  });
+});
+
 describe("archiving and restoring a cycle", () => {
   beforeEach(() => {
     // Friday 11 December 2026, in Oct – Dec 2026.

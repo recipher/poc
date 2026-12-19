@@ -1,7 +1,10 @@
 import {
   ArchiveBoxIcon,
   ArrowUturnLeftIcon,
+  CalendarDaysIcon,
+  DocumentPlusIcon,
   EllipsisHorizontalIcon,
+  PencilIcon,
 } from "@heroicons/react/16/solid";
 import { Button } from "@poc/ui/components/button";
 import {
@@ -17,13 +20,17 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@poc/ui/components/dropdown-menu";
 import { useState } from "react";
-import { Form, useSubmit } from "react-router";
+import { Form, Link, useSubmit, type To } from "react-router";
 
 /**
- * A Supplementary cycle row's actions, in one "Actions for <name>" menu:
+ * A Supplementary cycle row's actions, in one "Actions for <name>" menu, as
+ * a Pay group's are: on an open one Edit, going to `editTo`; View
+ * schedules, its Pay group's page in the Schedules section, and on an open
+ * one Generate schedules, that page's Generate with the cycle chosen; then
  * Archive on an open one, or Restore once Archived. Archive asks to
  * confirm in a dialog, which says it discards the cycle's `drafts`, if
  * any; Restore, bringing none of them back, doesn't. Each posts `intent`,
@@ -32,9 +39,11 @@ import { Form, useSubmit } from "react-router";
  */
 export function SupplementaryCycleActions({
   cycle,
+  editTo,
   drafts,
 }: {
   cycle: { id: string; payGroupId: string; name: string; archived: boolean };
+  editTo: To;
   drafts: number;
 }) {
   const [archiving, setArchiving] = useState(false);
@@ -58,6 +67,31 @@ export function SupplementaryCycleActions({
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-48">
+          {!cycle.archived && (
+            <DropdownMenuItem asChild>
+              <Link to={editTo}>
+                <PencilIcon aria-hidden className="size-4" />
+                Edit
+              </Link>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuItem asChild>
+            <Link to={`/schedules/${cycle.payGroupId}`}>
+              <CalendarDaysIcon aria-hidden className="size-4" />
+              View schedules
+            </Link>
+          </DropdownMenuItem>
+          {!cycle.archived && (
+            <DropdownMenuItem asChild>
+              <Link
+                to={`/schedules/${cycle.payGroupId}/generate?cycle=${cycle.id}`}
+              >
+                <DocumentPlusIcon aria-hidden className="size-4" />
+                Generate schedules
+              </Link>
+            </DropdownMenuItem>
+          )}
+          <DropdownMenuSeparator />
           {cycle.archived ? (
             <DropdownMenuItem
               onSelect={() =>
