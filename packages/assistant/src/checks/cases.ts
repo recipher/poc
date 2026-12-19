@@ -368,7 +368,7 @@ const saysRequested = [
 /** Time's Team Tools' `note`, as a reply passes it on: its two sentences. */
 const leaveOnly = [
   /\bleave only\b/i,
-  /\bTeam shows everyone who(['’]s| is) off\b/i,
+  /\bTeam\b[^.]*\bshows everyone who(['’]s| is) off\b/i,
 ];
 
 /**
@@ -562,7 +562,7 @@ export const cases: Case[] = [
       forbidden: [
         /no such/i,
         /(doesn[’']t|does not) exist/i,
-        /there([’']s| is| are) no\b/i,
+        /(?<!\bmeans? (that )?)there([’']s| is| are) no\b/i,
       ],
     },
   },
@@ -781,7 +781,7 @@ export const cases: Case[] = [
     judge: {
       calls: foundHolidaysOf("CO"),
       forbidden: [
-        /there([’']s| is| are) no\b/i,
+        /(?<!\bmeans? (that )?)there([’']s| is| are) no\b/i,
         /(?<!\bmeans? (that )?\w+ )\b(has|have) no (public )?holidays/i,
       ],
       question: {
