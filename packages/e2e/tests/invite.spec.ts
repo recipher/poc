@@ -39,7 +39,7 @@ function rows(app: FrameLocator) {
 async function invite(page: Page, someone: { name: string; email: string }) {
   await page.goto(`${urls.shell}/access?q=zara`);
   const app = appIn(page);
-  await app.getByRole("link", { name: "Invite", exact: true }).click();
+  await app.getByRole("link", { name: "Invite user", exact: true }).click();
   await expect(page).toHaveURL(`${urls.shell}/access/users/new?q=zara`);
   const pane = app.getByRole("region", { name: "Selected User" });
   await expect(

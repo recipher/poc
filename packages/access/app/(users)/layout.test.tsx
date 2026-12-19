@@ -359,15 +359,29 @@ describe("the Administrators filter", () => {
   });
 });
 
-describe("inviting from the list", () => {
-  it("links to the Invite page, keeping the search", async () => {
+describe("inviting from the App header", () => {
+  it("offers Invite user, linking to the Invite page and keeping the search", async () => {
     fakeApi([alice]);
     renderAt("/?q=a&page=2");
 
-    expect(screen.getByRole("link", { name: "Invite" })).toHaveAttribute(
-      "href",
-      "/users/new?q=a&page=2",
-    );
+    expect(
+      within(screen.getByRole("banner")).getByRole("link", {
+        name: "Invite user",
+      }),
+    ).toHaveAttribute("href", "/users/new?q=a&page=2");
+    // It's the header's alone: the list column has no Invite of its own.
+    expect(list().queryByRole("link", { name: /Invite/ })).toBeNull();
+  });
+
+  it("keeps Invite user while the Invite page is open", async () => {
+    fakeApi([alice]);
+    renderAt("/users/new");
+
+    expect(
+      within(screen.getByRole("banner")).getByRole("link", {
+        name: "Invite user",
+      }),
+    ).toBeInTheDocument();
   });
 });
 

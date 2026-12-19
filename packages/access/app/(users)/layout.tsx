@@ -31,9 +31,9 @@ import {
  * the address, so in the Shell URL too, follow the selection, and survive a
  * reload, Back and Forward. A page past the end shows the last.
  * Administrators carry a badge; the Administrators view ends with their
- * emails that have no User yet, each with only Remove. Access's App header,
- * with just its label, heads it all, and the list column starts at its
- * line.
+ * emails that have no User yet, each with only Remove. Access's App header
+ * heads it all, with Invite user as its action, kept while the Invite page
+ * is open, and the list column starts at its line.
  */
 export default function UsersLayout({
   children,
@@ -50,7 +50,17 @@ export default function UsersLayout({
 
   return (
     <div className="flex min-h-svh flex-col">
-      <AppHeader label="Access" />
+      <AppHeader
+        label="Access"
+        action={
+          <Button size="sm" asChild>
+            <Link href={`/users/new${search}`}>
+              <PlusIcon aria-hidden className="size-4" />
+              Invite user
+            </Link>
+          </Button>
+        }
+      />
       {/* The column starts at the line, its divider running from it down. */}
       <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
         <section
@@ -60,42 +70,34 @@ export default function UsersLayout({
             paneOpen && "hidden",
           )}
         >
-          <div className="flex items-center gap-2">
-            {/* Each view starts at its first page, keeping the search, size and
-            the User selected open. */}
-            <div
-              role="group"
-              aria-label="Show"
-              className="flex flex-1 gap-1 rounded-md bg-muted p-1 text-sm"
-            >
-              {[
-                { label: "All", value: false },
-                { label: "Administrators", value: true },
-              ].map(({ label, value }) => (
-                <Link
-                  key={label}
-                  href={
-                    pathname +
-                    searchFor({ ...listSearch, administrators: value, page: 1 })
-                  }
-                  scroll={false}
-                  aria-current={administrators === value ? "page" : undefined}
-                  className={cn(
-                    "flex-1 rounded px-2 py-1 text-center text-muted-foreground hover:text-foreground",
-                    administrators === value &&
-                      "bg-background text-foreground shadow-sm",
-                  )}
-                >
-                  {label}
-                </Link>
-              ))}
-            </div>
-            <Button size="sm" asChild>
-              <Link href={`/users/new${search}`}>
-                <PlusIcon aria-hidden className="size-4" />
-                Invite
+          {/* Each view starts at its first page, keeping the search, size
+              and the User selected open. */}
+          <div
+            role="group"
+            aria-label="Show"
+            className="flex gap-1 rounded-md bg-muted p-1 text-sm"
+          >
+            {[
+              { label: "All", value: false },
+              { label: "Administrators", value: true },
+            ].map(({ label, value }) => (
+              <Link
+                key={label}
+                href={
+                  pathname +
+                  searchFor({ ...listSearch, administrators: value, page: 1 })
+                }
+                scroll={false}
+                aria-current={administrators === value ? "page" : undefined}
+                className={cn(
+                  "flex-1 rounded px-2 py-1 text-center text-muted-foreground hover:text-foreground",
+                  administrators === value &&
+                    "bg-background text-foreground shadow-sm",
+                )}
+              >
+                {label}
               </Link>
-            </Button>
+            ))}
           </div>
           <SearchInput
             label="Search Users"
