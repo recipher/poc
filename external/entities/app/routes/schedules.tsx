@@ -37,8 +37,8 @@ export function meta() {
 
 /**
  * The Schedules column, the Legal Entities each with its Pay groups nested
- * beneath, lined up with its legal name, beside the Pay group chosen, if
- * any, as the other sections lay themselves out. Narrow, it shows only one
+ * beneath, lined up with its legal name, beside the Pay group chosen, or
+ * Generate, if either, as the other sections lay themselves out. Narrow, it shows only one
  * of them: the list at `/schedules`, the Pay group's page without it.
  */
 export default function Schedules({ loaderData }: Route.ComponentProps) {
