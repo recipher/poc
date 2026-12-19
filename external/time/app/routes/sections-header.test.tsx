@@ -13,6 +13,7 @@ import { createPoliciesData } from "../data/policies.server";
 import { createTimeOffData } from "../data/time-off.server";
 import { createTimesheetData } from "../data/timesheet.server";
 import { createTimeData } from "../data/workers.server";
+import { createWorkingPatternsData } from "../data/working-patterns.server";
 import routes from "../routes";
 import { renderAt } from "../test/render";
 
@@ -26,6 +27,7 @@ const alice = { id: "auth0|alice", name: "Alice", email: "alice@example.com" };
 const policies = createPoliciesData(db, alice, memoryPublisher());
 const timeOff = createTimeOffData(db, alice, memoryPublisher());
 const entitlements = createEntitlementsData(db, alice, memoryPublisher());
+const workingPatterns = createWorkingPatternsData(db, alice, memoryPublisher());
 
 const sanne = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
 /** sanne, a Worker with an Optional Timesheet, who has My timesheet. */
@@ -81,7 +83,13 @@ describe("each Section's page", () => {
   it.each(Object.entries(pages))(
     "%s opens with Time's App header",
     async (_, [url, user]) => {
-      renderAt(url, data, { ...user, policies, timeOff, entitlements });
+      renderAt(url, data, {
+        ...user,
+        policies,
+        timeOff,
+        entitlements,
+        workingPatterns,
+      });
 
       expect(
         await screen.findByRole("heading", { name: "Time", level: 1 }),
