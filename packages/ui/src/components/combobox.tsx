@@ -72,7 +72,7 @@ const byLabel = (_value: string, search: string, keywords?: string[]) => {
 /**
  * Picks one of many options by name, or none, filtering as the User types
  * by each option's name and keywords, and submits the chosen option's value
- * ("" for none) as `name`, where it has one. Options keep the order given. A `defaultValue` it doesn't
+ * ("" for none). Options keep the order given. A `defaultValue` it doesn't
  * offer chooses none.
  */
 function Combobox({
