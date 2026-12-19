@@ -13,7 +13,9 @@ import {
   data,
   Form,
   Link,
+  type Location,
   redirect,
+  type To,
   useLocation,
   useNavigate,
   useNavigation,
@@ -229,30 +231,64 @@ export function meta({ loaderData }: Route.MetaArgs) {
 type Chosen = NonNullable<Route.ComponentProps["loaderData"]["chosen"]>;
 
 /**
- * Generate, beside the Schedules list, opened by the App header's
- * Generate schedules on the Pay group whose page it's on, or on none, and
- * by the Pay group menu, a Supplementary cycle's Generate and Generate
- * again on theirs. The Legal Entity, searched by
- * name, then one of its open Pay groups, choosing which opens the form
- * again on it, afresh; changing the Legal Entity clears the Pay group, or
- * chooses its only one. Once a Pay group is chosen: the Cycle, choosing
- * which opens the form again on its periods, should the Pay group have
- * more than its Regular cycle; From and To, each a Pay period it may have
- * Schedules for, every one at first; a button for each calendar year,
+ * The form's own navigations (choosing a Pay group or Cycle, submitting)
+ * carry its `form`, the key of the location it opened at, so it stays the
+ * same form. Any other way to its address, such as the App header's
+ * Generate schedules while it's open, carries none, and opens it afresh.
+ */
+interface GenerateFormState {
+  form: string;
+}
+
+/** The form `location` belongs to: its key, unless the form's own. */
+function formOf(location: Location): string {
+  const state = location.state as GenerateFormState | null;
+  return state?.form ?? location.key;
+}
+
+/**
+ * Opens the form again on `params`, as the form's own navigation,
+ * replacing the history entry.
+ */
+function useFormNavigate() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (params: URLSearchParams) => {
+    const query = params.toString();
+    void navigate(
+      { search: query ? `?${query}` : "" },
+      {
+        replace: true,
+        state: { form: formOf(location) } satisfies GenerateFormState,
+      },
+    );
+  };
+}
+
+/**
+ * Generate, beside the Schedules list, opened on the Pay group `payGroup`
+ * names or on none, afresh each time it's opened. The Legal Entity,
+ * searched by name, then one of its open Pay groups, choosing which opens
+ * the form again on it, afresh; changing the Legal Entity clears the Pay
+ * group, or chooses its only one. Once a Pay group is chosen: the Cycle,
+ * choosing which opens the form again on its periods, should the Pay group
+ * have more than its Regular cycle; From and To, each a Pay period it may
+ * have Schedules for, every one at first; a button for each calendar year,
  * choosing the periods starting in it; how many periods are chosen, and
  * which Milestone set version they'll be built against. Until then,
  * Generate is disabled. Cancel goes back to the Pay group's page the form
  * opened on, or the Schedules list if it opened on none.
  */
-export default function SchedulesGenerate({
-  loaderData,
-  actionData,
-}: Route.ComponentProps) {
+export default function SchedulesGenerate(props: Route.ComponentProps) {
+  return <GenerateForm key={formOf(useLocation())} {...props} />;
+}
+
+function GenerateForm({ loaderData, actionData }: Route.ComponentProps) {
   const { legalEntities, chosen } = loaderData;
   const payGroupId = chosen?.payGroup.id ?? null;
   const search = useScheduleSearch();
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigateForm = useFormNavigate();
   useLeaveUnsaved();
   const [openedOn] = useState(payGroupId);
   const [legalEntityId, setLegalEntityId] = useState(
@@ -266,7 +302,8 @@ export default function SchedulesGenerate({
   }
   const payGroups =
     legalEntities.find(({ id }) => id === legalEntityId)?.payGroups ?? [];
-  const shown = chosen?.legalEntityId === legalEntityId ? chosen : undefined;
+  const chosenHere =
+    chosen?.legalEntityId === legalEntityId ? chosen : undefined;
 
   /** Opens the form again on `next`, or none, its Cycle and range afresh. */
   function choosePayGroup(next: string | null) {
@@ -275,8 +312,7 @@ export default function SchedulesGenerate({
     for (const param of ["cycle", "from", "to"]) params.delete(param);
     if (next === null) params.delete("payGroup");
     else params.set("payGroup", next);
-    const query = params.toString();
-    void navigate({ search: query ? `?${query}` : "" }, { replace: true });
+    navigateForm(params);
   }
 
   function chooseLegalEntity(next: string) {
@@ -287,13 +323,18 @@ export default function SchedulesGenerate({
     choosePayGroup(offered.length === 1 ? offered[0]!.id : null);
   }
 
-  const cancel = {
+  const cancel: To = {
     pathname: openedOn ? `/schedules/${openedOn}` : "/schedules",
     search,
   };
 
   return (
-    <Form method="post" className="flex max-w-xl flex-col gap-6">
+    <Form
+      method="post"
+      // Submitting stays the same form, as choosing does.
+      state={{ form: formOf(location) } satisfies GenerateFormState}
+      className="flex max-w-xl flex-col gap-6"
+    >
       <header className="flex items-start gap-1">
         <BackToSchedules />
         <h2 className="text-xl leading-9 font-semibold">Generate schedules</h2>
@@ -306,7 +347,6 @@ export default function SchedulesGenerate({
             // Remade on each choice, so it shows the one made here.
             key={legalEntityId}
             id="generate-legal-entity"
-            name="legalEntity"
             placeholder="Choose a legal entity"
             searchPlaceholder="Search legal entities"
             options={legalEntities.map(({ id, legalName }) => ({
@@ -321,7 +361,7 @@ export default function SchedulesGenerate({
         <div className="flex flex-col gap-2">
           <Label htmlFor="generate-pay-group">Pay group</Label>
           <Select
-            value={shown?.payGroup.id ?? ""}
+            value={chosenHere?.payGroup.id ?? ""}
             onValueChange={choosePayGroup}
             disabled={payGroups.length === 0}
           >
@@ -338,11 +378,11 @@ export default function SchedulesGenerate({
           </Select>
         </div>
       </div>
-      {shown ? (
+      {chosenHere ? (
         // Each Pay group's and Cycle's form starts afresh, on its own periods.
         <GenerateFields
-          key={`${shown.payGroup.id}:${shown.cycle ?? regular}`}
-          chosen={shown}
+          key={`${chosenHere.payGroup.id}:${chosenHere.cycle ?? regular}`}
+          chosen={chosenHere}
           actionData={actionData}
           cancel={cancel}
         />
@@ -354,13 +394,7 @@ export default function SchedulesGenerate({
 }
 
 /** Generate, unless `disabled`, and Cancel, to `cancel`. */
-function Actions({
-  disabled,
-  cancel,
-}: {
-  disabled: boolean;
-  cancel: { pathname: string; search: string };
-}) {
+function Actions({ disabled, cancel }: { disabled: boolean; cancel: To }) {
   return (
     <div className="flex gap-2">
       <Button type="submit" disabled={disabled}>
@@ -381,12 +415,12 @@ function GenerateFields({
 }: {
   chosen: Chosen;
   actionData: Route.ComponentProps["actionData"];
-  cancel: { pathname: string; search: string };
+  cancel: To;
 }) {
   const { payGroup, periods, range, milestoneSet, unmade, cycles, cycle } =
     chosen;
   const location = useLocation();
-  const navigate = useNavigate();
+  const navigateForm = useFormNavigate();
   const generating = useNavigation().state === "submitting";
   const [from, setFrom] = useState(range.from);
   const [to, setTo] = useState(range.to);
@@ -424,11 +458,7 @@ function GenerateFields({
               params.delete("to");
               if (next === regular) params.delete("cycle");
               else params.set("cycle", next);
-              const query = params.toString();
-              void navigate(
-                { search: query ? `?${query}` : "" },
-                { replace: true },
-              );
+              navigateForm(params);
             }}
           >
             <SelectTrigger id="generate-cycle" className="w-full">

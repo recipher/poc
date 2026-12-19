@@ -741,6 +741,24 @@ describe("/schedules/generate", () => {
     );
   });
 
+  it("starts afresh, with nothing chosen, from the App header's Generate schedules while it's open, its Cancel going to the Schedules list", async () => {
+    const { payGroupId } = await addSchedulablePayGroup(owner, data, "PL");
+    renderAt(`/schedules/generate?payGroup=${payGroupId}&q=payroll`, data);
+    await waitFor(async () => expect(await shown("From")).toBe("Dec 2026"));
+
+    fireEvent.click(screen.getByRole("link", { name: "Generate schedules" }));
+
+    await waitFor(() =>
+      expect(location()).toBe("/schedules/generate?q=payroll"),
+    );
+    expect(await shown("Legal entity")).toBe("Choose a legal entity");
+    expect(await shown("Pay group")).toBe("Choose a pay group");
+    expect((await form()).queryByLabelText("From")).not.toBeInTheDocument();
+    fireEvent.click((await form()).getByRole("link", { name: "Cancel" }));
+
+    await waitFor(() => expect(location()).toBe("/schedules?q=payroll"));
+  });
+
   it("goes back to the Schedules list on Cancel, opened on no Pay group", async () => {
     renderAt("/schedules/generate?q=payroll", data);
 
