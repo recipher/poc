@@ -107,6 +107,7 @@ One reply can't run away with a day's spend. Inside a reply (`repliesAction`'s `
 After a deploy that changes what the Assistant can answer, ask it each of these on `qa`, as an Administrator:
 
 - [ ] "How many Workers are in the Brightside Homes Account?" answers 6, with "From Account and Worker" beneath the reply.
+- [ ] "What does Kenji Watanabe do?" answers Electrician, with a link to his page; "How many Workers are in each Country?" gives a count for each Country, the United Kingdom's 6 first; "Who runs Brightside Homes?" names its Owner, tomhughes@recipher.co.uk.
 
 ## Running locally
 

@@ -2,7 +2,7 @@
   "tools": [
     {
       "name": "find_workers",
-      "description": "Searches and counts Workers by name or role, Account, Country, status and Employer of record, among those the User can see. `total` is the exact number that match, however many rows are returned: use it to answer how many. Returns at most 25 Workers a page, by name, each with its id and a link to its page. To count an Account's Workers, find the Account's id with Account's find_accounts first: `account` takes an id, never a name. A Worker's `status` is set by hand: never use it to say who is off or on leave.",
+      "description": "Searches and counts Workers by name or role, Account, Country, status and Employer of record, among those the User can see. `total` is the exact number that match, however many rows are returned: use it to answer how many. Returns at most 25 Workers a page, by name, each with its id and a link to its page. To count an Account's Workers, find the Account's id with Account's find_accounts first: `account` takes an id, never a name. With `count_by`, returns `counts` in place of the Workers: how many of those that match are in each Country, have each status or work for each Account (null for those with none), exactly, largest first, at most 25 a page, `countsTotal` being how many counts there are. Use it for a breakdown, not one call for each. A `note` says whether the result covers every Worker or only those the User can see, and whether counts by Account leave any Account out: say so with a count. A Worker's `status` is set by hand: never use it to say who is off or on leave.",
       "input": {
         "$schema": "https://json-schema.org/draft/2020-12/schema",
         "type": "object",
@@ -14,9 +14,16 @@
           },
           "account": {
             "description": "An Account's id, for its Workers only, or \"unallocated\" for the Workers with no Account.",
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 64
+            "anyOf": [
+              {
+                "type": "string",
+                "const": "unallocated"
+              },
+              {
+                "type": "string",
+                "pattern": "^[\\w-]{1,64}$"
+              }
+            ]
           },
           "country": {
             "description": "A Country's two-letter code, such as GB, for its Workers only.",
@@ -39,13 +46,42 @@
             "description": "true for the Archived Workers only. Left out, Archived Workers are left out.",
             "type": "boolean"
           },
+          "count_by": {
+            "description": "Counts the Workers that match by Country, status or Account, in place of listing them.",
+            "type": "string",
+            "enum": [
+              "country",
+              "status",
+              "account"
+            ]
+          },
           "page": {
-            "description": "The page of matches, from 1.",
+            "description": "The page of matches, or of counts, from 1.",
             "type": "integer",
             "minimum": 1,
             "maximum": 9007199254740991
           }
         }
+      },
+      "kind": "reads",
+      "holidays": false
+    },
+    {
+      "name": "get_worker",
+      "description": "One Worker by id: their role, status, location, Country, email, Start date, Leaving date, Account, Pay group with its Legal Entity, and Employer of record, with a link to their page, and to each of those the User can open. `id` is a Worker's id from find_workers, never a name. `employerOfRecord` is the Legal Entity that employs an EOR worker in place of their Account, and null for anyone else. `leavingDate` is null for a Worker who isn't leaving. A Worker's `status` is set by hand: never use it to say who is off or on leave. Their Notes and History aren't here: they're on the Worker's page, at `link`.",
+      "input": {
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[\\w-]{1,64}$",
+            "description": "The Worker's id."
+          }
+        },
+        "required": [
+          "id"
+        ]
       },
       "kind": "reads",
       "holidays": false

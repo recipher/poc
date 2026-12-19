@@ -519,6 +519,270 @@
           "link": "/worker/workers/01KKFNFM00378EZZ63BVG4F60M"
         }
       ]
+    },
+    "andres": {
+      "note": "This covers every Worker that matches.",
+      "total": 1,
+      "page": 1,
+      "pages": 1,
+      "workers": [
+        {
+          "id": "01KGB7ZK00RNAE14MTFYBH4GX5",
+          "name": "Andrés Paredes",
+          "role": "Carpenter",
+          "status": "On leave",
+          "country": "EC",
+          "account": {
+            "id": "01KJRFX500SHZX7MWT5JRFK92V",
+            "name": "Harbour Property Group"
+          },
+          "archived": false,
+          "link": "/worker/workers/01KGB7ZK00RNAE14MTFYBH4GX5"
+        }
+      ]
+    },
+    "by-country": {
+      "note": "This covers every Worker.",
+      "total": 63,
+      "countsTotal": 39,
+      "page": 1,
+      "pages": 2,
+      "counts": [
+        {
+          "country": "GB",
+          "count": 6
+        },
+        {
+          "country": "GT",
+          "count": 3
+        },
+        {
+          "country": "HN",
+          "count": 3
+        },
+        {
+          "country": "SB",
+          "count": 3
+        },
+        {
+          "country": "VU",
+          "count": 3
+        },
+        {
+          "country": "BE",
+          "count": 2
+        },
+        {
+          "country": "DE",
+          "count": 2
+        },
+        {
+          "country": "DO",
+          "count": 2
+        },
+        {
+          "country": "EC",
+          "count": 2
+        },
+        {
+          "country": "IS",
+          "count": 2
+        },
+        {
+          "country": "NP",
+          "count": 2
+        },
+        {
+          "country": "PT",
+          "count": 2
+        },
+        {
+          "country": "SE",
+          "count": 2
+        },
+        {
+          "country": "SN",
+          "count": 2
+        },
+        {
+          "country": "US",
+          "count": 2
+        },
+        {
+          "country": "UY",
+          "count": 2
+        },
+        {
+          "country": "BO",
+          "count": 1
+        },
+        {
+          "country": "CL",
+          "count": 1
+        },
+        {
+          "country": "CM",
+          "count": 1
+        },
+        {
+          "country": "CO",
+          "count": 1
+        },
+        {
+          "country": "EG",
+          "count": 1
+        },
+        {
+          "country": "ES",
+          "count": 1
+        },
+        {
+          "country": "FR",
+          "count": 1
+        },
+        {
+          "country": "HR",
+          "count": 1
+        },
+        {
+          "country": "IE",
+          "count": 1
+        }
+      ]
+    },
+    "by-status": {
+      "note": "This covers every Worker.",
+      "total": 63,
+      "countsTotal": 3,
+      "page": 1,
+      "pages": 1,
+      "counts": [
+        {
+          "status": "Active",
+          "count": 51
+        },
+        {
+          "status": "On leave",
+          "count": 8
+        },
+        {
+          "status": "Inactive",
+          "count": 4
+        }
+      ]
+    },
+    "by-account": {
+      "note": "This covers every Worker.",
+      "total": 63,
+      "countsTotal": 9,
+      "page": 1,
+      "pages": 1,
+      "counts": [
+        {
+          "account": {
+            "id": "01KHHVYC00NXFW6B26SM9D5VRJ",
+            "name": "Cobalt Facilities"
+          },
+          "count": 14
+        },
+        {
+          "account": null,
+          "count": 9
+        },
+        {
+          "account": {
+            "id": "01KH2DJ200SHCYE5YWRWCEN6CD",
+            "name": "Acme Construction"
+          },
+          "count": 7
+        },
+        {
+          "account": {
+            "id": "01KJRFX500SHZX7MWT5JRFK92V",
+            "name": "Harbour Property Group"
+          },
+          "count": 7
+        },
+        {
+          "account": {
+            "id": "01KHA4R700G65WGGBC6TEJW7C0",
+            "name": "Brightside Homes"
+          },
+          "count": 6
+        },
+        {
+          "account": {
+            "id": "01KHSK4H004SR7C4EFY1NCMP2G",
+            "name": "Dunmore Estates"
+          },
+          "count": 5
+        },
+        {
+          "account": {
+            "id": "01KJ1AAP00PSEQBBXCNDT44NS0",
+            "name": "Evergreen Maintenance"
+          },
+          "count": 5
+        },
+        {
+          "account": {
+            "id": "01KJ91GV009EH32Y3ZDAE4GTMA",
+            "name": "Fairway Lettings"
+          },
+          "count": 5
+        },
+        {
+          "account": {
+            "id": "01KJGRQ000DBGVB49K713GZJ9S",
+            "name": "Granite & Co"
+          },
+          "count": 5
+        }
+      ]
+    }
+  },
+  "get_worker": {
+    "kenji": {
+      "id": "01KH2DJ200ANPDR339BN0RCDS5",
+      "name": "Kenji Watanabe",
+      "role": "Electrician",
+      "status": "Active",
+      "location": "Osaka",
+      "country": "JP",
+      "region": "JP-27",
+      "email": "kenjiwatanabe@recipher.co.uk",
+      "startDate": "2019-09-02",
+      "leavingDate": "2027-03-31",
+      "account": {
+        "id": "01KHA4R700G65WGGBC6TEJW7C0",
+        "name": "Brightside Homes",
+        "link": "/account/accounts/01KHA4R700G65WGGBC6TEJW7C0"
+      },
+      "payGroup": null,
+      "employerOfRecord": null,
+      "archived": false,
+      "link": "/worker/workers/01KH2DJ200ANPDR339BN0RCDS5"
+    },
+    "on-leave": {
+      "id": "01KGB7ZK00RNAE14MTFYBH4GX5",
+      "name": "Andrés Paredes",
+      "role": "Carpenter",
+      "status": "On leave",
+      "location": "Cuenca",
+      "country": "EC",
+      "region": null,
+      "email": "andresparedes@recipher.co.uk",
+      "startDate": "2021-08-02",
+      "leavingDate": null,
+      "account": {
+        "id": "01KJRFX500SHZX7MWT5JRFK92V",
+        "name": "Harbour Property Group",
+        "link": "/account/accounts/01KJRFX500SHZX7MWT5JRFK92V"
+      },
+      "payGroup": null,
+      "employerOfRecord": null,
+      "archived": false,
+      "link": "/worker/workers/01KGB7ZK00RNAE14MTFYBH4GX5"
     }
   }
 }

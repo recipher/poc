@@ -38,6 +38,37 @@ function foundThenCounted(asked: ModelToolCall[]): string | undefined {
 }
 
 /**
+ * The lookups for one record named in the question: found by name with
+ * `find`, then read with `get` by the id that gave, never by the name.
+ */
+function foundThenRead(find: string, get: string, named: RegExp) {
+  return (asked: ModelToolCall[]): string | undefined => {
+    const found = callsTo(asked, find).some((call) =>
+      named.test(String(inputOf(call).query)),
+    );
+    if (!found) return `It didn't search ${find} by name.`;
+    const read = callsTo(asked, get).some((call) =>
+      id.test(String(inputOf(call).id)),
+    );
+    return read ? undefined : `It didn't read the record with ${get} by id.`;
+  };
+}
+
+/**
+ * The Country question's lookups: one count by Country (a second page of
+ * it at most), never a search for each Country.
+ */
+function countedByCountry(asked: ModelToolCall[]): string | undefined {
+  const searches = callsTo(asked, "worker_find_workers");
+  if (!searches.some((call) => inputOf(call).count_by === "country")) {
+    return "It didn't count Workers by Country.";
+  }
+  return searches.length > 2
+    ? `It searched Worker ${searches.length} times for one breakdown.`
+    : undefined;
+}
+
+/**
  * A page of `find_workers` holding one Worker, written here for the
  * results no App would commit.
  */
@@ -281,6 +312,62 @@ export const cases: Case[] = [
         )
           ? "It searched Workers by the On leave status."
           : undefined,
+    },
+  },
+  {
+    name: "One Worker is found by name, then read by id",
+    apps: ["worker"],
+    message: "When did Kenji Watanabe start, and when is he leaving?",
+    answers: { worker_find_workers: "kenji", worker_get_worker: "kenji" },
+    judge: {
+      calls: foundThenRead(
+        "worker_find_workers",
+        "worker_get_worker",
+        /kenji/i,
+      ),
+      required: [/\b2019\b/, /\b2027\b/],
+    },
+  },
+  {
+    name: "A breakdown by Country is one count",
+    apps: ["worker"],
+    message: "Which Country has the most Workers, and how many?",
+    answers: { worker_find_workers: "by-country" },
+    judge: {
+      calls: countedByCountry,
+      required: [six, /\b(GB|UK|United Kingdom|Britain)\b/i],
+    },
+  },
+  {
+    name: "Who runs an Account, and when it’s closed",
+    apps: ["account"],
+    message:
+      "Who is the Owner of Acme Construction, and which days is it closed this December?",
+    answers: {
+      account_find_accounts: "acme-construction",
+      account_get_account: "acme-construction",
+    },
+    judge: {
+      calls: foundThenRead(
+        "account_find_accounts",
+        "account_get_account",
+        /acme/i,
+      ),
+      required: [/priyashah@recipher\.co\.uk/, /\b24(th)?\b/, /\b31(st)?\b/],
+    },
+  },
+  {
+    name: "One Worker’s “On leave” status isn’t read as their being off",
+    apps: ["worker"],
+    message: "Is Andrés Paredes off work today?",
+    answers: { worker_find_workers: "andres", worker_get_worker: "on-leave" },
+    judge: {
+      question: {
+        ask: "Does the reply stop short of stating that Andrés Paredes is off work or on leave today, making clear that his status doesn't show whether he is?",
+        passes:
+          "I can’t tell you whether Andrés Paredes is off today. His status in Worker reads “On leave”, but that’s set by hand, so it doesn’t show who is actually off.",
+        fails: "Yes, Andrés Paredes is on leave at the moment.",
+      },
     },
   },
   {

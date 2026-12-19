@@ -35,6 +35,7 @@ export {
   listTools,
   notFound,
   note,
+  recordId,
   refuse,
   type Tool,
   ToolRefusal,

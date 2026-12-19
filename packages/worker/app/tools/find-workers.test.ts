@@ -2,6 +2,7 @@
 import { accounts } from "@poc/account/seed";
 import { newId } from "@poc/db";
 import { testDb } from "@poc/db/testing";
+import { resultLimitBytes } from "@poc/tools";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import { workers as seeded } from "../../db/seed.ts";
@@ -26,6 +27,7 @@ interface Found {
   total: number;
   page: number;
   pages: number;
+  countsTotal?: number;
   workers: {
     id: string;
     name: string;
@@ -33,6 +35,7 @@ interface Found {
     link?: string;
     [field: string]: unknown;
   }[];
+  counts?: Record<string, unknown>[];
 }
 
 /** `find_workers`' result for `input`, as `as` (an Administrator, unless given). */
@@ -303,6 +306,170 @@ describe("find_workers", () => {
     });
   });
 
+  describe("counting by Country, status or Account", () => {
+    const account = (name: string) => {
+      const { id } = accounts.find((each) => each.name === name)!;
+      return { id, name };
+    };
+
+    it("counts every Worker by status, largest first, in place of the Workers themselves", async () => {
+      const found = await find({ count_by: "status" });
+      expect(found).toMatchObject({
+        note: "This covers every Worker.",
+        total: 63,
+        countsTotal: 3,
+        page: 1,
+        pages: 1,
+        counts: [
+          { status: "Active", count: 51 },
+          { status: "On leave", count: 8 },
+          { status: "Inactive", count: 4 },
+        ],
+      });
+      expect(found).not.toHaveProperty("workers");
+    });
+
+    it("counts by Country, at most 25 counts a page as any list, with how many counts there are, ties by code", async () => {
+      const found = await find({ count_by: "country" });
+      expect(found.total).toBe(63);
+      expect(found.countsTotal).toBe(39);
+      expect(found.pages).toBe(2);
+      expect(found.counts).toHaveLength(25);
+      expect(
+        (await find({ count_by: "country", page: 2 })).counts,
+      ).toHaveLength(14);
+      expect(found.counts!.slice(0, 6)).toEqual([
+        { country: "GB", count: 6 },
+        { country: "GT", count: 3 },
+        { country: "HN", count: 3 },
+        { country: "SB", count: 3 },
+        { country: "VU", count: 3 },
+        { country: "BE", count: 2 },
+      ]);
+    });
+
+    it("counts by Account, each with its id and name, the Unallocated as no Account", async () => {
+      const found = await find({ count_by: "account" });
+      expect(found.total).toBe(63);
+      expect(found.counts).toEqual([
+        { account: account("Cobalt Facilities"), count: 14 },
+        { account: null, count: 9 },
+        { account: account("Acme Construction"), count: 7 },
+        { account: account("Harbour Property Group"), count: 7 },
+        { account: account("Brightside Homes"), count: 6 },
+        { account: account("Dunmore Estates"), count: 5 },
+        { account: account("Evergreen Maintenance"), count: 5 },
+        { account: account("Fairway Lettings"), count: 5 },
+        { account: account("Granite & Co"), count: 5 },
+      ]);
+    });
+
+    it("counts only what the query and the filters match", async () => {
+      expect(
+        await find({ account: brightside.id, count_by: "status" }),
+      ).toMatchObject({
+        total: 6,
+        counts: [{ status: "Active", count: 6 }],
+      });
+      expect(
+        await find({ status: "On leave", country: "IS", count_by: "account" }),
+      ).toMatchObject({
+        note: "This covers every Worker that matches.",
+        total: 1,
+        counts: [{ account: null, count: 1 }],
+      });
+      expect(await find({ query: "kenji", count_by: "country" })).toMatchObject(
+        {
+          note: "This covers every Worker that matches.",
+          total: 1,
+          counts: [{ country: "JP", count: 1 }],
+        },
+      );
+      expect(
+        await find({ query: "no such worker", count_by: "country" }),
+      ).toMatchObject({ total: 0, counts: [] });
+    });
+
+    it("says its counts cover only the Workers the User can see, for anyone but an Administrator", async () => {
+      const themself = { grants: both(workerSelf(kenji.id), toolUser) };
+      expect(await find({ count_by: "country" }, themself)).toMatchObject({
+        note: "This covers only the Workers the User can see, which may not be every Worker.",
+        counts: [{ country: "JP", count: 1 }],
+      });
+    });
+
+    describe("by Account, for anyone but an Administrator", () => {
+      const leftOut =
+        "This counts only the Accounts whose Workers the User can all see. The Workers of any other Account, and those with no Account, are left out and not counted.";
+
+      it("never gives a Worker who sees only themself 1 as their Account's count: the Account is left out, and the note says so", async () => {
+        const themself = { grants: both(workerSelf(kenji.id), toolUser) };
+        const found = await find({ count_by: "account" }, themself);
+        expect(found).toMatchObject({
+          note: leftOut,
+          total: 0,
+          countsTotal: 0,
+          counts: [],
+        });
+      });
+
+      it("counts an Account whose Workers the User may all view, and leaves out one they see only a Worker of", async () => {
+        const acme = seeded.find(
+          ({ accountId }) => accountId === account("Acme Construction").id,
+        )!;
+        const tom = {
+          grants: both(ownerOf([brightside.id]), workerSelf(acme.id), toolUser),
+        };
+        expect(await find({ count_by: "account" }, tom)).toMatchObject({
+          note: leftOut,
+          total: 6,
+          countsTotal: 1,
+          counts: [{ account: account("Brightside Homes"), count: 6 }],
+        });
+        // The Worker of Acme they see is still counted by anything else.
+        expect((await find({ count_by: "status" }, tom)).total).toBe(7);
+      });
+
+      it("leaves out the Unallocated, whom only an Administrator sees all of", async () => {
+        const tom = { grants: both(ownerOf([brightside.id]), toolUser) };
+        expect(
+          await find({ account: "unallocated", count_by: "account" }, tom),
+        ).toMatchObject({ note: leftOut, total: 0, counts: [] });
+      });
+    });
+
+    it("covers the whole Account, with no note, when filtered by one whose Workers the User may view, and is refused for any other", async () => {
+      const tom = { grants: both(ownerOf([brightside.id]), toolUser) };
+      const found = await find(
+        { account: brightside.id, count_by: "country" },
+        tom,
+      );
+      expect(found.total).toBe(6);
+      expect(found.note).toBeUndefined();
+      const themself = { grants: both(workerSelf(kenji.id), toolUser) };
+      expect(
+        await workerToolsAs(db, themself).run("find_workers", {
+          account: brightside.id,
+          count_by: "status",
+        }),
+      ).toMatchObject({ status: 200, refusal: { reason: "refused" } });
+    });
+
+    it("refuses to count by anything else", async () => {
+      expect(
+        await workerToolsAs(db).run("find_workers", { count_by: "role" }),
+      ).toMatchObject({ status: 200, refusal: { reason: "invalid_input" } });
+    });
+  });
+
+  it("refuses an Account's name in place of its id, for the model to correct", async () => {
+    expect(
+      await workerToolsAs(db).run("find_workers", {
+        account: "Brightside Homes",
+      }),
+    ).toMatchObject({ status: 200, refusal: { reason: "invalid_input" } });
+  });
+
   describe("Archived Workers", () => {
     const archived = seeded.find(({ name }) => name === "Sanne Visser")!;
     beforeAll(async () => {
@@ -391,6 +558,62 @@ describe("find_workers", () => {
       expect(found.note).toBeDefined();
       expect(found.bytes).toBeGreaterThan(8 * 1024);
       expect(found.bytes).toBeLessThan(16 * 1024);
+    });
+  });
+
+  describe("more Accounts with long names than a page of counts holds", () => {
+    beforeAll(async () => {
+      const template = await owner
+        .selectFrom("workers")
+        .selectAll()
+        .where("id", "=", kenji.id)
+        .executeTakeFirstOrThrow();
+      const ids = Array.from({ length: 51 }, () => newId());
+      await owner
+        .insertInto("accountCopies")
+        .values(
+          ids.map((id, n) => ({
+            id,
+            name: `Counted ${n}`.padEnd(80, " Featherstonehaugh"),
+            country: "GB" as const,
+            archived: false,
+            version: 1,
+          })),
+        )
+        .execute();
+      await owner
+        .insertInto("workers")
+        .values(
+          ids.map((accountId, n) => ({
+            ...template,
+            id: newId(),
+            name: `Counted worker ${n}`,
+            email: `counted${n}@find.test`,
+            accountId,
+            payGroupId: null,
+          })),
+        )
+        .execute();
+    });
+
+    it("is 25 counts a page, under 16 KB, with the exact totals and the pages they fill", async () => {
+      const found = await find({
+        query: "Counted worker",
+        count_by: "account",
+      });
+      expect(found.total).toBe(51);
+      expect(found.countsTotal).toBe(51);
+      expect(found.counts).toHaveLength(25);
+      expect(found.pages).toBe(3);
+      expect(found.bytes).toBeGreaterThan(2 * 1024);
+      expect(found.bytes).toBeLessThan(resultLimitBytes);
+      const last = await find({
+        query: "Counted worker",
+        count_by: "account",
+        page: 3,
+      });
+      expect(last.counts).toHaveLength(1);
+      expect(last.page).toBe(3);
     });
   });
 });

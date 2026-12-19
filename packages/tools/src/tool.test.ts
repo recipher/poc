@@ -8,6 +8,7 @@ import {
   listTools,
   notFound,
   note,
+  recordId,
   refuse,
   resultBytes,
 } from "./index.ts";
@@ -163,14 +164,8 @@ describe("running a Tool", () => {
   });
 
   it.each([
-    ["alone", z.string().regex(/^[\w-]+$/, "Not an id: ids have no spaces.")],
-    [
-      "or a fixed word",
-      z.union([
-        z.literal("none"),
-        z.string().regex(/^[\w-]+$/, "Not an id: ids have no spaces."),
-      ]),
-    ],
+    ["alone", recordId],
+    ["or a fixed word", z.union([z.literal("none"), recordId])],
   ])(
     "tells the model where an id comes from when a name is sent for one (%s)",
     (_, account) => {
@@ -237,5 +232,47 @@ describe("running a Tool", () => {
 describe("a result's size", () => {
   it("is its JSON's bytes, not its characters", () => {
     expect(resultBytes({ name: "Zoë" })).toBe(15);
+  });
+});
+
+describe("a record's id", () => {
+  it("is a 26-character id, or any other without spaces", () => {
+    expect(recordId.parse("01KE5Q8600QHD3G5NVDNREMKPT")).toBe(
+      "01KE5Q8600QHD3G5NVDNREMKPT",
+    );
+    expect(recordId.parse(" a-b_1 ")).toBe("a-b_1");
+  });
+
+  it("is never a name, nothing, or longer than 64 characters", () => {
+    for (const not of ["Brightside Homes", "", "account:1", "a".repeat(65)]) {
+      expect(recordId.safeParse(not).success).toBe(false);
+    }
+  });
+
+  it("has a Tool that takes one tell the model where an id comes from when sent a name", async () => {
+    const getShelf = defineTool({
+      name: "get_shelf",
+      description: "One shelf.",
+      kind: "reads",
+      input: z.object({ id: recordId }),
+      output: z.object({ id: z.string() }),
+      run: ({ id }) => Promise.resolve({ id }),
+    });
+    expect(
+      await callTool(
+        [getShelf],
+        "get_shelf",
+        { id: "Brightside Homes" },
+        shelf,
+      ),
+    ).toMatchObject({
+      kind: "refusal",
+      refusal: {
+        reason: "invalid_input",
+        message: expect.stringMatching(
+          /\nAn id comes from the result of a find tool, never from a name: look the record up first, then send its id\.$/,
+        ),
+      },
+    });
   });
 });
