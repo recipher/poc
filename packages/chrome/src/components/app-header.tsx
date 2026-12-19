@@ -17,7 +17,7 @@ export interface AppSection {
 }
 
 /**
- * An App's header, inside the frame below the Shell header: the App's
+ * An App's App header, inside the frame below the Shell header: the App's
  * `label` as the page's only `h1`, then its Sections, in a `nav` labelled
  * "Sections" shown only for more than one, and on the right at most one
  * `action` (a primary button). A full-width 1px line closes it, which the

@@ -369,7 +369,7 @@ describe("inviting from the App header", () => {
         name: "Invite user",
       }),
     ).toHaveAttribute("href", "/users/new?q=a&page=2");
-    // It's the header's alone: the list column has no Invite of its own.
+    // It's the App header's alone: the list column has no Invite of its own.
     expect(list().queryByRole("link", { name: /Invite/ })).toBeNull();
   });
 

@@ -135,7 +135,7 @@ export async function loader({
   context,
 }: Pick<Route.LoaderArgs, "request" | "context">) {
   const user = getUser(context);
-  // In Isolation, the navigation and Shell header the shell would draw (ADR
+  // In Isolation, the navigation and Shell header the Shell would draw (ADR
   // 0006), with the Apps the User sees, and the banners for the suite's
   // Planned Maintenance and Account's own (ADR 0054), which in Shell mode the
   // Shell shows.

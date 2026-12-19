@@ -29,7 +29,7 @@ The AWS resources a deploy creates are Time's server (the `Time` site's Lambda a
 
 ## Sections
 
-Time opens with `@poc/chrome`'s App header ([ADR 0096](../../docs/adr/0096-every-app-opens-with-an-app-header-matching-its-status-page.md)): "Time", the page's only `h1`, and its four sections as the header's Sections, as Entities' are, each shown only to a User who has it, and none at all for a User with one (`app/components/time-header.tsx`'s `TimeHeader`, which each section's page opens with, handed the Sections by `app/routes/sections.tsx`; [ADR 0071](../../docs/adr/0071-time-asks-two-derived-relations-on-the-worker-and-nobody-decides-their-own-request.md)). `app/lib/sections.server.ts`'s `sectionsOf` asks once a request:
+Time opens with `@poc/chrome`'s App header ([ADR 0096](../../docs/adr/0096-every-app-opens-with-an-app-header-matching-its-status-page.md)): "Time", the page's only `h1`, and its four Sections as the App header's Sections, as Entities' are, each shown only to a User who has it, and none at all for a User with one (`app/components/time-header.tsx`'s `TimeHeader`, which each Section's page opens with, handed the Sections by `app/routes/sections.tsx`; [ADR 0071](../../docs/adr/0071-time-asks-two-derived-relations-on-the-worker-and-nobody-decides-their-own-request.md)). `app/lib/sections.server.ts`'s `sectionsOf` asks once a request:
 
 - **My time off** (`/my-time-off/:year?`), for a User who owns a Worker: the Worker in Time's Copy with the User's email, ignoring case, that FGA says they're `owner` of. Anyone else is redirected to `/`.
 - **My timesheet** (`/my-timesheet`), for the same User, while their Worker's Timesheet is shown (`myTimesheetOf`): Required or Optional, or Off with days recorded. Anyone else is redirected to `/`.

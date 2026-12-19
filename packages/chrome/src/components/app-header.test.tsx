@@ -118,7 +118,7 @@ describe("AppHeader", () => {
     expect(type(theirs)).toEqual(type(ours));
 
     // Each heading's top and bottom (to the line) from its row's padding,
-    // and its left from the header's or the row's.
+    // and its left from the App header's or the row's.
     const inset = (row: Element, left: Element) => ({
       top: getComputedStyle(row).paddingTop,
       bottom: getComputedStyle(row).paddingBottom,
