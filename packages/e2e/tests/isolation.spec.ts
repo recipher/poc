@@ -37,7 +37,7 @@ const isolatedApps = [
     name: "Access",
     url: isolatedAccessUrl,
     home: "/",
-    heading: "Users",
+    heading: "Access",
     deeper: { path: "/users/bob?q=okafor", heading: "Bob Okafor" },
     client: clients.access,
   },
@@ -46,8 +46,8 @@ const isolatedApps = [
     url: isolatedServiceUrl,
     home: "/",
     // The Trails are Service's default page.
-    heading: "Trails",
-    deeper: { path: "/trails", heading: "Trails" },
+    heading: "Service",
+    deeper: { path: "/trails", heading: "Service" },
     client: clients.service,
   },
 ] as const;

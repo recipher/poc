@@ -262,7 +262,9 @@ test.describe("Access, the Next.js App, in the Shell's frame", () => {
   test("follows the toggle in the Shell both ways", async ({ page }) => {
     await page.goto(`${urls.shell}/access`);
     const app = appIn(page);
-    await expect(app.getByRole("heading", { name: "Users" })).toBeVisible();
+    await expect(
+      app.getByRole("heading", { level: 1, name: "Access" }),
+    ).toBeVisible();
     // Access has hydrated once it has reported its Location.
     await expect(page).toHaveTitle("Users");
     await expect(html(app)).not.toHaveClass(/\bdark\b/);
@@ -285,7 +287,7 @@ test.describe("Access, the Next.js App, in the Shell's frame", () => {
     await apps(page).getByRole("link", { name: "Access" }).click();
     await expect(page).toHaveURL(`${urls.shell}/access`);
     await expect(
-      appIn(page).getByRole("heading", { name: "Users" }),
+      appIn(page).getByRole("heading", { level: 1, name: "Access" }),
     ).toBeVisible();
     await expect(html(appIn(page))).toHaveClass(/\bdark\b/);
   });

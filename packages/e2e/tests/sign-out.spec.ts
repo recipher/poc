@@ -72,7 +72,7 @@ test("after signing out, another page is signed out when it becomes visible agai
   const other = await context.newPage();
   await other.goto(`${urls.shell}/account`);
   await expect(
-    appIn(other).getByRole("heading", { name: "Accounts" }),
+    appIn(other).getByRole("heading", { level: 1, name: "Account" }),
   ).toBeVisible();
 
   await page.goto(`${urls.shell}/home`);
