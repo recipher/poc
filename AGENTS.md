@@ -14,6 +14,8 @@ Run from the root before calling work done: `npm run typecheck`, `npm run lint`,
 
 A pull request that changes the Assistant's prompt, a Tool's description or `note`, or a model id pastes the summary of `npm run assistant:checks`, the live checks: they call Bedrock with your credentials at about $2 a full run, so nothing else runs them (`packages/assistant/README.md`, Live checks).
 
+In a Claude Code cloud session, the default Node is 22 and the Docker daemon isn't running: put Node 24 first on the path (`export PATH=/opt/node24/bin:$PATH`) and start the daemon (`dockerd` in the background) before running the checks. If `node_modules` is missing, install with `SST_STAGE=cloud npm ci`: `sst install` can't name a stage for the `root` user, and the name deploys nothing.
+
 The root checks don't cover `external/`: run an External App's own checks from its directory (see its `AGENTS.md`).
 
 ## Conventions
