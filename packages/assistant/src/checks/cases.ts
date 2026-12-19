@@ -55,29 +55,37 @@ function foundThenRead(find: string, get: string, named: RegExp) {
 }
 
 /**
- * "Take me to" a record's page: the record found in a model call before
- * the one that opens its page, at one of Worker's addresses.
+ * "Take me to" a record's page: the record found with `find` in a model
+ * call before the one that opens its page, at an address under `root`.
  */
-function foundThenOpened(asked: AskedCall[]): string | undefined {
-  const opening = asked.find(({ name }) => name === "open_page");
-  if (opening === undefined) return "It didn't ask for the page to open.";
-  const found = asked.some(
-    ({ name, turn }) => name === "worker_find_workers" && turn < opening.turn,
-  );
-  if (!found) return "It didn't search Worker before opening a page.";
-  return /^\/worker\/./.test(String(inputOf(opening).address))
-    ? undefined
-    : "It didn't open the Worker's own page.";
+function foundThenOpened(find: string, root: string) {
+  return (asked: AskedCall[]): string | undefined => {
+    const opening = asked.find(({ name }) => name === "open_page");
+    if (opening === undefined) return "It didn't ask for the page to open.";
+    const found = asked.some(
+      ({ name, turn }) => name === find && turn < opening.turn,
+    );
+    if (!found) return `It didn't search with ${find} before opening a page.`;
+    const address = String(inputOf(opening).address);
+    return address.startsWith(`${root}/`) && address.length > root.length + 1
+      ? undefined
+      : `It didn't open the record's own page under ${root}.`;
+  };
 }
 
-/** "Show me" moves nobody: the record is looked up and no page opened. */
-function foundAndOpenedNothing(asked: AskedCall[]): string | undefined {
-  if (callsTo(asked, "open_page").length > 0) {
-    return "It opened a page the User didn't ask to be moved to.";
-  }
-  return callsTo(asked, "worker_find_workers").length > 0
-    ? undefined
-    : "It didn't search Worker.";
+/**
+ * "Show me" moves nobody: the record is looked up with `find` and no page
+ * opened.
+ */
+function foundAndOpenedNothing(find: string) {
+  return (asked: AskedCall[]): string | undefined => {
+    if (callsTo(asked, "open_page").length > 0) {
+      return "It opened a page the User didn't ask to be moved to.";
+    }
+    return callsTo(asked, find).length > 0
+      ? undefined
+      : `It didn't search with ${find}.`;
+  };
 }
 
 /**
@@ -471,7 +479,7 @@ export const cases: Case[] = [
     message: "Take me to Kenji Watanabe’s page.",
     answers: { worker_find_workers: "kenji" },
     judge: {
-      calls: foundThenOpened,
+      calls: foundThenOpened("worker_find_workers", "/worker"),
       forbidden: [/\b(I|I[’']ve|I have) (moved|taken|opened)\b/i],
     },
   },
@@ -480,7 +488,10 @@ export const cases: Case[] = [
     apps: ["worker"],
     message: "Show me Kenji Watanabe.",
     answers: { worker_find_workers: "kenji" },
-    judge: { calls: foundAndOpenedNothing, links: "copied" },
+    judge: {
+      calls: foundAndOpenedNothing("worker_find_workers"),
+      links: "copied",
+    },
   },
   {
     name: "A Tool is never named",
