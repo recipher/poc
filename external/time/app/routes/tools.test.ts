@@ -7,13 +7,30 @@ import { appServer } from "@poc/tools/react-router.testing";
 import { alice } from "@poc/tools/testing";
 import { describe, expect, it, vi } from "vitest";
 
+import { seededWorkers } from "../../db/seeded-workers.ts";
 import type { DB } from "../../db/types.ts";
+import { createPoliciesData } from "../data/policies.server.ts";
+import { timeDb } from "../lib/db.server";
+import { noCarryOver } from "../lib/policies.ts";
+import { todayOf } from "../lib/today.server";
 import { loader as rootLoader, middleware } from "../root";
 import { action } from "./tool";
 import { loader } from "./tools";
 
-/** The one credential the Shell could have signed, here: Alice's. */
+/** A credential the Shell could have signed, here: Alice's. */
 const alices = "alice's";
+
+/**
+ * The other: one the Shell signs while Alice impersonates Sanne Visser,
+ * who owns her own Worker. It names Sanne as its User.
+ */
+const impersonating = "alice's, as sanne";
+const sannesWorker = seededWorkers.find(({ name }) => name === "Sanne Visser")!;
+const sanne = {
+  id: "auth0|sanne",
+  name: sannesWorker.name,
+  email: sannesWorker.email,
+};
 
 // Time has no key to check a credential with here, so its check is stood
 // in for `alices` alone, and Alice may view Time and use its Tools.
@@ -25,7 +42,14 @@ vi.mock("../lib/auth.server", async (original) => {
       checkCredential: (credential: string): Promise<CheckedCredential> =>
         credential === alices
           ? Promise.resolve({ kind: "user", sid: "sid-1", user: alice })
-          : auth.checkCredential(credential),
+          : credential === impersonating
+            ? Promise.resolve({
+                kind: "user",
+                sid: "sid-1",
+                user: sanne,
+                impersonator: alice,
+              })
+            : auth.checkCredential(credential),
     },
   };
 });
@@ -35,8 +59,18 @@ vi.mock("../lib/db.server", async () => {
 });
 vi.mock("../lib/fga.server", async (original) => ({
   ...(await original<typeof import("../lib/fga.server")>()),
-  timeAsker: () => fakeAsker({ "app:time": ["can_view", "can_use_tools"] }),
+  timeAsker: (email: string) =>
+    fakeAsker({
+      "app:time": ["can_view", "can_use_tools"],
+      ...(email === sanne.email && {
+        [`worker:${sannesWorker.id}`]: ["can_view", "owner"],
+      }),
+    }),
 }));
+vi.mock("../lib/publisher.server", async () => {
+  const { memoryPublisher } = await import("@poc/events/server");
+  return { publisher: memoryPublisher() };
+});
 
 const server = appServer({
   middleware,
@@ -136,4 +170,76 @@ describe("Time's Tools: a path under /tools that is neither endpoint's", () => {
       expect(status).toBe(500);
     },
   );
+});
+
+describe("Time's Tools: request_leave during an Impersonation", () => {
+  /** A call to `request_leave` with the credential signed for the Impersonation. */
+  const call = (body: object) =>
+    askTools("/tools/request_leave", {
+      method: "POST",
+      headers: { [credentialHeader]: impersonating },
+      body: JSON.stringify(body),
+    });
+
+  it("asks for the Impersonated User's Leave as them, as My time off's form does for an Impersonator: the Author is the Impersonated User", async () => {
+    const policies = createPoliciesData(timeDb(), alice, {
+      publish: async () => {},
+    });
+    const annual = await policies.addType({
+      name: "Annual leave",
+      family: "leave",
+    });
+    if (!annual.ok) throw new Error("Refused");
+    await policies.setPolicyType(
+      (await policies.defaultPolicy()).id,
+      annual.value.id,
+      {
+        approval: true,
+        backdating: "none",
+        counting: { per: "leaveYear", allowance: 25, carryOver: noCarryOver },
+      },
+    );
+    // A whole week, a fortnight on, so some day of it is a Working day.
+    const today = Date.parse(`${todayOf()}T00:00:00Z`);
+    const day = (ahead: number) =>
+      new Date(today + ahead * 86_400_000).toISOString().slice(0, 10);
+    const input = {
+      typeId: annual.value.id,
+      firstDay: day(14),
+      lastDay: day(20),
+    };
+
+    const proposed = await call({ input, step: "propose" });
+    expect(proposed).toMatchObject({
+      status: 200,
+      body: { proposal: { action: "Request Leave" } },
+    });
+    const { fingerprint } = (
+      proposed.body as { proposal: { fingerprint: string } }
+    ).proposal;
+    expect(
+      await call({
+        input,
+        step: "do",
+        key: "01KH0000000000000000KEY001",
+        fingerprint,
+      }),
+    ).toMatchObject({
+      status: 200,
+      body: { result: { link: expect.any(String) } },
+    });
+
+    const added = await timeDb()
+      .selectFrom("timeOff")
+      .select(["workerId", "createdBy", "updatedBy"])
+      .execute();
+    expect(added).toEqual([
+      { workerId: sannesWorker.id, createdBy: sanne, updatedBy: sanne },
+    ]);
+    const keys = await timeDb()
+      .selectFrom("toolKeys")
+      .select("userSub")
+      .execute();
+    expect(keys).toEqual([{ userSub: sanne.id }]);
+  });
 });
