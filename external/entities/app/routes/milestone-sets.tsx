@@ -1,6 +1,4 @@
-import { PlusIcon } from "@heroicons/react/16/solid";
 import { Badge } from "@poc/ui/components/badge";
-import { Button } from "@poc/ui/components/button";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
 import {
@@ -81,25 +79,15 @@ export default function MilestoneSets({ loaderData }: Route.ComponentProps) {
   const listSearch = { query, frequency, kind, archived, page, size };
 
   return (
-    <main className="flex flex-1 flex-col gap-6 p-6 md:flex-row">
+    // The column starts at the line, its divider running from it down.
+    <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
       <section
-        aria-labelledby="milestone-sets-heading"
+        aria-label="Milestone Sets"
         className={cn(
-          "flex flex-col gap-4 md:flex md:w-80 md:shrink-0 md:border-r md:pr-6",
+          "flex flex-col gap-4 py-6 md:flex md:w-80 md:shrink-0 md:border-r md:pr-6",
           selected && "hidden",
         )}
       >
-        <header className="flex items-center justify-between gap-4">
-          <h1 id="milestone-sets-heading" className="text-2xl font-semibold">
-            Milestone Sets
-          </h1>
-          <Button size="sm" asChild>
-            <Link to={{ pathname: "/milestones/new", search }}>
-              <PlusIcon aria-hidden className="size-4" />
-              Add
-            </Link>
-          </Button>
-        </header>
         <SearchInput
           label="Search milestone sets"
           placeholder="Name"
@@ -212,7 +200,7 @@ export default function MilestoneSets({ loaderData }: Route.ComponentProps) {
       </section>
       <section
         aria-label="Selected milestone set"
-        className={cn("min-w-0 flex-1 md:block", !selected && "hidden")}
+        className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
       >
         <Outlet />
       </section>

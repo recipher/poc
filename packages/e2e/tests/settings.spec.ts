@@ -27,9 +27,9 @@ const small = { width: 390, height: 844 };
 // The system's theme, so the Shell's toggle starts on light.
 test.use({ colorScheme: "light" });
 
-/** Settings' tabs, in the page or frame showing it. */
-function tabs(page: Page | FrameLocator) {
-  return page.getByRole("navigation", { name: "Settings" });
+/** Settings' Sections, in its App header, in the page or frame showing it. */
+function sections(page: Page | FrameLocator) {
+  return page.getByRole("navigation", { name: "Sections" });
 }
 
 /** My Information, as any page or frame shows it, with alice's details. */
@@ -41,7 +41,7 @@ async function expectMyInformation(page: Page | FrameLocator) {
   await expect(info.getByText(alice.name, { exact: true })).toBeVisible();
   await expect(info.getByText(alice.email, { exact: true })).toBeVisible();
   await expect(
-    tabs(page).getByRole("link", { name: "My Information" }),
+    sections(page).getByRole("link", { name: "My Information" }),
   ).toHaveAttribute("aria-current", "page");
 }
 
@@ -90,13 +90,13 @@ test.describe("Settings in the Shell", () => {
     await expect(sheet).toBeHidden();
   });
 
-  test("keeps each tab at its own address, across a reload", async ({
+  test("keeps each Section at its own address, across a reload", async ({
     page,
   }) => {
     await page.goto(`${urls.shell}/settings/info`);
     await expectMyInformation(appIn(page));
 
-    await tabs(appIn(page)).getByRole("link", { name: "Password" }).click();
+    await sections(appIn(page)).getByRole("link", { name: "Password" }).click();
 
     await expect(page).toHaveURL(`${urls.shell}/settings/password`);
     await expect(
@@ -104,7 +104,7 @@ test.describe("Settings in the Shell", () => {
     ).toBeVisible();
     await page.reload();
     await expect(
-      tabs(appIn(page)).getByRole("link", { name: "Password" }),
+      sections(appIn(page)).getByRole("link", { name: "Password" }),
     ).toHaveAttribute("aria-current", "page");
     await expect
       .poll(() => frameUrl(page, urls.settings))
@@ -136,7 +136,7 @@ test.describe("Settings in the Shell", () => {
   });
 });
 
-test.describe("the Password tab", () => {
+test.describe("the Password Section", () => {
   // Bob, whom no other test here asks a link for: the wait is per User, in
   // Settings' e2e database, which every run makes afresh.
   test.use({ user: "bob" });
@@ -301,7 +301,7 @@ async function addAccountFor(browser: Browser, name: string, owner: string) {
 }
 
 /**
- * Opens the Notifications tab once its Worker row shows: FGA's check cache
+ * Opens the Notifications Section once its Worker row shows: FGA's check cache
  * (10 s) may still hold that the User sees no App.
  */
 async function openNotificationsTab(page: Page) {

@@ -215,7 +215,9 @@ describe("an Administrator", () => {
     await screen.findByRole("heading", { name: brightside.name });
 
     expect(actionsIn()).toEqual(["Edit", "Archive"]);
-    expect(screen.getByRole("link", { name: "Add" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("link", { name: "Add account" }),
+    ).toBeInTheDocument();
   });
 
   it("may change the Owner", async () => {
@@ -243,7 +245,9 @@ describe("an Account's Owner", () => {
     await screen.findByRole("heading", { name: acme.name });
 
     expect(actionsIn()).toEqual(["Edit"]);
-    expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Add account" }),
+    ).not.toBeInTheDocument();
   });
 
   it("sees the Owner field read-only, and saves the rest", async () => {
@@ -335,7 +339,9 @@ describe("an Account member", () => {
     await screen.findByRole("heading", { name: acme.name });
 
     expect(actionsIn()).toEqual([]);
-    expect(screen.queryByRole("link", { name: "Add" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("link", { name: "Add account" }),
+    ).not.toBeInTheDocument();
     expect(
       within(pane()).getByText(`Owned by ${acme.ownerEmail}`),
     ).toBeInTheDocument();

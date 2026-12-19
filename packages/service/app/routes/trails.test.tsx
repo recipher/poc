@@ -117,6 +117,26 @@ async function sessionsUnder(name: string) {
     .map((link) => link.textContent);
 }
 
+describe("Service's App header", () => {
+  it("heads Trails with Service, its one h1, the column still labelled", async () => {
+    renderTrails("/trails?q=baker");
+
+    const banner = within(await screen.findByRole("banner"));
+    expect(
+      banner.getByRole("heading", { level: 1, name: "Service" }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    // The column's own "Trails" heading is gone; it's still named.
+    const column = within(
+      screen.getByRole("complementary", { name: "Trails" }),
+    );
+    expect(column.getByRole("searchbox")).toBeInTheDocument();
+    expect(
+      column.queryByRole("heading", { name: "Trails" }),
+    ).not.toBeInTheDocument();
+  });
+});
+
 describe("finding a User's Sessions", () => {
   it("finds a User by name, listing their Sessions newest first with start, Page views and status", async () => {
     renderTrails("/trails?q=baker");

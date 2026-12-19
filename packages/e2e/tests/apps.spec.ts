@@ -8,9 +8,9 @@ import { appIn, bridged, frameUrl } from "./frames";
 for (const [slug, title, heading = title] of [
   ["home", "Home"],
   ["worker", "Workers", "Worker"],
-  ["account", "Accounts"],
-  ["access", "Users"],
-  ["service", "Trails"],
+  ["account", "Accounts", "Account"],
+  ["access", "Users", "Access"],
+  ["service", "Trails", "Service"],
   ["inbox", "Inbox"],
 ] as const) {
   test.describe(`the ${slug} app`, () => {

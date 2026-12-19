@@ -117,11 +117,12 @@ describe("/providers", () => {
     expect(await screen.findByText("Select a payroll provider")).toBeVisible();
   });
 
-  it("has Add beside the heading, keeping the query", async () => {
+  it("has Add payroll provider in the App header, keeping the query", async () => {
     renderAt("/providers?country=GB&kind=external", data);
 
+    await list();
     expect(
-      within(await list()).getByRole("link", { name: "Add" }),
+      screen.getByRole("link", { name: "Add payroll provider" }),
     ).toHaveAttribute("href", "/providers/new?country=GB&kind=external");
   });
 
@@ -434,7 +435,7 @@ describe("/providers/:id/changes", () => {
   });
 });
 
-describe("the sections strip", () => {
+describe("the Sections", () => {
   /** The strip, once it shows. */
   const strip = () => screen.findByRole("navigation", { name: "Sections" });
 
@@ -443,8 +444,8 @@ describe("the sections strip", () => {
 
     expect(
       within(await strip())
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
+        .getAllByRole("link")
+        .map((link) => link.textContent),
     ).toEqual([
       "Legal Entities",
       "Payroll Providers",

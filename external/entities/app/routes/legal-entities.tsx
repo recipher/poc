@@ -1,5 +1,3 @@
-import { PlusIcon } from "@heroicons/react/16/solid";
-import { Button } from "@poc/ui/components/button";
 import { Flag } from "@poc/ui/components/flag";
 import { Pager } from "@poc/ui/components/pager";
 import { SearchInput } from "@poc/ui/components/search-input";
@@ -16,7 +14,6 @@ import { Link, NavLink, Outlet, redirect, useLocation } from "react-router";
 
 import { offersBelongsTo } from "../data/legal-entity-access.server";
 import { entitiesDataContext } from "../data/legal-entities.server";
-import { isAdministrator } from "../lib/fga.server";
 import { viewableAccounts } from "../lib/legal-entity-access.server";
 import {
   listSearchOf,
@@ -33,8 +30,7 @@ const all = "all";
 /**
  * The list's page of Legal Entities, searched, filtered by whom they belong
  * to and paged as the query says, Entities' Copy of Accounts, for the
- * Belongs-to dropdown, and whether the User is an Administrator, who alone
- * may add one. Only the Legal Entities, and the Accounts, the User may view
+ * Belongs-to dropdown. Only the Legal Entities, and the Accounts, the User may view
  * (ADR 0062): every one for an Administrator, and for anyone else their
  * Accounts', with the Internal ones employing their EOR workers, their
  * Employer of record (ADR 0064). A `belongsTo` that's no Account they
@@ -45,10 +41,7 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   // `url`, not `request.url`, which ends `.data` on a client-side navigation.
   const list = listSearchOf(url.search);
   const entities = context.get(entitiesDataContext);
-  const [viewable, administrator] = await Promise.all([
-    viewableAccounts(context),
-    isAdministrator(context),
-  ]);
+  const viewable = await viewableAccounts(context);
   const internal = viewable === "all";
   const accounts = await entities.listAccounts(viewable);
   const { belongsTo } = list;
@@ -60,8 +53,6 @@ export async function loader({ url, context }: Route.LoaderArgs) {
   }
   return {
     ...list,
-    // Only an Administrator adds a Legal Entity.
-    administrator,
     internal,
     accounts,
     ...(await entities.searchLegalEntities(list.query, { ...list, viewable })),
@@ -96,7 +87,6 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
     archived,
     size,
     belongsTo,
-    administrator,
     internal,
     accounts,
     legalEntities,
@@ -109,27 +99,15 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
   const selected = pathname.replace(/\/$/, "") !== "/entities";
 
   return (
-    <main className="flex flex-1 flex-col gap-6 p-6 md:flex-row">
+    // The column starts at the line, its divider running from it down.
+    <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
       <section
-        aria-labelledby="legal-entities-heading"
+        aria-label="Legal Entities"
         className={cn(
-          "flex flex-col gap-4 md:flex md:w-80 md:shrink-0 md:border-r md:pr-6",
+          "flex flex-col gap-4 py-6 md:flex md:w-80 md:shrink-0 md:border-r md:pr-6",
           selected && "hidden",
         )}
       >
-        <header className="flex items-center justify-between gap-4">
-          <h1 id="legal-entities-heading" className="text-2xl font-semibold">
-            Legal Entities
-          </h1>
-          {administrator && (
-            <Button size="sm" asChild>
-              <Link to={{ pathname: "/entities/new", search }}>
-                <PlusIcon aria-hidden className="size-4" />
-                Add
-              </Link>
-            </Button>
-          )}
-        </header>
         <SearchInput
           label="Search legal entities"
           placeholder="Legal name or registration number"
@@ -230,7 +208,7 @@ export default function LegalEntities({ loaderData }: Route.ComponentProps) {
       </section>
       <section
         aria-label="Selected legal entity"
-        className={cn("min-w-0 flex-1 md:block", !selected && "hidden")}
+        className={cn("min-w-0 flex-1 py-6 md:block", !selected && "hidden")}
       >
         <Outlet />
       </section>

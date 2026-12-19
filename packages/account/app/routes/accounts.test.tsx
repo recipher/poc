@@ -79,7 +79,10 @@ describe("Accounts", () => {
     const list = await screen.findByRole("list");
     expect(within(list).getAllByRole("link")).toHaveLength(accounts.length);
     expect(
-      screen.getByRole("heading", { name: "Accounts" }),
+      screen.getByRole("heading", { level: 1, name: "Account" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole("region", { name: "Accounts" }),
     ).toBeInTheDocument();
     expect(screen.getByText("Select an account")).toBeInTheDocument();
   });

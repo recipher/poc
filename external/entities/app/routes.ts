@@ -7,7 +7,7 @@ import {
 
 export default [
   index("routes/home.tsx"),
-  // The sections strip across the top of every section's pages.
+  // The App header, with the Sections, above every section's pages.
   layout("routes/sections.tsx", [
     // The list, beside a Legal Entity or Add.
     route("entities", "routes/legal-entities.tsx", [

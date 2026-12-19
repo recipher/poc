@@ -5,9 +5,24 @@ import { describe, expect, it } from "vitest";
 import { renderPage } from "../test/render-page";
 import { meta } from "./settings";
 
-const tabs = () => screen.getByRole("navigation", { name: "Settings" });
+const sections = () => screen.getByRole("navigation", { name: "Sections" });
 
-describe("Settings' tabs", () => {
+describe("Settings' App header", () => {
+  it.each(["/info", "/password", "/notifications", "/info/confirm-email"])(
+    "opens %s with Settings as the page's one h1, and no tabs of its own",
+    async (url) => {
+      renderPage(url);
+      await screen.findByRole("navigation", { name: "Sections" });
+
+      expect(
+        screen.getAllByRole("heading", { level: 1 }).map((h) => h.textContent),
+      ).toEqual(["Settings"]);
+      expect(screen.getAllByRole("navigation")).toEqual([sections()]);
+    },
+  );
+});
+
+describe("Settings' Sections", () => {
   it("takes a bare `/` (the Shell's `/settings`) to My Information", async () => {
     renderPage("/");
 
@@ -22,7 +37,7 @@ describe("Settings' tabs", () => {
     await screen.findByRole("heading", { name: "My Information" });
 
     expect(
-      within(tabs())
+      within(sections())
         .getAllByRole("link")
         .map((link) => [link.textContent, link.getAttribute("href")]),
     ).toEqual([
@@ -36,11 +51,11 @@ describe("Settings' tabs", () => {
     ["/info", "My Information"],
     ["/password", "Password"],
     ["/notifications", "Notifications"],
-  ])("marks the tab at %s current, and only it", async (url, label) => {
+  ])("marks the Section at %s current, and only it", async (url, label) => {
     renderPage(url);
     await screen.findByRole("heading", { name: label });
 
-    for (const link of within(tabs()).getAllByRole("link")) {
+    for (const link of within(sections()).getAllByRole("link")) {
       if (link.textContent === label) {
         expect(link).toHaveAttribute("aria-current", "page");
       } else {
@@ -54,23 +69,34 @@ describe("Settings' tabs", () => {
     await screen.findByRole("heading", { name: "Email change" });
 
     expect(
-      within(tabs()).getByRole("link", { name: "My Information" }),
+      within(sections()).getByRole("link", { name: "My Information" }),
     ).toHaveAttribute("aria-current", "page");
   });
 
-  it("moves between tabs, changing the address", async () => {
+  it("keeps a Section marked with a trailing slash", async () => {
+    renderPage("/password/");
+    await screen.findByRole("heading", { name: "Password" });
+
+    expect(
+      within(sections()).getByRole("link", { name: "Password" }),
+    ).toHaveAttribute("aria-current", "page");
+  });
+
+  it("moves between Sections, changing the address", async () => {
     const user = userEvent.setup();
     renderPage("/info");
     await screen.findByRole("heading", { name: "My Information" });
 
-    await user.click(within(tabs()).getByRole("link", { name: "Password" }));
+    await user.click(
+      within(sections()).getByRole("link", { name: "Password" }),
+    );
 
     expect(
       await screen.findByRole("heading", { name: "Password" }),
     ).toBeVisible();
     expect(screen.getByTestId("at")).toHaveTextContent("/password");
     expect(
-      within(tabs()).getByRole("link", { name: "Password" }),
+      within(sections()).getByRole("link", { name: "Password" }),
     ).toHaveAttribute("aria-current", "page");
   });
 

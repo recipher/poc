@@ -33,7 +33,7 @@ test("switching to Access, the Next.js App, ends the loading state once it repor
   await expect(page.getByRole("status")).toHaveCount(0);
   await expect(page.getByTitle("Access")).toBeVisible();
   await expect(
-    appIn(page).getByRole("heading", { name: "Users" }),
+    appIn(page).getByRole("heading", { level: 1, name: "Access" }),
   ).toBeVisible();
   // Only Access's first Location report sets the Shell's title.
   await expect(page).toHaveTitle("Users");

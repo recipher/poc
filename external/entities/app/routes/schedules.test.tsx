@@ -117,11 +117,11 @@ describe("/schedules", () => {
     }
   });
 
-  it("heads the section Schedules, its strip link live and current", async () => {
+  it("labels its column Schedules, its Sections link live and current", async () => {
     renderAt("/schedules", data);
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Schedules" }),
+      await screen.findByRole("region", { name: "Schedules" }),
     ).toBeVisible();
     const strip = await screen.findByRole("navigation", { name: "Sections" });
     const live = within(strip).getByRole("link", { name: "Schedules" });

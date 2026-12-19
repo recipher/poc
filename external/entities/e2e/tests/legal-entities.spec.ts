@@ -78,7 +78,7 @@ test("an Administrator filters by whom they belong to, and every link keeps the 
     "Pay groups2: Four-weekly, Monthly",
   );
 
-  // The sections strip keeps it too.
+  // The Sections keep it too.
   await expect(
     page
       .getByRole("navigation", { name: "Sections" })
@@ -125,10 +125,7 @@ test("an Administrator adds an Internal Legal Entity and an Account's, and a cla
   await open(page, `${entitiesUrl}/entities?belongs-to=internal`);
 
   // Add opens beside the list, pre-selecting Internal from the filter.
-  await page
-    .getByRole("region", { name: "Legal Entities" })
-    .getByRole("link", { name: "Add" })
-    .click();
+  await page.getByRole("link", { name: "Add legal entity" }).click();
   await expect(page).toHaveURL(
     `${entitiesUrl}/entities/new?belongs-to=internal`,
   );
