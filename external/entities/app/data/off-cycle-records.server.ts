@@ -1,12 +1,12 @@
 // A Pay group's Off-cycles (ADR 0089) as `off_cycles` holds them, with
 // the Milestone set each uses, and the name check across them and the
 // Pay group's Supplementary cycles.
-import { sql, type Kysely, type Selectable, type SqlBool } from "kysely";
+import { sql, type Kysely, type Selectable } from "kysely";
 
 import type { DB, OffCycles } from "../../db/types.ts";
-import { legalEntityMilestoneSetKind } from "../lib/milestone-set-kinds.server.ts";
 import type { OffCycle } from "../lib/off-cycles.ts";
 
+import { withEffectiveMilestoneSets } from "./effective-milestone-sets.server.ts";
 import type { NameHolder } from "./writes.server.ts";
 
 /** An Off-cycle's columns, as the pages show it. */
@@ -40,32 +40,13 @@ export function offCycleOf(row: OffCycleRow): OffCycle {
 }
 
 /**
- * The Off-cycles, each with the Milestone set it uses: its own, else the
- * Off-cycle pool's default of its Pay group's kind. The one place an
- * Off-cycle's effective set is worked out.
+ * The Off-cycles, each with the Milestone set it uses
+ * (`withEffectiveMilestoneSets`).
  */
 export function offCyclesWithMilestoneSets(db: Kysely<DB>) {
-  return db
-    .selectFrom("offCycles")
-    .innerJoin("payGroups", "payGroups.id", "offCycles.payGroupId")
-    .innerJoin("legalEntities", "legalEntities.id", "payGroups.legalEntityId")
-    .leftJoin("milestoneSets as defaults", (join) =>
-      join
-        .on("defaults.frequency", "is", null)
-        .on("defaults.isDefault", "=", true)
-        .on("defaults.kind", "=", legalEntityMilestoneSetKind),
-    )
-    .leftJoin("milestoneSets as effective", (join) =>
-      join.on(
-        sql<SqlBool>`effective.id = coalesce(off_cycles.milestone_set_id, defaults.id)`,
-      ),
-    )
-    .select(offCycleColumns.map((column) => `offCycles.${column}` as const))
-    .select([
-      "effective.id as effectiveId",
-      "effective.name as effectiveName",
-      "effective.archived as effectiveArchived",
-    ]);
+  return withEffectiveMilestoneSets(db, "offCycles").select(
+    offCycleColumns.map((column) => `offCycles.${column}` as const),
+  );
 }
 
 /**

@@ -7,8 +7,9 @@ import type { Kysely, Transaction } from "kysely";
 import type { DB } from "../../db/types.ts";
 import { todayInUtc, type PayPeriod } from "../lib/schedules/pay-periods.ts";
 import {
+  cycleScheduleKeyOf,
+  offCycleScheduleKeyOf,
   sameCycle,
-  scheduleKeyIn,
   type CycleKey,
   type OffCycleKey,
   type ScheduleKey,
@@ -66,7 +67,8 @@ export type ApproveRefusal =
  * an Off-cycle's.
  */
 export type OutOfDatePeriod =
-  (PayPeriod & { cycle: CycleKey }) | { offCycle: OffCycleKey };
+  | (PayPeriod & { kind: "cycle"; cycle: CycleKey })
+  | { kind: "off-cycle"; offCycle: OffCycleKey };
 
 /**
  * Nothing approved, as these chosen Drafts are Out of date: by Cycle, the
@@ -122,7 +124,7 @@ async function chosenDrafts(
           kind: "cycle",
           cycle,
           period,
-          key: scheduleKeyIn(cycle, period.first),
+          key: cycleScheduleKeyOf(cycle, period.first),
           archived,
           draft: period.draft,
           versions: period.versions,
@@ -139,7 +141,7 @@ async function chosenDrafts(
       drafts.push({
         kind: "off-cycle",
         offCycle,
-        key: { offCycle },
+        key: offCycleScheduleKeyOf(offCycle),
         archived,
         draft,
         versions,
@@ -213,7 +215,12 @@ export async function approveSchedules(
       outOfDate.push(
         ...(await recalculateDrafts(trx, cycle, ofCycle))
           .filter(({ draft }) => draft!.outOfDate)
-          .map(({ first, last }) => ({ cycle, first, last })),
+          .map(({ first, last }) => ({
+            kind: "cycle" as const,
+            cycle,
+            first,
+            last,
+          })),
       );
     }
     for (const each of drafts) {
@@ -224,7 +231,7 @@ export async function approveSchedules(
         await listOffCycleSchedulesIn(trx, each.offCycle),
       );
       if (reviewed.draft?.outOfDate) {
-        outOfDate.push({ offCycle: each.offCycle });
+        outOfDate.push({ kind: "off-cycle", offCycle: each.offCycle });
       }
     }
     if (outOfDate.length > 0) {
@@ -257,7 +264,10 @@ export async function approveSchedules(
         after: draft.dates,
         numbers: { before: live?.number, after: number },
       });
-      approved.push({ first: "first" in key ? key.first : undefined, number });
+      approved.push({
+        first: key.kind === "cycle" ? key.first : undefined,
+        number,
+      });
     }
     return { ok: true, value: approved };
   });
@@ -298,7 +308,7 @@ export async function discardSchedules(
     return {
       ok: true,
       value: chosen.value.map(({ key }) => ({
-        first: "first" in key ? key.first : undefined,
+        first: key.kind === "cycle" ? key.first : undefined,
       })),
     };
   });

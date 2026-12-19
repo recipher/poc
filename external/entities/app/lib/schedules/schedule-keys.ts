@@ -61,26 +61,44 @@ export const sameCycle = (a: CycleKey, b: CycleKey): boolean =>
   a.payGroupId === b.payGroupId &&
   supplementaryCycleIdOf(a) === supplementaryCycleIdOf(b);
 
+/**
+ * The columns a `schedules` or `generations` row names `of` by: its
+ * Supplementary cycle's id (none for the Regular cycle, or an Off-cycle)
+ * and its Off-cycle's id (none for a Cycle).
+ */
+export const ownerColumnsOf = (
+  of: CycleOrOffCycle,
+): { supplementaryCycleId: string | null; offCycleId: string | null } =>
+  of.kind === "off-cycle"
+    ? { supplementaryCycleId: null, offCycleId: of.offCycleId }
+    : { supplementaryCycleId: supplementaryCycleIdOf(of), offCycleId: null };
+
 /** A Cycle's Schedule's key: its Cycle and its Pay period, by first day. */
 export interface CycleScheduleKey {
+  kind: "cycle";
   cycle: CycleKey;
   first: string;
 }
 
 /** An Off-cycle's Schedule's key: its Off-cycle alone. */
 export interface OffCycleScheduleKey {
+  kind: "off-cycle";
   offCycle: OffCycleKey;
 }
 
 /** A Schedule's key: a Cycle's Pay period, or an Off-cycle. */
 export type ScheduleKey = CycleScheduleKey | OffCycleScheduleKey;
 
-/** The Schedule key of `of`'s Schedule for the period from `first`, should it be a Cycle. */
-export const scheduleKeyIn = (
-  of: CycleOrOffCycle,
-  first: string | undefined,
-): ScheduleKey =>
-  of.kind === "off-cycle" ? { offCycle: of } : { cycle: of, first: first! };
+/** The Schedule key of `cycle`'s Schedule for the Pay period from `first`. */
+export const cycleScheduleKeyOf = (
+  cycle: CycleKey,
+  first: string,
+): CycleScheduleKey => ({ kind: "cycle", cycle, first });
+
+/** The Schedule key of the Off-cycle `offCycle`'s one Schedule. */
+export const offCycleScheduleKeyOf = (
+  offCycle: OffCycleKey,
+): OffCycleScheduleKey => ({ kind: "off-cycle", offCycle });
 
 /**
  * The id of the `schedule` History record of the Schedules `key` names:
@@ -90,7 +108,7 @@ export const scheduleKeyIn = (
  * lets its Changes tab find every Cycle's and Off-cycle's.
  */
 export function scheduleRecordIdOf(key: ScheduleKey): string {
-  if ("offCycle" in key) {
+  if (key.kind === "off-cycle") {
     return `${key.offCycle.payGroupId}/${key.offCycle.offCycleId}`;
   }
   const { cycle, first } = key;
@@ -116,14 +134,14 @@ export function scheduleKeyOf(
   // A date names a Regular period; anything else, an Off-cycle's id.
   if (rest.length === 1) {
     return isoDate.test(rest[0]!)
-      ? { cycle: regularCycleOf(group), first: rest[0]! }
-      : { offCycle: offCycleKeyOf(group, rest[0]!) };
+      ? cycleScheduleKeyOf(regularCycleOf(group), rest[0]!)
+      : offCycleScheduleKeyOf(offCycleKeyOf(group, rest[0]!));
   }
   if (rest.length === 2) {
-    return {
-      cycle: supplementaryCycleKeyOf(group, rest[0]!),
-      first: rest[1]!,
-    };
+    return cycleScheduleKeyOf(
+      supplementaryCycleKeyOf(group, rest[0]!),
+      rest[1]!,
+    );
   }
   return undefined;
 }

@@ -152,6 +152,7 @@ describe("Out of date Drafts", () => {
       failure: "outOfDate",
       outOfDate: [
         {
+          kind: "cycle",
           cycle: regularCycleOf(payGroupId),
           first: "2027-01-01",
           last: "2027-01-31",

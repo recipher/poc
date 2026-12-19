@@ -77,7 +77,7 @@ function subjectOf(
   recordId: string,
 ) {
   const key = scheduleKeyOf(payGroup.id, recordId);
-  if (key && "offCycle" in key) {
+  if (key?.kind === "off-cycle") {
     const offCycle = offCycles.get(key.offCycle.offCycleId);
     return offCycle ? `Off-cycle ${offCycle.name}` : recordId;
   }

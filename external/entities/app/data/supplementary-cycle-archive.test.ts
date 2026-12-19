@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { DB } from "../../db/types.ts";
 import {
+  cycleScheduleKeyOf,
   regularCycleOf,
   scheduleRecordIdOf,
   type CycleKey,
@@ -56,7 +57,7 @@ async function schedulesOf(cycle: CycleKey) {
 async function changesOf(cycle: CycleKey, first: string) {
   const { changes } = await readHistory(db, {
     record: "schedule",
-    id: scheduleRecordIdOf({ cycle, first }),
+    id: scheduleRecordIdOf(cycleScheduleKeyOf(cycle, first)),
   });
   return changes;
 }

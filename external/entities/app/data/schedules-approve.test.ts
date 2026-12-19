@@ -463,8 +463,13 @@ describe("approveSchedules across Cycles", () => {
       ok: false,
       failure: "outOfDate",
       outOfDate: [
-        { cycle: regular, first: "2026-12-01", last: "2026-12-31" },
-        { cycle, first: "2026-10-01", last: "2026-12-31" },
+        {
+          kind: "cycle",
+          cycle: regular,
+          first: "2026-12-01",
+          last: "2026-12-31",
+        },
+        { kind: "cycle", cycle, first: "2026-10-01", last: "2026-12-31" },
       ],
     });
     for (const each of [regular, cycle]) {

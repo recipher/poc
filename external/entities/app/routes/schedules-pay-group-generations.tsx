@@ -5,7 +5,13 @@ import { data, Link } from "react-router";
 import { ApproveSchedules } from "../components/approve-schedules";
 import { entitiesDataContext } from "../data/legal-entities.server";
 import { isAdministrator, requireAdministrator } from "../lib/fga.server";
-import type { DraftNow } from "../data/schedule-generations.server";
+import type {
+  CycleGenerationListing,
+  DraftNow,
+  GenerationListing,
+  GenerationPeriod,
+  OffCycleGenerationListing,
+} from "../data/schedule-generations.server";
 import { useScheduleSearch } from "../lib/schedule-search";
 import {
   draftedSummary,
@@ -73,38 +79,31 @@ export async function loader({ params, context }: Route.LoaderArgs) {
   const offCyclesById = new Map(
     offCycles.map((offCycle) => [offCycle.id, offCycle]),
   );
-  // An Off-cycle's Generation, as a Cycle's of one period, by its slot.
-  const offCycleSlot = "";
-  const generations = listed.map((generation) =>
-    generation.kind === "cycle"
-      ? generation
-      : {
-          ...generation,
-          supplementaryCycleId: null,
-          from: offCycleSlot,
-          to: offCycleSlot,
-          periods: [{ first: offCycleSlot, ...generation.outcome }],
-        },
+  const cycleGenerations = listed.flatMap((generation) =>
+    generation.kind === "cycle" ? [generation] : [],
+  );
+  const offCycleGenerations = listed.flatMap((generation) =>
+    generation.kind === "off-cycle" ? [generation] : [],
   );
   // The Schedules of each Cycle with a Generation, by its Supplementary
-  // cycle's id, `null` for the Regular cycle.
-  const cycleIds = [
-    ...new Set(
-      listed.flatMap((generation) =>
-        generation.kind === "cycle" ? [generation.supplementaryCycleId] : [],
-      ),
-    ),
-  ];
-  // And of each Off-cycle with one, by its id.
-  const offCycleSchedulesOf = new Map(
+  // cycle's id, `null` for the Regular cycle, and of each Off-cycle with
+  // one, by its id.
+  const schedulesOf = new Map(
     await Promise.all(
       [
-        ...new Set(
-          listed.flatMap((generation) =>
-            generation.kind === "off-cycle" ? [generation.offCycleId] : [],
-          ),
-        ),
+        ...new Set(cycleGenerations.map((each) => each.supplementaryCycleId)),
       ].map(
+        async (id) =>
+          [
+            id,
+            await entities.listCycleSchedules(cycleKeyFrom(payGroup.id, id)),
+          ] as const,
+      ),
+    ),
+  );
+  const offCycleSchedulesOf = new Map(
+    await Promise.all(
+      [...new Set(offCycleGenerations.map((each) => each.offCycleId))].map(
         async (id) =>
           [
             id,
@@ -115,29 +114,65 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       ),
     ),
   );
-  const schedulesOf = new Map(
-    await Promise.all(
-      cycleIds.map(
-        async (id) =>
-          [
-            id,
-            await entities.listCycleSchedules(cycleKeyFrom(payGroup.id, id)),
-          ] as const,
+
+  /** A Cycle's Generation as the tab shows it, by the Cycle's own Pay periods. */
+  const cycleGenerationShown = (generation: CycleGenerationListing) => {
+    const cycle =
+      generation.supplementaryCycleId === null
+        ? undefined
+        : cyclesById.get(generation.supplementaryCycleId);
+    const structure = cycle ?? payGroup;
+    const labelOf = (first: string) => {
+      const period = payPeriodContaining(structure, first);
+      return {
+        ...period,
+        label: payPeriodLabel(period, structure.frequency),
+      };
+    };
+    const periods = generation.periods.map((outcome) => ({
+      ...outcome,
+      ...labelOf(outcome.first),
+    }));
+    const from = labelOf(generation.from).label;
+    const to = labelOf(generation.to).label;
+    const schedules = schedulesOf.get(generation.supplementaryCycleId) ?? [];
+    return generationShown(generation, {
+      cycle: cycle?.name ?? "Regular",
+      range: from === to ? from : `${from} – ${to}`,
+      summary: draftedSummary(
+        periods.map((period) => ({
+          ...period,
+          drafted: period.kind === "drafted",
+        })),
+        structure.frequency,
       ),
-    ),
-  );
-  const reviewOf = (
-    generation: (typeof generations)[number],
-    first: string,
-  ) => {
-    const { draft, versions = [] } =
-      generation.kind === "off-cycle"
-        ? (offCycleSchedulesOf.get(generation.offCycleId) ?? {})
-        : (schedulesOf
-            .get(generation.supplementaryCycleId)
-            ?.find((period) => period.first === first) ?? {});
-    const live = versions[0]?.state === "live" ? versions[0] : undefined;
-    return draft && draftReviewOf(draft, live);
+      periods,
+      reviewOf: (first) =>
+        reviewOf(schedules.find((period) => period.first === first)),
+    });
+  };
+
+  /**
+   * An Off-cycle's Generation as the tab shows it: headed by its name, and
+   * holding no range, as its record keeps no date and the Off-cycle may be
+   * re-dated since; its one Schedule labelled by its name too.
+   */
+  const offCycleGenerationShown = (generation: OffCycleGenerationListing) => {
+    const name =
+      offCyclesById.get(generation.offCycleId)?.name ?? generation.offCycleId;
+    const { outcome } = generation;
+    return generationShown(generation, {
+      cycle: name,
+      range: "Off-cycle",
+      summary:
+        outcome.kind === "drafted"
+          ? "Generated its draft"
+          : outcome.kind === "skipped"
+            ? "Nothing generated"
+            : "Nothing changed",
+      periods: [{ ...outcome, first: "", label: name }],
+      reviewOf: () => reviewOf(offCycleSchedulesOf.get(generation.offCycleId)),
+    });
   };
 
   return {
@@ -149,100 +184,93 @@ export async function loader({ params, context }: Route.LoaderArgs) {
       !payGroup.archived &&
       !legalEntity.archived &&
       (await isAdministrator(context)),
-    generations: generations.map((generation) => {
-      const offCycle =
-        generation.kind === "off-cycle"
-          ? offCyclesById.get(generation.offCycleId)
-          : undefined;
-      const cycle =
-        generation.supplementaryCycleId === null
-          ? undefined
-          : cyclesById.get(generation.supplementaryCycleId);
-      const structure = cycle ?? payGroup;
-      // An Off-cycle's one Schedule is labelled by its name.
-      const periodOf = (first: string) => {
-        if (generation.kind === "off-cycle") {
-          const name = offCycle?.name ?? generation.offCycleId;
-          return { first, last: first, label: name };
-        }
-        const period = payPeriodContaining(structure, first);
-        return {
-          ...period,
-          label: payPeriodLabel(period, structure.frequency),
-        };
-      };
-      const periods = generation.periods.map((outcome) => ({
-        ...outcome,
-        ...periodOf(outcome.first),
-      }));
-      const from = periodOf(generation.from).label;
-      const to = periodOf(generation.to).label;
-      // An Off-cycle's Generation is headed by its name, and holds no range:
-      // its record keeps no date, and the Off-cycle may be re-dated since.
-      const offCycleName =
-        generation.kind === "off-cycle"
-          ? (offCycle?.name ?? generation.offCycleId)
-          : undefined;
-      const count = (...kinds: string[]) =>
-        periods.filter(({ kind }) => kinds.includes(kind)).length;
-      return {
-        id: generation.id,
-        cycle: offCycleName ?? cycle?.name ?? "Regular",
-        range:
-          offCycleName !== undefined
-            ? "Off-cycle"
-            : from === to
-              ? from
-              : `${from} – ${to}`,
-        summary:
-          generation.kind === "off-cycle"
-            ? periods[0]!.kind === "drafted"
-              ? "Generated its draft"
-              : periods[0]!.kind === "skipped"
-                ? "Nothing generated"
-                : "Nothing changed"
-            : draftedSummary(
-                periods.map((period) => ({
-                  ...period,
-                  drafted: period.kind === "drafted",
-                })),
-                structure.frequency,
-              ),
-        ran: `${generation.madeBy.name}, ${whenFormat.format(generation.madeAt)}`,
-        counts: `${count("drafted")} drafted, ${count("unchanged", "kept")} unchanged, ${count("skipped")} skipped`,
-        drafted: periods.flatMap((period) =>
-          period.kind === "drafted"
-            ? [
-                `${period.label} · ${period.replaces === null ? "New" : `Replaces version ${period.replaces}`} · ${nowInWords(period.now)}`,
-              ]
-            : [],
-        ),
-        unchanged: periods.flatMap((period) =>
-          period.kind === "unchanged"
-            ? [`${period.label} · Matches Live`]
-            : period.kind === "kept"
-              ? [
-                  `${period.label} · Matches its draft · ${nowInWords(period.now)}`,
-                ]
-              : [],
-        ),
-        skipped: periods.flatMap((period) =>
-          period.kind === "skipped"
-            ? [
-                `${period.label} · ${period.reasons.map(unmadeReasonWords).join(", ")}`,
-              ]
-            : [],
-        ),
-        // Its Drafts that are Drafts still, to approve from its result.
-        drafts: periods.flatMap((period) => {
-          if (period.kind !== "drafted" && period.kind !== "kept") return [];
-          if (period.now.state !== "draft") return [];
-          const draft = reviewOf(generation, period.first);
-          return draft
-            ? [{ first: period.first, label: period.label, draft }]
-            : [];
-        }),
-      };
+    generations: listed.map((generation) =>
+      generation.kind === "cycle"
+        ? cycleGenerationShown(generation)
+        : offCycleGenerationShown(generation),
+    ),
+  };
+}
+
+/** A Draft's review against its Live version, from its Schedules, should it have a Draft. */
+function reviewOf(
+  schedules:
+    | {
+        draft?: Parameters<typeof draftReviewOf>[0];
+        versions?: readonly (NonNullable<
+          Parameters<typeof draftReviewOf>[1]
+        > & {
+          state: string;
+        })[];
+      }
+    | undefined,
+) {
+  const { draft, versions = [] } = schedules ?? {};
+  const live = versions[0]?.state === "live" ? versions[0] : undefined;
+  return draft && draftReviewOf(draft, live);
+}
+
+/** One of a Generation's Schedules, with what it did and its label. */
+type ShownPeriod = GenerationPeriod & { label: string };
+
+/**
+ * A Generation as the tab shows it, of either kind: its heading
+ * (`cycle`, `range` and `summary`), who ran it and when, its counts, its
+ * periods by what it did, and its Drafts that are Drafts still, each with
+ * its review (`reviewOf`, by its period's first day), to approve from its
+ * result.
+ */
+function generationShown(
+  generation: GenerationListing,
+  {
+    cycle,
+    range,
+    summary,
+    periods,
+    reviewOf,
+  }: {
+    cycle: string;
+    range: string;
+    summary: string;
+    periods: ShownPeriod[];
+    reviewOf: (first: string) => ReturnType<typeof draftReviewOf> | undefined;
+  },
+) {
+  const count = (...kinds: string[]) =>
+    periods.filter(({ kind }) => kinds.includes(kind)).length;
+  return {
+    id: generation.id,
+    cycle,
+    range,
+    summary,
+    ran: `${generation.madeBy.name}, ${whenFormat.format(generation.madeAt)}`,
+    counts: `${count("drafted")} drafted, ${count("unchanged", "kept")} unchanged, ${count("skipped")} skipped`,
+    drafted: periods.flatMap((period) =>
+      period.kind === "drafted"
+        ? [
+            `${period.label} · ${period.replaces === null ? "New" : `Replaces version ${period.replaces}`} · ${nowInWords(period.now)}`,
+          ]
+        : [],
+    ),
+    unchanged: periods.flatMap((period) =>
+      period.kind === "unchanged"
+        ? [`${period.label} · Matches Live`]
+        : period.kind === "kept"
+          ? [`${period.label} · Matches its draft · ${nowInWords(period.now)}`]
+          : [],
+    ),
+    skipped: periods.flatMap((period) =>
+      period.kind === "skipped"
+        ? [
+            `${period.label} · ${period.reasons.map(unmadeReasonWords).join(", ")}`,
+          ]
+        : [],
+    ),
+    drafts: periods.flatMap((period) => {
+      if (period.kind !== "drafted" && period.kind !== "kept") return [];
+      if (period.now.state !== "draft") return [];
+      const draft = reviewOf(period.first);
+      return draft ? [{ first: period.first, label: period.label, draft }] : [];
     }),
   };
 }
