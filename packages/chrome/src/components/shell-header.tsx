@@ -26,7 +26,7 @@ export type { ImpersonationState, LiveAssistant, LiveBell, TopWindowUrl, User };
  * Isolation) the button is drawn but inert. `settings` is where the user
  * menu's Settings item goes; without it the item is inert.
  */
-export function AppHeader({
+export function ShellHeader({
   user,
   impersonation,
   topWindowUrl,

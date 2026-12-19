@@ -2,13 +2,17 @@
 
 How the product, made of separately built and deployed web apps, is shown to the user inside a common **Shell**: framing, addresses and navigation between **Apps**.
 
-Uses **User**, **Session**, **Impersonated User** and **Impersonator** from [Identity](identity.md).
+Uses **User**, **Session**, **Impersonated User** and **Impersonator** from [Identity](identity.md), **Notification** from [Notifications](notifications.md), and **Assistant** from [Assistant](assistant.md).
 
 ## Language
 
 **Shell**:
 The frame around every **App**: it owns the navigation and the address the user sees, and shows one **App** at a time inside it.
 _Avoid_: Core, platform, host, container
+
+**Shell header**:
+The bar across the top of the **Shell**, above whichever **App** it shows: the logo, the **Notification** bell, the **Assistant**'s button and the **User**'s menu. An **App** in **Isolation** draws one like it.
+_Avoid_: Header, top bar, app bar
 
 **App**:
 A separately deployed part of the product (Home, Worker, Account, Access, Service, Inbox, Settings) that the **Shell** shows. The **Shell** is not an **App**.
@@ -50,7 +54,7 @@ _Avoid_: Scheduled maintenance, maintenance window, downtime notice
 Where the user is inside an **App**: its path, query and fragment. The **App** owns it; the **Shell** only follows it.
 
 **Isolation**:
-An **App** running on its own, without the **Shell**, a **Bridge** or the other **Apps**, so that it can be worked on locally. It shows navigation and a header that look like the **Shell**'s, but only its own entry in the navigation leads anywhere.
+An **App** running on its own, without the **Shell**, a **Bridge** or the other **Apps**, so that it can be worked on locally. It shows navigation and a **Shell header** like the **Shell**'s, but only its own entry in the navigation leads anywhere.
 _Avoid_: No-shell mode, standalone
 
 **Isolated App**:

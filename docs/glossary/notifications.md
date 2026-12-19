@@ -2,7 +2,7 @@
 
 What the product tells a **User** about things they may want to know, and how they read it.
 
-Uses **User** from [Identity](identity.md), **App** from [Platform](platform.md), **Owner**, **Author** and **Change** from [Records](records.md), **Administrator** from [Identity](identity.md), **Sync** from [Holidays](holidays.md), **Settings** from [Identity](identity.md), and **Working pattern** from [Time](time.md).
+Uses **User** from [Identity](identity.md), **App** and **Shell header** from [Platform](platform.md), **Owner**, **Author** and **Change** from [Records](records.md), **Administrator** from [Identity](identity.md), **Sync** from [Holidays](holidays.md), **Settings** from [Identity](identity.md), and **Working pattern** from [Time](time.md).
 
 ## Language
 
@@ -15,11 +15,11 @@ The **App** where a **User** reads all their **Notifications**, from every **App
 _Avoid_: Notification centre, feed
 
 **Done**:
-A **Notification** its **User** has put away, out of the **Inbox**'s list and the header, without losing it. It is read, and can be moved back to the **Inbox**.
+A **Notification** its **User** has put away, out of the **Inbox**'s list and the **Shell header**, without losing it. It is read, and can be moved back to the **Inbox**.
 _Avoid_: Archived (a **Worker** or **Account** taken out of use), dismissed, cleared
 
 **Channel**:
-A way a **Notification** reaches its **User**: **In-app**, in the **Inbox** and the header, or **Email**.
+A way a **Notification** reaches its **User**: **In-app**, in the **Inbox** and the **Shell header**, or **Email**.
 _Avoid_: Medium, transport, provider
 
 **Notification preference**:

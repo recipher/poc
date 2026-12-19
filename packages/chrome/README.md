@@ -39,21 +39,21 @@ A gated App shows `NotPermitted`, in place of any page, to a User FGA says may n
 
 ## The Notification bell
 
-`components/notification-bell`'s `NotificationBell` is the header's bell ([ADR 0020](../../docs/adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)), drawn from props only: chrome never imports Novu or `@poc/notifications`. `AppHeader` and `AppLayout` take it as `bell`.
+`components/notification-bell`'s `NotificationBell` is the Shell header's bell ([ADR 0020](../../docs/adr/0020-notifications-go-through-novu-cloud-in-the-eu.md)), drawn from props only: chrome never imports Novu or `@poc/notifications`. `ShellHeader` and `AppLayout` take it as `bell`.
 
-- **Without `bell`** it's an inert, disabled bell. That's what an Isolated App's header shows, so Worker, Account and Access never hold Novu's secret.
+- **Without `bell`** it's an inert, disabled bell. That's what an Isolated App's Shell header shows, so Worker, Account and Access never hold Novu's secret.
 - **With `bell`**, `data-connected="true"` marks it live, which e2e waits for. Opening the sheet calls `onOpen`, so the owner can load the latest each time; the owner passes only Notifications that aren't done, with `loadedAt`, which row times are shown as of.
 - **Each row is an `<a>`**, so modified and middle clicks open a new tab as links do. A plain click (`@poc/frame/click`'s `isPlainClick`) closes the sheet, and the handler may `preventDefault` to navigate itself, as the Shell does: in place, or in a Bridged Shell by a Navigation request to its Bridge.
 
 ## The Assistant's button
 
-`AssistantButton` toggles `@poc/assistant`'s panel, which the Shell places. Without `assistant` it's drawn but disabled, as the bell is: that's what an Isolated App's header shows, so no App depends on `@poc/assistant`.
+`AssistantButton` toggles `@poc/assistant`'s panel, which the Shell places. Without `assistant` it's drawn but disabled, as the bell is: that's what an Isolated App's Shell header shows, so no App depends on `@poc/assistant`.
 
 ## The user menu and Impersonation
 
-`AppLayout` and `AppHeader` take `impersonation` ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)) as `@poc/auth`'s `getImpersonation` hands it on. An Isolated App passes it through `isolationData(request, user, visibleApps, impersonation)`, so its header offers the same menu, dialog and "Switch back", posting to the App's own routes. While impersonating, the menu's only action is "Switch back", with no sign-out. Settings' entry (`settings`, an `AppLink`) is inert where it has nowhere to go, as in another App's Isolation.
+`AppLayout` and `ShellHeader` take `impersonation` ([ADR 0015](../../docs/adr/0015-impersonation-is-a-dev-only-record-keyed-by-sid.md)) as `@poc/auth`'s `getImpersonation` hands it on. An Isolated App passes it through `isolationData(request, user, visibleApps, impersonation)`, so its Shell header offers the same menu, dialog and "Switch back", posting to the App's own routes. While impersonating, the menu's only action is "Switch back", with no sign-out. Settings' entry (`settings`, an `AppLink`) is inert where it has nowhere to go, as in another App's Isolation.
 
-- **The start, switch-back and sign-out forms sit in the header** with `target="_top"`; the portaled menu, sheet and dialog reach them through `form`.
+- **The start, switch-back and sign-out forms sit in the Shell header** with `target="_top"`; the portaled menu, sheet and dialog reach them through `form`.
 - **Switching back notes the top window's address as it's clicked**, since the Shell follows its App's Location behind React's back: `window.location.href`, unless `AppLayout` is given `topWindowUrl`. A Bridged Shell gives it, so it returns to the Own URL the Bridge shows rather than its own marked Shell URL.
 
 ## The theme script

@@ -3,13 +3,13 @@ import { SidebarInset, SidebarProvider } from "@poc/ui/components/sidebar";
 import type { AppSlug, UnmigratedApplication, VisibleApps } from "../apps";
 import type { Theme } from "../theme";
 import {
-  AppHeader,
+  ShellHeader,
   type ImpersonationState,
   type LiveAssistant,
   type LiveBell,
   type TopWindowUrl,
   type User,
-} from "./app-header";
+} from "./shell-header";
 import { type AppLinks, AppSidebar, type UnmigratedEntry } from "./app-sidebar";
 import { type RouterLinks, RouterLinksContext } from "./router-links";
 
@@ -93,7 +93,7 @@ export function AppLayout({
           planned={planned}
         />
         <SidebarInset>
-          <AppHeader
+          <ShellHeader
             user={user}
             impersonation={impersonation}
             topWindowUrl={topWindowUrl}

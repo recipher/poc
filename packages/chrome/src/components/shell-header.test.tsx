@@ -13,7 +13,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { SidebarProvider } from "@poc/ui/components/sidebar";
 
 import type { Theme } from "../theme";
-import { AppHeader } from "./app-header";
+import { ShellHeader } from "./shell-header";
 import type { AppLink } from "./app-sidebar";
 import type {
   ImpersonationState,
@@ -26,7 +26,7 @@ const ada = { id: "auth0|ada", name: "Ada Lovelace", email: "ada@example.com" };
 function header(theme?: Theme) {
   return (
     <SidebarProvider>
-      <AppHeader user={ada} theme={theme} />
+      <ShellHeader user={ada} theme={theme} />
     </SidebarProvider>
   );
 }
@@ -89,7 +89,7 @@ describe("the User menu", () => {
         path: "*",
         element: (
           <SidebarProvider>
-            <AppHeader
+            <ShellHeader
               user={ada}
               assistant={{ open: false, onToggle: () => {}, onSignOut }}
             />
@@ -124,7 +124,7 @@ function renderWithSettings(
   const element = (
     <RouterLinksContext value={{ Link, NavLink }}>
       <SidebarProvider>
-        <AppHeader
+        <ShellHeader
           user={impersonation?.impersonator ? bob : ada}
           impersonation={impersonation}
           settings={settings}
@@ -262,7 +262,7 @@ function renderImpersonationHeader(impersonation: ImpersonationState) {
       path: "*",
       element: (
         <SidebarProvider>
-          <AppHeader
+          <ShellHeader
             user={impersonation.impersonator ? bob : ada}
             impersonation={impersonation}
           />
@@ -568,7 +568,7 @@ describe("the Notification bell", () => {
         path: "*",
         element: (
           <SidebarProvider>
-            <AppHeader
+            <ShellHeader
               user={ada}
               bell={{
                 unread: 3,
