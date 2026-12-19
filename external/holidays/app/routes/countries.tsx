@@ -65,7 +65,7 @@ export default function Countries({ loaderData }: Route.ComponentProps) {
         <section
           aria-label="Holidays"
           className={cn(
-            "min-w-0 flex-1 flex-col gap-4 py-6 md:w-80 md:flex-none md:shrink-0 md:border-r md:pr-6",
+            "min-w-0 flex-1 flex-col gap-4 py-6 md:w-list-column md:flex-none md:shrink-0 md:border-r md:pr-6",
             columnClasses(1, depth),
           )}
         >

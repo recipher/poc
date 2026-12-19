@@ -67,7 +67,7 @@ export default function UsersLayout({
         <section
           aria-label="Users"
           className={cn(
-            "flex flex-col gap-4 py-6 md:flex md:w-80 md:shrink-0 md:border-r md:pr-6",
+            "flex flex-col gap-4 py-6 md:flex md:w-list-column md:shrink-0 md:border-r md:pr-6",
             paneOpen && "hidden",
           )}
         >

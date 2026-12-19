@@ -22,7 +22,7 @@ function ProfileSplit({
     <main className="flex flex-1 flex-col gap-6 px-6 md:flex-row">
       <aside
         aria-label={label}
-        className="flex flex-col gap-4 pt-6 md:w-80 md:shrink-0 md:border-r md:pr-6 md:pb-6"
+        className="flex flex-col gap-4 pt-6 md:w-list-column md:shrink-0 md:border-r md:pr-6 md:pb-6"
       >
         {profile}
       </aside>

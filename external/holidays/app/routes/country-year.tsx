@@ -139,8 +139,8 @@ export default function CountryYear({ loaderData }: Route.ComponentProps) {
         className={cn(
           "min-w-0 flex-col gap-4 py-6",
           depth === 2
-            ? "flex-1 lg:w-80 lg:flex-none lg:shrink-0 lg:border-r lg:pr-6"
-            : "flex-1 md:w-80 md:flex-none md:shrink-0 md:border-r md:pr-6",
+            ? "flex-1 lg:w-list-column lg:flex-none lg:shrink-0 lg:border-r lg:pr-6"
+            : "flex-1 md:w-list-column md:flex-none md:shrink-0 md:border-r md:pr-6",
           columnClasses(2, depth),
         )}
       >
