@@ -26,7 +26,9 @@ export const legalEntityFields = {
  * A Legal Entity as {@link legalEntityFields} declare it, for a User who
  * may view it, so may open its page, and its Account's Legal Entities tab,
  * where its page links whom it belongs to. `account` is `null` for an
- * Internal one.
+ * Internal one. The Account's link is given unasked: the FGA model lets
+ * everyone who sees an Account's Legal Entities view the Account, which
+ * `@poc/fga`'s model test holds it to.
  */
 export function legalEntityFieldsOf(legalEntity: LegalEntity) {
   const { belongsTo } = legalEntity;

@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 
 import { fixedTuples, gated, userObject } from "./model.ts";
@@ -70,5 +72,32 @@ describe("userObject", () => {
         message: expect.not.stringContaining("lovelace"),
       }),
     );
+  });
+});
+
+describe("the model", () => {
+  const model = readFileSync(
+    new URL("../model/model.fga", import.meta.url),
+    "utf8",
+  );
+  /** Who holds `relation` on an Account: the terms of its definition. */
+  const holdersOf = (relation: string) => {
+    const account = model
+      .split(/^type /m)
+      .find((type) => /^account\n/.test(type));
+    const defined = new RegExp(`^\\s+define ${relation}: (.+)$`, "m").exec(
+      account ?? "",
+    );
+    return defined ? defined[1].split(" or ") : [];
+  };
+
+  // Entities links a Legal Entity's Account, on its page and in its Tools
+  // (`legalEntityFieldsOf`), to whoever sees the Legal Entity, without
+  // asking whether they may open the Account. That holds only while this
+  // does.
+  it("lets everyone who sees an Account's Legal Entities view the Account", () => {
+    const seeing = holdersOf("can_view_legal_entities");
+    expect(seeing.length).toBeGreaterThan(0);
+    expect(holdersOf("can_view")).toEqual(expect.arrayContaining(seeing));
   });
 });
