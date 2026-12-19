@@ -51,7 +51,7 @@ A Tool that acts does it once for a key, however often it's asked: a double clic
 
 - **`toolKeysMigration`** creates `tool_keys`, for the App's own migrations list under a name of its own. Rows are kept for good: the App's database role may add one and never change or delete it ([`@poc/db`](../db/README.md)).
 - **`do` calls `storeKey` in the same transaction as what it writes**, with the id of the record it made, so a rollback loses both. A key already stored fails the insert and so the whole write: of two calls racing with one key, one does it and the other throws, and asking again answers what the first did.
-- **`done` calls `recordIdOfKey`** and builds the Tool's output from the record it names, or answers nothing where there's none. A key another User stored isn't theirs to read, and can't be stored again.
+- **`done` calls `recordIdOfKey`** and builds the Tool's output from the record it names, or answers nothing where there's none. A key another User stored isn't theirs to read, and can't be stored again: `do`, which runs only once `done` finds nothing, refuses a key already stored (Time's `request_leave` does), and the table's primary key backs that up.
 
 ## The tool gate
 

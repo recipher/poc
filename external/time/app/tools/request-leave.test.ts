@@ -549,7 +549,7 @@ describe("request_leave, doing", () => {
     expect((await timeOffShown(worker)).total).toBe(1);
   });
 
-  it("answers a key only to the User who used it, and never adds for another with it", async () => {
+  it("answers a key only to the User who used it, and refuses another who brings it, adding nothing", async () => {
     const worker = await aWorker();
     const other = await aWorker();
     const input = { typeId: annual.id, ...twoDays };
@@ -560,9 +560,16 @@ describe("request_leave, doing", () => {
 
     // The other User's own proposal, done under the first User's key.
     const theirs = await proposalOf(proposed(other, input));
-    await expect(
-      confirmed(other, input, { key, fingerprint: theirs.fingerprint }),
-    ).rejects.toThrow();
+    expect(
+      await confirmed(other, input, { key, fingerprint: theirs.fingerprint }),
+    ).toEqual({
+      status: 200,
+      refusal: {
+        reason: "refused",
+        message:
+          "Nothing was requested: this card was already used for another request. Ask again for a new card.",
+      },
+    });
 
     expect(await written()).toEqual(after);
     expect((await timeOffShown(other)).total).toBe(0);

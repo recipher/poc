@@ -255,6 +255,12 @@ export interface TimeOffReads {
     tool: string;
   }): Promise<TimeOff | undefined>;
   /**
+   * Whether any User has used `key` with any of Time's Tools: once
+   * `timeOffOfToolKey` finds nothing of this User's under it, another's,
+   * which they can't use again (the table's key refuses it).
+   */
+  toolKeyTaken(key: string): Promise<boolean>;
+  /**
    * The Worker with `workerId`'s Time off with `id`, in any state, with
    * its History newest first, or none when they have no such Time off.
    */
@@ -373,6 +379,15 @@ export function createTimeOffReads(
 
     declinedAndCancelled(workerId, from, to) {
       return timeOffTouching(workerId, from, to, ["declined", "cancelled"]);
+    },
+
+    async toolKeyTaken(key) {
+      const row = await db
+        .selectFrom("toolKeys")
+        .select("key")
+        .where("key", "=", key)
+        .executeTakeFirst();
+      return row !== undefined;
     },
 
     async timeOffOfToolKey(used) {
