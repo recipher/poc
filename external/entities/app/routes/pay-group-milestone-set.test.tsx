@@ -324,6 +324,9 @@ describe("Add a legal entity's First pay group's Milestone set", () => {
     await choose("Pay frequency", "Monthly");
     expect(field("Milestone set")).toHaveTextContent(/^Default$/);
 
+    // Radix restores focus after a Select closes. Opening the Belongs to
+    // combobox sooner lets that focus change dismiss it before the click.
+    await waitFor(() => expect(field("Pay frequency")).toHaveFocus());
     await choose("Belongs to", "Acme Construction");
 
     await waitFor(() =>
@@ -336,6 +339,7 @@ describe("Add a legal entity's First pay group's Milestone set", () => {
       "Monthly (external)",
       "Theirs monthly",
     ]);
+    await waitFor(() => expect(field("Milestone set")).toHaveFocus());
     await choose("Belongs to", "Internal");
     await waitFor(() =>
       expect(field("Milestone set")).toHaveTextContent(
