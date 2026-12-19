@@ -4,16 +4,14 @@ import {
   sidContext,
   userContext,
 } from "@poc/auth/react-router.server";
-import { DYNAMODB_ENDPOINT } from "@poc/db/local/constants";
 import { defineTool } from "@poc/tools";
 import { fakeAppTools } from "@poc/tools/testing";
 import { RouterContextProvider } from "react-router";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 
 import { parseReplyEvents } from "../sse.ts";
 import { fakeModel, localTable } from "../testing/index.ts";
-import { dynamoClient } from "./client.ts";
 import { conversationLoader } from "./conversations.ts";
 import type { FakeStep } from "./fake-model.ts";
 import {
@@ -23,16 +21,14 @@ import {
 } from "./holidays-licence.ts";
 import { defaultLimits } from "./limits.ts";
 import { repliesAction } from "./replies.ts";
-import type { StoredToolCall } from "./store.ts";
+import type { StoredProposal, StoredToolCall } from "./store.ts";
 
 // What a lapsed HolidayAPI licence deletes: Conversations made through the
 // reply route, with `@poc/tools`' in-memory stand-in serving a Tool that
 // carries Holidays' data and one that doesn't.
 
-const { store, tableName, ready } = localTable();
-const client = dynamoClient(DYNAMODB_ENDPOINT);
+const { store, client, tableName, ready } = localTable();
 beforeAll(() => ready);
-afterAll(() => client.destroy());
 
 const lapse = () => deleteHolidaysConversations(client, tableName);
 
@@ -162,10 +158,27 @@ const call = (id: string, carriesHolidays?: true): StoredToolCall => ({
   fetched: now().toISOString(),
 });
 
+/** A Proposal waiting in a Conversation: none of Holidays' data is in it. */
+const proposal = (id: string): StoredProposal => ({
+  id,
+  replyId: "reply",
+  app: "time",
+  tool: "request_leave",
+  action: "Request Leave",
+  input: {},
+  summary: "Annual leave, 2 days",
+  fingerprint: "annual:2",
+  state: "to confirm",
+  sid: "sid-1",
+  created: now().toISOString(),
+});
+
 describe("a lapsed HolidayAPI licence", () => {
   it("deletes the whole of a Conversation that used get_account, and keeps one that used only find_workers", async () => {
     const carried = await ask(bob, getAccount);
     const kept = await ask(bob, findWorkers);
+    await store.addProposal(carried, proposal("01K1"));
+    await store.addProposal(kept, proposal("01K2"));
 
     expect(await lapse()).toBe(1);
 
@@ -173,11 +186,13 @@ describe("a lapsed HolidayAPI licence", () => {
     expect(await opened(bob, carried)).toBe(404);
     expect(await store.messages(carried)).toEqual([]);
     expect(await store.toolCalls(carried)).toEqual([]);
+    expect(await store.proposals(carried)).toEqual([]);
 
     expect(await listed(bob)).toEqual([kept]);
     expect(await opened(bob, kept)).toBe(200);
     expect(await store.messages(kept)).toHaveLength(2);
     expect(await store.toolCalls(kept)).toHaveLength(1);
+    expect(await store.proposals(kept)).toHaveLength(1);
   });
 
   it("deletes one whose reply carried Holidays' data only once, among replies that didn't, whoever's it is", async () => {

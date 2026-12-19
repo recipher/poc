@@ -1,12 +1,12 @@
-import {
-  type AttributeValue,
-  BatchWriteItemCommand,
-  type DynamoDBClient,
-  QueryCommand,
-  ScanCommand,
-} from "@aws-sdk/client-dynamodb";
+import type { DynamoDBClient } from "@aws-sdk/client-dynamodb";
 
-import { carriesHolidays } from "./store.ts";
+import { partition, scan } from "./erase.ts";
+import {
+  carriesHolidays,
+  deleteKeys,
+  type Item,
+  keyPrefixes,
+} from "./store.ts";
 
 /**
  * Every marked tool call, and every Conversation's row: nothing but the
@@ -152,93 +152,3 @@ export async function lapseLicence(
 }
 
 const isMarked = (item: Item) => item[carriesHolidays]?.BOOL === true;
-
-// The table's plumbing this file needs: `Item`, `keyPrefixes`, `deleteKeys`,
-// `partition` and `scan`.
-
-type Item = Record<string, AttributeValue>;
-
-/** What a Conversation's `sk`, and its partition, begins with. */
-const keyPrefixes = { conversation: "CONV#" } as const;
-
-/** The most deletes one BatchWriteItem takes. */
-const deletesAtOnce = 25;
-
-/**
- * Deletes the items with the keys `keys` (each item's `pk` and `sk`),
- * however many, in batches. It needs `dynamodb:BatchWriteItem`.
- */
-async function deleteKeys(
-  client: DynamoDBClient,
-  tableName: string,
-  keys: Item[],
-): Promise<void> {
-  for (let from = 0; from < keys.length; from += deletesAtOnce) {
-    let deletes = keys
-      .slice(from, from + deletesAtOnce)
-      .map(({ pk, sk }) => ({ DeleteRequest: { Key: { pk, sk } as Item } }));
-    while (deletes.length > 0) {
-      const { UnprocessedItems } = await client.send(
-        new BatchWriteItemCommand({ RequestItems: { [tableName]: deletes } }),
-      );
-      deletes = (UnprocessedItems?.[tableName] ?? []).flatMap(
-        ({ DeleteRequest }) =>
-          DeleteRequest?.Key
-            ? [{ DeleteRequest: { Key: DeleteRequest.Key } }]
-            : [],
-      );
-    }
-  }
-}
-
-/** Everything in the partition `pk`: each item's key, and its mark. */
-async function partition(
-  client: DynamoDBClient,
-  tableName: string,
-  pk: string,
-): Promise<Item[]> {
-  const items: Item[] = [];
-  let start: Item | undefined;
-  do {
-    const { Items = [], LastEvaluatedKey } = await client.send(
-      new QueryCommand({
-        TableName: tableName,
-        KeyConditionExpression: "pk = :pk",
-        ExpressionAttributeValues: { ":pk": { S: pk } },
-        ProjectionExpression: `pk, sk, ${carriesHolidays}`,
-        ConsistentRead: true,
-        ExclusiveStartKey: start,
-      }),
-    );
-    items.push(...Items);
-    start = LastEvaluatedKey;
-  } while (start);
-  return items;
-}
-
-/** Every item in the table that `filter` passes: it reads the whole table. */
-async function scan(
-  client: DynamoDBClient,
-  tableName: string,
-  filter: {
-    FilterExpression: string;
-    ExpressionAttributeValues: Record<string, AttributeValue>;
-    ProjectionExpression: string;
-  },
-): Promise<Item[]> {
-  const items: Item[] = [];
-  let start: Item | undefined;
-  do {
-    const { Items = [], LastEvaluatedKey } = await client.send(
-      new ScanCommand({
-        TableName: tableName,
-        ...filter,
-        ConsistentRead: true,
-        ExclusiveStartKey: start,
-      }),
-    );
-    items.push(...Items);
-    start = LastEvaluatedKey;
-  } while (start);
-  return items;
-}

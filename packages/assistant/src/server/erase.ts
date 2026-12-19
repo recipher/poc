@@ -8,6 +8,7 @@ import {
 } from "@aws-sdk/client-dynamodb";
 
 import {
+  carriesHolidays,
   deleteKeys,
   deletePartition,
   type Item,
@@ -351,8 +352,16 @@ async function everyPage(
   return items;
 }
 
-/** Everything in the partition `pk`, in `sk` order. */
-const partition = (client: DynamoDBClient, tableName: string, pk: string) =>
+/**
+ * Everything in the partition `pk`, in `sk` order: each item's key, with
+ * what tells whose a message or a tool call is, and a tool call's
+ * `carriesHolidays` mark.
+ */
+export const partition = (
+  client: DynamoDBClient,
+  tableName: string,
+  pk: string,
+) =>
   everyPage(
     client,
     (start) =>
@@ -360,8 +369,7 @@ const partition = (client: DynamoDBClient, tableName: string, pk: string) =>
         TableName: tableName,
         KeyConditionExpression: "pk = :pk",
         ExpressionAttributeValues: { ":pk": { S: pk } },
-        // Its key, and what tells whose a message or a tool call is.
-        ProjectionExpression: "pk, sk, #role, impersonatorSub, replyId",
+        ProjectionExpression: `pk, sk, #role, impersonatorSub, replyId, ${carriesHolidays}`,
         ExpressionAttributeNames: { "#role": "role" },
         ConsistentRead: true,
         ExclusiveStartKey: start,
@@ -369,7 +377,7 @@ const partition = (client: DynamoDBClient, tableName: string, pk: string) =>
   );
 
 /** Every item in the table that `filter` passes: it reads the whole table. */
-const scan = (
+export const scan = (
   client: DynamoDBClient,
   tableName: string,
   filter: {
