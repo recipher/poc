@@ -1,5 +1,5 @@
 import { defineTool, notFound, type ToolCallLog } from "@poc/tools";
-import type { NotAnswered } from "@poc/tools/client";
+import type { Unanswered } from "@poc/tools/client";
 import { fakeAppTools } from "@poc/tools/testing";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { z } from "zod";
@@ -170,7 +170,7 @@ function setUp({
   return { ask, tryAgain, load, model, client, logged, unlisted, toldBefore };
 }
 
-const down: NotAnswered = { kind: "unavailable", why: "status", status: 500 };
+const down: Unanswered = { kind: "unavailable", why: "status", status: 500 };
 
 /** What was said in `turns`, without the turns that only look things up. */
 const said = (turns: Turn[]) =>
@@ -212,7 +212,7 @@ describe("a tool call an App doesn't answer", () => {
     });
   });
 
-  it.each<[string, NotAnswered, string]>([
+  it.each<[string, Unanswered, string]>([
     [
       "in Maintenance",
       { kind: "maintenance" },
@@ -231,12 +231,12 @@ describe("a tool call an App doesn't answer", () => {
     ],
     [
       "answering 403",
-      { kind: "not-permitted" },
+      { kind: "not_permitted" },
       "The User doesn't have access to Worker.",
     ],
     [
       "answering 404",
-      { kind: "no-such-tool" },
+      { kind: "no_such_tool" },
       "That tool is no longer offered.",
     ],
   ])(
@@ -259,10 +259,10 @@ describe("a tool call an App doesn't answer", () => {
     },
   );
 
-  it.each<[string, NotAnswered]>([
+  it.each<[string, Unanswered]>([
     ["didn't answer", down],
     ["is in Maintenance", { kind: "maintenance" }],
-    ["answered 403", { kind: "not-permitted" }],
+    ["answered 403", { kind: "not_permitted" }],
   ])(
     "answers every later call to an App that %s itself, without asking it again in that reply",
     async (_, as) => {
@@ -399,15 +399,15 @@ describe("what a reply keeps of the Apps that didn't answer", () => {
     });
   });
 
-  it.each<[string, FakeStep, NotAnswered | undefined]>([
+  it.each<[string, FakeStep, Unanswered | undefined]>([
     ["a refusal", [{ name: "worker_get_worker", input: {} }], undefined],
     [
       "a record not found",
       [{ name: "worker_get_worker", input: { id: "w9" } }],
       undefined,
     ],
-    ["a 403", [findWorkers], { kind: "not-permitted" }],
-    ["a 404", [findWorkers], { kind: "no-such-tool" }],
+    ["a 403", [findWorkers], { kind: "not_permitted" }],
+    ["a 404", [findWorkers], { kind: "no_such_tool" }],
   ])("ends plainly complete after %s", async (_, calls, as) => {
     const { ask, client } = setUp({
       steps: [
@@ -454,7 +454,7 @@ describe("an App with no known list of Tools", () => {
     );
   });
 
-  it.each<[NotAnswered, string, object]>([
+  it.each<[Unanswered, string, object]>([
     [down, "Account isn't answering just now.", { app: "account" }],
     [
       { kind: "maintenance" },
@@ -483,7 +483,7 @@ describe("an App with no known list of Tools", () => {
 });
 
 describe("an App the User has no access to, refusing them its list of Tools", () => {
-  const noAccess: NotAnswered = { kind: "not-permitted" };
+  const noAccess: Unanswered = { kind: "not_permitted" };
   const told = "The User doesn't have access to Account.";
 
   it("is said so to the model beside the Location, never as not available, when no list of its Tools is known", async () => {
@@ -736,12 +736,12 @@ describe("Try again after an App didn't answer", () => {
 });
 
 describe("the log of a call that wasn't answered", () => {
-  it.each<[NotAnswered, string, string]>([
+  it.each<[Unanswered, string, string]>([
     [down, "unavailable: status", "warn"],
     [{ kind: "unavailable", why: "network" }, "unavailable: network", "warn"],
     [{ kind: "maintenance" }, "maintenance", "warn"],
-    [{ kind: "not-permitted" }, "not-permitted", "warn"],
-    [{ kind: "no-such-tool" }, "no-such-tool", "warn"],
+    [{ kind: "not_permitted" }, "not_permitted", "warn"],
+    [{ kind: "no_such_tool" }, "no_such_tool", "warn"],
     [
       { kind: "unavailable", why: "unreadable" },
       "unavailable: unreadable",
@@ -802,7 +802,7 @@ describe("the log of a call that wasn't answered", () => {
 describe("the log of a list of Tools an App didn't give a reply", () => {
   it("holds the App, the reply's User and why, and nothing for an App that listed its Tools", async () => {
     const { ask, client, unlisted } = setUp({ steps: ["Hello."] });
-    client.answer("account", { kind: "not-permitted" });
+    client.answer("account", { kind: "not_permitted" });
 
     await ask("Hello");
 
@@ -811,7 +811,7 @@ describe("the log of a list of Tools an App didn't give a reply", () => {
         app: "account",
         sub: bob.id,
         ms: expect.any(Number),
-        outcome: "not-permitted",
+        outcome: "not_permitted",
       },
     ]);
   });

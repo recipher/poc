@@ -83,7 +83,7 @@ export function pageOpener(
   return (call) => {
     const told = earlier.then(async (): Promise<ModelToolResult> => {
       const called = await callTool([tool], tool.name, call.input, opening);
-      if (called.kind === "no-such-tool") throw new Error("open_page is gone");
+      if (called.kind === "no_such_tool") throw new Error("open_page is gone");
       // It reads, so it proposes nothing.
       if (called.kind === "proposal") throw new Error("open_page proposed");
       return {

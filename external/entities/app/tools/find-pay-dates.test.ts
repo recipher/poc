@@ -417,6 +417,44 @@ describe("find_pay_dates", () => {
     );
   });
 
+  it("leaves out, by an Account, the Pay dates of another Account's Pay group that pays a Misassigned Worker of it, whom find_paid_workers counts: they come by the Worker's own Pay group", async () => {
+    const own = await addAccountPayGroup(owner, data, "DK");
+    const others = await addAccountPayGroup(owner, data, "FI");
+    for (const country of ["DK", "FI"] as const) {
+      await holdCountryYears(owner, country, { 2026: {}, 2027: {} });
+    }
+    await addWorker("Ada Lovelace", {
+      payGroupId: own.payGroupId,
+      accountId: own.accountId,
+    });
+    await addWorker("Grace Hopper", {
+      payGroupId: others.payGroupId,
+      accountId: own.accountId,
+    });
+    for (const { payGroupId } of [own, others]) {
+      await schedule(payGroupId, { to: "2026-12-01" });
+    }
+
+    const paid = await entitiesToolsAs(db).run("find_paid_workers", {
+      account: own.accountId,
+    });
+    if (!("result" in paid)) throw new Error(JSON.stringify(paid));
+    const { workers } = paid.result as {
+      workers: { name: string; payGroup: { id: string } }[];
+    };
+    expect(workers.map(({ name, payGroup }) => [name, payGroup.id])).toEqual([
+      ["Ada Lovelace", own.payGroupId],
+      ["Grace Hopper", others.payGroupId],
+    ]);
+
+    expect(dates(await find({ account: own.accountId }))).toEqual([
+      ["2026-12-31", own.payGroupId],
+    ]);
+    expect(dates(await find({ payGroup: others.payGroupId }))).toEqual([
+      ["2026-12-31", others.payGroupId],
+    ]);
+  });
+
   it("refuses unless it's given exactly one of an Account, a Legal Entity or a Pay group, and answers the one refusal for an id that's nothing's", async () => {
     expect(await run({})).toMatchObject({
       status: 200,

@@ -110,6 +110,40 @@ export async function storedLinks(
 }
 
 /**
+ * Sends a reply's panel the links the Conversation's replies may show
+ * ({@link storedLinks}), each time it's called, unless they're the ones it
+ * last sent: the panel starts with none.
+ */
+export function linksSender({
+  store,
+  conversationId,
+  apps,
+  messages,
+  send,
+}: {
+  store: ConversationStore;
+  conversationId: string;
+  /** The Apps in the User's navigation, as the reply began. */
+  apps: Promise<readonly string[]>;
+  messages: readonly Message[];
+  send: (links: string[]) => void;
+}): () => Promise<void> {
+  /** The links last sent, as JSON. */
+  let lastSent = "[]";
+  return async () => {
+    const links = await storedLinks(
+      store,
+      conversationId,
+      await apps,
+      messages,
+    );
+    if (JSON.stringify(links) === lastSent) return;
+    lastSent = JSON.stringify(links);
+    send(links);
+  };
+}
+
+/**
  * Where the Tools' links of the Conversation `conversationId` are kept,
  * read afresh: its tool calls, and its Proposals for what a confirmed one
  * did.

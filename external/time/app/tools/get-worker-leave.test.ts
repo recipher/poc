@@ -309,6 +309,23 @@ describe("get_worker_leave", () => {
     });
   });
 
+  it("answers for an Archived Worker, saying they're Archived", async () => {
+    const worker = await team.aWorker();
+    await team.archived(worker);
+
+    const found = await resultOf<{ worker: unknown }>(
+      team
+        .toolsFor([worker], today)
+        .run("get_worker_leave", { worker: worker.id }),
+    );
+    expect(found.worker).toEqual({
+      id: worker.id,
+      name: worker.name,
+      archived: true,
+      link: `/time/team/${worker.id}`,
+    });
+  });
+
   it("sends the User to their own Tool for their own Worker: nobody is their own Approver", async () => {
     const [own, other] = [await team.aWorker(), await team.aWorker()];
     const answered = await team

@@ -156,7 +156,7 @@ function Reply({
   const line = statusLine({ opening, lookup });
   const failed = status === "failed" || status === "timed out";
   // The Apps that didn't answer a reply that otherwise finished.
-  const silent =
+  const unansweredShown =
     status === "complete" && last && unanswered && unanswered.length > 0
       ? unanswered
       : undefined;
@@ -225,21 +225,21 @@ function Reply({
         <span className="text-xs text-muted-foreground">Stopped</span>
       )}
       {card}
-      {(failed || silent) && (
+      {(failed || unansweredShown) && (
         <div
           role="alert"
           className="flex items-center gap-2 rounded-md border border-destructive/30 bg-destructive/5 px-2 py-1.5 text-xs text-destructive"
         >
           <ExclamationTriangleIcon aria-hidden className="size-4 shrink-0" />
           <span className="flex-1">
-            {silent
-              ? didntAnswer(silent)
+            {unansweredShown
+              ? didntAnswer(unansweredShown)
               : text
                 ? "The reply stopped part-way."
                 : "The Assistant couldn’t reply."}
           </span>
           {onTryAgain &&
-            (!silent || worthTryingAgain(silent)) &&
+            (!unansweredShown || worthTryingAgain(unansweredShown)) &&
             !(proposal && holdsItsReply(proposal.state)) && (
               <Button
                 size="xs"

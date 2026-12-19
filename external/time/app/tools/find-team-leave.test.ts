@@ -21,6 +21,13 @@ beforeAll(async () => {
   ({ annual, sickness, maternity } = await team.offerTypes());
 });
 
+/** What a case reads of a result. */
+interface Found {
+  total: number;
+  workers: number;
+  leave: { worker: { id: string } }[];
+}
+
 /** `find_team_leave` from Monday 6 to Friday 17 July 2026. */
 const inJuly = { from: "2026-07-06", to: "2026-07-17" };
 
@@ -191,6 +198,61 @@ describe("find_team_leave", () => {
     const found = administrator.leave.map(({ worker }) => worker.id);
     expect(found).toContain(other.id);
     expect(found).not.toContain(own.id);
+  });
+
+  it("never returns or counts the User's own Leave while Time's Copy still holds their Worker's email before: FGA says whose the Worker is", async () => {
+    const [own, other] = [await team.aWorker(), await team.aWorker()];
+    await team.added(
+      own,
+      { typeId: annual.id, firstDay: "2026-08-03", lastDay: "2026-08-03" },
+      today,
+    );
+    await team.added(
+      other,
+      { typeId: annual.id, firstDay: "2026-08-04", lastDay: "2026-08-04" },
+      today,
+    );
+    await team.emailLags(own);
+    const inAugust = { from: "2026-08-03", to: "2026-08-04" };
+
+    const approver = await resultOf<Found>(
+      team.toolsFor([other], today, own).run("find_team_leave", inAugust),
+    );
+    expect(approver).toMatchObject({ total: 1, workers: 1 });
+    expect(approver.leave.map(({ worker }) => worker.id)).toEqual([other.id]);
+
+    const administrator = await resultOf<Found>(
+      team.toolsForAdministrator(today, own).run("find_team_leave", inAugust),
+    );
+    expect(administrator).toMatchObject({ total: 1, workers: 1 });
+    expect(administrator.leave.map(({ worker }) => worker.id)).toEqual([
+      other.id,
+    ]);
+  });
+
+  it("leaves an Archived Worker's Leave out, as Team's who's off does", async () => {
+    const [archived, other] = [await team.aWorker(), await team.aWorker()];
+    await team.added(
+      archived,
+      { typeId: annual.id, firstDay: "2026-09-07", lastDay: "2026-09-07" },
+      today,
+    );
+    await team.added(
+      other,
+      { typeId: annual.id, firstDay: "2026-09-08", lastDay: "2026-09-08" },
+      today,
+    );
+    await team.archived(archived);
+
+    const found = await resultOf<Found>(
+      team
+        .toolsFor([archived, other], today)
+        .run("find_team_leave", { from: "2026-09-07", to: "2026-09-08" }),
+    );
+    expect(found).toMatchObject({ total: 1, workers: 1 });
+    expect(found.leave.map(({ worker }) => worker)).toEqual([
+      { id: other.id, name: other.name, link: `/time/team/${other.id}` },
+    ]);
   });
 
   it("refuses a User with nobody to approve for, their own Worker's manager or not", async () => {

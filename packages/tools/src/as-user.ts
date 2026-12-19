@@ -62,7 +62,7 @@ export function toolsAs<Context>({
     run: (name: string, input: unknown, at?: ToolCallStep): Promise<Ran> =>
       gated(async (): Promise<Ran> => {
         const called = await callTool(tools, name, input, context, at);
-        if (called.kind === "no-such-tool") return { status: 404 };
+        if (called.kind === "no_such_tool") return { status: 404 };
         if (called.kind === "proposal") {
           return { status: 200, proposal: called.proposal };
         }

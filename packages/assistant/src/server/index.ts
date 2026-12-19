@@ -60,9 +60,9 @@ export {
   repliesAction,
   type RepliesOptions,
   shellTimeoutMs,
-  signInAgainReply,
   stopCheckEveryMs,
 } from "./replies.ts";
+export { signInAgainReply } from "./reply-tools.ts";
 export { stopAction, type StopOptions } from "./stop.ts";
 export {
   type AssistantMessage,

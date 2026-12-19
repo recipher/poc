@@ -567,7 +567,7 @@ describe("what the model is told of a Proposal once its App's Tools aren't offer
 
     // Time's list is asked for again, and it refuses the User.
     clock.now = minutes(10);
-    client.answer("time", { kind: "not-permitted" });
+    client.answer("time", { kind: "not_permitted" });
     await ask("And now?", { conversationId: id });
 
     const { tools, turns } = model.requests.at(-1)!;

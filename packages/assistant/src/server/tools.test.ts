@@ -1,6 +1,6 @@
 import type { IssuedCredential } from "@poc/auth/react-router.server";
 import { defineTool } from "@poc/tools";
-import type { AppTools, NotAnswered, ToolsListed } from "@poc/tools/client";
+import type { AppTools, Unanswered, ToolsListed } from "@poc/tools/client";
 import { fakeAppTools } from "@poc/tools/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -200,7 +200,7 @@ describe("an App whose list of Tools takes longer than a reply waits", () => {
 describe("a 403 to a list of Tools that outlasted its reply's wait", () => {
   it("is kept for nobody: the next reply asks as its own User", async () => {
     const { client, gather } = setUp({ listingTakesMs: 5_000 });
-    client.answer("account", { kind: "not-permitted" });
+    client.answer("account", { kind: "not_permitted" });
 
     void gather(bob);
     await vi.advanceTimersByTimeAsync(5_000);
@@ -222,7 +222,7 @@ describe("a 403 to a list of Tools that outlasted its reply's wait", () => {
 
   it("isn't told to another User's reply waiting on the same request", async () => {
     const { client, gather } = setUp({ listingTakesMs: 2_000 });
-    client.answer("account", { kind: "not-permitted" });
+    client.answer("account", { kind: "not_permitted" });
 
     const bobs = gather(bob);
     await vi.advanceTimersByTimeAsync(1_000);
@@ -264,8 +264,8 @@ describe("the log of a list of Tools an App didn't give", () => {
     ]);
   });
 
-  it.each<[NotAnswered, string]>([
-    [{ kind: "not-permitted" }, "not-permitted"],
+  it.each<[Unanswered, string]>([
+    [{ kind: "not_permitted" }, "not_permitted"],
     [{ kind: "credential" }, "credential"],
     [
       { kind: "unavailable", why: "status", status: 500 },
@@ -297,8 +297,8 @@ describe("the log of a list of Tools an App didn't give", () => {
     for (const as of [
       undefined,
       { kind: "maintenance" },
-      { kind: "no-such-tool" },
-    ] satisfies (NotAnswered | undefined)[]) {
+      { kind: "no_such_tool" },
+    ] satisfies (Unanswered | undefined)[]) {
       client.answer("account", as);
       void gather();
       await vi.advanceTimersByTimeAsync(10 * 60 * 1000);

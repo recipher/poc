@@ -426,8 +426,8 @@ function outcomeOf(answered: ToolOutcome): ProposalOutcome {
         : { state: "not done", why: "cannot" };
     case "proposal":
       return { state: "out of date", changedTo: answered.proposal.summary };
-    case "no-such-tool":
-    case "not-permitted":
+    case "no_such_tool":
+    case "not_permitted":
       return { state: "not done", why: "cannot" };
     case "credential":
       return { state: "not done", why: "signed out" };

@@ -1,8 +1,9 @@
 import { shellPath } from "@poc/frame/shell";
-import { refuse } from "@poc/tools";
+import { listSize, refuse } from "@poc/tools";
 import { z } from "zod";
 
 import type { ApprovedFor, TeamLeave } from "../data/time-off-reads.server.ts";
+import { ownedAmong } from "../lib/decider.ts";
 import { sectionPaths } from "../lib/sections.ts";
 import { slug } from "../lib/slug.ts";
 import { standingStates } from "../lib/time-off.ts";
@@ -44,6 +45,34 @@ export async function approvedForOf({
   return team ? { managed, owned } : nobodyToApproveFor();
 }
 
+/**
+ * The page `page` of the Leave of the Workers the User is an Approver of
+ * (the data layer's `teamLeave`), with none of a Worker they own on it.
+ * `approvedFor` knows their own Workers by the email Time's Copy holds,
+ * which lags a change of Owner, so FGA is asked of each Worker on the
+ * page: one it says is theirs is left out and the page read again, so the
+ * totals leave them out too.
+ */
+export async function teamLeavePage(
+  { timeOff, asker }: TimeToolContext,
+  { managed, owned }: ApprovedFor,
+  which: Parameters<TimeToolContext["timeOff"]["teamLeave"]>[1],
+  page: number,
+) {
+  for (;;) {
+    const found = await timeOff.teamLeave({ managed, owned }, which, {
+      page,
+      size: listSize,
+    });
+    const missed = await ownedAmong(asker, [
+      ...new Set(found.leave.map(({ workerId }) => workerId)),
+    ]);
+    if (missed.length === 0) return found;
+    // Each pass finds a Worker more of theirs, so there are few.
+    owned = [...owned, ...missed];
+  }
+}
+
 /** The Shell path of `path` under a Worker's page in Team. */
 const teamLink = (workerId: string, path = "", search = "") =>
   shellPath(slug, {
@@ -56,13 +85,25 @@ const teamLink = (workerId: string, path = "", search = "") =>
 export const teamWorker = z.object({
   id: z.string(),
   name: z.string().describe("Cut short, ending …, when very long."),
+  archived: z
+    .literal(true)
+    .optional()
+    .describe("Only for an Archived Worker: say that they are Archived."),
   link: z.string().describe("Their page in Team."),
 });
 
-/** `worker` as a {@link teamWorker}. */
-export const teamWorkerOf = (worker: { id: string; name: string }) => ({
+/**
+ * `worker` as a {@link teamWorker}: the one rule for an Archived Worker is
+ * that whatever names them says so.
+ */
+export const teamWorkerOf = (worker: {
+  id: string;
+  name: string;
+  archived: boolean;
+}) => ({
   id: worker.id,
   name: shortName(worker.name),
+  ...(worker.archived && { archived: true as const }),
   link: teamLink(worker.id),
 });
 
@@ -119,7 +160,11 @@ export const teamLeave = z.object({
 
 /** `leave` as a {@link teamLeave}, linked to where the page opens it. */
 export const teamLeaveOf = (leave: TeamLeave) => ({
-  worker: teamWorkerOf({ id: leave.workerId, name: leave.workerName }),
+  worker: teamWorkerOf({
+    id: leave.workerId,
+    name: leave.workerName,
+    archived: leave.workerArchived,
+  }),
   type: shortName(leave.typeName),
   state: leave.state,
   ...leaveDaysOf(leave),

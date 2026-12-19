@@ -10,7 +10,8 @@ import { fakeModel, localTable, signedIn } from "../testing/index.ts";
 import { conversationLoader } from "./conversations.ts";
 import type { FakeStep } from "./fake-model.ts";
 import { defaultLimits } from "./limits.ts";
-import { repliesAction, signInAgainReply } from "./replies.ts";
+import { repliesAction } from "./replies.ts";
+import { signInAgainReply } from "./reply-tools.ts";
 
 // A reply that looks things up: the scripted fake model asks for Tools, and
 // `@poc/tools`' in-memory stand-in serves them, with no HTTP.
@@ -601,7 +602,7 @@ describe("gathering the Apps' Tools", () => {
 
   it("counts a flagged App that serves no Tools yet as offering none", async () => {
     const { ask, client, model } = setUp();
-    client.answer("worker", { kind: "no-such-tool" });
+    client.answer("worker", { kind: "no_such_tool" });
 
     await ask("Hello");
     await ask("Hello again");
@@ -672,7 +673,7 @@ describe("gathering the Apps' Tools", () => {
       steps: [[{ name: "worker_get_worker", input: { id: "w1" } }], "Gone."],
     });
     await ask("Hello");
-    client.answer("worker", { kind: "no-such-tool" });
+    client.answer("worker", { kind: "no_such_tool" });
 
     const { reply } = await ask("Who is w1?");
 

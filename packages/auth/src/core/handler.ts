@@ -3,7 +3,7 @@ import { newJar, withCookies } from "./cookies";
 import { handleImpersonation } from "./impersonation-routes";
 import {
   continuePage,
-  notConfigured,
+  notConfiguredPage,
   recordUnavailable,
   redirect,
   signInButtonPage,
@@ -156,7 +156,7 @@ export async function handleAuth(
   client: Client | undefined,
   request: Request,
 ): Promise<Response> {
-  if (!client) return notConfigured();
+  if (!client) return notConfiguredPage();
 
   const { pathname } = new URL(request.url);
   if (request.method === "GET" && pathname === "/auth/login") {
