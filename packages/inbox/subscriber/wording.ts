@@ -6,6 +6,12 @@
 
 import type { NotifyingAppSlug } from "@poc/chrome/apps";
 import {
+  accountChangesPage,
+  accountPage,
+  workerChangesPage,
+  workerPage,
+} from "@poc/chrome/record-pages";
+import {
   type AccountEvent,
   accountFields,
   type Author,
@@ -58,7 +64,9 @@ interface Told {
  */
 interface About {
   app: NotifyingAppSlug;
+  /** The record's page in its App, and its Changes tab. */
   path: string;
+  changesPath: string;
   id: string;
   /** The record's name after the write: the subject. */
   name: string;
@@ -125,7 +133,8 @@ function account({ detail: { by, account } }: AccountEvent): About {
   const name = account.name;
   return {
     app: "account",
-    path: `/accounts/${account.id}`,
+    path: accountPage(account.id).to,
+    changesPath: accountChangesPage(account.id).to,
     id: account.id,
     name,
     owner: { field: "ownerEmail", email: account.ownerEmail },
@@ -151,7 +160,8 @@ function worker({ detail: { by, worker } }: WorkerEvent): About {
   const added = `${by.name} added you as a Worker.`;
   return {
     app: "worker",
-    path: `/workers/${worker.id}`,
+    path: workerPage(worker.id).to,
+    changesPath: workerChangesPage(worker.id).to,
     id: worker.id,
     name: worker.name,
     owner: { field: "email", email: worker.email },
@@ -228,7 +238,7 @@ export function notificationsAbout(event: Event): Notification[] {
       body,
       data: {
         app: record.app,
-        path: changes ? `${record.path}/changes` : record.path,
+        path: changes ? record.changesPath : record.path,
         kind,
         recordId: record.id,
         fields,

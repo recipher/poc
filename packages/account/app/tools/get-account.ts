@@ -1,3 +1,4 @@
+import { accountPage, pageLink } from "@poc/chrome/record-pages";
 import { defineTool, listSize, notFound, recordId } from "@poc/tools";
 import { countries } from "@poc/ui/lib/countries";
 import { z } from "zod";
@@ -5,7 +6,6 @@ import { z } from "zod";
 import { accountStatuses, plans } from "../../db/values.ts";
 import { ownDays } from "../data/account-days.server.ts";
 import { accountRoleLabels } from "../lib/account-checks.ts";
-import { accountLink } from "./account-link.ts";
 import type { AccountToolContext } from "./context.server.ts";
 
 /**
@@ -101,7 +101,7 @@ export const getAccount = defineTool({
     const { closures, workedHolidays } = ownDays(holidays);
     return {
       ...account,
-      link: accountLink(id),
+      link: pageLink(accountPage(id)),
       members: listed(
         members.map(({ email, roles }) => ({
           email,

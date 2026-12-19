@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+
+import {
+  accountChangesPage,
+  accountLegalEntitiesPage,
+  accountPage,
+  legalEntityPage,
+  newLegalEntityPage,
+  newWorkerPage,
+  pageLink,
+  payGroupPage,
+  workerChangesPage,
+  workerPage,
+} from "./record-pages";
+
+describe("record pages", () => {
+  it.each([
+    [workerPage("W1"), { app: "worker", to: "/workers/W1" }],
+    [
+      newWorkerPage({ account: "A1" }),
+      { app: "worker", to: "/workers/new?account=A1" },
+    ],
+    [workerChangesPage("W1"), { app: "worker", to: "/workers/W1/changes" }],
+    [accountPage("A1"), { app: "account", to: "/accounts/A1" }],
+    [accountChangesPage("A1"), { app: "account", to: "/accounts/A1/changes" }],
+    [
+      accountLegalEntitiesPage("A1"),
+      { app: "account", to: "/accounts/A1/legal-entities" },
+    ],
+    [legalEntityPage("L1"), { app: "entities", to: "/entities/L1" }],
+    [
+      legalEntityPage("L1", { belongsTo: "A1" }),
+      { app: "entities", to: "/entities/L1?belongs-to=A1" },
+    ],
+    [
+      newLegalEntityPage({ belongsTo: "A1" }),
+      { app: "entities", to: "/entities/new?belongs-to=A1" },
+    ],
+    [payGroupPage("P1"), { app: "entities", to: "/schedules/P1" }],
+  ])("addresses %o", (page, expected) => {
+    expect(page).toEqual(expected);
+  });
+
+  it("encodes an id as one path segment", () => {
+    expect(workerPage("a/b?c").to).toBe("/workers/a%2Fb%3Fc");
+  });
+
+  it("links a page by its Shell path, keeping its search", () => {
+    expect(pageLink(workerPage("W1"))).toBe("/worker/workers/W1");
+    expect(pageLink(legalEntityPage("L1", { belongsTo: "A1" }))).toBe(
+      "/entities/entities/L1?belongs-to=A1",
+    );
+  });
+});

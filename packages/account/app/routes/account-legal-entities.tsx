@@ -1,4 +1,5 @@
 import { InformationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
+import { legalEntityPage, newLegalEntityPage } from "@poc/chrome/record-pages";
 import { platform } from "@poc/fga";
 import { askFga, viewableRecord } from "@poc/fga/react-router.server";
 import { ShellLink } from "@poc/frame/react-router";
@@ -89,8 +90,7 @@ export default function AccountLegalEntities({
           <li key={legalEntity.id}>
             {administrator ? (
               <ShellLink
-                app="entities"
-                to={`/entities/${legalEntity.id}?${new URLSearchParams({ "belongs-to": accountId })}`}
+                {...legalEntityPage(legalEntity.id, { belongsTo: accountId })}
                 className={`${rowClass} hover:bg-muted`}
               >
                 <LegalEntityRow legalEntity={legalEntity} />
@@ -155,10 +155,7 @@ function AddLegalEntity({ accountId }: { accountId: string }) {
   return (
     <div>
       <Button size="sm" asChild>
-        <ShellLink
-          app="entities"
-          to={`/entities/new?${new URLSearchParams({ "belongs-to": accountId })}`}
-        >
+        <ShellLink {...newLegalEntityPage({ belongsTo: accountId })}>
           <PlusIcon aria-hidden className="size-4" />
           Add legal entity
         </ShellLink>

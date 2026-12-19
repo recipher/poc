@@ -1,3 +1,10 @@
+import {
+  accountPage,
+  legalEntityPage,
+  pageLink,
+  payGroupPage,
+  workerPage,
+} from "@poc/chrome/record-pages";
 import { defineTool, notFound, recordId } from "@poc/tools";
 import { countries } from "@poc/ui/lib/countries";
 import { z } from "zod";
@@ -5,13 +12,6 @@ import { z } from "zod";
 import { workerStatuses } from "../../db/values.ts";
 import type { WorkerToolContext } from "./context.server.ts";
 import { unknownCopy } from "../lib/copies.ts";
-import {
-  accountPage,
-  legalEntityPage,
-  payGroupPage,
-  toolLink,
-  workerPage,
-} from "../lib/pages.ts";
 import { accountOf, idAndName } from "./worker-fields.ts";
 
 /** A record named with the link to its page, for a User who may open it. */
@@ -63,7 +63,7 @@ export const getWorker = defineTool({
       id: legalEntity.id,
       name: legalEntity.legalName,
       ...(payGroupViewable && {
-        link: toolLink(legalEntityPage(legalEntity.id)),
+        link: pageLink(legalEntityPage(legalEntity.id)),
       }),
     });
     return {
@@ -71,7 +71,7 @@ export const getWorker = defineTool({
       account: account && {
         ...account,
         ...(worker.accountViewable && {
-          link: toolLink(accountPage(account.id)),
+          link: pageLink(accountPage(account.id)),
         }),
       },
       payGroup: worker.payGroupId
@@ -79,7 +79,7 @@ export const getWorker = defineTool({
             id: worker.payGroupId,
             name: payGroup?.name ?? unknownCopy.payGroup,
             ...(payGroupViewable && {
-              link: toolLink(payGroupPage(worker.payGroupId)),
+              link: pageLink(payGroupPage(worker.payGroupId)),
             }),
             legalEntity: payGroup?.legalEntity
               ? legalEntityOf(payGroup.legalEntity)
@@ -87,7 +87,7 @@ export const getWorker = defineTool({
           }
         : null,
       employerOfRecord: employerOfRecord && legalEntityOf(employerOfRecord),
-      link: toolLink(workerPage(worker.id)),
+      link: pageLink(workerPage(worker.id)),
     };
   },
 });

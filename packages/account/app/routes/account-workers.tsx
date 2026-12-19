@@ -1,4 +1,5 @@
 import { InformationCircleIcon, PlusIcon } from "@heroicons/react/16/solid";
+import { newWorkerPage, workerPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/react-router";
 import { useNudges } from "@poc/nudge/react-router";
 import { Alert, AlertTitle } from "@poc/ui/components/alert";
@@ -75,8 +76,7 @@ export default function AccountWorkers({ loaderData }: Route.ComponentProps) {
         {workers.map((worker) => (
           <li key={worker.id}>
             <ShellLink
-              app="worker"
-              to={`/workers/${worker.id}`}
+              {...workerPage(worker.id)}
               className="flex items-center justify-between gap-3 rounded-md px-3 py-2 hover:bg-muted"
             >
               <span className="flex min-w-0 flex-1 items-center gap-3">
@@ -124,10 +124,7 @@ function AddWorker({ accountId }: { accountId: string }) {
   return (
     <div>
       <Button size="sm" asChild>
-        <ShellLink
-          app="worker"
-          to={`/workers/new?${new URLSearchParams({ account: accountId })}`}
-        >
+        <ShellLink {...newWorkerPage({ account: accountId })}>
           <PlusIcon aria-hidden className="size-4" />
           Add worker
         </ShellLink>

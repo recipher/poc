@@ -1,3 +1,4 @@
+import { accountPage } from "@poc/chrome/record-pages";
 import { ShellLink } from "@poc/frame/react-router";
 import { ArchivedBadge } from "@poc/ui/components/archived-badge";
 import { Flag } from "@poc/ui/components/flag";
@@ -5,7 +6,6 @@ import { isCountry } from "@poc/ui/lib/countries";
 
 import type { WorkerWithAccount } from "../data/workers.server";
 import { unknownCopy } from "../lib/copies";
-import { accountPage } from "../lib/pages";
 
 /**
  * The Account a Worker works for: its flag and its name, marked if it's
