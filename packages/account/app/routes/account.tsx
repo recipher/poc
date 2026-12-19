@@ -6,7 +6,7 @@ import { RecordHeader } from "@poc/ui/components/record-header";
 import { RecordProfile } from "@poc/ui/components/record-profile";
 import { TabBar } from "@poc/ui/components/tab-bar";
 import { useNudges } from "@poc/nudge/react-router";
-import { recordActions } from "@poc/fga/react-router.server";
+import { askFga, recordActions } from "@poc/fga/react-router.server";
 import { data, Form, Link, Outlet, useLocation } from "react-router";
 
 import { accountIdentity } from "../components/account-identity";
@@ -38,15 +38,20 @@ const tabs = [
 
 /**
  * The Account, and what the User may do with it, from one BatchCheck: Not
- * found if they may not view it.
+ * found if they may not view it. It's `findAccountAs`, as `get_account`
+ * asks it, so the page and the Tool can't disagree on who may view it.
  */
 export async function loader({ params, context }: Route.LoaderArgs) {
-  const may = await recordActions(context, `account:${params.id}`, [
-    ...accountPageActions,
-    "can_view_workers",
-  ]);
-  const account = await context.get(accountDataContext).findAccount(params.id);
-  if (!account) throw data(null, { status: 404 });
+  const viewed = await askFga(context, (asker) =>
+    context
+      .get(accountDataContext)
+      .findAccountAs(asker, params.id, [
+        ...accountPageActions,
+        "can_view_workers",
+      ]),
+  );
+  if (!viewed) throw data(null, { status: 404 });
+  const { may, ...account } = viewed;
   return { account, may };
 }
 

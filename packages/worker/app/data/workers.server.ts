@@ -142,11 +142,13 @@ export type FoundWorker = WorkerWithAccount & {
 };
 
 /**
- * One Worker as a User may see it: with whether they may view its Account,
- * and whether they may open its Pay group's Legal Entity in Entities
+ * One Worker as a User may see it: with what they may do with it, each of
+ * the actions asked, by name, whether they may view its Account, and
+ * whether they may open its Pay group's Legal Entity in Entities
  * (`payGroupViewableBy`), so each is linked only for them.
  */
-export type ViewedWorker = FoundWorker & {
+export type ViewedWorker<A extends string = never> = FoundWorker & {
+  may: Record<A, boolean>;
   accountViewable: boolean;
   payGroupViewable: boolean;
 };
@@ -374,11 +376,18 @@ export interface WorkerData {
    */
   findWorker(id: string | undefined): Promise<FoundWorker | undefined>;
   /**
-   * `findWorker` for `asker`'s User: `undefined` unless they hold
-   * `can_view` on the Worker, the check its page makes, whether the Worker
-   * exists or not. Throws `FgaUnavailable` when FGA doesn't answer.
+   * `findWorker` for `asker`'s User, as the Worker's page and `get_worker`
+   * both see it: `undefined` unless they hold `can_view` on the Worker,
+   * whether the Worker exists or not. Each of `actions` is asked in the
+   * same BatchCheck as `can_view`, so a page's buttons cost no second round
+   * trip. Whether they may view its Account accepts FGA's lag, as only a
+   * link hangs on it. Throws `FgaUnavailable` when FGA doesn't answer.
    */
-  findWorkerAs(asker: Asker, id: string): Promise<ViewedWorker | undefined>;
+  findWorkerAs<A extends string = never>(
+    asker: Asker,
+    id: string,
+    actions?: readonly A[],
+  ): Promise<ViewedWorker<A> | undefined>;
   /**
    * The Accounts in Worker's Copy that `asker`'s User may assign a Worker
    * to, by name: those FGA's ListObjects of `can_add_worker` gives, through
@@ -780,16 +789,28 @@ export function createWorkerData(
       );
     },
 
-    async findWorkerAs(asker, id) {
-      if (!(await asker.check(`worker:${id}`, "can_view"))) return undefined;
+    async findWorkerAs<A extends string = never>(
+      asker: Asker,
+      id: string,
+      actions: readonly A[] = [],
+    ) {
+      const { can_view, ...may } = await asker.can(`worker:${id}`, [
+        "can_view",
+        ...actions,
+      ]);
+      if (!can_view) return undefined;
       const worker = await this.findWorker(id);
       if (!worker) return undefined;
       const [accountViewable, payGroupViewable] = await Promise.all([
-        worker.accountId !== null &&
-          asker.check(`account:${worker.accountId}`, "can_view"),
+        accountViewableBy(asker, worker),
         payGroupViewableBy(asker, worker),
       ]);
-      return { ...worker, accountViewable, payGroupViewable };
+      return {
+        ...worker,
+        may: may as Record<A, boolean>,
+        accountViewable,
+        payGroupViewable,
+      };
     },
 
     async listAccounts(asker) {
@@ -1513,3 +1534,19 @@ function isEmailTaken(error: unknown) {
  * through it and never touch Kysely.
  */
 export const workerDataContext = createContext<WorkerData>();
+
+/**
+ * Whether `asker`'s User may view the Account the Worker works for, so its
+ * page and `get_worker` link it: false for a Worker with none. It accepts
+ * FGA's lag, as only a link hangs on it.
+ */
+async function accountViewableBy(
+  asker: Asker,
+  worker: { accountId: string | null },
+): Promise<boolean> {
+  if (worker.accountId === null) return false;
+  const [viewable] = await asker.checkEach([
+    { object: `account:${worker.accountId}`, relation: "can_view" },
+  ]);
+  return viewable === true;
+}

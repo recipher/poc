@@ -6,7 +6,7 @@ import {
 } from "@poc/ui/components/owner-change-dialog";
 import { ProfileSplit } from "@poc/ui/components/profile-split";
 import { RecordProfile } from "@poc/ui/components/record-profile";
-import { recordActions } from "@poc/fga/react-router.server";
+import { askFga, recordActions } from "@poc/fga/react-router.server";
 import { data, useLocation } from "react-router";
 
 import { WorkerForm } from "../components/worker-form";
@@ -23,9 +23,7 @@ import { workerPath } from "../lib/worker-path";
 import {
   datesEditable,
   isAdministrator,
-  workerAccountViewable,
   workerEditActions,
-  workerPayGroupViewable,
 } from "../lib/worker-actions.server";
 import {
   accountOptions,
@@ -52,20 +50,18 @@ import type { Route } from "./+types/worker-edit";
  * read-only unless the User may change them (`datesEditable`).
  */
 export async function loader({ request, params, context }: Route.LoaderArgs) {
-  const may = await recordActions(
-    context,
-    `worker:${params.id}`,
-    workerEditActions,
-  );
   const workers = context.get(workerDataContext);
-  const worker = await workers.findWorker(params.id);
-  if (!worker) throw data(null, { status: 404 });
+  const viewed = await askFga(context, (asker) =>
+    workers.findWorkerAs(asker, params.id, workerEditActions),
+  );
+  if (!viewed) throw data(null, { status: 404 });
+  const { may, accountViewable, payGroupViewable, ...worker } = viewed;
   if (worker.archived || !may.can_edit) throw toWorker(request, worker.id);
   const administrator = await isAdministrator(context);
   return {
     worker,
-    accountViewable: await workerAccountViewable(context, worker),
-    payGroupViewable: await workerPayGroupViewable(context, worker),
+    accountViewable,
+    payGroupViewable,
     administrator,
     emailEditable: may.can_change_email,
     asksOwnerChange:
