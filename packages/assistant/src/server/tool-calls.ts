@@ -10,6 +10,7 @@ import {
 } from "@poc/tools";
 import type { AppTools, NotAnswered, ToolOutcome } from "@poc/tools/client";
 
+import { deadline, orAborted } from "./abort.ts";
 import type { ModelToolCall, ModelToolResult } from "./model.ts";
 import {
   oneAtATime,
@@ -293,32 +294,20 @@ export async function within(
   signal: AbortSignal,
   ask: (signal: AbortSignal) => Promise<ToolOutcome>,
 ): Promise<ToolOutcome> {
-  const waiting = new AbortController();
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    waiting.abort();
-  }, waitMs);
-  const ended = () => waiting.abort();
-  if (signal.aborted) ended();
-  signal.addEventListener("abort", ended, { once: true });
+  const waiting = deadline(waitMs, signal);
   try {
-    const outcome = await Promise.race([
+    const outcome = await orAborted(
       ask(waiting.signal),
-      new Promise<ToolOutcome>((resolve) => {
-        const givenUp = () => resolve({ kind: "unavailable", why: "aborted" });
-        if (waiting.signal.aborted) givenUp();
-        waiting.signal.addEventListener("abort", givenUp, { once: true });
-      }),
-    ]);
-    return timedOut &&
+      waiting.signal,
+      (): ToolOutcome => ({ kind: "unavailable", why: "aborted" }),
+    );
+    return waiting.timedOut() &&
       outcome.kind === "unavailable" &&
       outcome.why === "aborted"
       ? { kind: "unavailable", why: "timeout" }
       : outcome;
   } finally {
-    clearTimeout(timer);
-    signal.removeEventListener("abort", ended);
+    waiting.clear();
   }
 }
 

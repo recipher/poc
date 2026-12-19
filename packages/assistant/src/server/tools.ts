@@ -2,6 +2,7 @@ import type { IssuedCredential } from "@poc/auth/react-router.server";
 import { listedTool } from "@poc/tools";
 import type { AppTools, NotAnswered, ToolsListed } from "@poc/tools/client";
 
+import { deadline, orAborted } from "./abort.ts";
 import type { ModelTool } from "./model.ts";
 import { openPageTool } from "./open-page.ts";
 
@@ -318,17 +319,12 @@ export function toolGatherer({
             if (begun && listed?.kind === "not-permitted") noAccess.add(app);
           }),
         );
-        let timer: ReturnType<typeof setTimeout> | undefined;
+        const waiting = deadline(waitMs);
         try {
           // Not a moment longer: the requests run on without this reply.
-          await Promise.race([
-            asked,
-            new Promise((resolve) => {
-              timer = setTimeout(resolve, waitMs);
-            }),
-          ]);
+          await orAborted(asked, waiting.signal, () => undefined);
         } finally {
-          clearTimeout(timer);
+          waiting.clear();
         }
       }
       const leftOut = apps.filter((app) => !known.has(app));
