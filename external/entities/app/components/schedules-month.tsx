@@ -166,7 +166,7 @@ export function SchedulesMonth({
                 <div className="flex items-start justify-between gap-1">
                   <span
                     className={cn(
-                      "px-1 font-medium",
+                      "shrink-0 px-1 font-medium",
                       isoWeekdayOf(day) > 5 && "text-muted-foreground",
                       day === today &&
                         "rounded-full bg-foreground text-background",
@@ -229,7 +229,7 @@ function PeriodFlag({
         <button
           type="button"
           onClick={() => onPeriod(period.key)}
-          className="flex min-w-0 cursor-pointer items-center gap-1 rounded px-1 text-[11px] text-muted-foreground hover:bg-muted"
+          className="flex max-w-full min-w-0 cursor-pointer items-center gap-1 rounded px-1 text-[11px] text-muted-foreground hover:bg-muted"
         >
           <span
             aria-hidden
